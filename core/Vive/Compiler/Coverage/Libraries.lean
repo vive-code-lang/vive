@@ -91,24 +91,21 @@ private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
       ["The Boolean result is true exactly when the lengths and all corresponding bytes match"]
   none
 
-
-private def byInput (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : Option Value :=
+private def byInput (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc <|> Libraries.words? p proc
   | some Ty.mutbytes => byteEdit p proc <|> Libraries.endian? p proc
-  | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc <|>
-    Libraries.firstCall? p proc named (Libraries.wordHash? p proc)
-  | _ =>
-    let sequence name types :=
-      Libraries.dequeCaller? p proc name types <|> Libraries.sequenceCaller? p proc name types
-    Libraries.firstCall? p proc named (fun worker name types =>
-      Libraries.wordHash? p proc worker name types <|> sequence name types) <|>
-    sequence (Identifier.short proc.decl.sourceName) (proc.decl.params.map Ty.var) <|>
-    Libraries.indexedRead? p proc <|>
-    Libraries.vector? p proc <|> Libraries.deque? p proc <|> Libraries.order? p proc
+  | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc
+  | _ => none
 
-/-- Each reader checks the selected graph against a functional specification. -/
+/-- A member name, call instance or reply shape suggests an operation.
+    The reader must prove it for the entire selected procedure. -/
 def librarySemantics (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : Option Value :=
-  byInput p proc named <|> Libraries.wordHash? p proc proc (Identifier.short proc.decl.sourceName) []
+  let method worker name types :=
+    Libraries.wordHash? p proc worker name types <|>
+    Libraries.dequeCaller? p proc name types <|> Libraries.collectionCaller? p proc name types
+  byInput p proc <|> method proc (Identifier.short proc.decl.sourceName) (proc.decl.params.map Ty.var) <|>
+  Libraries.firstCall? p proc named method <|>
+  Libraries.indexedRead? p proc <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|> Libraries.order? p proc
 
 end Vive.Compiler.Coverage

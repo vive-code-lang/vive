@@ -33,7 +33,7 @@ private def anchor : String → String
   | "vector_into_slice" | "vector_drain_slice" => "S-LOAN-003"
   | _ => "VC-007"
 
-private def vectorMethod (proc : CheckedProc) : Adapter.Raw.Registry
+private def collectionMethod (proc : CheckedProc) : Adapter.Raw.Registry
   | "vector_from_slice",[_] => some (Collection.Cloning.Repeat.method proc)
   | "vector_compare_at",[.word] => some WordVector.Indexed.method
   | "vector_init",[_] => some (WordVector.Methods.initAt (proc.decl.args.head?.any (·.live)))
@@ -42,11 +42,10 @@ private def vectorMethod (proc : CheckedProc) : Adapter.Raw.Registry
      VectorDrain.Methods.registry,Collection.Methods.Windows.registry,Collection.Methods.Capacity.registry,
      Collection.Methods.Storage.registry,ByteCopy.Methods.registry].findSome? (fun get => get name types)
 
-def sequenceCaller? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option JsonOutput.Value := do
-  let vector := name.startsWith "vector_"
-  guard (vector || name.startsWith "slice_")
-  let (family,lookup) := if vector then ("vector.",vectorMethod proc) else ("slice.",Collection.Methods.Windows.registry)
-  let some rule := lookup name types | none
+def collectionCaller? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option JsonOutput.Value := do
+  let some rule := collectionMethod proc name types | none
+  let family := if name.startsWith "vector_" then "vector."
+    else if name.startsWith "slice_" then "slice." else ""
   return operation (anchor name) (family ++ name.drop family.length) (← method? p proc rule)
 
 private def shared : Ty → Option (String × Ty × {s // Collection.Laws.dense s})

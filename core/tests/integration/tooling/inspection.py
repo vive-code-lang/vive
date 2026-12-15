@@ -534,7 +534,7 @@ def check():
 
     groups = (package_entries, typed_services, stranded_join, transaction_service, scoped_frames, joined_workers,
               isolation, library_protocols, owned_collections, byte_readers, byte_ordinals, vector_callers, integer_order, slice_callers, word_spans, provider_clients, foreign_trust,
-              forward_inputs, deque_trials, reexported_coverage)
+              forward_inputs, deque_trials, library_declarations, reexported_coverage)
     with ThreadPoolExecutor() as pool:
         jobs = [pool.submit(group) for group in groups]
         for job in jobs:
@@ -761,11 +761,18 @@ def package_entries():
     assert game["providerABI"]["status"] == "conditional", game["providerABI"]
 
 
-def vector_callers():
+def library_declarations():
     for source, entry, method in (("vector", "iter", "vector.iter"), ("deque", "pop_front", "deque.pop_front"),
-                                  ("slice", "slice_sub", "slice.sub")):
+                                  ("slice", "slice_sub", "slice.sub"), ("map", "iter_len", "map_iter_len"),
+                                  ("set", "filter_take", "set_filter_take"),
+                                  ("btree", "btree_release_empty", "btree_release_empty"),
+                                  ("binary_heap", "heap_retain_item", "heap_retain_item"),
+                                  ("byte_pool", "byte_pool_replace", "byte_pool_replace")):
         row = query("coverage", f"std/{source}.vive", entry)["exports"][0]
         assert row["graph"] == "declaration" and row["proofs"]["librarySemantics"]["operation"] == method
+
+
+def vector_callers():
     rows = query("coverage", "tests/integration/tooling/vector.vive")["exports"]
     seeded = next(row["proofs"] for row in rows if row["sourceName"] == "seeded")
     for key in ("renderedDestruction", "renderedRelease"):

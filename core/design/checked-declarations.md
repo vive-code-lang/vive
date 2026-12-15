@@ -532,9 +532,12 @@ caller returns its result. A direct `&xs[i]` or `xs[i]` on a shared
 vector or slice can have this proof without a named library call.
 
 You can also select the library declaration itself. Try
-`./vive coverage core/std/vector.vive iter` or
-`./vive coverage core/std/deque.vive pop_front`. The name and declared
-type parameters suggest an operation. The reader must prove its
+`./vive coverage core/std/vector.vive iter`,
+`./vive coverage core/std/deque.vive pop_front`,
+`./vive coverage core/std/map.vive iter_len` or
+`./vive coverage core/std/btree.vive btree_release_empty`. The name and declared
+type parameters suggest an operation. For example, `map_iter_len`
+counts the unvisited residents. The reader must prove the
 result on the selected body. When `graph` is `declaration`, this
 proof covers the unspecialized Reference body under the reported
 assumptions. Query a concrete caller to check its selected instances.
