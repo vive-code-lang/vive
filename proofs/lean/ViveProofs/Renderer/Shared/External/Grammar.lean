@@ -37,12 +37,12 @@ private theorem copy (read : Foreign.Parser.copy params args ts = some (pair,tai
 private theorem collected (fuel : Vive.C.Fuel) (ts : Tokens) :
     ∀ p ∈ (TokenReader.collect (Foreign.Parser.copy params args) fuel ts).1, Routed params args p := by
   induction fuel generalizing ts with
-  | done => simp [TokenReader.collect]
+  | done => simp [TokenReader.collect,TokenReader.collect.go]
   | more next ih =>
     cases hit : Foreign.Parser.copy params args ts with
-    | none => simp [TokenReader.collect,hit]
+    | none => simp [TokenReader.collect_more,hit]
     | some item =>
-      simp only [TokenReader.collect,hit,List.forall_mem_cons]
+      simp only [TokenReader.collect_more,hit,List.forall_mem_cons]
       exact ⟨copy hit,ih _ _⟩
 
 private theorem copies (read : Foreign.Parser.copies params args ts = some ops) :

@@ -47,10 +47,10 @@ private theorem ordered (op : TokenReader A) (ts : Tokens) :
   | done => exact .empty
   | more next ih =>
     cases h : op ts with
-    | none => simp only [TokenReader.collect,h]; exact .empty
+    | none => simp only [TokenReader.collect_more,h]; exact .empty
     | some pair =>
       obtain ⟨a,tail⟩ := pair
-      simp only [TokenReader.collect,h]
+      simp only [TokenReader.collect_more,h]
       exact .more h (ih () tail)
 
 def Function.header (f : Function A) : Tokens :=

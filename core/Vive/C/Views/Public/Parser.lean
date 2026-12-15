@@ -53,17 +53,14 @@ def Wrapper.modes (w : Wrapper) := w.inputs ++ List.replicate w.outputs.length �
 
 namespace Parser
 
-private def locals : List Input → Tokens → Option (List String × List String × Tokens)
-  | [],ts => some ([],[],ts)
-  | .scalar name::is,ts => do
-    let (names,descriptors,tail) ← locals is ts
-    return (name::names,descriptors,tail)
+private def locals (names descriptors : List String) : List Input → Tokens → Option (List String × List String × Tokens)
+  | [],ts => some (names.reverse,descriptors.reverse,ts)
+  | .scalar name::is,ts => locals (name::names) descriptors is ts
   | .view edit ptr count::is,
     .name ty :: .name id :: .symbol "=" :: .symbol "{" :: .name p :: .symbol "," ::
     .name n :: .symbol "}" :: .symbol ";" :: rest => do
     guard (ty == descriptor edit && Scalar.Lexer.identifier id && p == ptr && n == count)
-    let (names,descriptors,tail) ← locals is rest
-    return (id::names,id::descriptors,tail)
+    locals (id::names) (id::descriptors) is rest
   | _,_ => none
 
 private def reserved := Guards.helpers ++ ["vv_bytes","vv_mutbytes","vv_addr_range","uint64_t","uint8_t","size_t"]
@@ -86,7 +83,7 @@ private def editedActual (edits : List String) (a : Scalar.Actual) : Option Scal
 
 def workerCall (sig : Signature) (cached : List String) (ts : Tokens) (edits : List String) :
     Option (Scalar.Parser.Tuple.Call × Tokens) := do
-  let (inputs,descriptors,ts) ← locals sig.inputs ts
+  let (inputs,descriptors,ts) ← locals [] [] sig.inputs ts
   let (call,ts) ← Scalar.Parser.Tuple.caller ts
   let actuals ← if edits.isEmpty then pure call.actuals else call.actuals.mapM (editedActual edits)
   let call := {call with actuals}

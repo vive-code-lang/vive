@@ -120,6 +120,7 @@ fn relay(x y:u8[]) => tail<u8>(x, y)?
     def test_wide_core_slot_groups(self):
         slots = ",".join(f"x{i}:word" for i in range(131072))
         self.source.write_text(f"pub proc caller ( edit first {slots} ) ok = err =\n  return ok\nend\n")
+        self.check_proofs("referenceFrame", "renderedWorker")
         args = self.signature("caller")["parameters"]
         assert [(p["name"], p["mode"]) for p in args[:3]] == [("first", "edit"), ("x0", "edit"), ("x1", "frame")]
         assert args[-1]["name"] == "x131071"

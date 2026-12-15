@@ -1903,6 +1903,11 @@ For [`byte_copy`](../std/byte_copy.vive), the
 covers both speed settings. Passing preflight alone or only one
 setting leaves the public verdict to the other readers.
 
+For a [wide physical header](../tests/integration/source_forms/logical_calls/declarations.py),
+`referenceFrame` uses the live names on each exit to determine the
+expected slot states. `renderedWorker` checks parameters and local
+declarations in emitted order. The public adapter has its own proof profile.
+
 For `edit i:word`, the caller lends the worker a writable
 `uint64_t *`. Run `./vive coverage std.bit_writer bits_write` or
 `./vive coverage std.bit_writer bits_write_unary`. Both have a private

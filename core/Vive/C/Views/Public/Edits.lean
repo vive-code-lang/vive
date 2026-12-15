@@ -74,19 +74,20 @@ namespace Parser
 private def alignment (ts : Scalar.Tokens) (name : String) : Option Scalar.Tokens := do
   let .name op :: rest := ts | none
   guard (op == "VV_IF_INVALID" || op == "if")
-  Scalar.Header.consume ("((uintptr_t)" ++ name ++ " % alignof(uint64_t)) return false;") rest
+  let .name ptr :: tail ← Scalar.Header.consume "((uintptr_t)" rest | none
+  guard (ptr == name)
+  Scalar.Header.consume "% alignof(uint64_t)) return false;" tail
 
 /-- The alignment tests identify the edited prefix of the word
     pointers. Consume the checks before and after this prefix. -/
-private def alignments (cells : List (Nat × Scalar.Variable)) (ts : Scalar.Tokens) : List Nat × Scalar.Tokens :=
-  match cells with
-  | [] => ([],ts)
-  | (i,v)::more =>
-    match alignment ts v.name with
-    | none => ([],ts)
-    | some tail =>
-      let (ids,rest) := alignments more tail
-      (i::ids,rest)
+private def alignments (cells : List (Nat × Scalar.Variable)) (ts : Scalar.Tokens) : List Nat × Scalar.Tokens := Id.run do
+  let mut ids := []
+  let mut rest := ts
+  for (i,v) in cells do
+    let some tail := alignment rest v.name | break
+    ids := i :: ids
+    rest := tail
+  return (ids.reverse,rest)
 
 private def wordGuards (cells : List (Nat × Scalar.Variable)) (r : Guards.Reader) (ts : Scalar.Tokens) :=
   let (early,_,before,ts) := r.parse ts

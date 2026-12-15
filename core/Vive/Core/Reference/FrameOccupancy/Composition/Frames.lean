@@ -3,6 +3,7 @@ import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 import Vive.Core.Reference.FrameOccupancy.Guard
 import Vive.Core.Check.Live
 import Vive.Core.Check.SlotNames
+import Vive.Core.IR.ExitMasks
 
 /-! Frame facts at program points and across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -100,8 +101,8 @@ def observed (records : List Record) (d : Proc) (s : Live)
     (read : Ordinals d := .ofArray d d.slots.toArray rfl) : Facts :=
   observedWith records d read (fun i => occupied records d (read.val i) i) (d.args.any incomingLoan) s
 
-def result (records : List Record) (d : Proc) (ok : Bool) (i : Nat) (arg : Slot) : Fact :=
-  if d.liveOnExit ok arg then occupied records d arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)
+def result (records : List Record) (d : Proc) (i : Nat) (arg : Slot) (live : Bool) : Fact :=
+  if live then occupied records d arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)
   else .vacant
 
 def localOutput (records : List Record) (s : Slot) : Fact :=
@@ -109,8 +110,10 @@ def localOutput (records : List Record) (s : Slot) : Fact :=
   if (s.canForget || s.byteSource.isSome) && Ownership.disposable records optional then optional else .vacant
 
 def outputs (records : List Record) (d : Proc) (ok : Bool) : Facts :=
-  d.args.toArray.mapIdx (result records d ok) ++
-    d.locals.toArray.map (localOutput records)
+  let args := d.args.toArray
+  d.withExitMask ok args.size fun kept =>
+    args.mapIdx (fun i arg => result records d i arg (kept arg.name)) ++
+      d.locals.toArray.map (localOutput records)
 
 def Outputs (records : List Record) (d : Proc) (args : Slots) (ok : Bool) (slots : Slots) :=
   Matches records args (outputs records d ok) slots

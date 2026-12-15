@@ -142,19 +142,23 @@ private theorem occupied_present (slot : Slot) (i : Nat) (root : Option Nat) :
   unfold occupied
   cases root <;> simp only [apply_ite Fact.present,Fact.store_present] <;> simp only [Fact.present,ite_self]
 
+private theorem outputs_eq (records : List Record) (d : Proc) (ok : Bool) :
+    outputs records d ok = d.args.toArray.mapIdx (fun i arg => result records d i arg (d.liveOnExit ok arg)) ++
+      d.locals.toArray.map (localOutput records) := rfl
+
 theorem Outputs.ofFormals (empty : d.locals = []) (size : slots.size = d.args.length)
-    (formals : ∀ (i : Nat) a, d.args[i]? = some a → (result records d ok i a).Holds records args slots[i]!) :
+    (formals : ∀ (i : Nat) a, d.args[i]? = some a → (result records d i a (d.liveOnExit ok a)).Holds records args slots[i]!) :
     Outputs records d args ok slots := by
-  refine SlotRelation.ofWidth (by simp [outputs,empty]) size trivial fun i inside => ?_
-  rw [getElem!_pos (outputs records d ok) i (by simpa [outputs,empty] using inside)]
-  simpa [outputs,empty,inside] using formals i _ (getElem?_pos d.args i inside)
+  refine SlotRelation.ofWidth (by simp [outputs_eq,empty]) size trivial fun i inside => ?_
+  rw [getElem!_pos (outputs records d ok) i (by simpa [outputs_eq,empty] using inside)]
+  simpa [outputs_eq,empty,inside] using formals i _ (getElem?_pos d.args i inside)
 
 theorem Outputs.formal (done : Outputs records d args ok slots) (found : d.args[i]? = some a) :
-    (result records d ok i a).Holds records args slots[i]! := by
+    (result records d i a (d.liveOnExit ok a)).Holds records args slots[i]! := by
   obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp found
   have seen := done.slot i
-  rw [getElem!_pos (outputs records d ok) i (by simp [outputs]; omega)] at seen
-  simpa [outputs,inside] using seen
+  rw [getElem!_pos (outputs records d ok) i (by simp [outputs_eq]; omega)] at seen
+  simpa [outputs_eq,inside] using seen
 
 theorem Outputs.stored {i : Nat} (done : Outputs records d args ok slots) (found : d.args[i]? = some a)
     (retained : d.liveOnExit ok a = true) :
@@ -201,7 +205,7 @@ theorem Outputs.free (done : Outputs records d args ok slots) (a : Ownership.Ass
   · apply Ownership.omitted a (done.slot i)
     have here : i < (outputs records d ok).size := by rw [done.size]; exact inside
     rw [getElem!_pos _ i here]
-    simp only [outputs,Array.getElem_append,Array.size_mapIdx,List.size_toArray,dif_neg (Nat.not_lt_of_le past),Array.getElem_map]
+    simp only [outputs_eq,Array.getElem_append,Array.size_mapIdx,List.size_toArray,dif_neg (Nat.not_lt_of_le past),Array.getElem_map]
     simp only [localOutput]
     split
     · rename_i valid; exact (Bool.and_eq_true_iff.mp valid).2
@@ -210,7 +214,7 @@ theorem Outputs.free (done : Outputs records d args ok slots) (a : Ownership.Ass
 
 theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d args ok slots := by
   constructor
-  · simpa [outputs,Proc.slots] using done.size.symm
+  · simpa [outputs_eq,Proc.slots] using done.size.symm
   · intro i a found
     rw [← CallInventory.value_eq_join]
     refine Fact.occupied (done.formal found) ?_
@@ -218,8 +222,8 @@ theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d a
   · intro j s found ordinary literal
     obtain ⟨inside,eq⟩ := List.getElem?_eq_some_iff.mp found
     have seen := done.slot (d.args.length + j)
-    rw [getElem!_pos (outputs records d ok) _ (by simp [outputs,inside])] at seen
-    simpa [outputs,localOutput,Nat.add_sub_cancel_left,eq,ordinary,literal,Fact.Holds,CallInventory.value_eq_join] using seen
+    rw [getElem!_pos (outputs records d ok) _ (by simp [outputs_eq,inside])] at seen
+    simpa [outputs_eq,localOutput,Nat.add_sub_cancel_left,eq,ordinary,literal,Fact.Holds,CallInventory.value_eq_join] using seen
   · intro i a t found refType noRoot live retained
     have seen := done.formal found
     simp only [result,occupied,refType,Slot.exactRoot?,noRoot,Option.bind_none,live,retained,if_true] at seen
