@@ -23,9 +23,10 @@ def ObjectProfile.compare (check : ∀ {rel}, Rendered.ObjectProfiles.Reader rel
 def copyMethods (names : List String) :=
   (names ++ ["header","linked_gate","linked_prefix","paintShortcut"]).map ("ViveProofs.Renderer.Objects.Bulk." ++ ·)
 
-def ObjectProfile.assumptions (mode : ObjectProfile) (borrowed : List Nat) :=
-  let slices := if borrowed.isEmpty then [] else
-    ["Each incoming slice occupies its own immutable allocation, indexed by its parameter position, starting at offset zero. Its initialized elements have their declared representations. Other views use separate allocations"]
+def ObjectProfile.assumptions (mode : ObjectProfile) (inputs : Native.ObjectC.Machine.Requirements) :=
+  let readers := if inputs.references.isEmpty then "slice" else "slice or immutable reference"
+  let slices := if inputs.borrowed.isEmpty then [] else
+    ["Each incoming " ++ readers ++ " occupies its own immutable allocation, indexed by its parameter position, starting at offset zero. Its initialized elements have their declared representations. Other views use separate allocations"]
   if mode == .copy then
     slices ++ ["The active range copy helper implements the checked runtime header. Nonempty views have non-null pointers, and storage and fill values have the modeled bytes"]
   else slices
@@ -37,7 +38,7 @@ private def ordinaryMembers (rs : List Record) (q : CheckedProc) :=
 
 private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mode : ObjectProfile) :=
   let members := c.link.image.all
-  let borrowed := c.link.image.borrowed
+  let inputs := c.link.image.requirements
   let allPointers := c.link.image.allPointers
   let claim (ns name : String) :=
     if !allPointers && name == "referent" then "ViveProofs.Renderer.Objects.Group.Current.referent"
@@ -68,7 +69,7 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
   let slices := members.any (fun f => f.proc.code.any (fun ins => ins matches .step (.openSlice ..) ..))
   let sliceProofs := if slices then
     ["ViveProofs.Renderer.Objects.Arrays.linked","Vive.Core.Native.ObjectC.Arrays.backing"] ++
-    (if borrowed.isEmpty then [] else
+    (if inputs.borrowed.isEmpty then [] else
       ["ViveProofs.Renderer.Objects.Arrays.linkedDescriptor","Vive.Core.Native.ObjectC.Arrays.incomingWindow"])
     else []
   let sliceClaim := if slices then ["When the active header passes Vive.C.Objects.Arrays.Helper.checked, its vv_slice_open constructs the exact element interval. Empty slices have a null pointer. Each other slice still addresses the original allocation and represents every selected element, including through nested calls"] else []
@@ -78,7 +79,7 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
        (if ordered then "Ordinary structs match the declared sequence of uint64_t members. Member transfers use field names and assume no struct byte offsets"
         else "The declaration table determines the object layouts"),
      "The original selected source and the emitted worker have identical return statuses, public tuples and final allocation contents in both directions, including earlier writes on a path that refuses"])
-    (mode.assumptions borrowed ++ ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
+    (mode.assumptions inputs ++ ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
      "Region lengths fit size_t, addresses do not wrap, and region bases support the alignments of typed window openings in the worker",
      "LP64 little-endian C ABI, valid distinct argument slots and restrict pointers, active C layout assertions, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and headers",
      "The native C frontend, compilation, ABI realization and machine execution are trusted"])
@@ -160,6 +161,9 @@ def storageReport (c : Rendered.ObjectStorage.Certificate p root u symbol []) (p
 def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (public_ : Bool) :=
   managedReport family.trees true public_
 
+def borrowedInput (q : CheckedProc) :=
+  q.decl.args.any fun s => s.ty.isLoanDescriptor || (s.live && (s.ty matches .ref ..))
+
 /-- The protected-input certificate covers one lowered worker. Calls
     between workers use the group proof. -/
 def sliceLeaf (q : CheckedProc) (l : Native.Lowering) :=
@@ -191,7 +195,7 @@ private def plainWorker? (g : Checked) (l : Native.Lowering) (root : String)
 def renderedDescriptorWorker? (g : Checked) (l : Native.Lowering) (root : String)
     (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
   let q ← g.findProc? root
-  guard (q.decl.args.any (·.ty.isLoanDescriptor) && !(objectWork g q))
+  guard (borrowedInput q && !(objectWork g q))
   let code ← product.get.toOption
   guard (!C.Preprocessor.Projection.sensitive code.unit)
   if q.decl.args.any (fun s => !s.live && (s.ty matches .slice .. | .ref ..)) then

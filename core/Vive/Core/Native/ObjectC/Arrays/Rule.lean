@@ -48,7 +48,7 @@ inductive Rule (reg : C.Objects.Declarations.Registry) (ctx : Scope) : Core.Op �
       Rule reg ctx (.openSlice i e.source.slot first len) y n (.window i e a b y n)
   | incomingItem {e : Elements} (physical : ABI.Physical reg e.element t)
       (src : ctx.kind e.source.slot = .external e.source.slot t ∨ ctx.kind e.source.slot = .section t)
-      (kind : e.count = none) (width : e.width = t.layout.size) (out : ctx.kind i = .element t)
+      (kind : e.count = none) (width : e.width = t.layout.size) (out : ctx.kind i = .element t none)
       (index_ : ctx.words.arg j = some a) (edge : no = some n ∨ no = none) :
       Rule reg ctx (.borrowCell i e.source.slot j) y n (.item i e a y no)
   | window {e : Elements} (shape : Matches reg ctx e t) (out : ctx.kind i = .slice t)
@@ -95,7 +95,7 @@ def inspect (reg : C.Objects.Declarations.Registry) (ctx : Scope) (y n : String)
   | .borrowCell d s j, .item i e a yes no => do
     if h : d = i ∧ s = e.source.slot ∧ yes = y ∧ (no = some n ∨ no = none) ∧ ctx.words.arg j = some a then
       match dest : ctx.kind i with
-      | .element t =>
+      | .element t none =>
         let actual ← ABI.physical reg e.element t
         if via : (ctx.kind e.source.slot = .external e.source.slot t ∨ ctx.kind e.source.slot = .section t) ∧
             e.count = none ∧ e.width = t.layout.size then

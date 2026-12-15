@@ -23,7 +23,7 @@ inductive Rule (ctx : Scope) : Core.Op → String → String → Block → Prop 
   | fill (form : Construction ctx i (List.replicate count x) width pieces) :
       Rule ctx (.object (.fill i x count)) y n (.build i width pieces y)
   | incoming {x : Source} (from_ : reads expr = some (x.slot,place))
-      (src : ctx.kind x.slot = .element t) (via : place.indirect ∧ x.indirect)
+      (src : ctx.kind x.slot = .element t origin) (via : place.indirect ∧ x.indirect)
       (ok : Reference.ObjectCodec.aligned t) (path_ : Reference.ObjectCodec.Path t place.fieldsRev.reverse leaf x.offset)
       (dst : ctx.kind i = target leaf) :
       Rule ctx (.scalar i expr) y n (.copy i x leaf.layout.size (stage leaf) y)
@@ -62,7 +62,7 @@ def inspect (ctx : Scope) (y n : String) : (op : Core.Op) → (b : Block) → Op
     | none => none
     | some (src,place) => do
       match kind_ : ctx.kind x.slot with
-      | .element t =>
+      | .element t _ =>
         let chosen ← path t place.fieldsRev.reverse
         if h : d = i ∧ src = x.slot ∧ width = chosen.leaf.layout.size ∧ storage = stage chosen.leaf ∧ yes = y then
           if via : place.indirect ∧ x.indirect ∧ chosen.offset = x.offset ∧ Reference.ObjectCodec.aligned t then

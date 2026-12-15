@@ -726,6 +726,16 @@ assuming byte offsets. The proof covers the destination bytes and the
 writer returned on refusal. In-place member edits and public wrappers
 that pass a resource require separate evidence.
 
+Run `./vive coverage core/examples/collect_once.vive collect` to see
+an immutable reference passed beside a slice and a writable bitmap.
+[`collect`](../examples/collect_once.vive) reads both fields of
+`wanted:&Key` and marks each matching job once. The worker proof
+assigns each immutable input its own allocation at offset zero.
+The public proof checks the alignment and extent of the single key,
+the slice and bitmap lengths, and separation from all writers.
+A refused worker can leave earlier bitmap edits visible. The wrapper
+publishes the total only on success.
+
 For an immutable input slice in its own protected allocation, the object
 reader checks that the C descriptor length is the logical element count.
 This covers the [word-byte window](../std/word_byte_window.vive) constructor

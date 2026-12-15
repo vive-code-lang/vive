@@ -15,7 +15,7 @@ def kind : Kind → Kind
 
 def scope (q : CheckedProc) (rs : List Record) (w : C.Objects.Machine.Code) : Scope :=
   let ctx := Machine.scope q rs w
-  {ctx with kinds := ctx.kinds.map kind,alignments := ⟨ctx.alignments.align,[]⟩}
+  {ctx with kinds := ctx.kinds.map kind,alignments := ⟨ctx.alignments.align,[],[]⟩}
 
 /-- Ordinary descriptors may write their extent. External typed
     slices and element pointers read protected bytes at their live

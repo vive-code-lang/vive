@@ -26,7 +26,7 @@ abbrev Fits (pool : Pool) (e : Literal) : Prop :=
   pool[e.region]? = some e.data ∧ e.data.size < 2^64
 
 private theorem live (e : Literal) (fit : Fits pool e) :
-    Live ⟨[],[]⟩ (addresses pool base) (memory pool extra) e.view 1 := by
+    Live ⟨[],[],refs⟩ (addresses pool base) (memory pool extra) e.view 1 := by
   obtain ⟨slot,small⟩ := fit
   have bound := (Array.getElem?_eq_some_iff.mp slot).1
   have contents : (memory pool extra).regions[e.region]? = some (ByteArray.mk e.data) := by
@@ -56,11 +56,11 @@ theorem Prepared.entry (h : Prepared pool ctx q locals)
     (supplied : InitialCells q.decl.args.length ctx base (memory pool extra) s c) :
     Match ctx (addresses pool base) (memory pool extra) (entrySlots q s) (c ++ literals locals) := by
   obtain ⟨align,borrowed,size,count,sources,fit⟩ := h
-  have shapes : ctx.alignments = ⟨[],[]⟩ := by cases hx : ctx.alignments <;> simp_all
+  have shapes : ctx.alignments = ⟨[],[],ctx.alignments.references⟩ := by cases hx : ctx.alignments <;> simp_all
   have st : InitialCells q.decl.args.length ctx (addresses pool base) (memory pool extra) s c := by
     apply supplied.preserved (m' := memory pool extra) _ (by intros; rfl)
     intro d w ro current
-    refine ⟨current.resident,?_,by simp [shapes],current.protectedRegion⟩
+    refine ⟨current.resident,?_,by simp [align],current.protectedRegion⟩
     unfold addresses
     split
     · have small := current.resident.extent
@@ -87,7 +87,7 @@ theorem Prepared.entry (h : Prepared pool ctx q locals)
   | none => simp [get_,value] at hv
   | some e =>
     obtain ⟨fits,k⟩ := fit _ (List.mem_range.mpr j) e (by simp [getElem!_pos, j, get_])
-    have held := Holds.view (live e (base := base) (extra := extra) fits)
+    have held := Holds.view (live e (refs := ctx.alignments.references) (base := base) (extra := extra) fits)
     refine ⟨e.datum,?_,?_⟩
     · rw [Array.getElem?_append_right (by rw [st.size]; omega),literals,Array.getElem?_map,st.size,Array.getElem?_eq_getElem j,get_]
       rfl

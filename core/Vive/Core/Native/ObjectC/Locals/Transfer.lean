@@ -129,7 +129,7 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen passed need ctx c ou
     obtain ⟨_,where_,held⟩ := st.live (Machine.Scope.named spec) live
     rw [spec] at held
     cases held with
-    | element _ region one fit fields =>
+    | element _ region one fit fields _ =>
       obtain ⟨val,read,image⟩ := path_.load fields
       obtain ⟨aligned,space⟩ := path_.form shape
       simp [scalarResult,readPlace,readRoot,live,via.1,read,bind,Except.bind,pure,Except.pure] at ran

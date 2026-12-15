@@ -41,7 +41,7 @@ theorem typed (shift : Nat → Nat) (h : Machine.Holds as base m k v d) : Machin
   | «section» live len fields => exact .section live len fields
   | sectionEmpty nil => exact .sectionEmpty nil
   | words fields len => exact .words fields len
-  | element a b c d f => exact .element a b c d f
+  | element a b c d f origin => exact .element a b c d f origin
   | loan w form => exact .loan w form
 
 theorem stored {count : Nat} (ok : Store n count ctx b m s c) : Store n count ctx b m s (inherit c) := by

@@ -53,11 +53,12 @@ theorem frame (done : writeback e args dst base flag slots heap = some final)
     same allocation. -/
 theorem inputBytes (ok : admitted e args dst base)
     (done : writeback e args dst base flag slots heap = some final)
-    (hit : e.wrapper.header.parameters[i]? = some (.span edit ty width align))
-    (bound : j < C.Objects.Public.amount e.wrapper.header.parameters (prepare args dst) i) :
+    (hit : e.wrapper.header.parameters[i]? = some shape)
+    (bound : j < C.Objects.Public.amount e.wrapper.header.parameters (prepare args dst) i)
+    (input : shape.input := by rfl) :
     let ptr := (prepare args dst)[i]!.pointer
     final[ptr.region]!.data[ptr.offset.toNat+j]? = heap[ptr.region]!.data[ptr.offset.toNat+j]? :=
-  frame done (C.Objects.Public.Admitted.input ok.2 hit bound)
+  frame done (C.Objects.Public.Admitted.input ok.2 hit bound input)
 
 end Public
 

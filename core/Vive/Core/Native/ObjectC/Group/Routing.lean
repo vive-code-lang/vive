@@ -55,8 +55,8 @@ def members (p : Checked) (u : C.TranslationUnit) (root : Key) (table : C.Object
 /-- A descriptor can reach a typed opening in a nested call. The
     common requirement is the alignment of each opened element. -/
 def alignments (all : List (Member p u)) : Machine.Requirements :=
-  ⟨all.flatMap (fun f => f.proc.code.toList.filterMap Machine.alignment),
-   all.head?.elim [] (fun f => Machine.borrowed f.proc)⟩
+  Machine.requirements (all.flatMap fun f => f.proc.code.toList.filterMap Machine.alignment)
+    (all.head?.elim [] (·.proc.decl.args))
 
 def Member.scope (f : Member p u) (required : Machine.Requirements) : Scope :=
   Machine.scope f.proc p.records f.worker required p

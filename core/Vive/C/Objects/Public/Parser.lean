@@ -47,6 +47,7 @@ private def cast (edit : Bool) (elem : String) : Tokens → Option Tokens
 
 private def locals (i : Nat) : List Formal → Tokens → Option (List String × List String × List Nat × Tokens)
   | [],ts => some ([],[],[],ts)
+  | ⟨.reference ..,name,none⟩::more,ts
   | ⟨.number _,name,_⟩::more,ts => do
     let (operands,defs,slices,tail) ← locals (i+1) more ts
     return (name::operands,defs,slices,tail)
@@ -76,6 +77,23 @@ private def bound (args : List Formal) : Read (Nat × Test) := do
   guard ((ty.test test).isSome)
   return (i,test)
 
+private def alignment (args : List Formal) : Read Nat := do
+  let op ← Read.named
+  guard (op == "VV_IF_INVALID" || op == "if")
+  let ptr ← Read.after "((uintptr_t)" Read.named
+  let some i := args.findIdx? (·.name == ptr) | failure
+  let some ⟨.reference elem ..,_,_⟩ := args[i]? | failure
+  Read.equal (Read.after "% alignof(" Read.named) elem
+  Read.skip ")) return false;"
+  return i
+
+private def ranges (args : List Formal) (guards : Views.Guards.Reader) (ts : Tokens) :=
+  let (names,geometry,before,rest) := guards.parse ts
+  let (refs,rest) := Scalar.TokenReader.many (alignment args) rest
+  if refs.isEmpty then (names,geometry,before,rest) else
+    let (later,more,after,tail) := guards.parse rest
+    (names ++ later,geometry ++ refs ++ more,before ++ after,tail)
+
 def parse (reg : Registry) (text : String) : Option Wrapper := do
   let (name,params,ts) ← signature reg text
   let (args,outs) := params.span (!·.shape.output)
@@ -85,9 +103,9 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
   let (grouped,ids,shape,tests,tail) ← if ts matches .name "const" :: _ then do
       guard (outputs.all (·.ty == .u64))
       let [.view slot edit] := regions (args.map Formal.shape) | none
-      let (g,rest) ← Views.Public.Parser.grouped slot edit (outputs.map Scalar.Variable.name) guards ts
+      let (g,rest) ← Views.Public.Parser.grouped slot edit (outputs.map Scalar.Variable.name) guards ts (ranges args)
       pure (some g,rest)
-    else pure (none,guards.parse ts)
+    else pure (none,ranges args guards ts)
   let (after,tail) := Scalar.Parser.refusals (bound args) tail
   let (operands,defs,slices,ts) ← locals 0 args tail
   let (call,end_) ← Scalar.Parser.Tuple.caller ts

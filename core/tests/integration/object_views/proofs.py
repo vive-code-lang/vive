@@ -102,7 +102,7 @@ pub fn count_words(xs:word[], logical at length:word) -> result:word
   values[j] = n
   xs := values[..2]
   return a +% xs[j]
-fn read(p:&word,val n:word):word
+pub fn read(p:&word,val n:word):word
   n +%= 1
   return word(p) +% n
 pub fn reread(n:word):word
@@ -118,6 +118,8 @@ pub fn reread_slice(xs:word[], i:word):word
   s := read(&x,x)?
   return s +% r +% xs.len
 """)
+    prove(probe, 'read', 'renderedWorker', 'renderedExport')
+    prove(CORE / 'examples/collect_once.vive', 'collect', 'renderedWorker', 'renderedExport')
     for name in ('reload', 'reread', 'reread_slice'):
         result = prove(probe, name, 'renderedWorker', 'renderedExport')
         methods = result['renderedWorker']['theorems']

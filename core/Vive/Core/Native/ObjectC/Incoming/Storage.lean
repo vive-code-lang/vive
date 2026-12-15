@@ -22,7 +22,7 @@ def capture (m : Memory) (d : View) : Loan :=
     disjoint intervals may designate the very same allocation. -/
 structure Origin (p : Addresses) (base : Bases) (m : Memory) (d : View) (t : ObjectShape) : Prop where
   aligned : ObjectCodec.aligned t
-  live : Machine.Live ⟨[],[]⟩ base m d t.layout.size
+  live : Machine.Live ⟨[],[],[]⟩ base m d t.layout.size
   protects : Covers p (logical d) t.layout.size
 
 structure Range (p : Addresses) (base : Bases) (m : Memory) (d : View) (t : ObjectShape) (xs : Subarray Value) : Prop where

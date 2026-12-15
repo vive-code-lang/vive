@@ -298,7 +298,7 @@ abbrev Image.proc := im.top.proc
 abbrev Image.worker := im.top.worker
 abbrev Image.context (f : Member p u) := f.scope (alignments im.all)
 abbrev Image.scope := im.context im.top
-abbrev Image.borrowed := (inline (alignments im.all)).borrowed
+abbrev Image.requirements := inline (alignments im.all)
 
 theorem Image.named : p.findProc? root = some im.proc := by simpa [im.key] using im.top.found
 theorem Image.parsed : C.Objects.Machine.parse u sym = some im.worker := by simpa [im.key] using im.top.parsed

@@ -10,6 +10,7 @@ open C.Objects.Machine (Datum Bases)
 def physical (i : Nat) : Value → Option Datum
   | .record xs => (xs.mapM ObjectCodec.raw?).map fun bs => .array (bs.map Datum.number)
   | .byteView v => v.region.stored?.map fun r => .descriptor ⟨r,v.start.toUInt64,v.length.toUInt64⟩
+  | .reference _ => some (.descriptor ⟨i,0,1⟩)
   | .slice _ start stop => some (.descriptor ⟨i,0,(stop-start).toUInt64⟩)
   | v => (ObjectCodec.raw? v).map Datum.number
 
@@ -25,11 +26,15 @@ private theorem WordFields.physical (h : WordFields vs ds) :
 
 theorem Holds.physical (h : Holds as base m k v x) (flat : k.passes i) : Machine.physical i v = some x := by
   cases h with
-  | «section» | sectionEmpty | element | packed | loan | slice | empty | incoming => contradiction
+  | «section» | sectionEmpty | packed | loan | slice | empty | incoming => contradiction
   | @external d idx _ xs live origin start len fields =>
     have same := eq_of_beq flat
     cases d
     simp [Machine.physical, ←show xs.size = xs.stop-xs.start from rfl,←len,same,←origin,←start]
+  | @element d _ _ _ _ protectedRegion region one fit fields start =>
+    obtain ⟨idx,off⟩ := start i (eq_of_beq flat)
+    cases d
+    simp [Machine.physical,← idx,← off,← one]
   | words fields _ =>
     obtain ⟨_,raw,rfl⟩ := fields.physical
     simp [Machine.physical,raw]

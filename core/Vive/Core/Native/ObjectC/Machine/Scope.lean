@@ -25,7 +25,7 @@ inductive Kind where
   | slice (shape : ObjectShape)
   | external (origin : Nat) (shape : ObjectShape)
   | «section» (shape : ObjectShape)
-  | element (shape : ObjectShape)
+  | element (shape : ObjectShape) (origin : Option Nat)
   | reference (shape : ObjectShape)
   | incoming (shape : ObjectShape) (pointer : Bool)
   | words (count : Nat)
@@ -67,11 +67,13 @@ def Kind.descriptor : Kind → Bool
 structure Requirements where
   align : List Nat
   borrowed : List Nat
+  references : List Nat
 
-def borrowed (q : CheckedProc) : List Nat :=
-  q.decl.args.zipIdx.filterMap fun (s,i) => match s.ty with
-    | .slice _ => some i
-    | _ => none
+def requirements (align : List Nat) (args : List Slot) : Requirements :=
+  args.zipIdx.foldr (fun (slot,i) req => match slot.ty with
+    | .slice _ => {req with borrowed := i :: req.borrowed}
+    | .ref _ => if slot.live then ⟨align,i :: req.borrowed,i :: req.references⟩ else req
+    | _ => req) ⟨align,[],[]⟩
 
 structure Scope where
   vars : Vars
@@ -109,7 +111,7 @@ abbrev Scope.discarded (s : Scope) (i : Nat) :=
 
 /-- Group members share the entry's borrowed regions and alignments. -/
 @[inline] def scope (q : CheckedProc) (rs : List Record) (w : Code)
-    (req : Requirements := ⟨q.code.toList.filterMap alignment,borrowed q⟩) (program : Option Checked := none) : Scope :=
+    (req : Requirements := requirements (q.code.toList.filterMap alignment) q.decl.args) (program : Option Checked := none) : Scope :=
   ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,req,
     if req.borrowed.isEmpty then #[] else sources q program, q.decl.slots⟩
 
@@ -125,7 +127,8 @@ def Scope.kind (s : Scope) (i : Nat) :=
       if s.alignments.borrowed.contains i then Kind.external i t
       else if s.incoming i then Kind.section t else Kind.slice t
     | .reference t =>
-      if s.sources[i]?.join.any s.incoming then Kind.element t else Kind.reference t
+      if s.alignments.references.contains i then Kind.element t (some i)
+      else if s.sources[i]?.join.any s.incoming then Kind.element t none else Kind.reference t
     | .number k => Kind.number (representedAs k v.ty)
     | k => k
 
@@ -140,6 +143,7 @@ theorem Scope.named {s : Scope} (h : s.kind i = k) (proper : k ≠ .other := by 
 def Kind.passes (i : Nat) : Kind → Bool
   | .words _ => true
   | .external origin _ => i == origin
+  | .element _ origin => origin == some i
   | k => k.flat
 
 abbrev Scope.passable (s : Scope) (arity : Nat) := ∀ i ∈ List.range arity, (s.kind i).passes i

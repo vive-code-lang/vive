@@ -21,7 +21,7 @@ private theorem Admitted.bound (ok : Admitted ps args base) (i : Nat) : amount p
   · exact (ok.1 i span).1
   rw [amount,if_neg span,Nat.one_mul]
   cases h : param ps i with
-  | span => simp [h,Shape.input] at span
+  | span | reference => simp [h,Shape.input] at span
   | number => simp [Shape.stride]
   | result ty => exact narrow ty
 
@@ -80,12 +80,13 @@ theorem Admitted.distinct (ok : Admitted ps args base) :
 /-- Every byte of an input, including a mutable view, lies outside
     the result locations. They may share a single underlying region. -/
 theorem Admitted.input (ok : Admitted ps args base)
-    (hit : ps[i]? = some (.span edit ty width align))
-    (lt : j < amount ps args i) :
+    (hit : ps[i]? = some shape) (lt : j < amount ps args i) (input : shape.input := by rfl) :
     Outside args (destinations ps) args[i]!.pointer.region (args[i]!.pointer.offset.toNat+j) := by
   intro d mem
   have dst : ps[d.1]? = some (.result d.2) := destination_iff.mp mem
-  have diff : d.1 ≠ i := by intro eq; rw [eq,hit] at dst; cases dst
-  exact separated ok mem (member (r := Region.view i edit) hit rfl) diff lt
+  have diff : d.1 ≠ i := by intro eq; rw [eq,hit] at dst; cases dst; contradiction
+  obtain ⟨edit,mode⟩ : ∃ edit, shape.region i = some (.view i edit) := by
+    cases shape <;> simp_all [Shape.input,Shape.region]
+  exact separated ok mem (member hit mode) diff lt
 
 end Vive.C.Objects.Public

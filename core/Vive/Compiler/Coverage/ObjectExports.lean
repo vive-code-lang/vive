@@ -28,13 +28,15 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
     else if e.wrapper.header.tests.isEmpty then
       "The public call passes its scalar inputs and stages the result under the writable result pointer contract"
     else "Preflight accepts exactly representable counts and addresses, alignment for nonempty typed inputs and disjoint ranges involving a writer. Rejection returns false before the worker with the original bytes"
-  let body := proved (methods ++ common.map public_) (extra ++
+  let inputs := e.worker.link.image.requirements
+  let refs := if inputs.references.isEmpty then [] else ["Vive.Compiler.Rendered.ObjectExports.referenceGate"]
+  let body := proved (methods ++ common.map public_ ++ refs) (extra ++
     ["The public C definition, pointer element types, nested worker declarations and labeled bodies are parsed from the complete export",
      guardRule,
      "An admitted public call publishes the original selected source's return flag. Source faults propagate through negative worker statuses and become public refusal. Earlier view edits remain visible on every exit",
      "Success publishes each live scalar result to its own pointer in little-endian order. Publication preserves the source's final input bytes, including other spans of the same allocation",
      "Every finite invocation in the model has defined behavior"])
-    (mode.assumptions e.worker.link.image.borrowed ++ ["For an admitted call the initial slots have the declared types, occupancy and scalar representations. Each supplied view has its complete extent in a live backing allocation, and each result pointer denotes aligned writable storage",
+    (mode.assumptions inputs ++ ["For an admitted call the initial slots have the declared types, occupancy and scalar representations. Each supplied view has its complete extent in a live backing allocation, and each result pointer denotes aligned writable storage",
      "Region sizes fit size_t, addresses do not wrap, and allocation bases support the alignments of typed window openings inside the worker",
      "The range helpers implement the specified policy, as proved for a checked active runtime header",
      "LP64 little-endian C ABI, valid restrict and typed pointers, integer macros, standard memcmp equality, arithmetic signed right shift, GCC/Clang overflow builtins and active C layout assertions. The C frontend, compilation and machine execution are trusted"])
@@ -56,7 +58,7 @@ private def profileReport (g : Checked) (l : Native.Lowering) (name : String) (p
 def objectExport? (g : Checked) (q : CheckedProc) (units : Products) : Option Value := do
   let objects := objectWork g q
   unless objects do
-    guard (q.decl.args.any (·.ty.isLoanDescriptor))
+    guard (borrowedInput q)
     guard (units.external.get.toOption.any fun e => !C.Preprocessor.Projection.sensitive e.unit)
   let name := q.decl.name
   let missing (why : String) := if Native.ObjectC.applicable g && q.decl.args.any (·.ty.isWindow)

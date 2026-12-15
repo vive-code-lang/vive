@@ -55,7 +55,7 @@ def RealType (w : Code) (name : String) (k : Kind) (defs : Products := {}) : Pro
   | .view _ => name = "vv_bytes" ∨ name = "vv_mutbytes"
   | .slice _ | .external .. | .section .. | .incoming _ false => name = "vv_slice"
   | .object s => ABI.Physical w.registry name s
-  | .reference s | .element s | .incoming s true => ∃ ty, w.references.lookup name = some ty ∧ ABI.Physical w.registry ty s
+  | .reference s | .element s _ | .incoming s true => ∃ ty, w.references.lookup name = some ty ∧ ABI.Physical w.registry ty s
   | .words n => defs.entries.lookup name = some (.fields (List.replicate n "uint64_t"))
   | .other => False
 
@@ -64,7 +64,7 @@ def readType (w : Code) (name : String) (defs : Thunk Products) : (k : Kind) →
   | .view _ => if h : name = "vv_bytes" ∨ name = "vv_mutbytes" then some ⟨h⟩ else none
   | .slice _ | .external .. | .section .. | .incoming _ false => if h : name = "vv_slice" then some ⟨h⟩ else none
   | .object s => ABI.physical w.registry name s
-  | .reference s | .element s | .incoming s true => match h : w.references.lookup name with
+  | .reference s | .element s _ | .incoming s true => match h : w.references.lookup name with
     | none => none
     | some ty => do
       let actual ← ABI.physical w.registry ty s

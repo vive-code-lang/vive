@@ -41,7 +41,7 @@ def Binding.count : Binding → UInt64
 def worker (args : Arguments) := args.map Binding.value
 
 def Shape.input : Shape → Bool
-  | .span .. => true
+  | .span .. | .reference .. => true
   | _ => false
 
 def param (ps : List Shape) (i : Nat) := ps[i]?.getD (.number .flag)

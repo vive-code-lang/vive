@@ -11,7 +11,7 @@ variable {t : ObjectShape} {ctx : Scope} {s : Slots} {c : Cells} {cells : Subarr
 private theorem itemFrom {v : C.Objects.View} {j : UInt64}
     (st : Match ctx base m s c) (pins_ : Frozen passed need ctx c outer pins)
     (kind : e.count = none) (width : e.width = t.layout.size)
-    (write : free pins (some dst)) (dst_ : ctx.kind dst = .element t)
+    (write : free pins (some dst)) (dst_ : ctx.kind dst = .element t none)
     (pos : (C.Objects.Machine.env ctx.vars c base).word x = some j)
     (read : c[e.source.slot]? = some (some (.descriptor v)))
     (live : Machine.Live ctx.alignments base m v t.layout.size true)
@@ -30,7 +30,7 @@ private theorem itemFrom {v : C.Objects.View} {j : UInt64}
       rw [dst_]
       exact .element live.protectedRegion live.resident.region rfl
         (by simpa [d,live.resident.position hit] using live.resident.room hit)
-        (by simpa [d,live.resident.position hit] using image)
+        (by simpa [d,live.resident.position hit] using image) (by simp)
     rw [at_]
     refine ⟨_,rfl,?_,st.updated (Machine.Scope.named dst_) form,noLoan pins_ write trivial⟩
     simp [occurrence,hit,width,d,C.Objects.Locals.write,st.size,Machine.Scope.named dst_]
@@ -42,7 +42,7 @@ private theorem itemFrom {v : C.Objects.View} {j : UInt64}
 theorem incomingItem (st : Match ctx base m s c) (pins_ : Frozen passed need ctx c outer pins)
     (src : ctx.kind e.source.slot = .external e.source.slot t ∨ ctx.kind e.source.slot = .section t)
     (kind : e.count = none) (width : e.width = t.layout.size)
-    (write : free pins (some dst)) (dst_ : ctx.kind dst = .element t) (arg : ctx.words.arg idx = some x)
+    (write : free pins (some dst)) (dst_ : ctx.kind dst = .element t none) (arg : ctx.words.arg idx = some x)
     (ran : runOp policy s m (.borrowCell dst e.source.slot idx) = .ok out) (checked : edge = some n ∨ out.ok) :
     Follows passed need ctx base m c outer pins (.borrowCell dst e.source.slot idx) (.item dst e x y edge) out y n := by
   obtain ⟨j,got,tail⟩ := Result.bind_ok ran

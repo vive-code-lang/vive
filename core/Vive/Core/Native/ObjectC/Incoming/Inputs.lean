@@ -20,7 +20,7 @@ inductive Payload (as : Machine.Requirements) (base : Bases) (m : Memory) : Kind
   | number (c : ObjectCodec.Carrier v bits) (norm : Machine.Normal k bits) :
       Payload as base m (.number k) v (.number bits)
   | view (h : Machine.Live as base m d stride) : Payload as base m (.view stride) (.byteView (logical d)) (pair d)
-  | slice (h : Machine.Live ⟨[],[]⟩ base m d t.layout.size) (form : Machine.Segment t (capture m d) xs) :
+  | slice (h : Machine.Live ⟨[],[],[]⟩ base m d t.layout.size) (form : Machine.Segment t (capture m d) xs) :
       Payload as base m (.incoming t false) (.slice xs.array xs.start xs.stop) (pair d)
   | empty {xs : Subarray Value} (zero : d.length = 0) (nil : xs.size = 0) :
       Payload as base m (.incoming t false) (.slice xs.array xs.start xs.stop) (pair d)
