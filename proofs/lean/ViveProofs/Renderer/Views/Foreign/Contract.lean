@@ -21,12 +21,6 @@ theorem stage (ok : Direct d) (a : Slot) (mem : a ∈ d.args) (empty : a.live = 
   have use_ := List.all_eq_true.mp ok.1 a mem
   simpa [supported,empty] using use_
 
-theorem seen (cover : Covers reg p) (found : Machine.findProc p name = .ok q)
-    (native : q.decl.nativeLeaf = some (.external sym)) (entry : reg sym = some ps) :
-    ps = profile q.decl ∧ Direct q.decl := by
-  have h := cover q (List.mem_of_find?_eq_some (Provider.resolved found))
-  simpa [Native.ViewC.Foreign.Consistent,native,entry] using h
-
 theorem supplies_values (coverage : Covers reg p) (sup : Supplies reg host) :
     Provider.Supplies p (oracle reg host) (Vive.Compiler.Optimization.Assumptions.byValue.grant p) := by
   intro name q leaf found native args m st out state reply
@@ -34,7 +28,7 @@ theorem supplies_values (coverage : Covers reg p) (sup : Supplies reg host) :
   case external sym =>
     obtain ⟨ps,r,known,ran,rfl⟩ := reply
     have writes_ := (sup.writes known ran).1
-    obtain ⟨rfl,valid⟩ := seen coverage found native known
+    obtain ⟨rfl,valid⟩ := Hosted.sees coverage found native known
     change FrameOccupancy.Composition.Supply p.records q.decl args _ (produce (ports q.decl) args r.words) ∧
       Compiler.Optimization.ByValue q.decl args _ (produce (ports q.decl) args r.words)
     rw [Hosted.produced]

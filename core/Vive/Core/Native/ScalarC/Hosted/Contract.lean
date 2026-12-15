@@ -11,6 +11,28 @@ the exit and initialized staged outputs. The caller observes only the
 positions its declaration promises on that exit. The host may change
 its own state. Scalar slots grant no access to Reference heap objects.
 -/
+namespace Vive.Core.Native.External
+variable (fits : Proc → Slot → Bool) (signature : Proc → α)
+
+abbrev Direct (d : Proc) :=
+  d.args.all (fits d) ∧ Reference.Provider.direct d ∧ d.callback.isNone ∧ d.cCall?.isNone
+
+@[specialize] def catalog (p : Checked) (sym : String) : Option α := p.procs.findSome? fun q =>
+  match q.decl.nativeLeaf with
+  | some (.external name) => if name = sym ∧ Direct fits q.decl then some (signature q.decl) else none
+  | _ => none
+
+/-- A host symbol present in the registry must have the same ABI at every declaration. -/
+def agrees [DecidableEq α] (reg : String → Option α) (q : CheckedProc) :=
+  match q.decl.nativeLeaf with
+  | some (.external name) => (reg name).all fun abi => decide (abi = signature q.decl ∧ Direct fits q.decl)
+  | _ => true
+
+abbrev Covers [DecidableEq α] (reg : String → Option α) (p : Checked) :=
+  ∀ q ∈ p.procs, agrees fits signature reg q
+
+end Vive.Core.Native.External
+
 namespace Vive.Core.Native.ScalarC.Hosted
 open Reference
 open Vive.C.Scalar.Foreign (Reply Host)
@@ -35,22 +57,10 @@ private def indexedPorts (d : Proc) : Ports :=
 
 abbrev Catalog := String → Option Ports
 
-abbrev Direct (d : Proc) := d.args.all (·.ty == .word) ∧ Provider.direct d ∧ d.callback.isNone ∧ d.cCall?.isNone
-
-def catalog (source : Checked) : Catalog := fun name => source.procs.findSome? fun q =>
-  match q.decl.nativeLeaf with
-  | some (.external symbol) => if symbol = name ∧ Direct q.decl then some (ports q.decl) else none
-  | _ => none
-
-/-- A linked symbol has the same parameter and exit modes at every
-    declaration where the source oracle can supply a response. -/
-def Consistent (registry : Catalog) (q : CheckedProc) : Prop :=
-  match q.decl.nativeLeaf with
-  | some (.external sym) => registry sym = none ∨ registry sym = some (ports q.decl) ∧ Direct q.decl
-  | _ => True
-
-instance : Decidable (Consistent registry q) := by unfold Consistent; split <;> infer_instance
-abbrev Covers (registry : Catalog) (p : Checked) := ∀ q ∈ p.procs, Consistent registry q
+private abbrev word (_ : Proc) (a : Slot) := a.ty == .word
+abbrev Direct := External.Direct word
+abbrev catalog := External.catalog word ports
+abbrev Covers := External.Covers word ports
 
 def positions (ps : Ports) := ps.zipIdx.map fun (v,i) => if v.initial then some i else none
 

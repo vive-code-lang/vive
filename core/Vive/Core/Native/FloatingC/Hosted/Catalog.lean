@@ -32,22 +32,12 @@ abbrev Subset (source target : Checked) := ∀ q ∈ target.procs, related sourc
 
 theorem available (hit : catalog p sym = some ps) :
     ∃ q ∈ p.procs, q.decl.nativeLeaf = some (.external sym) := by
-  apply Classical.byContradiction
-  intro miss
-  have no : catalog p sym = none := by
-    unfold catalog
-    apply List.findSome?_eq_none_iff.mpr
-    intro q member
-    split
-    · rename_i n leaf
-      split
-      · rename_i rel
-        have eq := rel.1
-        subst n
-        exact (miss ⟨q,member,leaf⟩).elim
-      · rfl
-    · rfl
-  cases hit.symm.trans no
+  obtain ⟨q,mem,known⟩ := List.exists_of_findSome?_eq_some hit
+  split at known <;> try contradiction
+  rename_i name leaf
+  split at known <;> try contradiction
+  rename_i same
+  exact ⟨q,mem,same.1 ▸ leaf⟩
 
 theorem Subset.includes (valid : Subset source target) : Includes (catalog source) target := by
   intro sym ps key
@@ -73,11 +63,11 @@ abbrev Source (p : Checked) := ∀ q ∈ p.procs, Declared p q.decl
 theorem Source.word_registry (h : Source p) (full : Includes registry p) : ScalarC.Hosted.Covers registry p := by
   intro q mem
   have known := h q mem
-  unfold ScalarC.Hosted.Consistent
+  unfold External.agrees
   split
   · rename_i sym leaf
     simp only [Declared,leaf] at known
-    exact .inr ⟨full _ _ known.2,known.1⟩
-  · exact True.intro
+    simp [full _ _ known.2,known.1]
+  · rfl
 
 end Vive.Core.Native.FloatingC.Hosted

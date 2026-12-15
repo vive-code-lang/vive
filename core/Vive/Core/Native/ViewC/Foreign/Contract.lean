@@ -23,7 +23,7 @@ open ScalarC.Hosted (Ports ports positions produce Writes)
 def supported (d : Proc) (a : Slot) :=
   a.ty == .word || (a.ty.isByteView && d.foreignMode.borrowsBytes && a.live && d.liveOnExit true a && d.liveOnExit false a)
 
-abbrev Direct (d : Proc) := d.args.all (supported d) ∧ Provider.direct d ∧ d.callback.isNone ∧ d.cCall?.isNone
+abbrev Direct := External.Direct supported
 
 structure Profile where
   modes : Ports
@@ -34,18 +34,8 @@ def profile (d : Proc) : Profile := ⟨ports d,d.args.map (kind? ∘ (·.ty))⟩
 
 abbrev Catalog := String → Option Profile
 
-def catalog (p : Checked) : Catalog := fun sym => p.procs.findSome? fun q =>
-  match q.decl.nativeLeaf with
-  | some (.external name) => if name = sym ∧ Direct q.decl then some (profile q.decl) else none
-  | _ => none
-
-def Consistent (reg : Catalog) (q : CheckedProc) : Prop :=
-  match q.decl.nativeLeaf with
-  | some (.external name) => reg name = none ∨ reg name = some (profile q.decl) ∧ Direct q.decl
-  | _ => True
-
-instance : Decidable (Consistent reg q) := by unfold Consistent; split <;> infer_instance
-abbrev Covers (reg : Catalog) (p : Checked) := ∀ q ∈ p.procs, Consistent reg q
+abbrev catalog := External.catalog supported profile
+abbrev Covers := External.Covers supported profile
 
 def encode : Value → Option C.Views.Value
   | .word n => some (.word n)

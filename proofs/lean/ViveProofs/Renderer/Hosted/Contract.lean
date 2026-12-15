@@ -29,18 +29,11 @@ theorem produced (d : Proc) (s : Slots) (r : Reply) :
     have h : i < d.args.length := by simpa [Provider.commit] using hj
     simp [produce,Provider.commit,ports,staged_at h,port_live,show ∀ a, (Port.of d a).initial = a.live from fun _ => rfl]
 
-theorem sees (covered : Covers registry p) (located : Machine.findProc p name = .ok q)
-    (leaf : q.decl.nativeLeaf = some (.external sym)) (found : registry sym = some ps) :
-    ps = ports q.decl ∧ Direct q.decl := by
-  have hit : p.procs.find? (·.decl.name == name) = some q := by
-    unfold Machine.findProc at located
-    split at located
-    · rename_i h
-      cases located
-      simpa using h
-    · contradiction
-  have ok := covered q (List.mem_of_find?_eq_some hit)
-  simpa [Consistent,leaf,found] using ok
+theorem sees [DecidableEq α] {reg : String → Option α} (cover : External.Covers fits sig reg p)
+    (found : Machine.findProc p name = .ok q) (native : q.decl.nativeLeaf = some (.external sym))
+    (entry : reg sym = some ps) : ps = sig q.decl ∧ External.Direct fits q.decl := by
+  have h := cover q (List.mem_of_find?_eq_some (Provider.resolved found))
+  simpa only [External.agrees,native,entry,Option.all,decide_eq_true_eq] using h
 
 theorem written_of (stage : ∀ a ∈ d.args, a.live = false → a.ty = .word) (ok : Writes (ports d) reply) :
     Provider.Written (Provider.stored records) d reply.ok (staged d.args.length reply) := by
