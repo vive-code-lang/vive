@@ -1421,16 +1421,23 @@ def _input_member(src, pos, field, indexed, shadow):
     _bound_operand(src, term, selected)
 
 
+def caller_catalog(src, file, name):
+    return file != str(src.path) and name not in src.bindings["syntax"]
+
+
 def _forward_index(src, pos, indexed, shadow):
-    """Pass the selected column when the input or static row supplied only part of its name."""
+    """Pass a selected column whose name or catalog comes from the caller."""
     from .templates import NAME
 
     term = NAME.match(src.text, pos)
-    if not term or not OPEN_INDEX.match(src.text, term.end()) or all(
-            r.worker in (r.owner, term[0]) for r in indexed):
+    if not term or not OPEN_INDEX.match(src.text, term.end()):
+        return False
+    external = any(r.worker == term[0] and r.owner != r.worker and caller_catalog(src, r.site[0], r.owner)
+                   for r in indexed)
+    if not external and all(r.worker in (r.owner, term[0]) for r in indexed):
         return False
     _ungroup(src, *term.span())
-    if not shadow and all(r.supplied for r in indexed):
+    if not external and not shadow and all(r.supplied for r in indexed):
         return False
 
     members = defaultdict(list)
@@ -1454,6 +1461,8 @@ def _forward_index(src, pos, indexed, shadow):
         groups = [rows for rows, _ in members.get((r.site, key), ())]
         groups.extend(src.type_rows.get((pos, r.site, r.worker), ()))
         uses.extend((src, r.site, rows, r.spelling(r.owner)) for rows in groups or [()])
+    if external and len(names := {v for _, _, _, v in uses}) == 1:
+        src.selector_marks[pos] = len(term[0]), names.pop()
     _bound_operand(src, term, uses)
     return True
 
@@ -1463,6 +1472,8 @@ def _selectors(src, reads, indexes, places, extra):
     cells, counts = {}, {}
     for pos in sorted(extra | reads.keys() | indexes.keys()):
         if pos in src.row_codes and not dotted_read(src.text, pos):
+            for r in indexes.get(pos, ()):
+                src.files[Path(r.site[0])].bindings["used"].append(r.owner)
             continue
         labels = reads.get(pos, ())
         indexed = indexes.get(pos, ())

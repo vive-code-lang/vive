@@ -311,7 +311,7 @@ def row_codes(src):
         env = origins[index - 1][4] if origins else {}
         calls = src.invocations.get((path, index))
         raw = env.get(term[0], env.get(key))
-        actual = src.arguments.get((path, index, at + 1)) if rows and at is not None else None
+        actual = src.arguments.get((path, index, at + 1)) if at is not None else None
         written = None
         if actual:
             _, (file, line, col) = actual
@@ -322,15 +322,18 @@ def row_codes(src):
             if offset >= 0 and (token := NAME.match(raw, offset)):
                 bound = next((v for _, (_, row) in rows for k, v in row if k == token[0]), None)
                 scopes = [src.invocations.get((path, line)) for (line, _), _ in rows]
-                origin = actual[1] if actual and not any(scopes) else None
+                origin = actual[1] if rows and actual and not any(scopes) else None
                 operands[pos].append((term, (path, index), rows, role, value, token, bound, origin))
-                if role != "catalog" and written and written[0] != token[0]:
+                if rows and role != "catalog" and written and written[0] != token[0]:
                     # A composed name already has its caller's
                     # scope unless a helper introduces another row.
                     if not origin:
                         selected.add(pos)
                     continue
-                if bound is not None and (calls in scopes or role != "catalog" or "[" in raw):
+                indexed = "[" in raw
+                if (bound is not None and (calls in scopes or role != "catalog" or indexed)
+                        or indexed and role == "catalog" and written and written[0] == value
+                        and columns.caller_catalog(src, path, value)):
                     selected.add(pos)
                 continue
         reads[pos].append((term, use, rows, role, value))

@@ -1,0 +1,8 @@
+codes Fare columns fee:bytes
+  Day "D"
+  Night "B"
+fragment Take(dst,payment)
+  dst = 100 *% dst +% payment[0]
+fragment Bill(dst,price=(Fare_fee[Store::Night]))
+  dst = (Store_fee[0])[0]
+  expand Take(dst,price)
