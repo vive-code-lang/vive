@@ -1353,6 +1353,12 @@ When a window and stored input can both lend the result,
 [`sharedPath_loan`](../Vive/Core/Loans/Shared.lean) shows that every
 element loan on an accepted step shares its source’s octets.
 
+In an [indexed update](../tests/integration/source_forms/logical_calls/packed.py)
+such as `rows[i].data[lo..=stop].u16be[shift(edit i)?] +%= 3`,
+`sourceFramed` checks that the window opens before the offset runs.
+For an inline array of rows, the [reader](../Vive/Compiler/Correspondence/Framed/Statements.lean)
+checks that the editor uses the original row and both saved cuts.
+
 For a [tuple assignment](../tests/integration/place_values/values.vive)
 such as `pos, part = segment(data, pos)?`, the call can place the borrowed
 `part` directly in its destination while staging the new `pos` elsewhere.

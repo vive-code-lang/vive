@@ -467,7 +467,7 @@ def releaseInputs (steps : List Surface.Frame.Close) (unstarted := false) : Read
 def Arguments.invoke (args : Arguments) (op : Read α) : Read α :=
   args.onRefusal.elim op (fun steps => withClosing steps op)
 
-private def residentBounds (w : WindowRead) (p : PlacePath) (owner : String) (indices : Array String)
+def residentBounds (w : WindowRead) (p : PlacePath) (owner : String) (indices : Array String)
     (later : Bool) (saved : Windows.Saved) : Read (Grant × Windows.Saved) := do
   let saved := if mayWrite w.parent then {saved with slots := {}} else saved
   let ty := (← read).calls.storageType? (← typeFor w.parent)

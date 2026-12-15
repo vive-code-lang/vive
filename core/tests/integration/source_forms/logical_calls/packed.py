@@ -833,6 +833,23 @@ pub fn caller(first count endian:word) -> accepted visits value:word
         assert observe(fn, 1, 1, 1) == (0, 1, 0)
         self.check_framed()
 
+    def test_resident_update_keeps_the_selected_window(self):
+        fn = self.export("""pub record Row repr C data:u8[6] derive copy forget
+fn shift(edit i:word):word
+  i +%= 1
+  return 0
+pub fn caller(edit rows:Row[2], edit i:word, lo stop:word):word
+  on fail return 99
+  rows[i].data[lo..=stop].u16be[shift(edit i)?] +%= 3
+  return i
+""", [BYTE, c.POINTER(WORD), WORD, WORD])
+        data = (c.c_uint8 * 12)(*range(12))
+        i = WORD(0)
+        assert observe(fn, data, c.byref(i), 2, 6)[0] == 99 and i.value == 0
+        assert observe(fn, data, c.byref(i), 2, 3)[0] == 1 and i.value == 1
+        assert list(data) == [0, 1, 2, 6, *range(4, 12)]
+        self.check_framed()
+
     def test_ordered_window_update(self):
         fn = self.export("""fn step(edit n:word, value:word):word
   n += 1

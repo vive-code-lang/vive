@@ -76,7 +76,8 @@ def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do discard <| decl
 
 private structure OctetTarget where
   row : Selected
-  count : Nat
+  first : String
+  count : String
   coordinates : List String
 
 /-- Save all selecting coordinates before evaluating the field subscript.
@@ -88,7 +89,7 @@ private def holdArray (p : Selected) : Read (Expr × OctetTarget) := do
     let x ← hold e (← inputSlot (coordinateInput e))
     return (x.saved,← savedIndex e x.saved)
   let some old := p.path.atIndices (coords.reverse.map Prod.snd) | throw "missing indexed receiver"
-  return (old.val.rebuild,⟨p,count,coords.map Prod.fst⟩)
+  return (old.val.rebuild,⟨p,"0",toString count,coords.map Prod.fst⟩)
 
 private def writeArray (site : Site) (origin : WrittenStore) (base : Expr) (dest : OctetTarget)
     (offset value : String) (select : (String → Read Unit) → Read Unit) : Read Unit := do
@@ -101,7 +102,7 @@ private def writeArray (site : Site) (origin : WrittenStore) (base : Expr) (dest
     select fun fmt => effect site "bytes.write" [out,offset,fmt,value] .propagate
     effect loc "drop" [out]
   else
-    select fun fmt => publishOctets site origin dest.row dest.coordinates "0" (toString dest.count) offset fmt value
+    select fun fmt => publishOctets site origin dest.row dest.coordinates dest.first dest.count offset fmt value
 
 def write (site : Site) (origin : WrittenStore) (block? : Option (String → Read Unit) := none) : Read Unit := do
   let target := requested origin.target
@@ -124,11 +125,23 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
     let offset := index.bytePosition?.getD index
     let (base,close,packed) ← match base with
       | .field range@(.window src loc first count) key => do
-        let range ← if let some (row,_) ← arrayField? src then
-          pure (.window (← holdArray row).1 loc first count)
-          else pure range
-        let slot ← value (.unary (range.site.token "edit") range) (some (← temporary "mutbytes"))
-        pure (Expr.field (.name (range.site.token slot)) key, some range.site, none)
+        let open_ := fun range => do
+          let slot ← value (.unary (loc.token "edit") range) (some (← temporary "mutbytes"))
+          pure (Expr.field (.name (loc.token slot)) key, some loc, none)
+        let some row ← selected? src | open_ range
+        let (input,dest) ← holdArray row
+        let range := Expr.window input loc first count
+        if row.view then open_ range else do
+          -- A resident editor publishes the write. Test the window before
+          -- evaluating the relative offset, retaining both original cuts.
+          let some w := (term range).toInput.window? | throw "missing resident range"
+          let (cut,held) ← residentBounds w row.path row.root dest.coordinates.toArray true {}
+          let some (a,n) := cut.extent? | throw "missing resident limits"
+          consumes held.reads.toList
+          let input := Expr.window input loc (← savedPosition loc a.saved) (← savedPosition loc n.saved)
+          let loan ← value input (some (← temporary "bytes"))
+          effect loc "drop" [loan]
+          pure (.field input key,none,some {dest with first := a.saved,count := n.saved})
       | .field src tag => do
         let some row ← selected? src | pure (base,none,none)
         let (saved,dest) ← holdArray row
@@ -141,8 +154,7 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
     let held ← if block?.isSome then hold offset index_ else holdBefore offset index_ e
     let i ← byteOffset at_ held.saved width
     let rhs ← if let some op := origin.update then do
-      let position ← if let some n := i.toNat? then pure (.literalAt offset.site n)
-        else savedIndex (.name (offset.site.token i)) i
+      let position ← savedPosition offset.site i
       let prior := match base,endian with
         | .field src tag, some ord =>
           let code := ord.saved.toNat?.elim (.name (tag.toSite.token ord.saved)) (Expr.literalAt tag.toSite)
