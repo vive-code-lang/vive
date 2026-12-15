@@ -21,7 +21,7 @@ structure Adapter (reg : Catalog) (ds : List String) (p : Checked) (texts : List
   selected : p.findProc? q.decl.name = some q
   handler : Handler
   resolved : C.Views.Foreign.resolve texts sym = some handler
-  prototype : C.Views.Foreign.declaration ds handler.body.symbol = some handler.types
+  prototype : (C.Views.Foreign.declarations ds).lookup handler.body.symbol = some handler.types
   external : q.decl.nativeLeaf = some (.external handler.body.symbol)
   registered : reg handler.body.symbol = some (profile q.decl)
   direct : Direct q.decl
@@ -45,33 +45,36 @@ abbrev rule (reg : Catalog) (ds : List String) : Group.ExternalRule p texts :=
 
 abbrev Index := Group.Handlers C.Views.Foreign.Parser.read
 
-private def adapter (idx : Index texts) (reg : Catalog) (ds : List String)
+abbrev Headers (ds : List String) := {table // table = C.Views.Foreign.declarations ds}
+
+private def adapter (idx : Index texts) (reg : Catalog) (headers : Headers ds)
     (q : CheckedProc) (selected : p.findProc? q.decl.name = some q) (sym : String) : Result (Adapter reg ds p texts q sym) :=
   match got : idx.handlers.get (·.name) sym with
   | some h =>
-    if check : C.Views.Foreign.declaration ds h.body.symbol = some h.types ∧ ScalarC.Hosted.external q h.body ∧
+    if check : headers.val.lookup h.body.symbol = some h.types ∧ ScalarC.Hosted.external q h.body ∧
         reg h.body.symbol = some (profile q.decl) ∧ Direct q.decl ∧ shape h q.decl ∧ C.Views.Wide h.params then
-      .ok ⟨selected,h,(idx.handlers.first (·.name) sym).symm.trans got,check.1,ScalarC.Hosted.external_eq check.2.1,
+      .ok ⟨selected,h,(idx.handlers.first (·.name) sym).symm.trans got,
+        headers.property ▸ check.1,ScalarC.Hosted.external_eq check.2.1,
         check.2.2.1,check.2.2.2.1,check.2.2.2.2.1,check.2.2.2.2.2⟩
     else .error s!"{q.decl.name}: incompatible borrowed-byte provider adapter"
   | none => .error s!"{q.decl.name}: missing borrowed-byte provider adapter {sym}"
 
-def binding (idx : Index texts) (reg : Catalog) (ds : List String) (f : Member p texts) (loc : String)
+def binding (idx : Index texts) (reg : Catalog) (headers : Headers ds) (f : Member p texts) (loc : String)
     (q : CheckedProc) (selected : p.findProc? q.decl.name = some q) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
     Result (Binding reg ds f loc q xs ws y n) :=
   match found : f.worker.fetch loc with
   | some (.call site) => do
     if none_ : (idx.workers.get C.Views.Callable.name site.symbol).isNone then
-      let a ← adapter idx reg ds q selected site.symbol
+      let a ← adapter idx reg headers q selected site.symbol
       let plan ← Group.bridge f a.endpoint site xs ws y n
       return ⟨site,found,by simpa [C.Views.Program.resolved] using none_,a,plan⟩
     throw s!"{q.decl.name}: unexpected ordinary worker"
   | _ => .error s!"{q.decl.name}: missing borrowed-byte provider call"
 
-def calls (reg : Catalog) (ds : List String) (idx : Index texts) :
+def calls (reg : Catalog) (headers : Headers ds) (idx : Index texts) :
     Group.ProviderReader (p := p) (texts := texts) (rule reg ds) :=
   Group.provided fun q sel f loc xs ws y n => do
-    let link ← binding idx reg ds f loc q sel xs ws y n
+    let link ← binding idx reg headers f loc q sel xs ws y n
     return some ⟨⟨link⟩⟩
 
 end Vive.Core.Native.ViewC.Foreign

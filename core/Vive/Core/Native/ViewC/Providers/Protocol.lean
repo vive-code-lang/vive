@@ -43,8 +43,8 @@ def read (v : Protocol) (source p : Checked) (name sym : String) (u : C.Translat
   let reader : Group.ProviderReader (p := p) (texts := u.definitions) (handler v source u.declarations) :=
     match v with
     | .words => calls (ScalarC.Hosted.catalog source) u.declarations (.prepare workers)
-    | .borrowed => Foreign.calls (Foreign.catalog source) u.declarations (.prepare workers)
-    | .ambient => Ambient.calls (Foreign.catalog source) u.declarations (.prepare workers)
+    | .borrowed => Foreign.calls (Foreign.catalog source) ⟨_,rfl⟩ (.prepare workers)
+    | .ambient => Ambient.calls (Foreign.catalog source) ⟨_,rfl⟩ (.prepare workers)
   Group.group .entire sym u all reader
 
 end Vive.Core.Native.ViewC.Providers

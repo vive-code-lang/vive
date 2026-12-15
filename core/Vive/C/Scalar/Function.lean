@@ -99,21 +99,21 @@ def boolSignature (form : PointerForm) : Tokens → Option (String × List Varia
   | .name "bool" :: rest => functionHead form rest
   | _ => none
 
-/-- Read the first complete external boolean prototype for the given
-    symbol. The name prefix selects candidate rows before tokenization. -/
+/-- Collect complete external boolean prototypes in source order. A
+    caller looking for one symbol can skip unrelated names. -/
+def prototypes (key : TokenReader κ) (read : TokenReader α) (text : String)
+    (name : String := "") : Array (κ × α) :=
+  Source.Rows.collectWith text (fun row => do
+    let rest ← row.slice.dropPrefix? "extern bool ".toSubstring
+    let _ ← (rest.dropWhile Lexer.spaces).dropPrefix? name.toSubstring
+    let (id,.symbol "(" :: args) ← key (← Lexer.tokenize rest.toString) | none
+    let (params,[.symbol ";"]) ← read args | none
+    return (id,params)) {} #[]
+
 def findPrototype (texts : List String) (symbol : Tokens) (read : TokenReader α) : Option α :=
-  let name := if let .name id :: _ := symbol then id.toSubstring else "".toSubstring
-  let start := .name "extern" :: .name "bool" :: symbol
-  texts.findSome? fun text =>
-    let candidates := Source.Rows.collectWith text (fun row => do
-      let rest ← row.slice.dropPrefix? "extern bool ".toSubstring
-      let _ ← (rest.dropWhile Lexer.spaces).dropPrefix? name
-      return row.slice) {} #[]
-    candidates.findSome? fun line => do
-      let ts ← Lexer.tokenize line.toString
-      let .symbol "(" :: args ← ts.dropPrefix? start | none
-      let (params,[.symbol ";"]) ← read args | none
-      return params
+  let name := if let .name id :: _ := symbol then id else ""
+  let key : TokenReader Unit := fun ts => do return ((),← ts.dropPrefix? symbol)
+  texts.findSome? fun text => (prototypes key read text name)[0]?.map Prod.snd
 
 /-- Read uninitialized locals up to the first other statement. -/
 def localDeclsWith (binding : TokenReader α) := TokenReader.many fun ts => do

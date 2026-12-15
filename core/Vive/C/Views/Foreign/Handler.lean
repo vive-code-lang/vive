@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 import Vive.C.Scalar.Foreign.Handler
 import Vive.C.Views.Worker.Variables
 
@@ -56,7 +57,10 @@ def mode : Tokens → Option (Option Kind × Tokens)
 
 end Parser
 
-def declaration := Scalar.Foreign.declarationWith Parser.mode
+/-- Keep the first complete prototype for each symbol in the supplied C unit. -/
+def declarations (texts : List String) := Analysis.Associations.ofList (texts.flatMap fun text =>
+  (Scalar.Parser.prototypes Read.named (Scalar.TokenReader.formals Parser.mode) text).toList)
+
 def resolve (texts : List String) (sym : String) := texts.findSome? fun txt => (Parser.read txt).filter (·.name == sym)
 
 end Vive.C.Views.Foreign
