@@ -85,6 +85,8 @@ In the [B-tree library](../../core/std/btree.vive), use **Go to Definition** on 
 
 A family can bind `Space` to `red` or `blue` and `Target` to `lookup`. Inside `namespace Space`, `Target(x:n)` then calls the `lookup` declared in that namespace. A literal `fetch(x:n)` can still call the defining file’s `fetch`. **Find All References** follows each instance’s selected procedure for both the call and its `x` label.
 
+A generated header such as `fn run(..{Group})` links to the signature in scope at `instantiate`. An imported family can declare it in the caller. Writing `` ..`Group` `` selects the literal name even if the family has a parameter named `Group`.
+
 For `record Page{j} value{j}:word last:word`, Go to Definition on `row.value1` selects `value{j}`. References to `Page1` or `row.last` include the matching template uses in open files. They distinguish `Page1` from `Page2` and two modules that instantiate the same family as `Page1`. Named packed layouts follow the same rules. In a generated frame, follow a field in `state` or `expose` to its declaration.
 
 If `alpha_word` is a generic procedure, `word(x)` inside `namespace alpha` still performs a numeric conversion. References to the procedure include `word<word>(x)` and `alpha_word(x)`. Completing the procedure inserts its full name. For a value operation such as `min(x, y)`, completing a same-named procedure inserts `` `min` ``. You can also use `invoke min` to select the procedure.

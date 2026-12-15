@@ -281,7 +281,9 @@ record Bits mask:word derive copy forget
                                        f"static for k in [1 2]\n{inputs}\n{worker}\n{relay}\n{pick}\n")
     (project / "arithmetic.vive").write_text("module arithmetic\ntype Cell = bytes<u16be>\n"
                                              "pub signature Read(src.Cell:bytes)\npub signature Use(..Read) -> n:word\n"
-                                             "pub import pages (Page1 as Left, Page2 as Right, Inputs2 as Source2)\n")
+                                             "pub import pages (Page1 as Left, Page2 as Right, Inputs2 as Source2)\n"
+                                             "pub family Supply\n  signature Bonus(count:word)\n")
+    late = "  fn inc(..`Gain`, ..{Gain}):word => step +% count"
     load = "  fn load{k}(..a.Source{k}):word => value{k}"
     (project / "middle.vive").write_text("""import arithmetic as a
 type Cell = bytes<u16le>
@@ -294,7 +296,8 @@ pub fn read(..a.Read):word
 signature: data.Cell:bytes
 pub fn own(data):word => Cell[0]
 pub fn marker [checked]:a.Use => Cell[0]
-""" + pair + f"\nstatic for k in [2]\n{load}\n")
+""" + pair + f"\nstatic for k in [2]\n{load}\nsignature Gain(step:word)\nfamily Late Gain\n{late}\n"
+        "instantiate a.Supply\ninstantiate Late Bonus\n")
     stream = [
         message("initialize", {"capabilities": {}}, 1), open_file("middle"),
         ask(2, "definition", "middle", 3, 17),
@@ -314,6 +317,8 @@ pub fn marker [checked]:a.Use => Cell[0]
         ask(16, "definition", "pages", 7, relay.index("read")),
         ask(17, "references", "middle", 13, load.index("Source"), context={"includeDeclaration": True}),
         ask(19, "signatureHelp", "pages", 7, relay.index(":0") + 1),
+        ask(20, "definition", "middle", 16, late.index("Gain")),
+        ask(21, "definition", "middle", 16, late.rindex("Gain")),
         message("shutdown", id=18), message("exit"),
     ]
     for values in both_modes(stream):
@@ -337,6 +342,8 @@ pub fn marker [checked]:a.Use => Cell[0]
         assert values[16] == location("pages", 6, worker, "read{k}")
         assert values[19]["activeParameter"] == 2
         assert values[19]["signatures"][0]["parameters"][2]["label"].startswith("extra")
+        assert values[20] == location("middle", 14, "signature Gain", "Gain")
+        assert values[21] == location("arithmetic", 6, "  signature Bonus", "Bonus")
         uses = [values[10], values[11], location("middle", 13, load, "a.Source{k}")]
         assert len(values[17]) == len(uses) and all(site in values[17] for site in uses), values[17]
 
