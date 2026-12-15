@@ -23,6 +23,7 @@ bool vive_recover_state(uint64_t value, uint64_t *out);
 bool vive_borrowed(uint64_t value, uint64_t *out);
 bool vive_foreign_inputs(uint64_t value, uint64_t *out);
 bool vive_forwarded_inputs(uint64_t value, uint64_t *out);
+bool vive_repeated_float(uint64_t value, uint64_t *out);
 bool vive_advance(uint64_t mirror, uint64_t pos, uint64_t flag, uint64_t *staged);
 bool vive_value_mixed(uint64_t seed, uint64_t *out);
 bool vive_value_alias(uint64_t seed, uint64_t *out);
@@ -36,6 +37,12 @@ bool vive_probe_words(uint64_t first, uint64_t second, uint64_t tag, uint64_t *o
     ++provider_calls;
     *out = first + second + tag;
     return (first & 1) == 0;
+}
+
+bool vive_probe_f64(uint64_t first, uint64_t second, uint64_t *bits) {
+    assert(first == second);
+    *bits = first;
+    return first != UINT64_MAX;
 }
 
 int main(void) {
@@ -104,6 +111,10 @@ int main(void) {
         uint64_t a = sentinel, b = sentinel;
         assert(vive_double_bits(encodings[i], &a, &b));
         assert(a == encodings[i] && b == encodings[i]);
+        a = sentinel;
+        bool accepted = encodings[i] != UINT64_MAX;
+        assert(vive_repeated_float(encodings[i], &a) == accepted);
+        assert(a == (accepted ? encodings[i] : sentinel));
     }
 
     const uint8_t bytes[8] = {0};

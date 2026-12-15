@@ -18,3 +18,15 @@ pub proc forwarded_inputs(value:word, result?:word) ok = result err =
   call checked_probe value value 43 result ?
   return ok
 end
+
+extern c proc probe_float = vive_probe_f64 in first:f64 second:f64 bits?:word ok = bits err =
+
+proc read_float(first:f64, second:f64, bits?:word) ok = bits err =
+  call probe_float first second bits ?
+  return ok
+end
+
+pub proc repeated_float(value:f64, bits?:word) ok = bits err =
+  call read_float value value bits ?
+  return ok
+end

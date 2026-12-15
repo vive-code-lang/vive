@@ -21,7 +21,13 @@ call pcm_packet_size align depth rate channels 0 batch ?
 call aiff_packet_finish request request align unit whole duration ?
 ```
 
-Ordinary scalar parameters can write back to their callers. A write on a refusal branch is enough to reject the shorthand. At a direct trusted C leaf, a live word passed by value accepts a literal or repeated input if both return signatures keep it live. A word consumed on either return needs a separate caller slot. Checked Vive helpers can forward the same input through ordinary calls to a trusted C leaf. Every ordinary receiver must preserve the slot, and each occurrence at the C leaf must be a by-value word retained on both exits. Integer literals use the ordinary word parser, including hexadecimal and range errors. An equal floating-point input copies its existing representation without doing arithmetic. [Examples](inputs.vive) · [Operand certification](../../Vive/Core/ScalarInputs.lean)
+Ordinary scalar parameters can write back to their callers. Even a write
+on refusal prevents repeating the input. At a [trusted C leaf](foreign.vive),
+each occurrence must pass by value and stay live on both exits. This also
+applies through Vive helpers that preserve the slot. `repeated_float`
+passes both copies of an `f64` as raw bits, including signaling NaNs.
+Integer literals require a `word` formal and use the ordinary word parser.
+[Operand certification](../../Vive/Core/ScalarInputs.lean)
 
 The elaborator creates one private initialized word per distinct literal at procedure entry. The native emitter gives each repeated scalar its own C object when calling an internal `restrict` parameter. Lean proves that a certified argument keeps its complete slot value on every reachable reference-machine visit. Two such inputs that start equal still agree on return. Writing those two identical results back has exactly the effect of writing once. The C compiler and the foreign provider remain trusted boundaries. [Machine proofs](../../Vive/Core/WordInputs.lean) · [Generated call](../../Vive/Core/Native.lean)
 

@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as scratch:
             subprocess.run([TOOL, "export", BINDINGS, name, "vive_" + name], stdout=output, check=True)
         units.append(unit)
     foreign_source = HERE / "foreign.vive"
-    for name in ("foreign_inputs", "forwarded_inputs"):
+    for name in ("foreign_inputs", "forwarded_inputs", "repeated_float"):
         unit = temp / (name + ".c")
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", foreign_source, name, "vive_" + name,

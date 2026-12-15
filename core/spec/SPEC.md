@@ -2140,7 +2140,13 @@ For example, `call quotient value value out ?` reads `value` twice and writes th
 
 The checker inspects the resolved Vive callee and every formal reached by forwarding a selected scalar. Joined dispatch chooses whether the workers start. It preserves every caller slot at that step. The checker follows both worker calls separately, so a worker that writes a selected scalar prevents that position from qualifying as read-only. Each receiving formal in an ordinary Vive body must be a live scalar. Every checked instruction must preserve its value and occupancy on both ordinary returns; a selected formal cannot occupy a byte-window descriptor position. Mutually recursive helpers may qualify when the complete reached set satisfies these conditions. Moving, dropping or writing the selected scalar, including a write that restores its initial value, prevents certification.
 
-A forwarding path may terminate at a trusted foreign leaf only when every selected occurrence is a by-value `word` retained on both ordinary exits. A consumed word or a floating formal does not qualify for this foreign rule. This preserves the original declaring-module grant; an ordinary forwarding helper grants no new authority.
+At a trusted C leaf, each occurrence of a repeated scalar must cross by
+value and remain live on both ordinary exits. A word literal also requires
+a `word` formal. An edited or consumed input needs a distinct caller slot.
+This rule applies to direct calls and checked forwarding paths. Every
+intervening Vive body still needs its preservation check. The leaf needs
+its own declaring-module grant under [VC-013](#vc-013).
+[Word and floating-point examples](../bench/scalar-inputs/foreign.vive)
 
 Creating a shared reference with `ref.local` or `ref.field` writes only its destination slot. A scalar input can therefore lend its value to a helper and remain read-only. The ordinary loan rules still apply. Reading with `ref.word` also writes only the destination. For structural keys, `value.eq` preserves both operands on either outcome. `value.hash` and `value.cmp` write only the destination. Writing to a caller’s input place requires `edit`. Borrowed `ref.eq` and `ref.cmp` conservatively include both operands and the result in their write footprint. Unrelated scalar inputs qualify when the complete checked forwarding closure preserves their slots on both ordinary exits. This grants no repeated-reference argument or foreign purity. The [logical callers](../tests/integration/source_forms/logical_calls/arguments.py) and [borrowed-read fixture](../bench/scalar-inputs/borrowed.vive) admit repeated and literal inputs. The [refusal-edge write control](examples/scalar-borrowed-write-refusal.vive) rejects a write to the selected scalar on the refusal edge.
 
@@ -2164,8 +2170,6 @@ checks complete slot value and occupancy along the modeled history. This
 admission precision adds no public ABI, host schema, purity, lifetime or native
 correctness guarantee. Foreign, descriptor/window and scalar eligibility rules
 retain their separate restrictions.
-
-At a direct trusted C leaf, a literal or repeated input is instead admitted when each selected formal is a live `word` retained on both ordinary exits. The word is passed by value; a word consumed on either exit still needs a distinct named caller slot. This same leaf condition may close an otherwise certified ordinary forwarding path; it neither substitutes for checking the intervening Vive bodies nor grants foreign authority. This scalar-input rule requires a live word retained on both exits and the leaf’s own declaring-module grant. The separate descriptor-transfer form is specified under [VC-013](#vc-013). [Direct-call example](../bench/scalar-inputs/foreign.vive)
 
 Byte loads can replace only their successful destination, and byte stores change byte memory without replacing slots. Scalar indices/values may therefore qualify alongside byte windows without claiming purity or unchanged byte memory. The [scalar-forwarding proof](../Vive/Core/ScalarForwarding.lean), `ScalarInputs.preserves_slot`, preserves the selected slot's complete value and occupancy along actual checked reference histories, including either ordinary call return. It neither proves termination of recursive calls nor supplies a restored caller successor after a fault. Native rendering and host/provider obligations remain separate.
 
@@ -3989,7 +3993,11 @@ For public word functions with multiple fresh results, `renderedExport` checks t
 
 **Foreign inputs.** A granted C provider can receive fixed scalars, inline arrays and public C products by value. Fresh outputs use staging pointers. Each exit publishes only its declared live values. A `noescape` provider can borrow initialized `ref<T>` and `slice<T>` inputs with C object representations as a const pointer or pointer and element count. A shared `bytes[]` input lends a `const struct vv_bytes *` and a `size_t` row count. Each descriptor points to read-only bytes and gives their length. The provider must keep the table and every row within the call. An `edit rows:mutview<T>` input lends a writable element pointer and a `size_t` element count. An empty view passes a null pointer. Each scalar field of the C element type must admit every bit pattern. The provider may change only member bytes in the granted range, preserving padding and the descriptor on either exit. Byte descriptors retain their pointer and byte count. The provider must respect the layout, refinements, writable extent, lifetime and non-unwinding contract. Concurrent calls additionally require `threadsafe`. A borrowed input remains live on both exits. [Object providers](../tests/integration/object_providers/README.md)
 
-Certified Vive scalar forwarding and direct foreign retained-word admission preserve exported formal order, word/view transport, result publication and physical alias rules. A direct trusted C leaf accepts word literals or repeated live words only under the both-exit retention rule in VC-007. Neither admission establishes foreign purity or grants provider authority. The separate host value profiles retain their own requirements.
+The [rule for word literals and repeated scalars](#literal-and-repeated-scalar-arguments)
+preserves formal order, argument representation, result publication and
+physical alias rules. It does not authorize a foreign call or establish
+provider purity. Host value profiles and descriptor transfers have
+separate requirements.
 
 Native emission requires a host grant for each reachable foreign leaf's own declaring module after specialization. `nativeC export FILE PROCEDURE C_SYMBOL --trust-foreign-module MODULE` accepts repeated module options and resolves their canonical paths; no modules are granted by default. Trust in an importing entry, intermediary module or C symbol does not authorize another declaring module. The pure emission API accepts host-authenticated origin identities and does not authenticate caller-supplied source-path strings. The host controls the selected files and their provenance. Shape-check acceptance alone grants no foreign execution authority.
 
