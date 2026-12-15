@@ -142,6 +142,15 @@ theorem bindPlace_path (s : State) (alias : String) (target : Surface.NamedPlace
   rw [path_names, Names.bound_place _ bound]
   rfl
 
+private theorem unknown_error (t : Surface.Token) (s : State) :
+    ∃ e, (unknownPlace t : Compile String) s = .error e s := by
+  cases h : Identifier.qualified t.operandName.text with
+  | none => simp only [unknownPlace,h]; exact ⟨_,rfl⟩
+  | some pair =>
+    obtain ⟨family,field⟩ := pair
+    simp only [unknownPlace,h,get,getThe,MonadStateOf.get,EStateM.get,Bind.bind,EStateM.bind]
+    split <;> exact ⟨_,rfl⟩
+
 theorem resolve_ordinary (word : String) : Reads (resolve word) (·.place word) [word] := by
   intro s
   simp only [resolve, readName, Bind.bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
@@ -156,7 +165,16 @@ theorem resolve_ordinary (word : String) : Reads (resolve word) (·.place word) 
         note_captured,ok,←path_names]
       exact ⟨s.captures,rfl⟩
   · simp only [Bool.eq_false_iff.mpr known, Bool.not_false, Bool.true_and, ↓reduceIte, EStateM.bind]
-    cases peek s <;> exact fun (all : Ready s [word]) => known (all word (by simp)).1
+    have bad : ¬ Ready s [word] := fun all => known (all word (by simp)).1
+    cases peek s with
+    | error => exact bad
+    | ok t q =>
+      simp only [Option.getD_none]
+      generalize h : (unknownPlace _ : Compile String) q = outcome
+      obtain ⟨e,eq⟩ := unknown_error _ q
+      rw [h] at eq
+      rw [eq]
+      exact bad
 
 def argumentRefs (word : String) :=
   if word == "_" || Source.hasMarker word '%' then [] else match windowParts? word with

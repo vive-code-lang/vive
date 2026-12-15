@@ -56,7 +56,6 @@ private theorem export_symbols (files : Files) (d : Inventory) :
     files.dataExports symbol path (symbols d) = files.dataExports symbol path d := by
   simp only [Files.dataExports,symbols,withoutSites,Array.foldl_map,Vive.Analysis.toMapArray,Array.filter_map,
     Array.toList_map,List.map_map,Function.comp_def]
-  rw [Array.foldl_map]
 
 /-- Physical rows and issuer sites can change without changing an export or its visibility. -/
 theorem same_bindings (files : Files) {a b : Inventory} (same : a.sameNames b) :
