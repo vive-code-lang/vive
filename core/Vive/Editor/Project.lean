@@ -284,7 +284,11 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let prefixes := source?.elim #[] fun source => doc.headerNamespaces file source.headers source.expansion
   -- A public child header is published separately from its private workers.
   for p in img.unit.slices.map (·.source) ++ img.unit.members.map (·.signature) do
-    let some s := img.symbols[p.name]? | continue
+    let some s := img.symbols[p.name]? | do
+      -- A lifted fragment worker has a body but no top-level symbol.
+      if p.origin != file && (Core.sourceLine? p.location).any (·.1 == file) then
+        idx := {idx with issued := idx.issued.insertIfNew p.origin {}}
+      continue
     if ownsProcedure doc img p then idx := idx.add (short p.sourceName) s
     else if s.sharedBody && s.location.any (·.uri == doc.uri) then
       let names := idx.issued.getD p.origin {}

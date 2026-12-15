@@ -62,6 +62,8 @@ structure InputSites where
   logical : Option Source.LogicalCall
   /-- Local workers inherit the declaring procedure's signature scope. -/
   localFields : Nat × Nat → Source.Signature → Std.HashMap String Location
+  /-- A statement's invocations share the sites of its explicit parameters. -/
+  fragment : Thunk Symbols := .pure {}
 
 abbrev SuppliedSites := Std.HashMap (String × Nat × String) InputSites
 
@@ -148,11 +150,13 @@ def Catalogs.isEmpty (c : Catalogs) := c.names.isEmpty && c.tables.isEmpty
 
 /-- A procedure's original name is scoped to the module that issued it. -/
 abbrev BodyKey := String × String
+abbrev ScopedPlaces := Std.HashMap BodyKey (List Source.ScopedPlace)
 
 structure BodySites where
   methods : Std.HashMap Position Symbol := {}
   aliases : Thunk Source.Symbols := .pure {}
-  places : Std.HashMap BodyKey (List Source.ScopedPlace) := {}
+  places : ScopedPlaces := {}
+  fragments : Thunk ScopedPlaces := .pure {}
   workerHeaders : Thunk (Std.HashMap Nat (Nat × Nat)) := .pure {}
   calls : Std.HashMap BodyKey (Std.HashMap (Nat × Nat) String) := {}
 
@@ -195,6 +199,10 @@ instance : Inhabited Index := ⟨{doc := default}⟩
 @[inline] def Index.locals (i : Index) := i.sites.get.locals
 @[inline] def Index.computed (i : Index) := i.sites.get.computed
 @[inline] def Index.builtinSites (i : Index) := i.sites.get.builtinSites
+
+def Index.supplied? (i : Index) (s : Symbol) : Option InputSites := do
+  let loc ← s.location
+  i.supplied.get[(loc.uri,loc.range.start.line+1,s.worker?.getD (Identifier.short s.target))]?
 
 def Index.withLocals (i : Index) (locals : Bindings) : Index :=
   {i with sites := .pure {i.sites.get with locals}}

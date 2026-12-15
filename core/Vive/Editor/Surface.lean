@@ -49,14 +49,23 @@ def expandPlace (env : Surface.Frame.Substitution.Bindings) (t : Token) (label :
     | some text => {t with text}
     | none => t
 
+/-- A supplied quoted symbol can be part of a computed worker name. -/
+def workerTerms (env : Surface.Frame.Substitution.Bindings) (row : Array Token)
+    (lexical : Token → Bool := fun _ => false) :=
+  let supplied := fun t : Token => t.text.front == '`' && (env.contains t.text || lexical t)
+  Surface.Frame.rowTemplate (if !row.any supplied then row else
+    row.map fun t => if supplied t then {t with role := .composed []} else t)
+
 /-- Use one worker's substitutions for both the callee and its operands.
     Apply them to the current buffer even while an edit is unfinished. -/
-private def Index.signatureRow (i : Index) (d : Document) (line : Nat) : Array Token :=
+private def Index.signatureRow (i : Index) (d : Document) (line : Nat)
+    (selected : Option Surface.Frame.Substitution.Bindings := none) : Array Token :=
   let row := d.row line
-  match i.templates.get[line]? with
+  match selected <|> i.templates.get[line]? with
   | none => row
   | some env =>
-    let terms := Surface.Frame.rowTemplate row
+    let terms := workerTerms env row fun t =>
+      (i.localKind? .function (d.start t) t.unquoted.text).any (·.lexical?.isSome)
     terms.mapIdx fun j t => expandPlace env t
       (terms[j+1]?.any (·.text == ":") || (j > 0 && terms[j-1]!.text == "."))
 
@@ -144,10 +153,13 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let mut active := site.argument
   let calls := checked.calls
   if let some c := callee.frame? calls then
-    let sites := i.doc.argumentSites? p site rowAt
+    let env := if generated && c.lexical then (checked.supplied? s).bind (·.caller?) else none
+    let read := env.elim rowAt fun vars line => checked.signatureRow i.doc line (some vars)
+    let sites := i.doc.argumentSites? p site read
     let physical := site.explicit
     if physical then
-      let info := Surface.Driver.frameSignatureInfo calls (if generated && !c.lexical then callee.key else site.name) c i.typeNames
+      let name := if !generated then site.name else if c.lexical then s.name else callee.key
+      let info := Surface.Driver.frameSignatureInfo calls name c i.typeNames
       s := s.signature (.pure {info with kind := "physical"})
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then

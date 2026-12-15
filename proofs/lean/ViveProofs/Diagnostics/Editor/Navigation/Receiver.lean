@@ -338,11 +338,63 @@ theorem worker_body (hit : (workerBodies ps).get[(issuer,slot)]? = some p) :
   have key := Prod.mk.inj (beq_iff_eq.mp chosen)
   exact ⟨List.mem_of_find?_eq_some hit,key.2,key.1⟩
 
+/-- The issuing procedure carries the frame. The lifted declaration
+    in the same module supplies its source file. -/
+def FragmentWorker (units : List Vive.Source.Module) (file : String) (visible : String → String)
+    (worker : BodyKey) (x : Vive.Source.ScopedPlace) :=
+  ∃ u ∈ units, ∃ d ∈ u.declarations, ∃ p entries, d.procedure = some p ∧
+    (u.file.getD file,visible (d.sourceName?.getD (Vive.Source.Targets.name p.name))) = worker ∧
+    d.scopedPlaces? = some entries ∧ x ∈ entries ∧ x.call?.isSome ∧ Vive.Identifier.privateName x.name ∧
+    ∃ child ∈ u.declarations, child.header.file = some file ∧
+      (child.procedure.map fun q => visible (child.sourceName?.getD (Vive.Source.Targets.name q.name))) = some x.slot
+
+theorem BodyOrigin.fragment_worker (source : BodyOrigin idx doc units file visible)
+    (hit : idx.lowered.get.fragments.get[worker]? = some entries) (selected : x ∈ entries) :
+    FragmentWorker units file visible worker x := by
+  obtain ⟨i,_,_,_,_,sites⟩ := source
+  rw [sites] at hit
+  change (fragmentPlaces units file visible)[worker]? = some entries at hit
+  let present := fun (m : Std.HashMap BodyKey (List Vive.Source.ScopedPlace)) => m[worker]? = some entries
+  revert hit
+  unfold fragmentPlaces
+  index_loops
+  intro hit
+  suffices present ∅ ∨ _ from this.resolve_left (by simp [present])
+  apply origin present hit
+  intro u hu acc after
+  apply origin present after
+  intro d hd m seen
+  simp only [Id.run] at seen
+  split at seen <;> try exact .inl seen
+  next xs raw =>
+    split at seen <;> try exact .inl seen
+    next p declared =>
+      split at seen <;> try exact .inl seen
+      simp only [present,ForInStep.value,Std.HashMap.getElem?_insert] at seen
+      split at seen <;> try exact .inl seen
+      rename_i same
+      rw [← Option.some.inj seen] at selected
+      obtain ⟨member,active⟩ := List.mem_filter.mp selected
+      simp only [Bool.and_eq_true] at active
+      let key := fun d : Vive.Source.Declaration => d.procedure.map
+        fun q => visible (d.sourceName?.getD (Vive.Source.Targets.name q.name))
+      have own := active.2
+      change ((Vive.Analysis.Associations.indexBy key id u.declarations.toList)[some x.slot]?).any
+        (·.header.file == some file) at own
+      rw [Vive.Analysis.Associations.lookup_indexBy,Option.map_id] at own
+      cases found : u.declarations.toList.find? (fun d => key d == some x.slot)
+      · simp [found] at own
+      · rename_i child
+        have matched := List.find?_some found
+        exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,p,xs,declared,beq_iff_eq.mp same,raw,member,active.1.1,active.1.2,
+          child,Array.mem_toList.mp (List.mem_of_find?_eq_some found),by simpa [found] using own,beq_iff_eq.mp matched⟩
+
 theorem BodyOrigin.worker_keyword (source : BodyOrigin idx doc units file visible)
     (hit : idx.lowered.get.workerHeaders.get[line]? = some (column,last)) :
-    ∃ worker entries, LexicalTable units file visible worker entries ∧
-      ∃ x ∈ entries, ∃ frame, x.call? = some ((line,column),frame) ∧ x.start.1 = last := by
-  have eq : idx.lowered.get.workerHeaders.get = workerKeywords idx.lowered.get.places := by
+    ∃ worker x frame, ((∃ entries, LexicalTable units file visible worker entries ∧
+      x ∈ entries ∧ ¬ Vive.Identifier.privateName x.name) ∨ FragmentWorker units file visible worker x) ∧
+      x.call? = some ((line,column),frame) ∧ x.start.1 = last := by
+  have eq : idx.lowered.get.workerHeaders.get = workerKeywords idx.lowered.get.places idx.lowered.get.fragments.get := by
     obtain ⟨i,ns,_,_,_,sites⟩ := source
     rw [sites]
     rfl
@@ -354,19 +406,29 @@ theorem BodyOrigin.worker_keyword (source : BodyOrigin idx doc units file visibl
   intro hit
   suffices present ∅ ∨ _ from this.resolve_left (by simp [present])
   apply origin present hit
+  intro ⟨issued,table⟩ kind acc got
+  apply origin present got
   intro ⟨worker,entries⟩ listed sites found
   apply origin present found
   intro x hx m got
   simp only [Id.run] at got
   split at got <;> try exact .inl got
   next n c frame active =>
+    split at got <;> try exact .inl got
+    rename_i keep
     simp only [present,ForInStep.value,Std.HashMap.getElem?_insert] at got
-    split at got
-    · rename_i same
-      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj got)
-      cases beq_iff_eq.mp same
-      exact .inr ⟨worker,entries,source.lexical_table (Std.HashMap.mem_toList_iff_getElem?_eq_some.mp listed),x,hx,frame,active,rfl⟩
-    · exact .inl got
+    split at got <;> try exact .inl got
+    rename_i same
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj got)
+    cases beq_iff_eq.mp same
+    refine .inr ⟨worker,x,frame,?_,active,rfl⟩
+    have original := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp listed
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at kind
+    rcases kind with local_ | fragment
+    · cases local_
+      exact .inl ⟨entries,source.lexical_table original,hx,by simpa using keep⟩
+    · cases fragment
+      exact .inr (source.fragment_worker original hx)
 
 theorem image_sites :
     BodyOrigin (Project.index doc spec img deps a) doc a.modules

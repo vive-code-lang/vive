@@ -851,6 +851,41 @@ pub fn Right_read(self:&Right, step:word):Second => Second(step, step)
     assert location("provider", 5, capture, "s.{V}") in values[6]
     assert values[7]["activeParameter"] == 1
 
+    # The provider's worker and an unrelated caller label occupy the same row.
+    fragment = ["signature Step(item:word)",
+                "pub fragment Pick(place dst, syntax item,", "  syntax K)",
+                "  `f`{K} := fn(..Step,scale:word=3,v{K}:word=2):word",
+                "    tmp := item +% v{K} +% {item}", "    return tmp",
+                "  dst = `f`{K}(item:9,v{K}:7)?"]
+    (project / "provider.vive").write_text("\n".join(fragment) + "\n")
+    keep = "  keep := fn(localArg:word):word => n +% localArg"
+    invoke = "  return keep(localArg:2)?"
+    for n, file in enumerate(("east", "west"), 1):
+        (project / f"{file}.vive").write_text(
+            'import "provider.vive" (Pick)\nfn spare(n:word):word\n'
+            f"{keep}\n{invoke}\nfn go(n:word) -> result:word\n  value := n\n"
+            f"  expand Pick(result,value,{n})\npub fn {file}():word => go(n:3)?\n")
+    values = session([
+        message("initialize", {"capabilities": {}}, 1),
+        open_file("provider"), open_file("east"), open_file("west"),
+        ask(2, "definition", "east", 3, invoke.index("localArg")),
+        ask(3, "definition", "provider", 6, fragment[6].index("`f`{K}")),
+        ask(4, "references", "provider", 6, fragment[6].index("item"), context={"includeDeclaration": True}),
+        ask(5, "definition", "provider", 4, fragment[4].rindex("item")),
+        ask(6, "definition", "provider", 6, fragment[6].index("v{K}")),
+        ask(7, "definition", "provider", 5, fragment[5].index("tmp")),
+        ask(8, "signatureHelp", "provider", 6, fragment[6].index(":7") + 1),
+        message("shutdown", id=9), message("exit"),
+    ], "--project", project)
+    assert values[2] == location("east", 2, keep, "localArg")
+    assert values[3] == location("provider", 3, fragment[3], "`f`{K}")
+    assert values[4] == [location("provider", n, fragment[n], key)
+                          for n, key in [(3, "Step"), (4, "item"), (6, "item")]]
+    assert values[5] == location("provider", 1, fragment[1], "item")
+    assert values[6] == location("provider", 3, fragment[3], "v{K}")
+    assert values[7] == location("provider", 4, fragment[4], "tmp")
+    assert values[8]["activeParameter"] == 2
+
     # A private worker in another file must not supply the caller's places.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
     (project / "other.vive").write_text("module other\npub fn ping():word => 1\nfn same(Rank:u8):u8\n"
