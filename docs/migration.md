@@ -90,6 +90,10 @@ separate input. The same generic expression can call a worker in one
 expansion and convert a scalar in another. The patch keeps the operation
 selected by the draft evaluator in each caller.
 
+When a file in `[package].sources` publishes a type, a closure in a sibling
+file can share its name. The patch keeps the type and gives the closure
+and its calls a fresh name, such as `expected_fn`.
+
 If the client also declares a type called `codec`, the first
 import gets a different local qualifier, as in
 `import codec as codec_ (Small, Wide as Wide_call, small)`. If a dependency

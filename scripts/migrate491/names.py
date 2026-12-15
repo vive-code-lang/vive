@@ -18,7 +18,7 @@ def private_workers(src, local, closures):
                  if builtin and src.locate(path) != str(src.path))
     workers = {(p["sourceName"], False) for p in src.procedures if p["private"] and
                p["origin"] == str(src.path) and p["sourceName"] in types}
-    types.update(src.private_types)
+    types.update(src.private_types, src.package_types)
     types.update(n for p in src.signatures if p["scope"] == "local" for n in p["type_params"])
     workers.update((name, True) for name in closures if name in types)
     if not workers:

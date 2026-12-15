@@ -307,6 +307,7 @@ def package_conflict(work, draft, vive):
                                       "static for Trait in [Editor]\n  private interface {Trait}\n"
                                       "    step(self:&Self, x:word) -> :word\n"
                                       "pub fn next(x:Editor):word\n  using bump:Editor := fn n => n +% 1\n"
+                                      "  expected := fn(n:word):word => n + 7\n  guard expected(35)? == 42\n"
                                       "  c := Counter(40)\n  guard Editor.apply(c,0)? == 40\n"
                                       "  expand Check 1 c\n"
                                       "  using extra:Plus := fn n => n +% 2\n  expand Use Editor step bump x\n")
