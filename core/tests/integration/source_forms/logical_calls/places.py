@@ -573,6 +573,27 @@ pub fn caller(edit boxes:mutview<Box>, i stop:word):word
         assert list(row) == [0, 0, 9, tag_and_padding]
         self.check_framed("renderedObjects", "renderedRelease")
 
+    def test_reused_editor_keeps_type_arguments_absent_from_its_frame(self):
+        fn = self.export("""pub record Row repr C count:word derive copy forget
+fn add<T:integer>(edit count:word):word
+  n:T := 255
+  n +%= 1
+  count +%= n.bits
+  return count
+fn wide(edit rows:mutview<Row>, i:word):word
+  return add<u16>(edit rows[i].count)?
+pub fn caller(edit rows:mutview<Row>, i:word):word
+  on fail return 99
+  x := add<u8>(edit rows[i].count)?
+  y := wide(edit rows,i)?
+  z := add<u16>(edit rows[i].count)?
+  return x +% y +% z
+""", [c.POINTER(WORD), c.c_size_t, WORD])
+        rows = (WORD * 2)(8, 2)
+        assert observe(fn, rows, 2, 1)[0] == 774
+        assert list(rows) == [8, 514]
+        self.check_framed("sourceProgram", "renderedObjects", "renderedRelease")
+
     def test_resident_word_read_checks_outer_slot_before_inner_index(self):
         fn = self.export("""record Row data:owner
 fn at(edit steps:word, i:word):word

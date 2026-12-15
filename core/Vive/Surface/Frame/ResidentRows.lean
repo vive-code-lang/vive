@@ -242,8 +242,8 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows) (shap
   let live := fun name ty => ({name,type := some ty,live := true} : Source.Formal)
   let mut inputs := leaves.map (fun (_,n,r) => (live n r.elem,some n)) ++ kept ++
     cuts.operands.map fun (name,v) => (live name "word",some v)
-  let proc? := calls.find? target
-  let shared := proc?.any (·.typeParams.isEmpty)
+  let proc? := calls.find? (Source.Targets.name target)
+  let shared := proc?.isSome && callee.typeParams.isEmpty
   let mut roles := proc?.elim [] (fun proc => proc.storageRoles.map frameKey)
   let mut key := "call_" ++ Identifier.workerComponent target
   let mut inner := #[]

@@ -1529,7 +1529,9 @@ When paths share a parent, as in `exchange_image`, the caller saves the
 parent index once. The compiler and reader use the same
 [editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
 Monomorphic callers in a module can share an editor for the same
-callee, slot types, projections and staged grants. Each caller supplies
+callee, slot types, projections and staged grants. For a specialized
+callee the [applied type arguments](../tests/integration/source_forms/logical_calls/places.py)
+also identify the editor, even if no frame slot uses those types. Each caller supplies
 its own indices and bounds. On reuse within a caller, the reader compares
 the physical header, locals and instructions with the earlier body.
 A [nested view edit](../tests/integration/source_forms/logical_calls/places.py)
