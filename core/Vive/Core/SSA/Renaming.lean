@@ -342,15 +342,17 @@ private def markInputs (cfg : CFG) (start stop : Nat) (need : Array Bool)
 /-- Early successes can drop owners that sibling refusals still need.
     Scan backwards from the cleanup edges and mark writes only where
     they are needed to justify one of those incoming names. -/
-private def Path.cover? (p : Path cfg (Incoming cfg edge)) (start : Nat)
-    (order : cfg.predecessors[pc]! = edge :: rest) (lo : start ≤ p.start)
-    (earlier : allWithin start p.start rest) : Option (Cleanup cfg pc) :=
-  let head := p.start - start
+private def Path.cover? (p : Path cfg (Incoming cfg edge)) (seen : Cleanups cfg) (start : Nat)
+    (order : cfg.predecessors[pc]! = edge :: rest) (lo : start ≤ stop)
+    (earlier : allWithin start stop rest)
+    (enter : ∀ i, p.writes.contains i = false → ∀ v, Unchanged cfg stop i v → Incoming cfg edge i v) :
+    Option (Cleanup cfg pc) :=
+  let head := stop - start
   let need := (Array.replicate (head+1) false).set head true (by simp)
-  let req := markInputs cfg start p.start need (by simp [need,head]) rest earlier
+  let req := markInputs cfg start stop need (by simp [need,head]) rest earlier
   walk head p.writes req.sites req.bound fun i miss v names => by
-    have startName := names p.start (req.kept head (by simp [need])) lo (by omega)
-    exact Named.uniform order (p.kept i miss v startName.1)
+    have last := names stop (req.kept head (by simp [need])) lo (by omega)
+    exact Named.uniform order (enter i miss v last)
       (req.incoming i v (fun k m l h => names k m l (by omega)))
 where
   walk (offset : Nat) (ws : Occupancy) (need : Array Bool) (bound : offset < need.size)
@@ -381,7 +383,23 @@ where
               have atK := enter v (req.incoming i v (fun t m x y => names t m x (by omega)))
               exact step v atK.first
             exact names j (req.kept _ mem) a (by omega)
-        | none => none
+        | none => do
+          -- A nested release jumps back from beyond this interval.
+          -- Its earlier summary excludes writes on that path too.
+          let prior ← seen.get? k
+          if h : start ≤ prior.start ∧ prior.start < k then
+            let next := need.set (prior.start-start) true (by omega)
+            let joined := Occupancy.narrow (out.val.mask ||| prior.writes.mask)
+            walk n joined next (by simp [next]; omega) fun i miss v names => by
+              simp [joined,Nat.testBit_or] at miss
+              obtain ⟨keep,step⟩ := out.property i () miss.1
+              refine finish i keep v fun j mem a b => ?_
+              by_cases eq : j = k
+              · subst j
+                have src := names prior.start (by simp [next]) h.1 (by omega)
+                exact step v (prior.kept i miss.2 v src.1)
+              exact names j (by simp [next,Array.getElem?_set,mem]) a (by omega)
+          else none
       else
         walk n ws need (by omega) fun i miss v names => finish i miss v fun j mem a b => by
           have ne : j ≠ k := by rintro rfl; simp [show k-start = n+1 by omega,bound,hit] at mem
@@ -395,10 +413,21 @@ private def Cleanup.extend? (cfg : CFG) (seen : Cleanups cfg) (pc : Nat) : Optio
     let p ← Cleanup.incoming? cfg seen pc e
     let cover := fun fromPC =>
       if h : fromPC ≤ p.start ∧ allWithin fromPC p.start rest then
-        p.cover? fromPC order h.1 h.2
-      else none
+        p.cover? seen fromPC order h.1 h.2 (fun i miss v src => p.kept i miss v src.1)
+      else match e with
+        -- Several temporary releases can jump to the same cleanup.
+        -- Include the last jump so its siblings fit in the interval.
+        | .from last .success =>
+          if h : fromPC ≤ last ∧ allWithin fromPC last rest then
+            p.cover? seen fromPC order h.1 h.2 (fun _ _ _ src => src.2 .success)
+          else none
+        | _ => none
     cover start <|> do
-      let first := Cleanup.first cfg start p.start
+      -- A direct refusal may follow the one that entered the tail.
+      let last := rest.foldl (fun hi e => match e with
+        | .from k .refusal => max hi k
+        | _ => hi) p.start
+      let first := Cleanup.first cfg start last
       guard (first < start)
       cover first
   | _ => none
@@ -593,7 +622,7 @@ private def Chain.earlier? (chain : Chain cfg pc) (i : Nat) :
   let .from prev via := b | return none
   if later == prev then
     return ((← r.chains.get).get? pc).bind (·.earlier? i)
-  unless (via matches .refusal) && ((out matches .refusal) || pc < later) do
+  unless (pc < prev || (via matches .refusal)) && (pc < later || (out matches .refusal)) do
     if h : current.pc = pc then return (h ▸ current.chain).earlier? i
     return none
   let paths := r.cleanups.get

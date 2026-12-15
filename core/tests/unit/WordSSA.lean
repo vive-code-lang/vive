@@ -251,24 +251,29 @@ private def refusedCalls : Bool := Id.run do
 
 #guard refusedCalls
 
--- A branch and a loop change y. One refusal path changes x in a
--- later cleanup. Every path back to the shared return preserves z.
+-- Two later paths jump to the same return, one via a nested cleanup.
+-- The branch, loop and cleanup writes differ. All paths preserve z.
 #guard Id.run do
   let d : Proc := {(default : Proc) with args := [slot "x",slot "y",slot "z",slot "n"], no := ["x","y","z"]}
   let guardAt := fun (pc : Nat) dest => (.step (.cmp .lt (.lit pc.toUInt64) (.reg 3)) (pc+1) dest : Instr)
-  let code := #[step 0 (.set 2 (.lit 37)), guardAt 1 11, guardAt 2 4, step 3 (.set 1 (.lit 23)),
-    guardAt 4 11, guardAt 5 9, step 6 (.set 1 (.lit 31)), step 7 (.set 3 (.lit 0)), .jump 5,
-    guardAt 9 12, .ret true, .ret false, step 12 (.set 0 (.lit 29)), .jump 11]
+  let code := #[step 0 (.set 2 (.lit 37)), guardAt 1 13, guardAt 2 4, step 3 (.set 1 (.lit 23)),
+    guardAt 4 13, guardAt 5 9, step 6 (.set 1 (.lit 31)), step 7 (.set 3 (.lit 0)), .jump 5,
+    guardAt 9 14, guardAt 10 18, guardAt 11 16, .ret true, .ret false,
+    step 14 (.set 0 (.lit 29)), .jump 13, step 16 (.set 1 (.lit 41)), .jump 13,
+    step 18 (.set 1 (.lit 43)), .jump 14]
   let g := SSA.build d code {}
   let env := ({} : SSA.Environment).insert (.input 0) 17 |>.insert (.input 1) 19
   let changed := g.enter (.from 3 .success) env
   let header := g.enter (.from 4 .success) changed
-  let read := fun e values => g.sites[11]!.returns.map (fun arg => (g.enter e values).read arg.value)
+  let read := fun e values => g.sites[13]!.returns.map (fun arg => (g.enter e values).read arg.value)
+  let left := fun e v => read (.from 15 .success) (g.enter e v)
   return read (.from 1 .refusal) env == [some 17,some 19,some 37] &&
     read (.from 4 .refusal) (g.enter (.from 2 .refusal) env) == [some 17,some 19,some 37] &&
     read (.from 4 .refusal) changed == [some 17,some 23,some 37] &&
-    read (.from 13 .success) header == [some 29,some 23,some 37] &&
-    read (.from 13 .success) (g.enter (.from 8 .success) header) == [some 29,some 31,some 37]
+    left (.from 9 .refusal) header == [some 29,some 23,some 37] &&
+    left (.from 9 .refusal) (g.enter (.from 8 .success) header) == [some 29,some 31,some 37] &&
+    left (.from 19 .success) header == [some 29,some 43,some 37] &&
+    read (.from 17 .success) header == [some 17,some 41,some 37]
 
 -- The second refusal follows a long run of writes to y. The first
 -- success may overwrite x and return early. In the other run, x is
