@@ -753,6 +753,11 @@ class Draft(Source):
                             aliases.add(tuple(value))
                         else:
                             quotes.add(not value)
+                elif name == "frame_local":
+                    caller, local = payload
+                    if client := sources.get(self.path_for(caller)):
+                        at = site["argument"] if argument else site
+                        client._traces.setdefault("sdk_local", []).append((at, local))
                 elif name == "value_ops":
                     _, (spelling, builtin) = payload
                     if not builtin:

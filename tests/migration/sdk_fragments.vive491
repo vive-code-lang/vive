@@ -21,6 +21,7 @@ fn main():word
 
   src:u8[1] := ..0
   guard pick(17, 0, 1, 2)? == 2, way(17, 3)? == 2
+  guard prefix_pair(17, 3)? == 2, prefix_pair(9, 3)? == 0
   guard clip(0x43800000, 8, 0, 0)? == 255
   at acc bounded minimal = ..0
   shift := 7
@@ -42,3 +43,12 @@ private fn pick(vec first mid last) -> pivot
 private fn way(vec n) -> direction
   child := 9
   expand IndexedDirection compare
+
+fragment EqualPrefix cmp
+  expand IndexedEqualPrefix cmp
+
+private fn prefix_pair(vec n) -> found
+  expand EqualPrefix compare
+  return i +% order
+  ordered:
+  return 0

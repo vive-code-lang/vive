@@ -205,11 +205,38 @@ def bind(files, signature):
     return _expansions(files, signature, calls) if calls else ()
 
 
+def _introduced(files):
+    # A worker output first bound inside an SDK fragment can now be a
+    # required place input. Declare it in the original procedure's frame.
+    outputs = defaultdict(list)
+    for src in files.values():
+        bindings = defaultdict(dict)
+        for at, (worker, name) in src.trace("sdk_local"):
+            file, (line, _) = at
+            _, use = observed_instance(src, file, line)
+            if use.site:
+                bindings[worker.partition("<")[0]][name] = at, use.site
+        for proc in src.procedures:
+            if not (local := bindings.get(proc["sourceName"])):
+                continue
+            file, _, line = proc["location"].rpartition(":")
+            if not (owner := files.get(src.path_for(file))):
+                continue
+            for slot in proc["locals"]:
+                if binding := local.get(slot["name"]):
+                    at, site = binding
+                    place = dict(site=at, name=slot["name"], type=slot["type"],
+                                 lexical=False, shared=True, earlier=True)
+                    outputs[site].append((owner, int(line), place))
+    return outputs
+
+
 def _expansions(files, signature, calls):
     # Resolve the SDK inputs once the enclosing template scopes are known.
     # Only count slots used by the draft expansion. For example, UlebGroup
     # read the caller's policies only when its diagnostic branch was active.
     slots, literal, children = _observations(files, calls)
+    outputs = _introduced(files)
     sources = {src for uses in calls.values() for src, _, _ in uses}
     gaps = {(src, line) for src in sources for line, *_ in src.trace("template_ranges")}
     for path, uses in calls.items():
@@ -226,12 +253,17 @@ def _expansions(files, signature, calls):
             target = new.get(selected["name"])
             added = _apply(src, src.rows[call], (src, call) in gaps, selected, target,
                            slots[str(path)], rebound, children[src.path, call])
+            params = {p["name"]: p["mode"] for p in target["parameters"]} if target else {}
+            for owner, header, slot in outputs.get((src.path, call), ()):
+                if slot["name"] in added and params.get(slot["name"]) == "place":
+                    owner._traces.setdefault("assignments", []).append((owner.offset(header), slot))
             if target and target["requires_body"] and not selected["requires_body"]:
                 src.required_sdk_blocks.add(call)
             workers = literal[path, line]
+            syntax = {name for name, mode in params.items() if mode == "syntax"}
             if target and workers:
-                syntax = {p["name"] for p in target["parameters"] if p["mode"] == "syntax"}
                 for worker in sorted(workers - syntax):
                     src.review(src.offset(call), f"draft {selected['name']} called your {worker}. "
                                "Put that calculation in a local fragment with an explicit syntax input.")
-            yield Fragment(callers={f"{src.path}:{call}"}, slots=slots[str(path)], inputs=added, syntax=workers)
+            yield Fragment(callers={f"{src.path}:{call}"}, slots=slots[str(path)], inputs=added,
+                           syntax=workers | (syntax & added))
