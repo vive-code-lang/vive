@@ -64,34 +64,23 @@ theorem Event.keeps_sound {e : Event} {f : Fact} {s t : State}
 
 abbrev Rule (e : Event) := Analysis.FactRules.Rule Fact.holds e.permits
 
-def Event.rules : (e : Event) → List (Rule e)
-  | .measure => [⟨[], .measured, by
-      intro s t step _; rw [step]; exact Nat.mod_le ..⟩]
-  | .opened =>
-    [⟨[], .readZero, by intro s t step _; rw [step]; rfl⟩,
-     ⟨[.sourceBound], .cursorBound, by intro s t step h; rw [step]; exact h .sourceBound (by simp)⟩,
-     ⟨[.wordZero], .equal, by
-      intro s t step h; rw [step]; change 0 = s.word.toNat
-      rw [show s.word = 0 from h .wordZero (by simp)]; rfl⟩]
-  | .zero =>
-    [⟨[], .wordZero, by intro s t step _; rw [step]; rfl⟩,
-     ⟨[.readZero], .equal, by intro s t step h; rw [step]; exact h .readZero (by simp)⟩]
-  | .next => [⟨[.equal], .ahead, by
-      intro s t step h; rw [step]; change s.read + 1 = s.word.toNat + 1
-      rw [show s.read = s.word.toNat from h .equal (by simp)]⟩]
-  | .increment => [⟨[.ahead, .active], .equal, by
-      intro s t step h; rw [step]
-      have before : s.word.toNat < s.limit.toNat := h .active (by simp)
-      have bound := UInt64.toNat_lt s.limit
-      have fit : s.word.toNat + 1 < 2^64 := by omega
-      change s.read = (s.word + 1).toNat
-      rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by simpa using fit)]
-      exact h .ahead (by simp)⟩]
-  | .limitTest => [⟨[.measured], .sourceBound, by
-      intro s t step h; rw [step.1]
-      exact Nat.le_trans (Nat.le_of_lt step.2) (h .measured (by simp))⟩]
-  | .test => [⟨[], .active, by intro s t step _; rw [step.1]; exact step.2⟩]
-  | _ => []
+/-- The word limit rules out wrap on an active cursor increment. -/
+def Event.rules (e : Event) : List (Rule e) := by
+  refine match e with
+    | .measure => [⟨[],.measured,?_⟩]
+    | .opened => [⟨[],.readZero,?_⟩, ⟨[.sourceBound],.cursorBound,?_⟩, ⟨[.wordZero],.equal,?_⟩]
+    | .zero => [⟨[],.wordZero,?_⟩, ⟨[.readZero],.equal,?_⟩]
+    | .next => [⟨[.equal],.ahead,?_⟩]
+    | .increment => [⟨[.ahead,.active],.equal,?_⟩]
+    | .limitTest => [⟨[.measured],.sourceBound,?_⟩]
+    | .test => [⟨[],.active,?_⟩]
+    | _ => []
+  all_goals
+    intro s t step h
+    dsimp only [Event.permits] at step
+    first | rw [step] | rw [step.1]
+    have := UInt64.toNat_lt s.limit
+    simp [Analysis.FactRules.Valid, Fact.holds] at h ⊢ <;> first | omega | simp [h]
 
 abbrev Facts := List Fact
 def Valid (fs : Facts) (s : State) := ∀ f ∈ fs, f.holds s
@@ -117,9 +106,8 @@ theorem join_right (good : Valid r s) : Valid (join l r) s := Analysis.FactRules
 def inside (fs : Facts) := [Fact.cursorBound, .equal, .active].all fs.contains
 
 theorem inside_sound (good : Valid fs s) (hit : inside fs = true) : s.read < s.cursorLength := by
-  have all : ∀ f ∈ [Fact.cursorBound, .equal, .active], f.holds s :=
-    fun f h => good f (List.contains_iff_mem.mp ((List.all_eq_true.mp hit) f h))
-  rw [show s.read = s.word.toNat from all .equal (by simp)]
-  exact Nat.lt_of_lt_of_le (all .active (by simp)) (all .cursorBound (by simp))
+  have all := Analysis.FactRules.select good hit
+  simp [Analysis.FactRules.Valid, Fact.holds] at all
+  omega
 
 end Vive.Core.CursorBounds

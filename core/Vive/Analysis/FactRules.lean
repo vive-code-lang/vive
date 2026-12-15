@@ -31,6 +31,9 @@ theorem mem_transfer {f : Fact} :
       (transfer keep rs facts).insert r.conclude else transfer keep rs facts) ↔ _
     by_cases enabled : r.premises.all facts.contains <;> simp [enabled, ih, -List.all_eq_true, or_left_comm]
 
+theorem select (good : Valid holds facts s) (hit : left.all facts.contains) : Valid holds left s :=
+  fun f h => good f (List.contains_iff_mem.mp ((List.all_eq_true.mp hit) f h))
+
 theorem transfer_sound
     (preserve : ∀ {fact s t}, keep fact = true → step s t → holds s fact → holds t fact)
     (good : Valid holds facts s) (transition : step s t) :
@@ -38,8 +41,7 @@ theorem transfer_sound
   intro fact member
   rcases mem_transfer.mp member with ⟨old, stays⟩ | ⟨rule, _, rfl, checked⟩
   · exact preserve stays transition (good fact old)
-  · exact rule.sound transition
-      (fun premise h => good premise (List.contains_iff_mem.mp ((List.all_eq_true.mp checked) premise h)))
+  · exact rule.sound transition (select good checked)
 
 /-- Preserve the left order. An incoming edge that forgets all facts
     clears the row without walking the old facts. -/

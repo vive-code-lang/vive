@@ -99,70 +99,28 @@ theorem Event.keeps_sound {e : Event} {f : Fact} {s t : State} (stays : e.keeps 
     conclusion are present when the compiler runs. -/
 abbrev Rule (e : Event) := Analysis.FactRules.Rule Fact.holds e.permits
 
-private theorem inc_nat {a lim : UInt64} (h : a.toNat < lim.toNat) : (a + (1:UInt64)).toNat = a.toNat + 1 := by
-  have := UInt64.toNat_lt lim
-  rw [UInt64.toNat_add,Nat.mod_eq_of_lt (by simp; omega)]
-  rfl
-
-private theorem shift_left (a b : UInt64) : a + 1 + b = a + b + 1 := by ac_rfl
-
-private def incInput (c : Cursor) (isInput : c = .left ∨ c = .right) : List (Rule (.inc c)) :=
-  [⟨[.balanced],.inputAhead,by
-      intro s t step holds
-      have eq := holds .balanced (by simp)
-      rcases isInput with rfl | rfl <;> rw [step] <;>
-        simp only [Fact.holds,Event.next,State.put,State.get] at eq ⊢ <;>
-        rw [eq] <;> ac_rfl⟩,
-   ⟨[.outputAhead],.balanced,by
-      intro s t step holds
-      have eq := holds .outputAhead (by simp)
-      rcases isInput with rfl | rfl <;> rw [step] <;>
-        simp only [Fact.holds,Event.next,State.put,State.get] at eq ⊢ <;>
-        rw [eq] <;> ac_rfl⟩]
-
-def Event.rules : (e : Event) → List (Rule e)
-  | .start .left =>
-    [⟨[],.leftStart,by intro s t step _; rw [step]; rfl⟩,
-     ⟨[.fit],.leftBound,by intro s t step h; rw [step]; exact (h .fit (by simp)).1⟩]
-  | .start .right =>
-    [⟨[],.rightStart,by intro s t step _; rw [step]; rfl⟩,
-     ⟨[],.rightLower,by intro s t step _; rw [step]; exact Nat.le_refl _⟩,
-     ⟨[.fit],.rightBound,by intro s t step h; rw [step]; exact (h .fit (by simp)).2.1⟩]
-  | .start .out => [⟨[],.outStart,by intro s t step _; rw [step]; rfl⟩]
-  | .inc .left =>
-    ⟨[.leftActive],.leftBound,by
-      intro s t step h
-      have active := h .leftActive (by simp)
-      rw [step]; change (s.left+1).toNat ≤ s.middle.toNat
-      rw [inc_nat active]; exact active⟩ :: incInput .left (Or.inl rfl)
-  | .inc .right =>
-    ⟨[.rightActive],.rightBound,by
-      intro s t step h
-      have active := h .rightActive (by simp)
-      rw [step]; change (s.right+1).toNat ≤ s.stop.toNat
-      rw [inc_nat active]; exact active⟩ ::
-    ⟨[.rightActive,.rightLower],.rightLower,by
-      intro s t step h
-      have h1 := h .rightActive (by simp)
-      have h2 : s.middle.toNat ≤ s.right.toNat := h .rightLower (by simp)
-      rw [step]; change s.middle.toNat ≤ (s.right+1).toNat
-      rw [inc_nat h1]; omega⟩ :: incInput .right (Or.inr rfl)
-  | .inc .out =>
-    [⟨[.balanced],.outputAhead,by
-       intro s t step h; rw [step]
-       change s.out + 1 + s.middle = s.left + s.right + 1
-       rw [shift_left,h .balanced (by simp)]⟩,
-     ⟨[.inputAhead],.balanced,by
-       intro s t step h; rw [step]
-       change s.out + 1 + s.middle = s.left + s.right
-       rw [shift_left]; exact h .inputAhead (by simp)⟩]
-  | .leftTest =>
-    [⟨[],.leftActive,by intro s t step _; rw [step.1]; exact step.2⟩,
-     ⟨[],.leftBound,by intro s t step _; rw [step.1]; exact Nat.le_of_lt step.2⟩]
-  | .rightTest =>
-    [⟨[],.rightActive,by intro s t step _; rw [step.1]; exact step.2⟩,
-     ⟨[],.rightBound,by intro s t step _; rw [step.1]; exact Nat.le_of_lt step.2⟩]
-  | _ => []
+/-- Bounds use natural indices. Balance implications hold modulo the word width. -/
+def Event.rules (e : Event) : List (Rule e) := by
+  refine match e with
+    | .start .left => [⟨[],.leftStart,?_⟩, ⟨[.fit],.leftBound,?_⟩]
+    | .start .right => [⟨[],.rightStart,?_⟩, ⟨[],.rightLower,?_⟩, ⟨[.fit],.rightBound,?_⟩]
+    | .start .out => [⟨[],.outStart,?_⟩]
+    | .inc .left =>
+      [⟨[.leftActive],.leftBound,?_⟩, ⟨[.balanced],.inputAhead,?_⟩, ⟨[.outputAhead],.balanced,?_⟩]
+    | .inc .right =>
+      [⟨[.rightActive],.rightBound,?_⟩, ⟨[.rightActive,.rightLower],.rightLower,?_⟩,
+       ⟨[.balanced],.inputAhead,?_⟩, ⟨[.outputAhead],.balanced,?_⟩]
+    | .inc .out => [⟨[.balanced],.outputAhead,?_⟩, ⟨[.inputAhead],.balanced,?_⟩]
+    | .leftTest => [⟨[],.leftActive,?_⟩, ⟨[],.leftBound,?_⟩]
+    | .rightTest => [⟨[],.rightActive,?_⟩, ⟨[],.rightBound,?_⟩]
+    | _ => []
+  all_goals
+    intro s t step h
+    dsimp only [Event.permits] at step
+    first | rw [step] | rw [step.1]
+    have := UInt64.toNat_lt s.stop
+    simp [Analysis.FactRules.Valid, Fact.holds, Event.next, State.get, State.put] at h ⊢
+    all_goals first | omega | (rw [h]; ac_rfl) | (rw [← h]; ac_rfl)
 
 abbrev Facts := List Fact
 def Valid (fs : Facts) (s : State) := ∀ f ∈ fs, f.holds s
@@ -173,12 +131,9 @@ private def startBalance (fs : Facts) :=
 private theorem startBalance_sound (good : Valid fs s) : Valid (startBalance fs) s := by
   unfold startBalance; split <;> rename_i ready
   · simp only [Valid,List.mem_insert_iff,forall_eq_or_imp]; refine ⟨?_,good⟩
-    have atStart : ∀ x ∈ [Fact.leftStart,.rightStart,.outStart], x.holds s :=
-      fun x h => good x (List.contains_iff_mem.mp ((List.all_eq_true.mp ready) x h))
-    change s.out + s.middle = s.left + s.right
-    rw [show s.out = s.first from atStart .outStart (by simp),
-        show s.left = s.first from atStart .leftStart (by simp),
-        show s.right = s.middle from atStart .rightStart (by simp)]
+    have atStart := Analysis.FactRules.select good ready
+    simp [Analysis.FactRules.Valid, Fact.holds] at atStart
+    simp [Fact.holds,atStart]
   · exact good
 
 def Event.apply (e : Event) (fs : Facts) : Facts :=
@@ -205,11 +160,11 @@ def inside (fs : Facts) := [Fact.fit,.leftBound,.rightBound,.rightLower,.balance
 
 theorem inside_sound (good : Valid fs s) (hit : inside fs = true) : s.out.toNat < s.length := by
   obtain ⟨common,active⟩ := Bool.and_eq_true_iff.mp hit
-  have all : ∀ f ∈ [Fact.fit,.leftBound,.rightBound,.rightLower,.balanced], f.holds s :=
-    fun f h => good f (List.contains_iff_mem.mp ((List.all_eq_true.mp common) f h))
-  apply Nat.lt_of_lt_of_le _ (all .fit (by simp)).2.2
-  apply less_of_balance (all .balanced (by simp)) (all .leftBound (by simp))
-    (all .rightBound (by simp)) (all .rightLower (by simp))
+  have all := Analysis.FactRules.select good common
+  simp [Analysis.FactRules.Valid, Fact.holds] at all
+  obtain ⟨fit,left,right,lower,balanced⟩ := all
+  apply Nat.lt_of_lt_of_le _ fit.2.2
+  apply less_of_balance balanced left right lower
   rcases Bool.or_eq_true_iff.mp active with l | r
   · exact .inl (good _ (List.contains_iff_mem.mp l))
   · exact .inr (good _ (List.contains_iff_mem.mp r))
