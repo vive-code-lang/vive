@@ -1,15 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Replacement
 import Vive.Source.Syntax
+import Vive.Surface.Frame.SourcePositions
 import Vive.Surface.Frame.LocatedMessage
 import Vive.Surface.Frame.Family.Cells
 import Vive.Surface.Frame.Qualifier
 
 namespace Vive.Surface.Frame
-
-/-- Read a character range without first copying the suffix. -/
-@[inline] def sourceSlice (text : String) (first width : Nat) :=
-  ((text.toSubstring.drop first).take width).toString
 
 /-- A module loop can invoke the same written line several times.
     Its output position distinguishes the copies at that line. -/
@@ -95,6 +92,7 @@ structure LocalRow where
   inputs : List Replacement := []
   /-- Worker-bound occurrences in the fragment’s own spelling. -/
   workerInputs : List Nat := []
+  positions : SourcePositions source := SourcePositions.build source
 
 /-- The start of a physical row in the appended invocation text. -/
 structure ArgumentSite where
@@ -234,7 +232,7 @@ def TokenOrigin.locate (scope : Option LocalRow) (changes : List Replacement) (o
     match scope with
     | none => .caller
     | some r =>
-      let name := sourceSlice r.source first width
+      let name := sourceSlice r.source first width r.positions
       .bound name (r.keys.find? name) offset
 
 def TokenOrigin.mark? : TokenOrigin → Option LocalMark

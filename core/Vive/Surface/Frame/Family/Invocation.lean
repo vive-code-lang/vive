@@ -41,7 +41,7 @@ def replaceTail (r : ExpandedRow) (keep : Nat) (tail : Tail) :=
   let width := r.text.length-before.length
   let scope := r.origin.fragment.getD {source:=r.text,keys:={}}
   let start := r.origin.column (before.length+1)-1
-  let key := sourceSlice scope.source start width
+  let key := sourceSlice scope.source start width scope.positions
   let args : ArgumentRows := ⟨{scope with keys:=scope.keys.insert key tail.roles},r.origin.changes.length,tail.sites⟩
   (ExpandedRow.mk before {r.origin with role := .joined args}).replace width tail.text
 

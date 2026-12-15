@@ -130,7 +130,7 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let scope := site.origin.atCall.fragment.getD {source:=site.text,keys:={}}
   let expr := sourceSlice site.text v.start (v.stop-v.start)
   let original := fun start width =>
-    sourceSlice scope.source (site.origin.column (start+1)-1) width
+    sourceSlice scope.source (site.origin.column (start+1)-1) width scope.positions
   let key := original pad.length removed
   let keys := match v.supplied? with
     | none => scope.keys

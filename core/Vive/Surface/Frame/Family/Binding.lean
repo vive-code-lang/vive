@@ -70,7 +70,7 @@ def interpolated (sources : Array RowOrigin) (t : Token) :=
   sources[t.sourceLine-1]?.any fun row =>
     row.lookup (t.sourceColumn-1) false fun first width offset =>
       row.fragment.any fun origin =>
-        let start := origin.source.toSubstring.drop first
+        let start := origin.positions.suffix first
         let hole := (start.take width).toString
         start.front == '{' && (origin.holeInput? row.caller hole).isSome ||
           (origin.copiedHole? hole offset).any (·.spelling?.isSome)
@@ -319,7 +319,7 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
     row.lookup (t.sourceColumn-1) false fun first width offset =>
       offset == 0 || row.fragment.any fun origin =>
-        (origin.copiedHole? (sourceSlice origin.source first width) offset).isSome
+        (origin.copiedHole? (sourceSlice origin.source first width origin.positions) offset).isSome
 
 @[inline] def Lexical.literal (lex : Lexical) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
   RowBinding.literal lex.rows env ts i t || !lex.headers.isEmpty && match t.role with

@@ -36,21 +36,39 @@ def InstanceScope.ofUse (u : DeclarationFamily.Use) (site : FamilyInstance) : In
 @[inline] def InstanceScope.insert (s : InstanceScope) (key value : String) : InstanceScope :=
   {s with values := s.values.insert key value, keys := s.keys.erase key}
 
+private def RowAuthor.line (owner : RowAuthor) (site : Site) :=
+  site.sourceLine - match owner with | .declaration _ n => n | .fragment _ => 1
+
+/-- The selector can span multiple lines. Cache the first one when it
+    needs a UTF-8 walk. Other sites keep their own literal spelling. -/
+abbrev SelectorLine := Option ((text : String) × SourcePositions text)
+
+private def selectorLine (file : RowAuthor) (lines : Array String) (rows : Array (Array (String × CellSite))) :
+    SelectorLine := do
+  let row ← rows[0]?
+  let (_,cell) ← row[0]?
+  let text ← lines[file.line cell.toSite]?
+  let cache ← SourcePositions.build text
+  return ⟨text,some cache⟩
+
+@[inline] private def SelectorLine.positions (line : SelectorLine) (src : String) : SourcePositions src := do
+  let ⟨text,cache⟩ ← line
+  if h : text = src then h ▸ cache else none
+
 private def InstanceScope.authored? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
-    (site : Site) : Option LocalKey := Id.run do
+    (site : Site) (line : SelectorLine := none) : Option LocalKey := Id.run do
   unless s.values.isEmpty do
-    let first := match owner with | .declaration _ n => n | .fragment _ => 1
-    let src := lines[site.sourceLine-first]!
-    let start := (src.toSubstring.drop (site.sourceColumn-1)).startPos
+    let src := lines[owner.line site]!
+    let start := ((line.positions src).suffix (site.sourceColumn-1)).startPos
     let part := Substitution.step src s.values start .bare
     if part.value?.isSome then return s.keys.find? (src.extract start part.stop)
   return (owner.at? site).map fun src => {modules := [(site.ordinal,src)]}
 
 def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
-    (argument? : Option String) (value : String) (site : Site) : Option LocalKey :=
+    (argument? : Option String) (value : String) (site : Site) (line : SelectorLine := none) : Option LocalKey :=
   if let some name := argument? then
     (s.keys.find? name).map (·.slice (site.sourceColumn-1) value.length)
-  else s.authored? owner lines site
+  else s.authored? owner lines site line
 
 /-- Identify the owner of each selector before substituting its name. -/
 @[inline] def InstanceScope.codes (env : InstanceScope) (codes : Codes) : Codes :=
@@ -67,9 +85,9 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
   | none => if k.front == '{' then keys.insert k {} else keys.erase k
 
 @[specialize sites] def InstanceScope.rowKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
-    (arg? : Option String) (sites : String → Option CellSite) (terms : List (String × String)) : LocalKeys :=
+    (arg? : Option String) (sites : String → Option CellSite) (terms : List (String × String)) (line : SelectorLine := none) : LocalKeys :=
   terms.foldl (fun keys (k,v) =>
-    bindKey keys k ((sites k).bind (fun cell => s.input? file lines arg? v cell.toSite))) s.keys
+    bindKey keys k ((sites k).bind (fun cell => s.input? file lines arg? v cell.toSite line))) s.keys
 
 /-- Resolve the shared selector once. An ordinal has no site. -/
 def InstanceScope.catalogKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
@@ -80,29 +98,25 @@ def InstanceScope.catalogKeys (s : InstanceScope) (file : RowAuthor) (lines : Ar
     if k == "_" then keys else bindKey keys k (if index == some k then none else role)
 
 structure RowSelection where
-  scope : InstanceScope
   family : Family
-  source? : Option (RowAuthor × Array String)
+  select : Array String → Nat → InstanceScope
 
-/-- Catalog roles ignore the cell values. Bind their field names once,
-    skipping placeholders and shadowing inherited keys as for any row. -/
+/-- Share the catalog bindings or the literal selector’s source positions
+    across the rows. Each row supplies its own values. -/
 @[inline] def InstanceScope.plan (s : InstanceScope) (family : Family) (rows : Array String) : RowSelection :=
-  let keys := match s.source?, family.sites with
+  let keys : Array String → Nat → LocalKeys := match s.source?, family.sites with
     | some (file,lines), .common site index =>
-      s.catalogKeys file lines site index family.names
-    | _, _ => s.keys
-  ⟨{s with keys},family,s.source?.map fun (file,_) => (file,rows)⟩
+      let inherited := s.catalogKeys file lines site index family.names
+      fun _ _ => inherited
+    | some (file,lines), .cells _ cells =>
+      let line := selectorLine file lines cells
+      fun values i => s.rowKeys file lines family.argument? (family.origins i).get? (Substitution.columns family.names values) line
+    | _, _ => fun _ _ => s.keys
+  let source := s.source?.map fun (file,_) => (file,rows)
+  ⟨family, fun values i => ⟨Substitution.addColumns s.values family.names values,keys values i,source⟩⟩
 
 def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) :=
   s.plan b.family b.body.rows
-
-def RowSelection.select (p : RowSelection) (values : Array String) (i : Nat) : InstanceScope :=
-  let s := p.scope
-  let keys := match s.source?, p.family.sites with
-    | some (file,lines), .cells .. =>
-      s.rowKeys file lines p.family.argument? (p.family.origins i).get? (Substitution.columns p.family.names values)
-    | _, _ => s.keys
-  ⟨Substitution.addColumns s.values p.family.names values,keys,p.source?⟩
 
 /-- Visit each row in order with its own lexical bindings. -/
 @[inline] abbrev RowSelection.foldM (p : RowSelection) (start : σ) (step : σ → InstanceScope → Except String σ) :=
