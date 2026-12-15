@@ -259,8 +259,15 @@ class Package:
         return self.archive is not None
 
     @property
-    def sdk(self):
-        return self.path == STDLIB or self.path.is_relative_to(SDK_ROOT / "packages")
+    def sdk_manifest(self):
+        """Keep the installed path for locks and emitted provider headers."""
+        if STDLIB in self.manifest_inputs:
+            return STDLIB
+        home = SDK_ROOT / "packages"
+        for path in self.manifest_inputs:
+            if path.parent.parent == home and path.parent.name == self.name:
+                return path
+        return self.path if self.path.is_relative_to(home) else None
 
     def source_request(self):
         return dict(identity=self.identity, directory=str(self.path.parent), sources=self.sources,
@@ -374,7 +381,6 @@ def resolve(root, requested, *, manifests=None):
             item = {"path": item} if isinstance(item, str) else item
             if name == "std":
                 path = STDLIB
-                standard.update(name_list(item["modules"]))
             elif "sdk" in item:
                 if item["sdk"] is not True or {"modules", "path", "artifact"} & item.keys():
                     raise ValueError(f"{name}: sdk = true selects the dependency location")
@@ -405,12 +411,13 @@ def resolve(root, requested, *, manifests=None):
                 raise ValueError(f"{pkg.identity} does not match the pinned Git revision {item['revision']}")
             parent.dependencies.append(pkg)
             if name == "std":
+                std = pkg
                 for module in name_list(item["modules"]):
+                    standard.add(module)
                     parent.dependency_names["std." + module] = pkg.identity + "/" + module
             else:
                 parent.dependency_names[name] = pkg.identity
     if standard:
-        std = by_path[STDLIB]
         std.features = tuple(sorted(standard))
         std.modules = [standard_module(n) for n in std.features]
     return ordered
@@ -434,7 +441,7 @@ def revision(pkg):
     if pkg.binary:
         return pkg.archive["revision"]
     installed_revision = SDK_ROOT / "revision"
-    if pkg.sdk and installed_revision.is_file():
+    if pkg.sdk_manifest and installed_revision.is_file():
         return installed_revision.read_text().strip()
     result = subprocess.run(["git", "-C", str(pkg.path.parent), "rev-parse", "--verify", "HEAD"],
                             text=True, capture_output=True)
@@ -445,7 +452,7 @@ def lock(packages):
     root = packages[-1].path.parent
     rows = []
     for pkg in packages:
-        location = {"sdk": True} if pkg.sdk else {"path": os.path.relpath(pkg.path, root)}
+        location = {"sdk": True} if pkg.sdk_manifest else {"path": os.path.relpath(pkg.path, root)}
         rows.append(dict(package=pkg.identity, **location,
                          revision=revision(pkg),
                          features=pkg.features, providers=pkg.providers,
