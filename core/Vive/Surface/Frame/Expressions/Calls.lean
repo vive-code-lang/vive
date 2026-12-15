@@ -741,14 +741,10 @@ private def entered (enclosing : List Close) (owners : Array TemporaryOwner)
     for owner in owners do
       if returned owner then protect owner
 
-def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
-    (expected : Option String := none)
-    (test? : Option TestedCall := none) : Compile (Array String) := do
-  let separate := test?.isSome || !call.callee.retainsOnRefusal
-  let prepared ← eval.prepareCall call dests expected test? (separate := separate)
+private def PreparedCall.perform (prepared : PreparedCall) (t : Token)
+    (expected : Option String := none) (test? : Option TestedCall := none) : Compile (Array String) := do
   let ⟨⟨names,_,_,owners,_⟩,callee,success,fresh,bound,destinations⟩ := prepared
   let enclosing := (← get).closing.drop owners.size
-  let t := call.target
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
   entered enclosing owners failure
   if let some test := test? then
@@ -774,14 +770,30 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   publishSuccess t callee success names destinations expected do
     (← prepared.retain true).release
 
+def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
+    (expected : Option String := none)
+    (test? : Option TestedCall := none) : Compile (Array String) := do
+  let separate := test?.isSome || !call.callee.retainsOnRefusal
+  let prepared ← eval.prepareCall call dests expected test? (separate := separate)
+  prepared.perform call.target expected test?
+
 def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
     (values : List Expr) : Compile (Option (Array String)) := do
   let env ← get
   let grant (site : Site) (types : List String) (args : List Expr) (places : Option (List String)) := do
-    let target ← siblingWorker (site.token "") types
     let callee := Sibling.callable ⟨site.line,.text [],env.file,site.column⟩ types
-    let slots ← eval.lowerCall ⟨site.token target,args.toArray,callee⟩ (places.map (·.toArray.map Destination.place))
-    return slots.toList
+    let name := site.token ""
+    let dest := places.map (·.toArray.map Destination.place)
+    let p ← eval.prepareCall ⟨name,args.toArray,callee⟩ dest (separate := false)
+    -- A staged grant already owns its children. Reborrow each one
+    -- into the requested output layout without a forwarding worker.
+    let sources := callee.inputs.map (fun x => p.names.get! x.name)
+    if p.windows.isEmpty && p.residents.isEmpty && p.owners.isEmpty && Vive.allDistinct sources then
+      for src in sources, (_,dst) in p.fresh do emit site ["borrow.place",dst,src]
+      let slots ← publishSuccess name callee p.success p.names p.destinations none (pure ())
+      return slots.toList
+    let target ← siblingWorker name types
+    return (← p.perform (site.token target)).toList
   let slots ← Sibling.results? env.calls placeType bindingType grant dst values
   return slots.map List.toArray
 

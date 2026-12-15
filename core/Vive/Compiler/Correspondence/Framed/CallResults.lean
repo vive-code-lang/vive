@@ -305,19 +305,23 @@ def Callee.prepare (callee : Callee) (given : List Input) (dest : Option (List D
     exact supplied.property
   return (⟨bound.val,written⟩,frame)
 
-def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
-  let (supplied,frame) ← callee.prepare given dest expected edge
-  let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs (edge.getD .propagate))
-  let results ← frame.accepted callee.target.toSite supplied.val
+private def Callee.dispatch (callee : Callee) (supplied : Arguments) (frame : CallFrame)
+    (edge : Option Core.Check.Continuation := none) : Read (List String) := do
+  let span ← supplied.invoke (frame.invoke callee.target supplied.inputs (edge.getD .propagate))
+  let results ← frame.accepted callee.target.toSite supplied
   unless results.names = callee.signature.successResults.map (·.name) ∧
-      CallOutputs.roles span.failure? = failureRoles callee.signature results dest.isSome do
+      CallOutputs.roles span.failure? = failureRoles callee.signature results frame.destinations.isSome do
     throw "logical call result arity"
   let ctx ← read
   let plan := InvocationPlan.mk callee.written (frame.signature.applied (callee.symbol ctx)) (callee.workerSignature ctx frame.signature.frame)
-    supplied.val results span.failure? span.span.1 span.span.2
+    supplied results span.failure? span.span.1 span.span.2
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
   return results.results
+
+def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
+  let (supplied,frame) ← callee.prepare given dest expected edge
+  callee.dispatch supplied.val frame edge
 
 private def relayPlan (site : Site) (target owner slot : String) (state : List String) (at_ : String)
     (source : Option {r : EditCall.Relay // r.written.toSite = site ∧ r.at owner slot} := none)
@@ -543,5 +547,17 @@ def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destinat
   | .integer r => readInteger c.target.toSite out src r
   | .requiresCast _ => throw "call result requires a checked conversion"
   return [out]
+
+def Callee.publishLoans (c : Callee) (types : List String) (given : List Input)
+    (dest : Option (List Destination)) : Read (List String) := do
+  let site := c.target.toSite
+  if ← c.selectsResident given then
+    return ← (← siblingCallee site types).resident given dest none
+  let (s,frame) ← c.prepare given dest none none
+  let sources := s.val.inputs.map NamedInput.slot
+  if s.val.owners.isEmpty && s.val.inputs.all (·.bounds?.isNone) && Vive.allDistinct sources then
+    for src in sources, (_,dst) in frame.vacant do effect site "borrow.place" [dst,src]
+    return (← frame.accepted site s.val).results
+  (← siblingCallee site types).dispatch s.val frame
 
 end Vive.Compiler.Correspondence.Framed

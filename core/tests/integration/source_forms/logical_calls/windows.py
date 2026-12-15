@@ -688,6 +688,15 @@ pub fn caller(i:word):word => score(i)? or return 99
 """)
             self.assert_rejected([VIVE, "check", self.source], "'mid'", "Finish using 'right'")
 
+    def test_two_edits_cannot_share_the_whole_indexed_field(self):
+        self.source.write_text("""pub record Row repr C cells:u16[4] derive copy forget
+pub fn caller(edit rows:mutview<Row>):word
+  a b := edit rows[0].cells[..], edit rows[0].cells[..]
+  b[0] = 9
+  return b.len
+""")
+        self.assert_rejected([VIVE, "check", self.source], "duplicate slot")
+
     def test_partitioned_field_keeps_each_permission(self):
         source = """record Frame rows:u16[4] derive copy forget
 fn score(a b:word):word

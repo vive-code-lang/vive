@@ -568,9 +568,9 @@ private def siblingWorker (site : Surface.Site) (types : List String) : Read Str
     modify fun s => {s with workers := s.workers.push (worker.declaration,body)}
   return worker.target
 
-def siblingCallee (site : Surface.Site) (loans : List String) : Read Callee := do
+def siblingCallee (site : Surface.Site) (loans : List String) (issue := true) : Read Callee := do
   let ctx ← read
-  let target ← siblingWorker site loans
+  let target ← if issue then siblingWorker site loans else pure ""
   let decl := Surface.Frame.Sibling.callable ⟨site.line,.text [],ctx.origin,site.column⟩ loans
   return resolved (← syntaxContext) (site.token target) target decl
 

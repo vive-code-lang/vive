@@ -34,9 +34,10 @@ private def inspect (dst : String) (e : Expr) (later exit_ : Bool) : Read Held :
 
 def siblingResults? (dst : Option (List String)) (values : List Expr) : Read (Option (List String)) := do
   let grant site types (args : List Expr) (places : Option (List String)) := do
-    let callee ← siblingCallee site types
-    let given ← callee.writtenInputs (args.map term)
-    callee.apply given (places.map (·.map Destination.place))
+    let c ← siblingCallee site types false
+    let given ← c.writtenInputs (args.map term)
+    let dest := places.map (·.map Destination.place)
+    c.publishLoans types given dest
   Surface.Frame.Sibling.results? (← read).calls typeOf valueType grant dst values
 
 private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) : Read (List Held) := stageOperands do
