@@ -45,7 +45,7 @@ def Layout.forSlots (build : Checked → List Ty → Result Layout) (graph : Che
   build graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
 
 def Layout.objectSizes (l : Layout) (p : Checked) (types : List Ty) :=
-  ObjectShape.layoutQuery p.records (types.filter l.nestedProduct)
+  ObjectShape.layoutQuery p.records (if l.products.isEmpty then [] else types.filter l.nestedProduct)
 
 /-- C and Rust carry the same discriminant before the union of active fields. -/
 def variantTagTypes (count : Nat) : String × String :=
@@ -76,6 +76,10 @@ def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape
   let public_ := l.isPublicObject t
   let declare (text : String) : Object.Declaration :=
     if public_ || header then .named name text else {text}
+  let shared (body : String) (extra : Option String) (form? : Option C.Objects.Declarations.Form) :=
+    let publicType? := if public_ && header then some ({ty := t, form?, body} : Object.PublicType) else none
+    let text := match extra with | none => body | some more => body.push '\n' ++ more
+    {declare text with publicType?}
   let product (form : C.Objects.Declarations.Form) (fields : List C.Objects.Declarations.Field)
       (projection : Option String) : Result Object.Declaration := do
     let decl := form.declaration name (public_ || header)
@@ -86,13 +90,14 @@ def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape
     let mut text := finish (text ++ "\nstatic_assert(alignof(" ++ name) size.alignment
     let member := "\nstatic_assert(offsetof(" ++ name ++ ", "
     for f in fields, offset in size.offsets do text := finish (text ++ member ++ f.name) offset
-    if let some body := projection then text := text.push '\n' ++ body
-    return {text, name := some name, form? := if header then some form else none}
+    return shared text projection (some form)
   match t with
   | .array n e => product (.array (l.ctype e) n) [] none
   | .named n args => do
     let some r := l.products[n]? <|> p.findRecord? n | throw s!"unknown type '{n}'"
-    if !r.vtable.isEmpty then return declare (interfaceDeclaration p.records l name r.vtable header)
+    if !r.vtable.isEmpty then
+      let (body,methods) := interfaceDeclaration p.records l name r.vtable header
+      return shared body methods none
     if let some host := l.hostBinding t then
       let decl := "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
         s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
@@ -247,17 +252,28 @@ def Declaration.extents (ds : List Declaration) (offset : Nat) : List TypeExtent
 end Object
 
 def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
-    (providerIncludes : List String) (locate : Bool) : Result (String × List TypeExtent) := do
+    (providerIncludes : List String) (locate : Bool) (objects : List Object.Declaration := []) :
+    Result (String × List TypeExtent) := do
   let roots := if l.imports?.isNone then [] else
     let addressed := Std.HashSet.ofList (l.types.filterMap fun
       | .ref t | .slots t | .buf t => some t
       | _ => none)
     l.types.filter fun t => (t matches .named .. | .array ..) && !l.isPublicObject t && addressed.contains t
-  let shared := Std.HashSet.ofList (← headerTypes p (boundary ++ roots))
-  let sizes := l.objectSizes p l.types
+  let shared : Std.HashSet Ty ← if boundary.isEmpty && roots.isEmpty then pure {}
+    else Std.HashSet.ofList <$> headerTypes p (boundary ++ roots)
+  -- A standalone worker and its wrapper share a type namespace. Embedded
+  -- tables can name private carriers, so inline units print their own types.
+  let available : Std.HashMap Ty Object.Declaration := objects.foldl (init := {}) fun m d =>
+    match d.publicType? with
+    | none => m
+    | some obj => m.insert obj.ty {d with text := obj.body}
+  let needed := if available.isEmpty then l.types else l.types.filter (!available.contains ·)
+  let sizes := l.objectSizes p needed
   let declarations : List Object.Declaration ← l.types.filterMapM fun t => do
     match t with
     | .array .. | .named .. =>
+      if !available.isEmpty then
+        if let some d := available[t]? then return some d
       -- Residents shared by inline entries need a single C++ type.
       if shared.contains t && !l.isPublicObject t then
         let worker := {l with namePrefix := "vv_", separate := true}
@@ -297,8 +313,8 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
   return (text,extents)
 
 def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
-    (providerIncludes : List String := []) : Result String :=
-  Prod.fst <$> l.emitWithTypes p boundary providerIncludes false
+    (providerIncludes : List String := []) (objects : List Object.Declaration := []) : Result String :=
+  Prod.fst <$> l.emitWithTypes p boundary providerIncludes false objects
 
 
 end Vive.Core.Native

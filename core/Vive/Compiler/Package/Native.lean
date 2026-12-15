@@ -278,8 +278,16 @@ private def Recipe.workerContexts (recipe : Recipe) (l : Native.Lowering) (prote
   return {l with toModule := m, protectedNames := m.controlSymbols}
 
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
-    (types : String) (headers : ProviderHeaders) (options : RenderPolicy := {}) (seen : UnitDeclarations := {})
+    (sharedTypes : Option String) (headers : ProviderHeaders) (options : RenderPolicy := {}) (seen : UnitDeclarations := {})
     (others : List Recipe := []) : Result NativeProduct := do
+  let emitTypes := fun objects =>
+    let hs := includes headers options l.layout recipe.bodies
+    l.layout.emit l.graph [] hs objects
+  -- A host with public types can reuse its wrapper's declarations.
+  let share := fun t => (t matches .array .. | .named ..) && l.layout.isPublicObject t
+  let prepare := if sharedTypes.isSome || (recipe.host && (inline l.layout.types.any share))
+    then .ok sharedTypes else some <$> emitTypes []
+  let ready ← prepare
   let inlineWorkers := options.inlineWorkers.getD recipe.symbol {}
   let protect := options.protect.contains recipe.symbol
   let root := recipe.root
@@ -322,6 +330,10 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
         return w.code
       return workers ++ extra ++ frames
     pure (output.flatten, none, none)
+  let declarations := match ready with
+    | some text => .ok text
+    | none => emitTypes ((host.bind (·.prototype?)).elim [] (·.objects))
+  let types ← declarations
   let needsRanges := !recipe.companions.isEmpty || host.all (·.needsRanges)
   let decls := [l.layout.exportHeader l.fpEnvironment needsRanges]
   let decls := if protect || cleanupFP then decls ++ ["#include \"ieee_control.h\""] else decls
@@ -372,15 +384,13 @@ def Recipe.prepareUnit (recipe : Recipe) (policy : RenderPolicy) (coEntries : Li
 
 def render (recipe : Recipe) (headers : ProviderHeaders := {}) (options : RenderPolicy := {}) : Result NativeProduct := do
   let (graph,l) ← recipe.prepareUnit options
-  let types ← l.layout.emit l.graph (providerIncludes := includes headers options l.layout recipe.bodies)
-  renderUnit recipe graph l types headers options
+  renderUnit recipe graph l none headers options
 
 /-- All entries are open optimizer roots and receive their original worker ABI. -/
 def renderWorkers (recipe : Recipe) (others : List Recipe) (headers : ProviderHeaders)
     (options : RenderPolicy) : Result NativeFiles := do
   let (graph,l) ← recipe.prepareUnit options (others.map (·.root))
-  let types ← l.layout.emit l.graph (providerIncludes := includes headers options l.layout recipe.bodies)
-  return (← renderUnit recipe graph l types headers options {} others).files
+  return (← renderUnit recipe graph l none headers options {} others).files
 
 /-- Within one checked link, the local drop function identifies a retained
     store. Share its layout and definition, keeping each entry's admission,
@@ -404,7 +414,7 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options :
     let m := l.toModule
     let names := l.graph.procs.toArray.map fun q => m.symbol q.decl.name ++ "_" ++ toString i
     let m := {m with layout, localSymbols := names}
-    let product ← renderUnit entry g {l with toModule := m, protectedNames := m.controlSymbols} (if i == 0 then decls else "") headers options seen
+    let product ← renderUnit entry g {l with toModule := m, protectedNames := m.controlSymbols} (some (if i == 0 then decls else "")) headers options seen
     return (products.push product, seen.add entry l)
   return products.toList
 

@@ -46,8 +46,8 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     ∃ g l q w, HostEmission r headers product g l q w policy := by
   unfold Vive.Compiler.Package.render at emitted
   obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted
-  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   unfold Vive.Compiler.Package.renderUnit at emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   rw [host] at emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
@@ -58,6 +58,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
   simp only [Std.HashSet.contains_empty, Bool.true_and] at built made
   obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
   rw [pure_bind] at emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   obtain emitted|emitted := branch emitted <;> obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
@@ -85,6 +86,7 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
       w.code ∈ product.unit.definitions := by
   unfold Vive.Compiler.Package.renderUnit at emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   cases hp : policy.protect.contains r.symbol <;>
     simp only [worker,hp,Std.HashSet.contains_empty,Bool.false_eq_true,Bool.false_and,Bool.or_false,↓reduceIte,pure_bind] at emitted
   all_goals
@@ -102,6 +104,7 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
     obtain ⟨q,read,built⟩ := Result.bind_ok built
     obtain ⟨w,emit,present⟩ := Result.bind_ok built
     cases present
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
@@ -123,7 +126,6 @@ theorem execute_included (r : Recipe) (worker : r.host = false)
       w.code ∈ product.unit.definitions := by
   unfold Vive.Compiler.Package.render at emitted
   obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted
-  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   obtain ⟨q,w,facts⟩ := execute_in_unit r r worker (List.mem_cons_self ..) request emitted
   exact ⟨g,l,q,w,prepared,facts⟩
 

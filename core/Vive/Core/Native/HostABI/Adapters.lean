@@ -51,7 +51,7 @@ def Prototype.types (p : Prototype) : List String :=
 def Prototype.layouts (p : Prototype) : List (String × List (String × String)) :=
   p.objects.filterMap fun d => do
     let name ← d.name
-    match ← d.form? with
+    match ← (← d.publicType?).form? with
     | .array e n => some (name, [("data", s!"{e} [{n}]")])
     | .record 1 [] => some (name, [("unused","unsigned char")])
     | .record 1 fs => some (name, fs.map fun f => (f.name,f.type_))

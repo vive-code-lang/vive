@@ -120,12 +120,18 @@ structure Layout where
   productNames := TypeQuery.memo types id (· matches .array .. | .named ..) objectName
   privateIds := TypeQuery.memo types id (!·.isScalar) fun t => Vive.Identifier.component (Naming.typeLabel t)
 
+/-- The C portion of a public declaration. Products also carry their layout. -/
+structure Object.PublicType where
+  ty : Ty
+  form? : Option C.Objects.Declarations.Form
+  body : String
+
 /-- Identical named fragments can be shared across host entries. -/
 structure Object.Declaration where
   text : String
   name : Option String := none
   aliasOf : Option String := none
-  form? : Option C.Objects.Declarations.Form := none
+  publicType? : Option PublicType := none
 
 def Object.Declaration.named (name text : String) : Object.Declaration :=
   {text, name := some name}

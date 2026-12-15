@@ -205,7 +205,7 @@ private def hostMethods (find : String → Option Record) (name : String) (metho
 def tableName (object : String) := "vv_table_" ++ object
 
 def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))
-    (header : Bool) : String :=
+    (header : Bool) : String × Option String :=
   let find := (RecordIndex.forMethods records methods).val
   let inputs := match methods with
     | [(_, slots)] =>
@@ -242,15 +242,17 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
     else if let some t := Foreign.privateCarrier? find slot then
       some (HostABI.Snapshot.forward l t (slot.2 == .edit))
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";"
-  String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
+  let body := String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     shared ++ forward ++ ["typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct " ++ name ++ " {"] ++ inputs ++
     ["  const void *state;", "  const " ++ table ++ " *vtable;",
-     "} " ++ name ++ ";", "#endif"] ++
-    (if header then
-      let values := owners.filterMap cppValueAlias?
-      ["#ifndef VV_METHODS_" ++ name,methodList name methods,hostMethods find name methods values,"#endif"]
-     else [])
+     "} " ++ name ++ ";", "#endif"]
+  let extra := if header then
+    let values := owners.filterMap cppValueAlias?
+    some (String.intercalate "\n" ["#ifndef VV_METHODS_" ++ name,methodList name methods,
+      hostMethods find name methods values,"#endif"])
+    else none
+  (body,extra)
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
   HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>
