@@ -1,8 +1,9 @@
 """Preserve symbolic member selections and use-site table captures."""
 from collections import defaultdict
+from dataclasses import dataclass, field
 from functools import cache
 
-from . import columns
+from . import columns, literals
 from .names import quote_place
 from .edits import all_spellings, fresh, indent
 from .templates import NAME, expand_name
@@ -199,6 +200,82 @@ def scope_end(src, row, indent):
     return src.tokens[end - 1]
 
 
+def _code_label(role, label):
+    # A quoted mask denotes a column, even when a bit was requested.
+    return label if role == "field" and label == "mask" else "`" + label + "`"
+
+
+def _expanded_column(src, pos, file, line):
+    """Follow the formal forward to the start of its substituted operand."""
+    col = src.position(pos)[1] - 1
+    for start, removed, inserted in reversed(src.origins[file][line - 1][2]):
+        if start + removed <= col:
+            col += inserted - removed
+    return col
+
+
+@dataclass(eq=False)
+class RowExpression:
+    """One occurrence of caller syntax, with checked selections at token offsets."""
+    site: tuple[str, int]
+    text: str
+    columns: set[str] = field(default_factory=set)
+    edits: dict[tuple[int, int], str] = field(default_factory=dict)
+    targets: dict = field(default_factory=dict)
+
+    def render(self, src, pos, roles):
+        file, line = self.site
+        start = _expanded_column(src, pos, file, line)
+        text, edits = self.text, self.edits.copy()
+        for key, (span, _) in self.targets.items():
+            if key in roles:
+                name = roles[key]
+                edits[span] = "{" + name + "}" if name.isidentifier() else name
+        # Carry lexical edits through the argument's token origins.
+        for i in range(len(text)):
+            if at := src.arguments.get((file, line, start + i + 1)):
+                _, (path, row, col) = at
+                caller = src.files.get(path)
+                if not caller:
+                    continue
+                index = caller.offset(row, col)
+                if mark := caller.selector_marks.get(index):
+                    size, value = mark
+                    edits.setdefault((i, i + size), value)
+                elif index in caller.split_selectors and text.startswith(": :", i):
+                    edits[i, i + 3] = "::"
+                elif text[i] == '"' and (token := caller.token_at(index)) and literals.byte_escape(token.text):
+                    edits[i, i] = "b"
+        for (first, last), value in sorted(edits.items(), reverse=True):
+            text = text[:first] + value + text[last:]
+        return text
+
+
+def _row_expressions(reads):
+    paths, labels, rebound = {}, defaultdict(lambda: defaultdict(set)), set()
+    for term, use, rows, role, value, token, bound in reads:
+        route = use, tuple((tuple(site), i) for site, (i, _) in rows)
+        if route not in paths:
+            paths[route] = term, use, rows, "expression", RowExpression(use, token.string)
+        key = token.start(), role
+        paths[route][-1].targets[key] = token.span(), _code_label(role, value)
+        if bound is not None:
+            labels[use][token.span(), role, token[0]].add(value)
+            if bound != value:
+                rebound.add(key)
+    for _, use, _, _, operand in paths.values():
+        # A second row can read the name selected by the first. That
+        # occurrence needs the actual value from each checked row.
+        operand.targets = {k: v for k, v in operand.targets.items() if k in rebound}
+        for (span, role, name), choices in labels[use].items():
+            if len(choices) == 1:
+                operand.edits[span] = _code_label(role, next(iter(choices)))
+            else:
+                operand.columns.add(name)
+                operand.edits[span] = "{" + name + "}"
+    return list(paths.values())
+
+
 def row_codes(src):
     """Retain every checked use when a supplied code name also binds a column."""
     @cache
@@ -228,22 +305,41 @@ def row_codes(src):
         args = src.origins[src.locate(file)][head - 1][4]
         if name in args:
             shadowed.add(src.offset(line, col))
-    reads = defaultdict(list)
-    for pos, (use, (rows, (role, value))) in src.trace("row_code"):
+    selected = set()
+    reads, operands = defaultdict(list), defaultdict(list)
+    for pos, (use, (rows, (role, value, at))) in src.trace("row_code"):
         term = NAME.match(src.text, pos)
         if pos in src.input_patterns or not term or not (key := term[0].strip("{}")).isidentifier():
-            continue
-        reads[pos].append((term, use, rows, role, value))
-        if not rows or pos in shadowed:
             continue
         path, index = src.locate(use[0]), use[1]
         origins = src.origins.get(path)
         env = origins[index - 1][4] if origins else {}
+        calls = src.invocations.get((path, index))
+        raw = env.get(term[0], env.get(key))
+        if at is not None and raw and not NAME.fullmatch(raw):
+            offset = at - _expanded_column(src, pos, path, index)
+            if offset >= 0 and (token := NAME.match(raw, offset)):
+                bound = next((v for _, (_, row) in rows for k, v in row if k == token[0]), None)
+                operands[pos].append((term, (path, index), rows, role, value, token, bound))
+                # An outer catalog alone follows the caller's lexical
+                # default. A row in the helper can bind that name again.
+                local = any(src.invocations.get((path, line)) == calls for (line, _), _ in rows)
+                if bound is not None and (local or role != "catalog"):
+                    selected.add(pos)
+                elif rows and role != "catalog" and (actual := src.arguments.get((path, index, at + 1))):
+                    _, (file, line, col) = actual
+                    caller = src.files.get(file)
+                    written = caller and NAME.match(caller.text, caller.offset(line, col))
+                    if written and written[0] != token[0]:
+                        selected.add(pos)
+                continue
+        reads[pos].append((term, use, rows, role, value))
+        if not rows or pos in shadowed:
+            continue
         names = {key, "{" + key + "}"}
         supplied = {env[k] for k in names if k in env}
         if not supplied:
             continue
-        calls = src.invocations.get((path, index))
         for (line, column), (_, row) in rows:
             keys = names | supplied
             if src.invocations.get((path, line)) != calls:
@@ -263,7 +359,8 @@ def row_codes(src):
     # A forwarded label and its catalog can be selected by different rows.
     # Project the complete checked read when either spelling is shadowed.
     shadowed |= {pos for group in src.qualified_reads.values() if group & shadowed for pos in group}
-    return {pos: uses for pos, uses in reads.items() if pos in shadowed}
+    return ({pos: uses for pos, uses in reads.items() if pos in shadowed}
+            | {pos: _row_expressions(data) for pos, data in operands.items() if pos in selected})
 
 
 def eager_names(files, owner, rows, catalogs, capture):
@@ -272,7 +369,7 @@ def eager_names(files, owner, rows, catalogs, capture):
     if not headers:
         return
     parts = {site: xs for site, row in rows.items() if (xs := list(_segments(*row)))}
-    if not parts:
+    if not parts and not any(src.row_codes for src in files.values()):
         return
 
     # Declaration selectors have already run before statement
@@ -325,8 +422,9 @@ def eager_names(files, owner, rows, catalogs, capture):
     for src in files.values():
         for pos, selected in src.row_codes.items():
             site = f"{src.path}:{src.position(pos)[0]}"
-            for _, (file, line), _, _, name in selected:
-                preserve(site, src.invocations.get((src.locate(file), line), ()), name)
+            for _, (file, line), _, role, label in selected:
+                for name in label.columns if role == "expression" else [label]:
+                    preserve(site, src.invocations.get((src.locate(file), line), ()), name)
         for (_, line, changes, _, env), calls in _expansions(src):
             site = f"{src.path}:{line}"
             if site in headers:
@@ -785,9 +883,8 @@ def selected_labels(src):
     for pos, reads in src.row_codes.items():
         if pos not in src.input_patterns:
             for name, owner, rows, role, label in reads:
-                # Quoting mask would request a column with that name.
-                value = label if role == "field" and label == "mask" else "`" + label + "`"
-                yield name, owner, rows, role != "catalog", value
+                value = label if role == "expression" else _code_label(role, label)
+                yield name, owner, rows, role not in ("expression", "catalog"), value
 
 
 def rename_inputs(src, columns):

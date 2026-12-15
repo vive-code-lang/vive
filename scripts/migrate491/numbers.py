@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 from . import columns, products, substitutions
-from .edits import fresh, indent
+from .edits import all_spellings, fresh, indent
 from .names import fresh_alias, type_names
 from .assignments import result_slot
 from .returns import expand_arm
@@ -314,7 +314,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         # The template input can itself be a column that replaced
         # this operand. Bind its value outside that row instead.
         # An unrelated numeric input can match all observed arities.
-        reuse = base not in ("selected_operand", "type_arity", "frame_arity", "receiver_mode", "selected_interface")
+        reuse = base not in ("selected_operand", "selected_expression", "type_arity", "frame_arity", "receiver_mode", "selected_interface")
         if len(common) == 1 and reuse:
             return common.pop()
         # Workers and named storage retain the caller's scope even when uniform.
@@ -563,7 +563,8 @@ def _inner_cells(src):
                 inner[route] = inner.get(parent, (None, written))
             leaves.pop(parent, None)
             leaves[route] = inner[route], value, rows
-        if not member and span in hidden and span[0] not in src.row_codes:
+        code = src.row_codes.get(span[0])
+        if not member and span in hidden and (not code or code[0][3] == "expression"):
             # Include instances that read the same input without a
             # second selection. Their original argument remains valid.
             supplied = expansions[src.position(span[0])[0]]
@@ -571,14 +572,40 @@ def _inner_cells(src):
             for use in sorted(supplied.keys() - selected):
                 env = supplied[use]
                 if value := env.get(written, env.get(written.strip("{}"))):
+                    if code:
+                        value = substitutions.RowExpression(use, value)
                     for route, rows in enclosing().get(use, {(use,): []}).items():
                         leaves[route] = (None, value), value, rows
         cells.append((span, member, leaves))
     return cells, skipped
 
 
+def _operand_values(src, pos, choices):
+    """Bring a reread name into the expression through its own selected column."""
+    targets = defaultdict(lambda: defaultdict(set))
+    for use, operands in choices.items():
+        for operand in operands:
+            for key, (_, value) in operand.targets.items():
+                targets[key][use].add(value)
+    requests = {k: (pos, "selected_operand", targets[k]) for k in sorted(targets)}
+    roles = instance_arguments(src, requests, unused="_")
+    if roles:
+        # Name the column at the caller as well. Its spelling must be
+        # distinct from any outer column supplying one of its cells.
+        names = all_spellings(src.files.values())
+        head = src.path, src.template_lines[src.position(pos)[0]]
+        marks = {}
+        columns = {name for form in src.column_inputs for name in form.get("extra", ())}
+        for name in sorted(columns.intersection(roles.values())):
+            marks[name] = fresh(names, "selected_" + name)
+            actual = {site: marks[name] for site, _ in sorted(src.template_calls[head])}
+            _template_input(src, head, name, actual, None)
+        roles = {k: marks.get(v, v) for k, v in roles.items()}
+    return {u: {v.render(src, pos, roles) for v in operands} for u, operands in choices.items()}
+
+
 def _inner_operands(src):
-    edits, operands, selected, labels = {}, {}, {}, {}
+    edits, operands, selected, callers = {}, {}, {}, {}
     for span, member, leaves in src.inner_cells:
         # Identical spellings can bind different places through a relay.
         caller_label = member and span[0] in src.caller_labels
@@ -590,7 +617,8 @@ def _inner_operands(src):
         code = span[0] in src.row_codes
         caller_catalog = (code and not member
                           and any(src.locate(route[0][0]) != str(src.path) for route in leaves))
-        if len(targets) == 1 and not (caller_catalog or caller_label):
+        expression = code and src.row_codes[span[0]][0][3] == "expression"
+        if len(targets) == 1 and not (caller_catalog or caller_label or expression):
             edits[span, member] = targets.pop()
             continue
         values = defaultdict(set)
@@ -598,17 +626,21 @@ def _inner_operands(src):
             file, line = route[0]
             _, use = observed_instance(src, src.locate(file), line, span[0], rows)
             values[use].add(value)
-        if caller_label:
-            requests = labels
+        if caller_label or expression:
+            requests = callers
         elif code or src.position(span[0])[0] in src.skipped_inputs:
             requests = selected
         else:
             requests = operands
-        requests[span, member] = span[0], "selected_group" if caller_catalog else "selected_operand", values
+        if expression:
+            kind, values = "selected_expression", _operand_values(src, span[0], values)
+        else:
+            kind = "selected_group" if caller_catalog else "selected_operand"
+        requests[span, member] = span[0], kind, values
     edits.update(instance_arguments(src, operands))
     # Leave skipped calls and positions empty, even on identical rows.
     # The resolver also records every active caller label and code read.
-    edits.update(instance_arguments(src, labels, caller_scope=True, unused="_"))
+    edits.update(instance_arguments(src, callers, caller_scope=True, unused="_"))
     edits.update(instance_arguments(src, selected, unused="_"))
     for (span, member), name in edits.items():
         src.input_patterns.add(span[0])

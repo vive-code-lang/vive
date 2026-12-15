@@ -611,6 +611,18 @@ class Draft(Source):
                             file._traces.setdefault("selected_" + name, []).append((pos, event))
                             if name == "member_shadows" and type_rows:
                                 file.type_rows[pos, *event].append(type_rows)
+                label_at, dotted = None, False
+                if name in ("row_code", "column_label", "catalog_read") and not table:
+                    use = self.locate(filename), line
+                    label_at = column - 1 + self.indents.get(use, 0)
+                    if name != "row_code" and (actual := self.arguments.get((*use, label_at + 1))):
+                        single_name, (file, row, col) = actual
+                        if not single_name and (caller := sources.get(file)):
+                            start = caller.offset(row, col)
+                            if name == "column_label":
+                                caller.member_terms[start].append((payload[0], type_rows or (), payload[1]))
+                            else:
+                                dotted = columns.dotted_read(caller.text, start)
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
                 if name == "row_collection" and path not in sources:
@@ -622,14 +634,14 @@ class Draft(Source):
                 if src:
                     payload = src.offset(line, column), payload
                     if name == "row_code":
-                        pos, (head, read) = payload
+                        pos, (head, (rows, (role, label))) = payload
                         src.qualified_reads[filename, *head].add(pos)
-                        payload = pos, ((filename, site[1][0]), read)
+                        payload = pos, ((filename, site[1][0]), (rows, (role, label, label_at)))
                     if length:
                         pos, (at, label) = payload
                         src.member_terms[pos].append((at, type_rows or (), label + "::*.len"))
                     if name == "column_label" or (name == "catalog_read" and not table
-                                                  and columns.dotted_read(src.text, payload[0])):
+                                                  and (dotted or columns.dotted_read(src.text, payload[0]))):
                         pos, (at, label) = payload
                         rows = type_rows or ()
                         role = "catalog"
@@ -639,7 +651,7 @@ class Draft(Source):
                             if not sep:
                                 continue
                             role = "column"
-                        src._traces.setdefault("row_code", []).append((pos, (at, (rows, (role, label)))))
+                        src._traces.setdefault("row_code", []).append((pos, (at, (rows, (role, label, label_at)))))
                         if name == "column_label":
                             continue
                     if type_rows is not None and not member:

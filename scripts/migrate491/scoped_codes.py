@@ -15,6 +15,7 @@ def _rewrite(src, member_rows, taken):
     # Join split selectors, keeping the label in `arg: ::Member`.
     tokens = src.tokens
     joined, prefixes_at = set(), {}
+    src.split_selectors = joined
     compact = {tuple(at) for at in src.trace("template_join")}
     for i in range(len(tokens) - 2):
         a, b = tokens[i], tokens[i + 1]

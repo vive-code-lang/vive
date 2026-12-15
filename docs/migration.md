@@ -480,6 +480,16 @@ is 2, so the result is 572. A row can also select the suffix
 itself. In [these two calls](../tests/migration/selected_mask.vive491),
 the first uses the built-in mask (2) even though the catalog has a
 column named `mask`. The second reads the `Price` column (29).
+
+A fragment can take the [whole price expression](../tests/migration/operand_prices.vive491)
+as one input. Migration passes `Fare::{Standard}.{low}` separately
+because `Read` also uses the original `price` after the loop. The
+rows read `Fare::Discount.high` (13) and `Fare::Standard.low` (3).
+The string `"Fare::Standard.low"` keeps its spelling. In `Quote`,
+the first row selects `Discount` for `Standard`. The rows of
+`Square` then select `Discount` and `Regular`. An extra column
+carries those choices to both occurrences of `price`.
+
 When a [guard skips a row or an entire call](../tests/migration/price_guards.vive491),
 the [imported helper](../tests/migration/guard_rates.vive491) still
 binds the inputs in the enclosing loop. The patch fills unused code

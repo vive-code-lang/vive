@@ -19,6 +19,10 @@ def _packed_prefixes(src):
                     yield token.start, start
 
 
+def byte_escape(text):
+    return r'\x' in text and 'x' in re.findall(r'\\(.)', text)
+
+
 def rewrite(src):
     packed = {} if src.braced else dict(_packed_prefixes(src))
     for i, token in enumerate(src.tokens):
@@ -32,7 +36,5 @@ def rewrite(src):
         # In a draft template call, two arguments could touch.
         if i and src.tokens[i - 1].end == token.start and src.tokens[i - 1].text.isidentifier():
             src.replace(token.start, token.start, " ")
-        if r'\x' not in token.text:
-            continue
-        if 'x' in re.findall(r'\\(.)', token.text):
+        if byte_escape(token.text):
             src.replace(token.start, token.end, 'b' + token.text)
