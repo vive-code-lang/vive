@@ -231,6 +231,10 @@ if __name__ == '__main__':
     for name in ('bits_write', 'bits_write_unary'):
         prove('std.bit_writer', name, 'renderedWorker', 'renderedViews')
     prove('std.bit_reader', 'bits_unary_continue', 'renderedWorker', 'renderedViews')
+    both = prove(CORE / 'tests/integration/source_forms/byte_effects.vive', 'run',
+                 'renderedExport', 'renderedViews')
+    assert 'Vive.Compiler.Rendered.ObjectExports.readArtifact' in both['renderedExport']['theorems']
+    assert 'ViveProofs.Renderer.Views.ABI.linked_source_iff' in both['renderedViews']['linked']['theorems']
     prove(SOURCE, 'advance_stamp', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'lookup_pair', 'renderedWorker', 'renderedExport')
     prove(SOURCE.parents[1] / 'objects/packets.vive', 'copied_array', 'renderedWorker', 'renderedExport')

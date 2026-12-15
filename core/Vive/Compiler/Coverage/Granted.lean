@@ -57,10 +57,14 @@ def publicReports (input graph : Checked) (q : CheckedProc) (types : Typing.Chec
     (units : Products) (grants := true) : List (String × Value) :=
   let reports := viewReports graph q types units
   let views := reports.map (·.views)
-  let result := if views.isSome && q.decl.args.all (·.ty == .word) then
-    views else renderedExport input graph q types units
+  let onlyWords := views.isSome && q.decl.args.all (·.ty == .word)
+  let result := if onlyWords then views else renderedExport input graph q types units
   let granted := if grants && result.isSome then grantedExport input graph q types units else none
-  let entry := result.orElse fun _ => reports.bind (fun r => r.linked ())
+  let linked := if onlyWords then none else reports.bind (fun r => r.linked ())
+  let entry := result.orElse fun _ => linked
+  let views := match result, linked with
+    | some _, some l => views.map (withField · "linked" l)
+    | _, _ => views
   entry.toList.map ("renderedExport", ·) ++ granted.toList.map ("grantedExport", ·) ++
     views.toList.map ("renderedViews", ·)
 

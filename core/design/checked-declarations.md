@@ -663,6 +663,13 @@ typed octet cut is a byte window. The [worker proof](../../proofs/lean/ViveProof
 checks it as a window with one-byte elements. There are no object
 instructions to report under `renderedObjects`.
 
+A byte export can also satisfy the object model. For example,
+[run](../tests/integration/source_forms/byte_effects.vive) has an
+object proof in `renderedExport`. Its full report keeps the byte
+proof under `renderedViews.linked`, with its own assumptions about
+the active runtime header and the caller's byte order. If only the
+byte proof applies, it appears in `renderedExport`.
+
 The [local loan examples](../tests/integration/source_forms/logical_calls/scalars.py)
 select a scalar with `r := if p then &a else &b` or select one of
 two fields in a `repr C` record. The object reader checks both addresses
