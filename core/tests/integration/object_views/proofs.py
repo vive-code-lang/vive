@@ -23,8 +23,9 @@ def prove_indices(probe):
 """)
     prove(probe, 'choose', 'renderedWorker', 'renderedExport')
     probe.write_text("""pub fn both(i x n m:word):word
-  let values:array<word,2>
-  array.fill values x
+  let row:array<word,2>
+  array.fill row x
+  values := &row
   return values[i] % n +% values[i] / m
 """)
     prove(probe, 'both', 'renderedWorker', 'renderedExport')

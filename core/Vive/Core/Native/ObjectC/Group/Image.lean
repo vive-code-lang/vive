@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.ElementCheck
 import Vive.Core.Native.ObjectC.Group.Division
 import Vive.Core.Native.ObjectC.Group.Singles
 import Vive.Core.Native.ObjectC.Group.Routing
@@ -41,7 +40,7 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
       (dst : (f.scope (alignments all)).kind i = .reference t)
       (idx : (f.scope (alignments all)).words.arg j = some term)
       (test : Locals.cellEdge count j (C.label n) edge ∨
-        edge = none ∧ (ElementCheck.sites f.proc)[pc]?.join = some (.tested true))
+        edge = none ∧ knownCell (ElementCheck.sites f.proc) pc)
       (pin : flow f.anchors pc (.step (.borrowCell i x.slot j) y n))
       (keep : Partition.retains (f.scope (alignments all)) f.aliases pc (.step (.borrowCell i slot j) y n)) :
       Rule root all f pc (.step (.borrowCell i slot j) y n) (.local_ (.cell i x term count t.layout.size (C.label y) edge))
@@ -76,7 +75,7 @@ private structure Frame (root : String) (all : List (Member p u)) (f : Member p 
   analysis : Machine.Analysis f.proc
   plan : ViewC.Group.AccessPlan p root f.proc
   callees : WorkerIndex Member.key all
-  cells : Thunk { sites // sites = ElementCheck.sites f.proc }
+  cells : CellSites f.proc
 
 private def Frame.retention (frame : Frame root all f) (pc : Nat) (i : Instr) : Decidable (retains all f pc i) :=
   decidable_of_iff (flow f.anchors pc i ∧ Partition.retains frame.scope f.aliases pc i)
@@ -183,7 +182,7 @@ private def cell (frame : Frame root all f) (pc y n : Nat) :
           frame.scope.words.arg j = some term ∧ flow f.anchors pc (.step (.borrowCell i x.slot j) y n) ∧
           Partition.retains frame.scope f.aliases pc (.step (.borrowCell i slot j) y n) ∧
           dst = i ∧ width = t.layout.size ∧ yes = C.label y ∧
-          (Locals.cellEdge count j (C.label n) no ∨ no = none ∧ frame.cells.get.val[pc]?.join = some (.tested true)) then
+          (Locals.cellEdge count j (C.label n) no ∨ no = none ∧ knownCell frame.cells.get.val pc) then
         some ⟨by
           obtain ⟨elem,idx,pin,keep,rfl,rfl,rfl,test⟩ := h
           rw [frame.cells.get.property] at test
@@ -213,7 +212,7 @@ def omittable (ins : Instr) :=
   !(ins matches .fault | .step (.call ..) ..)
 
 def Landing (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) :=
-  Site root all f pc ∨ f.proc.code[pc]?.any omittable ∧ ∃ plan : ViewC.Group.AccessPlan p root f.proc, excluded plan pc
+  Site root all f pc ∨ f.proc.code[pc]?.any omittable ∧ ∃ (plan : ViewC.Group.AccessPlan p root f.proc) (cells : CellSites f.proc), excluded plan cells pc
 
 private def check (frame : Frame root all f) (pc : Nat) : Result (PLift (Landing root all f pc)) :=
   match a : f.proc.code[pc]?, b : C.Objects.Group.lookup f.worker (C.label pc) with
@@ -221,8 +220,8 @@ private def check (frame : Frame root all f) (pc : Nat) : Result (PLift (Landing
     let rule ← (certify frame pc i stmt).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
     return ⟨.inl ⟨i,stmt,a,b,rule.down⟩⟩
   | _,_ =>
-    if h : f.proc.code[pc]?.any omittable ∧ excluded frame.plan pc then
-      .ok ⟨.inr ⟨h.1,frame.plan,h.2⟩⟩
+    if h : f.proc.code[pc]?.any omittable ∧ excluded frame.plan frame.cells pc then
+      .ok ⟨.inr ⟨h.1,frame.plan,frame.cells,h.2⟩⟩
     else .error s!"{f.key.1}:{pc}: unrecognized or missing block"
 
 private def livePositions (bits : Array Bool) :=

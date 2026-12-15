@@ -2092,7 +2092,11 @@ and omits the second comparison. The reader verifies the array,
 element size, index and destination of both accesses. To accept the
 missing comparison, the [element proof](../Vive/Core/Optimize/ElementCheckProof.lean)
 shows from the earlier successful lookup that this access succeeds
-on every path to it.
+on every path to it. When `values` borrows the array, C can also omit
+the label that would end that loan on refusal. The
+[predecessor check](../Vive/Core/Native/ObjectC/Group/Packed.lean)
+uses the same index decision and rules out every other incoming edge
+before it accepts a missing label.
 
 `advance_stamp` edits a `word` field in an indexed record. The C worker
 adds the delta and compares the sum with the original field. Overflow

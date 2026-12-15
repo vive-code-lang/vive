@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.ElementCheckProof
 import ViveProofs.Renderer.Objects.Group.States
 import ViveProofs.Renderer.Objects.Group.Singles
 import ViveProofs.Renderer.Views.Group.Access
@@ -112,10 +113,10 @@ private theorem castEdge (h : totalCast op)
 /-- At the last transition into a source position, one of its
     syntactic predecessors was taken with the actual result flag.
     A proven packed access cannot take its negative edge. -/
-theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p root q) (found : p.findProc? root = some first)
+theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p root q) (cells : CellSites q) (found : p.findProc? root = some first)
     (saved : Provider.Arrival p policy (Staged p) first initial q init)
     (typed : Typed.Active p root notes policy q init pc s)
-    (size : init.size = q.decl.slots.length) (path : Reference.History p policy q init pc s) (backed : ∀ i v, readByteView s i = .ok v → v.external) : ¬ excluded plan pc := by
+    (size : init.size = q.decl.slots.length) (path : Reference.History p policy q init pc s) (backed : ∀ i v, readByteView s i = .ok v → v.external) : ¬ excluded plan cells pc := by
   intro never
   cases path with
   | entry => exact never.1 rfl
@@ -141,9 +142,11 @@ theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p r
         · split at edge <;> try contradiction
           subst_vars
           simp [castEdge (by assumption) ran, ← Option.some.inj edge] at chosen
-    rcases no with no | cell | ⟨kind,pos,fit⟩
+    rcases no with no | cell | ⟨_,hit⟩ | ⟨kind,pos,fit⟩
     · split at yes <;> simp_all
     · simp [fixed cell ran typed] at yes
+    · rw [cells.get.property] at hit
+      simp [ElementCheck.selected prior.toRaw hit ins ran] at yes
     have good := succeeds kind (Renderer.Views.Group.positionOnPath plan found saved (.lift prior) size pos)
       (Renderer.Views.Group.narrowOnPath plan (.lift prior) fit) ran backed
     simp [good] at yes
@@ -162,10 +165,10 @@ include cur stack in
 theorem located (site : f.proc.code[pc]? = some ins) :
     ∃ b, C.Objects.Group.lookup f.worker (C.label pc) = some b ∧ Rule root im.all f pc ins b := by
   rcases im.checked f cur.member pc (Typed.Calls.visited cur.typed.position.reached) with
-    ⟨_,b,read,found,ok⟩ | ⟨_,plan,never⟩
+    ⟨_,b,read,found,ok⟩ | ⟨_,plan,cells,never⟩
   · cases Option.some.inj (site.symm.trans read)
     exact ⟨b,found,ok⟩
   · obtain ⟨_,received⟩ := arrival (grant := Staged p) stack
-    exact (visited plan im.named received cur.typed (shape cur) cur.history (storage (ObjectC.Partition.locations cur.store cur.fields)) never).elim
+    exact (visited plan cells im.named received cur.typed (shape cur) cur.history (storage (ObjectC.Partition.locations cur.store cur.fields)) never).elim
 
 end ViveProofs.Renderer.Objects.Group

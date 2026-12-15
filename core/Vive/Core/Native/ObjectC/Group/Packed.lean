@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.ElementCheck
 import Vive.Core.Native.ObjectC.Machine.Integers
 import Vive.Core.Native.ViewC.Group.Access
 import Vive.Core.Native.ViewC.Packed
@@ -33,8 +34,14 @@ def fixedCell (q : CheckedProc) : Core.Op → Bool
     | _ => false
   | _ => false
 
-abbrev ensured (plan : AccessPlan p root q) (pc : Nat) (op : Core.Op) :=
-  fixedCell q op ∨ (op matches .byteLoad .. | .byteStore ..) ∧ plan.position pc op ∧ plan.fits pc op
+abbrev knownCell (sites : Array (Option ElementCheck.Claim)) (pc : Nat) :=
+  sites[pc]?.join = some (.tested true)
+
+abbrev CellSites (q : CheckedProc) := Thunk { sites // sites = ElementCheck.sites q }
+
+abbrev ensured (plan : AccessPlan p root q) (cells : CellSites q) (pc : Nat) (op : Core.Op) :=
+  fixedCell q op ∨ ((op matches .borrowCell ..) ∧ knownCell cells.get.val pc) ∨
+    (op matches .byteLoad .. | .byteStore ..) ∧ plan.position pc op ∧ plan.fits pc op
 
 abbrev totalCast (op : IntOp) :=
   op.fn = .cast ∧ op.dst.lo ≤ op.src.lower ∧ op.src.upper ≤ op.dst.hi
@@ -45,20 +52,20 @@ def decided? (plan : AccessPlan p root q) (pc y n : Nat) : Core.Op → Option Na
     if Machine.ZeroDivisor op z then some n else if totalCast op then some y else none
   | _ => none
 
-def avoids (plan : AccessPlan p root q) (dst pc : Nat) : Instr → Prop
-  | .step op y n => (y ≠ dst ∧ (n ≠ dst ∨ ensured plan pc op)) ∨ (decided? plan pc y n op).any (· != dst)
+def avoids (plan : AccessPlan p root q) (cells : CellSites q) (dst pc : Nat) : Instr → Prop
+  | .step op y n => (y ≠ dst ∧ (n ≠ dst ∨ ensured plan cells pc op)) ∨ (decided? plan pc y n op).any (· != dst)
   | .jump l => l ≠ dst
   | .fault | .ret _ => True
 
-instance : Decidable (avoids plan dst pc ins) := by unfold avoids; split <;> infer_instance
+instance : Decidable (avoids plan cells dst pc ins) := by unfold avoids; split <;> infer_instance
 
 /-- A destination can lose its label if every incoming edge is
     excluded by a checked access, a comparison, a total cast or a literal zero divisor. -/
-abbrev excluded (plan : AccessPlan p root q) (dst : Nat) :=
-  dst ≠ 0 ∧ ∀ row ∈ q.code.toList.zipIdx, avoids plan dst row.2 row.1
+abbrev excluded (plan : AccessPlan p root q) (cells : CellSites q) (dst : Nat) :=
+  dst ≠ 0 ∧ ∀ row ∈ q.code.toList.zipIdx, avoids plan cells dst row.2 row.1
 
-theorem predecessor {plan : AccessPlan p root q} (h : excluded plan dst) (read : q.code[pc]? = some i) :
-    avoids plan dst pc i :=
+theorem predecessor {plan : AccessPlan p root q} (h : excluded plan cells dst) (read : q.code[pc]? = some i) :
+    avoids plan cells dst pc i :=
   h.2 (i,pc) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using read))
 
 end Vive.Core.Native.ObjectC.Group
