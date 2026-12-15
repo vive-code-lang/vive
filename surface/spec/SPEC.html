@@ -1085,7 +1085,10 @@ and all earlier names without a declared type. In
 and <code>code</code> are bytes. Both exits use the same word <code>count</code>. An explicit
 annotation on a shared place must match its type. Earlier names from
 named place declarations also keep their type. With <code>places: word</code>,
-use <code>! tag, code:u8</code> to give a fresh <code>tag</code> the module default.</p>
+use <code>! tag, code:u8</code> to give a fresh <code>tag</code> the module default.
+For new source, separate an existing place from fresh results with a
+comma. For example, <code>-&gt; low high:u8, count:word ! count, tag code:u8</code>
+keeps the word on both exits and groups only the two new refusal bytes.</p>
 <p>Parenthesized inputs can omit the comma after a type, default, field
 selection or signature splice. In <code>fn mix(x:u8 y z:word=1)</code>, <code>x</code> is
 a required byte and both words default to one. Use a comma to end a
@@ -4740,7 +4743,7 @@ and calls a generic declaration.
 <p><code>C-BASE</code> is an unquoted ASCII C identifier excluding C11 keywords, or one of <code>char</code>, <code>void</code>, <code>short</code>, <code>int</code>, <code>long</code>, <code>unsigned</code>, <code>signed</code>, <code>float</code> and <code>double</code>. It names the type pointed to by a C argument.</p>
 <p>Inside an indented procedure, an open parenthesis continues the statement across physical lines. The <a href="examples/clamp.vive">clamp example</a> puts the two operands of <code>min</code> on separate lines. The inner <code>max</code> closes first. The line that closes <code>min</code> ends the return statement. The continuation lines do not open new scopes.</p>
 <h3 id="read-the-grammar">Read the grammar</h3>
-<p>Start at <code>program</code>. After any leading comments or blank lines, a file may name its module once. At least one declaration follows. The same rule applies when the file mixes Surface and Core declarations. An indented <code>fn</code> body uses logical inputs and an indented <code>proc</code> body names physical slots. A concise <code>fn</code> uses <code>=&gt;</code> for its expression. A header ending in <code>= core</code> binds a separately supplied implementation. The <a href="../../core/spec/SPEC.html#ordinary-source-and-grammar">Core grammar</a> describes raw instructions and physical declarations ending in <code>end</code>.</p>
+<p>Start at <code>program</code>. A file may name its module once. Put the header first in new source. A header can also stand alone or follow a declaration. Without a header, <code>logical-program</code> requires at least one declaration. An indented <code>fn</code> body uses logical inputs and an indented <code>proc</code> body names physical slots. A concise <code>fn</code> uses <code>=&gt;</code> for its expression. A header ending in <code>= core</code> binds a separately supplied implementation. The <a href="../../core/spec/SPEC.html#ordinary-source-and-grammar">Core grammar</a> describes raw instructions and physical declarations ending in <code>end</code>.</p>
 <p>The grammar describes token sequences. Type checking, name resolution, custody, and permission to call a worker are separate from recognizing a production. See <a href="#s-expr-001">precedence</a> for grouping and evaluation order.</p>
 <p>The EBNF uses quoted terminals, comma for concatenation, <code>|</code> for alternatives, <code>[ ]</code> for optional terms and <code>{ }</code> for repetition. Parentheses group grammar expressions. Uppercase lexical classes are defined above. This grammar is also maintained as <a href="grammar.ebnf">grammar.ebnf</a>.</p>
 <!-- grammar:start -->
@@ -5432,7 +5435,12 @@ its name on an indented case line.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Arithmetic, bitwise and shift operators associate left. Comparisons, including membership, and ranges cannot chain. Write <code>a &lt; b &amp;&amp; b &lt; c</code> to test two bounds or <code>(a &lt; b) == expected</code> to compare a test result. Assignment is a statement. Operands, callees and arguments evaluate left to right. Boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.</p>
+<p>Arithmetic, bitwise and shift operators associate left. Comparisons, including membership, and ranges cannot chain. Write <code>a &lt; b &amp;&amp; b &lt; c</code> to test two bounds or <code>(a &lt; b) == expected</code> to compare a test result. Assignment is a statement. Operands, callees and arguments evaluate left to right. Boolean conjunction and disjunction short-circuit.</p>
+<p>Named arguments MUST NOT repeat a parameter. Without a forwarding range,
+they follow positional arguments in declaration order. With a range,
+its overrides follow it immediately in declaration order. Positional
+arguments can still supply the trailing positions, as in
+<code>Row(1, ..pair, middle: value, 2)</code>. See <a href="#resolved-frame-calls">resolved frame calls</a>.</p>
 <p>In <code>if test then a else b</code>, each arm is a full expression. Use
 <code>(if test then a else b) + c</code> to add <code>c</code> to the selected value.
 <a href="#vc-002">Conditional evaluation</a></p>

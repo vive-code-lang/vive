@@ -4,6 +4,35 @@ Declare a function with `fn` and indent its body. Its signature says what the ca
 
 Start with the [quick start](README.md#start-here) to build the tools, then run the examples below from the repository root. For the full grammar and rules, use the [Surface specification](spec/SPEC.md) or its [browser edition](spec/SPEC.html).
 
+## Choose how much syntax to read
+
+Start with the smallest set that covers the change. These are reading
+paths through one language, not compiler modes.
+
+1. **Everyday functions.** Start with the [packet reader](spec/SPEC.md#a-complete-source-example).
+   Put `module` first if present. Prefer `fn name(x y:word, limit:u8):word`
+   for grouped inputs. Keep a type argument attached to its name, as in
+   `first<u8>(rows)?`. Use `:=` to introduce and `=` to update. Choose
+   arithmetic at the operation, before widening its result. A successful
+   `?` can still deliver an [error variant](spec/SPEC.md#vc-003).
+2. **Shared contracts and owners.** Read the [call rules](spec/SPEC.md#resolved-frame-calls)
+   and [loan origins](spec/SPEC.md#vc-005). Use `edit` for changes and
+   `move` for transfers. Separate mode groups with commas. On refusal,
+   separate returned places from fresh outputs: `! job, reason:word`.
+   Prefer `match try` when a refused operation returns an owner.
+3. **Physical frames and host boundaries.** Use [physical procedures](spec/SPEC.md#physical-frame-procedures)
+   when the caller must name vacant destinations or share slots between
+   exits. Prefer `invoke bump(n => saved, step)?` to the space-separated
+   form, which requires `n=>saved` to stay together. Check [host admission](spec/SPEC.md#vc-013)
+   separately from source admission.
+
+For a forwarding edit, write out the selected places first. In
+`request(..packet, limit: limit)?` the override reads the local `limit`;
+other matching fields come from `packet`. Preserve evaluation order:
+an override that edits `packet` can change a later field read. For
+packed data distinguish `src.u32be[i]` (cell) from `src.u32be[@i]`
+(byte). Test a nonzero unaligned offset and a short view.
+
 ## Reuse a declaration
 
 | If you keep writing… | Try |
