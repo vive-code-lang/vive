@@ -193,7 +193,7 @@ also identifies that plan in the native worker frames.
 
 The `guards` stage uses the host export's loan rules. A probe reads the worker plan that produced its C. `boundsAvailableInProduction` says whether native lowering already had a word bounds certificate. If it did not, inspection can compute one for the selected comparisons. For example, in [`observe_field`](../tests/integration/checked_optimizer/hosts.vive), constant propagation can reuse a record field across a disjoint byte store. Disabling `constants` makes the store need the bounds table.
 
-For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
+For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. For a record read, the [exit checker](../Vive/Core/Optimize/TerminalWords.lean) traces each returned word through copies and jumps using constant stack space. A scalar exit names the point where checked execution resumes.
 
 A loop can pass `previous := j -% 1` to a worker and then assign
 `j = previous`. The trip analysis follows that decrement when the

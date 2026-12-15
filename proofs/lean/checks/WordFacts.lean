@@ -3,6 +3,7 @@ import Lean
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Optimize.Pipeline
+import Vive.Core.Optimize.TerminalWords
 import ViveProofs.Optimization.WordFacts.Physical.Invocation
 
 open Vive.Core
@@ -38,3 +39,15 @@ run_cmd
   let altered := fun n => if n == rgb.decl.name then (args n).set! 5 (some 89831) else args n
   if (inspectProgram opt.graph root altered true).isOk then
     throwError "accepted a different coefficient after nested helper returns"
+
+run_cmd
+  let size := 16384
+  let copies : Array SSA.Site := (Array.range size).map fun i =>
+    {instruction := .step (.set (.place ⟨i % 2⟩) (.load ⟨1 - i % 2⟩)) (i + 1) (size + 1)}
+  -- Clobber the original after forwarding it to the other result.
+  let sites := copies ++ #[{instruction := .step (.set (.place ⟨1⟩) (.literal 42)) (size + 1) (size + 1)},
+                           {instruction := .ret true}]
+  let p : CheckedProc := {decl := default, graph := SSA.Graph.ofSites sites #[] #[] #[] {}}
+  let summary := TerminalWords.summarize p (fun _ => [0,1])
+  unless summary [0] 0 == some ⟨true,[.reg 1,.lit 42]⟩ && (summary [1] 0).isNone do
+    throwError "lost an entry word while summarizing a long return path"
