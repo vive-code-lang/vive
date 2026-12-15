@@ -30,10 +30,11 @@ fragment Sum(dst, kinds, field=T)
 
 fragment Tagged(dst, kinds, field=T)
   static for field in [T[2], u8]
-    static for Mark in [1, 2]
+    static for Mark Flag in [1 u8, 2 u16]
       static for Chosen in [Item, u8]
-        static for Item Extra in kinds
+        static for Item Extra High in kinds
           expand Accumulate(dst, Chosen)
+          guard word(High.bit_width) == 8 * Mark
           dst = dst +% Extra
 
 family Check(name, P, field=T)
@@ -48,8 +49,8 @@ private fn width<T:ord>(x:word) -> n:word
   expand Sum(part, [T[3], u64])
   guard part == 6 * sizeof<T>() + 23
   more := 0
-  expand Tagged(more, [(T[3], 3), (u64, Mark)])
-  expand Tagged(more, [(T[3], 3), (u64, Mark), (u8, 1)])
+  expand Tagged(more, [(T[3], 3, Flag), (u64, Mark, Flag)])
+  expand Tagged(more, [(T[3], 3, Flag), (u64, Mark, Flag), (u8, 1, Flag)])
   guard more == 4 * part + 88
   expand Measure(n)
 

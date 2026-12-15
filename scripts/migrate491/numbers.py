@@ -955,7 +955,7 @@ def _selector_integers(src):
                 samples.extend((use, env) for use in users)
 
 
-def _table_input(src, selector, uses, end, bound_types):
+def _table_input(src, selector, uses, end, form):
     """One invocation can select several named tables in an outer loop."""
     def argument(role, inputs):
         request = {selector: (selector.start, role, inputs)}
@@ -1000,8 +1000,9 @@ def _table_input(src, selector, uses, end, bound_types):
         at = next(t.start for t in reversed(owner.tokens) if t.line <= line and t.column == 1)
         # A module table leaves the scope of the enclosing selectors.
         # Restore their type choices, including columns added for forwarded operands.
-        if bindings := bound_types.get(selected):
-            rows = [[bindings.get(cell, cell) for cell in row] for row in rows]
+        if bindings := form.get("bound_types", {}).get(selected):
+            outer = form.get("outer_columns", {})
+            rows = [[bindings.get(outer.get(cell, cell), cell) for cell in row] for row in rows]
         key = path, at, tuple(map(tuple, rows))
         if key not in names:
             name = names[key] = fresh(owner.spellings | owner.new_tables, "rows")
@@ -1169,7 +1170,7 @@ def materialize_rows(files):
     pending = []
     for src in files.values():
         tables, _ = src.caller_rows
-        for form in src.selectors:
+        for form in src.column_inputs:
             selector = src.tokens[form["selector"]]
             if uses := tables.get(selector):
                 depth = max(len(scope.rows) for _, scope, _ in uses)
@@ -1182,7 +1183,7 @@ def materialize_rows(files):
         if src.tokens[last].text == "=>":
             last -= 1
         end = src.tokens[last].end
-        if name := _table_input(src, selector, uses, end, form.get("bound_types", {})):
+        if name := _table_input(src, selector, uses, end, form):
             src.input_patterns.add(selector.start)
             src.replace(selector.start, end, name)
 

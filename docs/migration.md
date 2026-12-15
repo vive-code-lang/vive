@@ -529,7 +529,9 @@ to `T[2]` or `u8`. Selecting `T[3]` from the supplied list
 uses that binding once.
 
 `Tagged` receives two lists of different lengths. Each visit also
-selects a number from `Extra`. When migration writes a module table,
+selects a number from `Extra`. For the width check, `High` takes
+`Flag` from the enclosing row. That column must contain `u8` when
+`Mark` is 1 and `u16` when it is 2. When migration writes a module table,
 look for `T[2][3]` and `u8[3]` in its rows. The enclosing selection
 of `T` has already happened. Together the two calls repeat the
 additions in `Sum` four times. Their extra numbers and the longer

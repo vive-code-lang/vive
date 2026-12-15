@@ -489,6 +489,7 @@ def _column(src, form, field, choices, forwarded, kind, renamed, project):
             if split or rows:
                 forwarded.setdefault(outer[v], {}).update(names)
                 qualified[j] = _alias(src, v.strip("{}"), kind)
+                form.setdefault("outer_columns", {})[qualified[j]] = v
             else:
                 site = cells[j][field][0] + int(v.startswith("{"))
                 choices.setdefault(site, {}).update(names)
