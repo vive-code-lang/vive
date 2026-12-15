@@ -40,6 +40,31 @@ private theorem scalarFree (scalar : t.isScalar) : ArenaFree rs t := by
   rw [← onlyRoot _ hit] at scalar
   contradiction
 
+/-- Omitting conditions discharged by a scalar trigger preserves exactly
+    the substitutions permitted by all applicable rows. -/
+theorem duties (checks : ReadTrigger → Prop) (args : List Ty)
+    (scalar : ∀ i, checks (.scalar i) → ∀ t, args[i]? = some t → t.isScalar) :
+    (∀ r ∈ StorageInputs.duties rows, (∀ role ∈ r.ifChecked, checks role) →
+      Satisfies rs args [r.withoutDestinations]) ↔
+    (∀ scope k, (scope,k) ∈ rows → (∀ role ∈ scope, checks role) → Satisfies rs args [k]) := by
+  constructor
+  · intro h scope k mem active
+    by_cases done : k.any (fun i => scope.contains (.scalar i))
+    · cases k with
+      | none => contradiction
+      | some i =>
+        have hit : ReadTrigger.scalar i ∈ scope := by simpa using done
+        simp only [Satisfies,List.mem_singleton,forall_eq,Option.elim_some]
+        exact fun t m => scalarFree (scalar i (active _ hit) t m)
+    · have hit : ConditionalRead.mk scope k ∈ StorageInputs.duties rows :=
+        List.mem_filterMap.mpr ⟨(scope,k),mem,by simp only [if_neg done]⟩
+      exact h _ hit active
+  · intro h r mem active
+    obtain ⟨⟨scope,k⟩,hit,eq⟩ := List.mem_filterMap.mp mem
+    dsimp only [Prod.casesOn] at eq
+    split at eq <;> cases eq
+    exact h scope k hit active
+
 /-- A finite checked representation with its actual type arguments. -/
 structure Substitution (rs : List Record) (d : Proc) (args : List Ty) (ty : Ty) : Prop where
   checked : ∃ stored, Ty.storedTypes (Record.byName rs) [ty] = .ok stored

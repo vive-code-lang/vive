@@ -4834,12 +4834,16 @@ can arise when two successive private reads forward to unreachable
 calls. Both type arguments 1 and 2 must store destinations for these
 checks to require argument 0 to store none. An `input` condition names
 a position whose check can reach the worker. A `scalar` condition
-names a type argument that must be scalar. All conditions in one row
-apply together. An empty list leaves the check private. These rows
-describe possible checks. Admission still resolves the actual types and
-method bindings. An unconditional obligation covers a checked one for
-the same argument. A replacement can add conditions to a checked
-obligation because fewer substitutions then need to satisfy it.
+names a type argument that must be scalar. Since scalars store no
+destinations, Vive omits a row with `scalar` and `withoutDestinations`
+on the same argument. The [duties theorem](../../proofs/lean/ViveProofs/Packages/Loans/Arguments.lean)
+shows that omitting these rows preserves the permitted substitutions.
+
+All conditions in one row apply together. An empty list leaves the
+check private. The rows describe possible checks. Admission resolves the
+actual types and method bindings. An unconditional obligation covers
+a checked one for the same argument. A replacement can add conditions
+to a checked obligation because fewer substitutions must then satisfy it.
 
 A read of a known scalar can use a permission proved for every choice
 of the worker. Changing a private input from `ctx:U` to `ctx:word`

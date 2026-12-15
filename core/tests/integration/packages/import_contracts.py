@@ -875,6 +875,13 @@ end
     verify(owner + choices + direct)
     verify(owner + direct)
 
+    # One argument fills both roles. Its scalar case already satisfies the loan.
+    shared = owner + direct.replace("Maybe<T>", "Maybe<U>").replace("inspect<T,U>", "inspect<U,U>")
+    pin({"requires": [{"withoutDestinations": 1, "ifChecked": [{"input": 0}, {"storage": 1}]}]})
+    verify(shared)
+    pin({"requires": []})
+    verify(shared, "hold.requires now needs")
+
 
 POSITIONAL_LOAN = OWNER_LOAN.replace("ctx:U", "ctx:Maybe<U>") + """proc hidden<T,U,V>(read ctx:Maybe<U>,read carry:Maybe<V>) ok = err =
   locals m:Maybe<T>

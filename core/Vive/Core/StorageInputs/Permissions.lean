@@ -226,6 +226,11 @@ private def atInput (i : Nat) (row : @& Scope α) :=
     return (out,seen)
   return (Analysis.Worklist.run seeds {} visit).toOption.getD {}
 
+/-- A scalar argument satisfies its own storage condition. -/
+def duties (rows : List (Scope Parameter)) : List ConditionalRead :=
+  rows.filterMap fun (scope,k) =>
+    if k.any (fun i => scope.contains (.scalar i)) then none else some ⟨scope,k⟩
+
 /-- Parameter indices keep the reverse walk finite. -/
 def reviewLoans (p : Checked) (active : Thunk Loans) (stop : String → Bool := fun _ => false) : Reviews := Id.run do
   let facts := active.get
@@ -236,7 +241,7 @@ def reviewLoans (p : Checked) (active : Thunk Loans) (stop : String → Bool := 
     k.elim [none] fun i => exposed layouts s.caller s.actuals[i]!
   let seed := fun n => if stop n then [] else goals n
   let paths := reviewPaths p layouts seed lift (fun n k => !(goals n).contains k) stop
-  return paths.map fun _ rows => rows.map fun (scope,k) => ⟨scope,k⟩
+  return paths.map fun _ rows => duties rows
 
 abbrev Selection := ProcInstance × Option Nat
 
