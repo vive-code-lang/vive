@@ -37,6 +37,7 @@ theorem concurrent (start : Locals p) (h : appendParallel resolve p ln args = .o
   split at h <;> try contradiction
   split at h <;> try contradiction
   obtain ⟨_,_,h⟩ := Result.bind_ok h
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
   cases h
   exact parallel (parallel start)
 

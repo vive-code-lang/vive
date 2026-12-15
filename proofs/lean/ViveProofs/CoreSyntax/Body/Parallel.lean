@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Body.Emission
-import ViveProofs.CoreSyntax.Linked.Traverse
 import Vive.Core.Result.Lists
 
 /-! The reference expansion of a parallel instruction introduces a
@@ -13,6 +12,7 @@ open Vive.Frontend.Body
 
 theorem parallelInputs_emits (p seen args ln) : Emission ln p (parallelInputs p seen args ln).1 := by
   unfold parallelInputs
+  split <;> try exact .same _
   cases parallelInputs.collect .. with
   | mk fresh _ =>
     dsimp only
@@ -37,30 +37,21 @@ theorem appendParallel_emits (h : appendParallel resolve p line args = .ok q) : 
   · contradiction
   rcases right with _ | ⟨r,ys⟩
   · contradiction
-  obtain ⟨lines,mapped,h⟩ := Result.bind_ok h
-  have count : lines.length = 4 := Result.mapM_length mapped
+  obtain ⟨a,ha,h⟩ := Result.bind_ok h
+  obtain ⟨b,hb,h⟩ := Result.bind_ok h
   cases h
   have before := parallelInputs_emits p [] xs line
   have after := parallelInputs_emits (parallelInputs p [] xs line).1 xs ys line
-  have sites : ∀ row ∈ lines.toArray.toList, Stamp line row := by
-    intro row mem
-    obtain ⟨⟨ins,i⟩,heads,run⟩ := ((Linked.mapped _ _ mapped).2 row).mp mem
-    have heads := List.fst_mem_of_mem_zipIdx heads
-    have ne : ins.words ≠ ["fault"] := by
-      simp only [List.mem_cons,List.not_mem_nil,or_false] at heads
-      rcases heads with rfl | rfl | rfl | rfl
-      · exact different "parallel dispatch" (by decide)
-      all_goals exact different "call" (by decide)
-    have stamp : Stamp line {line.forTarget (if i < 2 then 0 else 1) with content := ins} := .generated rfl ne
-    split at run
-    · exact stamp.trans (resolve_stamp run)
-    · cases run; exact stamp
-  refine (before.trans after).trans ⟨.append _ lines.toArray _ ?_,.append sites⟩
-  simp only [List.mem_reverse, List.forall_mem_cons]
-  change lines.toArray.size = 4 at count
-  rw [count]
-  refine ⟨?_,?_,?_,by simp⟩
-  all_goals exact ⟨hidden ..,by simp,by simp⟩
+  refine (before.trans after).trans ⟨.append _ _ _ ?_,.append ?_⟩
+  · simp only [List.mem_reverse, List.forall_mem_cons]
+    refine ⟨?_,?_,?_,by simp⟩
+    all_goals exact ⟨hidden ..,by simp,by simp⟩
+  · intro row mem
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+    rcases mem with rfl | rfl | rfl | rfl
+    · exact .generated rfl (different "parallel dispatch" (by decide))
+    · exact .generated (resolve_stamp ha).1 (different "call" (by decide))
+    all_goals exact .generated (resolve_stamp hb).1 (different "call" (by decide))
 
 theorem appendParallel_expands (h : appendParallel resolve p line args = .ok q) : Expansion p q :=
   (appendParallel_emits h).toExpansion

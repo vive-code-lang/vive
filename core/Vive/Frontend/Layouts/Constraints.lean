@@ -54,8 +54,7 @@ def Caller.hints (c : Caller) (args : List String) : List Job :=
 def Caller.calls (c : Caller) : List String → List (String × Call)
   | "fork" :: left :: right :: xs =>
     let first := Call.parse (Call.given xs)
-    Analysis.withMembers c.formals.length (first.operands.getD []) fun sent =>
-      [(left,first),(right,⟨some (c.formals.filter (!sent ·)),[]⟩)]
+    [(left,first),(right,⟨some (Call.remaining c.formals (first.operands.getD [])),[]⟩)]
   | op :: name :: xs =>
     if Call.direct op then
       match Call.parseInputs xs with

@@ -24,7 +24,7 @@ def Request (names : List String) (target : String) (binding : Vive.Source.Call)
 theorem request_iff : (t,b) ∈ (c : Caller).calls args ↔ Request c.formals t b args := by
   unfold Caller.calls
   split
-  · simp [Request,←Call.parse_iff,Vive.Analysis.withMembers,complement,eq_comm]
+  · simp [Request,←Call.parse_iff,Vive.Source.Call.remaining,Vive.Analysis.withMembers,complement,eq_comm]
   · rename_i op name xs absent
     rw [Request.eq_2 _ _ _ _ _ _ absent,←directCall_iff]
     cases read : Vive.Source.Call.parseInputs xs <;> by_cases cond : Vive.Source.Call.direct op <;>

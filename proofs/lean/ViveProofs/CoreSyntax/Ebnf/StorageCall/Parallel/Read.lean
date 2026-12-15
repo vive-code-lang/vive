@@ -25,6 +25,12 @@ private theorem read_iff : read resolve params ln ws = .ok row ↔ Resolved reso
   case invoke => exact Children.resolve_iff
   all_goals simp [read,Resolved,eq_comm]
 
+private theorem read_content :
+    resolveCall resolve params {ln with content} target =
+      (do let line ← resolveCall resolve params ln target; return {line with content}) := by
+  unfold resolveCall
+  simp only [bind_assoc,pure_bind]
+
 private theorem materialized (h : Layout args w) :
     appendParallel resolve p ln args =
       let q := plan p ln w
@@ -33,7 +39,11 @@ private theorem materialized (h : Layout args w) :
   unfold appendParallel
   rw [splitClause_iff.mpr left]
   simp only [bind,Except.bind,splitClause_iff.mpr right,Pair.exits,Worker.words]
-  rfl
+  simp only [Plan.steps, List.zipIdx, List.mapM_cons, read, Plan.leftCall, Plan.rightCall,
+    read_content, plan, Nat.reduceAdd, Nat.reduceLT, ↓reduceIte]
+  generalize resolveCall resolve _ (ln.forTarget 0) w.left.name = a
+  generalize resolveCall resolve _ (ln.forTarget 1) w.right.name = b
+  cases a <;> cases b <;> rfl
 
 private theorem inputs (h : appendParallel resolve p ln args = .ok q) : ∃ w, Layout args w := by
   unfold appendParallel at h

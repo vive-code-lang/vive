@@ -27,8 +27,11 @@ def layoutLine (line : Line) (op dst name : String) (edge : List String) (types 
     can supply several descriptors of the same storage through the join. -/
 def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln : Line) :
     Proc × List String :=
-  let (fresh,words) := collect seen p.locals.length actuals [] []
-  (if fresh.isEmpty then p else {p with locals := p.locals ++ fresh},words)
+  -- A total fork partitions the frame. An ordinary parallel cut can be sparse.
+  if !ln.totalFork || p.args.any Slot.sharedViewInput then
+    let (fresh,words) := collect seen p.locals.length actuals [] []
+    (if fresh.isEmpty then p else {p with locals := p.locals ++ fresh},words)
+  else (p,actuals)
 where
   collect (used : List String) (n : Nat) (xs : List String) (fresh : List Slot) (words : List String) :
       List Slot × List String :=
@@ -50,18 +53,16 @@ def resolveCall (resolve : Resolve) (params : List String) (ln : Line) (target :
   return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
 
 def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
+  let cut := fun args => Vive.Std.Primitives.grantCut? p.imports
+    ((ln.content.before args).filter (Vive.Source.hasMarker · '@'))
   match ln.words with
   | "call" :: target :: args =>
-    let before := ln.content.before args
-    let binding := Vive.Source.Call.parse before
-    let line ← resolveCall resolve p.params {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants} target
+    let line ← resolveCall resolve p.params {ln with grantCut := ← cut args} target
     if let .supplied c := ln.content then Syntax.appendSupplied p line c
     else Syntax.appendCall p line target args
   | "split.call" :: target :: args | "ranges.call" :: target :: args
   | "edit.call" :: target :: args | "#window" :: target :: args =>
-    let grants := (ln.content.before args).filter (Vive.Source.hasMarker · '@')
-    let cut ← Vive.Std.Primitives.grantCut? p.imports grants
-    let call ← resolveCall resolve p.params {ln with grantCut := cut} target
+    let call ← resolveCall resolve p.params {ln with grantCut := ← cut args} target
     return {p with body := p.body.push call}
   | words =>
     if let op :: dst :: spelling :: edge := words then
@@ -94,17 +95,15 @@ def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : List Stri
   -- An unconditional fork has no unstarted edge. In the serial
   -- Reference graph both gate results must therefore run the workers.
   let fallback := if ln.totalFork then hidden "left" else unstarted
-  let calls : List Vive.Source.Instruction := [
-    .text ["parallel dispatch", "->", hidden "left", fallback],
-    .invoke ⟨l, left, .branch (hidden "left yes") (hidden "left no")⟩,
-    .invoke ⟨r, right, .branch both leftOnly⟩,
-    .invoke ⟨r, right, .branch rightOnly neither⟩]
-  let lines ← calls.zipIdx.mapM fun (content,i) => do
-    let line := {ln.forTarget (if i < 2 then 0 else 1) with content}
-    match content with
-    | .invoke call => resolveCall resolve p.params line call.target
-    | _ => pure line
-  return {p with body := p.body ++ lines.toArray, labels := labels.reverse ++ p.labels}
+  let first := ln.forTarget 0
+  let leftSite ← resolveCall resolve p.params first l
+  let rightSite ← resolveCall resolve p.params (ln.forTarget 1) r
+  let invoke := fun (row : Line) target binding yes no =>
+    {row with content := .invoke ⟨target,binding,.branch yes no⟩}
+  let lines := #[{first with content := .text ["parallel dispatch","->",hidden "left",fallback]},
+    invoke leftSite l left (hidden "left yes") (hidden "left no"),
+    invoke rightSite r right both leftOnly, invoke rightSite r right rightOnly neither]
+  return {p with body := p.body ++ lines, labels := labels.reverse ++ p.labels}
 
 def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
@@ -121,7 +120,7 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
     let [yes, no] := exits | throw "fork requires success and refusal labels"
     let binding := Vive.Source.Call.parse (Vive.Source.Call.given actuals)
     let leftSlots := binding.operands.getD []
-    let rightSlots := (p.args.map (·.name)).filter (!leftSlots.contains ·)
+    let rightSlots := Vive.Source.Call.remaining (p.args.map (·.name)) leftSlots
     let line := {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants, totalFork := true}
     appendParallel resolve p line ([left] ++ leftSlots ++ ["|",right] ++ rightSlots ++
       ["->",yes,no,no,no,no])

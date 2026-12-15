@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Instruction
 import Vive.Source.Delimited
+import Vive.Analysis.Membership
 
 namespace Vive.Core.Check
 
@@ -104,5 +105,9 @@ def Instruction.before (args : List String) : Instruction → List String
   let args := call.operands.getD (locals.take arity)
   unless args.length == arity do throw s!"'{name}' expects {arity} arguments"
   return args
+
+/-- The right worker gets the other formals in their original order. -/
+def Call.remaining (formals selected : List String) :=
+  Analysis.withMembers formals.length selected fun sent => formals.filter (!sent ·)
 
 end Vive.Source

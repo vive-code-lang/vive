@@ -73,12 +73,26 @@ private theorem result (xs : List String) (seen n fresh words) :
 def Inputs (p : Proc) (ln : Line) (seen input : List String) (q : Proc) (out : List String) :=
   ∃ slots, Copying p ln seen p.locals.length input slots out ∧ appended p slots = q
 
+private theorem Copying.unshared (h : Copying p ln seen n xs slots ys) (plain : ¬p.args.any Slot.sharedViewInput) :
+    slots = [] ∧ ys = xs := by
+  induction h with
+  | nil => exact ⟨rfl,rfl⟩
+  | place _ _ ih => simp [ih]
+  | share hit _ _ =>
+    obtain ⟨_,hi,slot,_⟩ := hit
+    apply False.elim
+    apply plain
+    exact List.any_eq_true.mpr ⟨_,List.getElem_mem hi,by simpa [Slot.sharedViewInput,Ty.isSharedView] using slot.2⟩
+
 theorem inputs_iff : parallelInputs p seen xs ln = (q,ys) ↔ Inputs p ln seen xs q ys := by
   obtain ⟨slots,out,plan,eq⟩ := result (p:=p) (ln:=ln) xs seen p.locals.length [] []
   have made : parallelInputs p seen xs ln = (appended p slots,out) := by
     unfold parallelInputs
-    rw [eq]
-    cases slots <;> simp [appended]
+    split
+    · rw [eq]
+      cases slots <;> simp [appended]
+    · rename_i plain
+      simp [plan.unshared (fun hit => plain (by simp [hit])),appended]
   rw [made,Prod.mk.injEq]
   constructor
   · rintro ⟨rfl,rfl⟩; exact ⟨slots,plan,rfl⟩
