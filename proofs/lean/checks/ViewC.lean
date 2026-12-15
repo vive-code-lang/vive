@@ -488,6 +488,16 @@ run_cmd
     throwError "accepted a reversed signed limit"
 
 run_cmd
+  let src ← Vive.Compiler.load "../../surface/tests/libraries/byte-module-dag/sibling.vive"
+  let name := "paint_put"
+  let (g,_) ← IO.ofExcept (src.prepareRoots name)
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) g name src (profile := some true))
+  let u := a.product.unit
+  let definitions := u.definitions.map (·.replace "s5 == UINT64_C(2)" "s5 == UINT64_C(3)")
+  if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target {u with definitions}).isOk then
+    throwError "accepted a count with a different guarded limit"
+
+run_cmd
   let src ← Vive.Compiler.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
   let (graph,_) ← IO.ofExcept (src.prepareRoots "read")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "read" src (profile := some true))

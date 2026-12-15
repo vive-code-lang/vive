@@ -894,6 +894,9 @@ An ordered byte loop can compute its stop in a local word. The
 count and capacity tests together. On the guarded path,
 [the proof](../../proofs/lean/ViveProofs/Renderer/Views/Ordinal/Activation.lean)
 uses the cursor, stop and view extent at that point in the worker.
+The count may use a constant if the guard proves it equals the
+invariant stop word read by the loop body, as in
+[`paint_put`](../../surface/tests/libraries/byte-module-dag/sibling.vive).
 The [checksum example](../../proofs/lean/checks/ViewC.lean) rejects
 an extra byte of capacity or the wrong view in the emitted guard.
 A fitted loop uses the same entry test and checks each cursor's

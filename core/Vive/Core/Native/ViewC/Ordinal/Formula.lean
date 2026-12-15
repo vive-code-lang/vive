@@ -73,8 +73,13 @@ structure Test where
   right : Arg
   relation : IR.WordRelation
 
+/-- A memo may keep an invariant symbolic after the count substitutes its guarded value. -/
+def Schedule.bound (l : Schedule) (stop : Option Lane) :=
+  stop == some ⟨l.stop,0⟩ || l.pins.any fun (v,k) =>
+    stop == some ⟨.term v,0⟩ && l.stop == .literal k.toNat
+
 def Test.matches_ (c : Test) (l : Schedule) (f : Frame) :=
-  read f c.left == some l.test && read f c.right == some ⟨l.stop,0⟩ && c.relation == l.trip.relation
+  read f c.left == some l.test && l.bound (read f c.right) && c.relation == l.trip.relation
 
 def Test.flip (c : Test) : Test := ⟨c.right,c.left,c.relation.flip⟩
 

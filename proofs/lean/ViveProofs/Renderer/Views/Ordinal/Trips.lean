@@ -33,22 +33,37 @@ theorem Opened.finalTest (opened : Opened l s x y k) : ∃ j, FinalTest l x y k 
   obtain ⟨j,n,passes,stops⟩ := l.trip.count_visits opened.count
   exact ⟨j,n,passes,stops⟩
 
+theorem Opened.arguments {start : Slots} {test_ : Test} (opened : Opened l start x y k)
+    (cells : Describes row start j s) (hit : test_.matches_ l row)
+    (ra : readArg s test_.left = .ok a) (rb : readArg s test_.right = .ok b) :
+    Same a.toNat ((x.toNat:Int)+l.trip.phase+(j:Int)*l.trip.step) ∧
+      b.toNat = y.toNat ∧ test_.relation = l.trip.relation := by
+  simp only [Test.matches_,Bool.and_eq_true,beq_iff_eq] at hit
+  have left := cells.read hit.1.1 ra
+  simp only [number,Schedule.test,Form.eval_plus,Form.eval_literal,opened.start,Int.one_mul] at left
+  refine ⟨left,?_,hit.2⟩
+  have right : Same b.toNat y.toNat := by
+    have bound := hit.1.2
+    simp only [Schedule.bound,Bool.or_eq_true,beq_iff_eq] at bound
+    rcases bound with direct | pin
+    · simpa only [number,opened.stop,Int.mul_zero,Int.add_zero] using cells.read direct rb
+    obtain ⟨⟨v,w⟩,mem,use⟩ := List.any_eq_true.mp pin
+    simp only [Bool.and_eq_true,beq_iff_eq] at use
+    have stop := opened.stop
+    rw [use.2,Form.eval_literal] at stop
+    simpa [number,opened.pins _ _ mem,stop] using cells.read use.1 rb
+  exact right.exact_ (by omega) (Int.ofNat_lt.mpr (UInt64.toNat_lt y))
+
 private theorem fails (opened : Opened l start x y k) (final : FinalTest l x y k j)
     (cells : Describes row start j s) (hit : test_.matches_ l row) (took : Took test_ s) : False := by
-  simp only [Test.matches_,Bool.and_eq_true,beq_iff_eq] at hit
   obtain ⟨a,b,ra,rb,taken⟩ := took
-  have left := cells.read hit.1.1 ra
-  have right := cells.read hit.1.2 rb
-  simp only [number,Schedule.test,Form.eval_plus,Form.eval_literal,opened.start,Int.one_mul] at left
-  simp only [number,opened.stop,Int.mul_zero,Int.add_zero] at right
+  obtain ⟨left,bv,rel⟩ := opened.arguments cells hit ra rb
   have reached := l.trip.last_in_word opened.count final.ordinal
   have av := left.exact_ reached.1 reached.2
-  have bv := right.exact_ (by omega) (Int.ofNat_lt.mpr (UInt64.toNat_lt y))
-  rw [hit.2] at taken
+  rw [rel,bv] at taken
   apply final.stop
   apply l.trip.active_of_word (i:=a.toNat)
-  · have : b.toNat = y.toNat := bv
-    rwa [this] at taken
+  · exact taken
   · dsimp at reached
     omega
 

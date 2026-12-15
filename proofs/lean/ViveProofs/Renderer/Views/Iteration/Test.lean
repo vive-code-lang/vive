@@ -6,8 +6,7 @@ import ViveProofs.Renderer.Views.Ordinal.Path
     therefore have identical branch polarity at each visit. -/
 namespace ViveProofs.Renderer.Views.Iteration
 open Vive Core Reference Native.ViewC.Ordinal
-open Renderer.Views.Ordinal (Opened FinalTest Holds number)
-open Optimizer.Elision (Form)
+open Renderer.Views.Ordinal (Opened FinalTest Holds)
 variable {x y count : UInt64}
 
 private theorem initial (open_ : Opened l start x y count) :
@@ -39,17 +38,12 @@ theorem compare {test_ : Native.ViewC.Ordinal.Test} (opened : Opened l start x y
     (h : Holds row start j lap s) (match_ : test_.matches_ l row.fields)
     (left : readArg s test_.left = .ok a) (right : readArg s test_.right = .ok b) :
     test_.relation.holds a.toNat b.toNat ↔ lap < count.toNat := by
-  simp only [Native.ViewC.Ordinal.Test.matches_,Bool.and_eq_true,beq_iff_eq] at match_
-  have hi := h.describes.read match_.1.1 left
-  have low := h.describes.read match_.1.2 right
-  simp only [number,Schedule.test,Form.eval_plus,Form.eval_literal,opened.start,Int.one_mul] at hi
-  simp only [number,opened.stop,Int.mul_zero,Int.add_zero] at low
+  obtain ⟨hi,bval,rel⟩ := opened.arguments h.describes match_ left right
   have inside := range opened final h.through
   have exact_ := hi.exact_ inside.1 inside.2
-  have bval : b.toNat = y.toNat := low.exact_ (by omega) (Int.ofNat_lt.mpr y.toNat_lt)
   have eq : (a.toNat:Int) = (x.toNat:Int)+l.trip.phase+(lap:Int)*l.trip.step := by dsimp at inside; omega
   have n : count.toNat = j := by simpa [pre] using final.ordinal
-  rw [match_.2,bval,n]
+  rw [rel,bval,n]
   have same : l.trip.relation.holds a.toNat y.toNat ↔ l.trip.testHolds x.toNat y.toNat lap := by
     unfold Loops.Trip.testHolds
     rw [←eq]
