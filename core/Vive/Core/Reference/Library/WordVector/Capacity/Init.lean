@@ -36,9 +36,8 @@ abbrev Certificate (p : Checked) (proc : CheckedProc) :=
 
 open Collection.Construction in
 def plan (capacityFirst : Bool) : Collection.Contract :=
-  if capacityFirst then Collection.Bundle.contract input.reverse
-    (output (mark .buffer width)).reverse [⟨.buffer,width⟩]
-  else vector false
+  let c := vector false
+  if capacityFirst then resultLast c else c
 
 def Request.input (r : Request) : Collection.Input :=
   { scalar := fun _ => r.cap, policy := r.policy, mem := r.mem }
@@ -46,7 +45,8 @@ def Request.input (r : Request) : Collection.Input :=
 theorem Request.matches (r : Request) (f : Format) :
     f.returned ((plan true).spec r.input) = Request.spec f r := by
   have grant : Collection.Question.test r.input (.admit [] (.fresh .buffer Collection.Construction.width)) = r.acquired.1 := rfl
-  simp only [plan,↓reduceIte,Collection.Bundle.contract,Collection.Bundle.open_,Collection.Bundle.stages,
+  simp only [plan,↓reduceIte,Collection.Construction.resultLast,Collection.Construction.vector,Diagram.bind,
+    Collection.Bundle.contract,Collection.Bundle.open_,Collection.Bundle.stages,
     Collection.Bundle.Want.demand,Collection.Contract.spec,Collection.Contract.answer,Diagram.eval,grant]
   cases h : r.acquired.1 <;> cases f <;> simp only [Request.spec,Request.ok,h,Bool.false_eq_true,↓reduceIte] <;> rfl
 

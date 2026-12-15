@@ -553,6 +553,17 @@ The workers can take different type arguments. In
 `./vive coverage core/std/vector.vive push_slice`, the copy worker
 uses `T` and the push worker receives the resulting `buffer<T>`.
 
+Try `./vive coverage core/std/btree.vive btree_init` to check construction.
+The tree reserves at least four entries and requests its node arena,
+links and entries in that order. The proof gives the owner on success.
+On refusal it gives the unchanged input slots and the release of any
+granted storage in reverse order. The same
+[allocation reader](../Vive/Core/Reference/Library/Collection/Methods/Allocation.lean)
+checks the constructors of tree sets, linked lists, heaps, byte vectors,
+UTF-8 strings and fixed-width row vectors. A list, heap or tree caller
+can put the capacity before the result, as in
+`pub fn values(n:word) -> xs:LinkedList<word> => list_init(n)?`.
+
 For a [linked list](../std/linked-list.md), try
 `./vive coverage core/std/linked_list.vive list_iter_mut_next_back`.
 On success the visit holds a vacant node at the yielded item's handle.

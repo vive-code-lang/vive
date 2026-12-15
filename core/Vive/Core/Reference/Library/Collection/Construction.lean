@@ -16,6 +16,11 @@ def mark (k : Kind) (n : Scalar) (stamp := 0) : Term := .atom (.acquired (.fresh
 def wrap (boxed : Bool) (x : Term) := if boxed then tuple [x] else x
 def output (v : Term) := fill [v,bits width]
 
+/-- Put the capacity before the owner on both exits of a two-slot constructor.
+    All questions and allocation effects stay in order. -/
+def resultLast (c : Contract) : Contract :=
+  ⟨c.input.reverse,c.result.bind fun o => .leaf {o with fields := o.fields.reverse}⟩
+
 def vector (heap : Bool) := Bundle.contract input (output (wrap heap (mark .buffer width))) [⟨.buffer,width⟩]
 def limit : Scalar := 9223372036854775807
 

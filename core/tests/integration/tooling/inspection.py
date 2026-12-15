@@ -771,6 +771,7 @@ def library_declarations():
                                   ("deque", "append", "deque.append"), ("deque", "split_off", "deque.split_off"),
                                   ("slice", "slice_sub", "slice.sub"), ("map", "iter_len", "map_iter_len"),
                                   ("set", "filter_take", "set_filter_take"),
+                                  ("btree", "btree_init", "btree_init"),
                                   ("btree", "btree_release_empty", "btree_release_empty"),
                                   ("binary_heap", "heap_retain_item", "heap_retain_item"),
                                   ("linked_list", "list_iter_mut_next_back", "list_iter_mut_next_back"),
@@ -778,6 +779,15 @@ def library_declarations():
                                   ("byte_pool", "byte_pool_replace", "byte_pool_replace")):
         row = query("coverage", f"std/{source}.vive", entry)["exports"][0]
         assert row["graph"] == "declaration" and row["proofs"]["librarySemantics"]["operation"] == method
+
+    with tempfile.TemporaryDirectory() as tmp:
+        caller = Path(tmp) / "lists.vive"
+        caller.write_text("import std.linked_list (LinkedList, list_init)\n"
+                          "pub fn values(n:word) -> xs:LinkedList<word> => list_init(n)?\n"
+                          "pub fn changed(n:word) -> xs:LinkedList<word> => list_init(n +% 1)?\n")
+        rows = {r["sourceName"]: r["proofs"] for r in query("coverage", caller)["exports"]}
+        assert rows["values"]["librarySemantics"]["operation"] == "list_init"
+        assert "librarySemantics" not in rows["changed"]
 
 
 def vector_callers():

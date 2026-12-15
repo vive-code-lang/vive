@@ -5,6 +5,7 @@ import Vive.Core.Reference.Library.WordVector.Methods
 import Vive.Core.Reference.Library.ByteCopy.Methods
 import Vive.Core.Reference.Library.WordVector.Indexed
 import Vive.Core.Reference.Library.Collection.Dense.Methods
+import Vive.Core.Reference.Library.Collection.Methods.Allocation
 import Vive.Core.Reference.Library.Collection.Methods.Capacity
 import Vive.Core.Reference.Library.Collection.Methods.Linked
 import Vive.Core.Reference.Library.Collection.Methods.Storage
@@ -42,7 +43,8 @@ private def collectionMethod (proc : CheckedProc) : Adapter.Raw.Registry
   | name,types =>
     [WordVector.Methods.get,Collection.Dense.Methods.registry,VectorInto.Methods.registry,
      VectorDrain.Methods.registry,Collection.Methods.Windows.registry,Collection.Methods.Capacity.registry,
-     Collection.Methods.Storage.registry,Collection.Methods.Linked.registry,ByteCopy.Methods.registry].findSome? (fun get => get name types)
+     Collection.Methods.Storage.registry,Collection.Methods.Linked.registry,ByteCopy.Methods.registry].findSome? (fun get => get name types) <|>
+      Collection.Methods.Allocation.registry (proc.decl.args.head?.any (·.live)) name types
 
 def collectionCaller? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option JsonOutput.Value := do
   let some rule := collectionMethod proc name types | none
