@@ -6,8 +6,16 @@ fragment Nested
 fragment Adjust argument local bump
   bump := fn(x y:word) => x + y + offset
   adjusted = bump(argument, y)?
+fn extra_fixed(edit score:word)
+  score = 19
+fn extra_local(edit score:word, y:word)
+  score = y
+fragment Extra mode
+  extra_{mode}(..)?
 fn first():word
-  let score:word
+  score := 0
+  expand Extra fixed
+  guard score == 19
   expand Nested
   return score
 fn main():word
@@ -18,4 +26,6 @@ fn main():word
   y := 3
   let adjusted:word
   expand Adjust score
+  expand Extra local
+  guard score == 3
   return first()? * 1000 + adjusted

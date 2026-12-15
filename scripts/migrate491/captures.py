@@ -2994,6 +2994,11 @@ def rewrite(files, sdk=()):
                 elif kind == "mixed" and override and override.split()[-1].lstrip("&") == name:
                     forwarded[site].add(name.partition(".")[0])
 
+    implicit, absent = defaultdict(set), defaultdict(set)
+    for site, names in forwarded.items():
+        if fragment := owner.get(site):
+            implicit[fragment].update(names)
+
     skipped = defaultdict(set)
     for src in files.values():
         for index, (col, (_, (_, selected))) in src.trace("skipped_member"):
@@ -3033,6 +3038,7 @@ def rewrite(files, sdk=()):
         for proc in src.procedures:
             _, home, formals = aliases.get((proc["origin"], proc["name"]), (None, None, ()))
             slots, labels = _frame(proc, facts)
+            seen = set()
             for op in proc["body"]:
                 site = op["location"]
                 fragment = owner.get(site)
@@ -3066,6 +3072,9 @@ def rewrite(files, sdk=()):
                             else:
                                 foreign[src].add((site, name))
                 if fragment:
+                    if fragment in implicit and fragment not in seen:
+                        absent[fragment].update(implicit[fragment].difference(slots))
+                        seen.add(fragment)
                     # Include a plain argument from a skipped call when the
                     # enclosing procedure supplies that slot to the fragment.
                     if fragment in skipped:
@@ -3084,6 +3093,11 @@ def rewrite(files, sdk=()):
                         fragment.bound.difference_update(fragment.declared.keys() & (outer | called) & words[site])
                     # A selected index reads a caller slot on an expanded body row.
                     fragment.observe(outer, called, words[site] | (fragment.indices & outer), forwarded[site])
+
+    # A selected worker can omit a forwarded slot. The spelling still
+    # reaches every call, but only a worker that needs it binds the place.
+    for fragment, names in absent.items():
+        fragment.syntax.update(fragment.inputs & names)
 
     # An imported worker can use a column bound in its caller. Pass its
     # selected spelling to the worker and keep the row binder in the caller.

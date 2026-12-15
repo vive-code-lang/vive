@@ -902,6 +902,12 @@ If migration asks you to select a statement, instantiate the family or
 change the static condition so the draft can resolve that worker’s places.
 Migrate that instance, then restore the intended selection.
 
+A fragment can forward different inputs through `..` depending on the
+worker it selects. In [Extra](../tests/migration/workers.vive491), both
+workers edit `score`. Only `extra_local` reads `y`. Migration makes
+`score` a place input and passes `y` as syntax. The caller selecting
+`extra_fixed` needs no `y` place.
+
 A [total fork](../tests/migration/fork_operand.vive491) lists the left
 worker’s cut after both targets. Migration rewrites the draft’s
 `fork bump keep with with -> next next` as `fork bump keep with -> next next`.
