@@ -1,0 +1,14 @@
+module visit;
+fn sum(left:word[], right:word[]) -> n:word ! n {
+  n = 0;
+  for x y in left // The first input sets the extent.
+      right { n = n + x + y; }
+}
+pub fn main():word {
+  xs:word[2] := [3, 5];
+  ys:word[1] := [7];
+  left := xs[..];
+  right := ys[..];
+  if try invoke sum(left, right, n) { fail; }
+  return n;
+}

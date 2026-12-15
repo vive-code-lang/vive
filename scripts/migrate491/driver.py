@@ -1,6 +1,6 @@
 """Propose a draft 491 migration and check the complete replacement before writing."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 import difflib
 from functools import cache
 import json
@@ -21,16 +21,28 @@ from .project import import_dependencies, locate_sources, observe_project, same_
 
 FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, names, literals, methods, imports,
                numbers, parallel, returns)
-LINE_RULES = (builtins, interfaces, loops, native, policies, products, signatures, spawn, substitutions,
+LINE_RULES = (builtins, interfaces, native, policies, products, signatures, spawn, substitutions,
               templates, namespaces)
+
+
+def rewrite_statements(src, statements):
+    rows = list(statements)
+    assignments.initializers(src, rows)
+    loops.rewrite(src, rows)
 
 
 def rewrite(src, module):
     signatures.input_groups(src)
     if src.braced:
+        rewrite_statements(src, braced.statements(src.tokens))
         return values.rewrite(src, module)
     braced.indented(src)
-    assignments.rewrite(src, braced.worker_blocks(src) | embedded.rewrite(src))
+    blocks = braced.worker_blocks(src) | embedded.rewrite(src)
+    rows = defaultdict(list)
+    for token in src.tokens:
+        rows[token.line].append(token)
+    rewrite_statements(src, (part for n, row in rows.items() for part in blocks.get(n, (row,))))
+    assignments.rewrite(src, rows, blocks)
     for rule in LINE_RULES:
         rule.rewrite(src)
     return ()

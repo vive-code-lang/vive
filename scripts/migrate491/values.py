@@ -1,7 +1,7 @@
 """Translate draft value declarations with types supplied by the old checker."""
 import re
 
-from . import assignments, braced, providers
+from . import braced, providers
 from .edits import fresh
 from .providers import Review
 
@@ -726,7 +726,6 @@ def prepare(src, arithmetic):
 
 
 def rewrite(src, module):
-    assignments.initializers(src, braced.statements(src.tokens))
     report = src.request({"operation": "migration"})
     for ts in braced.declarations(src.tokens):
         start, end = ts[0].start, ts[-1].end

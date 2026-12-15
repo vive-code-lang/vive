@@ -228,11 +228,7 @@ def initializers(src, rows):
         src.replace(ts[eq].start, ts[eq].end, ":=")
 
 
-def rewrite(src, embedded):
-    rows = defaultdict(list)
-    for token in src.tokens:
-        rows[token.line].append(token)
-    initializers(src, (part for n, row in rows.items() for part in embedded.get(n, (row,))))
+def rewrite(src, rows, embedded):
     calls = {src.position(offset)[0] for offset, _ in src.trace("tuple_calls")}
     groups = defaultdict(set)
     locations = defaultdict(set)

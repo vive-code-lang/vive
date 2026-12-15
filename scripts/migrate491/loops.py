@@ -1,33 +1,36 @@
 """Preserve draft loop selections, extents and inherited item modes."""
-from bisect import bisect_left
-from itertools import groupby
+from bisect import bisect_left, bisect_right
 
 from .edits import comments
 
 
+def _join(src, header):
+    """Move comments before a header that must fit on one logical line."""
+    depth = 0
+    notes = []
+    for left, right in zip(header, header[1:]):
+        depth += (left.text == "(") - (left.text == ")")
+        if depth or left.line == right.line:
+            continue
+        src.replace(left.end, right.start, " ")
+        if note := comments(src, (left, right)):
+            notes.append(note)
+    if notes:
+        head = header[0]
+        margin = " " * (head.column - 1)
+        src.replace(head.start, head.start, margin.join([*notes, ""]))
+
+
 def _selections(src):
-    """Join breaks in a checked range or named selection and record static loop verbs."""
     ts = src.tokens
     static = set()
     for pos, (last, table) in src.trace("static_headers"):
-        head = bisect_left(ts, src.offset(*pos), key=lambda t: t.start)
-        depth = 0
-        notes = []
-        for i in range(head, len(ts) - 1):
-            left, right = ts[i], ts[i + 1]
-            if right.line > last:
-                break
-            if right.text == "for":
-                static.add(right.start)
-            depth += (left.text == "(") - (left.text == ")")
-            if table or depth or left.line == right.line:
-                continue
-            src.replace(left.end, right.start, " ")
-            if note := comments(src, (left, right)):
-                notes.append(note)
-        if notes:
-            margin = " " * (ts[head].column - 1)
-            src.replace(ts[head].start, ts[head].start, margin.join([*notes, ""]))
+        start = bisect_left(ts, src.offset(*pos), key=lambda t: t.start)
+        end = bisect_right(ts, last, lo=start, key=lambda t: t.line)
+        header = ts[start:end]
+        static.update(t.start for t in header[1:] if t.text == "for")
+        if not table:
+            _join(src, header)
     return static
 
 
@@ -57,15 +60,14 @@ def _extend(src, first, last):
                 render(start, end) + " over .." + render(start, path[-1].end) + ".len")
 
 
-def rewrite(src):
-    if src.braced:
-        return
+def rewrite(src, rows):
     static = _selections(src)
-    for _, line in groupby(src.tokens, key=lambda t: t.line):
-        head = next(line)
-        if head.text != "for" or head.start in static:
+    for row in rows:
+        if row[0].text != "for" or row[0].start in static:
             continue
-        parts = list(_parts(line))
+        if row[0].line != row[-1].line:
+            _join(src, row)
+        parts = list(_parts(row[1:]))
         words = [p[0].text if len(p) == 1 else None for p in parts]
         i = 2 if words[1:2] == [","] else 0
         if "in" not in words[i+1:]:
