@@ -173,7 +173,7 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
     let d := Source.Declaration.worker site name.declaration sig body
     if parent.slotLabels.isEmpty || !sig.entry.any (· matches .group _) then return d
     -- The worker inherits the operands of the groups it forwards.
-    let labels := (SourceSlots.protectedNames.map Prod.swap).filter parent.slotLabels.contains
+    let labels := SourceSlots.protectedLabels.filter parent.slotLabels.contains
     return {d with sourceSlots := labels}
   return worker.target
 

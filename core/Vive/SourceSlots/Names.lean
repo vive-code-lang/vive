@@ -18,8 +18,10 @@ def protectedNames := [("else","`else`"),("true","`true`"),("false","`false`")]
 def operandName (label : String) :=
   (protectedNames.lookup label).getD label
 
+def protectedLabels := protectedNames.map Prod.swap
+
 def operandLabel? (name : String) :=
-  (protectedNames.map Prod.swap).lookup name
+  protectedLabels.lookup name
 
 def operandLabel (name : String) :=
   (operandLabel? name).getD name

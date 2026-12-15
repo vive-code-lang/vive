@@ -157,7 +157,7 @@ private def lexicalInstruction (ins : Source.Instruction) : Compile Source.Instr
       let (args,edge) := rest.span Source.Call.argument
       if let some (target,binding) ← lexicalCall name (Source.Call.parse args) then
         return .text (op :: target :: (binding.words ++ edge))
-    else
+    else if !(← get).outer.isEmpty then
       for (n,mode) in CallMode.updates op name rest do captureUse n mode
   | _ => pure ()
   return ins
