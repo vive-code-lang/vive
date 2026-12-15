@@ -17,6 +17,7 @@ structure ImportContext where
   providers : List System.FilePath := []
 
 structure Snapshot extends Files where
+  localImports := true
   seen : Std.HashSet String := {}
   /-- Resolve the installation on the first standard import in this capture. -/
   library? : Option System.FilePath := none

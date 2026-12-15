@@ -29,8 +29,8 @@ structure Files where
   dependencies : Std.HashMap String (List String) := {}
   /-- Redirected physical requests paired with their selected source or implementation. -/
   aliases : Array (String × String) := #[]
-  /-- All physical imports name sibling files directly. -/
-  localImports : Bool := true
+  /-- The loader found only direct sibling imports. Replayed texts can include standard names. -/
+  localImports : Bool := false
   names : Std.HashMap String FileNames := {}
   inventories : Array (String × LocalNames.Inventory) := #[]
   preambles : Std.HashMap String ImportHeader := {}

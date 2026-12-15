@@ -216,6 +216,9 @@ def library_protocols():
 
 
 def forward_inputs():
+    explicit, = inspect("std/crc32.vive", "crc32_ieee_update", "crc32_ieee_update_portable(..)?",
+                        "crc32_ieee_update_portable(src, edit crc)?")["trials"]
+    assert explicit["admitted"] and explicit["sameBody"], explicit
     path = Path(__file__).with_name("forward.vive")
     call = query("inspect", path, "copy", "line:12", "--shorten")
     edit = call["shorter"]

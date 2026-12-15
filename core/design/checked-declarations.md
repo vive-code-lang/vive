@@ -393,7 +393,11 @@ Each `--try` replaces the whole authored line in memory, preserves indentation,
 and checks the captured program independently. `trials` lists admitted calls
 or the first compiler diagnostic for each proposal. For an admitted edit,
 `sameBody` compares the selected procedure’s storage contract, lowered
-instructions, call and task requirements and both exits. If the
+instructions, call and task requirements and both exits.
+In [`std.crc32`](../std/crc32.vive), changing
+`crc32_ieee_update_portable(..)?` to
+`crc32_ieee_update_portable(src, edit crc)?` keeps the same body
+and the same imported worker. If the
 comparison fails, `difference` explains what changed. For example,
 in [an arm of a match](../tests/integration/source_forms/match_calls.vive),
 changing `1 => tick(edit count)?` to `1 => return tick(edit count)?`
