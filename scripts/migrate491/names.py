@@ -1,8 +1,12 @@
 """Preserve places and qualified calls that hid reserved spellings."""
 from bisect import bisect_left
+from collections import defaultdict
+from functools import cache
+from itertools import chain
 from pathlib import Path
 
 from .edits import fresh
+from .templates import NAME
 
 
 def private_workers(src, local, closures):
@@ -23,6 +27,68 @@ def private_workers(src, local, closures):
     renamed = {key: fresh(used, key[0] + "_fn") for key in sorted(workers)}
     local.update(renamed.values())
     return renamed
+
+
+def fresh_alias(src, stem, reserved=()):
+    used = {t.text.strip("`") for t in src.tokens} | set(src.bindings["used"])
+    return fresh(used.union(reserved), stem)
+
+
+def receiver_roles(files, private, renamed):
+    """Preserve each use of a type name as a place or a variant constructor."""
+    environments = {(file, name, ty): target for src in files.values()
+                    for _, ((file, _), (name, (ty, _))) in src.trace("worker_place")
+                    if (target := private.get(files[Path(file)], {}).get((name, True)))}
+
+    @cache
+    def alias(file, name):
+        if target := renamed.get((file, name)):
+            return target
+        caller = files[Path(file)]
+        target = fresh_alias(caller, name + "_case")
+        head = caller.bindings["typeHeads"][name]
+        end = len(caller.text)
+        caller.replace(end, end, f"\ntype {target}{head[len(name):]} = {head}\n")
+        return target
+
+    for src in files.values():
+        choices, changed = defaultdict(list), set()
+        for pos, (site, (name, (shadow, rows))) in src.trace("case_owner"):
+            if not files[Path(site[0])].case_tags(name):
+                continue
+            target = alias(site[0], name) if shadow else name
+            choices[pos].append((src, site, rows, target))
+            if shadow:
+                changed.add(pos)
+        for pos, (site, (name, (ty, rows))) in src.trace("type_place"):
+            target = environments.get((site[0], name, ty), name)
+            choices[pos].append((src, site, rows, target))
+            if target != name:
+                changed.add(pos)
+            if methods := src.receiver_targets.get(pos):
+                tags = files[Path(site[0])].case_tags(name)
+                if any(method in tags for method, _ in methods):
+                    src.case_receivers[pos].update(tags)
+                    changed.add(pos)
+        if not changed:
+            continue
+        homes = {row[0].line: i for i, (_, _, body) in enumerate(src.declarations({"fragment", "family"}))
+                 for row in body}
+        # A name introduced inside a fragment remains local there unless
+        # its declaration has already moved to a supplied input.
+        locals_ = ((pos, name) for pos, (_, (_, name)) in src.trace("frame_local"))
+        bound_here = {(homes.get(src.position(pos)[0]), name)
+                      for pos, name in chain(locals_, src.trace("frame_scratch"))
+                      if (term := NAME.match(src.text, pos)) and term.span() not in src.bound_names}
+        for pos in sorted(changed):
+            uses = choices[pos]
+            term = NAME.match(src.text, pos)
+            lexical = (homes.get(src.position(pos)[0]), term[0].strip("`")) in bound_here
+            uniform = len({value for *_, value in uses}) == 1
+            if uniform and (lexical or not any(src.invocations.get(site) for _, site, _, _ in uses)):
+                src.replace(*term.span(), uses[0][-1])
+            else:
+                src.bound_names[term.span()] = [("receiver", uses)]
 
 
 QUOTED = {"true", "false", "if", "match", "spawn", "await"}

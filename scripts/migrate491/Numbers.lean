@@ -329,6 +329,15 @@ private def specialization (t : Token) (args : List String) (pin : Bool) : Compi
   dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin,t.migrationRows)]).compress)
   pure ()
 
+/-- Preserve the source name even if a nested binding uses a fresh physical slot. -/
+def typePlace (place : Token) : Compile Unit := do
+  let state ← get
+  let some ty := state.types[state.path place.text]? | return
+  let site := Lean.toJson (state.cursor.path,place.line,place.column)
+  let role := Lean.toJson (place.text,ty,place.migrationRows)
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_place",site,role]).compress)
+  pure ()
+
 /-- Keep alternatives that need no type arguments when a static row
     selects an ordinary constructor or indexed editor at the same site. -/
 def applicationTarget (t : Token) (name : String) : Compile Unit := do
@@ -342,6 +351,11 @@ def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
     (result : String × List (Expr × String)) : Compile Unit := do
   let ctx ← get
   applicationTarget t t.text
+  if let [owner,_] := t.text.splitOn "." then
+    let site := Lean.toJson (ctx.cursor.path,t.line,t.column)
+    let role := Lean.toJson (owner,ctx.cursor.shadows owner,t.migrationRows)
+    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "case_owner",site,role]).compress)
+    pure ()
   dbg_trace (syntaxRead ctx.cursor.path t)
   unless inferred do return
   let mut pin := false

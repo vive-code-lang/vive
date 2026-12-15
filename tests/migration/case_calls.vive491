@@ -10,9 +10,31 @@ fn extract(take r:Report):word
     Value(v) => return v
     u8(v) => return v
     Valid(v) => return v
+interface Reader
+  Valid(self:&Self, n:word) -> :Report
+fn selected():word
+  tag := 99
+  if tag > 0
+    using Report:Reader := fn n => Report.Value(n + 2)
+    view := &Report
+    guard extract(Reader.Valid(view, 2)?)? == 4
+    guard extract(Reader.Valid(&Report, 1)?)? == 3
+    expand Tag tag
+  return tag
+variant Sum<T> = One n:T | Plus n:T derive copy forget
+type Total = Sum<word>
+fn Plus(x:word, n:word):Total => Total.One(x + n)
+fn hidden():word
+  Report := 4
+  let tag:word
+  expand Tag tag
+  Total := Report
+  via:Total := Total.Plus(1)?
+  return tag + word(via.tag)
 instantiate Probe probe
 fn main():word
   guard probe()? == 42
+  guard selected()? == 0 && hidden()? == 2
   guard local_case()? == 19
   sum:word := 0
   expand ReadRows

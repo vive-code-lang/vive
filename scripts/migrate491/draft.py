@@ -61,13 +61,16 @@ def _run(draft, tool, *args, cwd=None, request=None):
 class Draft(Source):
     member_inputs = cached_property(substitutions.member_inputs)
 
+    def case_tags(self, name):
+        return self.bindings["caseTags"].get(name, ())
+
     def supplied_method(self, start, head, spelling):
         if not (targets := self.receiver_targets.get(start)):
             return False
         # A template input can have the same name as its checked worker.
         choices, _ = self.member_inputs
-        return (len(targets) > 1 or start in self.skipped_workers or "{" in spelling or
-                True in choices.get(head, ()) or
+        return (len(targets) > 1 or start in self.case_receivers or start in self.skipped_workers or
+                "{" in spelling or True in choices.get(head, ()) or
                 any(origin not in self.sources and Path(origin) in self.files for origin, _ in targets.values()))
 
     def declarations(self, kinds=products.PRODUCTS):
@@ -248,6 +251,7 @@ class Draft(Source):
         self.bound_names = {}
         self.type_rows = defaultdict(list)
         self.selected_types = {}
+        self.case_receivers = defaultdict(set)
         self.worker_uses = {}
         self.worker_imports = set()
         self.invocations = {tuple(site): calls for site, calls in report["invocations"]}
@@ -407,7 +411,8 @@ class Draft(Source):
                 gap = name == "member_prefixes" and payload == ","
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
                                       "catalog_read", "cast_read", "type_part", "all_fields", "cell_integer",
-                                      "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding"):
+                                      "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
+                                      "case_owner", "worker_place", "type_place"):
                     payload = (filename, line), payload
                 if name == "byte_index":
                     payload = (filename, line, column), payload
@@ -443,6 +448,9 @@ class Draft(Source):
                         pos, (method, target, origin, _, _, protocol) = payload
                         pair = method.partition("<")[0], target.partition("<")[0]
                         src.receiver_targets.setdefault(pos, {})[pair] = origin, protocol
+                    if name == "worker_place":
+                        pos, (at, (root, (_, rows))) = payload
+                        src.type_rows[pos, at, root].append(rows)
                     if body:
                         pos, (expanded, (worker, value)) = payload
                         rows = site.get("rows", ())

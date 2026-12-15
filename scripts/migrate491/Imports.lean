@@ -228,6 +228,11 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     let site ← (env.calls.typeOrigins.getD name []).head?
     let (_,_, _ :: head :: _) := Source.recordModifiers site.words | none
     return (name,toJson head)
+  -- A type alias can construct an alternative without owning its ordinal catalog.
+  let caseTags := symbols.filterMap fun name => do
+    let .ok (family,_) := env.shapes.application (types.annotation name) | none
+    let .variant tags := (← env.shapes.lookup? family).layout | none
+    return (name,toJson tags.keys)
   let variantTags := symbols.filterMap fun name => do
     let group ← env.codes.group? name
     let file ← collection (·.direct.contains group.family)
@@ -312,6 +317,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
+    ("caseTags",Json.mkObj caseTags),
     ("variantTags",Json.mkObj variantTags), ("localTypes",toJson localTypes), ("typeHeads",Json.mkObj typeHeads),
     ("qualifiedSlices",toJson ((lexical.keys ++ types.bindings.keys).filter (·.startsWith "slice."))),
     ("publishedInputs",Json.mkObj inputs), ("tables",Json.mkObj tables)]

@@ -8,6 +8,7 @@ import re
 
 from . import columns, products, substitutions
 from .edits import fresh, indent
+from .names import fresh_alias
 from .assignments import result_slot
 from .returns import expand_arm
 from .captures import declaration_types, selector_name, syntax_names, syntax_scope
@@ -285,7 +286,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         row = provider.position(pos)[0]
         kind = base.rsplit("_", 1)[-1]
         parameter = base == "parameter_type"
-        caller_input = base in ("frame_storage", "selected_interface", "selected_worker") or (
+        caller_input = base in ("frame_storage", "selected_interface", "selected_worker", "receiver") or (
             parameter and f"{provider.path}:{row}" not in provider.parameter_scopes)
         specialized = caller_input or parameter or base in (
             "operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame", "selected_template", "worker")
@@ -1084,16 +1085,23 @@ def _select_worker(src, start, head, end, names, samples):
     variants = {}
     for use, (caller, name) in names.items():
         base = name.partition("<")[0]
+        root, _, tag = base.rpartition(".")
+        if receiver and root and tag in caller.case_tags(root):
+            variants[use] = {tag}
+            continue
         owner, method = protocols.get(base, (base, None))
         caller.worker_imports.add(owner)
+        label = base
         if receiver and not physical:
+            if base in src.case_receivers.get(start, ()):
+                label = fresh_alias(caller, base + "_method", src.case_receivers[start])
             if method:
-                caller.method_imports[base, base] = owner, method
+                caller.method_imports[base, label] = owner, method
             else:
-                caller.selected_methods.add(base)
+                caller.selected_methods.add(base if base == label else f"{base} as {label}")
         # Type arguments written at the call already follow the replacement.
         args = "" if explicit else name[len(base):] + pins.get(use, "")
-        target = f"{owner}.{method}" if physical and method else base
+        target = f"{owner}.{method}" if physical and method else label
         variants[use] = {f"`{target}{args}`"}
     request = {start: (start, "worker", variants)}
     local = shared_value(src, variants) if receiver and not any(u.site for u in variants) else None

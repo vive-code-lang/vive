@@ -16,3 +16,7 @@ family Probe name target=Make
   fn name():word
     Make := fn(n:word):word => n + 2
     return {target}(40)?
+
+fragment Tag out
+  item:Report := Report.Valid(7)?
+  out = word(item.tag)

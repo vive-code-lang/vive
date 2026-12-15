@@ -10,7 +10,7 @@ import re
 from . import columns, substitutions, templates
 from .edits import fresh
 from .fields import bind_fields
-from .names import private_workers, quote_place, storage_parts
+from .names import private_workers, quote_place, receiver_roles, storage_parts
 from .templates import NAME, expand_name, parameter_tokens
 from .template_inputs import insert_inputs, parameter_range, shared_expansions
 
@@ -106,7 +106,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         return
     for name in names:
         token = fragment.labels.get(name) or fragment.declared.get(name)
-        if token:
+        if token and (token.start, token.end) not in src.bound_names:
             src.replace(token.start, token.end, "{" + name + "}")
     # Required inputs precede defaults. Keep the old positional bindings
     # intact by supplying a prefix in this case, or a same-name suffix.
@@ -2420,6 +2420,7 @@ def rewrite(files, sdk=()):
              for src in files.values() for pos, (site, value) in src.trace("cast_read")}
     linked, renamed, targets = _linked_names(files, local_names, casts)
     private = _private_names(files, local_names)
+    receiver_roles(files, private, renamed)
     for src, own in private.items():
         linked.update(((str(src.path), *key), target) for key, target in own.items())
     _bind_frames(files)
@@ -2754,7 +2755,8 @@ def rewrite(files, sdk=()):
         if not t.text.isidentifier() or not src.text.startswith("{", t.end):
             src.review(t.start, "Pass the selected name as a template input")
             continue
-        src.replace(t.start, t.end, prefix(src, fragment, i))
+        if NAME.match(src.text, t.start).span() not in src.bound_names:
+            src.replace(t.start, t.end, prefix(src, fragment, i))
     for (src, _), (family, t, explicit) in braces.items():
         if (src, t.start) in bound_inputs:
             continue
