@@ -33,6 +33,14 @@ the reader’s index with `@`.
 3. Review the unified diff and diagnostics. If the current compiler rejects the proposed package, the reported paths name your source files and the line numbers refer to the proposed text. Unicode separators inside quoted values and comments stay on the same source line. If the command exits successfully, repeat it with `--write` to update the same sources. An unresolved rewrite or a failed check prevents the write. For changes that need human judgment, use the proposed patch as a starting point on a copy of the program.
 4. Run `./vive check FILE` or `./vive test PROJECT`. Exercise both ordinary exits, any trap path and any host calls. Rebuild native bindings and repack compiled dependencies from migrated source.
 
+For `build-lib`, compile C callers against the new header. Check argument
+widths, signedness and result field names. For example,
+[`between`](../surface/spec/examples/value-record.vive) now takes three
+`uint8_t` arguments and returns its answer in `out0`. The draft header used
+`uint64_t` and `out_v0`. If you pass 256, C converts it to zero before
+Vive can reject it. Check wider inputs against the declared range before
+passing them.
+
 When a draft file imports a module that only declares types, migrate the caller.
 For example, if `source.vive` uses `import shapes as sh;`, run
 `./vive migrate source.vive`. The patch includes `shapes.vive` even if
