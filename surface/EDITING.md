@@ -261,7 +261,7 @@ Compare `inspection.json` with `applied.json`. Inspection reports the unknown na
 
 ## What a successful edit means
 
-For the single-body command, `validation: surface-check-passed` covers the entire resulting Surface graph. A malformed fragment, an extra declaration, a stale source or a remaining semantic error prevents replacement. Only the selected body changes. The writer preserves the surrounding text and file permissions.
+For the single-body command, `validation: surface-check-passed` covers the entire resulting Surface graph. A malformed fragment, an extra declaration, a stale source or a remaining semantic error prevents replacement. If an import resolved to a different file during validation, the editor reports `S_STALE`. Inspect again after the files and symlinks settle. Only the selected body changes. The writer preserves the surrounding text and file permissions.
 
 A successful edit reports `core_admission: checked`. Follow it with an [execution check](TESTING.md) of the intended result. The [batch command](#edit-several-definitions-together) uses a separate revision format.
 

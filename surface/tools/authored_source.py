@@ -58,6 +58,7 @@ class CapturedFiles:
     profile = 'readonly-bytes'
 
     def __init__(self, path, original, rows):
+        self.rows = rows
         self.requested_entry = Path(path).absolute()
         self.entry = Path(rows[0]['path'])
         self.files, self._sources = {}, {}
@@ -107,8 +108,8 @@ class CapturedFiles:
                 return False
         return True
 
-    def require_current(self):
-        if not self.unchanged():
+    def require_current(self, checked=None):
+        if (checked is not None and checked != self.rows) or not self.unchanged():
             raise Diagnostic(dict(code='S_STALE', message='source changed during checking',
                                   line=1, column=1, source=self.entry.name))
 
@@ -144,5 +145,6 @@ class Graph(CapturedFiles):
         result = self.query('authoring-context', path=str(self.entry), files=self.physical_files(),
                             entry=entry, expand=list(expand), dependencies=dependencies,
                             context=include_context, **_provider(library))
-        self.require_current()
+        # Validation may briefly resolve an import to a different file.
+        self.require_current(result['files'])
         return result

@@ -1,4 +1,5 @@
 """Replay the independently frozen module editor/context contracts."""
+from functools import partial
 import json
 from pathlib import Path
 import shutil
@@ -79,6 +80,31 @@ class ModuleEdits(unittest.TestCase):
             edit.apply(self.path, 'run', revision, '  return b.step()?\n')
         self.assertEqual(caught.exception.code, 'E_STALE')
         self.assertEqual(request('run', path=self.path, entry='run')['observation']['result'], 9)
+
+    def test_a_temporary_import_cannot_validate_an_invalid_body(self):
+        (self.root / 'left.vive').write_text('pub fn step(n:word):word => n\n')
+        (self.root / 'right.vive').write_text('pub fn step():word => 7\n')
+        alias = self.root / 'alias.vive'
+        alias.symlink_to('left.vive')
+        original = 'import "alias.vive"\npub fn run():word => 0\n'
+        self.path.write_text(original)
+        revision = edit.inspect(self.path, 'run')['revision']
+
+        def redirected(op, **args):
+            if op != 'authoring-context':
+                return request(op, **args)
+            alias.unlink()
+            alias.symlink_to('right.vive')
+            try:
+                return request(op, **args)
+            finally:
+                alias.unlink()
+                alias.symlink_to('left.vive')
+
+        with patch.object(edit, 'Graph', partial(Graph, query=redirected)), self.assertRaises(Diagnostic) as error:
+            edit.apply(self.path, 'run', revision, '=> alias.step()?\n')
+        self.assertEqual(error.exception.code, 'S_STALE')
+        self.assertEqual(self.path.read_text(), original)
 
     def test_local_changes_are_visible_beside_an_installed_namesake(self):
         local = self.root / 'std/words.vive'
