@@ -166,10 +166,13 @@ from a sibling or merges children before descent. Even when the key
 is absent, rebalancing can empty the root. Its only child then
 becomes the new root.
 
-Balancing moves indices. Removing a key or popping an endpoint puts
-the vacated entry slot on the same free list. Empty nodes have their
-own free list. Arena growth can relocate typed key and value slots
-while preserving their contents.
+Balancing moves indices. Deletion borrows the entries while editing
+the nodes, then takes the selected pair. Removing a key or popping
+an endpoint returns its slot to the same free list. Empty nodes
+have their own free list. The entry arena is full when the live
+count reaches its capacity. In that case insertion looks for an
+equal key before growing. Growth can relocate slots while preserving
+their contents.
 
 A lookup or single-entry edit visits O(log n) nodes. Growing an arena costs O(n) on that insertion, with geometric growth over successive insertions. Seeking and scanning k entries costs O(log n + k) node visits and O(log n) scratch words. Structural comparison also depends on key size.
 

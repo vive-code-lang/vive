@@ -156,7 +156,7 @@ namespace tree
   fn insertion_site<K,V> edit tree, needle -> site:TreeInsertionSite
     with edit tree as ..
       cap := entries.capacity
-      if top >= cap && free == 0
+      if entries.len == cap
         if try invoke find(..) return Resident(slot)
         invoke grow .. ?
         if root == 0 then root, top_node = 20, 40
@@ -304,7 +304,7 @@ namespace tree
       if nodes[node + 10] == 0 return leaf_erase(.., pos: pos - last)?
       node = prepare(.., parent: node)?
 
-  fn delete<K,V> edit tree(..), needle -> slot
+  fn delete<K,V> edit nodes, &entries needle root edit free_node -> slot
     node, pos := root, 1
     while true
       if !try invoke scan(..)
@@ -338,11 +338,12 @@ namespace tree
 
 namespace
   arithmetic wrapping
-  pub fn btree_remove_entry<K,V> edit tree(..), query -> item
-    if !try invoke tree_delete(tree, query, slot)
-      tree_shrink_root .. ?
-      fail
-    invoke tree_take_slot .. ?
+  pub fn btree_remove_entry<K,V> edit tree, query -> item
+    with edit tree as ..
+      if !try invoke tree_delete(.., needle: query)
+        tree_shrink_root .. ?
+        fail
+      invoke tree_take_slot .. ?
 
   pub fn btree_remove<K,V> edit tree, query -> value
     item := btree_remove_entry(..)?
@@ -558,7 +559,7 @@ namespace btree
   pub fn vacant_insert<K,V> take entry:BTreeVacant<K,V> take value -> tree ! entry value
     with move entry as ..
       on fail node = 0
-      if node != 0 && (tree.free != 0 || tree.top < tree.entries.capacity) && tree.nodes[node] < 9
+      if node != 0 && tree.entries.len < tree.entries.capacity && tree.nodes[node] < 9
         invoke tree_leaf_put .. ?
       else
         invoke try_insert .. ?
