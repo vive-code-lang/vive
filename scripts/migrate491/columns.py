@@ -873,6 +873,7 @@ def _dimension_reads(src):
     """Draft headers can fold an entire count before reporting its type tokens."""
     from .builtins import type_args
 
+    yield from (pos for pos, (_, name) in src.trace("selected_syntax_read") if "." not in name)
     slots = {pos for pos, (_, part) in src.trace("type_part") if part in ("[", ",")}
     typed = {row[0].line for head, _, body in src.declarations(
         ("type", "record", "struct", "resource", "variant", "host")) for row in (head, *body)}
@@ -890,7 +891,42 @@ def _dimension_reads(src):
                 yield row[i+1].start
 
 
-def rewrite(src, sites, renames):
+def dimension_reads(sources, arguments):
+    """An emitted declaration can take a whole count from another file."""
+    from .templates import NAME, expand_name
+
+    reads = {s: set(_dimension_reads(s)) for s in sources.values()}
+    shadow = {(s, p) for s in reads for p, _ in s.trace("selected_member_shadows")}
+    calls = defaultdict(set)
+    split = set()
+    for (file, line, col), (_, (path, row, at)) in arguments.items():
+        if not (src := sources.get(path)):
+            continue
+        home, ln, offset = src.authored(file, line, col, dedented=False)
+        if not (body := sources.get(home)) or (pos := body.offset(ln, offset)) not in reads[body]:
+            continue
+        calls[body, pos].add((file, line))
+        arg = src.offset(row, at)
+        if (m := _REFERENCE.match(src.text, arg)) and m[3] == "len":
+            if (src, arg) in shadow:
+                split.add((body, pos))
+                reads[src].discard(arg)
+            else:
+                reads[src].add(arg)
+    # One input can set a width and read a local field. Leave the argument
+    # with the local read and pass the count separately for each instance.
+    for body, pos in sorted(split, key=lambda k: (k[0].path, k[1])):
+        term = NAME.match(body.text, pos)
+        sites = []
+        for file, line in sorted(calls[body, pos]):
+            _, value = expand_name(term[0], body.origins[file][line - 1][4])
+            count = value[:-4] + "::*.len" if value.endswith(".len") else value
+            sites.append((body, (file, line), (), count))
+        body.bound_names[term.span()] = [("array_count", sites)]
+    return reads
+
+
+def rewrite(src, sites, renames, extra):
     _schemas(src, sites)
     src.column_renames = renames
     owners = src.column_owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
@@ -913,8 +949,6 @@ def rewrite(src, sites, renames):
             places[pos].add(data)
 
     # A fixed dimension reads the owner. An opcode reads the full name, e.g. bytes.len.
-    extra = {pos for pos, (_, name) in src.trace("selected_syntax_read") if "." not in name}
-    extra.update(_dimension_reads(src))
     extra.update(src.offset(*at) for at, _ in src.trace("selector_reads"))
     skipped = {line: src.offset(line, col) for line, (_, col) in src.trace("inactive_fn") if col}
     tokens = src.tokens
@@ -1055,10 +1089,10 @@ def _selectors(src, reads, indexes, places, extra):
                 uses.append((r.site, root, value))
         elif not shadow:
             _ungroup(src, pos, match.end(1))
-            if suffix == "stride":
-                src.replace(match.start(2), match.end(), "::*.len")
-            else:
-                src.replace(*match.span(2), "::*.")
+            start = match.start(2)
+            end, role = (match.end(), "::*.len") if suffix == "stride" else (start + 1, "::*.")
+            src.replace(start, end, role)
+            src.selector_marks[start] = end - start, role
             continue
         else:
             uses = [(site, name, name + "::*.len") for site, name in labels]

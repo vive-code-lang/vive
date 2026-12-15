@@ -36,7 +36,7 @@ def _rewrite(src, member_rows, taken):
     headers = src.trace("code_headers")
     prefixes = src.trace("member_prefixes")
     bare = src.trace("bare_members")
-    if not headers and not prefixes and not bare and not joined:
+    if not headers and not prefixes and not bare and not joined and not src.selector_marks:
         return
     indices = src.token_index
     for start, _ in headers:
@@ -69,7 +69,7 @@ def _rewrite(src, member_rows, taken):
     for start, (site, key) in src.trace("member_shadows"):
         if (start, key) in selected:
             selected[start, key][None].add(site)
-    replacements = {}
+    replacements = dict(src.selector_marks)
     used = set(src.bindings["used"])
     # Prefer one visible family for both a default and the body that uses
     # it, even when some callers supplied the default explicitly.

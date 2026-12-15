@@ -481,7 +481,10 @@ pairs. The same distinction applies to a selected row in a static loop.
 In the [array example](../tests/migration/catalog_widths.vive491),
 `word[Book.len]` becomes `word[Book::*.len]` because the two codes
 set the array length. The index in `xs[Book.len]` still reads the local
-record’s `len` field and selects element 1.
+record’s `len` field and selects element 1. The family `Read` uses
+its input for both a length and a local field. Migration supplies
+`Book::*.len` as a separate count and keeps `Book.len` for the field.
+The second caller supplies 3 for both uses.
 
 When no checked call uses a template, migration resolves catalog reads
 through its declaring file and default arguments. In the

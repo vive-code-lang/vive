@@ -4,7 +4,12 @@ codes Book columns len:u8
 type Pair = array<u8, Book.len>
 record Local len:word data:u8[Book.len] derive copy forget
 fn select(Book:Local, xs:word[(Book.len + Book.len)/2]):word => xs[Book.len]
+family Read name width
+  type {name} = word[width]
+  fn {name}_read(Book:Local):word => width +% sizeof<u8[width]>()
+instantiate Read First Book.len
+instantiate Read Next 3
 fn main():word
   Book := Local(1, [4,5])
   xs:word[Book.len] := [7,19]
-  return sizeof<Pair>() +% select(Book, xs)?
+  return sizeof<Pair>() +% select(Book, xs)? +% First_read(Book)? +% Next_read(Book)?
