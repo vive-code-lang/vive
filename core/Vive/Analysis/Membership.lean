@@ -3,6 +3,8 @@ import Std.Data.HashSet.Lemmas
 
 namespace Vive.Analysis
 
+abbrev linearMembershipWidth := 32
+
 /-- Specialize a walk over keys. A short walk reads the list directly.
     Wider walks share one set across all queries. -/
 abbrev withMembers [BEq κ] [Hashable κ] [LawfulBEq κ]
@@ -17,7 +19,7 @@ abbrev withMembers [BEq κ] [Hashable κ] [LawfulBEq κ]
 
 @[inline] private def preparedMembers [BEq κ] [Hashable κ] [LawfulBEq κ]
     (width : Nat) (keys : List κ) (read : (κ → Bool) → α) :=
-  if width ≤ 32 then read keys.contains else
+  if width ≤ linearMembershipWidth then read keys.contains else
     let known := table keys
     read known.contains
 

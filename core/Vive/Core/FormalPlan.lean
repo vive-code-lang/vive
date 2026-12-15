@@ -26,15 +26,20 @@ private abbrev withPositions (plan : Plan) (use : (String → Nat → Bool) → 
 private structure Positions where
   contains : Nat → Bool
 
-/-- A wide worker's prerequisite positions are shared once first requested. -/
+/-- Short position lists need only the name index. Build wide membership
+    sets on first use and share them across the worker's dependents. -/
 @[inline] private def withIndexed (plan : Plan) (use : (String → Nat → Bool) → α) :=
-  let entries := Analysis.Associations.indexBy Prod.fst
-    (fun p => Thunk.mk fun _ => Analysis.withMembers p.2.length p.2 Positions.mk) plan
-  use fun name i => entries[name]?.any (fun member => member.get.contains i)
+  if Id.run (plan.allM fun (_,xs) => pure xs[Analysis.linearMembershipWidth]?.isNone) then
+    withPositions plan use
+  else
+    let entries := Analysis.Associations.indexBy Prod.fst
+      (fun p => Thunk.mk fun _ => Analysis.withMembers p.2.length p.2 Positions.mk) plan
+    use fun name i => entries[name]?.any (fun member => member.get.contains i)
 
 @[csimp] private theorem withPositions_eq : @withPositions = @withIndexed := by
   funext α plan use
   simp only [withPositions,withIndexed]
+  split <;> try rfl
   congr 1
   funext name i
   change ((Analysis.Associations.indexBy Prod.fst Prod.snd plan)[name]?).any _ = _
