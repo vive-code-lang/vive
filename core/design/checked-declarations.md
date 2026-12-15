@@ -1695,6 +1695,9 @@ Some queries establish stronger or more specific results.
   setup through the first launch. `interleaving` records all five
   outcomes at each site. Both checks use [the same rules](../Vive/Core/Reference/Interleaving/DataSlots.lean)
   for scalar data, whole slots, lengths, sequence reads and field projections.
+  A [worker certificate](../Vive/Core/Reference/Interleaving/Worker.lean)
+  keeps its formal input row with a proof that the row equals `inputs p q`.
+  Every launch checks its own captures and write permissions.
   When a worker constructs a variant with plain data, the proof follows
   the word tag and payload fields. In the [record example](../../surface/tests/concurrency/scopes/records.vive),
   both workers return saved variants and the parent matches them.

@@ -304,6 +304,8 @@ structure Worker (p : Checked) (q : CheckedProc) where
   ordinary : q.decl.nativeLeaf.isSome = false
   replies : Replies
   points : List Point
+  /-- Reuse the solved root's formal shapes at each capture. -/
+  formal : {row : Row // row = inputs p q}
   first : (Scope.root p q).start q ∈ points
   complete : Complete p q replies points
   closed : ∀ i ∈ points, ∃ xs, ValidAt p q replies i xs ∧ ∀ j ∈ xs, j ∈ points
@@ -385,7 +387,8 @@ private def solve (p : Checked) (q : CheckedProc) (plain : q.decl.nativeLeaf.isS
   | .ok points =>
     if done : Complete p q replies points then
       have reached := Analysis.Reachable.reachableFromRoots_exact run
-      some (.ok ⟨plain,replies,points,(reached.2.1 _).mpr (.root (by simp [here])),done,by
+      have shape : start.scope.input = inputs p q := by rw [here]; rfl
+      some (.ok ⟨plain,replies,points,⟨_,shape⟩,(reached.2.1 _).mpr (.root (by simp [here])),done,by
         intro i member
         obtain ⟨xs,hit,closed⟩ := reached.2.2 i member
         unfold expand at hit

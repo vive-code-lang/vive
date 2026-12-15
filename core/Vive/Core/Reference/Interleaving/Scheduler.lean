@@ -17,7 +17,12 @@ def Arm.captures (c : Arm p arm) (caller : Proc) : Prop :=
   ∀ i : Fin arm.slots.length, arm.slots[i] < caller.slots.length ∧
     (Hosted.editable c.proc.decl i.val → Hosted.editable caller arm.slots[i])
 
-instance (c : Arm p arm) (d : Proc) : Decidable (c.captures d) := by unfold Arm.captures; infer_instance
+instance (c : Arm p arm) (d : Proc) : Decidable (c.captures d) := by
+  let bound := d.args.length + d.locals.length
+  have size : d.slots.length = bound := List.length_append
+  unfold Arm.captures
+  simp only [size,Decidable.imp_iff_not_or]
+  infer_instance
 
 structure Certificate (p : Checked) (q : CheckedProc) (pc : Nat) where
   site : Parallel.Site

@@ -188,13 +188,19 @@ def Permitted (target : Proc) (row : Shapes) (xs peers : List Nat) : Prop :=
     Hosted.editable target arg → row[i]!.origin?.isSome = true →
       row[i]!.writable = true ∧ ∀ j ∈ peers, i ≠ j → row[i]!.separate row[j]!
 
+/-- Only an editable view needs a search through the other captures. -/
 instance (d row xs peers) : Decidable (Permitted d row xs peers) := by
-  unfold Permitted; infer_instance
+  unfold Permitted
+  simp only [Decidable.imp_iff_not_or (a := _ = true)]
+  infer_instance
 
 def Captures (c : Arm p arm) (row : Shapes) (peers : List Nat) : Prop :=
   Receives p c.proc (gatherArgs row arm.slots) ∧ Permitted c.proc.decl row arm.slots peers
 
-instance (c : Arm p arm) (row xs) : Decidable (Captures c row xs) := by unfold Captures; infer_instance
+instance (c : Arm p arm) (row xs) : Decidable (Captures c row xs) := by
+  unfold Captures Receives
+  rw [← c.checked.formal.property]
+  infer_instance
 
 abbrev Dispatch (c : Interleaving.Certificate p q pc) (row : Shapes) :=
   let xs := c.site.left.slots ++ c.site.right.slots
