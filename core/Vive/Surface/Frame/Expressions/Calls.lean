@@ -144,7 +144,7 @@ private partial def ResidentRow.coordinates (rs : Array ResidentRow) (r : Reside
     to their parent. This worker returns a loan of each exact argument. -/
 private def siblingWorker (t : Token) (types : List String) : Compile String := do
   let key := Sibling.key types
-  let worker ← internWorker .exchange key (moduleKey? := fun _ => some key) fun name parent => do
+  let worker ← internWorker .exchange key fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let body := (Array.range types.length).map fun i => ["borrow.place",s!"dst{i}",s!"src{i}"]
     let lines := body.push ["return","ok"]
@@ -160,10 +160,8 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
     | none => Source.Instruction.invoke ⟨t.text,Source.Call.parse args,.propagate⟩
     | some target => .text (["edit.call",target] ++ args ++ ["?"])
   let actions := stages.push action
-  let identity := frame.identity (actions.toList.flatMap Source.Instruction.words)
   let suffix := "call_" ++ toString (← get).helpers.size
-  let moduleKey? := fun calls => callEditorKey? calls t.text frame.element args frame.whole
-  let worker ← internWorker .exchange suffix (identity := identity) (moduleKey? := moduleKey?) fun name parent => do
+  let worker ← internWorker .exchange suffix (identity := frame.identity) (shared := frame.shared) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let mut body := #[]
     unless frame.locals.isEmpty do

@@ -170,16 +170,14 @@ def Context.writtenEntry (ctx : Context) :=
 
 /-- Repeated uses of a path or ambient operation name one worker.
     The ordinal is shared with later local function declarations. -/
-def internAs (kind : Surface.Frame.WorkerKind) (suffix identity : String)
-    (moduleKey? : Surface.Frame.Callables → Option String := fun _ => none) : Read (Surface.Frame.WorkerName × Bool) := do
+def intern (kind : Surface.Frame.WorkerKind) (suffix : String) (identity := suffix)
+    (shared := kind == .exchange) : Read (Surface.Frame.WorkerName × Bool) := do
   let key := (kind,identity)
   if let some w := (← get).generated[key]? then return (w,false)
   let ctx ← read
-  let w := ctx.workerName kind suffix (moduleKey? ctx.calls)
+  let w := ctx.workerName kind suffix (if shared then some identity else none)
   modify fun s => {s with generated := s.generated.insert key w, helperCount := s.helperCount+1}
   return (w,true)
-
-def intern (kind : Surface.Frame.WorkerKind) (suffix : String) := internAs kind suffix suffix (fun _ => some suffix)
 
 def request (place : String) (mode : Surface.Frame.CallMode) (exiting := false) : Read Unit := do
   let s ← get

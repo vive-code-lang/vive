@@ -85,7 +85,7 @@ private def ticketType : Read String := do
   for _ in [:ctx.calls.typeOrigins.size+1] do
     unless ctx.calls.typeOrigins.contains (ctx.workerName .task suffix).stem do break
     suffix := suffix ++ "_"
-  return (← internAs .task suffix suffix).1.stem
+  return (← intern .task suffix).1.stem
 
 private def issue (ty : String) (key : Token) (arm : Arm) : Read Unit := do
   let ticket ← temporary ty

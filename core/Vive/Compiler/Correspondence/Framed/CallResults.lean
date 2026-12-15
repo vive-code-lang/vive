@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature.Render
 import Vive.Compiler.Correspondence.Framed.CallInputs
 import Vive.Compiler.Correspondence.Framed.ChildForward
 import Vive.Surface.Frame.OperationSyntax
@@ -361,29 +362,33 @@ private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) 
   let child ← nested r
   let stages ← r.layout.grants.mapM fun (types,args) => do
     return (← siblingCallee r.written.toSite types).target.text :: args
-  let grants := stages.toList.flatMap fun args => (Command.effect "call" args .propagate).instruction.words
-  let words := grants ++ (r.command child .propagate).instruction.words
   let suffix := "call_" ++ toString (← get).helperCount
-  let moduleKey? := fun calls => Surface.Frame.callEditorKey? calls r.target r.layout.element r.layout.arguments r.layout.whole
-  let (w,created) ← internAs .exchange suffix (r.layout.identity words) moduleKey?
-  if created then
-    -- Key the worker by its written markers, then read the members
-    -- in the lexical scope of the generated worker.
-    let (r,child) ← if Frontend.Layouts.grouped r.callee.frame then do
-        let ctx ← read
-        let file := ctx.source.declaration.header.file.getD ""
-        let scope ← liftM (ctx.source.layouts.scope file)
-        let expand := fun (sig : Vive.Source.Signature) =>
-          Frontend.Layouts.groups scope.toIndex file ⟨w.declaration,sig.bindFrames scope.names,false⟩
-        let (callee,_) ← liftM (expand r.callee.frame)
-        let (worker,file?) ← liftM (expand r.signature)
-        let roles := worker.frame.protectedSlots.map Prod.fst
-        let arguments ← liftM (Frontend.Layouts.bindArguments {scope with roles} file? r.layout.arguments)
-        let expanded := {r with callee := {r.callee with frame := callee.frame},
-                                layout := {r.layout with slots := worker.frame.formals,arguments}}
-        pure (expanded,← nested expanded)
-      else pure (r,child)
-    modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath child stages)}
+  let (w,created) ← intern .exchange suffix r.layout.identity r.layout.shared
+  -- Key the worker by its written markers, then read the members
+  -- in the lexical scope of the generated worker.
+  let (r,child) ← if Frontend.Layouts.grouped r.callee.frame then do
+      let ctx ← read
+      let file := ctx.source.declaration.header.file.getD ""
+      let scope ← liftM (ctx.source.layouts.scope file)
+      let expand := fun (sig : Vive.Source.Signature) =>
+        Frontend.Layouts.groups scope.toIndex file ⟨w.declaration,sig.bindFrames scope.names,false⟩
+      let (callee,_) ← liftM (expand r.callee.frame)
+      let (worker,file?) ← liftM (expand r.signature)
+      let roles := worker.frame.protectedSlots.map Prod.fst
+      let arguments ← liftM (Frontend.Layouts.bindArguments {scope with roles} file? r.layout.arguments)
+      let expanded := {r with callee := {r.callee with frame := callee.frame},
+                              layout := {r.layout with slots := worker.frame.formals,arguments}}
+      pure (expanded,← nested expanded)
+    else pure (r,child)
+  let s ← get
+  let program := r.program s.program.scopePath child stages
+  if created then set {s with workers := s.workers.push (w.declaration,program)}
+  else
+    -- Check the reused body independently of the generated name.
+    let body (p : Program) :=
+      ((p.origin.signature default).render,p.locals,p.commands.map (·.2.instruction.words))
+    unless s.workers.any (fun (name,p) => name == w.declaration && body p == body program) do
+      throw "different reused resident editor"
   return w.target
 
 def Arguments.dispatch (args : Arguments) (site : Surface.Site) (edge : Core.Check.Continuation)
@@ -478,7 +483,8 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
       throw "unsupported resident call frame"
     let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
     let actuals := operands frame ranges 0 ++ captures.map Prod.fst
-    let some (c,layout) := Surface.Frame.ResidentCall.layout? args.residents cuts args.scope.shapes args.scope.names.place ctx.calls (c.applied callee.target.text) c actuals
+    let target := c.applied worker
+    let some (c,layout) := Surface.Frame.ResidentCall.layout? args.residents cuts args.scope.shapes args.scope.names.place ctx.calls target c actuals
       | throw "missing resident call layout"
     discard <| liftM (Grants.Partition.editor args actuals c layout)
     if separate then
@@ -487,7 +493,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
         effect site "le" [bound,stop] .propagate
     if !(← get).uses.outer.isEmpty && layout.state.any (Source.hasMarker · '%') then
       ctx.requestCall {c with frame := layout.outer.signature c} 1 layout.state
-    let relay := fun columns => EditCall.Relay.mk callee.written (c.applied worker) c args columns
+    let relay := fun columns => EditCall.Relay.mk callee.written target c args columns
     let mut target? := none
     for columns in layout.inner do target? := some (← (relay columns).worker target?)
     let r := relay layout.outer

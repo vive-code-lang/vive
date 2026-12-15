@@ -835,6 +835,30 @@ pub fn caller(i j:word):word
         self.check_framed()
         assert [observe(fn, i, j)[0] for i, j in ((0, 0), (0, 2), (2, 0))] == [15, 1, 2]
 
+    def test_reused_nested_editors_keep_distinct_grants(self):
+        fn = self.export("""pub record Row repr C data:u8[4] spare:u8[4] score:word derive copy forget
+pub record Book repr C pages:Row[2] derive copy forget
+fn stamp(head:bytes, edit tail:mutbytes, rest:bytes, edit score:word):word
+  tail[0] = head[0]
+  score += 1
+  return tail.len +% rest.len
+fn left(edit books:mutview<Book>, i n:word):word
+  place row = books[0].pages[i]
+  return stamp(row.data[..n], edit row.data[n..3], row.data[3..], edit row.score)?
+pub fn caller(edit books:mutview<Book>, i a b:word):word
+  x := left(edit books,i,a)?
+  place row = books[0].pages[i]
+  y := stamp(row.spare[..b], edit row.spare[b..3], row.spare[3..], edit row.score)?
+  z := stamp(row.data[..b], edit row.data[b..3], row.data[3..], edit row.score)?
+  return x +% y +% z
+""", [OUT, c.c_size_t, WORD, WORD, WORD])
+        rows = (WORD * 4)()
+        data = (c.c_uint8 * 32).from_buffer(rows)
+        data[16], data[20] = 41, 12
+        assert observe(fn, rows, 1, 1, 1, 2)[0] == 7
+        assert data[16:24] == [41, 41, 41, 0, 12, 0, 12, 0] and rows[3] == 3
+        self.check_framed("sourceProgram")
+
     def test_nested_fields_share_the_edited_row(self):
         fn = self.export("""pub record Page repr C left:u8[4] right:u8[4] derive copy forget
 pub record Book repr C pages:Page[2] cover:u8[4] derive copy forget

@@ -88,8 +88,8 @@ def editName (stem spelling : String) (callee : Proc) (kind : EditOwner) : Strin
     | .slots => "slots"
     | .cell => "cell"
     | .child => "child"
-  let key := if callee.isPrivate then [callee.origin, spelling] else [spelling]
-  stem ++ "edit_" ++ store ++ "_" ++ Vive.Identifier.sequence key
+  let owner := if callee.isPrivate then Vive.Identifier.component callee.origin else ""
+  stem ++ "edit_" ++ store ++ "_" ++ owner ++ Vive.Identifier.workerComponent spelling
 
 @[inline] def editOperands? (line : Line) : Option (String × String) :=
   match line.content with

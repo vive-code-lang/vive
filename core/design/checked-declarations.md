@@ -1511,6 +1511,12 @@ A call can also edit rows in different stores. In
 When paths share a parent, as in `exchange_image`, the caller saves the
 parent index once. The compiler and reader use the same
 [editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
+Monomorphic callers in a module can share an editor for the same
+callee, slot types, projections and staged grants. Each caller supplies
+its own indices and bounds. On reuse within a caller, the reader compares
+the physical header, locals and instructions with the earlier body.
+The [nested window example](../tests/integration/source_forms/logical_calls/windows.py)
+uses one editor for two cuts of `data` and another for `spare`.
 `sourceFramed` independently follows the index evaluations and checks
 each selected editor’s arguments and both exits.
 For a lexical function, the reader includes captured places in the lifted

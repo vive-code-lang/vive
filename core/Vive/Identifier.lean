@@ -90,6 +90,12 @@ where
 
 def component (s : String) : String := appendComponent "" s
 
+/-- Re-escaping a worker's underscores doubles them at each nesting
+    level. A distinct tag keeps verbatim names apart from escaped ones. -/
+def workerComponent (name : String) :=
+  if name.front == '_' && valid name then "w" ++ toString name.length ++ "_" ++ name
+  else component name
+
 /-- Length-delimited C components in their native order. -/
 def sequence (xs : List String) := xs.foldl appendComponent ""
 

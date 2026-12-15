@@ -83,10 +83,10 @@ structure ResidentCheck where
   return checks
 
 structure ResidentFrame where
-  element : String
+  identity : String := ""
   slots : List Source.Formal
   arguments : List String
-  whole : Bool
+  shared : Bool
   locals : Array (String × String) := #[]
   grants : Array (List String × List String) := #[]
   limits : Array (String × String × String) := #[]
@@ -103,8 +103,24 @@ def ResidentFrame.signature (frame : ResidentFrame) (callee : Callable) : Source
 def ResidentFrame.reads (frame : ResidentFrame) (i : Nat) :=
   i == 0 || frame.slots[i]?.any fun f => f.mode matches .read | .value
 
-def ResidentFrame.identity (frame : ResidentFrame) (action : List String) :=
-  "\n".intercalate (action ++ frame.slots.map (fun f => f.type.getD "word"))
+/-- A row extends its child's identity with changed argument positions,
+    slot types and staged grants. The private row name follows its ordinal. -/
+private def ResidentFrame.editorKey (frame : ResidentFrame) (head : String) (roles : List String)
+    (ordinal : Nat) : String := Id.run do
+  let root := frame.slots.head!.name
+  let part (key x : String) :=
+    if x.startsWith root then Identifier.appendComponent (key ++ "r") (x.extract root.endPos x.endPos)
+    else key ++ Identifier.workerComponent x
+  let mut key := s!"{head}e{ordinal}_{frame.arguments.length}_{frame.slots.length}_"
+  let roles := roles.toArray
+  for arg in frame.arguments, i in [:frame.arguments.length] do
+    if roles[i]? != some arg then key := part (key ++ s!"a{i}_") arg
+  for f in frame.slots, i in [:frame.slots.length] do
+    let ty := f.type.getD "word"
+    if ty != "word" then key := Identifier.appendComponent (key ++ s!"t{i}_") ty
+  for (types,anchors) in frame.grants do
+    key := (types ++ anchors).foldl part (key ++ "g")
+  return key
 
 /-- Children receive complete descriptors after the store and index.
     The innermost editor can check simple windows at the authored call. -/
@@ -226,6 +242,10 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows) (shap
   let live := fun name ty => ({name,type := some ty,live := true} : Source.Formal)
   let mut inputs := leaves.map (fun (_,n,r) => (live n r.elem,some n)) ++ kept ++
     cuts.operands.map fun (name,v) => (live name "word",some v)
+  let proc? := calls.find? target
+  let shared := proc?.any (·.typeParams.isEmpty)
+  let mut roles := proc?.elim [] (fun proc => proc.storageRoles.map frameKey)
+  let mut key := "call_" ++ Identifier.workerComponent target
   let mut inner := #[]
   for (i,n,r) in rows do
     let mut rest := inputs.tail
@@ -237,15 +257,17 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows) (shap
         | some "" => n
         | some path => n ++ "." ++ path
     let slots := live n r.elem :: rest.map Prod.fst
-    let whole := leaves.length == 1 && inner.isEmpty && cuts.bounds.isEmpty
-    let frame : ResidentFrame := {element := r.elem,slots,arguments := args,whole}
+    let frame : ResidentFrame := {slots,arguments := args,shared}
     let frame := frame.lend callee calls shapes place cuts inner.back?
     let frame := if quoteNames then {frame with arguments := frame.arguments.map SourceSlots.operandName} else frame
+    key := frame.editorKey key roles i
+    let frame := {frame with identity := key}
     if i == 0 then
       return some (callee,⟨inner,frame,r,rest.filterMap Prod.snd ++ carried⟩)
     inner := inner.push frame
     let index := n ++ "_index"
     args := [n,index] ++ rest.map (·.1.name) ++ groups
+    roles := args
     inputs := rest ++ [(live n r.ty,some r.store),(live index "word",some r.index)]
   return none
 

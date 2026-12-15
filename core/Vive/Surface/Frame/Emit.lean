@@ -15,14 +15,14 @@ namespace Vive.Surface.Frame
     lexical name so source replay can recover the first parent. -/
 def internWorker (kind : WorkerKind) (suffix : String)
     (make : WorkerName → State → Except String Source.Declaration) (identity := suffix)
-    (moduleKey? : Callables → Option String := fun _ => none) : Compile WorkerName := do
+    (shared := kind == .exchange) : Compile WorkerName := do
   let s ← get
   let key := (kind,identity)
   if let some worker := s.generated[key]? then return worker
-  let moduleKey? := moduleKey? s.calls
+  let moduleKey? := if shared then some identity else none
   let worker := s.workerName kind suffix moduleKey?
   let decl ← liftM <| make worker s
-  let decl := if moduleKey?.isSome && s.calls.parameters.isEmpty then
+  let decl := if shared && s.calls.parameters.isEmpty then
       {decl with sourceName? := some (s.workerName kind suffix).stem}
     else decl
   modify fun st => {st with helpers := st.helpers.push decl, generated := st.generated.insert key worker}

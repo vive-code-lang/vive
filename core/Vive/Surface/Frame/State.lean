@@ -58,20 +58,6 @@ def editorKey (row : String) (fields : List (List String)) (packed : Option Stri
   let key := "_".intercalate ((row :: fields.map (".".intercalate ·)).map Identifier.component)
   packed.elim key fun fmt => "octets_" ++ fmt ++ "_" ++ key
 
-/-- A shared editor is identified by its target, row type and argument cut.
-    Omit unchanged roles only when the two rows have the same length. -/
-def callEditorKey? (calls : Callables) (target row : String) (args : List String) (whole : Bool) : Option String := do
-  guard whole
-  let proc ← calls.find? target
-  guard proc.typeParams.isEmpty
-  let roles := proc.storageRoles
-  if !calls.frames.isEmpty && roles.length != args.length then
-    return "cut_" ++ editorKey target ([row] :: args.map fun x => [x]) none
-  let selected := (roles.zip args).filterMap fun (field,actual) =>
-    let name := frameKey field
-    if name == actual then none else some [name,actual]
-  return "call_" ++ editorKey target ([row] :: selected) none
-
 structure WorkerName where
   stem : String
   declaration : String
@@ -215,11 +201,7 @@ abbrev Compile := Pass State
 
 /-- Prefix shared by worker generation and lookup of its lexical parent. -/
 def workerPrefix (kind : WorkerKind) (base : String) :=
-  -- Re-escaping a worker's underscores doubles them at each nesting
-  -- level. A distinct tag keeps verbatim names apart from escaped ones.
-  let owner := if base.front == '_' && Identifier.valid base then "w" ++ toString base.length ++ "_" ++ base
-    else Identifier.component base
-  "_" ++ kind.label ++ "_" ++ owner ++ "_"
+  "_" ++ kind.label ++ "_" ++ Identifier.workerComponent base ++ "_"
 
 /-- Lift a worker in its caller's type scope. The declaration retains the
     bounds on parameters and the call supplies just their names. -/
