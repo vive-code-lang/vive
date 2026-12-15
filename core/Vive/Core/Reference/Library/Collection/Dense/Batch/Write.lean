@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.WriteRange
 import Vive.Core.Reference.Library.Collection.Dense.Batch.Window
 
 /-! Match the overflow guard and both routes of the installed
@@ -7,56 +8,20 @@ namespace Vive.Core.Reference.Library.Collection.Dense.Batch
 open Machine
 
 private def code (prepare : ProcInstance) : List Instr :=
-  [.step (.len 4 2) 1 1,.step (.bin .add 5 (.reg 1) (.reg 4)) 2 2,
-   .step (.cmp .le (.reg 1) (.reg 5)) 3 11,.step (.set 3 (.reg 5)) 4 4,
-   .step (.len 6 0) 5 5,.step (.cmp .lt (.reg 6) (.reg 5)) 6 9,
-   .step (callOp prepare [0,1,3]) 7 11,.step (.appendSlice 0 2) 8 11,
-   .jump 10,.step (.copyFromSlice 0 (.reg 1) (.reg 5) 2) 10 11,.ret true,.ret false]
+  WriteRange.code 11
+    [.step (callOp prepare [0,1,3]) 7 11,.step (.appendSlice 0 2) 8 11,
+     .jump 10,.step (.copyFromSlice 0 (.reg 1) (.reg 5) 2) 10 11,.ret true,.ret false]
 
 structure Writes (p : Checked) (q : CheckedProc) where
   prepare : Worker p (Prepare.Prepares p)
   body : Body q (code prepare.target) 4
 
-private def measured (w : Window) : Slots :=
-  ((((w.args w.dst.items).push none).push (word w.dst.n.toUInt64)).push (word w.stop.toUInt64)).push none
+private def range (w : Window) : WriteRange :=
+  ⟨w.dst.cap,w.dst.items,w.first,Store.slice w.dst.data,w.dst.n,w.dst.items.size,
+    rfl,rfl,w.dst.fits,Nat.lt_of_le_of_lt w.dst.valid w.dst.fit⟩
+
 private def work (w : Window) (xs : Array Value) : Slots :=
-  ((((w.args xs).push (word w.stop.toUInt64)).push (word w.dst.n.toUInt64)).push
-    (word w.stop.toUInt64)).push (word w.dst.items.size.toUInt64)
-
-private theorem Writes.start (h : Writes p q) (w : Window) :
-    run p w.dst.policy q w.dst.mem (fuel+3) 0 (entrySlots q (w.args w.dst.items)) =
-      run p w.dst.policy q w.dst.mem fuel (if w.stop < 2^64 then 3 else 11) (measured w) := by
-  let first := (w.args w.dst.items) ++ #[none,none,none,none]
-  let len := first.set! 4 (word w.dst.n.toUInt64)
-  have n : runOp w.dst.policy first w.dst.mem (.len 4 2) = .ok ⟨true,len,w.dst.mem⟩ := rfl
-  have add : runOp w.dst.policy len w.dst.mem (.bin .add 5 (.reg 1) (.reg 4)) =
-      .ok ⟨true,measured w,w.dst.mem⟩ := by
-    have value : w.stop.toUInt64 = w.first + w.dst.n.toUInt64 := by
-      simp [Window.stop,Window.start]
-    rw [measured,value];rfl
-  have test : runOp w.dst.policy (measured w) w.dst.mem (.cmp .le (.reg 1) (.reg 5)) =
-      .ok ⟨decide (w.stop < 2^64),measured w,w.dst.mem⟩ := by
-    have fit : IR.Cmp.le.eval w.first w.stop.toUInt64 = decide (w.stop < 2^64) := by
-      simpa only [Window.stop,Window.start,show w.first.toNat.toUInt64=w.first from UInt64.ofNat_toNat]
-        using addition_fits w.first.toNat_lt w.dst.fits
-    rw [←fit];rfl
-  rw [entry_vacant_locals h.body.vacant]
-  change run _ _ _ _ _ _ first = _
-  rw [step (h.body.site 0) n,if_pos rfl,step (h.body.site 1) add,if_pos rfl,step (h.body.site 2) test]
-  simp
-
-private theorem Writes.select (h : Writes p q) (w : Window) (fit : w.stop < 2^64) :
-    run p w.dst.policy q w.dst.mem (fuel+3) 3 (measured w) =
-      run p w.dst.policy q w.dst.mem fuel (if w.dst.items.size < w.stop then 6 else 9) (work w w.dst.items) := by
-  let set_ := (measured w).set! 3 (word w.stop.toUInt64)
-  let s := work w w.dst.items
-  have stop : runOp w.dst.policy (measured w) w.dst.mem (.set 3 (.reg 5)) = .ok ⟨true,set_,w.dst.mem⟩ := rfl
-  have old : runOp w.dst.policy set_ w.dst.mem (.len 6 0) = .ok ⟨true,s,w.dst.mem⟩ := rfl
-  have test : runOp w.dst.policy s w.dst.mem (.cmp .lt (.reg 6) (.reg 5)) =
-      .ok ⟨decide (w.dst.items.size < w.stop),s,w.dst.mem⟩ := by
-    rw [←cmp_lt (Nat.lt_of_le_of_lt w.dst.valid w.dst.fit) fit];rfl
-  rw [step (h.body.site 3) stop,if_pos rfl,step (h.body.site 4) old,if_pos rfl,step (h.body.site 5) test]
-  simp [s]
+  (range w).bodySlots xs []
 
 private theorem Writes.inPlace (h : Writes p q) (w : Window) (within : w.stop ≤ w.dst.items.size) :
     Returns p w.dst.policy 2 ⟨q,9,work w w.dst.items⟩ w.dst.mem w.spec.ok w.spec.out w.spec.final := by
@@ -114,26 +79,13 @@ private theorem Writes.extended (h : Writes p q) (w : Window) (fit : w.stop < 2^
     exact done
 
 theorem Writes.executes (h : Writes p q) (w : Window) : w.spec.runs p q (20+3*w.spec.units) := by
-  by_cases fit : w.stop < 2^64
-  · have before_ (fuel : Nat) := h.start w (fuel:=fuel+3)
-    simp only [fit,↓reduceIte] at before_
-    by_cases big : w.dst.items.size < w.stop
-    · have next := h.select w fit (fuel:=10+3*w.spec.units+4)
-      rw [if_pos big] at next
-      exact ((h.extended w fit big).before ((before_ _).trans next)).extend (by omega)
-    · have next := h.select w fit (fuel:=2)
-      rw [if_neg big] at next
-      exact ((h.inPlace w (Nat.le_of_not_gt big)).before ((before_ _).trans next)).extend (by omega)
-  · have bad : w.ok=false := by
-      unfold Window.ok
-      have := w.dst.fit
-      simp [show ¬w.stop≤w.dst.cap by omega]
-    have before_ := h.start w (fuel:=1)
-    rw [if_neg fit] at before_
-    have tail : Returns p w.dst.policy 1 ⟨q,11,measured w⟩ w.dst.mem false (w.args w.dst.items) w.dst.mem :=
-      ⟨_,ret (h.body.site 11),rfl⟩
-    simp only [Window.spec,Window.trim,bad,Bool.false_and,Bool.false_eq_true,↓reduceIte,Adapter.Call.runs]
-    exact (tail.before before_).extend (by omega)
+  refine WriteRange.complete (range w) 0 h.body (h.body.site 11) (h.extended w) (h.inPlace w) (by omega) ?_
+  intro overflow
+  change ¬w.stop < 2^64 at overflow
+  have bad : w.ok = false := by
+    have := w.dst.fit
+    simp [Window.ok,show ¬w.stop ≤ w.dst.cap by omega]
+  simp [Window.spec,Window.trim,bad,range,WriteRange.args,Window.args]
 
 def write? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation Window.spec p q) := do

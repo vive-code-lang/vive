@@ -8,7 +8,7 @@ open Collection.Dense.Batch
 variable {p : Checked} {q : CheckedProc}
 private theorem restored (r : Request) (xs ys : Array Value) (args : List Nat) (first : 0∈args) :
     restoreArgs (work r xs) args (gatherArgs (work r ys) args) = work r ys := by
-  apply Range.restore_gathered (saved:=work r xs) (target:=work r ys) (ids:=args) (by simp [work,slots,Request.args])
+  apply Range.restore_gathered (saved:=work r xs) (target:=work r ys) (ids:=args) rfl
   intro i _ away
   have other : 0 ≠ i := fun eq => away (eq ▸ first)
   have changed : work r ys = (work r xs).set! 0 (some (.buffer r.cap ys)) := rfl
@@ -54,26 +54,13 @@ theorem Writes.extended (h : Writes p q) (r : Request) (fit : r.stop<2^64) (big 
     exact result.extend (by omega)
 
 theorem Writes.executes (h : Writes p q) (r : Request) : r.spec.runs p q (29+8*r.spec.units) := by
-  by_cases fit : r.stop<2^64
-  · have start (fuel : Nat) := h.start r (fuel:=fuel+3)
-    simp only [fit,↓reduceIte] at start
-    by_cases big : r.size<r.stop
-    · have next := h.select r fit (fuel:=23+8*r.spec.units)
-      rw [if_pos big] at next
-      exact ((h.extended r fit big).before ((start _).trans next)).extend (by omega)
-    · have next := h.select r fit (fuel:=22+8*r.spec.units)
-      rw [if_neg big] at next
-      exact ((h.inPlace r (Nat.le_of_not_gt big)).before ((start _).trans next)).extend (by omega)
-  · have bad : r.ok=false := by
-      unfold Request.ok
-      have := r.fit
-      simp [show ¬ r.stop≤r.cap by omega]
-    have start := h.start r (fuel:=1)
-    rw [if_neg fit] at start
-    have tail : Returns p r.policy 1 ⟨q,13,measured r⟩ r.mem false (r.args r.live) r.mem :=
-      ⟨_,ret (h.body.site 13),rfl⟩
-    simp only [Request.spec,bad,Bool.false_eq_true,↓reduceIte,Adapter.Call.runs]
-    exact (tail.before start).extend (by omega)
+  refine WriteRange.complete r.range 3 h.body (h.body.site 13) (h.extended r) (h.inPlace r) (by omega) ?_
+  intro overflow
+  change ¬r.stop < 2^64 at overflow
+  have bad : r.ok = false := by
+    have := r.fit
+    simp [Request.ok,show ¬r.stop ≤ r.cap by omega]
+  simp [Request.spec,bad,Request.range,WriteRange.args,Request.args,Bytes.view]
 
 def write? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation Request.spec p q) := do
