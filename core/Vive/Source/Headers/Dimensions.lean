@@ -48,18 +48,16 @@ where
   collect (counts : Frame.TypeNames) (r : Row) : Frame.TypeNames × Rows.Extent := Id.run do
     unless symbolic r.slice || Rows.nesting r.slice 0 != 0 do return (counts,{})
     let .ok (ts,last) := Rows.tokens "" r | return (counts,{})
-    let uses := if Rows.topLevel r.slice then
-        let body := (Frame.Logical.bodyMarker? ts).getD ts.size
-        -- An arm can introduce a local or a worker after its arrow.
-        if body < ts.size && ts.any (fun t => t.text matches ":" | ":=") body then
-          Frame.RowBinding.typedCounts ts false body
-        else Frame.Dimension.uses ts (body := body)
-      else
-        let field := (ts.find? (fun t => t.text matches ":" | "(")).any (·.text == ":")
-        let header := if field then (ts.findIdx? (·.text == ":=")).getD ts.size else 0
-        -- A worker can have a body on the next row. Layout decides
-        -- whether to use its header counts when it reads that body.
-        Frame.RowBinding.typedCounts ts true header
+    let deeper := !Rows.topLevel r.slice
+    let header := if !deeper then (Frame.Logical.bodyMarker? ts).getD ts.size
+      else if (ts.find? (fun t => t.text matches ":" | "(")).any (·.text == ":") then
+        (ts.findIdx? (·.text == ":=")).getD ts.size
+      else 0
+    -- Only type applications, annotations and layout operands can
+    -- introduce counts after an inline arrow.
+    let candidates := if !deeper && header < ts.size && !ts.any (fun t => t.text matches "<" | ":" | ":=") header &&
+        (Frame.RowBinding.layoutTypes ts .statement).isEmpty then ts.extract 0 header else ts
+    let uses := Frame.RowBinding.typedCounts candidates deeper header
     let next := uses.foldl (fun env c =>
       if c.isPrefix ts[c.first]! then env else Frame.Dimension.bind catalog.get known env (ts.extract c.first c.stop)) counts
     return (next,r.after.extent last)

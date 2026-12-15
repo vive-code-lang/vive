@@ -32,9 +32,9 @@ structure Count where
   stop : Nat
   owner : Nat
 
-/-- In an inline value, a bracket suffix can supply a count inside
-    type arguments. Outside them it indexes the value. -/
-def uses (ts : Array Token) (suffixes := true) (body := ts.size) : Array Count := Id.run do
+/-- Find explicit counts and possible bracket dimensions. The
+    enclosing row determines which bracket suffixes index values. -/
+def uses (ts : Array Token) (suffixes := true) : Array Count := Id.run do
   let mut arrays : List (Option Nat) := []
   let mut uses := #[]
   for i in [:ts.size] do
@@ -44,7 +44,7 @@ def uses (ts : Array Token) (suffixes := true) (body := ts.size) : Array Count :
     | ">>" => arrays := arrays.drop 2
     | "," | "[" =>
       let suffix := ts[i]!.text == "["
-      if suffix && (!suffixes || i ≥ body && arrays.isEmpty) then continue
+      if suffix && !suffixes then continue
       let some owner := if suffix then some (i+1) else arrays.headD none | continue
       if let some stop := stop? ts (i+1) suffix then
         uses := uses.push ⟨i+1,stop,owner⟩

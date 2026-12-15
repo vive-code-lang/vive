@@ -73,8 +73,8 @@ private theorem collect {xs : List Nat} {f : Nat → Collect → Id (ForInStep C
     ∀ u ∈ (forIn xs (⟨[],#[]⟩ : Collect) f).run.2, Candidate ts u :=
   (loop (Recorded ts) (by simp [Recorded,Heads]) each).2
 
-theorem candidates (ts : Array Token) {suffixes : Bool} {body : Nat} :
-    ∀ x ∈ uses ts suffixes body, Candidate ts x := by
+theorem candidates (ts : Array Token) {suffixes : Bool} :
+    ∀ x ∈ uses ts suffixes, Candidate ts x := by
   simp only [uses,Std.Range.forIn_eq_forIn_range']
   apply collect
   intro i _ s h
