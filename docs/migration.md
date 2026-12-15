@@ -90,9 +90,14 @@ separate input. The same generic expression can call a worker in one
 expansion and convert a scalar in another. The patch keeps the operation
 selected by the draft evaluator in each caller.
 
-When a file in `[package].sources` publishes a type, a closure in a sibling
-file can share its name. The patch keeps the type and gives the closure
-and its calls a fresh name, such as `expected_fn`.
+Files in `[package].sources` share public types. Files of the same named
+module do too. If a local closure shares a sibling’s type name, migration
+keeps the type and renames the closure and its calls, for example to
+`expected_fn`.
+The same scope matters for cases. Suppose a sibling declares
+`type Score = Grade<word>` and `Pass` is a case of `Grade`. For a
+call on a word named `Score`, the patch can open
+`methods Pass as Pass_method` and call `Score.Pass_method(1)`.
 
 If the client also declares a type called `codec`, the first
 import gets a different local qualifier, as in

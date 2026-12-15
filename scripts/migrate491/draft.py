@@ -62,7 +62,7 @@ class Draft(Source):
     member_inputs = cached_property(substitutions.member_inputs)
 
     def case_tags(self, name):
-        return self.bindings["caseTags"].get(name, ())
+        return self.bindings["caseTags"].get(name, self.package_types.get(name, ()))
 
     def supplied_method(self, start, head, spelling):
         if not (targets := self.receiver_targets.get(start)):
@@ -279,7 +279,7 @@ class Draft(Source):
         self.frame_issuers = {g["frame"]: g["owner"] for p in self.procedures for g in p["grants"]}
         self.sources = report["sources"]
         self.package_workers = {}
-        self.package_types = set()
+        self.package_types = {}
         tokens = []
         for line, col, width in report["tokens"]:
             start = self.offset(line, col)

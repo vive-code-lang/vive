@@ -553,17 +553,21 @@ def observe_project(path: Path, draft: Path, features=()):
             src.module_prefix = modules.get(file, "")
         members = {p: sources[Path(p)] for p in files}
         _lexical_imports(manifests[manifest], members, report["moduleSymbols"])
-        # Flat siblings see each other's public types and workers.
-        flat = [src for name, src in members.items() if not src.module_prefix and name in src.sources]
+        # Siblings in one module share public types, including aliases of variants.
+        siblings = [src for name, src in members.items() if name in src.sources]
+        types = defaultdict(dict)
+        for src in siblings:
+            visible = types[src.module_prefix]
+            visible.update((n, src.case_tags(n)) for n in src.local_exports.intersection(src.bindings["typeHeads"]))
+            src.package_types = visible
+        flat = [src for src in siblings if not src.module_prefix]
         published = {n for src in flat for n in src.local_exports}
-        types = {n for src in flat for n in src.local_exports.intersection(src.bindings["typeHeads"])}
         # A native export behind a different root declaration goes in header_workers.
         workers = {n: file for n, file in native[1].items() if n not in published}
         for src in flat:
             workers.update((s["name"], str(src.path)) for s in src.signatures
                            if s["scope"] == "local" and s["name"] in src.local_exports)
             src.package_workers = workers
-            src.package_types = types
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []

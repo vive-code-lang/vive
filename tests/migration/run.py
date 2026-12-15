@@ -306,7 +306,9 @@ def package_conflict(work, draft, vive):
                                       "type workers_Editor = word\n"
                                       "static for Trait in [Editor]\n  private interface {Trait}\n"
                                       "    step(self:&Self, x:word) -> :word\n"
+                                      "fn Pass(x:word,n:word):word => x + n\n"
                                       "pub fn next(x:Editor):word\n  using bump:Editor := fn n => n +% 1\n"
+                                      "  Score := 8\n  guard Score.Pass(1)? == 9\n"
                                       "  expected := fn(n:word):word => n + 7\n  guard expected(35)? == 42\n"
                                       "  c := Counter(40)\n  guard Editor.apply(c,0)? == 40\n"
                                       "  expand Check 1 c\n"
@@ -314,6 +316,7 @@ def package_conflict(work, draft, vive):
     caller = client / "lib.vive"
     caller.write_text('import "apply.vive"\n'
                       "static table Paint\n  apply\n"
+                      "variant Grade<T> = Pass n:T | Fail derive copy forget\ntype Score = Grade<word>\n"
                       "type expected = u16\nprivate fn expected(queue:word):word => queue +% 40\n"
                       "pub fn count(x:Editor):word\n  queue := Counter(40)\n"
                       "  using extra:Plus := fn n => n +% 41\n"
@@ -432,7 +435,7 @@ def sibling_frame(work, draft, vive):
     work.mkdir()
     (work / "vive.toml").write_text('[package]\nname="counter"\nversion="1"\nsources=["peer.vive"]\n'
                                     '[[module]]\nname="sample"\nsurface=["lib.vive"]\n'
-                                    '[[module]]\nname="meter"\ncore=["frame.vive"]\n')
+                                    '[[module]]\nname="meter"\ncore=["frame.vive","step.vive"]\n')
     (work / "peer.vive").write_text("record Counter value:word\n"
                                     "proc bump in n:word ok = err =\n  add n n 1\n  return ok\nend\n"
                                     "fragment Bump\n  static for layout in [Counter Spare]\n"
@@ -440,12 +443,14 @@ def sibling_frame(work, draft, vive):
                                     "pub fn residue(Counter:word):word\n"
                                     "  n := 0\n  if try invoke bump(n: %Counter.ready) then n = n + 17 % Counter\n"
                                     "  expand Bump\n  return n\n")
-    (work / "frame.vive").write_text("frame Counter n:word\nexpose n\nstate ready n\nend\n"
+    (work / "step.vive").write_text("pub fn step():word\n  Scale := fn(n:word):word => n + 1\n  return Scale(255)?\n")
+    (work / "frame.vive").write_text("type Scale = u8\nframe Counter n:word\nexpose n\nstate ready n\nend\n"
                                      "frame Spare n:word\nexpose n\nstate ready n\nend\n")
     (work / "lib.vive").write_text("frame module sample;\nfn keep(%Counter.ready) { return; }\n"
                                    "pub fn hold(\n  %Counter.ready) { invoke keep(%Counter.ready)?; return; }\n")
     assert main(["--write", str(work)], draft=draft, vive=vive) == 0
     assert run(vive, "run", work, "--entry", "residue", "--inputs", "5")["result"] == 7
+    assert run(vive, "run", work, "--entry", "meter.step")["result"] == 256
     row, = run(vive, "signature", work, "--entry", "sample.hold")["signatures"]
     assert row["frame"]["entry"] == ["%meter.Counter.ready"]
 
