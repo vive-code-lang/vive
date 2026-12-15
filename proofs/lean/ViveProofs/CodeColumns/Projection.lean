@@ -134,26 +134,43 @@ def kind (c : Column) : TableKind := match c.encoding with
   | .floating p => .floating p
   | _ => .word
 
-def offered (c : Column) : Option (String × TableKind) := c.width.map fun _ => (c.name,kind c)
+def offered (family : String) (c : Column) : Option (String × TableKind) :=
+  c.width.map fun _ => (family ++ "::" ++ c.field,kind c)
 
 theorem offerings (read : columns d locate = .ok fields) :
-    tables d locate = .ok (fields.toList.filterMap offered) := by
+    tables d locate = .ok (fields.toList.filterMap (offered d.header.words[1]!)) := by
   rw [tables,read]
-  rfl
+  have one (family : String) (c : Column) :
+      c.numericTable?.map (fun (_,k) => (family ++ "::" ++ c.field,k)) = offered family c := by
+    cases w : c.width <;> simp [Column.numericTable?,w,offered,kind]; rfl
+  rcases fields with ⟨_ | ⟨c,cs⟩⟩
+  · rfl
+  · simp [bind,Except.bind,one,pure,Except.pure]
 
-private theorem names (fields : List Column) :
-    (fields.filterMap offered).map Prod.fst = fields.filterMap (fun c => c.width.map (fun _ => c.name)) := by
-  induction fields with
-  | nil => rfl
-  | cons c cs ih => cases h : c.width <;> simp [offered,h,ih]
+private theorem names (h : Shape family schema fields) :
+    ∃ labels : List String,
+      (fields.filterMap (offered family)).map Prod.fst = labels.map (family ++ "::" ++ ·) ∧
+      fields.filterMap (fun c => c.width.map (fun _ => c.name)) = labels.map (family ++ "." ++ ·) := by
+  induction h with
+  | nil => exact ⟨[],rfl,rfl⟩
+  | @field f c fs cs ok rest ih =>
+    obtain ⟨labels,source,physical⟩ := ih
+    obtain ⟨key,_,_,_,_,eq⟩ := ok
+    obtain ⟨id,label⟩ := Prod.mk.inj eq
+    cases w : c.width with
+    | none => exact ⟨labels,by simp [offered,w,source],by simp [w,physical]⟩
+    | some _ => exact ⟨key :: labels,by simp [offered,w,label,source],by simp [w,id,physical]⟩
 
-/-- The names advertised during import preparation are exactly the numeric
-    table names emitted during row elaboration, in schema order. -/
+/-- Each explicit selector and its physical worker name share one owner
+    and one field label. Both lists follow the numeric schema order. -/
 theorem advertised (h : Schema d layout) (ok : elaborate codes d locate = .ok out) :
-    (tables d locate).map (List.map Prod.fst) = .ok (out.toList.tail.map fun t => t.words[1]!) := by
+    ∃ labels : List String,
+      (tables d locate).map (List.map Prod.fst) = .ok (labels.map (d.header.words[1]! ++ "::" ++ ·)) ∧
+      out.toList.tail.map (fun t => t.words[1]!) = labels.map (d.header.words[1]! ++ "." ++ ·) := by
   obtain ⟨fields,read,_⟩ := bind_ok ok
   obtain ⟨rows,_,eq⟩ := materialized h read ok
+  obtain ⟨labels,src,ids⟩ := names ((columns_iff h).mp read).1
   rw [offerings read,eq,document,List.tail_cons,←names_of_tables]
-  exact congrArg Except.ok (names _)
+  exact ⟨labels,congrArg Except.ok src,ids⟩
 
 end ViveProofs.CodeColumns
