@@ -12,7 +12,7 @@ namespace Vive.Core.Declarations
     name-based ABI also includes overrides that a concrete caller can skip. -/
 def bodyRestrictions (workers : List CheckedProc) (methods : MethodTable) (records : List Record) :
     Result (CallPolicies (Std.HashSet String)) := do
-  let native ← CallPolicy.Storage.resolve records
+  let native := CallPolicy.Storage.resolve records
   let (direct,edges) ← CallPolicy.collect (CallPolicies.add native) workers ⟨[],[],[]⟩ []
   let choices := Std.HashSet.ofList (methods.map Prod.fst)
   let ordinary := edges.filter fun (_,callee) => !choices.contains callee

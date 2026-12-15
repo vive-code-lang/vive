@@ -175,10 +175,9 @@ theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact
       ⟨FramePolicy.inferred g b,.inr (.inr ⟨types b m plan,r.records.fields⟩),r.rights.positions r.layout types m code⟩
   obtain ⟨table,ctx⟩ := bodies.contexts
   let seed : Notes := {plan,frames := table}
-  obtain ⟨s,run⟩ := Faults.terminates g seed
-  let n := {seed with faulty := s}
+  let n := {seed with faulty := Faults.collect g seed}
   have see := Protocol.visits (n:=n) ctx known
-  have chosen : Faults.collect g n = .ok n.faulty := run
+  have chosen : Faults.collect g n = n.faulty := rfl
   obtain ⟨policy,least⟩ := Faults.collected chosen
   have sub := least _ (Requirements.named_policy reported see cb.calls)
   have permits := r.rights.permits (n:=n) r.layout unique ctx bodies ⟨sub,see,chosen⟩

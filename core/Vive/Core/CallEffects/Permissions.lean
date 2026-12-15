@@ -24,7 +24,7 @@ def CallPolicies.add (native : Std.HashSet String) (q : CheckedProc)
     Inference may never request the isolation result. -/
 @[specialize finish] def Checked.withCallPolicies (p : Checked) (instances : List ProcInstance)
     (finish : CallRestrictions → CallRestrictions → Thunk (Result CallRestrictions) → Result α) : Result α := do
-  let native ← CallPolicy.Storage.resolve p.records
+  let native := CallPolicy.Storage.resolve p.records
   let (missing,edges) := CallPolicy.Methods.collect p.methods
   let (direct,edges) ← CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ edges
   let faults ← CallPolicy.propagate p instances ⟨{},missing,direct.faults,edges⟩

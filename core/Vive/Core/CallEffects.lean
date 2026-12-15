@@ -21,11 +21,11 @@ def CallPolicy.decisions (p : Checked) (instances : List ProcInstance) (direct :
   if instances.isEmpty then return []
   let edges ← instanceEdges p instances
   let seed := Std.HashSet.ofList direct
-  let blocked := Std.HashSet.ofList (← dependents edges (instances.filter fun i => seed.contains i.name))
+  let blocked := Dependents.members edges (instances.filter fun i => seed.contains i.name)
   return instances.map fun i => (i, blocked.contains i)
 
 def CallPolicy.openEffects (p : Checked) (direct : List String) (edges : List (String × String))
-    (blocked : Std.HashSet String) : Result (Option OpenCallEffects) := do
+    (blocked : Std.HashSet String) : Option OpenCallEffects := Id.run do
   if p.methods.isEmpty then return none
   let choices := Methods.choices p.methods
   if choices.isEmpty then return none
@@ -33,23 +33,23 @@ def CallPolicy.openEffects (p : Checked) (direct : List String) (edges : List (S
   -- A path crossing an open choice must be checked with the concrete types.
   let dynamic := Std.HashSet.ofList choices
   let fixedEdges := edges.filter fun (caller, _) => !dynamic.contains caller
-  let intrinsic ← dependents fixedEdges (direct.filter (!dynamic.contains ·))
+  let intrinsic := Dependents.members fixedEdges (direct.filter (!dynamic.contains ·))
   -- Only the defining module can specialize an ordinary generic. The
   -- restriction graph already visits its default and every override.
   -- Extensible methods remain conditional, even through a closed helper.
   let closed := Std.HashSet.ofList <| p.procs.filterMap fun q =>
     if q.decl.isMethod || q.decl.policyDefault then none else some q.decl.name
   let seeds := choices.filter fun n => !closed.contains n || blocked.contains n
-  let dependent := Std.HashSet.ofList (← dependents edges seeds)
+  let dependent := Dependents.members edges seeds
   let methods := p.methods.filter fun (n,_) => dependent.contains n
-  return some ⟨.ofList methods,.ofList intrinsic,dependent⟩
+  return some ⟨.ofList methods,intrinsic,dependent⟩
 
 /-- Propagate local exclusions across selected instances and open methods. -/
 def CallPolicy.propagate (p : Checked) (instances : List ProcInstance) (s : Sources) : Result CallRestrictions := do
   let names ← s.names
   let decisions ← CallPolicy.decisions p instances s.direct
   let blocked := Std.HashSet.ofList names
-  let openEffects ← CallPolicy.openEffects p s.direct s.edges blocked
+  let openEffects := CallPolicy.openEffects p s.direct s.edges blocked
   return {names, blocked, nativeTypes := s.native, instances := decisions, openEffects}
 
 def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (policy : CallPolicy) :

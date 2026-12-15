@@ -5,13 +5,6 @@ import Vive.Core.CallEffects.Closure
     that may change when supplied with concrete type arguments. -/
 namespace Vive.Core
 
-private theorem subgraph {α : Type} [BEq α] [Hashable α] [LawfulBEq α] {edges es : List (α × α)} {roots seeds found xs : List α}
-    (full : dependents edges seeds = .ok found) (limited : dependents es roots = .ok xs)
-    (sources : roots ⊆ seeds) (steps : es ⊆ edges) : xs ⊆ found := by
-  obtain ⟨includes,follows⟩ := dependents_closed full
-  exact fun x mem => dependents_generated limited (· ∈ found)
-    (fun _ m => includes (sources m)) (fun a b e => follows a b (steps e)) x mem
-
 structure OpenCallEffects.Routes (f : OpenCallEffects) (m : MethodTable) (blocked : Std.HashSet String) : Prop where
   table : f.methods = .ofList (m.filter fun (n,_) => f.dependent.contains n)
   retained : ∀ n k, CallPolicy.Methods.Dispatch m n k → n ∈ blocked → n ∈ f.dependent
@@ -30,32 +23,28 @@ theorem Checked.restrictions_routes {p : Checked} (issued : p.callRestrictions i
   obtain ⟨names,_,seeds,edges,_,walk,_,_,profile⟩ := Checked.restrictions_graph issued
   unfold CallRestrictions.Routes
   unfold CallPolicy.openEffects at profile
-  dsimp only at profile
+  dsimp only [Id.run] at profile
   split at profile
   · rename_i empty
-    rw [← Except.ok.inj profile]
+    rw [←profile]
     simp [CallPolicy.Methods.Dispatch,List.isEmpty_iff.mp empty]
   split at profile
   · rename_i empty
-    rw [← Except.ok.inj profile]
+    rw [←profile]
     intro n k reg
     have hit := reg.choice
     rw [List.isEmpty_iff.mp empty] at hit
     cases hit
-  simp only [pure_bind] at profile
-  obtain ⟨xs,intrinsic,profile⟩ := Result.bind_ok profile
-  obtain ⟨ys,dependent,profile⟩ := Result.bind_ok profile
-  rw [← Except.ok.inj profile]
+  rw [←profile]
   refine ⟨rfl,?_,?_⟩
   · intro n k dispatch denied
     have set := Std.HashSet.mem_iff_contains.mp denied
-    have hit : n ∈ ys := (dependents_closed dependent).1 (List.mem_filter.mpr ⟨dispatch.choice,by simp [set]⟩)
-    simpa [Std.HashSet.mem_iff_contains] using hit
+    exact (Dependents.closed _ _).1 n (List.mem_filter.mpr ⟨dispatch.choice,by simp [set]⟩)
   · intro n mem
-    rw [names]
-    have less : xs ⊆ r.names := subgraph walk intrinsic (fun _ m => List.mem_append_right _ (List.mem_filter.mp m).1)
-      (fun _ m => (List.mem_filter.mp m).1)
-    have hit : n ∈ xs := by simpa [Std.HashSet.mem_iff_contains] using mem
-    simpa [Std.HashSet.mem_iff_contains] using less hit
+    obtain ⟨roots,follows⟩ := dependents_closed walk
+    have included : n ∈ r.names := Dependents.generated (P := (· ∈ r.names)) mem
+      (fun _ h => roots (List.mem_append_right _ (List.mem_filter.mp h).1))
+      (fun a b e => follows a b (List.mem_filter.mp e).1)
+    simpa [names,Std.HashSet.mem_iff_contains] using included
 
 end Vive.Core

@@ -10,7 +10,7 @@ open Vive.Core Vive.Core.Typing
 open Reference.Typed (Monomorphic)
 
 theorem IssuedPolicy.of_supplied (permits : Requirements.Supplied p n names)
-    (chosen : Faults.collect p n = .ok n.faulty) (grants : Protocol.Granted p n.faulty)
+    (chosen : Faults.collect p n = n.faulty) (grants : Protocol.Granted p n.faulty)
     (shared : Contracts.Shares p n.active (sharedInputs p n.plan))
     (types : ∀ q ∈ p.procs, Interface p n.plan q) : IssuedPolicy p n := by
   obtain ⟨faults,rights⟩ := permits.least chosen
@@ -19,7 +19,7 @@ theorem IssuedPolicy.of_supplied (permits : Requirements.Supplied p n names)
 theorem check_policy (checked : Vive.Core.check input = .ok p) (mono : Monomorphic p)
     (plain : Admission.Ordinary p) (uses_ : Requirements.needsInference p)
     (suppliers : Requirements.External p) (seen : Requirements.Visits p n)
-    (chosen : Faults.collect p n = .ok n.faulty) : IssuedPolicy p n := by
+    (chosen : Faults.collect p n = n.faulty) : IssuedPolicy p n := by
   obtain ⟨_,provided⟩ := check_supplied checked plain uses_ suppliers seen
   exact .of_supplied provided chosen
     ((Protocol.admitted checked plain).active chosen seen suppliers.callback)
@@ -34,12 +34,11 @@ theorem check_implicit_active (checked : Vive.Core.check input = .ok p) (mono : 
     ∃ n, Implicit p q.decl.name (CallFrame.infer p) n := by
   obtain ⟨table,ctx⟩ := bodies.contexts
   let seed : Notes := {plan := CallFrame.infer p,frames := table}
-  obtain ⟨s,ran⟩ := Faults.terminates p seed
-  let n := {seed with faulty := s}
+  let n := {seed with faulty := Faults.collect p seed}
   have distinct := check_unique checked
   have known : Packages.WorkerLookup.Exact p := fun _ m => findDecl?_named distinct m
   have visits := Protocol.visits (n := n) ctx known
-  have authority := check_policy checked mono plain uses_ suppliers visits ran
+  have authority := check_policy checked mono plain uses_ suppliers visits rfl
   exact authority.implicit ctx bodies (CallFrame.inferred_valid p) (admitted_nominal checked) distinct
     ⟨q,known q member,impl⟩
 

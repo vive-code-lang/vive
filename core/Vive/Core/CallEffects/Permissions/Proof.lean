@@ -98,9 +98,8 @@ private theorem propagate_native {native other : Std.HashSet String}
   unfold CallPolicy.propagate CallPolicy.Sources.names at run ⊢
   obtain ⟨names,walk,run⟩ := Result.bind_ok run
   obtain ⟨decisions,selected,run⟩ := Result.bind_ok run
-  obtain ⟨effects,profile,run⟩ := Result.bind_ok run
   cases Except.ok.inj run
-  simp only [walk,selected,profile,bind,Except.bind,pure,Except.pure]
+  simp only [walk,selected,bind,Except.bind,pure,Except.pure]
 
 theorem Checked.withCallPolicies_eq (p : Checked) (insts : List ProcInstance)
     (finish : CallRestrictions → CallRestrictions → Thunk (Result CallRestrictions) → Result α) :
@@ -108,15 +107,15 @@ theorem Checked.withCallPolicies_eq (p : Checked) (insts : List ProcInstance)
       let faults ← p.callRestrictions insts .noFault
       let workers ← p.callRestrictions insts .concurrent
       finish faults workers (Thunk.mk fun _ => p.callRestrictions insts .isolated)) := by
-  obtain ⟨native,stored⟩ := CallPolicy.Storage.total p.records
+  let native := CallPolicy.Storage.resolve p.records
   let methods := CallPolicy.Methods.collect p.methods
   let scanned := CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ methods.2
   have derive (policy : CallPolicy) : p.callRestrictions insts policy = (do
       let (seeds,g) ← scanned
       CallPolicy.propagate p insts ⟨(providers native policy),methods.1,(seeds.get policy),g⟩) := by
-    have got : policy.native p = .ok (providers native policy) := by
+    have got : policy.native p = providers native policy := by
       unfold CallPolicy.native providers
-      split <;> first | rfl | exact stored
+      rfl
     have collected := collect_projection p.procs ⟨[],[],[]⟩ methods.2 native policy
     have empty : CallPolicies.get ⟨[],[],[]⟩ policy = ([] : List String) := by cases policy <;> rfl
     rw [empty] at collected
@@ -126,7 +125,7 @@ theorem Checked.withCallPolicies_eq (p : Checked) (insts : List ProcInstance)
     unfold scanned
     cases CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ methods.2 <;> rfl
   unfold Checked.withCallPolicies
-  rw [derive,derive,derive,stored]
+  rw [derive,derive,derive]
   unfold scanned methods
   simp only [providers,CallPolicies.get,bind,Except.bind,pure,Except.pure]
   cases CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ (CallPolicy.Methods.collect p.methods).2 with
@@ -155,7 +154,7 @@ theorem Checked.withCallPolicies_eq (p : Checked) (insts : List ProcInstance)
         by_cases same : seeds.isolation = seeds.workers
         · rw [same,workers]
           simp
-        · simp [same]
+        · simp [same,native]
 
 theorem Checked.callPolicies_eq (p : Checked) (insts : List ProcInstance) :
     p.callPolicies insts = (do

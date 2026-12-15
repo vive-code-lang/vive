@@ -131,7 +131,7 @@ theorem Inference.supplied (r : Inference p [] seeds table) (plain : p.methods =
   rw [←orig] at h
   exact r.authorizes_needs growth hdr vis (r.settled plain h)
 
-theorem Supplied.least (h : Supplied p n names) (selected : Faults.collect p n = .ok n.faulty) :
+theorem Supplied.least (h : Supplied p n names) (selected : Faults.collect p n = n.faulty) :
     Faults.Policy p n n.faulty ∧ Contracts.Authorizes p.records (Contracts.roots p n declaredUses Typing.needs) := by
   obtain ⟨valid,subset⟩ := Faults.collected selected
   exact ⟨valid,h.authorizes n.faulty (subset _ h.policy)⟩

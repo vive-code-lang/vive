@@ -56,20 +56,18 @@ private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
     incorporates local violations and each body's feasible call sites. -/
 theorem Checked.restrictions_graph {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
     let methods := CallPolicy.Methods.collect p.methods
-    r.blocked = .ofList r.names ∧ CallPolicy.native policy p = .ok r.nativeTypes ∧ ∃ seeds edges,
+    r.blocked = .ofList r.names ∧ CallPolicy.native policy p = r.nativeTypes ∧ ∃ seeds edges,
       CallPolicy.collectBodies policy r.nativeTypes p.procs [] methods.2 = .ok (seeds,edges) ∧
       dependents edges (methods.1 ++ seeds) = .ok r.names ∧
       CallPolicy.decisions p insts seeds = .ok r.instances ∧ r.selected = .ofList r.instances ∧
-      CallPolicy.openEffects p seeds edges r.blocked = .ok r.openEffects := by
+      CallPolicy.openEffects p seeds edges r.blocked = r.openEffects := by
   unfold Checked.callRestrictions CallPolicy.sources CallPolicy.propagate at issued
   simp only [bind_assoc,pure_bind,CallPolicy.Sources.names] at issued
-  obtain ⟨_,native,issued⟩ := Result.bind_ok issued
   obtain ⟨⟨seeds,edges⟩,collected,issued⟩ := Result.bind_ok issued
   obtain ⟨_,walk,issued⟩ := Result.bind_ok issued
   obtain ⟨_,decisions,issued⟩ := Result.bind_ok issued
-  obtain ⟨_,effects,issued⟩ := Result.bind_ok issued
   cases Except.ok.inj issued
-  exact ⟨rfl,native,seeds,edges,collected,walk,decisions,rfl,effects⟩
+  exact ⟨rfl,rfl,seeds,edges,collected,walk,decisions,rfl,rfl⟩
 
 def CallRestrictions.Bound (r : CallRestrictions) (methods : MethodTable) : Prop :=
   ∀ n, n ∉ r.blocked → ¬ CallPolicy.Methods.Missing methods n ∧
@@ -105,15 +103,6 @@ private theorem bind_total {xs : Result α} {f : α → Result β} (run : ∃ x,
   obtain ⟨x,rfl⟩ := run
   exact next x
 
-theorem CallPolicy.Storage.total (rs : List Record) : ∃ ys, resolve rs = .ok ys := by
-  unfold resolve
-  dsimp only
-  split
-  · exact ⟨_,rfl⟩
-  · simp only [List.forIn_pure_yield_eq_foldl,pure_bind]
-    apply bind_total (dependents_total _ _)
-    exact fun _ => ⟨_,rfl⟩
-
 theorem CheckedProc.violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
     ∃ v, q.violation? policy native = .ok v := by
   unfold CheckedProc.callSites at sites
@@ -142,18 +131,6 @@ private theorem bodies_ok (qs : List CheckedProc) :
       rw [CallPolicy.collectBodies_cons,ok,e]
       exact ih.mpr all
 
-private theorem openEffects_total (p : Checked) (direct edges blocked) :
-    ∃ effects, CallPolicy.openEffects p direct edges blocked = .ok effects := by
-  unfold CallPolicy.openEffects
-  dsimp only
-  split
-  · exact ⟨_,rfl⟩
-  split
-  · exact ⟨_,rfl⟩
-  apply bind_total (dependents_total _ _)
-  intro intrinsic
-  exact bind_total (dependents_total _ _) (fun _ => ⟨_,rfl⟩)
-
 /-- When inspecting all checked bodies for a policy, restriction
     analysis succeeds exactly when the reachability pass succeeds on each body. -/
 theorem Checked.callRestrictions_iff (p : Checked) (policy : CallPolicy) :
@@ -165,20 +142,11 @@ theorem Checked.callRestrictions_iff (p : Checked) (policy : CallPolicy) :
   intro all
   unfold Checked.callRestrictions CallPolicy.sources CallPolicy.propagate
   simp only [bind_assoc,pure_bind,CallPolicy.Sources.names]
-  apply bind_total
-  · unfold CallPolicy.native
-    split
-    · exact ⟨_,rfl⟩
-    · exact CallPolicy.Storage.total _
-  intro native
   apply bind_total ((bodies_ok _).mpr all)
   rintro ⟨direct,edges⟩
   apply bind_total (dependents_total _ _)
   intro names
-  apply bind_total ⟨[],rfl⟩
-  intro decisions
-  apply bind_total _ (fun _ => ⟨_,rfl⟩)
-  exact openEffects_total _ _ _ _
+  exact bind_total ⟨[],rfl⟩ fun _ => ⟨_,rfl⟩
 
 /-- Name-only queries preserve the result and diagnostics of the full
     policy analysis. Building the open generic profile cannot fail. -/
@@ -189,8 +157,7 @@ theorem Checked.excludedProcs_eq (p : Checked) (policy : CallPolicy) :
   · rfl
   rename_i s
   obtain ⟨names,hit⟩ := dependents_total s.edges (s.missing ++ s.direct)
-  obtain ⟨effects,issued⟩ := openEffects_total p s.direct s.edges (.ofList names)
-  simp [CallPolicy.propagate,CallPolicy.Sources.names,CallPolicy.decisions,hit,issued,bind,Except.bind,pure,Except.pure]
+  simp [CallPolicy.propagate,CallPolicy.Sources.names,CallPolicy.decisions,hit,bind,Except.bind,pure,Except.pure]
 
 theorem Checked.faultingProcs_eq (p : Checked) :
     p.faultingProcs = (do return (← p.callRestrictions [] .noFault).names) :=

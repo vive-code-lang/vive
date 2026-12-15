@@ -20,22 +20,18 @@ private def pairs (es : List Edge) := es.map fun e => (e.src,e.dst)
 
 theorem reaches (es : List Edge) (target : Vertex) :
     ∃ xs, dependents (pairs es) [target] = .ok xs ∧ ∀ src, src ∈ xs ↔ Path es src target := by
-  classical
-  let allowed := (target :: es.map Edge.src).filter fun src => decide (Path es src target)
-  have seeds : [target] ⊆ allowed := by simp [allowed,Path.refl]
-  have edges : ∀ a b, (a,b) ∈ pairs es → b ∈ allowed → a ∈ allowed := by
-    intro a b link member
+  obtain ⟨xs,done⟩ := dependents_total (pairs es) [target]
+  refine ⟨xs,done,fun v => ⟨?_,?_⟩⟩
+  · apply dependents_generated done (fun u => Path es u target)
+    · simp [Path.refl]
+    intro a b link path
     obtain ⟨edge,he,eq⟩ := List.mem_map.mp link
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj eq
-    exact List.mem_filter.mpr ⟨.tail _ (List.mem_map_of_mem he),
-      decide_eq_true (Path.link he (of_decide_eq_true (List.mem_filter.mp member).2))⟩
-  obtain ⟨xs,done,sub⟩ := dependents_least seeds edges
-  refine ⟨xs,done,fun v => ⟨fun mem => of_decide_eq_true (List.mem_filter.mp (sub mem)).2,?_⟩⟩
+    exact .link he path
   intro h
   induction h with
   | refl => exact (dependents_closed done).1 List.mem_cons_self
-  | link he _ ih =>
-    exact (dependents_closed done).2 _ _ (List.mem_map_of_mem he) (ih seeds edges done sub)
+  | link he _ ih => exact (dependents_closed done).2 _ _ (List.mem_map_of_mem he) (ih done)
 
 private theorem path_rank (ok : Ranked rs rank) (path : Path (dependencies rs) u v) : rank u ≤ rank v := by
   induction path with
@@ -49,19 +45,19 @@ theorem Ranked.admitted (ok : Ranked rs rank) : Admitted rs := by
   simp only [grows,if_true] at rises
   omega
 
-private def order (rs : List Record) : Vertex → Nat :=
-  let indices := Analysis.Indexed.positions rs.reverse Record.name
-  fun v => indices.getD v.1 0
+private def order (rs : List Record) :=
+  Analysis.Indexed.positions rs.reverse Record.name
 
 /-- Acyclic declarations usually arrive in dependency order. Check that
     ranking once. On recursive layouts only growing edges need a path test. -/
 def admits (rs : List Record) :=
   let es := dependencies rs
   if !es.any (·.grows) then true else
-  let r := order rs
+  let indices := order rs
+  let r := fun (v : Vertex) => indices.getD v.1 0
   if es.all (fun e => decide (r e.src + (if e.grows then 1 else 0) ≤ r e.dst)) then true else
-  let edges := pairs es
-  es.all fun e => !e.grows || !(dependents edges [e.src]).toOption.any (·.contains e.dst)
+  let back := Dependents.predecessors (pairs es)
+  es.all fun e => !e.grows || !(Analysis.Reachable.visit back {} [e.src]).contains e.dst
 
 theorem admits_iff : admits rs ↔ Admitted rs := by
   simp only [admits]
@@ -72,13 +68,16 @@ theorem admits_iff : admits rs ↔ Admitted rs := by
     simp [this] at noneGrow
   split
   · rename_i ranked
-    have r : Ranked rs (order rs) := fun e mem => of_decide_eq_true (List.all_eq_true.mp ranked e mem)
+    have r : Ranked rs (fun v => (order rs).getD v.1 0) := fun e mem => of_decide_eq_true (List.all_eq_true.mp ranked e mem)
     exact ⟨fun _ => r.admitted,fun _ => rfl⟩
   simp only [List.all_eq_true,Admitted]
   apply forall_congr'; intro e
   apply forall_congr'; intro _
   obtain ⟨_,ok,spec⟩ := reaches (dependencies rs) e.src
-  cases e.grows <;> simp [ok,spec,Except.toOption]
+  have found : (Analysis.Reachable.visit (Dependents.predecessors (pairs (dependencies rs))) {} [e.src]).contains e.dst ↔
+      Path (dependencies rs) e.dst e.src :=
+    Std.HashSet.mem_iff_contains.symm.trans ((Dependents.members_iff ok _).trans (spec _))
+  cases e.grows <;> simp [←found]
 
 instance : Decidable (Admitted rs) := decidable_of_iff _ admits_iff
 

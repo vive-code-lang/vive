@@ -7,17 +7,14 @@ namespace Vive.Core.Typing
 
 /-- Discover obligations only at reachable sites, propagating possible
     faults to named callers and alias restrictions to forwarded inputs. -/
-def contracts (p : Checked) (plan : CallFrame.Plan) (frames : Frames) : Except Failure Notes := do
-  let faulty ← Faults.collect p {plan,frames}
-  Contracts.collect p {plan,frames,faulty}
+def contracts (p : Checked) (plan : CallFrame.Plan) (frames : Frames) : Except Failure Notes :=
+  Contracts.collect p {plan,frames,faulty := Faults.collect p {plan,frames}}
 
 /-- Every contract walk terminates, independently of whether the
     operand, protocol or structural permission checks will succeed. -/
 theorem contracts_terminate (ok : Nominals.Admitted p.records) (plan : CallFrame.Plan) (frames : Frames) :
-    ∃ n, contracts p plan frames = .ok n := by
-  obtain ⟨faulty,direct⟩ := Faults.terminates p {plan,frames}
-  obtain ⟨n,closed⟩ := Contracts.terminates ok {plan,frames,faulty}
-  exact ⟨n,by rw [contracts,direct]; exact closed⟩
+    ∃ n, contracts p plan frames = .ok n :=
+  Contracts.terminates ok _
 
 def certifyWith (p : Checked) (root : String) (plan : CallFrame.Plan) :=
   if Nominals.admits p.records then checked (inferWith p root plan (contracts p plan))
@@ -38,12 +35,11 @@ theorem Typable.implicit (h : Typable p root plan (contracts p plan) notes)
 
 theorem Implicit.typable (h : Implicit p root plan n) : ∃ m, Typable p root plan (contracts p plan) m := by
   obtain ⟨_,rfl,derived,typed⟩ := h
-  obtain ⟨faulty,direct,covered⟩ := Faults.complete typed
-  obtain ⟨permissions,shared,closed,valid⟩ := Contracts.complete covered
+  let faulty := Faults.collect p n
+  obtain ⟨permissions,shared,closed,valid⟩ := Contracts.complete (Faults.complete typed)
   let out := {n with faulty,permissions,shared}
   refine ⟨out,derived,⟨{out with grants := {}},?_,rfl⟩,valid⟩
   change contracts p n.plan n.frames = _
-  rw [contracts,direct]
   exact closed
 
 theorem certifyWith_sound (ok : certifyWith p root plan = .ok proof) : Implicit p root plan proof.val := by

@@ -61,7 +61,7 @@ def byteInitializer (units : List Unit) (root : String) : Result Checked := do
   unless dst.ty == .mutbytes && dst.live && d.yes == [dst.name] && d.no == [dst.name] do
     throw "byte initializer requires one retained mutbytes argument"
   let p ← source.reachable root
-  let native ← CallPolicy.isolated.native p
+  let native := CallPolicy.isolated.native p
   for q in p.procs do
     let name := q.decl.sourceName
     if q.decl.nativeLeaf matches some (.linked _) then

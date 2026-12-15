@@ -53,27 +53,21 @@ private theorem reachable (ran : dependents (edges records) (seeds records) = .o
 
 /-- The nominal storage set is the least one containing the explicit
     providers and closed under field dependencies. -/
-theorem resolve_iff (ran : resolve records = .ok index) : index.contains name ↔ Supplied records name := by
-  unfold resolve at ran
-  dsimp only at ran
-  split at ran
-  · rename_i empty
-    have done : dependents (edges records) (seeds records) = .ok [] := by simp [dependents,empty]
-    cases Except.ok.inj ran
-    simp [← reachable done]
-  · simp only [pure_bind] at ran
-    obtain ⟨_,walk,end_⟩ := Result.bind_ok ran
-    cases Except.ok.inj end_
-    rw [Std.HashSet.contains_ofList,List.contains_iff_mem,reachable walk]
+theorem resolve_iff (ran : resolve records = index) : index.contains name ↔ Supplied records name := by
+  have eq : index = Dependents.members (edges records) (seeds records) := by
+    rw [←ran,resolve]
+    split <;> simp_all [Dependents.members]
+  obtain ⟨_,walk⟩ := dependents_total (edges records) (seeds records)
+  rw [eq,←Std.HashSet.mem_iff_contains,Dependents.members_iff walk,reachable walk]
 
-theorem external_iff (ran : resolve records = .ok index) :
+theorem external_iff (ran : resolve records = index) :
     nativeInput index t ↔ External records t := by
   simp only [External,nativeInput,uses_iff,resolve_iff ran]
 
-theorem native_iff (requested : policy != .noFault) (ran : CallPolicy.native policy p = .ok index) :
+theorem native_iff (requested : policy != .noFault) (ran : CallPolicy.native policy p = index) :
     nativeInput index t ↔ External p.records t := by
   have active : (policy == .noFault) = false := by simpa [bne] using requested
-  have infer : resolve p.records = .ok index := by simpa [CallPolicy.native,active] using ran
+  have infer : resolve p.records = index := by simpa [CallPolicy.native,active] using ran
   exact external_iff infer
 
 end Vive.Core.CallPolicy.Storage

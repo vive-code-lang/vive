@@ -34,10 +34,8 @@ def WorkerControls.plan (g : Checked) (root : String) (entryFP inherited : Bool)
       if flags.testBit 4 then providers := name :: providers
       if flags.testBit 1 then arithmetic := name :: arithmetic
   let entries := g.unitEntries root
-  let visit := fun roots => Analysis.Reachable.foldFromRoots roots id
-    (fun n => .ok (edges.getD n [])) (fun _ _ => ()) ()
   let calls := edges.toList.flatMap fun (caller,ns) => ns.map (caller,·)
-  let needs := Std.HashSet.ofList (← dependents (inherit ++ calls) arithmetic)
+  let needs := Dependents.members (inherit ++ calls) arithmetic
   let mut guarded := if entryFP || inherited then entries else []
   let mut ambient := if entryFP then [] else entries
   let mut drivers : Std.HashSet String := {}
@@ -47,10 +45,10 @@ def WorkerControls.plan (g : Checked) (root : String) (entryFP inherited : Bool)
       drivers := drivers.insert driver
     else
       ambient := driver :: target :: ambient
-  let ordinary := (← visit ambient).members
-  let strict := (← visit guarded).members
-  let shared := Std.HashSet.ofList ((← dependents calls providers).filter fun n =>
-    strict.contains n && ordinary.contains n)
+  let ordinary := Analysis.Reachable.visit edges {} ambient
+  let strict := Analysis.Reachable.visit edges {} guarded
+  let shared := (Dependents.members calls providers).filter fun n =>
+    strict.contains n && ordinary.contains n
   let protectedOnly := strict.fold (fun s n => if ordinary.contains n then s else s.insert n) drivers
   return ⟨protectedOnly,shared⟩
 

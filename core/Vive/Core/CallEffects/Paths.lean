@@ -9,7 +9,7 @@ namespace Vive.Core
 
 /-- The policy consults representation dependencies for concurrent and
     isolated calls. Its separate fault check ignores representation. -/
-theorem CallPolicy.local_iff (native : CallPolicy.native policy p = .ok index)
+theorem CallPolicy.local_iff (native : CallPolicy.native policy p = index)
     (read : CheckedProc.violation? q policy index = .ok issue) :
     Satisfies q policy (Storage.External p.records) ↔ issue = none := by
   rw [← satisfies_iff read]
@@ -35,7 +35,7 @@ inductive CallPolicy.Excludes (policy : CallPolicy) (p : Checked) : String → P
   | dispatch (registered : Methods.Dispatch p.methods n target)
       (excluded : Excludes policy p target) : Excludes policy p n
 
-private theorem collected {policy : CallPolicy} {p : Checked} (storage : policy.native p = .ok native)
+private theorem collected {policy : CallPolicy} {p : Checked} (storage : policy.native p = native)
     (run : policy.collectBodies native qs direct edges = .ok (seeds,graph)) (members : qs ⊆ p.procs)
     (seeding : ∀ n ∈ direct, policy.Excludes p n)
     (calling : ∀ a b, (a,b) ∈ edges → policy.Excludes p b → policy.Excludes p a) :
@@ -66,7 +66,7 @@ private theorem collected {policy : CallPolicy} {p : Checked} (storage : policy.
       · exact calling a b previous excluded
 
 theorem CallRestrictions.Closed.blocked {r : CallRestrictions} (h : r.Closed policy p.procs)
-    (methods : r.Bound p.methods) (storage : CallPolicy.native policy p = .ok r.nativeTypes)
+    (methods : r.Bound p.methods) (storage : CallPolicy.native policy p = r.nativeTypes)
     (excluded : CallPolicy.Excludes policy p name) : name ∈ r.blocked := by
   induction excluded with
   | violation member reason =>

@@ -65,17 +65,14 @@ private theorem dependent (issued : p.callRestrictions pool policy = .ok r)
     choices ((CallPolicy.Methods.dispatch_iff p.methods).mp h).choice)
   rw [profile] at read
   unfold CallPolicy.openEffects at read
-  dsimp only at read
+  dsimp only [Id.run] at read
   split at read
   · cases read
   split at read
   · cases read
-  simp only [pure_bind] at read
-  obtain ⟨_,_,read⟩ := Result.bind_ok read
-  obtain ⟨needed,solved,read⟩ := Result.bind_ok read
   cases read
-  have member : n ∈ needed := by simpa using hit
-  exact dependents_generated solved (ReachesMethod p) (fun _ m => choices (List.mem_filter.mp m).1) closure n member
+  exact Dependents.generated (P := ReachesMethod p) (Std.HashSet.mem_iff_contains.mpr hit)
+    (fun _ m => choices (List.mem_filter.mp m).1) closure
 
 private theorem absent (plain : Direct p n) (issued : p.callRestrictions pool policy = .ok r)
     (profile : r.openEffects = some f) : f.methods[n]? = none := by

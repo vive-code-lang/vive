@@ -14,22 +14,19 @@ open KeyLower
 
 /-- The least fault policy of the active frame table supplies a grant
     assignment for every procedure of the returned program. -/
-def Active (p : Checked) (n : Notes) := ∃ fs, Typing.Faults.collect p n = .ok fs ∧ Granted p fs
+def Active (p : Checked) (n : Notes) := Granted p (Typing.Faults.collect p n)
 
-theorem Active.granted (ok : Active p n) (chosen : Typing.Faults.collect p n = .ok fs) : Granted p fs := by
-  obtain ⟨_,read_,has⟩ := ok
-  rwa [Except.ok.inj (read_.symm.trans chosen)] at has
+theorem Active.granted (ok : Active p n) (chosen : Typing.Faults.collect p n = fs) : Granted p fs :=
+  chosen ▸ ok
 
 theorem Active.least (ok : Active p n) :
-    ∃ fs, Typing.Faults.collect p n = .ok fs ∧ Typing.Faults.Policy p n fs ∧
+    ∃ fs, Typing.Faults.collect p n = fs ∧ Typing.Faults.Policy p n fs ∧
       (∀ policy, Typing.Faults.Policy p n policy → ∀ k ∈ fs, k ∈ policy) ∧ Granted p fs := by
-  obtain ⟨s,run,grant⟩ := ok
-  obtain ⟨h,least_⟩ := Typing.Faults.collected run
-  exact ⟨s,run,h,least_,grant⟩
+  obtain ⟨h,least_⟩ := Typing.Faults.collected (p := p) (n := n) rfl
+  exact ⟨_,rfl,h,least_,ok⟩
 
-theorem Receipt.collect (r : Receipt p) (meta : Callback.Providers p) (seen : Visits p n) : Active p n := by
-  obtain ⟨s,run⟩ := Typing.Faults.terminates p n
-  exact ⟨s,run,r.active run seen meta.calls⟩
+theorem Receipt.collect (r : Receipt p) (meta : Callback.Providers p) (seen : Visits p n) : Active p n :=
+  r.active rfl seen meta.calls
 
 theorem rawActive (cb : Callback.Declared raw.procs) (ok : Vive.Core.check raw = .ok p)
     (sel : p.specializeRoots roots = .ok (g,labels)) (vis : Visits g n) : Active g n :=

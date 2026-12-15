@@ -31,7 +31,7 @@ theorem Routes.excluded (routes_ : Routes g s supplied_) (read : s.callRestricti
 theorem guards {unit : Admission.Prepared} (src : Vive.Core.check raw = .ok unit.checked)
     (stage : Admission.Safety unit s supplied_) (keep : sourceGraph? unit.checked all = .ok (some g))
     (targets : Preparation.Targets g) (cb : Requirements.Callbacks g)
-    (r : Inference s supplied_ seeds table) (vis : Requirements.Visits g n) (chosen : Typing.Faults.collect g n = .ok n.faulty) :
+    (r : Inference s supplied_ seeds table) (vis : Requirements.Visits g n) (chosen : Typing.Faults.collect g n = n.faulty) :
     Guards g r.ctx n := by
   intro q m pc ins local_ _ seen hit name ts args w y z eq_ fault
   cases eq_
@@ -44,7 +44,7 @@ theorem guards {unit : Admission.Prepared} (src : Vive.Core.check raw = .ok unit
 theorem fromFiles {unit : Admission.Prepared} (files_ : Vive.Compiler.fromFiles texts = .ok unit.checked)
     (stage : Admission.Safety unit s supplied_) (keep : sourceGraph? unit.checked all = .ok (some g))
     (targets : Preparation.Targets g) (r : Inference s supplied_ seeds table)
-    (vis : Requirements.Visits g n) (chosen : Typing.Faults.collect g n = .ok n.faulty) :
+    (vis : Requirements.Visits g n) (chosen : Typing.Faults.collect g n = n.faulty) :
     Guards g r.ctx n := by
   have parent := (Protocol.Callback.fromFiles files_).calls
   have cb : Requirements.Callbacks g := fun q m=>parent q ((sourceGraph_workers keep).2.2 _ m).1

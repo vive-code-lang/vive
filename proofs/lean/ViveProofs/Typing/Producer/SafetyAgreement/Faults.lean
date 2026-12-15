@@ -72,7 +72,7 @@ private theorem event {set_ : Typing.Faults.Set} (none_ : keyOperand? ins = none
 theorem restricted {unit : Admission.Prepared} (src : Vive.Core.check raw = .ok unit.checked)
     (stage : Admission.Safety unit s supplied_) (keep : sourceGraph? unit.checked all = .ok (some g))
     (targets : Preparation.Targets g) (cb : Requirements.Callbacks g)
-    (vis : Requirements.Visits g n) (chosen : Typing.Faults.collect g n = .ok faults) :
+    (vis : Requirements.Visits g n) (chosen : Typing.Faults.collect g n = faults) :
     ∀ name ∈ faults, Restricted g s name := by
   have match_ := safety src stage keep targets
   have sel := (routes src stage keep).selects

@@ -21,7 +21,7 @@ structure Delivery (p : Checked) (support : Notes → Prop) : Prop where
 def Covered (names : List String) (n : Notes) := ∀ x ∈ n.faulty, x ∈ Std.HashSet.ofList names
 abbrev Rights (p : Checked) (names : List String) := Delivery p (Covered names)
 abbrev Chosen (p : Checked) (names : List String) := Delivery p (fun n =>
-  Covered names n ∧ Requirements.Visits p n ∧ Faults.collect p n = .ok n.faulty)
+  Covered names n ∧ Requirements.Visits p n ∧ Faults.collect p n = n.faulty)
 
 theorem Rights.chosen (r : Rights p names) : Chosen p names :=
   ⟨r.declared,r.copies,fun _ h => r.actions _ h.1⟩

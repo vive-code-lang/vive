@@ -54,40 +54,15 @@ private def Closed (p : Checked) (n : Notes) (s : Set) :=
 
 private def Subset (a b : Set) := ∀ n ∈ a, n ∈ b
 
-private def solve (causes : List Cause) : Except Failure Set :=
-  ((dependents (edges causes) (seeds causes)).mapError (Certification.Failure.mk "" none)).map Std.HashSet.ofList
+private def solve (causes : List Cause) := Dependents.members (edges causes) (seeds causes)
 
 def collect (p : Checked) (n : Notes) := solve (Contracts.roots p n start site)
 
-private theorem smallest (h : ∀ e ∈ cs, Implies faults e) :
-    ∃ s, solve cs = .ok s ∧ (∀ e ∈ cs, Implies s e) ∧ Subset s faults := by
-  obtain ⟨sources,follows⟩ := implies_iff.mp h
-  obtain ⟨xs,done,sub⟩ := dependents_least (allowed := faults.toList)
-    (fun _ h => Std.HashSet.mem_toList.mpr (sources _ h))
-    (fun a b edge hb => Std.HashSet.mem_toList.mpr (follows a b edge (Std.HashSet.mem_toList.mp hb)))
-  let s := Std.HashSet.ofList xs
-  have incl : ∀ x, x ∈ s ↔ x ∈ xs := by
-    intro x
-    simp [s,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
-  refine ⟨s,by simp only [solve,done]; rfl,implies_iff.mpr ⟨?_,?_⟩,?_⟩
-  · exact fun x seed => (incl x).mpr ((dependents_closed done).1 seed)
-  · exact fun a b edge mem => (incl a).mpr ((dependents_closed done).2 a b edge ((incl b).mp mem))
-  · exact fun x hx => Std.HashSet.mem_toList.mp (sub ((incl x).mp hx))
-
-private theorem least (h : Closed p n faults) :
-    ∃ s, collect p n = .ok s ∧ Closed p n s ∧ Subset s faults := smallest h
-
-private theorem solution (cs : List Cause) : ∃ s, solve cs = .ok s ∧ ∀ e ∈ cs, Implies s e := by
-  let callers := Std.HashSet.ofList (cs.map Prod.fst)
-  have all : ∀ e ∈ cs, Implies callers e := by
-    intro e he _
-    simpa [callers,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList] using List.mem_map_of_mem (f:=Prod.fst) he
-  obtain ⟨s,ok,closed,_⟩ := smallest all
-  exact ⟨s,ok,closed⟩
-
-theorem terminates (p : Checked) (n : Notes) : ∃ s, collect p n = .ok s := by
-  obtain ⟨s,ok,_⟩ := solution (Contracts.roots p n start site)
-  exact ⟨s,ok⟩
+private theorem least (cs : List Cause) : (∀ e ∈ cs, Implies (solve cs) e) ∧
+    ∀ s, (∀ e ∈ cs, Implies s e) → Subset (solve cs) s := by
+  refine ⟨implies_iff.mpr (Dependents.closed _ _),fun s valid n mem => ?_⟩
+  obtain ⟨roots,step⟩ := implies_iff.mp valid
+  exact Dependents.generated (P := (· ∈ s)) mem roots step
 
 /-- The annotation propagates faults only through instructions active
     in the supplied frame table, including the native and callback boundaries. -/
@@ -103,14 +78,11 @@ private theorem policy_iff : Closed p n s ↔ Policy p n s := by
   · exact fun h => ⟨fun q m => (h q m).1.1,fun q m => (h q m).1.2,fun q m => (h q m).2⟩
   · exact fun h q m => ⟨⟨h.native q m,h.callback q m⟩,h.event q m⟩
 
-theorem collected (ok : collect p n = .ok faults) :
+theorem collected (ok : collect p n = faults) :
     Policy p n faults ∧ ∀ s, Policy p n s → ∀ k ∈ faults, k ∈ s := by
-  obtain ⟨_,read_,closed⟩ := solution (Contracts.roots p n start site)
-  cases Except.ok.inj (ok.symm.trans read_)
-  refine ⟨policy_iff.mp closed,fun s h => ?_⟩
-  obtain ⟨_,result,_,incl⟩ := least (policy_iff.mpr h)
-  cases Except.ok.inj (result.symm.trans ok)
-  exact incl
+  subst faults
+  obtain ⟨closed,minimal_⟩ := least (Contracts.roots p n start site)
+  exact ⟨policy_iff.mp closed,fun s h => minimal_ s (policy_iff.mpr h)⟩
 
 private def causes (p : Checked) := p.procs.flatMap fun q =>
   let g := env p q.decl {}
@@ -118,7 +90,7 @@ private def causes (p : Checked) := p.procs.flatMap fun q =>
 
 /-- A bound computed from every instruction, independent of the
     inferred flow frames and their active sites. -/
-def potential (p : Checked) := (solve (causes p)).toOption.getD {}
+def potential (p : Checked) := solve (causes p)
 
 structure Covers (s : Set) (q : CheckedProc) : Prop where
   native : q.decl.nativeFault → q.decl.name ∈ s
@@ -135,15 +107,11 @@ private theorem covers_iff : (∀ e ∈ causes p, Implies s e) ↔ ∀ q ∈ p.p
   have ok := all q mem
   exact ⟨⟨ok.native,ok.callback⟩,ok.events⟩
 
-theorem potential_covers (p : Checked) : ∀ q ∈ p.procs, Covers (potential p) q := by
-  obtain ⟨s,ok,all⟩ := solution (causes p)
-  rw [potential,ok]
-  exact covers_iff.mp all
+theorem potential_covers (p : Checked) : ∀ q ∈ p.procs, Covers (potential p) q :=
+  covers_iff.mp (least (causes p)).1
 
-theorem potential_least (valid : ∀ q ∈ p.procs, Covers s q) : ∀ n ∈ potential p, n ∈ s := by
-  obtain ⟨_,ok,_,sub⟩ := smallest (covers_iff.mpr valid)
-  rw [potential,ok]
-  exact sub
+theorem potential_least (valid : ∀ q ∈ p.procs, Covers s q) : ∀ n ∈ potential p, n ∈ s :=
+  (least (causes p)).2 _ (covers_iff.mpr valid)
 
 private theorem faults_of_typed (typed : WellTyped p root n) : Closed p n n.faulty := by
   refine (Contracts.all_roots _).mpr fun q hq => ?_
@@ -221,20 +189,17 @@ private theorem replace (typed : WellTyped p root n) (closed : Closed p n faults
       fun t h => may.2.2 t (fewer_needs sub h)⟩,safe,steps⟩
   simpa [inside] using sites
 
-theorem complete (typed : WellTyped p root n) :
-    ∃ faults, collect p {plan := n.plan,frames := n.frames} = .ok faults ∧
-      WellTyped p root {n with faulty := faults} := by
-  obtain ⟨s,ran,closed,sub⟩ := least (faults_of_typed typed)
-  exact ⟨s,ran,replace typed closed sub⟩
+theorem complete (typed : WellTyped p root n) : WellTyped p root {n with faulty := collect p n} := by
+  obtain ⟨closed,minimal_⟩ := least (Contracts.roots p n start site)
+  exact replace typed closed (minimal_ _ (faults_of_typed typed))
 
 theorem minimal (typed : WellTyped p root m) (on : Contracts.ActiveWithin p n m)
-    (plan : n.plan = m.plan) (run : collect p n = .ok faults) :
-    (∀ name ∈ faults, name ∈ m.faulty) ∧
-      ∀ g q pc ins, needs g {n with faulty := faults} q pc ins ⊆ needs g m q pc ins := by
+    (plan : n.plan = m.plan) :
+    (∀ name ∈ collect p n, name ∈ m.faulty) ∧
+      ∀ g q pc ins, needs g {n with faulty := collect p n} q pc ins ⊆ needs g m q pc ins := by
   have closes : Closed p n m.faulty := fun e he =>
     faults_of_typed typed e (Contracts.included on plan (fun _ _ _ _ _ h => h) he)
-  obtain ⟨_,hit,_,sub⟩ := least closes
-  cases Except.ok.inj (hit.symm.trans run)
+  have sub := (least (Contracts.roots p n start site)).2 _ closes
   exact ⟨sub,fun _ _ _ _ => fewer_needs sub⟩
 
 end Vive.Core.Typing.Faults

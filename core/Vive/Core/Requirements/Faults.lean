@@ -58,7 +58,7 @@ theorem Inference.report (r : Inference p [] seeds table) :
 theorem Inference.collected (r : Inference p [] seeds table) (plain : p.methods = [])
     (visit : Visits p n) (cb : Callbacks p)
     (growth : Nominals.Admitted p.records) (hdr : ∀ q ∈ p.procs, Header p.records q)
-    (chosen : Faults.collect p n = .ok n.faulty) :
+    (chosen : Faults.collect p n = n.faulty) :
     Faults.Policy p n n.faulty ∧ Contracts.Authorizes p.records (Contracts.roots p n declaredUses Typing.needs) := by
   obtain ⟨policy,smallest⟩ := Faults.collected chosen
   exact ⟨policy,r.authorizes_needs growth hdr visit (r.settled plain (smallest _ (issued_policy r.effects visit cb)))⟩

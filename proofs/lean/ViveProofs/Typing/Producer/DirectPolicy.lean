@@ -139,7 +139,7 @@ private theorem direct_positions (checked : Vive.Core.check raw = .ok p) (off : 
 theorem check_policy_direct {n : Notes} (checked : Vive.Core.check raw = .ok p) (off : Requirements.needsInference p = false)
     (plain : Admission.Ordinary p) (external : Requirements.External p)
     (uses_ : PrimitiveUses p n.plan) (bodies : Bodies p n.plan) (ctx : Contexts p n.plan p.procs n.frames)
-    (chosen : Faults.collect p n = .ok n.faulty) : IssuedPolicy p n := by
+    (chosen : Faults.collect p n = n.faulty) : IssuedPolicy p n := by
   have unique := check_unique checked
   have visits := Protocol.visits (n:=n) ctx (fun _ m => findDecl?_named unique m)
   refine ⟨permits checked off external uses_ bodies ctx,
@@ -165,9 +165,8 @@ theorem check_certified_policy (checked : Vive.Core.check raw = .ok p) (mono : R
       ⟨FramePolicy.inferred p d,.inr (.inr ⟨header d m,nominal.fields⟩),direct_positions checked run external uses_ m b⟩
     obtain ⟨table,ctx⟩ := bodies.contexts
     let seed : Notes := {plan,frames := table}
-    obtain ⟨s,ran⟩ := Faults.terminates p seed
-    let n := {seed with faulty := s}
-    have authority := check_policy_direct (n:=n) checked run plain external uses_ bodies ctx ran
+    let n := {seed with faulty := Faults.collect p seed}
+    have authority := check_policy_direct (n:=n) checked run plain external uses_ bodies ctx rfl
     obtain ⟨_,ok⟩ := authority.implicit ctx bodies (CallFrame.inferred_valid p) nominal (check_unique checked) ⟨q,entry,impl⟩
     exact ⟨⟨_,ok.typed⟩,certify_iff.mpr ⟨_,ok⟩⟩
 

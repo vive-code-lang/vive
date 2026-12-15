@@ -168,6 +168,13 @@ an empty saved-word stack at runtime. The [lender search](../../core/Vive/Core/L
 shares the termination argument and requires **all** possible parents
 of a borrowed slot to be covered.
 
+The [dependency reader](../../core/Vive/Core/Dependents/Closure.lean)
+can retain a set or return names in discovery order. `Dependents.members_iff`
+proves that both report the same members. The [fault policy](../../core/Vive/Core/Typing/Faults.lean)
+uses the set of callers reached from native faults and active fault sites.
+`Faults.potential` also includes inactive sites. Neither closure
+predicts that a particular execution will fault.
+
 ### Worker schedules and waits
 
 #### Protocol grants

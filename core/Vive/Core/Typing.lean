@@ -46,14 +46,10 @@ theorem certified_minimal (ok : certifyWith p root plan = .ok proof)
   obtain ⟨data,run,eq⟩ := (checked_sound _ ok).supplied
   let n : Notes := {plan,frames := proof.val.frames}
   unfold contracts at run
-  cases done : Faults.collect p n with
-  | error => rw [done] at run; contradiction
-  | ok faults =>
-    rw [done] at run
-    obtain ⟨little,needs⟩ := Faults.minimal (n := n) typed on same.symm done
-    obtain ⟨kept,uses,shared⟩ := Contracts.least (n := {n with faulty := faults}) typed on same.symm needs run
-    rw [eq]
-    exact ⟨kept ▸ little,uses,shared⟩
+  obtain ⟨little,needs⟩ := Faults.minimal (n := n) typed on same.symm
+  obtain ⟨kept,uses,shared⟩ := Contracts.least (n := {n with faulty := Faults.collect p n}) typed on same.symm needs run
+  rw [eq]
+  exact ⟨kept ▸ little,uses,shared⟩
 
 /-- Any explicit solution must agree on the exact grants assigned by the
     reader, including repeated entries to a worker or a loop. -/

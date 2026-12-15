@@ -21,7 +21,7 @@ inductive Denied (p : Checked) (policy : CallPolicy) (instances : List ProcInsta
 theorem Denied.member (h : Denied p policy instances i) : i ∈ instances := by
   cases h <;> assumption
 
-private theorem local_seeds {p : Checked} (stored : CallPolicy.native policy p = .ok native)
+private theorem local_seeds {p : Checked} (stored : CallPolicy.native policy p = native)
     (run : CallPolicy.collectBodies policy native qs roots edges = .ok (seeds,graph)) :
     name ∈ seeds ↔ name ∈ roots ∨ Violation p.records qs policy name := by
   induction qs generalizing roots edges with
@@ -97,11 +97,12 @@ theorem decisions {p : Checked} (issued : p.callRestrictions instances policy = 
     · rw [←Except.ok.inj run,nil]
       rfl
   · simp only [pure_bind] at run
-    obtain ⟨_,got,run⟩ := Result.bind_ok run
-    obtain ⟨names,solved,run⟩ := Result.bind_ok run
-    refine ⟨(Std.HashSet.ofList names).contains,?_,(Except.ok.inj run).symm,index⟩
+    obtain ⟨es,got,run⟩ := Result.bind_ok run
+    let seeds := instances.filter fun i => (Std.HashSet.ofList roots).contains i.name
+    refine ⟨(Dependents.members es seeds).contains,?_,(Except.ok.inj run).symm,index⟩
     intro i
-    simpa using reachable (i := i) got direct solved
+    obtain ⟨_,solved⟩ := dependents_total es seeds
+    exact Std.HashSet.mem_iff_contains.symm.trans ((Dependents.members_iff solved i).trans (reachable got direct solved))
 
 private theorem lookup (instances : List ProcInstance) (answer : ProcInstance → Bool) (i : ProcInstance) :
     (Std.HashMap.ofList (instances.map (fun x => (x,answer x))))[i]? =

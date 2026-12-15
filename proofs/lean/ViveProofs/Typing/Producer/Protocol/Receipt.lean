@@ -47,7 +47,7 @@ theorem subset {p g : Checked} (map_ : Projection p g) (table : g.methods = p.me
   obtain ⟨r,issued,hit⟩ := Result.bind_ok old
   obtain ⟨close,methods⟩ := Checked.restrictions_linked issued
   rw [←Except.ok.inj hit,←(Checked.restrictions_closed issued).1]
-  have storage : CallPolicy.native .noFault g = .ok r.nativeTypes := (Checked.restrictions_graph issued).2.1
+  have storage : CallPolicy.native .noFault g = r.nativeTypes := (Checked.restrictions_graph issued).2.1
   exact fun _ fault => (project map_ close).blocked (table.symm ▸ methods) storage ((named new_).mp fault)
 
 def Receipt (p : Checked) := ∃ ns, p.faultingProcs = .ok ns ∧ Granted p (.ofList ns)
@@ -62,7 +62,7 @@ theorem Granted.narrow (h : Granted p f) (small : ∀ x ∈ f', x ∈ f) : Grant
   obtain ⟨held,all⟩ := h q mem
   exact ⟨held,Typing.Faults.narrower_grants small all⟩
 
-theorem Receipt.active (r : Receipt p) (read_ : Typing.Faults.collect p n = .ok f)
+theorem Receipt.active (r : Receipt p) (read_ : Typing.Faults.collect p n = f)
     (vis : Requirements.Visits p n) (cb : Requirements.Callbacks p) :
     Granted p f := by
   obtain ⟨ns,run,ok⟩ := r

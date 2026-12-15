@@ -10,10 +10,9 @@ namespace Vive.Core
 
 /-- A storage provider supplies no concurrency guarantee for implicit
     allocation or disposal. Opaque host views also escape isolation. -/
-def CallPolicy.Storage.resolve (records : List Record) : Result (Std.HashSet String) := do
+def CallPolicy.Storage.resolve (records : List Record) : Std.HashSet String :=
   let roots := seeds records
-  if roots.isEmpty then return {}
-  return .ofList (← dependents (edges records) roots)
+  if roots.isEmpty then {} else Dependents.members (edges records) roots
 
 /-- Stronger policies include every exclusion of the weaker ones. -/
 inductive CallPolicy where
@@ -90,7 +89,7 @@ def CallPolicy.collectBodies (policy : CallPolicy) (native : Std.HashSet String)
     return if issue.isSome then q.decl.name :: direct else direct
 
 def CallPolicy.native (policy : CallPolicy) (p : Checked) :=
-  if policy == .noFault then pure {} else CallPolicy.Storage.resolve p.records
+  if policy == .noFault then {} else CallPolicy.Storage.resolve p.records
 
 /-- Local exclusions and the feasible edges that propagate them. An
     unbound method blocks its callers even without a concrete violation. -/
@@ -101,7 +100,7 @@ structure CallPolicy.Sources where
   edges : Edges
 
 def CallPolicy.sources (policy : CallPolicy) (p : Checked) : Result Sources := do
-  let native ← policy.native p
+  let native := policy.native p
   let (missing,edges) := CallPolicy.Methods.collect p.methods
   let (direct,edges) ← CallPolicy.collectBodies policy native p.procs [] edges
   return ⟨native,missing,direct,edges⟩
