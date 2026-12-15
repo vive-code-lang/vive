@@ -6,7 +6,7 @@ namespace ViveProofs.Optimization.Intervals
 open Vive.Core Reference
 open Vive.Compiler.Optimization.Intervals
 
-open WordFacts.Physical (received)
+open WordFacts.Physical (received_whole)
 
 private theorem prior (h : Holds fs s) : Holds (join fs other) s := by
   intro p mem v read
@@ -71,6 +71,10 @@ theorem restore (f : Holds row out) : Holds (project row args) (returned s args 
   split at place <;> try contradiction
   rename_i last
   cases place
-  exact f _ inside _ (received binding (by simpa using last) hit)
+  obtain ⟨item,slot,value⟩ := Result.bind_ok hit
+  have whole : ∀ view, item ≠ .byteView view := by intro view eq; subst item; contradiction
+  have got := received_whole whole binding (by simpa using last) (Slots.present.mp (liveAt_iff.mp slot))
+  apply f _ inside _
+  simpa [readInteger, liveAt_iff.mpr (Slots.present.mpr got), bind, Except.bind] using value
 
 end ViveProofs.Optimization.Intervals

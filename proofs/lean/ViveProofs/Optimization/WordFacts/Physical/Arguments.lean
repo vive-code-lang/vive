@@ -27,14 +27,18 @@ theorem entry_value {q : CheckedProc} (actual : prepareCall s args windows = .ok
 
 /-- On restoration the last formal mapped to a home supplies its value.
 A window parent overwrites that value only with a byte view. -/
-theorem received (pos : args[j]? = some i) (last : i ∉ args.drop (j+1))
-    (value : Has (restoreArgs (moveArgs s args) args (restoreParents parents slots)) i w) : Has slots j w := by
-  rw [has_iff] at value
+theorem received_whole {v : Reference.Value} (whole : ∀ view, v ≠ .byteView view)
+    (pos : args[j]? = some i) (last : i ∉ args.drop (j+1))
+    (value : (restoreArgs (moveArgs s args) args (restoreParents parents slots))[i]? = some (some v)) :
+    slots[j]? = some (some v) := by
   have bound : i < s.size := by simpa [restoreArgs_size,moveArgs_size] using (Array.getElem?_eq_some_iff.mp value).1
   rw [Range.restore_moved,Range.restore_at ⟨pos,last⟩ bound,Option.some.injEq,CallInventory.value_eq_join] at value
-  apply has_iff.mpr
-  apply restore_whole_source (parents := parents) (by simp)
+  apply restore_whole_source (parents := parents) whole
   cases hit : (restoreParents parents slots)[j]? <;> simp_all
+
+theorem received (pos : args[j]? = some i) (last : i ∉ args.drop (j+1))
+    (value : Has (restoreArgs (moveArgs s args) args (restoreParents parents slots)) i w) : Has slots j w := by
+  exact has_iff.mpr (received_whole (by simp) pos last (has_iff.mp value))
 
 def exactAt (c : Context) (pc i : Nat) (n : UInt64) :=
   let f := (slotAt c pc i).run' {}
