@@ -155,6 +155,13 @@ def protocol_scope(path):
 
 
 def library_protocols():
+    for source, name in (("std/tests/sync/tasks.vive", "grouped"),
+                         ("bench/concurrency/destinations/group.vive", "group")):
+        entry, = query("coverage", CORE / source, name)["exports"]
+        proof = entry["proofs"]["libraryProtocols"]
+        assert proof["status"] == "conditional", proof["firstUnsupported"]
+        assert {name, "task_group"} <= {row["sourceName"] for row in proof["instances"]}
+
     jobs = CORE / "examples/resource/read-jobs.vive"
     entry, = query("coverage", jobs, "read_jobs")["exports"]
     proof = entry["proofs"]["libraryProtocols"]

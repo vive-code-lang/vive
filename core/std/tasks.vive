@@ -31,7 +31,7 @@ pub interface IndependentTask<Value, Error>
 # Claiming the last job reserves exactly its index before releasing the guard.
 fn claim<J,A,E>(edit jobs:buffer<J>, view:&destinations<TaskResult<A,E>>) -> job:J, dst:destination<TaskResult<A,E>>@view
   count := jobs.len
-  guard count != 0
+  guard count > 0
   index := count -% 1
   slots.claim dst view index ?
   if try buffer.take(jobs,job) return
@@ -77,7 +77,7 @@ fn recover_jobs<J>(take root:SharedRoot<buffer<J>>, take share:Shared<buffer<J>>
     invoke shared_close root jobs or retry
 
 pub fn task_group<J,A,E>(edit token:Cancellation, edit jobs:buffer<J>, workers:word) -> results:slots<TaskResult<A,E>> !{spawn}
-  guard workers != 0
+  guard workers > 0
   total := jobs.len
   invoke cancel_requested token stopped either
   if stopped != 0 || total == 0

@@ -1551,6 +1551,12 @@ even when it must skip the next block. [`ordinary_width`](../../proofs/lean/Vive
 proves that each reified instruction without a structural key occupies
 one row. The scheduling check compares the actual worker actions and edges.
 
+For [`grouped`](../std/tests/sync/tasks.vive) and the
+[checksum client](../bench/concurrency/destinations/group.vive),
+`libraryProtocols` lists the provider assumptions and reports `conditional`.
+In `grouped`, after a successful group each input request appears exactly
+once at its original index across the remaining queue and the tagged results.
+
 ### What survives execution?
 
 | Query field | What to inspect |
