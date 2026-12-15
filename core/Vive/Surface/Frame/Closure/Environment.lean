@@ -137,13 +137,19 @@ private def adapter (e : Environment) (site : Source.Line) (target : String) (ca
       body := body.push (emit ["return",outcome])
   return Source.Declaration.worker site worker {f with member := none} body
 
+private def captureLabel (name : String) : Compile String := do
+  let s ← get
+  let spelling? := if !privateName name then some name else
+    s.cursor.tokens.findSome? fun t => if t.text == name then t.privateSpelling? name else none
+  return spelling?.elim "a captured place" fun label => s!"capture '{label}'"
+
 def checkCaptures (e : Environment) (t : Token) (captures : List Capture) : Compile Unit := do
   let mode := e.call.mode e.self
   for c in captures do
     if c.mode == .take && mode != .take then
-      problem t s!"consuming capture '{c.name}' requires a take receiver"
+      problem t s!"consuming {← captureLabel c.name} requires a take receiver"
     if c.mode == .edit && (mode == .read || e.shared) then
-      problem t s!"editing capture '{c.name}' requires a writable receiver"
+      problem t s!"editing {← captureLabel c.name} requires a writable receiver"
 
 def construct (e : Environment) (t : Token) (site : Source.Line) (target : String)
     (captures : List Capture) (moveAll projected : Bool) : Compile Unit := do

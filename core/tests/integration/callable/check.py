@@ -84,6 +84,15 @@ impl Read for Cell
     reject(work, source.replace("fn => n", "fn => move n"),
            "requires a take receiver")
     reject(work, source.replace("fn => n", "fn\n    n = 1\n    return n"), "requires a writable receiver")
+    reject(work, source + """
+fragment store_count()
+  count := 1
+  using read:Reader<word> := fn
+    count +%= 1
+    return count
+pub fn bad_reader()
+  expand store_count()
+""", "editing capture 'count' requires a writable receiver")
     reject(work, source.replace("return selected", "drop(lookup)\n  return selected"),
            "live read span or reference")
 
