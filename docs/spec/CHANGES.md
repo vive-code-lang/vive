@@ -4,6 +4,12 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 506 / contract 518 — Public signature pins and paired draft loops
+
+For VC-012, a [package promise](../../core/design/packages.md) can pin `signature` under an input group’s public name. This preserves the named inputs and defaults, even when a private group supplies them through a reexport. If a fragment shares that name, pin its `template` separately.
+
+If you [migrated draft 491 source](../migration.md) with a braced loop over several collections, check its range. To preserve edits made before a shorter second input refuses, name the first input’s extent, such as `over ..left.len`. Migration now does this for braced and indented loops, including multiline headers.
+
 ## Draft 505 / contract 517 — Package pins for templates and aliases
 
 For VC-012, a [package promise](../../core/design/packages.md) can pin `template` under a public fragment or family name, including a reexport. Run `./vive package contract DIR --entry NAME` to review the selected declarations, captured type shapes, layouts and defaults. The `type` pin for an alias now records its parameters and resolved target. These pins let a client detect changes to a private type used by its public interface, whether it imports source or a packed package. The template pin compares reported facts and does not guarantee identical expansion on every input.
@@ -11396,3 +11402,5 @@ Interface review at `b33b47397a07d53e31179c31708484481d941611`: Reviewed lexical
 Interface review at `ff753229118b02d6e14104a76c1bd901b777bbc7`: Reviewed window grants before dispatch, whole-frame scheduler lookup, task protocol profiles, shared tables and lexical target resolution.
 
 Interface review at `ed708069ce77bb264651e1bf83212e38b75e4d33`: Reviewed template and alias pins, shared format lookup, projected fields, signed results, qualified services and the schedule-independent partition witness.
+
+Interface review at `e15b08f8d917cb369f58eed62196101e7ea7def6`: Reviewed public signature promises, paired draft loops, checked storage masks, forwarding chains, typed slot facts and heap methods.
