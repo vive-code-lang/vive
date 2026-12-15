@@ -1008,9 +1008,11 @@ pub fn best(next:word): word
   return table.copy(&market, &id)?
 ```
 
-Supply leading type arguments in order. `table.merge<P>` takes the key and value types from the map. It inserts on a miss. Bind `table.merge_values<P,V>` for hits. Only values reach the handler. For a counter, use `offer += old`. Success replaces the resident. Refusal preserves it and returns the key and **current** proposal. `best(80)` gives 80, `best(120)` 100.
+`table.merge<P>` infers trailing types and inserts missing keys. Bind `table.merge_values<P,V>` for hits. Success installs the edited proposal. Refusal keeps the resident and returns the key and **current** proposal. `best(80)` gives 80, `best(120)` 100.
 
-`table.edit` returns 0 on miss, 1 on completed hit. Edits survive refusal. `table.occupied_open` yields the extracted value and a ticket owning the map. `table.occupied_close` consumes both. Dropping the ticket destroys remaining entries.
+`table.edit` returns 0 on miss, 1 after editing. `expand table.EditOrInsert m k initial visit` initializes on a miss and runs `visit(edit item, ..)`. Refusal keeps resident edits and drops fresh offers.
+
+`table.occupied_open` extracts a value and ticket owning the map. `table.occupied_close` consumes both. Dropping the ticket destroys remaining entries.
 
 ### Bind a policy in the module that owns its type
 

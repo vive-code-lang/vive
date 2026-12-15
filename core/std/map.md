@@ -186,6 +186,31 @@ or select `take_exact`. The [reader](../Vive/Core/Reference/Library/PackedKey/Po
 checks the selected digest and comparison on both paths. Its policy
 record has no fields. This claim excludes the region policy above.
 
+## Edit an item and initialize it on a miss
+
+`EditOrInsert` takes a candidate key, evaluates the initializer only
+on a miss and calls a procedure or local function to edit the item.
+Keys and values must be disposable. The key expression runs once. Use `(move key)` to offer an owned key.
+The edit receives the item first, then any additional arguments by name.
+
+<!-- vive:check -->
+```vive
+import std.map as table
+
+pub fn record_visit(edit totals:table.Map<word,word>, key step:word)
+  visit := fn(edit count:word)
+    count += step
+  expand table.EditOrInsert totals key 0 visit
+```
+
+On a hit, the fragment drops the candidate and restores the resident
+under its original key, even if the edit refuses. On a miss, it edits
+a fresh item before insertion. Refusal disposes of the candidate and
+any fresh item acquired. The [vector test](tests/collections/map_update.vive)
+uses the underlying `UpdateMapValue` fragment. Its resident retains
+a new element even when the edit refuses.
+Use an entry ticket if you need to keep an offer when growth fails.
+
 ## Insert or update at the same key
 
 `entry(move map candidate)` takes both inputs and returns a

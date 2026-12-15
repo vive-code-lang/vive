@@ -7,6 +7,7 @@ pub import std.owned_map_core (
   map_get_key_value_by as get_key_value_by, map_remove_entry_by as remove_entry_by,
   map_try_insert as try_insert, map_insert_if_absent as insert_if_absent, map_put as put,
   map_merge as merge, map_merge_values as merge_values, map_edit as edit, map_edit_value as edit_value,
+  UpdateMapValue as EditOrInsert,
   map_intern as intern, map_intern_row as intern_row, map_intern_empty_row as intern_empty_row,
   map_copy_or_insert as copy_or_insert, map_remove as remove, map_remove_entry as remove_entry,
   MapEntry as OccupiedEntry, map_open as occupied_open,

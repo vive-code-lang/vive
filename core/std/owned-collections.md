@@ -355,20 +355,9 @@ owned value only after learning that a key is absent.
 
 ### Edit one binding or several
 
-Use `expand UpdateMapValue table key initial update` to edit a resident or
-insert a value on its first edit. The key expression runs once. On a hit, the
-map drops the candidate key and lends the existing value to `update(edit item,
-..)`. The original key and edited value remain in the map even if the call
-refuses. On a miss, the scope evaluates `initial`, edits that fresh value
-and inserts it on success. Failure disposes of the candidate and any fresh
-value acquired. Supply a procedure or local function. Additional arguments
-are forwarded by name.
-
-```vive
-let visit = fn(edit count:word)
-  count++
-expand UpdateMapValue totals (keys[i]) 0 visit
-```
+To edit a value and initialize it only if missing, use
+[`std.map.EditOrInsert`](map.md#edit-an-item-and-initialize-it-on-a-miss).
+It exports the `UpdateMapValue` fragment.
 
 Write `found = map_edit(edit table, &key, edit state, edit args)?` to update one value
 in place. In the module defining your argument type `A`, bind
