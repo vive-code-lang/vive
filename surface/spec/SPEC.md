@@ -1045,8 +1045,10 @@ names three. To declare two inputs named `view` and `g` in that order,
 write `view:Group, g:Group`.
 
 In parenthesized inputs, `=integer` gives every name in the group
-the same default. The group must hold ordinary or `val` integers
-and the literal must fit every resolved type. Transparent aliases
+the same default. A generated declaration can use an earlier static
+integer by name. [LocalRate](../../core/tests/integration/compatibility/1.0/local_rate.vive)
+computes `cents` before declaring `rate:word=cents`. The group must hold
+ordinary or `val` integers and the value must fit every resolved type. Transparent aliases
 preserve the underlying literal type even when a type argument
 chooses the integer width or floating-point precision. For example,
 given `type Id<T> = T`, an input `delta:Id<i8> = -1` has the same

@@ -307,7 +307,7 @@ provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], callable-header,
 (* A complete type, selection, splice or default ends an input group.
    Inside parentheses, use a comma before &role or to end an untyped group. *)
 input-group = named-input | default-group ;
-default-group = [ "val" ], name-part, { name-part }, [ ":", role-type ], "=", declaration-integer ;
+default-group = [ "val" ], name-part, { name-part }, [ ":", role-type ], "=", ( declaration-integer | IDENT ) ;
 input-list = input-group, { [ "," ], input-group } ;
 parenthesized-inputs = "(", [ input-list, [ "," ] ], ")" ;
 procedure-inputs = parenthesized-inputs | input-list ;
