@@ -54,7 +54,7 @@ private theorem listed {m : HashMap String α} {xs : List (String × α)}
 structure SourceRead (files : Files) (templates : String → TemplateScope) (x : ExpandedSource) : Prop where
   present : (x.file,x.source) ∈ files.texts
   selected : ∃ (bound : Files) (index : Thunk Library), Books index.get ∧ x.codes = bound.headerCatalog index x.file
-  expansion : x.expansion.get = expandFrame (some x.file) x.source (templates x.file) x.codes
+  expansion : x.expansion = expandFrame (some x.file) x.source (templates x.file) x.codes
 
 theorem SourceRead.books (read : SourceRead files templates x) : Books x.codes := by
   obtain ⟨bound,idx,h,eq⟩ := read.selected
@@ -79,7 +79,7 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
       | some saved => saved
       | none =>
         let codes := bound.headerCatalog ((bound.expansionIndex idx generated).get file) file
-        ⟨file,src,codes,Thunk.mk fun _ => expandFrame (some file) src (templates file) codes⟩),
+        ⟨file,src,codes,expandFrame (some file) src (templates file) codes⟩),
       SourceRead files templates input := by
   intro x mem
   obtain ⟨⟨f,src⟩,at_,rfl⟩ := List.mem_map.mp mem

@@ -65,13 +65,13 @@ structure ExpandedSource where
   file : String
   source : String
   codes : Surface.Frame.Codes
-  expansion : Thunk (Except String (Option Surface.Frame.Expansion))
+  expansion : Except String (Option Surface.Frame.Expansion)
 
-def ExpandedSource.expansion? (s : ExpandedSource) := s.expansion.get.toOption.join
+def ExpandedSource.expansion? (s : ExpandedSource) := s.expansion.toOption.join
 
 private def expand (providers : Surface.Frame.Collection.Providers) (file source : String) (families : Surface.Frame.TemplateScope)
     (codes : Surface.Frame.Codes) : ExpandedSource :=
-  ⟨file,source,codes,Thunk.mk fun _ => expandFrame (some file) source families codes providers⟩
+  ⟨file,source,codes,expandFrame (some file) source families codes providers⟩
 
 structure ExpandedFiles where
   files : Files

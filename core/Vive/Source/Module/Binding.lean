@@ -85,7 +85,7 @@ def Files.planHeaders (files : Files) (callers : List String)
           dimensions,scopes,bindings}
 
 def ExpandedSource.headers (input : ExpandedSource) (exportedOnly : Bool) (bindings : HeaderBindings) :=
-  expandedHeaders input.source (some input.file) exportedOnly bindings input.expansion.get input.codes
+  expandedHeaders input.source (some input.file) exportedOnly bindings input.expansion input.codes
 
 /-- The defining file publishes a common call index and retains the
     lexical fields and origins needed by each importer. -/
