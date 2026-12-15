@@ -199,6 +199,11 @@ def operands(op):
 
 def _shared_worker_labels(files, owner, borrowed, replaced):
     """Make worker binders visible where the draft captured a supplied name."""
+    @cache
+    def brace(start, end):
+        # Repeated instantiations share one edit of the written label.
+        return lambda read: "{" + read(start, end).strip("{}") + "}"
+
     for src in files.values():
         plain = ((at, head, name, name, name)
                  for at, (head, (_, name)) in src.trace("worker_label"))
@@ -234,7 +239,7 @@ def _shared_worker_labels(files, owner, borrowed, replaced):
                 # A literal binder may share a spelling with an unrelated
                 # default in this template or a forwarding template.
                 end = at + len(prefix)
-                src.replace(at, end, lambda read, a=at, b=end: "{" + read(a, b).strip("{}") + "}", order=-1)
+                src.replace(at, end, brace(at, end), order=-1)
                 scope = home
                 for depth, site in enumerate(route):
                     if role in scope.bound:
