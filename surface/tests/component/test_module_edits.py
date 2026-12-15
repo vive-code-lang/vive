@@ -61,6 +61,25 @@ class ModuleEdits(unittest.TestCase):
         self.assertEqual(caught.exception.code, case['expected'])
         self.assertEqual(self.path.read_bytes(), self.original)
 
+    def test_swapping_import_targets_invalidates_the_edit(self):
+        left, right = self.root / 'left.vive', self.root / 'right.vive'
+        left.write_text('pub fn step():word => 7\n')
+        right.write_text('pub fn step():word => 9\n')
+        a, b = self.root / 'a.vive', self.root / 'b.vive'
+        a.symlink_to(left)
+        b.symlink_to(right)
+        self.path.write_text('import "a.vive" as a\nimport "b.vive" as b\n'
+                             'pub fn run():word\n  return a.step()?\n')
+        revision = context.inspect(self.path, 'run')['revision']
+        a.unlink()
+        b.unlink()
+        a.symlink_to(right)
+        b.symlink_to(left)
+        with self.assertRaises(edit.EditError) as caught:
+            edit.apply(self.path, 'run', revision, '  return b.step()?\n')
+        self.assertEqual(caught.exception.code, 'E_STALE')
+        self.assertEqual(request('run', path=self.path, entry='run')['observation']['result'], 9)
+
     def test_domain_dependency_change_refuses_stale_edit(self):
         case = CASES['domain-dependency-change-refuses-stale-edit']
         # A signature shows the nominal name. Probe the changed input bound directly.

@@ -1,6 +1,6 @@
 """Captured authored files around the native frontend's module reader."""
 from dataclasses import dataclass
-from os.path import relpath
+from os.path import normpath, relpath
 from pathlib import Path
 import re
 
@@ -61,7 +61,7 @@ class CapturedFiles:
         self.requested_entry = Path(path).absolute()
         self.entry = Path(rows[0]['path'])
         self.files, self._sources = {}, {}
-        self._bundled = {}
+        self._bundled, self.redirects = {}, {}
         local = {row['logical'] for row in rows if 'library' not in row}
         for row in rows:
             actual = Path(row['path'])
@@ -73,8 +73,13 @@ class CapturedFiles:
             logical = self.entry.parent / name
             self.files[logical] = (actual, original if actual == self.entry else text.encode('utf-8'))
             self._sources[actual] = text
+            requested = logical
             if 'library' in row:
-                self._bundled[logical] = Path(row['library'])
+                requested = Path(row['library'])
+                self._bundled[logical] = requested
+            if normpath(requested) != str(actual):
+                scope = 'library' if 'library' in row else 'local'
+                self.redirects.setdefault(scope, {})[row['logical']] = relpath(actual, requested.parent)
 
     def sources(self):
         return {relpath(logical if logical in self._bundled else actual, self.entry.parent):

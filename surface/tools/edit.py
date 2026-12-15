@@ -45,7 +45,10 @@ def source_revision(graph, entry):
         return revision(entry.text.encode('utf-8'))
     # Git identities cover exact source, including private bodies and unused imports.
     # A public API fingerprint cannot authorize a source edit.
-    manifest = json.dumps(graph.sources(), sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    identity = graph.sources()
+    if graph.redirects:
+        identity = dict(sources=identity, redirects=graph.redirects)
+    manifest = json.dumps(identity, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
     return revision(b'vive-module-source-graph-v1\0' + manifest.encode('utf-8'))
 
 

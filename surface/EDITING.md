@@ -334,7 +334,10 @@ example, a caller of `std.words` sees its dependency on `std.option`
 as `std/option.vive`. If a quoted import points to the same file through
 a symbolic link, the editor tracks both paths. Replacing the link with
 a local copy changes the selected file even when the contents are
-identical.
+identical. Swapping two links also changes the revision. If
+`a.vive` and `b.vive` exchange targets, `a.step()` can call a
+different procedure even though the set of source files is unchanged.
+Inspect again before applying the edit.
 
 To inspect a standard module, use its dotted name. The file spelling
 `std/search.vive` checks the working directory first, and
