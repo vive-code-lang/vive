@@ -2110,9 +2110,12 @@ For an all-word entry with edited inputs, `renderedExport` and
 `renderedViews` report the same public call. Try
 `./vive coverage core/tests/fixtures/media/planar_color.vive sws_yuv_matrix`.
 The wrapper loads `kind` through its checked pointer and passes its value.
-The [worker proof](../../proofs/lean/ViveProofs/Renderer/Views/Captured.lean)
-checks that assignments and nested returns leave the slot unchanged on
-either exit. `Effect.captured` identifies that same value in caller storage.
+The [proof](../../proofs/lean/ViveProofs/Renderer/Views/Captured.lean)
+checks that the slot and every forwarded operand keep their values
+along the selected Core execution. The worker proof relates the C
+result to that observation. `Effect.captured` identifies the same
+value in caller storage on either exit. A [packed byte store](../../proofs/lean/checks/ViewC.lean)
+can change the buffer while retaining its captured offset and value.
 
 In `./vive coverage core/tests/integration/source_forms/logical_calls.vive exchange`,
 the results are two taken words. The wrapper saves their values, calls the

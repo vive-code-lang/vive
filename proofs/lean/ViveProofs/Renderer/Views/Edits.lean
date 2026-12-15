@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Rendered.Views.Edits
 import ViveProofs.Renderer.Views.Captured
 import ViveProofs.Renderer.Views.ABI.Loans
 import ViveProofs.Renderer.Views.ABI.Results
@@ -165,8 +166,7 @@ theorem Effect.refused (out : Effect a.header h m (some (false,raw)) final reply
   exact kept.trans (preserved ad.2 worker mem (by simp) byte ptr)
 
 private theorem exposure (ok : Supplied a.header h m) (body : a.body.represents b c obs final)
-    (ran : C.Views.Program.invoke a.product.unit.definitions a.header.call.target fuel
-      (h.actuals a.header.call.outputs.length) m.regions = .returned b c final.regions)
+    (done : Completed source a.body.original policy (h.logical a.header.call.outputs.length) m obs final)
     (changes : Interleaving.Confined (footprint a.body.image.definition.worker.params (h.actuals a.header.call.outputs.length)) m final) :
     ∃ reply heap, finish a.header h (.returned b c final.regions) = .returned reply heap ∧
       Effect a.header h m obs final reply heap := by
@@ -201,17 +201,9 @@ private theorem exposure (ok : Supplied a.header h m) (body : a.body.represents 
       obtain ⟨slot,hit,_,ty,live⟩ := (signature a.target.1).output j below
       exact received body hit ty live
   have same : ∀ i v, i ∈ targets a.header b → i ∈ a.header.captures → h.inputs[i]? = some (.word v) → field raw i = v := by
-    intro i v live captured input
-    have valid := a.snapshots
-    simp only [Compiler.Rendered.Views.snapshots,Bool.or_eq_true,Bool.and_eq_true] at valid
-    rcases valid with empty | ⟨⟨direct,plain⟩,all_⟩
-    · simp [List.isEmpty_iff.mp empty] at captured
-    have kept := Captured.captured a.body.image.resolved plain direct (List.all_eq_true.mp all_ _ captured) ran
-    obtain ⟨below,word⟩ := List.getElem?_eq_some_iff.mp input
-    have got := (ready i live).2
-    rw [C.Views.readWord,kept,C.Views.initial,Array.getElem?_append_left (by simp [Caller.actuals]; omega)] at got
-    simp [C.Views.inherit,Caller.actuals,List.getElem?_append_left,below,word,C.Views.Value.inherit] at got
-    exact got.symm
+    intro i v live member input
+    have ran := (completed_path a.body.path a.body.selected a.body.image.found (entry a ok).original).mp done
+    exact ABI.captured a.retains a.body.image.found ran member input (ready i live).1
   have fields : (targets a.header b).mapM (C.Views.readWord c) = some (words a.header b raw) :=
     mapValues (fun i hi => (ready i hi).2)
   have effects : Interleaving.Confined (writable a.header.ranges h) m final := by
@@ -237,7 +229,7 @@ theorem returns (done : Completed source a.body.original policy (h.logical a.hea
     ∃ fuel reply heap, run a.product clang header macros fuel h m.regions = .returned reply heap ∧
       Effect a.header h m obs final reply heap := by
   obtain ⟨fuel,b,slots,ran,body,changes⟩ := a.body.source_to_c (entry a ok) done
-  obtain ⟨reply,heap,end_,effect⟩ := exposure a ok body ran changes
+  obtain ⟨reply,heap,end_,effect⟩ := exposure a ok body done changes
   exact ⟨fuel,reply,heap,by rw [entered a rt macros ok,ran]; exact end_,effect⟩
 
 theorem source_iff (policy : RunPolicy) :
@@ -250,7 +242,7 @@ theorem source_iff (policy : RunPolicy) :
     cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.call.target fuel (h.actuals a.header.call.outputs.length) m.regions <;>
       rw [ran] at ret <;> try contradiction
     obtain ⟨obs,final,src,rfl,body,changes⟩ := a.body.c_to_source (entry a ok) policy ran
-    obtain ⟨out,after,end_,effect⟩ := exposure a ok body ran changes
+    obtain ⟨out,after,end_,effect⟩ := exposure a ok body src changes
     cases end_.symm.trans ret
     exact ⟨obs,final,src,effect⟩
   · rintro ⟨seen,after,done,effect⟩
@@ -269,8 +261,8 @@ theorem defined (fuel : Nat) : run a.product clang header macros fuel h m.region
   | running _ => simp [finish]
   | undefined => exact (a.body.defined (entry a ok) policy fuel ran).elim
   | returned _ _ _ =>
-    obtain ⟨_,_,_,rfl,body,changes⟩ := a.body.c_to_source (entry a ok) policy ran
-    obtain ⟨_,_,done,_⟩ := exposure a ok body ran changes
+    obtain ⟨_,_,src,rfl,body,changes⟩ := a.body.c_to_source (entry a ok) policy ran
+    obtain ⟨_,_,done,_⟩ := exposure a ok body src changes
     rw [done]
     simp
 

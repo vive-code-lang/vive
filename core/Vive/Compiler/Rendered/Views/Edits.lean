@@ -3,23 +3,6 @@ import Vive.Compiler.Rendered.Views
 import Vive.C.Views.Public.Edits
 import Vive.Core.HostEntry.Carrier
 
-namespace Vive.Core.Native.ViewC.Edits
-open Vive.C.Views
-
-def plainWord : Block → Bool
-  | .ret _ | .jump _ | .branch .. | .assign .. | .call ..
-  | .calculation (.guarded _) | .calculation (.division _) => true
-  | _ => false
-
-def wordCalls (texts : List String) :=
-  ((Program.sections texts).filterMap Parser.callable).all fun f =>
-    f.worker.blocks.all (plainWord ∘ Prod.snd)
-
-def untouched (w : Worker) (slot : Nat) :=
-  w.blocks.all (fun (_,b) => !Loans.touched w.vars b slot)
-
-end Vive.Core.Native.ViewC.Edits
-
 namespace Vive.Compiler.Rendered.Views
 open Core Native
 open C.Views.Public (Edits)
@@ -40,11 +23,6 @@ def editing (q : CheckedProc) (e : Edits) :=
 
 instance : Decidable (editing q e) := by unfold editing; infer_instance
 
-def snapshots (e : Edits) (d : C.Views.Program.Definition texts symbol) :=
-  let slots := e.captures
-  slots.isEmpty || (d.func.forward.isNone && ViewC.Edits.wordCalls texts &&
-    slots.all (ViewC.Edits.untouched d.worker))
-
 structure Editor (source : Checked) (root symbol : String) (output : Result C.Export) where
   product : C.Export
   generated : output = .ok product
@@ -59,7 +37,7 @@ structure Editor (source : Checked) (root symbol : String) (output : Result C.Ex
   original : editing body.original header
   target : editing body.image.proc header
   arguments : body.image.definition.worker.params.map C.Views.Variable.mode = header.call.modes
-  snapshots : snapshots header body.image.definition
+  retains : Transfers.Retention body.graph (header.captures.map (root,·))
 
 def readEdits (source : Checked) (root symbol : String) (output : Result C.Export) (optimized : Candidate)
     (types := Typing.certify source root) : Result (Editor source root symbol output) := do
@@ -77,9 +55,8 @@ def readEdits (source : Checked) (root symbol : String) (output : Result C.Expor
             let body ← readBody source root h.call.target product.unit optimized types
             if edits : editing body.original h ∧ editing body.image.proc h ∧
                 body.image.definition.worker.params.map C.Views.Variable.mode = h.call.modes then
-              if same : snapshots h body.image.definition then
-                return ⟨product,rfl,text,last,h,parsed,form.1,form.2,guards,body,edits.1,edits.2.1,edits.2.2,same⟩
-              throw "cannot establish that a captured word stays unchanged"
+              let retained ← Transfers.Retention.inspect body.graph (h.captures.map (root,·))
+              return ⟨product,rfl,text,last,h,parsed,form.1,form.2,guards,body,edits.1,edits.2.1,edits.2.2,retained⟩
             throw "input or result slots differ from the source or worker"
           throw "incomplete or excessive word and view range tests"
         throw "different public pointer entry"

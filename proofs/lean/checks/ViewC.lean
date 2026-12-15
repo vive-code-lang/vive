@@ -508,6 +508,15 @@ run_cmd
     let .returned (.flag false) bad := run {h with results := fun _ => h.results 0}
       | throwError "accepted a result overlapping the cursor"
     unless bad[0]!.data == heap[0]!.data do throwError "changed storage before admission"
+  let (pair,raw) ← checkEdits
+    "pub fn step(edit dst:mutbytes, edit offset value:word)
+  dst.u16le[@offset]? = value"
+    [("x0, *x1, *x2","x0, *x2, *x1")]
+  let h : ABI.Caller := ⟨fun _ => 16,[.view ⟨some ⟨0,16⟩,2⟩,.word 0,.word 258],fun j => some ⟨0,8*j⟩,false⟩
+  let some heap := ABI.publish h [0,258] #[ByteArray.mk (Array.replicate 18 0)] | throwError "missing word inputs"
+  let .returned (.flag true) after := ABI.Edits.call pair raw .specified 2 h heap | throwError "packed write failed"
+  unless after[0]!.data[16]! == 2 && after[0]!.data[17]! == 1 && h.read 0 after == some 0 && h.read 1 after == some 258 do
+    throwError "packed write changed its captured operands"
   let _ ← checkEdits
     "pub fn step(limit:word, edit i:word) -> before:word after:word upper:word
   old := i
