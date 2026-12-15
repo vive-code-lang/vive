@@ -5,14 +5,16 @@ fragment Sum(dst,item)
   static for item in [3 beta]
     read := fn(alt {item}:word):word => pass(..)? +% item
     dst +%= read(12,7)?
-fragment Again(dst,item)
-  static for {item} in [11]
-    read := fn({item}:word):word
-      total := 0
-      static for item in [low high]
-        total +%= item *% 100 +% {item}
-      return total
-    dst +%= read(5)?
+fragment Again(use,dst,item)
+  static for enabled in [1 2]
+    static if enabled == use
+      static for {item} in [11]
+        read := fn({item}:word):word
+          total := 0
+          static for item in [low high]
+            total +%= item *% 100 +% {item}
+          return total
+        dst +%= read(5)?
 fragment Forward(dst,cell)
   target := fn(item:word):word
     static for item in [cell]
@@ -51,8 +53,9 @@ fn main() -> out:word
   guard sample == 2 && named(item)? == 2
   out = 0
   Sum(out,alpha)
-  Again(out,alpha)
-  Again(out,beta)
+  Again(1,out,alpha)
+  Again(0,out,alpha)
+  Again(2,out,beta)
   expand Open out
   Forward(item,high)
   out +%= item

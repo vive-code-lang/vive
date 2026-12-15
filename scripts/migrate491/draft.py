@@ -85,6 +85,13 @@ class Draft(Source):
     row_codes = cached_property(substitutions.row_codes)
 
     @cached_property
+    def skipped_lines(self):
+        """A guard can enter on just one iteration of a static loop."""
+        arms = self.trace("guard_lines")
+        entered = {head for head, lines in arms if lines is None}
+        return {line for head, lines in arms if head not in entered for line in lines}
+
+    @cached_property
     def caller_labels(self):
         # Without a selecting row, each caller supplies the worker label.
         choices, _ = self.member_inputs

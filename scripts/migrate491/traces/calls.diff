@@ -168,8 +168,13 @@
    let ⟨t,_,callee⟩ := call
 --- a/core/Vive/Surface/Frame/Logical/Static.lean
 +++ b/core/Vive/Surface/Frame/Logical/Static.lean
-@@ -131,3 +131,43 @@
+@@ -131,3 +131,48 @@
        let enabled ← choose path head i levels test
++      let excluded := if enabled then none else
++        some ((tokens.extract first body.stop).foldl (fun (sites : Array Nat) t =>
++          if sites.back? == some t.line then sites else sites.push t.line) #[])
++      let enabled := dbgTrace ("VIVE491 " ++ (Lean.Json.arr
++        #[.str "guard_lines",.str path,Lean.toJson (head.line,excluded)]).compress) fun _ => enabled
 +      unless enabled do
 +        let ts := rowTemplate ((tokens.extract first body.stop).push tokens.back!)
 +        let mut scopes : List (Nat × Token × Family) := []

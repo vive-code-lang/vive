@@ -524,11 +524,17 @@ def _inner_cells(src):
         return contexts
 
     expansions = defaultdict(dict)
-    if hidden:
+    cells, skipped = [], set()
+    if sites:
         for file, origins in src.origins.items():
+            provider = src.files.get(src.path_for(file))
+            omitted = provider.skipped_lines if provider else ()
             for i, (source, line, _, _, env) in enumerate(origins, 1):
                 if env and (source or file) == str(src.path):
-                    expansions[line][file, i] = env
+                    if i in omitted:
+                        skipped.add(line)
+                    elif hidden:
+                        expansions[line][file, i] = env
     for (span, member), reads in sites.items():
         written = src.text[span[0]:span[1]]
         if span not in hidden and not any(target and target != written for target, _, _ in reads.values()):
@@ -558,7 +564,8 @@ def _inner_cells(src):
                 if value := env.get(written, env.get(written.strip("{}"))):
                     for route, rows in enclosing().get(use, {(use,): []}).items():
                         leaves[route] = (None, value), value, rows
-        yield span, member, leaves
+        cells.append((span, member, leaves))
+    return cells, skipped
 
 
 def _operand_ranges(src, requests):
@@ -586,7 +593,7 @@ def _operand_ranges(src, requests):
 
 
 def _inner_operands(src):
-    edits, operands, codes, labels = {}, {}, {}, {}
+    edits, operands, selected, labels = {}, {}, {}, {}
     for span, member, leaves in src.inner_cells:
         # Identical spellings can bind different places through a relay.
         caller_label = member and span[0] in src.caller_labels
@@ -606,16 +613,22 @@ def _inner_operands(src):
             file, line = route[0]
             _, use = observed_instance(src, src.locate(file), line, span[0], rows)
             values[use].add(value)
-        requests = labels if caller_label else codes if code else operands
+        if caller_label:
+            requests = labels
+        elif code or src.position(span[0])[0] in src.skipped_inputs:
+            requests = selected
+        else:
+            requests = operands
         requests[span, member] = span[0], "selected_group" if caller_catalog else "selected_operand", values
-    ranges = list(_operand_ranges(src, operands | codes | labels)) if operands or codes or labels else []
+    requested = operands | selected | labels
+    ranges = list(_operand_ranges(src, requested)) if requested else []
     if ranges:
         src.column_inputs.sort(key=lambda form: form["selector"])
     edits.update(instance_arguments(src, operands))
+    # Leave skipped calls and positions empty, even on identical rows.
+    # The resolver also records every active caller label and code read.
     edits.update(instance_arguments(src, labels, caller_scope=True, unused="_"))
-    # The resolver records every active code read. Leave skipped calls
-    # and row positions empty, even when two rows have identical cells.
-    edits.update(instance_arguments(src, codes, unused="_"))
+    edits.update(instance_arguments(src, selected, unused="_"))
     for (span, member), name in edits.items():
         src.input_patterns.add(span[0])
         src.replace(*span, "{" + name + "}" if member and not name.startswith("{") else name)
@@ -631,7 +644,7 @@ def _caller_rows(src, methods):
     # A projected column can carry a place local to the fragment's
     # caller. Supply the original selector there, before inner rows.
     src.renamed_columns = {}
-    src.inner_cells = list(_inner_cells(src))
+    src.inner_cells, src.skipped_inputs = _inner_cells(src)
     if src.inner_cells or src.trace("inner_operand"):
         reads = {src.offset(*at) for at, _ in src.trace("inner_operand")}
         places = set(src.trace("member_shadows"))
