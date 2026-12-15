@@ -197,24 +197,23 @@ private theorem packed_occupancy (s : Slots) (values : List Value)
       change occupied out field = resident ∧ occupied out root = restored
       simpa only [occupied,fieldValue,rootValue] using And.intro held closed
 
-/-- Independent projected locals belong to distinct input storage. Neither
-    local or root occurs in any other opening with a different root. -/
-theorem Plan.separate_other {plan other : Plan} {opens : List Plan} (cert : plan.separate opens field = true) (present : other ∈ opens)
+/-- Neither the local nor its root occurs in any other opening. -/
+theorem Plan.separate_other {plan other : Plan} {opens : List Plan} (cert : plan.separate opens field input = true) (present : other ∈ opens)
     (distinct : other.root ≠ plan.root) :
     other.root ≠ field ∧ plan.root ∉ other.fields ∧ field ∉ other.fields := by
   simp only [Plan.separate,Bool.and_eq_true] at cert
   have item := List.all_eq_true.mp cert.2 other present
   simpa [distinct,and_assoc] using item
 
-/-- The entire certified suffix returns with the field vacant and the original
-    root occupied exactly as the checked return declares. Packs and jumps
-    preserve the allocation memory, even when several inputs are repacked. -/
+/-- A normal return has the predicted tag, leaves the field vacant and
+    restores the root exactly when the declared exit requires it. Packs
+    and jumps preserve allocation memory. -/
 theorem transferTail_returns {p : CheckedProc} {input : Slot}
-    (cert : transferTail p input root field pc resident restored budget = true)
+    (cert : transferTail p input root field pc resident restored budget = some exit)
     (rr : root < slots.size) (ff : field < slots.size) (apart : root ≠ field)
     (held : slots[field]?.join.isSome = resident) (closed : slots[root]?.join.isSome = restored)
     (actual : Machine.exec program policy fuel ⟨p,pc,slots⟩ [] mem = .ok (.returned tag out,lastMem)) :
-    out[field]?.join.isSome = false ∧ out[root]?.join.isSome = p.decl.liveOnExit tag input ∧ lastMem = mem := by
+    tag = exit ∧ out[field]?.join.isSome = false ∧ out[root]?.join.isSome = p.decl.liveOnExit tag input ∧ lastMem = mem := by
   induction budget generalizing pc resident restored fuel slots with
   | zero => simp [transferTail] at cert
   | succ budget ih =>
@@ -230,7 +229,7 @@ theorem transferTail_returns {p : CheckedProc} {input : Slot}
           simp [transferTail,ins] at cert
           simp [Machine.exec,Machine.advance,ins,bind,Except.bind,pure,Except.pure] at actual
           rcases actual with ⟨⟨rfl,rfl⟩,rfl⟩
-          exact ⟨held.trans cert.1,closed.trans cert.2,rfl⟩
+          exact ⟨cert.2,held.trans cert.1.1,closed.trans cert.1.2,rfl⟩
         | jump dst =>
           simp only [transferTail,ins] at cert
           simp [Machine.exec,Machine.advance,ins,bind,Except.bind,pure,Except.pure] at actual

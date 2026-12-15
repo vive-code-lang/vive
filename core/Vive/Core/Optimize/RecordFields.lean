@@ -72,46 +72,41 @@ private def transferable (program : Checked) (ty : Ty) : Bool :=
   | .named name _ => (program.records.find? (·.name == name)).any (·.isResource)
   | _ => false
 
-private def forwarded? (program : Checked) (p callee : CheckedProc) (opens : List Plan)
-    (args : List Nat) (lowWords : WordNarrow.Selection) (yes no : Nat) (plan : Plan) : Option Plan := do
-  let [field] := plan.fields | none
-  let root := plan.root
-  let input ← p.decl.args[root]?
-  let .named name params := input.ty | none
+/-- An open input supplies its only field. A fresh output gets its field from
+    a closing pack. Both must agree with the unique formal and both exits. -/
+private def forward? (program : Checked) (p callee : CheckedProc) (opens : List Plan)
+    (args : List Nat) (lowWords : WordNarrow.Selection) (yes no root : Nat)
+    (slot : Slot) (opened : Option Nat) : Option Plan := do
+  guard (slot.live == opened.isSome)
+  unless slot.live do guard (p.decl.liveOnExit true slot && !p.decl.liveOnExit false slot)
+  let .named name params := slot.ty | none
   let record ← program.records.find? (·.name == name)
+  guard (!record.isHostOwned && record.anchor.isNone && record.pairedFields.isNone)
   let [member] := record.fieldsAt params | none
-  guard (input.live && !record.isHostOwned && record.anchor.isNone && record.pairedFields.isNone &&
-    transferable program member.ty && p.decl.args.length ≤ field && !lowWords.contains field)
-  guard (plan.separate opens field)
+  let field ← match opened with
+    | some i => do
+      guard (transferable program member.ty && !lowWords.contains i)
+      pure i
+    | none => do
+      guard (OutputCommit.descriptor member.ty)
+      p.code.findSome? fun instr => match instr with
+        | .step (.pack dst [i]) .. => if dst == root then some i else none
+        | _ => none
+  let plan : Plan := ⟨root,[field]⟩
+  guard (p.decl.args.length ≤ field && plan.separate opens field slot.live)
   guard (!args.contains root && args.count field == 1)
   let pos ← args.findIdx? (· == field)
   let formal ← callee.decl.args[pos]?
-  guard (formal.live && formal.ty == member.ty)
-  guard (transferTail p input root field yes (callee.decl.liveOnExit true formal) false p.code.size &&
-    transferTail p input root field no (callee.decl.liveOnExit false formal) false p.code.size)
+  guard (formal.live == slot.live && formal.ty == member.ty)
+  let finish := fun pc ok => transferTail p slot root field pc
+    (if slot.live then callee.decl.liveOnExit ok formal else ok) false p.code.size
+  -- A restored input can leave by either exit. Publishing a fresh output
+  -- requires the success path to return success and refusal to leave it untouched.
+  let success ← finish yes true
+  guard (slot.live || success)
+  let _ ← finish no false
+  guard (slot.live || OutputCommit.preservesOnRefusal program callee.decl.name pos)
   return plan
-
-/-- A vacant nominal output can back its producing local only when the caller's
-    success suffix closes it and every producer preserves its bytes on refusal. -/
-private def result? (program : Checked) (p callee : CheckedProc) (opens : List Plan)
-    (args : List Nat) (yes no root : Nat) (output : Slot) : Option Plan := do
-  guard (!output.live && p.decl.liveOnExit true output && !p.decl.liveOnExit false output)
-  let .named name params := output.ty | none
-  let record ← program.records.find? (·.name == name)
-  let [member] := record.fieldsAt params | none
-  guard (!record.isHostOwned && record.anchor.isNone && record.pairedFields.isNone && OutputCommit.descriptor member.ty)
-  let field ← p.code.findSome? fun instr => match instr with
-    | .step (.pack dst [i]) .. => if dst == root then some i else none
-    | _ => none
-  guard (p.decl.args.length ≤ field && opens.all (fun q => q.root != field && !q.fields.contains field &&
-    q.root != root && !q.fields.contains root) && !args.contains root && args.count field == 1)
-  let pos ← args.findIdx? (· == field)
-  let formal ← callee.decl.args[pos]?
-  guard (!formal.live && formal.ty == member.ty && OutputCommit.returnsOk p yes p.code.size &&
-    transferTail p output root field yes true false p.code.size &&
-    transferTail p output root field no false false p.code.size)
-  guard (OutputCommit.preservesOnRefusal program callee.decl.name pos)
-  return ⟨root,[field]⟩
 
 /-- Forward independent, checked input and result fields to the wrapper's
     single ordinary call. Each field occupies its own caller subobject. -/
@@ -127,9 +122,11 @@ private def forwarded (program : Checked) (p : CheckedProc) (lowWords : WordNarr
       if (opens.isEmpty && outputs.isEmpty) || p.decl.args.any OutputCommit.carriesLoan then return []
       let some callee := program.findProc? name | return []
       if callee.decl.nativeLeaf.isSome || callee.decl.args.any OutputCommit.carriesLoan then return []
-      let inputs := opens.filterMap (forwarded? program p callee opens args lowWords yes no)
-      let results := outputs.filterMap fun (s,i) => result? program p callee opens args yes no i s
-      return inputs ++ results
+      let select := forward? program p callee opens args lowWords yes no
+      let inputs := opens.filterMap fun q => do
+        let [field] := q.fields | none
+        select q.root (← p.decl.args[q.root]?) (some field)
+      return inputs ++ outputs.filterMap fun (s,i) => select i s none
     | _ => return []
   return []
 
