@@ -72,60 +72,98 @@ namespace Bridge
 def resumes (b : Bridge p texts) (ok : Bool) := after ok b.yes b.no
 def mask (b : Bridge p texts) (notes : Typing.Notes) (pc : Nat) := (info notes b.caller.proc pc).frame
 
-abbrev Binding (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfers.Formal)
-    (i j : Nat) (parent child : Variable) (slot : Slot) :=
-  parent.ty = child.ty ∧ b.site.args[j]? = some ⟨parent.place, child.pointer⟩ ∧
-  ((slot.live || !child.pointer) → Typing.Holds (b.mask notes b.pc) i true) ∧
-  (child.pointer = false → (b.callee.key.1,j) ∈ claims) ∧
-  b.site.referent b.caller.worker.address (b.caller.worker.address parent.place) =
-    (if child.pointer then some j else none)
+end Bridge
 
-def Route (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfers.Formal) (i j : Nat) : Prop :=
-  match Workers.binding b.caller.worker i, b.callee.worker.params[j]?, b.callee.proc.decl.args[j]? with
-  | some parent,some child,some slot => b.Binding notes claims i j parent child slot
+/-- Workers and host adapters impose different type and ownership requirements
+    on the same parsed invocation and its ordered arguments. -/
+abbrev Modes (α : Type) := Nat → Nat → Variable → Variable → α → Prop
+
+def Route (w : Worker) (site : Invocation) (params : List Variable) (slots : List α)
+    (mode : Modes α) (i j : Nat) : Prop :=
+  match Workers.binding w i, params[j]?, slots[j]? with
+  | some parent,some child,some slot =>
+    mode i j parent child slot ∧ site.args[j]? = some ⟨parent.place,child.pointer⟩ ∧
+    site.referent w.address (w.address parent.place) = if child.pointer then some j else none
   | _,_,_ => False
 
-instance (b : Bridge p texts) : Decidable (b.Route notes claims i j) := by
-  unfold Route
-  split <;> infer_instance
+abbrev Enter (w : Worker) (site : Invocation) (args : List Nat) (arity : Nat)
+    (params : List Variable) (slots : List α) (mode : Modes α) :=
+  site.separate w.address ∧ args.length = arity ∧ site.args.length = args.length ∧
+    (∀ pair ∈ args.zipIdx, Route w site params slots mode pair.1 pair.2)
 
-/-- The first argument referring to a given caller object. The witness
-    records equivalence to the original scan, including its first-match
-    semantics when pointer arguments repeat. -/
-private structure References (b : Bridge p texts) where
-  read : Place → Option Nat
-  agrees : ∀ place, read place = b.site.referent b.caller.worker.address (b.caller.worker.address place)
+/-- Preserve first-match lookup, including an unbound place's sentinel. -/
+private def addresses (w : Worker) : {read // read = w.address} :=
+  let positions := Analysis.Indexed.firstPositions w.vars Variable.place
+  let absent := w.vars.length
+  ⟨fun place => positions[place]?.getD absent, by
+    funext place
+    simp only [positions,absent,Analysis.Indexed.firstPositions_eq,Worker.address,List.idxOf,
+      List.findIdx_eq_getD_findIdx?,List.findIdx?_map,List.length_map,Function.comp_def]⟩
 
-private def references (b : Bridge p texts) : References b :=
-  let places := b.caller.worker.vars.map Variable.place
-  let cell := fun (arg : Actual) => if arg.pointer then some (places.idxOf arg.place) else none
-  let targets := b.site.args.map cell
-  ⟨fun place =>
-      let sought := some (places.idxOf place)
-      targets.findIdx? (· == sought),
-    by
-      intro place
-      simp only [targets,List.findIdx?_map,Invocation.referent,Worker.address]
-      congr 1
-      funext arg
-      cases eq : arg.pointer <;> simp [Function.comp_apply,cell,places,eq]⟩
+private def references (site : Invocation) (addr : Address) : {read // read = site.referent addr} :=
+  let cell := fun (arg : Actual) => if arg.pointer then some (addr arg.place) else none
+  let targets := Analysis.Indexed.firstPositions site.args cell
+  ⟨fun i => targets[some i]?, by
+    funext i
+    rw [Analysis.Indexed.firstPositions_eq,Invocation.referent]
+    congr 1
+    funext arg
+    cases eq : arg.pointer <;> simp [cell,eq]⟩
 
-private def preparedRoute (refs : References b) [DecidablePred (· ∈ claims)] : Decidable (Route b notes claims i j) := by
-  unfold Route
-  split
-  · unfold Binding
-    rw [← refs.agrees]
-    infer_instance
-  · infer_instance
+private def allRoutes (w : Worker) (site : Invocation) (args : List Nat)
+    (params : List Variable) (slots : List α) (mode : Modes α)
+    (addr : {read // read = w.address}) (refs : {read // read = site.referent addr.val})
+    (locals : Workers.Bindings w) [∀ i j p c s, Decidable (mode i j p c s)] :
+    Decidable (∀ pair ∈ args.zipIdx, Route w site params slots mode pair.1 pair.2) := by
+  let children := Analysis.Indexed.ordinals params
+  let formals := Analysis.Indexed.ordinals slots
+  let actuals := Analysis.Indexed.ordinals site.args
+  letI (i j : Nat) : Decidable (Route w site params slots mode i j) := by
+    unfold Route
+    rw [← locals.property,children.property,formals.property]
+    split
+    · rw [← addr.property,← refs.property,actuals.property]
+      infer_instance
+    · infer_instance
+  infer_instance
 
-private def allRoutes (refs : References b) [DecidablePred (· ∈ claims)] : Decidable (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) :=
-  letI (i j : Nat) : Decidable (b.Route notes claims i j) := preparedRoute refs
-  inferInstance
+instance (w site args arity params slots) (mode : Modes α) [∀ i j p c s, Decidable (mode i j p c s)] :
+    Decidable (Enter w site args arity params slots mode) := by
+  let addr := addresses w
+  letI : Decidable (site.separate w.address) := by
+    rw [← addr.property]
+    exact decideDistinct _
+  letI := allRoutes w site args params slots mode addr (references site addr.val) (Workers.indexedBinding w)
+  unfold Enter
+  infer_instance
 
+namespace Bridge
+
+abbrev mode (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfers.Formal) : Modes Slot :=
+  fun i j parent child slot =>
+    parent.ty = child.ty ∧
+    ((slot.live || !child.pointer) → Typing.Holds (b.mask notes b.pc) i true) ∧
+    (child.pointer = false → (b.callee.key.1,j) ∈ claims)
+
+/-- Unpassed live slots retain their old state. Each occurrence of a
+    passed live slot must be present on the callee's selected exit. -/
 abbrev ProvidesAfter (args : List Nat) (q : Proc) (before after_ : Typing.Frame) (ok : Bool) :=
-  ∀ i ∈ List.range after_.size, Typing.Holds after_ i true →
-    (i ∉ args → Typing.Holds before i true) ∧
-    (∀ pos ∈ args.zipIdx, pos.1 = i → (q.args[pos.2]?).any (q.liveOnExit ok))
+  (∀ i ∈ List.range after_.size, Typing.Holds after_ i true → i ∉ args → Typing.Holds before i true) ∧
+  (∀ pos ∈ args.zipIdx, Typing.Holds after_ pos.1 true → q.args[pos.2]?.any (q.liveOnExit ok))
+
+private def providedExit (args : List Nat) (q : Proc) (before after_ : Typing.Frame) (ok : Bool)
+    (has : {member // member = args.contains}) (live : {get // get = q.liveOnExit ok}) :
+    Decidable (ProvidesAfter args q before after_ ok) := by
+  letI := Analysis.decideMembers has
+  let slots := Analysis.Indexed.ordinals q.args
+  unfold ProvidesAfter
+  rw [←live.property]
+  simp only [slots.property]
+  infer_instance
+
+instance (args q before after_ ok) : Decidable (ProvidesAfter args q before after_ ok) :=
+  providedExit args q before after_ ok (Analysis.indexedMembers after_.size args)
+    ⟨q.withExitMask ok args.length (fun has a => has a.name),rfl⟩
 
 abbrev Provided (b : Bridge p texts) (notes : Typing.Notes) (ok : Bool) :=
   ProvidesAfter b.args b.callee.proc.decl (b.mask notes b.pc) (b.mask notes (b.resumes ok)) ok
@@ -140,13 +178,13 @@ abbrev Exit (b : Bridge p texts) (notes : Typing.Notes) (types : List Ty) (ok : 
 instance (b : Bridge p texts) [DecidablePred (· ∈ b.caller.pcs)] : Decidable (b.Exit notes types ok) := by unfold Exit; infer_instance
 
 abbrev Valid (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfers.Formal) (types : List Ty) :=
-  b.site.symbol = b.callee.key.2 ∧ b.site.separate b.caller.worker.address ∧
-  b.args.length = b.callee.worker.params.length ∧ b.site.args.length = b.args.length ∧
-  (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) ∧ b.Exit notes types true ∧ b.Exit notes types false
+  b.site.symbol = b.callee.key.2 ∧
+  Enter b.caller.worker b.site b.args b.callee.worker.params.length b.callee.worker.params b.callee.proc.decl.args (b.mode notes claims) ∧
+  b.Exit notes types true ∧ b.Exit notes types false
 
 instance validate (b : Bridge p texts) (notes claims types)
     [DecidablePred (· ∈ b.caller.pcs)] [DecidablePred (· ∈ claims)] : Decidable (b.Valid notes claims types) := by
-  letI : Decidable (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) := allRoutes (references b)
+  letI (i j : Nat) (x y : Variable) (s : Slot) : Decidable (b.mode notes claims i j x y s) := by unfold mode; infer_instance
   unfold Valid
   infer_instance
 

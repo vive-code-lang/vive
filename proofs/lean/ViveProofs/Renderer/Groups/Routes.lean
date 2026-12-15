@@ -31,16 +31,16 @@ structure Route (b : Bridge p texts) (notes : Typing.Notes) (claims : List Trans
 
 theorem route (valid : b.Valid notes claims types) (pos : b.args[j]? = some i) :
     Nonempty (Route b notes claims i j) := by
-  have spec := valid.2.2.2.2.1 (i,j) (List.mem_zipIdx_iff_getElem?.mpr pos)
-  unfold Bridge.Route at spec
+  have spec := valid.2.1.2.2.2 (i,j) (List.mem_zipIdx_iff_getElem?.mpr pos)
+  unfold ScalarC.Group.Route at spec
   split at spec
   · rename_i x y z px py pz
-    obtain ⟨same,args,live,retains,ref⟩ := spec
+    obtain ⟨⟨same,live,retains⟩,args,ref⟩ := spec
     exact ⟨⟨x,y,z,px,py,pz,same,args,live,retains,ref⟩⟩
   · contradiction
 
 theorem arity (valid : b.Valid notes claims types) : b.args.length = b.callee.worker.params.length :=
-  valid.2.2.1
+  valid.2.1.2.1
 
 theorem routeAt (valid : b.Valid notes claims types) (inside : j < b.callee.worker.params.length) :
     ∃ i, b.args[j]? = some i ∧ Nonempty (Route b notes claims i j) := by
@@ -50,8 +50,8 @@ theorem routeAt (valid : b.Valid notes claims types) (inside : j < b.callee.work
 
 theorem atExit (valid : b.Valid notes claims types) (ok : Bool) : Bridge.Exit b notes types ok := by
   cases ok
-  · exact valid.2.2.2.2.2.2
-  · exact valid.2.2.2.2.2.1
+  · exact valid.2.2.2
+  · exact valid.2.2.1
 
 theorem returns_at {f : Member p texts} (pc : Nat) (where_ : pc ∈ f.pcs) (hit : f.proc.code[pc]? = some (.ret ok)) :
     returns (f : Member p texts) ok := by

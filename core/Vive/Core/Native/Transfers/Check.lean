@@ -33,6 +33,12 @@ abbrev Positions (e : Emitter) (callee : CheckedProc) (xs : List Nat) (ws : List
 abbrev Readable (q : CheckedProc) (plan : List Argument) :=
   ∀ pair ∈ plan.zipIdx, pair.1.writes = false → (q.decl.args[pair.2]?).any (·.live)
 
+private instance (q : CheckedProc) (plan : List Argument) : Decidable (Readable q plan) := by
+  let slots := Analysis.Indexed.ordinals q.decl.args
+  unfold Readable
+  simp only [slots.property]
+  infer_instance
+
 private def inspectSite (e : Emitter) : Instr → Result (List Formal)
   | .step (.call n _ xs ws) .. => do
     let callee ← lookupProc e.graph n

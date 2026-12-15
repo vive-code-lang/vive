@@ -35,17 +35,9 @@ abbrev instruction : Instr := .step b.operation b.yes b.no
 def edge (ok : Bool) := if ok then b.yes else b.no
 def mask (n : Typing.Notes) (pc : Nat) := (Group.info n b.caller.proc pc).frame
 
-abbrev Binding (n : Typing.Notes) (i j : Nat) (parent child : Variable) (port : Port) :=
-  parent.ty = .u64 ∧ child.ty = .u64 ∧ b.site.args[j]? = some ⟨parent.place,child.pointer⟩ ∧
-  (port.initial → Typing.Holds (b.mask n b.pc) i true) ∧ (port.initial = false → child.pointer) ∧
-  b.site.referent b.address (b.address parent.place) = if child.pointer then some j else none
-
-def Route (n : Typing.Notes) (i j : Nat) : Prop :=
-  match Workers.binding b.caller.worker i,b.handler.params[j]?,b.profile[j]? with
-  | some parent,some child,some port => b.Binding n i j parent child port
-  | _,_,_ => False
-
-instance : Decidable (b.Route n i j) := by unfold Route; split <;> infer_instance
+abbrev mode (n : Typing.Notes) : Group.Modes Port := fun i _ parent child port =>
+  parent.ty = .u64 ∧ child.ty = .u64 ∧
+  (port.initial → Typing.Holds (b.mask n b.pc) i true) ∧ (port.initial = false → child.pointer)
 
 abbrev Provides (n : Typing.Notes) (ok : Bool) :=
   Group.Bridge.ProvidesAfter b.args b.proc.decl (b.mask n b.pc) (b.mask n (b.edge ok)) ok
@@ -56,11 +48,12 @@ abbrev Exit (n : Typing.Notes) (ok : Bool) :=
   b.site.exit ok = C.label (b.edge ok) ∧ b.edge ok ∈ b.caller.pcs ∧ b.Provides n ok
 
 abbrev Enter (n : Typing.Notes) :=
-  b.site.separate b.address ∧
-  b.args.length = b.profile.length ∧ b.site.args.length = b.args.length ∧
-    (∀ pair ∈ b.args.zipIdx, b.Route n pair.1 pair.2)
+  Group.Enter b.caller.worker b.site b.args b.profile.length b.handler.params b.profile (b.mode n)
 
-instance : Decidable (b.Enter n) := by unfold Enter; infer_instance
+instance : Decidable (b.Enter n) := by
+  letI (i j : Nat) (x y : Variable) (s : Port) : Decidable (b.mode n i j x y s) := by unfold mode; infer_instance
+  unfold Enter
+  infer_instance
 
 abbrev Refuses (n : Typing.Notes) :=
   Typing.refuses (Typing.env p b.caller.proc.decl n.plan) b.pc (Group.info n b.caller.proc b.pc) b.operation ∨ b.yes = b.no

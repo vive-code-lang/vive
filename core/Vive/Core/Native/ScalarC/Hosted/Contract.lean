@@ -27,6 +27,12 @@ def Port.write (port : Port) (ok : Bool) := !port.initial && port.live ok
 
 abbrev Ports := List Port
 def ports (d : Proc) : Ports := d.args.map (Port.of d)
+private def indexedPorts (d : Proc) : Ports :=
+  d.withExitMasks d.args.length fun yes no =>
+    d.args.map fun s => ⟨s.live,yes s.name,no s.name⟩
+
+@[csimp] private theorem ports_eq : ports = indexedPorts := rfl
+
 abbrev Catalog := String → Option Ports
 
 abbrev Direct (d : Proc) := d.args.all (·.ty == .word) ∧ Provider.direct d ∧ d.callback.isNone ∧ d.cCall?.isNone

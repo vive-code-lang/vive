@@ -23,10 +23,10 @@ abbrev Bindings (w : Worker B) := {read : Nat → Option Variable // read = bind
 
 /-- Keep parameters positional and bind surviving locals by their original slot number. -/
 def indexedBinding (w : Worker B) : Bindings w :=
+  let params := w.params.toArray
   if h : w.locals = [] then
-    ⟨(w.params[·]?),by funext i; simp [binding,h]⟩
+    ⟨(params[·]?),by funext i; simp [params,binding,h]⟩
   else
-    let params := w.params.toArray
     let locals := Analysis.Associations.ofList (w.locals.map fun v => (localIndex? v, v))
     ⟨fun i => params[i]? <|> locals.lookup (some i), by
       funext i

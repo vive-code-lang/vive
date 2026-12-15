@@ -43,14 +43,14 @@ theorem incoming (path : Route b notes claims i j) (live : Stored b.caller store
 theorem entered (valid : b.Valid notes claims types) (live : Stored b.caller store s) (ready : Before b notes s) :
     b.site.enter b.callee.worker.params (b.callee.worker.storage []) b.caller.worker.address store =
       some (privateFrame b store) := by
-  have ar := valid.2.2.2.1.trans (arity valid)
+  have ar := valid.2.1.2.2.1.trans (arity valid)
   have passed : ∀ j ∈ List.range b.callee.worker.params.length, (copied b store j).isSome := by
     intro j hj
     obtain ⟨i,_,⟨path⟩⟩ := routeAt valid (List.mem_range.mp hj)
     obtain ⟨_,cell⟩ := live.allocated path.parent
     rw [incoming path live ready,cell]; rfl
   unfold Invocation.enter
-  rw [if_pos ⟨valid.2.1,ar,passed⟩]
+  rw [if_pos ⟨valid.2.1.1,ar,passed⟩]
   rfl
 
 theorem aligned (valid : b.Valid notes claims types) (live : Stored b.caller store s) (ready : Before b notes s) :

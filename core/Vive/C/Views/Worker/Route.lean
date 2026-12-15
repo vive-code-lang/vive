@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Calls
-import Vive.Analysis.Indexed
+import Vive.Analysis.Indexed.Tables
+import Vive.Analysis.Indexed.Monadic
+import Vive.Identifier.Distinct
 
 /-! Resolve the caller variable and the callee parameter mode before
     entering a nested C worker. An addressed actual supplies its
@@ -49,9 +51,29 @@ abbrev matchesWidths (vars params : Vars) (rs : List Route) :=
   ∀ row ∈ rs.zipIdx, (word32 params row.2 → word32 vars row.1.slot) ∧
     (row.1.writes → word32 vars row.1.slot = word32 params row.2)
 
+/-- Address and kind tests use the same first declaration as the single-operand reader. -/
+private def routeReader (vars : Vars) : {read // read = Operand.route vars} := by
+  let positions := Analysis.Indexed.firstPositions vars Variable.place
+  have hit (p : Place) : p.index? vars Variable.name (·.mode.pointer) = positions[p]? := by
+    rw [Place.index?_eq,List.idxOf?,List.findIdx?_map,Analysis.Indexed.firstPositions_eq]
+    rfl
+  let slots := Analysis.Indexed.ordinals vars
+  unfold Operand.route number? typed? view? index? namedAt
+  simp only [hit,slots.property]
+  exact ⟨_,rfl⟩
+
+private instance (vars params : Vars) (bindings : List Route) : Decidable (matchesWidths vars params bindings) := by
+  let source := Analysis.Indexed.ordinals vars
+  let target := Analysis.Indexed.ordinals params
+  unfold matchesWidths word32
+  simp only [source.property,target.property]
+  infer_instance
+
 def Site.routes (s : Site) (vars params : Vars) : Option (List Route) := do
   guard (s.args.length = params.length)
-  let bindings ← (s.args.zip params).mapM fun (arg,p) => arg.route vars p
+  let reader := routeReader vars
+  let bindings ← Analysis.Indexed.mapPairsM s.args params fun _ arg p => reader.val p arg
+  letI := decideDistinct (bindings.filterMap Route.pointer)
   guard ((bindings.filterMap Route.pointer).Nodup ∧ matchesWidths vars params bindings)
   return bindings
 
@@ -64,7 +86,7 @@ theorem Operand.addressable {a : Operand} (h : a.route vars mode = some r) : nam
     first | exact named_number slot | exact named_index (Option.filter_eq_some.mp slot).1
 
 private theorem assigned {pairs : List (Operand × Variable)} (h : pairs.mapM (fun (a,p) => a.route vars p) = some rs)
-    (mem : r ∈ rs) : namedAt vars r.slot := by
+    (mem : r ∈ rs) : ∃ pair ∈ pairs, pair.1.route vars pair.2 = some r := by
   induction pairs generalizing rs with
   | nil => cases h; contradiction
   | cons a as ih =>
@@ -73,16 +95,22 @@ private theorem assigned {pairs : List (Operand × Variable)} (h : pairs.mapM (f
     obtain ⟨tail,more,eq⟩ := Option.bind_eq_some.mp rest
     cases Option.some.inj eq
     rcases List.mem_cons.mp mem with rfl | t
-    · exact Operand.addressable pos
-    · exact ih more t
+    · exact ⟨a,.head _,pos⟩
+    · obtain ⟨pair,member,read⟩ := ih more t
+      exact ⟨pair,.tail _ member,read⟩
 
-theorem addressable {s : Site} (h : s.routes vars params = some rs) (mem : r ∈ rs) : namedAt vars r.slot := by
-  unfold Site.routes at h
+theorem Site.routed {s : Site} (h : s.routes vars params = some rs) (mem : r ∈ rs) :
+    ∃ pair ∈ s.args.zip params, pair.1.route vars pair.2 = some r := by
+  simp only [Site.routes,(routeReader vars).property,Analysis.Indexed.mapPairsM_unindexed] at h
   obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
   obtain ⟨rows,found,finish⟩ := Option.bind_eq_some.mp h
   obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp finish
   cases Option.some.inj eq
   exact assigned found mem
+
+theorem addressable {s : Site} (h : s.routes vars params = some rs) (mem : r ∈ rs) : namedAt vars r.slot := by
+  obtain ⟨_,_,valid⟩ := Site.routed h mem
+  exact Operand.addressable valid
 
 def Site.rejected (s : Site) (get : Scalar.Lookup) :=
   s.preflight.elim (some false) fun (cond,_) => test get cond

@@ -10,20 +10,6 @@ open C.Views.Loans
 open C.Views.Call (Route Operand Site)
 variable {w child : Worker} {s t : Slots} {site : Site} {rs : List Route}
 
-private theorem generated {xs : List α} {ys : List β} {f : α → Option β}
-    (h : xs.mapM f = some ys) (mem : y ∈ ys) : ∃ x ∈ xs, f x = some y := by
-  induction xs generalizing ys with
-  | nil => cases h; contradiction
-  | cons a xs ih =>
-    rw [List.mapM_cons] at h
-    obtain ⟨v,got,tail⟩ := Option.bind_eq_some.mp h
-    obtain ⟨vs,rest,eq⟩ := Option.bind_eq_some.mp tail
-    cases eq
-    rcases List.mem_cons.mp mem with head | later
-    · exact ⟨a,.head _,head ▸ got⟩
-    · obtain ⟨x,m,r⟩ := ih rest later
-      exact ⟨x,.tail _ m,r⟩
-
 private theorem indirect {arg : Operand} {r : Route} (placed : arg.route vars formal = some r)
     (put : r.writes) : addressed vars r.slot arg := by
   cases arg <;> unfold Operand.route at placed
@@ -42,11 +28,7 @@ private theorem indirect {arg : Operand} {r : Route} (placed : arg.route vars fo
 
 private theorem written (placed : site.routes vars params = some rs) (r : Route) (mem : r ∈ rs)
     (put : r.writes) : touched vars (.call site) r.slot := by
-  obtain ⟨_,_,more⟩ := Option.bind_eq_some.mp placed
-  obtain ⟨bs,read,tail⟩ := Option.bind_eq_some.mp more
-  obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp tail
-  cases eq
-  obtain ⟨⟨arg,p⟩,member,valid⟩ := generated read mem
+  obtain ⟨⟨arg,p⟩,member,valid⟩ := Site.routed placed mem
   exact List.any_eq_true.mpr ⟨arg,(List.of_mem_zip member).1,indirect valid put⟩
 
 theorem unmodified (placed : site.routes w.vars params = some rs) (keep : ¬touched w.vars (.call site) i) :

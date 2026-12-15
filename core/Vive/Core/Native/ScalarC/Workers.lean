@@ -125,7 +125,7 @@ def checkRule (frame : Frame proc w pcs) (site : Nat) (i : Instr) (b : Block) :
       else none
     | none => none
   | i,b =>
-    (Boolean.check? w pcs i b).map (fun h => ⟨.boolean h.down⟩) <|>
+    (Boolean.check? vars pcs i b).map (fun h => ⟨.boolean h.down⟩) <|>
       (checkWord frame.plan site vars pcs i b).map (fun h => ⟨.word h.down⟩)
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=

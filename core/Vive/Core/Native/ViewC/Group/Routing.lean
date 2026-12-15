@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
+import Vive.Analysis.Zipped
 import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Worker.Control
 import Vive.C.Views.Worker.Loans
@@ -33,26 +34,15 @@ theorem local_count (h : layout q w) : w.locals.length ≤ q.decl.locals.length 
   simp only [List.length_map,List.length_take] at h
   omega
 
-@[inline] private def carrierWidth (formal : Bool) (x : Slot × Variable) :=
-  match x.1.ty with
-  | .fp .binary32 => x.2.word32
-  | .fp .binary64 => !x.2.word32
-  | _ => !formal || !x.2.word32
+@[inline] private def carrierWidth (formal : Bool) (slot : Slot) (v : Variable) :=
+  match slot.ty with
+  | .fp .binary32 => v.word32
+  | .fp .binary64 => !v.word32
+  | _ => !formal || !v.word32
 
 abbrev Widths (proc : CheckedProc) (w : Worker) :=
-  (proc.decl.args.zip w.params).all (carrierWidth true) ∧ (proc.decl.locals.zip w.locals).all (carrierWidth false)
-
-private def carrierWidths (formal : Bool) : List Slot → List Variable → Bool
-  | s::ss,v::vs => carrierWidth formal (s,v) && carrierWidths formal ss vs
-  | _,_ => true
-
-private theorem carrierWidths_eq (ss : List Slot) (vs : List Variable) :
-    carrierWidths f ss vs = (ss.zip vs).all (carrierWidth f) := by
-  induction ss generalizing vs <;> cases vs <;> simp_all [carrierWidths]
-
-private instance : Decidable (Widths q w) :=
-  decidable_of_iff (carrierWidths true q.decl.args w.params ∧ carrierWidths false q.decl.locals w.locals)
-    (by simp only [carrierWidths_eq,Widths])
+  Analysis.Zipped.all proc.decl.args w.params (carrierWidth true) ∧
+  Analysis.Zipped.all proc.decl.locals w.locals (carrierWidth false)
 
 structure Member (p : Checked) (texts : List String) where
   key : Key
@@ -179,6 +169,22 @@ abbrev Connects (plan : List Argument) (routes : List Route) :=
   plan.length = routes.length ∧ ∀ row ∈ (plan.zip routes).zipIdx,
     Binding caller callee row.2 row.1.1 row.1.2
 
+private instance (plan : List Argument) (routes : List Route) : Decidable (Connects caller callee plan routes) := by
+  unfold Connects Binding editable
+  generalize caller.worker.vars = vars
+  let parent := Analysis.Indexed.ordinals vars
+  let child := Analysis.Indexed.ordinals callee.params
+  let inputs := Analysis.Indexed.ordinals callee.proc.decl.args
+  have width : vars.length = parent.val.size := rfl
+  simp only [width,parent.property,child.property,inputs.property]
+  infer_instance
+
+private def types (q : CheckedProc) : {read // read = Transfers.sourceType q} := by
+  let slots := Analysis.Indexed.ordinals q.decl.slots
+  unfold Transfers.sourceType
+  simp only [slots.property]
+  exact ⟨_,rfl⟩
+
 private def values (f : Endpoint p) :=
   f.params.zipIdx.filterMap fun (v,i) => if v.mode.pointer then none else some i
 
@@ -208,7 +214,7 @@ def bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
   let ⟨direct⟩ ← require (callee.gates = []) "unproved callee entry conditions"
   let ⟨named⟩ ← require (callee.key.2 = site.symbol) "different C call target"
   let ⟨arity⟩ ← require (xs.length = callee.proc.decl.args.length) "different formal count"
-  match made : arguments (Transfers.sourceType caller.proc) caller.callViews (values callee) callee.proc.decl.args xs ws with
+  match made : arguments (types caller.proc).val caller.callViews (values callee) callee.proc.decl.args xs ws with
   | .error why => .error why
   | .ok plan =>
     match placed : site.routes caller.worker.vars callee.params with

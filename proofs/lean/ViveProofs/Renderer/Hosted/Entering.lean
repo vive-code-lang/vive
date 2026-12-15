@@ -35,10 +35,10 @@ structure Route (b : Bridge registry p texts) (n : Typing.Notes) (i j : Nat) whe
 
 theorem route (valid : b.Enter n) (pos : b.args[j]? = some i) : Nonempty (Route b n i j) := by
   have spec := valid.2.2.2 (i,j) (List.mem_zipIdx_iff_getElem?.mpr pos)
-  unfold Bridge.Route at spec
+  unfold ScalarC.Group.Route at spec
   split at spec
   · rename_i x y z px py pz
-    obtain ⟨ty,tTy,actual,ready,staged,ref⟩ := spec
+    obtain ⟨⟨ty,tTy,ready,staged⟩,actual,ref⟩ := spec
     exact ⟨⟨x,y,z,px,py,pz,ty,tTy,actual,ready,staged,ref⟩⟩
   · contradiction
 

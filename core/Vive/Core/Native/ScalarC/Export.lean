@@ -19,12 +19,17 @@ def tests (i : Nat) (d : IntDomain) : List Expr :=
 def preflight (domains : List IntDomain) : List Expr :=
   domains.zipIdx.flatMap fun (d, i) => tests i d
 
+private abbrev Initial (proc : CheckedProc) (width : Nat) :=
+  ∀ pair ∈ proc.decl.slots.zipIdx, pair.1.live = decide (pair.2 < width)
+
+private instance (proc width) : Decidable (Initial proc width) := by unfold Initial; infer_instance
+
 /-- One ordinary scalar output follows the by-value input parameters.
     The first local in the wrapper stages this logical result. -/
 structure Signature (proc : CheckedProc) (a : Adapter) (inputs : List IntDomain) (result : Slot) : Prop where
   declared : proc.decl.args.map (·.ty.intDomain?) = inputs.map some ++ [result.ty.intDomain?]
   scalars : ¬proc.decl.args.any Slot.hostEdit
-  occupancy : ∀ pair ∈ proc.decl.slots.zipIdx, pair.1.live = decide (pair.2 < inputs.length)
+  occupancy : Initial proc inputs.length
   vacant : proc.decl.locals.all (·.byteSource.isNone)
   types : a.inputs.map Variable.ty = inputs.map (fun d => CType.fixed d.rep)
   domains : ∀ d ∈ inputs, Workers.ValidDomain d

@@ -58,7 +58,7 @@ theorem Normalized.initial {params locals : Vars} (norm : Normalized params s) (
     simp only [Array.size_append,Array.size_replicate] at bound
     simp [Array.getElem?_append_right after_,show i-s.size<locals.length by omega] at seen
 
-private theorem of_guard {b : Prop} [Decidable b] {u : Unit} (seen : guard b = some u) : b := by
+private theorem of_guard {b : Prop} {d : Decidable b} {u : Unit} (seen : @guard Option _ b d = some u) : b := by
   unfold guard at seen
   split at seen <;> first | assumption | contradiction
 

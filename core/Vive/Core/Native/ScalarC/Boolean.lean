@@ -47,17 +47,15 @@ inductive Rule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
       (store : v.ty = ty) (success : yes ∈ pcs) :
       Rule w pcs (.step (.scalar dst op) yes no) (.transfer (Plain.block v.place rhs (C.label yes)))
 
-def check? (w : Worker) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
+def check? {w : Worker} (vars : Workers.Bindings w) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
     (i : Instr) (b : Block) : Option (PLift (Rule w pcs i b)) :=
   match i,b with
   | .step (.scalar dst op) yes _, .transfer f => do
-    let x ← expression? (source w) op
-    match bind_ : Workers.binding w dst with
-    | some v =>
-      if ok : v.ty = x.type ∧ yes ∈ pcs ∧ Plain.block v.place x.rhs (C.label yes) = f then
-        some ⟨ok.2.2 ▸ Rule.assign x.proof bind_ ok.1 ok.2.1⟩
-      else none
-    | none => none
+    let ⟨rhs,ty,expr⟩ ← expression? (sourceAt vars.val) op
+    let ⟨v,target⟩ ← vars.read dst
+    if ok : v.ty = ty ∧ yes ∈ pcs ∧ Plain.block v.place rhs (C.label yes) = f then
+      some ⟨ok.2.2 ▸ Rule.assign (by simpa only [source,vars.property] using expr) target ok.1 ok.2.1⟩
+    else none
   | _, _ => none
 
 end Vive.Core.Native.ScalarC.Boolean

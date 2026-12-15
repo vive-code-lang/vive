@@ -10,7 +10,7 @@ inductive Place where
   | name (id : String)
   | deref (base : Place)
   | field (base : Place) (id : String)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Hashable
 
 /-- A pointer binding denotes its referent, a value binding its own cell. -/
 abbrev Place.declared (name : String) (pointer : Bool) : Place :=

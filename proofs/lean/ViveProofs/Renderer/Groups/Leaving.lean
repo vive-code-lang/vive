@@ -40,7 +40,7 @@ private theorem separate (valid : b.Valid notes claims types) (away : i ∉ b.ar
   refine no_reference ?_ away var
   intro j arg value
   have bound := (List.getElem?_eq_some_iff.mp value).1
-  rw [valid.2.2.2.1,arity valid] at bound
+  rw [valid.2.1.2.2.1,arity valid] at bound
   obtain ⟨k,pos,⟨path⟩⟩ := routeAt valid bound
   cases Option.some.inj (path.actual.symm.trans value)
   exact ⟨k,List.mem_of_getElem? pos,path.source,path.parent,rfl⟩
@@ -82,16 +82,15 @@ theorem supplied_after {q : CheckedProc} {args : List Nat} {baseline after_ : Ty
   have bound : i < after_.size := by
     obtain ⟨_,found,_⟩ := need
     exact (Array.getElem?_eq_some_iff.mp found).1
-  obtain ⟨same,changed⟩ := sup i (List.mem_range.mpr bound) need
   by_cases used : i ∈ args
   · obtain ⟨j,pos,rest⟩ := received (out := out) used inside
-    have req := changed (i,j) (List.mem_zipIdx_iff_getElem?.mpr pos) rfl
+    have req := sup.2 (i,j) (List.mem_zipIdx_iff_getElem?.mpr pos) need
     cases cell : q.decl.args[j]? with
     | none => simp [cell] at req
     | some param =>
       obtain ⟨v,slot⟩ := pub _ _ cell (by simpa [cell] using req)
       exact ⟨v,(rest (Array.getElem?_eq_some_iff.mp slot).1).trans slot⟩
-  · simpa only [Present,outside used] using setup i (same used) inside
+  · simpa only [Present,outside used] using setup i (sup.1 i (List.mem_range.mpr bound) need used) inside
 
 theorem ready_resume (current : Ready p root notes b.caller.proc b.pc s)
     (site : b.caller.proc.code[b.pc]? = some (.step (.call b.callee.key.1 types b.args []) b.yes b.no))
