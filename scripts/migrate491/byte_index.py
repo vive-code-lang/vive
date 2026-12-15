@@ -57,6 +57,21 @@ def rewrite(src):
             continue
         modes[opening].add((origin, kind, byte))
 
+    # A generated label can stand for either a column or a whole
+    # projection such as text.u16le. Only the column itself counts cells.
+    if possible:
+        from .columns import OPEN_INDEX
+        from .numbers import observed_instance
+        from .templates import NAME, expand_name
+        for pos, (site, (rows, (role, field, _))) in src.trace("row_code"):
+            if role != "field" or not (term := NAME.match(src.text, pos)):
+                continue
+            index = OPEN_INDEX.match(src.text, term.end())
+            if index and (opening := index.end() - 1) in possible:
+                env, _ = observed_instance(src, *site, pos, rows)
+                if expand_name(term[0], env)[1] == field:
+                    modes[opening].add((site, "read", False))
+
     for opening in sorted(possible - modes.keys()):
         src.review(opening, "the draft did not resolve this index. Include a caller that expands it "
                    "or check whether it needs a byte offset [@i]")

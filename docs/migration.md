@@ -777,6 +777,12 @@ column in every row, the migrated expression keeps those inputs.
 If a nested row would bind the new owner or label, migration
 carries the name into that row in an extra column.
 
+In `Book::Hit.{label}[1]`, a row can supply the name of a byte
+column such as `cost` or a packed read such as `cost.u16le`. The
+column keeps `[1]`. The packed read becomes `[@1]` to keep its byte
+offset. If both kinds share the same brackets, migration asks you
+to pass separate indexed expressions.
+
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `` `Tags`::val ``. A local byte view
 named `Tags_val` keeps its original subscript. In a static loop's
