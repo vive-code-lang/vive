@@ -1532,6 +1532,10 @@ Monomorphic callers in a module can share an editor for the same
 callee, slot types, projections and staged grants. Each caller supplies
 its own indices and bounds. On reuse within a caller, the reader compares
 the physical header, locals and instructions with the earlier body.
+A [nested view edit](../tests/integration/source_forms/logical_calls/places.py)
+that first binds a result to a different slot keeps its outer adapter
+local to the caller. This lets Clang eliminate copies of untouched
+fields. The example checks writeback and padding on both exits.
 The [nested window example](../tests/integration/source_forms/logical_calls/windows.py)
 uses one editor for two cuts of `data` and another for `spare`.
 `sourceFramed` independently follows the index evaluations and checks

@@ -263,7 +263,12 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows) (shap
     key := frame.editorKey key roles i
     let frame := {frame with identity := key}
     if i == 0 then
-      return some (callee,⟨inner,frame,r,rest.filterMap Prod.snd ++ carried⟩)
+      -- If a nested view edit sends results to different slots, keep its
+      -- outer adapter local so Clang can elide copies of untouched fields.
+      let captures := !inner.isEmpty && kept.any (fun (f,x) => !f.live && x.any (· != f.name)) &&
+        (calls.storageType? r.ty matches some (.view ..))
+      let outer := {frame with shared := shared && !captures}
+      return some (callee,⟨inner,outer,r,rest.filterMap Prod.snd ++ carried⟩)
     inner := inner.push frame
     let index := n ++ "_index"
     args := [n,index] ++ rest.map (·.1.name) ++ groups

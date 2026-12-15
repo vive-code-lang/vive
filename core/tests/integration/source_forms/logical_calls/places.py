@@ -550,6 +550,29 @@ pub fn caller(n i:word):word
         assert [observe(fn, 41, i)[0] for i in (0, 1, 2)] == [42, 3, 99]
         self.check_framed()
 
+    def test_nested_view_edit_preserves_writeback_and_padding(self):
+        fn = self.export("""pub record Row repr C count:word tag:u8 derive copy forget
+pub record Box repr C rows:Row[2] derive copy forget
+fn bump(edit count:word, stop:word):word
+  count +%= 1
+  guard count < stop
+  return count
+fn forward(edit boxes:mutview<Box>, i stop:word):word
+  return bump(edit boxes[0].rows[i].count, stop)?
+pub fn caller(edit boxes:mutview<Box>, i stop:word):word
+  on fail return 99
+  a := forward(edit boxes,i,stop)?
+  b := bump(edit boxes[0].rows[i].count, stop)?
+  return a +% b
+""", [c.POINTER(WORD), c.c_size_t, WORD, WORD])
+        tag_and_padding = 0xFFEEDDCCBBAA9988
+        row = (WORD * 4)(0, 0, 5, tag_and_padding)
+        assert observe(fn, row, 1, 1, 7)[0] == 99
+        assert list(row) == [0, 0, 7, tag_and_padding]
+        assert observe(fn, row, 1, 1, 10)[0] == 17
+        assert list(row) == [0, 0, 9, tag_and_padding]
+        self.check_framed("renderedObjects", "renderedRelease")
+
     def test_resident_word_read_checks_outer_slot_before_inner_index(self):
         fn = self.export("""record Row data:owner
 fn at(edit steps:word, i:word):word
