@@ -42,7 +42,7 @@ private theorem choices (hit : n ∈ CallPolicy.Methods.choices p.methods) : Rea
 private def Propagates (p : Checked) (edges : List (String × String)) :=
   ∀ n k, (n,k) ∈ edges → ReachesMethod p k → ReachesMethod p n
 
-private theorem collected (ran : CallPolicy.collectBodies policy native qs roots edges = .ok (seeds,graph))
+private theorem collected {native : Std.HashSet String} (ran : CallPolicy.collectBodies policy native qs roots edges = .ok (seeds,graph))
     (members : qs ⊆ p.procs) (start : Propagates p edges) : Propagates p graph := by
   induction qs generalizing edges roots with
   | nil => cases ran; exact start
