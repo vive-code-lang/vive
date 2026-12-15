@@ -10,7 +10,7 @@ open Reverse (mirror width right layout)
 open Adapter
 
 inductive Key where
-  | size | given | high | plus (distance : Nat) | index (right : Bool) | loaded (right : Bool)
+  | size | given | repeated | high | plus (distance : Nat) | index (right : Bool) | loaded (right : Bool)
   deriving DecidableEq
 @[match_pattern] abbrev Key.low := Key.index false
 @[match_pattern] abbrev Key.last := Key.index true
@@ -22,9 +22,12 @@ def frame (q : Query) (result : Symbol Key Unit) : Frame :=
 
 private def pos (d : Point q t) (side : Bool) := if side then right d.r.v t.packed d.i else d.i
 
+def repeatByte (b : UInt8) := b.toUInt64 * 0x0101010101010101
+
 def world (d : Point q t) : Env Key Unit where
   scalar
     | .size => d.r.v.length.toUInt64 | .given => d.r.b.toUInt64
+    | .repeated => repeatByte d.r.b
     | .high => (d.r.v.length-d.i).toUInt64 | .plus k => (d.i+k).toUInt64
     | .index side => (pos d side).toUInt64
     | .loaded side => d.r.v.wordAt d.m (pos d side) (layout t.packed side)

@@ -8,6 +8,7 @@ import Vive.Compiler.Coverage.Libraries.Endian
 import Vive.Compiler.Coverage.Libraries.WordSpan
 import Vive.Core.Reference.Library.Search.Window.Adapter
 import Vive.Core.Reference.Library.Bytes.Edit.Reader
+import Vive.Core.Reference.Library.Bytes.Fill.Reader
 import Vive.Core.Reference.Library.Bytes.Order.Read
 
 namespace Vive.Compiler.Coverage
@@ -44,6 +45,14 @@ private def search (p : Checked) (proc : CheckedProc) : Option Value := do
 
 private def byteEdit (p : Checked) (proc : CheckedProc) : Option Value := do
   let ns := "Vive.Core.Reference.Library.Bytes."
+  if let some impl := Bytes.Fill.read? p proc then
+    let evidence := ["Vive.Core.Reference.Library.Adapter.Implementation.executes",ns ++ "Fill.Request.edited",ns ++ "Edited.unique"]
+    let claims := [
+      "Fills exactly n bytes from the requested first index, preserving the parent descriptor, all bytes outside the window and all other memory state",
+      "Refuses with memory unchanged if the value exceeds 255 or the complete range falls outside the view. These conditions also apply when n is zero"]
+    let inputs := ["A mutable stored view, backed if nonempty. The three unsigned words give the first index, the count n and the fill value"]
+    return operation "S-LIBRARY-042" "fill" <| withField (proved evidence claims inputs)
+      "referenceInstructionBound" (encode s!"{impl.cost.rate}*n + {impl.cost.fixed}")
   let common := ["Returns the length of the selected view, preserving every byte outside it and all other memory state"]
   let assumptions := ["Mutable stored byte view with length n < 2^64, backed if nonempty, and a vacant result slot"]
   let claim := fun (name cost : String) (theorems claims : List String) =>

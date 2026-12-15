@@ -61,6 +61,17 @@ the length from a single reversal. The `restored` example reverses
 twice and leaves the original order intact, so the report omits the
 reversal claim.
 
+The SDK’s `std.bytes.fill` takes a mutable view, a first index,
+a byte count and a value. It refuses values above 255 and ranges
+extending beyond the view, including a zero-length range that starts
+past the end. Each refusal leaves memory unchanged. A successful call
+preserves the parent descriptor and every byte outside the range.
+Run `./vive coverage core/std/bytes.vive fill` to see
+the [window proof](../Vive/Core/Reference/Library/Bytes/Fill/Reader.lean)
+and the bound in terms of the requested count. The typed `paint`
+example forwards that result. Swapping the start and count or swallowing
+the refusal loses the guarantee.
+
 Use `min(a, b)`, `max(a, b)`, `a == b`, `a < b` and `x in low..=high` directly.
 
 Pass a subspan as `words.total(data[first..last])?`. The interval includes

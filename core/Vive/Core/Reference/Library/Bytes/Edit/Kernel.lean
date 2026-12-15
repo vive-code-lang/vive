@@ -83,20 +83,24 @@ def lap? (p : Checked) (proc : CheckedProc) (q : Query) (l : Layout) (t : Turn) 
     have le : f.cost.fixed ≤ n := Nat.le_trans (Nat.le_add_right ..) budget
     exact ⟨saved,fun rest => (go rest).extend (Nat.add_le_add_right le _)⟩⟩
 
-private abbrev Exit (p : Checked) (proc : CheckedProc) (q : Query) (l : Layout) :=
-  Completion (world (q:=q) (t:=.stop)) p (site world proc l.pc (l.current q)) 0 true (frame q (num .size)) 0
-private theorem done (stop : Exit p proc q l) (s : stage q r m (units q r.v)) (saved : Slots) :
-    Returns p r.policy stop.cost.fixed (work proc l q r (units q r.v) saved) m true (output q r) (final q r) := by
+structure Reply (q : Query) where
+  fields : Frame
+  slots : Request → Slots
+  meaning : ∀ d : Point q .stop, (world d).slots fields = slots d.r
+
+private abbrev Exit (p : Checked) (proc : CheckedProc) (q : Query) (l : Layout) (reply : Reply q) :=
+  Completion (world (q:=q) (t:=.stop)) p (site world proc l.pc (l.current q)) 0 true reply.fields 0
+private theorem done (stop : Exit p proc q l reply) (s : stage q r m (units q r.v)) (saved : Slots) :
+    Returns p r.policy stop.cost.fixed (work proc l q r (units q r.v) saved) m true (reply.slots r) (final q r) := by
   let d : Point q .stop := ⟨r,m,units q r.v,saved,rfl⟩
   have ran := stop.runs d
-  have out : (world d).slots (frame q (num .size)) = output q r := by cases q <;> rfl
-  simp only [site,Layout.atIndex,out] at ran
+  simp only [site,Layout.atIndex,reply.meaning] at ran
   rw [←finish s]
   exact ran
 
-private theorem loop (stop : Exit p proc q l) (each : ∀ b, lap p proc q l (.lap b) 0 rate)
+private theorem loop (stop : Exit p proc q l reply) (each : ∀ b, lap p proc q l (.lap b) 0 rate)
     (s : stage q r m i) (saved : Slots) (end_ : i+n=units q r.v) :
-    Returns p r.policy (rate*n+stop.cost.fixed) (work proc l q r i saved) m true (output q r) (final q r) := by
+    Returns p r.policy (rate*n+stop.cost.fixed) (work proc l q r i saved) m true (reply.slots r) (final q r) := by
   induction n generalizing i m saved with
   | zero =>
     simp only [Nat.add_zero] at end_
@@ -120,28 +124,42 @@ def layout (pc low high : Nat) (before : Frame) (trials : List Frame) : Layout :
       exact valid.1
     · rfl⟩
 
+structure Sweep (p : Checked) (proc : CheckedProc) (q : Query) (pc : Nat) (reply : Reply q) where
+  initial : Frame
+  cost : Cost
+  runs : ∀ r saved, Returns p r.policy (cost.bound (units q r.v))
+    ⟨proc,pc,((world (enter q r #[])).withSaved saved).slots initial⟩ r.m true (reply.slots r) (final q r)
+
+def sweep? (p : Checked) (proc : CheckedProc) (q : Query) (pc low high : Nat) (before : Frame) (reply : Reply q) :
+    Option (Sweep p proc q pc reply) := do
+  let state := (before.set! low (num .low)).set! high (num (limit q))
+  let trial ← (reader p q (.lap true)).segment? proc pc pc state (again:=true)
+  let l := layout pc low high before [trial.out]
+  let out ← (reader p q .stop).from? proc l.pc (l.current q) 0
+  let stop ← out.finish? true reply.fields
+  let visits ← Plan.partition [false,true] (by decide) (fun b => lap? p proc q l (.lap b))
+  return ⟨l.first,⟨stop.cost.fixed,visits.cost.fixed⟩,fun r saved => by
+    have each := visits.proves 0 visits.cost.fixed (Nat.le_refl _)
+    have run := loop (reply:=reply) stop each (start q r) saved (Nat.zero_add _)
+    simp only [Layout.entry,Cost.bound]
+    rw [Nat.add_comm]
+    exact run⟩
+
 private def check (p : Checked) (proc : CheckedProc) (q : Query) (pc low high : Nat) :
     Option (Implementation (spec q) p proc) := do
   let pre ← (reader p q .enter).prelude? proc pc (frame q .vacant)
-  let state := (pre.out.set! low (num .low)).set! high (num (limit q))
-  let trial ← (reader p q (.lap true)).segment? proc pc pc state (again:=true)
-  let l := layout pc low high pre.out [trial.out]
-  let begin ← pre.land? l.first
-  let out ← (reader p q .stop).from? proc l.pc (l.current q) 0
-  let stop ← out.finish? true (frame q (num .size))
-  let visits ← Plan.partition [false,true] (by decide) (fun b => lap? p proc q l (.lap b))
-  return ⟨⟨begin.cost.fixed+stop.cost.fixed,visits.cost.fixed⟩,fun r => by
+  let reply : Reply q := ⟨frame q (num .size),output q,fun _ => by cases q <;> rfl⟩
+  let plan ← sweep? p proc q pc low high pre.out reply
+  let begin ← pre.land? plan.initial
+  return ⟨⟨begin.cost.fixed+plan.cost.fixed,plan.cost.rate⟩,fun r => by
     let d := enter q r #[]
     obtain ⟨saved,go⟩ := begin.reaches d
     have input : (world d).slots (frame q .vacant) = args q r := by cases q <;> rfl
-    simp only [Adapter.entry,input,d,Layout.entry] at go
-    have each := visits.proves 0 visits.cost.fixed (Nat.le_refl _)
-    have ran := go (loop stop each (start q r) saved (Nat.zero_add _))
-    simp only [Call.runs,spec,Cost.bound]
-    rw [Nat.add_assoc,Nat.add_comm stop.cost.fixed]
-    exact ran⟩
+    simp only [Adapter.entry,input] at go
+    simp only [Call.runs,spec,Cost.bound,Nat.add_assoc]
+    exact go (plan.runs r saved)⟩
 
-private def iterators : Instr → Option (Nat × Nat)
+def iterators : Instr → Option (Nat × Nat)
   | .step (.cmp .lt (.reg i) (.reg j)) .. | .step (.cmp .le (.reg j) (.reg i)) .. => some (i,j)
   | .step (.scalar _ (.integer ⟨.lt,_,_⟩ (.reg i) (.reg j))) ..
   | .step (.scalar _ (.integer ⟨.le,_,_⟩ (.reg j) (.reg i))) .. => some (i,j)

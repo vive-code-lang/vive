@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.bytes (reverse as reverse_bytes)
+import std.bytes (reverse as reverse_bytes, fill as fill_bytes)
 import std.byte_order (byte_equal, byte_compare)
 import std.byte_width (Width, read_be)
 import std.utf8_core (utf8_validate)
@@ -73,3 +73,12 @@ pub fn flip(input:mutbytes):Count
 pub fn restored(input:mutbytes):Count
   reverse_bytes(input)?
   return Count(reverse_bytes(input)?)
+
+pub fn paint(input:mutbytes, first count:Count, value:word)
+  fill_bytes(input, word(first), word(count), value)?
+
+pub fn swapped_range(input:mutbytes, first count value:word)
+  fill_bytes(input, count, first, value)?
+
+pub fn ignored_fill(input:mutbytes, first count value:word)
+  invoke fill_bytes(input, first, count, value) either
