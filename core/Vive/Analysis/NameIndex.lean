@@ -30,46 +30,25 @@ where
     | [] => .ok ⟨fun name => seen[name]?⟩
     | x :: xs =>
       let name := key x
-      if seen.contains name then .error s!"duplicate {what} '{name}'" else go (seen.insert name x) xs
+      let added := seen.containsThenInsertIfNew name x
+      if added.1 then .error s!"duplicate {what} '{name}'" else go added.2 xs
 
 namespace NameIndex
 
-private def lookup (key : α → String) (seen : Std.HashMap String α) (xs : List α) : NameIndex (Option α) :=
-  ⟨fun n => seen[n]? <|> (first key xs).get n⟩
-
-private theorem lookup_insert (key : α → String) (t : Std.HashMap String α) (fresh : t.contains (key x) = false) :
-    lookup key (t.insert (key x) x) xs = lookup key t (x :: xs) := by
-  unfold lookup first
-  congr 1
-  funext n
-  rw [Std.HashMap.getElem?_insert]
-  by_cases same : key x = n
-  · subst n
-    simp [Std.HashMap.getElem?_eq_none_of_contains_eq_false fresh]
-  · simp [same]
-
 private theorem checked_go_iff (what : String) (key : α → String) (seen : Std.HashMap String α) (xs : List α) :
     checked.go what key seen xs = .ok index ↔ (xs.map key).Nodup ∧
-      (∀ x ∈ xs, seen.contains (key x) = false) ∧ lookup key seen xs = index := by
+      (∀ x ∈ xs, seen.contains (key x) = false) ∧ NameIndex.mk (fun n => (Associations.indexBy key id xs seen)[n]?) = index := by
   induction xs generalizing seen with
-  | nil => simp [checked.go,lookup,first]
+  | nil => simp [checked.go,Associations.indexBy]
   | cons x xs ih =>
-    simp only [checked.go,List.map_cons,List.nodup_cons,List.forall_mem_cons]
-    cases present : seen.contains (key x)
-    · simp only [Bool.false_eq_true,if_false,ih,lookup_insert key seen present,Std.HashMap.contains_insert,
-        Bool.or_eq_false_iff,beq_eq_false_iff_ne,true_and]
-      constructor
-      · rintro ⟨names,rest,lookup⟩
-        exact ⟨⟨fun m => by obtain ⟨y,mem,eq⟩ := List.mem_map.mp m; exact (rest y mem).1 eq.symm,names⟩,
-          fun y mem => (rest y mem).2,lookup⟩
-      · rintro ⟨⟨fresh,names⟩,rest,lookup⟩
-        exact ⟨names,fun y mem => ⟨fun eq => fresh (List.mem_map.mpr ⟨y,mem,eq.symm⟩),rest y mem⟩,lookup⟩
-    · simp
+    cases present : seen.contains (key x) <;>
+      simp [checked.go,ih,Associations.indexBy,present,List.mem_map,forall_and,
+        eq_comm (a := key x),and_assoc,and_left_comm]
 
 /-- The index admits exactly the keys with no repeats and agrees with a source-order search. -/
 theorem checked_iff {key : α → String} :
     checked what key items = .ok index ↔ (items.map key).Nodup ∧ first key items = index := by
-  simp [checked,checked_go_iff,lookup,first]
+  simp [checked,checked_go_iff,first,Associations.lookup_indexBy]
 
 end NameIndex
 end Vive.Analysis
