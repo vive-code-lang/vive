@@ -1,6 +1,7 @@
 """Drive a real stdio LSP session, including UTF-16 edits and unsaved imports."""
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -284,7 +285,8 @@ pub fragment PopTwo(place dst)
 pub fn caller(prefix:word) -> n:word
   expand PopTwo(n)
   if try type.size(m,prefix[1+1]) then n = n +% prefix +% m
-  else n = 0
+  else
+    n = 0
 """)
     ask(114, "references", "roles", 0, 5, context={"includeDeclaration": False})
     ask(115, "references", "roles", 10, 14, context={"includeDeclaration": False})
@@ -292,7 +294,8 @@ pub fn caller(prefix:word) -> n:word
     nested = b'{"jsonrpc":"2.0","method":"unknown","params":' + b'[' * 65_536 + b'0' + b']' * 65_536 + b'}'
     calls.append(b'Content-Length: %d\r\n\r\n' % len(nested) + nested)
     calls += [message("shutdown", id=11), message("exit")]
-    proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
+    proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True,
+                          env={**os.environ, "LEAN_ABORT_ON_PANIC": "1"})
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
     messages = list(replies(BytesIO(proc.stdout)))
     errors = {m["id"]: m["error"]["message"] for m in messages if "error" in m}

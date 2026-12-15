@@ -177,7 +177,7 @@ structure Insert extends Group where
 /-- Find the operation in an outcome test before reading its operands. -/
 def testHead? (ts : Array Token) (i : Nat) : Option Nat := do
   let head := if ts[i]!.text == "else" then i+1 else i
-  guard (["if","while","until"].contains ts[head]!.text)
+  guard (head+2 < ts.size && ["if","while","until"].contains ts[head]!.text)
   let marker := if ts[head+1]!.text == "!" then head+2 else head+1
   guard (ts[marker]!.text == "try")
   let op := marker+1
