@@ -1,0 +1,31 @@
+record Row n:word derive copy forget
+
+pub fn visit(src:bytes, edit dst:mutbytes, size:word):word
+  rows := [Row(1), Row(2)]
+  last := 37
+  for i, copy loan place cell set last in rows[..size] &rows[..size] dst src where i == 0
+    copy.n += 10
+    cell = copy.n + loan.n + last
+  return last
+
+pub fn stream(src:bytes, edit dst:mutbytes, size:word):word
+  for byte place cell in src dst over ..size
+    cell = byte
+  return size
+
+fn row(edit trace:word, digit:word):Row
+  trace = trace * 10 + digit
+  return Row(digit)
+
+fn Row_read(x:Row):word
+  guard x.n < 9
+  return x.n
+
+pub fn ones(both a b:word):word
+  trace := 0
+  x y := row(edit trace, each [a b])?
+  if both == 1
+    if all [x y].read()? == 1 return trace
+  else
+    if any [x y].read()? == 1 return trace
+  return trace + 100

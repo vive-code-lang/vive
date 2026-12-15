@@ -81,6 +81,13 @@ lends the two sides of a byte window to parallel workers as `mutview<u8>`.
 After launch, each nonempty side keeps its mark even when either worker
 refuses a length below 2. A cut past the end refuses before launch.
 
+The [traversal client](../../core/tests/integration/compatibility/1.0/traversal.vive)
+edits a copy and reads the original through a loan. A paired loop checks
+lengths before writing. An explicit `over` can write a prefix before
+refusing. A `set` binder updates before the filter and keeps its old value
+on empty input. `each` constructs both rows in order. `all` and `any`
+skip the second read once the first decides the result.
+
 The [purchase](../../core/tests/integration/compatibility/1.0/purchase.vive)
 forwards the item and shipping prices together. The worker debits a
 private word and returns a rebate on the item. If the balance covers

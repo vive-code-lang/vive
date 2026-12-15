@@ -30,7 +30,14 @@ def check_regions(work):
         Frame("partition", (), b"--", (1,), False, b"LR"),
         Frame("partition", (), b"-----", (6,), False, b"-----"),
     ]
-    for source, cases in (("packet.vive", frames), ("partition.vive", cuts)):
+    visits = [
+        Frame("visit", (b"",), b"", (0,), True, b"", 37),
+        Frame("visit", (b"AB",), b"--", (2,), True, b"M-", 66),
+        Frame("visit", (b"AB",), b"-", (2,), False, b"-"),
+        Frame("stream", (b"AB",), b"-", (2,), False, b"A"),
+        Frame("stream", (b"AB",), b"---", (2,), True, b"AB-", 2),
+    ]
+    for source, cases in (("packet.vive", frames), ("partition.vive", cuts), ("traversal.vive", visits)):
         image = load_frame_image(CORE, os.environ.get("CC", "cc"), work, HERE / source,
                                  cases, "vive_", ["-O2", "-pthread"])
         check_native(image, "vive_", cases, left=b"\xfa", right=b"\xfb")
@@ -70,6 +77,10 @@ if __name__ == "__main__":
         Probe("purchase", [Word, Word, Word], Word,
               [(100, 30, 5, 68), (35, 30, 5, 3), (34, 30, 5, 34), (29, 30, 5, 29),
                (2**64 - 1, 2**64 - 1, 0, (2**64 - 1) // 10)], HERE / "purchase.vive"),
+        # Both digits enter the trace in order. Reading 9 refuses if the predicate needs it.
+        Probe("ones", [Word, Word, Word], Word,
+              [(1, 2, 9, 129), (1, 1, 9, None), (0, 1, 9, 19), (0, 2, 9, None), (0, 2, 1, 21)],
+              HERE / "traversal.vive"),
         Probe("prefix_sum", [c_void_p, c_size_t, Word], Word,
               [(b"", 0, 0), (b"\xff\0\x04", 2, 257), (b"\xff\0\x04", 3, 262), (b"\xff\0\x04", 4, None)],
               HERE / "prefix_sum.vive"),
