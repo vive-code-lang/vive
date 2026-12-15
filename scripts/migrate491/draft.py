@@ -370,6 +370,7 @@ class Draft(Source):
         self.member_terms = defaultdict(list)
         self.qualified_reads = defaultdict(set)
         self.type_rows = defaultdict(list)
+        self.place_prefixes = defaultdict(set)
         self.type_reads = set()
         self.selected_types = {}
         self.case_receivers = defaultdict(set)
@@ -559,9 +560,13 @@ class Draft(Source):
         for src in sources.values():
             src.emitted = emitted
         # Static layout drops indentation after template expansion. Undo it first.
-        for name, path, shifts in events:
+        prefixes = defaultdict(set)
+        for name, path, data in events:
             if name == "indent":
-                self.indents.update(((path, line), width) for line, width in shifts)
+                self.indents.update(((path, line), width) for line, width in data)
+            elif name == "row_names":
+                (line, column), (selected, (part, _)) = data
+                prefixes[(Path(path), line, column), selected].add(part)
         for name, site, payload in relocate(self, worker_calls(events)):
             if name == "indent":
                 continue
@@ -595,7 +600,7 @@ class Draft(Source):
                     head, payload = payload
                 if spelling and isinstance(payload, list):
                     payload, type_rows = payload
-                if member or spelling or name in ("shared_roles", "row_code", "column_schemas", "signature_read",
+                if member or spelling or name in ("alias_read", "shared_roles", "row_code", "column_schemas", "signature_read",
                                       "row_collection", "all_fields", "cell_integer",
                                       "builtins", "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
                                       "case_owner", "worker_access", "receiver_defaults", "resident_order",
@@ -641,8 +646,13 @@ class Draft(Source):
                         if file := sources.get(caller):
                             pos = file.offset(at, col)
                             file._traces.setdefault("selected_" + name, []).append((pos, event))
-                            if name == "member_shadows" and type_rows:
-                                file.type_rows[pos, *event].append(type_rows)
+                            if name == "member_shadows":
+                                # Static selection names the body token. Its
+                                # first part may belong to a forwarded input.
+                                if parts := prefixes.get((home, event[1])):
+                                    file.place_prefixes[pos, *event].update(parts)
+                                if type_rows:
+                                    file.type_rows[pos, *event].append(type_rows)
                 label_at, dotted = None, False
                 if name in ("row_code", "column_label", "catalog_read") and not table:
                     use = self.locate(filename), line

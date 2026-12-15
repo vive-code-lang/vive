@@ -151,6 +151,12 @@ Under [`if !try`](../tests/migration/call_loop.vive491), a short window
 enters the first arm without transferring the caller's resource. If the
 worker runs and returns the resource on refusal, that same arm sees its edits.
 
+In the same example, `Probe` uses `{point}Index` to select two windows.
+Its first row gets `start` from a default. The second uses `next`.
+A composed name takes its scope from the first part. Migration passes
+both prefixes into `Probe` so the first row reads the caller’s `startIndex`
+place alias and the second reads the `nextIndex` word.
+
 A draft frame call could read a saved window coordinate from a shadowing
 local. Calls could also take a packed window's stride from that local.
 Migration requests review and leaves the source unchanged in these cases.

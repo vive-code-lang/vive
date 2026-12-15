@@ -10,16 +10,23 @@ fn next(edit width:word):word
   width += 1
   return width - 2
 
+fragment Probe(item, data, first=start)
+  static for point in [first next]
+    index := {point}Index
+    if !try invoke peek(move item, data[{point}Index,1], 0)
+      guard (index == 1 && item.visits == 1) || (index >= 3 && item.visits == 0)
+    else
+      guard index < 3, index != 1, item.visits == 1
+    item.visits = 0
+
 pub fn caller(seed:word):word
   width := seed
   data:bytes := "abc"
   item := Ticket(0)
   on fail goto escaped
-  if !try invoke peek(move item, data[seed,1], 0)
-    guard (seed == 1 && item.visits == 1) || (seed >= 3 && item.visits == 0)
-  else
-    guard seed < 3, seed != 1, item.visits == 1
-  item.visits = 0
+  place startIndex = seed
+  nextIndex := seed +% 1
+  expand Probe(item, data)
   while try invoke peek(move item, data[..width], next(edit width)?)
     continue
   unpack item visits

@@ -279,7 +279,20 @@ def _targets(ws):
     return ()
 
 
-def _owners(files, owner, words, rows):
+def _share_place_prefix(src, fragment, pos, expanded, name):
+    """Forward the checked first parts of a place selected by an expansion."""
+    parts = src.place_prefixes.get((pos, expanded, name))
+    if not parts and (calls := src.enclosing(expanded, pos)):
+        args = dict(calls[0][1])
+        key, _ = _name_input(src, pos, args)
+        if key in args:
+            parts = {args[key]}
+    if parts:
+        fragment.syntax.update(parts)
+        fragment.share(parts & (fragment.written | fragment.default_names))
+
+
+def _owners(files, owner, words, rows, fragments):
     locals_, labels, assignments, scoped = (defaultdict(dict) for _ in range(4))
     for src in files.values():
         selected = {(line, name): choice for (line, _), (name, choice) in src.trace("row_names")}
@@ -332,12 +345,19 @@ def _owners(files, owner, words, rows):
             binding(pos, name, True)
         # Workers carry the underlying slot. A captured field needs its
         # written name. A projection introduced by a local loop stays local.
-        for pos, (name, path) in src.trace("alias_read"):
+        for pos, (expanded, (name, path)) in src.trace("alias_read"):
             line = src.position(pos)[0]
             site = f"{src.path}:{line}"
-            if (home := owner.get(site)) and name in words[site]:
-                if (src.template_lines[line], name, path) not in local_aliases:
-                    home.share({name})
+            home = owner.get(site) or fragments.get(site)
+            if not home or (src.template_lines.get(line), name, path) in local_aliases:
+                continue
+            # A literal, including one in a forwarded argument or a
+            # default, supplies the scope of the whole composed name.
+            part = src.tokens[src.index_at(pos)].text
+            if part == "{":
+                _share_place_prefix(src, home, pos, expanded, name)
+            elif part.isidentifier() and part in words.get(site, home.default_names):
+                home.share({part})
         for pos, (path, (proc, (slot, name))) in src.trace("scoped_place"):
             key = src.locate(path), proc.partition("<")[0]
             site = f"{src.path}:{src.position(pos)[0]}"
@@ -3082,7 +3102,7 @@ def rewrite(files, sdk=()):
     operations, bound_types, parameter_scopes = worker_operations(families)
     for declaration in headers:
         _capture_parameters(*declaration, braces)
-    facts = _owners(files, owner, words, rows)
+    facts = _owners(files, owner, words, rows, fragments)
     cells = {f"{src.path}:{src.position(at)[0]}" for src in files.values() for at, _ in src.trace("worker_cell")}
     borrowed, replaced = defaultdict(set), defaultdict(set)
     declarations = {key: (name, owner.get(key[1]), formals)
@@ -3244,7 +3264,9 @@ def rewrite(files, sdk=()):
                 body.share_local(name)
             if body and name in body.slots and (fragment := owner.get(authored)):
                 term = NAME.match(src.text, pos)
-                if term and "{" in term[0] and not term[0].startswith("{"):
+                if term and term[0].startswith("{"):
+                    _share_place_prefix(src, fragment, pos, site, name)
+                elif term and "{" in term[0]:
                     caller = files[src.path_for(site[0])]
                     stack = caller.invocations[tuple(site)]
                     uses = [(route, dict(stack[-len(route)][1]))
