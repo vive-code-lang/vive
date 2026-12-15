@@ -352,6 +352,7 @@ class Draft(Source):
         self.value_calls = []
         self.bound_names = {}
         self.member_terms = defaultdict(list)
+        self.qualified_reads = defaultdict(set)
         self.type_rows = defaultdict(list)
         self.selected_types = {}
         self.case_receivers = defaultdict(set)
@@ -620,6 +621,10 @@ class Draft(Source):
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
+                    if name == "row_code":
+                        pos, (head, read) = payload
+                        src.qualified_reads[filename, *head].add(pos)
+                        payload = pos, ((filename, site[1][0]), read)
                     if length:
                         pos, (at, label) = payload
                         src.member_terms[pos].append((at, type_rows or (), label + "::*.len"))

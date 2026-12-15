@@ -1,0 +1,12 @@
+codes Shop = Shop=445
+codes item = Shop=145
+fragment Take(dst,item,book)
+  dst = word(book::item)
+fragment Nested(dst,{item},{book})
+  static for item in [Shop]
+    static for other in [{item}]
+      expand Take(dst,{item},{book})
+fragment Read(dst)
+  expand Nested(dst,item,other)
+fn main() -> dst:word
+  expand Read(dst)

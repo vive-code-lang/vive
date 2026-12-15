@@ -69,7 +69,7 @@
 +          let suffix := if extra == 5 then [(tokens[i+5]!, "field")] else []
 +          for (t,role) in (token,"catalog") :: (tokens[i+3]!,"member") :: suffix do
 +            let site := Lean.toJson (path,t.line,t.column)
-+            let data := Lean.toJson ((path,t.line),t.migrationRows,role,t.text)
++            let data := Lean.toJson ((token.line,token.column),t.migrationRows,role,t.text)
 +            dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "row_code",site,data]).compress)
 +            pure ()
          go (i+1+extra) (if member == "[" then some name else subset)

@@ -53,6 +53,7 @@ OUTCOMES = {
     "inner_column": 1818565624312424,
     "row_prices": 57418,
     "forward_price": 505,
+    "qualified_price": 445,
     "price_columns": 572,
     "index_prices": 13132614,
     "shadow_prices": 13147978,

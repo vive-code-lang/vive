@@ -462,6 +462,11 @@ price. The five prices still form the word 57418.
 If the row [forwards both names to a helper](../tests/migration/forward_price.vive491),
 the selected member travels with its catalog. Here the helper reads
 `End::End` (505). The earlier row's `Left` would give 504.
+[Different rows can supply the two names](../tests/migration/qualified_price.vive491).
+Here the outer row supplies `Shop` as the member, and the inner row
+supplies `Shop` as the catalog. Migration keeps both selections at
+the helper's read. `Shop::Shop` returns 445. Substituting the
+caller's `item` catalog would return 145.
 A [column or mask](../tests/migration/price_columns.vive491) follows
 the selected member. Here `End::End.cents` is 57 and `End::End.mask`
 is 2, so the result is 572. A row can also select the suffix

@@ -260,6 +260,9 @@ def row_codes(src):
             if any(k in keys for k, _ in row):
                 shadowed.add(pos)
                 break
+    # A forwarded label and its catalog can be selected by different rows.
+    # Project the complete checked read when either spelling is shadowed.
+    shadowed |= {pos for group in src.qualified_reads.values() if group & shadowed for pos in group}
     return {pos: uses for pos, uses in reads.items() if pos in shadowed}
 
 
