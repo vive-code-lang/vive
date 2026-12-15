@@ -4,43 +4,25 @@ import ViveProofs.Lists
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
-open Vive.Core.Result (bind_ok)
-
 open Vive.Surface (Token Site)
 
 theorem perm_of_subset {xs ys : List α} (distinct : xs.Nodup) (sub : xs ⊆ ys)
     (size : xs.length = ys.length) : xs.Perm ys :=
   Lists.perm_of_bounded_subset distinct sub (Nat.le_of_eq size.symm)
 
-private theorem fold_bounds {ys : List Nat} (a : Nat) (mem : j ∈ a :: ys) :
-    ys.foldl min a ≤ j ∧ j ≤ ys.foldl max a := by
-  induction ys generalizing a j with
-  | nil => simp_all
-  | cons y ys ih =>
-    simp only [List.mem_cons] at mem
+private theorem covers (xs : List Entry) (lo hi : Nat)
+    (mem : (lo ≤ j ∧ j ≤ hi) ∨ j ∈ xs.map Prod.snd) :
+    xs.foldl (fun n m => min n m.2) lo ≤ j ∧ j ≤ xs.foldl (fun n m => max n m.2) hi := by
+  induction xs generalizing lo hi with
+  | nil => simpa using mem
+  | cons x xs ih =>
     simp only [List.foldl_cons]
-    rcases mem with rfl | rfl | later
-    · exact ⟨Nat.le_trans (ih _ (List.mem_cons_self ..)).1 (Nat.min_le_left ..),
-             Nat.le_trans (Nat.le_max_left ..) (ih _ (List.mem_cons_self ..)).2⟩
-    · exact ⟨Nat.le_trans (ih _ (List.mem_cons_self ..)).1 (Nat.min_le_right ..),
-             Nat.le_trans (Nat.le_max_right ..) (ih _ (List.mem_cons_self ..)).2⟩
-    · exact ⟨(ih _ (List.mem_cons_of_mem _ later)).1, (ih _ (List.mem_cons_of_mem _ later)).2⟩
-
-private theorem dense {values : Array Nat} (distinct : values.toList.Nodup) (lo hi : Nat)
-    (minEq : lo = values.foldl min values[0]!) (maxEq : hi = values.foldl max lo + 1)
-    (count : hi - lo = values.size) : ∀ v, lo ≤ v ∧ v < hi ↔ v ∈ values.toList := by
-  have sub : values.toList ⊆ List.range' lo (hi-lo) := by
-    intro j mem
-    have lower := (fold_bounds values[0]! (List.mem_cons_of_mem _ mem)).1
-    have upper := (fold_bounds lo (List.mem_cons_of_mem _ mem)).2
-    rw [Array.foldl_toList, ← minEq] at lower
-    rw [Array.foldl_toList] at upper
-    rw [List.mem_range'_1]
-    omega
-  have same := perm_of_subset distinct sub (by simp [count])
-  intro v
-  rw [same.mem_iff,List.mem_range'_1]
-  omega
+    apply ih
+    simp only [List.map_cons,List.mem_cons] at mem
+    rcases mem with prev | rfl | later
+    · exact .inl ⟨Nat.le_trans (Nat.min_le_left ..) prev.1,Nat.le_trans prev.2 (Nat.le_max_left ..)⟩
+    · exact .inl ⟨Nat.min_le_right ..,Nat.le_max_right ..⟩
+    · exact .inr later
 
 /-- The two source forms emitted by whole-family membership expansion. -/
 inductive Test where
@@ -64,37 +46,46 @@ def Test.tokens (site : Site) : Test → Array Token
 theorem Group.membership (h : Group g raw) (site : Site) :
     ∃ form : Test, form.fits ∧ g.membership site = form.tokens site ∧
       ∀ i, form.accepts i ↔ ∃ key, Has raw key i := by
-  let values := g.members.map Prod.snd
-  let lo := values.foldl min values[0]!
-  let hi := values.foldl max lo
-  have filled : values.toList ≠ [] := by simpa [values] using h.numbered.1
-  have distinct : values.toList.Nodup := by simpa [values] using h.index.legal.values
-  have meaning (v : Nat) : v ∈ values.toList ↔ ∃ key, Has raw key v := by
-    simp only [values,Array.toList_map,List.mem_map]
+  let first := g.members[0]!.2
+  let lo := g.members.foldl (fun n m => min n m.2) first
+  let hi := g.members.foldl (fun n m => max n m.2) lo
+  let values := g.members.toList.map Prod.snd
+  have filled : values ≠ [] := by simpa [values] using h.numbered.1
+  have distinct : values.Nodup := h.index.legal.values
+  have meaning (v : Nat) : v ∈ values ↔ ∃ key, Has raw key v := by
+    simp only [values,List.mem_map]
     constructor
     · rintro ⟨⟨k,_⟩,ok,rfl⟩
       exact ⟨k,_,h.numbered,ok⟩
     · rintro ⟨k,_,numbered,mem⟩
       exact ⟨(k,v),h.numbered.unique numbered ▸ mem,rfl⟩
-  have fits (v : Nat) (mem : v ∈ values.toList) : v < 2^64 := by
-    simp only [values,Array.toList_map,List.mem_map] at mem
-    obtain ⟨x,present,rfl⟩ := mem
+  have fits (v : Nat) (mem : v ∈ values) : v < 2^64 := by
+    obtain ⟨x,present,rfl⟩ := List.mem_map.mp mem
     exact (h.index.legal.bounds x present).2
   unfold CodeGroup.membership
-  rw [g.test.get.property, List.map_toArray]
-  by_cases compact : hi+1-lo = values.size
-  · have nonzero : values.size ≠ 0 := by simpa using filled
+  rw [g.test.get.property,List.map_toArray]
+  by_cases compact : hi+1-lo = g.members.size
+  · have nonzero : g.members.size ≠ 0 := by simpa [values] using filled
     have ordered : lo ≤ hi := by omega
-    have interval (i : Nat) : lo ≤ i ∧ i ≤ hi ↔ i ∈ values.toList := by
-      rw [← dense distinct lo (hi+1) rfl rfl compact i]
+    have sub : values ⊆ List.range' lo g.members.size := by
+      intro j mem
+      have hit := covers g.members.toList first lo (.inr mem)
+      simp only [Array.foldl_toList] at hit
+      change lo ≤ j ∧ j ≤ hi at hit
+      rw [List.mem_range'_1]
       omega
-    refine ⟨.interval lo hi,⟨ordered,fits hi ((interval hi).mp ⟨ordered,Nat.le_refl hi⟩)⟩,?_,
+    have same := perm_of_subset distinct sub (by simp [values])
+    have interval (i : Nat) : lo ≤ i ∧ i ≤ hi ↔ i ∈ values := by
+      rw [same.mem_iff,List.mem_range'_1]
+      omega
+    refine ⟨.interval lo hi,⟨ordered,fits hi ((interval _).mp ⟨ordered,Nat.le_refl _⟩)⟩,?_,
       fun i => (interval i).trans (meaning i)⟩
     simp only [CodeGroup.testWords,Test.tokens,beq_iff_eq]
     rw [if_pos compact]
     rfl
-  · refine ⟨.choices values.toList,⟨filled,distinct,fits⟩,?_,meaning⟩
+  · refine ⟨.choices values,⟨filled,distinct,fits⟩,?_,meaning⟩
     simp only [CodeGroup.testWords,Test.tokens,beq_iff_eq]
     rw [if_neg compact]
+    simp [values,Function.comp_def]
 
 end ViveProofs.Codes

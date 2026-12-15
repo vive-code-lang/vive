@@ -51,15 +51,13 @@ def CodeGroup.read (header : Source.Line) (body : Array Source.Line) : Except St
 
 /-- Export resolved values so clients need no numbering rules. -/
 def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Declaration :=
-  if !(d.body.any fun row => row.words.any (·.contains '=')) then d else Id.run do
-    let mut i := 0
-    let mut body := #[]
-    for row in d.body do
-      let stop := i + row.words.length
-      let members := (group.members.extract i stop).toList.map fun (name,n) => s!"{name}={n}"
-      body := body.push {row with content := .text members}
-      i := stop
-    return {d with body}
+  if !(d.body.any fun row => row.words.any (·.contains '=')) then d else
+    {d with body := (d.body.foldl row (#[],0)).1}
+where
+  @[inline] row (state : Array Source.Line × Nat) (line : Source.Line) :=
+    let past := state.2 + line.words.length
+    let words := group.members.foldr (fun (name,n) rest => s!"{name}={n}" :: rest) [] (start := past) (stop := state.2)
+    (state.1.push {line with content := .text words},past)
 
 def Codes.checkHeader (line : Source.Line) (name : String) (options : List String) : Except String Unit := do
   unless Identifier.valid name true do invalidCodeRow line "expected a code family name"

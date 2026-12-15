@@ -112,7 +112,7 @@ private theorem membership (g : Frame.CodeGroup) (s : Site) : Clean (g.membershi
     dsimp only
     split
     · simp [Ne.symm (digits _)]
-    · simp [items,-List.map_map]
+    · simpa [Function.comp_def] using items (g.members.toList.map Prod.snd)
   intro token hit eq
   simp only [Frame.CodeGroup.membership,g.test.get.property,Array.toList_map,List.toList_toArray,List.mem_map] at hit
   obtain ⟨word,mem,rfl⟩ := hit

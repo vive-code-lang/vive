@@ -29,11 +29,10 @@ def CodeGroup.namesByValue (entries : Array (String × Nat)) : Std.HashMap Nat S
 /-- A closed interval includes the largest word. Sparse lists retain
     declaration order. The token spellings are shared across use sites. -/
 def CodeGroup.testWords (members : Array (String × Nat)) : List String :=
-  let values := members.map Prod.snd
-  let lo := values.foldl min values[0]!
-  let hi := values.foldl max lo
-  if hi + 1 - lo == values.size then [toString lo,"..=",toString hi]
-  else "[" :: List.intersperse "," (values.toList.map toString) ++ ["]"]
+  let lo := members.foldl (fun n m => min n m.2) members[0]!.2
+  let hi := members.foldl (fun n m => max n m.2) lo
+  if hi + 1 - lo == members.size then [toString lo,"..=",toString hi]
+  else "[" :: List.intersperse "," (members.toList.map fun m => toString m.2) ++ ["]"]
 
 /-- Qualify only the schema. Resolve data cells in the selected row and
     the provider's scope when a consumer reads them. -/

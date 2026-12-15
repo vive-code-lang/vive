@@ -3,40 +3,28 @@ import ViveProofs.Codes.Canonical
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
-open Vive.Core.Result (bind_ok)
-
 open Vive.Source (Line Declaration)
 
-private abbrev State := MProd (Array Line) Nat
+open CodeGroup.header (row)
 
-private def row (g : CodeGroup) (s : State) (line : Line) : State :=
-  let stop := s.snd + line.words.length
-  let members := (g.members.extract s.snd stop).toList.map render
-  ⟨s.fst.push {line with content := .text members},stop⟩
+private theorem window (xs : Array Entry) (i n : Nat) :
+    xs.foldr (fun m rest => render m :: rest) [] (i+n) i =
+      ((xs.toList.map render).drop i).take n := by
+  rw [Array.foldr,Array.foldrM_start_stop]
+  change (xs.extract i (i+n)).foldr (fun m rest => render m :: rest) [] = _
+  rw [←Array.foldr_toList,←List.map_eq_foldr]
+  simp [Array.toList_extract,List.map_take,List.map_drop,Nat.add_sub_cancel_left]
 
-private theorem body_eq (g : CodeGroup) (d : Declaration)
-    (h : d.body.any fun line => line.words.any (·.contains '=')) :
-    (g.header d).body = (d.body.foldl (row g) ⟨#[],0⟩).fst := by
-  unfold CodeGroup.header
-  simp only [h, Bool.not_true, Bool.false_eq_true, ↓reduceIte,pure_bind,Array.forIn_pure_yield_eq_foldl]
-  simp only [toString, String.append_empty, String.empty_append,Id.run]
-  rfl
-
-private theorem row_names (g : CodeGroup) (s : State) (line : Line) :
-    names (row g s line).fst =
-      names s.fst ++ (g.members.extract s.snd (s.snd + line.words.length)).toList.map render := by
-  simp [names,row,Vive.Source.Line.words,Vive.Source.Instruction.words]
-
-private theorem fold_names (g : CodeGroup) (rows : List Line) (s : State) :
-    names (rows.foldl (row g) s).fst = names s.fst ++
-      (g.members.extract s.snd (s.snd+(rows.flatMap Line.words).length)).toList.map render := by
+private theorem fold_names (g : CodeGroup) (rows : List Line) (s : Array Line × Nat) :
+    names (rows.foldl (row g) s).1 = names s.1 ++
+      ((g.members.toList.map render).drop s.2).take (rows.flatMap Line.words).length := by
   induction rows generalizing s with
   | nil => simp
   | cons line rows ih =>
-    rw [List.foldl_cons,ih,row_names]
-    simp only [row, List.flatMap_cons,List.length_append,← Nat.add_assoc]
-    rw [List.append_assoc, ← List.map_append, ← Array.toList_append (xs := g.members.extract s.snd (s.snd + line.words.length)), Array.extract_append_extract]
-    simp
+    rw [List.foldl_cons,ih]
+    simp only [row,toString,String.append_empty,String.empty_append]
+    erw [window]
+    simp [names,Vive.Source.Line.words,Vive.Source.Instruction.words,List.take_add,List.drop_drop]
 
 theorem Group.length (h : Group g raw) : g.members.size = raw.length := by
   obtain ⟨_,_,parsed⟩ := h.numbered
@@ -49,16 +37,13 @@ theorem Group.length (h : Group g raw) : g.members.size = raw.length := by
 theorem canonical_header {d : Declaration} {g : CodeGroup} (h : Group g (names d.body))
     (explicit : d.body.any (fun line => line.words.any (·.contains '='))) :
     names (g.header d).body = g.members.toList.map render := by
-  rw [body_eq _ _ explicit, ← Array.foldl_toList, fold_names]
-  change [] ++ (g.members.extract 0 (0 + (names d.body).length)).toList.map render = _
-  simp [← h.length]
+  simp only [CodeGroup.header,explicit,Bool.not_true,Bool.false_eq_true,↓reduceIte,←Array.foldl_toList,fold_names]
+  change [] ++ (g.members.toList.map render).take (names d.body).length = _
+  rw [←h.length,List.take_of_length_le (by simp),List.nil_append]
 
 private theorem original {d : Declaration} {g : CodeGroup} : (g.header d).header = d.header := by
   unfold CodeGroup.header
-  split
-  · rfl
-  · simp only [pure_bind, Array.forIn_pure_yield_eq_foldl,Id.run]
-    rfl
+  split <;> rfl
 
 theorem archive_numbered {d : Declaration} {g : CodeGroup} (h : Group g (names d.body)) :
     Numbered (names (g.header d).body) g.members.toList := by
