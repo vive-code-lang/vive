@@ -67,25 +67,23 @@ theorem readBody_iff : readBody src = some (bytes,rest) ↔ Body src bytes rest 
 
 def escape (b : UInt8) := (push "" b).data
 
-private theorem value (n : Nat) (h : n < 8) : n.digitChar.toNat = 48+n :=
-  (by decide : ∀ n : Fin 8, n.val.digitChar.toNat = 48+n.val) ⟨n,h⟩
+private theorem value (n : UInt8) : (push.oct n).toNat = 48 + n.toNat % 8 := by
+  change ((48 : UInt8) + n % 8).toNat = _
+  simp [UInt8.toNat_add,UInt8.toNat_mod]
+  omega
 
-private theorem octet (n : UInt8) : Octet (n.toNat/64).digitChar (n.toNat/8%8).digitChar (n.toNat%8).digitChar n := by
+private theorem octet (n : UInt8) : Octet (push.oct (n/64)) (push.oct (n/8)) (push.oct n) n := by
   have bound := n.toNat_lt
-  unfold Octet digit magnitude
-  rw [value _ (by omega), value _ (by omega), value _ (by omega)]
+  simp [Octet,digit,magnitude,value,UInt8.toNat_div]
   omega
 
 theorem no_newline (b : UInt8) : '\n' ∉ escape b := by
-  have digits (n : Nat) (h : n < 8) : '\n' ≠ n.digitChar := by
+  have digits (n : UInt8) : '\n' ≠ push.oct n := by
     intro eq
-    have := value n h
-    rw [←eq] at this
-    change 10 = 48+n at this
+    have same : 10 = (push.oct n).toNat := congrArg Char.toNat eq
+    rw [value] at same
     omega
-  have bound := b.toNat_lt
-  simp [escape, push, digits (b.toNat / 64) (by omega),
-    digits (b.toNat / 8 % 8) (by omega), digits (b.toNat % 8) (by omega)]
+  simp [escape,push,digits]
 
 theorem written (bytes : List UInt8) : Body (bytes.flatMap escape ++ '"' :: rest) bytes rest := by
   induction bytes with

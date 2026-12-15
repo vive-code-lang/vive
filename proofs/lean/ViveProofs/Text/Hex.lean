@@ -34,7 +34,11 @@ theorem two_digits (b : UInt8) : b.toBitVec.toHex = String.mk (digits b) := by
 theorem append_byte : appendHexByte = fun out b => out ++ b.toBitVec.toHex := by
   funext out b
   rw [two_digits]
-  simp [appendHexByte,digits,String.push]
+  have digit (x : UInt8) : appendHexByte.digit x = (x.toNat % 16).digitChar :=
+    (by decide : ∀ i : Fin 16, Char.ofUInt8 ("0123456789abcdef".getUtf8Byte i.val i.isLt) =
+      i.val.digitChar) ⟨x.toNat % 16,by omega⟩
+  have high : b.toNat / 16 < 16 := by have := b.toNat_lt; omega
+  simp [appendHexByte,digit,digits,String.push,UInt8.toNat_div,Nat.mod_eq_of_lt high]
   rfl
 
 def decode : List Char → Option (List UInt8)
