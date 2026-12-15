@@ -184,16 +184,17 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
     if prior.any (covers · row) || !keep n k then return (rest,seen)
     -- Record a declared read's triggers together before following a
     -- recursive call that can permute the type arguments.
-    let mut requests := [row]
+    let mut declared := []
     if let .input i :: guards := roles then
       if d.requiredReadOnly.contains i then
         let t := d.args[i]!.ty
         let triggers := scalarTriggers d t ++ storageTriggers layouts d t
-        requests := triggers.map (fun origin => (combine guards origin,k)) ++ requests
+        declared := triggers.map fun origin => (combine guards origin,k)
     let mut rows := prior
     let mut fresh := []
-    for item in requests do
-      if rows.any (covers · item) then continue
+    for item in declared ++ [row] do
+      -- Without extra triggers the row already passed the coverage test.
+      if !declared.isEmpty && rows.any (covers · item) then continue
       rows := item :: rows.filter fun old => !covers item old
       fresh := item.1 :: fresh
     let seen := seen.insert n rows
