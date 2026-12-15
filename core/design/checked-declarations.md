@@ -1880,6 +1880,16 @@ the [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Access.le
 uses the incoming views or facts at the store to establish the required
 bound. A byte read also fits a 32-bit or 64-bit C word slot.
 
+The [packed length reader](../Vive/Compiler/Correspondence/Framed/Operands.lean)
+counts complete scalar fields. It keeps the byte count for one-byte fields and
+checks an unsigned shift for widths 2, 4 and 8. For 3 and 6, Core
+divides by the width and reuses the temporary byte count for the
+remainder. The [24-bit example](../tests/integration/object_views/proofs.py)
+counts two complete values in an eight-byte row. It has `sourceFramed`,
+`renderedWorker` and `renderedExport`. The [packed key proofs](../Vive/Core/Reference/Library/PackedKey/Packet.lean)
+use the same count of full eight-byte words for construction, hashing
+and comparison.
+
 `advance_stamp` edits a `word` field in an indexed record. The C worker
 adds the delta and compares the sum with the original field. Overflow
 refuses before the store. The [member proof](../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)

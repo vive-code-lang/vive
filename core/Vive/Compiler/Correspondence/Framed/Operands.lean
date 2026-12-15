@@ -245,6 +245,21 @@ def put (site : Site) (target : Option String) (value : String) : Read String :=
   effect site op [dst, value]
   return dst
 
+def packedCount (site : Site) (ty : Core.Ty) (dst : Option String)
+    (size : String → Read Unit) : Read String := do
+  let width := ty.packedFormat?.elim 1 (·.layout.bytes)
+  let shift := width.log2
+  if width == 2 ^ shift then
+    let out ← result dst
+    size out
+    if width > 1 then effect site "shr" [out,out,toString shift]
+    return out
+  let raw ← temporary
+  size raw
+  let out ← result dst
+  effect site "divmod" [out,raw,raw,toString width] .propagate
+  return out
+
 def boolWord (site : Site) (src : String) : Read String := do
   unless ← boolPlace src do return src
   let dst ← temporary
@@ -292,14 +307,13 @@ private def namedField (base : Expr) (f : Surface.Token) (target : Option String
   else effect site "read.place" ([dst, root] ++ fields)
   return dst
 
-private def byteLength (site : Site) (base : Expr) : Read (String × String) := do
+private def byteLength (site : Site) (base : Expr) (size : String) : Read String := do
   let (root, fields) ← address base
   let src := ".".intercalate (root :: fields)
-  let size ← temporary
   if (← declaredType? base).any Surface.Frame.Callables.octetSequence then
     discard <| namedField base (site.token "len") (some size)
   else effect site "bytes.len" [size,src]
-  return (src,size)
+  return src
 
 def openRange (site : Site) (op dst src first count : String) : Read Unit := do
   let ty := (← nameType src).bind (← read).calls.storageType?
@@ -310,7 +324,8 @@ private def wholeSize (site : Site) (src : Expr) : Read (String × String) := do
   if let some (.array n _) := (← declaredType? src).map Core.Ty.referent then
     let (base,fields) ← address src
     return (".".intercalate (base :: fields),toString n)
-  byteLength site src
+  let size ← temporary
+  return (← byteLength site src size,size)
 
 def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String) : Read String := do
   let dst ← result target ty.spelling
@@ -475,10 +490,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
       return out
   if f.text == "len" then
     if let some (src,ty) ← indexedBytes? base then
-      let (_, raw) ← byteLength site src
-      if let some format := ty.packedFormat? then
-        return ← arithmetic (site.token "/") raw (toString format.layout.bytes) target
-      return ← put site target raw
+      return ← packedCount site ty target fun raw => discard <| byteLength site src raw
     if let some n := Surface.Frame.catalogName? base then
       unless ← (← read).calls.shadowsCatalog nameType base do
         if let some group := (← read).source.environment.codes.groupAt? n then

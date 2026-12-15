@@ -73,6 +73,8 @@ fn first(edit tags:mutbytes, i:word)
   tags[0] = tags[i]
 pub fn copy_tag(edit rows:mutview<u8[2]>, row i:word)
   first(edit rows[row][..], i)?
+type Triples = bytes<u24le>
+pub fn count_triples(rows:view<u8[8]>, i:word):word => rows[i].Triples.len
 pub fn twice(a b:word):word
   values:word[2] := [a,b]
   return values[1] +% values[1]
@@ -80,6 +82,7 @@ pub fn twice(a b:word):word
     prove(probe, 'read_cell', 'sourceOwnership')
     prove(probe, 'edit_cell', 'sourceOwnership')
     prove(probe, 'copy_tag', 'renderedWorker', 'renderedExport')
+    prove(probe, 'count_triples', 'renderedWorker', 'renderedExport')
     prove(probe, 'twice', 'renderedWorker', 'renderedExport')
 
 
@@ -107,6 +110,7 @@ if __name__ == '__main__':
     prove(SOURCE, 'cut_width', 'sourceOwnership')
     prove(SOURCE, 'mirror_cut', 'sourceOwnership', 'renderedObjects')
     prove(SOURCE, 'mark_payload', 'isolation', 'renderedWorker', 'renderedExport')
+    prove(SOURCE, 'mark_readings', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'copy_entry', 'renderedObjects', 'renderedDestruction')
     for name in ('shift_entries', 'swap_pairs', 'save_history',
                  'fork_fields', 'relay_fields', 'fork_sides', 'fork_edges', 'fork_middle', 'fork_regions'):

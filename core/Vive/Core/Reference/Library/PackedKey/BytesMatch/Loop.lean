@@ -5,7 +5,7 @@ import Vive.Core.Reference.Library.PackedKey.BytesMatch.Inspect
 namespace Vive.Core.Reference.Library.PackedKey.BytesMatch
 open Machine
 variable {p : Checked} {q : CheckedProc}
-  (c : Body q code 39) (x : Input) (fit : x.fits)
+  (c : Body q code 35) (x : Input) (fit : x.fits)
 include c fit
 
 private theorem more (i : Nat) (h : i<x.r.group) (agrees : x.agrees i) (k : Stroke)
@@ -19,11 +19,11 @@ private theorem more (i : Nat) (h : i<x.r.group) (agrees : x.agrees i) (k : Stro
   let t := row x i pos
   have cmp : IR.Cmp.lt.eval i.toUInt64 x.r.group.toUInt64=true := by
     rw [cmp_lt (Nat.lt_trans h x.r.small) x.r.small,decide_eq_true h]
-  have guard_ : runOp x.r.policy f x.r.mem (.cmp .lt (.reg 9) (.reg 5))=.ok ⟨true,f,x.r.mem⟩ := by rw [←cmp];rfl
-  have copy : runOp x.r.policy f x.r.mem (.set 8 (.reg 9))=.ok ⟨true,g,x.r.mem⟩ := rfl
-  have at_ : runOp x.r.policy g x.r.mem (.bin .mul 11 (.reg 9) (.lit 8))=.ok ⟨true,t,x.r.mem⟩ := by
+  have guard_ : runOp x.r.policy f x.r.mem (.cmp .lt (.reg 7) (.reg 5))=.ok ⟨true,f,x.r.mem⟩ := by rw [←cmp];rfl
+  have copy : runOp x.r.policy f x.r.mem (.set 6 (.reg 7))=.ok ⟨true,g,x.r.mem⟩ := rfl
+  have at_ : runOp x.r.policy g x.r.mem (.bin .mul 9 (.reg 7) (.lit 8))=.ok ⟨true,t,x.r.mem⟩ := by
     unfold t pos;rw [←Query.stride];rfl
-  have get : runOp x.r.policy t x.r.mem (.byteLoad 10 1 (.reg 11) .u64be)=.ok ⟨true,row x i val,x.r.mem⟩ :=
+  have get : runOp x.r.policy t x.r.mem (.byteLoad 8 1 (.reg 9) .u64be)=.ok ⟨true,row x i val,x.r.mem⟩ :=
     x.r.load i h t rfl rfl
   have rest := inspect c x i val fit agrees next (Nat.lt_of_lt_of_le h x.r.complete) rfl
   exact Returns.before rest ((step (c.site 8) guard_).trans ((step (c.site 9) copy).trans
@@ -38,7 +38,7 @@ theorem loop (left : Nat) (h : i+left=x.r.group) (agrees : x.agrees i) (k : Stro
     let f := row x x.r.group k
     have cmp : IR.Cmp.lt.eval x.r.group.toUInt64 x.r.group.toUInt64=false := by
       rw [cmp_lt x.r.small x.r.small,decide_eq_false (Nat.lt_irrefl _)]
-    have guard_ : runOp x.r.policy f x.r.mem (.cmp .lt (.reg 9) (.reg 5))=.ok ⟨false,f,x.r.mem⟩ := by rw [←cmp];rfl
+    have guard_ : runOp x.r.policy f x.r.mem (.cmp .lt (.reg 7) (.reg 5))=.ok ⟨false,f,x.r.mem⟩ := by rw [←cmp];rfl
     exact Returns.before (tail (p:=p) x k c fit agrees) (step (c.site 8) guard_)
   | succ left ih =>
     rw [Nat.mul_succ,←Nat.add_assoc]

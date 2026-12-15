@@ -13,7 +13,7 @@ def Layout.src : Layout → Nat
   | .compare => 1
   | .store => 4
 def Layout.pc (l : Layout) (i : Nat) := (match l with | .digest => 19 | .compare => 23 | .store => 17 | .ordinal => 5) + i
-def Layout.slot (l : Layout) (i : Nat) := (match l with | .ordinal => 2 | .compare => 14 | _ => 13) + i
+def Layout.slot (l : Layout) (i : Nat) := (match l with | .ordinal => 2 | .compare => 12 | _ => 11) + i
 def Layout.fail (l : Layout) (i : Nat) := match l with
   | .digest => 61
   | .compare => 62
@@ -113,14 +113,14 @@ structure Area (r : Query) where
 def Area.fill (a : Area r) (out : Option Value) (s : State := {}) : Slots :=
   let k := a.keep
   let front := [k[0]!,k[1]!,k[2]!,k[3]!]
-  let tail_ := [k[4]!,k[5]!,k[6]!,k[7]!,k[8]!,k[9]!,k[10]!,k[11]!,
+  let tail_ := [k[4]!,k[5]!,k[6]!,k[7]!,k[8]!,k[9]!,
     word (r.len%8).toUInt64,word r.len.toUInt64,out] ++ s.slots
   let v := Bytes.view r.view
   match a.layout with
   | .digest => (v :: front ++ tail_).toArray
-  | .compare => (k[12]! :: v :: front ++ tail_ ++ [none,none,none,none,none]).toArray
+  | .compare => (k[10]! :: v :: front ++ tail_ ++ [none,none,none]).toArray
   | .ordinal => ([v,none,word (r.len%8).toUInt64,none,out] ++ s.slots ++ List.replicate 11 none).toArray
-  | .store => (front ++ v :: tail_ ++ [none,none,none,k[12]!,k[13]!]).toArray
+  | .store => (front ++ v :: tail_ ++ [none,k[10]!,k[11]!]).toArray
 
 def Runs (p : Checked) (r : Query) (q : CheckedProc) (x : Area r) (n i : Nat) (v : Option Value)
     (s : State) (dst : Slots) :=

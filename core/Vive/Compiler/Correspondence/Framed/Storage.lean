@@ -164,15 +164,16 @@ private def packedWindow (window : Input) : Read (String × String) := do
 
 private def extent (site : Site) (window : Input) (ty : Core.Ty) (stride : Bool)
     (dst : Option String) : Read String := do
-  let result_ ← if stride then result dst else temporary
-  let (src,op) ← packedWindow window
-  let fmt := ty.packedFormat?
-  let width := toString (fmt.elim 1 (·.layout.bytes))
-  if stride then effect site "set" [result_,width] else effect site (Surface.Frame.Callables.lengthOp op) [result_,src]
-  effect window.term.site "drop" [src]
-  if stride then return result_
-  if fmt.isSome then return ← arithmetic (site.token "/") result_ width dst
-  put site dst result_
+  let run := fun out => do
+    let (src,op) ← packedWindow window
+    if stride then effect site "set" [out,toString (ty.packedFormat?.elim 1 (·.layout.bytes))]
+    else effect site (Surface.Frame.Callables.lengthOp op) [out,src]
+    effect window.term.site "drop" [src]
+  if stride then
+    let out ← result dst
+    run out
+    return out
+  packedCount site ty dst run
 
 /-- The loan carries the extent of the same row that supplied its address. -/
 def Selected.loan (p : Selected) (site : Site) (positions : Array Input) (dst : Option String) : Read String := do

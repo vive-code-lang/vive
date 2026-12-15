@@ -14,14 +14,8 @@ theorem split (r : Query) : r.width=r.group+if r.rem=0 then 0 else 1 := extent_s
 theorem complete (r : Query) : r.group≤r.width := by unfold group width extent;omega
 
 theorem small (r : Query) : r.group < 2^64 := Nat.lt_of_le_of_lt r.complete r.fits
-theorem div (r : Query) : r.len.toUInt64 / 8 = r.group.toUInt64 := by
-  apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_div,UInt64.toNat_ofNat_of_lt' r.sized,UInt64.toNat_ofNat_of_lt' r.small]
-  rfl
-theorem mod (r : Query) : r.len.toUInt64 % 8 = r.rem.toUInt64 := by
-  apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_mod,UInt64.toNat_ofNat_of_lt' r.sized,UInt64.toNat_ofNat_of_lt' (show r.rem<2^64 by unfold rem;omega)]
-  rfl
+theorem groups (r : Query) : r.len.toUInt64 >>> 3 = r.group.toUInt64 :=
+  Extent.groups r.len r.sized
 theorem stride (i : Nat) : i.toUInt64 * 8 = (8*i).toUInt64 := by
   rw [Nat.mul_comm 8];exact (UInt64.ofNat_mul ..).symm
 

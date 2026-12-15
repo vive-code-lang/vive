@@ -170,6 +170,18 @@ pub fn caller(val n:word) -> field item member:word
         assert observe(fn, 42) == (42, 86, 49)
         self.check_framed()
 
+    def test_packed_count_replaces_its_own_bound_on_success(self):
+        fn = self.export("""pub fn caller(raw:bytes, n:word):word
+  i := n
+  on fail return i
+  i = raw[..i].u16le.len
+  return i
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 9)()
+        assert observe(fn, data, 9, 9)[0] == 4
+        assert observe(fn, data, 9, 10)[0] == 10
+        self.check_framed()
+
     def test_layout_between_windows(self):
         fn = self.export("""packed Packet words:u32le marker:u16be[3]
 pub fn caller(raw:slice<u8>, a b:word) -> mark lane count:word

@@ -5,16 +5,16 @@ namespace Vive.Core.Reference.Library.PackedKey.BytesMatch
 open Machine
 variable {p : Checked} {q : CheckedProc} (x : Input) (k : Stroke)
 private def area (x : Input) (k : Stroke) : Suffix.Area x.r :=
-  ⟨.compare,#[none,word x.k.size,word x.r.len.toUInt64,word x.r.group.toUInt64,word x.r.len.toUInt64,
-    word x.r.rem.toUInt64,k.prev,word x.r.group.toUInt64,k.value,k.offset,k.read,none,some (ContentKey.view x.k)]⟩
+  ⟨.compare,#[none,word x.k.size,word x.r.len.toUInt64,word x.r.group.toUInt64,
+    k.prev,word x.r.group.toUInt64,k.value,k.offset,k.read,none,some (ContentKey.view x.k)]⟩
 
-variable (c : Body q code 39)
+variable (c : Body q code 35)
 include c
 
 private theorem read (fits : x.fits) (agrees : x.agrees x.r.group) :
     goal p x 34 ⟨q,22,row x x.r.group k (last x)⟩ := by
   let f := row x x.r.group k (last x)
-  have test : runOp x.r.policy f x.r.mem (.cmp .eq (.reg 14) (.lit 0))=
+  have test : runOp x.r.policy f x.r.mem (.cmp .eq (.reg 12) (.lit 0))=
       .ok ⟨x.r.rem.toUInt64==0,f,x.r.mem⟩ := rfl
   have next : Returns p x.r.policy 33 ⟨q,if x.r.rem.toUInt64==0 then 60 else 23,f⟩
       x.r.mem true (out x) x.r.mem := by
@@ -35,8 +35,8 @@ theorem tail (fits : x.fits) (agrees : x.agrees x.r.group) :
   let low := row x x.r.group k
   let mid := row x x.r.group k {length:=word x.r.len.toUInt64}
   let high := row x x.r.group k (last x)
-  have len : runOp x.r.policy low x.r.mem (.len 15 1)=.ok ⟨true,mid,x.r.mem⟩ := rfl
-  have mask : runOp x.r.policy mid x.r.mem (.bin .band 14 (.reg 15) (.lit 7))=.ok ⟨true,high,x.r.mem⟩ := by
+  have len : runOp x.r.policy low x.r.mem (.len 13 1)=.ok ⟨true,mid,x.r.mem⟩ := rfl
+  have mask : runOp x.r.policy mid x.r.mem (.bin .band 12 (.reg 13) (.lit 7))=.ok ⟨true,high,x.r.mem⟩ := by
     unfold high last Query.rem
     rw [←Extent.tailSize _ x.r.sized];rfl
   exact Returns.before (read (p:=p) x k c fits agrees) ((step (c.site 20) len).trans (step (c.site 21) mask))

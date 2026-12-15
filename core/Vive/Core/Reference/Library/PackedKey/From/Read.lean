@@ -17,9 +17,9 @@ private theorem opens (x : Input) :
   · simp only [if_pos h,decide_eq_true h];rfl
   · simp only [if_neg h,decide_eq_false h]
 
-private theorem creates (w : Worker p (Adapter.Implementation Zero.spec p)) (c : Body q (code w.name) 37)
+private theorem creates (w : Worker p (Adapter.Implementation Zero.spec p)) (c : Body q (code w.name) 33)
     (x : Input) : (spec x).runs p q (w.cert.cost.fixed+42+7*(spec x).units) := by
-  have blank : x.args none ++ Array.replicate 37 none=start x := by
+  have blank : x.args none ++ Array.replicate 33 none=start x := by
     apply Array.toList_inj.mp
     rw [Array.toList_append,Array.toList_replicate];rfl
   have first := opens x
@@ -42,7 +42,7 @@ private theorem creates (w : Worker p (Adapter.Implementation Zero.spec p)) (c :
 
 def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
   let w ← Worker.find? p q 1 (Zero.certify? p)
-  let c ← body? q (code w.name) 37
+  let c ← body? q (code w.name) 33
   return ⟨⟨w.cert.cost.fixed+42,7⟩,creates w c.down⟩
 
 end Vive.Core.Reference.Library.PackedKey.From

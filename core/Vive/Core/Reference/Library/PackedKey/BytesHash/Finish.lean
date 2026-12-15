@@ -8,7 +8,7 @@ variable {q : CheckedProc} {p : Checked} (r : Query) (k : Stroke)
 def finalRow (r : Query) (k : Stroke) (extra : Suffix.State) (s : UInt64) (last u v : Option Value := none) :=
   row r r.group s k (word r.rem.toUInt64) (word r.len.toUInt64) last u v extra
 
-private theorem finish (c : Body q (code a no) 34) (extra : Suffix.State) (last : Option Value) :
+private theorem finish (c : Body q (code a) 32) (extra : Suffix.State) (last : Option Value) :
     goal p r 11 ⟨q,50,finalRow r k extra (r.state r.width) last⟩ := by
   let s := r.state r.width
   let f := Digest.update s r.len.toUInt64
@@ -34,11 +34,11 @@ private theorem finish (c : Body q (code a no) 34) (extra : Suffix.State) (last 
     _ = run_ 1 60 (word (t ^^^ m)) (word m) := step (ok:=true) (c.site 59) rfl
     _ = _ := ret (c.site 60)
 
-variable {no : Nat} (c : Body q (code a no) 34)
+variable (c : Body q (code a) 32)
 
 private def area (r : Query) (k : Stroke) : Suffix.Area r :=
   ⟨.digest,#[none,none,word r.len.toUInt64,word r.width.toUInt64,word (r.state r.group),
-    word r.group.toUInt64,word r.len.toUInt64,word r.rem.toUInt64,k.prev,word r.group.toUInt64,k.value,k.offset]⟩
+    word r.group.toUInt64,k.prev,word r.group.toUInt64,k.value,k.offset]⟩
 
 include c in
 private theorem foldLast (h : r.rem≠0) (extra : Suffix.State) :
@@ -48,7 +48,7 @@ private theorem foldLast (h : r.rem≠0) (extra : Suffix.State) :
   let f (v : UInt64) := finalRow r k extra v (word x)
   have more : r.width=r.group+1 := by rw [r.split,if_neg h]
   have e : r.state r.width=Digest.update s x := by rw [more,r.next _ (by omega)]
-  have xor_ : runOp r.policy (f s) r.mem (.bin .xor 5 (.reg 5) (.reg 15))=.ok ⟨true,f (s ^^^ x),r.mem⟩ := rfl
+  have xor_ : runOp r.policy (f s) r.mem (.bin .xor 5 (.reg 5) (.reg 13))=.ok ⟨true,f (s ^^^ x),r.mem⟩ := rfl
   have mul : runOp r.policy (f (s ^^^ x)) r.mem (.bin .mul 5 (.reg 5) (.lit 1099511628211))=
       .ok ⟨true,f (r.state r.width),r.mem⟩ := by rw [e];rfl
   have end_ : Returns p r.policy 11 ⟨q,50,f (r.state r.width)⟩ r.mem true (out r) r.mem := finish r k c extra _
@@ -61,11 +61,11 @@ theorem tail (k : Stroke) :
   let low := row r r.group s k
   let mid := row r r.group s k none (word r.len.toUInt64)
   let high := finalRow r k {} s
-  have len : runOp r.policy low r.mem (.len 14 0)=.ok ⟨true,mid,r.mem⟩ := rfl
-  have mask : runOp r.policy mid r.mem (.bin .band 13 (.reg 14) (.lit 7))=.ok ⟨true,high,r.mem⟩ := by
+  have len : runOp r.policy low r.mem (.len 12 0)=.ok ⟨true,mid,r.mem⟩ := rfl
+  have mask : runOp r.policy mid r.mem (.bin .band 11 (.reg 12) (.lit 7))=.ok ⟨true,high,r.mem⟩ := by
     unfold high finalRow Query.rem
     rw [←Extent.tailSize _ r.sized];rfl
-  have test : runOp r.policy high r.mem (.cmp .eq (.reg 13) (.lit 0))=
+  have test : runOp r.policy high r.mem (.cmp .eq (.reg 11) (.lit 0))=
       .ok ⟨r.rem.toUInt64==0,high,r.mem⟩ := rfl
   have next : Returns p r.policy 38 ⟨q,if r.rem.toUInt64==0 then 50 else 19,high⟩ r.mem true (out r) r.mem := by
     by_cases h : r.rem=0

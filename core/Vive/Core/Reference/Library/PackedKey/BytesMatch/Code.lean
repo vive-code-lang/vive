@@ -10,43 +10,43 @@ private def first : List Instr :=
    .step (.cmp .eq (.reg 3) (.reg 4)) 5 3,
    .step (.set 2 (.lit 0)) 4 4,
    .ret true,
-   .step (.len 6 1) 6 6,
-   .step (.divmod 5 7 (.reg 6) (.lit 8)) 7 7,
-   .step (.set 9 (.lit 0)) 8 8,
-   .step (.cmp .lt (.reg 9) (.reg 5)) 9 20,
-   .step (.set 8 (.reg 9)) 10 10,
-   .step (.bin .mul 11 (.reg 9) (.lit 8)) 11 11,
-   .step (.byteLoad 10 1 (.reg 11) .u64be) 12 62,
-   .step (.borrow 13 0 ⟨true,[0]⟩) 13 13,
-   .step (.load 12 13 (.reg 9)) 14 63,
-   .step (.drop 13) 15 15,
-   .step (.cmp .eq (.reg 12) (.reg 10)) 18 16,
+   .step (.len 5 1) 6 6,
+   .step (.bin .shr 5 (.reg 5) (.lit 3)) 7 7,
+   .step (.set 7 (.lit 0)) 8 8,
+   .step (.cmp .lt (.reg 7) (.reg 5)) 9 20,
+   .step (.set 6 (.reg 7)) 10 10,
+   .step (.bin .mul 9 (.reg 7) (.lit 8)) 11 11,
+   .step (.byteLoad 8 1 (.reg 9) .u64be) 12 62,
+   .step (.borrow 11 0 ⟨true,[0]⟩) 13 13,
+   .step (.load 10 11 (.reg 7)) 14 63,
+   .step (.drop 11) 15 15,
+   .step (.cmp .eq (.reg 10) (.reg 8)) 18 16,
    .step (.set 2 (.lit 0)) 17 17,
    .ret true,
-   .step (.bin .add 9 (.reg 9) (.lit 1)) 19 19,
+   .step (.bin .add 7 (.reg 7) (.lit 1)) 19 19,
    .jump 8,
-   .step (.len 15 1) 21 21,
-   .step (.bin .band 14 (.reg 15) (.lit 7)) 22 22,
-   .step (.cmp .eq (.reg 14) (.lit 0)) 60 23]
+   .step (.len 13 1) 21 21,
+   .step (.bin .band 12 (.reg 13) (.lit 7)) 22 22,
+   .step (.cmp .eq (.reg 12) (.lit 0)) 60 23]
 
 private def last_ : List Instr :=
-  [.step (.borrow 38 0 ⟨true,[0]⟩) 53 53,
-   .step (.len 39 1) 54 54,
-   .step (.divmod 40 41 (.reg 39) (.lit 8)) 55 55,
-   .step (.load 37 38 (.reg 40)) 56 64,
-   .step (.drop 38) 57 57,
-   .step (.cmp .eq (.reg 37) (.reg 16)) 60 58,
+  [.step (.borrow 36 0 ⟨true,[0]⟩) 53 53,
+   .step (.len 37 1) 54 54,
+   .step (.bin .shr 37 (.reg 37) (.lit 3)) 55 55,
+   .step (.load 35 36 (.reg 37)) 56 64,
+   .step (.drop 36) 57 57,
+   .step (.cmp .eq (.reg 35) (.reg 14)) 60 58,
    .step (.set 2 (.lit 0)) 59 59,
    .ret true,
    .step (.set 2 (.lit 1)) 61 61,
    .ret true,
    .ret false,
-   .step (.endLoans [13]) 62 62,
-   .step (.endLoans [38]) 62 62]
+   .step (.endLoans [11]) 62 62,
+   .step (.endLoans [36]) 62 62]
 
 def code := first ++ Suffix.block .compare ++ last_
 
-theorem bound (c : Body q code 39) : Suffix.Bound .compare q := by
+theorem bound (c : Body q code 35) : Suffix.Bound .compare q := by
   intro i inside
   rw [c.site]
   exact Suffix.middle first (Suffix.block .compare) last_ i inside
@@ -62,9 +62,7 @@ structure End where
   value : Option Value := none
   read : Option Value := none
   loan : Option Value := none
-  len : Option Value := none
   group : Option Value := none
-  rest : Option Value := none
   extra : Suffix.State := {}
 
 def args (x : Input) (v : Option Value) := #[some (ContentKey.view x.k),Bytes.view x.r.view,v]
@@ -72,8 +70,8 @@ def row (x : Input) (i : Nat) (k : Stroke := {}) (a : End := {})
     (loan result : Option Value := none) : Slots :=
   let n := word x.r.len.toUInt64
   ([some (ContentKey.view x.k),Bytes.view x.r.view,result,word x.k.size,n,word x.r.group.toUInt64,
-    n,word x.r.rem.toUInt64,k.prev,word i.toUInt64,k.value,k.offset,k.read,loan,
-    a.rem_,a.length,a.value] ++ a.extra.slots ++ [a.read,a.loan,a.len,a.group,a.rest]).toArray
+    k.prev,word i.toUInt64,k.value,k.offset,k.read,loan,
+    a.rem_,a.length,a.value] ++ a.extra.slots ++ [a.read,a.loan,a.group]).toArray
 def out (x : Input) := args x (word x.value)
 def goal (p : Checked) (x : Input) (n : Nat) (f : Frame) :=
   Returns p x.r.policy n f x.r.mem true (out x) x.r.mem

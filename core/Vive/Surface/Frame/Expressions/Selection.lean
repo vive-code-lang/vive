@@ -253,21 +253,26 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
       emit field.toSite (Core.FieldProjection.words out src [field.text])
       emit field.toSite ["drop",src]
       return out
-  if field.text == "stride" then
-    if let some (input,ty) ← byteExtent? base then
-      let stride := ty.packedFormat?.elim 1 (·.layout.bytes)
-      let out ← resultPlace dest
-      eval.withPackedView input false fun _ _ => emit field.toSite ["set",out,toString stride]
-      return out
-  if field.text == "len" then
-    if let some (input,ty) ← indexedBytes? base then
-      let raw ← freshWord
+  let stride := field.text == "stride"
+  if stride || field.text == "len" then
+    if let some (input,ty) ← (if stride then byteExtent? else indexedBytes?) base then
+      let width := ty.packedFormat?.elim 1 (·.layout.bytes)
+      if stride then
+        let out ← resultPlace dest
+        eval.withPackedView input false fun _ _ => emit field.toSite ["set",out,toString width]
+        return out
+      let shift := width.log2
+      let powerOfTwo := width == 2 ^ shift
+      let raw ← if powerOfTwo then resultPlace dest else freshWord
       if (placePath input).isSome && (← declaredByteType? input).any Callables.octetSequence then
         discard <| eval.value (.field input field) (some raw)
       else eval.withPackedView input false fun root op => emit field.toSite [Callables.lengthOp op,raw,root]
-      if let some fmt := ty.packedFormat? then
-        return ← arithmetic (field.toSite.token "/") raw (toString fmt.layout.bytes) dest
-      return ← assignSlot field.toSite dest raw
+      if powerOfTwo then
+        if width > 1 then emit field.toSite ["shr",raw,raw,toString shift]
+        return raw
+      let out ← resultPlace dest
+      emit field.toSite ["divmod",out,raw,raw,toString width,"?"]
+      return out
     if let some n := catalogName? base then
       unless ← (← get).calls.shadowsCatalog nameType base do
         let codes := (← get).codes
