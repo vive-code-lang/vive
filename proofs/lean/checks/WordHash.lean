@@ -31,7 +31,7 @@ run_cmd
         unless (assess hash ans).verified do throwError "cannot certify {profile} worker {name}"
         let s ← IO.ofExcept ans.2
         let caller ← IO.ofExcept (s.graph.procedure (ans.1.physical s.scope.program))
-        let report := if ans.1.direct then wordHash? s.graph caller name []
+        let report := if ans.1.direct then wordHash? s.graph caller caller name []
           else firstCall? s.graph caller s.names (wordHash? s.graph caller)
         unless report.isSome do throwError "cannot certify {profile} entry for {name}"
       IO.println s!"{file}: {methods.length} {profile} worker contracts and selected entries"
