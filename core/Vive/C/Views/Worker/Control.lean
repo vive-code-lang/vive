@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.C.Views.Worker.Labels
 import Vive.C.Statement
 
@@ -40,12 +41,12 @@ instance : Decidable (Attached w loc pc) :=
   decidable_of_iff (name loc = C.label pc ∧ (w.fetch loc).isSome)
     ⟨fun h => ⟨h.1,h.2⟩,fun h => ⟨h.marked,h.present⟩⟩
 
-def copies (w : Worker) := w.blocks.filterMap fun (l,_) =>
+def copies (w : Worker) := Analysis.groupRows (w.blocks.filterMap fun (l,_) =>
   let base := name l
-  if base == l then none else some (base,l)
+  if base == l then none else some (base,l)) id
 
-def labels (cs : List (String × String)) (pc : Nat) :=
-  cs.filterMap fun (base,l) => if base == C.label pc then some l else none
+@[inline] def labels (cs : Std.HashMap String (List String)) (pc : Nat) :=
+  cs[C.label pc]?.getD []
 
 theorem Attached.labels (ok : Attached w loc pc) : loc = C.label pc ∨ loc ∈ labels (copies w) pc := by
   by_cases direct : loc = C.label pc
@@ -54,6 +55,6 @@ theorem Attached.labels (ok : Attached w loc pc) : loc = C.label pc ∨ loc ∈ 
   obtain ⟨b,hit⟩ := Option.isSome_iff_exists.mp ok.present
   obtain ⟨_,_,eq,_⟩ := List.lookup_eq_some_iff.mp hit
   have mem : (loc,b) ∈ w.blocks := by rw [eq]; simp
-  have shadow : (C.label pc,loc) ∈ copies w := List.mem_filterMap.mpr ⟨_,mem,by simp [ok.marked,Ne.symm direct]⟩
-  exact List.mem_filterMap.mpr ⟨_,shadow,by simp⟩
+  simp only [Control.labels,copies,Analysis.groupRows_mem,List.map_id]
+  exact List.mem_filterMap.mpr ⟨_,mem,by simp [ok.marked,Ne.symm direct]⟩
 end Vive.C.Views.Control
