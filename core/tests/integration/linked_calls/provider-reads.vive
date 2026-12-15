@@ -25,3 +25,10 @@ pub fn observed(input:word):word
 pub fn identity(input:word):word
   reply := poll(input)?
   return reply +% 0
+
+pub fn transferred(src:bytes, edit dst:mutbytes, input:word)
+  position := poll(input)?
+  offset := position
+  value := src.u64le[@offset]
+  snapshot := value
+  dst.u64le[@offset] = snapshot

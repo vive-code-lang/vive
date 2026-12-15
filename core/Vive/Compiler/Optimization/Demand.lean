@@ -40,38 +40,44 @@ theorem Capture.publish {c : Capture} (ready : c.ready s) :
   · exact ⟨.word v,by funext m; simp [release],by simp only [op,runOp,read,bind,Except.bind,pure,Except.pure]⟩
   · exact ⟨.reference v,by funext m; simp [release],by simp only [op,runOp,read,bind,Except.bind,pure,Except.pure]⟩
 
-/-- For a select only its comparison operands are mandatory. -/
-private def needed : Capture → Op → Bool
-  | .word i, .set _ a | .word i, .countZeros _ _ a => a == .reg i
-  | .word i, .cmp _ a b | .word i, .bin _ _ a b | .word i, .select _ _ a b .. =>
-    a == .reg i || b == .reg i
-  | .borrow i path, .borrow _ j p | .borrow i path, .scalar _ (.project j p) => i == j && decide (path = p)
-  | .borrow i path, .len _ j | .borrow i path, .slen _ j => i == j && decide (path = {})
-  | _,_ => false
+/-- Both outcomes of a byte load require its offset. A store also
+    reads its payload. A select can skip either arm. -/
+private def needed (c : Capture) (op : Op) : Bool :=
+  match c with
+  | .word i =>
+    match op with
+    | .set _ a | .countZeros _ _ a | .byteLoad _ _ a _ => a == .reg i
+    | .cmp _ a b | .bin _ _ a b | .select _ _ a b .. | .byteStore _ a b _ =>
+      a == .reg i || b == .reg i
+    | _ => false
+  | .borrow i path =>
+    match op with
+    | .borrow _ j p | .scalar _ (.project j p) => i == j && decide (path = p)
+    | .len _ j | .slen _ j => i == j && decide (path = {})
+    | _ => false
 
 private theorem needed_ready (must : needed c op) (ran : runOp policy s mem op = .ok out) :
     c.ready s := by
-  unfold needed at must
-  split at must <;> try contradiction
-  all_goals
-    simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at must
-    simp only [runOp] at ran
-    obtain ⟨_,first,rest⟩ := Result.bind_ok ran
-    first
-    | cases must; exact ⟨_,first⟩
-    | obtain ⟨_,second,_⟩ := Result.bind_ok rest
-      rcases must with rfl|rfl
-      · exact ⟨_,first⟩
-      · exact ⟨_,second⟩
-    | obtain ⟨rfl,rfl⟩ := must
+  cases c with
+  | word i =>
+    cases op <;> simp only [needed,Bool.false_eq_true,Bool.or_eq_true,beq_iff_eq] at must
+    all_goals
+      first | (rcases must with rfl|rfl) | cases must
+      all_goals
+        simp only [runOp] at ran
+        -- Follow the successful reads until the required operand.
+        repeat' (obtain ⟨_,hit,ran⟩ := Result.bind_ok ran; try exact ⟨_,hit⟩)
+  | borrow i path =>
+    simp only [needed] at must
+    split at must <;> try contradiction
+    all_goals
+      simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at must
+      obtain ⟨rfl,rfl⟩ := must
+      obtain ⟨_,first,_⟩ := Result.bind_ok ran
       first
       | exact ⟨_,first⟩
-      | simp only [scalarResult] at first
-        obtain ⟨_,read,_⟩ := Result.bind_ok first
-        exact ⟨_,read⟩
-      | simp only [readLength,readIndexed] at first
-        obtain ⟨v,at_,_⟩ := Result.bind_ok first
-        exact ⟨v,by rw [Loans.direct,at_]⟩
+      | obtain ⟨v,read,_⟩ := Result.bind_ok first
+        first | exact ⟨v,read⟩ | exact ⟨v,by rw [Loans.direct,read]⟩
 
 private theorem next (site : f.proc.code[f.pc]? = some ins) (op : ordinary ins)
     (run : Provider.Execution p policy oracle f ks m host result mem final) :

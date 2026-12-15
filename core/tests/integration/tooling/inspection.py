@@ -423,7 +423,7 @@ pub fn folded(a:word, pick:bool):word
 def provider_reads():
     exports = query("coverage", "tests/integration/linked_calls/provider-reads.vive")["exports"]
     status = {row["procedure"]: row["proofs"]["optimizedGraph"]["status"] for row in exports}
-    assert all(status[n] == "proved" for n in ("required", "observed", "identity")), status
+    assert all(status[n] == "proved" for n in ("required", "observed", "identity", "transferred")), status
     assert status["optional"] == "conditional", status
 
 

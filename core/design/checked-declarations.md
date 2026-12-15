@@ -2049,7 +2049,11 @@ removes the copy. Both graphs must still read the reply to complete,
 so the comparison needs no assumption about its type. The
 [read check](../Vive/Compiler/Optimization/Demand.lean) also covers
 a removed borrow when the prepared graph must read the same place
-before it changes. In `identity`, adding zero becomes a copy that
+before it changes. In `transferred`, the reply supplies a byte offset.
+The load reads that offset before checking the extent. If it succeeds,
+the store reads both the offset and the word before it can refuse an
+out-of-bounds destination.
+In `identity`, adding zero becomes a copy that
 still reads the same register. In `optional`, the selected arm can skip the
 reply. Its comparison still depends on a correctly typed reply.
 
