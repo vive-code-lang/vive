@@ -11260,3 +11260,5 @@ Interface review at `7918dcf5febd3f099ad5c60884e7e325369ddca3`: Reviewed the pai
 Interface review at `243df05baafe66a51ef5438fb22db55df434bca9`: Reviewed the source, SDK, CPU interfaces and checked lowering changes from draft 491 with paired language fixtures, migration runs, native clients and Lean kernel replay.
 
 Interface review at `c7b55f4692dc523d01bdf96da9ad0fea8b09984b`: Verified that draft 492 retains the 0.1.0 package version, with the Git revision identifying the compiler wheel.
+
+Interface review at `e41f4888ac33bd6f07d376c5453ec41086cd4ec8`: Verified that SDK symlinks resolve to the installed provider when recording imports and staging headers. Every named audit module remains in the replay. Reviewed platform-specific package clients, CPU evidence and paired study tests. These changes preserve the draft 492 language and interface contracts.

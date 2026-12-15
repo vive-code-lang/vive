@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "c7b55f4692dc523d01bdf96da9ad0fea8b09984b",
+  "reviewed_commit": "e41f4888ac33bd6f07d376c5453ec41086cd4ec8",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Verified that draft 492 retains the 0.1.0 package version, with the Git revision identifying the compiler wheel.",
+  "review_reason": "Verified that SDK symlinks resolve to the installed provider when recording imports and staging headers. Every named audit module remains in the replay. Reviewed platform-specific package clients, CPU evidence and paired study tests. These changes preserve the draft 492 language and interface contracts.",
   "paths": [
     ".github/workflows/wheels.yml",
     "Makefile",
