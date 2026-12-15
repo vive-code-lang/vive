@@ -675,6 +675,12 @@ and `bound_last` need distinct operands. Quoting the selected owner in
 `` `Book`.len ``, `` `Book`::*.len `` and `` `Book`::Last `` prevents the outer
 row from substituting its input named `Book`.
 
+In `Book_field` and `Book_five`, the inputs `Key` and `Book` both name
+the local parameter `Book`. The worker name distinguishes these rows.
+Forwarding `item` through a second loop keeps the local value 1 and
+the array width 2 in `Book_field`. The width is 3 in `Tape_field`.
+In `Book_five`, both uses retain 5.
+
 The draft joined the tokens of an ungrouped operand such as
 `Book . len`. Migration preserves that name at a call or in a default.
 The default for `Cell` names an indexed column. In `last`,

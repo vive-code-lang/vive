@@ -51,6 +51,14 @@ static for Key Book in [Book array]
     fn bound_count():word => width
   static for Name PlaceName item in [bound_field Key Key.len, bound_codes Other Key.len, bound_last Other Key::Last]
     fn {Name}(PlaceName:Local):word => word(item)
+codes Tape = Red Green Blue
+static for Key Field Count in [Book field count, Tape field count]
+  static for Name PlaceName item in [Field Key Key.len, Count Other Book.len, five Book 5, seven Tape 7]
+    static for width in [item]
+      fn {Key}_{Name}(PlaceName:Local):word => word(width) +% sizeof<u8[width]>()
+  static for item in [Key.len.bits]
+    static for width in [item]
+      fn {Key}_bits():word => word(width)
 fragment Combined(out, items, op=bytes.len)
   op out items
   out = out +% op
@@ -68,6 +76,8 @@ fn main():word
   guard last()? == 5, select_len(Book)? == 1
   guard read_local(Book)? == 1, read_codes(Book)? == 2, first_code(Book)? == 0
   guard bound_field(Book)? == 1, bound_codes(Book)? == 2, bound_last(Book)? == 1
+  guard Book_field(Book)? == 3, Book_count(Book)? == 4, Book_five(Book)? == 10, Book_bits()? == 2
+  guard Tape_field(Book)? == 4, Tape_count(Book)? == 4, Tape_seven(Book)? == 14, Tape_bits()? == 3
   guard field_size(Book)? == 4, catalog_size(Book)? == 5, last_width()? == 7
   items := Items([3,9])
   guard local_cell(items)? == 11, column_cell(items)? == 7

@@ -317,11 +317,33 @@ def _operand_rows(src, form, instances, partial):
         indices = [i for _, users in groupby(owners) for i, _ in enumerate(users)]
     if rows := group(indices, index):
         return rows
+    from .templates import NAME, expand_name
+
     envs = {u: dict(u.local or u.bindings) for u in instances}
+    # Identify a declaration by fields preserved across the enclosing
+    # rows. Two written names can select the same place after substitution.
+    scopes = []
+    if form["contextual"]:
+        keys = {k.strip("{}") for outer in src.column_inputs
+                if outer["first"] <= form["selector"] < outer["stop"] for k in outer["fields"]}
+        if keys:
+            contexts = {tuple((k, env[k]) for k in keys if k in env) for env in envs.values()}
+            scopes = [dict(context) for context in contexts]
+
+    def expanded(value):
+        if scopes and (root := NAME.match(value)):
+            names = {expand_name(root[0], scope)[1] for scope in scopes}
+            if len(names) != 1:
+                return None
+            return names.pop() + value[root.end():]
+        return value
+
     columns = {}
     for i, name in enumerate(form["fields"]):
         key = name.strip("{}")
-        values = _values(src, form, i)
+        values = [expanded(v) for v in _values(src, form, i)]
+        if None in values:
+            continue
         active = {env.get(key) for env in envs.values()}
         if active == set(values) or (partial and active < set(values)):
             columns[key] = values
@@ -532,18 +554,26 @@ def _worker_index(src, pos):
 def rewrite_cells(src, positions, kind, spell):
     """Project a written cell for one role and keep its other uses unchanged."""
     uses, choices = {}, {}
+    columns = {}
+
+    def spellings(form, column):
+        key = form["selector"], column
+        if key not in columns:
+            names = columns[key] = {}
+            for j, value in enumerate(_values(src, form, column)):
+                if form["contextual"] and (outer := _field(src, form["selector"], value.strip("{}"))):
+                    names.update(spellings(*outer))
+                else:
+                    cell = src.tokens[form["cells"][j][column][0]] if form["cells"] else None
+                    if (target := spell(value, cell)) != value:
+                        names[value] = target
+        return columns[key]
+
     for pos in positions:
         i = _worker_index(src, pos)
-        if field := _field(src, i, src.tokens[i].text):
-            form, column = field
-            names = {}
-            for j, value in enumerate(_values(src, form, column)):
-                cell = src.tokens[form["cells"][j][column][0]] if form["cells"] else None
-                if (target := spell(value, cell)) != value:
-                    names[value] = target
-            if names:
-                uses[pos] = i
-                choices[i] = names
+        if (field := _field(src, i, src.tokens[i].text)) and (names := spellings(*field)):
+            uses[pos] = i
+            choices[i] = names
     _bind(src, choices, kind, set())
     return {pos for pos, i in uses.items() if i not in choices}
 
@@ -1248,7 +1278,7 @@ def _input_member(src, pos, field, indexed, shadow):
     names = {old: new for _, _, old, new in uses}
     uniform = all(names[old] == new for _, _, old, new in uses)
     indirect = any(_dotted(v) not in names and not _field(src, form["selector"], ref[1].strip("{}"))
-                   for v in _values(src, form, column) if (ref := _REFERENCE.match(v)))
+                   for v in _values(src, form, column) if (ref := _count_reference(v)))
     if uniform and not indirect:
         return names
 
@@ -1370,7 +1400,7 @@ def _selectors(src, reads, indexes, places, extra):
 
     def project(form, values, names):
         def spelling(value):
-            if form["contextual"] and (ref := _REFERENCE.match(value)):
+            if form["contextual"] and (ref := _count_reference(value)):
                 def property_(file, outer, terms, _):
                     paths = [name + value[ref.end(1):] for name in terms]
                     targets = project(outer, paths, names)
