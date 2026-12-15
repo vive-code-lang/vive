@@ -118,6 +118,11 @@ theorem buildPlan_closed (p : Checked) :
   · assumption
   · rfl
 
+theorem approved {p : Checked} {fs : List Formal} (closed : fs.all (validates p fs))
+    (member : (n,i) ∈ fs) (found : p.procs.find? (·.decl.name == n) = some q) :
+    eligible q i ∧ q.code.all (permits q.decl fs i) := by
+  simpa [validates,found] using List.all_eq_true.mp closed (n,i) member
+
 /-- A selected trusted leaf receives a word which stays live on both returns.
     Only vacant formals can receive a provider writeback. -/
 theorem buildPlan_foreign_input (p : Checked) {name : String} {i : Nat} {leaf : CheckedProc}
@@ -125,12 +130,8 @@ theorem buildPlan_foreign_input (p : Checked) {name : String} {i : Nat} {leaf : 
     (foreign : leaf.decl.nativeLeaf.isSome) :
     Foreign.retainedInput leaf.decl i = true ∧
       ∀ s ok, (s,i) ∉ Foreign.exitWrites leaf.decl (vacantParams leaf.decl.args.zipIdx) ok := by
-  have valid := List.all_eq_true.mp (buildPlan_closed p) (name,i) selected
-  change (p.findProc? name).any (fun proc =>
-    eligible proc i && proc.code.all (permits proc.decl (planFormals (buildPlan p)) i)) = true at valid
-  rw [found] at valid
-  simp only [Option.any_some, Bool.and_eq_true] at valid
-  have retained := valid.1
+  rw [Checked.findProc?_eq] at found
+  have retained := (approved (buildPlan_closed p) selected found).1
   rw [eligible, if_pos foreign, Bool.and_eq_true] at retained
   refine ⟨retained.1, ?_⟩
   intro s ok copied

@@ -1,4 +1,4 @@
-import Vive.Core.Reference.Provider.Scheduled
+import Vive.Core.Reference.Provider.History
 import Vive.Core.WordInputs
 import Vive.Core.ScalarInputs.Plan
 import Vive.Core.ScalarInputs.Preservation
@@ -101,9 +101,12 @@ theorem restore_plain (prepared : prepareCall s args windows = .ok (some (values
   simpa using restore_projection (i := i) (callee := callee) (returned := returned) id prepared (by simpa using same)
 
 private theorem permitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all (permits proc.decl formals i) = true)
-    (atPC : proc.code[pc]? = some instr) : permits proc.decl formals i instr = true := by
-  obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
-  simpa [same] using Array.all_eq_true.mp all pc bound
+    (atPC : proc.code[pc]? = some instr) : permits proc.decl formals i instr :=
+  Array.all_eq_true'.mp all _ (Array.mem_of_getElem? atPC)
+
+theorem forwarded (ok : permitsWith test fs i (.step (.call name ts args ws) y n)) (arg : (i,j) ∈ args.zipIdx) :
+    (name,j) ∈ fs ∧ ws.any (·.position == j) = false := by
+  simpa using List.all_eq_true.mp ok _ arg
 
 theorem primitive_keeps (raw : runOp policy s m op = .ok out)
     (rule : primitiveKeeps i op = true) : out.slots[i]? = s[i]? := by
@@ -137,39 +140,53 @@ theorem scheduled_writes (obs : Provider.Observed d op s ok out) (known : writte
   apply scheduled_keeps obs
   cases obs <;> first | contradiction | simp_all [formalKeeps,primitiveKeeps,written]
 
-private theorem plan_slot (closed : formals.all (validates p formals) = true)
-    (path : History p policy proc start pc s) :
-    ∀ i, proc.code.all (permits proc.decl formals i) = true → s[i]? = start[i]? := by
+/-- The closed graph discharges each ordinary body. An opaque provider
+    must return its retained operands in place. -/
+theorem forwarded_slot {p : Checked} {fs : List Formal} {supply : Provider.Supply}
+    (body : ∀ {n i q}, (n,i) ∈ fs → p.procs.find? (·.decl.name == n) = some q → q.code.all (permits q.decl fs i))
+    (external : ∀ {n i q leaf args ok ret}, (n,i) ∈ fs → p.procs.find? (·.decl.name == n) = some q →
+      q.decl.nativeLeaf = some leaf → supply q.decl args ok ret → i < args.size → ret[i]? = (entrySlots q args)[i]?)
+    (path : Provider.History p policy supply proc start pc s) :
+    ∀ i, proc.code.all (permits proc.decl fs i) = true → s[i]? = start[i]? := by
   induction path with
   | entry => intro _ _; rfl
-  | jump _ _ prior | windowRefused _ _ _ prior => exact prior
-  | @op proc start pc s op yes no m out _ atPC raw prior =>
+  | jump _ _ prior | denied _ _ _ prior | windowRefused _ _ _ prior => exact prior
+  | @op proc start pc s op yes no m out _ site raw prior =>
     intro i row
-    have permit := permitted_at row atPC
-    have rule : primitiveKeeps i op = true := by cases op <;> first | exact permit | cases raw
+    have permit := permitted_at row site
+    have rule : primitiveKeeps i op := by cases op <;> first | exact permit | cases raw
     exact (primitive_keeps raw rule).trans (prior i row)
-  | @call proc start pc s name types args windows yes no values parents callee ret returned ok
-      _ atPC prepared found _ _ prior child =>
+  | @scheduled proc _ _ _ op _ _ _ _ _ site ran prior =>
+    intro i row
+    have permit := permitted_at row site
+    have rule : formalKeeps proc.decl i op := by cases ran <;> exact permit
+    exact (scheduled_keeps ran rule).trans (prior i row)
+  | call _ site prep hit _ _ prior child =>
     intro i row
     apply Eq.trans _ (prior i row)
-    apply restore_plain (callee := callee) prepared
+    apply restore_plain prep
     intro j pair
-    have passed := List.all_eq_true.mp (permitted_at row atPC) (i,j) pair
-    have both : formals.contains (name,j) = true ∧ windows.any (·.position == j) = false := by
-      simpa using passed
-    have allowed := List.all_eq_true.mp closed (name,j) (List.contains_iff_mem.mp both.1)
-    have calleeRow : eligible callee j = true ∧ callee.code.all (permits callee.decl formals j) = true := by
-      simpa [validates,found] using allowed
-    exact ⟨both.2,child j calleeRow.2⟩
+    obtain ⟨member,plain⟩ := forwarded (permitted_at row site) pair
+    exact ⟨plain,child j (body member hit)⟩
+  | native _ site prep hit leaf answer prior =>
+    intro i row
+    apply Eq.trans _ (prior i row)
+    apply restore_plain prep
+    intro j pair
+    obtain ⟨member,plain⟩ := forwarded (permitted_at row site) pair
+    have bound := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pair)).1
+    exact ⟨plain,external member hit leaf answer (by rwa [prepare_size prep])⟩
 
-/-- Every selected private word retains its input on every reference visit. -/
+private theorem plan_slot {p : Checked} {fs : List Formal} (closed : fs.all (validates p fs) = true)
+    (member : (n,i) ∈ fs) (found : p.procs.find? (·.decl.name == n) = some proc)
+    (path : History p policy proc start pc s) : s[i]? = start[i]? :=
+  forwarded_slot (supply := fun _ _ _ _ => False) (fun mem hit => (approved closed mem hit).2) (by simp)
+    (Provider.History.lift path) i (approved closed member found).2
+
 theorem planFormal_slot (found : p.procs.find? (·.decl.name == name) = some proc)
     (member : (name,i) ∈ planFormals (buildPlan p)) (path : History p policy proc start pc s) :
-    s[i]? = start[i]? := by
-  have closed := buildPlan_closed p
-  have row : eligible proc i = true ∧ proc.code.all (permits proc.decl (planFormals (buildPlan p)) i) = true := by
-    simpa [validates,found] using List.all_eq_true.mp closed (name,i) member
-  exact plan_slot closed path i row.2
+    s[i]? = start[i]? :=
+  plan_slot (buildPlan_closed p) member found path
 
 /-- Literal and repeated actuals retain their value and occupancy at every
     reference-machine visit, including calls that return on the error edge. -/
@@ -184,10 +201,7 @@ theorem preserves_slot (found : p.procs.find? (·.decl.name == name) = some proc
   · let formals := forwardingPlan p (proc.decl.name,i)
     change (formals.contains (proc.decl.name,i) && formals.all (validates p formals)) = true at forwarded
     obtain ⟨member,closed⟩ := Bool.and_eq_true_iff.mp forwarded
-    have allowed := List.all_eq_true.mp closed _ (List.contains_iff_mem.mp member)
-    have row : eligible proc i = true ∧ proc.code.all (permits proc.decl formals i) = true := by
-      simpa [validates,found] using allowed
-    exact plan_slot closed path i row.2
+    exact plan_slot closed (List.contains_iff_mem.mp member) found path
 
 /-- Omitting a certified formal's writeback preserves its value and occupancy on either ordinary exit. -/
 theorem retainsFormal_slot (found : p.procs.find? (·.decl.name == name) = some proc)

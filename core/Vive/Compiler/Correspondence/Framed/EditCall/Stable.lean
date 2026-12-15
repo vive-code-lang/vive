@@ -17,10 +17,6 @@ def valid (g : Checked) (formals : List Formal) (key : Formal) :=
 
 abbrev Closed (g : Checked) (fs : List Formal) := fs.all (valid g fs)
 
-theorem rule {pc : Nat} {q : CheckedProc} (ok : q.code.all (permits fs i) = true) (site : q.code[pc]? = some ins) : permits fs i ins := by
-  obtain ⟨bound,hit⟩ := Array.getElem?_eq_some_iff.mp site
-  simpa [hit] using Array.all_eq_true.mp ok pc bound
-
 theorem primitive (ok : permits fs i (.step op y n)) (ran : runOp policy s m op = .ok out) : out.slots[i]? = s[i]? := by
   apply ScalarInputs.primitive_keeps ran
   cases op <;> first | exact ok | contradiction
@@ -31,44 +27,33 @@ theorem scheduled (ok : permits fs i (.step op y n)) (ran : Provider.Observed d 
 theorem target (ok : permits fs i (.step (.call name ts args ws) y n)) (closed : Closed g fs)
     (arg : (i,j) ∈ args.zipIdx) :
     ∃ q, g.findProc? name = some q ∧ q.decl.nativeLeaf = none ∧ q.code.all (permits fs j) = true ∧ ws.any (·.position == j) = false := by
-  have both : fs.contains (name,j) = true ∧ ws.any (·.position == j) = false := by
-    simpa using List.all_eq_true.mp ok _ arg
-  have held := List.all_eq_true.mp closed _ (List.contains_iff_mem.mp both.1)
-  unfold valid at held
+  obtain ⟨member,plain⟩ := ScalarInputs.forwarded ok arg
+  have held := List.all_eq_true.mp closed _ member
   cases hit : g.findProc? name with
-  | none => simp only [hit,Option.any_none,Bool.false_eq_true] at held
+  | none => simp only [valid,hit,Option.any_none,Bool.false_eq_true] at held
   | some q =>
-    simp only [hit,Option.any_some,Bool.and_eq_true,Option.isNone_iff_eq_none] at held
-    exact ⟨q,rfl,held.1,held.2,both.2⟩
+    simp only [valid,hit,Option.any_some,Bool.and_eq_true,Option.isNone_iff_eq_none] at held
+    exact ⟨q,rfl,held.1,held.2,plain⟩
+
+private theorem formal {q : CheckedProc} (row : q.code.all (permits fs i)) :
+    q.code.all (ScalarInputs.permits q.decl fs i) := by
+  apply Array.all_eq_true'.mpr
+  intro site member
+  have ok := Array.all_eq_true'.mp row site member
+  cases site <;> try exact ok
+  rename_i op _ _
+  cases op <;> first | exact ok | contradiction
 
 theorem unchanged (closed : Closed g fs) (path : Provider.History g policy supply q initial pc slots) :
     ∀ i, q.code.all (permits fs i) = true → slots[i]? = initial[i]? := by
-  induction path with
-  | entry => intro _ _; rfl
-  | jump _ _ prior | denied _ _ _ prior | windowRefused _ _ _ prior => exact prior
-  | op _ site ran ih => exact fun i all => (primitive (rule all site) ran).trans (ih i all)
-  | scheduled _ site ran ih => exact fun i all => (scheduled (rule all site) ran).trans (ih i all)
-  | @call proc start pc s name types args windows yes no values parents callee ret returned ok
-      _ site prep found _ _ ih child =>
-    intro i all
-    refine Eq.trans ?_ (ih i all)
-    apply ScalarInputs.restore_plain (callee:=callee) prep
-    intro j arg
-    obtain ⟨_,look,_,kept,plain⟩ := target (rule all site) closed arg
-    rw [Checked.findProc?_eq,found] at look
-    cases Option.some.inj look
-    exact ⟨plain,child _ kept⟩
-  | native _ site prep found leaf _ ih =>
-    intro i all
-    refine Eq.trans ?_ (ih i all)
-    apply Range.call_other
-    intro supplied
-    obtain ⟨j,mem⟩ := List.mem_iff_getElem?.mp supplied
-    obtain ⟨_,look,plain,_⟩ := target (rule all site) closed (List.mem_zipIdx_iff_getElem?.mpr mem)
-    rw [Checked.findProc?_eq,found] at look
-    cases Option.some.inj look
-    rw [leaf] at plain
-    cases plain
+  have local_ {name i proc} (mem : (name,i) ∈ fs) (hit : g.procs.find? (·.decl.name == name) = some proc) :
+      proc.decl.nativeLeaf = none ∧ proc.code.all (permits fs i) := by
+    simpa [valid,Checked.findProc?_eq,hit] using List.all_eq_true.mp closed (name,i) mem
+  intro i row
+  apply ScalarInputs.forwarded_slot (fun mem hit => formal (local_ mem hit).2) ?_ path i (formal row)
+  intro _ _ _ _ _ _ _ mem hit leaf
+  rw [(local_ mem hit).1] at leaf
+  cases leaf
 
 theorem kept (closed : Closed g fs) (ok : permits fs i (.step op y n)) (effect : Performs g dec policy s op e tag out) :
     out[i]? = s[i]? := by

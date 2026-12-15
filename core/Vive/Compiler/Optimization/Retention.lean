@@ -50,42 +50,11 @@ private theorem returned_at (member : (name,i) ∈ words p) (found : p.procs.fin
 
 private theorem held (path : Provider.History p policy (Assumptions.byValue.grant p) proc start pc s) :
     ∀ name i, p.procs.find? (·.decl.name == name) = some proc → (name,i) ∈ words p → s[i]? = start[i]? := by
-  have approved {name i proc} {pc : Nat} {ins} (found : p.procs.find? (·.decl.name == name) = some proc)
-      (member : (name,i) ∈ words p) (site : proc.code[pc]? = some ins) : ScalarInputs.permits proc.decl (words p) i ins := by
-    have row : ScalarInputs.eligible proc i = true ∧ proc.code.all (ScalarInputs.permits proc.decl (words p) i) = true := by
-      simpa [ScalarInputs.validates,found,words] using List.all_eq_true.mp (ScalarInputs.buildPlan_closed p) (name,i) member
-    obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
-    simpa [eq] using Array.all_eq_true.mp row.2 pc bound
-  induction path with
-  | entry => intro _ _ _ _; rfl
-  | jump _ _ prior | denied _ _ _ prior | windowRefused _ _ _ prior => exact prior
-  | @op _ _ _ _ op _ _ _ _ _ site raw prior =>
-    intro name i found member
-    have test := approved found member site
-    have keeps : ScalarInputs.primitiveKeeps i op := by cases op <;> first | exact test | cases raw
-    exact (ScalarInputs.primitive_keeps raw keeps).trans (prior name i found member)
-  | @scheduled proc _ _ _ op _ _ _ _ _ site obs prior =>
-    intro name i found member
-    have test := approved found member site
-    have keeps : ScalarInputs.formalKeeps proc.decl i op := by cases obs <;> exact test
-    exact (ScalarInputs.scheduled_keeps obs keeps).trans (prior name i found member)
-  | call _ site prep hit _ _ prior child =>
-    intro name i found member
-    apply Eq.trans _ (prior name i found member)
-    apply ScalarInputs.restore_plain prep
-    intro j pair
-    have passed := List.all_eq_true.mp (approved found member site) (i,j) pair
-    simp at passed
-    exact ⟨by simpa using passed.2,child _ _ hit passed.1⟩
-  | native _ site prep hit leaf answer prior =>
-    intro name i found member
-    apply Eq.trans _ (prior name i found member)
-    apply ScalarInputs.restore_plain prep
-    intro j pair
-    have passed := List.all_eq_true.mp (approved found member site) (i,j) pair
-    simp at passed
-    have bound := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pair)).1
-    exact ⟨by simpa using passed.2, returned_at passed.1 hit leaf answer.2 (by rwa [prepare_size prep])⟩
+  intro name i found member
+  have closed := ScalarInputs.buildPlan_closed p
+  exact ScalarInputs.forwarded_slot (fun mem hit => (ScalarInputs.approved closed mem hit).2)
+    (fun member hit leaf answer bound => returned_at member hit leaf answer.2 bound)
+    path i (ScalarInputs.approved closed member found).2
 
 private def enriched (p : Checked) : CallFrame.Plan :=
   let claims := (words p).flatMap CallFrame.exits
