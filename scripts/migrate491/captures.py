@@ -2940,6 +2940,7 @@ def rewrite(files, sdk=()):
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
     forwarded = defaultdict(set)
+    selected_roles = defaultdict(lambda: defaultdict(set))
     braces, headers = {}, []
     for src in files.values():
         for _, part in storage_parts(src, labels=True):
@@ -3021,20 +3022,17 @@ def rewrite(files, sdk=()):
             # caller's place without spelling it inside the helper.
             if not member and take is not None:
                 forwarded[f"{src.path}:{line}"].add(value)
-        for pos, names in src.trace("fragment_roles"):
-            forwarded[f"{src.path}:{src.position(pos)[0]}"].update(names)
-        for pos, (kind, fields) in src.trace("forwarding"):
+        for pos, (expanded, names) in src.trace("expanded_roles"):
             site = f"{src.path}:{src.position(pos)[0]}"
-            for name, override in fields:
-                if kind in ("scope", "frame") and override != "":
-                    forwarded[site].add(name.partition(".")[0])
-                elif kind == "mixed" and override and override.split()[-1].lstrip("&") == name:
-                    forwarded[site].add(name.partition(".")[0])
-
-    implicit, absent = defaultdict(set), defaultdict(set)
-    for site, names in forwarded.items():
-        if fragment := owner.get(site):
-            implicit[fragment].update(names)
+            forwarded[site].update(names)
+            if fragment := owner.get(site):
+                # An identical relay call can select different caller-local workers.
+                path = tuple((f"{file}:{line}", tuple(sorted(dict(args).items())))
+                             for (file, line), args in src.enclosing(expanded, pos))
+                for i, (caller, _) in enumerate(path):
+                    if caller in fragment.callers:
+                        selected_roles[fragment][path[i:]].update(names)
+                        break
 
     skipped = defaultdict(set)
     for src in files.values():
@@ -3075,7 +3073,6 @@ def rewrite(files, sdk=()):
         for proc in src.procedures:
             _, home, formals = aliases.get((proc["origin"], proc["name"]), (None, None, ()))
             slots, labels = _frame(proc, facts)
-            seen = set()
             for op in proc["body"]:
                 site = op["location"]
                 fragment = owner.get(site)
@@ -3109,9 +3106,6 @@ def rewrite(files, sdk=()):
                             else:
                                 foreign[src].add((site, name))
                 if fragment:
-                    if fragment in implicit and fragment not in seen:
-                        absent[fragment].update(implicit[fragment].difference(slots))
-                        seen.add(fragment)
                     # Include a plain argument from a skipped call when the
                     # enclosing procedure supplies that slot to the fragment.
                     if fragment in skipped:
@@ -3131,10 +3125,16 @@ def rewrite(files, sdk=()):
                     # A selected index reads a caller slot on an expanded body row.
                     fragment.observe(outer, called, words[site] | (fragment.indices & outer), forwarded[site])
 
-    # A selected worker can omit a forwarded slot. The spelling still
-    # reaches every call, but only a worker that needs it binds the place.
-    for fragment, names in absent.items():
-        fragment.syntax.update(fragment.inputs & names)
+    # The lowered frame can rename a branch-local place. Recover its
+    # spelling from the selected worker, keeping fragment locals private.
+    # Bind a place at entry only if every expansion forwards it.
+    for fragment, paths in selected_roles.items():
+        roles = set.union(*paths.values()) - fragment.bound - fragment.scratch - fragment.syntax
+        observed = {path[0] for path in paths}
+        instances = ((site, tuple(sorted(args.items()))) for site, _, args, _ in fragment.instances)
+        common = set.intersection(*paths.values()) if observed.issuperset(instances) else set()
+        fragment.inputs.update(roles)
+        fragment.syntax.update(roles - common)
 
     # An imported worker can use a column bound in its caller. Pass its
     # selected spelling to the worker and keep the row binder in the caller.

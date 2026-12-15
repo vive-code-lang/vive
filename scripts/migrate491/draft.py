@@ -749,6 +749,15 @@ def worker_calls(events):
         kind, site, data = event
         if kind == "value_ops" and data[1]:
             yield "builtins", site["argument"], (site["rows"], (data[0], None))
+        if kind in ("forwarding", "fragment_roles"):
+            file, (line, _) = site["argument"] if isinstance(site, dict) else site
+            roles = data
+            if kind == "forwarding":
+                mode, fields = data
+                roles = {name.partition(".")[0] for name, arg in fields
+                         if (mode in ("scope", "frame") and arg != "")
+                         or (mode == "mixed" and arg and arg.split()[-1].lstrip("&") == name)}
+            yield "expanded_roles", site, ((file, line), roles)
         if kind != "worker_call":
             yield event
             continue
