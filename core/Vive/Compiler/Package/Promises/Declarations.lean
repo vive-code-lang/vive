@@ -35,15 +35,19 @@ private def nominalIndex (records : List Record) (frames : List Source.Declarati
     if d.procedure.isSome then none else (dataName? d).map (·,d))
   Analysis.toMap records fun r => (r.name,Thunk.mk fun _ => nominalShape records r headers[r.name]?)
 
+/-- Pass the lazy indexes into the lookup so each captured name shares the same scope. -/
+private def lookupShape (index : Thunk (Std.HashMap String (Thunk Json))) (scope : Thunk TypeScope)
+    (name : String) : Option Json :=
+  (index.get[name]?).map (·.get) <|> (scope.get.alias? name).map fun (params,ty) =>
+    Json.mkObj [("params",toJson params),("resolved",toJson (Declarations.typeJson ty))]
+
 /-- Only layouts reachable from the selected declaration affect its promises. -/
-private def referencedTypes (scope : Thunk TypeScope) (records : List Record)
-    (shape : String → Option Json) : List String → Option String → List (String × Json) :=
-  let edges := Thunk.mk fun _ => Declarations.typeEdges (records.map (Declarations.nominal records none))
-  fun roots own =>
-    if roots.isEmpty then [] else
-    let used := Declarations.typeClosure edges.get scope.get roots
-    let facts := (own.elim used used.erase).toList.filterMap fun name => (shape name).map (name,·)
-    if facts.isEmpty then [] else [("referencedTypes",Json.mkObj facts)]
+private def referencedTypes (scope : Thunk TypeScope) (edges : Thunk Source.Reachable.Imports)
+    (shape : String → Option Json) (roots : List String) (own : Option String) : List (String × Json) :=
+  if roots.isEmpty then [] else
+  let used := Declarations.typeClosure edges.get scope.get roots
+  let facts := (own.elim used used.erase).toList.filterMap fun name => (shape name).map (name,·)
+  if facts.isEmpty then [] else [("referencedTypes",Json.mkObj facts)]
 
 private def includeTypes (frames : FrameNames) (refs : List String → Option String → List (String × Json)) :
     Json → List String → Json := fun row types =>
@@ -73,10 +77,9 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       calls.bindAliases.typeScope
     let records := units.flatMap (·.records)
     let index := Thunk.mk fun _ => nominalIndex records frames
-    let shape := fun name =>
-      (index.get[name]?).map (·.get) <|> (scope.get.alias? name).map fun (params,ty) =>
-        Json.mkObj [("params",toJson params),("resolved",toJson (Declarations.typeJson ty))]
-    let refs := referencedTypes scope records shape
+    let shape := lookupShape index scope
+    let edges := Thunk.mk fun _ => Declarations.typeEdges (records.map (Declarations.nominal records none))
+    let refs := referencedTypes scope edges shape
     let exports := Surface.Package.exportedNames identity modules (·.nominals)
     let named := Std.HashSet.ofList (exports.map (·.symbol))
     let params := workers.flatMap fun w =>
