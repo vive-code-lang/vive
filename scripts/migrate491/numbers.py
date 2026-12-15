@@ -510,6 +510,10 @@ def _inner_cells(src):
         outer = {k: v for _, (_, row) in reversed(rows[1:]) for k, v in row}
         if supplied and supplied not in outer:
             supplied = supplied.strip("{}")
+        # Type rows already resolve a shadowed column in the caller's scope.
+        # Copying its value here would bind a generic type to the file's alias.
+        if supplied == take and (pos, (tuple(owner), value.partition("[")[0])) in src.type_reads:
+            continue
         if supplied in outer and take in (supplied, outer[supplied]):
             # The inner loop can bind either the caller's column or
             # the name it just selected. Preserve the resulting value.

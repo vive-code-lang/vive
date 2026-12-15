@@ -14,7 +14,8 @@ fragment Measure(dst, kinds=[u8,T])
 
 fragment Triple(dst, field, kind=T[3])
   static for field in [kind]
-    expand Relay(dst, T)
+    static for Item in [T]
+      expand Relay(dst, Item)
 
 family Check(name, P, field=T)
   private fn name<P:ord>(x:word) -> bytes:word

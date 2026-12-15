@@ -1079,9 +1079,12 @@ def _caller_columns(files, owner, words, rows):
                     f, provider = owner[body], rows[body][0]
                     if name in f.declared:
                         f.bound.discard(name)
-                    key = role(f, provider, name)
-                    if body == caller_chain[0] and prefix:
-                        provider.replace(*prefix, "{" + key + "}")
+                    span = prefix if body == caller_chain[0] else None
+                    # An inner binder can also read the caller's column.
+                    key = (f.column_name(provider, name) if span and name in f.binder_prefixes
+                           else role(f, provider, name))
+                    if span:
+                        provider.replace(*span, "{" + key + "}")
                     if key != name and not name.startswith("{") and name not in f.bound:
                         for t, word in _template_terms(body, owner, rows):
                             if word == name:
