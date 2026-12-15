@@ -77,12 +77,15 @@ def Column.read (family : String) (site : Line) (field : String)
   let encoding ← Column.parseEncoding site (stored ty)
   return ⟨family ++ "." ++ name,name,encoding⟩
 
-def constants : List String → List (String × Option String)
-  | [] => []
-  | field :: "=" :: value :: rest => (field,some value) :: constants rest
-  | field :: rest =>
-    let entry := (Text.splitFirst? field '=').elim (field,none) fun (name,value) => (name,some value)
-    entry :: constants rest
+def constants (fields : List String) : List (String × Option String) :=
+  go [] fields
+where
+  go (out : List (String × Option String)) : List String → List (String × Option String)
+    | [] => out.reverse
+    | field :: "=" :: value :: rest => go ((field,some value) :: out) rest
+    | field :: rest =>
+      let entry := (Text.splitFirst? field '=').elim (field,none) fun (name,value) => (name,some value)
+      go (entry :: out) rest
 
 /-- The next type on the schema row applies to each untyped name
     before it. Initializers belong to their own names. -/

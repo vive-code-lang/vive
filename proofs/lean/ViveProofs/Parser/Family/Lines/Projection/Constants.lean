@@ -18,17 +18,18 @@ def Raw (rows : Array Line) := ∀ x ∈ rows.toList, Written x.words
 private def Fields (xs : List (String × Option String)) :=
   ∀ p ∈ xs, Single p.1 ∧ ∀ v, p.2 = some v → Single v
 
-private theorem cols (data : Written xs) : Fields (constants xs) := by
-  fun_induction constants xs <;> rw [constants] <;> try assumption
-  · simp [Fields]
+private theorem cols (data : Written xs) (acc : Fields out) : Fields (constants.go out xs) := by
+  fun_induction constants.go out xs <;> rw [constants.go] <;> try assumption
+  · simpa [Fields] using acc
   · obtain ⟨key,_,value,tail⟩ : Single _ ∧ Single _ ∧ Single _ ∧ Written _ := by simpa [Written] using data
-    unfold Fields
-    rw [List.forall_mem_cons]
-    exact ⟨⟨key,by simpa using value⟩,by apply_assumption; exact tail⟩
+    apply_assumption
+    · exact tail
+    · exact List.forall_mem_cons.mpr ⟨⟨key,by simpa using value⟩,acc⟩
   · obtain ⟨one,tail⟩ := List.forall_mem_cons.mp data
-    unfold Fields
-    refine List.forall_mem_cons.mpr ⟨?_,by apply_assumption; exact tail⟩
-    simp only [Vive.Text.splitFirst?]
+    apply_assumption
+    · exact tail
+    refine List.forall_mem_cons.mpr ⟨?_,acc⟩
+    simp +zetaDelta only [Vive.Text.splitFirst?]
     split
     · exact ⟨one,by simp⟩
     · exact ⟨one.extract _ _,by intro _ eq; cases eq; exact one.extract _ _⟩
@@ -60,66 +61,65 @@ private theorem fallback (m : Single member) (h : Single raw) :
   · exact m.takeWhile _
   · exact h
 
-private theorem merged {width : Nat} (m : Single member) (h : Fields ps) (valid : Written xs) :
-    Written (interleave member width (ps.map CellInput.read) xs) := by
-  induction ps generalizing width xs with
-  | nil => exact valid
+private theorem empty : Written [] := by simp [Written]
+
+private theorem prepend (s : Single x) (acc : Written out) : Written (x :: out) :=
+  List.forall_mem_cons.mpr ⟨s,acc⟩
+
+private theorem restore (acc : Written out) (more : Written xs) : Written (out.reverseAux xs) := by
+  rw [List.reverseAux_eq]
+  exact Written.append (by simpa [Written] using acc) more
+
+private theorem merged {width : Nat} (m : Single member) (h : Fields ps) (valid : Written xs) (acc : Written out) :
+    Written (interleave.go member out width (ps.map CellInput.read) xs) := by
+  induction ps generalizing width xs out with
+  | nil => exact restore acc valid
   | cons x ps ih =>
     obtain ⟨head,tail⟩ := List.forall_mem_cons.mp h
-    have put {v ys} (word : Single v) (more : Written ys) :
-        Written ((CellInput.read x).literal v :: interleave member (width - 1) (ps.map CellInput.read) ys) :=
-      List.forall_mem_cons.mpr ⟨literal _ word,ih tail more⟩
+    have supplied : Written ((CellInput.read x).fill member width xs) := by
+      unfold CellInput.fill
+      cases plan : (if width > 0 then none else (CellInput.read x).fallback) with
+      | none => exact valid
+      | some entry =>
+        split at plan <;> try contradiction
+        obtain ⟨v,found,rfl⟩ := Option.map_eq_some.mp plan
+        dsimp only
+        split
+        · exact fun w hw => valid w (List.mem_of_mem_tail hw)
+        · exact prepend (fallback m (head.2 _ found)) valid
     rw [List.map_cons]
-    unfold interleave
-    cases plan : (if width > 0 then none else (CellInput.read x).fallback) with
-    | none =>
-      cases xs with
-      | nil => simp [Written]
-      | cons y ys =>
-        obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
-        exact put first more
-    | some entry =>
-      split at plan <;> try contradiction
-      obtain ⟨v,found,rfl⟩ := Option.map_eq_some.mp plan
-      have fill := put (fallback m (head.2 _ found)) valid
-      dsimp only
-      split
-      · split
-        · obtain ⟨_,rest⟩ := List.forall_mem_cons.mp valid
-          obtain ⟨chosen,tail'⟩ := List.forall_mem_cons.mp rest
-          exact put chosen tail'
-        · exact fill
-      · exact fill
+    unfold interleave.go
+    cases cells : (CellInput.read x).fill member width xs with
+    | nil => simpa [Written] using acc
+    | cons v rest =>
+      rw [cells] at supplied
+      obtain ⟨first,more⟩ := List.forall_mem_cons.mp supplied
+      exact ih tail more (prepend (literal _ first) acc)
 
 open Vive.Surface.Frame.CodeColumns (groupParts groupInput)
 
-private def Front : Option String → Prop
-  | none => True
-  | some s => Single s
-
-private theorem grouped (name : Single key) (src : Written xs) (valid : Front pending) :
-    Written (groupParts key pending xs) := by
-  induction xs generalizing pending with
+private theorem grouped {pending : Option String} (name : Single key) (src : Written xs)
+    (valid : Written pending.toList) (acc : Written out) :
+    Written (groupParts.go key out pending xs) := by
+  induction xs generalizing pending out with
   | nil =>
-    cases pending with
-    | none => simp [groupParts,Written]
-    | some s =>
-      change Single s at valid
-      simpa [groupParts,Written] using valid
+    rw [groupParts.go]
+    exact restore acc valid
   | cons x xs ih =>
     obtain ⟨hx,hxs⟩ := List.forall_mem_cons.mp src
     cases pending with
     | none =>
-      rw [groupParts]
+      rw [groupParts.go]
       split
-      · exact ih hxs hx
-      · exact List.forall_mem_cons.mpr ⟨hx,ih hxs True.intro⟩
+      · exact ih hxs (prepend hx empty) acc
+      · exact ih hxs valid (prepend hx acc)
     | some front =>
-      change Single front at valid
-      rw [groupParts]
+      simp [Written] at valid
+      rw [groupParts.go]
       split
-      · exact List.forall_mem_cons.mpr ⟨valid.append hx,ih hxs True.intro⟩
-      · apply ih hxs
+      · exact ih hxs empty (prepend (valid.append hx) acc)
+      · refine ih hxs ?_ acc
+        simp [Written]
         apply (valid.append (by decide : Single " ")).append
         split
         · exact ((by decide : Single "\"").append name).append (by decide)
@@ -129,7 +129,7 @@ private theorem group_input (parts : Bool) (key : Single member) (src : Written 
     Written (groupInput parts member xs) := by
   unfold groupInput
   split
-  · exact grouped (key.takeWhile _) src True.intro
+  · exact grouped (key.takeWhile _) src empty empty
   · exact src
 
 
@@ -142,16 +142,14 @@ private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
     · obtain ⟨src,idx,words⟩ := Option.map_eq_some.mp found
       have data := h _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? idx))
       rw [words] at data
-      have names := cols (List.forall_mem_cons.mp data).2
+      have names : Fields (constants fields) := cols (List.forall_mem_cons.mp data).2 (by simp [Fields])
       obtain ⟨i,hi,rfl⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp mem)
       have live : i < rows.size := by simpa using hi
       have given := h _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))
       rw [Array.getElem_mapIdx]
       split
       · change Written ("columns" :: (constants fields).map Prod.fst)
-        unfold Written
-        rw [List.forall_mem_cons]
-        refine ⟨(by decide : Single "columns"),?_⟩
+        refine prepend (by decide : Single "columns") ?_
         intro v seen
         obtain ⟨_,hit,rfl⟩ := List.mem_map.mp seen
         exact (names _ hit).1
@@ -161,8 +159,8 @@ private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
         obtain ⟨one,more⟩ := List.forall_mem_cons.mp given
         have parts := group_input (((constants fields).map CellInput.read).any (·.bytes)) one more
         dsimp only
-        refine List.forall_mem_cons.mpr ⟨one,?_⟩
-        exact merged one names (split_cells parts)
+        refine prepend one ?_
+        exact merged one names (split_cells parts) empty
       next => exact given
     · exact h _ mem
   next => exact h _ mem
@@ -191,31 +189,19 @@ private theorem selected_field (key : Single k)
 private theorem selected_group (src : Fields fields) :
     Written (Vive.Surface.Frame.CodeColumns.typedFields fields) := by
   unfold Vive.Surface.Frame.CodeColumns.typedFields Vive.Source.groupTypes
+  refine (List.foldrRecOn (motive := fun (r : String × List String) => Single r.1 ∧ Written r.2)
+    fields _ ⟨(by decide : Single ":"),empty⟩ ?_).2
+  rintro ⟨suffix,xs⟩ ⟨next,tail⟩ ⟨k,v⟩ has
+  obtain ⟨key,value⟩ := src _ has
+  refine ⟨?_,prepend (selected_field key value next) tail⟩
   dsimp only
-  generalize hstep : (fun (entry : String × Option String) (suffix,rest) =>
-    let next := if entry.1.contains ':' then entry.1.dropWhile (· != ':') else suffix
-    (next,Vive.Surface.Frame.CodeColumns.typedField entry suffix :: rest)) = step
-  suffices h : Single (fields.foldr step (":",[])).1 ∧ Written (fields.foldr step (":",[])).2 from h.2
-  induction fields with
-  | nil => exact ⟨(by decide : Single ":"),by simp [Written]⟩
-  | cons field fields ih =>
-    obtain ⟨k,v⟩ := field
-    obtain ⟨⟨key,value⟩,more⟩ := List.forall_mem_cons.mp src
-    obtain ⟨next,tail⟩ := ih more
-    rw [List.foldr_cons]
-    generalize fields.foldr step (":",[]) = rest at next tail ⊢
-    cases rest with
-    | mk suffix xs =>
-      rw [←hstep]
-      refine ⟨?_,List.forall_mem_cons.mpr ⟨selected_field key value next,tail⟩⟩
-      dsimp only
-      split
-      · rw [Text.dropWhile]
-        intro mem
-        apply key
-        rw [←List.takeWhile_append_dropWhile (l:=k.toList) (p:=(· != ':'))]
-        exact List.mem_append_right _ mem
-      · exact next
+  split
+  · rw [Text.dropWhile]
+    intro mem
+    apply key
+    rw [←List.takeWhile_append_dropWhile (l:=k.toList) (p:=(· != ':'))]
+    exact List.mem_append_right _ mem
+  · exact next
 
 theorem annotated (src : Raw rows) : Raw (Vive.Surface.Frame.CodeColumns.annotate rows) := by
   unfold Vive.Surface.Frame.CodeColumns.annotate
@@ -231,7 +217,7 @@ theorem annotated (src : Raw rows) : Raw (Vive.Surface.Frame.CodeColumns.annotat
     obtain ⟨row,read,words⟩ := Option.map_eq_some.mp found
     have data := src row (Array.mem_toList_iff.mpr (Array.mem_of_getElem? read))
     rw [words] at data
-    exact List.forall_mem_cons.mpr ⟨by decide,selected_group (cols (List.forall_mem_cons.mp data).2)⟩
+    exact prepend (by decide) (selected_group (cols (List.forall_mem_cons.mp data).2 (by simp [Fields])))
   · exact src r (Array.mem_toList_iff.mpr (Array.mem_of_getElem? at_))
 
 end Projection

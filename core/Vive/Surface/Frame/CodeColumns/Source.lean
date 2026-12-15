@@ -63,20 +63,23 @@ def CellInput.literal (col : CellInput) (raw : String) :=
 def defaultValue (member raw : String) :=
   if raw == ".." then member.takeWhile (· != '=') else raw
 
+/-- A labeled override drops its key. A missing override prepends the default. -/
+@[inline] def CellInput.fill (col : CellInput) (member : String) (width : Nat) (cells : List String) :=
+  match if width > 0 then none else col.fallback with
+  | none => cells
+  | some (label, raw) =>
+    if cells.head? == some label && !cells.tail.isEmpty then cells.tail
+    else defaultValue member raw :: cells
+
 /-- Consume the positional prefix, then use required cells, labels and defaults. -/
-def interleave (member : String) (width : Nat) : List CellInput → List String → List String
-  | [], cells => cells
-  | col :: rest, cells =>
-    let use := fun x tail => col.literal x :: interleave member (width - 1) rest tail
-    match if width > 0 then none else col.fallback with
-    | some (label, raw) =>
-      let fallback := defaultValue member raw
-      match cells with
-      | key :: value :: more => if key == label then use value more else use fallback cells
-      | _ => use fallback cells
-    | none => match cells with
-      | x :: cells => use x cells
-      | [] => []
+def interleave (member : String) (width : Nat) : List CellInput → List String → List String := go [] width
+where
+  go (out : List String) (width : Nat) : List CellInput → List String → List String
+    | [], cells => out.reverseAux cells
+    | col :: rest, cells =>
+      match col.fill member width cells with
+      | [] => out.reverse
+      | v :: tail => go (col.literal v :: out) (width - 1) rest tail
 
 /-- A leading parenthesized name list shares its cells. Each member
     keeps the authored row's site for the ordinary name and cell checks. -/
@@ -98,17 +101,17 @@ def expandMembers (body : Array Line) : Array Line :=
 
 /-- Capture a parenthesized list of byte fragments as one column cell.
     The member list has already expanded, so each .. names its own row. -/
-def groupParts (member : String) : Option String → List String → List String
-  | none, [] => []
-  | some front, [] => [front]
-  | none, x :: xs =>
-    if x == "(" then groupParts member (some x) xs
-    else x :: groupParts member none xs
-  | some front, x :: xs =>
-    if x == ")" then (front ++ x) :: groupParts member none xs
-    else
-      let piece := if x == ".." then "\"" ++ member ++ "\"" else x
-      groupParts member (some (front ++ " " ++ piece)) xs
+def groupParts (member : String) : Option String → List String → List String := go []
+where
+  go (out : List String) : Option String → List String → List String
+    | pending, [] => out.reverseAux pending.toList
+    | none, x :: xs =>
+      if x == "(" then go out (some x) xs else go (x :: out) none xs
+    | some front, x :: xs =>
+      if x == ")" then go ((front ++ x) :: out) none xs
+      else
+        let piece := if x == ".." then "\"" ++ member ++ "\"" else x
+        go out (some (front ++ " " ++ piece)) xs
 
 def groupInput (textual : Bool) (name : String) (cells : List String) : List String :=
   if textual && cells.contains "(" then groupParts (name.takeWhile (· != '=')) none cells else cells

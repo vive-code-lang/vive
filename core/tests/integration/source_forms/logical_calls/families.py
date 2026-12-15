@@ -990,6 +990,17 @@ pub fn caller(i:word):word
                                'table Book\n  columns cost:u16\n  2\n')
         self.assert_rejected([VIVE, "check", self.source], "duplicate column 'Book::cost'")
 
+    def test_wide_grouped_catalog(self):
+        width = 131072
+        names = " ".join(f"k{i}" for i in range(width))
+        fn = self.export(f"""codes Book
+  columns {names}:bytes=..
+  Hit ("a" .. "c"){" x" * (width - 2)}
+pub fn caller() -> first next last:word
+  return Book::Hit.k0.len, Book::Hit.k1.len, Book::Hit.k{width - 1}.len
+""", [])
+        assert observe(fn) == (5, 1, 3)
+
     def test_indexed_columns(self):
         (self.work / "books.vive").write_text(r"""pub codes DeviceBook columns code_text:bytes u8:u8 code_cost:u8 bits:u8=4
   Red "A\0" 12 1
