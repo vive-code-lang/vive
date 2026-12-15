@@ -11,14 +11,14 @@ arithmetic wrapping
 
 namespace deque
   pub fn resize_with<T> take ring:Deque<T>, target -> edit:DequeResize<T>, remaining ! ring
-    invoke len ring len?
+    invoke deque_len ring len?
     let need:word
     if len < target
       need = target - len
       invoke deque_reserve ring need ?
     else
       need = 0
-      invoke truncate ring target ?
+      invoke deque_truncate ring target ?
     remaining = need
     pack(edit, ring, need)
 

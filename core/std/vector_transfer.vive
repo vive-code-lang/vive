@@ -16,7 +16,7 @@ namespace vector
     let cursor:compact<T>
     count := donor.len
     if count != 0
-      invoke reserve(vec, count)?
+      invoke vector_reserve(vec, count)?
       compact.open cursor donor
       invoke move_reserved cursor vec donor either
 

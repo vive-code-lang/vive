@@ -160,12 +160,12 @@ namespace utf8_str
   # Eight-byte literals occupy the whole word and test only the nearer edge.
 
   pub fn short_edge text view width key reverse -> index
-    size := len(text, view)?
+    size := utf8_str_len(text, view)?
     guard 0 < width, width <= size
     extra := word(width < 8 && width < size)
     count := width + extra
     start := if reverse == 0 then 0 else size - count
-    sample := read_short_word(text, view, start, count)?
+    sample := utf8_str_read_short_word(text, view, start, count)?
     left := sample >> (extra << 3)
     right := sample & (word.max >> ((8 - width) << 3))
     if left == key && (reverse == 0 || right != key) return start

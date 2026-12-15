@@ -68,7 +68,7 @@ namespace slice
     guard first <= stop
     count := stop - first
     guard count == source.len
-    invoke fill_with dest .. fill ?
+    invoke slice_fill_with dest .. fill ?
     at := 0
     pack scan ..
 
@@ -77,17 +77,17 @@ namespace slice
     with move scan as ..
       item = &source[at]
       using on fail item
-      invoke fill_visit fill current old ?
+      invoke slice_fill_visit fill current old ?
       pack visit current at
 
   pub fn clone_from_put<T> source take visit:CloneFromVisit<T>@source take replacement:T -> scan:CloneFrom<T>@source ! visit replacement
     let fill:SliceFill<T>
     with move visit as current ..
-      invoke fill_put current replacement fill?
+      invoke slice_fill_put current replacement fill?
       at++
       pack scan ..
 
   # Closing at any settled element preserves the rest of the destination.
   pub fn clone_from_finish<T> source take scan:CloneFrom<T>@source -> dest:buffer<T> ! dest
     unpack scan ..
-    invoke fill_finish fill dest?
+    invoke slice_fill_finish fill dest?

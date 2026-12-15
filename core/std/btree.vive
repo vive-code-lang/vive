@@ -103,7 +103,7 @@ namespace btree
 namespace tree
   fn grow<K,V> edit nodes links entries, cap
     next := max(cap * 2, 4)
-    owner.grow(nodes, words(next)?)?
+    owner.grow(nodes, tree_words(next)?)?
     owner.grow links next ?
     slots.reserve entries next ?
 
@@ -735,16 +735,16 @@ namespace btree
   places iter copy:BTreeIter<K,V>@tree
   signature Items ..Reader edit iter(..)
 
-  pub fn iter<K,V> ..Reader -> iter => .(range_all(tree)?, len(tree)?)
+  pub fn iter<K,V> ..Reader -> iter => .(btree_range_all(tree)?, len(tree)?)
 
   pub fn iter_len<K,V> &tree iter -> n => iter.left
 
   pub fn iter_try_clone<K,V> ..Items -> copy
-    return .(range_try_clone(..)?, left)
+    return .(btree_range_try_clone(..)?, left)
 
   static for step _ in IterSteps
     pub fn iter_{step}<K,V> ..Items -> pair
-      pair = range_{step}(..)?
+      pair = btree_range_{step}(..)?
       left -%= 1
 
 # Shared projections keep the same map loan as the underlying iterator.
@@ -912,25 +912,25 @@ namespace btree
   # Releasing every allocation leaves a fresh, empty map.
   pub fn clear<K,V>(edit tree)
     empty := tree_alloc<K,V>(0)?
-    iter := into_iter(move tree)?
+    iter := btree_into_iter(move tree)?
     move empty tree
     into_drop(move iter)?
 
   fn drain<K,V>(edit iter)
-    while try invoke into_next(iter, item)
+    while try invoke btree_into_next(iter, item)
       unpack item ..
       drop key, value
 
   pub fn clear_reuse<K,V>(edit tree)
-    iter := into_iter(move tree)?
+    iter := btree_into_iter(move tree)?
     repeat
       invoke drain .. either
-    until try invoke into_reuse_empty(..)
+    until try invoke btree_into_reuse_empty(..)
 
   # Settle every unread resident in ascending order.
   pub fn into_drop<K,V>(take iter)
     if try invoke drain(..)
-      if try invoke into_release_empty(..) return
+      if try invoke btree_into_release_empty(..) return
     unpack iter ..
     drop entries, path, nodes
     fail
@@ -1022,7 +1022,7 @@ pub opaque record BTreeRetainVisit<K,V> cursor:BTreeCursor<K,V> head removed slo
 
 namespace btree
   arithmetic wrapping
-  pub fn retain<K,V> take tree -> scan ! tree => .(cursor_start(move tree)?, 0, 0)
+  pub fn retain<K,V> take tree -> scan ! tree => .(btree_cursor_start(move tree)?, 0, 0)
 
   namespace retain
     places visit:BTreeRetainVisit<K,V>
@@ -1143,7 +1143,7 @@ namespace tree
   # restore the pending pair before unwinding the completed transfers.
   fn collect_split<K,V>(edit tree small:BTreeMap<K,V>, count high)
     with edit small as ..
-      invoke repack .. count count true root top_node ?
+      invoke tree_repack .. count count true root top_node ?
       on fail
         while top != 0
           top--
@@ -1185,7 +1185,7 @@ namespace tree
     staying := chain_handles(&nodes, edit small.nodes, .., total - low)?
     if high != 0 then moving, staying = staying, moving
     # Build the reserved destination index before moving a single resident.
-    invoke repack small.nodes small.links count count true small.root small.top_node ?
+    invoke tree_repack small.nodes small.links count count true small.root small.top_node ?
     # Only destination slots in [remaining, count) have moved.
     remaining := count
     scope
@@ -1202,7 +1202,7 @@ namespace tree
         remaining = dst
     # The retained count fits the original index. Return former slots to its free list.
     rebuild:
-    invoke repack .. staying kept false root top_node else rebuild
+    invoke tree_repack .. staying kept false root top_node else rebuild
     free_node = 0
     for dst in ..count
       recycle:
@@ -1221,7 +1221,7 @@ namespace btree
     if count == 0
       upper = tree_alloc(0)?
     else
-      upper = init(count)?
+      upper = btree_init(count)?
       on fail
         while !try invoke release_empty(upper)
           continue
@@ -1258,9 +1258,9 @@ namespace btree
     if n == 0
       tree, other = move other, move tree
       return
-    result := init<K,V>(n + m)?
-    left := into_iter(move tree)?
-    right := into_iter(move other)?
+    result := btree_init<K,V>(n + m)?
+    left := btree_into_iter(move tree)?
+    right := btree_into_iter(move other)?
     unpack result ..
     static for iter in [left, right]
       while !try invoke tree_spine(&iter.nodes, iter.path, iter.front, iter.root, 0)
@@ -1288,9 +1288,9 @@ namespace btree
       invoke put_next .. pair ?
       goto drain_{iter}
     done:
-    while !try invoke into_release_empty(left)
+    while !try invoke btree_into_release_empty(left)
       continue
-    while !try invoke into_reuse_empty(right, other)
+    while !try invoke btree_into_reuse_empty(right, other)
       continue
     top = entries.len
     while !try invoke tree_repack(.., top, top, true, root, top_node)

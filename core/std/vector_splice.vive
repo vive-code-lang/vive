@@ -21,7 +21,7 @@ namespace vector
     let index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
     if stop == length || removed == 0 || added < removed
       cut = first
-      invoke drain vec cut stop drain?
+      invoke vector_drain vec cut stop drain?
       mode = 1
       pack splice drain replacement cut mode
       return
@@ -46,7 +46,7 @@ namespace vector
       invoke vector_rotate vec stop length end or retry
     cut = 0
     retry
-      invoke drain replacement cut removed drain or retry
+      invoke vector_drain replacement cut removed drain or retry
     mode = 0
     pack splice drain vec cut mode
     return
@@ -64,7 +64,7 @@ namespace vector
   pub fn splice_finish_empty<T> take splice -> vec:buffer<T> ! splice
     let recovered:buffer<T>
     with move splice as drain .. mode
-      invoke drain_finish_empty drain recovered?
+      invoke vector_drain_finish_empty drain recovered?
       if mode == 0
         move other vec
         move recovered other
@@ -72,7 +72,7 @@ namespace vector
         move recovered vec
         middle := vec.len
         retry
-          invoke append vec other or retry
+          invoke vector_append vec other or retry
         end := vec.len
         retry
           invoke vector_rotate vec cut middle end or retry

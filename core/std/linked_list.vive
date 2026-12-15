@@ -255,9 +255,9 @@ namespace list
   # prepends it to the donor, after which exchanging roots restores both roles.
   pub fn append<T>(edit list donor:LinkedList<T>)
     let n
-    invoke len donor m?
+    invoke list_len donor m?
     if m != 0
-      invoke len list n?
+      invoke list_len list n?
       if n != 0
         cap := m +% n
         guard m <= cap
@@ -270,11 +270,11 @@ namespace list
       invoke swap list donor ?
 
   pub fn split_off<T> edit list, at -> suffix:LinkedList<T>
-    invoke len list n else refused
+    invoke list_len list n else refused
     guard at <= n else refused
     tail := n -% at
     count := min(at, tail)
-    invoke init suffix count else refused
+    invoke list_init suffix count else refused
     on fail goto restore_prefix
     if at < tail
       invoke transfer list suffix .. 0 ?
@@ -290,7 +290,7 @@ namespace list
     restore_suffix:
     invoke append list suffix else restore_suffix
     release:
-    invoke release_empty suffix else restore_suffix
+    invoke list_release_empty suffix else restore_suffix
     refused:
     fail
 
@@ -320,7 +320,7 @@ namespace
 
 namespace list
   pub fn cursor_current<T>(cur:&ListCursor<T>) -> item:&T
-    return read_node(&cur.list, cur.node)?
+    return list_read_node(&cur.list, cur.node)?
 
 # A shared walk follows list links even when freed arena slots have been reused.
 pub opaque record ListIter<T> anchored LinkedList<T> front back left:word
@@ -339,7 +339,7 @@ namespace list
       node := if reverse != 0 then back else front
       links := &list.links
       next := links[(node - 1 << 1) + word(reverse == 0)]?
-      invoke read_node .. ?
+      invoke list_read_node .. ?
       if reverse != 0
         back = next
       else

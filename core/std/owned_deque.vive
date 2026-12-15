@@ -17,13 +17,13 @@ places iter:DequeIter<T>@deq run:DequeRun<T>@deq pending:DequeSearchProbe<T>@dat
 
 namespace deque
   arithmetic wrapping
-  pub fn front<T> ..Reader -> item:&T => get(deq, 0)?
+  pub fn front<T> ..Reader -> item:&T => deque_get(deq, 0)?
 
   pub fn back<T> ..Reader -> item:&T
-    index := len(deq)?
+    index := deque_len(deq)?
     guard index != 0
     index--
-    return get(deq, index)?
+    return deque_get(deq, index)?
 
   # Stop each move at the first wrap of either interval. Both can wrap
   # once, so even a one-slot gap needs at most three overlapping moves.
@@ -37,7 +37,7 @@ namespace deque
         width = min(rest, cap - max(src, dst))
         stop = src + width
         head = stop
-        invoke wrap head cap either
+        invoke deque_wrap head cap either
       else
         expand RingPrevious dst head cap
         expand RingPosition src dst len cap
@@ -63,7 +63,7 @@ namespace deque
       cap := cells.capacity
       if cap == len
         head += left
-        invoke wrap head cap either
+        invoke deque_wrap head cap either
       else if left <= right && left < 12
         while left != 0
           expand RingPosition dst head len cap
@@ -165,7 +165,7 @@ namespace deque
     unpack iter ..
     guard stop <= left
     front += start
-    invoke wrap front cap either
+    invoke deque_wrap front cap either
     left = stop - start
     pack iter ..
 
@@ -177,7 +177,7 @@ namespace deque
     if reverse == 0 then index = front
     else
       index = front + (left - 1)
-      invoke wrap index cap either
+      invoke deque_wrap index cap either
     cells := &deq.cells
     slots.borrow item cells index ?
     left -= 1
@@ -212,10 +212,10 @@ namespace deque
   # Fill the missing logical suffix directly, including a wrapped tail.
   pub fn resize_copy<T>(deq, target, value:T)
     let pos, cells:slots<T>, head
-    len := len(deq)?
+    len := deque_len(deq)?
     if len < target
       need := target - len
-      reserve(edit deq, need)?
+      deque_reserve(edit deq, need)?
       with edit deq as cells head
         cap := cells.capacity
         expand RingPosition pos head len cap
@@ -227,7 +227,7 @@ namespace deque
           need--
           if need == 0 return
           expand RingAdvance pos cap
-    else if len != target then truncate(edit deq, target)?
+    else if len != target then deque_truncate(edit deq, target)?
 
   # Replace the requested resident with an endpoint and return the original item.
   fn swap_remove_end<T> deq(..), index front -> item
@@ -243,7 +243,7 @@ namespace deque
       expand RingAdvance next_head cap
     else
       edge = head + (len - 1)
-      invoke wrap edge cap either
+      invoke deque_wrap edge cap either
       next_head = head
     slots.has cells edge ?
     slots.take cells target item ?
@@ -360,7 +360,7 @@ namespace deque
     pos = if reverse == 0 then front else back - 1
     cap := cells.capacity
     pos = head + pos
-    invoke wrap pos cap either
+    invoke deque_wrap pos cap either
     slots.take cells pos item ?
     if reverse == 0 then front += 1
     else back -= 1

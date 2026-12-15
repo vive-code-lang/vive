@@ -27,4 +27,4 @@ namespace slice
   pub fn split_last_mut<P,T> edit child state
     n := child.len
     last := n -% 1
-    invoke get_disjoint_mut child last n 0 last state ?
+    invoke slice_get_disjoint_mut child last n 0 last state ?

@@ -12,11 +12,11 @@ namespace word_byte
   fn scan_edge words view first count wanted reverse -> at
     guard count > 0
     expand WordSplat ones u8 1
-    value := window_prefix(words view first count)?
+    value := word_byte_window_prefix(words view first count)?
     pad := (8 - count) << 3
-    mask := equal_lanes(value, wanted * ones)? >> pad << pad
+    mask := word_byte_equal_lanes(value, wanted * ones)? >> pad << pad
     guard mask != 0
-    return first + matching_lane(..)?
+    return first + word_byte_matching_lane(..)?
 
   fn find_words words wanted reverse -> at
     expand WordSplat ones u8 1
@@ -39,22 +39,22 @@ namespace word_byte
       used += block
     for i in used..size
       slot := if reverse == 0 then i else size - 1 - i
-      mask := equal_lanes(words[slot], repeated)?
-      if mask != 0 return (slot << 3) + matching_lane(..)?
+      mask := word_byte_equal_lanes(words[slot], repeated)?
+      if mask != 0 return (slot << 3) + word_byte_matching_lane(..)?
     fail
 
   # Return the index relative to the window or refuse when the byte is absent.
   pub fn window_find words view wanted reverse -> at
     guard wanted < 256
-    size := window_len(..)?
+    size := word_byte_window_len(..)?
     index := if reverse == 0 then 0 else size - 1
-    if window_get(..)? == wanted return index
+    if word_byte_window_get(..)? == wanted return index
     if size <= 8 return scan_edge(words view 0 size wanted reverse)?
     return search(..)?
 
   # Both callers checked the octet and tried their first candidate.
   fn search words view wanted reverse -> at
-    head middle tail := window_words(..)?
+    head middle tail := word_byte_window_words(..)?
     using middle
     back := head + (middle.len << 3)
     select.nz first reverse back 0
@@ -70,12 +70,12 @@ namespace word_byte
   # bounds where the first pair can start.
   pub fn window_find_pair words view first second reverse -> at
     guard first < 256, second < 256
-    size := window_len(..)?
+    size := word_byte_window_len(..)?
     guard size >= 2
     positions := size - 1
     edge := if reverse == 0 then 0 else size - 2
     key := (first << 8) | second
-    if window_prefix(.., edge, 2)? >> 48 == key return edge
+    if word_byte_window_prefix(.., edge, 2)? >> 48 == key return edge
 
     used := 1
     # Up to 16 bytes leave at most two packed reads after the edge test.
@@ -86,7 +86,7 @@ namespace word_byte
       rank := if reverse == 0 then found else positions - found
       guard rank < positions
       next := if reverse == 0 then found + 1 else found - 1
-      if window_get(.., next)? == other
+      if word_byte_window_get(.., next)? == other
         return if reverse == 0 then found else next
 
       used = rank + 1
@@ -105,11 +105,11 @@ namespace word_byte
       remaining := positions - used
       width := min(remaining, 7)
       start := if reverse == 0 then used else remaining - width
-      value := window_prefix(.., start, width + 1)?
+      value := word_byte_window_prefix(.., start, width + 1)?
       wrong := (value ^ left) | ((value ^ right) << 8)
       pad := (8 - width) << 3
-      mask := equal_lanes(wrong, 0)? >> pad << pad
-      if mask != 0 return start + matching_lane(..)?
+      mask := word_byte_equal_lanes(wrong, 0)? >> pad << pad
+      if mask != 0 return start + word_byte_matching_lane(..)?
       used += width
     fail
 

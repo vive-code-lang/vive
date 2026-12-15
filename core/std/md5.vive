@@ -67,9 +67,9 @@ namespace md5
     if at != 0
       fill_pending(.., min(size, 64 - at))?
       if at < 64 return
-      block(pending 0 ..)?
+      md5_block(pending 0 ..)?
     while size - pos >= 64
-      block(..)?
+      md5_block(..)?
       pos += 64
     at = 0
     fill_pending(.., size - pos)?
@@ -83,11 +83,11 @@ namespace md5
     write pending[edit at] u8(128)
     if at > 56
       zero(pending, at, 64)?
-      block(pending 0 ..)?
+      md5_block(pending 0 ..)?
       at = 0
     zero(pending, at, 56)?
     pending.u64le[@56] = total << 3
-    block(pending 0 ..)?
+    md5_block(pending 0 ..)?
 
   # Four chaining words, the byte count and a partial block.
   pub fn init ctx -> written

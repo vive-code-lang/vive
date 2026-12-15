@@ -12,7 +12,7 @@ namespace byte
   # Rows may run backward, repeat, overlap or skip the inaccessible gap.
   pub fn rows_readable first prefix_len suffix_at suffix_len width rows pitch
     if width == 0 || rows == 0 return
-    before span := rows_envelope(width, rows, pitch)?
+    before span := byte_rows_envelope(width, rows, pitch)?
     low := first - before
     stop := low + span
     if suffix_len == 0
@@ -35,7 +35,7 @@ namespace byte
     total := width * rows
     guard total <= dst.len
     if suffix.len == 0 && (rows == 1 || pitch == width)
-      return copy(prefix[first,total], dst)?
+      return byte_copy(prefix[first,total], dst)?
     rows_readable(first, prefix.len, suffix_at, suffix.len, width, rows, pitch)?
     at := first
     pos := 0
@@ -70,18 +70,18 @@ namespace byte
       total := width * rows
       byte_copy_bulk(src[source,total], edit dst[target,total])?
       return
-    using input := plane(src, source, sstride, ..)?
-    using output := plane_mut(dst, target, dstride, ..)?
+    using input := byte_plane(src, source, sstride, ..)?
+    using output := byte_plane_mut(dst, target, dstride, ..)?
     for y in ..rows
-      read := plane_row(src, edit input, y)?
-      write := plane_row_mut(dst, edit output, y)?
+      read := byte_plane_row(src, edit input, y)?
+      write := byte_plane_row_mut(dst, edit output, y)?
       byte_copy_bulk(read, edit write)?
 
   # Every row receives the same pattern, so visit them in address order.
   pub fn fill_rows pattern:bytes, dst, start stride width rows
     if width == 0 || rows == 0 return
     guard pattern.len != 0
-    before span := rows_envelope(width, rows, stride)?
+    before span := byte_rows_envelope(width, rows, stride)?
     low := start - before
     region:mutbytes := dst[low,span]
     pitch := i64_magnitude(stride)?
@@ -90,10 +90,10 @@ namespace byte
     n := min(pattern.len, width)
     byte_copy(pattern[..n], region)?
     if n < width
-      repeat_prefix(region[..width], n)?
+      byte_repeat_prefix(region[..width], n)?
     # Double complete rows on a packed plane. One more row needs just a move.
     if width == pitch && rows > 2
-      repeat_prefix(region, width)?
+      byte_repeat_prefix(region, width)?
       return
     pos := 0
     for _ in 1..rows

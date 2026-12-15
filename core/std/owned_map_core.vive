@@ -18,7 +18,7 @@ namespace map
       slots.release_empty cells ?
 
   pub fn contains<K,V> &map query -> found
-    if try invoke get(map, query, value) return 1
+    if try invoke map_get(map, query, value) return 1
     return 0
 
 pub opaque record MapVacant<K,V> map:HashMap<K,V> pos hash:word key:K
@@ -179,14 +179,14 @@ pub resource HashMapDrain<K,V> entries:HashMapIntoIter<K,V>
 
 namespace map
   pub fn drain<K,V> take map -> drain ! map
-    invoke into_iter map entries?
+    invoke map_into_iter map entries?
     pack drain entries
 
   pub fn drain_len<K,V> &drain -> count => drain.entries.cells.len
 
   pub fn drain_next<K,V> edit drain -> key value
     with edit drain as ..
-      invoke into_next entries .. ?
+      invoke map_into_next entries .. ?
 
   pub fn drain_finish_empty<K,V> take drain -> map ! drain
     with move drain as ..
@@ -202,7 +202,7 @@ namespace map
 
   pub fn drain_discard<K,V> take drain
     unpack drain entries
-    invoke into_discard entries either
+    invoke map_into_discard entries either
 
 # A filter owns the table until close. A visit owns its hole and resident key
 # while the caller exclusively holds the value, including any replacement.

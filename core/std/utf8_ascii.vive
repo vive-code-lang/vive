@@ -47,6 +47,6 @@ fn equal_ascii_bytes(edit left right:u8[]) -> equal
 
 namespace utf8_str
   pub fn eq_ignore_ascii_case left:&Utf8String a:Utf8Str@left right:&Utf8String b:Utf8Str@right -> equal
-    using x := as_bytes(left, a)?
-    using y := as_bytes(right, b)?
+    using x := utf8_str_as_bytes(left, a)?
+    using y := utf8_str_as_bytes(right, b)?
     invoke equal_ascii_bytes x y equal?

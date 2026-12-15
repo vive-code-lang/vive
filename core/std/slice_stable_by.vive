@@ -362,7 +362,7 @@ namespace cached
     while at < n
       left := if left_reverse == 0 then i else end_left - i
       right := if right_reverse == 0 then middle + j else end_right - j
-      if i != middle && (j == width || word_at(keys, left)? <= word_at(keys, right)?)
+      if i != middle && (j == width || cached_word_at(keys, left)? <= cached_word_at(keys, right)?)
         p[at] = left
         i++
       else
@@ -377,12 +377,12 @@ namespace cached
       owner.new indices 0 ?
     else
       n := keys.len
-      middle, left_reverse := word_run(.., 0, n)?
-      stop, right_reverse := word_run(.., middle, n)?
+      middle, left_reverse := cached_word_run(.., 0, n)?
+      stop, right_reverse := cached_word_run(.., middle, n)?
       if stop == n
         invoke merge_word_runs .. indices?
       else
-        invoke word_indices keys indices?
+        invoke cached_word_indices keys indices?
     pack plan direction indices
 
 bind cached_order_plan<word> cached_word_plan
@@ -390,4 +390,4 @@ bind cached_order_plan<word> cached_word_plan
 namespace slice_sort_by_cached
   arithmetic wrapping
   pub fn word_key<P,T> edit child, policy
-    key<P,T,word>(..)?
+    slice_sort_by_cached_key<P,T,word>(..)?

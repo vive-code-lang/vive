@@ -31,27 +31,27 @@ namespace utf8
     if width == 0
       start := pos
       let boundary
-      if try invoke str_step_boundary(text, hay, start, direction, boundary)
+      if try invoke utf8_str_step_boundary(text, hay, start, direction, boundary)
         pos = boundary
       else
         direction = 2
-      item = str_get(text, hay, start, start)?
+      item = utf8_str_get(text, hay, start, start)?
       index = start
       return
 
     let relative
     if width == 1
-      relative, item = str_take_ascii_match(text, edit hay, key, direction)?
+      relative, item = utf8_str_take_ascii_match(text, edit hay, key, direction)?
     else
       if width in 3..9
-        if try invoke str_short_edge(text, hay, width, key, direction, relative)
+        if try invoke utf8_str_short_edge(text, hay, width, key, direction, relative)
           goto matched
       if direction == 0
-        relative = str_find(text, hay, pat, pattern)?
+        relative = utf8_str_find(text, hay, pat, pattern)?
       else
-        relative = str_rfind(text, hay, pat, pattern)?
+        relative = utf8_str_rfind(text, hay, pat, pattern)?
       matched:
-      item = str_take_range(text, edit hay, relative, relative + width, direction)?
+      item = utf8_str_take_range(text, edit hay, relative, relative + width, direction)?
     if direction == 0
       index = pos + relative
       pos = index + width

@@ -19,11 +19,11 @@ namespace map
   # Pack a borrowed key once. Refusal returns the offered value.
   pub fn put_bytes<V> edit map, key:bytes, take value ! value
     using on fail owned := packed_from(key, 0, key.len)?
-    put(edit map, move owned value)?
+    map_put(edit map, move owned value)?
 
   pub fn get_key_value_bytes<V> &map, query -> key:&PackedBytes, value:&V
     using policy := PackedQuery()
-    invoke get_key_value_by .. ?
+    invoke map_get_key_value_by .. ?
 
   pub fn get_bytes<V> &map, query -> value:&V
     invoke get_key_value_bytes .. ?
@@ -34,7 +34,7 @@ namespace map
 
   pub fn remove_entry_bytes<V> edit map, query -> stored:PackedBytes, value
     using policy := PackedQuery()
-    invoke remove_entry_by .. ?
+    invoke map_remove_entry_by .. ?
 
   pub fn remove_bytes<V> edit map, query -> value
     invoke remove_entry_bytes .. ?

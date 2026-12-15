@@ -206,7 +206,7 @@ namespace deque
     cap := cells.capacity
     bucket := deq.head
     bucket += index
-    invoke wrap bucket cap either
+    invoke deque_wrap bucket cap either
     slots.borrow item cells bucket ?
 
   # Walk a vacancy through an occupied run and return its final position in hole.
@@ -281,8 +281,8 @@ namespace deque
     dcap := dst.capacity
     from := pos
     to := dest
-    invoke wrap from scap either
-    invoke wrap to dcap either
+    invoke deque_wrap from scap either
+    invoke deque_wrap to dcap either
     repeat count
       slots.move src from dst to either
       expand RingAdvance from scap

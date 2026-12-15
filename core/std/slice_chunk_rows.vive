@@ -64,4 +64,4 @@ namespace slice
   pub fn mut_chunk_row<P,T> edit rows:mutslice<T>, shape index edit state
     let start width
     start, width = row_offset(..)?
-    invoke visit_mut_child_range rows start width state ?
+    invoke slice_visit_mut_child_range rows start width state ?

@@ -89,7 +89,7 @@ namespace heap
       invoke vector_push cells item ?
       # A successful push made pos resident. Each parent is earlier.
       retry
-        invoke sift_up .. or retry
+        invoke heap_sift_up .. or retry
 
   pub fn pop<T> edit heap -> item
     with edit heap as ..
@@ -111,4 +111,4 @@ namespace heap
         retry
           buffer.swap cells pos child or retry
       retry
-        invoke sift_up .. or retry
+        invoke heap_sift_up .. or retry

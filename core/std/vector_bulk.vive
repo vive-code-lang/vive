@@ -8,14 +8,14 @@ signature edit: vec:buffer<T>
 
 namespace vector
   pub fn extend<T>(vec, src:T[])
-    reserve(edit vec, src.len)?
+    vector_reserve(edit vec, src.len)?
     buffer.extend_from_slice vec src ?
 
   # Establish room for the entire view before changing the live prefix.
   static for (append, grow) in [(extend_bytes, true), (extend_bytes_reserved, false)]
     pub fn append(edit vec:buffer<u8>, src:bytes)
       static if grow
-        reserve(edit vec, src.len)?
+        vector_reserve(edit vec, src.len)?
       static else
         guard src.len <= vec.capacity -% vec.len
       for b in src
@@ -26,7 +26,7 @@ namespace vector
   # it completely. Establish capacity before moving the initialized boundary.
   fn prepare_write<T>(vec, at stop)
     guard at <= vec.len, stop <= vec.capacity
-    invoke truncate vec at ?
+    invoke vector_truncate vec at ?
 
   pub fn write_reserved<T>(vec, at, src:T[])
     stop := at + src.len
@@ -68,13 +68,13 @@ namespace vector
   pub fn resize_copy<T>(vec, target, value:T)
     len := vec.len
     if len < target
-      reserve(edit vec, target -% len)?
+      vector_reserve(edit vec, target -% len)?
       extend_to(edit vec, target, value)?
-    else if target < len then truncate(edit vec, target)?
+    else if target < len then vector_truncate(edit vec, target)?
 
   # Request exact growth only when more storage is needed.
   pub fn resize_exact<T>(vec, stop, value:T)
-    if stop < vec.len then truncate(edit vec, stop)?
+    if stop < vec.len then vector_truncate(edit vec, stop)?
     else grow_to(edit vec, stop, value)?
 
   # Write count copies at an initialized position, growing the live prefix
@@ -107,7 +107,7 @@ namespace vector
   # Retain a borrowed row beyond the source's lifetime. A failed push
   # returns the fresh row for cleanup and leaves earlier rows intact.
   pub fn push_slice<T>(edit rows:buffer<buffer<T>>, src:T[])
-    push(edit rows, vector_from_slice(src)?)?
+    vector_push(edit rows, vector_from_slice(src)?)?
 
   # Establish capacity before replacing any live items.
   pub fn assign<T>(vec, src:T[])
@@ -116,5 +116,5 @@ namespace vector
       buffer.copy_from_slice vec 0 n src ?
       return
     buffer.reserve vec n ?
-    `clear`(edit vec)?
+    vector_clear(edit vec)?
     buffer.extend_from_slice vec src ?
