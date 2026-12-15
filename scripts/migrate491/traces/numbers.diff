@@ -173,19 +173,21 @@
 +  Numbers.shift op lhs x y
    let (y,x) ← if mixed then
        (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
-@@ -136,4 +146,5 @@
+@@ -136,4 +146,7 @@
    if t.text == "if word" then
      let #[test,yes,no] := args | problem t "expected two conditional values"
-+    Numbers.selection (migrationBoolean · true) t.toSite yes no (← bindingHint true yes) (← bindingHint true no) (← dest.mapM placeType).join dest.isSome
++    if let .ok x _ := bindingHint true yes (← get) then
++      if let .ok y _ := bindingHint true no (← get) then
++        Numbers.selection (migrationBoolean · true) t.toSite yes no x y (← dest.mapM placeType).join dest.isSome
      let result ← if let some slot := dest then pure slot
        else freshSlot ((← get).initialType (← bindingType e) e)
-@@ -200,4 +211,5 @@
+@@ -200,4 +213,5 @@
        let args := extremumOperands t args
        let #[a,b] := args | problem t "min and max require at least two operands"
 +      Numbers.selection (migrationBoolean · true) t.toSite a b (← bindingHint true a) (← bindingHint true b) (← dest.mapM placeType).join
        let s ← get
        if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then
-@@ -246,7 +258,10 @@
+@@ -246,7 +260,10 @@
            discard <| eval.value a (some dst)
          else if (← eval.typedPredicate? a (some dst) none).isNone then
 -          castInto t.toSite dst (← eval.word a)
@@ -197,14 +199,14 @@
 +      Numbers.promotion t.toSite (some "word") (← placeType dst)
        if let some ty := (← placeType dst).filter s.shapes.narrowsWord then
          let arg := if let .name n := a then n.text else "value"
-@@ -266,4 +281,6 @@
+@@ -266,4 +283,6 @@
        pure x
      else eval.word a
 +    if let some c := call then Numbers.wordCall t a c.callee (target == some x)
 +    else Numbers.intermediate a x (some "word") true
      if target == some x then return x
      if convert || (← placeType x).any (s.shapes.convertsToWord s.calls.storageType?) then
-@@ -285,4 +302,9 @@
+@@ -285,4 +304,9 @@
  def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := none)
      (expected : Option String := none) (checked := false) (test := false) : Compile String := do
 +  Numbers.rawWidth e ((← dest.mapM placeType).join <|> expected)
@@ -214,7 +216,7 @@
 +      Numbers.rawWidth arg (← dest.mapM integerType?).join (some op.toSite)
    let e ← eval.prepareSelection e
    if let some selected ← fixedPacket? e then return ← eval.value selected dest expected checked
-@@ -319,4 +341,5 @@
+@@ -319,4 +343,5 @@
          let r := shapes.integerRead (← get).calls.storageType? (some from_) (some ty)
          if r.implicit then
 +          Numbers.promotion e.site (some (r.referent?.getD from_)) (some ty) dest.isSome

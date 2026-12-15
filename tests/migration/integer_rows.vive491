@@ -52,6 +52,8 @@ record Tagged<T> tag:Mark<T> value:T derive copy forget
 record Measure<I> small large:Mark<I> value:I derive copy forget
 record Batch<I> first last:Mark<I>[1] value:I derive copy forget
 record Paired<I> first last:Pair<Mark<I>> value:I derive copy forget
+variant Reading<T> = Empty | Full item:T derive copy forget
+record Sample<I> first last:Reading<Mark<I>> value:I derive copy forget
 fn loan<T>(x:&T):&T@x => &x
 record Raw tag:u8 value:u8 derive copy forget
 pub fn main():word
@@ -63,7 +65,9 @@ pub fn main():word
   batch := Batch([loan(small)?],row64,16777217.0).value
   pair64:Pair<Mark<f64>> := Pair(large,large)
   paired := Paired(Pair(loan(small)?,loan(small)?),pair64,16777217.0).value
-  guard batch.bits == measured.bits, paired.bits == measured.bits
+  other:Reading<Mark<f64>> := Reading.Full(large)
+  sample := Sample(if small == 1 then Reading.Empty() else Reading.Full(small),other,16777217.0).value
+  guard batch.bits == measured.bits, paired.bits == measured.bits, sample.bits == measured.bits
   tag:Mark<u8> := 255
   half:Mark<u16> := 1
   chosen := right(tag,half)?
