@@ -3336,7 +3336,7 @@ def rewrite(files, sdk=()):
                     pending.append(outer)
     # A selected row can call a different worker without changing its spelling.
     for src in files.values():
-        for t, (_, (env, selected)) in src.observed_rows:
+        for t, (_, (env, (selected, _))) in src.observed_rows:
             fragment = owner.get(f"{src.path}:{t.line}")
             if fragment and fragment.syntax.intersection(chain.from_iterable(selected)):
                 key = selector_name(src, t.start)

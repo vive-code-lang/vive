@@ -3,18 +3,21 @@ pub signature Count(rate:word)
 family Prices Name Group Price Number
   fn Name(..Page, ..Group):word => Price * 10 + Number
 
-static table Entries =
+static table Pages =
   Page
+static table Counts =
   Count
 family Reader Name page_only
-  fn Name(fee:word):word
-    dst := 0
-    static for G page in [Page true, Count false]
-      static if !page_only || page
-        {G} := fn(..G):word
-          return fee
-        dst +%= {G}(1)?
-    static for G in Entries
-      read := fn(..G):word => fee
-      dst +%= read(1)?
-    return dst
+  static for index, first second in [Pages Counts, Counts Pages]
+    fn {Name}{index}(fee:word):word
+      dst := 0
+      static for G page in [Page true, Count false]
+        static if !page_only || page
+          {G} := fn(..G):word
+            return fee
+          dst +%= {G}(1)?
+      static for list in [first second]
+        static for G in list
+          read := fn(..G):word => fee
+          dst = dst *% 2 +% read(1)?
+      return dst

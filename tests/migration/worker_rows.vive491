@@ -52,8 +52,11 @@ fragment PairCell dst n C T
     return n +% amount
   dst +%= {C}_read(1)? +% get(T(1))?
 signature Named(x:word) -> sum:word
+fragment ReadRow dst n rows
+  static for C T in rows
+    expand PairCell dst n C T
 fragment PairRows dst n more=[Named Wide]
   static for C T in [Short Narrow, Long Wide]
-    expand PairCell dst n C T
+    expand ReadRow dst n [C T]
   static for C T in more
     expand PairCell dst n C T

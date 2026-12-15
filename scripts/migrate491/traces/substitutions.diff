@@ -49,14 +49,15 @@ diff --git a/core/Vive/Surface/Frame/Family/Header.lean b/core/Vive/Surface/Fram
 +  if !firstOnly && site.invocations.isEmpty then
 +    dbg_trace (s.traceSite (← get).path first (Lean.toJson (lo, hi)) "selector_range")
    return rangeRows lo (if firstOnly then min hi (lo+1) else hi)
-@@ -192,3 +208,8 @@ def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family
+@@ -192,3 +208,9 @@ def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family
    let b ← Family.loopHead scope.isSome splice
 +  let selector ← peek
    let rows ← Family.selection scope b.tuple b.fields.size
 +  if let some s := scope then
 +    if let some site := s.sites[selector.line-1]? then
 +      unless site.invocations.isEmpty do
-+        dbg_trace (s.traceSite (← get).path selector (Lean.toJson (site.invocations,site.caller.toList ++ s.rowBindings.get.toList,rows)) "selector_rows")
++        let context := (((← get).path,selector.line),selector.migrationRows)
++        dbg_trace (s.traceSite (← get).path selector (Lean.toJson (site.invocations,site.caller.toList ++ s.rowBindings.get.toList,rows,context)) "selector_rows")
    return b.family rows
 diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/Frame/Family/Instances.lean
 --- a/core/Vive/Surface/Frame/Family/Instances.lean
@@ -83,7 +84,7 @@ diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/F
        (LocatedMessage.locate origin (some w.path))
 +    if let some (_, .rows f _) := selected then
 +      if !w.invocations.isEmpty && !f.names.isEmpty then
-+        let rows := Lean.toJson ((body.first+i+1,(none : Option Nat)),w.invocations,env.toList,f.rows)
++        let rows := Lean.toJson ((body.first+i+1,(none : Option Nat)),w.invocations,env.toList,f.rows,Lean.Json.null)
 +        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "selector_rows",.str w.path,rows]).compress)
 +    return selected
    else .ok none

@@ -2,7 +2,7 @@
 from collections import defaultdict
 from pathlib import Path
 from functools import cached_property
-from itertools import groupby, pairwise
+from itertools import pairwise
 from typing import NamedTuple
 import re
 
@@ -310,11 +310,12 @@ def _operand_rows(src, form, instances, partial):
             return [rows[k] for k in keys]
 
     def index(use):
-        return next((i for at, i in use.rows if at == site), None)
+        # A family can run this written selector in multiple generated procedures.
+        for k, (at, line, i) in enumerate(use.rows):
+            if at == site:
+                return (line, i, use.rows[k+1:]) if owners else i
 
-    indices = range(len(form["rows"] or form["cells"]))
-    if owners:
-        indices = [i for _, users in groupby(owners) for i, _ in enumerate(users)]
+    indices = form["positions"] if owners else range(len(form["rows"] or form["cells"]))
     if rows := group(indices, index):
         return rows
     from .templates import NAME, expand_name

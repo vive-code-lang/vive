@@ -11,7 +11,7 @@ from .edits import all_spellings, fresh, indent
 from .names import fresh_alias, type_names
 from .assignments import result_slot
 from .returns import expand_arm
-from .captures import declaration_types, selector_name, syntax_names, syntax_scope
+from .captures import declaration_types, syntax_names, syntax_scope
 from .template_inputs import before_defaults, insert_inputs, parameter_range
 from .templates import NAME, argument_start, expand_name
 
@@ -167,7 +167,7 @@ class _Instance:
     bindings: tuple[tuple[str, str], ...]
     parent: "_Instance | None" = None
     local: tuple[tuple[str, str], ...] = ()
-    rows: tuple[tuple[tuple[Path, int, int], int], ...] = ()
+    rows: tuple[tuple[tuple[Path, int, int], int, int], ...] = ()
 
     def outer_call(self):
         use = self
@@ -211,7 +211,7 @@ def observed_instance(src, file, line, pos=None, rows=None):
         scopes.setdefault(depth, {}).update(env)
         bindings.update(env)
         at = src.authored(file, selector, column, dedented=False)
-        indices[depth] = ((at, index),) + indices.get(depth, ())
+        indices[depth] = ((at, selector, index),) + indices.get(depth, ())
     instance = _invocation(src, enclosing, scopes, indices)
     return bindings, instance or _Instance(None, ())
 
@@ -457,7 +457,7 @@ def _fixed_value(src, raw, span, instances):
 def _observed_tables(src, forms):
     """Keep the draft's row order, including repeated cells and omitted lists."""
     tables = defaultdict(dict)
-    for t, (calls, (env, selected)) in src.observed_rows:
+    for t, (calls, (env, (selected, context))) in src.observed_rows:
         if t not in forms:
             continue
         form = forms[t]
@@ -465,9 +465,14 @@ def _observed_tables(src, forms):
         rows = [row[-len(form["fields"]):] for row in selected]
         if form["rows"] and rows == src.bindings["tables"].get(t.text):
             rows = form["rows"]  # Keep earlier schema edits.
-        pattern = selector_name(src, t.start)
-        group = expand_name(pattern, dict(env))[1] if pattern else None
-        key = _invocation(src, calls), group, tuple(map(tuple, rows))
+        if context:
+            (file, line), steps = context
+            _, scope = observed_instance(src, src.locate(file), line, t.start, rows=steps)
+        else:
+            # A declaration carries the family's bindings before its procedures exist.
+            line = None
+            scope = _invocation(src, calls, {len(calls): dict(env)})
+        key = _invocation(src, calls), scope, (line, tuple(map(tuple, rows)))
         if key not in tables[t]:
             tables[t][key] = [row.copy() for row in rows]
     if src.inner_cells:
@@ -478,7 +483,8 @@ def _observed_tables(src, forms):
         for t in forms:
             if t not in tables and len(bounds := direct[t.line, t.column]) == 1:
                 rows = [[str(i)] for i in range(*next(iter(bounds)))]
-                tables[t][_Instance(None, ()), None, ()] = rows
+                use = _Instance(None, ())
+                tables[t][use, use, (t.line, ())] = rows
     return tables
 
 
@@ -701,18 +707,22 @@ def _inner_operands(src):
     edits, operands, selected, callers = {}, {}, {}, {}
     ranges = defaultdict(dict)
     for span, member, leaves in src.inner_cells:
+        if not member and (span in src.bound_names or span[0] in src.varying_selectors):
+            continue
         # Identical spellings can bind different places through a relay.
         caller_label = member and span[0] in src.caller_labels
         targets = {src.renamed_columns.get(target, target[1]) for target, _, _ in leaves.values()}
         if member and not caller_label and len(literals := {value for _, value, _ in leaves.values()}) == 1:
             edits[span, False] = literals.pop()
             continue
-        # Even a single catalog must resolve where the caller declared it.
+        # A hidden binding or imported catalog keeps its caller's scope even if uniform.
         code = span[0] in src.row_codes
-        caller_catalog = (code and not member
-                          and any(src.locate(route[0][0]) != str(src.path) for route in leaves))
+        row = src.position(span[0])[0]
+        caller_name = not member and row in src.template_lines and any(
+            header is None or code and src.locate(route[0][0]) != str(src.path)
+            for route, ((header, _), _, _) in leaves.items())
         expression = code and src.row_codes[span[0]][0][3] == "expression"
-        if len(targets) == 1 and not (caller_catalog or caller_label or expression):
+        if len(targets) == 1 and not (caller_name or caller_label or expression):
             edits[span, member] = targets.pop()
             continue
         if not code and not member and (operand := _range_operand(src, span, leaves, ranges)):
@@ -723,16 +733,16 @@ def _inner_operands(src):
             file, line = route[0]
             _, use = observed_instance(src, src.locate(file), line, span[0], rows)
             values[use].add(value)
-        if caller_label or expression:
+        if caller_name or caller_label or expression:
             requests = callers
-        elif code or src.position(span[0])[0] in src.skipped_inputs:
+        elif code or row in src.skipped_inputs:
             requests = selected
         else:
             requests = operands
         if expression:
             kind, values = "selected_expression", _operand_values(src, span[0], values)
         else:
-            kind = "selected_group" if caller_catalog else "selected_operand"
+            kind = "selected_group" if caller_name else "selected_operand"
         requests[span, member] = span[0], kind, values
     for (first, last, prefix), places in ranges.items():
         substitutions.bind_row(src, first, last, {place: prefix + n for place, n in places.items()})
@@ -802,7 +812,9 @@ def _caller_rows(src, methods):
     for selector, uses in tables.items():
         rows = list(chain.from_iterable(uses.values()))
         owners = [use for (use, _, _), table in uses.items() for _ in table]
-        src.column_inputs.append(dict(forms[selector], rows=rows, uses=owners, contextual=True))
+        positions = [(line, i, scope.rows)
+                     for (_, scope, (line, _)), table in uses.items() for i in range(len(table))]
+        src.column_inputs.append(dict(forms[selector], rows=rows, uses=owners, positions=positions, contextual=True))
     src.column_inputs.sort(key=lambda s: s["selector"])
     return tables, workers
 
@@ -872,34 +884,20 @@ def _table_input(src, selector, uses, end):
 
         return supplied
 
-    callers = defaultdict(dict)
-    first = {}
-    for (use, group, _), rows in uses.items():
+    names = {}
+    inputs = defaultdict(set)
+    for (use, selected, _), rows in uses.items():
         path, line = sites(use)[0]
         owner = src.files[path]
-        if not group or not group.isidentifier() or callers[owner].setdefault(group, rows) != rows:
-            return argument("row_list", values)
-        first[owner] = min(first.get(owner, line), line)
-    pattern = selector_name(src, selector.start)
-    stem = pattern.strip("{}")
-    prefix = stem + "_" if stem.isidentifier() else "rows_"
-    while any(prefix in owner.text or any(prefix + group in owner.new_tables for group in groups)
-              for owner, groups in callers.items()):
-        prefix += "_"
-    name = argument("table_prefix", {use: {prefix} for use in values})
-    if not name:
-        return
-    for owner, tables in callers.items():
-        at = next(t.start for t in reversed(owner.tokens) if t.line <= first[owner] and t.column == 1)
-        for group, rows in sorted(tables.items()):
-            owner.new_tables.add(prefix + group)
+        at = next(t.start for t in reversed(owner.tokens) if t.line <= line and t.column == 1)
+        key = path, at, tuple(map(tuple, rows))
+        if key not in names:
+            name = names[key] = fresh(owner.spellings | owner.new_tables, "rows")
+            owner.new_tables.add(name)
             body = "".join("  " + " ".join(row) + "\n" for row in rows)
-            owner.replace(at, at, f"static table {prefix}{group}\n{body}", order=-1)
-    # The first part of a composed name supplies its scope.
-    scope = "{" + name + "}"
-    if "{" in pattern:
-        return lambda render: scope + render(selector.start, end)
-    return scope + "{" + pattern + "}"
+            owner.replace(at, at, f"static table {name}\n{body}", order=-1)
+        inputs[selected].add(names[key])
+    return argument("selected_group", inputs)
 
 
 def _stage_branches(src, line, groups):
@@ -954,7 +952,7 @@ def _stage_branches(src, line, groups):
 def _selected_cells(src):
     if not src.selectors and not src.value_calls and not src.bound_names:
         return {}
-    tables, workers = src.caller_rows
+    _, workers = src.caller_rows
     requests = {}
     for span, groups in src.bound_names.items():
         for i, (kind, calls) in enumerate(groups):
@@ -999,11 +997,20 @@ def _selected_cells(src):
         aliases = {key + member[len(v):] for key, v in caller.items() if member.startswith(v + ".")}
         for name in aliases | {member}:
             selected[pos, (instance, name)] = n
-    operands = columns.integer_operands(src, selected, instance_arguments)
-    for form in src.selectors:
-        selector = src.tokens[form["selector"]]
-        if not (uses := tables.get(selector)):
-            continue
+    return columns.integer_operands(src, selected, instance_arguments)
+
+
+def materialize_rows(files):
+    """An inner selector can add a column to the row that supplied its inputs."""
+    pending = []
+    for src in files.values():
+        tables, _ = src.caller_rows
+        for form in src.selectors:
+            selector = src.tokens[form["selector"]]
+            if uses := tables.get(selector):
+                depth = max(len(scope.rows) for _, scope, _ in uses)
+                pending.append(((depth, form["first"]), src, form, selector, uses))
+    for _, src, form, selector, uses in sorted(pending, key=lambda item: item[0], reverse=True):
         edited = src.static_lists.pop(selector.start, None)
         if edited is None and selector.start not in src.varying_selectors:
             continue
@@ -1014,7 +1021,6 @@ def _selected_cells(src):
         if name := _table_input(src, selector, uses, end):
             src.input_patterns.add(selector.start)
             src.replace(selector.start, end, name)
-    return operands
 
 
 def _argument_minus(src, read, subtract):
