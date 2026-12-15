@@ -431,6 +431,13 @@ row supplies `Book` while the helper’s input `{Book}` defaults to
 `Web`. Outside that row, `Book` names the declared catalog and
 the caller passes `Shop` for `{Book}`.
 
+A [nested static row](../tests/migration/static_type_rows.vive491)
+can forward a default type to a helper. Check the arguments at both
+calls to `Measure`. In `width`, `T` denotes the generic parameter,
+so `sizeof` yields 2 for `u16` and 8 for `u64`. In `main`, `T` denotes
+the file's `u32` alias and yields 4. Keep the explicit inputs that
+preserve each choice.
+
 A [composed row name](../tests/migration/joined_catalog.vive491) can
 coincide with an input. When `S{tail}` forms `Store`, the helper
 reads `Shop` and `Web` in turn. When it forms `Shop`, both reads use

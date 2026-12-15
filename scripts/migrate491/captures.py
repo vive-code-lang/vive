@@ -449,8 +449,8 @@ def _selection_callers(template, owner):
                     pending.append(parent)
 
 
-def _syntax_sites(src, owner, files):
-    for pos, ((path, index), value) in src.trace("syntax_read"):
+def _syntax_sites(src, owner, files, cells):
+    for pos, ((path, index), value) in chain(src.trace("syntax_read"), cells):
         # Type spelling uses the whole application. Names belong to their
         # individual argument sites, including an interpolated loop field.
         if value.startswith("<"):
@@ -629,7 +629,7 @@ def _linked_reads(src):
     return binders
 
 
-def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs):
+def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs, cells):
     selections = defaultdict(list)
     inherited, needed = defaultdict(set), defaultdict(set)
     bindings = {src: syntax_scope(src) for src in files.values()}
@@ -639,7 +639,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
         declarations = list(src.declarations(TYPED))
         opaque = {row[k+1].text for row, k, _ in declarations
                   if row[0].text == "private" and row[k].text == "variant"}
-        reads = chain(_syntax_sites(src, owner, files), _declaration_reads(src, owner, files, declarations))
+        reads = chain(_syntax_sites(src, owner, files, cells[src]), _declaration_reads(src, owner, files, declarations))
         for site, pos, caller, value, uses in reads:
             if (term := NAME.match(src.text, pos)) and term.span() in src.bound_names:
                 continue  # This site already receives the complete selected name.
@@ -1346,8 +1346,8 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
     return (key, sites, env) if env.get(key, key) == target else (None, (), env)
 
 
-def _catalog_operands(files, scopes, rows):
-    """Distinguish catalog reads from types with the same selected spelling."""
+def _row_selections(files, scopes, rows):
+    """Recover the source cells of selected catalogs and types independently."""
     tables = {(src, pos, site, name)
               for src in files.values() for pos, (site, name) in src.trace("table_read")}
     hidden = {(file, name) for src, _, (file, _), name in tables
@@ -1355,6 +1355,30 @@ def _catalog_operands(files, scopes, rows):
     written = {(src.path, src.tokens[loop["head"]].line, i, key): (src, src.tokens[first].start)
                for src in files.values() for loop in src.selectors for i, row in enumerate(loop["cells"])
                for key, (first, _) in zip(loop["fields"], row)}
+
+    selectors = {(src.path, src.tokens[loop["head"]].line): (src, src.tokens[loop["selector"]].start)
+                 for src in files.values() for loop in src.selectors if not loop["cells"]}
+
+    def bindings(src, site):
+        path, line = site
+        origins = src.origins.get(src.locate(path))
+        return origins[line - 1][4] if origins else {}
+
+    def selected_cells(src, site, name, value, paths):
+        # The draft records the selected rows from innermost to outermost.
+        # A helper can receive a column bound by another fragment's row.
+        for steps in paths:
+            column = value
+            for (at, col), (i, fields) in steps:
+                if dict(fields).get(column) != name:
+                    continue
+                file, header, _ = src.authored(site[0], at, col)
+                cell = written.get((file, header, i, column)) or selectors.get((file, header))
+                if not cell:
+                    break
+                yield cell, (site[0], at)
+                home, offset = cell
+                _, column = _name_input(home, offset, bindings(home, (site[0], at)))
 
     def supplied(src, pos, site, name, env, paths):
         # In a helper the checked table can belong to a forwarded
@@ -1371,19 +1395,12 @@ def _catalog_operands(files, scopes, rows):
                                 and expand_name(raw, bindings)[1] == name):
                             yield (home, term.start), site
                 use = f"{p}:{line}"
-        for steps in paths:
-            for (at, col), (i, fields) in steps:
-                if dict(fields).get(value) == name:
-                    file, header, _ = src.authored(site[0], at, col)
-                    if cell := written.get((file, header, i, value)):
-                        yield cell, (site[0], at)
-                    break
+        yield from selected_cells(src, site, name, value, paths)
 
     # A row can select a later declaration or one in a different file.
     # Keep the declaration observed at the use with its supplying cell.
     def carry(src, pos, site, name, paths, event, reference):
-        origins = src.origins.get(src.locate(site[0]))
-        env = origins[site[1] - 1][4] if origins else {}
+        env = bindings(src, site)
         for (home, offset), at in supplied(src, pos, site, name, env, paths):
             home._traces.setdefault(event, []).append((offset, (at, reference)))
 
@@ -1395,8 +1412,15 @@ def _catalog_operands(files, scopes, rows):
             if any(paths) and (src, pos, site, name) not in tables:
                 carry(src, pos, site, name, paths, "syntax_read", name)
 
+    type_cells = defaultdict(dict)
     reads = defaultdict(set)
     for src in files.values():
+        typed = ((pos, site, name) for pos, (site, name) in src.trace("syntax_read")
+                 if (pos, site, name) in src.type_rows)
+        for pos, site, name in dict.fromkeys(typed):
+            _, value = _name_input(src, pos, bindings(src, site))
+            for (home, offset), at in selected_cells(src, site, name, value, src.type_rows[pos, site, name]):
+                type_cells[home][offset, (at, name)] = None
         # A collection read already resolved any row binder. Keep that name.
         collections = set()
         for (line, col), (name, _) in src.trace("collection_reads"):
@@ -1407,9 +1431,7 @@ def _catalog_operands(files, scopes, rows):
                 reads[src, src.offset(line, col)].add(name)
         cells = {first for loop in src.selectors for row in loop["cells"] for first, last in row if first != last}
         for pos, (site, name) in dict.fromkeys(src.trace("catalog_read")):
-            path, line = site
-            origins = src.origins.get(src.locate(path))
-            env = origins[line - 1][4] if origins else {}
+            env = bindings(src, site)
             if (src, pos, site, name) in tables:
                 paths = src.type_rows.get((pos, site, name), ())
                 if uses := dict.fromkeys(supplied(src, pos, site, name, env, paths)):
@@ -1417,7 +1439,7 @@ def _catalog_operands(files, scopes, rows):
                         home._traces.setdefault("syntax_read", []).append((offset, (at, name)))
                         reads[home, offset].add(name)
                     continue
-            elif (path, name) in hidden:
+            elif (site[0], name) in hidden:
                 continue  # The variant keeps its members when the table needs an alias.
             if cells:
                 # A row cell can carry a whole code expression. Edit its
@@ -1430,7 +1452,7 @@ def _catalog_operands(files, scopes, rows):
             reads[src, pos].add(name)
     for (src, _), names in reads.items():
         src.bindings["used"].extend(sorted(names.intersection(src.bindings["syntax"])))
-    return reads
+    return columns.Catalogs(files, reads), type_cells
 
 
 def _captured_name(scopes, rows):
@@ -3092,8 +3114,9 @@ def rewrite(files, sdk=()):
     defaults = {site: f.default_names for site, f in fragments.items()}
     templates_by_site = fragments | scopes
     capture = _captured_name(templates_by_site, rows)
-    catalogs = columns.Catalogs(files, _catalog_operands(files, templates_by_site, rows))
-    selections = _syntax_reads(files, templates_by_site, defaults | words, rows, families, braces, capture, catalogs)
+    catalogs, type_cells = _row_selections(files, templates_by_site, rows)
+    selections = _syntax_reads(files, templates_by_site, defaults | words, rows, families,
+                               braces, capture, catalogs, type_cells)
     for src in files.values():
         for pos, (site, name) in src.trace("member_shadows"):
             line, _ = src.position(pos)

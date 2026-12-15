@@ -184,6 +184,7 @@ OUTCOMES = {
     "projected_bindings": 49,
     "static_binders": 31,
     "static_operands": 67319,
+    "static_type_rows": 644,
     "varying_offset": 782,
     "value_operations": 203,
     "selected_calls": 679,

@@ -1,0 +1,20 @@
+type T = u32
+
+fragment Size(dst, kind)
+  dst = sizeof<kind>()
+
+fragment Relay(dst, kind)
+  static for Item in [kind]
+    expand Size(dst, Item)
+
+fragment Measure(dst, kinds=[u8,T])
+  static for Kind in kinds
+    expand Relay(dst, Kind)
+
+private fn width<T:ord>(x:word) -> n:word
+  expand Measure(n)
+
+fn main():word
+  n := 0
+  expand Measure(n)
+  return 256 * width<u16>(0)? + 16 * width<u64>(0)? + n
