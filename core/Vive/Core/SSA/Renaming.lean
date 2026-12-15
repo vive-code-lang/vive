@@ -11,12 +11,9 @@ private theorem Named.uniform (order : cfg.predecessors[pc]! = e :: es)
   · rw [self]; exact .parameter
   let rows := (e :: es).reverse.map (fun k => (k,v))
   refine .common rows (by simp [rows,order,Function.comp_def]) ?_ ?_
-  · intro k _ h
-    obtain ⟨j,mem,eq⟩ := List.mem_map.mp h
-    cases eq
-    rcases List.mem_cons.mp (List.mem_reverse.mp mem) with rfl | tail
-    · exact first
-    · exact rest _ tail
+  · simp [rows,or_imp,forall_and,first]
+    rintro _ _ k mem rfl rfl
+    exact rest _ mem
   · cases h : (e :: es).reverse with
     | nil => simp at h
     | cons k ks =>
@@ -58,8 +55,7 @@ private structure Changes (α β : Type) where
       obtain ⟨k,_⟩ := w
       obtain ⟨h,rest⟩ := ih (rule.write seen k).val miss
       obtain ⟨h,ne⟩ := (rule.write seen k).property i tag h
-      have diff : (i == k) = false := by simp [ne]
-      exact ⟨h,by simp [List.lookup,diff,rest]⟩⟩
+      exact ⟨h,by simp [List.lookup,beq_false_of_ne ne,rest]⟩⟩
 
 private abbrev Unchanged (cfg : CFG) (pc i : Nat) (v : Value) :=
   Named cfg pc i v ∧ ∀ side, Incoming cfg (.from pc side) i v
@@ -188,11 +184,7 @@ private theorem Named.backedge (order : cfg.predecessors[pc]! = [back,first])
   by_cases self : v = .param pc i
   · rw [self]; exact .parameter
   refine .common [(first,v),(back,.param pc i)] (by simp [order]) ?_ ?_
-  · intro edge name mem
-    simp only [List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at mem
-    rcases mem with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-    · exact initial
-    · exact loop
+  · simpa [or_imp,forall_and] using And.intro initial loop
   · simp [Value.commonBy?,self]
 
 private abbrev Prefix (cfg : CFG) (start stop i : Nat) (v : Value) :=
@@ -624,9 +616,7 @@ private def Chain.earlier? (chain : Chain cfg pc) (i : Nat) :
 
 private theorem kept (h : cfg.effects[pc]!.definition exit i = none)
     (u : Incoming cfg (.from pc exit) i v) : Named cfg pc i v := by
-  cases u with
-  | write hit | copied hit _ => rw [h] at hit; contradiction
-  | kept _ n => exact n
+  cases u <;> simp_all
 
 /-- Carry one resolved name into a sibling cleanup. Copies that read
     another slot start a fresh lookup, and provisional joins stay in
@@ -681,14 +671,10 @@ private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
     Rows cfg slot (· = (e::es) ++ seen.map Prod.fst) :=
   ⟨(e,value.val) :: (es.map (fun k => (k,value.val)) ++ seen), by
     refine ⟨by simp [Function.comp_def],?_⟩
-    intro k v h
-    rcases List.mem_cons.mp h with eq|tail
-    · cases eq; exact value.property
-    rcases List.mem_append.mp tail with before|after
-    · obtain ⟨j,mem,eq⟩ := List.mem_map.mp before
-      cases eq
-      exact held value.val value.property _ mem
-    exact done _ _ after⟩
+    simp [Sources,or_imp,forall_and,value.property]
+    refine ⟨?_,done⟩
+    rintro _ _ k mem rfl rfl
+    exact held _ value.property _ mem⟩
 
 @[inline] private def Renaming.find (r : Renaming s) (pc slot : Nat) :
     ST s (Option (Name r.cfg pc slot)) := do
@@ -791,10 +777,9 @@ private partial def Renaming.origin (r : Renaming s) (chain : Current r.cfg) (sl
   | next :: rest => do
     if let some step := reuses? cfg slot head next then
       have prior : Held cfg slot (head::es) next := by
-        intro v value k present
-        rcases List.mem_cons.mp present with rfl|tail
-        · exact step.down v value
-        exact held v (step.down v value) _ tail
+        intro v value
+        have h := step.down v value
+        simpa [or_imp,forall_and] using And.intro h (held v h)
       grouped read rest next (head::es) prior seen done (by simpa [List.reverse_cons,List.append_assoc] using keys) finish
     else
       (← read head).resolve fun v =>

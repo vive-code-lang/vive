@@ -9,32 +9,19 @@ import Std.Data.TreeMap.Lemmas
     built from the ordered, predecessor-labelled block parameters. -/
 namespace Vive.Core.SSA.Builder
 
-private theorem empty_row (i : Nat) : (default : Std.TreeMap Nat Value)[i]? = none := Std.TreeMap.getElem?_emptyc
-
 theorem row_lookup (vs : Values) (pc slot : Nat) : vs[pc]![slot]? = vs.lookup pc slot := by
   simp only [getElem!_def,Values.lookup]
-  cases vs[pc]? <;> first | rfl | exact empty_row slot
+  cases vs[pc]? <;> first | rfl | exact Std.TreeMap.getElem?_emptyc
 
 private theorem written (vs : Values) (pc slot k i : Nat) (v : Value)
     (found : (vs.record pc slot v)[k]![i]? = some x) :
     (k = pc ∧ i = slot ∧ x = v) ∨ vs[k]![i]? = some x := by
-  rw [row_lookup,Values.lookup,Values.record,Array.getElem?_modify] at found
+  simp only [row_lookup,Values.lookup,Values.record,Array.getElem?_modify] at found ⊢
   by_cases same : pc = k
-  case neg =>
-    right
-    rw [row_lookup,Values.lookup]
-    simpa [same] using found
-  subst k
-  cases at_ : vs[pc]? <;> simp only [if_true,at_,Option.map_some,Option.bind_some,Std.TreeMap.getElem?_insert] at found
-  · contradiction
-  rename_i row
-  change (row.insert slot v)[i]? = some x at found
-  rw [Std.TreeMap.getElem?_insert] at found
-  split at found
-  · rename_i eq
-    exact .inl ⟨rfl,(Std.LawfulEqCmp.eq_of_compare eq).symm,Option.some.inj found.symm⟩
-  right
-  simpa [getElem!_def,at_] using found
+  · subst k
+    cases row : vs[pc]? <;> by_cases hit : slot = i <;>
+      simp_all [Std.TreeMap.getElem?_insert]
+  · exact .inr (by simpa [same] using found)
 
 abbrev Stored (cfg : CFG) := {vs : Values // ∀ pc i v, vs[pc]![i]? = some v → Named cfg pc i v}
 
@@ -96,13 +83,10 @@ abbrev Renamed (cfg : CFG) := {vs : Values // Origins cfg vs}
     ⟨s.val.map (fun row => row.map fun _ v => a.resolveParameter v),by
       obtain ⟨ps,eq⟩ := generated
       refine ⟨ps,fun pc i v hit => ?_⟩
-      rw [row_lookup,Values.lookup,Array.getElem?_map] at hit
-      cases at_ : s.val[pc]? <;> simp only [at_,Option.map_some,Option.bind_some,rename_row] at hit
-      · contradiction
-      rename_i row
-      change (row.map (fun _ w => a.resolveParameter w))[i]? = some v at hit
+      simp only [row_lookup,Values.lookup,Array.getElem?_map,Option.bind_eq_some,Option.map_eq_some'] at hit
+      obtain ⟨_,⟨row,seen,rfl⟩,hit⟩ := hit
       rw [rename_row] at hit
       obtain ⟨b,found,out⟩ := Option.map_eq_some'.mp hit
-      exact ⟨b,s.property pc i b (by simpa [getElem!_def,at_] using found),by simpa [normalized,eq] using out⟩⟩
+      exact ⟨b,s.property pc i b (by simpa [getElem!_def,seen] using found),by simpa [normalized,eq] using out⟩⟩
 
 end Vive.Core.SSA.Builder
