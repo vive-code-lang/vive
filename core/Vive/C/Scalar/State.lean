@@ -47,29 +47,28 @@ abbrev Continuation := State → Option Exit
 /-- First matching declaration in a frame. A field or nested dereference
     cannot name a whole declared variable. -/
 @[inline] def Place.index? (p : Place) (vars : List α) (name : α → String) (pointer : α → Bool) :=
-  match p with
-  | .name id => vars.findIdx? fun v => !pointer v && name v == id
-  | .deref (.name id) => vars.findIdx? fun v => pointer v && name v == id
-  | _ => none
+  p.whole? fun id ptr => find id ptr vars 0
+where
+  @[specialize] find (id : String) (ptr : Bool) : List α → Nat → Option Nat
+    | [],_ => none
+    | v::vs,i => if pointer v == ptr && name v == id then some i else find id ptr vs (i+1)
 
 theorem Place.index?_eq (p : Place) (vars : List α) (name : α → String) (pointer : α → Bool) :
     p.index? vars name pointer = (vars.map fun v => Place.declared (name v) (pointer v)).idxOf? p := by
-  simp only [List.idxOf?,List.findIdx?_map,Function.comp_def]
-  unfold Place.index?
+  unfold Place.index? Place.whole?
   split
   case h_3 =>
-    rename_i hn hd
     symm
-    apply List.findIdx?_eq_none_iff.mpr
-    intro v _
-    cases pointer v <;> simp [Place.declared]
-    · exact fun eq => hn _ eq.symm
-    · exact fun eq => hd _ eq.symm
+    rw [List.idxOf?_eq_none_iff,List.mem_map]
+    rintro ⟨v,_,rfl⟩
+    cases e : pointer v <;> simp_all [Place.declared]
   all_goals
-    congr 1
-    funext v
-    apply Bool.eq_iff_iff.mpr
-    cases pointer v <;> simp [Place.declared]
+    unfold List.idxOf? List.findIdx?
+    generalize 0 = i
+    induction vars generalizing i with
+    | nil => rfl
+    | cons v vs ih =>
+      by_cases h : pointer v <;> simp [Place.index?.find,List.findIdx?.go,ih,Place.declared,h]
 
 /-- Each live automatic object in a call gets a distinct cell. -/
 def Worker.address (w : Worker B) : Address := (w.vars.map Variable.place).idxOf

@@ -16,6 +16,14 @@ inductive Place where
 abbrev Place.declared (name : String) (pointer : Bool) : Place :=
   if pointer then .deref (.name name) else .name name
 
+/-- Resolve a whole declaration, preserving whether the place names the cell
+    or dereferences the declared pointer. -/
+@[inline] def Place.whole? (p : Place) (find : String → Bool → Option α) :=
+  match p with
+  | .name id => find id false
+  | .deref (.name id) => find id true
+  | _ => none
+
 inductive Object where
   | outer (p : Place)
   | temp (i : Nat)

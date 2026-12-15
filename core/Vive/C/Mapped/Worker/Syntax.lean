@@ -45,12 +45,8 @@ def Variable.place (v : Variable) : Scalar.Place := .declared v.name v.pointer
 abbrev Vars := List Variable
 
 def Vars.id? (vs : Vars) (p : Scalar.Place) : Option Nat :=
-  let find := fun name pointer =>
+  p.whole? fun name pointer =>
     (Id.run <| vs.findM? fun v => v.pointer == pointer && v.name == name).map Variable.slot
-  match p with
-  | .name n => find n false
-  | .deref (.name n) => find n true
-  | _ => none
 
 def Vars.slot? (vs : Vars) (i : Nat) := Id.run <| vs.findM? (·.slot == i)
 def Vars.type? (vs : Vars) (i : Nat) := (vs.slot? i).map Variable.ty

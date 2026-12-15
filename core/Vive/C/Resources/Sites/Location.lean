@@ -20,11 +20,6 @@ def parameters (signature : String) : Option (List Variable) := do
 def variables (signature : String) (fn : WorkerSource.Function) :=
   (parameters signature).getD [] ++ (Objects.Parser.declarations.locals fn.prologue).1
 
-private def room (vs : List Variable) (name : String) (ptr : Bool) : Option String := do
-  let v ← vs.find? (·.name == name)
-  guard (!v.constant && v.pointer == ptr)
-  return v.ty
-
 def field (types : Types) (ty key : String) : Option String := do
   let i ← memberIndex? key
   match ← types.lookup ty with
@@ -34,9 +29,7 @@ def field (types : Types) (ty key : String) : Option String := do
   | _ => none
 
 def type? (types : Types) (vs : List Variable) : Place → Option String
-  | .name id => room vs id false
-  | .deref (.name id) => room vs id true
   | .field p name => (type? types vs p).bind fun t => field types t name
-  | _ => none
+  | p => ((Variable.lookup? vs p).filter (!·.constant)).map Variable.ty
 
 end Vive.C.Resources.Sites

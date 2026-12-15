@@ -16,6 +16,10 @@ structure Variable where
 
 def Variable.place (v : Variable) : Place := .declared v.name v.pointer
 
+/-- The first declaration of a name must have the requested pointer form. -/
+def Variable.lookup? (vs : List Variable) (p : Place) :=
+  p.whole? fun id ptr => (vs.find? (·.name == id)).filter (·.pointer == ptr)
+
 abbrev Worker := Scalar.Worker Tokens Variable
 
 namespace Parser
