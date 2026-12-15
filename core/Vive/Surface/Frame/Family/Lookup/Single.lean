@@ -264,8 +264,8 @@ def Image.bytes (t : Image) : Array Nat :=
   t.spellings.foldl (fun data (key,_) => key.foldl (fun out b => out.push b.toNat) data) #[]
 
 def Image.render (t : Image) (group : String) :=
-  Packing.table group "selectors" t.selectors.toList t.selectorBound ++
-  Packing.table group "rows" t.rows.toList (t.rows.foldl max 0) ++
+  Packing.table group "selectors" t.selectors t.selectorBound ++
+  Packing.table group "rows" t.rows (t.rows.foldl max 0) ++
   #[s!"table {group}_names u8", "  " ++ BytePool.words t.bytes 1]
 
 def Shape.parameters (s : Shape) :=

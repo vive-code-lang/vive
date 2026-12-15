@@ -70,7 +70,7 @@ def byteEnd (prev : Nat) (e : Entry) := 8*((prev+7)/8) + e.size
 
 def collect (groups : List (List Entry)) : Image :=
   let items := groups.flatten
-  { words := (items.flatMap Entry.words).toArray
+  { words := items.foldl (fun words e => e.words.foldl Array.push words) #[]
     tags := (items.map Entry.tag).toArray
     offsets := positions byteEnd items
     boundaries := positions (fun pos xs => pos+xs.length) groups
@@ -89,14 +89,16 @@ def width (bound : Nat) : String :=
   | 4 => "u32"
   | _ => "u64"
 
-def table (group suffix : String) (values : List Nat) (bound : Nat) :=
-  #[s!"table {group}_{suffix} {width bound}", "  " ++ String.intercalate " " (values.map toString)]
+@[specialize] def table [ToString α] (group suffix : String) (values : Array α) (bound : Nat) :=
+  let text := if values.isEmpty then "  " else
+    values.foldl (fun out n => out.push ' ' ++ toString n) " "
+  #[s!"table {group}_{suffix} {width bound}", text]
 
 def Image.render (t : Image) (group : String) :=
-  table group "names" (t.words.toList.map UInt64.toNat) (2^(8 * min 8 t.longest) - 1) ++
-  table group "offsets" t.offsets.toList (8*t.words.size) ++
-  table group "tags" t.tags.toList t.largest ++
-  table group "buckets" t.boundaries.toList t.tags.size
+  table group "names" t.words (2^(8 * min 8 t.longest) - 1) ++
+  table group "offsets" t.offsets (8*t.words.size) ++
+  table group "tags" t.tags t.largest ++
+  table group "buckets" t.boundaries t.tags.size
 
 end Packing
 

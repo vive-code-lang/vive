@@ -35,6 +35,12 @@ theorem Fits.item (s : Fits bs) (valid : Shaped bs.flatten) (h : e ∈ bs.flatte
   have le := inside Entry.words hit
   omega
 
+theorem collect_words (bs : List (List Entry)) :
+    (Packing.collect bs).words = (bs.flatten.flatMap Entry.words).toArray := by
+  simp only [Packing.collect]
+  rw [←List.foldl_map (f := Entry.words),←List.foldl_flatten]
+  simp [List.flatMap]
+
 theorem tag {i : Nat} (h : (bs : List (List Entry)).flatten[i]? = some e) :
     (view m bs).tags[i]? = some e.tag.toUInt64 := by simp [view,image,Packing.collect,h,-List.map_flatten]
 
@@ -48,7 +54,7 @@ theorem boundary (fit : i ≤ (bs : List (List Entry)).length) :
 
 theorem part (h : (bs : List (List Entry)).flatten[i]? = some e) (found : e.words[j]? = some w) :
     (view m bs).names[initial bs.flatten i+j]? = some w := by
-  simpa [view,image,Packing.collect,initial] using at_member Entry.words h found
+  simpa [view,image,collect_words,initial] using at_member Entry.words h found
 
 theorem region_at (fit : Fits bs) (ok : Shaped bs.flatten) (h : bs.flatten[i]? = some e) :
     region (view m bs) i = some ((initial bs.flatten i).toUInt64,e.size) := by

@@ -61,11 +61,28 @@ theorem table_count : (column group f xs).ns.length = (f.read (generated xs)).si
   rw [← table_words (group:=group)]
   simp [Column.table]
 
-theorem Column.rendered (c : Column) : Packing.table c.group c.field.suffix c.ns c.limit = c.lines.toArray := rfl
+theorem table_eq [ToString α] (xs : Array α) (g suffix : String) (bound : Nat) :
+    Packing.table g suffix xs bound =
+      #[s!"table {g}_{suffix} {Packing.width bound}", "  " ++ String.intercalate " " (xs.toList.map toString)] := by
+  have go (xs : List α) (s : String) :
+      (xs.foldl (fun out n => out.push ' ' ++ toString n) ("  " ++ s)) =
+        "  " ++ String.intercalate.go s " " (xs.map toString) := by
+    induction xs generalizing s with
+    | nil => rfl
+    | cons x xs ih => exact ih (s ++ " " ++ toString x)
+  unfold Packing.table
+  rw [←Array.foldl_toList]
+  rcases xs with ⟨_ | ⟨x,xs⟩⟩
+  · rfl
+  · exact congrArg (fun row => #[_,row]) (go xs (toString x))
+
+theorem Column.rendered (c : Column) : Packing.table c.group c.field.suffix c.ns.toArray c.limit = c.lines.toArray :=
+  table_eq ..
 
 theorem rendered (xs : Array Item) (group : String) :
     (tables group xs).1.toList = fields.flatMap (fun f => (column group f xs).lines) := by
-  simp [tables,Packing.Image.render,Packing.table,fields,column,ofImage,Column.lines,Column.header,text,Field.values,Field.suffix,Field.bound]
+  simp [tables,Packing.Image.render,table_eq,fields,column,ofImage,Column.lines,Column.header,text,Field.values,Field.suffix,Field.bound]
+  rfl
 
 private instance named (s : String) : Decidable (Header.Name s) := by
   unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial

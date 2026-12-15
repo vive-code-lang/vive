@@ -28,15 +28,11 @@ theorem block_eq (xs : Array UInt8) (k : Nat) : Packing.block xs k = word (block
   load_eq ..
 
 theorem words (x : Item) : (Packing.entry x).words = pieces x.1.toList := by
-  unfold Packing.entry
-  dsimp only
-  apply List.ext_getElem?
-  intro k
-  by_cases live : k < (x.1.size+7)/8
-  · rw [at_block _ (by simpa using live)]
-    simp [live,block_eq]
-  · have stop : (pieces x.1.toList).length ≤ k := by simpa [pieces_length] using Nat.le_of_not_gt live
-    rw [List.getElem?_eq_none stop,List.getElem?_eq_none (by simp; omega)]
+  apply List.ext_getElem (by simp [Packing.entry,pieces_length])
+  intro k _ live
+  have h := at_block x.1.toList (k := k) (by simpa [pieces_length] using live)
+  rw [List.getElem?_eq_getElem live] at h
+  simpa [Packing.entry,block_eq] using (Option.some.inj h).symm
 
 def WellSized (e : Entry) := e.words.length = (e.size+7)/8
 

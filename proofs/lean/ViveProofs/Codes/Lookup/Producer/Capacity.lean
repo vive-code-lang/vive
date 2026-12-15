@@ -16,7 +16,7 @@ private theorem sum_eq {xs ys : List Nat} (h : xs.Perm ys) : xs.sum = ys.sum := 
 
 theorem count_words (xs : Array Item) : (generated xs).names.size = wordsNeeded xs := by
   have p := (permutation xs).map (fun e => e.words.length)
-  simp only [generated_eq,view,image,Packing.collect,List.size_toArray,List.length_flatMap]
+  simp only [generated_eq,view,image,collect_words,List.size_toArray,List.length_flatMap]
   rw [sum_eq p,List.map_map]
   simp [wordsNeeded,length_,ceiling,Function.comp_def,Packing.entry]
   rfl
@@ -31,8 +31,7 @@ structure Capacity (xs : Array Item) : Prop where
 
 theorem Capacity.fit (c : Capacity xs) : Fits (groups xs) := by
   refine ⟨by rw [size]; exact c.buckets,by simpa [(permutation xs).length_eq] using c.rows,?_⟩
-  have eq : ((groups xs).flatten.flatMap Entry.words).length = wordsNeeded xs := count_words xs
-  exact eq ▸ c.words
+  simpa only [←count_words xs,generated_eq,view,image,collect_words,List.size_toArray] using c.words
 
 theorem capacity_of_tables (a : (generated xs).buckets.size ≤ 65536) (b : (generated xs).tags.size ≤ 65536)
     (c : (generated xs).names.size ≤ 65536) : Capacity xs := by

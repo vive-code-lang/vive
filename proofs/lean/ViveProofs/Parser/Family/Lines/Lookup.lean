@@ -106,13 +106,13 @@ private theorem packed (group : Single g) : Written (tables g xs).1.toList := by
   obtain ⟨f,_,src⟩ := List.mem_flatMap.mp mem
   exact column (Render.column g f xs) group row src
 
-private theorem table {key g : String} {xs : List Nat} {bound : Nat} (group : Single g) (suffix_ : Single key) :
+private theorem table {key g : String} {xs : Array Nat} {bound : Nat} (group : Single g) (suffix_ : Single key) :
     Written (Vive.Surface.Frame.CodeLookup.Packing.table g key xs bound).toList := by
   have size_ : Single (Vive.Surface.Frame.CodeLookup.Packing.width bound) := by
     unfold Vive.Surface.Frame.CodeLookup.Packing.width
     repeat' first | split | decide
-  have data := (decimal_list xs).join (by decide : Single " ")
-  simp [Vive.Surface.Frame.CodeLookup.Packing.table,Written]
+  have data := (decimal_list xs.toList).join (by decide : Single " ")
+  simp [Render.table_eq,Written]
   repeat' first | apply And.intro | exact data | exact group | exact suffix_ | exact size_ | apply Single.append | decide
 
 private theorem selected (img : Vive.Surface.Frame.CodeLookup.Single.Image) (group : Single g) :

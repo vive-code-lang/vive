@@ -88,6 +88,7 @@ theorem block_bound (xs : Array UInt8) (i : Nat) (len : xs.size ≤ n) :
 
 theorem word_bound (h : w ∈ (Packing.generate xs).words.toList) :
     w.toNat ≤ Field.names.bound (Packing.generate xs) := by
+  rw [Packing.generate,collect_words] at h
   change w ∈ ((groups xs).flatten.flatMap Entry.words) at h
   obtain ⟨e,mem,part⟩ := List.mem_flatMap.mp h
   have le := le_maximum Entry.size mem
@@ -108,6 +109,7 @@ theorem Field.inside (f : Field) (mem : n ∈ f.values (Packing.generate xs)) :
     simp only [Array.length_toList,positions_size] at live
     rw [Array.getElem?_toList,position_at _ _ (by omega)] at hit
     rw [←Option.some.inj hit]
+    simp only [Field.bound,Packing.generate,collect_words,List.size_toArray]
     exact end_le (shaped xs) _
   | tags =>
     change n ∈ (groups xs).flatten.map Entry.tag at mem
