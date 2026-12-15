@@ -107,8 +107,8 @@ structure Binders where
 
 def Binders.names (b : Binders) := b.index?.elim b.fields fun i => #[i] ++ b.fields
 
-def Binders.fresh (b : Binders) :=
-  b.index?.isNone || Vive.allDistinct ((boundNames true b.names.toList).map roleKey)
+def Binders.fresh (b : Binders) (role := roleKey) :=
+  b.index?.isNone || Vive.allDistinct ((boundNames true b.names.toList).map role)
 
 def Binders.family (b : Binders) (rows : Array (Array String)) : Family :=
   {names := b.names, rows := if b.index?.isSome then rows.mapIdx (fun i fields => #[toString i] ++ fields) else rows}
@@ -118,12 +118,12 @@ def Binders.located (b : Binders) (rows : Array (Array (String × CellSite))) : 
   {b.family (rows.map (·.map Prod.fst)) with
     sites := .cells (Analysis.Indexed.positions b.fields.toList id) rows}
 
-def binders (joined : Bool) : Parse Binders := do
+def binders (joined : Bool) (role := roleKey) : Parse Binders := do
   let tuple ← accept "("
   let index ← index? tuple joined
-  let fields ← parameters tuple joined true
+  let fields ← parameters tuple joined true role
   let b := Binders.mk tuple index fields
-  unless b.fresh do syntaxError (← peek) "duplicate family parameter"
+  unless b.fresh role do syntaxError (← peek) "duplicate family parameter"
   return b
 
 def namedSource (name : String) :=
@@ -187,10 +187,10 @@ def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array
   rangeOr scope arity rangeRows (table scope tuple arity)
 
 /-- Stop at the selector so outer bindings cannot replace a new binder. -/
-def loopHead (joined splice : Bool) : Parse Binders := do
+def loopHead (joined splice : Bool) (role := roleKey) : Parse Binders := do
   expect "static"
   expect (if splice then "expand" else "for")
-  let b ← binders joined
+  let b ← binders joined role
   expect "in"
   return b
 

@@ -904,6 +904,28 @@ pub fragment Size(place dst, n:word=(sizeof<L>() + 3*sizeof<R>()))
         self.assertEqual(reports[0]['aliases'], reports[1]['aliases'])
         self.assertNotEqual(reports[0]['fingerprint'], reports[1]['fingerprint'])
 
+    def test_review_keeps_columns_that_are_distinct_after_substitution(self):
+        for row, term, aliases, result in [
+            ('(T,`T`) in [(Left,Right)]', 'T.bit_width + `T`.bit_width', {'Left', 'Right'}, 24),
+            ('T, `T` in [Right]', '`T`.bit_width', {'Right'}, 16),
+        ]:
+            source = f"""type Left = u8
+type Right = u16
+record Limits max:word derive copy forget
+fragment Assign(place out,x:word)
+  out = x
+pub fragment Read(place dst, `T`:Limits)
+  static for {row}
+    static k := {term}
+    expand Assign(dst,k)
+"""
+            api = request('api', path='app.vive', source=source)
+            self.assertEqual(set(api['aliases']), aliases)
+            client = source + 'pub fn run() -> dst:word\n  x := Limits(17)\n  expand Read(dst,x)'
+            self.assertEqual(request('run', path='app.vive', source=client, entry='run')['observation']['result'], result)
+            wider = source.replace('Right = u16', 'Right = u32')
+            self.assertNotEqual(request('api', path='app.vive', source=wider)['fingerprint'], api['fingerprint'])
+
     def test_live_input_can_own_a_numeric_member_name(self):
         source = """type Lane = u8
 type Byte = u8

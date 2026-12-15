@@ -576,6 +576,10 @@ caller can supply `width` directly or in a row collection.
 Check `references` on the template or expansion for the declared
 types behind these queries. Swapping the imports for `L` and `R` in
 `sizeof<L>() + 3*sizeof<R>()` changes their order.
+A fragment that takes a protected input `` `T` `` can bind two
+columns in `` static for (T,`T`) in [(Left,Right)] ``. If a static
+binding adds `` T.bit_width + `T`.bit_width ``, look for both
+`Left` and `Right` in the inventory.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other

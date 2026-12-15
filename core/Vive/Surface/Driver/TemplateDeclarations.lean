@@ -160,7 +160,8 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     (catalog : String → Option Collection) (catalogs : Catalogs)
     (possible : String → List Collection) : Option Scope := do
   let splice := tokens[1]?.any (·.text == "expand")
-  let head := fun tokens => (Pass.finish (Frame.Family.loopHead true splice) {path,tokens}).toOption
+  -- Two written keys can name distinct columns after substitution.
+  let head := fun tokens => (Pass.finish (Frame.Family.loopHead true splice id) {path,tokens}).toOption
   let (b,c) ← head tokens <|> do
     -- A composed name is checked after substitution. Read its position
     -- with a private key so the original spelling survives in the review.

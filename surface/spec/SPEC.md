@@ -595,6 +595,11 @@ In a fragment or a generated worker, a static selection can control
 the target, a typed input or a default. Its `expansions` show that arm’s
 requirements. The review includes the code reads and lexical bindings
 that control the selection.
+The review keeps distinct spellings of row positions and columns before substitution.
+Given a live input `` `T` `` and `` static for (T,`T`) in [(Left,Right)] ``,
+a static binding that uses `` T.bit_width + `T`.bit_width `` reads
+`Left` and `Right`. Expansion checks the resolved column names for
+duplicates.
 An ordinary statement expands its fragment calls before binding its
 iteration columns. A declaration row around a generated worker can
 supply a fragment name. A row inside that worker can then supply a
