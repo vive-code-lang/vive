@@ -16,12 +16,12 @@ theorem resource (s : SlotState) : bit true s = (Typing.occupied s || (s matches
 
 private theorem padding {s : Live} (past : ¬ i < s.size) : bit partitions s[i]! = false := by
   rw [getElem!_def,getElem?_neg s i past]
-  cases partitions <;> rfl
+  rfl
 
 private theorem word_bit (s : Live) (p : Bool) (start i : Nat) (small : i < 64) :
     (occupancyWord s p start).toNat.testBit i = bit p s[start+i]! := by
   rw [occupancyWord,BitMask.wordOf_bit _ _ _ _ small,getElem!_def]
-  cases s[start+i]? <;> cases p <;> rfl
+  cases s[start+i]? <;> rfl
 
 private abbrev Words := Std.TreeMap Nat UInt64
 

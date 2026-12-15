@@ -22,7 +22,7 @@ namespace Vive.Core.Check
 namespace Flow
 
 @[inline] def bit (includePartitions : Bool) (s : SlotState) : Bool :=
-  (inline s.present).getD false || (includePartitions && (s matches .partitioned _ true))
+  (inline s.present).getD (includePartitions && (s matches .partitioned _ true))
 
 def Agrees (partitions : Bool) (mask : Occupancy) (s : Live) := ∀ i, mask.contains i = bit partitions s[i]!
 
