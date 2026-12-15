@@ -25,17 +25,17 @@ def active (text : String) (mode : Bool) (header : Option String := none) : Opti
   guard (src.macros == expected && src.names == expected.map Prod.fst)
   return src
 
-private def enclosing (tokenize : String → Option Tokens) : Nat → List String → Option Tokens
+private def enclosing (tokenize : String → Option Tokens) (rev : Tokens) : Nat → List String → Option Tokens
   | _,[] => none
   | depth,s::ss => do
     let ts ← tokenize s
     let opened := depth + ts.count (.symbol "{")
     let closed := ts.count (.symbol "}")
-    if opened == closed && opened > 0 then return ts
-    return ts ++ (← enclosing tokenize (opened-closed) ss)
+    if opened == closed && opened > 0 then return rev.reverseAux ts
+    else enclosing tokenize (ts.reverseAux rev) (opened-closed) ss
 
 def chunk (lines : List String) (head : String) (tokenize := Scalar.Lexer.tokenize) : Option Tokens := do
-  enclosing tokenize 0 (← locate none lines)
+  enclosing tokenize [] 0 (← locate none lines)
 where
   locate (hit : Option (List String)) : List String → Option (List String)
     | [] => hit

@@ -13,20 +13,21 @@ collection. Scalar workers can also project copied control labels.
 
 namespace Vive.C.Scalar.Parser
 
-private def blocks (read : TokenReader B) (skipUnlabelled : Bool) : Fuel → Tokens → Option (List (String × B))
-  | _,[.symbol "}"] => some []
+private def blocks (read : TokenReader B) (skipUnlabelled : Bool) (rev : List (String × B)) :
+    Fuel → Tokens → Option (List (String × B))
+  | _,[.symbol "}"] => some rev.reverse
   | .more next,.name label :: .symbol ":" :: tail => do
     guard (Lexer.identifier label)
     let (b,rest) ← read tail
-    return (label,b) :: (← blocks read skipUnlabelled (next ()) rest)
+    blocks read skipUnlabelled ((label,b)::rev) (next ()) rest
   | .more next,ts => do
     guard skipUnlabelled
     let (_,rest) ← read ts
-    blocks read skipUnlabelled (next ()) rest
+    blocks read skipUnlabelled rev (next ()) rest
   | .done,_ => none
 
 def labelledBlocks (read : TokenReader B) (ts : Tokens) (skipUnlabelled := false) :=
-  blocks read skipUnlabelled (.length ts) ts
+  blocks read skipUnlabelled [] (.length ts) ts
 
 abbrev Entries (V B : Type) := List V → Tokens → Option (Contents B V)
 
