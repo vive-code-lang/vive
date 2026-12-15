@@ -35,11 +35,19 @@ private theorem assign (h : Aligned (keep y dst) s t) (word : Together (Operand 
       (rhs >>= fun x => .ok ⟨true,t.set! dst (some (.word x)),m⟩) :=
   word.bind (fun _ _ r => .ok (assigned h (.word r.1)))
 
+private theorem inputs_sufficient (l : Both (known a) x x') (r : Both (known b) z z') :
+    Sufficient f mask x z x' z' (inputs f a b mask) := by
+  unfold inputs
+  split
+  · subst mask
+    exact fun _ _ => empty
+  · exact sufficient l r
+
 private theorem binary (h : Aligned (uses y n (.bin f dst a b)) s t) : Matches policy m s t y n (.bin f dst a b) := by
   have rhs := h.operand
   have lhs := h.rests.operand
   refine lhs.bind (fun _ _ l => rhs.bind (fun _ _ r => ?_))
-  have same := sufficient (m := y dst) (f := f) l.2 r.2
+  have same := inputs_sufficient (mask := y dst) (f := f) l.2 r.2
   exact .ok (assigned h.rests.rests (.word (same l.1 r.1)))
 
 private theorem choose (h : Aligned (uses y n (.select op dst a b yes_ no_)) s t) :

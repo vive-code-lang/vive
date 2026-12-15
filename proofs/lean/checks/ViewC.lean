@@ -943,7 +943,8 @@ run_cmd
 run_cmd
   -- Both big-endian fields need only the last byte. With no laps
   -- the first return observes the full seed. The second return
-  -- allows the sum to wrap in a narrower private word.
+  -- allows the sum to wrap in a narrower private word. Neither
+  -- return reads the signed shift written over the temporary pair.
   let body := "pub proc entry in a:bytes b:bytes first:word limit:word seed:word out?:word ok = out err =
   locals i:word x:word y:word pair:word salt:word sum:word
   set i first
@@ -956,6 +957,7 @@ body:
   bytes.read y b i u32be ?
   add pair x y
   add sum sum pair
+  sar pair sum seed 32
   and sum sum 255
   add i i 4
   jump loop
