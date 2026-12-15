@@ -2,6 +2,150 @@
 
 Use this plan when a source-level change needs a corresponding Core behavior or a joint experiment. The [Surface plan](../surface/PLAN.md) and [Core plan](../core/PLAN.md) track work inside each layer. The [interface guide](../surface/CORE_INTERFACE.md) describes what crosses between them. For a supported language rule, consult the [paired references](spec/README.md).
 
+## Release sequence and developer requests
+
+**Finish a small, compatible release before expanding the platform matrix.**
+This is the development plan, not a list of supported features. The baseline
+is [draft 492, contract 504](spec/CHANGES.md) at `b56b9b0000`, not a stable
+1.0 tag. Earlier studies below refer to their own revisions. The
+[CPU policy](spec/CPU.md) and paired specifications govern what users can rely on.
+
+### Order of work
+
+1. **Stabilize the development build.** Keep deployed consumers pinned.
+   On copies, run the [491 migration](migration.md) and compare original
+   results, writes, selected places, widths, refusal versus trap and cleanup.
+   Include shadowed indices, mixed offset units, inclusive writable windows,
+   bound evaluation after refusal, caller-block exits and saved Core reload.
+   Require agreement through Reference and native clients, not just a valid
+   parse. The [baseline CI run](https://github.com/vive-code-lang/vive/actions/runs/49468709015)
+   failed on Linux x86-64 and macOS arm64. Requalify the corrected revision;
+   a successful Linux ARM64 wheel job does not expand CPU support.
+2. **Qualify the preview and run two acceptance tracks in parallel.**
+   Release engineering checks clean installation, offline checking, a locked
+   build/test and the [CPU release clients](spec/CPU.md#release-checks) on
+   each advertised target. Surface freezes independent generation and repair
+   tasks, graders, tools and meters before attempts ([#76](https://github.com/vive-code-lang/vive/issues/76)).
+   The application leads agree on versions and expected results, then exercise
+   matched stock and Vive-integrated CLIs ([#25](https://github.com/vive-code-lang/vive/issues/25)):
+   identify actual worker calls, compare ordered postings including duplicates,
+   writes, reopen, recovery and concurrent commits before measuring cost.
+   A preview can report incomplete evidence; it cannot claim parity or 2x.
+3. **Select the stable scope.** Before freezing production syntax, require
+   the [S3 criteria](../surface/TOKENS.md), including success floors and all
+   three cost ratios at most 0.50 per model. Require matched functionality,
+   smaller complete deployment and competitive application performance for
+   the DefraDB goal. Publish any remaining gaps rather than extrapolating
+   from a kernel. Review public interfaces, standard imports, packages, ABI
+   and migration, run both readers and all affected release clients on the
+   same candidate, and retain immutable compatibility fixtures. Earlier
+   valid 1.x programs must continue to work unchanged on later 1.x releases.
+4. **Expand independently.** First qualify Linux ARM64, a reproducible
+   host-to-target build and the first database-backed library needs. Then
+   take native Windows, Wasm and device work one profile at a time. A
+   platform, provider or optimization may advance independently once its
+   own tests pass. None of the optional rows below holds up the base release.
+
+### Admission rules for additions
+
+- **Surface** owns concise spelling, inference, generated source and edits.
+  **Core** owns the checked meaning of operations, ownership on each exit,
+  reference behavior, proof obligations and native lowering. Use a library
+  when existing checked operations suffice. Put OS effects in explicitly
+  granted providers and distribution or analysis in tools. A new primitive
+  needs a real caller, a missing enforceable contract and [paired review](spec/README.md).
+- **Test the cost of not using it.** Compare the same minimal export and
+  locked application before and after, with the feature absent, imported but
+  unused, and used. Inspect link maps, stripped bytes, required libraries
+  and data, startup, RSS, allocations and worker count. No new mandatory
+  runtime, service, grant, heap allocation, thread, solver or data bundle;
+  investigate any retained growth and block unexplained regressions.
+- **Test useful work.** Predeclare the smallest win and regression limits
+  for each workload before measurement. Compare equivalent outcomes, including
+  refusal, visible writes and cleanup. Measure cold and edited build time,
+  peak memory, throughput and tail latency across input sizes and concurrency
+  through saturation. Use [paired runs](../benchmarks/POLICY.md). An unresolved
+  result keeps the existing default. Count agent context, tool responses,
+  retries and failures, not just source length; keep development examples
+  out of held-out tasks. If a change fails, keep the control and record why.
+
+### Decisions by request
+
+**Protect** means qualify the existing subset for release, not the entire
+request. **Next** means the first bounded extension after its prerequisites.
+**Pilot** requires a measured caller before adoption. **Later** has an
+explicit dependency. Numbers refer to the developer request list.
+
+#### Platforms and distribution
+
+| ID | Decision and owner | First deliverable and limit |
+| --- | --- | --- |
+| 1 | Later: Windows native, Core host team | After the target harness, test Win32 file and process providers, paths, handle inheritance, pipes, exit status, cancellation and exactly-once close on Windows. WSL is not a Windows pass. |
+| 2 | Next: Linux ARM64, release engineering | Start with the [compiler wheel](../python/README.md); run native package, ABI, concurrency and CPU clients on hardware. Record unsupported interfaces separately. |
+| 3 | Later: iOS and Android, SDK team | After cross-builds, ship an embedded library per SDK with simulator and device tests for lifecycle, memory and cancellation. No desktop process assumptions. |
+| 4 | Pilot: Wasm, Core backend | Begin with a pure checked byte kernel, bounded memory, explicit imports and Reference parity. The numeric prototype is not a package backend. Measure download and instantiation cost. |
+| 5 | Next: cross-compilation, build tools | Pin host, target triple, SDK/sysroot, compiler, linker and providers in the build identity. Start Linux x86-64 to ARM64. Refuse missing inputs; run the product on the destination. |
+| 6 | Protect installation; next: one-step SDK | One versioned command per qualified host, verified artifacts, offline reuse, rollback and a clean-machine smoke test. Distinguish compiler installation from required native tools and licensed device SDKs. |
+
+#### System libraries
+
+| ID | Decision and owner | First deliverable and limit |
+| --- | --- | --- |
+| 7 | Next: optional networking packages | Build a bounded streaming HTTP client and server over [TCP](../core/std/os.md); use a maintained TLS provider with verification. Add WebSockets after partial reads, backpressure, cancellation and close tests. No network stack in a leaf export. |
+| 8 | Pilot: event I/O, Core providers | Compare epoll and kqueue against blocking I/O with bounded outstanding buffers. Separate readiness from completion; qualify io_uring and Windows IOCP only with cancel/drain and safe buffer reuse. |
+| 9 | Later: PTYs and terminal control, host library | Require an interactive caller. Test resize, child exit, partial writes and restoration of terminal state on every exit; keep platform differences explicit. |
+| 10 | Next: time library | Separate monotonic durations from wall time. Put calendar conversion in pure code and pin optional zone data. Test ambiguous and nonexistent local times. |
+| 11 | Pilot: regex library | Start with bounded matching and explicit limits on pattern size, compilation memory and work. Compare with direct scans. No implicit backtracking engine or syntax. |
+| 12 | Pilot: streaming codecs | Select deflate and zstd separately. Check interoperability, truncated input, output limits and scratch reuse; measure deployed bytes including providers. |
+| 13 | Next: optional trusted providers | Expose OS secure randomness separately from deterministic test generators. Bind reviewed encryption and signature implementations with explicit key custody, error handling and test vectors. No new cryptographic algorithms. |
+| 14 | Next: host capabilities | Grant environment access, file watching and signals separately. Test missing variables, watch overflow/rescan and shutdown. Never rely on watcher events alone for cache validity. |
+
+#### Language and interop
+
+| ID | Decision and owner | First deliverable and limit |
+| --- | --- | --- |
+| 15 | Protect interfaces, Surface and Core | Use [existing interfaces and associated types](../core/spec/SPEC.md#interfaces-and-dynamic-dispatch). Test ambiguity, exit contracts and specialization size. Do not add a second trait system or default dynamic dispatch. |
+| 16 | Protect stored closures, Surface and Core | Use the existing single-method environment. Check read, edit and move captures, escape, mobility and disposal. Require evidence before broader escaping callbacks; no implicit boxing or GC. |
+| 17 | Pilot: generated codecs, Surface tools | Generate ordinary checked functions against [library codecs](../core/std/serialization.md) from explicit versioned tags, widths and defaults. Compare old/new golden bytes, malformed inputs, unknown fields and size against handwritten code. No runtime reflection or raw memory dumps. |
+| 18 | Pilot: owning Rust, Core ABI team | Keep borrowed bindings as the portable control. Expand the experimental Linux x86-64 ELF subset one ABI at a time only after allocator, move, refusal, unwind boundary and single-disposal tests. |
+| 19 | Later: Swift and Kotlin, SDK team | After 3 and a stable C boundary, generate Swift and Kotlin/JNI wrappers. Test scoped borrows, thread affinity, release and app teardown on devices. |
+| 20 | Later: JS/TS, SDK team | After 4, generate typed Wasm adapters. Test 64-bit values, view invalidation on memory growth, copies, explicit release and browser/runtime agreement. |
+
+#### Agent tools
+
+| ID | Decision and owner | First deliverable and limit |
+| --- | --- | --- |
+| 21 | Next: compiler service, tooling | Reuse [language server](../editors/vive/README.md) and compiler sessions. Offer a thin optional MCP adapter, read-only first, with revision checks, per-workspace isolation, cancellation and bounded caches. Keep CLI parity. |
+| 22 | Protect diagnostics; next: checked fixes | Extend existing quick fixes with stable codes, exact spans, expected revision and minimal edits. Reject stale or ambiguous fixes; recheck before applying. Measure successful repairs and total tokens. |
+| 23 | Protect [batch edits](../surface/EDITING.md#edit-several-definitions-together); next: semantic refactors | Resolve rename, move and signature changes across affected callers. Preview, recheck contracts and rerun required proofs before publishing. Reject lost obligations or unknown coverage in preservation mode. Coverage alone is not proof. |
+| 24 | Next: effect diff, Core facts and Surface presentation | Extend changed contracts to compare reads, writes, allocations, grants and refusal/fault paths by exit and impacted caller. Separate required authority, possible behavior and measured counts. Mark unknown foreign effects explicitly. |
+| 25 | Pilot: isolated runs, host runner | Enforce per-run file, network, process and resource limits outside the compiler. Test denied operations and cleanup. Refuse sandbox mode if enforcement is unavailable; language grants alone do not isolate native code. |
+| 26 | Pilot: bounded replay, tools | Record revision, inputs, seeds, modeled provider results and scheduling decisions where supported. Reproduce the first divergence. Omit sensitive data and report missing events; no promise to replay arbitrary native failures. |
+| 27 | Protect [profiling and sanitizers](../core/design/debugging.md); next: fuzz drivers | Generate opt-in test harnesses from checked inputs, compare Reference and native outcomes and minimize failures into regression cases. No instrumentation in ordinary release builds. |
+| 28 | Next: incremental rebuilds, compiler and package tools | Compare cold, no-op, private, public and provider edits. Invalidate on dependency, negative lookup, flag or target changes. Require identical diagnostics, outputs and proof dependencies before crediting speedups. |
+| 29 | Next: examples and skills, documentation | Extract small versioned, executable examples by task with expected refusals. Retrieve only relevant pieces. Compare against the [agent guide](agent-guide.md) with equal budgets and disjoint evaluation tasks. |
+
+#### Verification and performance
+
+| ID | Decision and owner | First deliverable and limit |
+| --- | --- | --- |
+| 30 | Next: application proof automation, Core | Start from [per-entry gaps](../core/design/checked-declarations.md#check-proof-coverage) in a real storage caller. Automate repeated obligations with independently checked evidence and list residual assumptions. No proof runtime. |
+| 31 | Pilot: SMT refinements, Core tooling | Keep inexpensive range checks first. Try a bounded offline solver for one unresolved obligation; independently check certificates. Timeout or unknown must not grant admission or remove a guard. |
+| 32 | Protect scoped deadlock checks, Core | Exercise the existing [deadlock_free model](../surface/spec/SPEC.md#check-locks-joins-and-channels-for-deadlock) on tasks, locks and channels including failed launches and cancellation. Reject unresolved waits. Do not promise termination, fairness or progress of arbitrary OS calls. |
+| 33 | Pilot: portable SIMD and automatic vectorization, Core | Extend packed operations and measured backend selection with scalar fallback. Verify tails, aliasing, alignment, overflow, floating-point policy and refusal order against scalar results. Count all retained variants. |
+| 34 | Pilot: optional async runtime, library and Core | After 8, test a bounded executor on a real service against blocking and pooled baselines. Account for queue limits, cancellation, shutdown, worker stacks and idle cost. No global executor or per-item spawning. |
+
+### First joint deliverable
+
+Use a real package migration as the first end-to-end agent task. Preview a
+move and a signature change, return the compact contract diff, invalidate
+the affected callers, then compare the edited build with a clean one.
+Include a stale source, a changed provider, a lost loan and a changed refusal
+path. Record repair success, proof coverage, tokens, build latency, peak
+memory and retained bytes. This tests requests 22-24 and 28 together without
+adding syntax. Keep the application and independent authoring work running
+in parallel; do not reuse this development example as a held-out task.
+
 ## Where to resume
 
 For the application, authoring and traversal decisions, start with the current experiments below. The [research experiment record](research/math-corpus-coverage/experiments.md) retains the separate diagnostic and optimizer studies; neither is a prerequisite for evaluating the application.
