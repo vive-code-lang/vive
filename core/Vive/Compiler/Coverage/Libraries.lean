@@ -93,8 +93,8 @@ private def byInput (p : Checked) (proc : CheckedProc) (named : InstanceNames.Ro
   | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc <|>
     Libraries.firstCall? p proc named (Libraries.wordHash? p proc)
   | _ =>
-    Libraries.firstCall? p proc named (fun name types =>
-      Libraries.wordHash? p proc name types <|>
+    Libraries.firstCall? p proc named (fun worker name types =>
+      Libraries.wordHash? p proc worker name types <|>
       Libraries.dequeCaller? p proc name types <|>
       Libraries.sequenceCaller? p proc name types) <|>
     Libraries.indexedRead? p proc <|>
@@ -102,6 +102,6 @@ private def byInput (p : Checked) (proc : CheckedProc) (named : InstanceNames.Ro
 
 /-- Each reader checks the selected graph against a functional specification. -/
 def librarySemantics (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : Option Value :=
-  byInput p proc named <|> Libraries.wordHash? p proc proc.decl.sourceName []
+  byInput p proc named <|> Libraries.wordHash? p proc proc (Identifier.short proc.decl.sourceName) []
 
 end Vive.Compiler.Coverage

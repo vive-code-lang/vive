@@ -34,8 +34,8 @@ private def caller (name : String) (q : CheckedProc) (method : Adapter.Raw.Contr
       WordMap.Init.returned WordSet.Init.spec WordSet.Init.paths
   | _,_ => method
 
-def wordHash? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option Value := do
-  let some method := (if name == "map_merge" then WordMap.Methods.merge? p proc types
+def wordHash? (p : Checked) (proc worker : CheckedProc) (name : String) (types : List Ty) : Option Value := do
+  let some method := (if name == "map_merge" then WordMap.Methods.merge? p proc worker types
     else hashMethods (some p) proc.decl.args name types) | none
   return anchor name types (← method? p proc (caller name proc method))
 

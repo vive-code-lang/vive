@@ -40,23 +40,24 @@ theorem Instance.behavior (i : Instance p proc) : Dialogue.Implements p proc i.i
   | construction callbacks verified => exact Construction.implements verified
 
 private def usesWorker (p : Checked) := p.procs.any fun q =>
-  ["worker_start","worker_cancel","worker_join"].contains q.decl.sourceName
+  ["worker_start","worker_cancel","worker_join"].contains (Identifier.short q.decl.sourceName)
 
-/-- The source name identifies the candidate contract. The reader then
+/-- The member name identifies the candidate contract. The reader then
     checks the selected instructions, actual requests and return frames. -/
 def assess (p : Checked) (q : CheckedProc) : Option (Result (Instance p q)) :=
-  if q.decl.sourceName = "publish_or_discard" then
+  let member := Identifier.short q.decl.sourceName
+  if member = "publish_or_discard" then
     some <| match Construction.bindings? p q with
       | some ⟨b,h⟩ => .ok (.construction b h)
       | none => .error "the selected calls or results do not implement publish_or_discard"
-  else if let some op := Cancellation.Operation.named (Identifier.short q.decl.sourceName) then
+  else if let some op := Cancellation.Operation.named member then
     some <| if valid : op.checked p q then .ok (.cancellation op valid)
       else .error "the selected atomic call, ABI or public reply differs from the token protocol"
-  else if q.decl.sourceName = "shared_with" then
+  else if member = "shared_with" then
     some <| match SharedEdit.bindings? p q with
       | some ⟨b,h⟩ => .ok (.shared b h)
       | none => .error "the selected calls or restored values differ from the shared edit protocol"
-  else if let some client := ReadJobs.Client.named q.decl.sourceName then
+  else if let some client := ReadJobs.Client.named member then
     if usesWorker p then
       some <| if ok : client.verified p q then
         if declared : decide (Dialogue.Issued p client.script) then

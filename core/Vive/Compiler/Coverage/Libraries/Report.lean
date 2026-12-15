@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Compiler.ProofReport.Claims
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Instantiation.Names
@@ -23,14 +24,14 @@ def linearBound (rule name : String) (claim : Value) (cost : Reference.Library.A
 /-- Each concrete call proposes a model. Return the first one that
     certifies the whole caller, including its own exits and fuel. -/
 def firstCall? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows)
-    (select : String → List Ty → Option Value) : Option Value := do
+    (select : CheckedProc → String → List Ty → Option Value) : Option Value := do
   let mut tried := #[]
   for instr in proc.code do
     let .step (.call symbol ..) .. := instr | continue
     if tried.contains symbol then continue
     let some worker := p.findProc? symbol | continue
     let some instance_ := InstanceNames.instanceOf named symbol | continue
-    if let some proof := select worker.decl.sourceName instance_.types then return proof
+    if let some proof := select worker (Identifier.short worker.decl.sourceName) instance_.types then return proof
     tried := tried.push symbol
   none
 

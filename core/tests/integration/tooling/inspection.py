@@ -187,6 +187,24 @@ def library_protocols():
         assert proof["status"] == "unsupported"
         assert proof["firstUnsupported"]["sourceName"] == "read_jobs"
 
+        root = Path(tmp)
+        (root / "vive.toml").write_text('[package]\nlanguage = "1"\nname = "checks"\nversion = "1"\n'
+                                        '[[module]]\nname = "client"\nsources = ["body.vive"]\n'
+                                        '[dependencies]\nstd = {modules = ["tasks", "sync", "slice", "slice_iter"]}\n')
+        source = root / "body.vive"
+        source.write_bytes((CORE / "std/tests/sync/tasks.vive").read_bytes())
+        for name, method in (("client.grouped", "tasks.task_group"), ("client.pair", "tasks.task_pair")):
+            entry, = query("coverage", root, name)["exports"]
+            proof = entry["proofs"]["libraryProtocols"]
+            assert proof["status"] == "conditional", proof
+            targets = {row["sourceName"]: row["targets"] for row in proof["instances"]}
+            assert method in targets and method in targets[name], targets
+        source.write_bytes(Path(__file__).with_name("slices.vive").read_bytes())
+        entry, = query("coverage", root, "client.skip")["exports"]
+        assert entry["proofs"]["librarySemantics"]["operation"] == "slice.iter_nth_back"
+        entry, = query("coverage", root, "client.ignore_skip")["exports"]
+        assert "librarySemantics" not in entry["proofs"]
+
 
 def forward_inputs():
     path = Path(__file__).with_name("forward.vive")

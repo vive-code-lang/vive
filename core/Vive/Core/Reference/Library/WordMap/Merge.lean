@@ -90,8 +90,7 @@ private def copies (o : Offers K) (d : Test) (b : Bool) (s : Write.Case) :
 
 /-- Suggest a contract from the resident handler. Acceptance still
     requires checking the caller, its selected callback and both exits. -/
-def handler? (p : Checked) : Option CheckedProc := do
-  let writer ← p.procs.find? (·.decl.sourceName == "map_merge")
+def handler? (p : Checked) (writer : CheckedProc) : Option CheckedProc :=
   writer.code.findSome? fun
     | .step (.call name _ [_,_] _) _ _ => p.findProc? name
     | _ => none

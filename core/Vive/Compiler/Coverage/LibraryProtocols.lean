@@ -376,8 +376,8 @@ def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := bindings.filterMap fun b =>
     let q := b.proc
     let member := Identifier.short q.decl.sourceName
-    if q.decl.sourceName == "task_group" then some (q,taskGroup p b.group.get)
-    else if q.decl.sourceName == "task_pair" then some (q,taskPair b.pair.get)
+    if member == "task_group" then some (q,taskGroup p b.group.get)
+    else if member == "task_pair" then some (q,taskPair b.pair.get)
     else if let some s := C.Sync.Joined.certify? p q then some (q,.ok (handshake s))
     else if let some op := C.Sync.Atomic.all.find? (C.Sync.Atomic.Public.name · == member) then
       let outcome := if (C.Sync.Atomic.Public.select op p q).isSome then .ok (atomic op)

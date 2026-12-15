@@ -297,9 +297,9 @@ private def compareOffers {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K]
     "Replacement keeps the resident key. Refusal preserves both inputs and the table. Allocation effects are exact"
     "maximum probe or rehash work" (Merge.spec o d) (Merge.certify? o d)
 
-@[nospecialize] def merge? (p : Checked) (proc : CheckedProc) (types : List Ty) : Option Contract := do
+@[nospecialize] def merge? (p : Checked) (proc worker : CheckedProc) (types : List Ty) : Option Contract := do
   let [_,key,val] := types | none
-  let some q := Merge.handler? p | none
+  let some q := Merge.handler? p worker | none
   if val == .word then
     if let some d := Merge.hint? q then
       let keep := Merge.retained proc 2

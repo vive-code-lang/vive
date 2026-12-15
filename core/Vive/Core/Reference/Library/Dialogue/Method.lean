@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Core.Reference.Library.Dialogue.Callees
 import Vive.Core.Reference.Library.Dialogue.Script
 
@@ -28,7 +29,7 @@ def method? (p : Checked) (dst : Target) : Option (Method p dst) := do
 @[inline] def Callees.first? (calls : Callees) (choose : String → Target → Bool) : Option Target :=
   calls.findSome? fun q =>
     let dst := target q.decl.name q
-    if choose q.decl.sourceName dst then some dst else none
+    if choose (Identifier.short q.decl.sourceName) dst then some dst else none
 
 def Callees.named? (calls : Callees) (name : String) : Option Target :=
   calls.first? fun source _ => source == name

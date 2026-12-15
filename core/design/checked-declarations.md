@@ -1564,6 +1564,14 @@ can split its request only when its count exceeds one.
 In `grouped`, after a successful group each input request appears exactly
 once at its original index across the remaining queue and the tagged results.
 
+The [module test](../tests/integration/tooling/inspection.py) packages
+the same example as `client.grouped`. Its protocol report includes
+`tasks.task_group` among the client's targets and checks that
+specialization through launch and recovery. For collection calls,
+`librarySemantics` uses the member name and selected type arguments
+to propose a model. It checks both exits of the entire caller. A map
+merge uses the handler selected by that particular merge call.
+
 Try `./vive coverage examples/durable-kv/service main` for the
 [key-value server](../../examples/durable-kv/service/server.vive).
 `libraryProtocols` lists qualified methods such as `sync.cancel_check`.
