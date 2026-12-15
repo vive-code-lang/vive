@@ -117,6 +117,9 @@ def Plan.admits (plan : Plan p) (pc : Nat) (arg : Arg) (layout : ByteLayout) : B
 private def needed (p : CheckedProc) : Bool := Id.run do
   let size := p.code.size
   let mut shifted := false
+  -- A packed prefix can reuse its endpoint without a shift.
+  -- Scaling the window still bounds that endpoint.
+  let mut window := false
   let mut narrow := false
   let mut index := 0
   let mut load := size
@@ -134,6 +137,8 @@ private def needed (p : CheckedProc) : Bool := Id.run do
         if index != i then other := load
         index := i
         load := pc
+    | some (.step (.openWindow _) ..)
+    | some (.step (.object (.view ..)) ..) => window := true
     | some (.step (.bin .shr ..) ..) => shifted := true
     | some (.step (.cmp .le (.reg i) (.lit _)) ..)
     | some (.step (.bin .mulHi _ (.reg i) (.lit _)) ..)
@@ -150,7 +155,7 @@ private def needed (p : CheckedProc) : Bool := Id.run do
           let table := if index == i then other else load
           if back == pc && (table < last || (scale[i]?.getD size) < last) then return true
     | _ => pure ()
-  return shifted && narrow
+  return narrow && (shifted || (window && !scale.isEmpty))
 
 def analyze (p : CheckedProc) (inspectAll := false) : Plan p := do
   guard (inspectAll || needed p)

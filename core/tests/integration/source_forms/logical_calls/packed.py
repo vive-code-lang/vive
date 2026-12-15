@@ -183,6 +183,18 @@ pub fn caller(val n:word) -> field item member:word
         assert observe(fn, data, 0, 256, 7)[0] == 0
         self.check_framed("nativeWordDecisions", "renderedWorker", "renderedViews")
 
+    def test_packed_prefix_sum_and_extent(self):
+        fn = self.export("""type Triples = bytes<u24le>
+pub fn caller(raw:bytes, n:word) -> all total clipped:word
+  return raw.Triples[..].len, raw.Triples[..n].len + raw[0], raw.Triples[..n].bytes.len
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 10)(255)
+        assert observe(fn, data, 10, 2) == (3, 257, 6)
+        out = [WORD(99) for _ in range(3)]
+        assert not fn(data, 10, 4, *(c.byref(x) for x in out))
+        assert all(x.value == 99 for x in out)
+        self.check_framed("nativeWordDecisions", "renderedWorker", "renderedExport")
+
     def test_packed_count_replaces_its_own_bound_on_success(self):
         fn = self.export("""pub fn caller(raw:bytes, n:word):word
   i := n

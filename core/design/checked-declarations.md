@@ -2075,6 +2075,16 @@ the [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Access.le
 uses the incoming views or facts at the store to establish the required
 bound. A byte read also fits a 32-bit or 64-bit C word slot.
 
+Use `raw.Triples.len` to count complete 24-bit fields. In the
+[prefix example](../tests/integration/source_forms/logical_calls/packed.py),
+`raw.Triples[..].len` reads the same count directly from the named byte view.
+For `raw.Triples[..n].len`, it opens the checked cut before reusing the
+word `n` as the field count. A fixed byte array can use the same prefix
+rule. Selecting `.bytes.len` on that cut measures the clipped byte
+extent, three times the field count. The checked scaling bounds `n`
+even when the field count needs no division. The [word pass](../Vive/Core/StoredWordPlan.lean)
+uses that bound and the byte range of `raw[0]` to prove their sum fits.
+
 The [packed length reader](../Vive/Compiler/Correspondence/Framed/Operands.lean)
 counts complete scalar fields. It keeps the byte count for one-byte fields and
 checks an unsigned shift for widths 2, 4 and 8. For 3 and 6, Core

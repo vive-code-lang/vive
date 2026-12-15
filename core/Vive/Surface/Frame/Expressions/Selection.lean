@@ -255,11 +255,15 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
       return out
   let stride := field.text == "stride"
   if stride || field.text == "len" then
+    let st ← get
+    let cut ← st.calls.cutCount? declaredByteType? e st.path (fun x => st.types[x]? == some "word")
+    if let some (.inl count) := cut then return ← eval.value count dest
     if let some (input,ty) ← (if stride then byteExtent? else indexedBytes?) base then
       let width := ty.packedFormat?.elim 1 (·.layout.bytes)
-      if stride then
+      let direct := if stride then some (toString width) else cut.bind Sum.getRight?
+      if let some value := direct then
         let out ← resultPlace dest
-        eval.withPackedView input false fun _ _ => emit field.toSite ["set",out,toString width]
+        eval.withPackedView input false fun _ _ => emit field.toSite ["set",out,value]
         return out
       let shift := width.log2
       let powerOfTwo := width == 2 ^ shift

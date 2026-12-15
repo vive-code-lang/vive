@@ -162,14 +162,16 @@ private def packedWindow (window : Input) : Read (String × String) := do
   let (carrier,op) := Surface.Frame.Callables.packedCarrier (if raw then .bytes else ty) false
   return (← window.eval (some (← temporary carrier)),op)
 
-private def extent (site : Site) (window : Input) (ty : Core.Ty) (stride : Bool)
-    (dst : Option String) : Read String := do
+private def extent (key : Surface.Token) (window : Input) (ty : Core.Ty)
+    (endpoint dst : Option String) : Read String := do
+  let site := key.toSite
+  let direct := if key.text == "stride" then some (toString (ty.packedFormat?.elim 1 (·.layout.bytes))) else endpoint
   let run := fun out => do
     let (src,op) ← packedWindow window
-    if stride then effect site "set" [out,toString (ty.packedFormat?.elim 1 (·.layout.bytes))]
+    if let some value := direct then effect site "set" [out,value]
     else effect site (Surface.Frame.Callables.lengthOp op) [out,src]
     effect window.term.site "drop" [src]
-  if stride then
+  if direct.isSome then
     let out ← result dst
     run out
     return out
@@ -249,21 +251,25 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         else effect key.toSite "int.set" [out,ty ++ "." ++ key.text]
     if let some (src,fmt,offset) ← (← read).calls.fixedMember? declaredType? e then
       return ← readPackedField affects e.site src base (.ofFormat fmt) 1 (wordLiteral e.site offset) none dst
+    let st ← get
+    let cut ← (← read).calls.cutCount? declaredType? e st.scope.names.place (fun x => st.types[x]? == some "word")
+    if let some (.inl count) := cut then return ← projection count dst
+    let endpoint := cut.bind Sum.getRight?
     let property := key.text == "len" || key.text == "stride"
     if let some (src,ty) ← byteProjection? (if property then base.term else e) then
       if let some (.array _ .octet) ← declaredType? src then
         if let some p ← selected? src then
           let loan := selectedBytes src p coordinates
-          if property then return ← extent e.site loan ty (key.text == "stride") dst
+          if property then return ← extent key loan ty endpoint dst
           return ← loan.eval (some (← result dst ty.spelling))
     if held then
       if let some (src,ty) ← byteProjection? e then
         if src matches .window .. then return ← projectWindow e.site root ty dst
         if ← Surface.Frame.readsByteColumn indexedTable? src then
           return ← root.eval (some (← result dst ty.spelling))
-      if key.text == "len" || key.text == "stride" then
+      if property then
         if let some ty := (← read).calls.storageType? (← typeFor base.term) then
-          if Surface.Frame.Callables.byteStorage ty then return ← extent e.site root ty (key.text == "stride") dst
+          if Surface.Frame.Callables.byteStorage ty then return ← extent key root ty endpoint dst
     if let some part ← encodingPart? e then
       let inferred ← typeFor base.term
       if (← encodingType? inferred).isSome then

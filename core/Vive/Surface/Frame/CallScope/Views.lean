@@ -273,6 +273,22 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
     return ((← declared e).filter byteStorage).map (e,·)
   | e => do return ((← declared e).filter byteStorage).map (e,·)
 
+/-- A whole cut of a named byte view has its parent's complete field
+    count. A prefix of a named view or fixed byte array has the checked
+    endpoint as its count, but the cut must still run. -/
+def cutCount? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (e : Expr) (place : String → String) (word : String → Bool) : m (Option (Expr ⊕ String)) := do
+  let .field (.window parent _ (.literal _ 0) (.name n)) key@{text := "len", ..} := e | return none
+  let whole := n.text == ".."
+  let slot := place n.text
+  unless whole || word slot do return none
+  let source := fun (arg : Expr) => do
+    return (← declared arg).filter fun t =>
+      if whole then t.isByteView else (arg matches .name _) || (t matches .array _ .octet)
+  let some (root,.packedBytes _ fmt) ← s.byteReceiver? source parent | return none
+  unless fmt.layout.bytes > 1 && (!whole || (root matches .name _)) do return none
+  return some (if whole then .inl (.field parent key) else .inr slot)
+
 /-- The indexed application of a layout name selects byte order only on
     a byte receiver. A module or record can have a procedure of that name. -/
 def orderedLayout? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
