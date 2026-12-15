@@ -553,7 +553,7 @@ pub fn change(edit x:word)
       throw (IO.userError "accepted a changed logical body")
 
 /-- The first caller abbreviates an imported name in its own namespace.
-    The second calls a private implementation in the same logical module. -/
+    Both a logical and a labelled body call a private worker from another file in their module. -/
 private def testPackageNames : IO Unit := do
   let search : Compiler.Package.SourceRequest := {
     identity := "std@1", directory := "std", sources := ["word_byte_search.vive"]}
@@ -562,8 +562,11 @@ private def testPackageNames : IO Unit := do
     logicalModules := some [{
       name := "packet",«interface» := some "interface.vive"
       sources := ["reader.vive","client.vive","policy.vive"]}]}
+  let client := (← IO.FS.realPath (packet.directory ++ "/client.vive")).toString
+  let body := ((← IO.FS.readFile client).replace "call valid" "call read").replace "answer?:bool" "answer?:word"
   for (request,name) in [(search,"word_byte_window_find_pair"),(packet,"packet.valid")] do
-    let a ← Compiler.Package.admitSources request [] [] (some {})
+    let overlay := if name == "packet.valid" then Std.HashMap.ofList [(client,body)] else {}
+    let a ← Compiler.Package.admitSources request [] [] (some overlay)
     let units := [a.product.image]
     let p ← IO.ofExcept (Compiler.Package.link units)
     let some q := p.procs.find? (·.decl.sourceName == name) | throw (IO.userError name)
@@ -571,7 +574,8 @@ private def testPackageNames : IO Unit := do
     allClaims p reader [q.decl.name]
     if name == "packet.valid" then
       let some impl := p.procs.find? (·.decl.sourceName == "packet.read") | throw (IO.userError "packet.read")
-      allClaims p reader [impl.decl.name]
+      let some caller := p.procs.find? (·.decl.sourceName == "packet.accept") | throw (IO.userError "packet.accept")
+      allClaims p reader [impl.decl.name,caller.decl.name]
       let wrong := {impl with decl.takenInputs? := some ["input"]}
       unless Physical.certify? reader.catalog wrong matches some (.error _) do
         throw (IO.userError "accepted a different take list with the same physical exits")

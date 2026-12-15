@@ -69,6 +69,7 @@ abbrev Catalog.Entry := Thunk (Result (Option Recorded))
 structure Publisher where
   tables : Tables.Pool := {}
   scope : String → Result (Source.FrameInterface × Layouts) := fun _ => .error "missing lexical scope"
+  module? : String → Option String := fun _ => none
   implementation : Proc → List String → Option Source.Signature := fun _ _ => none
   captured : String → Bool := fun _ => false
 

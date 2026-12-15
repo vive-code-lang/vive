@@ -113,7 +113,8 @@ private def captureBody (prepared : Surface.Package.Prepared) (files : Source.Fi
   let raw := files.preparedFrames.getD path {}
   let key := origin path
   let lexical := prepared.lexical.insert key (raw.localScope imports)
-  if raw.headers.isEmpty && raw.expansion.isNone then return {prepared with lexical}
+  let owner? := files.owners[path]?.map origin
+  if raw.headers.isEmpty && raw.expansion.isNone && owner?.isNone then return {prepared with lexical}
   let capture := Surface.Package.FramedText.ofFile src raw (files.names.getD path {})
   let expansion := capture.expansion.map fun e =>
     {e with localFamilyFile := none, sites := e.sites.map fun site =>
@@ -122,7 +123,6 @@ private def captureBody (prepared : Surface.Package.Prepared) (files : Source.Fi
     {h with declaration.header.file := h.declaration.header.file.map origin}
   -- An expanded interface still marks the declarations that supply separate bodies.
   let bodyInputs? := if raw.expansion.isNone || files.interfaces.contains path then some (imports,raw) else none
-  let owner? := files.owners[path]?.map origin
   let direct := prepared.direct.insert key {capture with headers, expansion, origin, owner?, bodyInputs?}
   return {prepared with lexical,direct}
 

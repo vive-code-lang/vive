@@ -20,9 +20,7 @@ def packageSource (names : Definitions) (unit : PackageSources)
     (target : Proc) (lookup : SourceLookup) : Result (Option Recorded) := do
   let some doc := unit.documents[lookup.origin]? | return none
   let doc := doc.get
-  let lookup := match lookup with
-    | .member c => SourceLookup.member {c with owner := doc.snapshot.owner? <|> c.owner}
-    | worker => worker
+  let lookup := lookup.inModule doc.snapshot.owner?
   LogicalSource.find doc target (lookup.resolve names doc)
 
 private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
@@ -75,6 +73,7 @@ def PackageSources.of (names : Definitions) (layouts : Thunk (Result Layouts)) (
   let owner : Publisher := {
     tables := {names,modules := Thunk.pure (.ok a.modules)}
     scope := fun file => do return (lexical file, {(← layouts.get) with children})
+    module? := fun file => a.sources.direct[file]?.bind (·.owner?)
     implementation := fun q => Physical.claim a.sources q.origin q.location
     captured := a.sources.lexical.contains }
   ⟨a,owner,children,docs⟩

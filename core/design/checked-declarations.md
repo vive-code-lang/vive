@@ -734,9 +734,10 @@ The caller reaches the imported `wire_read` and `wire_copy<word>`.
 The reader finds each declaration before specializing its types and
 checking its instructions. If a Lean caller supplies several snapshots
 to `reportPackage`, the first image that publishes a linked worker
-supplies the declaration and its type scope. Moving that declaration
-to a different site invalidates its physical proof against the old
-worker, even if a later snapshot contains the old body.
+supplies its declaration, type scope and module. The reader uses that
+module to resolve private calls across files in both logical and labelled
+bodies. Moving the declaration to a different site invalidates its physical
+proof against the old worker, even if a later snapshot contains the old body.
 
 A standalone `Source.Files` value can supply
 only `texts`. The reader prepares each file’s lexical scope once and

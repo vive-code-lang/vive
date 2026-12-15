@@ -85,6 +85,12 @@ def SourceLookup.origin : SourceLookup → String
   | .member caller => caller.origin
   | .projected file _ => file
 
+/-- A public worker can retain module-local calls without a private linkage origin. -/
+def SourceLookup.inModule (lookup : SourceLookup) (owner : Option String) : SourceLookup :=
+  match lookup,owner with
+  | .member c,some name => .member {c with owner := some name}
+  | _,_ => lookup
+
 /-- An explicit grant names a private worker in its defining file.
     An exclusive window still refers to the worker before projection. -/
 def SourceLookup.worker (lookup : SourceLookup) (names : Definitions) (name : String) (issuer : Option String) :=

@@ -36,7 +36,7 @@ def labelled {owner : Publisher} (cert : Certificate owner q) (input : Checked)
   let slice? := children[q.decl.name]?.filter (·.original?.isSome)
   let site := Definitions.Caller.mk q.decl.origin (d.issuedIn q.decl.origin) q.decl.linkageOrigin
   let source := slice?.elim (.member site) (SourceLookup.projected q.decl.origin)
-  let lookup := source.worker owner.tables.names
+  let lookup := (source.inModule (owner.module? q.decl.origin)).worker owner.tables.names
   let rows := Frame.labelled (← issued lookup d)
   let resolve := fun n => Source.Targets.bound? n <|> lookup n none
   let fields := if layouts.fields.isEmpty then [] else ByteFields.visible layouts.fields s.environment.calls.nominals.bindings.toList
