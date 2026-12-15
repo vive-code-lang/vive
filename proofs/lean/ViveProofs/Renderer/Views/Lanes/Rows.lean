@@ -33,7 +33,7 @@ private theorem opened : frame k s i x (startPhase p) = temp k s x := by
   cases proof : p.target <;> simp [frame,startPhase,put,adjust,proof]
 
 include h
-private theorem present (here : Phase.sampled ph) : readWord (frame k s i x ph) k.pos.last = some x.toUInt64 := by
+theorem present (here : Phase.sampled ph) : readWord (frame k s i x ph) k.pos.last = some x.toUInt64 := by
   cases ph with
   | enter | read => cases here
   | loaded => exact h.lastPut x _

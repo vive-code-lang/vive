@@ -12,7 +12,7 @@ def name (l : String) : String :=
     match l.splitOn "_" with
     | [head,"@seed","motion","init"] | [head,"@move"] | [head,"@compare"] | [head,"@fallback"] | [head,"entry"] => head
     | [head,"motion","init"] => "L" ++ toString (((head.drop 1).toNat?).getD 0 + 1)
-    | [head,"motion","advance"] => head
+    | [head,"motion","advance"] | [head,"predicate"] => head
     | [_,"motion","first",pc] | [_,"motion","lap",pc] | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
     | [head,"lap",_] => head
     | _ => l

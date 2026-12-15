@@ -144,7 +144,9 @@ def proposals (w : Worker) : Worker :=
     | .memmove p => (l,Block.memmove (if p.labeledFallback then p else {p with fallback := l}))
     | b => (l,b)
   let extra := base.flatMap fun (_,b) => match b with
-    | .seeking p => [(p.direct,Block.branch p.test p.yes p.no)]
+    | .seeking p => match p.fallback with
+      | .branch cond yes no => [(p.direct,Block.branch cond yes no)]
+      | .jump _ => []
     | .scan p => Scan.stages p
     | .memmove p => (p.entries (fun l => (w.fetch l).bind candidate) w.blocks.length).map (fun (l,b) => (l,b.block))
     | .counted t => t.entries

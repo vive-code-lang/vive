@@ -32,6 +32,7 @@ private def selection : List Bool → List String
 private structure Helpers where
   vectors : Bool := false
   repeats : Bool := false
+  masks : Bool := false
   needles : Bool := false
   relocations : Bool := false
   spans : Bool := false
@@ -48,6 +49,7 @@ private def helpers (workers : List (Core.Native.ViewC.Group.Member p texts)) (a
     | .seeking plan => match plan.query with
       | .needle => {acc with needles := true}
       | .repeated => {acc with repeats := true}
+      | .masked .. => {acc with masks := true}
       | _ => acc
     | _ => acc) us) also
 
@@ -68,11 +70,15 @@ private def Helpers.contract (selected : Helpers) : List String × List String :
   let libc := if selected.needles then
     ["C memchr returns a pointer to the first matching byte in the requested span, or null if there is none"] else []
   let word := if selected.repeats then ["ViveProofs.Renderer.Views.Seeking.repeatedWord"] else []
+  let masked := if selected.masks then ["ViveProofs.Renderer.Views.Seeking.Masked.found"] else []
+  let groups := if selected.masks then
+    ["For masked byte groups, memcpy copies the fitted bytes into uint64_t objects in either byte order"] else []
   let search := if selected.repeats then
     ["The runtime vv_byte_mismatch helper reads only the fitted span, preserves its bytes and reports the first index whose byte differs from the full search word or that every byte matches"] else []
   let vector := if selected.vectors then
     ["The speed profile enables unsigned byte vectors and __builtin_shufflevector with VV_LANES_PORTABLE absent. Vector comparisons yield all ones for true and zero for false"] else []
-  (word ++ needle ++ ordered ++ spans ++ moves ++ rows,vector ++ search ++ libc ++ addresses ++ copy ++ move ++ footprint)
+  (word ++ masked ++ needle ++ ordered ++ spans ++ moves ++ rows,
+   vector ++ groups ++ search ++ libc ++ addresses ++ copy ++ move ++ footprint)
 
 private def workerCounts (c : Rendered.Views.Body graph root sym unit) :=
   [("workers",encode c.image.all.length),("blocks",encode (c.image.all.map (·.worker.blocks.length)).sum)]

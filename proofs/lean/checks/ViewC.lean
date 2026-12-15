@@ -242,7 +242,9 @@ run_cmd
     let (p,_) ← IO.ofExcept (src.prepareRoots name)
     let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) p name src (some true))
     let some (stop,done_) := hot.image.all.findSome? (fun f => f.worker.blocks.findSome? fun
-      | (_, .seeking scan) => scan.exit?.map (·,scan.no)
+      | (_, .seeking scan) => match scan.fallback with
+        | .branch _ _ no => scan.exit?.map (·,no)
+        | .jump _ => none
       | _ => none) | throwError "missing direct exit in {name}"
     let unit := hot.product.unit
     let byte := if name == "byte_find" then "*hit" else "data[n]"
@@ -254,6 +256,36 @@ run_cmd
       let wrong := unit.definitions.map (·.replace from_ to_)
       if (Native.ViewC.Group.readGroup hot.graph name hot.header.wrapper.target {unit with definitions := wrong}).isOk then
         throwError "accepted an altered search in {name}"
+
+run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn escaped(src:bytes)
+  count := src.len
+  i := 0
+  next:
+  guard i < count else done
+  bytes.load byte src i ?
+  i +%= 1
+  guard byte >= 128 else next
+  bytes.load byte src i ?
+  guard byte < 128
+  i +%= 1
+  goto next
+  done:
+  return")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "escaped")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "escaped" src (some true))
+  let some (bound,miss) := hot.image.all.findSome? (fun f => f.worker.blocks.findSome? fun
+    | (_, .seeking scan) => scan.exit?.map (scan.direct,·)
+    | _ => none) | throwError "missing masked scan"
+  let unit := hot.product.unit
+  let edits := [[("q7 &", "q0 &")], [("+ 56, sizeof q7", "+ 48, sizeof q7")],
+    [(">= 64)", ">= 63)")], [("} goto " ++ bound ++ ";", "} goto " ++ miss ++ ";")],
+    [(") == UINT64_C(0)) ++", ") != UINT64_C(0)) ++")],
+    [("& UINT64_C(128)", "& UINT64_C(0)"), ("& UINT64_C(9259542123273814144)", "& UINT64_C(0)")]]
+  for edit in edits do
+    let wrong := unit.definitions.map fun text => edit.foldl (fun s (a,b) => s.replace a b) text
+    if (Native.ViewC.Group.readGroup hot.graph "escaped" hot.header.wrapper.target {unit with definitions := wrong}).isOk then
+      throwError "accepted an altered masked scan"
 
 run_cmd
   let text := "arithmetic checked

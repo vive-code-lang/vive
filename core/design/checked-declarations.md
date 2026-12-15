@@ -843,6 +843,17 @@ byte edits and leaves the result untouched. The
 [worker check](../../proofs/lean/checks/ViewC.lean)
 exercises these operations together in a byte store.
 
+When the speed worker skips a run of bytes with fixed bits, the
+[C reader](../Vive/C/Views/Seeking/Syntax.lean) checks the masked
+comparison, the size and offset of each word copy and both jumps
+back into the scalar loop. The
+[group proof](../../proofs/lean/ViveProofs/Renderer/Views/Seeking/Masked.lean)
+shows that the scan finds the same prefix in either byte order.
+It assumes `memcpy` copies the specified bytes into each 64-bit
+word. On a mismatch the worker resumes just after loading the
+first rejected byte. At the bound it resumes the original loop
+test, including any failing load that follows.
+
 The speed profile of `./dev coverage std.json json_quoted_len` uses
 two 32-bit predicate counts. The [replay proof](../../proofs/lean/ViveProofs/Renderer/Views/Lanes/Paired.lean)
 checks the scalar path selected by each possible byte. It bounds

@@ -36,7 +36,7 @@ theorem remaining (pos : 0 < space i end_ a) : space (i+1) end_ a + 1 = space i 
 
 theorem works (ok : Query.defined q) (b : UInt8) : (Query.permit q key b).isSome := by
   cases q with
-  | needle | repeated => rfl
+  | needle | repeated | masked _ _ => rfl
   | while_ e => exact ok.2 b (Lanes.item b)
 
 theorem complete (ok : Query.defined q) (ready : Readable a heap) (bound : Guarded i end_ a.len count) :

@@ -7,7 +7,7 @@ import Vive.C.Views.Lanes.Shape
 namespace Vive.C.Views.Seeking
 
 def Query.defined : Query → Prop
-  | .needle | .repeated => True
+  | .needle | .repeated | .masked .. => True
   | .while_ e =>
     (∀ o ∈ Scalar.Scoped.references e, o = .outer (.name "byte")) ∧
     ∀ x ∈ Lanes.bytes, ((Query.while_ e).permit 0 x).isSome

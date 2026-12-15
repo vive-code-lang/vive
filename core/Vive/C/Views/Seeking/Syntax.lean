@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Parser
 import Vive.C.Views.Lanes.Window
+import Vive.C.Views.Seeking.Masked
 
 /-! A first-match prelude clamps the search to the visible
     descriptor. Read its loop, memchr or repeated-byte exit and
@@ -16,6 +17,12 @@ inductive Query where
   | needle
   | repeated
   | while_ (predicate : Expr)
+  | masked (bits value : BitVec 8)
+  deriving Repr, DecidableEq
+
+inductive Fallback where
+  | branch (test : Expr) (yes no : String)
+  | jump (target : String)
   deriving Repr, DecidableEq
 
 structure Plan where
@@ -25,14 +32,14 @@ structure Plan where
   key : Limit
   query : Query
   last : Place
-  test : Expr
-  yes : String
-  no : String
+  fallback : Fallback
   head : String
   exit? : Option String
   deriving Repr, DecidableEq
 
-def Plan.direct (p : Plan) := p.head ++ "_@fallback"
+def Plan.direct (p : Plan) := match p.fallback with
+  | .branch .. => p.head ++ "_@fallback"
+  | .jump label => label
 
 private def clipped : Read Place := do
   let .load (.outer (.field view "len")) ← arg "if (end >" | failure
@@ -74,16 +81,91 @@ private def publish (pos : Place) : Read Place := do
   skip "+= n; } } }"
   return last
 
-private def ordinary (limit : Limit) : Read Plan := do
-  let view ← clipped
-  let pos ← cursor .lt
-  skip ") {"
+private def ordinary (limit : Limit) (view pos : Place) : Read Plan := do
   pointer view pos
   let (key,query) ← library <|> scan
   if query == .needle then skip "size_t n = hit ? (size_t)((uintptr_t)hit - (uintptr_t)data) : count;"
   let last ← publish pos
   let (test,yes,no) ← branch
-  return ⟨view,pos,limit,key,query,last,test,yes,no,"",none⟩
+  return ⟨view,pos,limit,key,query,last,.branch test yes no,"",none⟩
+
+private def slot (pre : String) (p : Place) := Read.equal (Read.after pre Read.load) p
+
+private def byteAt (view pos : Place) (pre suffix : String) : Read Unit := do
+  slot pre (.field view "data")
+  slot "[" pos
+  skip suffix
+
+private def criterion (op : String) : Read (BitVec 8 × BitVec 8) := do
+  let bits ← Read.after "&" Read.wordConstant
+  let value ← Read.after (") " ++ op) Read.wordConstant
+  guard (bits < 256 && value < 256)
+  skip ")"
+  return (.ofNat 8 bits,.ofNat 8 value)
+
+private def sample (view pos last : Place) : Read ((BitVec 8 × BitVec 8) × String) := do
+  byteAt view pos "=" "];"
+  slot "if ((" last
+  return (← criterion "!=", ← jump)
+
+private def group (view pos : Place) (mask : BitVec 64 × BitVec 64) (words : Nat) : Read Unit := do
+  slot "while (end -" pos
+  Read.equal (Read.after ">=" Read.number) (words*8)
+  skip ") {"
+  for i in [:words] do
+    slot s!"uint64_t q{i}; (memcpy)(&q{i}," (.field view "data")
+    slot "+" pos
+    Read.equal (Read.after "+" Read.number) (8*i)
+    skip s!",sizeof q{i});"
+  skip "if ("
+  for i in [:words] do
+    if i != 0 then skip "|"
+    Read.equal (Read.after s!"((q{i} &" Read.wordConstant) mask.1.toNat
+    Read.equal (Read.after ") ^" Read.wordConstant) mask.2.toNat
+    skip ")"
+  slot ") break;" pos
+  Read.equal (Read.after "+=" Read.number) (words*8)
+  skip "; }"
+
+private def resume (view pos : Place) (miss : String) : Read Unit := do
+  byteAt view pos "=" "];"
+  Read.equal jump miss
+  skip "}"
+
+private def peek (view pos last : Place) (mask : BitVec 8 × BitVec 8) (miss : String) : Read Unit := do
+  slot "if (end -" pos
+  byteAt view pos ">= 8) { if ((" "+1]"
+  Read.equal (criterion "!=") mask
+  slot "{ ++" pos
+  slot ";" last
+  resume view pos miss
+
+private def finish (view pos last : Place) (mask : BitVec 8 × BitVec 8) (miss : String) : Read Unit := do
+  slot "} while (" pos
+  byteAt view pos "< end && (" "]"
+  Read.equal (criterion "==") mask
+  slot "++" pos
+  slot "; if (" pos
+  slot "< end) {" last
+  resume view pos miss
+  Read.equal Read.load last
+  byteAt view pos "=" "-1]; } }"
+
+private def masked (limit : Limit) (view pos : Place) : Read Plan := do
+  let last ← Read.load
+  let (mask,miss) ← sample view pos last
+  peek view pos last mask miss
+  let wide := (Masked.fill mask.1 8, Masked.fill mask.2 8)
+  group view pos wide 8
+  group view pos wide 1
+  finish view pos last mask miss
+  return ⟨view,pos,limit,.fixed 0,.masked mask.1 mask.2,last,.jump (← jump),"",some miss⟩
+
+private def fitted (limit : Limit) : Read Plan := do
+  let view ← clipped
+  let pos ← cursor .lt
+  skip ") {"
+  ordinary limit view pos <|> masked limit view pos
 
 private def repeated : Read (Limit × Query) := do
   let some key := Limit.read (← arg "uint64_t n; if (vv_byte_mismatch(data,count,") | failure
@@ -111,13 +193,14 @@ private def found (view pos : Place) : Read (Limit × Query × String × Place) 
 
 /-- Both paths after a fitted run must resume the same scalar test. -/
 private def exhausted (p : Plan) : Read Plan := do
+  let .branch cond yes no := p.fallback | failure
   let len := word (.field p.view "len")
   expect "if (" (.binary .le p.limit.expr len)
   assign ") {" p.cursor p.limit.expr
-  guard ((← target ";") == p.no)
+  guard ((← target ";") == no)
   assign "}" p.cursor len
   skip "; }"
-  guard ((← branch) == (p.test,p.yes,p.no))
+  guard ((← branch) == (cond,yes,no))
   return p
 
 private def direct (limit : Limit) : Read Plan := do
@@ -128,13 +211,15 @@ private def direct (limit : Limit) : Read Plan := do
   guard (outside == .binary .ge (word pos) (word (.field view "len")))
   pointer view pos
   let (key,query,stop,last) ← found view pos
-  exhausted ⟨view,pos,limit,key,query,last,.binary .lt (word pos) limit.expr,body,done_,"",some stop⟩
+  let resume := Fallback.branch (.binary .lt (word pos) limit.expr) body done_
+  exhausted ⟨view,pos,limit,key,query,last,resume,"",some stop⟩
 
 def parse : Read Plan := do
   let some limit := Limit.read (← arg "{ uint64_t end =") | failure
   skip ";"
-  let p ← ordinary limit <|> direct limit
-  let visible := Read.visible ["end","data","count","n","hit","needle","byte","memchr","vv_byte_mismatch"]
+  let p ← fitted limit <|> direct limit
+  let locals := ["end","data","count","n","hit","needle","byte","memchr","vv_byte_mismatch","memcpy"]
+  let visible := Read.visible (locals ++ (List.range 8).map fun i => s!"q{i}")
   guard ([p.view,p.cursor,p.last].all visible && [limit,p.key].all (Limit.allowed visible))
   return p
 

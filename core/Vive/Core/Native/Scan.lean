@@ -104,39 +104,42 @@ private def equalPrefix (e : Emitter) (s : EqualFields.Prefix e.proc head) : Str
   return String.intercalate "\n" <| ["{",s!"uint64_t end = {a}.len < {b}.len ? {a}.len : {b}.len;"] ++
     limits ++ [s!"if ({active}) " ++ "{"] ++ scan ++ ["}","}"]
 
-private def masked (e : Emitter) (p : BytePredicateRun.Plan) (original : Statement) : Statement := Id.run do
-  let index := e.place p.index
+/-- Probe the first two bytes before reading wide groups. Only the final
+    byte remains live on exhaustion. A rejected byte resumes the scalar lap. -/
+private def masked (e : Emitter) (p : BytePredicateRun.Plan) : Statement :=
+  let pos := e.place p.cursor
   let view := e.place p.view
-  let bound := e.arg p.limit
-  let byte := e.place p.byte
-  let data := view ++ ".data[(size_t)" ++ index ++ "]"
-  let constant := fun (x : Nat) => "UINT64_C(" ++ toString x ++ ")"
+  let byte := e.place p.value
+  let data := s!"{view}.data"
   let mask := p.mask.bits
   let val := p.mask.value
-  let wide := fun b => constant (BytePredicateRun.broadcast b).toNat
-  -- Enter only from the accepting edge. One scalar iteration keeps a lone
-  -- accepted byte between two other classes off the wide path.
-  let target := label p.head ++ "_predicate"
-  let path := original.retarget (label p.head) target ++ "\n" ++ Statement.mark target ++ " {\n"
-  let path := path ++ "  if (" ++ index ++ " >= " ++ bound ++ " || " ++ index ++ " >= " ++ view ++ ".len) " ++ go p.head ++ "\n"
-  let path := path ++ "  " ++ byte ++ " = " ++ data ++ ";\n"
-  let advance : Statement := "  ++" ++ index ++ ";\n"
-  let path := if p.bumpFirst then path ++ advance else path
-  let path := path ++ "  if ((" ++ byte ++ " & " ++ constant mask.toNat ++ ") != " ++ constant val.toNat ++ ") " ++ go p.mismatch ++ "\n"
-  let path := if p.bumpFirst then path else path ++ advance
-  let mut path := path ++ "  const uint64_t stop = " ++ bound ++ " < " ++ view ++ ".len ? " ++ bound ++ " : " ++ view ++ ".len;\n"
-  for words in [8,1] do
-    let bytes := toString (8*words)
-    let mismatch := (List.range words).map fun i =>
-      "((q[" ++ toString i ++ "] & " ++ wide mask ++ ") ^ " ++ wide val ++ ")"
-    let loop := String.intercalate "\n" [
-      "  while (stop - " ++ index ++ " >= " ++ bytes ++ ") {",
-      "    uint64_t q[" ++ toString words ++ "]; (memcpy)(q, " ++ view ++ ".data + (size_t)" ++ index ++ ", sizeof q);",
-      "    if (" ++ String.intercalate " | " mismatch ++ ") break;",
-      "    " ++ index ++ " += " ++ bytes ++ "; " ++ byte ++ " = " ++ view ++ ".data[(size_t)" ++ index ++ " - 1];",
-      "  }"]
-    path := path ++ loop ++ "\n"
-  return path ++ "} " ++ go p.head
+  let test := fun (x op : String) => s!"({x} & UINT64_C({mask.toNat})) {op} UINT64_C({val.toNat})"
+  let current := s!"{data}[{pos}]"
+  let load := s!"{byte} = {current}; "
+  let miss := Statement.text load ++ go p.next
+  let second := test s!"{data}[{pos}+1]" "!="
+  let wide := fun b => s!"UINT64_C({(BytePredicateRun.broadcast b).toNat})"
+  let bits := wide mask
+  let value := wide val
+  let group := fun (words : Nat) =>
+    let lanes := List.range words
+    let loads := lanes.map fun i => s!"  uint64_t q{i}; (memcpy)(&q{i}, {data} + {pos} + {8*i}, sizeof q{i});"
+    let diff := lanes.map fun i => s!"((q{i} & {bits}) ^ {value})"
+    String.intercalate "\n" [
+      s!"while (end - {pos} >= {8*words}) " ++ "{",
+      String.intercalate "\n" loads,
+      "  if (" ++ String.intercalate " | " diff ++ ") break;",
+      s!"  {pos} += {8*words};", "}"]
+  Statement.join "\n" [
+    "{", s!"uint64_t end = {e.arg p.limit};", s!"if (end > {view}.len) end = {view}.len;",
+    Statement.text s!"if ({pos} < end) " ++ "{",
+    Statement.text s!"{load}if ({test byte "!="}) " ++ go p.next,
+    Statement.text s!"if (end - {pos} >= 8) " ++ "{",
+    Statement.text s!"if ({second}) " ++ "{ " ++ s!"++{pos}; " ++ miss ++ " }",
+    group 8, group 1, "}",
+    s!"while ({pos} < end && {test current "=="}) ++{pos};",
+    Statement.text s!"if ({pos} < end) " ++ "{ " ++ miss ++ " }",
+    s!"{byte} = {data}[{pos}-1];", "}", "}"]
 
 private def literalComparison (e : Emitter) (s : TableScans.Comparison e.proc) (original : Statement) : Statement := Id.run do
   let plan := s.scan
@@ -154,12 +157,13 @@ private def literalComparison (e : Emitter) (s : TableScans.Comparison e.proc) (
     s!"const uint8_t value = {src}[{stop} - 1];\n{assign}\n" ++
     s!"{pos} += n; {i} = {stop};\n" ++ go plan.finish ++ "\n}"
 
-/-- A prefix plan commits the matched bytes before executing the original step.
-    The masked plan instead redirects the accepting backedge. -/
+/-- A prefix plan commits the matched bytes before executing the original step. -/
 def render (e : Emitter) (pc : Nat) (scan : Optimizer.PrefixScan e.proc) (original : Statement) : Statement :=
   match scan with
   | .packed s => packedPredicate e s ++ original
-  | .masked s => masked e s original
+  | .masked s =>
+    let target := label s.head ++ "_predicate"
+    original.retarget (label s.head) target ++ "\n" ++ Statement.mark target ++ " " ++ masked e s ++ " " ++ go s.head
   | .predicate s => predicate e pc s original
   | .literal s => literalComparison e s original
   | .equalFields s => Statement.text (equalPrefix e s) ++ "\n" ++ original

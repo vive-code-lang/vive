@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Seeking.Distance
+import ViveProofs.Renderer.Views.Seeking.Masked
 import Vive.C.Views.Search.Distance
 
 /-! The parsed memchr arm identifies the first matching
@@ -60,6 +60,7 @@ theorem find_eq (live : Lanes.Readable a heap) :
     Query.find q key a heap i (space i end_ a) = Query.scan q key a heap i (space i end_ a) := by
   cases q with
   | needle => exact library live guarded
+  | masked _ _ => exact Masked.found false live guarded
   | while_ _ | repeated => rfl
 
 end ViveProofs.Renderer.Views.Seeking

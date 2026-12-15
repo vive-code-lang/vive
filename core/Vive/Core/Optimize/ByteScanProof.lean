@@ -144,7 +144,7 @@ private theorem append_eq {a c : BitVec n} {b d : BitVec m} :
   · rintro ⟨rfl,rfl⟩
     rfl
 
-private theorem masked_append (a k x : BitVec n) (b l y : BitVec m) :
+theorem masked_append (a k x : BitVec n) (b l y : BitVec m) :
     (((a ++ b) &&& (k ++ l)) == (x ++ y)) =
       (((a &&& k) == x) && ((b &&& l) == y)) := by
   apply Bool.eq_iff_iff.mpr

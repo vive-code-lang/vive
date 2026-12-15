@@ -28,9 +28,9 @@ private theorem testKey (branch : keyBranch p e dir pass) (ok : p.query.permit k
   · exact (condition (seek.equal sample)).trans (congrArg some (BEq.comm.trans eq))
 
 theorem chosen (ok : p.query.permit key x = some true) : Lanes.Chosen k.toLayout s i x (chooses p) := by
-  rintro _ _ _ ⟨rfl,branch | local_⟩
+  rintro _ _ _ (⟨rfl,branch⟩ | ⟨here,local_⟩)
   · exact testKey h branch ok
-  · exact Lanes.accepted (k:=k.toLayout) (sampled h) local_ (h.possible ok)
+  · exact Lanes.accepted (Lanes.present h.toAt here) local_ (h.possible ok)
 
 theorem missed (ok : p.query.permit key x = some false) : Lanes.Chosen k.toLayout s i x (misses p) := by
   rintro _ _ _ ⟨rfl,branch⟩

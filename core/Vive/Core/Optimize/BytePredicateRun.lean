@@ -33,29 +33,22 @@ def certify? (t : Test) : Option (Certificate t) := do
 def word (a b c d e f g h : BitVec 8) : BitVec 64 := a ++ b ++ c ++ d ++ e ++ f ++ g ++ h
 def broadcast (x : BitVec 8) := word x x x x x x x x
 
-structure Plan where
-  head : Nat
+structure Plan extends ByteScan.Source where
   latch : Nat
-  mismatch : Nat
-  bumpFirst : Bool
-  view : Nat
-  index : Nat
-  byte : Nat
-  limit : Arg
   test : Test
   mask : Certificate test
 
-/-- Only the cursor and the byte change on a successful lap. The original
-    comparison, failing load, and multibyte or other exits stay reachable. -/
+/-- Each accepted byte advances exactly once. Resume after the
+    load on a mismatch so either ordering of the increment works. -/
 def plan? (p : CheckedProc) (s : ByteScan.Source) : Option Plan := do
   guard (s.view != s.cursor && s.view != s.value)
-  let (test,latch,mismatch,bumpFirst) ← match ByteScan.bump? p s.cursor s.next with
+  let (test,latch) ← match ByteScan.bump? p s.cursor s.next with
     | some cond => do
-      let (test,_,miss) ← ByteScan.literalTest? p cond s.value (· == s.head)
-      pure (test,cond,miss,true)
+      let (test,_,_) ← ByteScan.literalTest? p cond s.value (· == s.head)
+      pure (test,cond)
     | none => do
-      let (test,bump,miss) ← ByteScan.literalTest? p s.next s.value (fun pc => ByteScan.bump? p s.cursor pc == some s.head)
-      pure (test,bump,miss,false)
-  return ⟨s.head,latch,mismatch,bumpFirst,s.view,s.cursor,s.value,s.limit,test,← certify? test⟩
+      let (test,bump,_) ← ByteScan.literalTest? p s.next s.value (ByteScan.bump? p s.cursor · == some s.head)
+      pure (test,bump)
+  return ⟨s,latch,test,← certify? test⟩
 
 end Vive.Core.BytePredicateRun

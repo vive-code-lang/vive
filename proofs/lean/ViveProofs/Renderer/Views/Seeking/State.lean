@@ -35,6 +35,7 @@ theorem At.possible (ok : p.query.permit key x = some true) : C.Views.Seeking.po
       have same : n = key := by simpa [limit,seek] using h.needle
       simpa [same,Query.permit,q] using ok
   | repeated => rfl
+  | masked bits value => simpa [q,Query.permit] using ok
   | while_ e =>
     simp only [q,Query.permit] at ok
     simp [Query.permit,ok]
