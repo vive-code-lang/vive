@@ -18,10 +18,14 @@ def NameIndex.range? (rows : Array (String × Nat)) : Option (Nat × Nat) :=
   let step := rows[1]?.elim 1 (fun item => item.2 - first)
   if regular rows first step then some (first,step) else none
 
-/-- A regular declaration already has its runtime order. Otherwise
-    sort assigned values and check again for an arithmetic progression. -/
+def NameIndex.ascending (rows : Array (String × Nat)) : Bool :=
+  (rows.size - 1).all fun i h => rows[i].2 ≤ rows[i+1].2
+
+/-- Keep ascending declarations in source order. If sorting is needed,
+    check the ordered tags for an arithmetic progression. -/
 def NameIndex.arrange (members : Array (String × Nat)) : Array (String × Nat) × Option (Nat × Nat) :=
   if let some interval := range? members then (members,some interval) else
+  if ascending members then (members,none) else
   let rows := (members.toList.mergeSort fun a b => a.2 ≤ b.2).toArray
   (rows,range? rows)
 

@@ -73,6 +73,19 @@ private theorem ordered (xs : List Entry) :
   have total (a b : Entry) : le a b || le b a := by simp only [le,Bool.or_eq_true,decide_eq_true_eq]; omega
   simpa [le] using List.sorted_mergeSort trans total xs
 
+theorem ascending (rows : Array Entry) (ok : NameIndex.ascending rows) :
+    rows.toList.Pairwise (fun a b => a.2 ≤ b.2) := by
+  simp [NameIndex.ascending,Nat.all_eq_finRange_all,List.all_eq_true,Fin.forall_iff,List.finRange,List.mem_ofFn] at ok
+  rw [List.pairwise_iff_getElem]
+  intro i j hi hj lt
+  induction j with
+  | zero => omega
+  | succ j ih =>
+    have h : j < rows.size - 1 := by simp at hj; omega
+    by_cases eq : i = j
+    · subst i; exact ok _ h
+    · exact Nat.le_trans (ih (by omega) (by omega)) (ok _ h)
+
 /-- Ordering preserves all members. Without an arithmetic progression,
     the keys are in ascending order for the binary search. -/
 theorem ordered_members (members : Array Entry) :
@@ -80,7 +93,11 @@ theorem ordered_members (members : Array Entry) :
     placed.1.toList.Perm members.toList ∧ placed.2 = NameIndex.range? placed.1 ∧
       (placed.2 = none → placed.1.toList.Pairwise (fun a b => a.2 ≤ b.2)) := by
   unfold NameIndex.arrange
-  cases h : NameIndex.range? members <;> simp [h,List.mergeSort_perm,ordered]
+  cases h : NameIndex.range? members
+  · by_cases sorted : NameIndex.ascending members
+    · simp [h,sorted,ascending members sorted]
+    · simp [sorted,List.mergeSort_perm,ordered]
+  · simp [h]
 
 theorem spelling_order (g : CodeGroup) :
     let placed := NameIndex.arrange g.members
