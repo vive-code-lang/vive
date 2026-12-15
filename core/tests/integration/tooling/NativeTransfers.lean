@@ -4,6 +4,7 @@ import Vive.C.Storage.Parser.Expression
 import Vive.C.Views.Foreign.Handler
 import Vive.C.Views.Public.Signature
 import Vive.Compiler.Load
+import Vive.Core.ByteRanges.Guards
 import Vive.Core.KeyLower
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds
@@ -78,7 +79,11 @@ private def wideSignature (words : String) : Bool :=
 
 def ProgramTests.transfers : IO Unit := do
   IO.ofExcept test
-  let inputs := (List.range 131072).map fun i => (⟨.u64,s!"x{i}",false⟩ : C.Scalar.Variable)
+  let ids := List.range 131072
+  let rows := ByteRanges.guardRows (fun i => i == 1 || i == 3) ids
+  unless rows[0]? == some (0,[1,3]) && rows[1]? == some (1,ids.drop 2) && rows[2]? == some (2,[3]) do
+    throw (IO.userError "wide host guards lost an overlapping writer or reordered its peers")
+  let inputs := ids.map fun i => (⟨.u64,s!"x{i}",false⟩ : C.Scalar.Variable)
   let result : C.Scalar.Tokens := [.symbol "&",.name "out",.symbol ")"]
   let args := inputs.foldr (fun v rest => .name v.name :: .symbol "," :: rest) result
   unless C.Scalar.Parser.arguments inputs args == some (inputs,result) do
