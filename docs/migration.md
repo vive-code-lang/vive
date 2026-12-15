@@ -197,8 +197,9 @@ a worker, the rewritten row carries both the spelling and the catalog.
 
 The draft could assemble `get_B` from `get_{key}` before a loop
 selected `A` for `key`. In 1.0 the name follows the selection and
-becomes `get_A`. Migration saves the original input before the loop
-and passes it separately to helpers that assemble names. In
+becomes `get_A`. Migration saves the original inputs and passes them
+separately to helpers that assemble names. When the loop has one
+written row, that row can carry the saved inputs alongside its cells. In
 [this example](../tests/migration/initial_column.vive491) the default
 still calls `get_B`, and a caller passing `{outer}` still calls `get_A`.
 The [first selection](../tests/migration/crossed_column.vive491)

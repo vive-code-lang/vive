@@ -3,6 +3,7 @@ from collections import defaultdict
 from functools import cache
 from itertools import groupby
 
+from . import columns
 from .names import quote_place
 from .edits import fresh, indent
 from .templates import NAME, expand_name
@@ -152,13 +153,19 @@ def _segments(src, row):
 
 
 def _save_inputs(src, head, last, roles):
+    # A literal singleton already reads every cell before binding
+    # its labels. Save the additional inputs alongside those cells.
+    for form in src.column_inputs:
+        if (src.tokens[form["head"]] == head and src.tokens[form["stop"] - 1] == last
+                and len(form.get("cells", ())) == 1 and not form.get("extra")):
+            for key, name in roles.items():
+                columns.add(src, form, name, [key])
+            return
+
     def save(render):
         block = render(head.start, last.end)
-        # Two inputs can both name the same deferred column. Bind them
-        # one at a time so no single header declares the column twice.
-        for key, name in roles.items():
-            block = f"static for {name} in [{key}]\n" + " " * (head.column - 1) + indent(block, "  ")
-        return block
+        keys, names = " ".join(roles), " ".join(roles.values())
+        return f"static for {names} in [{keys}]\n" + " " * (head.column - 1) + indent(block, "  ")
 
     src.replace(head.start, last.end, save)
 
@@ -319,6 +326,9 @@ def eager_names(files, owner, rows):
             supplied[node] = role
             connect(route[:-1], shape, node)
 
+    # Braced labels remain visible to generated defaults without
+    # declaring extra inputs that only forward their own name.
+    visible = {name for node, name in supplied.items() if node in callers}
     forwarded = {}
     for at, roles in saved.items():
         src = rows[at][0]
@@ -330,7 +340,7 @@ def eager_names(files, owner, rows):
                 value = env.get(role, "")
                 if not value.startswith("{"):
                     continue
-                owner[at].member(name, name, {})
+                visible.add(name)
                 forwarded[name] = name_for(owner[at], name, "saved")
                 route = list(path(at, role, env, calls))
                 for j, ((file, line), _) in enumerate(calls):
@@ -349,7 +359,8 @@ def eager_names(files, owner, rows):
                         sources[role] = early
                     if not via:
                         break
-        _save_inputs(src, head, last, {sources.get(k, k): v for k, v in roles.items()})
+        _save_inputs(src, head, last, {sources.get(k, k): "{" + v + "}" if v in visible else v
+                                       for k, v in roles.items()})
 
     @cache
     def input_for(node, inherited=None):
@@ -361,8 +372,6 @@ def eager_names(files, owner, rows):
         fallback = saved_input or inherited
         # Some calls need the local selection and others supply an
         # earlier one. The latter override only the read of this name.
-        if saved_input:
-            child.member(saved_input, saved_input, {})
         given = {site: input_for(source, fallback) for site, source in callers[node].items()}
         key = fallback or role
         kind = "saved" if fixed or neighbors or fallback else "selected"
