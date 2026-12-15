@@ -107,6 +107,7 @@ pub fn main():word
   large:Mark<f64> := 1
   earlier:Flags<f64,f32> := Grid(large,small)
   guard key_sizes(prefer(Flags(small,0),Flags(0,large))?,earlier,1.0,1.0)? == 132
+  guard key_sizes(right(Flags(small,0),Flags(0,large))?,earlier,1.0,1.0)? == 132
   measured := Measure(loan(small)?,large,16777217.0).value
   guard measured.bits == 4715268810125344768
   row64:Mark<f64>[1] := [large]

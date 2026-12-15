@@ -400,7 +400,12 @@ def pinCall (s : State) (c resolved : Callable) (xs : Array Expr) : Bool := Id.r
     let some ty := g.type.bind s.calls.storageType? | continue
     unless aggregate ty do continue
     if needsReceiver s.shapes ty e then return true
-    if inputs.any (fun peer => peer.name != f.name && peer.type == f.type) then return true
+    -- Leave callee parameters free. An alias of T shares its key,
+    -- while U can have the same concrete storage independently.
+    let role := fun (arg : Source.Formal) =>
+      arg.type.bind fun t => (s.calls.typeScope.resolve c.typeParams (unanchored t)).toOption
+    if let some key := role f then
+      if inputs.any (fun peer => peer.name != f.name && role peer == some key) then return true
   return false
 
 /-- Give the other elements of an inferred array one fully typed peer. -/
