@@ -29,9 +29,9 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
       Local s w pc r (.step (.inject dst tag ids) y n) (.inject dst tag first ids (C.label y))
   | product (from_ : Products.Ready s w r name m) (target : w.next y (Products.after w name r m)) :
       Local s w pc r (.step (Products.source m) y n) (.product m (C.label y))
-  | project (live : (i,.product name) ∈ r) (inside : (s.members? name).bind (·[j]?) = some t)
+  | project {rev : List Nat} (live : (i,.product name) ∈ r) (inside : Products.memberType s (.product name) rev.reverse = some t)
       (room : w.valid dst t) (next : w.next y (emit r dst t)) :
-      Local s w pc r (.step (.scalar dst (.project i ⟨false,[j]⟩)) y n) (.product ⟨false,i,[dst],j⟩ (C.label y))
+      Local s w pc r (.step (.scalar dst (.project i ⟨false,rev⟩)) y n) (Products.projection i dst rev (C.label y))
   | divide (checked : Divides w pc r q m x y ok no f) :
       Local s w pc r (.step (.divmod q m x y) ok no) (.fragment f)
   | assign (a : Assignment w pc s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
@@ -116,11 +116,11 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
     else none
   | .step (.pack dst fields) y n => product s w pc r ⟨true,dst,fields,0⟩ y n b
   | .step (.unpack src fields) y n => product s w pc r ⟨false,src,fields,0⟩ y n b
-  | .step (.scalar dst (.project src ⟨false,[index]⟩)) y _ => do
+  | .step (.scalar dst (.project src ⟨false,rev⟩)) y _ => do
     let .product name ← w.sort src | none
     let t ← w.sort dst
-    if h : (src,.product name) ∈ r ∧ (s.members? name).bind (·[index]?) = some t ∧ w.valid dst t ∧
-        w.next y (emit r dst t) ∧ b = .product ⟨false,src,[dst],index⟩ (C.label y) then
+    if h : (src,.product name) ∈ r ∧ Products.memberType s (.product name) rev.reverse = some t ∧ w.valid dst t ∧
+        w.next y (emit r dst t) ∧ b = Products.projection src dst rev (C.label y) then
       some ⟨h.2.2.2.2.symm ▸ .project h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
     else none
   | .step (.divmod q m x y) yes no => divide w q m x y yes no b

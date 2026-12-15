@@ -56,7 +56,7 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
     exact ⟨_,logical,physical,ordinary site ran,by simp [Block.execute,ok],target.1,sz.trans sized,paired.restrict target.2⟩
   | project live inside room next =>
     obtain ⟨_,_,ran,read,rep⟩ := project_step current live inside
-    exact ⟨_,_,_,ordinary site ran,by simp [Block.execute,read],next.1,by simpa using sized,
+    exact ⟨_,_,_,ordinary site ran,read,next.1,by simpa using sized,
       Holds.restrict (current.overwrite (sized ▸ room.1) rep) next.2⟩
   | divide checked =>
     obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := divide_step path sized current checked

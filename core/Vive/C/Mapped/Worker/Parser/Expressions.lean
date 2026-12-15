@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.C.Scalar.Parser
 import Vive.C.Mapped.Worker.Parser.Declarations
 
@@ -8,6 +9,17 @@ resolved against the actual worker declarations. -/
 namespace Vive.C.Mapped.Body.Parser
 open Scalar (Tokens)
 open Vive.Core.IR (Arg)
+
+/-- Resolve all selectors in a product projection from the declared
+    object outwards. Borrowed host fields use the named path reader. -/
+def memberPath (vars : Vars) (p : Scalar.Place) : Option (Nat × List Nat) := go p []
+where
+  go : Scalar.Place → List Nat → Option (Nat × List Nat)
+    | .field base label,seen => do go base ((← memberIndex? label)::seen)
+    | base,seen => do
+      let i ← vars.id? base
+      guard (vars.type? i matches some (.product _ (.fields _)))
+      return (i,seen)
 
 def operand (vars : Vars) : Scalar.Expr → Option Arg
   | .literal .u64 n => do
@@ -76,6 +88,8 @@ def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
         if vars.type? i matches some (.product _ (.arms ..)) then return .tag i
     if let .field p "len" := obj then
       if let some i := vars.id? p then return .length i
+    if let .field (.field ..) _ := obj then
+      if let some (i,indices) := memberPath vars obj then return .member i indices
     let (src,fields) ← path vars obj
     return .field src (← direct ty fields)
   | .literal .int z =>

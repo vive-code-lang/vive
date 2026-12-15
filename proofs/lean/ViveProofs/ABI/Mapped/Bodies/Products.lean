@@ -234,26 +234,54 @@ theorem product_step {w : Context} (size : s.size = w.proc.decl.slots.length) (h
       · simp [Products.source,runOp,read,s',placed,bind,Except.bind,pure,Except.pure]
       · simp [ProductMove.run,physical,fit,guard]
 
-private theorem single (ds : List Body.Datum) (h : j < ds.length) :
-    Body.scatter c [dst] (ds.drop j) = Body.put c dst ds[j] := by
-  rw [List.drop_eq_getElem_cons h]
-  rfl
+private theorem readMembers {path : List Nat}
+    (held : Rep schema space mem ty (some physical) (some source))
+    (inside : Products.memberType schema ty path = some t) :
+    ∃ x v, physical.member path = some x ∧ readFields source path = .ok v ∧
+      Rep schema space mem t (some x) (some v) := by
+  induction path generalizing ty physical source with
+  | nil => cases inside; exact ⟨_,_,rfl,rfl,held⟩
+  | cons i tail ih =>
+    obtain ⟨child,here,next⟩ := Option.bind_eq_some.mp inside
+    cases ty <;> try contradiction
+    cases held with
+    | tagged arm _ _ _ => simp [exclusive arm] at here
+    | @product _ ts ds vs shape left right paired =>
+      have hit : ts[i]? = some child := by simpa [shape] using here
+      have bound := (List.getElem?_eq_some_iff.mp hit).1
+      have used : i < ds.length := by omega
+      have valid : i < vs.length := by omega
+      have step_ : Rep schema space mem child (some ds[i]) (some vs[i]) := by
+        simpa [used,valid] using paired i child hit
+      obtain ⟨x,v,got,read,eq⟩ := ih step_ next
+      exact ⟨x,v,by simpa [Body.Datum.member,used] using got,
+        by simpa [readFields,valid,bind,Except.bind,pure,Except.pure] using read,eq⟩
 
-/-- Reading an individual member keeps the record available. -/
-theorem project_step (h : Holds schema space mem r c s) (live : (src,.product name) ∈ r)
-    (inside : (schema.members? name).bind (·[j]?) = some t) :
-    ∃ x v, runOp policy s mem (.scalar dst (.project src ⟨false,[j]⟩)) = .ok ⟨true,s.set! dst (some v),mem⟩ ∧
-      (ProductMove.mk false src [dst] j).run c = some (Body.put c dst x) ∧ Rep schema space mem t (some x) (some v) := by
+private theorem copyOne (physical : c src = some d) (field : d.member [j] = some x) :
+    (ProductMove.mk false src [dst] j).run c = some (Body.put c dst x) := by
+  cases d <;> try contradiction
+  rename_i ds
+  have hit : ds[j]? = some x := by simpa [Body.Datum.member] using field
+  obtain ⟨used,rfl⟩ := List.getElem?_eq_some_iff.mp hit
+  have writes : Body.scatter c [dst] (ds.drop j) = Body.put c dst ds[j] := by
+    rw [List.drop_eq_getElem_cons used]
+    rfl
+  simp [ProductMove.run,physical,guard,show j+1 ≤ ds.length from used,writes]
+
+/-- Field reads leave the enclosing record live at every depth. -/
+theorem project_step {rev : List Nat} (h : Holds schema space mem r c s) (live : (src,.product name) ∈ r)
+    (inside : Products.memberType schema (.product name) rev.reverse = some t) :
+    ∃ x v, runOp policy s mem (.scalar dst (.project src ⟨false,rev⟩)) = .ok ⟨true,s.set! dst (some v),mem⟩ ∧
+      (Products.projection src dst rev next).execute space c vars helpers = some ⟨next,Body.put c dst x⟩ ∧
+      Rep schema space mem t (some x) (some v) := by
   obtain ⟨_,_,phys,read,paired⟩ := h.get live
-  cases paired with
-  | tagged arm _ _ _ => simp [exclusive arm] at inside
-  | @product _ ts ds vs shape left right paired =>
-    have hit : ts[j]? = some t := by simpa [shape] using inside
-    have rank := (List.getElem?_eq_some_iff.mp hit).1
-    have used : j < ds.length := by omega
-    have valid : j < vs.length := by omega
-    refine ⟨ds[j],vs[j],?_,?_,by simpa [used,valid] using paired j t hit⟩
-    · simp [runOp,scalarResult,readPlace,readRoot,read,readFields,valid,bind,Except.bind,pure,Except.pure]
-    · simp [ProductMove.run,phys,guard,show j+1 ≤ ds.length from used,single ds used]
+  obtain ⟨x,v,got,taken,rep⟩ := readMembers paired inside
+  refine ⟨x,v,?_,?_,rep⟩
+  · simp [runOp,scalarResult,readPlace,readRoot,read,taken,bind,Except.bind,pure,Except.pure]
+  · unfold Products.projection
+    split
+    · simp only [List.reverse_cons,List.reverse_nil,List.nil_append] at got
+      simp [Body.Block.execute,copyOne phys got]
+    · simp [Body.Block.execute,Body.Expr.eval,phys,got]
 
 end ViveProofs.ABI.Mapped.Bodies

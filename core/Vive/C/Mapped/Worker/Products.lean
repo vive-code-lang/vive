@@ -61,6 +61,12 @@ private def sameType (r : Thunk Resources.Registry) (a b : String) : Bool :=
   let root := fun n => (r.get.aliases.lookup n).getD n
   a == b || root a == root b
 
+def memberMatches (vs : Vars) (r : Thunk Resources.Registry) (src : Nat) (path : List Nat) (dst : CType) :=
+  (vs.type? src >>= stored).any fun alias =>
+    (path.foldlM (fun name i => do
+      let .product ts ← r.get.types.lookup name | none
+      ts[i]?) alias).any fun name => (stored dst).any (sameType r name)
+
 def fieldsMatch (vs : Vars) (r : Thunk Resources.Registry) (types : List String) (first : Nat) (ids : List Nat) :=
   let expected := (types.drop first).take ids.length
   expected.length == ids.length && (ids.zip expected).all fun (i,ty) =>

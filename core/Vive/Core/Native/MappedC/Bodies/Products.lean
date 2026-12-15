@@ -5,7 +5,7 @@ import Vive.Core.Native.MappedC.Bodies.Context
 transfers them into destination cells. The consumed slots drop out
 of the successor facts. -/
 namespace Vive.Core.Native.MappedC.Bodies
-open Vive.C.Mapped.Body (ProductMove)
+open Vive.C.Mapped.Body (ProductMove Block)
 namespace Products
 
 def source (move_ : ProductMove) : Op :=
@@ -20,6 +20,18 @@ def fill (w : Context) (r : Row) (fields : List Nat) := fields.foldl (fun next i
 def after (w : Context) (name : Ty) (r : Row) (m : ProductMove) :=
   if m.pack then emit (retire r m.fields) m.object (.product name)
   else fill w (erase r m.object) m.fields
+
+def memberType (s : Schema) (ty : Logical) (path : List Nat) : Option Logical :=
+  path.foldlM (fun t i => match t with
+    | .product name => (s.members? name).bind (·[i]?)
+    | _ => none) ty
+
+/-- One transfer is also an unpack of a singleton. The C reader
+    keeps that form until the source instruction disambiguates it. -/
+def projection (src dst : Nat) (rev : List Nat) (next : String) : Block :=
+  match rev with
+  | [j] => .product ⟨false,src,[dst],j⟩ next
+  | _ => .assign dst (.member src rev.reverse) next
 
 def Ready (s : Schema) (w : Context) (r : Row) (name : Ty) (m : ProductMove) :=
   m.first = 0 ∧ s.members? name = some (m.fields.map (kind w)) ∧ w.valid m.object (.product name) ∧

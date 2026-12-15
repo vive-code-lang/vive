@@ -2817,6 +2817,12 @@ checks the declared input bounds and both destinations. On success the
 wrapper writes the flag and value in order. A refusal leaves both
 objects unchanged.
 
+For nested products, try
+`./vive coverage surface/tests/records/native/products.vive reduce`.
+The reader follows each field in C declaration order and checks the
+destination type. The [projection proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Products.lean)
+reads the same path in the Core record and keeps that record live.
+
 Try `./vive coverage surface/spec/examples/value-record.vive between`
 for unsigned byte comparisons, or
 `./vive coverage surface/tests/numeric/signed/outcomes/source.vive record_boundary`

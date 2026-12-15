@@ -24,7 +24,8 @@ def Projection.matchesType (ty : CType) : Projection → Bool
   | .pointer _ | .address _ => (ty matches .object _)
   | .descriptor text _ | .span text .. => ty == (if text then .text else .sequence)
 
-def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
+def Expr.compatible (vs : Vars) (registry : Thunk Resources.Registry) (ty : CType) : Expr → Bool
+  | .member i path => memberMatches vs registry i path ty
   | .value a => vs.typeOf a == some ty
   | .tag i => ty == .word && (vs.type? i matches some (.product _ (.arms ..)))
   | .fromFlag i => ty == .word && vs.type? i == some .flag
@@ -81,8 +82,8 @@ def Block.compatible (vs : Vars) (registry : Thunk Resources.Registry) : Block �
     | _ => false
   | .product op _ => op.typed vs registry
   | .ret _ | .jump _ | .fragment _ => true
-  | .assign d e _ => (vs.type? d).any (e.compatible vs)
-  | .get d i ty x .. => (vs.type? d).any ((Expr.item i ty x).compatible vs)
+  | .assign d e _ => (vs.type? d).any (e.compatible vs registry)
+  | .get d i ty x .. => (vs.type? d).any ((Expr.item i ty x).compatible vs registry)
   | .branch b .. => b.compatible vs
   | .call site => vs.all (·.name != site.symbol)
 

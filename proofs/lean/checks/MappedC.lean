@@ -331,6 +331,16 @@ run_cmd
     let bad := {u.unit with definitions := u.unit.definitions.map (·.replace key change_)}
     if (certify {u with unit := bad}).isOk then throwError "accepted changed {key}"
 
+run_cmd
+  let input ← Vive.Compiler.Coverage.loadFile "../../surface/tests/records/native/products.vive"
+  let (graph,_) ← IO.ofExcept (input.program.prepareRoots "reduce")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "reduce" "" false)
+  let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l "reduce")).1.unit
+  for field in [".f1.f0",".f0.f1",".f0.f2"] do
+    let bad := {unit_ with definitions := unit_.definitions.map (·.replace ".f0.f0" field)}
+    if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "reduce" (l.toModule.symbol "reduce") bad).isOk then
+      throwError "accepted a different nested record projection"
+
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd
   let path := "../../core/design/protocol-obligations/commit-ticket/attempt.vive"

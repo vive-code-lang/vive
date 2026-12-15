@@ -33,8 +33,12 @@ def compare (cmp : Vive.Core.IR.Cmp) (a b : UInt64) : Bool :=
   | .lt => a < b
   | .le => a ≤ b
 
+def Datum.member (v : Datum) (path : List Nat) : Option Datum :=
+  path.foldlM (fun datum i => match datum with | .product xs => xs[i]? | _ => none) v
+
 def Expr.eval (m : Space) (s : Cells) (vs : Vars) (e : Expr) (helpers : Scalar.Helpers := .specified) : Option Datum :=
   match e with
+  | .member src path => (s src).bind (·.member path)
   | .value x => Body.value s x
   | .tag i => do
     let .tagged active .. ← s i | none
