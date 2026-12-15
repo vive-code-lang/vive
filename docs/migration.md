@@ -502,6 +502,11 @@ the [imported helper](../tests/migration/guard_rates.vive491) still
 binds the inputs in the enclosing loop. The patch fills unused code
 cells with `_`. Repeated labels keep their positions, so the two
 active calls read 5, 4 and then 5, 5.
+In the [count example](../tests/migration/dormant_count.vive491),
+the first call skips `Count` in every row. Its `First` and `Last`
+cells impose no requirement on the helper. The second call passes
+`Color`. The patch keeps `book` as an input and reads its three members
+with `book::*.len`.
 
 The same rule covers [indexed prices](../tests/migration/index_prices.vive491).
 Each row uses the selected catalog for both `{book}.len` and

@@ -477,6 +477,11 @@ def _inner_cells(src):
     def path(owner, rows):
         return (tuple(owner), *((tuple(site), i, tuple(map(tuple, env))) for site, (i, env) in reversed(rows)))
 
+    @cache
+    def skipped_lines(file):
+        provider = src.files.get(src.path_for(file))
+        return provider.skipped_lines if provider else ()
+
     sites = defaultdict(dict)
     workers = set(src.trace("worker_cell"))
     hidden = set()
@@ -487,7 +492,7 @@ def _inner_cells(src):
             continue
         # A compound spelling can deliberately assemble an inner binder.
         key = name[0].strip("{}")
-        if not key.isidentifier():
+        if not key.isidentifier() or owner[1] in skipped_lines(owner[0]):
             continue
         origins = src.origins.get(src.locate(owner[0]))
         env = origins[owner[1] - 1][4] if origins else {}
@@ -536,8 +541,7 @@ def _inner_cells(src):
     cells, skipped = [], set()
     if sites:
         for file, origins in src.origins.items():
-            provider = src.files.get(src.path_for(file))
-            omitted = provider.skipped_lines if provider else ()
+            omitted = skipped_lines(file)
             for i, (source, line, _, _, env) in enumerate(origins, 1):
                 if env and (source or file) == str(src.path):
                     if i in omitted:

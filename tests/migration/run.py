@@ -63,6 +63,7 @@ OUTCOMES = {
     "shadow_prices": 13147978,
     "selected_mask": 229,
     "price_guards": 5455,
+    "dormant_count": 3,
     "initial_column": 1413,
     "crossed_column": 442,
     "adjacent_columns": 1311150390,
