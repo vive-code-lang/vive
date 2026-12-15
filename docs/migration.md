@@ -237,8 +237,8 @@ The patch inserts each worker’s trailing defaults before the result place.
 `before` adds 1 and `after` adds 2 and 3, so they return 4 and 14.
 Both evaluate `change` before the length check. Each unrolled test has
 its own refusal label, so a short window takes that iteration’s `else`
-arm. In the
-[window example](../tests/migration/window_limits.vive491), the caller
+arm. The retry has no `else`, so a short window skips its increment.
+In the [window example](../tests/migration/window_limits.vive491), the caller
 saves the inputs in order and increments `seen` even if the byte window
 is too short. The result place stays in the call.
 When a shared fragment or family calls different interfaces, the patch

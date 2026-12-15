@@ -276,6 +276,8 @@ def _stage(src, offset, suffix, steps, moves, checks, names, frame=None, compute
         if not re.fullmatch(r"\w+(\s*,\s*\w+)*\s*:?=", prefix):
             raise ValueError("stage the editing expression before this call")
 
+    # Keep the following newline and comments outside an enclosing static branch.
+    stop = src.tokens[src.index_at(stop) - 1].end
     # Render inside enclosing rewrites, such as a method expanded to a direct call.
     lifted = {}
     live = None
