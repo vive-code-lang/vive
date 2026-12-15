@@ -54,9 +54,9 @@ private def selectFields (calls : Callables) (shapes : RecordShapes) (start : Na
     (written : List Token) : Except String NamedPlace := do
   let mut path := start
   for key in written do
-    if let some elem := shapes.payload? path.ty (.field key.text) then
-      path := cellPayload path elem
-    let step := ((shapes.selected? path.ty key.text).map key.toSite.token).toList ++ [key]
+    let owner := (shapes.owner? path.ty (.field key.text)).getD {}
+    if let some elem := owner.resident then path := cellPayload path elem
+    let step := (owner.child.map key.toSite.token).toList ++ [key]
     let ty ← shapes.projectWith Token.text calls.byteFieldType? path.ty step
     path := path.append step ty
   return path

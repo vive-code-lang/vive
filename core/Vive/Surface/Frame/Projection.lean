@@ -139,11 +139,7 @@ def RecordShapes.comparisonLeaves (shapes : RecordShapes) (ty : String) (isProdu
       return paths.toList
 
 def RecordShapes.referent? (shapes : RecordShapes) (ty : String) : Option RecordShape := do
-  let app ← (shapes.application (unanchored ty)).toOption
-  shapes.lookup? (← (shapes.dereference app).toOption).1
-
-def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option String := do
-  (← shapes.referent? ty).selectors.byName.get[field]?
+  shapes.lookup? (← shapes.referred? ty).1
 
 /-- A projected place keeps its specialized field type through nested
     records and a shared reference to the enclosing object. -/
@@ -168,17 +164,26 @@ def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List Stri
 def descriptorField (name : String) : Bool :=
   name == "len" || name == "capacity" || name == "tag"
 
-/-- Check the payload declaration before inserting its checked element projection. -/
-def RecordShapes.payload? (shapes : RecordShapes) (ty : String) (access : MemberAccess) : Option String := do
-  let ("cell",elem) ← shapes.indexed? ty | none
+/-- Expand an exposed name to its stored path. The cell's descriptor
+    keeps its own properties. A selected field in the resident still
+    passes through the child that declared it. -/
+def RecordShapes.owner? (shapes : RecordShapes) (ty : String) (access : MemberAccess) : Option MemberOwner := do
+  let app ← shapes.referred? ty
+  if let .field name := access then
+    if let some child := (shapes.lookup? app.1).bind (fun row => row.selectors.byName.get[name]?) then
+      return {child := some child}
+    guard (!descriptorField name)
+  let ("cell",elem) ← shapes.indexedApp? app | none
   match access with
-  | .field field =>
-    guard (!descriptorField field)
-    guard ((← shapes.referent? elem).field? field).isSome
+  | .field name =>
+    let row ← shapes.referent? elem
+    let child := row.selectors.byName.get[name]?
+    guard (child.isSome || (row.field? name).isSome)
+    return {resident := some elem,child}
   | .window =>
     let (kind,_) ← shapes.indexed? elem
     guard (kind == "array" || kind == "buffer")
-  return elem
+    return {resident := some elem}
 
 /-- A descriptor property reads the enclosing place. A product field
     with the same spelling is an ordinary projection. -/

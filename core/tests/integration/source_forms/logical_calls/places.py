@@ -7,6 +7,26 @@ from caller import BYTE, Caller, SURFACE, VIVE, WORD, observe
 
 
 class Places(Caller):
+    def test_selected_child_of_a_cell_resident(self):
+        fn = self.export("""methods increment
+places: word
+record Child score len:word derive copy forget
+record Row child(*):Child derive copy forget
+type Holder = cell<Row>
+fn increment(edit value:word)
+  value += 4
+fn read(box.score:&Holder) => score
+pub fn caller(n) -> direct selected extent
+  row := Row(Child(n, 9))
+  let box:Holder
+  cell.new(box, row)?
+  using box
+  box.score.increment()?
+  return box[0].score, read(&box)?, box[0].len
+""", [WORD])
+        assert observe(fn, 6) == (10, 10, 9)
+        self.check_framed("renderedDestruction")
+
     def test_key_queries_release_field_loans_and_keep_named_references(self):
         source = """record Row id:word derive forget
 

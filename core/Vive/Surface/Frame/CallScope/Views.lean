@@ -647,11 +647,7 @@ def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueN
       shapes.indexedAliasType? aliases root
   let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
     if let .field name := access then guard (shapes.selectedNames.contains name)
-    let ty ← shapes.placeEvidence find base
-    if let .field name := access then
-      if let some child := shapes.selected? ty name then return .child child
-    guard (shapes.payload? ty access).isSome
-    return .payload
+    shapes.owner? (← shapes.placeEvidence find base) access
   some {(symbols.getD {}) with selected? := some select}
 
 structure Sibling.Window where

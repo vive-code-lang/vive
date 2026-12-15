@@ -102,10 +102,10 @@ inductive MemberAccess where
   | field (name : String)
   | window
 
-/-- The receiver selected before a visible member access. -/
-inductive MemberOwner where
-  | child (name : String)
-  | payload
+/-- An implicit receiver can open a cell, select a stored child, or do both. -/
+structure MemberOwner where
+  resident : Option String := none
+  child : Option String := none
 
 /-- Dimensions use the digits of a computed integer. Expressions apply
     the already resolved constructor before consuming a postfix. -/
@@ -136,8 +136,9 @@ structure ValueNames where
 
 @[inline] def selectedParent (symbols : Option ValueNames) (base : Expr) (site : Site) (access : MemberAccess) : Expr :=
   match (symbols.bind (·.selected?)).bind (· base access) with
-  | some (.child child) => .field base (site.token child)
-  | some .payload => .index base site (.literalAt site 0)
+  | some owner =>
+    let base := if owner.resident.isSome then .index base site (.literalAt site 0) else base
+    owner.child.elim base (fun child => .field base (site.token child))
   | none => base
 
 @[inline] def selectedField (symbols : Option ValueNames) (base : Expr) (field : Token) : Expr :=

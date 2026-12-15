@@ -277,9 +277,12 @@ def RecordShapes.dereference (shapes : RecordShapes) (app : String × List Strin
   | ("ref",[target]) => shapes.application target
   | _ => pure app
 
-private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × List String) :
+def RecordShapes.referred? (shapes : RecordShapes) (ty : String) : Option (String × List String) := do
+  (shapes.dereference (← (shapes.application (unanchored ty)).toOption)).toOption
+
+def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × List String) :
     Option (String × String) := do
-  let (carrier,args) ← (shapes.dereference app).toOption
+  let (carrier,args) := app
   match carrier,args with
   | "array",[elem,_] => some ("array",elem)
   | "view",[elem] | "mutview",[elem] => some ("view",elem)
@@ -294,7 +297,7 @@ private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × Li
 /-- A typed index yields a copied resident. A shared reference inherits
     the indexed representation of its target. -/
 def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String × String) :=
-  (shapes.application (unanchored ty)).toOption.bind shapes.indexedApp?
+  (shapes.referred? ty).bind shapes.indexedApp?
 
 /-- A field can bring in a nominal with the same name as an alias
     parameter. Mark only variables before specializing the target. -/

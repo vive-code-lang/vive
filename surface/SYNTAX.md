@@ -1735,9 +1735,12 @@ The [nested sheet](../core/tests/integration/objects/storage.vive)
 uses two slot stores and a buffer.
 
 For `box:cell<Row>`, use `box.count` to read or edit the visible field
-`box[0].count`. If the field has an `increment` method, call
+`box[0].count`. If `Row` [exposes a child field](../core/tests/integration/source_forms/logical_calls/places.py)
+with `child(count):Child`, `box.count` selects `box[0].child.count`
+with the same permissions. If the field has an `increment` method, call
 `box.count.increment()?`. A parameter `box.count:&cell<Row>` binds that field as
-`count`. Open all the fields with `box(..):cell<Row>`. In
+`count`. Opening `box(..):cell<Row>` binds visible stored fields. With
+`child(count):Child`, it binds `child` and you can write `child.count`. In
 `fn reset(edit box(..):cell<Row>, count:word)`, the assignment
 `box.count = count` writes the argument into the resident. Use
 `box[0].len`, `box[0].capacity` or `box[0].tag` for resident fields

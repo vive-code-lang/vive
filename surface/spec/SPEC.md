@@ -3520,12 +3520,14 @@ as an edit and open the variant there. A chain such as
 
 For a receiver of type `cell<T>` or a shared reference to it, including
 through a type alias, `box.field` selects `box[0].field` when `T`
-exposes that field. A declared child selection on the receiver takes
-precedence. The names `len`, `capacity` and `tag` retain their
-descriptor meaning. Select `box[0].len` to name a resident field
-`len`. A parameter selecting `box.field` binds the corresponding
-resident field. Opening `box(..)` binds the visible fields of the
-resident with the usual wildcard rules. Named parameters, results and
+exposes that field. If `T` declares `child(score):Child`, `box.score`
+selects `box[0].child.score` with the same access permissions.
+A selection on the receiver itself takes precedence. The names `len`,
+`capacity` and `tag` retain their descriptor meaning. Use `box[0].len`
+to name a resident field `len`. A parameter selecting `box.field` binds the
+resident field. Opening `box(..)` binds the resident’s visible stored
+fields under the usual wildcard rules. In the example it binds
+`child`, so the body can use `child.score`. Named parameters, results and
 explicit selections take priority in either declaration order.
 
 For an array or buffer payload, a range on the cell selects the same
