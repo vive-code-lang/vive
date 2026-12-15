@@ -512,6 +512,18 @@ class _Published:
         return group(self.name, self.fields)
 
 
+def _editable_search(src):
+    # HashBuckets now borrows both ByteSearch inputs. A user procedure
+    # sharing the draft group still promises to return the edited places.
+    for pos, (_, (file, name, site, _)) in src.trace("signature_read"):
+        if name != "ByteSearch" or not site or src.bundled(src.authored(file, *site)[0]) != "hash_buckets.vive":
+            continue
+        i = src.token_index.get(pos)
+        if i and src.tokens[i - 1].text == ".." and src.tokens[i].text == name:
+            src.replace(src.tokens[i - 1].start, src.tokens[i].end, "edit policy:&P edit query:bytes")
+            yield src.tokens[i].line
+
+
 def _bind_parameters(src, reads, bodies):
     """Bind variables on the declaration where the draft read each type."""
     from .builtins import type_args
@@ -520,8 +532,9 @@ def _bind_parameters(src, reads, bodies):
     # A file with only place defaults may have no checked entry.
     known.update(row[k+1].text.strip("`") for row, k, _ in src.declarations()
                  if row[0].column == 1 and row[k].text not in ("codes", "table", "frame", "layouts"))
+    searches = set(_editable_search(src))
     for line, row in src.rows.items():
-        if line not in reads or line in src.data_lines:
+        if (line not in reads and line not in searches) or line in src.data_lines:
             continue
         if line not in bodies and row[0].text not in ("places", "signature"):
             continue
@@ -531,6 +544,8 @@ def _bind_parameters(src, reads, bodies):
                   and (span := type_args(rest, j+1)) and span[0] is not None]
         names = (reads[line] - known) & {t.text.strip("`") for t in rest
                                          if not any(start < t.start < stop for start, stop in counts)}
+        if line in searches:
+            names.add("P")
         if rest and rest[0].text == "<":
             stop = next(t.start for t in rest if t.text == ">")
             names.difference_update(t.text.strip("`") for t in rest if t.end <= stop)

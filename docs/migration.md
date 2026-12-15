@@ -1564,6 +1564,9 @@ when adapting a call by hand or replacing a local wrapper.
   query in `digest`, `matches` and `append`. Migration removes explicit
   `edit` markers from borrowed parameters of local implementations and
   their direct calls. The builder keeps `edit` on its backing store.
+  If [your procedure](../tests/migration/byte_group.vive491) uses the
+  `ByteSearch` group from `HashBuckets`, migration writes
+  `edit policy:&P edit query:bytes` explicitly to preserve its draft roles.
 - [Bit writers](../tests/migration/bit_writes.vive491) retain the output
   descriptor. Migration turns `bits_write(edit dst pos, width value)?`
   into `bits_write(dst, edit pos, width value)?`.
