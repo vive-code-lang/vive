@@ -1,5 +1,6 @@
 """Retain the schemas, workers and integer values selected by draft static rows."""
 from collections import defaultdict
+from pathlib import Path
 from functools import cached_property
 from itertools import groupby
 from typing import NamedTuple
@@ -895,17 +896,38 @@ def _dimension_reads(src):
                 yield row[i+1].start
 
 
-def dimension_reads(sources, arguments):
-    """Resolve a count at each use of a supplied template operand."""
+class _Selectors:
+    def __init__(self, src):
+        src.column_owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
+        self.counts = set(_dimension_reads(src))
+        self.operations = {p for p, (_, name) in src.trace("selected_syntax_read") if name.endswith(".len")}
+        self.indexed = {p for p, _ in src.trace("selected_columns")}
+        self.reads, self.places = defaultdict(set), defaultdict(set)
+        for pos, data in src.trace("selected_catalog_read"):
+            self.reads[pos].add(data)
+        for pos, data in src.trace("selected_member_shadows"):
+            self.places[pos].add(data)
+
+    def role(self, pos, site=None):
+        # An indexed argument keeps its column spelling. Otherwise a field
+        # keeps its local spelling. The worker site resolves any shadow.
+        if site and pos in self.operations:
+            return "opcode"
+        if pos in self.indexed:
+            return "column"
+        if pos in self.places and (not site or any(at == site for at, _ in self.places[pos])):
+            return "field"
+        if pos in self.reads or pos in self.counts:
+            return "count"
+
+
+def selector_sites(sources, arguments):
+    """Keep one spelling at the call and pass distinct inputs to its other reads."""
     from .templates import NAME, expand_name
 
-    reads = {s: set(_dimension_reads(s)) for s in sources.values()}
-    shadow = {(s, p) for s in reads for p, _ in s.trace("selected_member_shadows")}
+    selected = {s: _Selectors(s) for s in sources.values()}
     calls = defaultdict(set)
-    operations = {(s, p) for s in reads for p, (_, name) in s.trace("selected_syntax_read")
-                  if name.endswith(".len")}
-    counts = {(s, p) for s in reads for p, _ in s.trace("selected_catalog_read")} if operations else set()
-    split = {}
+    split, shared = set(), set()
     for (file, line, col), (_, (path, row, at)) in arguments.items():
         if not (src := sources.get(path)):
             continue
@@ -913,44 +935,52 @@ def dimension_reads(sources, arguments):
         if not (body := sources.get(home)):
             continue
         pos = body.offset(ln, offset)
-        if pos not in reads[body] and (body, pos) not in operations:
+        used, supplied = selected[body], selected[src]
+        site = file, line
+        if not (want := used.role(pos, site)):
             continue
-        calls[body, pos].add((file, line))
+        calls[body, pos].add(site)
         arg = src.offset(row, at)
-        if (m := _REFERENCE.match(src.text, arg)) and m[3] == "len":
-            if (body, pos) in operations:
-                if (src, arg) in counts or arg in reads[src]:
-                    split[body, pos] = "selected_operand"
-            elif (src, arg) in shadow:
-                split[body, pos] = "array_count"
-                reads[src].discard(arg)
-            else:
-                reads[src].add(arg)
-    # Preserve an opcode before rewriting its argument as a count.
-    # For a shadowing local place, keep the argument and pass the width.
+        if not (m := _REFERENCE.match(src.text, arg)) or m[3] != "len":
+            continue
+        role = supplied.role(arg)
+        if role and role != want:
+            split.add((body, pos))
+            shared.add((src, arg))
+        elif want == "count":
+            supplied.counts.add(arg)
     for body, pos in sorted(split, key=lambda k: (k[0].path, k[1])):
-        role = split[body, pos]
+        used = selected[body]
+        role = "selected_operand" if pos in used.operations or pos in used.places else "catalog_count"
         term = NAME.match(body.text, pos)
         sites = []
         for file, line in sorted(calls[body, pos]):
             _, value = expand_name(term[0], body.origins[file][line - 1][4])
-            if role == "array_count" and value.endswith(".len"):
+            if value.endswith(".len") and used.role(pos, (file, line)) == "count":
                 value = value[:-4] + "::*.len"
             sites.append((body, (file, line), (), value))
         body.bound_names[term.span()] = [(role, sites)]
-    return reads
+    for src, arg in shared:
+        supplied = selected[src]
+        if arg in supplied.indexed:
+            supplied.places.pop(arg, None)
+        elif arg in supplied.places:
+            supplied.counts.discard(arg)
+            supplied.reads.pop(arg, None)
+    return selected
 
 
-def rewrite(src, sites, renames, extra):
+def rewrite(src, sites, renames, selected):
+    extra, reads = selected.counts, selected.reads
     _schemas(src, sites)
     src.column_renames = renames
-    owners = src.column_owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
-    reads, indexes, places = defaultdict(set), defaultdict(set), defaultdict(set)
+    owners = src.column_owners
+    indexes = defaultdict(set)
     used = set(src.bindings["used"])
-    for pos, data in src.trace("selected_catalog_read"):
-        reads[pos].add(data)
     for pos, (site, (worker, byte)) in src.trace("selected_columns"):
-        if owner := owners.get((worker, byte)):
+        # An imported template's default can refer to its caller's catalog.
+        scope = owners if (worker, byte) in owners else src.files[Path(site[0])].column_owners
+        if owner := scope.get((worker, byte)):
             # A.B_x and A_B.x share a flat key. A byte view already selected its family.
             roots = {name for at, name in reads.get(pos, ())
                      if at == site and worker.startswith(name + "_")}
@@ -959,9 +989,6 @@ def rewrite(src, sites, renames, extra):
                 suffix = "" if byte else _number(src, worker, owner)
                 indexes[pos].add(_Index(site, worker, root, group, owner, suffix))
                 used.add(group)
-    for pos, data in src.trace("selected_member_shadows"):
-        if pos in reads or pos in indexes:
-            places[pos].add(data)
 
     # A fixed dimension reads the owner. An opcode reads the full name, e.g. bytes.len.
     extra.update(src.offset(*at) for at, _ in src.trace("selector_reads"))
@@ -978,7 +1005,7 @@ def rewrite(src, sites, renames, extra):
                                            t.text, _number(src, worker, t.text)))
 
     src.bindings["used"] = sorted(used)
-    _selectors(src, reads, indexes, places, extra)
+    _selectors(src, reads, indexes, selected.places, extra)
 
 
 _OPEN_INDEX = re.compile(r"\s*\[")
@@ -1094,8 +1121,10 @@ def _selectors(src, reads, indexes, places, extra):
                     for r in indexed):
                 _ungroup(src, pos, match.end(1))
                 src.replace(*match.span(2), "::")
+                src.selector_marks[match.start(2)] = 1, "::"
                 if tail := tails.pop():
                     src.replace(match.end(), match.end(), tail)
+                    src.selector_marks[match.start(3)] = len(suffix), suffix + tail
                 continue
             uses = []
             for r in sorted(indexed):

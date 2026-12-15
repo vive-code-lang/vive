@@ -594,7 +594,7 @@ def collect(sources, events):
     if sources:
         next(iter(sources.values())).collect(events, sources)
     sites, renames = columns.disambiguate(sources)
-    dimensions = columns.dimension_reads(sources, arguments)
+    selectors = columns.selector_sites(sources, arguments)
     for src in sources.values():
         # An expansion can consume the caller's only use of an imported
         # fragment. Recover it before the package selects dependencies.
@@ -604,7 +604,7 @@ def collect(sources, events):
             if caller and caller is not src and origin not in (str(src.path), declared.get(name)):
                 caller.bindings["used"].append(name)
                 src.fragment_inputs.add((row[1], name))
-        columns.rewrite(src, sites, renames, dimensions[src])
+        columns.rewrite(src, sites, renames, selectors[src])
     scoped_codes.rewrite(sources)
 
 

@@ -7,8 +7,13 @@ fn select(Book:Local, xs:word[(Book.len + Book.len)/2]):word => xs[Book.len]
 family Read name width
   type {name} = word[width]
   fn {name}_read(Book:Local):word => width +% sizeof<u8[width]>()
+  fn {name}_count():word => width
 instantiate Read First Book.len
 instantiate Read Next 3
+family Cell(field=Book.len)
+  fn last():word => word(field[field - 1])
+  fn select_len(Book:Local):word => field
+instantiate Cell()
 fragment Measure(out, width=Book.len)
   expand Use(out, width)
 fragment Use(out, width)
@@ -33,8 +38,10 @@ fn main():word
   expand Combined(a, "ab")
   expand Combined(b, pair, array.len)
   guard a == 4, b == 5
+  guard First_count()? == 2, Next_count()? == 3
   guard local_width()? == 27, declared_width()? == 22
   Book := Local(1, [4,5])
+  guard last()? == 5, select_len(Book)? == 1
   xs:word[Book.len] := [7,19]
   guard size(xs)? == 2 *% sizeof<array<u8,Book.len>>()
   return sizeof<Pair>() +% select(Book, xs)? +% First_read(Book)? +% Next_read(Book)?

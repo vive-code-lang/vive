@@ -498,9 +498,16 @@ In the [array example](../tests/migration/catalog_widths.vive491),
 `word[Book.len]` becomes `word[Book::*.len]` because the two codes
 set the array length. The index in `xs[Book.len]` still reads the local
 record’s `len` field and selects element 1. The family `Read` uses
-its input for both a length and a local field. Migration supplies
-`Book::*.len` as a separate count and keeps `Book.len` for the field.
-The second caller supplies 3 for both uses. In the same example,
+one input for a type dimension, a catalog count and a record field.
+Migration gives the type and `First_count` the same `Book::*.len`
+input. The field in `First_read` still reads `Book.len`. The second
+caller supplies 3 for all three uses.
+
+The default for `Cell` also names an indexed column. In `last`,
+`field[field - 1]` reads `Book::len[Book::*.len - 1]` and returns 5.
+In `select_len`, `field` still reads `Book.len` from the record.
+
+In the same example,
 `Measure` forwards a default to `Use`. Both callers get the width 2.
 The value is 7 where a local `Book` supplies the field and 2 where
 the name selects the catalog.
