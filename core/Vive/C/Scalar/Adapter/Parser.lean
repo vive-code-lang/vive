@@ -34,16 +34,14 @@ def stores : List (Variable × Variable) → Tokens → Bool
   | _,_ => false
 
 /-- Match each input to its worker argument, followed by the result arguments. -/
-def arguments : List Variable → Tokens → Option (List Variable × Tokens)
-  | [], ts => some ([], ts)
-  | v :: xs, ts => do
+def arguments (inputs : List Variable) : TokenReader (List Variable) :=
+  inputs.mapM fun v ts => do
     let (pointer, ts) := match ts with
       | .symbol "&" :: rest => (true, rest)
       | _ => (false, ts)
     let .name name :: .symbol "," :: rest := ts | none
     guard (v.name == name && !v.pointer)
-    let (args, ts) ← arguments xs rest
-    return ({v with pointer} :: args, ts)
+    return ({v with pointer}, rest)
 
 /-- A wrapper stages its results in locals and tests the worker's status. -/
 def stagedCall : TokenReader (List Variable) := fun ts => do

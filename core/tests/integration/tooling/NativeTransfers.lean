@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Adapter.Parser
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Native.Transfers.Check
@@ -60,6 +61,11 @@ private def test : Result Unit := do
 
 def ProgramTests.transfers : IO Unit := do
   IO.ofExcept test
+  let inputs := (List.range 131072).map fun i => (⟨.u64,s!"x{i}",false⟩ : C.Scalar.Variable)
+  let result : C.Scalar.Tokens := [.symbol "&",.name "out",.symbol ")"]
+  let args := inputs.foldr (fun v rest => .name v.name :: .symbol "," :: rest) result
+  unless C.Scalar.Parser.arguments inputs args == some (inputs,result) do
+    throw (IO.userError "wide scalar export lost an input or consumed its staged result")
   -- Both callers pass a shared vector through a capacity read and
   -- later reuse the original descriptor to access owned elements.
   for (file,name) in [("bench/boxed-slice/trace.vive","boxed_round_trip"),
