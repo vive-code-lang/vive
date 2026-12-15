@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame.Model
 import Vive.Analysis.Reachable
+import Vive.Analysis.Tables
 
 /-! The reverse index of the preservation solver records each forwarding occurrence, in reverse discovery order. -/
 namespace Vive.Core.CallFrame
@@ -53,44 +54,18 @@ def incoming (es : List Edge) (dst : Formal) : List Formal :=
   es.filterMap fun (src,c) => if dst == c then some src else none
 
 theorem incoming_iff : p ∈ incoming links_ c ↔ (p,c) ∈ links_ := by
-  constructor
-  · intro yes
-    obtain ⟨⟨u,v⟩,mem,hit⟩ := List.mem_filterMap.mp yes
-    have eq : c = v ∧ u = p := by simpa using hit
-    rwa [eq.2,←eq.1] at mem
-  exact fun m => List.mem_filterMap.mpr ⟨(p,c),m,by simp⟩
+  cases p; cases c; simp [incoming,List.mem_filterMap,Prod.exists,and_comm,and_left_comm,and_assoc]
 
-private def index (back : Parents) (edge : Edge) :=
-  back.alter edge.2 (fun old=>some (edge.1::old.getD []))
-
-private theorem flat (ps : List Formal) (back : Parents) (lookup : Bodies) :
-    ps.foldl (fun b p=>(children lookup p).foldl (fun b c=>index b (p,c)) b) back =
-      (links lookup ps).foldl index back := by
-  induction ps generalizing back with
-  | nil => rfl
-  | cons p ps ih =>
-    simp only [links,List.flatMap_cons,List.foldl_append,List.foldl_cons,List.foldl_map]
-    exact ih _
-
+/-- The first edge to a child occupies the last position in its column. -/
 theorem indexed (lookup : Bodies) (work : List Formal) :
-    parents lookup work = (links lookup work).foldl index {} := by
-  rw [←flat]
+    parents lookup work = Analysis.groupRows (links lookup work).reverse Prod.swap := by
+  simp only [parents,links,Analysis.groupRows,List.foldr_reverse,List.flatMap_def,List.foldl_flatten,List.foldl_map]
   rfl
-
-private theorem column (rows : List Edge) (back : Parents) (c : Formal) :
-    (rows.foldl index back).getD c [] = (incoming rows c).reverse ++ back.getD c [] := by
-  induction rows generalizing back with
-  | nil => rfl
-  | cons e rest ih =>
-    obtain ⟨p,t⟩ := e
-    rw [List.foldl_cons,ih,index,Std.HashMap.getD_alter]
-    by_cases same : t = c
-    · simp [incoming,same,Std.HashMap.getD_eq_getD_getElem?]
-    · simp [incoming,same,Ne.symm same]
 
 theorem parents_eq (lookup : Bodies) (work : List Formal) (child : Formal) :
     (parents lookup work).getD child [] = (incoming (links lookup work) child).reverse := by
-  simp [indexed,column]
+  rw [indexed,Std.HashMap.getD_eq_getD_getElem?,Analysis.groupRows_eq,List.filterMap_map,List.filterMap_reverse]
+  simp only [incoming,Function.comp_def,Prod.swap,beq_iff_eq,eq_comm (a := child)]
 
 theorem parent_iff : p ∈ (parents lookup work).getD c [] ↔ p ∈ work ∧ c ∈ children lookup p := by
   simp only [parents_eq,List.mem_reverse,incoming_iff,link_iff]
