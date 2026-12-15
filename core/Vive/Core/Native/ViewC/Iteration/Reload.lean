@@ -76,6 +76,7 @@ private def scaled? (f : Member p texts) (pc : Nat) (loc : String) (i : Nat) (k 
     none
 
 inductive Alias (f : Member p texts) (pc : Nat) (loc : String) : Block → Block → Prop where
+  | direct : Alias f pc loc b b
   | memo {site : Site} (ok : Reads f pc loc i expr) :
       Alias f pc loc (site.bind i.expression) (site.bind expr)
   | high (fits : Scaled f pc loc e k) :

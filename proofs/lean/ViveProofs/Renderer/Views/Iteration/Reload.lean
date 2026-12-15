@@ -91,6 +91,7 @@ private theorem scaled (ok : Scaled f pc loc e k) :
 include typed cur in
 theorem alias {b a : Block} (rule : Alias f pc loc b a) : b.eval f.worker.vars cs heap = a.eval f.worker.vars cs heap := by
   cases rule with
+  | direct => rfl
   | @memo pos expr site read =>
     have same := reload typed cur read
     cases site <;> simp only [ViewC.Iteration.Site.bind,Block.eval,C.Views.packed,C.Views.access,same] <;> rfl

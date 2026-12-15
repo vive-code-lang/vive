@@ -866,6 +866,39 @@ run_cmd
     throwError "accepted an incorrect byte stride in the counted copy"
 
 run_cmd
+  -- Both big-endian reads use only the last byte. The counter and
+  -- refusal test still use the full four-byte extent.
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub proc entry in a:bytes b:bytes first:word limit:word seed:word out?:word ok = out err =
+  locals i:word x:word y:word pair:word salt:word sum:word
+  set i first
+  set salt seed
+  set sum seed
+loop:
+  le i limit -> body done
+body:
+  bytes.read x a i u32be ?
+  bytes.read y b i u32be ?
+  add pair x y
+  add sum sum pair
+  and sum sum 255
+  add i i 4
+  jump loop
+done:
+  and out salt 255
+  add out out sum
+  return ok
+end
+")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "entry")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "entry" src (some true))
+  let unit := a.product.unit
+  for (before,after_) in [("lap * UINT64_C(4)", "lap * UINT64_C(1)"), ("a0.data + offset) + 3", "a0.data + offset) + 2"),
+      ("offset > a1.len - 4", "offset > a1.len - 1")] do
+    let defs := unit.definitions.map (·.replace before after_)
+    if (Native.ViewC.Group.readGroup a.graph "entry" a.header.wrapper.target {unit with definitions := defs}).isOk then
+      throwError "accepted an incorrect address or extent in a shortened field"
+
+run_cmd
   -- The accumulator can wrap a full word while the final signed
   -- shift observes its low 32 bits. A second client observes the
   -- high bits on one exit and needs a full-width object there.

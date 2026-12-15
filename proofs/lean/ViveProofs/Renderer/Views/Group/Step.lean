@@ -66,7 +66,8 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
 include typed in
 private theorem load (site : f.proc.code[pc]? = some (.step (.byteLoad dst src i l) y n))
     (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = .packed t) (plan : AccessPlan p root f.proc)
-    (h : permittedRead cfg.read f plan pc loc dst src i l y n t) : OrdinaryWith cur stack edits := by
+    (alias : ViewC.Iteration.Alias f pc loc (.packed t) (.packed original))
+    (h : permittedRead cfg.read f plan pc loc dst src i l y n original) : OrdinaryWith cur stack edits := by
   let pick := cfg.read f.proc.decl.name pc
   let op := Op.byteLoad dst src i l
   have step_ (mem : Memory) := activeStep (m := mem) (op := op) rfl typed (dispatch im) cur.typed site
@@ -82,7 +83,9 @@ private theorem load (site : f.proc.code[pc]? = some (.step (.byteLoad dst src i
   have use_ := Packed.selectedLoad cur.storage check foot (fun omitted => positioned cur stack plan (bound omitted)) raw
   have history := cur.history.op site explain
   have edge := RawStep.op site explain
-  refine continuing cur stack edits (e := ViveProofs.Optimization.BitDemand.publish pick op e) fetch same act history edge ?_ use_.follows
+  obtain ⟨out,ran,st,change_⟩ := use_.follows
+  refine continuing cur stack edits (e := ViveProofs.Optimization.BitDemand.publish pick op e) fetch same act history edge ?_
+    ⟨out,(Renderer.Views.Iteration.alias typed cur alias).trans ran,st,change_⟩
   dsimp only [op] at raw
   simp only [ViveProofs.Optimization.BitDemand.advance,site,ViveProofs.Optimization.BitDemand.calls,
     Bool.false_eq_true,↓reduceIte,ViveProofs.Optimization.BitDemand.operation,raw,op,Except.map]
@@ -98,7 +101,7 @@ private theorem mappedStep (site : f.proc.code[pc]? = some ins) (at_ : At cfg im
     unfold OrdinaryWith
     rw [ViveProofs.Optimization.BitDemand.intact (f := ⟨f.proc,pc,s⟩) site shape]
     exact regular typed cur stack edits site fetch same r
-  | selected plan proof => exact load typed cur stack edits site fetch same plan proof
+  | selected plan alias proof => exact load typed cur stack edits site fetch same plan alias proof
 
 include typed in
 private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cfg im.all f pc ins loc) :

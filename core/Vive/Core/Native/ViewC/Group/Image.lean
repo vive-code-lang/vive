@@ -63,7 +63,8 @@ inductive Action (r : BitDemand.Flow.Reads) (root : String) (all : List (Member 
     (pc : Nat) (loc : String) : Instr → Block → Prop where
   | regular (intact : BitDemand.Flow.original r f.proc.decl.name pc ins) (step : Rule root all f pc loc ins b) :
       Action r root all f pc loc ins b
-  | selected (plan : AccessPlan p root f.proc) (h : permittedRead r f plan pc loc dst src index l y n t) :
+  | selected (plan : AccessPlan p root f.proc) (alias : Iteration.Alias f pc loc (.packed t) (.packed original))
+      (h : permittedRead r f plan pc loc dst src index l y n original) :
       Action r root all f pc loc (.step (.byteLoad dst src index l) y n) (.packed t)
 
 def RuleAt (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) :=
@@ -146,7 +147,9 @@ private def checkAt (loc : String) (b : Block) : Result (PLift (RuleAt cfg all f
       return ⟨.regular same h.down⟩
     match ins,b with
     | .step (.byteLoad dst src index l) y n,.packed t =>
-      if h : permittedRead r f plan pc loc dst src index l y n t then return ⟨.selected plan h⟩
+      let ⟨.packed original,alias⟩ := (Iteration.alias? f pc loc (.packed t)).getD ⟨_,.direct⟩
+        | throw "different field operation"
+      if h : permittedRead r f plan pc loc dst src index l y n original then return ⟨.selected plan alias h⟩
       else throw "unproved shortened field access"
     | _,_ => throw "inconsistent selected field"
 
