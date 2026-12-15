@@ -42,8 +42,8 @@ private theorem carry (ts : List Tree) (seen : Array ExpandedRow) (live : i < se
   | .branch r u kids :: tail =>
     rw [pieces]
     apply carry tail _ (by simp; omega)
-    have pre := started (mark:=Vive.Surface.Frame.FamilyFragment.Body.hole u) seen live h
-    generalize start _ _ _ = before at pre ⊢
+    generalize opening : start out _ seen = before
+    have pre : Present i before := by rw [←opening]; exact started seen live h
     cases before with
     | none => exact carry kids seen live pre
     | some bs =>
