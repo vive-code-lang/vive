@@ -6,9 +6,10 @@ import ViveProofs.Arithmetic.Floating.Nearest
 
 `Below n d t` tests whether n/d is below 2^t by cross multiplication.
 `Binade` specifies the unique exponent whose interval contains n/d.
-Core computes it with the difference of integer logarithms and one
-comparison. `Grid` also applies the format's minimum normal exponent
-so that every subnormal shares the same spacing.
+Core uses the integer logarithm of n when d = 1. Other ratios use the
+difference of integer logarithms and one comparison. `Grid` also
+applies the format's minimum normal exponent so that every subnormal
+shares the same spacing.
 -/
 
 namespace ViveProofs.Arithmetic.Floating
@@ -45,7 +46,16 @@ private theorem below_of_powers {a b : Nat} (left : n < 2 ^ a) (right : 2 ^ b �
     _ = 2 ^ b * 2 ^ t.toNat := Nat.pow_add ..
     _ ≤ d * 2 ^ t.toNat := Nat.mul_le_mul_right _ right
 
+theorem below_nat (n k : Nat) : Below n 1 k ↔ n < 2 ^ k := by
+  simp [Below, show (-(k : Int)).toNat = 0 by omega]
+
+theorem nat_binade (hn : 0 < n) : Binade n 1 (n.log2 : Int) := by
+  rw [Binade, show (n.log2 : Int) + 1 = ↑(n.log2 + 1) by omega, below_nat, below_nat]
+  exact ⟨Nat.not_lt.mpr (Nat.log2_self_le (Nat.ne_of_gt hn)), Nat.lt_log2_self⟩
+
 theorem logRatio_binade (hn : 0 < n) (hd : 0 < d) : Binade n d (Vive.IEEE.logRatio n d) := by
+  by_cases one : d = 1
+  · subst d; exact nat_binade hn
   let k := (n.log2 : Int) - (d.log2 : Int)
   have hi : Below n d (k + 1) :=
     below_of_powers Nat.lt_log2_self (Nat.log2_self_le (Nat.ne_of_gt hd)) (by dsimp [k]; omega)
@@ -55,7 +65,7 @@ theorem logRatio_binade (hn : 0 < n) (hd : 0 < d) : Binade n d (Vive.IEEE.logRat
     unfold Below at h ⊢
     rw [Int.neg_neg] at h
     omega
-  simp only [logRatio, Nat.shiftLeft_eq]
+  simp only [logRatio, beq_iff_eq, one, ↓reduceIte, Nat.shiftLeft_eq]
   split
   · exact ⟨Nat.not_lt.mpr (by assumption), hi⟩
   · have mid : Below n d k := Nat.lt_of_not_ge (by assumption)

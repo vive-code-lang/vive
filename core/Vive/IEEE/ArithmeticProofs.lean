@@ -113,9 +113,6 @@ private theorem packed_regular (neg : Bool) (n : Nat) (scale : Int) :
   unfold pack
   split
   · cases neg <;> rfl
-  rename_i hn
-  have nz : n ≠ 0 := by simpa using hn
-  rw [logRatio_one nz]
   let e := max (1-(Precision.binary32.bias)) ((n.log2 : Int) + scale)
   let rounded := nearestEven n 1 (scale - e + Precision.binary32.fractionBits)
   have bias : Precision.binary32.bias = 127 := rfl

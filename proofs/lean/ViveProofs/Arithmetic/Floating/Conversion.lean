@@ -40,14 +40,11 @@ theorem finite_of_decode (h : decode p a = .finite s n t) : Finite p n t := by
 
 theorem Finite.grid (f : Finite p n t) : Grid p n 1 t (t + p.fractionBits) := by
   obtain ⟨fits, low, _, lead⟩ := f
-  have eq (k : Nat) : Below n 1 (k : Int) ↔ n < 2 ^ k := by
-    have z : (-(k : Int)).toNat = 0 := by omega
-    simp [Below, z]
   refine ⟨by omega, ?_, ?_⟩
-  · rw [show t + p.fractionBits - t = (p.fractionBits : Int) by omega, eq]
+  · rw [show t + p.fractionBits - t = (p.fractionBits : Int) by omega, below_nat]
     change _ ∨ ¬ n < p.unit
     omega
-  · rw [show t + p.fractionBits + 1 - t = (↑(p.fractionBits + 1) : Int) by omega, eq]
+  · rw [show t + p.fractionBits + 1 - t = (↑(p.fractionBits + 1) : Int) by omega, below_nat]
     simpa [Precision.unit, Nat.pow_succ, Nat.mul_comm] using fits
 
 theorem Finite.decode_pack (f : Finite p n t) : decode p (pack p s n 1 t) = .finite s n t := by

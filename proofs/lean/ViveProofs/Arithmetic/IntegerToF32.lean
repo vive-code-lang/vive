@@ -73,8 +73,6 @@ private theorem packed (nz : n ≠ 0) (fit : n < 2^64) (dir : Direction) (s : Bo
       (126+n.log2)*2^23 + coefficient (normalized n) (2^40) dir := by
   have limit := (Nat.log2_lt nz).mpr fit
   have binade : exponent .binary32 n 1 0 = (n.log2:Int) := by
-    unfold exponent
-    rw [(logRatio_iff (by omega) Nat.zero_lt_one).mpr (nat_binade (by omega))]
     change max (-126) ((n.log2:Int) + 0) = _; omega
   let q := coefficient (normalized n) (2^40) dir
   have cell : Cell (normalized n) (2^40) q dir := coefficient_spec (by decide) dir

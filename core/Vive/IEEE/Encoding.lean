@@ -33,6 +33,7 @@ def decode (p : Precision) (raw : Raw p) : Number :=
 
 /-- Exact floor(log2(n/d)) for positive integers. -/
 def logRatio (n d : Nat) : Int :=
+  if d == 1 then n.log2 else
   let k := Int.ofNat n.log2 - Int.ofNat d.log2
   if d <<< k.toNat ≤ n <<< (-k).toNat then k else k-1
 

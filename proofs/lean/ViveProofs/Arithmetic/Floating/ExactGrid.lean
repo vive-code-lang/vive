@@ -14,22 +14,10 @@ with at most 24 or 53 magnitude bits.
 namespace ViveProofs.Arithmetic.Floating
 open Vive.IEEE
 
-theorem nat_binade (hn : 0 < n) : Binade n 1 (n.log2 : Int) := by
-  have h := Nat.log2_self_le (Nat.ne_of_gt hn)
-  have u : n < 2 ^ (n.log2 + 1) := Nat.lt_log2_self
-  unfold Binade Below
-  have neg : (-(↑n.log2 : Int)).toNat = 0 := by omega
-  have neg' : (-((↑n.log2 : Int) + 1)).toNat = 0 := by omega
-  have next : ((↑n.log2 : Int) + 1).toNat = n.log2 + 1 := by omega
-  simp only [neg, neg', next, Int.toNat_ofNat, Nat.pow_zero, Nat.mul_one, Nat.one_mul]
-  omega
-
 /-- The grid for a positive dyadic magnitude with coefficient n and scale t. -/
 theorem nat_grid (p : Precision) (t : Int) (hn : 0 < n) :
-    Grid p n 1 t (max (1 - p.bias) ((n.log2 : Int) + t)) := by
-  have h := grid_spec p t hn Nat.zero_lt_one
-  rw [(logRatio_iff hn Nat.zero_lt_one).mpr (nat_binade hn)] at h
-  exact h
+    Grid p n 1 t (max (1 - p.bias) ((n.log2 : Int) + t)) :=
+  grid_spec p t hn Nat.zero_lt_one
 
 theorem GridResult.finite_value (r : GridResult p s e q v) (high : e ≤ p.bias)
     (fits : q < 2 * p.unit) : value p v = .finite s q (e - p.fractionBits) := by

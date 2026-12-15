@@ -3,10 +3,6 @@ import Vive.IEEE.Encoding
 
 namespace Vive.IEEE
 
-theorem logRatio_one {n : Nat} (nonzero : n ≠ 0) : logRatio n 1 = (n.log2 : Int) := by
-  have one : Nat.log2 1 = 0 := @Nat.log2_two_pow 0
-  simp [logRatio, one, Nat.shiftLeft_eq, Nat.log2_self_le nonzero]
-
 /-- Rounding a scaled integer can carry into the next binade. -/
 theorem nearestEven_integer_bound {n bits : Nat} {shift : Int}
     (limit : shift + (n.log2 : Int) ≤ bits) : nearestEven n 1 shift ≤ 2^(bits+1) := by

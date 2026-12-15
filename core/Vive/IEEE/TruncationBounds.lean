@@ -132,7 +132,7 @@ theorem ofWord_upper (p : Precision) (x : UInt64) {bits : Nat} (limit : bits ≤
   let k := x.toNat.log2
   have eb : max (1-p.bias) (logRatio x.toNat 1 + 0) = (k:Int) := by
     have large : 1 ≤ p.bias := by cases p <;> decide
-    rw [logRatio_one h]; simp [k]; omega
+    simp [logRatio, k]; omega
   let shift : Int := (p.fractionBits:Int) - (k:Int)
   have scale : 0 - (k:Int) + p.fractionBits = shift := by omega
   have rounded : nearestEven x.toNat 1 shift ≤ 2*p.unit := by

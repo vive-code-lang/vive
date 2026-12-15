@@ -16,6 +16,23 @@ abbrev Raw (p : Precision) := BitVec p.width
 def Precision.fields (p : Precision) (negative : Bool) (exponent fraction : Nat) : Raw p :=
   BitVec.ofNat p.width ((if negative then 2^(p.width-1) else 0) + exponent*p.unit + fraction)
 
+/-- Both layouts fit in one word. The leading significand bit can carry
+    into the exponent, so add the low field even when the bits overlap. -/
+@[inline] private def Precision.wordFields (p : Precision) (negative : Bool) (exponent fraction : Nat) : Raw p :=
+  let high := (if negative then p.special + 1 + exponent else exponent).toUInt64
+  let bits := (high <<< p.fractionBits.toUInt64) + fraction.toUInt64
+  match p with
+  | .binary32 => bits.toUInt32.toBitVec
+  | .binary64 => bits.toBitVec
+
+@[csimp] private theorem Precision.fields_word : Precision.fields = Precision.wordFields := by
+  funext p s e f
+  apply BitVec.eq_of_toNat_eq
+  cases p <;> cases s <;>
+    simp [Precision.fields, Precision.wordFields, Precision.unit, Precision.special, Precision.width,
+      Precision.fractionBits, Precision.exponentBits, UInt64.toNat_shiftLeft, Nat.shiftLeft_eq,
+      UInt64.toNat_add] <;> omega
+
 def zero (p : Precision) (negative : Bool) : Raw p := p.fields negative 0 0
 def infinity (p : Precision) (negative : Bool) : Raw p := p.fields negative p.special 0
 def quietNaN (p : Precision) : Raw p := p.fields false p.special (p.unit/2)
