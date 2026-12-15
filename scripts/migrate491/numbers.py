@@ -648,8 +648,58 @@ def _operand_values(src, pos, choices):
     return {u: {v.render(src, pos, roles[u]) for v in operands} for u, operands in choices.items()}
 
 
+def _range_operand(src, span, leaves, ranges):
+    """Let each enclosing row choose a place without unrolling the numeric range."""
+    ts = src.tokens
+    i = src.index_at(span[0])
+    loop = next((f for f in reversed(src.selectors) if f["first"] <= i < f["stop"]), None)
+    if not loop or len(loop["fields"]) != 1 or ts[loop["first"] - 1].text == "=>":
+        return
+    if not any(t.text == ".." for t in ts[loop["selector"]:loop["first"]]):
+        return
+    head = ts[loop["head"]]
+    site = src.path, head.line, head.column
+    field, = loop["fields"]
+    labels = src.static_scopes[f"{src.path}:{head.line}"][2]
+    ordinal = labels[0] if len(labels) == 2 else ""
+    written = src.text[slice(*span)]
+    key = written.strip("{}")
+    choices = {}
+    for route, (target, value, rows) in leaves.items():
+        name = next((v for _, (_, row) in rows[1:] for k, v in row if k.strip("{}") == key), None)
+        if target[0] not in (site, None) or not name:
+            return
+        file, line = route[0]
+        _, use = observed_instance(src, src.locate(file), line, span[0], rows[1:])
+        if value == name:
+            place = written
+        elif dict(rows[0][1][1]).get(name) == value:
+            index = expand_name(ordinal, dict(use.bindings))[1]
+            place = src.renamed_columns.get((site, name), ordinal if name == index else field)
+        else:
+            return
+        if choices.setdefault(use, place) != place:
+            return
+    if len(set(choices.values())) == 1:
+        return next(iter(choices.values()))
+
+    prefix = "picked_"
+    while any(prefix in f.text for f in src.files.values()):
+        prefix += "_"
+    if head.line in src.template_lines:
+        # Both the new names and the read must have the same template scope.
+        binder = src.renamed_columns.get((site, field.strip("{}")), field)
+        prefix += (binder if "{" in binder else "{" + binder + "}") + "_"
+    slots = ranges[ts[loop["first"]], ts[loop["stop"] - 1], prefix]
+    marks = {use: {slots.setdefault(place, str(len(slots)))} for use, place in choices.items()}
+    request = {span: (head.start, "selected_operand", marks)}
+    if mark := instance_arguments(src, request, unused="_").get(span):
+        return prefix + "{" + mark + "}"
+
+
 def _inner_operands(src):
     edits, operands, selected, callers = {}, {}, {}, {}
+    ranges = defaultdict(dict)
     for span, member, leaves in src.inner_cells:
         # Identical spellings can bind different places through a relay.
         caller_label = member and span[0] in src.caller_labels
@@ -664,6 +714,9 @@ def _inner_operands(src):
         expression = code and src.row_codes[span[0]][0][3] == "expression"
         if len(targets) == 1 and not (caller_catalog or caller_label or expression):
             edits[span, member] = targets.pop()
+            continue
+        if not code and not member and (operand := _range_operand(src, span, leaves, ranges)):
+            edits[span, member] = operand
             continue
         values = defaultdict(set)
         for route, (_, value, rows) in leaves.items():
@@ -681,6 +734,8 @@ def _inner_operands(src):
         else:
             kind = "selected_group" if caller_catalog else "selected_operand"
         requests[span, member] = span[0], kind, values
+    for (first, last, prefix), places in ranges.items():
+        substitutions.bind_row(src, first, last, {place: prefix + n for place, n in places.items()})
     edits.update(instance_arguments(src, operands))
     # Leave skipped calls and positions empty, even on identical rows.
     # The resolver also records every active caller label and code read.

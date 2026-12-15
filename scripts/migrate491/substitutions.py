@@ -184,7 +184,10 @@ def _save_inputs(src, head, last, roles, selected=False):
                         del roles[key]
             if not roles:
                 return
+    bind_row(src, head, last, roles)
 
+
+def bind_row(src, head, last, roles):
     def save(render):
         block = render(head.start, last.end)
         keys, names = " ".join(roles), " ".join(roles.values())

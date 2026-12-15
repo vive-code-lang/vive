@@ -3,6 +3,7 @@ from collections import defaultdict
 
 from .substitutions import rename_inputs, unpacked
 from .edits import all_spellings, fresh
+from .templates import NAME, expand_name
 
 
 def _frame_gap(tokens, start, projected):
@@ -169,6 +170,18 @@ def implicit_columns(files):
     return {(head, key): names[key] for head, key in rows}, inputs
 
 
+def _supplied_column(src, head, key, header):
+    path, line, _ = head
+    calls = src.template_calls.get((path, src.template_lines.get(line)), ())
+    if calls and (scope := src.static_scopes.get(f"{path}:{line}")):
+        for field in scope[2]:
+            labels = {expand_name(field, dict(args))[1].strip("{}") for _, args in calls}
+            if key in labels:
+                for t in header:
+                    if (raw := NAME.match(src.text, t.start)) and raw[0] == field:
+                        yield t._replace(end=raw.end()), labels | {field.strip("{}")}
+
+
 def _shadowed(src, sites, projected):
     """Give a static column its own name when a draft range read the outer slot."""
     uses = defaultdict(set)
@@ -209,10 +222,20 @@ def _shadowed(src, sites, projected):
             header = [t for t in src.rows[line] if t.column > col]
             end = next((i for i, t in enumerate(header) if t.text in ("in", ":=")), len(header))
             binder = next((t for t in reversed(header[:end]) if t.text == key), None)
+            if not binder and (head, key) in src.renamed_columns:
+                continue
+            name = name or fresh(used, key + "_row")
+            if not binder and len(matches := list(_supplied_column(src, head, key, header[:end]))) == 1:
+                # One formal binds different labels. The selected reads can
+                # follow it in each call, while literal reads can still vary.
+                token, labels = matches[0]
+                if all(term == ".." or at in selected for k in labels for at, term in uses.get((head, k), ())):
+                    binder = token
+                    src.input_patterns.add(binder.start)
+                    src.renamed_columns.update({(head, k): name for k in labels})
             if not binder:
                 src.review(src.offset(line, col), f"rename the column that shadows the forwarded {key} input")
                 continue
-            name = name or fresh(used, key + "_row")
             yield binder.start, binder.end, name
         src.renamed_columns[head, key] = name
         column = name

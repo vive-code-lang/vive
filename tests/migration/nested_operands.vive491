@@ -1,14 +1,7 @@
+import "nested_range.vive"
 record Pair lo hi:word derive copy forget
 codes Span = Low High
-static table Names
-  amount
-  count
 fn pass(item:word):word => item
-fn read(amount:word):word => amount
-fragment Sum dst
-  static for cell in Names
-    static for i, amount in 2..4
-      dst +%= read(..)? +% {cell} +% i
 fragment AddSelected(dst, key)
   static for key in [saved]
     readKey := fn(key:word):word
@@ -24,8 +17,9 @@ fn main():word
   static for cell in [amount]
     total +%= pass(static for amount in [3] => {cell})?
   expand Sum total
-  static for cell in Names
-    static for amount in 0x2..(Span.len + 2)
+  expand Sum(total,5,count)
+  static for cell extra in [amount 2, count 3, 7 2]
+    static for amount in 0x2..(Span.len + extra)
       total +%= cell
   saved := 9
   n := 5

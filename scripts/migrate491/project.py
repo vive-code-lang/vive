@@ -594,7 +594,7 @@ def observe_project(path: Path, draft: Path, features=()):
         if name == "selector_rows":
             for call, _ in payload[1][0]:
                 call[0] = locate(call[0], home)
-        if name in ("selector_use", "signature_read", "fragment_read") or name == "all_fields" and payload:
+        if name in ("selector_use", "range_columns", "signature_read", "fragment_read") or name == "all_fields" and payload:
             payload[0] = locate(payload[0], home)
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))

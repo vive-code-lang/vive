@@ -123,7 +123,7 @@ OUTCOMES = {
     "forwarded_selection": 7751,
     "shadowed_range": 291,
     "window_limits": 21,
-    "nested_operands": 293,
+    "nested_operands": 619,
     "select_helper": 85,
     "braced_catalog": 7237,
     "joined_catalog": 23111,
@@ -1752,6 +1752,7 @@ def check(draft, vive):
         for profile in ("flat", "named", "optional"):
             catalog_package(Path(tmp) / (profile + "_ports"), draft, vive, profile)
         selected_package(Path(tmp) / "calls", draft, vive, "worker_rows", "selected_calls")
+        selected_package(Path(tmp) / "nested", draft, vive, "nested_range", "nested_operands")
         projected_task(Path(tmp), draft, vive)
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
@@ -1808,6 +1809,7 @@ def check(draft, vive):
                         "slice_types": ("slice_schema",),
                         "iterator_steps": ("iterator_read",),
                         "selected_calls": ("worker_rows",),
+                        "nested_operands": ("nested_range",),
                         "callback_defaults": ("callback_steps",),
                         "case_calls": ("case_worker",),
                         "selected_catalogs": ("catalog_rows", "east", "west", "fees"),

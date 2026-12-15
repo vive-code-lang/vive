@@ -1,0 +1,9 @@
+static table Names
+  amount
+  count
+  i
+fn read(amount:word):word => amount
+fragment Sum(dst,end=4,slot=amount)
+  static for cell in Names
+    static for i, slot in 2..end
+      dst +%= read(..)? +% {cell} +% i
