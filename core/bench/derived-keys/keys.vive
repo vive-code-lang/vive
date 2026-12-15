@@ -8,6 +8,11 @@ pub fn same_words(left right:word): word => same(left, right)?
 
 pub fn signed_digest(key:i32): word => digest(key)?
 
+pub fn signed_view() -> result:word
+  key:i32 := -2147483648
+  using lane := &key
+  ref.hash result lane
+
 pub fn empty_record() -> result:word
   using left := Empty()
   using right := Empty()

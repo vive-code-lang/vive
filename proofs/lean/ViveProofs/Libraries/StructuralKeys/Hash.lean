@@ -8,7 +8,7 @@ open Vive.Core Reference Library IndexedSort
 namespace Fold
 
 def pipeline (fold : String) : List Instr :=
-  let mix := Vive.Compiler.Correspondence.Traversal.finish
+  let mix := Vive.Core.Keys.hashFinish 1 2
   [.step (.set 1 (.lit seed)) 1 1,.step (.call fold [] [0,1] []) 2 2] ++
     mix.zipIdx.map (fun (op,i) => .step op (i+3) (i+3)) ++ [.ret true]
 

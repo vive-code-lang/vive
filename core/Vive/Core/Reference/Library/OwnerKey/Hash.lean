@@ -29,10 +29,15 @@ variable [Operations K]
 
 private def calls [DecidableEq Instr] (p : Checked) : Summarize (env (K:=K)) p := fun q f m => do
   if h : f=args (.word (.lit Digest.seed)) then
-    let c ← Operations.fold? (K:=K) p q
+    let c ← Operations.digest? (K:=K) true p q
     return ⟨true,args (.word (.ref folded)),m,c.cost,false,fun x => by
       rw [h]
       exact c.run x.key Digest.seed,by intro z;contradiction⟩
+  if h : f=args (.word (.lit 0)) then
+    let c ← Operations.digest? (K:=K) false p q
+    return ⟨true,args (.word (.ref (Digest.finish folded))),m,c.cost,false,fun x => by
+      rw [h]
+      exact c.run x.key 0,by intro z;contradiction⟩
   none
 
 def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :

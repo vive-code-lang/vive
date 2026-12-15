@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.StructuralKeys.Fold
+import ViveProofs.Libraries.StructuralKeys.Atoms.Fold
 
 namespace ViveProofs.Libraries.StructuralKeys
 
@@ -88,20 +88,7 @@ theorem equalFrom (t : Target p) (child : RelatedFrom initial .equality p t.proc
 theorem equal (t : Target p) (child : Related .equality p t.proc k) (body : Body q (equalCode t.name) 3) :
     Equal p q k := equalFrom t child body
 
-def integerHashCode (a : Atom) : List Instr :=
-  let ops := Vive.Compiler.Correspondence.Traversal.integerHash a.rep (a matches .word)
-  ops.zipIdx.map (fun (op,i) => .step op (i+1) (i+1)) ++ [.ret true]
-
-private theorem bits (ready : Atom.Ready a x) : Keys.Integer.bits a.rep x = a.bits x := by
-  rw [Keys.Integer.bits,← Atom.decode ready]
-  cases a with
-  | integer => rfl
-  | word | octet =>
-    change intWord (Keys.value x).toNat = Keys.value x
-    rw [← IntDomain.decode_word]
-    exact IntRep.encode_decode64 false _
-
-theorem integerHash (body : Body q (integerHashCode a) 1) : Hashed p q (.atom a) := by
+theorem integerHash (body : Body q (Scalar.Fold.code .hash a) 1) : Hashed p q (.atom a) := by
   intro pol m x ready state
   have atom : Atom.Ready a x := ready
   let out := operand x ((Plan.atom a).hash x)
@@ -111,7 +98,7 @@ theorem integerHash (body : Body q (integerHashCode a) 1) : Hashed p q (.atom a)
   case' word => obtain ⟨w,rfl⟩ := atom
   case' octet | integer =>
     refine Keys.Integer.readBits (body.site 0) x (Atom.plain atom) rfl rfl ?_
-    rw [bits atom]
+    rw [Scalar.Fold.bits atom]
   all_goals
     iterate 10 refine Fold.binary (body.site _) _ _ rfl rfl ?_
     exact At.finish (body.site _) out rfl ⟨rfl,rfl,rfl⟩

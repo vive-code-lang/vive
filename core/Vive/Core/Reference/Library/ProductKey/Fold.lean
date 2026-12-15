@@ -16,7 +16,7 @@ structure Path (i : Nat) (rest : List (Field X)) where
 def stop (last : q.code[2*i]?=some (.ret true)) : Path fmt p q i [] :=
   ⟨⟨1,0⟩,fun _ x s => ⟨_,ret last,visible (args x s) _⟩⟩
 
-def push (a : Field X) (next : Path fmt p q (i+1) fs) (sub : Worker p (Folding a.Key p))
+def push (a : Field X) (next : Path fmt p q (i+1) fs) (sub : Worker p (Hashing a.Key true p))
     (b : q.code[2*i]?=some (.step (.borrow (2+i) 0 ⟨true,[i]⟩) (2*i+1) (2*i+1)))
     (c : q.code[2*i+1]?=some (.step (.call sub.name [] [2+i,1] []) j j))
     (e : q.code[j]?=some (.step (.endLoans [2+i]) (2*(i+1)) (2*(i+1)))) : Path fmt p q i (a::fs) where
@@ -38,7 +38,7 @@ def push (a : Field X) (next : Path fmt p q (i+1) fs) (sub : Worker p (Folding a
 def path? [DecidableEq Instr] (i : Nat) : (rest : List (Field X)) → Option (Path fmt p q i rest)
   | [] => if h : q.code[2*i]?=some (.ret true) then some (stop fmt p q h) else none
   | a::fs => do
-    let sub ← Worker.find? p q (2*i+1) (Operations.fold? (K:=a.Key) p)
+    let sub ← Worker.find? p q (2*i+1) (Operations.digest? (K:=a.Key) true p)
     let j := 2*fmt.fields.length+1+i
     if h : q.code[2*i]?=some (.step (.borrow (2+i) 0 ⟨true,[i]⟩) (2*i+1) (2*i+1)) ∧
         q.code[2*i+1]?=some (.step (.call sub.name [] [2+i,1] []) j j) ∧
@@ -46,7 +46,7 @@ def path? [DecidableEq Instr] (i : Nat) : (rest : List (Field X)) → Option (Pa
       return push fmt p q a (← path? (i+1) fs) sub h.1 h.2.1 h.2.2
     none
 
-def read? [DecidableEq Instr] : Option (Folding X p q) := do
+def read? [DecidableEq Instr] : Option (Hashing X true p q) := do
   if h : VacantLocals q fmt.fields.length then
     let path ← path? fmt p q 0 fmt.fields
     return ⟨path.cost,fun x s => by

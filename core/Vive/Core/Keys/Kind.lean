@@ -26,10 +26,12 @@ def Kind.name : Kind → String
 
 def integerLeaf (t : Ty) := t matches .word | .integer _ | .octet
 
-/-- Owning operations use a borrowed traversal except on integers. -/
+/-- A composite key may need a borrowed traversal on the same type.
+    Scalar workers contain their entire computation. -/
 def Kind.borrowed? (k : Kind) (t : Ty) : Option Kind :=
   if integerLeaf t then none else match k with
   | .hash => some .hashRef
+  | .hashRef => some .foldRef
   | .equal => some .equalRef
   | .compare => some .compareRef
   | _ => none

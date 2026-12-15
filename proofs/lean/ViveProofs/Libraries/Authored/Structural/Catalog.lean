@@ -60,9 +60,7 @@ def unary (f : UInt64 → UInt64) (r : Arg) : Requirement :=
 private def seedCode : List Instr := [.step (.set 0 (.lit StructuralKeys.seed)) 1 1,.ret true]
 
 private def mixCode : List Instr :=
-  let shift := fun n => [Op.bin .shr 1 (.reg 0) (.lit n),Op.bin .xor 0 (.reg 0) (.reg 1)]
-  let mul := fun n => [Op.bin .mul 0 (.reg 0) (.lit n)]
-  let ops := shift 30 ++ mul 13787848793156543929 ++ shift 27 ++ mul 10723151780598845931 ++ shift 31
+  let ops := Vive.Core.Keys.hashFinish 0 1
   ops.zipIdx.map (fun (op,i) => .step op (i+1) (i+1)) ++ [.ret true]
 
 private def seeded (body : Body q seedCode 0) : Verified (unary (fun _ => StructuralKeys.seed)) p q := ⟨by

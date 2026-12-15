@@ -7,10 +7,10 @@ open Machine Adapter
 def args [ContentKey K] (key : K) (state : UInt64) := #[some (view key),word state]
 def pair [ContentKey K] (a b : K) (answer : UInt64) := #[some (view a),some (view b),word answer]
 
-structure Folding (K : Type) [ContentKey K] (p : Checked) (q : CheckedProc) where
+structure Hashing (K : Type) [ContentKey K] (folding : Bool) (p : Checked) (q : CheckedProc) where
   cost : Cost
   run : ∀ {pol mem} (k : K) s, Returns p pol (cost.bound (units k))
-    (frame q (args k s)) mem true (args k (fold k s)) mem
+    (frame q (args k s)) mem true (args k (if folding then fold k s else digest k)) mem
 
 structure Comparing (K : Type) [ContentKey K] (p : Checked) (q : CheckedProc) where
   cost : Cost
@@ -18,11 +18,13 @@ structure Comparing (K : Type) [ContentKey K] (p : Checked) (q : CheckedProc) wh
     (frame q (pair a b 1)) mem true (pair a b (if same a b then 1 else 0)) mem
 
 class Operations (K : Type) [ContentKey K] where
-  fold? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Folding K p q)
+  digest? [DecidableEq Instr] (folding : Bool) (p : Checked) (q : CheckedProc) : Option (Hashing K folding p q)
   equal? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Comparing K p q)
 
 instance : Operations OwnerKey.Key where
-  fold? _ q := do
+  digest? folding _ q := match folding with
+  | false => none
+  | true => do
     let c ← OwnerKey.Fold.certify? q
     return ⟨⟨6,5⟩,fun x s => by
       change Returns _ _ (6+5*x.cells.size) _ _ _ _ _

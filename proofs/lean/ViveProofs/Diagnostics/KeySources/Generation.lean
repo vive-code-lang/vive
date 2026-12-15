@@ -35,13 +35,13 @@ theorem derived (read : Keys.derive records k t name = .ok d) : Derived records 
   unfold Keys.derive at read
   dsimp only at read
   split at read
-  · cases Except.ok.inj read
-    exact .owned _ _ _ (by assumption)
-  split at read
-  · rename_i eq
-    cases eq_of_beq eq
+  · split at read
+    · rename_i eq
+      cases eq_of_beq eq
+      cases Except.ok.inj read
+      exact .pipeline t
     cases Except.ok.inj read
-    exact .pipeline t
+    exact .owned _ _ _ (by assumption)
   repeat' first
     | cases Except.ok.inj read; exact .integer _ _ (by assumption)
     | cases Except.ok.inj read; exact .record _ _ _ (by assumption)

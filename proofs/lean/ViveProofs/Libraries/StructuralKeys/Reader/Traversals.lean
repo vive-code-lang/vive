@@ -16,7 +16,7 @@ variable [DecidableEq Instr]
 mutual
   def inspect (p : Checked) (q : CheckedProc) (plan : Plan) : Option (PLift (Folding p q plan)) :=
     match plan with
-    | .atom a => Scalar.Fold.inspect p q a
+    | .atom a => Scalar.Fold.inspect p q a true
     | .owner => (body? q Owner.Fold.code 3).map fun b => ⟨Owner.Fold.folding b.down⟩
     | key => do
       let n := key.arity
@@ -45,10 +45,13 @@ end
 
 end Fold
 
-def inspectHash [DecidableEq Instr] (p : Checked) (q : CheckedProc) (k : Plan) : Option (PLift (Hashing p q k)) := do
-  let f ← target p q 1
-  let body ← body? q (Fold.pipeline f.name) 1
-  let walk ← Fold.inspect p f.proc k
-  return ⟨Fold.hashing f walk.down body.down⟩
+def inspectHash [DecidableEq Instr] (p : Checked) (q : CheckedProc) (k : Plan) : Option (PLift (Hashing p q k)) :=
+  match k with
+  | .atom a => Scalar.Fold.inspect p q a false
+  | k => do
+    let f ← target p q 1
+    let body ← body? q (Fold.pipeline f.name) 1
+    let walk ← Fold.inspect p f.proc k
+    return ⟨Fold.hashing f walk.down body.down⟩
 
 end ViveProofs.Libraries.StructuralKeys

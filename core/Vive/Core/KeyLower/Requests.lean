@@ -12,7 +12,6 @@ abbrev Key := Keys.Kind × Ty
 def dependencies (records : List Record) (key : Key) : Result (List Key) := do
   let (kind,t) := key
   if let some read := kind.borrowed? t then return [(read,t)]
-  if kind == .hashRef then return [(.foldRef,t)]
   match t with
   | .word | .octet | .integer _ | .owner => return []
   | .named name args =>

@@ -26,6 +26,7 @@ def digest(words):
 # procedure, arguments, independent result, physical allocations, null frees
 CASES = [
     ("empty_record", (), 0xF52A15E9A9B5E89B, 0, 0),
+    ("signed_view", (), digest([-(1 << 31)]), 0, 0),
     ("triple", (), 0x31FC6BC997EBBCCE, 0, 0),
     *(("word_alias", (word,), digest([word]), 0, 0) for word in (0, 1, MASK)),
     ("repeated_word_hash", (3500,), reduce(xor, (digest([i]) for i in range(3500)), 0), 0, 0),

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.IndexedSort.Keys.Octet
+import Vive.Core.Reference.Library.ProductKey.Integer.Fold
 import ViveProofs.Libraries.StructuralKeys.Fold
 
 namespace ViveProofs.Libraries.StructuralKeys
@@ -7,62 +7,41 @@ namespace ViveProofs.Libraries.StructuralKeys
 open Vive.Core Reference Library IndexedSort
 
 namespace Scalar.Fold
-open StructuralKeys.Fold (factor bank post runs)
 
-def wordCode : List Instr :=
-  [.step (.scalar 2 (.project 0 ⟨true,[]⟩)) 1 1,
-   .step (.bin .xor 1 (.reg 1) (.reg 2)) 2 2,
-   .step (.bin .mul 1 (.reg 1) (.lit factor)) 3 3,
-   .ret true]
+private def plainWord (a : Atom) := a matches .word
 
-def integerCode (r : IntRep) : List Instr :=
-  [.step (.scalar 2 (.project 0 ⟨true,[]⟩)) 1 1,
-   .step (.scalar 3 (.integer (Keys.Integer.convert r) (.reg 2) (.lit 0))) 2 2,
-   .step (.bin .xor 1 (.reg 1) (.reg 3)) 3 3,
-   .step (.bin .mul 1 (.reg 1) (.lit factor)) 4 4,
-   .ret true]
+def code (kind : Vive.Core.Keys.Kind) (a : Atom) := Digest.code kind a.rep (plainWord a)
 
-def octetCode := integerCode IntDomain.octet.rep
+theorem bits (ready : Atom.Ready a x) : Keys.Integer.bits a.rep x = a.bits x := by
+  rw [Keys.Integer.bits,← Atom.decode ready]
+  cases a with
+  | integer => rfl
+  | word | octet =>
+    change intWord (Keys.value x).toNat = Keys.value x
+    rw [← IntDomain.decode_word]
+    exact IntRep.encode_decode64 false _
 
-private theorem finish (site : q.code[pc]? = some (.ret true)) (val : UInt64)
-    (saved : ∀ r, Prefix (single x r) (packed n (Bank.put s 1 r))) :
-    At p pol q n pc m (Bank.put s 1 val) (post x val m) :=
-  At.finish site _ (saved val) ⟨rfl,rfl,rfl⟩
+def digest (folding : Bool) (k : Plan) : Value → UInt64 → UInt64 :=
+  if folding then k.fold else fun x _ => k.hash x
 
-theorem words (body : Body q wordCode 1) : Folding p q (.atom .word) := by
-  rintro pol m _ ⟨a,rfl⟩ r
-  let x := Value.word a
-  change ∃ fuel, Returns _ _ fuel _ _ _ (single x (update r a)) _
-  apply runs
-  refine Produces.start body (n := 3) (s := bank x r) ?_ rfl
-  refine At.write (body.site 0) 2 a rfl ?_
-  refine StructuralKeys.Fold.append (body.site 1) (body.site 2) (by decide) r a rfl rfl ?_
-  exact finish (body.site 3) _ (fun _ => rfl)
+private theorem input (ready : Atom.Ready a x) : Digest.Ready a.rep (plainWord a) x (a.bits x) := by
+  cases a
+  case word =>
+    obtain ⟨w,rfl⟩ := ready
+    exact .word
+  all_goals
+    rw [←bits ready]
+    exact .integer (fun h => (Atom.plain ready).read h)
 
-theorem integer (body : Body q (integerCode rep) 2) : Folding p q (.atom (.integer rep)) := by
-  intro pol m x valid r
-  let a := Keys.Integer.bits rep x
-  let s := bank x r
-  change ∃ fuel, Returns _ _ fuel _ _ _ (single x (update r a)) _
-  apply runs
-  refine Produces.start body (n := 4) (s := s) ?_ rfl
-  refine At.advance (body.site 0) (ok := true) (t := s.set 2 (some x)) (after := m) rfl ?_
-  refine Keys.Integer.readBits (body.site 1) x valid rfl rfl ?_
-  refine StructuralKeys.Fold.append (body.site 2) (body.site 3) (by decide) r a rfl rfl ?_
-  exact finish (body.site 4) _ (fun _ => rfl)
+private theorem borrowed (body : Body q (code (Digest.kind folding) a) (Digest.locals (plainWord a))) :
+    Transform p q (.atom a) (digest folding (.atom a)) := by
+  intro pol m x ready state
+  have ran := Digest.computed (p:=p) (pol:=pol) (m:=m) body (input ready) state
+  cases folding <;> exact ⟨_,ran⟩
 
-theorem octet (body : Body q octetCode 2) : Folding p q (.atom .octet) := by
-  rintro pol m _ ⟨i,rfl⟩ r
-  change ∃ fuel, Returns _ _ fuel _ _ _ (single (.octet i) (update r i.toUInt64)) _
-  rw [← Keys.Octet.bits]
-  exact integer body pol m _ (.octet i) r
-
-def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (a : Atom) :
-    Option (PLift (Folding p q (.atom a))) :=
-  match a with
-  | .word => (body? q wordCode 1).map fun b => ⟨words b.down⟩
-  | .integer r => (body? q (integerCode r) 2).map fun b => ⟨integer b.down⟩
-  | .octet => (body? q octetCode 2).map fun b => ⟨octet b.down⟩
+def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (a : Atom) (folding : Bool) :
+    Option (PLift (Transform p q (.atom a) (digest folding (.atom a)))) :=
+  (body? q (code (Digest.kind folding) a) (Digest.locals (plainWord a))).map fun b => ⟨borrowed b.down⟩
 
 end Scalar.Fold
 

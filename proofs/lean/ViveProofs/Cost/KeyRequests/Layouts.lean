@@ -18,12 +18,11 @@ private theorem wrapper (r : Recipe rs x [child]) (s : Accessible rs child) : Ac
 theorem accessible (h : Inline.Sized rs t) (kind : Keys.Kind) : Accessible rs (kind,t) := by
   induction h generalizing kind with
   | intro t _ ih =>
-    have direct (k) (op : Primitive k t) : Accessible rs (k,t) := by
+    have direct (k) (op : k.borrowed? t = none) : Accessible rs (k,t) := by
       refine .intro _ ?_
       rintro child ⟨xs,found,member⟩
       cases recipe found with
-      | borrowed read => rw [op.1] at read;cases read
-      | fold => exact (op.2 rfl).elim
+      | borrowed read => rw [op] at read; cases read
       | scalar _ _ => cases member
       | record _ decl =>
         obtain ⟨f,m,rfl⟩ := List.mem_map.mp member

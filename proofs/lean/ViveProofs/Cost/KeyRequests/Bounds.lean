@@ -18,7 +18,7 @@ open Worklist (weight degree)
 private theorem expand {s : Shapes rs seeds types} (known : x.2 ∈ types) (r : Recipe rs x ys) (h : y ∈ ys) :
     y.2 ∈ types := by
   cases r with
-  | borrowed _ | fold => rw [List.mem_singleton.mp h]; exact known
+  | borrowed _ => rw [List.mem_singleton.mp h]; exact known
   | scalar _ _ => cases h
   | record _ find =>
     obtain ⟨f,mem,rfl⟩ := List.mem_map.mp h

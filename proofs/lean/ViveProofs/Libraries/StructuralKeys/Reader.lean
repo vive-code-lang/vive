@@ -50,7 +50,7 @@ def worker [DecidableEq Instr] (kind : Kind) (p : Checked) (q : CheckedProc) (k 
       let body ← body? q (Owned.orderCode t.name) 2
       return ⟨Owned.ordered t child.down body.down⟩
   | .hash => match k with
-    | .atom a => (body? q (Owned.integerHashCode a) 1).map fun b => ⟨Owned.integerHash b.down⟩
+    | .atom a => (body? q (Scalar.Fold.code .hash a) 1).map fun b => ⟨Owned.integerHash b.down⟩
     | k => do
       let t ← target p q 1
       let child ← inspectHash p t.proc k

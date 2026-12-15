@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.ProductKey.Integer.Model
 import Vive.Core.Reference.Library.ProductKey.Integer.Fold
 
 namespace Vive.Core.Reference.Library.ProductKey.Integer
@@ -43,7 +44,9 @@ def equal? [DecidableEq Instr] (d : IntDomain) (p : Checked) (q : CheckedProc) :
   return ⟨⟨5,0⟩,fun x y => compares x y c.down⟩
 
 instance : Operations (Integer d) where
-  fold? := Integer.fold? d
+  digest? folding _ q := do
+    let c ← body? q (Digest.code (Digest.kind folding) d.rep false) 2
+    return ⟨⟨Digest.fuel false folding,0⟩,fun x s => Digest.computed c.down (.integer x.read) s⟩
   equal? := Integer.equal? d
 
 end Vive.Core.Reference.Library.ProductKey.Integer

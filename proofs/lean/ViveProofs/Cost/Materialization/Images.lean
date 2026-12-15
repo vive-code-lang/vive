@@ -17,10 +17,9 @@ open KeyRequests (Concrete Recipe)
 private theorem prepare (body_ : Recipe rs (k,t) children) : ∃ d, Keys.derive rs k t name = .ok d := by
   cases body_ with
   | borrowed h => simp [pure,Except.pure,Keys.derive,h]
-  | fold => simp [pure,Except.pure,Keys.derive,Kind.borrowed?,bind,Except.bind]
-  | record op row => simp [pure,Except.pure,Keys.derive,op.1,op.2,row,integerLeaf,bind,Except.bind]
+  | record op row => simp [pure,Except.pure,Keys.derive,op,row,integerLeaf,bind,Except.bind]
   | scalar op val =>
-    cases val <;> simp [pure,Except.pure,Keys.derive,op.1,op.2,integerLeaf,bind,Except.bind]
+    cases val <;> simp [pure,Except.pure,Keys.derive,op,integerLeaf,bind,Except.bind]
 
 theorem generates (values : ∀ key ∈ req, Concrete rs key.2) :
     ∃ out, generate rs req name = .ok out := by

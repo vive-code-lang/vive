@@ -18,11 +18,12 @@ run `./vive coverage core/bench/derived-keys/keys.vive same_words`.
 The `renderedExport` proof covers the caller, the specialized `same` and its generated integer test.
 `same_words` returns 1 for equal inputs and 0 when any bit differs.
 
-The compiler hashes an integer value directly. A negative input contributes
-one sign-extended 64-bit word to the seeded fold before the finalizer runs.
-For a reference, the generated worker starts from the same seed, calls the
-fold for the referenced type and applies the same finalizer. An owner fold
-includes the length and each element. A record fold visits each field in order.
+A single worker hashes an integer by value or by reference. It folds one
+64-bit word into the seed and applies the finalizer. A negative integer
+contributes its sign-extended bits. In [`signed_view`](keys.vive),
+`ref.hash` reads the minimum `i32` through a shared reference.
+An owner or record hash calls a separate fold. An owner contributes
+its length and each element. A record contributes its fields in order.
 For a generic call with an `i32` key, run
 `./vive coverage core/bench/derived-keys/keys.vive signed_digest`.
 Both `signed_digest` and `word_alias` have a `renderedExport` proof.

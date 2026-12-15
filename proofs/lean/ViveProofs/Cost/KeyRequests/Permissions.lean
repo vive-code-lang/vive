@@ -66,11 +66,6 @@ theorem Permitted.child (rs_ : Typed rs) (h : Permitted rs k) (rule : Recipe rs 
   | borrowed b =>
     rw [List.mem_singleton.mp m]
     exact ⟨type,d,uses kind b,permit⟩
-  | fold =>
-    rw [List.mem_singleton.mp m]
-    rcases kind with yes|⟨_,invalid⟩
-    · exact ⟨type,d,.inl yes,permit⟩
-    cases invalid
   | scalar _ _ => cases m
   | record _ row =>
     obtain ⟨f,in_,rfl⟩ := List.mem_map.mp m

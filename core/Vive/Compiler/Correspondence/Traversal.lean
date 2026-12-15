@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification.Traversal
+import Vive.Core.Keys.Hash
 import Vive.Compiler.Correspondence.Recipes
 import Vive.Compiler.Correspondence.Alignment
 import Vive.Compiler.Correspondence.Run
@@ -57,14 +58,9 @@ def record (kind : Keys.Kind) (r : Record) (ts : List Ty) : Steps :=
       .next (member left 0 index) (.next (member right 1 index)
         (.branch (.key kind f.ty [left,right,2]) (finish (.branch (same 2) rest stop)) (finish stop)))) stop)
 
-def finish : List Op :=
-  let shift := fun n => [Op.bin .shr 2 (.reg 1) (.lit n),Op.bin .xor 1 (.reg 1) (.reg 2)]
-  let mul := fun n => [Op.bin .mul 1 (.reg 1) (.lit n)]
-  shift 30 ++ mul 13787848793156543929 ++ shift 27 ++ mul 10723151780598845931 ++ shift 31
-
 def pipeline (t : Ty) : Steps :=
   .next (.op (.set 1 (.lit 14695981039346656037)))
-    (.next (.key .foldRef t [0,1]) (finish.foldr (fun op => .next (.op op)) stop))
+    (.next (.key .foldRef t [0,1]) ((Keys.hashFinish 1 2).foldr (fun op => .next (.op op)) stop))
 
 private def borrow (target source : Nat) := Command.op (.borrow target source ⟨false,[]⟩)
 
@@ -76,11 +72,6 @@ private def wordRelation (comparing : Bool) : Steps :=
   let finish := if comparing then Op.bin .order 2 (.reg 3) (.reg 4)
     else .select .eq 2 (.reg 3) (.reg 4) (.lit 1) (.lit 0)
   .next (read 3 0) (.next (read 4 1) (.next (.op finish) stop))
-
-/-- An integer contributes one word before the finalizer. -/
-def integerHash (r : IntRep) (word : Bool) : List Op :=
-  let (load,i) := if word then ([],0) else ([Op.scalar 2 (.integer ⟨.bits,r,.word⟩ (.reg 0) (.lit 0))],2)
-  load ++ [.bin .xor 1 (.lit 14695981039346656037) (.reg i),.bin .mul 1 (.reg 1) (.lit 1099511628211)] ++ finish
 
 /-- Typed predicates on owned or projected scalar operands. -/
 def integerRelation (r : IntRep) (borrowed comparing : Bool) : List Op :=
@@ -96,9 +87,9 @@ def integerRelation (r : IntRep) (borrowed comparing : Bool) : List Op :=
     independent control and operand specification. -/
 def describe (records : List Record) (kind : Keys.Kind) (t : Ty) : Option Steps :=
   match kind with
-  | .hash => some <| match t.intDomain? with
-    | some d => (integerHash d.rep (t == .word)).foldr (fun op => .next (.op op)) stop
-    | none => .next (borrow 2 0) (owned .hashRef t [2] [2,1] stop)
+  | .hash | .hashRef => some <| match t.intDomain? with
+    | some d => (Keys.integerHash kind d.rep (t == .word)).foldr (fun op => .next (.op op)) stop
+    | none => if kind == .hashRef then pipeline t else .next (borrow 2 0) (owned .hashRef t [2] [2,1] stop)
   | .compare | .equal =>
     let comparing := kind == .compare
     let scalar := fun r => (integerRelation r false comparing).foldr (fun op => .next (.op op))
@@ -109,7 +100,6 @@ def describe (records : List Record) (kind : Keys.Kind) (t : Ty) : Option Steps 
       if comparing then .next (borrow 3 0) (.next (borrow 4 1) (owned .compareRef t [3,4] [3,4,2] stop))
       else .next (borrow 2 0) (.next (borrow 3 1) (.next (.op (.set 4 (.lit 1)))
         (owned .equalRef t [2,3] [2,3,4] (.branch (same 4) stop (.ret false)))))
-  | .hashRef => some (pipeline t)
   | _ => match t with
     | .word => if kind = .foldRef then none else some (wordRelation (kind == .compareRef))
     | .named name ts => (records.find? (·.name == name)).map (record kind · ts)

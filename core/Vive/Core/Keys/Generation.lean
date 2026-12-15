@@ -61,27 +61,28 @@ def pipeline (ty : Ty) (name : Kind → Ty → String) : Proc :=
     Folding observes the sign-extended bits. -/
 def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   let testing := kind == .equal
-  let hashing := kind == .hash
-  let direct := testing || hashing || kind == .compare
+  let hashing := kind == .hash || kind == .hashRef
+  let direct := testing || kind == .hash || kind == .compare
+  let word := ty == .word
   let folding := kind == .foldRef
   let operands := if folding || hashing then ["key"] else ["left","right"]
   let output := slot "out" .word (!testing)
   let args := operands.map (slot · (if direct then ty else .ref ty) true) ++ if testing then [] else [output]
-  let entry := if hashing then
-    let (load,x) := if ty == .word then ([],"key") else ([["int.bits","t","key"]],"t")
-    ([slot "t" .word],load ++ mix "out" seed x ++ finish)
-  else if folding then
-    let bits := slot "keyBits" .word
-    let (locals,load) := if ty == .word then ([bits],[["dup","keyBits","key"]])
-      else ([slot "x" ty,bits],[["dup","x","key"],["int.bits","keyBits","x"]])
-    (locals,load ++ mix "out" "out" "keyBits")
+  let entry := if hashing || folding then
+    let t := slot "t" .word
+    let (locals,x,load) := if direct then ([t],"key",[])
+      else if word then ([t],"t",[["dup","t","key"]])
+      else ([slot "x" ty,t],"x",[["dup","x","key"]])
+    let (bits,convert) := if word then (x,[]) else ("t",[["int.bits","t",x]])
+    let state := if folding then "out" else seed
+    (locals,load ++ convert ++ mix "out" state bits ++ if folding then [] else finish)
   else
     let order := kind == .compare || kind == .compareRef
     let (x,y) := if direct then ("left","right") else ("x","y")
     let values := if direct then [] else [slot x ty,slot y ty]
     let load := if direct then [] else [["dup",x,"left"],["dup",y,"right"]]
     -- Collection readers recognize these word primitives on projected values.
-    if !direct && ty == .word then
+    if !direct && word then
       let result := if order then ["value.cmp","out",x,y] else ["select.eq","out",x,y,"1","0"]
       (values,load ++ [result])
     else
@@ -148,8 +149,8 @@ def ownerTraversal (kind : Kind) (name : Kind → Ty → String) : Proc :=
 /-- Each request emits exactly one worker. -/
 @[inline] def derive (records : List Record) (kind : Kind) (ty : Ty)
     (name : Kind → Ty → String) : Result Proc := do
-  if let some read := kind.borrowed? ty then return owned kind read ty name
-  if kind == .hashRef then return pipeline ty name
+  if let some read := kind.borrowed? ty then
+    return if kind == .hashRef then pipeline ty name else owned kind read ty name
   if integerLeaf ty then return integerTraversal kind ty name
   if let .named n ts := ty then
     let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
