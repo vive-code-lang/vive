@@ -434,27 +434,28 @@ def layoutOperand? (ts : Array Token) (j : Nat) (last? : Option Nat := none) : O
     else Logical.Calls.through stop (Logical.Calls.adjacent ts) (j+4)
   return (first,stop)
 
-/-- Index the type positions once per row. A declaration can type
-    several groups before the initializer. Other colons label value
-    arguments. Only a complete application opens a type argument. -/
-def argumentSites (ts : Array Token) (header : Nat) (indented : Bool) : Array Bool := Id.run do
-  let mut sites := #[]
-  let mut annotation := false
-  let mut stop := 0
-  for i in [header:ts.size] do
-    if stop ≤ i then
-      let t := ts[i]!
-      match t.text with
-      | ":=" => annotation := Logical.Layout.Line.functionBody ts (i+1) indented
-      | "=" | "=>" => annotation := false
-      | ":" => annotation := annotation || i > 0 && localInBody {} ts (i-1)
-      | "<" =>
-        if !annotation && i > 0 then stop := (Parser.applicationEnd ts i ts[i-1]! t).getD 0
-      | _ => pure ()
-    if annotation || i < stop then
-      if sites.isEmpty then sites := Array.replicate ts.size false
-      sites := sites.set! i true
-  return sites
+/-- Index type positions while crossing complete applications as units.
+    A declaration can annotate several groups before its initializer.
+    Other colons can label values. -/
+def argumentSites (ts : Array Token) (header : Nat) (indented : Bool) : Array Bool :=
+  scan header false 0 #[]
+where
+  scan (i : Nat) (annotation : Bool) (stop : Nat) (sites : Array Bool) : Array Bool :=
+    if h : i < ts.size then
+      if i < stop then scan (i+1) false stop (sites.set! i true) else
+      let t := ts[i]
+      let annotation := match t.text with
+        | ":=" => Logical.Layout.Line.functionBody ts (i+1) indented
+        | "=" | "=>" => false
+        | ":" => annotation || i > 0 && localInBody {} ts (i-1)
+        | _ => annotation
+      let stop := if t.text == "<" && !annotation && i > 0 then
+        (Parser.applicationEnd ts i ts[i-1]! t).getD 0 else 0
+      let sites := if annotation || i < stop then
+        (if sites.isEmpty then Array.replicate ts.size false else sites).set! i true else sites
+      scan (i+1) annotation stop sites
+    else sites
+  termination_by ts.size-i
 
 /-- A value call can select an imported function named `type.size`.
     Only the tested and the inline instruction heads select a type. -/
@@ -469,12 +470,13 @@ def layoutTypes (ts : Array Token) (kind : Logical.Layout.RowKind) :=
 def typedCounts (ts : Array Token) (indented : Bool) (header := 0) (kind := Logical.Layout.RowKind.statement) :=
   let counts := Dimension.uses ts
   if header == ts.size || counts.isEmpty then counts else
-  let shape := typeShape ts counts
-  let roles := Core.deferredIndex fun _ => argumentSites shape header indented
-  let layouts := Core.deferredIndex fun _ => layoutTypes ts kind
-  counts.filter fun c => c.owner < header ||
-    layouts.get.any (fun (a,b) => a ≤ c.owner && c.owner < b) ||
-    (header == 0 || ts[c.first]!.line == ts[c.stop]!.line) && roles.get[c.owner]?.getD false
+  let layouts := layoutTypes ts kind
+  let direct := fun (c : Dimension.Count) => c.owner < header ||
+    layouts.any (fun (a,b) => a ≤ c.owner && c.owner < b)
+  if counts.all direct then counts else
+  let roles := argumentSites (typeShape ts counts) header indented
+  counts.filter fun c => direct c ||
+    (header == 0 || ts[c.first]!.line == ts[c.stop]!.line) && roles[c.owner]?.getD false
 
 /-- The row may supply both the loop keyword and the separator. -/
 private def selectorStart (env : Substitution.Bindings) (ts : Array Token) (j : Nat) :=

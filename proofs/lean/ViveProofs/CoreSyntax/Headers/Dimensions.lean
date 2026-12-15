@@ -93,8 +93,18 @@ theorem typed_iff : c ∈ typedCounts ts deeper header kind ↔ c ∈ uses ts �
         (argumentSites (typeShape ts (uses ts)) header deeper)[c.owner]?.getD false) := by
   by_cases empty : (uses ts).isEmpty
   · simp [typedCounts,Array.isEmpty_iff.mp empty]
-  by_cases full : header = ts.size <;>
-    simp [typedCounts,full,empty,Vive.Core.deferredIndex,Thunk.get,and_assoc,or_assoc]
+  by_cases full : header = ts.size
+  · simp [typedCounts,full]
+  simp only [typedCounts,beq_iff_eq,Bool.or_eq_true,full,empty,false_or,Bool.false_eq_true,↓reduceIte]
+  split
+  · rename_i all
+    constructor
+    · intro h
+      have direct := Array.all_eq_true_iff_forall_mem.mp all c h
+      simp only [Bool.or_eq_true,decide_eq_true_eq,List.any_eq_true,Bool.and_eq_true] at direct
+      exact ⟨h,direct.imp_right Or.inl⟩
+    · exact And.left
+  · simp [and_assoc,or_assoc]
 
 private theorem replay {xs : List α} {f : α → σ → Except ε (ForInStep σ)}
     {g : α → σ → Id (ForInStep σ)}
