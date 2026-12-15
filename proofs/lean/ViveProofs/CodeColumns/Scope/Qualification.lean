@@ -10,9 +10,10 @@ open Vive.Source (Line Declaration)
 open Vive.Core.Result (bind_ok)
 
 namespace Scope
+open Vive.Surface.Frame.CodeColumns.qualify (field item)
 
 private def pick (fields : List Field) (site : Line) (e : String × Nat) :=
-  item site ((fields.map Prod.snd).toArray[e.2]?.join) e.1
+  item id site ((fields.map Prod.snd).toArray[e.2]?.join) e.1
 
 private theorem pick_iff : pick fields site e = .ok text ↔ expand fields e text := by
   rw [pick,item_iff,expand,position]

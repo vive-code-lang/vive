@@ -76,7 +76,8 @@ private theorem assigned (h : Assign raw col) (s : Single raw) : Single col.1 :=
   · rename_i eq
     dsimp only
     split
-    · exact (single_storage _).mpr (pieces kind eq).1
+    · have parts := (Text.splitOn_iff ty '<').mpr ((Text.field_iff ty '<' _).mp eq)
+      exact (single_storage _).mpr (pieces kind parts).1
     · exact kind
   · exact (single_storage _).mpr kind
 

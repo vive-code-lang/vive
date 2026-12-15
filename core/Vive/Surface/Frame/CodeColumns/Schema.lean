@@ -51,8 +51,8 @@ def familyRole (name : String) : String × Bool :=
 
 /-- A family supplies unsigned column values without changing their storage type. -/
 def storage (ty : String) : String × Option (String × Bool) :=
-  match Source.splitFields ty '<' with
-  | [width,tail] =>
+  match Text.splitField? ty '<' with
+  | some (width,some tail) =>
     let width := Core.IR.WordWidth.storageName width
     let raw := familyRole (tail.dropRight 1)
     let role := (Source.labelPath raw.1,raw.2)
@@ -61,9 +61,14 @@ def storage (ty : String) : String × Option (String × Bool) :=
     else (ty,none)
   | _ => (Core.IR.WordWidth.storageName ty,none)
 
+@[inline] def namedField (site : Line) (field : String) : Except String (String × String) :=
+  match Source.slotField? field with
+  | some (name,some ty) => .ok (name,ty)
+  | _ => invalidCodeRow site "expected a named code column"
+
 def Column.read (family : String) (site : Line) (field : String)
     (stored : String → String := fun ty => (storage ty).1) : Except String Column := do
-  let [name,ty] := Source.splitFields field ':' | invalidCodeRow site "expected a named code column"
+  let (name,ty) ← namedField site field
   unless Identifier.valid name do invalidCodeRow site s!"invalid column name '{name}'"
   if ty == "" then invalidCodeRow site s!"missing type for code column '{name}'"
   let encoding ← Column.parseEncoding site (stored ty)

@@ -108,29 +108,16 @@ theorem Select.value (x : Select (some (f,mask)) raw tagged) (family : Codes.Fam
   rw [number_iff]
   simp only [x.meaning family]
 
-def field (site : Line) (text : String) : Except String Field := do
-  let [name,ty] := text.splitOn ":" | invalidCodeRow site "expected a named code column"
-  let (width,family) := storage ty
-  return (name ++ ":" ++ width, family)
-
-def item (site : Line) (scope : Option Role) (raw : String) : Except String String := do
-  let some (family,mask) := scope | return raw
-  if mask && raw == "0" then return family ++ "::[]"
-  unless Vive.Identifier.valid raw do invalidCodeRow site s!"expected a member of '{family}', got '{raw}'"
-  let key := family ++ "::" ++ raw
-  return if mask then key ++ ".mask" else key
+open Vive.Surface.Frame.CodeColumns.qualify (field item)
 
 theorem field_iff : field site text = .ok col ↔ Assign text col := by
   unfold field Assign
-  cases text.splitOn ":" with
-  | nil => simp [invalidCodeRow,Vive.Surface.failAt]
-  | cons name ts =>
-    cases ts with
-    | nil => simp [invalidCodeRow,Vive.Surface.failAt]
-    | cons ty ts =>
-      cases ts <;> simp [invalidCodeRow,Vive.Surface.failAt,pure,Except.pure,eq_comm,and_assoc]
+  rw [named_eq]
+  rcases text.splitOn ":" with _ | ⟨a,_ | ⟨b,_ | ⟨c,xs⟩⟩⟩ <;>
+    simp [invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure,and_assoc]
+  exact eq_comm
 
-theorem item_iff : item site f raw = .ok text ↔ Select f raw text := by
+theorem item_iff : item locate site f raw = .ok text ↔ Select f raw text := by
   cases f with
   | none => simp [item,Select,pure,Except.pure,eq_comm]
   | some role =>

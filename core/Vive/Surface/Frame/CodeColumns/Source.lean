@@ -163,10 +163,7 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let named := fields.any (·.contains '<')
   unless named || fields.any (·.endsWith ":word") do return d
   let site := locate d.body[0]!
-  let pairs ← fields.mapM fun field => do
-    let [name,ty] := Source.splitFields field ':' | invalidCodeRow site "expected a named code column"
-    let (width,family) := storage ty
-    return (name ++ ":" ++ width, family)
+  let pairs ← fields.mapM (field site)
   let (names, scopes) := pairs.unzip
   let schema := {d.body[0]! with content := .text ("columns" :: names)}
   if !named then return {d with body := d.body.set! 0 schema}
@@ -174,14 +171,20 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let body ← d.body.mapIdxM fun i row => do
     if i == 0 then return schema
     let name :: cells := row.words | invalidCodeRow (locate row) "missing code name"
-    let values ← cells.mapIdxM fun j raw => do
-      let some (family,mask) := families[j]?.join | return raw
-      if mask && raw == "0" then return family ++ "::[]"
-      unless Identifier.valid raw do invalidCodeRow (locate row) s!"expected a member of '{family}', got '{raw}'"
-      let key := family ++ "::" ++ raw
-      return if mask then key ++ ".mask" else key
+    let values ← cells.mapIdxM fun j raw => item locate row families[j]?.join raw
     return {row with content := .text (name :: values)}
   return {d with body}
+where
+  field (site : Line) (field : String) : Except String (String × Option (String × Bool)) := do
+    let (name,ty) ← namedField site field
+    let (width,family) := storage ty
+    return (name ++ ":" ++ width, family)
+  @[inline] item (locate : Line → Line) (row : Line) (role : Option (String × Bool)) (raw : String) : Except String String := do
+    let some (family,mask) := role | return raw
+    if mask && raw == "0" then return family ++ "::[]"
+    unless Identifier.valid raw do invalidCodeRow (locate row) s!"expected a member of '{family}', got '{raw}'"
+    let key := family ++ "::" ++ raw
+    return if mask then key ++ ".mask" else key
 
 def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
   let fields ← columns d locate
