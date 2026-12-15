@@ -15,9 +15,8 @@ def licenses():
     return ROOT
 
 
-def command(args, *, timeout=60):
-    result = subprocess.run([str(x) for x in args], cwd=CORE, capture_output=True,
-                            text=True, timeout=timeout)
+def command(args):
+    result = subprocess.run([str(x) for x in args], cwd=CORE, capture_output=True, text=True)
     if result.returncode:
         raise RuntimeError(f'tool failed ({result.returncode}): {args[0]}\n{result.stderr[-3000:]}')
     return result.stdout
