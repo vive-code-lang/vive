@@ -3,6 +3,7 @@ import ctypes
 import json
 import shutil
 import subprocess
+import sys
 
 from check import HERE, ROOT, invoke, run
 
@@ -219,7 +220,9 @@ def resident_queue(work):
     for shared in (False, True, False):
         source.write_text(original.replace("slots<Other>", "slots<Queue>") if shared else original)
         kind, library = ("shared", "queue.so") if shared else ("static", "queue.a")
-        invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", kind, "-o", work/library)
+        # The host in client.cc supplies the ticket finalizer when the shared library loads.
+        host = ["--ldflag=-Wl,-U,_release_ticket"] if shared and sys.platform == "darwin" else []
+        invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", kind, *host, "-o", work/library)
         invoke(src, work/"queue-cache", "emit", "-o", work/"headers")
         includes = ["-I", work, "-I", work/"headers", "-I", ROOT/"core/runtime"]
         subprocess.run(["cc", "-std=c11", *includes, "-c", src/"frames.c", "-o", work/"frames.o"], check=True)
