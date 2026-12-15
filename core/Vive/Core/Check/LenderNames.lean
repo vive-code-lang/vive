@@ -69,15 +69,12 @@ theorem Proc.boundLenders_get (d : Proc) (width : Nat) (bindings : List (Slot ×
 private def firstPosition (frame : List Slot) (name : String) := frame.findIdx (·.name == name)
 
 private def positions (frame : List Slot) : Prepared (firstPosition frame) :=
-  let slots := frame.toArray
-  let table := Check.SlotNames.build slots
-  ⟨fun name => table[name]?.getD slots.size, by
+  let table := Analysis.Indexed.firstPositions frame (·.name)
+  let count := frame.length
+  ⟨fun name => table[name]?.getD count, by
     funext name
-    dsimp only [firstPosition,table,slots]
-    rw [Check.SlotNames.position,List.toList_toArray,List.size_toArray]
-    cases hit : frame.findIdx? (·.name == name)
-    · exact (List.findIdx?_eq_none_iff_findIdx_eq.mp hit).symm
-    · exact (List.findIdx?_eq_some_iff_findIdx_eq.mp hit).2.symm⟩
+    dsimp only [firstPosition,table,count]
+    rw [Analysis.Indexed.firstPositions_eq,List.findIdx_eq_getD_findIdx?]⟩
 
 /-- A method compares its formals. A linked frame compares formals and locals.
     In either list an absent name has ordinal `slots.length`. -/

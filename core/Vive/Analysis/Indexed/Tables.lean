@@ -7,10 +7,11 @@ namespace Vive.Analysis.Indexed
 
 variable {κ α β : Type}
 
-private theorem map_zipIdx (items : List α) (key : α → κ) :
-    (items.zipIdx.map fun (x,i) => (key x,i)) = (items.map key).zipIdx := by
-  generalize 0 = start
-  induction items generalizing start <;> simp [*]
+theorem map_zipIdx (items : List α) (key : α → κ) (offset := 0) :
+    (items.zipIdx.map fun (x,i) => (key x,i + offset)) = (items.map key).zipIdx offset := by
+  refine List.ext_getElem (by simp) ?_
+  intro i hi hj
+  simp [List.getElem_zipIdx,Nat.add_comm]
 
 theorem lookup_zipIdx [BEq κ] [LawfulBEq κ] (xs : List κ) (i : Nat) (w : κ) :
     (xs.zipIdx i).lookup w = (xs.findIdx? (· == w)).map (i + ·) := by

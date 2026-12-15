@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
+import Vive.Analysis.Indexed.Array
 import Vive.Analysis.Indexed.Tables
 
 /-! Read a slot by ordinal or look up the first declaration of its name.
@@ -24,12 +25,10 @@ theorem slotIndex_iff (d : Proc) (name : String) (i : Nat) :
     slotIndex d name = .ok i ↔ name ∈ d.slots.map (·.name) ∧ i = (d.slots.map (·.name)).idxOf name := by
   rw [slotIndex_names]
   generalize d.slots.map (·.name) = names
-  by_cases h : name ∈ names
-  · have found : names.findIdx? (· == name) = some (names.idxOf name) :=
-      List.findIdx?_eq_some_iff_findIdx_eq.mpr ⟨List.idxOf_lt_length h,rfl⟩
-    simp [requireSlot,found,h,eq_comm]
-  · have missing : names.findIdx? (· == name) = none := List.idxOf?_eq_none_iff.mpr h
-    simp [requireSlot,missing,h]
+  have absent : names.findIdx? (· == name) = none ↔ name ∉ names := List.idxOf?_eq_none_iff
+  rw [List.idxOf,List.findIdx_eq_getD_findIdx?]
+  cases hit : names.findIdx? (· == name) <;> simp_all [requireSlot]
+  exact eq_comm
 
 def slotAt (d : Proc) (i : Nat) : Slot := search d.args i
 where
@@ -90,26 +89,17 @@ abbrev Table := Std.HashMap String Nat
 def add (xs : List (String × Nat)) (t : Table) :=
   Analysis.Associations.extend t xs
 
-@[inline] private def insertName (s : Table × Nat) (slot : Slot) :=
-  (s.1.insertIfNew slot.name s.2, s.2 + 1)
-
 /-- Add slots in source order, keeping the first occurrence of each name. -/
 private def addSlots (slots : Array Slot) (offset : Nat) (t : Table) :=
-  (slots.foldl insertName (t,offset)).1
+  Analysis.Indexed.foldlArray slots t fun names i slot => names.insertIfNew slot.name (i + offset)
 
 private theorem addSlots_eq (slots : Array Slot) (offset : Nat) (t : Table) :
     addSlots slots offset t = add ((slots.toList.map (·.name)).zipIdx offset) t := by
-  have loop (xs : List Slot) (t : Table) (i : Nat) :
-      (xs.foldl insertName (t,i)).1 = add ((xs.map (·.name)).zipIdx i) t := by
-    induction xs generalizing t i with
-    | nil => rfl
-    | cons x xs ih =>
-      rw [List.foldl_cons,insertName,ih,List.map_cons,List.zipIdx_cons]
-      rfl
-  unfold addSlots
-  rw [←Array.foldl_toList,loop]
+  rw [add,Analysis.Associations.extend,Analysis.Associations.indexBy,
+    ←Analysis.Indexed.map_zipIdx _ _ offset,List.foldl_map,List.foldl_eq_foldlM]
+  rfl
 
-def build (slots : Array Slot) : Table := addSlots slots 0 {}
+def build (slots : Array Slot) : Table := inline (addSlots slots 0 {})
 
 theorem first (xs : List (String × Nat)) (t : Table) (key : String) :
     (add xs t)[key]? = (t[key]? <|> xs.lookup key) := by
@@ -119,7 +109,7 @@ theorem first (xs : List (String × Nat)) (t : Table) (key : String) :
 /-- The table selects the first matching slot, including in a growing frame. -/
 theorem position (slots : Array Slot) (name : String) :
     (build slots)[name]? = slots.toList.findIdx? (·.name == name) := by
-  rw [build,addSlots_eq,first,Analysis.Indexed.lookup_zipIdx,List.findIdx?_map]
+  rw [build,inline,addSlots_eq,first,Analysis.Indexed.lookup_zipIdx,List.findIdx?_map]
   simp [Function.comp_def]
 
 theorem index_eq (d : Proc) (name : String) :
