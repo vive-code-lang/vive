@@ -3,9 +3,11 @@ import Vive.Compiler.Coverage.Libraries.Report
 import Vive.Core.Reference.Library.Collection.Ring.Member.Reader
 import Vive.Core.Reference.Library.Collection.Ring.Methods
 import Vive.Core.Reference.Library.WordDeque.Methods
+import Vive.Core.Reference.Library.WordDeque.Acquire.Binding
 
 namespace Vive.Compiler.Coverage.Libraries
-open Core Reference.Library
+open Core Reference.Library ProofReport
+open JsonOutput (Value encode)
 
 private def anchor : String → String
   | "deque_iter" | "deque_range" | "deque_iter_len" | "deque_iter_next" | "deque_iter_next_back"
@@ -21,10 +23,70 @@ private def anchor : String → String
     instance proposes a method. Its reader must prove the caller itself. -/
 def dequeCaller? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) :
     Option JsonOutput.Value := do
-  let some method := WordDeque.Methods.select (some (p,proc.decl)) name types <|>
+  let select := WordDeque.Methods.select (some (p,proc.decl))
+  let some method := select false name types <|>
     Collection.Ring.Methods.registry name types <|>
     Collection.Ring.Member.select proc.decl name types | none
-  let result ← method? p proc method
+  let result ← method? p proc method <|> do
+    -- A direct item transfer works for any resident. Copying a word
+    -- into a separate reply slot may require the word model.
+    guard (types == [.word] && proc.decl.args.length == 3)
+    let some words := select true name types | none
+    method? p proc words
   return operation (anchor name) (name.replace "deque_" "deque.") result
+
+private def dequeAssumptions :=
+  ["A ring with length ≤ capacity ≤ 2^63 and head < capacity (head = 0 at zero capacity). Its sparse backing contains exactly its logical words in circular order",
+   "Word scalar inputs and fresh outputs"]
+
+private def dequeInit (p : Checked) (proc : CheckedProc) : Option Value := do
+  let c ← WordDeque.Init.certify? p proc
+  let tag := if c.form == .optional then ". Tag 1 carries the new owner and tag 0 has no payload" else ""
+  let spec := proved [executionTheorem,
+    "Vive.Core.Reference.Library.WordDeque.Init.Request.success",
+    "Vive.Core.Reference.Library.WordDeque.Init.Request.oversize"]
+    ["Returns an empty deque with the least sufficient initial capacity, zero or a power of two through 2^63" ++ tag,
+     "An oversized request refuses before allocation. The policy determines every other allocation outcome and the exact final memory"]
+    ["A word capacity and a fresh result slot"]
+  return operation "S-LIBRARY-030" "deque.init" (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))
+
+private def dequeAcquire (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Acquire.Operation.all do
+    if let some c := WordDeque.Acquire.certify? p proc q then
+      let spec := proved ["Vive.Core.Reference.Library.WordDeque.Acquire.Certificate.entered",
+        "Vive.Core.Reference.Library.WordDeque.Acquire.carries",
+        executionTheorem]
+        ["The selected producer publishes the exact half-open iterator window at the match-arm entry. Invalid endpoints leave the role slot vacant",
+         "The scoped observer returns the requested window length or Err(0), preserving the parent view, scalar snapshots and memory"]
+        dequeAssumptions
+      return operation "S-LOAN-003" ("deque." ++ q.name)
+        (withField spec "referenceInstructionBound" (encode c.observer.worker.cost.fixed))
+  none
+
+/-- A tagged word reply can implement a deque operation without a
+    named SDK call. Its receiver and argument count narrow the search.
+    Each candidate must prove the same complete method as an import. -/
+def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
+  let pick (names : List String) := names.findSome? fun n => dequeCaller? p proc ("deque_" ++ n) [.word]
+  let arity := proc.decl.args.length
+  match (proc.decl.args.head?.map (·.ty) : Option Ty) with
+  | some (.ref (.named "Deque" [.word])) =>
+    match arity with
+    | 3 => pick ["len","capacity"] <|> dequeAcquire p proc
+    | 4 => pick ["get","iter_len","iter_next","iter_next_back"]
+    | _ => dequeAcquire p proc
+  | some (.named "Deque" [.word]) =>
+    match arity with
+    | 2 => pick ["into_iter"]
+    | 3 => pick ["drop","pop_front","pop_back","make_contiguous","clear"]
+    | 4 => pick ["swap_remove_front","swap_remove_back","reserve","reserve_exact","push_front",
+        "push_back","remove","rotate_left","rotate_right","truncate","drain"]
+    | 5 => pick ["swap","insert","resize_copy"]
+    | _ => none
+  | some (.named "DequeDrain" [.word]) => pick ["drain_next","drain_next_back","drain_finish_empty","drain_discard"]
+  | some (.ref (.named "DequeDrain" [.word])) => pick ["drain_len"]
+  | some (.named "DequeIntoIter" [.word]) => pick ["into_next","into_next_back","into_len","into_discard"]
+  | some .word => dequeInit p proc
+  | _ => none
 
 end Vive.Compiler.Coverage.Libraries

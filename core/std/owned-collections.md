@@ -108,6 +108,7 @@ use imported deques of words and owned word arrays, run
 ```sh
 ./vive coverage core/tests/integration/tooling/deques.vive pick
 ./vive coverage core/tests/integration/tooling/deques.vive turn
+./vive coverage core/tests/integration/tooling/deques.vive first_copy
 ./vive coverage core/tests/integration/tooling/deques.vive front_or_none
 ./vive coverage core/tests/integration/tooling/deques.vive has
 ./vive coverage core/tests/integration/tooling/deques.vive has_word
@@ -117,13 +118,22 @@ Read `exports[0].proofs.librarySemantics`. Each selected call can
 identify a candidate [deque operation](../Vive/Core/Reference/Library/WordDeque/Methods.lean)
 or [view, entry or mutable cursor operation](../Vive/Core/Reference/Library/Collection/Ring/Methods.lean).
 The reader checks the whole caller, including its arguments, both
-outcomes and final Reference memory. `new_queue` returns the empty
+outcomes and final Reference memory. A tagged word reply can also
+match by receiver and arity without a named SDK call. Its report uses
+the SDK operation name, such as `deque.drop` or `deque.resize_copy`.
+When `model` names the specification, a fixed bound appears in
+`counts.maxReferenceInstructions` and a variable bound in
+`referenceInstructionBound`.
+
+`new_queue` returns the empty
 deque in `Some`, or `None` on refusal. The [constructor proof](../Vive/Core/Reference/Library/WordDeque/Init/Model.lean)
 checks both slot orders and the least sufficient capacity. Requests
 above $2^{63}$ refuse before allocation. `pick` borrows the indexed owner
 or refuses. `turn` rotates right or refuses a count larger than the
 length. `pop` edits a word deque. It returns `0` and the removed item
-on success or `1` and `0` for an empty deque. With owned residents,
+on success or `1` and `0` for an empty deque. `first_copy` copies
+the removed front word into a fresh reply slot. Changing that word
+in `wrong_copy` prevents certification. With owned residents,
 `front_or_none` returns the first resident in `Some` or `None` for an
 empty ring. `last_or_error` takes the final resident from an owning
 iterator, returning `Ok(move x)` or `Err(0)`. The [endpoint proof](../Vive/Core/Reference/Library/WordDeque/Pop/Model.lean)

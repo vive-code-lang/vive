@@ -48,6 +48,14 @@ pub fn pop(edit q:ring.Deque<word>) -> tag item:word
     tag = 1
     item = 0
 
+pub fn first_copy(edit q:ring.Deque<word>) -> tag value:word
+  if try invoke ring.pop_front(edit q, item) return 0, item
+  return 1, 0
+
+pub fn wrong_copy(edit q:ring.Deque<word>) -> tag value:word
+  if try invoke ring.pop_front(edit q, item) return 0, item +% 1
+  return 1, 0
+
 pub fn front_or_none(edit q:Queue) -> item:Option<owner>
   if ring.len(&q)? == 0 return None()
   if try invoke ring.pop_front(q,x) return Some(move x)

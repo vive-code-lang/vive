@@ -59,11 +59,20 @@ private def outcome (explicit : Bool) (text : Meaning) :=
   if explicit then {text with frame := text.frame ++ ". The result tag is 0 on success and 1 on refusal"}
   else text
 
-/-- A caller may expose the model’s tag and payload as separate outputs.
-    Select the candidate frame by arity. Both forms still check every exit. -/
+private def packedReply (i : Nat) := caller.any fun (p,d) =>
+  match (d.args[i]?.map (·.ty) : Option Ty) with
+  | some (.named name args) => (p.findRecord? name).any fun r =>
+      !r.cases.isEmpty || (r.fieldsAt args).head?.any (·.ty == .word)
+  | _ => false
+
+/-- Propose an explicit tag and payload, or project the modeled outcome
+    onto the caller's exits. The reader still checks the complete frame. -/
 private def exposed [DecidableEq W] [DecidableEq V] (text : Meaning) (layout : Layout)
     (spec : I → Call) (cfg : (p : Checked) → Cases spec K W V p) : Contract :=
-  if tagged caller layout.input.length then
+  let explicit := match layout.status with
+    | .tag (.change (.output i) ..) _ => packedReply caller i
+    | _ => tagged caller layout.input.length
+  if explicit then
     ⟨outcome true text,I,spec,fun p proc => (cfg p).certify? proc⟩
   else project text layout spec cfg
 
@@ -128,14 +137,23 @@ def runGet : Contract :=
     "Refuses an out-of-range index within the run" readOnly (input:=piece),
     _,Runs.Input.get (α:=Reference.Value),fun p => (Runs.Read.paths p).certify?⟩
 
-def push (q : Insert.Operation) (n : Nat) (where_ : String) :=
+/-- An explicit word reply may copy the resident through a scalar slot.
+    A raw transfer or nonword reply keeps an arbitrary resident. -/
+private def byItem (t : Ty) (explicit : Bool)
+    (build : (α : Type) → [Resident α] → Contract) : Contract :=
+  if t == .word && explicit then build UInt64 else build Reference.Value
+
+private def contents (α : Type) [Resident α] :=
+  if (Resident.scalar? (α:=α)).isSome then ring else residents
+
+def push (t : Ty) (q : Insert.Operation) (n : Nat) (where_ : String) := byItem t (tagged caller n) fun α _ =>
   exposed caller (model "Insert.Operation.spec" ("Inserts the supplied item "++where_) (alloc++" or an invalid insertion point")
     (if tagged caller n then "Retains the item argument and accounts for growth on either exit"
-     else "Consumes the item on success. Failed insertion retains the item and ring, with exact request effects") cost residents)
-    (scalar n false [n-1]) (q.spec (α:=Reference.Value)) (fun p => Insert.cases_ p q)
+     else "Consumes the item on success. Failed insertion retains the item and ring, with exact request effects") cost (contents α))
+    (scalar n false [n-1]) (q.spec (α:=α)) (fun p => Insert.cases_ p q)
 /-- A resident may itself be a nominal sum. Only a distinct result
     type wraps the extracted value. -/
-private def taking (t : Ty)
+private def taking (wordPair : Bool) (t : Ty)
     (build : (α : Type) → [Resident α] → Option Collection.Dense.Edit.Format → Contract) : Contract :=
   let f : Option Collection.Dense.Edit.Format := if tagged caller 2 then some .pair else do
     let (p,proc) ← caller
@@ -143,7 +161,7 @@ private def taking (t : Ty)
     let .named name _ := out.ty | none
     guard (out.ty != t)
     Collection.Dense.Edit.Format.sum? p name
-  let c := if t == .word && f.any (· != .pair) then build UInt64 f else build Reference.Value f
+  let c := byItem t (f.any fun form => wordPair || form != .pair) (fun α _ => build α f)
   let text := c.meaning
   let reply := match f with
     | some .optional => {text with frame:=local_ ++ ". Tag 1 carries the item and tag 0 has no payload"}
@@ -151,18 +169,18 @@ private def taking (t : Ty)
     | _ => outcome f.isSome text
   {c with meaning:=reply}
 
-def pop (t : Ty) (q : Pop.Operation) : Contract := taking caller t fun α _ f =>
+def pop (wordPair : Bool) (t : Ty) (q : Pop.Operation) : Contract := taking caller wordPair t fun α _ f =>
   let words := (Resident.scalar? (α:=α)).isSome
   let input := match q.kind with
-    | .deque => if words then ring else residents
+    | .deque => contents α
     | .iter => if words then "An iterator owning a valid word ring" else "An iterator owning a valid ring of arbitrary residents"
   ⟨model "Pop.Operation.spec" ("Removes and returns the "++q.side.name++" item") exhausted local_ (input:=input),
     _,q.spec (α:=α) f,fun p proc => Pop.read? p proc q f⟩
-def remove := exposed caller (model "Remove.spec" "Removes and returns the indexed item, preserving the order of the others"
-  bad local_ cost residents) (scalar 2 true) (Remove.spec (α:=Reference.Value)) Remove.cases_
-def swap (q : Swap.Operation) (success : String) :=
-  exposed caller (model "Swap.Operation.spec" success bad local_ (input:=residents)) (if q=.swap then scalar 3 else scalar 2 true)
-    (q.spec (α:=Reference.Value)) (fun p => Swap.cases_ p q)
+def remove (t : Ty) := byItem t (tagged caller 3) fun α _ => exposed caller (model "Remove.spec" "Removes and returns the indexed item, preserving the order of the others"
+  bad local_ cost (contents α)) (scalar 2 true) (Remove.spec (α:=α)) Remove.cases_
+def swap (t : Ty) (q : Swap.Operation) (success : String) := byItem t (q != .swap && tagged caller 3) fun α _ =>
+  exposed caller (model "Swap.Operation.spec" success bad local_ (input:=contents α)) (if q=.swap then scalar 3 else scalar 2 true)
+    (q.spec (α:=α)) (fun p => Swap.cases_ p q)
 def rotate (q : Rotate.Operation) (direction : String) :=
   exposed caller (model "Rotate.Operation.spec" ("Rotates the logical sequence "++direction++" by the count")
     "Refuses a count larger than the length" local_ "positions moved in a partially filled ring" residents)
@@ -173,7 +191,7 @@ def resize (q : Resize.Operation) (success : String) (α : Type := Reference.Val
   exposed caller
     (model "Resize.Operation.spec" success (if q=.resize then alloc else always)
       "Tracks reservation and releases deleted items in logical order" "items inserted or removed"
-      (if (Resident.scalar? (α:=α)).isSome then ring else residents))
+      (contents α))
     (scalar (1+q.arity.size)) (q.spec (α:=α)) (fun p => Resize.Public.paths p q)
 def clear := exposed caller (model "Resize.Operation.spec" "Releases all items in order and resets the head" always
     "Preserves capacity" "input length" residents)
@@ -183,13 +201,19 @@ def acquire (q : Acquire.Operation) : Contract :=
   ⟨model "Acquire.Operation.spec" (if q=.iter then "Borrows the whole sequence" else "Borrows the requested half-open interval")
     (if q=.iter then always else "Refuses reversed or out-of-range endpoints") readOnly (input:=residents),
     _,q.spec (α:=Reference.Value) true,fun p proc => Acquire.raw? p proc q Reference.Value⟩
-def iter (q : Iter.Operation) (success : String) :=
-  project (model "Iter.Operation.spec" success (if q=.len then always else exhausted)
+def iter (t : Ty) (q : Iter.Operation) (success : String) := byItem t (tagged caller 3) fun α _ =>
+  let words := (Resident.scalar? (α:=α)).isSome
+  let result := match words,q with
+    | true,.next => "Returns the first remaining word"
+    | true,.back => "Returns the last remaining word"
+    | _,_ => success
+  exposed caller (model "Iter.Operation.spec" result (if q=.len then always else exhausted)
     "Retains the underlying ring and memory, returning the precise remaining window"
-    (input:="A valid ring of arbitrary residents and its anchored window"))
-    (if q=.len then scalar 2 true else borrow 2) (q.spec (α:=Reference.Value)) (fun p => Iter.cases_ p q)
+    (input:=if words then "A valid word ring and its anchored window"
+      else "A valid ring of arbitrary residents and its anchored window"))
+    (if q=.len then scalar 2 true else borrow 2) (q.spec (α:=α)) (fun p => Iter.cases_ p q)
 def into (q : Into.Operation) (result frame : String) (layout : Layout) :=
-  project (model "Into.Operation.spec" result always frame "live items"
+  exposed caller (model "Into.Operation.spec" result always frame "live items"
     (if q=.construct then residents else "An iterator owning a valid ring of arbitrary residents"))
     layout (q.spec (α:=Reference.Value)) (fun p => Into.cases_ p q)
 def remaining : Layout :=
@@ -204,20 +228,24 @@ def releaseIterator : Contract :=
 
 def drainLayout : Layout := {packed [some 0,some 1,some 2,none] 3 with
   refusal := [(Layout.Place.output 3).field 1,.output 1,.output 2,.vacant]}
-def drain := project (model "Drain.start" "Creates a drain over the selected half-open interval"
+def drain := exposed caller (model "Drain.start" "Creates a drain over the selected half-open interval"
   "Refuses reversed or out-of-range endpoints, returning the original ring" "Transfers the ring on success, with memory retained" (input:=residents))
   drainLayout (Drain.start (α:=Reference.Value)) Drain.Open.paths
 def drainLen := exposed caller (model "Drain.length" "Returns the number of remaining selected items" always readOnly (input:=cursor))
   (scalar 1 true) (Drain.length (α:=Reference.Value)) Drain.Read.lenPaths
-def drainNext (t : Ty) (s : Side) : Contract := taking caller t fun α _ f =>
+def drainNext (wordPair : Bool) (t : Ty) (s : Side) : Contract := taking caller wordPair t fun α _ f =>
   let input := if (Resident.scalar? (α:=α)).isSome then "A valid word drain with an unread interval inside the selected window" else cursor
   ⟨model (if f.isSome then "Drain.advance" else "Drain.advanceRaw")
     ("Returns the "++s.name++" unread resident, advancing that endpoint") exhausted local_ (input:=input),
     _,Drain.advance (α:=α) s f,fun p proc => Drain.Read.next? p proc s f⟩
 def finish : Contract :=
-  ⟨model "Drain.Close.spec" "Closes the gap and returns the ring with the entire selected interval removed"
-    "Refuses a drain with live items, retaining the drain" "Transfers custody of the ring. Preserves capacity and memory" cost cursor,
-    _,Drain.Close.spec (α:=Reference.Value),Forward.read? 2 finishWidth Drain.Close.raw?⟩
+  let explicit := packedReply caller 1
+  let claim := model (if explicit then "Drain.finish" else "Drain.Close.spec")
+    "Closes the gap and returns the ring with the entire selected interval removed"
+    "Refuses a drain with live items, retaining the drain" "Transfers custody of the ring. Preserves capacity and memory" cost cursor
+  if explicit then
+    ⟨outcome true claim,_,Drain.finish (α:=Reference.Value),fun p => (Drain.Dispose.finishPaths p).certify?⟩
+  else ⟨claim,_,Drain.Close.spec (α:=Reference.Value),Forward.read? 2 finishWidth Drain.Close.raw?⟩
 def closeAll : Contract :=
   ⟨model "Drain.Dispose.closeAll" "Releases unread items from the front and returns the ordered survivors"
     always "Preserves capacity and accounts for each release"
@@ -233,29 +261,29 @@ def base : String → Option Contract
   | "deque_drop" => some (read caller .release "Disposes the ring" (scalar 1))
   | _ => none
 
-def select : Registry
-  | "deque_drain",[_] => some drain
+def select (wordPair : Bool) : Registry
+  | "deque_drain",[_] => some (drain caller)
   | "deque_drain_len",[_] => some (drainLen caller)
-  | "deque_drain_next",[t] => some (drainNext caller t .front)
-  | "deque_drain_next_back",[t] => some (drainNext caller t .back)
-  | "deque_drain_finish_empty",[_] => some finish
+  | "deque_drain_next",[t] => some (drainNext caller wordPair t .front)
+  | "deque_drain_next_back",[t] => some (drainNext caller wordPair t .back)
+  | "deque_drain_finish_empty",[_] => some (finish caller)
   | "deque_drain_close",[_] => some closeAll
   | "deque_drain_discard",[_] => some (discard caller)
   | "deque_make_contiguous",[_] => some (contiguous caller)
   | "deque_rotate_left",[_] => some (rotate caller .left "left")
   | "deque_rotate_right",[_] => some (rotate caller .right "right")
-  | "deque_swap",[_] => some (swap caller .swap "Exchanges the two indexed items")
-  | "deque_swap_remove_front",[_] => some (swap caller (.remove .front) "Exchanges the indexed item with the front, then removes and returns it")
-  | "deque_swap_remove_back",[_] => some (swap caller (.remove .back) "Exchanges the indexed item with the back, then removes and returns it")
+  | "deque_swap",[t] => some (swap caller t .swap "Exchanges the two indexed items")
+  | "deque_swap_remove_front",[t] => some (swap caller t (.remove .front) "Exchanges the indexed item with the front, then removes and returns it")
+  | "deque_swap_remove_back",[t] => some (swap caller t (.remove .back) "Exchanges the indexed item with the back, then removes and returns it")
   | "deque_front",[_] => some (endpoint .front)
   | "deque_back",[_] => some (endpoint .back)
   | "deque_run_len",[_] => some runLen
   | "deque_run_get",[_] => some runGet
   | "deque_iter",[_] => some (acquire .iter)
   | "deque_range",[_] => some (acquire .range)
-  | "deque_iter_len",[_] => some (iter .len "Returns the window length")
-  | "deque_iter_next",[_] => some (iter .next "Borrows the first remaining resident and advances the front")
-  | "deque_iter_next_back",[_] => some (iter .back "Borrows the last remaining resident and retreats the back")
+  | "deque_iter_len",[t] => some (iter caller t .len "Returns the window length")
+  | "deque_iter_next",[t] => some (iter caller t .next "Borrows the first remaining resident and advances the front")
+  | "deque_iter_next_back",[t] => some (iter caller t .back "Borrows the last remaining resident and retreats the back")
   | "deque_append",[_] => some append
   | "deque_split_off",[_] => some splitOff
   | "deque_shrink_to",[_] => some (shrink false)
@@ -268,19 +296,19 @@ def select : Registry
     let result := "Truncates to the requested length or extends with the supplied value"
     some (if ty == .word then resize caller .resize result UInt64 else resize caller .resize result)
   | "deque_init",[_] => some (init caller)
-  | "deque_push_front",[_] => some (push caller (.push .front) 2 "at the front")
-  | "deque_push_back",[_] => some (push caller (.push .back) 2 "at the back")
-  | "deque_insert",[_] => some (push caller .insert 3 "at the requested position")
-  | "deque_remove",[_] => some (remove caller)
-  | "deque_pop_front",[t] => some (pop caller t ⟨.deque,.front⟩)
-  | "deque_pop_back",[t] => some (pop caller t ⟨.deque,.back⟩)
-  | "deque_into_iter",[_] => some (into .construct "Returns an owning iterator" "Transfers the ring to the iterator" (packed [some 0,none] 1))
-  | "deque_into_len",[_] => some (into .len "Returns the number of remaining items" readOnly intoLen)
-  | "deque_into_remaining",[_] => some (into .len "Returns the remaining ring" "Transfers the ring from the iterator, retaining memory" remaining)
-  | "deque_into_discard",[_] => some (into .discard "Disposes the remaining residents in logical order" dispose (scalar 1))
+  | "deque_push_front",[t] => some (push caller t (.push .front) 2 "at the front")
+  | "deque_push_back",[t] => some (push caller t (.push .back) 2 "at the back")
+  | "deque_insert",[t] => some (push caller t .insert 3 "at the requested position")
+  | "deque_remove",[t] => some (remove caller t)
+  | "deque_pop_front",[t] => some (pop caller wordPair t ⟨.deque,.front⟩)
+  | "deque_pop_back",[t] => some (pop caller wordPair t ⟨.deque,.back⟩)
+  | "deque_into_iter",[_] => some (into caller .construct "Returns an owning iterator" "Transfers the ring to the iterator" (packed [some 0,none] 1))
+  | "deque_into_len",[_] => some (into caller .len "Returns the number of remaining items" readOnly intoLen)
+  | "deque_into_remaining",[_] => some (into none .len "Returns the remaining ring" "Transfers the ring from the iterator, retaining memory" remaining)
+  | "deque_into_discard",[_] => some (into caller .discard "Disposes the remaining residents in logical order" dispose (scalar 1))
   | "deque_into_release_empty",[_] => some releaseIterator
-  | "deque_into_next",[t] => some (pop caller t ⟨.iter,.front⟩)
-  | "deque_into_next_back",[t] => some (pop caller t ⟨.iter,.back⟩)
+  | "deque_into_next",[t] => some (pop caller wordPair t ⟨.iter,.front⟩)
+  | "deque_into_next_back",[t] => some (pop caller wordPair t ⟨.iter,.back⟩)
   | "deque_reserve",[_] => some (reserve caller .reserve "geometric")
   | "deque_reserve_exact",[_] => some (reserve caller .exact "exact")
   | name,[.word] => base caller name
@@ -289,6 +317,6 @@ def select : Registry
   | "deque_drop",[_] => some drop
   | _,_ => none
 
-def get : Registry := select none
+def get : Registry := select none false
 
 end Vive.Core.Reference.Library.WordDeque.Methods

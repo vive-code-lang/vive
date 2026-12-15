@@ -2,7 +2,6 @@
 import Vive.Compiler.Coverage.Libraries.Order
 import Vive.Compiler.Coverage.Libraries.WordHash
 import Vive.Compiler.Coverage.Libraries.WordVector
-import Vive.Compiler.Coverage.Libraries.WordDeque
 import Vive.Compiler.Coverage.Libraries.DequeCaller
 import Vive.Compiler.Coverage.Libraries.SequenceCaller
 import Vive.Compiler.Coverage.Libraries.UTF8
