@@ -7,14 +7,12 @@ pub fn adler32_update src:bytes seed -> checksum
   b := seed >> 16
   offset := 0
   while offset < src.len
-    # 5552 octets keep both unreduced sums within an unsigned 32-bit word.
-    count := min(src.len - offset, 5552)
-    end := offset + count
-    while offset < end
-      byte := src[offset]
-      a += byte
-      b += a
-      offset++
+    # At most 5552 bytes add less than 2^32 to b, which starts below 2^48.
+    # The last increment leaves offset at most src.len.
+    for _ in ..min(src.len - offset, 5552)
+      a +%= src[offset]
+      b +%= a
+      offset +%= 1
     a %= 65521
     b %= 65521
   return (b << 16) | a

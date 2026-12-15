@@ -2121,6 +2121,8 @@ A specialized C body can still keep the check. The report omits
 `nativeWordDecisions` if no ordinary worker plan fixes a comparison.
 A conditional result lists the provider inputs that must retain their
 values. Try `./vive coverage core/std/adler32.vive adler32_update`.
+The counted loop also proves `sourceTraversal`. Both C profiles prove
+`renderedWorker` and `renderedViews`.
 [Reader](../Vive/Compiler/Optimization/WordDecisions.lean) · [Step proof](../../proofs/lean/ViveProofs/Renderer/Words/Decisions.lean)
 
 `nativeOwnerDefaults` counts allocations for which the worker skips
