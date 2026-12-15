@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Core.Requirements.Structural
 import Vive.Surface.Frame.CallScope.Index
 import Vive.Surface.Frame.Dimensions
@@ -33,11 +34,10 @@ def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String 
     callee's actual shared view for the duration of an edit. -/
 def RecordShapes.positionEdit? (shapes : RecordShapes) (types : Std.HashMap String String)
     (actual : String → Option String) (f : Source.Formal) (arg : String) : Option (String × String) := do
-  guard (f.mode == .edit && arg.contains '.')
+  guard (f.mode == .edit)
+  let (root,field) ← Identifier.qualified arg
   let [_,src] := (← f.type).splitOn "@" | none
   let view ← actual src
-  let field :: path := (arg.splitOn ".").reverse | none
-  let root := ".".intercalate path.reverse
   let ty ← shapes.placeType? types root
   guard ((← shapes.referent? ty).anchor matches .single (some _))
   let [(member,kind)] ← (shapes.fields ty none).toOption | none

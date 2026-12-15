@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Core.TypeConstructors
 import Vive.Core.TypeLayout
 import Vive.IEEE.Bits
@@ -17,7 +18,7 @@ def scalarMember? (resolve : String → Option Core.Ty)
     (ty : String) (member : NumericMember) : Option ScalarEndpoint := do
   let raw := member matches .bits
   let (ty,member) ← if !raw then some (ty,member) else do
-    let key := (ty.splitOn ".").getLast!
+    let key := Identifier.short ty
     let selected ← NumericMember.named? key
     guard (selected matches .infinity | .nan | .lower | .upper)
     pure (ty.dropRight (key.length + 1), selected)

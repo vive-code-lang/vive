@@ -19,7 +19,7 @@ def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (names : Symbols)
     let words := catalogWords r.slice
     let head := (nominalHeader words).2
     let (_,_,kind :: raw :: _) := recordModifiers head | return state
-    let name := qualify (raw.splitOn "<").head!
+    let name := qualify (Text.before raw '<')
     if kind == "variant" then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after (Rows.nesting r.slice 0)).byte⟩
       let .ok d := Headers.indentedProduct file text r.number {} (indexOnly := true) | return state

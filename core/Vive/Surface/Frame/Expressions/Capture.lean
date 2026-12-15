@@ -67,7 +67,7 @@ def holdBefore (e : Expr) (slot : String × Bool) (next : Expr) : Compile String
   if let .unary op item := next then
     if op.text == "move" then
       let (_,moved,_) ← transfer op item
-      return ← hold e (src,(src.splitOn ".").head? == (moved.splitOn ".").head?)
+      return ← hold e (src,Text.before src '.' == Text.before moved '.')
   hold e (src,← editsStorage false e next)
 
 /-- A named parent retains its lexical aliases. An indexed parent already

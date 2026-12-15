@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Source.Rows
 import Vive.Source.Comments
 import Vive.Surface.Token
@@ -35,7 +36,7 @@ def select (site : Line) (methods : Targets.Methods) : Except String Targets.Met
   for item in (" ".intercalate site.words.tail |>.splitOn ",") do
     let error := "expected methods NAME [as NAME], ..."
     let (target,name) ← match lineTokens item.toSubstring with
-      | [target] => pure (target,(target.splitOn ".").getLast!)
+      | [target] => pure (target,Identifier.short target)
       | [target,"as",name] => pure (target,name)
       | _ => site.problem error
     let path := (target.splitOn ".").map memberName

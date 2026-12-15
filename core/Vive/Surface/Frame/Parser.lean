@@ -43,7 +43,7 @@ private def State.lastOperand (s : State) (name : String) (fallback : Token) : T
     return ← unknownPlace (source?.getD (s.lastOperand name (← peek)))
   if !s.observations.isEmpty && s.observations.contains place then
     return ← problem (source?.getD (s.lastOperand name (← peek))) s!"use 'await {spellName name}' to consume this task's observation"
-  unless s.outer.isEmpty do captureUse ((place.splitOn ".").head!) .read
+  unless s.outer.isEmpty do captureUse (Text.before place '.') .read
   return place
 
 def probe := readName false none

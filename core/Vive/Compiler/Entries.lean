@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Core.IR.Program
 import Vive.Source.Exports.Labels
 
 namespace Vive.Compiler.Entries
 open Core
 
-private def localName (d : Proc) := (d.sourceName.splitOn ".").getLast!
+private def localName (d : Proc) := Identifier.short d.sourceName
 
 def packageSelector (identity : String) (d : Proc) : String :=
   let root := identity ++ "/"

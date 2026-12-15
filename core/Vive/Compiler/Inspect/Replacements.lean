@@ -123,7 +123,7 @@ private def normalizeLocals (d : Source.Declaration) : Source.Declaration := Id.
   for row in d.body do
     if let "locals" :: slots := row.words then
       for slot in slots do
-        let n := (slot.splitOn ":").head!
+        let n := Text.before slot ':'
         let id := "#slot" ++ toString names.size
         names := (names.insert n id).insert slot (id ++ slot.drop n.length)
     else if let [label] := row.words then
