@@ -133,7 +133,7 @@ def Header.bindings (h : Header) : List PlaceBinding := Id.run do
     | .alias name => [name.text]
     | .fields names _ => names.map Prod.fst
     | .remaining _ => []
-  let bound := Std.HashSet.ofList (formals ++ selected)
+  let bound := Std.HashSet.ofList (formals ++ selected ++ h.declaration.sourceSlots.map Prod.snd)
   return openings.map fun b =>
     if b.names matches .fields [] _ then {b with names := .remaining bound} else b
 
@@ -205,7 +205,8 @@ private def outerScope (normalized : Bool) (ts : Array Token) : Array Bool := Id
 /-- A local worker's own group can hide a fragment place with the
     same spelling. A caller group requires a supplied qualifier. -/
 def qualifier? (groups : Source.InputGroups) (available : Token → Bool) (t : Token) : Option String :=
-  let label := t.placeKey.operandName.unquoted
+  let place := t.placeKey
+  let label := if Identifier.privateName place.text && groups.widths.contains place.text then place else place.operandName.unquoted
   if groups.widths.contains label.text && available label then some label.text else none
 
 /-- Keep keywords executable and protect recovered labels such as `true`. -/

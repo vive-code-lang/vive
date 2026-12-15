@@ -449,12 +449,19 @@ theorem composed_keyword (t : Vive.Surface.Token) (width : Nat) (name : String)
 
 /-- A newly bound worker role belongs to exactly the statement scopes
     that wrote its row and supplied its header. -/
-theorem worker_role (calls : Callables) (site : Vive.Surface.Site) (inputs : StatementInputs) (name : String) :
-    let roles := calls.workerFormals.insert name (calls.workerOwners site)
+theorem worker_role (calls : Callables) (site : Vive.Surface.Site) (inputs : StatementInputs) (name slot : String) :
+    let roles := calls.workerFormals.insert name ((calls.workerOwners site).map (·,slot))
     ({calls with workerFormals := roles} : Callables).workerInput inputs.definition name ↔
       (calls.bodySites[site.line-1]?.bind (·.statement?)) = some inputs.definition ∨
       ((calls.fragment? site).map (·.definition)) = some inputs.definition := by
-  simp only [Callables.workerInput,Std.HashMap.getElem?_insert_self,Callables.workerOwners]
+  have contains (xs : List (String × Nat)) : ((xs.map (·,slot)).lookup inputs.definition).isSome ↔ inputs.definition ∈ xs := by
+    simp only [List.lookup_isSome_iff, List.mem_map, beq_iff_eq]
+    constructor
+    · rintro ⟨_, ⟨_, owner, rfl⟩, rfl⟩
+      exact owner
+    · intro owner
+      exact ⟨(inputs.definition,slot),⟨_,owner,rfl⟩,rfl⟩
+  simp only [Callables.workerInput,Callables.workerSlot?,Std.HashMap.getElem?_insert_self,Option.some_bind,contains,Callables.workerOwners]
   split
   · rename_i same; simp [beq_iff_eq.mp same]
   · simp

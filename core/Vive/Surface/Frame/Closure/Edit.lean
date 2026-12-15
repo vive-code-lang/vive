@@ -91,8 +91,8 @@ structure EditResult where
 def EditResult.kept (r : EditResult) (tag : String) :=
   (r.arms.find? (·.exit.tag == tag)).elim [] fun arm => arm.kept.map (·.name)
 
-/-- The retained resident stays in the frame. Fresh local results live
-    inside the worker and travel only in the yielding alternative. -/
+/-- The resident and initially vacant results stay in the worker's frame.
+    Only the yielding alternative delivers results to the enclosing scope. -/
 def EditTarget.result? (e : EditTarget) (ty : String) (frame : Source.Signature)
     (types : Std.HashMap String String) (captures : List Closure.Capture) (continues : Bool) : Option EditResult := do
   guard (!e.leaves.isEmpty)
@@ -124,10 +124,8 @@ def EditResult.declaration (r : EditResult) :=
 
 def EditResult.frame (r : EditResult) (f : Source.Signature) : Source.Signature :=
   let names := r.outputs.map (·.name)
-  let entry := f.entry.filter fun field =>
-    if let .slot arg := field then !names.contains arg.name else true
   let ok := (f.ok.fields.filter fun n => !names.contains n) ++ [r.destination.name]
-  {f with entry := entry ++ [.slot r.destination], ok := {f.ok with fields := ok},
+  {f with entry := f.entry ++ [.slot r.destination], ok := {f.ok with fields := ok},
           logical := f.logical.map fun l => {l with success := [r.destination.name],defaults? := none}}
 
 end Vive.Surface.Frame

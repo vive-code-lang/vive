@@ -4235,7 +4235,32 @@ With `` syntax `true` ``, `` `true`.value `` reads the supplied
 input. `guard true` tests the Boolean literal.
 In `fn(name count:word)`, `name` denotes the function input in the
 body, including when `..` forwards it. Write `{name}` to select an
-enclosing syntax input or static column. In `fn(..key:key)`, the first
+enclosing syntax input or static column.
+
+A literal worker name stays private to the fragment. Here `run(0)`
+returns 51. The worker adds its own `i` to the caller's `i` supplied
+as `extra`. With `run(1)` the supplied block returns 50 from `pick`.
+
+<!-- vive:check -->
+```vive
+fragment Choose(place dst, syntax extra)
+  pick := fn(i:word):word
+    ..body
+    return i + extra
+  dst = pick(i:1)?
+
+pub fn run(tag:word):word
+  i := 50
+  let answer:word
+  expand Choose(answer,i)
+    if tag == 1 return i
+  return answer
+```
+
+To let the block name the worker's argument, pass its name to a
+`syntax key` input and write `fn({key}:word)`. The same choice applies
+to group names, opened fields and the resident in an indexed edit.
+In `fn(..key:key)`, the first
 `key` names the group and the second selects its signature. In
 `Prefix Head(item:word)`, syntax inputs can supply `move fn`.
 A statement loop `static for Prefix in [move]` can supply the first word.

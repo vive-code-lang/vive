@@ -4763,9 +4763,21 @@ names in `local`. If a primitive operation or physical call
 introduces a destination, list it in `local` or pass its name as a
 `syntax` input. This also applies to the places produced by `unpack`
 and `edit.call`.
-Names written as local function inputs or results shadow identically
-named family and fragment inputs, private places and static columns in
-the body. This includes module-level declaration loops.
+In a worker's own rows, its formals shadow identically named family
+and fragment inputs, private places and static columns. This includes
+module-level declaration loops. A literal worker role in a statement
+fragment MUST NOT capture the caller's operands or names in `..body`.
+The same rule covers expression workers, inherited inputs and results,
+group qualifiers, opened fields and indexed edits. Call labels keep
+their declared spelling.
+
+A syntax argument can supply a binder such as `fn({key}:word)`.
+The supplied name then binds in the caller's rows too. An unqualified
+signature selected with `fn(..{args})` or `fn:{contract}` supplies its
+roles. In `fn(..row:{args})`, `row` is still literal. A written field
+in `fn({row}(i):Pair)` has its own binding, while implicit fields
+in `fn({row}(..):Pair)` follow the root. A default retains its
+defining scope.
 Arguments to `expand` MUST retain the enclosing bindings, even when the
 command is supplied by an input and the arguments spell a worker header.
 A template can supply `:=`, `move`, `fn` and `=>` independently, including

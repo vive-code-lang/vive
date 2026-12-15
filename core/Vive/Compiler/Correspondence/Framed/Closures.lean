@@ -30,14 +30,13 @@ private def child (ctx : Context) (h : Header) (r : Inherited) : Context × Envi
   ({ctx_ with calls := r.targets, localCalls := r.calls}, state)
 
 private def carried (r : Surface.Frame.EditResult) (p : Program) : Program :=
-  let locals := r.outputs.map fun f => (f.name,f.type.getD "word")
   let yielding := Command.effect "return" ([r.destination.name, "Yield"] ++ r.outputs.map (·.name) ++ r.kept "Yield") .next
   let commands := p.commands.map fun (site,c) => (site, match c with
     | .finish true => yielding
     | .effect "return" [dst,tag] edge =>
       if dst == r.destination.name then .effect "return" ([dst,tag] ++ r.kept tag) edge else c
     | _ => c)
-  {p with locals := p.locals ++ locals.toArray, commands}
+  {p with commands}
 
 private def routeResult (site : Site) (place : String) (r : Surface.Frame.EditResult) (actual : Source.Formal → String) : Read Unit := do
   let routes ← r.arms.mapM fun arm => do
@@ -156,7 +155,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
     if let some r := result? then routeResult b.key.toSite names.getLast! r actual
     return ctx
   match recv with
-  | none => registerLocal b.key target sig captures b.moveAll
+  | none => registerLocal b.key target (Surface.Frame.Closure.writtenLabels h sig) frame captures b.moveAll
   | some e => registerReceiver b.key target e captures b.moveAll receiver?.isSome path
 
 end Vive.Compiler.Correspondence.Framed

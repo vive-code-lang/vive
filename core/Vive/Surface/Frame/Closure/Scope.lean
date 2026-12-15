@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.LocalSyntax
 import Vive.Surface.Frame.PlaceBinding
+import Vive.Source.Signature.Labels
 
 /-! Resolve the header and enclosing places of a lexical closure before
     the lowerer or the source reader visits its body. -/
@@ -107,21 +108,13 @@ def binding : Parse Binding := do
   Surface.expect "fn"
   return ⟨t, spec, moveAll, fn, ← parameters [], none⟩
 
-/-- Only binders shadow private places. An annotation or lender can
-    use the same spelling as an unrelated, caller-supplied role. -/
-private def workerRoles (b : Binding) (calls : Callables) : List (String × String) := Id.run do
-  if calls.bodySites.isEmpty then return []
-  let first := b.params.find? fun t => t.text == "=>" || privateName t.placeKey.text
-  unless first.any (·.text != "=>") do return []
-  let tokens := b.params.push (b.fn.toSite.token "<eof>")
-  return (Logical.workerNames tokens).1.filterMap fun t => do
+/-- References inside the worker still have the private spelling.
+    Only a formal can shadow the enclosing place. -/
+private def shadows (h : Logical.Header) (binders : List Token) : List (String × NamedPlace) :=
+  let roles := binders.filterMap fun t => do
     let key := t.placeKey
     let role ← key.privateSpelling? key.text
     return (key.text,Source.memberName role)
-
-/-- References inside the worker still have the private spelling.
-    Only a formal can shadow the enclosing place. -/
-private def shadows (h : Logical.Header) (roles : List (String × String)) : List (String × NamedPlace) :=
   if roles.isEmpty then [] else
   let formals : Std.HashMap String Source.Formal :=
     h.declaration.procedure.get!.frame.formals.foldr (fun f slots => slots.insert f.name f) {}
@@ -166,13 +159,68 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
   let schema := (← Logical.readExits defaults [p]).schema defaults
   schema.header file site ["private"] worker false
 
+private def workerKey (site : Site) (name : String) :=
+  Identifier.privatePrefix ++ "worker" ++ toString site.line ++ "_" ++ name
+
+/-- A literal formal belongs to the worker. A parameter supplied by
+    the caller keeps its lexical identity, as do written call labels. -/
+private def scopedHeader (b : Binding) (calls : Callables) (h : Logical.Header) :
+    Logical.Header × List (String × NamedPlace) := Id.run do
+  if calls.bodySites.isEmpty then return (h,[])
+  let owned := !(calls.workerOwners b.fn.toSite).isEmpty
+  if !owned then
+    let first := b.params.find? fun t => t.text == "=>" || privateName t.placeKey.text
+    unless first.any (·.text != "=>") do return (h,[])
+  let (binders,annotations) := Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))
+  let aliases := shadows h binders
+  unless owned do return (h,aliases)
+  let binders := if b.selection?.isSome then b.key :: binders else binders
+  let mut given := Std.HashSet.ofList <| binders.filterMap fun t =>
+    if (calls.fragment? t.toSite).isNone then some t.operandName.unquoted.text else none
+  let groups := h.inputGroups
+  let root := fun n => (groups.paths[n]?.bind List.head?).getD n
+  for i in annotations do
+    if i == 0 || !(b.params[i-1]!.text == ".." || (i == 1 && b.params[0]!.text == ":")) then continue
+    let (name,_) := Logical.signatureAt b.params i
+    if (calls.fragment? name.toSite).isSome then continue
+    if let some sig := Logical.signatureFor? h.headers.signatures h.headers.defaults name then
+      given := given.insertMany (sig.names.map root)
+      if sig.tokens[1]?.any (·.text == "<captured>") then
+        if let some (.ok ps) := h.headers.defaults.groups.at? sig.tokens[2]! then
+          given := given.insertMany (ps.val.map fun p => root p.name)
+  let frame := h.frame
+  let roots := groups.widths.toList.map Prod.fst
+  let names := (roots ++ frame.formals.map (·.name)).filterMap fun n =>
+    let root := root n
+    if root.front == '#' || given.contains root then none else some (n,workerKey b.fn.toSite n)
+  if names.isEmpty then return (h,aliases)
+  let keys := Std.HashMap.ofList names
+  let key := fun n => keys.getD n n
+  let path := fun (xs : List String) => match xs with
+    | [] => []
+    | root :: fields => key root :: fields
+  let inputGroups := if roots.isEmpty then groups else
+    Source.InputGroups.ofPaths (groups.paths.toList.map fun (slot,xs) => (key slot,path xs))
+  let param := fun (p : Logical.Parameter) => {p with
+    name := key p.name, ty := mapAnchors p.ty key, inputPath := path p.inputPath
+    opening? := p.opening?.map fun r => {r with target.text := key r.target.text}}
+  let d := h.declaration.withFrame (frame.relabel key)
+  let aliases := aliases.map fun (n,path) => (n,{path with root := keys.getD (SourceSlots.operandLabel path.root) path.root})
+  return ({h with declaration := {d with sourceSlots := names.map Prod.swap ++ d.sourceSlots}
+                  inputGroups, inputs := h.inputs.map param, outputs := h.outputs.map param, failure := h.failure.map key},aliases)
+
+def writtenLabels (h : Logical.Header) (c : Callable) : Callable :=
+  if h.declaration.sourceSlots.isEmpty then c else
+    let labels := Std.HashMap.ofList h.declaration.sourceSlots
+    {c with frame := c.frame.relabel fun slot => labels.getD slot slot}
+
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (typeName? : Option TypeLookup) (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result (Logical.Header × List (String × NamedPlace)) := do
-  let roles := workerRoles b calls
   let enclose := fun h : Logical.Header =>
+    let (h,aliases) := scopedHeader b calls {h with headers := parent.headers}
     let inputGroups := h.visibleInputs parent.inputGroups
-    ({h with headers := parent.headers,inputGroups},shadows h roles)
+    ({h with inputGroups},aliases)
   let mut scope := parent.headers
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
@@ -197,16 +245,24 @@ def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes :
   if owners.isEmpty then
     return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
   let formals := h.declaration.procedure.get!.frame.formals
-  let mut names := formals.foldl (fun m f => m.insert f.name owners) calls.workerFormals
+  let labels := Std.HashMap.ofList h.declaration.sourceSlots
+  let place := fun (names : Std.HashMap String (List ((String × Nat) × String))) label slot =>
+    let roles := owners.map fun owner => (owner,slot)
+    names.insert label (roles ++ (names.getD label []).filter (·.2 != slot))
+  let bind := fun names slot => place names (labels.getD slot slot) slot
+  let mut names := formals.foldl (fun m f => bind m f.name) calls.workerFormals
   for p in h.inputs do
-    if let some root := p.inputPath.head? then names := names.insert root owners
-  for (key,_) in aliases do names := names.insert key owners
+    if let some root := p.inputPath.head? then names := bind names root
+  for (key,_) in aliases do names := bind names key
   let openings := h.bindings
   if openings.isEmpty then return {calls with workerFormals := names}
   let types := Std.HashMap.ofList (formals.map fun f => (f.name,f.type.getD "word"))
   for b in openings do
     let .ok fields := b.resolve calls shapes types {} b.path [] | continue
-    for (key,_) in fields do names := names.insert key.text owners
+    for (key,_) in fields do
+      let label := key.operandName.text
+      let slot := if (calls.fragment? key.toSite).isSome then workerKey site label else key.text
+      names := place names label slot
   return {calls with workerFormals := names}
 
 structure Enclosing where

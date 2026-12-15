@@ -114,9 +114,9 @@ structure SyntaxContext where
   codes : Frame.Codes := {}
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
-  let tokens := words.tokens.toArray
-  let groups := ctx.exits.inputGroups
   let calls := ctx.views.calls
+  let tokens := calls.workerTokens words.tokens.toArray
+  let groups := ctx.exits.inputGroups
   let tokens := if groups.widths.isEmpty then tokens else
     tokens.mapIdx fun i t =>
       match Frame.Logical.InputGroup.qualifier? groups calls.placeVisible t with

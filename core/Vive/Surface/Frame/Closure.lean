@@ -27,7 +27,10 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     (Std.HashMap.emptyWithCapacity captures.all.size)
   let types := captureTypes types captures.all
   let calls := workerCalls s.calls b.fn.toSite h shapes shadow aliases
-  let tokens ← if !h.expression.isEmpty then liftM (h.expressionBody s.cursor.path {} calls.placeVisible)
+  let tokens := calls.workerTokens tokens
+  let tokens ← if !h.expression.isEmpty then
+      let expr := {h with expression := calls.workerTokens h.expression}
+      liftM (expr.expressionBody s.cursor.path {} calls.placeVisible)
     else if h.inputGroups.widths.isEmpty then pure tokens
     else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h.inputGroups tokens true calls.placeVisible)
   let child : State := {
@@ -82,13 +85,12 @@ private def lexical (t : Token) (target : String) (c : Callable) (frame : Source
     {s with scope := s.scope.insert t.text, calls, localCalls, cursor := {s.cursor with values?, placeNames}}
 
 private def wrap (r : EditResult) (compiled : State) : State :=
-  let locals := r.outputs.map fun f => (f.name,f.name ++ ":" ++ f.type.getD "word")
   let resume := ["return",r.destination.name,EditExit.resume.tag] ++ r.outputs.map (·.name) ++ r.kept EditExit.resume.tag
   let lines := compiled.lines.map fun l => match l.words with
     | ["return","ok"] => {l with content := .text resume}
     | ["return",dst,tag] => if dst == r.destination.name then {l with content := .text (l.words ++ r.kept tag)} else l
     | _ => l
-  {compiled with lines, localSlots := compiled.localSlots ++ locals.toArray}
+  {compiled with lines}
 
 private def dispatch (site : Site) (place : String) (result : EditResult) (actual : Source.Formal → String) : Compile Unit := do
   let arms ← result.arms.mapM fun arm => do
@@ -162,7 +164,7 @@ def read (run : Compile Unit) : Compile Token := do
       pure (wrap r compiled,c)
   let frame := compiled.editor?.elim c.frame (·.refusal c.frame captures)
   let lifted := Source.Declaration.worker decl.header worker (signature frame extra env) #[]
-  let generated := compiled.procedureBody lifted (lifted := true)
+  let generated := compiled.procedureBody {lifted with sourceSlots := decl.sourceSlots} (lifted := true)
   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
   if let some trace := compiled.observed then
     let inner := compiled.observedBody trace
@@ -202,7 +204,7 @@ def read (run : Compile Unit) : Compile Token := do
     return t
   match env with
   | some e => e.construct t site target captures b.moveAll receiver?.isSome
-  | none => lexical t target {c with typeParams := []} lifted.procedure.get!.frame captures b.moveAll
+  | none => lexical t target {(writtenLabels h c) with typeParams := []} lifted.procedure.get!.frame captures b.moveAll
   return t
 
 end Vive.Surface.Frame.Closure

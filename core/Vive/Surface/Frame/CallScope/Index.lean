@@ -57,7 +57,7 @@ structure Callables where
   definitions : Source.ExportIndex := {}
   instances : Thunk (Std.HashMap FamilyInstance Source.FileExports) := .pure {}
   bodySites : Array RowOrigin := #[]
-  workerFormals : Std.HashMap String (List (String × Nat)) := {}
+  workerFormals : Std.HashMap String (List ((String × Nat) × String)) := {}
   bindings : Std.HashMap String Source.Line := {}
   fileScope : Option FileScope := none
   inherent? : Option (String → String → Option String) := none
@@ -196,8 +196,24 @@ def workerOwners (s : Callables) (site : Site) :=
   let given := (s.fragment? site).map (·.definition)
   if written == given then written.toList else written.toList ++ given.toList
 
+def workerSlot? (s : Callables) (owner : String × Nat) (name : String) :=
+  s.workerFormals[name]?.bind (·.lookup owner)
+
 def workerInput (s : Callables) (owner : String × Nat) (name : String) :=
-  s.workerFormals[name]?.any (·.contains owner)
+  (s.workerSlot? owner name).isSome
+
+/-- Keep the grammatical spelling until a reader selects a place. -/
+def workerToken (s : Callables) (t : Token) : Token := Id.run do
+  let name := t.unquoted.text
+  let some roles := s.workerFormals[name]? | return t
+  let some owner := s.fragment? t.toSite | return t
+  let some slot := roles.lookup owner.definition | return t
+  if slot == name then return t
+  return {t with role := .privateWord slot}
+
+def workerTokens (s : Callables) (tokens : Array Token) :=
+  if s.workerFormals.isEmpty then tokens else tokens.mapIdx fun i t =>
+    if i > 0 && [".","::"].contains tokens[i-1]!.text then t else s.workerToken t
 
 /-- A literal in a statement fragment cannot name an unrelated caller place. -/
 def freeInput? (s : Callables) (t : Token) : Option String := do
@@ -205,7 +221,7 @@ def freeInput? (s : Callables) (t : Token) : Option String := do
   let site := if let .rowPlace _ cell := t.role then cell else t.toSite
   let inputs ← s.fragment? site
   let root := t.text.takeWhile (· != '.')
-  guard (!s.workerInput inputs.definition root)
+  guard (s.workerSlot? inputs.definition root != some root)
   return root
 
 def placeVisible (s : Callables) (t : Token) := (s.freeInput? t).isNone

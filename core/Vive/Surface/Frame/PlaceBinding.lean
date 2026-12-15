@@ -110,10 +110,14 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
       | none => shapes.fields ((storage.map calls.spelling).getD path.ty)
     let bound := if let .remaining names := b.names then names else {}
     return fields.filterMap fun (field,ty) =>
-      if bound.contains field then none else some (b.target.toSite.forwarded field,path.append [b.target.toSite.token field] ty)
+      if bound.contains field then none else
+        let key := b.target.toSite.forwarded field
+        let name := if b.names matches .remaining _ then (calls.workerToken key).placeKey else key
+        some (name,path.append [b.target.toSite.token field] ty)
   | .fields fields selector? =>
     fields.mapM fun (field,label) => do
       let .ok selected := selectFields calls shapes path [{label with text := field}] | throw s!"unknown field '{b.spelling}.{field}'"
-      return (if selector?.isSome then label else label.toSite.forwarded field,selected)
+      let t := if selector?.isSome then label else label.toSite.forwarded field
+      return ((calls.workerToken t).placeKey,selected)
 
 end Vive.Surface.Frame

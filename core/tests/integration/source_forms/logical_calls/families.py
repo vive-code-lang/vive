@@ -525,6 +525,66 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (17, 238, 239)] == [34, 255, 99]
         self.check_framed("sourceEvaluation")
 
+    def test_spliced_worker_keeps_the_callers_operands(self):
+        (self.work / "provider.vive").write_text("""fn as_word(i:word):word => i
+pub fragment Select(place dst, syntax addend)
+  pick := fn(i:word):word
+    ..body
+    initial := i
+    static for i in [addend]
+      return initial + as_word(..)?
+  v := pick(i:dst)? or return 8
+  dst +%= v
+""")
+        source = """import provider (Select)
+fn read_i(i:word):word => i
+pub fn caller(tag:word):word
+  i := 50
+  x := 1
+  expand Select(x,i)
+    if tag == 1 return read_i(..)?
+    if tag == 2 fail
+  return 100 + x
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        self.assertEqual([observe(fn, n)[0] for n in range(3)], [152, 151, 8])
+        self.check_framed("sourceEvaluation")
+        self.source.write_text(source.replace("  i := 50\n", "").replace("Select(x,i)", "Select(x,7)"))
+        self.assert_rejected([VIVE, "check", self.source], "no visible place 'i'")
+
+    def test_worker_roles_selected_by_the_caller(self):
+        fn = self.export("""signature Args(i:word)
+fragment Pick(place dst, syntax term, syntax roles)
+  first := fn(i:word):word => i + term
+  second := fn(..{roles}):word => i + term
+  dst = first(1)? + second(2)?
+pub fn caller(i:word) -> out:word
+  expand Pick(out,i,Args)
+""", [WORD], outputs=1)
+        self.assertEqual(observe(fn, 50), (55,))
+        self.check_framed("sourceEvaluation")
+
+    def test_editor_result_and_supplied_block_keep_separate_places(self):
+        fn = self.export("""fragment Read(place rows, place dst)
+  edit rows[0] as item -> n:word ?
+    ..body
+    yield item + 3
+  dst = n
+pub fn caller(tag:word):word
+  using rows:slots<word> := ..0
+  slots.reserve rows 1 ?
+  v := 4
+  slots.put rows 0 v ?
+  n := 50
+  let result:word
+  expand Read(rows,result)
+    if tag == 1 return n
+    if tag == 2 yield n
+  return n + result
+""", [WORD], outputs=1)
+        self.assertEqual([observe(fn, n)[0] for n in range(3)], [57, 50, 100])
+        self.check_framed("sourceProgram")
+
     def test_fragment_type_and_lexical_workers(self):
         (self.work / "metrics.vive").write_text("""type Metric = u8
 pub fragment Convert(place dst, n)
