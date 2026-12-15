@@ -122,8 +122,11 @@ private def workerRoles (b : Binding) (calls : Callables) : List (String × Stri
 /-- References inside the worker still have the private spelling.
     Only a formal can shadow the enclosing place. -/
 private def shadows (h : Logical.Header) (roles : List (String × String)) : List (String × NamedPlace) :=
+  if roles.isEmpty then [] else
+  let formals : Std.HashMap String Source.Formal :=
+    h.declaration.procedure.get!.frame.formals.foldr (fun f slots => slots.insert f.name f) {}
   roles.flatMap fun (key,role) =>
-    if let some f := h.declaration.procedure.get!.frame.formals.find? (·.name == role) then
+    if let some f := formals[role]? then
       [(key,⟨f.type.getD "word",SourceSlots.operandName role,[],[]⟩)]
     else h.inputs.filterMap fun p => do
       let root :: path := p.inputPath | none
