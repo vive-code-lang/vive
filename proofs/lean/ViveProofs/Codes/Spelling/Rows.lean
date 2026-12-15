@@ -9,7 +9,7 @@ open Vive.Surface.Frame
 
 /-- Every offset up to the pool limit fits its
     little-endian load, including a final offset exactly at a width boundary. -/
-theorem index_layout {stop n : Nat} (fits : stop < 2 ^ 64) (bound_ : n ≤ stop) :
+theorem index_layout {stop n : Nat} (fits : n < 2 ^ 64) (bound_ : n ≤ stop) :
     let fmt := BytePool.layoutFor stop
     !fmt.bigEndian ∧ n < 2 ^ (8 * fmt.bytes) := by
   unfold BytePool.layoutFor
@@ -20,18 +20,8 @@ theorem index_layout {stop n : Nat} (fits : stop < 2 ^ 64) (bound_ : n ≤ stop)
 theorem regular_iff (rows : Array (String × Nat)) (first step : Nat) :
     NameIndex.regular rows first step ↔
       ∀ i < rows.size, rows[i]!.2 = first + i * step := by
-  unfold NameIndex.regular
-  generalize rows.size = n
-  induction n with
-  | zero => simp [NameIndex.regular.go]
-  | succ n ih =>
-    simp only [NameIndex.regular.go, Bool.and_eq_true, beq_iff_eq, ih]
-    constructor
-    · rintro ⟨last,row⟩ i bound
-      if final : i = n then simpa [final] using last
-      else exact row i (by omega)
-    · intro row
-      exact ⟨row _ (by omega),fun i h => row i (by omega)⟩
+  simp [NameIndex.regular,Nat.all_eq_finRange_all,List.all_eq_true,Fin.forall_iff,List.finRange,List.mem_ofFn]
+  constructor <;> intro ok i h <;> simpa [getElem!_pos rows i h] using ok i h
 
 /-- For a regular vocabulary, word subtraction and exact division
     recover the index of each declared tag despite wrapping. -/
@@ -76,28 +66,31 @@ theorem accepts_tag {rows : Array (String × Nat)} {tag first step : UInt64}
     obtain ⟨rfl,exact_⟩ := (index_stride regular stride bound_ (keys i bound_)).mpr tag_
     exact ⟨bound_,exact_⟩
 
-/-- Reordering preserves the source members. A range describes the
-    complete reordered sequence. -/
+private theorem ordered (xs : List Entry) :
+    (xs.mergeSort fun a b => a.2 ≤ b.2).Pairwise fun a b => a.2 ≤ b.2 := by
+  let le := fun a b : Entry => decide (a.2 ≤ b.2)
+  have trans (a b c : Entry) : le a b → le b c → le a c := by simp only [le,decide_eq_true_eq]; omega
+  have total (a b : Entry) : le a b || le b a := by simp only [le,Bool.or_eq_true,decide_eq_true_eq]; omega
+  simpa [le] using List.sorted_mergeSort trans total xs
+
+/-- Ordering preserves all members. Without an arithmetic progression,
+    the keys are in ascending order for the binary search. -/
 theorem ordered_members (members : Array Entry) :
     let placed := NameIndex.arrange members
-    placed.1.toList.Perm members.toList ∧
-      ∀ first step, placed.2 = .range first step → NameIndex.range? placed.1 = some (.range first step) := by
+    placed.1.toList.Perm members.toList ∧ placed.2 = NameIndex.range? placed.1 ∧
+      (placed.2 = none → placed.1.toList.Pairwise (fun a b => a.2 ≤ b.2)) := by
   unfold NameIndex.arrange
-  cases head : NameIndex.range? members with
-  | some idx => simp [head]
-  | none =>
-    cases rest : NameIndex.range? (members.toList.mergeSort fun a b => a.2 ≤ b.2).toArray <;>
-      simp [rest,List.mergeSort_perm]
+  cases h : NameIndex.range? members <;> simp [h,List.mergeSort_perm,ordered]
 
-/-- The emitted pool has one spelling per ordered row. -/
 theorem spelling_order (g : CodeGroup) :
     let placed := NameIndex.arrange g.members
-    g.spellings.1 = placed.2 ∧ g.spellings.2.size = placed.1.size := by
+    (∀ first step, g.spellings.1 = .range first step ↔ placed.2 = some (first,step)) ∧
+      g.spellings.2.size = placed.1.size := by
   rw [CodeGroup.spellings,g.namePool.get.property,NameIndex.pack]
-  cases NameIndex.arrange g.members
-  exact ⟨rfl,rfl⟩
+  cases NameIndex.arrange g.members with
+  | mk rows opt => rcases opt with _ | ⟨first,step⟩ <;> simp [NameIndex.plan]
 
-private theorem progression (hit : NameIndex.range? rows = some (.range first step)) :
+private theorem progression (hit : NameIndex.range? rows = some (first,step)) :
     NameIndex.regular rows first step ∧ step = rows[1]?.elim 1 (fun item => item.2 - first) := by
   dsimp only [NameIndex.range?] at hit
   split at hit
@@ -107,7 +100,7 @@ private theorem progression (hit : NameIndex.range? rows = some (.range first st
 
 private theorem bounds (model : Group g toks) {rows : Array Entry}
     (perm : rows.toList.Perm g.members.toList)
-    (hit : NameIndex.range? rows = some (.range first step)) :
+    (hit : NameIndex.range? rows = some (first,step)) :
     first < 2^64 ∧ 0 < step ∧ step < 2^64 ∧ ∀ i < rows.size, rows[i]!.2 < 2^64 := by
   have keys (i : Nat) (bound_ : i < rows.size) : rows[i]!.2 < 2^64 := by
     rw [getElem!_pos rows i bound_]
@@ -145,8 +138,8 @@ theorem Group.named_row (model : Group g tokens) (tag : UInt64) (name : String)
       (NameIndex.arrange g.members).1[pos]!.1 = name ↔ Has tokens name tag.toNat := by
   let rows := (NameIndex.arrange g.members).1
   obtain ⟨index,count⟩ := spelling_order g
-  obtain ⟨perm,at_⟩ := ordered_members g.members
-  have hit : NameIndex.range? rows = some (.range first step) := at_ _ _ (index.symm.trans emitted)
+  obtain ⟨perm,at_,_⟩ := ordered_members g.members
+  have hit : NameIndex.range? rows = some (first,step) := at_.symm.trans ((index _ _).mp emitted)
   obtain ⟨lo,nonzero,hi,keys⟩ := bounds model perm hit
   have firstWord : first.toUInt64.toNat = first := by simp [Nat.toUInt64,UInt64.toNat_ofNat',Nat.mod_eq_of_lt lo]
   have stepWord : step.toUInt64.toNat = step := by simp [Nat.toUInt64,UInt64.toNat_ofNat',Nat.mod_eq_of_lt hi]
@@ -190,41 +183,27 @@ theorem Group.accepts_name (model : Group g tokens) (tag : UInt64)
     obtain ⟨bound_,exact_,_⟩ := (model.named_row tag name emitted).mpr member
     exact ⟨bound_,exact_⟩
 
-private theorem ordered (xs : List Entry) :
-    (xs.mergeSort fun a b => a.2 ≤ b.2).Pairwise fun a b => a.2 ≤ b.2 := by
-  let le := fun a b : Entry => decide (a.2 ≤ b.2)
-  have trans (a b c : Entry) : le a b → le b c → le a c := by simp only [le,decide_eq_true_eq]; omega
-  have total (a b : Entry) : le a b || le b a := by simp only [le,Bool.or_eq_true,decide_eq_true_eq]; omega
-  simpa [le] using List.sorted_mergeSort trans total xs
-
-private theorem sparse_shape {members : Array Entry}
-    (hit : (NameIndex.arrange members).2 = .sorted keys) :
-    let rows := (NameIndex.arrange members).1
-    rows.toList.Pairwise (fun a b => a.2 ≤ b.2) ∧ keys = BytePool.words (rows.map Prod.snd) 8 := by
-  have rangeOnly (rows : Array Entry) : NameIndex.range? rows ≠ some (.sorted keys) := by
-    simp [NameIndex.range?]
-  unfold NameIndex.arrange at *
-  cases h : NameIndex.range? members with
-  | some index =>
-    simp [h] at hit
-    exact (rangeOnly _ (hit ▸ h)).elim
-  | none =>
-    cases plan : NameIndex.range? (members.toList.mergeSort fun a b => a.2 ≤ b.2).toArray with
-    | some index =>
-      simp [h,plan] at hit
-      exact (rangeOnly _ (hit ▸ plan)).elim
-    | none =>
-      simp [h,plan] at hit ⊢
-      exact ⟨ordered _,hit.symm⟩
+private theorem sparse_shape (g : CodeGroup) (hit : g.spellings.1 = .sorted keys) :
+    let (rows,interval) := NameIndex.arrange g.members
+    interval = none ∧ keys = BytePool.words (rows.map Prod.snd) g.spellings.2.layout.bytes ∧
+      ∃ limit, rows.back!.2 ≤ limit ∧ g.spellings.2.layout = BytePool.layoutFor limit := by
+  rw [CodeGroup.spellings,g.namePool.get.property,NameIndex.pack] at hit ⊢
+  cases h : NameIndex.arrange g.members with
+  | mk rows opt =>
+    rw [h] at hit
+    cases opt <;> simp [NameIndex.plan] at hit ⊢
+    exact ⟨hit.symm,_,Nat.le_max_right ..,rfl⟩
 
 /-- The sparse alternative supplies a strictly ordered word key for
     each source row, at the same index as its spelling. -/
 theorem Group.sparse_keys (model : Group g tokens) (hit : g.spellings.1 = .sorted keys) :
     let rows := (NameIndex.arrange g.members).1
     rows.toList.Perm g.members.toList ∧ rows.toList.Pairwise (fun a b => a.2 < b.2) ∧
-      keys = BytePool.words (rows.map Prod.snd) 8 := by
-  obtain ⟨perm,_⟩ := ordered_members g.members
-  obtain ⟨order,table⟩ := sparse_shape ((spelling_order g).1.symm.trans hit)
+      keys = BytePool.words (rows.map Prod.snd) g.spellings.2.layout.bytes ∧
+      ∃ limit, rows.back!.2 ≤ limit ∧ g.spellings.2.layout = BytePool.layoutFor limit := by
+  obtain ⟨perm,_,sorted⟩ := ordered_members g.members
+  obtain ⟨sparse,table⟩ := sparse_shape g hit
+  have order := sorted sparse
   have unique := (perm.map Prod.snd).nodup_iff.mpr model.index.legal.values
   refine ⟨perm,List.pairwise_iff_getElem.mpr ?_,table⟩
   intro i j hi hj lt

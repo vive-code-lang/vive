@@ -800,6 +800,17 @@ pub fn caller(i edge:word) -> first size last:word
             assert not fn(i, edge, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed()
 
+    def test_sparse_spelling_offsets_can_exceed_the_largest_tag(self):
+        fn = self.export(f"""codes Wire = Z=9 {"X" * 253}Y=1 A
+pub fn caller(tag:word) -> size first last:word
+  text := nameof(Wire, tag)
+  return text.len, text[0], text[text.len - 1]
+""", [WORD])
+        assert observe(fn, 1) == (254, ord("X"), ord("Y"))
+        assert observe(fn, 9) == (1, ord("Z"), ord("Z"))
+        assert not fn(3, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+
     def test_member_masks(self):
         source = """places: word
 codes Signal = Read=2 mask=63

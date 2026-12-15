@@ -15,9 +15,9 @@ private def addLabel (row : String × Array Nat) (item : Entry) :=
 private def labels (rows : List Entry) := rows.foldl addLabel ("",#[0])
 
 private theorem pool (g : CodeGroup) :
-    let (rows,index) := NameIndex.arrange g.members
+    let (rows,interval) := NameIndex.arrange g.members
     let (text,ends) := labels rows.toList
-    let layout := index.layout ends.back!
+    let (index,layout) := NameIndex.plan rows interval ends.back!
     g.spellings = (index,⟨rows.size,layout,BytePool.words ends layout.bytes,"\"" ++ text ++ "\""⟩) := by
   rw [CodeGroup.spellings,g.namePool.get.property,NameIndex.pack]
   cases NameIndex.arrange g.members
@@ -82,16 +82,16 @@ private theorem length (rows : List Entry) :
     (String.join (rows.map Prod.fst)).utf8ByteSize = (rows.flatMap bytes).length := by
   rw [←width,←utf8]
 
-private theorem read_offsets (rows : List Entry) (index : NameIndex)
+private theorem read_offsets (rows : List Entry) (interval : Option (Nat × Nat))
     (valid : ∀ entry ∈ rows, Grammar.Lexical.Name entry.1)
     (fits : (labels rows).1.utf8ByteSize < 2^64) (hit : rows[i]? = some item) :
     let text := (labels rows).1
     let ends := (labels rows).2
-    let layout := index.layout ends.back!
+    let layout := (NameIndex.plan rows.toArray interval ends.back!).2
     ByteWindow ⟨rows.length,layout,BytePool.words ends layout.bytes,"\"" ++ text ++ "\""⟩ i (bytes item) := by
   let text := (labels rows).1
   let ends := (labels rows).2
-  let layout := index.layout ends.back!
+  let layout := (NameIndex.plan rows.toArray interval ends.back!).2
   have h : ByteWindow.Offsets String.utf8ByteSize (rows.map Prod.fst) (labels rows) := by
     have written := ByteWindow.offsets (width:=String.utf8ByteSize) rfl (rows.map Prod.fst)
     rw [ByteWindow.collect,List.foldl_map] at written
@@ -102,12 +102,9 @@ private theorem read_offsets (rows : List Entry) (index : NameIndex)
   have load : !layout.bigEndian ∧ text.utf8ByteSize < 2^(8*layout.bytes) := by
     unfold layout
     rw [h.top]
-    cases index with
-    | range first step =>
-      by_cases hstep : step = 1 <;> simp only [NameIndex.layout, hstep, ↓reduceIte]
-      · exact ⟨rfl,fits⟩
-      · exact index_layout fits (Nat.le_refl _)
-    | sorted => exact ⟨rfl,fits⟩
+    cases interval with
+    | some p => exact index_layout fits (Nat.le_refl _)
+    | none => exact index_layout fits (Nat.le_max_left ..)
   exact ByteWindow.of_offsets h length decoded fits layout load hit
 
 theorem Group.spelling_window (model : Group g tokens)

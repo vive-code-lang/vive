@@ -55,9 +55,11 @@ theorem Group.sparse_read (model : Group g tokens) (m : Memory) (v : ByteView)
     (index : g.spellings.1 = .sorted keys)
     (data : ByteLiterals.decode keys = .ok (contents m v).toArray)
     (hit : (Vive.Surface.Frame.NameIndex.arrange g.members).1[i]? = some item) :
-    (i+1)*8 ≤ v.length ∧ (v.wordAt m (i*8) .u64le).toNat = item.2 := by
+    let layout := g.spellings.2.layout
+    (i+1)*layout.bytes ≤ v.length ∧ (v.wordAt m (i*layout.bytes) layout).toNat = item.2 := by
+  let layout := g.spellings.2.layout
   let rows := (Vive.Surface.Frame.NameIndex.arrange g.members).1
-  obtain ⟨source,_,table⟩ := model.sparse_keys index
+  obtain ⟨source,order,table,limit,top,fmt⟩ := model.sparse_keys index
   rw [table] at data
   change rows[i]? = some item at hit
   have key : (rows.map Prod.snd)[i]? = some item.2 := by simp [hit]
@@ -66,7 +68,16 @@ theorem Group.sparse_read (model : Group g tokens) (m : Memory) (v : ByteView)
   have fits := (model.index.legal.bounds item live).2
   have stored := packed_length data
   simp only [List.size_toArray,Lookup.contents_length,Array.size_map] at stored
-  have inView : (i+1)*8 ≤ v.length := by rw [stored]; exact Nat.mul_le_mul_right 8 at_
-  exact ⟨inView,(value_at m v .u64le rfl inView).trans (packed_at key fits fits data).2⟩
+  have last : rows.size-1 < rows.size := by omega
+  have bounded : item.2 ≤ rows.back!.2 := by
+    rw [←entry,Array.back!,getElem!_pos rows _ last]
+    by_cases final : i = rows.size-1
+    · simp [final]
+    · have lt := List.pairwise_iff_getElem.mp order i (rows.size-1) (by simpa using at_) (by simpa using last) (by omega)
+      exact Nat.le_of_lt lt
+  obtain ⟨little,enough⟩ := index_layout fits (Nat.le_trans bounded top)
+  rw [←fmt] at little enough
+  have inView : (i+1)*layout.bytes ≤ v.length := by rw [stored]; exact Nat.mul_le_mul_right _ at_
+  exact ⟨inView,(value_at m v layout little inView).trans (packed_at key fits enough data).2⟩
 
 end ViveProofs.Codes
