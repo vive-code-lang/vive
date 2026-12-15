@@ -1,10 +1,11 @@
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -343,4 +343,62 @@
+@@ -343,4 +343,76 @@
    return destinations
  
 +private def reportOrder (t : Token) (c : Callable) (args : Array Expr)
-+    (cells : Std.HashSet Nat) (frame tested : Bool) (complete := false) (written : Array Expr := args) : Compile Unit := do
++    (cells : Std.HashSet Nat) (written : WrittenCall) (tested : Bool) (complete := false) : Compile Unit := do
++  let frame := written matches .inr ..
 +  let state ← get
 +  let report := fun (order : Lean.Json) => show Compile Unit from do
 +    let pos := Lean.toJson (state.cursor.path,t.line,t.column)
@@ -19,15 +20,10 @@
 +  let projected := !frame && args.any fun a => (inputOperand a).1 matches .field ..
 +  let shared := projected && args.any fun a => !(inputOperand a).2.isEmpty
 +  unless cuts || shared || ((frame || projected || fields.any (·.byValue)) && args.any mayEdit) do return ← report .null
-+  -- The input binder marks any defaults inserted between named operands.
-+  let provided : Array (Option Expr) := if written.size == args.size || (argumentForm written id matches .forwarded) then #[] else
-+    ((c.namedInputs t.toSite c.inputs (written.toList.map some)
-+      (·.get!) (fun _ e => some e) (fun _ => none)).toOption.getD []).toArray
 +  let edits ← InputEdits.collect state.path (editedOperands none) args
 +  let mut delayed := false
 +  let mut kinds := #[]
 +  for a in args, f in fields, i in [:args.size] do
-+    if provided[i]?.any (·.isNone) then continue
 +    let (e,mark) := inputOperand a
 +    let original := (placePath e).map fun (n,fs) => ".".intercalate (n.text :: fs)
 +    let place := original.map state.path
@@ -58,18 +54,36 @@
 +      else if window && cells.contains i then "cells" else "")
 +  let localTest := cuts || (complete && !t.migrationRows.isEmpty && projected && args.any mayEdit)
 +  if delayed || localTest || kinds.any (·.1 == "snapshot") then
++    let places := operandSites written
++    -- Keep a bare range in one position when none of its implicit
++    -- operands needs staging. Field ranges use the forwarding plan.
++    let expand := match written with
++      | .inl raw => raw.any fun e => (operandRange? e matches some (.fields ..) | some (.fill ..))
++      | .inr raw => raw.any (·.sourceRange)
++    if !expand then
++      if let some positions ← suppliedPositions t c fields places then
++        let mut roles := Array.replicate places.length ("place","")
++        for role in kinds, (_,slot) in positions do
++          if let some (i,_) := slot then roles := roles.set! i role
++          else if role.1 != "place" then
++            roles := kinds
++            break
++        kinds := roles
++    for label in places.filterMap Prod.fst do
++      let site := Lean.toJson (state.cursor.path,label.line,label.column)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "order_label",site,.null]).compress)
 +    report (Lean.Json.mkObj [("late",Lean.toJson delayed),("tested",Lean.toJson localTest),("inputs",Lean.toJson kinds)])
 +  else report .null
 +
  def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
      (expected : Option String := none)
-@@ -470,4 +528,5 @@
+@@ -470,4 +542,5 @@
      unless args.length == formals.size do problem target "supply every frame position for this call"
      callee? := some c
 +  let mut cells : Std.HashSet Nat := {}
    let mut edits := args.foldl (fun n a => n + a.value.edits) 0
    let mut saved : WindowCaptures := {}
-@@ -531,4 +590,10 @@
+@@ -531,4 +604,10 @@
        saved := bounds
        actuals := actuals.push f.name
 +  if let some c := known then
@@ -77,7 +91,7 @@
 +      | .place n => Expr.name (target.toSite.token n)
 +      | .window n a b => Expr.window (.name (target.toSite.token n)) target.toSite a b
 +      | .resident e => e
-+    reportOrder target c exprs cells true ((← peek).text != "?")
++    reportOrder target c exprs cells (.inr written) ((← peek).text != "?")
    if residents.rows.isEmpty then return .places actuals.toList
    let c := callee?.get!
 --- a/core/Vive/Surface/Frame/Expressions/Value.lean

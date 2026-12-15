@@ -142,6 +142,11 @@ using the parent's `.stride` where that conversion can overflow.
 Overflow takes the enclosing failure path and skips later arguments.
 If both conversions succeed, a window beyond the parent's extent
 still takes the call's local refusal path after all arguments run.
+In the [window test](../tests/migration/window_order.vive491), a static
+loop supplies the label `value` and leaves `bias` at its default. The
+call to `tick` for `value` still runs only after both bounds convert to
+bytes. A bare `..` can supply several inputs. If two expansions need
+different written overrides there, migration requests review.
 Under [`if !try`](../tests/migration/call_loop.vive491), a short window
 enters the first arm without transferring the caller's resource. If the
 worker runs and returns the resource on refusal, that same arm sees its edits.

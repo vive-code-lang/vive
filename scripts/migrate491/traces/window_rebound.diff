@@ -48,7 +48,7 @@
 @@ -418 +421,2 @@
 -  let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
 +  let ⟨places,windows,residents,owners,cells⟩ ← eval.captureInputs t callee args hints
-+  reportOrder t callee args cells false test?.isSome (test?.any fun test => !test.outputs.isEmpty) call.args
++  reportOrder t callee args cells (.inl call.args) test?.isSome (test?.any fun test => !test.outputs.isEmpty)
 @@ -558,3 +562,4 @@
        let width := windowCount (.name (target.toSite.token actual)) actual count
 -      let (value,next) ← windowActual eval.coordinateInput actual first width (edits > 0) saved

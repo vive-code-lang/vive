@@ -129,6 +129,10 @@ class Draft(Source):
         return places
 
     @cached_property
+    def order_labels(self):
+        return {at for at, _ in self.trace("order_label")}
+
+    @cached_property
     def worker_call_sites(self):
         return {at for at, _ in self.trace("worker_access")}
 

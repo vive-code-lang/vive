@@ -75,9 +75,9 @@ def _test_frames(src, events):
     return frames
 
 
-def _unlabel(src, tokens):
-    if len(tokens) > 1 and tokens[1].text == ":":
-        return tokens[2:]
+def _unlabel(src, tokens, labeled=False):
+    if labeled or (tokens and tokens[0].start in src.order_labels):
+        return tokens[next(i + 1 for i, t in enumerate(tokens) if t.text == ":"):]
     if tokens and (prefix := src.receiver_prefixes.get(tokens[0].start)):
         return [t for t in tokens if t.start >= prefix[0]]
     return tokens
@@ -436,7 +436,7 @@ def _resident_inputs(src, event, args, names, sites, saved):
         if labeled:
             if (src.path, arg[0].line, arg[0].column) != labeled:
                 raise ValueError("locate the supplied label before staging its operand")
-            arg = arg[next(i + 1 for i, t in enumerate(arg) if t.text == ":"):]
+            arg = _unlabel(src, arg, labeled=True)
         call = row is None and not isinstance(arg, str) and any(t.start in calls for t in arg)
         actuals.append((row, kind, arg, call))
     last = max((i for i, (_, _, _, call) in enumerate(actuals) if call), default=-1)
@@ -636,7 +636,7 @@ def rewrite(src):
     forwards = {at: roles for at, (kind, roles) in src.trace("forwarding") if kind in ("mixed", "fields")}
     names = src.spellings.copy()
     frames = _test_frames(src, events)
-    separators = src.separators.keys() | src.receiver_prefixes.keys()
+    separators = src.separators.keys() | src.receiver_prefixes.keys() | src.order_labels
     seen = {}
     for offset, stage, event in sorted(events, key=lambda e: e[0]):
         at = offset
