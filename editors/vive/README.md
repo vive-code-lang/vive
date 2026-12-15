@@ -133,6 +133,10 @@ generated function's header. Follow `extra2` to `extra{k}` there.
 in the body and the label in a generated call such as `read{k}(value{k}:x,extra{k}:0)?`.
 Signature help shows one checked expansion. At `extra{k}:0` it highlights
 the matching parameter even if the call skips an earlier defaulted input.
+Definition links select the name after `fn` or `proc` even when it
+matches the keyword. If `rows[i].inc(by:3)?` edits an element,
+references to `inc` include each call in ordinary and generated functions.
+Follow `by` to the method's parameter.
 In `box.n{k}(fee:3)?`, follow the selector to the checked method, including
 an imported one. References to each selected method include the shared
 `n{k}` spelling. The `fee` label links to that method's parameter.

@@ -246,10 +246,17 @@ record Bits mask:word derive copy forget
     member = "  pub fn Box_n{k}(box:Box,pad:word=1,fee:word=2):word => box.n +% fee"
     shared = "  fn amount{k}(box:a.Box):word => box.n{k}(fee:3)?"
     second = "fn two(box:a.Box):word => box.n2(fee:2)?"
+    step = "pub fn step(edit x:word, delta:word):word"
+    first = "  before := rows[1].x[0].inc(delta:1)?"
+    last = "  return rows[0].x[1].inc(delta:3)?"
     (project / "arithmetic.vive").write_text(f"module arithmetic\n{exits}\n  if x == 0 fail 9\n  return x\n"
-                                             f"pub record Box n:word derive copy forget\nstatic for k in [1 2]\n{member}\n")
+                                             f"pub record Box n:word derive copy forget\nstatic for k in [1 2]\n{member}\n"
+                                             f"{step}\n  x +%= delta\n  return x\n")
     (project / "middle.vive").write_text("module middle\nimport arithmetic as a\npub fn use(x:word):word\n"
-                                         f"{call}\n    return value\n  return word\nstatic for k in [1 2]\n{shared}\n{second}\n")
+                                         f"{call}\n    return value\n  return word\nstatic for k in [1 2]\n{shared}\n{second}\n"
+                                         "methods a.step as inc\nrecord Cells repr C x:word[2] derive copy forget\n"
+                                         f"fn twice(edit rows:Cells[2]):word\n{first}\n{last}\n"
+                                         f"static for k in [1 2]\n  fn tick{{k}}(edit rows:Cells[2]):word\n  {last}\n")
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
         ask(2, "definition", "middle", 3, call.index("x:")),
@@ -259,7 +266,10 @@ record Bits mask:word derive copy forget
         ask(6, "references", "middle", 4, len("    return "), context={"includeDeclaration": False}),
         ask(7, "signatureHelp", "middle", 7, shared.index("3")),
         ask(8, "references", "middle", 8, second.index("n2"), context={"includeDeclaration": True}),
-        message("shutdown", id=9), message("exit"),
+        ask(9, "references", "middle", 13, last.index("inc"), context={"includeDeclaration": True}),
+        ask(10, "definition", "middle", 16, 2 + last.index("delta")),
+        ask(11, "signatureHelp", "middle", 16, 2 + last.index("3")),
+        message("shutdown", id=12), message("exit"),
     ]):
         for n, file, start in [(2, "arithmetic", at(1, exits.index("x:"))), (3, "arithmetic", at(1, exits.index("word:"))),
                                (4, "middle", at(3, call.rindex("word")))]:
@@ -269,6 +279,11 @@ record Bits mask:word derive copy forget
         assert values[7]["activeParameter"] == 2
         assert values[8] == [location("arithmetic", 6, member, "Box_n{k}"),
                              location("middle", 7, shared, "n{k}"), location("middle", 8, second, "n2")]
+        assert location("arithmetic", 7, step, "step") in values[9]
+        for row, text in ((12, first), (13, last), (16, "  " + last)):
+            assert location("middle", row, text, "inc") in values[9]
+        assert values[10] == location("arithmetic", 7, step, "delta")
+        assert values[11]["activeParameter"] == 1
 
     page = "  pub signature Page{k}(n:word)"
     helper = "fn inspect(..Page2):word => n"

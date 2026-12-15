@@ -14,14 +14,17 @@ open Vive.Surface.Frame (symbolText)
 def leading (d : Document) (row col : Nat) :=
   (d.row row).findIdx? fun t => t.column >= col && t.text != "pub" && t.text != "private"
 
+def ProcedureKeyword (kw : Token) := kw.text = "proc" ∨ kw.text = "fn"
+
 def Start (d : Document) (row col i : Nat) :=
-  leading d row col = some i ∧ ∃ kw, (d.row row)[i]? = some kw ∧ kw.text = "proc"
+  leading d row col = some i ∧ ∃ kw, (d.row row)[i]? = some kw ∧ ProcedureKeyword kw
 
 def After (d : Document) (ident : String) (row col : Nat) (site : Token × Token) :=
   ∃ i, Start d row col i ∧ Word (rest d (row-1) (i+1)) ident site
 
 theorem after_iff {d : Document} : d.afterProc? ident row col = some site ↔ After d ident row col site := by
-  simp [After,Start,leading,Document.afterProc?,guard,Option.bind_eq_some,span_iff,and_assoc]
+  simp [After,Start,leading,Document.afterProc?,guard,Option.bind_eq_some,span_iff,
+    ProcedureKeyword,Decidable.or_iff_not_imp_left,and_assoc]
   constructor
   · rintro ⟨i,pos,kw,at_,cmd,word⟩; exact ⟨i,pos,⟨kw,at_,cmd⟩,word⟩
   · rintro ⟨i,pos,⟨kw,at_,cmd⟩,word⟩; exact ⟨i,pos,kw,at_,cmd,word⟩

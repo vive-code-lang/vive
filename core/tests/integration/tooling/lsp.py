@@ -293,6 +293,9 @@ pub fn caller(prefix:word) -> n:word
 """)
     ask(114, "references", "roles", 0, 5, context={"includeDeclaration": False})
     ask(115, "references", "roles", 10, 14, context={"includeDeclaration": False})
+    source = "fn read(self:word):word => self.value()?"
+    open_file("keyword", "fn fn(x:word):word => x\nmethods fn as value\n" + source)
+    ask("keyword", "definition", "keyword", 2, source.index("value"))
     # Unknown notifications consume their entire frame before the next request.
     nested = b'{"jsonrpc":"2.0","method":"unknown","params":' + b'[' * 65_536 + b'0' + b']' * 65_536 + b'}'
     calls.append(b'Content-Length: %d\r\n\r\n' % len(nested) + nested)
@@ -304,6 +307,7 @@ pub fn caller(prefix:word) -> n:word
     errors = {m["id"]: m["error"]["message"] for m in messages if "error" in m}
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
+    assert values["keyword"]["range"] == {"start": at(0, 3), "end": at(0, 5)}
     assert values[111] == values[113]
     assert values[111]["range"]["start"] == at(0, 5)
     assert values[112]["range"]["start"] == at(2, 12)

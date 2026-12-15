@@ -21,7 +21,7 @@ structure Printed (path text : String) (line col : Nat) (ident : String) (site :
   keyword : Token
   leading_ : leading (Document.parse path text) line col = some at_
   found : ((Document.parse path text).row line)[at_]? = some keyword
-  proc : keyword.text = "proc"
+  proc : ProcedureKeyword keyword
   parts : List Token
   tail_ : List Token
   next : rest (Document.parse path text) (line-1) (at_+1) = parts ++ tail_
@@ -57,9 +57,8 @@ theorem Printed.different (src : Printed path text line col ident site) : src.ke
   intro eq
   rw [←eq] at next
   unfold Position.Before Position.Ahead at next
-  rw [src.proc] at next
+  have width : 0 < src.keyword.text.length := by rcases src.proc with h | h <;> rw [h] <;> decide
   simp at next
-  change src.keyword.column + 4 ≤ src.keyword.column at next
   omega
 
 theorem Written.endpoints (h : Written path text line col ident site) :

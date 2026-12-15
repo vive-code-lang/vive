@@ -80,12 +80,12 @@ def Document.nameSpan? (d : Document) (name : String) (row index : Nat) : Option
 termination_by (d.rows.size-row, (d.row (row+1)).size-index)
 
 /-- The diagnostic header starts at the keyword. Definition links
-    select the spelling immediately after it, even for "proc proc". -/
+    select the spelling after it, even for `fn fn` and `proc proc`. -/
 def Document.afterProc? (d : Document) (name : String) (line column : Nat) : Option (Token × Token) := do
   let row := d.row line
   let i ← row.findIdx? fun t => t.column >= column && t.text != "pub" && t.text != "private"
   let keyword ← row[i]?
-  guard (keyword.text == "proc")
+  guard (keyword.text == "proc" || keyword.text == "fn")
   d.nameSpan? name (line-1) (i+1)
 
 def Document.findProcedure (d : Document) (name : String) (line column : Nat) : Option (Token × Token) :=

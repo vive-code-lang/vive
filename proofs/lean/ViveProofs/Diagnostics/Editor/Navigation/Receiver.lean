@@ -69,18 +69,73 @@ theorem method_link (selected : i.methodAt? n col key i.methodAliases = some (p,
   cases Option.some.inj equal
   exact ⟨token,Array.mem_of_getElem? site,rfl,_,target,method_name _ _,lookup,rfl⟩
 
-def Receiver (i : Index) (line : Vive.Source.Line) (p : Pos) (s : Symbol) : Prop :=
-  ∃ call, line.content.call? = .ok (some call) ∧
-    MethodLink i line.number (Vive.Source.Targets.name call.target) p s
+/-- A private worker with one action at its header and a single
+    successful return. -/
+def EditAction (d : Vive.Source.Declaration) (key : String) (action : Vive.Source.Line) :=
+  ∃ p, d.procedure = some p ∧ Vive.Source.Targets.name p.name = key ∧
+    d.header.words.head? = some "private" ∧ d.body.size = 2 ∧ d.body[0]! = action ∧
+    action.number = d.header.number ∧ action.column = d.header.column ∧ action.file = d.header.file ∧
+    d.body[1]!.words = ["return","ok"]
 
-theorem receiver_call (selected : i.methodUse? line = some (p,s)) : Receiver i line p s := by
-  unfold Index.methodUse? at selected
-  split at selected <;> try contradiction
-  exact ⟨_,by assumption,method_link selected⟩
+private theorem edit_action (hit : editAction? d = some (worker,action)) : EditAction d worker action := by
+  unfold editAction? at hit
+  simp only [bind,Option.bind_eq_some] at hit
+  obtain ⟨_,size,p,proc,_,site,eq⟩ := hit
+  cases Option.some.inj eq
+  simp_all [EditAction,guard]
+
+/-- The selected key is a sole emitted target. Each intervening edit
+    calls exactly the worker whose action supplies the next target. -/
+inductive EmittedTarget (unit : Vive.Source.Module) : Vive.Source.Line → String → Prop where
+  | direct (one : Vive.Source.Targets.ofInstruction line.content = [key]) : EmittedTarget unit line key
+  | edit (verb : line.content matches .text ("edit.call" :: _))
+      (one : Vive.Source.Targets.ofInstruction line.content = [worker])
+      (decl : d ∈ unit.declarations) (body : EditAction d worker action)
+      (next : EmittedTarget unit action key) : EmittedTarget unit line key
+
+private def Edits (unit : Vive.Source.Module) (names : Vive.Source.Symbols) :=
+  ∀ worker key, names[worker]? = some key →
+    ∃ d ∈ unit.declarations, ∃ action, EditAction d worker action ∧ EmittedTarget unit action key
+
+private theorem call_target (hit : callTarget? line editors = some key) (known : Edits unit editors.get) :
+    EmittedTarget unit line key := by
+  unfold callTarget? at hit
+  split at hit <;> try contradiction
+  next raw one =>
+    split at hit
+    · rename_i verb
+      simp [Std.HashMap.getD_eq_getD_getElem?] at hit
+      cases found : editors.get[raw]? <;> simp only [found,Option.getD] at hit
+      · exact .direct (hit ▸ one)
+      · obtain ⟨d,member,action,shape,next⟩ := known _ _ found
+        exact .edit (by simp [verb]) one member shape (hit ▸ next)
+    · exact .direct (Option.some.inj hit ▸ one)
+
+private theorem edit_targets (unit : Vive.Source.Module) : Edits unit (editTargets unit) := by
+  unfold editTargets
+  apply Array.foldl_induction (fun _ => Edits unit)
+  · simp [Edits]
+  · intro i m valid
+    simp only [Id.run]
+    split <;> try exact valid
+    next name action shape =>
+      split <;> try exact valid
+      next target chosen =>
+        intro worker key hit
+        simp only [pure,Std.HashMap.getElem?_insert] at hit
+        split at hit
+        · rename_i same
+          cases beq_iff_eq.mp same
+          cases Option.some.inj hit
+          exact ⟨_,Array.getElem_mem _,_,edit_action shape,call_target chosen valid⟩
+        · exact valid _ _ hit
+
+def Receiver (i : Index) (u : Vive.Source.Module) (line : Vive.Source.Line) (p : Pos) (s : Symbol) : Prop :=
+  ∃ key, EmittedTarget u line key ∧ MethodLink i line.number key p s
 
 def Lowered (i : Index) (units : List Vive.Source.Module) (file : String) (p : Pos) (sym : Symbol) :=
   ∃ u ∈ units, ∃ d ∈ u.declarations, d.procedure.isSome ∧ d.header.file = some file ∧
-    ∃ line ∈ d.body, Receiver i line p sym
+    ∃ line ∈ d.body, Receiver i u line p sym
 
 /-- A new entry came from a procedure of this file in the supplied modules. -/
 theorem receiver_site {i : Index} (hit : (i.bodyUses units file namespaces visible).methodSites[p]? = some sym) :
@@ -102,12 +157,15 @@ theorem receiver_site {i : Index} (hit : (i.bodyUses units file namespaces visib
     intro line hl entries got
     simp only [Id.run,present] at got
     split at got <;> try exact .inl got
-    next point entry resolved =>
-      rcases inserted got with old | ⟨rfl,rfl⟩
-      · exact .inl old
-      · split at resolved <;> try contradiction
-        exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,
-          line,Array.mem_toList.mp hl,receiver_call resolved⟩
+    next target actual =>
+      split at got
+      · split at got <;> exact .inl got
+      · split at got <;> try exact .inl got
+        next point entry link =>
+          rcases inserted got with old | ⟨rfl,rfl⟩
+          · exact .inl old
+          · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,line,
+              Array.mem_toList.mp hl,target,call_target actual (edit_targets u),method_link link⟩
 
 private abbrev Targets := Std.HashMap String (Std.HashMap (Nat × Nat) String)
 
@@ -132,12 +190,12 @@ private theorem selected_call (t : Targets) (worker name key dest : String) (sit
   · exact .inl hit
 
 /-- A worker has a procedure header in the selected file and a lowered
-    instruction with this sole target on the selected row. -/
+    instruction on the selected row leading to this target. -/
 def WorkerCall (i : Index) (units : List Vive.Source.Module) (file : String) (visible : String → String)
     (worker : String) (site : Nat × Nat) (key : String) : Prop :=
   ∃ u ∈ units, ∃ d ∈ u.declarations, d.procedure.isSome ∧ d.header.file = some file ∧
     i.templates.get.contains d.header.number ∧ visible (d.sourceName?.getD (Vive.Source.Targets.name d.procedure.get!.name)) = worker ∧
-    ∃ line ∈ d.body, line.number = site.1 ∧ Vive.Source.Targets.ofInstruction line.content = [key]
+    ∃ line ∈ d.body, line.number = site.1 ∧ EmittedTarget u line key
 
 theorem worker_site (i : Index)
     (hit : workerTarget (i.bodyUses units file namespaces visible).lowered.get.calls worker site = some key) :
@@ -157,16 +215,17 @@ theorem worker_site (i : Index)
     simp only [Bool.and_eq_true,beq_iff_eq] at current
     apply origin present seen
     intro line hl entries got
-    simp only [Id.run,present,ForInStep.value] at got
+    simp only [Id.run,present] at got
     split at got <;> try exact .inl got
-    next generated =>
-      split at got <;> try exact .inl got
-      next target actual =>
+    next target actual =>
+      split at got
+      · rename_i generated
         split at got <;> try exact .inl got
         rcases selected_call _ _ _ _ _ _ _ got with old | ⟨same,rfl,rfl⟩
         · exact .inl old
-        · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,by simpa using generated,same,
-            line,Array.mem_toList.mp hl,rfl,actual⟩
+        · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,generated,same,
+            line,Array.mem_toList.mp hl,rfl,call_target actual (edit_targets u)⟩
+      · split at got <;> exact .inl got
 
 /-- Both editor entry paths start with empty lowered sites and retain
     the file scope in which the receiver targets were named. -/
@@ -199,9 +258,12 @@ theorem BodyOrigin.worker_method (source : BodyOrigin idx doc units file visible
     exact ⟨⟨i,page,emitted⟩,method_link link⟩
 
 theorem BodyOrigin.rendered_worker (source : BodyOrigin idx doc units file visible)
-    (hit : (({idx with doc := rendered} : Index).workerMethods (idx.lowered.get.calls[worker]?.getD {}))[p]? = some sym) :
+    (hit : ((idx.lowered.get.calls[worker]?).elim {} ({idx with doc := rendered} : Index).workerMethods)[p]? = some sym) :
     ∃ i site key, i.doc = doc ∧ WorkerCall i units file visible worker site key ∧
       MethodLink {idx with doc := rendered} site.1 key p sym := by
+  cases group : idx.lowered.get.calls[worker]?
+  · simp [group] at hit
+  simp only [group,Option.elim_some] at hit
   revert hit
   unfold Index.workerMethods
   index_loops
@@ -216,7 +278,7 @@ theorem BodyOrigin.rendered_worker (source : BodyOrigin idx doc units file visib
     · exact .inl old
     · have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp listed
       have target : workerTarget idx.lowered.get.calls worker site = some key := by
-        cases group : idx.lowered.get.calls[worker]? <;> simp_all [workerTarget]
+        simp [workerTarget,group,mem]
       obtain ⟨⟨i,page,call⟩,token⟩ := source.worker_method {idx with doc := rendered} rfl target link
       exact .inr ⟨i,site,key,page,call,token⟩
 
@@ -244,7 +306,9 @@ private theorem places (i : Index)
     simp only [Bool.and_eq_true,beq_iff_eq] at current
     have found := (origin present (Q := False) seen (by
       intro line _ state same
-      exact .inl same)).resolve_right id
+      simp only [Id.run,present] at same
+      split at same <;> try exact .inl same
+      split at same <;> split at same <;> exact .inl same)).resolve_right id
     unfold present at found
     cases saved : d.scopedPlaces?
     · simpa only [saved,Option.elim_none] using (Or.inl found)

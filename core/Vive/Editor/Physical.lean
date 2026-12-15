@@ -380,7 +380,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
     else {names := index.codes.names, tables := index.codes.tables, tokens := source.tokens}
   let index := {index with doc,codes,templates := .pure {}}
   let worker := {headers with doc}
-  let methods := worker.workerMethods (targets.getD {})
+  let methods := targets.elim {} worker.workerMethods
   let selected := if methods.isEmpty then selected else fun t =>
     (methods[doc.start t]?).map (fun s => {key := s.name, symbol := s, receiver := true}) <|> selected t
   let labelsAt := worker.labelScope? bounds selected
@@ -604,11 +604,28 @@ private def packetSymbols (doc : Document) (site : Token × String) (entries : C
     fields := fields.insert key (fieldSymbol doc owner key t detail)
   return fields
 
-/-- A lowered receiver call retains the source column and the selected
-    target. Storage types alone cannot recover an alias-specific method. -/
-def Index.methodUse? (idx : Index) (line : Source.Line) (aliases := idx.methodAliases) : Option (Position × Symbol) := do
-  let .ok (some call) := line.content.call? | none
-  idx.methodAt? line.number line.column (Source.Targets.name call.target) aliases
+/-- An indexed edit can delegate to a shared private worker. Its header
+    and action both name the original call site. -/
+def editAction? (d : Source.Declaration) : Option (String × Source.Line) := do
+  guard (d.body.size == 2)
+  let p ← d.procedure
+  let action := d.body[0]!
+  guard (action.number == d.header.number && action.column == d.header.column &&
+    action.file == d.header.file && d.header.words.head? == some "private" && d.body[1]!.words == ["return","ok"])
+  return (Source.Targets.name p.name,action)
+
+def callTarget? (line : Source.Line) (editors : Thunk Source.Symbols) : Option String := do
+  let [key] := Source.Targets.ofInstruction line.content | none
+  if line.content matches .text ("edit.call" :: _) then return editors.get.getD key key
+  return key
+
+/-- Nested edits emit their innermost action first. Reuse its selected
+    target wherever the caller enters the same worker. -/
+def editTargets (unit : Source.Module) : Source.Symbols :=
+  unit.declarations.foldl (fun names d => Id.run do
+    let some (worker,action) := editAction? d | return names
+    let some key := callTarget? action (.pure names) | return names
+    return names.insert worker key) {}
 
 /-- Expressions point at the callee. Instructions point at the verb. -/
 private def Document.callColumn (doc : Document) (line : Source.Line) : Nat :=
@@ -626,6 +643,7 @@ def Index.bodyUses (idx : Index) (units : List Source.Module) (origin : String)
     let aliases := idx.methodAliases
     let mut sites := idx.lowered.get
     for unit in units do
+      let editors : Thunk Source.Symbols := .mk fun _ => editTargets unit
       for d in unit.declarations do
         unless d.procedure.isSome && d.header.file == some origin do continue
         let generated := idx.templates.get.contains d.header.number
@@ -633,16 +651,14 @@ def Index.bodyUses (idx : Index) (units : List Source.Module) (origin : String)
         let places := d.scopedPlaces?.elim sites.places (sites.places.insert name)
         sites := {sites with places}
         for line in d.body do
-          let method? := if generated then none else idx.methodUse? line aliases
-          let calls := if !generated then sites.calls else match Source.Targets.ofInstruction line.content with
-            | [target] =>
-              if !namespaces && !(idx.doc.row line.number).any (·.text == ".") then sites.calls else
-                sites.calls.alter name fun prior => some ((prior.getD {}).insert (line.number,idx.doc.callColumn line) target)
-            | _ => sites.calls
-          let methods := match method? with
-            | some (point,sym) => sites.methods.insert point sym
-            | none => sites.methods
-          sites := {sites with methods,calls}
+          if let some target := callTarget? line editors then
+            if generated then
+              if namespaces || (idx.doc.row line.number).any (·.text == ".") then
+                let calls := sites.calls.alter name fun prior =>
+                  some ((prior.getD {}).insert (line.number,idx.doc.callColumn line) target)
+                sites := {sites with calls}
+            else if let some (point,sym) := idx.methodAt? line.number line.column target aliases then
+              sites := {sites with methods := sites.methods.insert point sym}
     return {sites with aliases}
   {idx with lowered}
 
