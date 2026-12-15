@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.PatternSteps
 import Vive.Core.Optimize.WordUpdate
 
 namespace Vive.Core.CounterCycles
@@ -18,33 +19,14 @@ structure Leg (p : CheckedProc) (pc : Nat) where
     WordUpdate.At p inc key.index 1 back no ∧
     p.code[back]? = some (.jump next)
 
-private def leg? (p : CheckedProc) (pc : Nat) : Option (Leg p pc) :=
-  match head : p.code[pc]? with
-  | some (.step (.cmp .lt (.reg i) limit) inc finish) => do
-    let bump ← WordUpdate.read? p inc
-    match latch : p.code[bump.yes]? with
-    | some (.jump next) =>
-      if shape : bump.slot = i ∧ bump.delta = 1 ∧ limit ≠ .reg i then
-        return ⟨⟨i,limit,finish⟩,next,shape.2.2,
-          inc,bump.yes,bump.no,head,shape.1 ▸ shape.2.1 ▸ bump.atPC,latch⟩
-      none
-    | _ => none
-  | _ => none
-
-private def follow (legs : Std.HashMap Nat (Key × Nat)) (known : Std.HashMap Nat Bool)
-    (start : Nat) (key : Key) : List Nat × Bool := Id.run do
-  let mut pc := start
-  let mut seen : Std.HashSet Nat := {}
-  let mut path := []
-  while true do
-    let some (nextKey,next) := legs[pc]? | return (path,false)
-    if nextKey != key then return (path,false)
-    if let some status := known[pc]? then return (path,status)
-    if seen.contains pc then return (path,true)
-    seen := seen.insert pc
-    path := pc :: path
-    pc := next
-  return (path,false)
+private def leg? (p : CheckedProc) (pc : Nat) : Option (Leg p pc) := do
+  let ⟨.step (.cmp .lt (.reg i) limit) inc finish,head⟩ ← p.instruction? pc | none
+  let bump ← WordUpdate.read? p inc
+  let ⟨.jump next,latch⟩ ← p.instruction? bump.yes | none
+  if shape : bump.slot = i ∧ bump.delta = 1 ∧ limit ≠ .reg i then
+    return ⟨⟨i,limit,finish⟩,next,shape.2.2,
+      inc,bump.yes,bump.no,head,shape.1 ▸ shape.2.1 ▸ bump.atPC,latch⟩
+  none
 
 private def closedAt (p : CheckedProc) (keys : Std.HashMap Nat Key) (row : Nat × Key) :=
   (leg? p row.1).any fun leg => leg.key == row.2 && keys[leg.next]? == some row.2
@@ -61,17 +43,26 @@ private def empty (p : CheckedProc) : Analysis p := ⟨{},by simp⟩
     prefix entering a group can use the same jump-to-limit transformation. -/
 def analyze (p : CheckedProc) (cyclic : Array Nat) : Analysis p := Id.run do
   unless cyclic.any (fun pc => (leg? p pc).isSome) do return empty p
-  let mut legs : Std.HashMap Nat (Key × Nat) := {}
-  for pc in [:p.code.size] do
-    if let some leg := leg? p pc then legs := legs.insert pc (leg.key,leg.next)
-  let mut known : Std.HashMap Nat Bool := {}
   let mut keys : Std.HashMap Nat Key := {}
-  for (pc,key,_) in legs do
-    unless known.contains pc do
-      let (path,closed) := follow legs known pc key
-      for next in path do
-        known := known.insert next closed
-        if closed then keys := keys.insert next key
+  let mut roots : Std.HashMap Nat Nat := {}
+  for start in [:p.code.size] do
+    if roots.contains start then continue
+    let some leg := leg? p start | continue
+    let mut path := []
+    let mut pc := start
+    let mut next := leg.next
+    while true do
+      roots := roots.insert pc start
+      path := pc :: path
+      if let some root := roots[next]? then
+        -- The current walk closed a cycle or reached an earlier group.
+        if root == start || keys[next]? == some leg.key then
+          for atPC in path do keys := keys.insert atPC leg.key
+        break
+      let some tail := leg? p next | break
+      if tail.key != leg.key then break
+      pc := next
+      next := tail.next
   if checked : keys.toList.all (closedAt p keys) = true then
     return ⟨keys,List.all_eq_true.mp checked⟩
   return empty p
