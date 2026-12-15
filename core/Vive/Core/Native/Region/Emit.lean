@@ -21,28 +21,17 @@ private structure Render where
   plan : Plan
   stem : String
 
-private def word (a : Arg) := C.word (fun i => s!"v{i}") a
 private def value (i : Nat) := s!"v{i}"
+private def word := C.word value
 private def shapeName (r : Render) := r.stem ++ "_shape"
 private def dataName (r : Render) := r.stem ++ "_data"
 private def aliasName (r : Render) (width : Nat) := s!"{r.stem}_u{8*width}"
 private def castName (r : Render) (p q : IEEE.Precision) := s!"{r.stem}_{p.spelling}_{q.spelling}"
 
-private def cmpText (c : Cmp) (a b : Arg) :=
-  word a ++ (match c with | .eq => " == " | .lt => " < " | .le => " <= ") ++ word b
-
 private def test (r : Render) (pc : Nat) : String :=
   match (r.proc.code[pc]! : Instr) with
-  | .step (.cmp c a b) .. => cmpText c a b
+  | .step (.cmp c a b) .. => C.compare c (word a) (word b)
   | _ => unreachable!
-
-private def binary (fn : Bin) (a b : Arg) := Id.run do
-  if fn matches .mulHi then return "UINT64_C(0)"
-  let right := if fn matches .shl | .shr then "(" ++ word b ++ " & 63)" else word b
-  let op := match fn with
-    | .add => "+" | .sub => "-" | .mul => "*" | .band => "&" | .bor => "|"
-    | .xor => "^" | .shl => "<<" | .shr => ">>" | _ => unreachable!
-  return word a ++ " " ++ op ++ " " ++ right
 
 private def Render.shapeOutput (r : Render) (i : Nat) :=
   r.slots[i]!.ty == .word && r.plan.payload[i]! == 0
@@ -64,12 +53,11 @@ private def Render.address (r : Render) (pc view : Nat) (index : Arg) (layout : 
   let ptr := qualifier ++ aliasName r layout.bytes ++ " *"
   let bridge := "(" ++ qualifier ++ "void *)"
   let base := "p" ++ toString view
-  match r.plan.elements[pc]! with
-  | some elt =>
-    let offset := match elt with
-      | .constant n => s!"UINT64_C({n})" | .scaled producer => s!"e{producer}"
-    return "((" ++ ptr ++ ")" ++ bridge ++ base ++ ")[" ++ offset ++ "]"
-  | none => return "*(" ++ ptr ++ ")" ++ bridge ++ "(" ++ base ++ " + " ++ word index ++ ")"
+  let cell := fun offset => "((" ++ ptr ++ ")" ++ bridge ++ base ++ ")[" ++ offset ++ "]"
+  match r.plan.sites[pc]!.data with
+  | .constant n => return cell s!"UINT64_C({n})"
+  | .scaled producer => return cell s!"e{producer}"
+  | _ => return "*(" ++ ptr ++ ")" ++ bridge ++ "(" ++ base ++ " + " ++ word index ++ ")"
 
 private def checkedWord (arg : Arg) (signed32 : Bool) :=
   if signed32 then signed32Offset (word arg) else word arg
@@ -85,22 +73,25 @@ private def Render.dataStep (r : Render) (pc : Nat) : Op → String
   | .byteStore v i a l => s!"{r.address pc v i l true} = {orderedWord l (word a)};"
   | .scalar d (.fromBits p a) => s!"v{d} = {p.cLoad (word a)};"
   | .scalar d (.bits p s) => s!"v{d} = {p.cBits (value s)};"
-  | .call _ _ args [] => r.numeric r.plan.calls[pc]!.get! args
+  | .call _ _ args [] => match r.plan.sites[pc]!.data with
+    | .call leaf => r.numeric leaf args
+    | _ => unreachable!
   | _ => unreachable!
 
 private def Render.step (r : Render) (phase : Phase) (pc : Nat) : List String :=
   let shape := phase == .shape
-  let checks := if shape then r.plan.checks[pc]!.map checkBound else []
+  let checks := if shape then r.plan.sites[pc]!.checks.map checkBound else []
   checks ++ match r.proc.code[pc]! with
   | .ret ok => [if ok then "goto finished;" else "return false;"]
   | .step op .. => match op with
     | .drop _ | .clear _ => []
     | .set d a => [s!"v{d} = {word a};"]
     | .bin b d a c =>
-      let capture := match r.plan.scales[pc]! with
-        | none => []
-        | some s => if shape then [] else [s!"e{pc} = {word s.index};"]
-      capture ++ [s!"v{d} = {binary b a c};"]
+      let capture := match r.plan.sites[pc]!.data with
+        | .scale i _ => if shape then [] else [s!"e{pc} = {word i};"]
+        | _ => []
+      let expr := if b matches .mulHi then word (.lit 0) else C.binary b (word a) (word c)
+      capture ++ [s!"v{d} = {expr};"]
     | .len d v => [s!"v{d} = n{v};"]
     | .scalar d (.copy s) | .move s d =>
       if shape && r.slots[s]!.ty != .word then [] else [s!"v{d} = v{s};"]
@@ -137,7 +128,7 @@ private partial def Render.sequence (r : Render) (phase : Phase) (body : Array B
     | .loop l inside =>
       let condition := if l.positive then test r l.test else "!(" ++ test r l.test ++ ")"
       let prelude := l.before.toList.flatMap (r.step phase)
-      if phase == .data && r.plan.order.headers.contains l.head then
+      if phase == .data && r.plan.ordered.contains l.head then
         out := out ++ #["#if defined(__clang__)", "#pragma clang loop vectorize(disable) interleave(disable)",
                         "#elif __GNUC__ >= 14", "#pragma GCC novector", "#endif"]
       if phase == .shape then
@@ -196,7 +187,7 @@ private def Render.function (r : Render) (phase : Phase) (params : Parameters) :
   let argc := r.proc.decl.args.length
   let mut lines := #[]
   -- GCC before 14 supports the vectorization policy at function granularity.
-  if phase == .data && !r.plan.order.headers.isEmpty then
+  if phase == .data && !r.plan.ordered.isEmpty then
     lines := #["#if !defined(__clang__) && __GNUC__ < 14",
                "__attribute__((optimize(\"no-tree-loop-vectorize\")))", "#endif"]
   lines := lines.push (s!"static VV_IEEE_NATIVE_LEAF bool {designator}(" ++
@@ -208,8 +199,8 @@ private def Render.function (r : Render) (phase : Phase) (params : Parameters) :
     let ty := match s.ty with | .fp p => p.cType | _ => "uint64_t"
     lines := lines.push (ty ++ " " ++ value i ++ ";")
   if phase == .data then
-    for h : pc in [:r.plan.scales.size] do
-      if r.plan.scales[pc].isSome then lines := lines.push s!"uint64_t e{pc};"
+    for h : pc in [:r.plan.sites.size] do
+      if r.plan.sites[pc].data matches .scale .. then lines := lines.push s!"uint64_t e{pc};"
   lines := (r.sequence phase r.plan.body lines).push "finished:"
   for (s,i) in r.proc.decl.args.zipIdx do
     if !s.live && (r.shapeOutput i == (phase == .shape)) then
@@ -234,7 +225,7 @@ def emit (e : Emitter) (plan : Plan) : Emission := Id.run do
     | .step (.byteLoad _ _ _ l) .. | .step (.byteStore _ _ _ l) .. =>
       unless widths.contains l.bytes do widths := widths.push l.bytes
     | .step (.call ..) .. =>
-      if let some (.convert p q) := plan.calls[pc]! then
+      if let .call (.convert p q) := plan.sites[pc]!.data then
         unless casts.contains (p,q) do casts := casts.push (p,q)
     | _ => pure ()
   for width in widths do

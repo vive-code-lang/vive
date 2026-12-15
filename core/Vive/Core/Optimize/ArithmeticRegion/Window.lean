@@ -19,9 +19,18 @@ structure Check where
   signed32 : Bool := false
   deriving Inhabited
 
-structure Scale where
-  index : Arg
-  width : Nat
+/-- A checked instruction has at most one special role in the data pass. -/
+inductive Projection where
+  | plain
+  | constant (index : UInt64)
+  | scaled (producer : Nat)
+  | scale (index : Arg) (width : UInt64)
+  | call (leaf : Leaf)
+  deriving Inhabited
+
+structure Site where
+  data : Projection := .plain
+  checks : List Check := []
   deriving Inhabited
 
 def maxIndex (width : UInt64) := 0xffffffffffffffff / width
@@ -35,32 +44,6 @@ theorem maxIndex_exact (x w : UInt64) (pos : 0 < w.toNat) :
   simp only [maxIndex, IR.Bin.eval, ← UInt64.toNat_inj, UInt64.le_iff_toNat_le, UInt64.toNat_ofNat',
     UInt64.toNat_zero, UInt64.toNat_div, maxWord, Nat.le_div_iff_mul_le pos]
   omega
-
-private def productCheck (arg : Arg) (width : UInt64) : List Check :=
-  if width ≤ 1 then [] else [{arg, bound := .maximum (maxIndex width)}]
-
-private def checkWidth (payload : Array Nat) (arg : Arg) (bits : Nat) (signed32 := false) : List Check :=
-  if bits == 64 then [] else
-  match arg with
-  | .reg i => if payload[i]! != 0 then [] else [⟨arg,.maximum (2^bits - 1).toUInt64,signed32⟩]
-  | .lit _ => [⟨arg,.maximum (2^bits - 1).toUInt64,signed32⟩]
-
-/-- Admission has already proved the widths of loaded sample payloads.
-    Remaining obligations mention only geometry, available before any effects. -/
-def checksFor (payload : Array Nat) (ins : Instr) (scale : Option Scale) (leaf : Option Leaf) : List Check :=
-  match ins with
-  | .step (.bin .mulHi _ x (.lit width)) .. => productCheck x width
-  | .step (.bin ..) .. => scale.toList.flatMap fun s => productCheck s.index s.width.toUInt64
-  | .step (.byteLoad _ view idx layout) .. => [{arg := idx, bound := .extent view layout.bytes}]
-  | .step (.byteStore view idx a layout) .. =>
-    {arg := idx, bound := .extent view layout.bytes} :: checkWidth payload a (8*layout.bytes)
-  | .step (.scalar _ (.fromBits prec a)) .. => checkWidth payload a prec.width
-  | .step (.call _ _ args []) .. => (leaf.get!.integerOperands args).flatMap fun (i,k) =>
-    match k with
-    | .i32 => checkWidth payload (.reg i) 32 true
-    | .u32 => checkWidth payload (.reg i) 32
-    | _ => []
-  | _ => []
 
 structure Progression where
   arg : Arg
@@ -92,11 +75,11 @@ private def combine (env : Slopes) (op : Bin) (a b : Arg) : Option UInt64 := do
 /-- Model one shape lap. When a word is read before assignment, changing it
     would create another recurrence. Only the trip counter can be advanced
     directly to its final lap. -/
-private def shapeWrite (payload : Array Nat) (env : Slopes) : Instr → Option (Nat × List Arg × Option UInt64)
+private def shapeWrite (env : Slopes) : Instr → Option (Nat × List Arg × Option UInt64)
   | .step (.bin op d a b) .. => some (d,[a,b],combine env op a b)
   | .step (.set d a) .. => some (d,[a],slope env a)
   | .step (.move s d) .. | .step (.scalar d (.copy s)) .. =>
-    if payload[s]! != 0 then none else some (d,[.reg s],slope env (.reg s))
+    some (d,[.reg s],slope env (.reg s))
   | .step (.len d _) .. => some (d,[],some 0)
   | _ => none
 
@@ -113,8 +96,8 @@ private def Limit.maxStride : Limit → UInt64
   | .extent _ width => width.toUInt64
   | .maximum bound => 0xffffffffffffffff - bound
 
-def Window.ofTrip? (p : CheckedProc) (payload : Array Nat) (slots : Array Slot)
-    (checks : Array (List Check)) (trip : Loops.Trip) (counter : Nat) (body : Array Nat) : Option Window := do
+def Window.ofTrip? (p : CheckedProc) (slots : Array Slot)
+    (sites : Array Site) (trip : Loops.Trip) (counter : Nat) (body : Array Nat) : Option Window := do
   guard (trip.counter == counter && trip.step == 1)
   let (limit,_) ← trip.distance?
   let mut env : Slopes := ({} : Slopes).insert counter (some 1)
@@ -122,13 +105,13 @@ def Window.ofTrip? (p : CheckedProc) (payload : Array Nat) (slots : Array Slot)
   let mut progress := {}
   for pc in body do
     let mut required := []
-    for condition in checks[pc]! do
+    for condition in sites[pc]!.checks do
       live := observe env live condition.arg
       let stride ← slope env condition.arg
       guard (stride ≤ condition.bound.maxStride)
       if stride != 0 then required := (⟨condition.arg,stride,condition.signed32⟩ : Progression) :: required
     if !required.isEmpty then progress := progress.insert pc required
-    if let some (d,args,step) := shapeWrite payload env p.code[pc]! then
+    if let some (d,args,step) := shapeWrite env p.code[pc]! then
       if slots[d]!.ty == .word then
         live := args.foldl (observe env) live
         guard (!live.contains d)

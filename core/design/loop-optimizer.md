@@ -1564,6 +1564,12 @@ It has no contracts for other workers.
 - A [record exchange](../Vive/Core/Optimize/RecordFields/Exchange.lean) tracks the new and displaced values. A field already holding the same SSA value needs no transfer. Calls, writes and joins can invalidate that fact.
 - An authored `region_expr` permits contraction within its expression. [Arithmetic planning](../Vive/Core/Optimize/ArithmeticRegion/Plan.lean) checks the caller's control flow, windows and conversion domains. An [`ordered` recurrence](../Vive/Core/Optimize/ArithmeticRegion/Ordered.lean) constrains the loop that carries the dependency. [Square-root analysis](../Vive/Core/SSA/FloatFacts.lean) can justify a constrained IEEE operation on sums of squares. Unknown inputs keep library domain-error handling.
 
+The planner records each instruction’s data operation and preflight checks
+together. It checks sample widths statically because the preflight runs
+before samples are read. For example, an unsigned sample must fit in 31 bits
+to serve as a signed 32-bit operand. The preflight can test an integer index
+against that same signed domain at runtime.
+
 Use `samples.u32le[i]?` to read cell `i` in an arithmetic region.
 The region checks the index against `UINT64_MAX / 4` before running
 the data loop. The [bound proof](../Vive/Core/Optimize/ArithmeticRegion/Window.lean)

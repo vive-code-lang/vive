@@ -1,14 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.ControlFlow
-import Vive.Core.IR.Program
+import Vive.Core.Optimize.ArithmeticRegion.Window
 import Vive.Core.SSA.Retained
 import Vive.ControlFlow.Loops
 
 namespace Vive.Core.Optimizer.ArithmeticRegion.Ordered
-
-structure Schedule where
-  headers : Std.HashSet Nat := {}
-  deriving Inhabited
 
 /-- Byte stores are SSA updates of the view, so memory recurrences through
     one view are already explicit. When views may overlap, connect all loads
@@ -48,9 +44,10 @@ private def components? (p : CheckedProc) (separate : Bool) : Option (Array Nat)
     loop header parameter. Test whether the call is in that loop by its
     position in forest order. At the end of each loop's interval, the latest
     marked site per component suffices even for nested loops. -/
-def schedule? (p : CheckedProc) (forest : Vive.ControlFlow.LoopForest)
-    (marked : String → Bool) (admittedByteLoans := false) : Option Schedule := do
-  if forest.loops.isEmpty then return {}
+def headers? (p : CheckedProc) (forest : Vive.ControlFlow.LoopForest)
+    (sites : Array Site) (admittedByteLoans : Bool) : Option (Std.HashSet Nat) := do
+  let marked := fun (site : Site) => site.data matches .call (.expression _ _ _ true)
+  unless sites.any marked do return {}
   let component ← components? p admittedByteLoans
   let mut params := Array.replicate p.code.size []
   let parameters := p.graph.parameters
@@ -64,11 +61,10 @@ def schedule? (p : CheckedProc) (forest : Vive.ControlFlow.LoopForest)
   for h : rank in [:forest.order.size] do
     let pc := forest.order[rank]
     let pos := rank + 1
-    if let .step (.call name ..) .. := p.code[pc]! then
-      if marked name then latest := latest.set! component[pc]! pos
+    if marked sites[pc]! then latest := latest.set! component[pc]! pos
     for loop in closing[pos]! do
       if params[loop.header]!.any (fun c => latest[c]! > loop.first) then
         headers := headers.insert loop.header
-  return ⟨headers⟩
+  return headers
 
 end Vive.Core.Optimizer.ArithmeticRegion.Ordered
