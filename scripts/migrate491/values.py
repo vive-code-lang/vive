@@ -75,9 +75,10 @@ class Module:
         self.projections = report.get("projections", set())
         self.value_bodies.update(self.projections)
         self.modes = {self.target(n): dict(modes) for n, modes in report.get("modes", {}).items()}
-        # Pass a view of an iterator parent unchanged through helper calls.
+        # Reborrow an owner through helpers and pass an existing view unchanged.
         parent_types = {self.lexical(ty) for fn in self.functions.values() for label, ty in fn["parameters"]
                         if label in fn.get("origins", {}).values()}
+        parent_types.update(ty for ty, storage in self.backing.items() if storage == "buffer<word>")
         self.parents = {}
         for n, f in self.functions.items():
             modes = {label: f["access"].get(label) for label, _ in f["parameters"]}
@@ -181,10 +182,14 @@ class Module:
                 return f"{visibility}type {name} = {self.borrowed[name]}"
             case "resource" if self.resources.get(name) in self.plans:
                 if name in self.backing:
-                    # The bundled release worker drops the collection itself.
-                    # Iterators and drains have separate consuming terminals.
-                    drop = self.resources[name] == "release" and self.plans["release"].get("bundled")
-                    kind = "opaque record" if drop else "resource"
+                    # Automatic disposal must agree with the selected terminal.
+                    finish = self.plans[self.resources[name]]
+                    drop = finish["callee"] if finish.get("bundled") else None
+                    kind = "resource"
+                    if drop == "vector_drop<word>":
+                        kind = "opaque mobile record"
+                    elif drop in ("map_drop<word,word>", "set_drop<word>", "deque_drop<word>"):
+                        kind = "opaque record"
                     return f"{visibility}{kind} {name} backing:{self.backing[name]}"
                 ty = self.plans[self.resources[name]].get("resourceType", name)
                 return "" if ty == name else f"{visibility}type {name} = {ty}"

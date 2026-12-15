@@ -668,6 +668,10 @@ their parameter names. Otherwise the tool asks you to write separate calls.
 
 Bound collection operations keep their original provider and type arguments.
 If two resources both store word vectors, each gets its own nominal type.
+When the selected finalizer is the SDK’s `vector_drop<word>`, the type
+becomes an opaque mobile record. A reader borrows it as `&Vector`, so
+a C caller can lend the owner to the reader and edit or release it later.
+A local finalizer with the same spelling keeps its own cleanup procedure.
 A resource named `Bytes` keeps its provider’s identity in a `Result` payload
 and at the call that settles it.
 The generated opener wraps the storage, edits use the wrapped field and

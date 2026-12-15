@@ -817,6 +817,19 @@ def bundled_values(work, draft, vive):
     for x, expected in ((3, 126), (5, 0)):
         assert run(vive, "run", queue, "--entry", "run", "--inputs", str(x))["result"] == expected
 
+    # A native caller can borrow the imported vector and edit bound vectors.
+    reader = work / "reader/focus-prefix-while.vive"
+    archived("surface/tests/iteration/readonly-count-helpers", reader.parent, (reader.name,))
+    assert main(["--write", str(reader)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", reader, "--entry", "run", "--inputs", "1", "11")["result"] == {
+        "tag": "Found", "payload": [0]}
+    subprocess.run([vive, "export-many", reader, work / "host", "prefix", "vive_prefix"], check=True)
+    bound = work / "sdk/vector.vive"
+    archived("surface/std", bound.parent, (bound.name,))
+    provider = draft / "core/std/vector_transfer.vive"
+    assert main(["--write", str(bound), "--core-library", str(provider)], draft=draft, vive=vive) == 0
+    subprocess.run([vive, "export-many", bound, work / "host", "append", "vive_append"], check=True)
+
     package = work / "stdlib"
     archived("examples/stdlib", package, ("vive.toml", "bytes.vive", "deque.vive", "hashmap.vive",
                                           "hashset.vive", "search.vive", "vector.vive"))

@@ -537,5 +537,5 @@ def rewrite(src):
         _insert(src, "\n".join(rows))
     for plan, role, member, path in references:
         plan[role] = written[path] + "." + member
-        if src.adapter and role == "qualified":
+        if role == "qualified":
             plan["bundled"] = Path(path).is_relative_to(src.draft / "core/std")
