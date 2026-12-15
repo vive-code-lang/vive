@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Certification.Traversal
 import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.Native.ScalarC.Division
@@ -18,6 +19,8 @@ successors. A loop needs one pair per label.
 -/
 
 namespace Vive.Core.Native.ScalarC.Workers
+open Analysis (Premises)
+open Analysis.Premises (matches?)
 open Vive.C.Scalar
 
 def copy (x y : Variable) (yes : Nat) : Block :=
@@ -76,54 +79,40 @@ def Frame.prepare (labels : w.LabelIndex) (pcs : List Nat)
 
 private def checkCopy {w : Worker} (vars : Bindings w) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
     (op : Copy i src dst move) (b : Block) (yes no : Nat) :
-    Option (PLift (Rule proc site w pcs (.step i yes no) b)) :=
-  match vars.read src, vars.read dst with
-  | some ⟨x,left⟩,some ⟨y,right⟩ =>
-    if h : x.ty = y.ty ∧ yes ∈ pcs ∧ copy x y yes = b then
-      some ⟨h.2.2 ▸ Rule.copy op left right h.1 h.2.1⟩
-    else none
-  | _,_ => none
+    Option (PLift (Rule proc site w pcs (.step i yes no) b)) := do
+  let ⟨_,left⟩ ← vars.read src
+  let ⟨_,right⟩ ← vars.read dst
+  matches? b (Rule.copy op left right)
 
 def checkRule (frame : Frame proc w pcs) (site : Nat) (i : Instr) (b : Block) :
     Option (PLift (Rule proc site w pcs i b)) :=
   let vars := frame.vars
   letI := frame.targets.present
   match i,b with
-  | .step (.divmod q r x y) yes no,b =>
-    if h : Division.Certifies frame.plan site w pcs q r x y yes no b then some ⟨.division h⟩ else none
-  | .ret value,b =>
-    if same : Block.ret value = b then some ⟨same ▸ Rule.ret⟩ else none
-  | .jump j,b =>
-    if h : j ∈ pcs ∧ jump j = b then some ⟨h.2 ▸ Rule.jump h.1⟩ else none
+  | .step (.divmod ..) ..,_ => Premises.check? (Rule.division (plan := frame.plan))
+  | .ret _,b => matches? b Rule.ret
+  | .jump _,b => matches? b Rule.jump
   | .step (.scalar dst (.integer op x y)) yes no,.transfer f => do
     if op.fn.checked then
       let c ← ScalarC.certify? vars.homes op x y dst (C.label yes) (C.label no) (some f)
-      if h : TypesAt vars.val op dst x y ∧ (yes ∈ pcs ∨ f.next ≠ C.label yes) ∧ (no ∈ pcs ∨ TotalCast op) then
-        return ⟨Rule.integer (by simpa only [vars.property] using h.1) (vars.homes_eq ▸ c) h.2.1 h.2.2⟩
+      if h : TypesAt vars.val op dst x y then
+        Premises.check? (Rule.integer (by simpa only [vars.property] using h) (vars.homes_eq ▸ c))
       else none
     else
       let c ← Plain.certify? vars.homes op x y dst (C.label yes) (some f)
-      if h : PlainTypesAt vars.val op dst x y ∧ yes ∈ pcs then
-        return ⟨Rule.plainInteger (by simpa only [vars.property] using h.1) (vars.homes_eq ▸ c) h.2⟩
+      if h : PlainTypesAt vars.val op dst x y then
+        Premises.check? (Rule.plainInteger (by simpa only [vars.property] using h) (vars.homes_eq ▸ c))
       else none
   | .step (.scalar _ (.copy _)) yes no,b => checkCopy vars pcs .duplicate b yes no
   | .step (.move ..) yes no,b => checkCopy vars pcs .move b yes no
-  | .step (.drop i) yes _,b =>
-    if h : (∀ v ∈ proc.decl.args, v.ty.isWindow = false) ∧ (vars.val i).isSome ∧ yes ∈ pcs ∧ jump yes = b then
-      some ⟨h.2.2.2 ▸ Rule.drop h.1 (vars.property ▸ h.2.1) h.2.2.1⟩
-    else none
-  | .step (.clear _) yes _,b =>
-    if h : yes ∈ pcs ∧ jump yes = b then some ⟨h.2 ▸ Rule.clear h.1⟩ else none
-  | .step (.lookup i t) yes no,.transfer actual =>
-    match vars.read i with
-    | some ⟨v,found⟩ =>
-      if h : v.ty = .u64 ∧ t.words.size < 2^64 ∧ yes ∈ pcs ∧ no ∈ pcs ∧
-          ∃ stored, lookup v t yes no stored = actual then
-        some ⟨by
-          obtain ⟨ty,size,y,n,_,rfl⟩ := h
-          exact Rule.table found ty size y n⟩
-      else none
-    | none => none
+  | .step (.drop i) ..,b => do
+    let ⟨_,found⟩ ← vars.read i
+    matches? b (Rule.drop (bound := by simp [found]))
+  | .step (.clear _) ..,b => matches? b Rule.clear
+  | .step (.lookup i _) ..,.transfer f => do
+    let ⟨_,found⟩ ← vars.read i
+    let stored := f.body matches [_,.assign _ (.index ..)]
+    matches? _ (Rule.table (stored := stored) found)
   | i,b =>
     (Boolean.check? vars pcs i b).map (fun h => ⟨.boolean h.down⟩) <|>
       (checkWord frame.plan site vars pcs i b).map (fun h => ⟨.word h.down⟩)

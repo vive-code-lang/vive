@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.C.Floating.Header
 import Vive.Core.Native.FloatingC.Workers
 import Vive.Core.Native.FloatingC.Flow.Locations
@@ -22,6 +23,8 @@ The table describes arbitrary control flow, including cycles.
 -/
 
 namespace Vive.Core.Native.FloatingC.Flow
+open Analysis (Premises)
+open Analysis.Premises (matches?)
 
 open C.Floating (Block Worker)
 open C.Scalar (Expr Variable)
@@ -146,19 +149,16 @@ private def assign? (lo : Limits proc) (vars : Places) (f : Formula) (dst y z : 
 
 private def copy? (vars : Places) (take : Bool) (i j y z : Nat) (b : Block) :
     Option (PLift (Rule proc vars (.step (transfer take i j) y z) b)) := do
-  let ⟨v, src⟩ ← (vars i).attach
-  let ⟨u, dst⟩ ← (vars j).attach
-  if h : u.ty = v.ty ∧ assignment u (.load (.outer v.place)) y = b then
-    return ⟨h.2 ▸ Rule.copy take src dst h.1⟩
-  else none
+  let ⟨_, src⟩ ← (vars i).attach
+  let ⟨_, dst⟩ ← (vars j).attach
+  matches? b (Rule.copy take src dst)
 
 def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Option (PLift (Rule proc vars i b)) :=
   match i, b with
-  | .ret ok, b => if h : Block.ret ok = b then some ⟨h ▸ Rule.ret⟩ else none
-  | .jump pc, b => if h : Block.control none (C.label pc) = b then some ⟨h ▸ Rule.jump⟩ else none
-  | .step (.clear _) y _, b => if h : Block.control none (C.label y) = b then some ⟨h ▸ Rule.clear⟩ else none
-  | .step (.drop _) y _, b => do
-    if h : Block.control none (C.label y) = b then return ⟨h ▸ Rule.drop⟩ else none
+  | .ret _, b => matches? b Rule.ret
+  | .jump _, b => matches? b Rule.jump
+  | .step (.clear _) _ _, b => matches? b Rule.clear
+  | .step (.drop _) _ _, b => matches? b Rule.drop
   | .step (.move i j) y z, b => copy? vars true i j y z b
   | .step (.scalar j (.copy i)) y z, b => copy? vars false i j y z b
   | .step (.scalar dst (.integer op x y)) yes no,b => do
@@ -172,28 +172,22 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
       if types : ScalarC.Workers.PlainTypesAt vars op dst x y then return ⟨mixed ▸ Rule.plainInteger types cert⟩
     none
   | .step (.scalar j (.toInt p d i)) yes no,b => do
-    let ⟨arg,src⟩ ← (vars i).attach
-    let ⟨out,dst⟩ ← (vars j).attach
-    if h : arg.ty = C.Floating.carrier p ∧ out.ty = .fixed d.rep ∧
-        ScalarC.Workers.ValidDomain d ∧ C.Floating.importFragment (truncated p d arg out yes no) = b then
-      return ⟨h.2.2.2 ▸ Rule.truncate src dst h.1 h.2.1 h.2.2.1⟩
-    none
+    let ⟨_,src⟩ ← (vars i).attach
+    let ⟨_,dst⟩ ← (vars j).attach
+    matches? b (Rule.truncate src dst)
   | .step (.cmp op x y) a z, b => do
     if h : x = y ∧ Block.control none (C.label (if op.eval 0 0 then a else z)) = b then
       return ⟨by cases h.1; cases h.2; exact .reflexive⟩
     let ⟨l, hl⟩ ← ((homes vars).arg x).attach
     let ⟨r, hr⟩ ← ((homes vars).arg y).attach
-    if same : branch op l r a z = b then return ⟨same ▸ Rule.test hl hr⟩ else none
+    matches? b (Rule.test hl hr)
   | .step (.set dst x) y z, b => assign? lo vars (.word x) dst y z b
   | .step (.countZeros side dst x) y z, b => assign? lo vars (.zeros side x) dst y z b
   | .step (.bin op dst u v) y z, b => assign? lo vars (.binary op u v) dst y z b
-  | .step (.lookup slot table) y n, b => do
-    let ⟨v,place⟩ ← (vars slot).attach
-    if h : v.ty = .u64 ∧ table.words.size < 2^64 ∧ ∃ stored, Block.transfer (tabulation v table y n stored) = b then
-      return ⟨by
-        obtain ⟨ty,size,_,rfl⟩ := h
-        exact Rule.table place ty size⟩
-    else none
+  | .step (.lookup slot _) .., b => do
+    let ⟨_,place⟩ ← (vars slot).attach
+    let stored := b matches .transfer ⟨_,_,.integer (.index ..),_⟩
+    matches? b (Rule.table (stored := stored) place)
   | .step (.divmod q r x y) yes no, b => do
     let ⟨f,mixed⟩ ← integerFragment b
     let small := ScalarC.Workers.Division.small f
@@ -212,9 +206,7 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
       if ok : x.type = out.ty ∧ assignment out x.rhs y = .transfer s then
         return ⟨ok.2 ▸ Rule.boolean place (ok.1 ▸ x.proof)⟩
       none
-    if h : Named vars op ∧ op.floating ∧ resultType op = some out.ty ∧ Match (homes vars) d op (C.label y) (C.label z) s then
-      return ⟨Rule.fp h.1 h.2.1 place h.2.2.1 h.2.2.2⟩
-    else none
+    Premises.check? (Rule.fp (place := place))
   | _, _ => none
 
 def canRefuse : Op → Bool

@@ -1,9 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Core.Native.ObjectC.Physical
 import Vive.Core.Native.ObjectC.Incoming.State
 import Vive.Core.Native.ObjectC.Locals.Copy
 
 namespace Vive.Core.Native.ObjectC.Incoming
+open Analysis (Premises)
+open Analysis.Premises (matches?)
 open Machine (Scope)
 open C.Objects.Declarations (Registry)
 open C.Objects.Arrays (Elements)
@@ -20,8 +23,7 @@ def elements (reg : Registry) (ctx : Scope) (e : Elements) : Option {t // Elemen
   match h : ctx.kind e.source.slot with
   | .incoming t false =>
     let physical ← ABI.physical reg e.element t
-    if shape : e.width = t.layout.size ∧ e.count = none then return ⟨t,h,physical.down,shape.1,shape.2⟩
-    none
+    Premises.witness? (ElementsOf.mk h physical.down)
   | _ => none
 
 abbrev unchecked : Block → Bool
@@ -41,28 +43,21 @@ inductive Rule (reg : Registry) (ctx : Scope) : Core.Op → String → String �
 
 def localRule (reg : Registry) (ctx : Scope) (y n : String) :
     (op : Core.Op) → (b : Block) → Option (PLift (Rule reg ctx op y n b))
-  | .openSlice d s first len, .sequence (.window i e a b yes no) => do
-    let ⟨t,kind⟩ ← elements reg ctx e
-    if h : d = i ∧ s = e.source.slot ∧ yes = y ∧ no = n then
-      if shape : ctx.kind i = .incoming t false ∧ ctx.words.arg first = some a ∧ ctx.words.arg len = some b then
-        return ⟨by obtain ⟨rfl,rfl,rfl,rfl⟩ := h; exact .window kind shape.1 shape.2.1 shape.2.2⟩
-    none
-  | .borrowCell d s j, .sequence (.item i e a yes no) => do
-    let ⟨t,kind⟩ ← elements reg ctx e
-    if h : d = i ∧ s = e.source.slot ∧ yes = y ∧ (no = some n ∨ no = none) then
-      if shape : ctx.kind i = .incoming t true ∧ ctx.words.arg j = some a then
-        return ⟨by obtain ⟨rfl,rfl,rfl,edge⟩ := h; exact .item kind shape.1 shape.2 edge⟩
-    none
-  | .scalar d (.project src p),.copy i x width numeric yes => do
+  | .openSlice _ src .., .sequence (.window _ e a b ..) => do
+    let ⟨_,kind⟩ ← elements reg ctx e
+    if h : src = e.source.slot then h.symm ▸ matches? _ (Rule.window (a := a) (b := b) kind)
+    else none
+  | .borrowCell _ src _, .sequence (.item _ e a _ no) => do
+    let ⟨_,kind⟩ ← elements reg ctx e
+    if h : src = e.source.slot then h.symm ▸ matches? _ (Rule.item (a := a) (no := no) kind)
+    else none
+  | .scalar _ (.project src p),.copy _ x .. => do
     match got : ctx.kind x.slot with
     | .incoming root true =>
       let v ← Locals.path root p.fieldsRev.reverse
-      if h : d = i ∧ src = x.slot ∧ width = v.leaf.layout.size ∧ numeric = stage v.leaf ∧ yes = y then
-        if ok : x.indirect ∧ p.indirect ∧ v.offset = x.offset ∧ ctx.kind i = Locals.target v.leaf ∧ i < ctx.vars.length then
-          return ⟨by
-            obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := h
-            exact .copy ok.1 ok.2.1 got (ok.2.2.1 ▸ v.path) ok.2.2.2.1 ok.2.2.2.2⟩
-      none
+      if h : src = x.slot ∧ x.indirect ∧ p.indirect ∧ v.offset = x.offset then
+        h.1.symm ▸ matches? _ (Rule.copy h.2.1 h.2.2.1 got (h.2.2.2 ▸ v.path))
+      else none
     | _ => none
   | _,_ => none
 
