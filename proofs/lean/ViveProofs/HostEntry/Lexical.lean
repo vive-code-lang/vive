@@ -36,18 +36,17 @@ private theorem issued (read : procedure resolve rs fs file imports raw = .ok d)
   · rename_i spec _
     cases read
     exact map_spec spec raw.name file raw.header.location raw.isPrivate
-  split at read
-  · exact table_spec (by simpa only [bind_pure] using read)
-  obtain ⟨_,_,read⟩ := bind_ok read
-  obtain ⟨_,made,read⟩ := bind_ok read
-  have no := header (of_mapError made)
-  split at read
+  · exact table_spec read
+  all_goals
+    obtain ⟨_,formed,read⟩ := bind_ok read
+    obtain ⟨_,made,formed⟩ := bind_ok formed
+    cases formed
+    have no := header (of_mapError made)
+  · have preserved := congrArg Proc.byteMap (CoreSyntax.Body.finished read).header
+    exact plain (preserved.trans no)
   · cases read; exact plain no
-  split at read
   · repeat' obtain ⟨_,_,read⟩ := bind_ok read
     cases read; exact plain no
-  have preserved := congrArg Proc.byteMap (CoreSyntax.Body.finished read).header
-  exact plain (preserved.trans no)
 
 private theorem canonical (read : Vive.Frontend.fromFiles files = .ok source) (hit : d ∈ source.program.procs) : Canonical d := by
   obtain ⟨_,_,read⟩ := bind_ok read
