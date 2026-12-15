@@ -9,6 +9,23 @@ namespace Vive.Surface.Frame
 @[inline] def inputSlot (value : Compile String) (later := true) :=
   InputEdits.capture (State.localSlots <$> get) value later
 
+/-- Read a saved coordinate in its physical slot. Place aliases keep this
+    slot under a private key even when an inner declaration shadows it. -/
+def savedCoordinate (s : State) (site : Site) (slot : String) : Expr :=
+  if let some n := slot.toNat? then .literalAt site n
+  else
+    let key := if s.path slot == slot then slot else "#" ++ slot
+    .name (site.forwarded key)
+
+/-- Revisit the selection without evaluating an index a second time. -/
+def capturedParent (s : State) (indices : Array String) (e : Expr) := visit e indices.size
+where
+  visit : Expr → Nat → Expr
+    | .field base f, n => .field (visit base n) f
+    | .index base site i, n =>
+      .index (visit base (n-1)) site (savedCoordinate s i.site indices[n-1]!)
+    | e, _ => e
+
 /-- Preserve a scalar read across later edits to its place. -/
 def hold (e : Expr) (slot : String × Bool) : Compile String := Observe.read slot.1 do
   let (src,later) := slot

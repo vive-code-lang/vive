@@ -61,19 +61,19 @@ structure ResidentCheck where
 /-- Use the captured coordinates to validate each leaf before transferring
     any inputs. A short loan tests occupancy without copying the resident.
     A native view instead validates the stored value on read. -/
-def residentChecks (calls : Callables) (site : Site) (rows : Array ResidentRow)
-    (extent? : String → Option (String × String)) : Array ResidentCheck := Id.run do
+@[specialize] def residentChecks {m} [Monad m] (calls : Callables) (site : Site) (rows : Array ResidentRow)
+    (extent? : String → Option (String × String)) (operand : String → m Expr) : m (Array ResidentCheck) := do
   let parents := rows.toList.filterMap (·.parent?)
   let mut paths : Array (Expr × Bool) := #[]
   let mut checks := #[]
   for row in rows, i in [:rows.size] do
-    let store := match row.parent? with
-      | none => Expr.name (site.token row.store)
+    let store ← match row.parent? with
+      | none => operand row.store
       | some parent =>
         let base := paths[parent]!.1
-        if row.store.isEmpty then base else
+        pure <| if row.store.isEmpty then base else
           (row.store.splitOn ".").foldl (fun p name => .field p (site.token name)) base
-    let item := Expr.index store site (.name (site.token row.index))
+    let item := Expr.index store site (← operand row.index)
     let native := row.parent?.any (fun i => paths[i]!.2) || (calls.storageType? row.ty matches some (.view ..))
     paths := paths.push (item,native)
     let windows := row.paths.reverse.filterMap fun (name,path) => (extent? name).map (path,·)

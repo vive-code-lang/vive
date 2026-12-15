@@ -475,7 +475,7 @@ private def residentBounds (w : WindowRead) (p : PlacePath) (owner : String) (in
   let w := {w with receiver := pure ⟨owner,[]⟩}
   let mut extent := none
   if w.count.windowEnd?.getD w.count matches .name {text := "..", ..} then
-    let slots := indices.toList.reverse.map fun key => Expr.name (w.parent.site.token key)
+    let slots ← indices.toList.reverse.mapM (savedPosition w.parent.site)
     let some root := p.atIndices slots | throw "missing resident coordinate"
     let width := Expr.field root.val.rebuild (w.count.site.token "len")
     extent := some (placeTerm width).toInput.wordInput
@@ -703,7 +703,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       return (a.saved,n.saved)
     let site := c.target.toSite
     if separate then
-      for probe in Surface.Frame.residentChecks ctx.calls site residents extent? do
+      for probe in ← Surface.Frame.residentChecks ctx.calls site residents extent? (savedPosition site) do
         let loan ← (Input.fromPlace probe.item probe.mode).eval none
         for (keys,a,n) in probe.windows do
           let parent := ".".intercalate (loan :: keys)

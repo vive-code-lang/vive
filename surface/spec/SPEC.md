@@ -3232,7 +3232,7 @@ allows writes to the storage it borrows, even when the procedure keeps
 the view itself unchanged. When a later operand could change the
 selected value, a snapshot requires copy permission.
 
-A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
+A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. An omitted endpoint reads the length from that same resident. A tested call checks the captured store and index before entry. An inner binding that shadows a name used by a place alias does not change either selection. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 
 A caller can lend a window alongside the indexed edit. In
 `set_hi(dst[..n], edit rows[j].values)?`, `dst` names storage in the

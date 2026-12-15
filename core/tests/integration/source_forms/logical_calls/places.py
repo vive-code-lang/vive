@@ -45,6 +45,50 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (0, 2, 3, 6)] == [0, 2, 9, 9]
         self.check_framed()
 
+    def test_tested_edit_checks_the_store_and_index_selected_by_aliases(self):
+        fn = self.export("""fn bump(edit x:word):word
+  x +%= 1
+  return x
+pub fn caller(i j:word):word
+  rows := [7,8]
+  place cells = rows, pos = i
+  on fail return 79
+  if j > 0
+    rows := [9,10,11]
+    i := j
+    match try bump(edit cells[pos])
+      ok(n) => return n +% i
+      err => return 80
+  return 0
+""", [WORD, WORD])
+        assert observe(fn, 0, 3)[0] == 11
+        assert observe(fn, 2, 1)[0] == 79
+        self.check_framed()
+
+    def test_omitted_end_uses_the_selected_residents_length(self):
+        fn = self.export("""record Row data:buffer<word>
+fn mark(edit v:mutview<word>)
+  v[v.len - 1] = 7
+pub fn caller(i j:word):word
+  on fail return 79
+  using rows := slots.init<Row>(2)?
+  for k in 0..2
+    v := buffer.init<word>(3)?
+    using on fail v
+      for n in 0..3-k
+        buffer.put(v, 0)?
+    slots.put(rows, k, Row(move v))?
+  place p = i
+  if j < 2
+    i := j
+    mark(edit rows[p].data[1..])?
+    return rows[0].data[1] +% 10 *% rows[0].data[2] +% 100 *% rows[1].data[1]
+  return 0
+""", [WORD, WORD])
+        assert observe(fn, 0, 1)[0] == 70
+        assert observe(fn, 1, 0)[0] == 700
+        self.check_framed()
+
     def test_edit_after_protocol_cut_needs_a_writable_place(self):
         inputs = "edit count:word, view step:word"
         for row in ("@txn:fresh, " + inputs, inputs + ", @txn:fresh"):

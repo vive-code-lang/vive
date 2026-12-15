@@ -682,15 +682,4 @@ def ResidentWindows.address (w : ResidentWindows) (field parent : String) :=
 def ResidentWindows.input (w : ResidentWindows) (calls : Callables) (name ty : String) (edit : Bool) :=
   if (w.bounds.lookup name).isSome then ((calls.window? ty edit).map Prod.snd).getD ty else ty
 
-/-- The bounds may need the parent's extent. Its subscripts are already
-    captured in leaf-to-root order, even if reading one had an effect. -/
-def capturedParent (e : Expr) (slots : List String) : Expr :=
-  match e with
-  | .field base k => .field (capturedParent base slots) k
-  | .index base site i =>
-    match slots with
-    | [] => e
-    | name :: outer => .index (capturedParent base outer) site (.name (i.site.token name))
-  | _ => e
-
 end Vive.Surface.Frame

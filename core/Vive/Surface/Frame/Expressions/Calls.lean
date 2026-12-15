@@ -134,8 +134,8 @@ private def ResidentRow.select (previous : Array ResidentRow) (eval : Expr → C
   let some i := parent? | problem t "expected an indexed place"
   return (rs.modify i (fun r => {r with paths := (f.name,path) :: r.paths}),i)
 
-private partial def ResidentRow.coordinates (rs : Array ResidentRow) (r : ResidentRow) : List String :=
-  r.index :: r.parent?.elim [] (fun i => ResidentRow.coordinates rs rs[i]!)
+private partial def ResidentRow.coordinates (rs : Array ResidentRow) (r : ResidentRow) : Array String :=
+  (r.parent?.elim #[] fun i => ResidentRow.coordinates rs rs[i]!).push r.index
 
 private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : Callable)
     (inner? : Option String) : Compile String := do
@@ -215,7 +215,7 @@ private def Residents.add (inputs : Residents) (eval : Expr → Compile String)
   let (rows,i) ← ResidentRow.select inputs.rows eval t c f root mode
   let saved := if mayEdit root then {} else saved
   let .window _ _ first count := arg | return ({inputs with rows},saved)
-  let parent := capturedParent root (ResidentRow.coordinates rows rows[i]!)
+  let parent := capturedParent (← get) (ResidentRow.coordinates rows rows[i]!) root
   let width := windowCount parent "" count true
   let stride := (← cellFormat? (← fieldType? root)).elim 1 (·.layout.bytes)
   let (from_,n,next) ← windowBounds eval first width later saved stride
@@ -511,13 +511,14 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     emit t.toSite [op,dst,names.get! formal]
     names := names.insert formal dst
   if separate && !residents.rows.isEmpty then
-    let calls := (← get).calls
-    for ⟨item,mode,cuts⟩ in residentChecks calls t.toSite residents.rows residents.windows.extent? do
+    let s ← get
+    let checks := Id.run <| residentChecks s.calls t.toSite residents.rows residents.windows.extent? (savedCoordinate s t.toSite)
+    for ⟨item,mode,cuts⟩ in checks do
       let probe := if mode.isEmpty then item else Expr.unary (t.toSite.token mode) item
       let loan ← eval.value probe
       for (path,a,n) in cuts do
         let src := ".".intercalate (loan :: path)
-        let some (op,ty) := calls.window? ((← placeType src).getD "") false
+        let some (op,ty) := s.calls.window? ((← placeType src).getD "") false
           | problem t "expected a resident window"
         let dst ← freshSlot ty
         emit t.toSite [op,dst,src,a,n,"?"]

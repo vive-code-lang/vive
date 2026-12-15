@@ -591,10 +591,13 @@ def savedIndex (e : Expr) (slot : String) : Read Expr := do
     unless slot == toString n do throw "changed literal update index"
     return e
   let names := (← get).scope.names
-  let fixed := "#" ++ slot
-  let key := if names.bindings.contains fixed then fixed else slot
-  unless names.place key == slot do throw "shadowed update index"
+  let key := if names.place slot == slot then slot else "#" ++ slot
+  unless names.place key == slot do throw "shadowed physical operand"
   return .name (e.site.forwarded key)
+
+def savedPosition (site : Site) (x : String) : Read Expr := do
+  if let some k := x.toNat? then return .literalAt site k
+  savedIndex (.name (site.token x)) x
 
 private def replacement (affects : IndexEffects) (eval : Expr → Option String → Read String)
     (site : Site) (p : Selected) (target : Indexed.Inputs) (block? : Option (String → Read Unit)) : Read {r : Indexed.Store // r.toResidentSource = target.toResidentSource} := do

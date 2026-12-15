@@ -147,24 +147,6 @@ private def storeResident (t : Token) (root : String) (path : IndexedPath)
   emit t.toSite ["clear",value]
   return true
 
-/-- Read a saved coordinate in its physical slot. Place aliases keep this
-    slot under a private key even when an inner declaration shadows it. -/
-private def savedCoordinate (s : State) (site : Site) (slot : String) : Expr :=
-  if let some n := slot.toNat? then .literalAt site n
-  else
-    let fixed := "#" ++ slot
-    .name (site.forwarded (if s.bindings.contains fixed then fixed else slot))
-
-/-- Read the old value at the coordinates already evaluated for the write.
-    Preserve field tokens and source sites, including the root's projections. -/
-private def selectedAt (s : State) (indices : Array String) : Expr → Nat → Expr
-  | .field base f, n => .field (selectedAt s indices base n) f
-  | .index base site i, n =>
-    let idx := if i matches .literal .. then i
-      else savedCoordinate s i.site indices[n-1]!
-    .index (selectedAt s indices base (n-1)) site idx
-  | e, _ => e
-
 private def captureIndices (steps : Array IndexedStep) (later : Option Expr) : Compile (Array String) := do
   let lastEdit ← lastInputEdit steps IndexedStep.index
   let mut indices := #[]
@@ -185,7 +167,7 @@ private def withFieldWriter (t : Token) (source : Expr)
       | problem t "packed fields require an array of u8"
     let root ← writablePlace (← placeToken t path.base)
     let indices ← captureIndices path.steps none
-    let input := selectedAt (← get) indices selected indices.size
+    let input := capturedParent (← get) indices selected
     if path.steps[0]?.any (·.kind == "view") then
       if let .window _ site first width := source then
         let window := Expr.window input site first width
@@ -248,7 +230,7 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Opt
       let st ← get
       let expr := match op with
         | none => rhs
-        | some o => .binary o (selectedAt st indices lhs indices.size) rhs
+        | some o => .binary o (capturedParent st indices lhs) rhs
       expressionTo value expr
     else supply value
     return (indices,value,true)

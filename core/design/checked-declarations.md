@@ -1380,6 +1380,11 @@ the serial Reference machine releases the omitted live inputs in
 reverse parameter order and returns the other inputs unchanged without
 calling the handler. The [two-owner example](../tests/integration/source_forms/logical_calls/places.py)
 distinguishes a missing resident from refusal after editing it.
+When a lexical alias selects a store or index, the reader checks that
+the operands for a resident probe or omitted endpoint resolve to the
+saved slots. Rows can have different lengths, so checking the correct
+row also matters when both indices are valid.
+[Shadowed places](../tests/integration/source_forms/logical_calls/places.py)
 In [`shared_first`](../tests/integration/tooling/forward.vive), the
 first operand borrows `&b[j].first`. The reader checks that a later
 edit of `b[j].second` uses the same saved index, even though the
