@@ -262,7 +262,34 @@ def after_type_args(tokens, i):
     return i
 
 
-def _operands_at(src, offset):
+def call_arguments(ts, i, separators=()):
+    """Return the written operands and the first token after the call."""
+    args = []
+    parens = i < len(ts) and ts[i].text == "("
+    stops = (")",) if parens else ("?", "else", "->", "either", ";")
+    start = i + parens
+    depth = 0
+    for j in range(start, len(ts)):
+        t = ts[j]
+        if not depth:
+            if t.text in stops or (not parens and t.line != ts[i].line):
+                if j > start:
+                    args.append(ts[start:j])
+                return args, j + parens
+            if t.text == ",":
+                args.append(ts[start:j])
+                start = j + 1
+            elif j > start and (t.start in separators if parens else
+                                t.start > ts[j - 1].end and t.text != ":" and ts[j - 1].text not in (":", "edit", "move")):
+                args.append(ts[start:j])
+                start = j
+        depth += (t.text in ("(", "[")) - (t.text in (")", "]"))
+    if start < len(ts):
+        args.append(ts[start:])
+    return args, len(ts)
+
+
+def operands_at(src, offset):
     ts = src.tokens
 
     def after(index):
@@ -296,7 +323,7 @@ def _worker_markers(src):
                 if re.match(r"(?:invoke|call)\s+\S+?[\s(]+with(?:[?\s,)]|$)", " ".join(words))}
     separator = re.compile(r",[ \t]*")
     for target, empty in sites:
-        i = _operands_at(src, target)
+        i = operands_at(src, target)
         enclosed = i < len(ts) and ts[i].text == "("
         if empty is None and i < len(ts) and ts[i].line != ts[i - 1].line:
             continue
@@ -342,7 +369,7 @@ def _writebacks(src):
     targets.update(pos + len(op) for pos, op in src.trace("calls")
                    if isinstance(op, str) and op.startswith("call"))
     targets.update(target.start for head, target in pairwise(ts) if head.text == "invoke")
-    starts = {_operands_at(src, pos) for pos in targets}
+    starts = {operands_at(src, pos) for pos in targets}
     stack = []
     spaced = None
     for i, t in enumerate(ts):
@@ -363,7 +390,7 @@ def _tuple_inputs(src, offset):
     # Only a final bare range can bind the draft's named tuple. A spaced
     # statement needs parentheses when it becomes the RHS of an assignment.
     ts = src.tokens
-    i = _operands_at(src, offset)
+    i = operands_at(src, offset)
     if i >= len(ts) or ts[i].text == "(":
         return
     for j in range(i, len(ts) - 1):

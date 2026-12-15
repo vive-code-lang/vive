@@ -1194,7 +1194,7 @@ def rewrite(src, sites, selected):
 
 def lexical_catalogs(src):
     """Recover literal labels that no selected declaration exposed."""
-    from .collections import _arguments
+    from .calls import call_arguments
 
     codes = {name for name, site in src.bindings["syntax"].items()
              if isinstance(site, list) and isinstance(site[1], str)}
@@ -1209,7 +1209,7 @@ def lexical_catalogs(src):
             continue
         schema = head[k + 2:] or (rows[0] if rows else [])
         if schema and schema[0].text == "columns":
-            for cell in filter(None, _arguments(schema, 1)):
+            for cell in filter(None, call_arguments(schema, 1)[0]):
                 label = src.text[cell[0].start:cell[-1].end].partition(":")[0].strip()
                 src.column_owners.setdefault((owner + "_" + label, False), owner)
     return codes

@@ -146,7 +146,9 @@ class Draft(Source):
                 while self.text[end] in " \t":
                     end += 1
             _, uses = prefixes.setdefault(at, (end, []))
-            uses.append((site, rows, "".join(f"{v}, " for v in values)))
+            previous = self.tokens[self.index_at(at) - 1]
+            separator = ", " if previous.text in ("(", ",") else " "
+            uses.append((site, rows, "".join(str(v) + separator for v in values)))
         return prefixes
 
     @cached_property

@@ -5,7 +5,7 @@ from functools import cached_property
 from pathlib import Path
 
 from . import interfaces, packages
-from .calls import after_type_args
+from .calls import after_type_args, call_arguments
 from .edits import Source, fresh
 from .templates import NAME
 
@@ -88,32 +88,6 @@ _LABELS = {
 }
 
 
-def _arguments(ts, i, separators=()):
-    """Locate written operands, leaving each nested expression intact."""
-    if i == len(ts):
-        return
-    parens = ts[i].text == "("
-    start = i + parens
-    depth = 0
-    for j in range(start, len(ts)):
-        t = ts[j]
-        if not depth:
-            if (t.text == ")" if parens else t.line != ts[i].line or t.text in ("?", "else", "->", ";")):
-                if j > start:
-                    yield ts[start:j]
-                return
-            if t.text == ",":
-                yield ts[start:j]
-                start = j + 1
-            elif j > start and (t.start in separators if parens else
-                                t.start > ts[j - 1].end and t.text != ":" and ts[j - 1].text not in (":", "edit", "move")):
-                yield ts[start:j]
-                start = j
-        depth += (t.text in ("(", "[")) - (t.text in (")", "]"))
-    if start < len(ts):
-        yield ts[start:]
-
-
 def _borrowed_workers(src, origins):
     # A caller instantiates the family under its own name. The checked
     # declaration still points into the SDK, unlike the binding origin.
@@ -155,7 +129,7 @@ def _ordered(src, origins):
             continue
         if ts[i - 1].text != "instantiate" and [part.text for part in ts[i - 2:i]] != ["defaults", ".."]:
             continue
-        args = list(_arguments(ts, i + 1))
+        args, _ = call_arguments(ts, i + 1)
         head = args[0][0]
         names = sites[head.line, head.column] or {"".join(part.text for part in args[0])}
         slots = {n: workers[n]["parameters"][0] for n in names if n in workers
@@ -508,7 +482,7 @@ def _call(src, i, name, module, qualified, physical, inputs):
     if length:
         labels = {"len": "count" if name == "list_len_ref" else "size"}
     if inputs or labels or module == "map.vive" and name == "init":
-        args = list(_arguments(ts, i, src.separators))
+        args, _ = call_arguments(ts, i, src.separators)
         if selected == "byte_copy" and name != selected:
             _discard_count(src, start, i, args, physical)
         if selected == "vector_from_slice":
@@ -573,7 +547,7 @@ def generated_inputs(files):
         i = after_type_args(ts, src.index_at(head.end()))
         if i == len(ts) or (not physical and ts[i].text != "("):
             continue
-        args = list(_arguments(ts, i, src.separators))
+        args, _ = call_arguments(ts, i, src.separators)
         plans = {tuple(_input_edits(src, w, args, physical)) if w.module else () for w, _ in workers}
         if len(plans) == 1:
             for edit in plans.pop():
@@ -643,7 +617,7 @@ def rewrite(src, bindings):
         if (module, name) not in calls.get(t.line, ()):
             continue
         if name in sorters:
-            args = list(_arguments(ts, i + 1))
+            args, _ = call_arguments(ts, i + 1)
             named = next((a[0] for a in args if len(a) > 1 and a[1].text == ":"), None)
             if named:
                 src.replace(named.start, named.end, "rows")

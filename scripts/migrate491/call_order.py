@@ -2,32 +2,11 @@
 from dataclasses import dataclass
 import re
 
+from .calls import call_arguments, operands_at
 from .edits import indent, source_lines, split_tokens
 from .names import type_names
 from .methods import receiver_call, select_receiver
 from .values import fresh
-
-
-def _arguments(tokens, separators):
-    opening = next((i for i, t in enumerate(tokens) if t.text in ("[", "(")), None)
-    if opening is None:
-        raise ValueError("locate the draft call and its argument list")
-    if tokens[opening].text == "(":
-        depth = 1
-        for i in range(opening + 1, len(tokens)):
-            depth += (tokens[i].text == "(") - (tokens[i].text == ")")
-            if not depth:
-                return [ts for ts, _ in split_tokens(tokens[opening + 1:i], {","}, separators)], tokens[i + 1:]
-    # A whitespace call can forward other places on either side of a cut.
-    args, depth = [], 0
-    for i, t in enumerate(tokens):
-        if not depth and t.text in ("else", "->", "either", "?"):
-            return args, tokens[i:]
-        if not args or (not depth and t.start != tokens[i - 1].end):
-            args.append([])
-        args[-1].append(t)
-        depth += (t.text == "[") - (t.text == "]")
-    return args, []
 
 
 def _expanded(args, forwards):
@@ -492,6 +471,7 @@ def rewrite(src):
     forwards = {at: roles for at, (kind, roles) in src.trace("forwarding") if kind in ("mixed", "fields")}
     names = src.spellings.copy()
     frames = _test_frames(src, events)
+    separators = src.separators.keys() | src.receiver_prefixes.keys()
     seen = {}
     for offset, stage, event in sorted(events, key=lambda e: e[0]):
         at = offset
@@ -522,9 +502,13 @@ def rewrite(src):
                 begin, member, i = site
                 receiver = row[begin:member - 1]
                 at = row[begin].start
-            args, suffix = _arguments(row[i:], src.separators)
+            else:
+                target = row[i + 1] if row[i].text == "invoke" else row[i]
+                i = operands_at(src, target.start) - src.index_at(row[0].start)
+            args, end = call_arguments(row, i, separators)
+            suffix = row[end:]
             if receiver:
-                args = [receiver, *args] if args != [[]] else [receiver]
+                args.insert(0, receiver)
             if stage is _rewrite:
                 args = _expanded(args, forwards)
                 # A full receiver frame also names the output places.

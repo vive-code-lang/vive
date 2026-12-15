@@ -2749,11 +2749,11 @@ def _value_operations(files, scopes, pending, declared, siblings):
 
 
 def _worker_parameters(src, row, labels):
-    from .collections import _arguments
+    from .calls import call_arguments
 
     names = [name for _, name in parameter_tokens(labels, row)]
     if "(" in labels:
-        for cells in _arguments(row, labels.index("(")):
+        for cells in call_arguments(row, labels.index("("))[0]:
             colon = next((i for i, t in enumerate(cells) if t.text in (":", "=")), len(cells))
             names.extend(k for _, k in _name_tokens(src, cells[:colon]))
     return names
