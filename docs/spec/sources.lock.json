@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "a8e4af197d5520b4cf18a5297e6c4be31fadb49a",
+  "reviewed_commit": "ad84ac0634eae5a116c85d83b5bd59bb3d997cbc",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed saved window calls and private roles against reloading, the shared slice lifetime and caller-supplied result address. Reviewed lexical fragment columns, default capture and dynamic catalog length failures. Checked paired declarations, relocated transfers, host disposal, inferred deque reports and worker reachability against concrete and mutated clients.",
+  "review_reason": "Reviewed namespace lookup, imported and supplied callback scopes, ambiguous variant cases, selected receiver origins and the new primary grammar against earlier accepted 491 programs and explicit refusal pairs. Checked receiver effects, closure defaults, scalar forwarding grants, selected IntoPairs and retained input storage. Reviewed parser totality, the qualified method theorem and regenerated both paired references.",
   "paths": [
     ".github/workflows/",
     "Makefile",
@@ -1399,6 +1399,7 @@
     "proofs/lean/ViveProofs/Imports.lean",
     "proofs/lean/ViveProofs/Imports/",
     "proofs/lean/ViveProofs/Inputs/Bodies.lean",
+    "proofs/lean/ViveProofs/Inputs/Contract.lean",
     "proofs/lean/ViveProofs/Inputs/Dependencies.lean",
     "proofs/lean/ViveProofs/Inputs/Descriptor.lean",
     "proofs/lean/ViveProofs/Inputs/Execution.lean",

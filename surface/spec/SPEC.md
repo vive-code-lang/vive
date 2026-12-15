@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.510 / contract 522.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a8e4af197d5520b4cf18a5297e6c4be31fadb49a`.
+> **Paired edition 0.1-draft.511 / contract 523.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ad84ac0634eae5a116c85d83b5bd59bb3d997cbc`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -5890,7 +5890,7 @@ frame-primary = "[", static-elements, "]"
               | [ catalog-name, "::" ], computed-word, [ frame-type-arguments ]
               | atom | code-value | BYTE-STRING | CORE-NAME, [ frame-type-arguments ]
               | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
-              | ".", "(", [ frame-value-arguments ], ")"
+              | ".", [ CORE-NAME ], "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", { logical-value, [ "," ] }, "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;

@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 511 / contract 523 — Namespace siblings and receiver calls
+
+Inside `namespace lane`, a short call to `advance` can name a sibling declared in that namespace. An exact import keeps its selection. A top-level `lane_advance` does not create a sibling. If both a sibling and an unselected file declaration match, use `lane_advance` in the namespace or make the short call outside it. Review bare calls, callbacks and `via` targets in migrated families.
+
+`Full(n)` is ambiguous when a variant case and a visible procedure or closure both match. For the case, write `x:Choice := .Full(n)`. To select the callable, write `` `Full`(n)? ``. If `Choice.Full(n)` can also call a method on a local named `Choice`, give the local a different name and use that name for the method. A literal or default in a fragment uses the scope of the definition. A supplied name uses the caller’s scope.
+
+Rerun [migration](../migration.md) from the draft source if a receiver shares a variant name. An earlier migration could rename the closure declaration while leaving a call to its former name. Review case tags and receiver effects in the upgraded program.
+
 ## Draft 510 / contract 522 — Fragment columns and saved window calls
 
 Regenerate saved Core with any line beginning `#window` from its original Surface source. Earlier drafts read that line as a comment and could silently skip a call such as `turn(edit rows[..])?`. An export now writes `window.call` with the parent, offset, count and failure continuation. Keep the Surface source until you have checked the new export.
@@ -11456,3 +11464,5 @@ Interface review at `31f07ae75b96239b0ca1240bb34f9f6c7539f2c6`: Reviewed callabl
 Interface review at `e6294a29eb0510a92411b4a9419f8746b2bcdb1f`: Reviewed lexical type parameters and syntax arguments across SDK and draft clients, overlapping readers and inclusive tuple preflight, catalog defaults, typed worker linkage and finite reachability. Rechecked concrete task and ordered readers, temporary owners, transfers, immutable slices and the selected scalar evidence. Saved Core window calls remain under separate repair.
 
 Interface review at `a8e4af197d5520b4cf18a5297e6c4be31fadb49a`: Reviewed saved window calls and private roles against reloading, the shared slice lifetime and caller-supplied result address. Reviewed lexical fragment columns, default capture and dynamic catalog length failures. Checked paired declarations, relocated transfers, host disposal, inferred deque reports and worker reachability against concrete and mutated clients.
+
+Interface review at `ad84ac0634eae5a116c85d83b5bd59bb3d997cbc`: Reviewed namespace lookup, imported and supplied callback scopes, ambiguous variant cases, selected receiver origins and the new primary grammar against earlier accepted 491 programs and explicit refusal pairs. Checked receiver effects, closure defaults, scalar forwarding grants, selected IntoPairs and retained input storage. Reviewed parser totality, the qualified method theorem and regenerated both paired references.

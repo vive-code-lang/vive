@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.510 / contract 522<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a8e4af197d5520b4cf18a5297e6c4be31fadb49a">a8e4af1</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.511 / contract 523<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/ad84ac0634eae5a116c85d83b5bd59bb3d997cbc">ad84ac0</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -1347,7 +1347,7 @@ An ordinary alias such as
 A selected catalog name resolves its members, column values, patterns,
 dimensions and static iterations in the defining catalog. A catalog's
 private column types need not be selected by its clients.</p>
-<p><code>namespace lane</code> qualifies the logical procedures in its indented body. For example, <code>pub fn advance(x)</code> in this block publishes <code>lane_advance</code>. Nested names append to the enclosing prefix. An unnamed <code>namespace</code> retains the prefix. The body inherits the enclosing place types, arithmetic policy and code selections. Each file or group may declare one broad <code>places:</code> type and one <code>arithmetic</code> policy. A named <code>places</code> or <code>signature:</code> declaration may shadow an inherited name once, replacing its input permissions too. A header-only override leaves local place types unchanged. Dedenting restores the enclosing settings. A short call first resolves to a visible procedure with the active prefix, then to its unqualified name. The worker after <code>via</code> in an <code>extern … fn</code> follows the same lookup, including for a <a href="../../core/tests/integration/packages/interop_calls.py">sibling from the same instantiation</a>. Fully qualified names work across groups and files. Places, types, labels, record fields and an external provider's C symbol keep their declared names.</p>
+<p><code>namespace lane</code> qualifies the logical procedures in its indented body. For example, <code>pub fn advance(x)</code> in this block publishes <code>lane_advance</code>. Nested names append to the enclosing prefix. An unnamed <code>namespace</code> retains the prefix. The body inherits the enclosing place types, arithmetic policy and code selections. Each file or group may declare one broad <code>places:</code> type and one <code>arithmetic</code> policy. A named <code>places</code> or <code>signature:</code> declaration may shadow an inherited name once, replacing its input permissions too. A header-only override leaves local place types unchanged. Dedenting restores the enclosing settings. An exact import selection keeps its binding inside a namespace, including in a packaged template. A <a href="../../core/tests/integration/source_forms/logical_calls/declarations.py">short call</a> to <code>advance</code> can name <code>lane_advance</code> when the file declares it under <code>namespace lane</code>. Reopening that namespace in the same file preserves the abbreviation. A top-level declaration or import spelled <code>lane_advance</code> provides that full name. If a namespace sibling and an unselected file declaration both match <code>advance</code>, the short call is ambiguous. Call <code>lane_advance</code> in the namespace or <code>advance</code> outside it. The worker after <code>via</code> in an <code>extern … fn</code> follows the same lookup, including for a <a href="../../core/tests/integration/packages/interop_calls.py">sibling from the same instantiation</a>. Fully qualified names work across groups and files. Places, types, labels, record fields and an external provider's C symbol keep their declared names.</p>
 <pre><code class="language-vive">places: word
 namespace lane
   places: u8
@@ -3032,18 +3032,27 @@ For example, <code>fn bounds(low high:word) -&gt; span:Span = .(..)</code> fills
 from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.</p>
-<p>Use a bare case name when the expected type supplies the variant.
-For an expected <code>Report</code>, <code>Value(n)?</code> constructs its <code>Value</code> case.
-Quote the name to select a lexical declaration, as in <code>`Value`(n)?</code>.
-Use <code>Report.Value(n)</code> to name the case explicitly, including when a
-case shares the name of a built-in operation.
+<p>For an expected <code>Report</code>, a bare <code>Value(n)?</code> can construct its
+<code>Value</code> case. If a procedure or closure named <code>Value</code> is also
+visible at the call site, the compiler MUST diagnose the bare call
+as ambiguous. Use <code>.Value(n)</code> for the case or <code>`Value`(n)?</code>
+to call the lexical declaration. The leading dot MUST select only
+a case of the expected variant. It requires a destination or another
+source of the expected type and can select a case that shares the
+name of a built-in operation. For a bare name in a fragment or its
+default, check for a procedure in the definition’s scope. For a
+name supplied by the caller, check in the caller’s scope.
 <a href="../../core/tests/integration/source_forms/logical_calls/constructors.py">Variant arguments and branches</a>
 Each payload has its own expected type. For example, in
-<code>fn wrapped(n:N):Result&lt;N,E&gt; =&gt; Ok(Ok(n)?)</code> the outer <code>Ok</code> constructs
+<code>fn wrapped(n:N):Result&lt;N,E&gt; =&gt; Result.Ok(Ok(n)?)</code> the outer <code>Result.Ok</code> constructs
 the result. The inner <code>Ok</code> resolves in the context of <code>N</code>.
 Use <code>invoke</code> to select a procedure explicitly.
 A qualified case such as <code>Offset.Shift(first, last)</code> also names the
-family and can introduce a local with <code>:=</code>. The family uses the same
+family and can introduce a local with <code>:=</code>. If <code>Offset</code> also names a
+place with a resolved <code>Shift</code> method, the compiler MUST diagnose
+<code>Offset.Shift(...)</code> as ambiguous. Write <code>r:Offset := .Shift(first, last)</code>
+to construct the case. Give the place a distinct name to call its method.
+The family uses the same
 visible type names and aliases as an annotation. For example, after
 <code>import remote as r</code>, write <code>r.Pick.Fresh(n)</code>. An unknown qualifier
 is an error at the call. <a href="../../core/tests/integration/packages/interop_calls.py">Imported variants</a>
@@ -5288,7 +5297,7 @@ frame-primary = &quot;[&quot;, static-elements, &quot;]&quot;
               | [ catalog-name, &quot;::&quot; ], computed-word, [ frame-type-arguments ]
               | atom | code-value | BYTE-STRING | CORE-NAME, [ frame-type-arguments ]
               | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
-              | &quot;.&quot;, &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot;
+              | &quot;.&quot;, [ CORE-NAME ], &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot;
               | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, { logical-value, [ &quot;,&quot; ] }, &quot;]&quot; ;
 logical-field-offset = &quot;edit&quot;, CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, &quot;(&quot;, logical-values, &quot;)&quot; ;
@@ -9419,5 +9428,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: a8e4af197d5520b4cf18a5297e6c4be31fadb49a -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: ad84ac0634eae5a116c85d83b5bd59bb3d997cbc -->
 </body></html>
