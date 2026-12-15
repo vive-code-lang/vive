@@ -1,0 +1,26 @@
+codes Left = Width=1
+codes Lift = Width=2
+codes Heft = Width=4
+codes LHeft = Width=5
+codes Keep = Width=3
+fragment Read(dst,slot=e,fixed=e,L=L,key=L{slot}ft,other={L}{fixed}ft)
+  dst = dst *% 100 +% key::Width *% 10 +% other::Width
+fragment Via(dst,n=L,slot=e,key=n{slot}ft)
+  dst = dst *% 10 +% key::Width
+fragment Forward(dst,p,q,root=L)
+  expand Read(dst,p,q,root)
+  expand Read(dst,q,p,root)
+fragment Selections(out)
+  static for slot in [e,i]
+    static for Left in [Keep]
+      expand Read(out,{slot})
+  static for L in [H]
+    static for Left Heft in [Keep Lift]
+      expand Read(out)
+  static for L slot in [LH e,L i]
+    static for Left LHeft in [Keep Lift]
+      expand Forward(out,{slot},e,L)
+      expand Via(out,L,{slot})
+fn main() -> out:word
+  out = 0
+  expand Selections(out)

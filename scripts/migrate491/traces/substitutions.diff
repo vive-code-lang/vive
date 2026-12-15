@@ -130,7 +130,7 @@ diff --git a/core/Vive/Surface/Frame/Logical/Static.lean b/core/Vive/Surface/Fra
 diff --git a/core/Vive/Surface/Frame/Logical/Static/Elements.lean b/core/Vive/Surface/Frame/Logical/Static/Elements.lean
 --- a/core/Vive/Surface/Frame/Logical/Static/Elements.lean
 +++ b/core/Vive/Surface/Frame/Logical/Static/Elements.lean
-@@ -29,4 +29,62 @@ def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSe
+@@ -29,4 +29,67 @@ def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSe
  namespace Elements
  
 +def observe (tables : Family.Scope) (path : String) (names values : Array String)
@@ -186,6 +186,11 @@ diff --git a/core/Vive/Surface/Frame/Logical/Static/Elements.lean b/core/Vive/Su
 +        if bindAt (active.erase name) ts i key != bound then
 +          let data := Lean.toJson ((path,t.line),site.line,name)
 +          out := dbgTrace (tables.traceSite path t data "ambient_selection") fun _ => out
++    if calls != origin.invocations && key.contains '{' && !key.startsWith "{" then
++      let root := key.takeWhile (· != '{')
++      if active.contains root && bindAt (active.erase root) ts i key != bindAt active ts i key then
++        let data := Lean.toJson ((path,t.line),site.line,root)
++        out := dbgTrace (tables.traceSite path t data "ambient_prefix") fun _ => out
 +    if memberSite ts i && !key.contains '{' then
 +      if let some v := active[key]? then
 +        out := dbgTrace (tables.traceSite path t (Lean.toJson (t.text,memberSpelling v))) fun _ => out
@@ -193,7 +198,7 @@ diff --git a/core/Vive/Surface/Frame/Logical/Static/Elements.lean b/core/Vive/Su
 +
  /-- Each row supplies one parenthesized expression. Its nested readers
      and refusals belong to the same ordinary operand as a written item. -/
-@@ -35,7 +93,7 @@ def append (site : Site) (out item : Array Token) : Array Token :=
+@@ -35,7 +98,7 @@ def append (site : Site) (out item : Array Token) : Array Token :=
    ((next.push (site.token "(")) ++ item).push (site.token ")")
  
 -def emit (site : Site) (f : Family) (body : Array Token) : Array Token :=
@@ -203,7 +208,7 @@ diff --git a/core/Vive/Surface/Frame/Logical/Static/Elements.lean b/core/Vive/Su
 +  f.rows.zipIdx.foldl (fun out (row,n) => append site out (observe tables path f.names row 0 template site n)) #[]
  
  def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
-@@ -59,5 +114,5 @@ def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
+@@ -59,5 +119,5 @@ def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
      | some close =>
        let (f,first,stop) ← read tables path ts i close
 -      let cells := emit ts[i].toSite f (ts.extract first stop)

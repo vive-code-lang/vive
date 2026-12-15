@@ -270,6 +270,14 @@ successive selections of `Left`. The draft had already assembled
 spelling, so each row adds 2 to the width and the sum is 42. In
 [this example](../tests/migration/initial_column.vive491) the default
 still calls `get_B`, and a caller passing `{outer}` still calls `get_A`.
+A [joined default](../tests/migration/default_prefix.vive491)
+can read a caller’s columns in stages. With the default `slot=e`,
+`L{slot}ft` formed `Left` before the row bound `L` to `H`.
+With `{slot}` supplied by the row, `L=LH` and `slot=e` formed
+`LHeft`, which the next row mapped to `Lift`. The converted
+`Forward` passes both `L` and `{L}` and switches their positions
+when it reverses the inputs. `Via` keeps the supplied `n` and
+passes the selected prefix separately for its default.
 The [first selection](../tests/migration/crossed_column.vive491)
 can occur in a caller. An omitted default, a literal and a deferred
 hole can reach the same helper at different stages. The patch keeps

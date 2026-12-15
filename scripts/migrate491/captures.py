@@ -658,6 +658,45 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
     return selections
 
 
+def _joined_prefixes(owner, rows, requests, stems):
+    """Carry each delayed or literal default prefix to the caller that supplied it."""
+    roles = {}
+
+    @cache
+    def arguments(caller):
+        return {line: dict(pairs) for line, pairs in caller.trace("template_actuals")}
+
+    def carry(f, src, word, key, routes):
+        # A relay can forward two defaults in either order. Reuse
+        # a role when both its default and caller spellings agree.
+        paths = defaultdict(dict)
+        for (use, *outer), value in routes.items():
+            paths[use][tuple(outer)] = value
+        given = {}
+        for use, parents in paths.items():
+            if () in parents:
+                given[use] = parents[()]
+                continue
+            caller, row = rows[use]
+            line = row[0].line
+            col, fallback = arguments(caller)[line].get(word, (None, word))
+            if col:
+                pos = caller.offset(line, col)
+                name = NAME.match(caller.text, pos)
+                fallback = caller.apply(name.span()) if name else word
+            given[use] = carry(owner[use], caller, fallback, key, parents)
+        group = f, word, frozenset(given.items())
+        if group not in roles:
+            name = fresh(f.inputs | {t.text for t in src.tokens}, "prefix_" + key)
+            roles[group] = f.member(name, word, given)
+        return roles[group]
+
+    for (f, span, word, key), uses in requests.items():
+        stems[span] = carry(f, span[0], word, key, uses)
+    for (src, start, end), spelling in stems.items():
+        src.replace(start, end, spelling)
+
+
 def _caller_columns(files, owner, words, rows):
     """Pass a helper the free names that the draft resolved against its caller's loop."""
     def terms(site):
@@ -666,10 +705,68 @@ def _caller_columns(files, owner, words, rows):
         if default := next(iter(owner[site].default_sources.values()), None):
             yield from _name_tokens(*rows[f"{src.path}:{default[1].line}"])
 
-    def components(route, calls, column, col):
+    requests, stems = defaultdict(dict), {}
+
+    @cache
+    def leading(src, f, key):
+        if key not in f.default_sources:
+            return
+        earlier, t = f.default_sources[key]
+        name = earlier or t.text
+        word = NAME.match(src.text, t.start)[0]
+        width = word.index("}") + 1 if t.text == "{" else len(t.text)
+        if name.isidentifier() and "{" in word[width:]:
+            return (src, t.start, t.start + width), name
+
+    def split_prefix(route, binder, name, key, env, omitted):
+        # L can select a column while a sibling already spells Left.
+        # Give each default its own prefix without changing the input L.
+        callee, src = owner[route[0]], rows[route[0]][0]
+        joined = {}
+        for other in sorted(omitted):
+            source, t = callee.default_origin(other, omitted)
+            if ((other == key or env[other].isidentifier()) and (env[source] if source else t.text) == name
+                    and (piece := leading(src, callee, other))):
+                joined[other] = piece
+        if len(joined) < 2 and not callee.default_sources[key][0]:
+            return False
+        # A protected binder in the helper may shadow {L}.
+        provider, head = rows[binder]
+        selected = "{" + name + "}"
+        if (any(selected in owner[site].supplied_columns for site in route[:-1])
+                and (item := columns.input_values(provider, head[0], name))):
+            form, cells = item
+            role = fresh({t.text for t in provider.tokens}, "chosen_" + name)
+            selected = "{" + columns.add(provider, form, role, cells).strip("{}") + "}"
+        parent = owner.get(route[-1])
+        bare = parent.column_names.get(name, name) if parent else name
+        for other, (span, word) in joined.items():
+            callee.selection_uses.setdefault(other, set())
+            if bare != name and word in omitted and word != name and len(route) == 2:
+                callee.member(word, name, {route[1]: bare})
+            value = selected if other == key else bare
+            requests[callee, span, word, other][tuple(route[1:])] = value
+        return True
+
+    def literal(use, name):
+        # Preserve a supplied bare prefix when the caller also binds
+        # that spelling. Its explicit {name} continues to read the row.
+        parent = owner.get(use)
+        if not parent or name not in words[use]:
+            return
+        if alias := parent.column_names.get(name):
+            parent.bound.add(name)
+            caller, row = rows[use]
+            for t, term in _name_tokens(caller, row):
+                if term == name:
+                    caller.replace(t.start, t.end, alias)
+        elif name not in parent.bound:
+            parent.member(name, name, {})
+
+    def components(route, calls, column, col, binder, deferred):
         # A literal and a composed name can select the same column.
         # Follow each supplied prefix to the caller who wrote it.
-        wanted = {column}
+        wanted, joined = {column}, None
         for j, (site, use) in enumerate(pairwise(route)):
             if site not in owner:
                 continue
@@ -677,46 +774,87 @@ def _caller_columns(files, owner, words, rows):
             omitted = next((d for at, _, _, d in f.instances if at == use), ())
             if column in omitted and env.get(column) == column and column.isidentifier():
                 f.selection_uses.setdefault(column, set()).add(use)
-            names = words[site] | f.default_names
+            names = words[site] | f.default_names if omitted else words[site]
             passed = set()
             parts = defaultdict(list)
+            src, row = rows[site]
+            if (j == 0 and (producer := owner.get(binder))
+                    and (shared := f.column_names.keys() & words[binder] - producer.bound)):
+                # Both loops can select the whole name after joining it.
+                for key in sorted(omitted):
+                    if piece := leading(src, f, key):
+                        for name in sorted(shared):
+                            producer.member(name, name, {})
+                        if env[key] in shared and piece[1] in env:
+                            literal(route[-1], env[piece[1]])
             for t, term in terms(site):
-                if "{" not in term:
+                in_body = t.line == row[0].line
+                direct = in_body and j == 0 and t.column == col
+                if "{" not in term and not direct:
                     continue
                 # An explicit outer read in a helper that selects both
                 # spellings needs its own input through the whole call chain.
-                if (j == 0 and t.column == col and term == column and term.startswith("{")
-                        and {term, term[1:-1]} <= f.supplied_columns and t not in rows[site][0].template_binders):
+                if (direct and term == column and term.startswith("{")
+                        and {term, term[1:-1]} <= f.supplied_columns and t not in src.template_binders):
                     parts[column].append((column, (t.start, t.start + len(term))))
                     continue
                 key, value = expand_name(term, env)
                 # Forward the input itself when the draft had removed its
                 # braces before resolving a caller's bare column.
-                src, row = rows[site]
-                if (j and t.line == row[0].line and value == column and column.isidentifier()
+                if (j and in_body and value in (column, joined) and value.isidentifier()
                         and key in env and term == "{" + key + "}"):
                     src.input_patterns.add(t.start)
                     src.replace(t.start, t.start + len(term), key)
-                if value not in wanted:
+                default = direct and key in omitted and term in (key, "{" + key + "}")
+                selected = value in wanted and "{" in term
+                if not default and not selected:
                     continue
-                if key in env:
-                    source, token = f.default_origin(key, omitted)
-                    if source is None:
-                        # A literal prefix such as L in L{tail} stands
-                        # on its own. Read a complete braced default.
-                        spelling = token.text
-                        if spelling == "{":
-                            spelling = NAME.match(rows[site][0].text, token.start)[0]
-                        parts[value].append((spelling, None))
-                    else:
-                        passed.add(env[source])
-                if first := term.partition("{")[0]:
-                    parts[value].append((first, (t.start, t.end)))
+                if key not in env:
+                    if first := term.partition("{")[0]:
+                        # Wrapping a literal prefix in the default would let
+                        # an earlier loop substitute it before this selection.
+                        parts[value].append((first, (t.start, t.end) if in_body else None))
+                    continue
+                source, token = f.default_origin(key, omitted)
+                stem = env[source] if source else token.text
+                piece = leading(src, f, key) if default else None
+                if piece:
+                    src.input_patterns.add(t.start)
+                    joined = stem
+                    stems.setdefault(*piece)
+                    if len(route) > 2:
+                        # A relay's inputs still have to bind before this name forms.
+                        f.selection_uses.setdefault(key, set())
+                    if source and stem.isidentifier() and stem != column:
+                        literal(route[-1], stem)
+                # A joined default may still read L{slot}ft while
+                # an enclosing loop already sees the complete Left.
+                if default and value != column and "{" in value:
+                    if source and stem != column:
+                        passed.add(stem)
+                        continue
+                    if not stem.isidentifier():
+                        continue
+                    f.selection_uses.setdefault(key, set())
+                    if (piece and deferred and stem == column
+                            and split_prefix(route, binder, column, key, env, omitted)):
+                        return
+                    value = column
+                elif not selected:
+                    continue
+                if source:
+                    passed.add(stem)
+                else:
+                    # A braced default selects the whole spelling.
+                    root = NAME.match(src.text, token.start)[0] if stem == "{" else stem
+                    parts[value].append((root, None))
             for name in sorted(wanted):
                 if name in names and (name not in f.bound or name in f.declared):
                     parts[name].append((name, None))
                 for root, prefix in parts.get(name, ()):
-                    yield route[j:], root, prefix
+                    if prefix is None and root in omitted and env.get(root) == root and root.isidentifier():
+                        f.caller_columns.setdefault(root, root)
+                    yield route[j:], root, prefix, root == joined
             wanted = passed | (wanted - parts.keys())
 
     def role(f, src, name):
@@ -727,7 +865,10 @@ def _caller_columns(files, owner, words, rows):
         return f.caller_columns[name]
 
     for src in files.values():
-        for (line, col), ((file, index), (head, column)) in src.trace("ambient_selection"):
+        # A selected prefix is deferred to the caller. Handle it last
+        # so a later read of the complete name doesn't replace its hole.
+        reads = ((tag, event) for tag in ("ambient_selection", "ambient_prefix") for event in src.trace(tag))
+        for tag, ((line, col), ((file, index), (head, column))) in reads:
             path = src.locate(file)
             calls = src.invocations.get((path, index), ())
             outer = src.invocations.get((path, head), ())
@@ -767,11 +908,14 @@ def _caller_columns(files, owner, words, rows):
                     producer.member(stem, stem, {})
 
             parent = owner.get(route[-1])
-            for caller_chain, name, prefix in components(route, calls, column, col):
-                value = name
+            late = tag == "ambient_prefix"
+            for caller_chain, name, prefix, joined in components(route, calls, column, col, binder, late):
+                value = "{" + name + "}" if late and name == column else name
                 # A private binder prefix cannot supply the same literal
                 # to another helper, even from a different loop.
-                if parent and name in parent.binder_prefixes:
+                if parent and (name in parent.binder_prefixes or (joined and not late and name in parent.column_names)):
+                    if name in parent.column_names:
+                        parent.bound.add(name)
                     value = parent.column_name(rows[route[-1]][0], name)
                 for body, use in reversed(list(pairwise(caller_chain))):
                     f, provider = owner[body], rows[body][0]
@@ -792,12 +936,18 @@ def _caller_columns(files, owner, words, rows):
                         for call in f.callers:
                             f.fallbacks[key][1].setdefault(call, name)
 
+    _joined_prefixes(owner, rows, requests, stems)
+
     # A caller that supplies every input reading a prefix never uses
     # its fallback. Spell it out so dependent defaults can share one gap.
     reads = defaultdict(set)
     for site, f in owner.items():
         if f.caller_columns:
-            for t in rows[site][1]:
+            src, row = rows[site]
+            for i, t in enumerate(row):
+                # Ignore generated columns and protected binders.
+                if t.start in src.input_patterns or (i and row[i-1] in src.template_binders):
+                    continue
                 if t.text in f.caller_columns:
                     reads[f, t.text].add(t.start)
     for (f, name), positions in reads.items():
