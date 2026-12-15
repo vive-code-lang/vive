@@ -90,11 +90,9 @@ private def drop? (l : Layout) (vars : Frame) (ts : Tokens) : Option Tokens := d
   return rest
 
 private def exceptional (vars : Frame) (vs : List Formal) (ts : Tokens) : Option (Block × Tokens) := do
-  let .symbol "{" :: .name "int" :: .name id :: .symbol "=" :: ts := ts | none
-  let (target,slots,.symbol ";" :: tail) ← Scalar.Parser.callHead ts | none
-  guard (Scalar.Lexer.identifier id && target != id && !(vs.map Formal.name).contains id)
-  let (yes,no,fault,.symbol "}" :: rest) ← Scalar.Parser.signedJumps id tail | none
-  return (←call vars ⟨target,slots,yes,no⟩ (some fault),rest)
+  let (site,fault,rest) ← Scalar.Parser.signedInvocationWith Scalar.Parser.actual
+    (fun id => vs.any (·.name == id)) ts
+  return (← call vars site (some fault),rest)
 
 private def cell (vars : Frame) : Read Object := do
   liftM (object vars (← Read.object))

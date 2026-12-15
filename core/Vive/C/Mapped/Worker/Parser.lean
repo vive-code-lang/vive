@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Worker.Parser
+import Vive.C.Mapped.Worker.Parser.Signed
 import Vive.C.Mapped.Worker.Parser.Loops
 import Vive.C.Resources.Registry
 
@@ -37,9 +37,13 @@ private theorem retained {source : Scalar.Worker} (h : fromScalar source = some 
   cases Option.some.inj final
   rfl
 
-private def read (text : String) (types : Products) (r : Thunk Resources.Registry) :=
-  match Scalar.Parser.readFunction (declarations types) (entries r) text with
-  | some w => some w
+private def read (text : String) (types : Products) (r : Thunk Resources.Registry) : Option Function := do
+  let ts ← Scalar.Lexer.functionTokens text
+  let signed := ts[2]? == some (.name "int")
+  let grammar := declarations types (if signed then "int" else "bool")
+  let rows := if signed then signedEntries else entries r
+  match Scalar.Parser.readTokens grammar rows ts with
+  | some w => return w
   | none => (Scalar.Parser.parseWorker text).bind fromScalar
 
 private def valid (w : Function) (r : Thunk Resources.Registry) :=
@@ -65,15 +69,17 @@ def parse (text : String) (types : Products := {}) :=
 
 theorem references (parsed : parse input_ types = some w) :
     ∃ ts, Scalar.Lexer.functionTokens input_ = some ts ∧ w.helpers = Scalar.WordHelper.references ts := by
-  have raw := (Option.filter_eq_some.mp parsed).1
-  unfold read at raw
+  obtain ⟨ts,lex,raw⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp parsed).1
+  dsimp only at raw
   split at raw
   · rename_i v found
     cases Option.some.inj raw
-    exact Scalar.Parser.readFunction_references found
+    obtain ⟨tokens,eq,refs⟩ := Scalar.Parser.readFunction_references
+      (text := input_) (lex := fun _ => some ts) found
+    exact ⟨tokens,lex.trans eq,refs⟩
   · obtain ⟨v,found,converted⟩ := Option.bind_eq_some.mp raw
-    obtain ⟨ts,used,refs⟩ := Scalar.Parser.helper_references found
-    exact ⟨ts,used,(retained converted).trans refs⟩
+    obtain ⟨tokens,used,refs⟩ := Scalar.Parser.helper_references found
+    exact ⟨tokens,used,(retained converted).trans refs⟩
 
 private theorem checks (parsed : parse raw types = some w) :
     w.vars.all (included types) ∧ Scalar.WordHelper.Linked types.declarations w.helpers := by
@@ -86,6 +92,20 @@ theorem vector_drop (parsed : parse input_ (products ds) = some w)
   have links := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).2
   have hit := List.all_eq_true.mp links _ call
   exact of_decide_eq_true hit
+
+theorem inert_helpers (parsed : parse input_ (products ds) = some w)
+    (site : (pc,Block.negative drops) ∈ w.blocks) (used : (i,name) ∈ drops) :
+    ∃ ty k f loc, Vars.type? w.vars i = some (.product ty k) ∧
+      (Resources.read ds).find? name = some (f,loc) ∧ f.pointee = ty ∧ f.body = [] := by
+  have ok := (Option.filter_eq_some.mp parsed).2
+  have valid_ := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
+  have check := List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid_).2 _ site
+  have hit := List.all_eq_true.mp check _ used
+  change idle w.vars (Resources.read ds) (i,name) at hit
+  unfold idle at hit
+  split at hit <;> try contradiction
+  rename_i ty k f loc type_ found
+  exact ⟨ty,k,f,loc,type_,found,by simpa using hit⟩
 
 theorem declaration_used (parsed : parse input_ (products ds) = some w)
     (used : v ∈ w.vars) (ty : v.ty = .product name k) :

@@ -48,6 +48,7 @@ inductive State where
   | running (body : Function) (point : Point) (stack : List Saved)
   | returned (ok : Bool) (cells : Cells)
   | undefined
+  | trapped
 
 def Invocation.passed (call : Invocation) (s : Cells) : Cells := fun i =>
   (call.args[i]?).bind fun a => s a.slot
@@ -86,9 +87,19 @@ def enter (defs : Unit) (w : Function) (s : Cells) (call : Invocation) (stack : 
       .running f ⟨f.entry,call.passed s⟩ (⟨w,s,call⟩ :: stack)
     else .undefined
 
+def handles (w : Function) (call : Invocation) :=
+  (call.fault?.bind w.fetch).any (· matches .negative ..)
+
+/-- A negative status propagates only along signed handlers ending
+    in a checked negative return. There are no live result cells. -/
+def unwind : List Saved → State
+  | [] => .trapped
+  | k::ks => if handles k.caller k.call then unwind ks else .undefined
+
 def step (m : Space) (defs : Unit) (w : Function) (x : Point) (stack : List Saved)
     (helpers : Scalar.Helpers := .specified) : State :=
   match w.fetch x.label with
+  | some (.negative _) => unwind stack
   | some (.ret ok) => finish ok x.cells stack
   | some (.call args) => enter defs w x.cells args stack
   | some b =>

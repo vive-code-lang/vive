@@ -2660,6 +2660,18 @@ zero or more `uint64_t` members. It checks the `uint8_t` discriminant
 and member order against the specialized declaration. A
 `renderedWorker` proof does not establish a public C layout or adapter.
 
+Try `./vive coverage surface/tests/numeric/signed/records/source.vive helper`.
+If the sum leaves the declared interval, the callee returns a negative
+status and the caller follows its fault edge. The
+[worker proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Faults.lean)
+pairs this status with a Reference fault. It counts the jump to shared
+cleanup and the signed return as one instruction. The
+[reader](../Vive/Core/Native/MappedC/Bodies/Faults.lean) checks every
+caller continuation. Each unwound frame has forgettable slots, and
+each C cleanup call addresses a product of the declared pointee type
+whose destructor has an empty body in the same unit. The heap
+remains unchanged. A fault has no live results.
+
 In the [forwarders](../../surface/tests/modules/forwarders/bindings.vive),
 `accept` returns `Ok` and `refuse` returns `Err`. Both calls complete
 successfully. The proof checks the caller’s continuations for every

@@ -63,6 +63,11 @@ theorem safe (c : Certificate src low name sym u ds) (init : Initial c.image spa
     (tr : Trace (dispatch (program u) space) host (Body.start (program u).workers sym cells) st dst final) :
     dst ≠ .undefined := defined sup tr (starts (policy := {}) init)
 
+theorem no_trap (c : Certificate src low name sym u ds) (init : Initial c.image space m cells args)
+    (sup : Supplies (catalog src) host)
+    (tr : Trace (dispatch (program u) space) host (Body.start (program u).workers sym cells) st dst final) :
+    dst ≠ .trapped := (ordinary sup tr (starts (policy := {}) init)).2
+
 /-- The deterministic executable service can be used in place of a
 relational host. The number of steps may change under optimization. -/
 theorem status_iff (c : Certificate src low name sym u ds) (inputs : Inputs c args)

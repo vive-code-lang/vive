@@ -21,7 +21,7 @@ variable {w : Context} {tbl : Table} {alloc : Allocator}
 
 def Status (schema : Schema) (w : Context) (space : Space) (base : Memory)
     (logical : Result (Stop × Memory)) : Vive.C.Mapped.Owners.State → Prop
-  | (.undefined,_) => False
+  | (.undefined,_) | (.trapped,_) => False
   | (.running ..,_) => logical = .error "value execution exhausted its instruction fuel"
   | (.returned b cells,l) => ∃ slots mem,
     logical = .ok (.returned b slots,mem) ∧ Finished schema w space base b slots mem cells l

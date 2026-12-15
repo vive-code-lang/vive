@@ -49,8 +49,8 @@ theorem restore (parents : Stack g space mem policy w cells ks cs) (same : other
     Stack g space other policy w cells ks cs := by
   induction parents with
   | nil => exact .nil
-  | push ok size saved link site read path pinned _ ih =>
-    exact .push ok size (transport saved same) link site read path pinned ih
+  | push ok size saved link site child read path pinned _ ih =>
+    exact .push ok size (transport saved same) link site child read path pinned ih
 
 theorem kept (fetch : w.worker.fetch label = some (.owner op)) :
     Body.Same w.worker cells (Body.put cells op.destination v) := by

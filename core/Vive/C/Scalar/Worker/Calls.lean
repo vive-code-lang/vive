@@ -51,6 +51,16 @@ where
       if id == status && cmp == op then jump ts else none
     | _ => none
 
+/-- A local signed status has three edges. Its declaration must not
+    hide the called symbol or any of the caller's operands. -/
+def signedInvocationWith {α : Type} (read : TokenReader α) (reserved : String → Bool)
+    (ts : Tokens) : Option (Invocation α × String × Tokens) := do
+  let .symbol "{" :: .name "int" :: .name status :: .symbol "=" :: ts := ts | none
+  let (name,args,.symbol ";" :: ts) ← callHeadWith read ts | none
+  guard (Lexer.identifier status && status != name && !reserved status)
+  let (yes,no,bad,.symbol "}" :: tail) ← signedJumps status ts | none
+  return (⟨name,args,yes,no⟩,bad,tail)
+
 def callHead := callHeadWith actual
 def invocation := invocationWith actual
 

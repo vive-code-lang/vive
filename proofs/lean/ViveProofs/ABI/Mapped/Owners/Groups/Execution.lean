@@ -26,7 +26,7 @@ open Vive.C.Mapped.Owners (State)
 variable {base : Memory}
 
 def Status (g : Group u key) (space : Space) (base : Memory) (source : Result (Stop × Memory)) : State → Prop
-  | (.undefined,_) => False
+  | (.undefined,_) | (.trapped,_) => False
   | (.running ..,_) => source = .error "value execution exhausted its instruction fuel"
   | (.returned b cells,l) => ∃ slots final, source = .ok (.returned b slots,final) ∧
       Holds u.schema space final (results g.root.proc b) cells slots ∧ Paired l final ∧ final.regions = base.regions

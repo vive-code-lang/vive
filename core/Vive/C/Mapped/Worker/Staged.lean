@@ -97,7 +97,7 @@ inductive Status where
 
 def Stage.finish (stage : Stage) (index : Nat) (old : Option Cell) : Body.State → Status
   | .running .. => .running
-  | .undefined => .undefined
+  | .undefined | .trapped => .undefined
   | .returned false _ => .returned false old
   | .returned true cells => match cells index with
     | none => .undefined

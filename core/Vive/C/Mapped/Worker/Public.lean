@@ -34,7 +34,7 @@ def Body.fields (s : Cells) (n k : Nat) :=
   (List.range k).mapM (fun i => field s (n+i))
 
 def Wrapper.observe (w : Wrapper) (h : Heap) (caller : Store) : Body.State → TupleResult
-  | .undefined => .undefined
+  | .undefined | .trapped => .undefined
   | .running _ x _ => .running ⟨x.label,Body.scalars x.cells⟩
   | .returned b cells =>
     if w.call.status.accepts (if b then 1 else 0) then

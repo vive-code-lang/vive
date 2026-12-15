@@ -21,7 +21,7 @@ def calls (a : TupleAdapter) (w : Function) :=
 instance : Decidable (calls a w) := by unfold calls; infer_instance
 
 def status : Body.State → Scalar.Status
-  | .undefined => .undefined
+  | .undefined | .trapped => .undefined
   | .running _ s _ => .running ⟨s.label,Body.scalars s.cells⟩
   | .returned ok cells => .returned ok (Body.scalars cells)
 

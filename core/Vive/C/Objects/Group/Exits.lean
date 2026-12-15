@@ -43,11 +43,9 @@ theorem disposed {label : String} (ok : dispose c ts = some label) : Scalar.Pars
 /-- A positive status succeeds, zero refuses and a negative status
     transfers control to the caller's remaining-owner cleanup. -/
 def signedCall (c : Code) (ts : Tokens) : Option (Invocation × String) := do
-  let .symbol "{" :: .name "int" :: .name status :: .symbol "=" :: ts := ts | none
-  let (name,args,.symbol ";" :: ts) ← Scalar.Parser.callHeadWith Views.Call.Parser.operand ts | none
-  guard (Scalar.Lexer.identifier status && status != name && !c.worker.vars.any (·.name == status))
-  let (yes,no,bad,[.symbol "}"]) ← Scalar.Parser.signedJumps status ts | none
-  return (⟨⟨name,args,yes,no⟩,none⟩,bad)
+  let (site,bad,[]) ← Scalar.Parser.signedInvocationWith Views.Call.Parser.operand
+    (fun name => c.worker.vars.any (·.name == name)) ts | none
+  return (⟨site,none⟩,bad)
 
 def guarded (c : Code) (ts : Tokens) : Option Invocation := do
   let (site,bad) ← signedCall c ts

@@ -72,13 +72,16 @@ theorem reflected (sup : Supplies registry service) (ran : Run u space service t
     obtain ⟨slots,tail,pub⟩ := ih after_ end_
     exact ⟨slots,Provider.Execution.first.mpr ⟨_,_,edge,tail⟩,pub⟩
 
-theorem defined (sup : Supplies registry service) (tr : Trace (dispatch (program u) space) service tgt st out final)
-    (rel : Related g space base policy src tgt) : out ≠ .undefined := by
+theorem ordinary (sup : Supplies registry service) (tr : Trace (dispatch (program u) space) service tgt st out final)
+    (rel : Related g space base policy src tgt) : out ≠ .undefined ∧ out ≠ .trapped := by
   induction tr generalizing src with
-  | refl => cases rel <;> intro h <;> cases h
+  | refl => cases rel <;> constructor <;> intro h <;> cases h
   | step issued taken _ ih =>
     obtain ⟨_,_,_,_,_,_,after_⟩ := after_step sup rel issued taken
     exact ih after_
+
+theorem defined (sup : Supplies registry service) (tr : Trace (dispatch (program u) space) service tgt st out final)
+    (rel : Related g space base policy src tgt) : out ≠ .undefined := (ordinary sup tr rel).1
 
 def Initial (g : Image registry p name sym u ds) (space : Space) (m : Memory) (c : Cells) (s : Slots) :=
   s.size = g.root.proc.decl.args.length ∧

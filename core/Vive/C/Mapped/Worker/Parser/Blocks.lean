@@ -59,8 +59,8 @@ private def actual (vs : Vars) (a : Scalar.Actual) : Option Actual := do
   let i ← vs.id? (.deref a.place)
   return ⟨i,true⟩
 
-def invoke (vs : Vars) (site : Scalar.Invocation) : Option Block := do
-  return .call ⟨site.symbol,← site.args.mapM (actual vs),site.yes,site.no⟩
+def invoke (vs : Vars) (site : Scalar.Invocation) (fault? : Option String := none) : Option Block := do
+  return .call ⟨site.symbol,← site.args.mapM (actual vs),site.yes,site.no,fault?⟩
 
 private def aggregate (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   let (f,tail) ← Scalar.Parser.fragment ts

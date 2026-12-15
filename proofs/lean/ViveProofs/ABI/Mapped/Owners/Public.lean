@@ -71,7 +71,7 @@ private theorem outcome (im : Image e) (bound : ViveProofs.HostEntry.Initial im.
       exec im.host.program policy fuel (frame im.host.proc args) [] m := by simp [Scheduler.callable,im.ordinary]
   obtain ⟨state,l⟩ := state
   cases state with
-  | undefined => contradiction
+  | undefined | trapped => contradiction
   | running w x stack =>
     rw [prep.diagnostic bound (route.trans h)]
     exact .running

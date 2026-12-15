@@ -83,7 +83,7 @@ theorem refused_body (form : Form w ctx) (same : Status schema ctx.proc space me
     (returned : source = .ok (.returned false slots,mem)) (present : w.errors = some fields) :
     w.observe h caller state = .refused (errorValues fields slots) caller := by
   cases state with
-  | undefined => contradiction
+  | undefined | trapped => contradiction
   | running => simp [Status,returned] at same
   | returned ok cells =>
     obtain ⟨s,run_,held⟩ := same
@@ -102,7 +102,7 @@ private theorem projected (byValue : Bool) (dst : Vive.C.Scalar.Destinations) (s
 theorem plain (no : w.errors = none) :
     statusView w (w.observe h caller state) = w.observe h caller state := by
   cases state with
-  | undefined | running => rfl
+  | undefined | trapped | running => rfl
   | returned ok cells =>
     simp only [Wrapper.observe,Vive.C.Scalar.StatusTest.boolean]
     split
@@ -126,7 +126,7 @@ theorem publish (form : Form w ctx) (same : Status schema ctx.proc space mem sou
     (apart : ¬w.byValue → Tuple.Distinct (w.destinations h) w.count) :
     Tuple.Behavior w.byValue (w.destinations h) caller w.arity w.count mem source (statusView w (w.observe h caller state)) := by
   cases state with
-  | undefined => contradiction
+  | undefined | trapped => contradiction
   | running => exact .running same
   | returned ok cells =>
     obtain ⟨slots,run_,held⟩ := same

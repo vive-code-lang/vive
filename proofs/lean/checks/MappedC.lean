@@ -426,4 +426,32 @@ run_cmd
   if (Vive.Compiler.Rendered.Owners.inspect inv ("roundtrip",vec.image.public_.adapter.target)).isOk then
     throwError "accepted an undersized vector reservation through a callee"
 
+run_cmd
+  let source ← IO.ofExcept (Vive.Compiler.fromSource "pub domain Digit = 0..=9
+pub record Box x:Digit derive copy forget
+arithmetic trap
+fn make(x:word):Box => Box(Digit(x))
+pub fn run(x:word):Box
+  old := make(x)?
+  return Box(old.x + 1)")
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "run")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "run" "" false)
+  let u ← IO.ofExcept l.render
+  let sym := l.toModule.symbol "run"
+  let read := Vive.Core.Native.MappedC.Bodies.Faults.inspect graph "run" sym
+  let _ ← IO.ofExcept (read u)
+  for x in [8,9,10] do
+    let inputs := Vive.C.Mapped.Body.put (fun _ => none) 0 (.word x)
+    let state := Vive.C.Mapped.Body.invoke backing u.definitions sym inputs 40
+      (types := Vive.C.Mapped.Body.products u.declarations)
+    match state with
+    | .returned true s =>
+      unless x == 8 && s 1 == some (.product [.word 9]) do throwError "wrong Box result"
+    | .trapped => if x == 8 then throwError "unexpected negative status"
+    | _ => throwError "lost a worker exit"
+  let defs := u.definitions.map (·.replace "if (status < 0) goto F0;" "if (status < 0) goto L1;")
+  if (read {u with definitions := defs}).isOk then throwError "fault entered the success path"
+  let decls := u.declarations.map (·.replace "void drop_2(type_2 *p) {" "void drop_2(type_2 *p) { p->f0 = 1;")
+  if (read {u with declarations := decls}).isOk then throwError "accepted a write during passive cleanup"
+
 end ViveChecks.Mapped

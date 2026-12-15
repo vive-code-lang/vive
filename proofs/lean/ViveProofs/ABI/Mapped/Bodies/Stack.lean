@@ -24,6 +24,7 @@ inductive Stack (g : Group u top extra) (space : Space) (mem : Memory) (policy :
       (saved : Holds u.schema space mem (src.row pc) cells s)
       (join_ : binds src (callee : Context) (src.row pc) xs call y n)
       (site : src.proc.code[pc]? = some (.step (.call target [] xs []) y n))
+      (child : (target,call.symbol) ∈ g.keys ∧ u.lookup (target,call.symbol) = some callee)
       (read : src.worker.fetch (Vive.C.label pc) = some (.call call))
       (path : Path src policy pc s) (pinned : Body.Same callee.worker (call.passed cells) active)
       (rest : Stack g space mem policy src cells ks cs) :
@@ -43,8 +44,8 @@ theorem Stack.update (parents : Stack g space mem policy w cells ks cs) (same : 
     Stack g space mem policy w after_ ks cs := by
   cases parents with
   | nil => exact .nil
-  | push ok size saved join_ site read path pinned rest =>
-    exact .push ok size saved join_ site read path (pinned.trans same) rest
+  | push ok size saved join_ site child read path pinned rest =>
+    exact .push ok size saved join_ site child read path (pinned.trans same) rest
 
 theorem initial (g : Group u top extra) (size : args.size = g.root.proc.decl.args.length)
     (entry : Holds u.schema space mem (inputs g.root.proc) cells (entrySlots g.root.proc args)) :
@@ -59,7 +60,7 @@ private theorem done (parents : Stack g space mem policy w cells ks cs) (out : H
       Related g space mem policy next (Body.finish flag cells cs) := by
   cases parents with
   | nil => exact ⟨_,by simp [advance,site,pure,Except.pure],.returned out⟩
-  | @push src priorPC prior ss callee xs call y n target active rest more valid size held link used worker path kept parents =>
+  | @push src priorPC prior ss callee xs call y n target active rest more valid size held link used _ worker path kept parents =>
     have route : restores src w (src.row priorPC) xs call flag (if flag then y else n) := by
       have returned : w.returns flag := Array.any_eq_true'.mpr ⟨.ret flag,Array.mem_of_getElem? site,by simp⟩
       exact (link.2 flag).resolve_right (fun absent => absent returned)
@@ -102,7 +103,7 @@ theorem matched_internal (valid : Valid u g.keys w extra) (site : w.proc.code[pc
     · exact advance_call site (prepare_empty ..) resolved (by simp [internal])
     · simp only [Body.step,read,Body.enter,dst,form,ready,true_and,↓reduceIte,dest.start]
       exact .running dest dest.accepts.1 room (.enter room) (slots.restrict dest.accepts.2)
-        (.push valid size held link site read path (.refl _ _) parents)
+        (.push valid size held link site ⟨key,found⟩ read path (.refl _ _) parents)
 
 theorem matched {g : Group u top} (valid : Valid u g.keys w) (pcOK : w.active pc)
     (size : s.size = w.proc.decl.slots.length) (path : Path w policy pc s) (held : Holds u.schema space mem (w.row pc) cells s)

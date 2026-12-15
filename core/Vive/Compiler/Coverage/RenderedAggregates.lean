@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Native.MappedC.Bodies.Faults
 import Vive.Compiler.Rendered.Aggregates.Public
 import Vive.Compiler.Rendered.Aggregates.Staged
 import Vive.Compiler.Rendered.Aggregates.Incoming
@@ -26,6 +27,18 @@ def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
   guard (l.workerFrames.any (fun f => f.proc.decl.slots.any (fun s => s.ty matches .named ..)))
   let u ← raw.get.toOption
   guard (!(C.Mapped.Body.products u.unit.declarations).entries.isEmpty)
+  if l.faulty.contains name then
+    if let .ok image := Native.MappedC.Bodies.Faults.inspect src name (l.toModule.symbol name) u.unit then
+      let refs := ["ViveProofs.ABI.Mapped.Bodies.Faults.agreement",
+        "Vive.C.Mapped.Body.Parser.inert_helpers","Vive.C.Resources.body_issued"]
+      let body := proved refs
+        ["The original graph and the complete C worker group agree on success, ordinary refusal and arithmetic faults",
+         "Each finite run avoids undefined modeled operations. Live results agree on ordinary exits",
+         "A fault takes the negative status through every suspended caller. The typed frames and linked C cleanup leave the heap unchanged"]
+        ["Typed inputs and initialized C cells representing each live argument",
+         "Private, distinct storage for restricted parameters and sufficient call stack",
+         "The C implementation obeys the modeled integer operations, preprocessing and linkage"]
+      return counted (withField body "comparison" (encode "direct")) (details u.unit image.group.keys)
   let cert ← (Rendered.Aggregates.verify src l name (.ok u)).toOption
   let base := "ViveProofs.ABI.Aggregates.Providers."
   let thms := ["source_to_c","c_to_source","safe","status_iff"].map (base ++ ·)

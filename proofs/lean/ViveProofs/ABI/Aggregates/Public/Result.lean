@@ -41,7 +41,7 @@ theorem correspondence (ok : Eligible c xs dst) :
     obtain ⟨state,final⟩ := result
     obtain ⟨pub_,rfl⟩ := Prod.mk.inj hit
     cases state with
-    | undefined | running => cases pub_
+    | undefined | trapped | running => cases pub_
     | returned flag data =>
       obtain ⟨obs,src_,rep⟩ := Providers.c_to_source c.worker (inputs c xs) (initial (m := m) c size) host
         (Renderer.Hosted.trace_of_drive eq) policy
@@ -54,6 +54,7 @@ theorem defined : (run c svc xs dst caller st fuel).1 ≠ .undefined := by
     | mk state final =>
       cases state with
       | running => intro bad; cases bad
+      | trapped => exact (Providers.no_trap c.worker (initial (m := {}) c size) host (Renderer.Hosted.trace_of_drive eq) rfl).elim
       | undefined =>
         have safe := Providers.safe c.worker (initial (m := {}) c size) host (Renderer.Hosted.trace_of_drive eq)
         exact (safe rfl).elim

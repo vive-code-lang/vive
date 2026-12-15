@@ -83,7 +83,7 @@ theorem correspondence (sync : Synchronized im policy alloc xs fuel) :
   generalize native im alloc xs fuel = run_ at *
   obtain ⟨state,book⟩ := run_
   cases state with
-  | undefined => contradiction
+  | undefined | trapped => contradiction
   | running _ _ _ => exact .running spec
   | returned _ _ =>
     obtain ⟨_,_,logical,done⟩ := spec

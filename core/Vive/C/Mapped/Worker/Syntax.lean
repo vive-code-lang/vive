@@ -83,6 +83,7 @@ structure Invocation where
   args : List Actual
   yes : String
   no : String
+  fault? : Option String := none
   deriving Repr, DecidableEq
 
 structure ProductMove where
@@ -135,6 +136,7 @@ inductive Block where
   | get (dst src : Nat) (elem : Element) (index : Arg) (yes no : String)
   | branch (test : Test) (yes no : String)
   | call (args : Invocation)
+  | negative (drops : List (Nat × String))
   deriving DecidableEq, Repr
 
 abbrev Function := Scalar.Worker Block Variable

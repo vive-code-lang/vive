@@ -63,7 +63,16 @@ def ownerTypes (vs : Vars) : Owners.Operation → Bool
   | .load d b i .. => vs.type? b == some .owner && vs.word i && vs.word (.reg d)
   | .drop b _ => vs.type? b == some .owner
 
+/-- The negative path can take addresses of automatic product cells.
+    Each referenced destructor must have the matching type and an
+    empty body in this unit, so it reads and writes no fields. -/
+def idle (vs : Vars) (r : Resources.Registry) (action : Nat × String) : Bool :=
+  match vs.type? action.1,r.find? action.2 with
+  | some (.product name _),some (f,_) => f.pointee == name && f.body.isEmpty
+  | _,_ => false
+
 def Block.compatible (vs : Vars) (registry : Thunk Resources.Registry) : Block → Bool
+  | .negative calls => calls.all fun a => idle vs registry.get a
   | .owner op => ownerTypes vs op
   | .ordered r _ => r.compatible vs
   | .inject i _ first ids _ | .extract i first ids .. =>

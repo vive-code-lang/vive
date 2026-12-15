@@ -43,14 +43,15 @@ private def localVar (types : Products) : Scalar.TokenReader Variable := fun ts 
   let (v,rest) ← declaration false ts types
   return ({v with slot := ← localSlot v.name},rest)
 
-private def signature (types : Products) : Tokens → Option (String × Vars × Tokens)
-  | .name "bool" :: ts => do
+private def signature (types : Products) (result : String) : Tokens → Option (String × Vars × Tokens)
+  | .name ty :: ts => do
+    guard (ty == result)
     let (name,params,rest) ← Scalar.Parser.functionHeadWith (fun ts => declaration true ts types) ts
     return (name,params.zipIdx.map (fun (v,i) => {v with slot := i}),rest)
   | _ => none
 
-def declarations (types : Products) : Scalar.Parser.Declarations Variable :=
-  ⟨signature types,Scalar.Parser.localDeclsWith (localVar types),Variable.name⟩
+def declarations (types : Products) (result : String := "bool") : Scalar.Parser.Declarations Variable :=
+  ⟨signature types result,Scalar.Parser.localDeclsWith (localVar types),Variable.name⟩
 
 abbrev place := Read.object
 

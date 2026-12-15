@@ -59,7 +59,7 @@ theorem backward (hit : stage.invoke index u svc sym cells old st k = (.returned
   obtain ⟨state,final⟩ := z
   obtain ⟨published_,rfl⟩ := Prod.mk.inj hit
   cases state with
-  | undefined | running => cases published_
+  | undefined | trapped | running => cases published_
   | returned flag dest =>
     obtain ⟨obs,src_,rep⟩ := Providers.c_to_source w input init sup (Renderer.Hosted.trace_of_drive done) policy
     obtain ⟨_,sent,r⟩ := published (old := old) (stage := stage) w arity live rep
@@ -71,6 +71,7 @@ theorem defined : (stage.invoke index u svc sym cells old st k).1 ≠ .undefined
   | mk state final =>
     cases state with
     | running => intro h; cases h
+    | trapped => exact (Providers.no_trap w init sup (Renderer.Hosted.trace_of_drive done) rfl).elim
     | undefined => exact (Providers.safe w init sup (Renderer.Hosted.trace_of_drive done) rfl).elim
     | returned b dest =>
       obtain ⟨_,_,rep⟩ := Providers.c_to_source w input init sup (Renderer.Hosted.trace_of_drive done) {}
