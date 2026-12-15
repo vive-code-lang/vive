@@ -444,8 +444,9 @@ can forward a default type to a helper. Check the arguments at both
 calls to `Measure`. In `width`, `T` denotes the generic parameter,
 so `sizeof` yields 2 for `u16` and 8 for `u64`. In `main`, `T` denotes
 the file's `u32` alias and yields 4. The call to `triple` checks the
-same parameter in an array. The patch passes the complete `T[3]` type
-through `Check`, so its size is 6 or 24 bytes.
+same parameter in an array. In `Triple`, the input `field` supplies
+the name of the column. Its default in `Check` stays bare so `T`
+inside the loop selects the complete `T[3]` type. Its size is 6 or 24 bytes.
 Inside `Relay`, `It{suffix}` forms `Item` with the default `em`. The helper
 reads the row's type. When the suffix is `er`, the row binds `Iter`
 and the same helper reads the file's `Item` alias. The patch keeps

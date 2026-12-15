@@ -1033,7 +1033,7 @@ def _caller_columns(files, owner, words, rows):
             nested = not outer or calls[-len(outer):] == outer
             depth = len(calls) - len(outer) if nested else len(calls)
             route = [f"{src.path}:{line}"] + [f"{p}:{n}" for (p, n), _ in calls[:depth]]
-            file, n, *_ = src.origins[path][head - 1]
+            file, n, _, _, env = src.origins[path][head - 1]
             binder = f"{file or path}:{n}"
             producer = owner.get(binder)
             protected = producer and "{" + column + "}" in producer.bound
@@ -1051,7 +1051,7 @@ def _caller_columns(files, owner, words, rows):
                             producer.member(key, key, {})
                         elif t.start not in provider.input_patterns:
                             provider.replace(t.start, t.end, producer.column_name(provider, key))
-                    elif "{" in key and expand_name(key, dict(outer[0][1]))[1] == column:
+                    elif key != column and expand_name(key, env)[1] == column:
                         if t.text in producer.binder_prefixes:
                             provider.replace(t.start, t.end, "{" + producer.column_name(provider, t.text) + "}")
                         if column in producer.written and not protected:
@@ -1218,14 +1218,14 @@ def _capture_name(src, family, t, marks, explicit=True):
             family.supplied_names[name] = "{" + key + "}"
             family.inputs.add(name)
         marks[src, t.start] = family, t, family.supplied_names[name]
-    elif explicit:
+    elif explicit or t.text.startswith("`") or src.text.startswith("{", t.end):
         marks[src, t.start] = family, t, None
 
 
-def _capture_default(src, family, key, defaults, marks):
+def _capture_default(src, family, key, defaults, marks, explicit=True):
     key, token = family.default_origin(key, defaults)
     if key is None:
-        _capture_name(src, family, token, marks)
+        _capture_name(src, family, token, marks, explicit)
 
 
 def _field_spreads(src, owner, bindings, marks):
@@ -1257,7 +1257,7 @@ def _capture_parameters(src, family, parameters, names, marks):
                 for key in re.findall(r"[A-Za-z_][\w.]*", value):
                     arguments[key].add(supplied)
             else:
-                literals[value].append((t, spelling))
+                literals[value].append(t)
         for binder, raw in parameters:
             if NAME.match(src.text, binder.start).span() in src.bound_names:
                 continue
@@ -1271,10 +1271,10 @@ def _capture_parameters(src, family, parameters, names, marks):
                 # A dependent default follows its earlier argument. Move
                 # a literal at its source so each static row keeps its value.
                 for key in selected & defaults:
-                    _capture_default(src, family, key, defaults, marks)
-            # Keep literal reads in the scope of the parameter they name.
-            for t, spelling in literals[param]:
-                _capture_name(src, family, t, marks, "{" in spelling or spelling.startswith("`"))
+                    _capture_default(src, family, key, defaults, marks, False)
+            # A bare default and a bare read must select the same row binder.
+            for t in literals[param]:
+                _capture_name(src, family, t, marks, False)
 
 
 def selector_name(src, pos):
@@ -1389,9 +1389,9 @@ def _row_selections(files, scopes, rows):
                 file, header, _ = src.authored(site[0], at, col)
                 row = written.get((file, header, i))
                 if row and column not in row:
-                    # A checked column can come from a composed binder.
+                    # Binders can be parameters or composed names.
                     env = bindings(src, (site[0], at))
-                    column = next((k for k in row if "{" in k and expand_name(k, env)[1] == column), column)
+                    column = next((k for k in row if expand_name(k, env)[1] == column), column)
                 cell = row.get(column) if row else selectors.get((file, header))
                 if not cell:
                     break

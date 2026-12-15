@@ -12,12 +12,13 @@ fragment Measure(dst, kinds=[u8,T])
   static for Kind in kinds
     expand Relay(dst, Kind)
 
-fragment Triple(dst, kind=T[3])
-  expand Relay(dst, kind)
+fragment Triple(dst, field, kind=T[3])
+  static for field in [kind]
+    expand Relay(dst, T)
 
-family Check(name, P)
+family Check(name, P, field=T)
   private fn name<P:ord>(x:word) -> bytes:word
-    expand Triple(bytes)
+    expand Triple(bytes, field)
 
 instantiate Check(triple, T)
 
