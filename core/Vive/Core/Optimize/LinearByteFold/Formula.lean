@@ -23,12 +23,12 @@ def upper (a : Formula) : UInt64 :=
 
 /-- Multiplication of two forms is affine if a factor is constant, or
     their linear parts agree (x*x=x and x*(1+x)=0). -/
-def product? (a b : Form) : Option Form :=
+@[inline] def product? (a b : Form) : Option Form :=
   if a == 0 || b == 0 then some 0
   else if a == one then some b else if b == one || a == b then some a
   else if a ^^^ b == one then some 0 else none
 
-private def zip? (f : Form → Form → Option Form) (a b : Formula) :=
+@[inline] private def zip? (f : Form → Form → Option Form) (a b : Formula) :=
   (Array.range 64).mapM fun i => f a[i]! b[i]!
 
 def select? (test : Form) (yes no : Formula) : Option Formula :=
@@ -50,11 +50,8 @@ def binary? (f : IR.Bin) (a b : Formula) (count : Option UInt64) : Option Formul
 
 /-- Comparing two words for equality is affine when every nonconstant bit
     tests the same predicate. Opposite requirements make the test false. -/
-def equal? (a b : Formula) : Option Form := do
-  let mut test := one
-  for x in xor a b do
-    test ← product? test (one ^^^ x)
-  return test
+def equal? (a b : Formula) : Option Form :=
+  (min a.size b.size).foldM (fun i h test => product? test (one ^^^ (a[i] ^^^ b[i]))) one
 
 /-- Derive the byte lookup only if every output bit is exactly the corresponding
     bit of (state >> 8) XOR table[lowByte(state) XOR byte]. No sampling. -/
