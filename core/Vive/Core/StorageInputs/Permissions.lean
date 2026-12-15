@@ -149,10 +149,10 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
     (stop : String → Bool) : ReviewPaths α := Id.run do
   -- A weaker trigger covers all its extensions. Inactive recursion
   -- would otherwise enumerate combinations of irrelevant positions.
-  -- Compare the first trigger directly to avoid a closure for unrelated inputs.
-  let covers := fun (a b : Scope α) => a.2 == b.2 && match a.1 with
-    | [] => true
-    | first :: rest => b.1.contains first && rest.all b.1.contains
+  let covers := fun (a b : Scope α) => Id.run do
+    for role in a.1 do
+      unless b.1.contains role do return false
+    return a.2 == b.2
   let reader : ScalarInputs.Reader p := {}
   -- Deferring just the curried lookup rebuilds the table at each position.
   let visits := deferredIndex fun _ => reader.readVisits [] {} true
@@ -195,7 +195,8 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
     for item in declared ++ [row] do
       -- Without extra triggers the row already passed the coverage test.
       if !declared.isEmpty && rows.any (covers · item) then continue
-      rows := item :: rows.filter fun old => !covers item old
+      if rows.any (covers item) then rows := rows.filter fun old => !covers item old
+      rows := item :: rows
       fresh := item.1 :: fresh
     let seen := seen.insert n rows
     let mut out := rest
