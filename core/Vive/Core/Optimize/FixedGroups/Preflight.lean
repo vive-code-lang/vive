@@ -107,7 +107,7 @@ def measuredProduct (tests : List Test) (count : Word) (view stride : Nat) : Tes
   | _ => false
 
 def storageFits (tests : List Test) (stop count : Word) (controlStride view stride : Nat) : Bool :=
-  (stop == .length view && stride == controlStride) ||
+  (stride == controlStride && (stop == .length view || tests.contains (.atMost stop (.length view)))) ||
   (0 < stride && stride < 2^64 && tests.contains (.atMost count (.quotient (.length view) (UInt64.ofNat stride)))) ||
   tests.any (measuredProduct tests count view stride)
 

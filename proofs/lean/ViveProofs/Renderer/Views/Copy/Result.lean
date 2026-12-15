@@ -11,13 +11,13 @@ variable {s : Slots} {w : Worker}
 
 def publish (w : Worker) (s : Slots) (t : Locals) := Paint.slot (board w s t) (w.params.length-1) t.written
 
-def origin (n : Nat) (s : Slots) : Locals := ⟨0,0,s[n+5]!,s[n+7]?.join⟩
+def origin (n : Nat) (s : Slots) : Locals := ⟨0,0,s[n+3]!,s[n+4]?.join⟩
 
 private theorem at_word (h : readWord s i = some x) : s[i]? = some (atom x) := by
   unfold readWord at h
   split at h <;> cases h; assumption
 
-theorem initial (rd : readWord s (n+3) = some 0) (wr : readWord s (n+4) = some 0) :
+theorem initial (rd : readWord s (n+1) = some 0) (wr : readWord s (n+2) = some 0) :
     cells n s (origin n s) = s := by
   apply Array.ext (by simp)
   intro i _ live
@@ -38,7 +38,7 @@ theorem same_outputs {x y : Locals} (same : x.written = y.written) :
   · simp [publish,Paint.slot,board]
   · intro i low
     have e : (board w s y)[i]? = (board w s x)[i]? := by
-      simp [board,before (by omega : i < w.params.length+3)]
+      simp [board,before (by omega : i < w.params.length+1)]
     by_cases hit : i = w.params.length-1
     · subst i
       simp [publish,Paint.slot,board,same,Array.getElem?_setIfInBounds]

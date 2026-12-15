@@ -52,7 +52,7 @@ private theorem test (r : Request) (n : UInt64) :
   rw [←eq]; rfl
 
 theorem Copies.executes (h : Copies p q) (r : Request) :
-    r.spec.runs p q (15+8*r.spec.units) := by
+    r.spec.runs p q (14+8*r.spec.units) := by
   have small := Returns.branch (c := r.width = 4) (h.body.site 4) (test r 4)
     (fun four => scalar h r false four.symm) (fun _ => h.bulk r)
   have run := Returns.branch (c := r.width = 8) (h.body.site 0) (test r 8)
@@ -66,5 +66,5 @@ def range? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
   let worker ← Worker.find? p q 8 (Transfer.Bulk.read? p)
   let body ← body? q (code worker.name) 3
   let h : Copies p q := ⟨worker,body.down⟩
-  return ⟨⟨15,8⟩,h.executes⟩
+  return ⟨⟨14,8⟩,h.executes⟩
 end Vive.Core.Reference.Library.ByteCopy.Window

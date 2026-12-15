@@ -14,8 +14,8 @@ open Workers (WordVal)
 variable {find : Resolver} {w : Worker} {p : Plan} {s : Slots} {j : Job} {ks : List Saved}
 variable (c : Check find w p)
 
-structure Inputs (w : Worker) (s : Slots) (p : Plan) (j : Job) extends ByteCopy.Inputs w s j.toJob where
-  roomCap : p.binding.captured.isSome → w.params.length+7 < s.size
+structure Inputs (w : Worker) (s : Slots) (p : Plan) (j : Job) extends ByteCopy.Inputs w s j.toJob p.guard_.dst where
+  roomCap : p.binding.captured.isSome → w.params.length+4 < s.size
   captured : p.binding.value w.vars s = some j.cap
 
 def point (w : Worker) (s : Slots) (ks : List Saved) (l : String) (t : Locals) (m : Heap) :=

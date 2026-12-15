@@ -89,7 +89,7 @@ theorem equal : PrefixEq w.params.length (board w s t) (board w s t') := by
   constructor
   · simp [board]
   · intro i low
-    simp [board,ByteCopy.before (by omega : i < w.params.length+3)]
+    simp [board,ByteCopy.before (by omega : i < w.params.length+1)]
 
 inductive Published (w : Worker) (ks : List Saved) : Option (Bool × Frame) → Next → Prop where
   | invalid : Published w ks none .undefined

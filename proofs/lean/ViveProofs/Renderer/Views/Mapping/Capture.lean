@@ -48,8 +48,8 @@ theorem refresh : Steps find w s ks p.extra (c.route.label 3) t m
     rw [cap] at row h
     obtain ⟨key,read,_,_,picked⟩ := row
     obtain ⟨v,found,eq⟩ := Option.map_eq_some'.mp h
-    have place : readWord (board w s t) 2 = some v := by
-      simpa [readName,read,board,readWord,ByteCopy.before (by omega : 2 < w.params.length+3)] using found
+    have place : readWord (board w s t) (p.guard_.dst+1) = some v := by
+      simpa [readName,read,board,readWord,ByteCopy.before (by have := c.places.args; omega : p.guard_.dst+1 < w.params.length+1)] using found
     have put := ByteCopy.writeCapture key (a.roomCap (by simp [cap])) t v
     have extra : p.extra = 1 := by simp [Plan.extra,cap]
     rw [←eq,extra]
@@ -58,7 +58,7 @@ theorem refresh : Steps find w s ks p.extra (c.route.label 3) t m
 include c a in
 theorem keep (present : Access p reply.captured) :
     p.binding.keep w.vars (board w s t) (some reply) = some (board w s (receive t reply)) := by
-  have key : word? w.vars (.name p.binding.sample) = some (w.params.length+5) := by
+  have key : word? w.vars (.name p.binding.sample) = some (w.params.length+3) := by
     rw [←c.vars.2.2.2.1]
     exact c.places.sample
   have put := ByteCopy.writeSample key a.room t reply.value

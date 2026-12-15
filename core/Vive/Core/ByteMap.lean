@@ -47,7 +47,9 @@ def MapSpec.procedure (spec : MapSpec) (name origin location : String)
   let cells := fun view size width out =>
     [["bytes.len", size, view], checked ["divmod", out, "residue", size, width]]
   let source := cells src "length" inputBytes "count" ++ [checked ["eq", "residue", "0"]]
-  let capacity := if spec.inPlace then [] else cells dst "left" outputBytes "left" ++ [checked ["le", "count", "left"]]
+  let capacity := if spec.inPlace then [] else
+    if spec.input.bytes == spec.output.bytes then [["bytes.len","left",dst], checked ["le","length","left"]]
+    else cells dst "left" outputBytes "left" ++ [checked ["le", "count", "left"]]
   -- A word capture may be updated by the mapper. Reload it for each element.
   let (prepare, extra) := match spec.capture with
     | some .word => ([["set", "arg", "context"]], ["arg"])
@@ -77,8 +79,9 @@ def MapSpec.procedure (spec : MapSpec) (name origin location : String)
     ("done", [["set", "out", written], ["return", "ok"]]),
     ("refused", [["return", "err"]])]
   let code := spec.assemble location blocks
-  let locals := ["length", "count", "residue", "read", if sharedCursor then "left" else "written", "sample"] ++
-    (if spec.inPlace then [] else ["left"]) ++ (if spec.capture == some .word then ["arg"] else [])
+  -- The loop variables stay consecutive even when preflight results are dead.
+  let locals := ["length", "read", if sharedCursor then "left" else "written", "sample"] ++
+    (if spec.capture == some .word then ["arg"] else []) ++ ["count", "residue"] ++ (if spec.inPlace then [] else ["left"])
   return { declaration with labels := code.2.reverse, body := code.1, locals := locals.map (fun n => slot n .word false) }
 
 /-- Source signature whose canonical loop will be constructed by the checker. -/

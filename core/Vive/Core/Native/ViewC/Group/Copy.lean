@@ -30,12 +30,6 @@ theorem transfer_mem {f : Member p texts} (has : f ∈ ms) (fetch : f.worker.fet
     simp
   exact List.mem_filterMap.mpr ⟨f,has,by simp only [any,↓reduceIte]⟩
 
-def copyInputs (f : Member p texts) (pc : Nat) :=
-  let start := f.worker.params.length
-  occupiedSlot f pc 0 .bytes ∧ occupiedSlot f pc 1 .bytes ∧ occupiedSlot f pc start .word ∧
-    occupiedSlot f pc (start+3) .word ∧ occupiedSlot f pc (start+4) .word
-instance : Decidable (copyInputs f pc) := by unfold copyInputs; infer_instance
-
 def copySite (i j : Nat) : Option Instr → Bool
   | some (.step (.cmp .lt (.reg x) (.reg y)) ..) => x == i && y == j
   | _ => false

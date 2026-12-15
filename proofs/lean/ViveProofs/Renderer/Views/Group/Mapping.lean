@@ -17,8 +17,8 @@ variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes po
 
 include typed cur in
 private theorem captured {plan : Plan} (c : C.Views.Mapping.Check find f.worker plan)
-    (word : plan.binding.captured.isSome → occupiedSlot f pc 2 .word) :
-    ∃ cap, (plan.binding.captured.isSome → f.worker.params.length+7 < cs.size) ∧
+    (word : plan.binding.captured.isSome → occupiedSlot f pc (plan.guard_.dst+1) .word) :
+    ∃ cap, (plan.binding.captured.isSome → f.worker.params.length+4 < cs.size) ∧
       plan.binding.value f.worker.vars cs = some cap := by
   have at_ := c.cap
   unfold C.Views.Mapping.capture at at_
@@ -37,7 +37,7 @@ theorem mapping (stack : Stack im notes policy scope m f start ks ls)
     Adjustment (resolve unit.definitions) im.definition.worker.params.length
       (ordinary (resolve unit.definitions) f.worker ⟨plan.fallback,cs,m.regions⟩ ls)
       (openMap (resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable plan) := by
-  obtain ⟨inputs,word⟩ := ok.supplies pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1) (by simp [copySite,site])
+  obtain ⟨inputs,word⟩ := ok.supplies.2 pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1) (by simp [copySite,site])
   let c := ok.route
   obtain ⟨d,u,src,su,enc,has⟩ := presentView typed cur inputs.1
   obtain ⟨e,v,dst,sv,rep,live⟩ := presentView typed cur inputs.2.1
@@ -49,7 +49,8 @@ theorem mapping (stack : Stack im notes policy scope m f start ks ls)
   have columns : Mapping.Inputs f.worker cs plan job :=
     ⟨⟨src,dst,size,cur.storage.physical_bound c.places.space⟩,space,ready⟩
   have span : Mapping.Window job u v m := ⟨enc,rep,has,live⟩
-  have apart : Mapping.Separated plan u v := fun wants => pairAt cur stack hit wants _ _ su sv
+  have apart : Mapping.Separated plan u v := fun wants =>
+    pairAt cur stack hit wants _ _ su (by simpa only [ok.supplies.1 wants] using sv)
   have pick := Mapping.open_ c columns rd wr
   unfold openMap C.Views.Program.guarded
   generalize plan.open? f.worker.vars cs = x at pick ⊢

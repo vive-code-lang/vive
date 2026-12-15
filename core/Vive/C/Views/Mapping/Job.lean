@@ -26,6 +26,9 @@ def Range.admits (g : Range) (vars : Vars) (s : Slots) : Option Bool :=
   | none => some true
   | some (name,n) => (readName vars s name).map (· ≤ n)
 
+def Range.short (g : Range) (bytes capacity : Nat) : Bool :=
+  if g.iw == g.ow then capacity < bytes else capacity / g.ow < bytes / g.iw
+
 def Plan.open? (p : Plan) (vars : Vars) (s : Slots) : Option (Option Job) := do
   let n ← readName vars s p.guard_.size
   if n.toNat / p.guard_.iw < p.guard_.minimum then return none
@@ -35,7 +38,7 @@ def Plan.open? (p : Plan) (vars : Vars) (s : Slots) : Option (Option Job) := do
   if n ≠ src.len then return none
   if n.toNat % p.guard_.iw ≠ 0 then return none
   let dst ← getView vars s (.name p.guard_.target) true
-  if dst.len.toNat / p.guard_.ow < n.toNat / p.guard_.iw then return none
+  if p.guard_.short n.toNat dst.len.toNat then return none
   unless ← p.guard_.admits vars s do return none
   return some ⟨⟨src,dst,n⟩,← p.binding.value vars s⟩
 

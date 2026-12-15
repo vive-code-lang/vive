@@ -31,8 +31,9 @@ private def emitElements (e : Emitter) (cleanup : List (List Nat)) (mode : Optim
   let length := e.place m.length
   let iw := m.input.bytes
   let ow := m.output.bytes
+  let capacity := if iw == ow then s!"{length} <= {dst}.len" else s!"{length} / {iw} <= {dst}.len / {ow}"
   let mut guards := [s!"{e.place m.read} == 0",s!"{e.place m.written} == 0",
-    s!"{length} == {src}.len",s!"{length} % {iw} == 0",s!"{length} / {iw} <= {dst}.len / {ow}"]
+    s!"{length} == {src}.len",s!"{length} % {iw} == 0",capacity]
   if minimum > 1 then guards := s!"{length} / {iw} >= {minimum}" :: guards
   if let some home := m.boundedCapture? then
     guards := guards ++ [s!"{e.place home} <= {word m.output.maxValue.toNat}"]

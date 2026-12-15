@@ -68,8 +68,13 @@ private def zero : Read String := do
 private def capacity (size : String) : Read (String × Nat × String × Nat) := do
   let src ← after "==" named
   let iw ← after s!".len && {size} %" number
-  let dst ← after s!"== 0 && {size} / {iw} <=" named
-  let ow ← after ".len /" number
+  skip s!"== 0 && {size}"
+  let width ← optional (after "/" number)
+  let dst ← after "<=" named
+  skip ".len"
+  let some divisor := width | return (src,iw,dst,iw)
+  let ow ← after "/" number
+  guard (divisor == iw && iw != ow)
   return (src,iw,dst,ow)
 
 private def upper : Read (String × UInt64) := do

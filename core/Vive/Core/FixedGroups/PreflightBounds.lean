@@ -352,11 +352,18 @@ theorem storage_sound (truth : ∀ test ∈ tests, Test.holds start test) (count
     n.toNat*stride < 2^64 ∧ n.toNat*stride ≤ Range.extent start view := by
   rcases Bool.or_eq_true_iff.mp hit with simple | scaled
   · rcases Bool.or_eq_true_iff.mp simple with shared | divided
-    · obtain ⟨length,same⟩ := Bool.and_eq_true_iff.mp shared
-      have sameStop : stop = .length view := beq_iff_eq.mp length
+    · obtain ⟨same,length⟩ := Bool.and_eq_true_iff.mp shared
       have sameStride : stride = controlStride := beq_iff_eq.mp same
-      subst stop stride
-      exact ⟨controlFits,by simpa only [UInt64.toNat_ofNat_of_lt' controlFits] using extent_sound stopAt⟩
+      subst stride
+      refine ⟨controlFits,?_⟩
+      rcases Bool.or_eq_true_iff.mp length with direct | member
+      · have bound : stop = .length view := beq_iff_eq.mp direct
+        subst stop
+        simpa only [UInt64.toNat_ofNat_of_lt' controlFits] using extent_sound stopAt
+      · obtain ⟨x,y,left,right,le⟩ := atMost_sound (truth _ (List.contains_iff_mem.mp member))
+        rw [stopAt] at left
+        cases left
+        simpa only [UInt64.toNat_ofNat_of_lt' controlFits] using Nat.le_trans le (extent_sound right)
     · obtain ⟨sizes,member⟩ := Bool.and_eq_true_iff.mp divided
       have fit : stride < 2^64 := of_decide_eq_true (Bool.and_eq_true_iff.mp sizes).2
       obtain ⟨x,y,left,right,le⟩ := atMost_sound (truth _ (List.contains_iff_mem.mp member))

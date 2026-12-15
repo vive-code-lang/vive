@@ -10,8 +10,12 @@ open C.Views.Mapping (Plan)
 variable {p : Checked}
 
 def mapSupplies (f : Member p texts) (t : Plan) (i j : Nat) :=
-  ∀ pc ∈ List.range f.proc.code.size, copySite i j f.proc.code[pc]? →
-    copyInputs f pc ∧ (t.binding.captured.isSome → occupiedSlot f pc 2 .word)
+  let start := f.worker.params.length
+  let dst := t.guard_.dst
+  (t.memcpy → dst = 1) ∧ ∀ pc ∈ List.range f.proc.code.size, copySite i j f.proc.code[pc]? →
+    (occupiedSlot f pc 0 .bytes ∧ occupiedSlot f pc dst .bytes ∧ occupiedSlot f pc start .word ∧
+      occupiedSlot f pc (start+1) .word ∧ occupiedSlot f pc (start+2) .word) ∧
+    (t.binding.captured.isSome → occupiedSlot f pc (dst+1) .word)
 instance : Decidable (mapSupplies f t i j) := by unfold mapSupplies; infer_instance
 
 structure MapCheck (f : Member p texts) (t : Plan) (i j : Nat) where

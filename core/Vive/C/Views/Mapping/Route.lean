@@ -38,27 +38,28 @@ def propose (p : Plan) (w : Worker) : Option Route := do
     | _ => none
   return ⟨first,.name p.binding.sample,site,result,checked⟩
 
-/-- The descriptors occupy the first two parameters. Local indices
-    are relative to the first automatic variable. -/
+def Range.dst (g : Range) := (g.target != g.source).toNat
+
+/-- A map may write its input or use a second descriptor. -/
 structure Layout (w : Worker) (r : Route) (g : Range) : Prop where
-  args : 3 ≤ w.params.length
-  space : w.params.length+5 < w.vars.length
+  args : g.dst+2 ≤ w.params.length
+  space : w.params.length+3 < w.vars.length
   input : view? w.vars (.name g.source) = some 0
-  output : view? w.vars (.name g.target) true = some 1
+  output : view? w.vars (.name g.target) true = some g.dst
   size : word? w.vars (.name g.size) = some w.params.length
-  read : word? w.vars (.name g.read) = some (w.params.length+3)
-  written : word? w.vars (.name g.written) = some (w.params.length+4)
-  sample : word? w.vars r.sample = some (w.params.length+5)
+  read : word? w.vars (.name g.read) = some (w.params.length+1)
+  written : word? w.vars (.name g.written) = some (w.params.length+2)
+  sample : word? w.vars r.sample = some (w.params.length+3)
   result : word? w.vars r.result = some (w.params.length-1)
   reserved : w.vars.all fun v => v.name != "elements" && v.name != "vv_copy_disjoint"
 
 def layout? (w : Worker) (r : Route) (g : Range) : Option (PLift (Layout w r g)) := do
   let n := w.params.length
-  if h : 3 ≤ n ∧ n+5 < w.vars.length then
-    if a : view? w.vars (.name g.source) = some 0 ∧ view? w.vars (.name g.target) true = some 1 then
-      if b : word? w.vars (.name g.size) = some n ∧ word? w.vars (.name g.read) = some (n+3) ∧
-          word? w.vars (.name g.written) = some (n+4) then
-        if c : word? w.vars r.sample = some (n+5) ∧ word? w.vars r.result = some (n-1) ∧
+  if h : g.dst+2 ≤ n ∧ n+3 < w.vars.length then
+    if a : view? w.vars (.name g.source) = some 0 ∧ view? w.vars (.name g.target) true = some g.dst then
+      if b : word? w.vars (.name g.size) = some n ∧ word? w.vars (.name g.read) = some (n+1) ∧
+          word? w.vars (.name g.written) = some (n+2) then
+        if c : word? w.vars r.sample = some (n+3) ∧ word? w.vars r.result = some (n-1) ∧
             w.vars.all (fun v => v.name != "elements" && v.name != "vv_copy_disjoint") then
           return ⟨⟨h.1,h.2,a.1,a.2,b.1,b.2.1,b.2.2,c.1,c.2.1,c.2.2⟩⟩
   none

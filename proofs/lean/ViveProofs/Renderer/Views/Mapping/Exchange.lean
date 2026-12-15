@@ -18,7 +18,7 @@ private theorem pass {r : Bool} (h : readWord s i = some x) :
     Call.Route.pass vars s m ⟨i,r,none⟩ = some (atom x) := by
   cases r <;> simp [Call.Route.pass,Call.actual,seen h,atom,ByteCopy.atom]
 
-theorem send (space : n+5 < s.size) (room : cap.isSome → n+7 < s.size) (h : t.sample = atom x) :
+theorem send (space : n+3 < s.size) (room : cap.isSome → n+4 < s.size) (h : t.sample = atom x) :
     Call.gather vars (cells n s (prepare t cap)) m (routes n lhs rhs cap.isSome) = some (arguments x cap) := by
   let u := prepare t cap
   have a₁ := pass (r:=lhs) (vars:=vars) (m:=m) (ByteCopy.sample space u (b:=x) h)
@@ -35,17 +35,17 @@ private theorem patch {write : Bool} (seen : readWord child i = some v) :
 
 private theorem restoreAt (v : Slots) (live : i < v.size) :
     (Call.restore v child (routes n lhs rhs cap_))[i]'(by simp [Call.restore,live]) =
-      if i=n+5 ∧ lhs then child[0]! else if i=n+7 ∧ cap_ ∧ rhs then child[1]! else v[i] := by
-  have first : ((n+5 == i) && lhs) = decide (i=n+5 ∧ lhs) := by
+      if i=n+3 ∧ lhs then child[0]! else if i=n+4 ∧ cap_ ∧ rhs then child[1]! else v[i] := by
+  have first : ((n+3 == i) && lhs) = decide (i=n+3 ∧ lhs) := by
     apply Bool.eq_iff_iff.mpr
-    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,eq_comm (a:=n+5) (b:=i)]
-  have second : ((n+7 == i) && rhs) = decide (i=n+7 ∧ rhs) := by
+    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,eq_comm (a:=n+3) (b:=i)]
+  have second : ((n+4 == i) && rhs) = decide (i=n+4 ∧ rhs) := by
     apply Bool.eq_iff_iff.mpr
-    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,eq_comm (a:=n+7) (b:=i)]
+    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,eq_comm (a:=n+4) (b:=i)]
   cases cap_
   all_goals simp only [Call.restore,Array.getElem_ofFn,routes,Bool.false_eq_true,if_false,if_true,List.zipIdx_cons,List.zipIdx_nil,
     List.find?,first,second,and_false,false_and,true_and]
-  all_goals by_cases a : i=n+5 ∧ lhs <;> by_cases b : i=n+7 ∧ rhs <;> simp [a,b]
+  all_goals by_cases a : i=n+3 ∧ lhs <;> by_cases b : i=n+4 ∧ rhs <;> simp [a,b]
 
 theorem restore {k : Kernel find} (h : t.sample = atom x) (result : (k.invoke x cap).result = some (ok,child)) :
     Call.restore (cells n s (prepare t cap)) child (routes n lhs rhs cap.isSome) =
@@ -54,11 +54,11 @@ theorem restore {k : Kernel find} (h : t.sample = atom x) (result : (k.invoke x 
   intro i _ hi
   have valid : i < (cells n s (prepare t cap)).size := by simp at hi ⊢; assumption
   rw [restoreAt _ valid]
-  by_cases one : i=n+5
+  by_cases one : i=n+3
   · subst i
     obtain ⟨v,has⟩ := first result
     simpa [cells,Locals.at,prepare,receive,exchange,h] using patch (write:=lhs) (x:=x) has
-  by_cases two : i=n+7
+  by_cases two : i=n+4
   · subst i
     cases cap with
     | none => simp [cells,Locals.at,prepare,receive,exchange]

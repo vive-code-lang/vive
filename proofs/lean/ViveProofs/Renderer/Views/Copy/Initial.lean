@@ -10,29 +10,29 @@ open Workers (WordVal)
 variable {w : Worker} {p : C.Views.Mapping.Range} {s : Slots} {j : Job}
 variable {r : C.Views.Mapping.Route} (c : C.Views.Mapping.Layout w r p)
 
-structure Inputs (w : Worker) (s : Slots) (j : Job) : Prop where
+structure Inputs (w : Worker) (s : Slots) (j : Job) (dst : Nat) : Prop where
   source : readView s 0 = some j.input
-  target : readView s 1 = some j.output
+  target : readView s dst = some j.output
   count : readWord s w.params.length = some j.count
-  room : w.params.length+5 < s.size
+  room : w.params.length+3 < s.size
 
 def board (w : Worker) (s : Slots) := cells w.params.length s
 
-variable (a : Inputs w s j) (t : Locals)
+variable (a : Inputs w s j p.dst) (t : Locals)
 include c a
 
 theorem input : getView w.vars (board w s t) (.name p.source) = some j.input := by
-  have hold := before (s:=s) (t:=t) (Nat.zero_lt_succ (w.params.length+2))
+  have hold := before (s:=s) (t:=t) (Nat.zero_lt_succ w.params.length)
   simpa only [getView,c.input,Option.some_bind,readView,board,hold] using a.source
 
 theorem output : getView w.vars (board w s t) (.name p.target) true = some j.output := by
-  have hold := before (s:=s) (t:=t) (by omega : 1 < w.params.length+3)
+  have hold := before (s:=s) (t:=t) (by have := c.args; omega : p.dst < w.params.length+1)
   simpa only [getView,c.output,Option.some_bind,readView,board,hold] using a.target
 
 def access (w : Worker) (s : Slots) (t : Locals) := lookup w.vars (board w s t)
 
 theorem limit : WordVal (access w s t) (operand (.name p.size)) j.count := by
-  have hold := before (s:=s) (t:=t) (by omega : w.params.length < w.params.length+3)
+  have hold := before (s:=s) (t:=t) (by omega : w.params.length < w.params.length+1)
   apply Renderer.Views.cell c.size
   simpa only [readWord,board,hold] using a.count
 

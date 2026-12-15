@@ -42,7 +42,7 @@ private theorem restore (r : Request) (pref : Prefix #[Bytes.view r.input,Bytes.
   rfl
 
 theorem Copies.bulk (h : Copies p q) (r : Request) :
-    Returns p r.policy (11+8*r.spec.units+2) ⟨q,8,slots r⟩ r.mem r.spec.ok r.spec.out r.spec.final := by
+    Returns p r.policy (10+8*r.spec.units+2) ⟨q,8,slots r⟩ r.mem r.spec.ok r.spec.out r.spec.final := by
   have site : q.code[8]? = some (.step (.call h.map.name [] [0,1,7] windows) 9 10) := h.body.site 8
   have prep := prepare r
   by_cases fit : r.ok

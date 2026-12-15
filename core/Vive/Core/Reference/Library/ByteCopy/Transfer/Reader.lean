@@ -55,7 +55,7 @@ private theorem scalar (h : Copies p q) (r : Request) (wide : Bool) (exact_ : (l
     cases wide <;> rfl
 
 private theorem Copies.bulk (h : Copies p q) (r : Request) :
-    Returns p r.policy (11+8*r.spec.units+2) ⟨q,11,slots r⟩ r.mem r.spec.ok r.spec.out r.spec.final := by
+    Returns p r.policy (10+8*r.spec.units+2) ⟨q,11,slots r⟩ r.mem r.spec.ok r.spec.out r.spec.final := by
   let count := if r.ok then word r.n.toUInt64 else none
   have site : q.code[11]?=some (.step (.call h.map.name [] [0,1,2] []) 12 13) := h.body.site 11
   have pass : ([0,1,2].map fun i => (slots r)[i]!).toArray = r.spec.args := rfl
@@ -75,7 +75,7 @@ private theorem test (r : Request) (n : UInt64) :
   rw [←eq]; rfl
 
 theorem Copies.executes (h : Copies p q) (r : Request) :
-    r.spec.runs p q (16+8*r.spec.units) := by
+    r.spec.runs p q (15+8*r.spec.units) := by
   let first := r.args none ++ #[none,none,none]
   have len : runOp r.policy first r.mem (.len 3 0) = .ok ⟨true,slots r,r.mem⟩ := rfl
   have small := Returns.branch (c := r.n = 4) (h.body.site 6) (test r 4)
@@ -93,5 +93,5 @@ def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Copies p
 def copy? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation Request.spec p q) := do
   let h ← read? p q
-  return ⟨⟨16,8⟩,h.executes⟩
+  return ⟨⟨15,8⟩,h.executes⟩
 end Vive.Core.Reference.Library.ByteCopy.Transfer

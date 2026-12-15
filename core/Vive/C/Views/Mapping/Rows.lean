@@ -34,8 +34,8 @@ instance : Decidable (initial w r p) := by unfold initial; infer_instance
 def capture (w : Worker) (r : Route) (p : Plan) : Prop :=
   match p.binding.captured with
   | none => True
-  | some (tmp,from_) => word? w.vars (.name tmp) = some (w.params.length+7) ∧
-    word? w.vars (.name from_) = some 2 ∧ w.params.length+7 < w.vars.length ∧ 4 ≤ w.params.length ∧
+  | some (tmp,from_) => word? w.vars (.name tmp) = some (w.params.length+4) ∧
+    word? w.vars (.name from_) = some (p.guard_.dst+1) ∧ w.params.length+4 < w.vars.length ∧ p.guard_.dst+3 ≤ w.params.length ∧
     w.fetch (r.label 3) = some (.assign (.name tmp) (operand (.name from_)) (r.label p.call))
 instance : Decidable (capture w r p) := by unfold capture; split <;> infer_instance
 

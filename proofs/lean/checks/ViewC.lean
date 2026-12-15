@@ -420,12 +420,25 @@ run_cmd
     discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := source) (profile := some true))
 
 run_cmd
+  let source ← IO.ofExcept (Vive.Compiler.fromSource "proc step in sample:word ok = err =
+  add sample sample 1
+  return ok
+end
+pub map advance inplace u16be step
+")
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "advance")
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "advance" (origin := source) (profile := some true))
+
+run_cmd
   let source ← Vive.Compiler.load "../../core/bench/byte-map/continuation.vive"
   let (graph,_) ← IO.ofExcept (source.prepareRoots "fallible_pair")
   let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "fallible_pair" (origin := source) (profile := some true))
-  let repeated := hot.product.unit.definitions.map (·.replace "(a1.data + i * 2)[1] = (uint8_t)value;" "(a1.data + i * 2)[1] = (uint8_t)(value >> 8);")
-  if (Native.ViewC.Group.readGroup hot.graph "fallible_pair" hot.header.wrapper.target {hot.product.unit with definitions := repeated}).isOk then
-    throwError "accepted a packed store that repeated the high byte"
+  for (before,after_) in [
+      ("(a1.data + i * 2)[1] = (uint8_t)value;", "(a1.data + i * 2)[1] = (uint8_t)(value >> 8);"),
+      (" <= a1.len)", " / 2 <= a1.len)")] do
+    let definitions := hot.product.unit.definitions.map (·.replace before after_)
+    if (Native.ViewC.Group.readGroup hot.graph "fallible_pair" hot.header.wrapper.target {hot.product.unit with definitions}).isOk then
+      throwError "accepted an altered packed map at {before}"
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource

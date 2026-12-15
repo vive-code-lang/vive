@@ -72,7 +72,7 @@ theorem Writes.inPlace (h : Writes p q) (r : Request) (inside : r.stop≤r.size)
     have lo : r.start≤r.stop := Nat.le_add_right ..
     exact ⟨Nat.le_trans lo inside,Nat.le_trans inside r.valid⟩
   have yes : t.ok := decide_eq_true (Nat.le_refl r.width)
-  have copy : Returns p r.policy (16+8*r.width) (Machine.frame h.copy.proc (t.args none))
+  have copy : Returns p r.policy (15+8*r.width) (Machine.frame h.copy.proc (t.args none))
       (Loan.issued r.mem r.old) true (t.args (width_ r)) (Loan.issued r.mem r.written) := by
     have run_ := h.copy.cert.executes t
     simp only [Adapter.Call.runs,Transfer.Request.spec,yes,↓reduceIte] at run_

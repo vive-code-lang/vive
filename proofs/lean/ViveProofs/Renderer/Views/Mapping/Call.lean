@@ -39,7 +39,7 @@ private theorem enter_ (h : t.sample = atom x) :
     unfold passArgs
     rw [←present]
     exact c.method.passed
-  have room : j.cap.isSome → w.params.length+7 < s.size := by rw [←present]; exact a.roomCap
+  have room : j.cap.isSome → w.params.length+4 < s.size := by rw [←present]; exact a.roomCap
   have got : Call.gather w.vars (board w s (prepare t j.cap)) m (passArgs c j) = some (arguments x j.cap) := send a.room room h
   simp [advance,ordinary,c.callee.1,Program.enter,Call.Site.rejected,c.callee.2.2,resolved c,pass,got,
     select,c.method.kernel.plain,saved,Kernel.worker]

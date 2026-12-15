@@ -9,7 +9,7 @@ namespace Vive.C.Views.Mapping
 open Program (Resolver)
 
 def routes (n : Nat) (first second cap : Bool) : List Call.Route :=
-  ⟨n+5,first,none⟩ :: (if cap then [⟨n+7,second,none⟩] else [])
+  ⟨n+3,first,none⟩ :: (if cap then [⟨n+4,second,none⟩] else [])
 
 structure Method (find : Resolver) (w : Worker) (p : Plan) where
   kernel : Kernel find

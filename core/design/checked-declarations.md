@@ -2389,10 +2389,17 @@ offsets, widths and separation tests.
 For a [packed map](../bench/byte-map/continuation.vive), try
 `./vive coverage core/bench/byte-map/continuation.vive fallible_pair`.
 This mapper reads little-endian pairs, refuses the marker `0x1234` and
-writes each preceding pair in big-endian order. The
+writes each preceding pair in big-endian order. Once the input contains
+whole pairs, its byte length is exactly the space the output needs.
+A six-byte input fits a seven-byte destination and leaves its last byte
+untouched. A five-byte destination is too short, so no pair is written.
+For maps that change the element width, the check compares whole
+element counts. The
 [map proof](../../proofs/lean/ViveProofs/Renderer/Views/Mapping/Replay.lean)
 replays the C loop one whole element at a time. It covers the helper
-call, value check, byte order and refusal. The same proof covers
+call, value check, byte order and refusal. An in-place map such as
+`pub map advance inplace u16be step` can use this proof with one
+writable descriptor for both reads and writes. The proof also covers
 [identity copies](../bench/byte-copy/copy.vive) when the source and
 destination ranges are disjoint.
 

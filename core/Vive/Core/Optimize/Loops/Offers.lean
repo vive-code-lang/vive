@@ -56,12 +56,13 @@ def Offer.ordered {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : 
     | .elements _ m =>
       let copy := m.identity && m.input == m.output
       let cost := elementsCost m.input.bytes (m.identity || m.zeroIdentity) copy
+      let arithmetic := if m.input.bytes == m.output.bytes then (m.input.bytes != 1).toNat else 2
+      let entry := {cost.entry with arithmetic}
       if copy then
         -- The complete identity arm checks the spans, copies at most once and
         -- publishes the extent. Its size is independent of the scalar lap.
-        let entry := {cost.entry with arithmetic := if m.input.bytes == 1 then 0 else 2}
         {cost with entry, addedInstructions := entry.branches + entry.arithmetic + (m.source != m.destination).toNat + 1}
-      else cost
+      else {cost with entry}
     | .objects _ c _ =>
       let price := elementsCost c.shape.layout.size true
       match c.destination with

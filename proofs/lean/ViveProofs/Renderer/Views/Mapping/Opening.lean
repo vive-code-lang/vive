@@ -31,8 +31,16 @@ inductive Opens (w : Worker) (s : Slots) (p : Plan) (j : Job) : Option (Option J
   | fallback : Opens w s p j (some none)
   | fast (bounds : j.fits p) (start : Closed w s) (limit : bounded p j.cap) : Opens w s p j (some (some j))
 
+private theorem capacity {g : Range} (positive : 0 < g.ow) (whole : n % g.iw = 0) :
+    g.short n len ↔ len / g.ow < n / g.iw := by
+  by_cases same : g.iw = g.ow
+  · rw [same] at whole
+    have full := Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero whole)
+    simp [Range.short,same,Nat.div_lt_iff_lt_mul positive,full]
+  · simp [Range.short,same]
+
 include c a in
-theorem open_ (rd : readWord s (w.params.length+3) = some r) (wr : readWord s (w.params.length+4) = some t) :
+theorem open_ (rd : readWord s (w.params.length+1) = some r) (wr : readWord s (w.params.length+2) = some t) :
     Opens w s p j (p.open? w.vars s) := by
   obtain ⟨_,_,key,out,size,read,written,_⟩ := c.places
   simp only [Plan.open?,readName,getView,key,out,size,read,written,rd,wr,a.source,a.target,a.count,
@@ -52,6 +60,8 @@ theorem open_ (rd : readWord s (w.params.length+3) = some r) (wr : readWord s (w
   by_cases whole : j.count.toNat % p.guard_.iw ≠ 0
   · rw [if_pos whole]; exact .fallback
   rw [if_neg whole]
+  have positive : 0 < p.guard_.ow := c.vars.2.2.1 ▸ (ByteIO.width p.target).1
+  simp only [capacity (n := j.count.toNat) positive (by simpa using whole)]
   by_cases fit : j.output.len.toNat / p.guard_.ow < j.count.toNat / p.guard_.iw
   · rw [if_pos fit]; exact .fallback
   rw [if_neg fit]
