@@ -816,6 +816,10 @@ _INDEX_TAIL = r"(?:\s*\))*(?=\s*\[)"
 _OPERAND = re.compile(r"((?:\(\s*)*)(" + _REFERENCE.pattern + "(?:" + _INDEX_TAIL + r")?|[\w{}`]+" + _INDEX_TAIL + ")")
 
 
+def _member(row, i):
+    return i > 0 and row[i - 1].text == "." or i >= 2 and row[i - 2].text == row[i - 1].text == ":"
+
+
 def _count_reference(text, pos=0):
     match = inner = _REFERENCE.match(text, pos)
     while inner and inner[3] == "bits":
@@ -1010,16 +1014,16 @@ def selector_sites(sources, arguments, renames):
         if role and role != want:
             split.add((body, pos))
             shared.add((src, arg))
-        elif want == "count" and not role:
+        elif want == "count" and not role and not _member(src.tokens, src.index_at(arg)):
             # A folded dimension can be the only use of a caller's catalog.
             src._traces.setdefault("selector_reads", []).append(((row, at), m[1]))
             supplied.counts.add(arg)
 
     def spellings(used, pos, site, first, value):
-        if not value.startswith("("):
+        if not value.startswith("(") and "[" not in value:
             return used.spellings(pos, site, value)
 
-        # Each token of a grouped argument maps to the same body parameter.
+        # Each token of a grouped or indexed argument maps to the same body parameter.
         # The expanded column identifies its original selector in the argument.
         def project(match):
             if ref := arguments.get((*site, first + match.start(2))):
@@ -1102,7 +1106,7 @@ def unobserved(src, row, bindings):
         elif query and token.text in (">", ">>"):
             query = max(0, query - len(token.text))
         pos = token.start
-        if pos < stop or i and row[i - 1].text == "." or i >= 2 and row[i - 2].text == row[i - 1].text == ":":
+        if pos < stop or _member(row, i):
             continue
         match = _REFERENCE.match(src.text, pos)
         if match and match[3] == "bits" and not _OPEN_INDEX.match(src.text, match.end()):

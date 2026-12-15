@@ -2,9 +2,10 @@ codes Book columns cost:u8
   First 3
   Next 4
 record Local len:word cost:word[2] derive copy forget
-fragment Read(key,field,subtotal=((Book.len).bits +% (Book.cost)[1]))
+fragment Read(key,field,subtotal=((Book.len).bits +% (Book.cost)[1]),cell=Book.cost[1],size=Tags_hi::A.val.len)
   guard subtotal == key.len +% key.{field}[1]
-  return 10 *% key.len +% key.{field}[1]
+  guard size == 8
+  return 10 *% key.len +% cell
 fn first():word
   expand Read(Book,cost)
 fn second():word

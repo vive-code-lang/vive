@@ -537,8 +537,10 @@ pairs. The shared default `((Book.len).bits +% (Book.cost)[1])`
 also uses both selections. The first caller gets
 `((Book::*.len).bits +% Book::cost[1])`. The count keeps its
 `.bits` projection and the index follows the column name directly.
-The second caller keeps both record fields. The same distinction
-applies to a selected row in a static loop.
+The second caller keeps both record fields. The separate `cell` input
+keeps its index for both callers. `Tags_hi::A.val.len` still measures
+the byte field of the named code `A`. A selected row in a static loop
+also follows the catalog or local field its caller used.
 
 In the [array example](../tests/migration/catalog_widths.vive491),
 `word[Book.len]` becomes `word[Book::*.len]` because the two codes
