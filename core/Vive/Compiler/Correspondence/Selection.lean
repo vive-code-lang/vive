@@ -71,11 +71,11 @@ theorem specializedLiteral_result
     SSA.Builder.literalValue (SSA.Builder.deferredResult d) pc dst old = .result pc dst true := by
   obtain ⟨row,_,_,found,_,_,stride | layout⟩ := specializedLiteral_changed made changed
   · obtain ⟨_,_,_,_,_,_,words,_⟩ := stride
-    simp [SSA.Builder.literalValue,SSA.Builder.deferredResult,found,words]
+    simp [SSA.Builder.literalValue,SSA.Builder.deferredResult,SSA.Builder.deferredRow,found,words]
   · obtain ⟨query,_,_,words,_⟩ := layout
     have known := Source.LayoutQuery.fromOp?_iff.mpr (rfl : query.op = query.op)
     have distinct : query.op ≠ "read.place" := by cases query <;> decide
-    simp [SSA.Builder.literalValue,SSA.Builder.deferredResult,found,words,known,distinct]
+    simp [SSA.Builder.literalValue,SSA.Builder.deferredResult,SSA.Builder.deferredRow,found,words,known,distinct]
 
 def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) : Option CheckedProc := do
   let inst ← instanceOf named symbol
