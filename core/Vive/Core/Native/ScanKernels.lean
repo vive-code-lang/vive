@@ -28,8 +28,8 @@ private def workers : Lean.MacroM (Lean.TSyntax `term) := do
     | .ok x => pure x
   let library (texts : Source.Texts) := check do Compiler.fromFiles (← Source.Files.embedded texts)
   let scans ← library [("byte_scans.vive", Sources.byteScans)]
-  let search ← library [("byte_search.vive", Sources.byteSearch), ("word_byte_lanes.vive", Sources.wordByteLanes)]
-  let floating ← library [("ieee_bits.vive", Sources.ieeeBits), ("ieee_formats.vive", Sources.ieeeFormats)]
+  let search ← library [("byte_search.vive", Sources.byteSearch), ("std/word_byte_lanes.vive", Sources.wordByteLanes)]
+  let floating ← library [("ieee_bits.vive", Sources.ieeeBits), ("std/ieee_formats.vive", Sources.ieeeFormats)]
   let emit k graph := Lean.quote <$> check (compileKernel k graph)
   `(fun
     | .ascii => $(← emit .ascii scans)
