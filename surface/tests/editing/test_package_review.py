@@ -31,7 +31,9 @@ class PackageReview(unittest.TestCase):
 
     def test_move_and_signature(self):
         self.assertEqual(review(self.old, self.new)['changed_workers'], [])
-        self.driver('build', 'warm', '-o', self.work / 'original.so')
+        initial = self.driver('build', 'warm', '-o', self.work / 'original.so')
+        graph = self.driver('calls', 'warm')['nodes']
+        reader, = [name for name, row in graph.items() if row['sourceName'] == 'packet.read']
         policy = self.new / 'policy.vive'
         policy.rename(self.new / 'moved.vive')
         for file, old, new in [('vive.toml', 'policy.vive', 'moved.vive'),
@@ -51,13 +53,15 @@ class PackageReview(unittest.TestCase):
         cases = [(b'', 0, False), (bytes(4), 0, False), (b'\x01\0\0\0', 0, True),
                  (b'\0\x01\0\0\0', 1, True), (b'abcd', 1, False), (b'abcd', 2**64-1, False)]
         for data, offset, expected in cases:
-            observed = self.driver('run', 'warm', '--entry', 'packet.accept', '--inputs',
+            observed = self.driver('run', 'reference', '--entry', 'packet.accept', '--inputs',
                                    'hex:' + data.hex(), str(offset))
             self.assertEqual(observed, {'status': 'ok', 'result': expected})
+        builds = {}
         for cache in ('warm', 'clean'):
             lib = self.work / (cache + '.so')
             result = self.driver('build', cache, '-o', lib)
             self.assertEqual(lib.stat().st_size, result['binary_bytes'])
+            builds[cache] = result
             word = ctypes.c_uint64
             accept = ctypes.CDLL(str(lib)).vive_packet_accept
             accept.argtypes = [ctypes.c_void_p, ctypes.c_size_t, word, ctypes.POINTER(word)]
@@ -66,6 +70,12 @@ class PackageReview(unittest.TestCase):
                 answer = word(99)
                 self.assertTrue(accept(data, len(data), offset, ctypes.byref(answer)))
                 self.assertEqual(answer.value, expected)
+
+        # Reference must not prime this cache: the first post-edit build should
+        # recheck the caller and moved declaration, but not the untouched reader.
+        self.assertCountEqual(builds['warm']['reused'], [reader])
+        self.assertCountEqual(builds['warm']['checked'] + [reader], builds['clean']['checked'])
+        self.assertIn(reader, initial['checked'])
 
     def test_provider_and_stale_inputs(self):
         manifest = self.new / 'vive.toml'
@@ -114,8 +124,8 @@ class PackageReview(unittest.TestCase):
         self.assertIsNone(report['changed_effects']['inc']['refusal']['before'])
         self.assertFalse(report['changed_effects']['inc']['refusal']['after']['writes'])
         src.write_text(initial.replace('inc(x:word):word => x',
-                                               'inc(x:word) -> out:word ! why:word\n'
-                                               '  on fail return 7\n  return x + 1'))
+                                       'inc(x:word) -> out:word ! why:word\n'
+                                       '  on fail return 7\n  return x + 1'))
         changes = review(self.old, self.new)['changed_contracts']
         refusal = changes['inc']['frame.refusal']
         self.assertEqual(refusal, {'before': ['x'], 'after': ['x', 'why']})

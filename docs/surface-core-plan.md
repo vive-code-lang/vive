@@ -146,6 +146,38 @@ memory and retained bytes. This tests requests 22-24 and 28 together without
 adding syntax. Keep the application and independent authoring work running
 in parallel; do not reuse this development example as a held-out task.
 
+### Package trial checkpoint
+
+[Package review](../surface/EDITING.md#compare-two-package-trees) now
+compares two admitted package trees without publishing an edit. The
+[integration test](../surface/tests/editing/test_package_review.py)
+moves the packet policy, adds a parameter and updates the caller. Run
+`python3 -m unittest surface.tests.editing.test_package_review` from a
+checkout with `packageCore` and Clang. The six independent observations
+cover empty, zero, nonzero, unaligned, short and maximum-offset inputs.
+The other cases exercise provider replacement, stale input, changed
+refusal, an invalid loan and a write propagated to an unchanged caller.
+
+At `9cc478ad2f`, a Linux x86-64 development run using the `b56b9b0000`
+compiler produced identical 15,016-byte shared libraries from the edited
+warm and clean builds. The first rebuild after the edit checked two workers
+and reused the reader; a clean build checked three. Single process samples
+including startup were 173 ms warm and 179 ms clean, with peak resident
+sizes of 94,372 and 94,388 KiB respectively. These do not establish a
+speedup. The two-tree review took 100 ms and 58,184 KiB.
+
+For this edit, the review reply took 308 cl100k_base and 322 o200k_base
+tokens. The separate old and new contract and call graph replies totaled
+1,184 and 1,219 tokens respectively (tiktoken 0.12.0, compact sorted JSON,
+each reply counted separately). The review omits unchanged detail. These
+are output sizes, not authoring costs or evidence of a 2x improvement.
+
+Next, run the [batch proof reader](../surface/EDITING.md#read-the-result)
+on the candidate and compare coverage and assumptions for the changed
+worker and caller. The two-tree trial does not run that reader or measure
+agent repair success. Keep the [paired run schedule](../surface/authoring/acceptance/README.md#plan-paired-runs)
+separate from this public development fixture.
+
 ## Where to resume
 
 For the application, authoring and traversal decisions, start with the current experiments below. The [research experiment record](research/math-corpus-coverage/experiments.md) retains the separate diagnostic and optimizer studies; neither is a prerequisite for evaluating the application.
