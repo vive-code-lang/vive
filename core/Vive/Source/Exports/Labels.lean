@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
+import Vive.Identifier.Qualified
 
 namespace Vive.Source
 
@@ -16,6 +17,12 @@ def Symbols.labels (symbols : Symbols) : LabelIndex :=
 
 def LabelIndex.spellings (index : LabelIndex) (key : String) : List String :=
   (index.getD key []).mergeSort
+
+/-- Fields inherit each public name of their physical table. -/
+def LabelIndex.columnNames (index : LabelIndex) (worker : String) : List String :=
+  match Identifier.qualified worker with
+  | none => []
+  | some (owner,field) => (index.getD owner []).map (· ++ "::" ++ field)
 
 /-- A single physical frame file can skip binding callable headers.
     Its checked declarations already carry their source names. -/

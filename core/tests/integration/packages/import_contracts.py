@@ -2165,6 +2165,15 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
         assert effect["readOnly"] == [2]
         assert effect["effects"][0]["resource"]["input"]["slot"] == 2
 
+    # A scalar in a named module and a structured field can share a dotted path.
+    (work / "scalar.vive").write_text("pub table count u8\n  9\n")
+    req = json.loads(request.read_text())
+    req["logicalModules"] = [dict(name="Price", sources=["scalar.vive"])]
+    request.write_text(json.dumps(req))
+    tables = capture("pub table Price\n  columns count:u16\n  3\n")["tables"]
+    assert tables["Price.count"]["cells"]["words"] == ["9"]
+    assert tables["Price::count"]["cells"]["words"] == ["3"]
+
 
 if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports,

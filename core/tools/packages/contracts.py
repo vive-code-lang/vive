@@ -137,7 +137,11 @@ def public_interface(project):
     def symbols(kind):
         return {n for module in modules.values() for n in module[kind].values()}
 
-    workers = symbols("core") | symbols("tables")
+    tables = symbols("tables")
+    workers = symbols("core") | tables
+    if tables:
+        index = project.call_index
+        workers.update(n for n in index.calls if n.rpartition(".")[0] in tables and n not in index.private)
     workers.update(n for m in modules.values() for methods in m["inherent"].values() for n in methods.values())
     types, templates = symbols("nominals"), symbols("templates")
     wanted = {"proc/" + n for n in workers} | {"type/" + n for n in types} | {"template/" + n for n in templates}

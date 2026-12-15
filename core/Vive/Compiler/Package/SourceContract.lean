@@ -7,7 +7,7 @@ import Vive.Compiler.ProviderFacts
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Core.Declarations.Names
-import Vive.Source.Module.Files
+import Vive.Source.Exports.Labels
 import Vive.Surface.Driver.TemplateFacts
 
 /-! Caller-visible facts for reviewing an entire standard module, including
@@ -218,6 +218,11 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     match view.members[symbol]?.bind cells with
     | none => schema
     | some data => some ((schema.getD (Json.mkObj [])).setObjVal! "cells" (toJson data))
+  let tables := if visible.tables.isEmpty then visible.tables else
+    let labels := visible.tables.labels
+    view.members.fold (init := visible.tables) fun out symbol m =>
+      if m.signature.isPrivate then out else
+      (labels.columnNames symbol).foldl (fun acc name => acc.insert name symbol) out
   let selected := Std.HashSet.ofList visible.tables.values
   let companions := selected.toList.filterMap fun symbol => do
     let d ← declarations[symbol]?
@@ -231,7 +236,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     ("types",rows visible.nominals typeContract),("referencedTypes",Json.mkObj referenced),
     ("methods",methods),("templates",templates),
     ("referencedBindings",Json.mkObj bindings),
-    ("codes",rows visible.codes declaration),("tables",rows visible.tables table),
+    ("codes",rows visible.codes declaration),("tables",rows tables table),
     ("referencedTables",Json.mkObj companions),
     ("protocols",Json.mkObj (visible.protocols.toList.map fun (n,siblings) => (n,toJson siblings)))]
 

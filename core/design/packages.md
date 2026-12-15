@@ -1200,7 +1200,8 @@ For example, `columns start finish:f64` declares two binary64 fields. Each
 default value belongs to the column that names it.
 Selecting `A_B as values` exposes a numeric column `A_B.x` as `values::x[i]`.
 If you imported a module as `values`, `values.x[i]` reads its scalar
-table `x`. A different table `A` can declare a column `B_x` in the same module.
+table `x`. The source contract uses `values::x` for the column and
+`values.x` for the scalar. A different table `A` can declare a column `B_x` in the same module.
 For a Reference client that reads `values::x[i]`, pack its provider with
 `--body A_B.x`. For a named module such as `prices`, use
 `--body prices.A_B.x`. The [catalog client](../tests/integration/packages/interop_codes.py)

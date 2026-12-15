@@ -437,6 +437,8 @@ ordered interface methods in `protocols` and table dimensions. In the
 [status facade](../core/tests/integration/compatibility/1.0/status_api.vive),
 `tables.text.length` counts packed bytes. `tables.text.offsets.length`
 counts the row boundaries, including the end of the final row.
+For a numeric column such as `Price::count[i]`, look up
+`tables["Price::count"]` to get its storage type and length.
 
 Look in `templates` for a public family, fragment or signature.
 For example, `templates["..Row"]` describes the inputs spliced by

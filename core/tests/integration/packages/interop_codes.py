@@ -326,6 +326,12 @@ def named_column(tmp):
     manifest.write_text(manifest.read_text().replace('["lib.vive"]', '["lib.vive","book.vive","middle.vive"]'))
     selector = "prices.Rate.amount"
     pack = (rates, tmp / "cache", "pack", "--body", selector, "-o", tmp / "rates.vpkg")
+    book = rates / "book.vive"
+    original = book.read_text()
+    before = invoke(rates, tmp / "cache", "interface")
+    book.write_text(original.replace("amount:u16", "amount:f32"))
+    assert invoke(rates, tmp / "cache", "interface") != before
+    book.write_text(original)
     invoke(*pack)
     with manifest.open("a") as f:
         f.write('[[module]]\nname="prices.Rate"\nsources=["other.vive"]\n')

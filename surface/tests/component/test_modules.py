@@ -691,8 +691,8 @@ pub table labels u8 offsets bounds u16
         before = request('api', **query)
         self.assertEqual(before['tables'], {
             'Keys': {'length': 2, 'columns': 2},
-            'Price.value': {'type': 'f32', 'length': 1},
-            'Price.count': {'type': 'u16', 'length': 1},
+            'Price::value': {'type': 'f32', 'length': 1},
+            'Price::count': {'type': 'u16', 'length': 1},
             'text': {'type': 'u8', 'length': 2, 'offsets': {'type': 'u16', 'length': 3}},
         })
         selected = request('api', entry='read', **query)
