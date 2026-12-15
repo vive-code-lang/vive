@@ -619,10 +619,13 @@ pub fn caller(n:word) -> before after count:word
         source = """fn pick<T>(flag:bool,a b:T[],i:word):&T@a|b
   r := if flag then &a[i] else &b[0]
   return &r
+fn wrap<T>(flag:bool,xs:T[],i:word):&T@xs
+  r := pick(flag,xs,xs,i)?
+  return &r
 pub fn caller(n:u16,flag:bool,i:word):word
   row:u16[2] := [n,42]
   xs:u16[] := row[..]
-  r := pick(flag,xs,xs,i)?
+  r := wrap(flag,xs,i)?
   value := word(r)?
   row[1] = n
   return value +% row[1].bits

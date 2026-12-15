@@ -2080,6 +2080,11 @@ For [`byte_copy`](../std/byte_copy.vive), the
 covers both speed settings. Passing preflight alone or only one
 setting leaves the public verdict to the other readers.
 
+In this [shared-slice call](../tests/integration/source_forms/logical_calls/windows.py),
+`pick` can return a reference into either input. Both borrow from the
+same argument to `wrap`. The [frame check](../Vive/Core/Reference/FrameOccupancy/Composition/Frames.lean)
+follows both paths so `sourceOwnership` can prove the declared origin on return.
+
 For a [wide physical header](../tests/integration/source_forms/logical_calls/declarations.py),
 `referenceFrame` uses the live names on each exit to determine the
 expected slot states. `renderedWorker` checks parameters and local

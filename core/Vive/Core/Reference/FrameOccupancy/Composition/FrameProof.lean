@@ -132,15 +132,12 @@ theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (
             have here := (CallInventory.value_eq_join args j).trans (Option.filter_eq_some.mp got).1
             simpa [s,src,got] using Fact.stored (inputs.shapeOf here)
 
-theorem occupied_kind (slot : Slot) (i : Nat) (root : Option Nat) :
-    (occupied records d slot i root).kind = some (layout records slot.ty) := by
+private theorem occupancy (slot : Slot) (i : Nat) (roots : List Nat) :
+    (occupied records d slot i roots).kind = some (layout records slot.ty) ∧
+    (occupied records d slot i roots).present = some true := by
   have store (k : Layout) : (Fact.store k).kind = some k := by cases k <;> rfl
-  cases root <;> simp only [occupied,apply_ite Fact.kind,store] <;> simp only [Fact.kind,ite_self]
-
-private theorem occupied_present (slot : Slot) (i : Nat) (root : Option Nat) :
-    (occupied records d slot i root).present = some true := by
-  unfold occupied
-  cases root <;> simp only [apply_ite Fact.present,Fact.store_present] <;> simp only [Fact.present,ite_self]
+  cases roots <;> simp only [occupied,apply_ite Fact.kind,apply_ite Fact.present,store,Fact.store_present]
+  all_goals simp only [Fact.kind,Fact.present,ite_self,and_self]
 
 private theorem outputs_eq (records : List Record) (d : Proc) (ok : Bool) :
     outputs records d ok = d.args.toArray.mapIdx (fun i arg => result records d i arg (d.liveOnExit ok arg)) ++
@@ -165,7 +162,24 @@ theorem Outputs.stored {i : Nat} (done : Outputs records d args ok slots) (found
     ∃ v, slots[i]! = some v ∧ Shaped records (layout records a.ty) v := by
   have seen := done.formal found
   simp only [result,retained,if_true] at seen
-  exact Fact.shaped seen (.inr (occupied_kind a i _))
+  exact Fact.shaped seen (.inr (occupancy a i _).1)
+
+private theorem Outputs.single {i : Nat} (done : Outputs records d args ok slots) (found : d.args[i]? = some a)
+    (retained : d.liveOnExit ok a = true) (named : a.exactRoot? = some name) (root : slotIndex d name = .ok j)
+    (loan : sharedLoan a || carries d a j) (input : Anchored d args j) :
+    ∃ v, slots[i]! = some v ∧ Shaped records (layout records a.ty) v ∧ Attached args[j]! v := by
+  by_cases free : plain records (layout records a.ty) = true
+  · obtain ⟨_,here,typed⟩ := done.stored found retained
+    exact ⟨_,here,typed,typed.plain free⟩
+  obtain ⟨o,origins,exact_⟩ := Option.bind_eq_some.mp named
+  cases o <;> try contradiction
+  cases exact_
+  have seen := done.formal found
+  simp [result,retained,origins,LoanOrigin.roots,Slot.exactRoot?,LoanOrigin.exact?,root,Except.toOption] at seen
+  simp only [occupied,List.isEmpty_nil,Bool.true_and,Bool.eq_false_iff.mpr free,Bool.not_false,
+    Bool.and_true,loan,if_true,List.flatMap_singleton] at seen
+  obtain ⟨v,here,typed,bound⟩ := seen
+  exact ⟨v,here,typed,bound _ input.sources⟩
 
 /-- Projected fields can pass through nested anchored products and
     variants. The declaration selects the incoming source and any
@@ -174,28 +188,19 @@ theorem Outputs.aggregateOrigin {i : Nat} (done : Outputs records d args ok slot
     (found : d.args[i]? = some a) (kind : a.ty = .named n ts) (retained : d.liveOnExit ok a = true)
     (named : a.exactRoot? = some name) (rootIndex : slotIndex d name = .ok j)
     (descriptor : carries d a j = true) (input : Anchored d args j) :
-    ∃ v, slots[i]! = some v ∧ Shaped records (layout records a.ty) v ∧ Attached args[j]! v := by
-  have seen := done.formal found
-  simp only [result,occupied,kind,Bool.false_or,named,Option.bind,rootIndex,Except.toOption,
-    retained,descriptor,Bool.false_eq_true,if_false,if_true] at seen
-  by_cases free : plain records (layout records (.named n ts)) = true
-  · obtain ⟨_,here,typed⟩ := done.stored found retained
-    exact ⟨_,here,typed,typed.plain (by rwa [kind])⟩
-  simp only [Bool.eq_false_iff.mpr free,Bool.not_false,Bool.and_true,if_true] at seen
-  obtain ⟨_,here,typed,bound⟩ := seen
-  exact ⟨_,here,by simpa [kind] using typed,bound _ input.sources⟩
+    ∃ v, slots[i]! = some v ∧ Shaped records (layout records a.ty) v ∧ Attached args[j]! v :=
+  done.single found retained named rootIndex (by simp [sharedLoan,kind,descriptor]) input
 
 theorem Outputs.sliceOrigin {i : Nat} (done : Outputs records d args ok slots)
     (found : d.args[i]? = some a) (kind : a.ty = .slice t) (retained : d.liveOnExit ok a = true)
     (named : a.exactRoot? = some name) (rootIndex : slotIndex d name = .ok j) (input : Anchored d args j) :
     ∃ parent xs lo hi, args[j]! = some parent ∧ slots[i]! = some (.slice xs lo hi) ∧
       Projection parent (.slice xs lo hi) ∧ lo ≤ hi ∧ hi ≤ xs.size := by
-  have seen := done.formal found
-  simp only [result,occupied,kind,Bool.true_or,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
-  obtain ⟨_,output,typed,bound⟩ := seen
+  obtain ⟨_,output,typed,link⟩ := done.single found retained named rootIndex (by simp [sharedLoan,kind]) input
+  rw [kind] at typed
   cases typed with
   | slice _ bounds =>
-    obtain ⟨parent,source,path⟩ := (bound _ input.sources).path rfl
+    obtain ⟨parent,source,path⟩ := link.path rfl
     exact ⟨parent,_,_,_,source,output,path,bounds⟩
 
 /-- No owning occurrence can be left in a returned local. -/
@@ -212,32 +217,33 @@ theorem Outputs.free (done : Outputs records d args ok slots) (a : Ownership.Ass
     · rfl
   · rw [getElem!_neg slots i inside]; rfl
 
+theorem Outputs.kept {i : Nat} (done : Outputs records d args ok slots) (found : d.args[i]? = some a)
+    (loan : sharedLoan a) (free : a.origins = none) (live : a.live) (kept : d.liveOnExit ok a) :
+    slots[i]! = args[i]! := by
+  have seen := done.formal found
+  simp only [result,occupied,loan,free,Option.bind_none,Option.getD_none,live,kept,if_true] at seen
+  exact seen.1
+
 theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d args ok slots := by
   constructor
   · simpa [outputs_eq,Proc.slots] using done.size.symm
   · intro i a found
     rw [← CallInventory.value_eq_join]
     refine Fact.occupied (done.formal found) ?_
-    cases live : d.liveOnExit ok a <;> simp [result,live,occupied_present]; rfl
+    cases live : d.liveOnExit ok a <;> simp [result,live,occupancy]; rfl
   · intro j s found ordinary literal
     obtain ⟨inside,eq⟩ := List.getElem?_eq_some_iff.mp found
     have seen := done.slot (d.args.length + j)
     rw [getElem!_pos (outputs records d ok) _ (by simp [outputs_eq,inside])] at seen
     simpa [outputs_eq,localOutput,Nat.add_sub_cancel_left,eq,ordinary,literal,Fact.Holds,CallInventory.value_eq_join] using seen
-  · intro i a t found refType noRoot live retained
-    have seen := done.formal found
-    simp only [result,occupied,refType,Slot.exactRoot?,noRoot,Option.bind_none,live,retained,if_true] at seen
-    simpa only [CallInventory.value_eq_join] using seen.1
-  · intro i a t found sliceType noRoot live retained
-    have seen := done.formal found
-    simp only [result,occupied,sliceType,Slot.exactRoot?,noRoot,Option.bind_none,live,retained,if_true] at seen
-    simpa only [CallInventory.value_eq_join] using seen.1
+  case preserved | slice =>
+    intro i a t found kind noRoot live retained
+    simpa only [CallInventory.value_eq_join] using done.kept found (by simp [sharedLoan,kind]) noRoot live retained
   · intro i a t name j found refType named rootIndex retained input
-    have seen := done.formal found
-    simp only [result,occupied,refType,Bool.true_or,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
-    obtain ⟨_,output,typed,bound⟩ := seen
+    obtain ⟨_,output,typed,link⟩ := done.single found retained named rootIndex (by simp [sharedLoan,refType]) input
+    rw [refType] at typed
     cases typed
-    obtain ⟨root,source,path⟩ := (bound _ input.sources).path rfl
+    obtain ⟨root,source,path⟩ := link.path rfl
     exact ⟨root,_,(CallInventory.value_eq_join args j).symm.trans source,
       (CallInventory.value_eq_join slots i).symm.trans output,path⟩
 
@@ -248,7 +254,7 @@ theorem Matches.realizes (seen : Matches records args (observed records d s) slo
   rw [← CallInventory.value_eq_join]
   refine Fact.occupied (seen.slot i) ?_
   rw [getElem!_pos (observed records d s) i (by simp [observed,observedWith,inside])]
-  cases b <;> simp [observed,observedWith, known, occupied_present]; rfl
+  cases b <;> simp [observed,observedWith, known, occupancy]; rfl
 
 /-- An ambiguous occupancy can still describe a definite storage type.
     This holds at internal PCs, not just when a procedure returns. -/
@@ -264,7 +270,7 @@ theorem Matches.typedSlot {i : Nat} {value : Value} (seen : Matches records args
   · rename_i b
     cases b
     · contradiction
-    · obtain ⟨x,eq,typed⟩ := Fact.shaped here (.inr (occupied_kind (slotAt d i) i _))
+    · obtain ⟨x,eq,typed⟩ := Fact.shaped here (.inr (occupancy (slotAt d i) i _).1)
       cases eq
       exact typed
 

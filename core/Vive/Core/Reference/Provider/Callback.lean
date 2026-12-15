@@ -73,8 +73,6 @@ theorem Incoming.callback {target : Proc} {now : Slots} (h : Incoming records d 
   obtain ⟨self,ctx,recv,slot,ty,kind,held,retained⟩ := Foreign.callback_context checked
   simp only [List.zip_nil_right,Ty.subst_empty] at ty
   have root : self.origins = none := by simpa [recv] using unanchored
-  have value := done.formal recv
-  simp only [result,retained.onExit,if_true] at value
   apply h.update slot held.1
   · rw [ty]
     exact done.stored recv (retained.onExit ok)
@@ -83,8 +81,8 @@ theorem Incoming.callback {target : Proc} {now : Slots} (h : Incoming records d 
     rcases kind with nominal | ⟨captured, view⟩
     · cases kind' : self.ty <;> simp [ty,kind'] at nominal
       all_goals simp [loan,ty,kind',Ty.isByteView] at borrowed
-      simp only [occupied,kind',Slot.exactRoot?,root,Option.bind_none,retained.1,if_true] at value
-      simpa [callbackArgs,Array.getElem?_append,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using value.1
+      have same := done.kept recv (by simp [sharedLoan,kind']) root retained.1 (retained.onExit ok)
+      simpa [callbackArgs,Array.getElem?_append,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using same
     · have explicit : d.callbackPrefix ≠ 0 := by simpa [Proc.callbackLoans] using captured
       exact kept (Nat.pos_of_ne_zero explicit) slot view
 

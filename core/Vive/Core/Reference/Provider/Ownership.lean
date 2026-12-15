@@ -51,17 +51,17 @@ theorem Written.ownership {current : Slots} (abi : direct d = true) (h : Incomin
   cases ty : a.ty
   case ref | slice =>
     obtain ⟨root,alive,same⟩ := descriptor (by simp [loan,ty])
-    simp [occupied,ty,Ty.isByteView,Slot.exactRoot?,root,alive,Fact.Holds]
+    simp [occupied,sharedLoan,ty,Ty.isByteView,Slot.exactRoot?,root,alive,Fact.Holds]
     exact ⟨same,v,value,by simpa [stored,ty] using shape⟩
   case bytes | mutbytes =>
     have bytes : a.ty.isByteView = true := by simp [ty,Ty.isByteView]
     have ⟨root,alive,_⟩ := descriptor (by simp [loan,bytes])
-    simpa [occupied,ty,Slot.exactRoot?,root,layout,Fact.store,Fact.Holds,Resources.bytes,returned,commit_at atSlot,live,alive] using
+    simpa [occupied,sharedLoan,ty,Slot.exactRoot?,root,layout,Fact.store,Fact.Holds,Resources.bytes,returned,commit_at atSlot,live,alive] using
       h.typed.views i a atSlot alive bytes
   all_goals
     cases dep : a.exactRoot?.bind (fun n => (Check.slotIndex d n).toOption) <;>
       simp only [dep,Option.any_some,Bool.not_eq_true'] at plain
-    all_goals simpa [occupied,ty,Ty.isByteView,value,dep,plain] using (Fact.stored (args := entry) shape)
+    all_goals simpa [occupied,sharedLoan,ty,Ty.isByteView,value,dep,plain] using (Fact.stored (args := entry) shape)
 
 theorem Contract.supply (abi : direct d = true)
     (host : Contract (stored records) d args m out) :

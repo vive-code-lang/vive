@@ -16,7 +16,7 @@ for the combined source oracle.
 namespace ViveProofs.Renderer.Floating.Hosted
 
 open Vive.Core Reference Native
-open Reference.FrameOccupancy.Composition (Fact layout occupied plain Outputs)
+open Reference.FrameOccupancy.Composition (Fact layout occupied plain Outputs sharedLoan)
 open Reference.Ambient (typeOf)
 open Native.FloatingC.Ambient (FrameShape)
 open Native.FloatingC.Hosted (signature? Declared)
@@ -29,7 +29,7 @@ private theorem numeric_fact {slot : Slot} (t : Port) (kind : slot.ty = typeOf t
   have ok : plain rs (layout rs slot.ty) := by rw [kind]; cases t <;> rfl
   unfold occupied
   cases root <;> simp [ok]
-  all_goals cases t <;> simp [kind,typeOf,Ty.isByteView,layout,Fact.store]
+  all_goals cases t <;> simp [sharedLoan,kind,typeOf,Ty.isByteView,layout,Fact.store]
 
 theorem row_grant (sig : FrameShape d ins outs) (args : Supplied ins xs) (fit : Fit outs ys) :
     Assumptions.byValue.grant p d (packet ins outs xs none) ys.isSome (packet ins outs xs ys) := by

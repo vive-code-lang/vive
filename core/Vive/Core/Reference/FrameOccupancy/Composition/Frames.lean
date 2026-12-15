@@ -2,6 +2,8 @@
 import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 import Vive.Core.Reference.FrameOccupancy.Guard
 import Vive.Core.Check.Live
+import Vive.Core.Loans.Search
+import Vive.Analysis.Reachable.Fold
 import Vive.Core.Check.SlotNames
 import Vive.Core.IR.ExitMasks
 
@@ -55,54 +57,61 @@ def initial (records : List Record) (d : Proc) (s : Live) : Facts :=
         | some (.input j) => Fact.store (layout records args[j]!.ty)
         | _ => .bytes
 
+def sharedLoan (s : Slot) := s.ty matches .ref _ | .slice _
+
 /-- Byte-view grants use the separate descriptor and backing rules.
     A product or variant can carry a typed loan. -/
 def carries (d : Proc) (s : Slot) (j : Nat) : Bool :=
-  (s.ty matches .named ..) && (d.args[j]?.any fun arg => arg.ty matches .ref _ | .slice _)
+  (s.ty matches .named ..) && (d.args[j]?).any sharedLoan
 
-/-- An initially live unscoped reference is returned unchanged. An exact
-    reference result denotes a projection from its declared entry argument. -/
-def occupied (records : List Record) (d : Proc) (slot : Slot) (i : Nat) (root : Option Nat) : Fact :=
+/-- An initially live unscoped reference is returned unchanged. For a
+    loan, keep the input bases so a caller can recover a common anchor. -/
+def occupied (records : List Record) (d : Proc) (slot : Slot) (i : Nat) (roots : List Nat) : Fact :=
   let shape := layout records slot.ty
-  let shared := slot.ty matches .ref _ | .slice _
-  match root with
-  | none => if shared && slot.live then .input i shape else Fact.store shape
-  | some j =>
-    if shared || (carries d slot j && !plain records shape) then .loan (bases records d j) shape
+  match roots with
+  | [] => if sharedLoan slot && slot.live then .input i shape else Fact.store shape
+  | j :: rest =>
+    if sharedLoan slot || (rest.isEmpty && carries d slot j && !plain records shape) then
+      .loan (roots.flatMap (bases records d)) shape
     else Fact.store shape
 
-private def incomingLoan (a : Slot) := a.live && (a.ty matches .ref _ | .slice _)
+private def incomingLoan (a : Slot) := a.live && sharedLoan a
 
-/-- A borrowed local can name another local. Follow the whole chain to
-    an unchanged incoming shared descriptor. A plain value may be
-    anchored to the input without storing a projection of it. -/
-private def original (records : List Record) (read : Ordinals d) (s : Live) : Nat → Nat → Option Nat
-  | 0, _ => none
-  | fuel+1, i => match s[i]!.origin? with
-    | some next =>
-      if plain records (layout records (read.val i).ty) then none
-      else original records read s fuel next
-    | none => do
-      let a ← d.args[i]?
-      guard (incomingLoan a)
-      return i
+/-- Follow every alternative through borrowed locals. A temporary with
+    its own storage cannot witness a projection from an entry slot. -/
+private def original (records : List Record) (read : Ordinals d) (s : Live) (roots : List Nat) :=
+  let parents := CoveredBy.Search.parentsOf s
+  let incoming i := (d.args[i]?).any incomingLoan
+  if roots.all (fun i => incoming i && (parents i).isEmpty) then roots else
+  let next (row : Nat × List Nat) : Except String (List Nat) :=
+    let (i,ps) := row
+    let ok := if ps.isEmpty then incoming i else !plain records (layout records (read.val i).ty)
+    if ok then .ok ps else .error "loan backed by local storage"
+  let keep found (row : Nat × List Nat) := if row.2.isEmpty then row.1 :: found else found
+  match Analysis.Reachable.foldFromRoots roots (fun i => (i,parents i)) next keep [] with
+  | .ok kept => kept.value
+  | .error _ => []
 
 @[inline] def observedWith (records : List Record) (d : Proc) (read : Ordinals d)
-    (full : Nat → Option Nat → Fact) (hasRoot : Bool) (s : Live) : Facts :=
+    (full : Nat → List Nat → Fact) (hasRoot : Bool) (s : Live) : Facts :=
   s.mapIdx fun i held => match held.present with
     | none => if held matches .partitioned .. then .vacant else .possible (layout records (read.val i).ty)
     | some false => .vacant
     -- A loan rooted in a temporary retains its shape without claiming
     -- a projection from an immutable entry argument.
     | some true => full i
-        (if hasRoot then held.origin?.bind (original records read s s.size) else none)
+        (if hasRoot then original records read s (CoveredBy.Search.parentsOf s i) else [])
 
 def observed (records : List Record) (d : Proc) (s : Live)
     (read : Ordinals d := .ofArray d d.slots.toArray rfl) : Facts :=
   observedWith records d read (fun i => occupied records d (read.val i) i) (d.args.any incomingLoan) s
 
 def result (records : List Record) (d : Proc) (i : Nat) (arg : Slot) (live : Bool) : Fact :=
-  if live then occupied records d arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)
+  if live then
+    let resolve name := (slotIndex d name).toOption
+    let roots := if sharedLoan arg then (arg.origins.bind fun o => o.roots.mapM resolve).getD []
+      else (arg.exactRoot?.bind resolve).toList
+    occupied records d arg i roots
   else .vacant
 
 def localOutput (records : List Record) (s : Slot) : Fact :=
@@ -137,8 +146,8 @@ def factsAt (records : List Record) (d : Proc) (rows : Rows) (i : Nat) := observ
     { facts : Nat → Facts // facts = factsAt records d rows } :=
   let hasRoot := d.args.any incomingLoan
   let full i := occupied records d (read.val i) i
-  let live := memo d.slotCount fun i => full i none
-  let cached (i : Nat) (root : Option Nat) := if root.isNone then live.val i else full i root
+  let live := memo d.slotCount fun i => full i []
+  let cached (i : Nat) (roots : List Nat) := if roots.isEmpty then live.val i else full i roots
   have same : cached = full := by
     funext i root
     cases root <;> simp [cached,live.property]
