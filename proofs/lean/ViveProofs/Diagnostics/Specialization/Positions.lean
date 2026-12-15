@@ -15,13 +15,10 @@ structure Build (g : Checked) (root : String) where
   check : Sites.Recheck g root instances
 
 /-- A specialized PC can cite a supplied header or row, the two
-    shared slice primitives, a selected library template, or the
+    shared slice primitives, or the
     symbol and source ordinal of a requested synthetic key body. -/
 inductive Point (input : Program) (g : Checked) (root loc : String) : Prop where
   | source (origin : OriginSite input.procs loc)
-  | template (b : Build g root) (used : b.check.keys ≠ []) (worker : w ∈ b.check.image.program.procs)
-      (parsed : Vive.Frontend.fromFiles KeySources.files = .ok ds) (decl : d ∈ ds.program.procs)
-      (kept : Retains d w) (site : Position w loc)
   | direct (b : Build g root) (which : req ∈ b.check.keys) (worker : w ∈ b.check.image.program.procs)
       (derived : KeySources.Direct (b.check.image.keyName req.1 req.2) w) (site : Position w loc)
 
@@ -29,7 +26,6 @@ theorem Point.keyless (site : Point p g root loc) (absent : ¬Nonempty (Dependen
     OriginSite p.procs loc := by
   cases site with
   | source from_ => exact from_
-  | template b used => exact (absent (required b.chosen used)).elim
   | direct b need => exact (absent (required b.chosen (List.ne_nil_of_mem need))).elim
 
 /-- The exact path/ordinal for a direct key operation. -/
@@ -48,7 +44,6 @@ private theorem attached {o : Admission.Origin} (input : o.Produces p concrete e
   | original q mem pos =>
     cases producer input b.check.built mem with
     | copy kept => exact .source (by simpa using kept.site pos)
-    | template used read parent shape => exact .template b used mem read parent shape pos
     | direct need shape => exact .direct b need mem shape pos
 
 structure Recorded (p : Program) (original : Checked) (root : String) (worker : CheckedProc) : Prop where

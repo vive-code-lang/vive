@@ -85,11 +85,11 @@ theorem recorded (member : w ∈ r.plan.workers) : Specialization.Recorded r.dec
     renderer selecting alternatives, has the authored command from
     its initial snapshot and module. -/
 theorem fault {pc : Nat} (member : w ∈ r.plan.workers) (hit : w.proc.code[pc]? = some .fault) :
-    Nonempty (Specialization.Source files input root w.proc.decl pc) := by
+    Nonempty (Specialization.Source files w.proc.decl pc) := by
   obtain ⟨base,original,renamed,positions⟩ := r.indexed member
   obtain ⟨cmd⟩ := cause r.checked r.selected original (positions.fault hit)
   have hdr : Clone.Header base.decl w.proc.decl := by rw [renamed]; exact ⟨rfl,rfl,rfl⟩
-  exact (cmd.move hdr (by rw [renamed])).sourceOf r.loaded
+  exact Specialization.sourceOf r.loaded (Specialization.retarget cmd hdr (by rw [renamed]))
 
 theorem worker (member : w ∈ r.plan.workers) (enabled : req.options.optimizer.debugInfo = some info) :
     ∃ sig sites, (w,sig) ∈ workerPrototypes r.plan.workers r.chosen ∧

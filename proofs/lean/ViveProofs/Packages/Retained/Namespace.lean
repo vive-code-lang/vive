@@ -2,7 +2,7 @@
 import ViveProofs.Packages.Symbol
 import Vive.Core.KeyLower.Rechecked
 import ViveProofs.Diagnostics.Clone.Image
-import ViveProofs.Diagnostics.KeySources.Library
+import ViveProofs.Diagnostics.KeySources.Generation
 
 /-! A package symbol starts with v and contains only identifier characters.
     Rechecking creates helper symbols with a distinct first character or

@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.Origins
 import Vive.Compiler.Correspondence.Traversal
 import Vive.Core.Check
 import Vive.Core.KeyLower.Requests
-import Vive.Core.KeyProcedures
+import Vive.Core.Keys.Generation
 import Vive.Core.Reference.Provider.Invocation
 
 /-! A named instance denotes its admitted instructions at the requested

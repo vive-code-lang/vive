@@ -3,27 +3,45 @@ import Vive.Core.Reference.Typing.Code
 import ViveProofs.Surface.RootSelection
 import Vive.Compiler.Check
 import ViveProofs.Typing.Producer.Clones
-import ViveProofs.Typing.Producer.Templates
+import Vive.Core.KeyLower.Homes
+import ViveProofs.Diagnostics.KeySources.Generation
 
 /-! Full signature and monomorphism of an image rechecked after
-    specialization, including declarations from the key library. -/
+    specialization, including synthesized keys. -/
 namespace ViveProofs.Typing.Producer.Images
 
 open Vive.Core Vive.Core.Typing KeyLower Check.Homes Result
 
-theorem built_headers (made : ConcreteImage.build p name all wanted = .ok image)
-    (library : wanted = [] ∨ Templates.Library) : Headers image.program := by
+private def Header (d : Proc) := d.params = [] ∧ Clean d
+
+private theorem blocks (args : Free xs) (locals : Free ys) :
+    Header (Keys.fromBlocks name src xs ys outs parts_) := ⟨rfl,args,locals⟩
+
+private theorem every {xs : List Slot} (ok : xs.all (·.placeHome.isNone)) : Free xs := by
+  simpa only [Free,List.all_eq_true,Option.isNone_iff_eq_none] using ok
+
+private theorem integer (k t name) : Header (Keys.integerTraversal k t name) := by
+  unfold Keys.integerTraversal
+  cases (t == Ty.word) <;> cases k <;> exact blocks (every rfl) (every rfl)
+
+theorem keyHeader (h : Keys.generate rs wanted name = .ok out) (d) (mem : d ∈ out) : d.params = [] ∧ Clean d := by
+  obtain ⟨_,_,made⟩ := (ViveProofs.Diagnostics.KeySources.generated h).member mem
+  cases made with
+  | pipeline => exact blocks (every rfl) (every rfl)
+  | integer => exact integer ..
+  | owner k | owned k | record k => cases k <;> exact blocks (every rfl) (every rfl)
+
+theorem built_headers (made : ConcreteImage.build p name all wanted = .ok image) : Headers image.program := by
   obtain ⟨_,source,each⟩ := ConcreteImage.headers made
   intro d member
   rcases each d member with h|h
   · exact h
-  · exact .inl (Templates.headers source library d h).1
+  · exact .inl (keyHeader source d h).1
 
-theorem built (made : ConcreteImage.build p name all wanted = .ok image) (source : Clones.Sources p)
-    (library : wanted = [] ∨ Templates.Library) : Inventory image.program.records image.program.procs := by
+theorem built (made : ConcreteImage.build p name all wanted = .ok image) (source : Clones.Sources p) : Inventory image.program.records image.program.procs := by
   obtain ⟨workers,each,rest⟩ := bind_ok made
   obtain ⟨helpers,produced,rest⟩ := bind_ok rest
-  have original := Templates.headers produced library
+  have original := keyHeader produced
   cases rest
   intro d member
   rcases List.mem_append.mp member with worker|helper
@@ -38,16 +56,16 @@ def Signatures (graph : Checked) := ∀ q ∈ graph.procs, ∀ plan, Signature (
 open Reference.Typed (Monomorphic)
 
 theorem rechecked (src : Clones.Sources p) (made : ConcreteImage.build p name all wanted = .ok image)
-    (library : wanted = [] ∨ Templates.Library) (run : image.recheck = .ok checked) :
+    (run : image.recheck = .ok checked) :
     Signatures checked ∧ Monomorphic checked := by
-  have homes := built made src library
-  have types := built_headers made library
+  have homes := built made src
+  have types := built_headers made
   exact ⟨ConcreteImage.recheck_signatures run homes,fun _ h => image.recheck_parameters types run h⟩
 
 theorem fromSource (src : check program = .ok p) (made : ConcreteImage.build p name all wanted = .ok image)
-    (library : wanted = [] ∨ Templates.Library) (run : image.recheck = .ok checked) :
+    (run : image.recheck = .ok checked) :
     Signatures checked ∧ Monomorphic checked :=
-  rechecked (accepted src) made library run
+  rechecked (accepted src) made run
 
 abbrev Concrete (graph : Checked) := Signatures graph ∧ Monomorphic graph
 
@@ -99,42 +117,38 @@ theorem stages {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
   exact .inr (.inr h)
 
 /-- Monomorphism also holds for inputs linked from checked package members. -/
-theorem specialized_monomorphic {p : Checked} (library : Templates.Library)
+theorem specialized_monomorphic {p : Checked}
     (ran : p.specializeRoots roots = .ok (g,named)) : Monomorphic g := by
   rcases stages ran with empty|⟨_,reuse_⟩|⟨_,_,_,img,_,made,again,cut⟩
   · simp [Monomorphic,empty]
   · exact fun _ h => reusable_parameters ((sourceGraph_workers reuse_).2.2 _ h).2
   intro q mem
   obtain ⟨_,hit,frame⟩ := cut.worker mem
-  exact frame.signature.1.trans (img.recheck_parameters (built_headers made (.inr library)) again hit)
+  exact frame.signature.1.trans (img.recheck_parameters (built_headers made) again hit)
 
-/-- With the embedded key library's concrete templates, specialization of
+/-- Specialization of
     any number of roots from an admitted source issues only monomorphic
     declarations satisfying the full signature in their new graph. -/
-theorem specialized (library : Templates.Library) (checked : check raw = .ok p)
+theorem specialized (checked : check raw = .ok p)
     (ran : p.specializeRoots roots = .ok (g,named)) : Concrete g := by
   rcases stages ran with empty|⟨_,kept⟩|⟨_,_,_,_,_,made,again,cut⟩
   · simp [Concrete,Signatures,Monomorphic,empty]
   · exact reuse (check_signatures checked) kept
-  exact pruned cut (fromSource checked made (.inr library) again)
+  exact pruned cut (fromSource checked made again)
 
-theorem selected (library : Templates.Library) (checked : check raw = .ok p)
+theorem selected (checked : check raw = .ok p)
     (ran : p.reachableNamed root = .ok (g,named)) : Concrete g :=
-  specialized library checked ((Surface.RootSelection.singleton_iff p root).mpr ran)
+  specialized checked ((Surface.RootSelection.singleton_iff p root).mpr ran)
 
-/-- One qualification of the embedded library supplies the hypothesis
-    for every source file, configuration and list of roots. -/
+/-- Every specialized graph produced from accepted files is concrete. -/
 def CompilerLaw := ∀ files cfg p, Vive.Compiler.fromFiles files cfg = .ok p →
   ∀ roots g names, p.specializeRoots roots = .ok (g,names) → Concrete g
 
-theorem files (library : Templates.Library) : CompilerLaw := by
+theorem files : CompilerLaw := by
   intro f cfg p done
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,done⟩ := bind_ok done
-  exact fun _ _ _ run => specialized library done run
-
-def certifyCompiler : Result (PLift CompilerLaw) :=
-  Templates.read.map fun t => ⟨files t.down⟩
+  exact fun _ _ _ run => specialized done run
 
 end ViveProofs.Typing.Producer.Images

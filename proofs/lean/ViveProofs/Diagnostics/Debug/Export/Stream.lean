@@ -83,20 +83,20 @@ theorem outside (retained : (.fault,pc) ∈ s.code) : Blocks.covered s.sites pc 
 /-- A fault always has a separate emitted block. Its PC cannot be
     one of the private call PCs merged into a parallel gate. -/
 theorem fault (belongs : frame ∈ w.bodies) (retained : (.fault,pc) ∈ s.code) :
-    ∃ src : Specialization.Source files input root w.proc.decl pc,
+    ∃ src : Specialization.Source files w.proc.decl pc,
       s.shows frame pc (destination info src.site.line.location) := by
   obtain ⟨src⟩ := r.fault s.member (s.issued retained)
   refine ⟨src,?_⟩
   rw [src.site.location]
   exact s.showRow belongs retained (s.outside retained) src.site.outputRow
 
-def Marker (f : SelectedFrame w.proc w.storedWords) (src : Specialization.Source files input root w.proc.decl pc) :=
+def Marker (f : SelectedFrame w.proc w.storedWords) (src : Specialization.Source files w.proc.decl pc) :=
   ∃ loc : Captured.Literal src.capture.path src.capture.text src.site.line,
     loc.declared w.proc.decl.sourceName ∧ s.shows f pc (info.sourcePath src.capture.path,loc.instruction.original.number)
 
-theorem physical (src : Specialization.Source files input root w.proc.decl pc)
+theorem physical (src : Specialization.Source files w.proc.decl pc)
     (published : s.shows frame pc (destination info src.site.line.location))
-    (origin : Captured.Textual src.capture.snapshot src.capture.path src.capture.text) : s.Marker frame src := by
+    (origin : Captured.Textual files src.capture.path src.capture.text) : s.Marker frame src := by
   obtain ⟨loc,name,addr⟩ := src.literal origin
   have pos : 0 < loc.instruction.original.number := Nat.lt_of_le_of_lt (Nat.zero_le _) loc.inside.1
   rw [src.site.location,addr,destination_source _ _ pos] at published
@@ -106,14 +106,12 @@ theorem physical (src : Specialization.Source files input root w.proc.decl pc)
     and exact physical fault line, with all target alternatives
     located at the same PC in the actual returned C text. -/
 theorem literal (belongs : frame ∈ w.bodies) (retained : (.fault,pc) ∈ s.code)
-    (own : ¬Nonempty (Specialization.Dependency input root)) (format : Captured.Textual.all files) :
-    ∃ src : Specialization.Source files input root w.proc.decl pc, src.capture.snapshot = files ∧
+    (format : Captured.Textual.all files) :
+    ∃ src : Specialization.Source files w.proc.decl pc,
       ∃ loc : Captured.Literal src.capture.path src.capture.text src.site.line,
         loc.declared w.proc.decl.sourceName ∧ s.shows frame pc (info.sourcePath src.capture.path,loc.instruction.original.number) := by
   obtain ⟨src,published⟩ := s.fault belongs retained
-  have same := src.required.resolve_right fun h => own h.2
-  have ordinary : Captured.Textual.all src.capture.snapshot := same.symm ▸ format
-  exact ⟨src,same,s.physical src published (ordinary _ _ (List.mem_of_getElem? src.capture.captured))⟩
+  exact ⟨src,s.physical src published (format _ _ (List.mem_of_getElem? src.capture.captured))⟩
 
 end Stream
 

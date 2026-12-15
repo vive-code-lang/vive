@@ -31,19 +31,17 @@ theorem plain (headers : Headers img.program) (role_ : Declared img.program) (em
   rw [table_,direct bound]
   exact linked (facts.bindings.trans empty) (methods_absent role_ headers bound) facts.authored
 
-open ViveProofs.Typing.Producer.Templates (Library)
-
-theorem recheck (source : CheckedForms p) (lib : wanted = [] ∨ Library)
+theorem recheck (source : CheckedForms p)
     (made : ConcreteImage.build p entry all wanted = .ok img) (run : img.recheck = .ok graph) :
     graph.methods = [] :=
-  plain (ViveProofs.Typing.Producer.Images.built_headers made lib) (built source made) (ConcreteImage.no_bindings made) run
+  plain (ViveProofs.Typing.Producer.Images.built_headers made) (built source made) (ConcreteImage.no_bindings made) run
 
-theorem files (read_ : Vive.Compiler.fromFiles files_ = .ok p) (lib : wanted = [] ∨ Library)
+theorem files (read_ : Vive.Compiler.fromFiles files_ = .ok p)
     (made : ConcreteImage.build p entry all wanted = .ok img) (run : img.recheck = .ok graph) :
     graph.methods = [] :=
-  recheck (fun _ h => fromFiles read_ h) lib made run
+  recheck (fun _ h => fromFiles read_ h) made run
 
-theorem generated {p : Checked} (source : CheckedForms p) (library : Library)
+theorem generated {p : Checked} (source : CheckedForms p)
     (run : p.specializeRoots roots = .ok (g,named)) :
     (g.methods = p.methods ∧ named = []) ∨ g.methods = [] := by
   cases roots with
@@ -61,10 +59,10 @@ theorem generated {p : Checked} (source : CheckedForms p) (library : Library)
     | none =>
       rcases lowerInstances_build more with ⟨bad,_⟩|⟨want,img,checked_,made,again,cut⟩
       · contradiction
-      exact .inr (cut.2.2.1.trans (recheck source (.inr library) made again))
+      exact .inr (cut.2.2.1.trans (recheck source made again))
 
-theorem files_specialized (read_ : Vive.Compiler.fromFiles files_ = .ok p) (lib : Library)
+theorem files_specialized (read_ : Vive.Compiler.fromFiles files_ = .ok p)
     (run : p.specializeRoots roots = .ok (g,named)) :
-    (g.methods = p.methods ∧ named = []) ∨ g.methods = [] := generated (fun _ m => fromFiles read_ m) lib run
+    (g.methods = p.methods ∧ named = []) ∨ g.methods = [] := generated (fun _ m => fromFiles read_ m) run
 
 end ViveProofs.Packages.Resolution.Roles

@@ -233,8 +233,7 @@ the theorem recovers its literal fault, declared name, line and
 full diagnostic even when its imports use other source forms.
 `Filesystem.exported`, `grouped` and `marker` give the corresponding
 source bytes and literal position for a retained fault in a stepping
-C export. Both results identify a separate library origin when the
-selected graph has a reachable structural-key operand. They use
+C export. Both results use
 the byte arrays returned by the filesystem and the logical UTF-8
 decoder. `Filesystem.Input.grants` derives foreign grant visibility
 when the loaded inputs are all standalone Core.
@@ -242,8 +241,7 @@ when the loaded inputs are all standalone Core.
 `Specialization.fromFiles` starts with successful `Compiler.fromFiles`
 and `runHostObserved` results and a fault in the report. It recovers
 the issuing activation and its exact declaration and fault PC in the
-frontend program for the submitted files or the embedded structural-key
-library. `Specialization.Located.message` derives the full runtime
+frontend program for the submitted files. `Specialization.Located.message` derives the full runtime
 diagnostic from that original row and the authored procedure name.
 The issuing frame also identifies the specialized worker symbol.
 `Authored.identity` links the printed procedure to the declaration
@@ -258,36 +256,26 @@ and its new label position for each reified fault in a generic clone.
 `Specialization.authored` uses the same premises to recover the input
 snapshot, ordinal, path, text and original module declaration before
 layout resolution and typing. Its selected command after an optional
-label is exactly `fault`. The snapshot comes from the submitted files
-or the structural-key library. `Captured.instruction` proves that
+label is exactly `fault`. The snapshot comes from the submitted files. `Captured.instruction` proves that
 lexical target renaming preserves labels, opcodes and fault words.
 For a direct standalone Core file, `Authored.literal` identifies
 the numbered Unicode source line strictly between its declaration
 header and closing `end`, with the exact text of the host diagnostic
 at that path and line. This physical-line theorem permits lexical
 renaming and assumes the selected file uses its text parser with
-empty frame inputs. `Specialization.physical` gives the analogous
-result for an entire snapshot of standalone Core files, with a
-separate case for a fault issued by the bundled library.
-`Specialization.physical_origin` supplies the reachable key-bearing
-instruction required by that case. `physical_submitted` excludes it
-when the selected instances have no reachable key operand.
-`single_file` takes this condition directly from the supplied
-graph's `noKeys` test and recovers the literal line in that file.
-`Captured.restored` derives the physical row correspondence for
-multi-file snapshots of standalone Core restored against their
-supplied import edges, including populated nominal scopes.
-`Specialization.restored` locates a fault at its original file
-ordinal and literal row in those snapshots without any selected
-reachable key operand. `Specialization.textual` includes the key
-library case and allows imported nominal types.
+empty frame inputs. `Specialization.physical` identifies the literal
+row across a snapshot of physical Core files. `single_file` gives
+that row for a standalone file. `Captured.restored` derives the
+physical row correspondence for standalone Core files restored
+against their supplied import edges, including populated nominal
+scopes. `Specialization.restored` locates the fault at its original
+file ordinal. `Specialization.textual` allows imported nominal types.
 
 `Specialization.lowered` and `reachableNamed` trace every PC of
 the two production root selectors. `Recorded.pc` yields its actual
-row and the corresponding submitted position, slice intrinsic,
-loaded library template or directly synthesized key location.
-`direct_location` gives the generated symbol and row number. Both
-key cases retain the request and concrete image used by rechecking.
+row and the corresponding submitted position, slice intrinsic or
+synthesized key location. `direct_location` identifies the generated
+symbol and row number for the request in the rechecked image.
 
 `hostSite` starts directly with a fault in a successful `runHostObserved`
 report. It identifies the actual specialized graph, initialized arguments,
@@ -345,12 +333,9 @@ needed. `Clone.Output.fault` identifies the single row for each reachable
 fault. Native leaves and byte maps retain their existing body rows.
 
 `KeySources.generated` proves that each request produces one worker
-in input order. `KeySources.recipeOrigin` traces each
-captured declaration to the parsed library. `KeySources.source` distinguishes
-direct traversals with a fixed primitive vocabulary and concrete
-calls, and named owner workers with the exact SDK source body.
-`KeySources.fault` recovers the identical fault row from the library
-at the same PC for any fault in the generated closure.
+in input order. `KeySources.source` ties each worker to its request
+and the generator’s instruction vocabulary. `Direct.noFault` rules
+out an explicit fault row at every PC of a generated worker.
 
 `Debug.atPC` recovers the local file and line from the native emitter’s
 actual directive. `Debug.sourceLine` separates the decimal line field
@@ -381,8 +366,7 @@ to the identical instruction at its pre-optimization PC.
 module and identifies its marker and block for every emitted variant.
 An explicit fault is always outside those private calls.
 `Stream.literal` reads the final marker as the remapped source path
-and exact physical line, given standalone Core files and no selected
-reachable structural-key operand. `Receipt.worker` covers both debug
+and exact physical line, given standalone Core files. `Receipt.worker` covers both debug
 modes and includes the helper-level markers for native leaves and
 direct resident edits. These claims concern the supplied C text.
 The subsequent compiler and debugger determine machine addresses.

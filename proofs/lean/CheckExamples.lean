@@ -2,7 +2,6 @@
 import Lean
 import Vive.Compiler.Package.Load
 import ViveProofs.Packages.Slice
-import ViveProofs.Cost.Materialization.Templates
 import ViveProofs.Examples
 import ViveProofs.Expressions
 import ViveProofs.Grammar
@@ -12,8 +11,6 @@ import ViveProofs.Grammar
     about every snapshot for which a reader returns a certificate. -/
 open ViveProofs
 open Vive.Surface.Package (memberName)
-
-run_cmd discard <| IO.ofExcept Cost.Materialization.Library.certify
 
 run_cmd
   let ebnf ← IO.FS.readFile "../../surface/spec/grammar.ebnf"

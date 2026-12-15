@@ -74,9 +74,9 @@ theorem linked (supplied : Supplies us) (ok : link us = .ok p) : CheckedForms p 
   · exact keep
 
 theorem package (us : Supplies units) (ok : link units = .ok p)
-    (lib : wanted = [] ∨ ViveProofs.Typing.Producer.Templates.Library)
+
     (built_ : KeyLower.ConcreteImage.build p name all wanted = .ok img)
     (checked_ : img.recheck = .ok g) : g.methods = [] :=
-  recheck (linked us ok) lib built_ checked_
+  recheck (linked us ok) built_ checked_
 
 end ViveProofs.Packages.Resolution.Roles

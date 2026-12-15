@@ -52,13 +52,13 @@ private theorem implemented {plan : CallFrame.Plan} (code_ : Typed.Lowered g) (p
 /-- The entry and each reachable call in the interpreter, including
     an assembly fallback, have a declarative derivation from the
     compiler's binding, type and ownership evidence. -/
-theorem issued (lib : Specialization.Library) (source : Specialization.Source p) (forms : RecordForms p.records)
+theorem issued (source : Specialization.Source p) (forms : RecordForms p.records)
     (lower : lowerKeys p name = .ok g) (fragment : Fragment g.declineAssembly)
     (ordinary : Typed.Unscheduled g.declineAssembly)
     (lookup : g.declineAssembly.findProc? name = some q) (leaf : q.decl.nativeLeaf = none) :
     ∃ n, Produced g.declineAssembly name n := by
-  have names := distinct (Packages.Preparation.lowered_names lib.headers lower)
-  have code_ := forced_code lib source lower
+  have names := distinct (Packages.Preparation.lowered_names lower)
+  have code_ := forced_code source lower
   have nominal_ : ViveProofs.Typing.Nominals g.declineAssembly.records := nominal lower
   obtain ⟨n,h⟩ := fragment.1.implicit (granted ordinary names) (bodies lower fragment)
     (CallFrame.inferred_valid g.declineAssembly) nominal_ names ⟨q,lookup,implemented code_ fragment.1 lookup leaf⟩

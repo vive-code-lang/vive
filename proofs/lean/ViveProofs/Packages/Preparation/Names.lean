@@ -69,9 +69,9 @@ private theorem pruned_names {img : ConcreteImage} (h : img.prune checked entry 
   dsimp only [Function.comp_apply]
   split <;> rfl
 
-private theorem rechecked_calls (lib : Templates.Library)
+private theorem rechecked_calls
     (built : ConcreteImage.build p root all wanted = .ok img) (ok : img.recheck = .ok g) : ConcreteCalls g := by
-  have headers := Images.built_headers built (.inr lib)
+  have headers := Images.built_headers built
   have mono (t : CheckedProc) (mem : t ∈ g.procs) : t.decl.params = [] := img.recheck_parameters headers ok mem
   obtain ⟨_,made⟩ := img.recheck_bodies ok
   rintro q member n ts (⟨_,_,_,_,_,_,_,body⟩|⟨_,cb⟩)
@@ -83,7 +83,7 @@ private theorem rechecked_calls (lib : Templates.Library)
 
 /-- Every retained declaration occurs at a unique symbol in the final
     graph for a batch of roots, including the generated key workers. -/
-theorem selected_names (library : Templates.Library) {p : Checked}
+theorem selected_names {p : Checked}
     (run : p.specializeRoots roots = .ok (g,named)) : (g.procs.map (·.decl.name)).Nodup := by
   cases roots with
   | nil => cases run; simp
@@ -96,24 +96,24 @@ theorem selected_names (library : Templates.Library) {p : Checked}
     | none =>
       rcases lowerInstances_prune run with ⟨bad,_⟩|⟨_,_,_,_,made,read,_,prune⟩
       · contradiction
-      have calls := rechecked_calls library made read
+      have calls := rechecked_calls made read
       exact pruned_names prune calls
 
 /-- The public reference runner forces specialization even when
     the original graph is reusable. Its pruned names are unique. -/
-theorem lowered_names (library : Templates.Library) (run : lowerKeys p root = .ok g) :
+theorem lowered_names (run : lowerKeys p root = .ok g) :
     (g.procs.map (·.decl.name)).Nodup := by
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   obtain ⟨_,made,run⟩ := Result.bind_ok run
   cases run
   rcases lowerInstances_prune made with ⟨bad,_⟩|⟨_,_,_,_,built,read,_,prune⟩
   · contradiction
-  have calls := rechecked_calls library built read
+  have calls := rechecked_calls built read
   exact pruned_names prune calls
 
-theorem prepared_names (library : Templates.Library) {p : Checked}
+theorem prepared_names {p : Checked}
     (run : p.prepareRoots root = .ok (g,named)) : (g.procs.map (·.decl.name)).Nodup := by
   rw [Surface.RootSelection.cached_eq] at run
-  exact selected_names library ((Surface.RootSelection.singleton_iff p root).mpr run)
+  exact selected_names ((Surface.RootSelection.singleton_iff p root).mpr run)
 
 end ViveProofs.Packages.Preparation

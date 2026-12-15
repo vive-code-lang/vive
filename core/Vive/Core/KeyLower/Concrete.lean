@@ -1,12 +1,12 @@
 import Vive.Core.Check
 import Vive.Core.KeyLower.Symbols
-import Vive.Core.KeyProcedures
+import Vive.Core.Keys.Generation
 import Vive.Core.KeyLower.Clone
 
 namespace Vive.Core.KeyLower
 
-/-- A program reconstructed only from already-checked bodies and the key
-    library. Its closed constructor separates rechecking these internal
+/-- A program reconstructed only from already-checked bodies and derived
+    key workers. Its closed constructor separates rechecking these internal
     frames from accepting an untrusted source program. -/
 structure ConcreteImage where
   private mk ::

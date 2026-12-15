@@ -40,20 +40,20 @@ theorem report (proc : Prepared p name g q) (produced : Produced g name n) (ordi
 /-- For any actual successful report, each declared result appears
     at its own position with the declared name. Integer words encode
     values in their declared intervals, and Boolean words are bits. -/
-theorem lexical (lib : Specialization.Library) (read : Vive.Frontend.fromFiles files = .ok source)
+theorem lexical (read : Vive.Frontend.fromFiles files = .ok source)
     (compiled : Vive.Compiler.fromFiles files = .ok p) (hit : d ∈ source.program.procs) (header : KeyLower.Ports.Entry d)
     (made : prepareHostEntry p d.name = .ok e) (fragment : ViveProofs.Typing.Producer.Fragment e.program)
     (ordinary : Typed.Unscheduled e.program) (tags : Typed.WordTags source.program.records)
     (seen : runHostObserved p d.name xs fuel policy = .ok (out,regions)) (success : out.ok) : Results d out.outputs ValueOf := by
   have prep := Prepared.checked made
-  obtain ⟨n,derived⟩ := prep.fromFiles lib compiled fragment ordinary
+  obtain ⟨n,derived⟩ := prep.fromFiles compiled fragment ordinary
   have params := lexical_parameters read compiled hit header made
   have values := (report prep derived ordinary (declared_tags read compiled made tags) seen success).source params
   exact values.declared (CoreSyntax.Types.Intervals.fromFiles read hit) params.formals prep.signature
 
 /-- Complete serial behavior at the original public declaration, including the
     mathematical result refinements on success and the exact fuel diagnostic. -/
-theorem run (lib : Specialization.Library) (read : Vive.Frontend.fromFiles files = .ok source)
+theorem run (read : Vive.Frontend.fromFiles files = .ok source)
     (compiled : Vive.Compiler.fromFiles files = .ok p) (hit : d ∈ source.program.procs) (header : KeyLower.Ports.Entry d)
     (made : prepareHostEntry p d.name = .ok e) (fragment : ViveProofs.Typing.Producer.Fragment e.program)
     (ordinary : Typed.Unscheduled e.program) (tags : Typed.WordTags source.program.records)
@@ -61,9 +61,9 @@ theorem run (lib : Specialization.Library) (read : Vive.Frontend.fromFiles files
     runHostObserved p d.name xs fuel policy = .error "value execution exhausted its instruction fuel" ∨
       ∃ report regions, runHostObserved p d.name xs fuel policy = .ok (report,regions) ∧
         DeclaredRun source.program.records d e xs fuel policy report regions ∧ (report.ok → Results d report.outputs ValueOf) := by
-  rcases run_public (fuel:=fuel) (policy:=policy) lib read compiled hit header made fragment ordinary tags valid with failure|⟨report,regions,seen,trace⟩
+  rcases run_public (fuel:=fuel) (policy:=policy) read compiled hit header made fragment ordinary tags valid with failure|⟨report,regions,seen,trace⟩
   · exact .inl failure
-  exact .inr ⟨report,regions,seen,trace,lexical lib read compiled hit header made fragment ordinary tags seen⟩
+  exact .inr ⟨report,regions,seen,trace,lexical read compiled hit header made fragment ordinary tags seen⟩
 
 /-- A root whose forced image consists of interpreted workers. -/
 def AssemblyFree (p : Checked) (name : String) :=
@@ -80,7 +80,7 @@ private theorem original (prep : Prepared p name g q) (plain : AssemblyFree p na
 
 /-- Source-derived public execution for a retained image with no
     assembly fallback. The compiler issues all typing evidence. -/
-theorem run_issued (lib : Specialization.Library) (read : Vive.Frontend.fromFiles files = .ok source)
+theorem run_issued (read : Vive.Frontend.fromFiles files = .ok source)
     (compiled : Vive.Compiler.fromFiles files = .ok p) (hit : d ∈ source.program.procs) (header : KeyLower.Ports.Entry d)
     (made : prepareHostEntry p d.name = .ok e) (plain : AssemblyFree p d.name)
     (ordinary : Typed.Unscheduled e.program) (tags : Typed.WordTags source.program.records)
@@ -92,7 +92,7 @@ theorem run_issued (lib : Specialization.Library) (read : Vive.Frontend.fromFile
   have params := lexical_parameters read compiled hit header made
   have sized := declared_tags read compiled made tags
   have local_ := Typed.Internal.of_closed prep.closed _ (findDecl?_member prep.resolved).1
-  obtain ⟨n,derived⟩ := Produced.forced_files lib compiled (original prep plain) prep.resolved local_
+  obtain ⟨n,derived⟩ := Produced.forced_files compiled (original prep plain) prep.resolved local_
   have serial := Serial.image derived.image derived.typed sized ordinary
   have outcome := run_files (fuel:=fuel) (policy:=policy) compiled prep serial (params.valid.mp valid)
   cases seen : runHostObserved p d.name xs fuel policy with

@@ -37,27 +37,27 @@ private theorem pruned (cut : Pruned p g) (h : Typed.NoKeys p) : Typed.NoKeys g 
 
 /-- Every body reached through the public reference runner has resolved
     key operations after lowering its selected root. -/
-theorem lowered (library : Library) (source : Source p) (ran : lowerKeys p name = .ok graph) : Typed.NoKeys graph := by
+theorem lowered (source : Source p) (ran : lowerKeys p name = .ok graph) : Typed.NoKeys graph := by
   obtain ⟨_,_,_,_,made,run,cut⟩ := lowerKeys_build ran
-  exact pruned cut (rechecked run (built source (.inr library) made))
+  exact pruned cut (rechecked run (built source made))
 
 /-- Specializing any batch, including a batch whose lexical bodies are
     entirely reusable, leaves concrete calls for structural key operations. -/
-theorem specialized (library : Library) (source : Source p) (ran : p.specializeRoots roots = .ok (g,names_)) :
+theorem specialized (source : Source p) (ran : p.specializeRoots roots = .ok (g,names_)) :
     Typed.NoKeys g := by
   rcases stages ran with empty|⟨_,reuse_⟩|⟨_,_,_,_,_,made,again,cut⟩
   · simp [Typed.NoKeys,empty]
   · exact fun q m => reusable_keys ((sourceGraph_workers reuse_).2.2 q m).2
-  exact pruned cut (rechecked again (built source (.inr library) made))
+  exact pruned cut (rechecked again (built source made))
 
 /-- The file compiler supplies all lexical premises, including binding
     names, for any successful configuration and selected root. -/
-theorem file_keys (library : Library) (source : Vive.Compiler.fromFiles files cfg = .ok p)
+theorem file_keys (source : Vive.Compiler.fromFiles files cfg = .ok p)
     (ran : p.prepareRoots root = .ok (g,names_)) : Typed.NoKeys g := by
   obtain ⟨_,_,source⟩ := bind_ok source
   obtain ⟨_,_,source⟩ := bind_ok source
   obtain ⟨_,_,accepted⟩ := bind_ok source
   rw [Surface.RootSelection.cached_eq] at ran
-  exact specialized library (.of_check accepted) ((Surface.RootSelection.singleton_iff p root).mpr ran)
+  exact specialized (.of_check accepted) ((Surface.RootSelection.singleton_iff p root).mpr ran)
 
 end ViveProofs.Execution.Specialization

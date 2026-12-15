@@ -102,12 +102,10 @@ theorem policies :
   obtain ⟨w,origin,site⟩ := every d contains physical
   exact ⟨w,origin,site⟩
 
-theorem document (src : Specialization.Capture h.files site) (chosen : src.snapshot = h.files) :
-    LexicalBytes h.files src.path src.text ∧ (CoreSyntax.File.direct src.text → Captured.Textual src.snapshot src.path src.text) := by
+theorem document (src : Specialization.Capture h.files site) :
+    LexicalBytes h.files src.path src.text ∧ (CoreSyntax.File.direct src.text → Captured.Textual h.files src.path src.text) := by
   have mem := List.mem_of_getElem? src.captured
-  rw [chosen] at mem
-  refine ⟨h.lexical mem,?_⟩
-  intro raw; rw [chosen]; exact h.original mem raw
+  exact ⟨h.lexical mem,h.original mem⟩
 
 end Input
 
@@ -115,25 +113,16 @@ end Input
     bytes. The lexical view of physical Core identifies the
     sentence and declared procedure spelling in that same file. -/
 def OnDisk (r : Specialization.Authored files g name args fuel policy msg) :=
-  r.source.snapshot = files ∧ LexicalBytes files r.source.path r.source.text ∧
+  LexicalBytes files r.source.path r.source.text ∧
     (CoreSyntax.File.direct r.source.text → r.atLine)
 
 theorem host (load : Returned (Vive.Compiler.load path (choices := choices)) u g v)
     (run : runHostObserved g name args fuel policy = .ok (report,regions)) (fault : report.fault = some msg) :
     ∃ h : Input path choices u g v, ∃ src : Specialization.Authored h.files g name args fuel policy msg,
-      OnDisk src ∨ src.source.snapshot = KeySources.files ∧ Nonempty (Specialization.Dependency g name) := by
+      OnDisk src := by
   obtain ⟨h⟩ := load_iff.mp load
-  obtain ⟨src,where_⟩ := Specialization.captured h.checked run fault
-  rcases src.dependency where_ with own|library
-  · obtain ⟨bytes,original⟩ := h.document src.source own
-    exact ⟨h,src,.inl ⟨own,bytes,fun raw => src.textual (original raw)⟩⟩
-  · exact ⟨h,src,.inr library⟩
-
-theorem submitted (load : Returned (Vive.Compiler.load path (choices := choices)) u g v)
-    (run : runHostObserved g name args fuel policy = .ok (report,regions)) (fault : report.fault = some msg)
-    (no : ¬Nonempty (Specialization.Dependency g name)) :
-    ∃ h : Input path choices u g v, ∃ src : Specialization.Authored h.files g name args fuel policy msg, OnDisk src := by
-  obtain ⟨input,src,source⟩ := host load run fault
-  exact ⟨input,src,source.resolve_right (fun dep => no dep.2)⟩
+  obtain ⟨src⟩ := Specialization.authored h.checked run fault
+  obtain ⟨bytes,original⟩ := h.document src.source
+  exact ⟨h,src,bytes,fun raw => src.textual (original raw)⟩
 
 end ViveProofs.Diagnostics.Filesystem

@@ -6,7 +6,7 @@ namespace ViveProofs.Packages.Resolution.Roles
 open Vive.Core
 
 open Result KeyLower
-open Diagnostics.KeySources (Derived generated worker captured recipeOrigin)
+open Diagnostics.KeySources (generated)
 
 def CheckedForms (p : Checked) := ∀ q ∈ p.procs, Separate q.decl
 
@@ -37,23 +37,10 @@ private theorem copied (src : CheckedForms p) (run : KeyLower.clone (.build p na
 
 private theorem block : Separate (Keys.fromBlocks name src args locals outs parts_) := fun _ => rfl
 
-private theorem template (lib : ∀ d ∈ source.procs, Separate d)
-    (made : Diagnostics.KeySources.Derived source rs name req q) : Separate q := by
-  cases made with
-  | owned | integer | record | pipeline => exact block
-  | template _ _ h =>
-    have flag := lib _ (List.mem_of_find?_eq_some h)
-    exact flag
-
 private theorem separate_keys (h : Keys.generate rs wanted name = .ok out) : ∀ d ∈ out, Separate d := by
-  have run := generated h
-  have inputs : ∀ d ∈ captured.procs, Separate d := by
-    intro d m
-    obtain ⟨_,parsed,original,hit,rfl⟩ := recipeOrigin m
-    exact lexical (d:=original) parsed hit
   intro d mem
-  obtain ⟨_,_,item⟩ := run.member mem
-  exact template inputs item
+  obtain ⟨_,_,item⟩ := (generated h).member mem
+  cases item <;> exact block
 
 theorem built (src : CheckedForms p)
     (made : KeyLower.ConcreteImage.build p name all wanted = .ok image) : Declared image.program := by

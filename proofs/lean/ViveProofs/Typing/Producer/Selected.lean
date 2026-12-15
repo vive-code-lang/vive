@@ -88,11 +88,9 @@ private theorem ready (fragment : Fragment p) (grants : Capabilities.Source p) (
   intro b m h
   exact (source b m h).recognized (fragment.inspectable nominal m h)
 
-/-- The embedded key library supplies the symbol premise uniformly for
-    all closed specializations, including native batches. -/
-theorem Fragment.selected (f : Fragment graph) (library : Templates.Library) {p : Checked}
+theorem Fragment.selected (f : Fragment graph) {p : Checked}
     (sel : p.specializeRoots roots = .ok (graph,names)) : Selected graph :=
-  ⟨Packages.Preparation.selected_names library sel,f⟩
+  ⟨Packages.Preparation.selected_names sel,f⟩
 
 theorem core_specialized (src : Vive.Core.check input = .ok p)
     (sel : p.specializeRoots roots = .ok (graph,names)) (fragment : Selected graph)

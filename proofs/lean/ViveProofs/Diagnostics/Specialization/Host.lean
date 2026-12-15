@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Specialization.Catalog
+import ViveProofs.Diagnostics.Specialization.Image
 import ViveProofs.Diagnostics.Host
 
 /-! VC-018. Recover the exact frontend row responsible for a public, specialized host fault. -/
@@ -26,20 +26,19 @@ theorem Located.message (r : Located approved g name args fuel policy msg) :
   exact r.host.message
 
 private theorem locate {accepted : Program → Prop} (run : Vive.Core.check p = .ok g)
-    (recognize : ∀ v, Input p v → accepted v)
+    (submitted : accepted p)
     (site : HostSite g name args fuel policy msg) : Nonempty (Located accepted g name args fuel policy msg) := by
   obtain ⟨o,linked⟩ := check_bodies run
-  obtain ⟨src,from_,⟨position⟩⟩ := origin linked site.row
-  exact ⟨⟨site,src,recognize src from_,position⟩⟩
+  obtain ⟨position⟩ := origin linked site.row
+  exact ⟨⟨site,p,submitted,position⟩⟩
 
 theorem host (checked : Vive.Core.check p = .ok g) (run : runHostObserved g name args fuel policy = .ok (report,regions))
-    (fault : report.fault = some msg) : Nonempty (Located (Input p) g name args fuel policy msg) := by
+    (fault : report.fault = some msg) : Nonempty (Located (Eq p) g name args fuel policy msg) := by
   obtain ⟨site⟩ := hostSite run fault
-  exact locate checked (fun _ h => h) site
+  exact locate checked rfl site
 
-/-- Both possible sources were parsed by the actual frontend. -/
 def FileSource (files : Vive.Source.Files) (p : Program) :=
-  ∃ src ds, (src = files ∨ src = KeySources.files) ∧ Vive.Frontend.fromFiles src = .ok ds ∧ ds.program = p
+  ∃ ds, Vive.Frontend.fromFiles files = .ok ds ∧ ds.program = p
 
 theorem frontend (read : Vive.Compiler.fromFiles files = .ok g) :
     ∃ ds, Vive.Frontend.fromFiles files = .ok ds ∧ Vive.Core.check ds.program = .ok g := by
@@ -52,15 +51,9 @@ theorem frontend (read : Vive.Compiler.fromFiles files = .ok g) :
 private theorem file (compiled : Vive.Compiler.fromFiles files = .ok g)
     (site : HostSite g name args fuel policy msg) : Nonempty (Located (FileSource files) g name args fuel policy msg) := by
   obtain ⟨d,parsed,checked⟩ := frontend compiled
-  apply locate checked _ site
-  intro p from_
-  cases from_ with
-  | submitted => exact ⟨_,d,.inl rfl,parsed,rfl⟩
-  | bundled hit => exact ⟨_,_,.inr rfl,hit,rfl⟩
+  exact locate checked ⟨d,parsed,rfl⟩ site
 
-/-- Every fault returned by a public host run of compiled files has
-    a visited frame and an explicit fault row in the submitted or
-    library declarations returned by the source frontend. -/
+/-- A host fault has a visited frame and an explicit row in a submitted declaration. -/
 theorem fromFiles (compiled : Vive.Compiler.fromFiles files = .ok g)
     (run : runHostObserved g name args fuel policy = .ok (report,regions)) (fault : report.fault = some msg) :
     Nonempty (Located (FileSource files) g name args fuel policy msg) := by

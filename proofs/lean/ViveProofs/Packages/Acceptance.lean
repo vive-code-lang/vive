@@ -51,6 +51,4 @@ theorem checked_source (accepted : Law) (built : req.compileSources units = .ok 
     split at done <;> cases done <;> rfl
   · rwa [resolved_source linked names] at built
 
-def certify : Result (PLift Law) := Preparation.certify.map fun h => ⟨criterion h.down⟩
-
 end ViveProofs.Packages.Acceptance

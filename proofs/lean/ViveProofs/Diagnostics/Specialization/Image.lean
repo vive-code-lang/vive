@@ -8,25 +8,15 @@ import ViveProofs.Diagnostics.Signatures.Checked
 namespace ViveProofs.Diagnostics.Specialization
 open Vive.Core
 
-open Signatures (Retains Issued Inventory)
+open Signatures (Issued Linked Links FaultAt Inventory)
 
 abbrev Request := Keys.Kind × Ty
 
 /-- The exact source of one worker submitted for ordinary rechecking.
-    A directly synthesized worker has a particular request and symbol.
-    Loading a library template requires at least one request. -/
+    A synthesized worker has a particular request and symbol. -/
 inductive Producer (p : Program) (requests : List Request) (img : KeyLower.ConcreteImage) (worker : Proc) : Prop where
   | copy (source : Issued p.procs [] worker)
-  | template (requested : requests ≠ []) (loaded : Vive.Frontend.fromFiles KeySources.files = .ok lib)
-      (parent : d ∈ lib.program.procs) (shape : Retains d worker)
   | direct (requested : request ∈ requests) (shape : KeySources.Direct (img.keyName request.1 request.2) worker)
-
-private theorem fromTemplate (t : q = KeySources.worker sym (Keys.recipe d)) : Retains d q := by
-  subst q
-  refine ⟨⟨rfl,rfl,rfl⟩,?_⟩
-  intro row member
-  obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp member
-  exact ⟨.inr ⟨i,row,hit,rfl⟩,fun _ => ⟨i,row,hit,rfl⟩⟩
 
 private theorem assigned {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
     (made : Clone.InstanceRows g image copies) : Inventory p.procs [] copies := by
@@ -42,14 +32,6 @@ private theorem assigned {o : Admission.Origin} (accepted : o.Produces p concret
   exact (Signatures.issued accepted member).after (copy accepted member done)
 
 
-private theorem requested (ok : Keys.generate records requests name = .ok out) (has : q ∈ out) :
-    requests ≠ [] := by
-  intro eq
-  subst requests
-  change Except.ok [] = Except.ok out at ok
-  cases ok
-  simp at has
-
 theorem producer {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
     (built : KeyLower.ConcreteImage.build g root inst requests = .ok img) (mem : q ∈ img.program.procs) :
     Producer p requests img q := by
@@ -57,16 +39,24 @@ theorem producer {o : Admission.Origin} (accepted : o.Produces p concrete exclud
   rw [eq] at mem
   rcases List.mem_append.mp mem with own|key
   · exact .copy (assigned accepted ins _ own)
-  rcases KeySources.source keys key with ⟨req,need,direct⟩|⟨lib,read,d,parent,_,t⟩
-  · exact .direct need direct
-  · exact .template (requested keys key) read parent (fromTemplate t)
+  obtain ⟨_,need,direct⟩ := KeySources.source keys key
+  exact .direct need direct
 
-theorem keylessImage {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
-    (built : KeyLower.ConcreteImage.build g root inst [] = .ok img) : Inventory p.procs [] img.program.procs := by
-  intro q h
-  cases producer accepted built h with
-  | copy source => exact source
-  | template need => exact (need rfl).elim
-  | direct need => simp at need
+theorem image {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
+    (built : KeyLower.ConcreteImage.build g root inst requests = .ok img) : Links p.procs img.program.procs := by
+  intro w member
+  cases producer accepted built member with
+  | copy source => exact source.linked
+  | direct _ shape =>
+    apply Linked.ordinary
+    intro row mem
+    obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp mem
+    exact shape.noFault hit
+
+/-- A host fault belongs to an original checker input at the same source location. -/
+theorem origin {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
+    (site : Sites.FaultRow g root target pc) : Nonempty (FaultAt p target.decl pc) := by
+  obtain ⟨raw⟩ := Signatures.concrete site
+  exact ((image accepted site.recheck.built _ raw.member).after raw.related).faultAt site.current site.words
 
 end ViveProofs.Diagnostics.Specialization

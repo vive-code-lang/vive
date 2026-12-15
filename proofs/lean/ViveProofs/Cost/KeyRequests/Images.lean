@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Cost.KeyRequests.Bounds
 import ViveProofs.Diagnostics.Clone.Image
-import ViveProofs.Diagnostics.KeySources.Library
+import ViveProofs.Diagnostics.KeySources.Generation
 
 /-! Every key demanded by the selected source graph identifies its generated worker in the actual program passed to rechecking, in dependency order. -/
 namespace ViveProofs.Cost.KeyRequests
@@ -19,8 +19,8 @@ private theorem position {keys : List Key} (mem : x ∈ keys) : keys[keys.idxOf 
     have hit : x ∈ xs := (List.mem_cons.mp mem).resolve_left (Ne.symm h)
     simpa [List.idxOf_cons,beq_eq_false_iff_ne.mpr h] using ih hit
 
-private theorem declaration {n : Nat} (listing : KeySources.Ordered lib rs name keys workers) (h : keys[n]? = some k) :
-    ∃ proc, workers[n]? = some proc ∧ KeySources.Derived lib rs name k proc := by
+private theorem declaration {n : Nat} (listing : KeySources.Ordered rs name keys workers) (h : keys[n]? = some k) :
+    ∃ proc, workers[n]? = some proc ∧ KeySources.Derived rs name k proc := by
   obtain ⟨hi,_⟩ := List.getElem?_eq_some_iff.mp h
   have valid : n < workers.length := by rw [listing.size]; exact hi
   have row := getElem?_pos workers n valid
@@ -44,7 +44,7 @@ theorem names_agree (a : ConcreteImage.build p root all keys = .ok full)
 
 def Emitted (p : Checked) (img : ConcreteImage) (pc : Nat) (k : Key) :=
   ∃ worker, img.program.procs[pc]? = some worker ∧ worker.name = img.keyName k.1 k.2 ∧
-    KeySources.Derived KeySources.captured p.records img.keyName k worker
+    KeySources.Derived p.records img.keyName k worker
 
 /-- Every structurally demanded worker has its exact position after
     the selected instances. A dependency therefore occurs at a smaller

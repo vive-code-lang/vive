@@ -7,7 +7,8 @@ namespace ViveProofs.Diagnostics.KeySources
 open Vive.Core
 
 /-- The instruction vocabulary of the direct generator forms. -/
-def vocabulary := ["ref.local","set","call","eq","return","dup","int.bits","xor","mul","int.le","int.lt","bool-word","add","int.eq","select.eq","shr"]
+def vocabulary := ["ref.local","set","call","eq","return","dup","int.bits","xor","mul","int.le","int.lt","bool-word","add","int.eq","select.eq","shr",
+  "read.place","ref.load","jump","lt","select.lt"]
 
 def wordOrder (d : Proc) : List String → Bool
   | ["value.cmp",_,a,_] => ((ValueInputs.bodyScope d).slots.map fun slot => (slot.name,slot.ty)).contains (a,Ty.word)
@@ -44,6 +45,9 @@ theorem integer (k d name) : Direct (name k d) (Keys.integerTraversal k d name) 
   · subst d; cases k <;> exact direct rfl
   unfold Keys.integerTraversal
   rw [beq_eq_false_iff_ne.mpr scalar]
+  cases k <;> exact direct rfl
+
+theorem owner (k name) : Direct (name k .owner) (Keys.ownerTraversal k name) := by
   cases k <;> exact direct rfl
 
 theorem record (k r ts name) : Direct (name k (.named r.name ts)) (Keys.recordTraversal k r ts name) := by

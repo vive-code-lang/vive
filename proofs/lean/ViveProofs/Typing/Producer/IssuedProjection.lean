@@ -29,10 +29,10 @@ structure Suppliers (p : Checked) : Prop where
   metadata : Requirements.External p
   unlinked : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w)
 
-theorem rechecked (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p)
+theorem rechecked (accepted : Vive.Core.check raw = .ok p)
     (loaded : ConcreteImage.build p name all wanted = .ok image) (again : image.recheck = .ok r)
     (methods : r.methods = []) (ext : Suppliers r) : Source r := by
-  obtain ⟨sig,mono⟩ := Images.fromSource accepted loaded (.inr library) again
+  obtain ⟨sig,mono⟩ := Images.fromSource accepted loaded again
   have plain : Admission.Ordinary r := ⟨methods,Checked.no_logical_instances mono⟩
   exact ⟨image.recheck_nominals again,rechecked_nominal again,fun _ _ m => recheck_interface again m (sig _ m _),
     SharedProjection.rechecked again plain ext.unlinked,
@@ -131,7 +131,6 @@ structure Inputs (p : Checked) : Prop where
   rebuilt : ∀ name all wanted image g, ConcreteImage.build p name all wanted = .ok image → image.recheck = .ok g → Suppliers g
 
 
-
 theorem reused (src : Vive.Core.check raw = .ok p) (ext : Requirements.External p)
     (keep : sourceGraph? p all = .ok (some g)) (targets : Packages.Preparation.Targets g) (known : Packages.WorkerLookup.Exact g)
     (sig : Images.Signatures g) (cb : Requirements.Callbacks g) (workers : Packages.Instances.Workers g roots) :
@@ -144,13 +143,13 @@ theorem reused (src : Vive.Core.check raw = .ok p) (ext : Requirements.External 
   exact ⟨pick.records.symm ▸ check_nominals src,pick.records.symm ▸ admitted_nominal src,faces,
     fun _ seen => SafetyAgreement.sharing src stage keep targets seen scan,claims⟩
 
-theorem selected (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (inputs : Inputs p)
+theorem selected (accepted : Vive.Core.check raw = .ok p) (inputs : Inputs p)
     (run : p.specializeRoots roots = .ok (g,named))
     (cb : Requirements.Callbacks g) (reported : g.faultingProcs = .ok names)
     (mem : q ∈ g.procs) : Ready g names := by
   have known := Packages.WorkerLookup.specialized run
   have targets := Packages.Preparation.targets run
-  obtain ⟨sig,mono⟩ := Images.specialized library accepted run
+  obtain ⟨sig,mono⟩ := Images.specialized accepted run
   have workers := (Packages.Instances.native run).workers
   rcases Images.paths run with absent | ⟨all,unnumbered,keep⟩ | ⟨key,all,wanted,image,r,made,again,cut⟩
   · simp [absent] at mem
@@ -158,9 +157,9 @@ theorem selected (library : Templates.Library) (accepted : Vive.Core.check raw =
   have distinct := image.recheck_unique again
   have pick := selection_pruned distinct cut
   have fresh := inputs.rebuilt _ _ _ _ _ made again
-  have plain := Packages.Resolution.Roles.recheck inputs.roles (.inr library) made again
+  have plain := Packages.Resolution.Roles.recheck inputs.roles made again
   have methods := pick.methods.trans plain
-  have src := rechecked library accepted made again plain fresh
+  have src := rechecked accepted made again plain fresh
   exact src.project pick (project_pruned cut distinct) targets known mono sig cb methods workers reported
 
 abbrev Typed (g : Checked) (root : String) := (∃ n, WellTyped g root n) ∧ (certify g root).isOk
@@ -189,13 +188,13 @@ theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact
   obtain ⟨_,cert⟩ := issued.implicit ctx bodies (CallFrame.inferred_valid g) r.records unique ⟨q,entry,impl⟩
   exact ⟨⟨_,cert.typed⟩,certify_iff.mpr ⟨_,cert⟩⟩
 
-theorem specialized (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (cb : Protocol.Callback.Declared raw.procs)
+theorem specialized (accepted : Vive.Core.check raw = .ok p) (cb : Protocol.Callback.Declared raw.procs)
     (run : p.specializeRoots roots = .ok (g,named)) (inputs : Inputs p)
     (entry : g.findProc? root = some q) (impl : body q) : Typed g root := by
   obtain ⟨_,reported,grants⟩ := Protocol.source accepted run
   have meta := (Protocol.Callback.checked accepted cb).selected run
-  have src := selected library accepted inputs run meta.providers.calls reported (findDecl?_member entry).1
-  exact src.certified (Packages.WorkerLookup.specialized run) (Packages.Preparation.selected_names library run)
+  have src := selected accepted inputs run meta.providers.calls reported (findDecl?_member entry).1
+  exact src.certified (Packages.WorkerLookup.specialized run) (Packages.Preparation.selected_names run)
     reported grants meta (fun _ mem b => specialized_source (check_published accepted) run mem b) entry impl
 
 theorem Inputs.ofLexical (meta : Protocol.Callback.Lexical p) (roles : Packages.Resolution.Roles.CheckedForms p) :
@@ -239,7 +238,7 @@ theorem compiler : CompilerLaw := by
   rw [←same] at cb hdr parsed
   have roles : Packages.Resolution.Roles.CheckedForms p := fun _ mem => Packages.Resolution.Roles.checked parsed run mem
   have meta := Protocol.Callback.Lexical.checked run cb hdr
-  exact specialized Templates.supplied run cb picked (Inputs.ofLexical meta roles) hit impl
+  exact specialized run cb picked (Inputs.ofLexical meta roles) hit impl
 
 theorem CompilerLaw.files (ok : CompilerLaw) (cfg : KeepsProcedures configure)
     (loaded : Vive.Compiler.fromFiles fs configure = .ok p) : SelectionsTyped p := by
@@ -275,7 +274,6 @@ private theorem inventory (run : lowerKeys p name = .ok graph) :
 theorem forced (src : Vive.Compiler.fromFiles files = .ok p)
     (run : lowerKeys p root = .ok graph) (entry : graph.findProc? root = some q) (impl : body q) :
     Typed graph root := by
-  have lib := Templates.supplied
   obtain ⟨all,wanted,image,r,made,again,cut⟩ := lowerKeys_build run
   obtain ⟨_,workers,known⟩ := inventory run
   have targets := Preparation.lowered_targets run
@@ -286,17 +284,17 @@ theorem forced (src : Vive.Compiler.fromFiles files = .ok p)
   have distinct := image.recheck_unique again
   have pick := selection_pruned distinct cut
   have fresh := inputs.rebuilt _ _ _ _ _ made again
-  have plain := Resolution.Roles.recheck inputs.roles (.inr lib) made again
+  have plain := Resolution.Roles.recheck inputs.roles made again
   have methods := pick.methods.trans plain
-  have source_ := IssuedProjection.rechecked lib accepted made again plain fresh
+  have source_ := IssuedProjection.rechecked accepted made again plain fresh
   have before := Protocol.Issuer.rechecked again
   obtain ⟨_,reported,grants⟩ := Protocol.pruned before (fun _ mem => before.unboundGates (image.recheck_unbound made again) mem)
     cut (Preparation.inventory_sites workers known) targets
-  obtain ⟨sig,mono⟩ := Images.pruned cut (Images.fromSource accepted made (.inr lib) again)
+  obtain ⟨sig,mono⟩ := Images.pruned cut (Images.fromSource accepted made again)
   have meta := Protocol.Callback.pruned (Protocol.Callback.rechecked cb made again) cut
   have projected := source_.project pick (IssuedProjection.project_pruned cut distinct) targets known mono sig
     meta.providers.calls methods workers reported
-  exact projected.certified known (Preparation.lowered_names lib run) reported grants meta (fun _ mem b => lowered_source run mem b) entry impl
+  exact projected.certified known (Preparation.lowered_names run) reported grants meta (fun _ mem b => lowered_source run mem b) entry impl
 
 end IssuedProjection
 

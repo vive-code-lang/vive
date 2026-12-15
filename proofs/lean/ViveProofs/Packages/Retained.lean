@@ -39,28 +39,14 @@ theorem emits (h : Plans.Certificate p es trust config out l ws hs)
 
 /-- The native symbol table identifies each selected declaration, so
     published boundary masks are exact even when selection introduces
-    instance workers and generated key helpers. -/
+    instance workers and generated key workers. -/
 def Complete (req : LinkRequest) (units : List Vive.Compiler.Package.Unit) (out : LinkPlan) :=
   ∃ p l, link units = .ok p ∧ Receipts.before req units = .ok l ∧ Distinct l.workers.graph ∧ BoundaryABI l out
 
-open ViveProofs.Typing.Producer.Templates (Library)
-
-/-- A successful package link publishes exactly the retained source
-    positions of each concrete worker in its materialized graph. -/
-private theorem masks {req : LinkRequest} (ran : req.compile units = .ok out)
-    (keys : out.specialized = false ∨ Library) : Complete req units out := by
+/-- Package links publish exactly the retained source positions. -/
+theorem compiled {req : LinkRequest} (ran : req.compile units = .ok out) : Complete req units out := by
   obtain ⟨p,l,_,_,read,h⟩ := Plans.compiled ran
-  have d : Distinct l.workers.graph := by
-    rcases keys with plain|lib
-    · exact plain_names h plain
-    · obtain ⟨_,_,b⟩ := h.layout.sources
-      exact b.distinct lib
-  exact ⟨p,l,read,by rw [Receipts.before,read]; exact h.prepared,d,emits h d⟩
-
-theorem compiled {req : LinkRequest} (ran : req.compile units = .ok out) (plain : out.specialized = false) :
-    Complete req units out := masks ran (.inl plain)
-
-theorem archived (library : Library) {req : LinkRequest} (ran : req.compile units = .ok out) :
-    Complete req units out := masks ran (.inr library)
+  obtain ⟨_,_,basis⟩ := h.layout.sources
+  exact ⟨p,l,read,by rw [Receipts.before,read]; exact h.prepared,basis.distinct,emits h basis.distinct⟩
 
 end ViveProofs.Packages.Retained

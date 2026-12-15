@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Execution.Specialization.Library
+import ViveProofs.Execution.Specialization.Direct
 import ViveProofs.Typing.Producer.Images
 
 /-! The concrete image built for rechecking combines reified calls and structural key workers. -/
@@ -23,7 +23,7 @@ theorem Source.of_check (ok : Vive.Core.check src = .ok p) : Source p := by
 
 def Seeds (p : Program) := ∀ d ∈ p.procs, Draft d ∧ Working.Registered d
 
-theorem built (ok : Source p) (lib : req = [] ∨ Library)
+theorem built (ok : Source p)
     (made : ConcreteImage.build p name all req = .ok image) : Seeds image.program := by
   intro d mem
   obtain ⟨_,body,run⟩ := bind_ok made
@@ -34,7 +34,7 @@ theorem built (ok : Source p) (lib : req = [] ∨ Library)
     obtain ⟨⟨_,_⟩,_,copied⟩ := mapM_produced body hit
     have local_ := clone_ground copied ok.2
     split <;> first | exact local_ | exact ⟨hidden local_.1,local_.2⟩
-  have src := generated helpers helper lib
+  have src := generated helpers helper
   exact ⟨.inr (.inr src.1),src.2⟩
 
 end ViveProofs.Execution.Specialization

@@ -4,11 +4,10 @@ import ViveProofs.Packages.Reselection.Ready
 import ViveProofs.Packages.WorkerLookup
 
 /-! The selected graph is executable at every reachable PC of every
-    worker. This includes the bodies added by rechecking key templates
+    worker. This includes the bodies added by rechecking derived keys
     and the names retained after pruning for multiple roots. -/
 namespace ViveProofs.Packages.Preparation
 open Vive.Core KeyLower Vive.Compiler.Package
-open ViveProofs.Typing.Producer.Templates (Library)
 open Reselection (Materialized)
 
 theorem inventory_sites (known : Instances.Workers g roots) (exact_ : WorkerLookup.Exact g) :
@@ -26,14 +25,14 @@ theorem sites {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
     ∀ q ∈ g.procs, q.callSites.isOk :=
   inventory_sites (Instances.native ran).workers (WorkerLookup.specialized ran)
 
-theorem selected {p : Checked} (library : Library) (ran : p.specializeRoots roots = .ok (g,named)) :
+theorem selected {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
     Materialized g :=
-  fun q m => ⟨ViveProofs.Typing.Producer.Images.specialized_monomorphic library ran q m,sites ran q m⟩
+  fun q m => ⟨ViveProofs.Typing.Producer.Images.specialized_monomorphic ran q m,sites ran q m⟩
 
-theorem workers (lib : Library) (b : NativeWorkers.Basis p roots grants pub w g prov) :
+theorem workers (b : NativeWorkers.Basis p roots grants pub w g prov) :
     Materialized w.graph := by
   rw [b.renamed]
-  exact (selected lib b.selected).renamed _
+  exact (selected b.selected).renamed _
 
 theorem basis (b : NativeWorkers.Basis p roots grants pub w g prov) :
     Workers.prepare p roots grants pub = .ok w := by

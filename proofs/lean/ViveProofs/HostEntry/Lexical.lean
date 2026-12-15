@@ -115,7 +115,7 @@ theorem declared_tags (read : Vive.Frontend.fromFiles files = .ok source) (compi
 /-- At every fuel budget, a well-formed call to an ordinary entry in
     the producer fragment exhausts its fuel or reports the terminal
     result through the declared source interface. -/
-theorem run_public (lib : Execution.Specialization.Library) (read : Vive.Frontend.fromFiles files = .ok source)
+theorem run_public (read : Vive.Frontend.fromFiles files = .ok source)
     (compiled : Vive.Compiler.fromFiles files = .ok p) (hit : d ∈ source.program.procs) (header_ : Entry d)
     (made : prepareHostEntry p d.name = .ok e) (fragment : ViveProofs.Typing.Producer.Fragment e.program)
     (ordinary : Typed.Unscheduled e.program) (tags : Typed.WordTags source.program.records)
@@ -125,7 +125,7 @@ theorem run_public (lib : Execution.Specialization.Library) (read : Vive.Fronten
         DeclaredRun source.program.records d e xs fuel policy report regions := by
   have params := lexical_parameters read compiled hit header_ made
   have sized := declared_tags read compiled made tags
-  have outcome := run_compiled (fuel:=fuel) (policy:=policy) lib compiled made fragment sized ordinary (params.valid.mp values)
+  have outcome := run_compiled (fuel:=fuel) (policy:=policy) compiled made fragment sized ordinary (params.valid.mp values)
   cases done : runHostObserved p d.name xs fuel policy with
   | error msg => rw [done] at outcome; cases outcome; exact .inl rfl
   | ok value => exact .inr ⟨_,_,rfl,(params.observed made).mp done⟩

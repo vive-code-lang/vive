@@ -12,16 +12,6 @@ path = "std/code_lookup.vive"
 text = true
 
 [[input_file]]
-name = "structuralKeys"
-path = "std/structural_keys.vive"
-text = true
-
-[[input_file]]
-name = "hashWords"
-path = "std/hash_words.vive"
-text = true
-
-[[input_file]]
 name = "byteScans"
 path = "std/byte_scans.vive"
 text = true
@@ -54,10 +44,6 @@ globs = ["Vive.*", "ViveAudit"]
 [[lean_lib]]
 name = "ViveCodeLookup"
 needs = ["codeLookup"]
-
-[[lean_lib]]
-name = "ViveKeySource"
-needs = ["structuralKeys", "hashWords"]
 
 [[lean_lib]]
 name = "ViveScanSources"

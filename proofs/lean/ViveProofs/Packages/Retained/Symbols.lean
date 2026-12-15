@@ -9,7 +9,6 @@ import ViveProofs.Packages.WorkerLookup
     helpers at their generated names. -/
 namespace ViveProofs.Packages.NativeWorkers
 open Vive.Core Vive.Compiler.Package
-open ViveProofs.Typing.Producer.Templates (Library)
 open Inputs (Distinct)
 
 namespace Basis
@@ -46,9 +45,9 @@ private theorem renamedNames : w.graph.procs.map (·.decl.name) = g.procs.map (f
 
 /-- Each local declaration has its own native name after selection,
     including methods instantiated by a linked archive. -/
-theorem distinct (lib : Library) : Distinct w.graph := by
+theorem distinct : Distinct w.graph := by
   rw [Distinct,basis.renamedNames]
-  have un := Preparation.selected_names lib basis.selected
+  have un := Preparation.selected_names basis.selected
   apply List.pairwise_map.mpr
   apply List.Pairwise.imp_of_mem (p := List.pairwise_map.mp un)
   intro q r m t ne eq

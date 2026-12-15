@@ -20,10 +20,8 @@ private theorem selected {files : Vive.Source.Files} (load : files.modules = .ok
 /-- The original snapshot member that supplied the typed row. Its
     ordinal disambiguates entries that have the same path. -/
 structure Capture (files : Vive.Source.Files) (site : Signatures.FaultAt p d pc) where
-  snapshot : Vive.Source.Files
-  input : snapshot = files ∨ snapshot = KeySources.files
   modules : List Vive.Source.Module
-  collected : snapshot.modules = .ok modules
+  collected : files.modules = .ok modules
   declarations : Vive.Frontend.SourceDeclarations
   parsed : Vive.Frontend.declarations modules = .ok declarations
   program : declarations.program = p
@@ -32,17 +30,17 @@ structure Capture (files : Vive.Source.Files) (site : Signatures.FaultAt p d pc)
   path : String
   text : String
   member : modules[ordinal]? = some original.unit
-  captured : snapshot.texts[ordinal]? = some (path,text)
-  loaded : snapshot.moduleAt path text = .ok original.unit
+  captured : files.texts[ordinal]? = some (path,text)
+  loaded : files.moduleAt path text = .ok original.unit
 
-theorem Capture.make {snapshot : Vive.Source.Files} (site : Signatures.FaultAt p d pc) (allowed : snapshot = files ∨ snapshot = KeySources.files)
-    (parsed : Vive.Frontend.fromFiles snapshot = .ok decls) (eq : decls.program = p) :
-    ∃ c : Capture files site, c.snapshot = snapshot := by
+theorem Capture.make {files : Vive.Source.Files} (site : Signatures.FaultAt p d pc)
+    (parsed : Vive.Frontend.fromFiles files = .ok decls) (eq : decls.program = p) :
+    Nonempty (Capture files site) := by
   obtain ⟨modules,read,linked⟩ := Result.bind_ok parsed
   have in_ : site.declaration ∈ decls.program.procs := by rw [eq]; exact site.member
   obtain ⟨origin⟩ := CoreSyntax.Linked.declarations_fault linked in_ site.inputRow site.spelling
   obtain ⟨i,path,text,has,src,loaded⟩ := selected read origin.member
-  exact ⟨⟨snapshot,allowed,modules,read,decls,linked,eq,origin,i,path,text,has,src,loaded⟩,rfl⟩
+  exact ⟨⟨modules,read,decls,linked,eq,origin,i,path,text,has,src,loaded⟩⟩
 
 structure Authored (files : Vive.Source.Files) (g : Checked) (name : String) (args : List HostInput)
     (fuel : Nat) (policy : RunPolicy) (msg : String) where
@@ -51,8 +49,8 @@ structure Authored (files : Vive.Source.Files) (g : Checked) (name : String) (ar
 
 theorem Located.authored (r : Located (FileSource files) g name args fuel policy msg) :
     Nonempty (Authored files g name args fuel policy msg) := by
-  obtain ⟨snapshot,decls,allowed,parsed,eq⟩ := r.supplied
-  obtain ⟨orig,_⟩ := Capture.make r.source allowed parsed eq
+  obtain ⟨decls,parsed,eq⟩ := r.supplied
+  obtain ⟨orig⟩ := Capture.make r.source parsed eq
   exact ⟨⟨r,orig⟩⟩
 
 theorem Authored.message (r : Authored files g name args fuel policy msg) :

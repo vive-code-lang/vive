@@ -2,8 +2,7 @@
 import Vive.Core.Keys.Kind
 import Vive.Core.IR.Declarations
 
-/-! Specialize library templates and derive ordinary instructions
-    for concrete key traversals. The caller supplies the library. -/
+/-! Derive ordinary instructions for concrete key traversals. -/
 namespace Vive.Core.Keys
 
 private abbrev Block := String × List (List String)
@@ -28,23 +27,6 @@ def fromBlocks (name origin : String) (args locals : List Slot)
 private def call (callee : String) (args : List String) (failure : String) : List String :=
   ["call", callee] ++ args ++ ["else", failure]
 
-/-- The embedded library supplies recipes for *concrete* workers.
-    Field homes belong to a particular elaboration. Install fresh slots
-    before a recipe is selected and assigned its specialized symbol. -/
-def recipe (d : Proc) : Proc :=
-  let fresh := fun (s : Slot) => {s with placeHome := none}
-  {d with params := [], args := d.args.map fresh, locals := d.locals.map fresh}
-
-def recipes (p : Program) := {p with procs := p.procs.map recipe}
-
-abbrev LibrarySource := Thunk (Result Program)
-
-/-- The owner templates are loaded on demand. -/
-def template (input : LibrarySource) (which : String) : Result Proc := do
-  let lib ← input.get
-  let some d := lib.procs.find? (·.name == which) | throw s!"missing structural key template '{which}'"
-  return d
-
 def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   let hashing := kind == .hash
   let testing := kind == .equal
@@ -60,6 +42,10 @@ def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   fromBlocks (name kind ty) "" args locals (args.map (·.name))
     [("entry",body ++ [["return","ok"]]), ("refused",[["return","err"]])]
 
+private def seed := "14695981039346656037"
+
+private def mix (dst state x : String) := [["xor",dst,state,x],["mul",dst,dst,"1099511628211"]]
+
 private def finish : List (List String) :=
   let shift := fun n => [["shr","t","out",n],["xor","out","out","t"]]
   let mul := fun n => [["mul","out","out",n]]
@@ -68,7 +54,7 @@ private def finish : List (List String) :=
 def pipeline (ty : Ty) (name : Kind → Ty → String) : Proc :=
   let args := [slot "key" (.ref ty) true,slot "out" .word true]
   fromBlocks (name .hashRef ty) "" args [slot "t" .word] ["key","out"]
-    [("entry",[["set","out","14695981039346656037"],call (name .foldRef ty) ["key","out"] "mix"]),
+    [("entry",[["set","out",seed],call (name .foldRef ty) ["key","out"] "mix"]),
      ("mix",finish ++ [["return","ok"]])]
 
 /-- Rank counts how many of right ≤ left and right < left hold.
@@ -83,12 +69,12 @@ def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : P
   let args := operands.map (slot · (if direct then ty else .ref ty) true) ++ if testing then [] else [output]
   let entry := if hashing then
     let (load,x) := if ty == .word then ([],"key") else ([["int.bits","t","key"]],"t")
-    ([slot "t" .word],load ++ [["xor","out","14695981039346656037",x],["mul","out","out","1099511628211"]] ++ finish)
+    ([slot "t" .word],load ++ mix "out" seed x ++ finish)
   else if folding then
     let bits := slot "keyBits" .word
     let (locals,load) := if ty == .word then ([bits],[["dup","keyBits","key"]])
       else ([slot "x" ty,bits],[["dup","x","key"],["int.bits","keyBits","x"]])
-    (locals,load ++ [["xor","out","out","keyBits"],["mul","out","out","1099511628211"]])
+    (locals,load ++ mix "out" "out" "keyBits")
   else
     let order := kind == .compare || kind == .compareRef
     let (x,y) := if direct then ("left","right") else ("x","y")
@@ -125,8 +111,42 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
   fromBlocks (name kind ty) r.origin args [] (args.map (·.name))
     [("entry",lines),("done",[["return","ok"]])]
 
-/-- Each request emits exactly one worker. Only owner traversals need SDK source. -/
-@[inline] def derive (library : LibrarySource) (records : List Record) (kind : Kind) (ty : Ty)
+/-- Compare equal prefixes one pair at a time. Folding reads the
+    length before the elements, including for an empty owner. -/
+def ownerTraversal (kind : Kind) (name : Kind → Ty → String) : Proc :=
+  let folding := kind == .foldRef
+  let operands := if folding then ["key"] else ["left","right"]
+  let result := if folding then "state" else "order"
+  let args := operands.map (slot · (.ref .owner) true) ++ [slot result .word true]
+  let start := ["set","i","0"]
+  let next := [["add","i","i","1"],["jump","test"]]
+  let done := ["return","ok"]
+  let len := fun n key => ["read.place",n,key,"len"]
+  let load := fun a key => ["ref.load",a,key,"i"]
+  let set := fun rank => [["set","order",rank],done]
+  let (locals,blocks) := if folding then
+    let fold := mix "state" "state"
+    (["n","item","i"],
+     [("entry",[len "n" "key"] ++ fold "n" ++ [start]),
+      ("test",[load "item" "key" ++ ["else","done"]] ++ fold "item" ++ next),("done",[done])])
+  else if kind == .equalRef then
+    let bad := ["else","different"]
+    (["n","m","a","b","i"],
+     [("entry",[len "n" "left",len "m" "right",["eq","n","m"] ++ bad,start]),
+      ("test",[["lt","i","n","else","same"],load "a" "left" ++ bad,load "b" "right" ++ bad,
+               ["eq","a","b"] ++ bad] ++ next),
+      ("same",set "1"),("different",set "0")])
+  else
+    (["a","b","i","m"],
+     [("entry",[start]),
+      ("test",[load "a" "left" ++ ["else","prefix"],load "b" "right" ++ ["->","compare","longer"]]),
+      ("longer",set "2"),("compare",[["eq","a","b","->","next","decide"]]),
+      ("decide",[["select.lt","order","a","b","0","2"],done]),("next",next),
+      ("prefix",[len "m" "right",["select.eq","order","i","m","1","0"],done])])
+  fromBlocks (name kind .owner) "" args (locals.map (slot · .word)) (args.map (·.name)) blocks
+
+/-- Each request emits exactly one worker. -/
+@[inline] def derive (records : List Record) (kind : Kind) (ty : Ty)
     (name : Kind → Ty → String) : Result Proc := do
   if let some read := kind.borrowed? ty then return owned kind read ty name
   if kind == .hashRef then return pipeline ty name
@@ -134,11 +154,11 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
   if let .named n ts := ty then
     let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
     return recordTraversal kind r ts name
-  let source ← template library (kind.name ++ "_" ++ ty.spelling)
-  return {source with name := name kind ty, isPrivate := false}
+  if ty == .owner then return ownerTraversal kind name
+  throw s!"unsupported key type '{ty.spelling}'"
 
-def generateFrom (library : LibrarySource) (records : List Record)
+def generate (records : List Record)
     (requests : List (Kind × Ty)) (name : Kind → Ty → String) : Result (List Proc) :=
-  requests.mapM fun (k,t) => derive library records k t name
+  requests.mapM fun (k,t) => derive records k t name
 
 end Vive.Core.Keys

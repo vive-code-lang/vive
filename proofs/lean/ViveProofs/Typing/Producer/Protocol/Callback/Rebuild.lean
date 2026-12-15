@@ -2,7 +2,7 @@
 import ViveProofs.Typing.Producer.Protocol.Callback.Admission
 import ViveProofs.Typing.Producer.Images
 
-/-! The key library is read from lexical declarations. Both cloned and synthesized workers retain the lexical provider invariants through rechecking and pruning. -/
+/-! Cloned and synthesized workers retain the lexical provider invariants through rechecking and pruning. -/
 namespace ViveProofs.Typing.Producer.Protocol
 
 open Vive.Core
@@ -17,22 +17,10 @@ variable {claim : Claim}
 
 private theorem blocks : claim.Holds (Keys.fromBlocks name src xs ys outs parts_) := ordinary rfl rfl rfl rfl
 
-private theorem derived (lib : claim.Inputs source.procs) (made : Derived source rs name req q) : claim.Holds q := by
-  cases made with
-  | owned | integer | record | pipeline => exact blocks
-  | template _ _ h =>
-    have ok := lib _ (List.mem_of_find?_eq_some h)
-    exact ok
-
 private theorem keys (made : Keys.generate rs needs_ gen = .ok out) : claim.Inputs out := by
-  have built := generated made
-  have lib : claim.Inputs captured.procs := by
-    intro d mem
-    obtain ⟨_,parse_,origin,hit,rfl⟩ := recipeOrigin mem
-    exact mapped (file (claim:=claim) parse_ origin hit) _ _ (fun _ => rfl) (fun _ => rfl)
   intro p mem
-  obtain ⟨_,_,h⟩ := built.member mem
-  exact derived lib h
+  obtain ⟨_,_,h⟩ := (generated made).member mem
+  cases h <;> exact blocks
 
 private theorem clones {p : CheckedProc} (ok : claim.Holds p.decl) (bindings : List (String × Ty)) :
     claim.Holds {p.decl with

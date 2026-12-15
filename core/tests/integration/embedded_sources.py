@@ -50,7 +50,7 @@ def main():
 
         with (core / "std/word_byte_lanes.vive").open("a") as out:
             out.write("\ninvalid_embedded_lane_source\n")
-        build(core, "Vive.Core.KeyProcedures", check_fresh=True).check_returncode()
+        build(core, "Vive.Core.Keys.Generation", check_fresh=True).check_returncode()
         build(core, "NativeMain").check_returncode()
         edited = export(core)
         if edited.returncode == 0 or "word_byte_lanes.vive" not in edited.stderr:

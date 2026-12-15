@@ -84,7 +84,7 @@ theorem positions {mode : Selector} (ok : Vive.Core.check program = .ok p) (run 
   | direct => exact Specialization.lowered ok (lowered run) member
 
 theorem cause {mode : Selector} {pc : Nat} (ok : Vive.Core.check program = .ok p) (run : mode.select p root = .ok (g,syms))
-    (member : q ∈ g.procs) (hit : q.code[pc]? = some .fault) : Nonempty (Specialization.Command program p root q.decl pc) := by
+    (member : q ∈ g.procs) (hit : q.code[pc]? = some .fault) : Nonempty (Signatures.FaultAt program q.decl pc) := by
   cases mode with
   | group => exact Specialization.reachable_fault ok run member hit
   | direct =>

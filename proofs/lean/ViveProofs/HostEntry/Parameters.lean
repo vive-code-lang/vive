@@ -104,7 +104,7 @@ theorem file_arguments (src : Vive.Compiler.fromFiles files cfg = .ok p)
 
 /-- Any data matching the source signature give the actual public
     response or exhaustion under the selected ordinary policy. -/
-theorem run_declared (lib : Execution.Specialization.Library) (src : Vive.Compiler.fromFiles files = .ok p)
+theorem run_declared (src : Vive.Compiler.fromFiles files = .ok p)
     (root : p.findProc? name = some q) (local_ : q.decl.nativeLeaf = none) (made : prepareHostEntry p name = .ok e)
     (fragment : ViveProofs.Typing.Producer.Fragment e.program) (tags : Typed.WordTags p.records)
     (ordinary : Typed.Unscheduled e.program) (values : ValidInputs p.records q.decl.args xs) :
@@ -113,6 +113,6 @@ theorem run_declared (lib : Execution.Specialization.Library) (src : Vive.Compil
   have sized : Typed.WordTags e.program.records := by
     rw [←same]
     exact fun r h => tags _ ((lowerKeys_records lower).subset h)
-  exact run_compiled lib src made fragment sized ordinary ((file_parameters src root local_ made).valid.mp values)
+  exact run_compiled src made fragment sized ordinary ((file_parameters src root local_ made).valid.mp values)
 
 end ViveProofs.HostEntry
