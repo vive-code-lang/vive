@@ -281,6 +281,8 @@ out=$(mktemp -d)
 
 A `.vir` contains editable JSON with the linked declarations, module choices, typed worker frames, entry and exit occupancy, and instruction blocks with success and refusal edges. Choose a root declared locally or published by the root file. If it forwards `pub import pages (read as load)`, capture and replay both accept `load`. The snapshot keeps the selected spelling and resolves it against the saved modules. Capture derives the frames and saves the module texts from the same admission. The original files can then be removed. Replay checks the embedded declarations and frame layouts, admits the edited graph, and recomputes SSA identities and optimizer facts using the current compiler. Supply trusted native grants at replay time.
 
+For a [bundled import](../tests/integration/optimizer_replay.py) such as `std.utf8`, replay uses the dotted name from the saved source. If an older snapshot used the SDK path as its worker prefix, run `./dev opt refresh OLD.vir --out NEW.vir` and reapply any block edits to the new frames.
+
 | Change | How to make it |
 | --- | --- |
 | Replace one instruction | `./dev opt edit FILE.vir --proc NAME --at PC --replace 'INSTRUCTION' --out NEW.vir`. Copy the saved slot names, including `%0` or ``#`result`` for a generated place. Single quotes keep the backtick literal in the shell. Admission can insert cleanup and renumber PCs. |
