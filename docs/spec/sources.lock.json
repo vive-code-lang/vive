@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "e4743ffeca82c67b1cdc0f1b201d2ddecb979c42",
+  "reviewed_commit": "5e061e6d0d76c892e8235907b8114231f6e7a568",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed receiver and grouped-input draft migration, nominal headers, SSA names and compiler queues, typed and word-only interval facts, byte conversions, cursor implications and vector proofs. Retained the checked insertion budget.",
+  "review_reason": "Reviewed the draft receiver field copy at its argument site and its interaction with generic array elements.",
   "paths": [
     ".github/workflows/",
     "Makefile",

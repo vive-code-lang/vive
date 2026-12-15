@@ -11518,3 +11518,5 @@ Interface review at `81b6d622ae1bd1b8a7d3dedcbc302c3600bff090`: Reviewed quoted 
 Interface review at `6e48e9da951b3a3af941c705975f2c076c4cd2d7`: Reviewed public template count dependencies, editor signature scope, draft receiver and count preservation, interval restoration, and worker, caller and block placement proofs.
 
 Interface review at `e4743ffeca82c67b1cdc0f1b201d2ddecb979c42`: Reviewed receiver and grouped-input draft migration, nominal headers, SSA names and compiler queues, typed and word-only interval facts, byte conversions, cursor implications and vector proofs. Retained the checked insertion budget.
+
+Interface review at `5e061e6d0d76c892e8235907b8114231f6e7a568`: Reviewed the draft receiver field copy at its argument site and its interaction with generic array elements.
