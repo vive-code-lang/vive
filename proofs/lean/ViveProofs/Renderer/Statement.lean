@@ -32,6 +32,30 @@ def plain (uses : Targets) (s : Statement) := write uses .always "" "" s
   change plain uses (Vive.C.Statement.text s++t) = _
   simp
 
+private theorem join_cons (sep : String) (x y : Statement) (xs : List Statement) :
+    Vive.C.Statement.join sep (x::y::xs) = x ++ sep ++ Vive.C.Statement.join sep (y::xs) := by
+  unfold Vive.C.Statement.join
+  rw [List.reverse_cons]
+  generalize h : (y::xs).reverse = ys
+  cases ys with
+  | nil => simp at h
+  | cons last tail => simp
+
+/-- Any associative reading of a statement sees the original order.
+    Both target collection and writing associate by definition, at
+    every scope, source location and starting state. -/
+theorem join_fold (sep : String) (read : Statement → α)
+    (assoc : ∀ x y z : Statement, read (x ++ sep ++ (y ++ sep ++ z)) = read ((x ++ sep ++ y) ++ sep ++ z))
+    (x : Statement) (xs : List Statement) :
+    read (Vive.C.Statement.join sep (x::xs)) = read (xs.foldl (fun a b => a ++ sep ++ b) x) := by
+  induction xs generalizing x with
+  | nil => rfl
+  | cons y ys ih =>
+    rw [join_cons,List.foldl_cons,← ih]
+    cases ys with
+    | nil => rfl
+    | cons z zs => rw [join_cons,join_cons,assoc]
+
 private theorem combine (uses : Targets) (sep : String) (head : Statement) (tail : List Statement) :
     plain uses (tail.foldl (fun a b => a ++ sep ++ b) head) =
       String.intercalate.go (plain uses head) sep (tail.map (plain uses)) := by
@@ -43,6 +67,8 @@ theorem join (uses : Targets) (sep : String) (rows : List Statement) :
     plain uses (Vive.C.Statement.join sep rows) = String.intercalate sep (rows.map (plain uses)) := by
   cases rows with
   | nil => exact text _ _
-  | cons a tail => exact combine uses sep a tail
+  | cons a tail =>
+    rw [join_fold sep (plain uses) (by intros; rfl)]
+    exact combine uses sep a tail
 
 end ViveProofs.Renderer.Statement

@@ -31,9 +31,13 @@ def mapJumps (rename : String → String) : Statement → Statement
 
 def retarget (old newName : String) := mapJumps fun name => if name == old then newName else name
 
-def join (sep : String) : List Statement → Statement
+/-- Nest the remaining lines on the right, where both renderer passes tail-call. -/
+def join (sep : String) (rows : List Statement) : Statement :=
+  match rows.reverse with
   | [] => text ""
-  | x :: xs => xs.foldl (fun p q => p ++ sep ++ q) x
+  | x :: xs =>
+    let gap := text sep
+    xs.foldl (fun rest row => row ++ gap ++ rest) x
 
 end Statement
 

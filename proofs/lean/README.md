@@ -46,6 +46,12 @@ The `.sharedPools` contract covers a procedure such as `write` that accepts a vi
 
 The source interpretation uses the frontend’s [frame expansion](../../core/Vive/Compiler/Correspondence/Framed.lean) and the selected Core or archive definitions. Equivalence of the production parser to the full grammar, independent validation of the expansion and proofs for the remaining optimizer rewrites are open. The [scalar C proof](ViveProofs/Renderer/Workers/Execution.lean) covers complete workers validated against a supplied translation unit. The [emission proof](ViveProofs/Renderer/Workers.lean) connects that result to the text produced by the compiler. File I/O, the rest of C rendering, downstream compilation and physical providers are trusted.
 
+For a list of C statements, [`join_fold`](ViveProofs/Renderer/Statement.lean)
+proves that grouping the remaining statements on the right preserves any
+associative reading. This includes jump targets and emitted text for every
+branch scope and source location. Both passes visit the remaining statements
+with a tail call.
+
 ### Declaration guarantees for every program
 
 The [shared role reader](ViveProofs/Parser/Headers/Signature.lean) checks that a missing ordinary type stays unresolved and an explicit role variable binds at its own origin even after lexical additions. Its nested scope test succeeds exactly when the enclosing declaration supplies every required parameter and bound. The [frame reader](ViveProofs/CoreSyntax/Headers/Frame.lean) proves that a parameter binds locally and a foreign reference must have its own declaration.

@@ -116,16 +116,16 @@ int main(void) {{
 
 
 def long_fill(cc, work):
-    # A successful lap has one store reached through a chain of backward jumps.
+    # Compute the byte on the copied path after a long chain of backward jumps.
     source = work / 'fill.vive'
     n = 65_536
     jumps = f'  jump j{n}\n' + ''.join(f'j{i}:\n  jump j{i-1}\n' for i in range(1, n+1)) + 'j0:\n'
     source.write_text('pub proc fill in data:mutbytes start:word count:word result?:word ok = result err =\n'
-                      '  locals i:word\n  set i start\nnext:\n  lt i count else done\n' +
-                      jumps + '  bytes.store data i 1 ?\n  add i i 1\n  jump next\n'
+                      '  locals i:word value:word\n  set i start\nnext:\n  lt i count else done\n' +
+                      jumps + '  add value count 7\n  bytes.store data i value ?\n  add i i 1\n  jump next\n'
                       'done:\n  set result i\n  return ok\nend\n')
     check_accesses(CORE, cc, work, source, [
-        ('fill', b'xy', 1, 2, 2, b'x\x01'),
+        ('fill', b'xy', 1, 2, 2, b'x\x09'),
         ('fill', b'x', 1, 2, None, b'x'),
     ])
 
