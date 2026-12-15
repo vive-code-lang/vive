@@ -630,16 +630,18 @@ private theorem kept (h : cfg.effects[pc]!.definition exit i = none)
 /-- Carry one resolved name into a sibling cleanup. Copies that read
     another slot start a fresh lookup, and provisional joins stay in
     the ordinary SSA table. -/
-private abbrev EarlierName (cfg : CFG) (slot : Nat) := Option ((pc : Nat) × Name cfg pc slot)
+private inductive EarlierName (cfg : CFG) (slot : Nat) where
+  | unknown
+  | saved (pc : Nat) (name : Name cfg pc slot)
 
-@[inline] private def onRefusal? {cfg : CFG} (slot : Nat) :
+@[inline] private def EarlierName.onRefusal (old : EarlierName cfg slot) :
     (e : Edge) → InputName cfg e slot → EarlierName cfg slot
   | .from k .refusal,v =>
-    if v.val matches .param .. then none
+    if v.val matches .param .. then old
     else if h : (cfg.effects[k]!.definition .refusal slot).isNone then
-      some ⟨k,v.val,kept (Option.isNone_iff_eq_none.mp h) v.property⟩
-    else none
-  | _,_ => none
+      .saved k ⟨v.val,kept (Option.isNone_iff_eq_none.mp h) v.property⟩
+    else old
+  | _,_ => old
 
 /-- Consecutive exits can carry the same untouched operand to a common
     continuation. Only one predecessor needs a recursive lookup. -/
@@ -687,47 +689,6 @@ private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
       exact held value.val value.property _ mem
     exact done _ _ after⟩
 
-@[specialize] private def grouped {cfg : CFG} {slot : Nat} {s : Type}
-    (read : (e : Edge) → ST s (InputName cfg e slot)) (todo : List Edge) (head : Edge)
-    (es : List Edge) (held : Held cfg slot es head)
-    (seen : List (Edge × Value)) (done : Sources cfg slot seen)
-    {order : List Edge → Prop} (keys : order (todo.reverse ++ (head::es) ++ seen.map Prod.fst)) : ST s (Rows cfg slot order) :=
-  match todo with
-  | [] => do
-    let row := close head es (← read head) seen done held
-    return ⟨row.val,by simpa [row.property.1] using keys,row.property.2⟩
-  | next :: rest => do
-    if let some step := reuses? cfg slot head next then
-      have prior : Held cfg slot (head::es) next := by
-        intro v value k present
-        rcases List.mem_cons.mp present with rfl|tail
-        · exact step.down v value
-        exact held v (step.down v value) _ tail
-      grouped read rest next (head::es) prior seen done (by simpa [List.reverse_cons,List.append_assoc] using keys)
-    else
-      let row := close head es (← read head) seen done held
-      grouped read rest next [] (by simp [Held]) row.val row.property.2 (by
-        simpa [row.property.1,List.reverse_cons,List.append_assoc] using keys)
-
-@[inline] private def rows {cfg : CFG} {slot : Nat}
-    (read : (e : Edge) → EarlierName cfg slot → ST s (InputName cfg e slot)) (later prior : Edge) (rest : List Edge) :
-    ST s (Rows cfg slot (· = (later::prior::rest).reverse)) :=
-  match rest with
-  | next :: tail =>
-    grouped (order := (· = (later::prior::next::tail).reverse)) (fun e => read e none)
-      (prior::next::tail) later [] (by simp [Held]) [] (by simp [Sources]) (by simp)
-  | [] => do
-    let pair (a : InputName cfg prior slot) (b : InputName cfg later slot) :
-        Rows cfg slot (· = [prior,later]) :=
-      ⟨[(prior,a.val),(later,b.val)],rfl,by
-        simpa [Sources,or_imp,forall_and] using And.intro a.property b.property⟩
-    -- Resolve an earlier refusal before the cleanup that follows it.
-    if prior matches .from _ .refusal then
-      let a ← read prior none
-      return pair a (← read later (onRefusal? slot prior a))
-    let b ← read later none
-    return pair (← read prior none) b
-
 @[inline] private def Renaming.find (r : Renaming s) (pc slot : Nat) :
     ST s (Option (Name r.cfg pc slot)) := do
   let value := (← r.values.get).find pc slot
@@ -740,94 +701,215 @@ private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
   r.values.modify (·.record pc slot v)
   return v
 
-/-- Install the parameter before following backedges. Only a common
-    incoming value needs to replace the provisional binding. -/
-@[inline] private def Renaming.join (r : Renaming s) (pc slot : Nat)
-    (order : r.cfg.predecessors[pc]! = a :: b :: rest)
-    (fromEdge : (e : Edge) → EarlierName r.cfg slot → ST s (InputName r.cfg e slot)) : ST s (Name r.cfg pc slot) := do
+/-- An operand is either available or needs an earlier name. Spell
+    out ST's result here so Lean can see the recursive continuation. -/
+private inductive Lookup (cfg : CFG) (s : Type) (goal : Value → Prop) where
+  | done (v : {v // goal v})
+  | need (k i : Nat) (near : EarlierName cfg i)
+      (resume : Name cfg k i → s → EStateM.Result Empty s (Lookup cfg s goal))
+
+private abbrev Request (cfg : CFG) (s : Type) (pc slot : Nat) :=
+  Lookup cfg s (Named cfg pc slot)
+
+/-- Each frame carries the continuation and the rest of the stack. -/
+private inductive Pending (cfg : CFG) (s : Type) (top : Value → Prop) : (Value → Prop) → Type where
+  | root : Pending cfg s top top
+  | caller {next here : Value → Prop} (resume : {v // next v} → ST s (Lookup cfg s here))
+      (rest : Pending cfg s top here) : Pending cfg s top next
+
+private inductive Origin (cfg : CFG) (goal : Value → Prop) where
+  | known (name : {v // goal v})
+  | earlier (pc i : Nat) (hint : EarlierName cfg i) (back : ∀ v, Named cfg pc i v → goal v)
+
+private instance [h : Nonempty {v // goal v}] : Nonempty (Origin cfg goal) := by
+  obtain ⟨v⟩ := h
+  exact ⟨.known v⟩
+
+@[inline] private def Renaming.source (r : Renaming s) (pc i : Nat) (hint : EarlierName r.cfg i)
+    (back : ∀ v, Named r.cfg pc i v → goal v) : ST s (Origin r.cfg goal) := do
+  if let some v ← r.find pc i then return .known ⟨v.val,back _ v.property⟩
+  return .earlier pc i hint back
+
+@[inline] private def Renaming.copy (r : Renaming s) (pc i : Nat)
+    (back : ∀ v, Named r.cfg pc i v → goal v) : ST s (Origin r.cfg goal) := do
+  if hold : r.cfg.fixedInputs[i]! then return .known ⟨.input i,back _ (.fixed hold)⟩
+  r.source pc i .unknown back
+
+/-- Walk unchanged edges in tail position. A copy or a join may need
+    a separate lookup before the caller can finish this operand. -/
+private partial def Renaming.origin (r : Renaming s) (chain : Current r.cfg) (slot : Nat)
+    (near : EarlierName r.cfg slot) (edge : Edge) [Nonempty {v // goal v}]
+    (back : ∀ {v}, Incoming r.cfg edge slot v → goal v) : ST s (Origin r.cfg goal) := do
+  match edge with
+  | .entry => return .known ⟨if r.cfg.entry[slot]! then .input slot else .vacant,back .entry⟩
+  | .from prev exit =>
+    match h : r.cfg.effects[prev]!.definition exit slot with
+    | some (.value v) => return .known ⟨v,back (.write h)⟩
+    | some (.copy src) =>
+      r.copy prev src (fun _ v => back (.copied h v))
+    | none =>
+      -- An incoming operand can cross many unchanged edges. Only joins
+      -- and actual IR uses need a binding in the persistent SSA table.
+      let recent := fun (_ : Unit) =>
+        match near with
+        | .unknown => none
+        | .saved k v => if same : k = prev then some (same ▸ v) else none
+      match (← r.find prev slot).orElse recent with
+      | some v => return .known ⟨v.val,back (.kept h v.property)⟩
+      | none =>
+        match hit : r.cfg.previous prev slot with
+        | some (_, .value v) => return .known ⟨v,back (.kept h (.write hit))⟩
+        | some (atPC, .copy src) =>
+          r.copy atPC src (fun _ v => back (.kept h (.copied hit v)))
+        | none =>
+          let head := r.cfg.heads[prev]!
+          match one : r.cfg.predecessors[head]! with
+          | [_] =>
+            let origin := chain.origin head slot one
+            Renaming.origin r chain slot near origin.val (fun src => back (.kept h (.head hit (origin.property _ src))))
+          | _ =>
+            r.source head slot near (fun _ v => back (.kept h (.head hit v)))
+
+@[inline] private def Origin.resolve (origin : Origin cfg goal)
+    (next : {v // goal v} → ST s (Request cfg s pc slot)) : ST s (Request cfg s pc slot) :=
+  match origin with
+  | .known v => next v
+  | .earlier k i near back => pure (.need k i near fun v => next ⟨v.val,back _ v.property⟩)
+
+@[specialize] private def grouped {cfg : CFG} {slot : Nat} {s : Type}
+    (read : (e : Edge) → ST s (Origin cfg (Incoming cfg e slot))) (todo : List Edge) (head : Edge)
+    (es : List Edge) (held : Held cfg slot es head)
+    (seen : List (Edge × Value)) (done : Sources cfg slot seen)
+    {order : List Edge → Prop} (keys : order (todo.reverse ++ (head::es) ++ seen.map Prod.fst))
+    (finish : Rows cfg slot order → ST s (Request cfg s pc slot)) : ST s (Request cfg s pc slot) :=
+  match todo with
+  | [] => do
+    (← read head).resolve fun v =>
+      let row := close head es v seen done held
+      finish ⟨row.val,by simpa [row.property.1] using keys,row.property.2⟩
+  | next :: rest => do
+    if let some step := reuses? cfg slot head next then
+      have prior : Held cfg slot (head::es) next := by
+        intro v value k present
+        rcases List.mem_cons.mp present with rfl|tail
+        · exact step.down v value
+        exact held v (step.down v value) _ tail
+      grouped read rest next (head::es) prior seen done (by simpa [List.reverse_cons,List.append_assoc] using keys) finish
+    else
+      (← read head).resolve fun v =>
+        let row := close head es v seen done held
+        grouped read rest next [] (by simp [Held]) row.val row.property.2 (by
+          simpa [row.property.1,List.reverse_cons,List.append_assoc] using keys) finish
+
+/-- A recursive lookup can have used a provisional parameter before
+    this join resolves. Retain its substitution if any slot read it. -/
+@[inline] private def Renaming.finish (r : Renaming s) (pc slot before : Nat) (provisional : Name r.cfg pc slot)
+    (rows : Rows r.cfg slot (· = r.cfg.predecessors[pc]!.reverse))
+    (result : Option Value) (agrees : (Value.param pc slot).commonBy? Prod.snd rows.val = result)
+    (pack : EdgeOrder r.cfg pc → Parameter)
+    (packed : ∀ p, pack p = Parameter.pack (.param pc slot) (rows.val.map Prod.fst) rows.val.length rows.val) :
+    ST s (Request r.cfg s pc slot) := do
+  let keep : ST s Unit := do
+    let plan ← r.edgeOrder pc
+    have ok : Supplied r.cfg (pack plan) := by
+      rw [packed]
+      exact .pack _ _ _ rows.property.1 rows.property.2
+    r.parameters.modify (·.push (pack plan) ok)
+  match result with
+  | some v =>
+    if before != (← r.parameterReads.get)[pc]! then keep
+    return .done (← r.record pc slot ⟨v,.common _ rows.property.1 rows.property.2 agrees⟩)
+  | none =>
+    keep
+    return .done provisional
+
+/-- Install the parameter before following backedges. Two-way joins
+    already have a shared edge order, so store only their values. -/
+private def Renaming.join (r : Renaming s) (chain : Current r.cfg) (pc slot : Nat)
+    (order : r.cfg.predecessors[pc]! = later :: prior :: rest) (known : EarlierName r.cfg slot) :
+    ST s (Request r.cfg s pc slot) := do
+  let read (e : Edge) hint := r.origin chain slot hint e (goal := Incoming r.cfg e slot) (fun h => h)
   let key := Value.param pc slot
   let provisional ← r.record pc slot ⟨key,.parameter⟩
   let before := (← r.parameterReads.get)[pc]!
-  let incoming ← rows fromEdge a b rest
-  have next : incoming.val.map Prod.fst = r.cfg.predecessors[pc]!.reverse := by rw [order]; exact incoming.property.1
-  let result := key.commonBy? Prod.snd incoming.val
-  -- A recursive lookup can use the provisional name before this
-  -- join resolves. Keep its substitution in that case. Counting
-  -- reads per block also covers nested queries of other slots.
-  if result.isNone || before != (← r.parameterReads.get)[pc]! then
-    let ⟨plan,agrees⟩ ← r.edgeOrder pc
-    have packed : Supplied r.cfg (Parameter.pack key plan.1 plan.2 incoming.val) := by
-      have length : r.cfg.predecessors[pc]!.length = incoming.val.length := by
-        simpa using (congrArg List.length next).symm
-      rw [agrees,←next,length]
-      exact .pack _ _ _ next incoming.property.2
-    r.parameters.modify (·.push key plan incoming.val packed)
-  match common : result with
-  | some v => r.record pc slot ⟨v,.common _ next incoming.property.2 common⟩
-  | none => return provisional
+  match shape : rest with
+  | next :: tail =>
+    grouped (order := (· = r.cfg.predecessors[pc]!.reverse)) (fun e => read e known)
+      (prior::next::tail) later [] (by simp [Held]) [] (by simp [Sources]) (by simp [order,shape]) fun rows =>
+      r.finish pc slot before provisional rows (key.commonBy? Prod.snd rows.val) rfl
+        (fun p => Parameter.pack key p.val.1 p.val.2 rows.val) (by
+          intro p
+          have length : r.cfg.predecessors[pc]!.length = rows.val.length := by
+            simpa using (congrArg List.length rows.property.1).symm
+          simp only [p.property,←rows.property.1,length,key])
+  | [] =>
+    let pair (a : InputName r.cfg prior slot) (b : InputName r.cfg later slot) :=
+      let rows : Rows r.cfg slot (· = r.cfg.predecessors[pc]!.reverse) :=
+        ⟨[(prior,a.val),(later,b.val)],by simp [order,shape],by
+          simpa [Sources,or_imp,forall_and] using And.intro a.property b.property⟩
+      let result := key.commonPair? a.val b.val
+      r.finish pc slot before provisional rows result (by simp [rows,Value.commonBy?,Value.commonPair?,result,key])
+        (fun p => ⟨key,p.val.1,2,.vacant,{},[a.val,b.val]⟩) (by
+          intro p
+          simp [Parameter.pack,p.property,order,shape,rows,key])
+    -- Resolve an earlier refusal before the cleanup that follows it.
+    if prior matches .from _ .refusal then
+      (← read prior known).resolve fun a => do
+        (← read later (known.onRefusal prior a)).resolve fun b => pair a b
+    else
+      (← read later known).resolve fun b => do
+        (← read prior known).resolve fun a => pair a b
 
-/-- Resolve reaching definitions and memoize only demanded homes and joins. -/
-private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc slot : Nat)
-    (known : EarlierName r.cfg slot := none) : ST s (Name r.cfg pc slot) := do
-  if hold : r.cfg.fixedInputs[slot]! then return ⟨.input slot,.fixed hold⟩
-  if let some v := ← r.find pc slot then return v
+/-- Intermediate names and actual IR uses share one lookup. Calls
+    without a pending join can bind the result directly. -/
+@[inline] private def Renaming.locate (r : Renaming s) (chain : Current r.cfg) (pc slot : Nat)
+    (known : EarlierName r.cfg slot) (bind : Origin r.cfg (Named r.cfg pc slot) → ST s α)
+    (finish : Request r.cfg s pc slot → ST s α) : ST s α := do
   let head := r.cfg.heads[pc]!
   match hit : r.cfg.previous pc slot with
-  | some (_, .value v) => r.record pc slot ⟨v,.write hit⟩
-  | some (atPC, .copy src) =>
-    let v ← Renaming.read r chain atPC src
-    r.record pc slot ⟨v.val,.copied hit v.property⟩
+  | some (_, .value v) => bind (.known ⟨v,.write hit⟩)
+  | some (atPC, .copy src) => bind (← r.copy atPC src (fun _ h => Named.copied hit h))
   | none =>
-    if head != pc then
-      let v ← Renaming.read r chain head slot known
-      return ← r.record pc slot ⟨v.val,.head hit v.property⟩
+    if head != pc then return ← bind (← r.source head slot known (fun _ h => Named.head hit h))
     match order : r.cfg.predecessors[pc]! with
-    | [] => r.record pc slot ⟨.vacant,.orphan order⟩
+    | [] => bind (.known ⟨.vacant,.orphan order⟩)
     | [_] =>
-      let origin := chain.origin pc slot order
-      let v ← follow origin.val known origin.val (fun h => h)
-      r.record pc slot ⟨v.val,origin.property _ v.property⟩
+      let source := chain.origin pc slot order
+      bind (← r.origin chain slot known source.val (fun src => source.property _ src))
     | a::b::_ =>
       if let some prior ← r.earlier? chain pc slot a b then
-        let v ← Renaming.read r chain prior.val slot known
-        return ← r.record pc slot ⟨v.val,prior.property _ v.property⟩
-      r.join pc slot order fun first hint => follow first (hint <|> known) first (fun h => h)
-where
-  -- Walk unchanged single edges in tail position. The proof takes a name
-  -- at the current edge back to the one the caller requested.
-  follow (first : Edge) (near : EarlierName r.cfg slot) (edge : Edge)
-      (back : ∀ {v}, Incoming r.cfg edge slot v → Incoming r.cfg first slot v) :
-      ST s (InputName r.cfg first slot) := do
-    match edge with
-    | .entry => return ⟨if r.cfg.entry[slot]! then .input slot else .vacant,back .entry⟩
-    | .from prev exit =>
-      match h : r.cfg.effects[prev]!.definition exit slot with
-      | some (.value v) => return ⟨v,back (.write h)⟩
-      | some (.copy src) =>
-        let v ← Renaming.read r chain prev src
-        return ⟨v.val,back (.copied h v.property)⟩
-      | none =>
-        -- An incoming operand can cross many unchanged edges. Only joins
-        -- and actual IR uses need a binding in the persistent SSA table.
-        let recent := fun (_ : Unit) => near.bind fun ⟨k,v⟩ =>
-          if same : k = prev then some (same ▸ v) else none
-        match (← r.find prev slot).orElse recent with
-        | some v => return ⟨v.val,back (.kept h v.property)⟩
-        | none =>
-          match hit : r.cfg.previous prev slot with
-          | some (_, .value v) => return ⟨v,back (.kept h (.write hit))⟩
-          | some (atPC, .copy src) =>
-            let v ← Renaming.read r chain atPC src
-            return ⟨v.val,back (.kept h (.copied hit v.property))⟩
-          | none =>
-            let head := r.cfg.heads[prev]!
-            match one : r.cfg.predecessors[head]! with
-            | [_] =>
-              let origin := chain.origin head slot one
-              follow first near origin.val (fun src => back (.kept h (.head hit (origin.property _ src))))
-            | _ =>
-              let v ← Renaming.read r chain head slot near
-              return ⟨v.val,back (.kept h (.head hit v.property))⟩
+        return ← bind (← r.source prior.val slot known prior.property)
+      finish (← r.join chain pc slot order known)
+
+private def Renaming.query (r : Renaming s) (chain : Current r.cfg) (pc slot : Nat)
+    (known : EarlierName r.cfg slot) : ST s (Request r.cfg s pc slot) :=
+  r.locate chain pc slot known (fun src => src.resolve fun v => do
+    return .done (← r.record pc slot v)) pure
+
+/-- Keep pending reads on an explicit stack. Each caller still sees
+    names and provisional parameters in depth-first predecessor order. -/
+private partial def Renaming.resume (r : Renaming s) (chain : Current r.cfg)
+    (pending : Pending r.cfg s (Named r.cfg pc slot) goal) (req : Lookup r.cfg s goal) :
+    ST s (Name r.cfg pc slot) :=
+  match req with
+  | .done v =>
+    match pending with
+    | .root => pure v
+    | .caller next rest => do Renaming.resume r chain rest (← next v)
+  | .need site home near next => do
+    match ← r.query chain site home near with
+    | .done v => Renaming.resume r chain pending (← (show ST s _ from next v))
+    | child => Renaming.resume r chain (.caller next pending) child
+
+private def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc slot : Nat) : ST s (Name r.cfg pc slot) := do
+  -- No join is open at the start of an actual IR read.
+  if let some v := (← r.values.get).find pc slot then return v
+  let bind : Origin r.cfg (Named r.cfg pc slot) → ST s (Name r.cfg pc slot)
+    | .known v => r.record pc slot v
+    | .earlier k i near back => do
+      let v ← r.resume chain .root (← r.query chain k i near)
+      r.record pc slot ⟨v.val,back _ v.property⟩
+  r.locate chain pc slot .unknown bind (r.resume chain .root)
 
 def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runST fun s => do
   let effects := cfg.effects
@@ -850,7 +932,7 @@ def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runS
   for (pc,i,v) in homeUses do
     let value := first.table.resolveParameter v
     if let some other := value.home? then
-      if i != other then discard <| names.read chain pc other
+      if i != other && !cfg.fixedInputs[other]! then discard <| names.read chain pc other
   let allParams ← names.parameters.get
   let a := if allParams.val.size == parameters.val.size then first else allParams.simplify
   let raw ← names.values.get

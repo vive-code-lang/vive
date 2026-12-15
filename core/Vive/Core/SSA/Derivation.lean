@@ -42,16 +42,14 @@ abbrev InputName (cfg : CFG) (e : Edge) (i : Nat) := {v // Incoming cfg e i v}
 
 instance : Nonempty (Name cfg pc i) := ⟨⟨_,.parameter⟩⟩
 
-private def initial (cfg : CFG) (edge : Edge) (slot : Nat) : InputName cfg edge slot :=
-  match edge with
-  | .entry => ⟨if cfg.entry[slot]! then .input slot else .vacant,.entry⟩
+instance : Nonempty (InputName cfg e i) :=
+  match e with
+  | .entry => ⟨⟨_,.entry⟩⟩
   | .from pc exit =>
-    match h : cfg.effects[pc]!.definition exit slot with
-    | none => ⟨.param pc slot,.kept h .parameter⟩
-    | some (.value v) => ⟨v,.write h⟩
-    | some (.copy src) => ⟨.param pc src,.copied h .parameter⟩
-
-instance : Inhabited (InputName cfg e i) := ⟨initial cfg e i⟩
+    match h : cfg.effects[pc]!.definition exit i with
+    | none => ⟨⟨_,.kept h .parameter⟩⟩
+    | some (.value v) => ⟨⟨v,.write h⟩⟩
+    | some (.copy _) => ⟨⟨_,.copied h .parameter⟩⟩
 
 inductive Supplied (cfg : CFG) : Parameter → Prop where
   | pack (pc i : Nat) (rows : List (Edge × Value)) (order : rows.map Prod.fst = cfg.predecessors[pc]!.reverse)
@@ -68,9 +66,9 @@ def Parameters.empty : Parameters cfg := ⟨#[],by simp⟩
 @[inline] def Parameters.batch (p : Parameters cfg) : Parameter.Batch :=
   ⟨p.val,fun x h => (p.property x h).built⟩
 
-@[inline] def Parameters.push (ps : Parameters cfg) (key : Value) (plan : List Edge × Nat) (rows : List (Edge × Value))
-    (new_ : Supplied cfg (Parameter.pack key plan.1 plan.2 rows)) : Parameters cfg :=
-  ⟨ps.1.push (Parameter.pack key plan.1 plan.2 rows),by
+@[inline] def Parameters.push (ps : Parameters cfg) (param : Parameter)
+    (new_ : Supplied cfg param) : Parameters cfg :=
+  ⟨ps.1.push param,by
     intro p member
     rcases Array.mem_push.mp member with kept | rfl
     · exact ps.2 p kept

@@ -26,11 +26,24 @@ instance : LawfulBEq Edge where
     if v == self then self.commonBy? norm xs
     else if xs.all (fun other => let w := norm other; w == self || w == v) then some v else none
 
+/-- Resolve two inputs directly, ignoring the parameter's own backedges. -/
+@[inline] def Value.commonPair? (self v w : Value) : Option Value :=
+  if v == self then (if w == self then none else some w)
+  else if w == self || w == v then some v else none
+
 namespace Parameter
 
 def block (p : Parameter) := match p.value with | .param pc _ => pc | _ => 0
 
-@[inline] def uniform? (p : Parameter) (norm : Value → Value) := p.value.commonBy? norm p.inputs
+@[inline] def uniform? (p : Parameter) (norm : Value → Value) :=
+  match p.inputs with
+  | [v,w] => p.value.commonPair? (norm v) (norm w)
+  | xs => p.value.commonBy? norm xs
+
+theorem uniform_common (p : Parameter) (norm : Value → Value) :
+    p.uniform? norm = p.value.commonBy? norm p.inputs := by
+  unfold uniform?
+  split <;> simp_all [Value.commonPair?,Value.commonBy?]
 
 @[inline] def agreesOnOverrides (p q : Parameter) (norm : Value → Value) :=
   p.overrides.fold (init:=true) fun passed e v =>

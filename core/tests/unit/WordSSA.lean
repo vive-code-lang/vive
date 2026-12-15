@@ -296,6 +296,24 @@ private def sharedCleanup (early : Bool) : Bool := Id.run do
 #guard sharedCleanup true
 #guard sharedCleanup false
 
+-- Read a late merge whose other input comes from all the earlier
+-- merges. After one write to y, its original copy in x survives.
+#guard Id.run do
+  let d : Proc := {(default : Proc) with args := [slot "x",slot "y",slot "n"], yes := ["x","y"]}
+  let count := 4096
+  let mut code := #[step 0 (.set 0 (.reg 1))]
+  for i in [:count] do
+    let pc := code.size
+    code := code.push (.step (.cmp .eq (.reg 2) (.lit i.toUInt64)) (pc+1) (pc+3))
+      |>.push (step (pc+1) (.set 1 (.lit (i.toUInt64+100)))) |>.push (.jump (pc+4)) |>.push (.jump (pc+4))
+  let g := SSA.build d (code.push (.ret true))
+  let mut env := ({} : SSA.Environment).insert (.input 1) 17
+  for i in [:count] do
+    let jump := 1 + 4*i + (if i == 1 then 2 else 3)
+    env := g.enter (.from jump .success) env
+  return g.sites[code.size]!.returns.map (fun arg => SSA.Environment.read env arg.value) == [some 17,some 101]
+
+
 -- An allocated frame has branch targets but no SSA block headers.
 #guard Id.run do
   let d : Proc := {(default : Proc) with args := [slot "x"], yes := ["x"]}

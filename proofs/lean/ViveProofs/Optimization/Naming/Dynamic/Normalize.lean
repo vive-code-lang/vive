@@ -80,6 +80,7 @@ private theorem uniform_key {path : Routes cfg} (layout : Layout cfg) (src : Sup
     apply Symbol.common (fun e => norm (p.onEdge e)) (fun e arc => move _ (source e arc).2.2)
     intro e arc
     rw [←eq]
+    rw [Parameter.uniform_common] at one
     exact common one (source e arc).2.1
   rw [eq]
   intro _ _ prior
