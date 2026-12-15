@@ -65,6 +65,22 @@ after the installed wheel smoke tests on Linux x86-64 and macOS arm64.
 Download the matching `cpu-<platform>` artifact and check the revision and
 client results in `cpu.json`. A run that fails during setup may lack a report.
 
+To [check both hosted reports](../../scripts/check_cpu_reports.py), use
+the full commit from the run, available in the local Git history. Choose a
+fresh directory so a missing report cannot pick up a previous download.
+
+```sh
+report_dir=$(mktemp -d)
+gh run download "$run_id" --pattern 'cpu-*' --dir "$report_dir"
+python3 scripts/check_cpu_reports.py "$candidate_sha" "$report_dir"
+```
+
+The reader compares the hosts, revisions, client IDs, commands and exits
+with the manifest at that commit. Exit 0 requires two complete passing
+reports. Inspect `failed` for client exits and `error` for missing or
+inconsistent evidence. Check the workflow conclusion separately: a report
+does not attest to the checkout contents or replace the wheel smoke tests.
+
 A target run qualifies its recorded cases and toolchain. For a formal claim, identify the particular theorem, modeled operations and assumptions. Native code generation, foreign providers and the OS each have their own trust boundary. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)
 
 ### Replay unchanged 1.x source
