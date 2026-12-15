@@ -4325,6 +4325,12 @@ its expansion row. In another file the helper uses its own input
 name as the key. For example, `item::fee` describes the caller’s
 column if the helper reads `item[i]`. The bare default also
 contributes to `constants` if `Prices` has a member named `fee`.
+If `syntax field=fee[0]` completes `Prices::{field}`, check both
+`columnTypes` and `constants`. The default selects a column and
+a caller can still pass a scalar member.
+A default such as `syntax list=T.rows` can select a row when
+a fragment iterates over `list[0]`. Removing the offsets from
+`T` drops the `T.rows` entry and breaks a pin that saved it.
 A draft pin can show one row for two nested helpers if their reports
 were identical. When only one helper indexes the column, the reports
 now differ. Compare both expansion rows before updating that pin.

@@ -166,6 +166,8 @@ private structure Reads extends Generated where
   layouts : List String := []
   expansions : Array StepUse := #[]
 
+private def Fixed.indexed (a : Fixed) := a.text.back == ']'
+
 private def Fixed.refs (a : Fixed) :=
   a.refs?.getD ((typeRoots [Frame.TypeNames.expandNotation a.text]).map fun n => (a.site.1,n))
 
@@ -465,7 +467,14 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
     let root := ts[i]!.text
     let (name,label?,end_) := selectorAt ts i
-    let indexed := ts[end_]?.any (·.text == "[")
+    -- Either neighbor can supply the second colon.
+    let (name,end_) := if named && label?.isNone && ts[end_]?.any (·.text == ":") &&
+        (name.back == '}' || ts[end_+1]!.text.front == '{') then
+      (name ++ ":" ++ ts[end_+1]!.text,end_+2) else (name,end_)
+    let last := label?.getD name
+    let bracket := ts[end_]?.any (·.text == "[")
+    let indexed := bracket || named && last.back == '}' &&
+      (argument? args.get ("{" ++ (last.toSubstring.takeRightWhile (· != '{')).toString)).any Fixed.indexed
     unless label?.isSome || caller && indexed do
       if let .operand (some read) := use then out := read root ++ out
       continue
@@ -479,9 +488,18 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
     let some target := catalogName origin args.get family | continue
     let alias? := if !indexed || !named || label?.isSome || row?.isSome then none else
-      let (site,word) := indexedWord family target suppliedColumns
-      (Source.memberParts? word).map fun (book,key) =>
-        ({target with site,text := Source.labelPath book},some key,key)
+      let (site,term) := indexedWord family target suppliedColumns
+      let word := if term.back == ']' then term.takeWhile (· != '[') else term
+      match Source.memberParts? word with
+      | some (book,key) => some ({target with site,text := Source.labelPath book},some key,key)
+      | none =>
+        let value := if word.contains '{' then
+          let slots := args.get.filterMap fun _ v => v.map (·.text)
+          (bound slots word).takeWhile (· != '[') else word
+        let row? := (Identifier.qualified value).filter fun (book,key) =>
+          key == "rows" && (b.names site.1).tables.contains book && !(b.names site.1).tables.contains value
+        if let some (book,_) := row? then some ({target with site,text := book},none,"rows")
+        else if word == term then none else some ({target with site,text := word},none,"")
     let (target,label?,label) := alias?.getD (target,label?,label)
     let supplied := alias?.isSome || (use matches .input) || caller && (argument? args.get (leadingName family)).any (!·.literal)
     unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do continue
@@ -506,14 +524,15 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
       if label?.isNone then
         let some id := symbols[catalog]? | continue
         let some item := tables.worker? ts[i]! id | continue
-        if row?.isSome && !(item.kind matches .rows _) then continue
+        if !label.isEmpty && !(item.kind matches .rows _) then continue
         if b.place root catalog then continue
-        columns := (if row?.isSome then name ++ ".rows" else name,toJson item.valueType) :: columns
+        columns := (if !label.isEmpty then name ++ ".rows" else name,toJson item.valueType) :: columns
         continue
       if indexed then
         let codes := if hidden then {} else codes
         columns := indexedChoices tables symbols codes catalog name key ts[i]! (b.tableSibling root) ++ columns
-        continue
+        -- An open label can still select a scalar when a caller omits the index.
+        if bracket || hidden || alias?.isSome then continue
       let some group := codes.group? catalog | continue
       if (choices (key ++ "." ++ Source.labelName attr) fun _ => #["*.len"]).contains "*.len" then
         out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
@@ -1769,11 +1788,26 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
     {direct := rows.flatMap (·.direct),layouts := (rows.map (·.layouts)).eraseDups.flatten}
 
 /-- A parameter such as `book` can select a catalog even in `book::One`. -/
-private def hasSelector (b : Review) (f : Frame.DeclarationFamily) (scope : Thunk Captured) :=
-  let indexed := Core.deferredIndex fun _ =>
+private def indexedInputs (b : Review) (f : Frame.DeclarationFamily) (scope : Thunk Captured) :=
+  Core.deferredIndex fun _ =>
     !(b.tables f.file).workers.isEmpty || f.parameters.any fun p =>
       !p.input.captured && (scope.get[p.key]?.join).any (fun a => a.column?.isSome || a.text.contains ':')
-  fun text => Vive.Text.hasPair text ':' || (text.contains '[' && indexed.get)
+
+private def hasSelector (indexed : Thunk Bool) (args : Thunk Captured) (text : String) : Bool :=
+  Vive.Text.hasPair text ':' || scan 0
+where
+  scan (i : Nat) : Bool :=
+    let j := Vive.Text.scan text (fun c => c != '[' && c != '{') i
+    if j < text.utf8ByteSize then
+      indexed.get && (text.get ⟨j⟩ == '[' ||
+        let stop := Frame.Substitution.holeEnd text ⟨j⟩
+        text.get stop == '}' && (argument? args.get (text.extract ⟨j⟩ (text.next stop))).any Fixed.indexed ||
+          scan (j+1))
+    else false
+  termination_by text.utf8ByteSize-i
+  decreasing_by
+    have : i ≤ j := Vive.Text.skip_ge text text.endPos _ ⟨i⟩
+    omega
 
 /-- A closed arm contributes no reads. A known selected arm expands
     into its parent's block, where its places stay visible. -/
@@ -1831,7 +1865,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     openSelections view f.definitionId (literals args.get) args (Frame.rowTemplate (codeTokens f.definitionId text)) use
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
-  let hasSelector := hasSelector b f scope
+  let hasSelector := hasSelector (indexedInputs b f scope) scope
   if f.body.any hasSelector then
     let scopes := (decls?.map (·.scopes)).getD {}
     let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
@@ -1882,6 +1916,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   -- Reuse the resolved bindings. A default sees only earlier inputs.
   let mut earlier : Captured := {}
   let mut next := 0
+  let mut indexed := false
   for i in [:f.parameters.size] do
     let p := f.parameters[i]!
     if let .capture (.value (some ty)) := p.input then
@@ -1891,11 +1926,14 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     for j in [next:i] do
       let param := f.parameters[j]!
       let value := passed[param.key]?.getD (if param.default?.isNone then none else scope.get[param.key]!)
+      indexed := indexed || value.any Fixed.indexed
       earlier := earlier.insert param.key value
     next := i
     let inputs := Thunk.pure earlier
     reads := operandReads b f.definitionId inputs text ++ reads
-    if hasSelector text then
+    -- Only an index or a field can add a type to the scalar reads above.
+    if (indexed && text.contains '{') || (text.contains '[' && hasSelector text) ||
+        (text.contains '.' && Vive.Text.hasPair text ':') then
       columnTypes := (select .input b inputs text).2 ++ columnTypes
     layouts := layoutTypes b f [] inputs text {} :: layouts
   return {catalog with direct := reads,columnTypes,layouts := layouts.reverse.flatten ++ catalog.layouts}
@@ -2160,7 +2198,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       if text != source then inputs := inputs.modify i (·.setObjVal! "default" (.str text))
   let row := Json.mkObj <| [("inputs",toJson inputs)] ++ Json.opt "control" (plan?.map (·.steps))
   if selectors?.isNone && !constrained && outer?.isNone &&
-      plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector b f known) then return {row := row}
+      plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector (indexedInputs b f known) known) then return {row := row}
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f b known.get outer?

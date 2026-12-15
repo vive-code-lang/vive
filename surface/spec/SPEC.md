@@ -598,6 +598,11 @@ With `syntax cell=Rates::fee`, indexing `cell[i]` contributes the
 column type. This also applies when inputs form the name together
 or a helper in another file performs the read. A scalar member
 named by the bare default also contributes its value to `constants`.
+The index can come from a syntax default too. With
+`syntax field=fee[0]`, `Rates::{field}` reports column types
+and retains the scalar members a caller can select.
+An input that supplies `T.rows` keeps the row requirement
+when a fragment indexes it for iteration.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 contracts used in generated headers or closures, in order of use.

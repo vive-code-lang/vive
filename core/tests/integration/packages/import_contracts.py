@@ -1548,6 +1548,16 @@ fragment Pick(place out, syntax key)
     assert capture(indexed.replace("cost:u8", "fee:u8"))["templates"]["Read"] != old
     joined = indexed.replace("`cell`=Prices::cost", "stem=Prices::co, syntax `cell`={stem}st")
     assert capture(joined)["templates"]["Read"]["columnTypes"] == old["columnTypes"]
+    field = default.replace("book=Prices", "key=cost[0]").replace("book::cost[0]", "Prices::{key}")
+    selected = capture(field)["templates"]["Read"]
+    assert selected["columnTypes"] == old["columnTypes"]
+    assert selected["constants"]["Prices::One"] == 0
+    rows = ("table T u8 offsets start u8\n  1 4\n"
+            "pub fragment Total(place out, syntax list=T.rows)\n"
+            "  sum := 0\n  for v in list[0]\n    sum +%= v\n  out = sum\n")
+    total = capture(rows)["templates"]["Total"]
+    assert total["columnTypes"] == {"T.rows": "word"}
+    assert capture(rows.replace(" offsets start u8", ""))["templates"]["Total"] != total
     selected = lookup.replace("out = Prices::{key}[0]", "static for cell in [Prices::{key}]\n    out = cell[0]")
     assert capture(selected.replace("cost:u8", "cost:f32"))["templates"] != capture(selected)["templates"]
     loop = lookup.replace("  out = Prices", "  static for key in [cost]\n    out = Prices")

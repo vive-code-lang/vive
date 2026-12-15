@@ -512,6 +512,8 @@ An indexed default such as `amount:word=Rates::fee[0]` records the
 column type even when its name is fixed.
 If `syntax cell=Rates::fee` supplies `cell[i]`, check `columnTypes`
 where the index occurs, including in a helper’s expansion row.
+Look there too if a syntax default supplies the index. For instance,
+`syntax field=cost[0]` makes `Rates::{field}` an indexed read.
 For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
 If a `static codes` declaration uses a loop or fragment, check

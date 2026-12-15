@@ -1678,6 +1678,23 @@ pub fragment Quote(place out, syntax cell=Rates::fee)
             request('run', **call)
         self.assertNotEqual(request('api', **api)['fingerprint'], old)
 
+    def test_syntax_inputs_can_supply_a_selector_and_its_index(self):
+        decl = """codes Rates columns fee:u8
+  Day 3
+  Night 9
+pub fragment Quote(place out, syntax book=Rates, syntax suffix=:fee[1])
+  out = {book}:{suffix}
+"""
+        files = {'lib.vive': decl}
+        api = dict(path='app.vive', files=files, source='pub import lib (Quote)')
+        call = dict(api, source='import lib (Quote)\npub fn main()-> n:word\n  expand Quote(n)\n', entry='main')
+        old = request('api', **api)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 9)
+        files['lib.vive'] = decl.replace('fee:u8', 'fee:f32')
+        with self.assertRaises(Diagnostic):
+            request('run', **call)
+        self.assertNotEqual(request('api', **api)['fingerprint'], old)
+
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7
 pub fragment Assign(place dst, input:word=(Bounds::End+Bounds::*.len))
