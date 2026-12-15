@@ -1,3 +1,4 @@
+import Vive.Analysis.Backward
 import Vive.Certification.Traversal
 import Vive.Core.StoredWordPlan
 import Vive.Core.LowWord.Rules
@@ -58,35 +59,20 @@ abbrev ValidMask (mask : Mask) (bounds : StoredWord.Plan p) : Prop :=
   Certification.Every p.code fun pc ins => valid mask bounds pc ins
 
 private structure Graph where
-  wide : Mask
-  work : List Nat
-  sources : Array (List Nat)
+  sources : Analysis.Links
+  seed : List Nat
 
-private def Graph.keep (g : Graph) (slot : Nat) : Graph :=
-  if narrow g.wide slot then g else
-    { g with wide := g.wide.setIfInBounds slot true, work := slot :: g.work }
-
-private def Graph.keepArg (g : Graph) : Arg → Graph
-  | .reg i => g.keep i
+private def Graph.keep (g : Graph) : Arg → Graph
+  | .reg i => {g with seed := i :: g.seed}
   | .lit _ => g
 
 private def Graph.add (g : Graph) (bounds : StoredWord.Plan p) (pc : Nat) : Arg × Need → Graph
   | (.lit _, _) => g
   | (.reg src, need) =>
     if fits bounds pc src then g else match need with
-    | .full => g.keep src
+    | .full => g.keep (.reg src)
     | .result dst =>
-      if src == dst then g else
-        {g with sources := g.sources.setIfInBounds dst (src :: (g.sources[dst]?).getD [])}
-
-private def Graph.close : Nat → Graph → Option Mask
-  | fuel, g => match g.work with
-    | [] => some g.wide
-    | dst :: work => match fuel with
-      | 0 => none
-      | more+1 =>
-        let next := ((g.sources[dst]?).getD []).foldl Graph.keep {g with work}
-        Graph.close more next
+      if src == dst then g else {g with sources := g.sources.modify dst (src :: ·)}
 
 private def proposal (p : CheckedProc) (bounds : StoredWord.Plan p) : Option Mask := do
   -- A full read needs a range proof. A low-bit consumer supplies its
@@ -95,8 +81,7 @@ private def proposal (p : CheckedProc) (bounds : StoredWord.Plan p) : Option Mas
     | .step (.bin f _ a b) .. => LowWord.signedLow f || LowWord.masked f a b
     | _ => false)
   let size := p.decl.slots.length
-  let mut g : Graph := ⟨Array.replicate size false, [], Array.replicate size []⟩
-  for i in [0:p.decl.args.length] do g := g.keep i
+  let mut g : Graph := ⟨Array.replicate size [], List.range p.decl.args.length⟩
   for pc in [0:p.code.size] do
     if let .step op .. := p.code[pc]! then
       let uses ← reads op
@@ -104,12 +89,14 @@ private def proposal (p : CheckedProc) (bounds : StoredWord.Plan p) : Option Mas
       -- A word shift already consumes only six count bits. Truncating an arithmetic
       -- count first can hide its relation to other uses of the original word from LLVM.
       match op with
-      | .byteLoad _ _ index _ | .byteStore _ index _ _ => g := g.keepArg index
-      | .cmp _ a b => g := (g.keepArg a).keepArg b
-      | .bin .shl _ _ count | .bin .shr _ _ count | .bin (.ashr .u64) _ _ count => g := g.keepArg count
+      | .byteLoad _ _ index _ | .byteStore _ index _ _ => g := g.keep index
+      | .cmp _ a b => g := (g.keep a).keep b
+      | .bin .shl _ _ count | .bin .shr _ _ count | .bin (.ashr .u64) _ _ count => g := g.keep count
       | _ => pure ()
       g := uses.foldl (fun partialGraph use => partialGraph.add bounds pc use) g
-  g.close size
+  -- A slot changes at most once. Whenever its high bits matter, so do
+  -- those of each source on which its high bits depend.
+  return Analysis.Backward.walk (fun _ _ => true) g.sources g.seed (Array.replicate size false)
 
 /-- Slot choices apply only to private word locals. -/
 @[inline] def localMask (p : CheckedProc) (pick : Nat → Bool) : Mask :=
@@ -136,6 +123,7 @@ structure Certificate (p : CheckedProc) (bounds : StoredWord.Plan p) where
 def analyze (p : CheckedProc) (bounds : StoredWord.Plan p) : Option (Certificate p bounds) := do
   let wide ← proposal p bounds
   let mask := localMask p fun i => !narrow wide i
+  guard (mask.contains true)
   if proof : ValidMask mask bounds then
     some ⟨mask,⟨_,rfl⟩,proof⟩
   else none

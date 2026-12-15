@@ -32,8 +32,10 @@ structure Procedure extends CallBounds.Worker where
   elisions : Elision.Table toWorker
   checkedInputs : Option (List Nat)
   bytePrefix : Option (BytePrefix.Entry proc)
+  /-- Values of these words always fit in 32 bits. -/
   narrowWords : WordNarrow.Selection
-  lowWords : Std.HashSet Nat
+  /-- Retaining the low 32 bits suffices at every use. -/
+  lowWords : WordNarrow.Selection
   storedWords : StoredWord.Plan proc
   loops : Loops.Plans proc storedWords
   cursors : CursorBounds.Plan proc

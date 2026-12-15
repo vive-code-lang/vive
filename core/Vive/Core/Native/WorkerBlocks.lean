@@ -280,13 +280,15 @@ def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
 
 /-- Reserve the named operands of calls, loans and IEEE scalar operations.
     Other bounded loop accumulators can use 32-bit locals. -/
-def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat :=
+def Emitter.wordStorage (e : Emitter) : WordNarrow.Selection :=
   if e.debugInfo.isSome || e.narrowWords.isEmpty || e.loops.info.regions.isEmpty ||
       e.proc.decl.nativeLeaf.isSome then e.lowWords else
-    let ids := (accumulators e).filter e.narrowWords.contains
-    if ids.isEmpty then e.lowWords else
-      let reserved := e.proc.code.foldl reserve {}
-      e.lowWords.insertMany (ids.filter fun i => !reserved.contains i)
+    let reserved := Thunk.mk fun _ => e.proc.code.foldl reserve {}
+    let extra := (accumulators e).filter fun i =>
+      e.narrowWords.contains i && !e.lowWords.contains i && !reserved.get.contains i
+    if extra.isEmpty then e.lowWords else
+      let mask := if e.lowWords.isEmpty then Array.replicate e.narrowWords.mask.size false else e.lowWords.mask
+      { e.lowWords with mask := extra.foldl (fun slots i => slots.setIfInBounds i true) mask }
 where
   exposes : Op → Bool
     | .scalar _ expr => expr.floating
@@ -295,8 +297,7 @@ where
     | _ => false
   reserve (ids : Std.HashSet Nat) : Instr → Std.HashSet Nat
     | .step op .. =>
-      if exposes op then op.foldOperands ids (fun s _ i => s.insert i)
-        (fun s arg => if let .reg i := arg then s.insert i else s) else ids
+      if exposes op then SlotUse.fold op ids (fun s _ i => s.insert i) else ids
     | _ => ids
   accumulators (e : Emitter) : List Nat := Id.run do
     let info := e.loops.info

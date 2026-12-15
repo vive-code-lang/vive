@@ -67,7 +67,8 @@ private theorem reserved (ids : Std.HashSet Nat) (ins : Instr) (i : Nat) :
   | step op _ _ => ?_
   | _ => simp [reserve,exposed]
   by_cases holds : exposes op <;> simp only [reserve,exposed,holds,↓reduceIte]
-  · apply Operation.foldOperands_rel op (fun (seen : Std.HashSet Nat) (xs : Typing.Traversal.Indices) =>
+  · unfold SlotUse.fold
+    apply Operation.foldOperands_rel op (fun (seen : Std.HashSet Nat) (xs : Typing.Traversal.Indices) =>
       seen.contains i ↔ ids.contains i ∨ i ∈ xs.1.map Prod.snd ++ xs.2)
     · simp
     · intro role k seen xs ih
@@ -86,6 +87,15 @@ private theorem reservations (xs : List Instr) (ids : Std.HashSet Nat) (i : Nat)
   | nil => simp
   | cons a xs ih => simp only [List.foldl_cons,ih,reserved,List.flatMap_cons,List.mem_append,or_assoc]
 
+private theorem untouched (extra : List Nat) (mask : Array Bool) (away : i ∉ extra) :
+    (extra.foldl (fun slots index => slots.setIfInBounds index true) mask)[i]? = mask[i]? := by
+  induction extra generalizing mask with
+  | nil => rfl
+  | cons j js ih =>
+    simp only [List.mem_cons,not_or] at away
+    rw [List.foldl_cons,ih _ away.2]
+    simp [Ne.symm away.1]
+
 /-- Every new narrow home fits on each visit and is absent from every call and loan. -/
 private theorem storage_choice {e : Emitter} {i : Nat} :
     e.wordStorage.contains i = e.lowWords.contains i ∨
@@ -96,20 +106,23 @@ private theorem storage_choice {e : Emitter} {i : Nat} :
   dsimp only
   split
   · exact .inl rfl
-  rw [Std.HashSet.contains_insertMany_list]
-  let extra := ((Emitter.wordStorage.accumulators e).filter e.narrowWords.contains).filter
-    fun i => !(e.proc.code.foldl reserve {}).contains i
-  change (e.lowWords.contains i || extra.contains i) = _ ∨ _
+  let extra := (Emitter.wordStorage.accumulators e).filter fun j =>
+    e.narrowWords.contains j && !e.lowWords.contains j && !(e.proc.code.foldl reserve {}).contains j
   by_cases hit : i ∈ extra
   · right
-    obtain ⟨cand,free⟩ := List.mem_filter.mp hit
-    refine ⟨WordNarrow.Selection.contains_iff_mem.mp (List.mem_filter.mp cand).2,?_⟩
-    rw [←Array.foldl_toList] at free
+    have free := (List.mem_filter.mp hit).2
+    simp only [Bool.and_eq_true,Bool.not_eq_true'] at free
+    refine ⟨WordNarrow.Selection.contains_iff_mem.mp free.1.1,?_⟩
     intro inFrame
-    rw [(reservations _ {} _).mpr (.inr inFrame)] at free
-    contradiction
+    simp [←Array.foldl_toList,(reservations _ {} _).mpr (.inr inFrame)] at free
   · left
-    simp [hit]
+    rw [WordNarrow.Selection.contains]
+    dsimp only [Thunk.get]
+    rw [untouched extra _ hit,WordNarrow.Selection.contains]
+    by_cases empty : e.lowWords.mask.isEmpty
+    · have zero : e.lowWords.mask = #[] := Array.isEmpty_iff.mp empty
+      by_cases below : i < e.narrowWords.mask.size <;> simp [WordNarrow.Selection.isEmpty,zero,below]
+    · simp [WordNarrow.Selection.isEmpty,empty]
 
 /-- Call windows and borrows retain both their addressed operands and their
     dynamic index and length operands at the original carrier width. -/

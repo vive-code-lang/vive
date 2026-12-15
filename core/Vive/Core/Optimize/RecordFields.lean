@@ -1,3 +1,4 @@
+import Vive.Core.WordNarrow.Shift
 import Vive.Core.Optimize.OutputCommit
 import Vive.Core.Optimize.RecordFields.Transfer
 
@@ -34,7 +35,7 @@ private def checkUses (p : CheckedProc) (candidates : Mapping) (owner : Array (O
 
 /-- Independently select the products whose locals can use the caller's
     storage. A partition or unforwardable edit does not hide other inputs. -/
-private def retained (types : Thunk (Std.HashSet String)) (p : CheckedProc) (lowWords : Std.HashSet Nat) : Mapping := Id.run do
+private def retained (types : Thunk (Std.HashSet String)) (p : CheckedProc) (lowWords : WordNarrow.Selection) : Mapping := Id.run do
   if p.occupancy.size != p.code.size || !p.decl.args.any (fun s => s.live && (s.ty matches .named ..)) then return {}
   let start := p.decl.args.length
   let mut opened : Mapping := {}
@@ -72,7 +73,7 @@ private def transferable (program : Checked) (ty : Ty) : Bool :=
   | _ => false
 
 private def forwarded? (program : Checked) (p callee : CheckedProc) (opens : List Plan)
-    (args : List Nat) (lowWords : Std.HashSet Nat) (yes no : Nat) (plan : Plan) : Option Plan := do
+    (args : List Nat) (lowWords : WordNarrow.Selection) (yes no : Nat) (plan : Plan) : Option Plan := do
   let [field] := plan.fields | none
   let root := plan.root
   let input ← p.decl.args[root]?
@@ -114,7 +115,7 @@ private def result? (program : Checked) (p callee : CheckedProc) (opens : List P
 
 /-- Forward independent, checked input and result fields to the wrapper's
     single ordinary call. Each field occupies its own caller subobject. -/
-private def forwarded (program : Checked) (p : CheckedProc) (lowWords : Std.HashSet Nat) : List Plan := Id.run do
+private def forwarded (program : Checked) (p : CheckedProc) (lowWords : WordNarrow.Selection) : List Plan := Id.run do
   let mut opens := []
   for pc in [:p.code.size] do
     match p.code[pc]! with
@@ -133,7 +134,7 @@ private def forwarded (program : Checked) (p : CheckedProc) (lowWords : Std.Hash
   return []
 
 def plans (program : Checked) (types : Thunk (Std.HashSet String))
-    (p : CheckedProc) (lowWords : Std.HashSet Nat) : Mapping :=
+    (p : CheckedProc) (lowWords : WordNarrow.Selection) : Mapping :=
   let homes := retained types p lowWords
   if !homes.isEmpty then homes else
     (forwarded program p lowWords).foldl (fun m plan => m.insert plan.root plan.fields) {}

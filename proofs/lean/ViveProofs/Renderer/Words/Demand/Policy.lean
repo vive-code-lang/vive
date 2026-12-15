@@ -16,34 +16,20 @@ inductive Law (p : CheckedProc) (bound : StoredWord.Plan p) : Mask → Prop wher
   | full : Law p bound #[]
   | demand (c : Certificate p bound) : Law p bound c.mask
 
-def Linked (p : CheckedProc) (bound : StoredWord.Plan p) (homes : Std.HashSet Nat) (mask : Mask) :=
+def Linked (p : CheckedProc) (bound : StoredWord.Plan p) (homes : WordNarrow.Selection) (mask : Mask) :=
   Law p bound mask ∧ ∀ i, homes.contains i = narrow mask i
 
 def Chosen (q : Optimizer.Procedure) := ∃ mask, Linked q.proc q.storedWords q.lowWords mask
 
-private theorem mem (c : Certificate p bound) (i : Nat) : c.locals.contains i = narrow c.mask i := by
-  apply Bool.eq_iff_iff.mpr
-  rw [List.contains_iff_mem,Certificate.locals,List.mem_filter,List.mem_range]
-  refine ⟨And.right,fun h => ⟨?_,h⟩⟩
-  by_cases size : i < c.mask.size
-  · exact size
-  · rw [narrow,getElem?_neg c.mask i size] at h
-    contradiction
-
-private theorem disabled (bound : StoredWord.Plan p) : Linked p bound (.ofList []) #[] := by
-  exact ⟨.full,fun i => by simp [Std.HashSet.contains_ofList,narrow]⟩
-
-private theorem chosen (c : Certificate p bound) : Linked p bound (.ofList c.locals) c.mask :=
-  ⟨.demand c,fun i => (Std.HashSet.contains_ofList ..).trans (mem c i)⟩
-
 private theorem selection (p : CheckedProc) (b : StoredWord.Plan p) (joined : Bool) :
-    let slots := if joined then [] else (WordDemand.analyze p b).elim [] (·.locals)
-    ∃ mask, Linked p b (.ofList slots) mask := by
+    let mask := if joined then #[] else (WordDemand.analyze p b).elim #[] (·.mask)
+    Linked p b ⟨0,mask⟩ mask := by
+  refine ⟨?_,fun i => by simp [WordNarrow.Selection.contains,narrow]⟩
   cases joined
   · cases WordDemand.analyze p b with
-    | none => exact ⟨_,disabled b⟩
-    | some c => exact ⟨_,chosen c⟩
-  · exact ⟨_,disabled b⟩
+    | none => exact .full
+    | some c => exact .demand c
+  · exact .full
 
 theorem planned (ran : Optimizer.run graph root fresh policy options ctx = .ok result_)
     (member : w ∈ result_.procedures) : Chosen w := by
@@ -51,7 +37,7 @@ theorem planned (ran : Optimizer.run graph root fresh policy options ctx = .ok r
   cases done
   dsimp only at member
   obtain ⟨_,_,rfl⟩ := List.mem_map.mp member
-  exact selection _ _ _
+  exact ⟨_,selection _ _ _⟩
 
 theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : f ∈ l.workerFrames) : Chosen (l.emitter f).toProcedure := by

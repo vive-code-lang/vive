@@ -10,7 +10,7 @@ inductive Shift where
   | word32 (amount : Nat)
   | zero
 
-/-- Whole-word bounds in physical slot order. No formal position is selected. -/
+/-- Private word positions in physical slot order. The planner justifies each choice by a range or use-site proof. -/
 structure Selection where
   first : Nat := 0
   mask : Array Bool := #[]
