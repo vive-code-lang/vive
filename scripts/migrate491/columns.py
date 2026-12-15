@@ -359,7 +359,7 @@ def operand_column(src, pos, instances, choose, kind, unused, *, reuse):
             continue
         if rows := _operand_rows(src, form, instances, unused is not None):
             outer = src.tokens[form["selector"]].start
-            values = [choose(outer, row) if row else unused for row in rows]
+            values = [choose(outer, row, "uses" in form) if row else unused for row in rows]
             if None in values:
                 return
             if len(set(values)) == 1:

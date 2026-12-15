@@ -314,14 +314,18 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         # The template input can itself be a column that replaced
         # this operand. Bind its value outside that row instead.
         # An unrelated numeric input can match all observed arities.
-        reuse = base not in ("selected_operand", "selected_expression", "type_arity", "frame_arity", "receiver_mode", "selected_interface")
+        reuse = base not in ("selected_operand", "selected_expression", "type_arity", "frame_arity", "receiver_mode",
+                             "selected_interface", "selected_group", "row_list")
         if len(common) == 1 and reuse:
             return common.pop()
         # Workers and named storage retain the caller's scope even when uniform.
         uniform = (caller_scope and (caller_input or base == "worker") and row in provider.template_lines
                    and len(set.union(*instances.values())) == 1)
         if provider.column_inputs and not uniform and (specialized or direct):
-            def choose(at, uses):
+            def choose(at, uses, materialized):
+                # A generated parameter would be out of scope in the caller's list.
+                if materialized and caller_input and len(names := set.union(*uses.values())) == 1:
+                    return names.pop()
                 value = None if caller_input and row in provider.template_lines else shared_value(provider, uses)
                 return value if isinstance(value, str) else select(provider, at, base, uses, branch)
             if value := columns.operand_column(provider, pos, instances, choose, kind, unused, reuse=reuse):
@@ -656,6 +660,7 @@ def _caller_rows(src, methods):
     """Edit each caller's ordered rows before passing them to the selector."""
     tokens = src.tokens
     selected = set(src.row_workers.values())
+    selected.update(src.token_index[at] for at in src.varying_selectors)
     # A projected column can carry a place local to the fragment's
     # caller. Supply the original selector there, before inner rows.
     src.renamed_columns = {}

@@ -4,6 +4,7 @@ instantiate Build
 
 fn public_groups(..Page, ..Count):word => fee * 10 + total
 fn main():word
+  guard read_before(40)? == 42 && read_after(40)? == 160
   let total:word
   expand Extra total
   return total * 10 + pick()? + before(2,3)? + after(4,5)? + public_groups(6,7)?

@@ -28,6 +28,7 @@ fragment ReadPair dst
   static for C T in [Long Wide]
     expand PairCell dst 40 C T
 signature Short(i:word) -> sum:word
+signature Named(i:word) -> sum:word
 signature Long(j:word) -> sum:word
 record Narrow amount:word derive copy forget
 record Wide amount:word derive copy forget
@@ -44,7 +45,7 @@ fn main():word
   guard extra == 2
   i := 40
   expand ReadPair extra
-  guard extra == 206
+  guard extra == 248
   total := 0
   expand Each total
   min := fn(a b:word) => a + b + 40

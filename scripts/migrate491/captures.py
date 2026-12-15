@@ -1387,8 +1387,12 @@ def _row_selections(files, scopes, rows):
                 cell = written.get((file, header, i, column)) or selectors.get((file, header))
                 if not cell:
                     break
-                yield cell, (site[0], at)
                 home, offset = cell
+                if (file, header) in selectors and f"{file}:{header}" in scopes:
+                    # A template's table or omitted list has no cells here.
+                    # Write its selected rows in the caller's scope.
+                    home.varying_selectors.add(offset)
+                yield cell, (site[0], at)
                 _, column = _name_input(home, offset, bindings(home, (site[0], at)))
 
     def supplied(src, pos, site, name, env, paths):
@@ -1413,8 +1417,10 @@ def _row_selections(files, scopes, rows):
     for src in files.values():
         # Keep the selected declaration with its supplying cell. Use type cells
         # only for scope resolution to avoid rewriting a layout at that site.
+        # Renamed groups already supply a separate syntax argument per row.
+        bound = {start for start, _ in src.bound_names}
         for pos, (site, (file, name, decl, steps)) in tuple(src.trace("signature_read")):
-            if steps:
+            if steps and pos not in bound:
                 env = bindings(src, site)
                 for (home, offset), at in supplied(src, pos, site, name, env, (steps,)):
                     home._traces.setdefault("signature_read", []).append((offset, (at, (file, name, decl, ()))))
@@ -1734,7 +1740,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 if local and not same:
                     scope.share_local(callee)
                 alias = name != callee and any(_needs_full_name(s, name, callee, declared) for s in (src, caller))
-                origin = origins[caller].get(callee)
+                origin = None if local else origins[caller].get(callee)
                 foreign = bool(origin and origin != origins[provider].get(callee))
                 explicit = foreign and (composed or not selector) and (quote or name != callee)
                 if foreign and not explicit and body in owner and (selector or holes or formal in scope.default_sources):
@@ -1899,16 +1905,17 @@ def _bind_roles(renamed, reads, kind, applications=()):
     def targets():
         for site, (path, index, name, bound) in reads:
             target = renamed.get((path, index, name)) or (None if bound else renamed.get((path, name)))
-            yield site, path, index, name, target
+            yield site, path, index, name, target, ()
 
     if renamed:
         _bind_reads(targets(), kind, renamed, applications)
 
 
 def _bind_reads(reads, kind, renamed, applications=()):
-    choices, changed = defaultdict(set), set()
-    for site, path, index, name, target in reads:
-        choices[site].add((path, index, target or name, name))
+    choices, changed = defaultdict(lambda: defaultdict(list)), set()
+    for site, path, index, name, target, paths in reads:
+        # Group reads carry the rows of this occurrence. Types share src.type_rows.
+        choices[site][path, index, target or name, name].extend(paths)
         if target:
             changed.add(site)
     for src, pos in sorted(changed, key=lambda k: (k[0].path, k[1])):
@@ -1934,7 +1941,8 @@ def _bind_reads(reads, kind, renamed, applications=()):
             src.replace(*span, name)
         else:
             calls = [(src, (path, i), selected, target) for path, i, target, source in rows
-                     for selected in src.type_rows.get((pos, (path, i), source), ((),))]
+                     for selected in choices[src, pos][path, i, target, source]
+                     or src.type_rows.get((pos, (path, i), source), ((),))]
             src.bound_names[span] = [(kind, calls)]
 
 
@@ -2039,16 +2047,16 @@ def _input_names(files, callers, published, reserved):
                     src.local_inputs.remove(name)
                     src.local_inputs.add(alias)
                 i, _ = src.bindings["localInputs"][name]
-                yield site, str(src.path), i, name, renamed.get((src, name))
+                yield site, str(src.path), i, name, renamed.get((src, name)), ()
         for src in files.values():
-            for pos, ((file, i), (_, name, site, _)) in src.trace("signature_read"):
+            for pos, ((file, i), (_, name, site, steps)) in src.trace("signature_read"):
                 caller = files[Path(src.locate(file))]
                 target = renamed.get((caller, name)) if site else None
                 if not site and (caller, name) in imports and name in caller.local_inputs:
                     # Direct uses can qualify the group. Shared syntax needs its caller's name.
                     if src is not caller or not src.text.startswith(name, pos):
                         target = imported(caller, name)
-                yield (src, pos), str(caller.path), i, name, target
+                yield (src, pos), str(caller.path), i, name, target, (steps,)
 
     _bind_reads(reads(), "selected_group", {})
 
