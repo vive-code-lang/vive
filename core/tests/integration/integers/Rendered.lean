@@ -217,6 +217,15 @@ private def pairedCase : IO Unit := do
   if (Vive.Compiler.Rendered.Groups.compose g l.graph name symbol {checked.unit with definitions := wrong} .paired).isOk then
     throw (IO.userError "validated an altered product field")
 
+private def forwardingGuard : IO Unit := do
+  let files ← Vive.Source.load "../examples/stdlib/bytes.vive"
+  let raw ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let (graph,_) ← IO.ofExcept (raw.prepareRoots "run")
+  let l ← IO.ofExcept (Lowering.prepare graph "run" "" false)
+  let .ok (n,_) := Vive.Compiler.Optimization.WordDecisions.certify l "run"
+    | throw (IO.userError "unproved byte range guard")
+  if n == 0 then throw (IO.userError "failed to use the caller’s constant fill value")
+
 private def specializedCase : IO Unit := do
   let compile := fun (actual : String) => do
     let text := "places: word\nfn spend(mode, edit n)\n  guard mode == 0\n  while 0 < n\n    n -%= 1\n" ++
@@ -407,6 +416,7 @@ def main : IO Unit := do
   gcdCase
   groupCase
   specializedCase
+  forwardingGuard
   earlyExit
   selectionCase
   literalCase

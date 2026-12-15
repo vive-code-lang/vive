@@ -18,6 +18,15 @@ import Vive.Core.WordInputs.Select
 /-! Plan each worker using facts from the reachable, rewritten graph. -/
 namespace Vive.Core.Optimizer
 
+/-- A loop-free forwarding worker can guard a literal argument from its callers.
+    Check the comparison in SSA, where a later write can invalidate that constant. -/
+def argumentTest (p : CheckedProc) (inputs : Loops.Inputs) : Bool :=
+  let words := inputs.arguments p.decl.name
+  !words.isEmpty && p.code.any fun
+    | .step (.cmp _ (.reg r) (.lit _)) .. | .step (.cmp _ (.lit _) (.reg r)) .. =>
+      words[r]?.join.isSome
+    | _ => false
+
 def queried (p : CheckedProc) (inputs : Loops.Inputs) (bits : BitDemand.Plan) (shared : Bool) : Std.HashMap Nat Bool :=
   if shared then bits.decisions else (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p (inputs.arguments p.decl.name))).run' {}
 
@@ -106,7 +115,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
   let storage := if joined then low else (WordDemand.analyze p storedWords).elim low fun c =>
     if low.all (WordDemand.narrow c.mask) then c.locals else low
   let bitDemand := ctx.demands.getD p.decl.name {}
-  let wordDecisions := queried p wordInputs bitDemand (ctx.demands.contains p.decl.name || worker.info.regions.isEmpty)
+  let wordDecisions := queried p wordInputs bitDemand (ctx.demands.contains p.decl.name || worker.info.regions.isEmpty && !argumentTest p wordInputs)
   let analysis := Loops.analyze p worker.info effects gaps (fun r => wordInputs.atHeader p r) (fun pc => bounds[pc]!.ordinary) wordDecisions
     (if options.wordGuards then storedWords else none)
   let verifier := evidence.withLoops gaps analysis.facts analysis.entryBounds

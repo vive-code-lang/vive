@@ -12,7 +12,7 @@ theorem run_effects (ran : run graph root fresh policy options ctx = .ok result)
 
 def WordPlan (graph : Checked) (root : String) (inputs : Loops.Inputs) (w : Procedure) :=
   let demand := BitDemand.program graph root inputs.arguments
-  let basis := queried w.proc inputs w.bitDemand (demand.contains w.proc.decl.name || (Loops.discover w.proc).regions.isEmpty)
+  let basis := queried w.proc inputs w.bitDemand (demand.contains w.proc.decl.name || (Loops.discover w.proc).regions.isEmpty && !argumentTest w.proc inputs)
   w.bitDemand = demand.getD w.proc.decl.name {} ∧ w.wordDecisions = w.loops.wordTests.fold (init := basis) (fun m pc => m.insert pc true)
 
 structure CursorPlan (graph : Checked) (w : Procedure) : Prop where

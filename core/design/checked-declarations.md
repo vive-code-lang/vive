@@ -2054,7 +2054,9 @@ runs first. Open the named result for any additional `providerFacts`.
 plan would replace with fixed branches. For each such comparison reached
 from the selected root in the optimized graph, a successful Reference step
 has the same target as the emitted jump. The proof follows caller inputs
-and loop backedges. In [`edit_child`](../tests/integration/objects/storage.vive),
+and loop backedges. In [`run`](../../examples/stdlib/bytes.vive), every
+call to `byte_fill` passes 170. The plan fixes its `value <= 255` comparison
+even though the fill loop is in another worker. In [`edit_child`](../tests/integration/objects/storage.vive),
 the caller selects `store[index]` only when `index == 0`. The generated
 helper can use zero for the cell index because every call passes that value.
 A specialized C body can still keep the check. The report omits
