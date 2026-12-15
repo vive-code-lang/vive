@@ -46,16 +46,14 @@ def _run(draft, tool, *args, cwd=None, request=None):
     exe = draft / "core/.lake/build/bin" / tool
     result = subprocess.run([exe, *args], cwd=cwd, text=True, capture_output=True,
                             input=request, env={**os.environ, "VIVE_LIBRARY_ROOT": str(draft)})
-    traces, errors = [], []
-    for line in result.stderr.removesuffix("\n").split("\n"):
-        if line.startswith("VIVE491 "):
-            traces.append(json.loads(line[8:]))
-        else:
-            errors.append(line)
+    prefix = "VIVE491 "
     if result.returncode:
+        errors = (s for s in result.stderr.removesuffix("\n").split("\n") if not s.startswith(prefix))
         raise Rejected("\n".join(errors) or result.stdout.strip() or
                        f"{exe} exited with status {result.returncode}")
-    return json.loads(result.stdout), traces
+    # Signature and syntax requests use only the JSON response.
+    lines = result.stderr.split("\n") if tool == "observe491" else ()
+    return json.loads(result.stdout), [json.loads(s[len(prefix):]) for s in lines if s.startswith(prefix)]
 
 
 class Draft(Source):

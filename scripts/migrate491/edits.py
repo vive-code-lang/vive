@@ -105,9 +105,8 @@ class Source:
         start, stop = span or (0, len(self.text))
         root = Edit(start, stop, lambda render: render(start, stop))
         stack = [root]
-        edits = (Edit(*args) for args in self._edits)
-        if span:
-            edits = (e for e in edits if start <= e.start < stop and start < e.end <= stop)
+        edits = (Edit(a, b, replacement, order) for a, b, replacement, order in self._edits
+                 if not span or start <= a < stop and start < b <= stop)
         for edit in sorted(edits, key=lambda e: (e.start, e.end != e.start, -e.end,
                                                  e.order, isinstance(e.replacement, str))):
             while len(stack) > 1 and edit.start >= stack[-1].end:
