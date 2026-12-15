@@ -566,10 +566,10 @@ core/.lake/build/bin/nativeC export "$file" payload_width vive_entry --without l
 ```
 
 The report names the export in `symbol` and the disabled passes in
-`without`. Since `payload_width` takes byte views, look for
-`exports[0].proofs.renderedViews.status`. Its verdict is `proved` for
-this request. Omit `--without loop-lowering` to check the default
-export and read the source and graph claims.
+`without`. In `exports[0].proofs`, both `renderedViews` and
+`renderedExport` are `proved` for this request. Omit
+`--without loop-lowering` to check the default export and read
+the source and graph claims.
 
 For `view<u8>` and `mutview<u8>`, the public wrapper checks a byte
 range. In the [typed octet example](../tests/integration/source_forms/logical_calls/windows.py),
@@ -1876,6 +1876,18 @@ The fields depend on the selected entry. An absent field has no verdict.
 | `renderedAtomics`, `renderedSharedCells` | Do the listed methods implement the modeled operations on atomic handles and shared cells? [Runtime assumptions](../Vive/Compiler/Coverage/RenderedSync.lean) |
 | `renderedHandshake`, `renderedTaskPair`, `renderedMutexEdit` | Do the [cancellation handshake](../std/tests/sync/stop.vive), [task pair](../std/tests/sync/tasks.vive) or [mutex edit](../std/tests/sync/lock.vive) have the same observable outcomes in the source and C models? Read the scheduler and allocation assumptions for each claim. |
 | `nativeCancellation` | Does the C entry disable pthread cancellation through acquisition, the worker call, cleanup and publication? The [restoration proof](../../proofs/lean/ViveProofs/Protocols/Native.lean) assumes the runtime implements these operations and that workers, callbacks and cleanup preserve the mask. |
+
+For a byte entry with no edited or returned word inputs, the
+[view reader](../Vive/Compiler/Coverage/Views.lean) can supply a missing
+`renderedExport` verdict from the same public definition and worker.
+The [linked call proof](../../proofs/lean/ViveProofs/Renderer/Views/ABI/Linked.lean)
+assumes the runtime header and its active macros pass the reader for
+the caller’s byte order. It relates the completed Reference call to
+the linked entry’s status, result publication and final bytes.
+For [`byte_copy`](../std/byte_copy.vive), the
+[configured call proof](../../proofs/lean/ViveProofs/Renderer/Views/ABI/Profile.lean)
+covers both speed settings. Passing preflight alone or only one
+setting leaves the public verdict to the other readers.
 
 For `edit i:word`, the caller lends the worker a writable
 `uint64_t *`. Run `./vive coverage std.bit_writer bits_write` or

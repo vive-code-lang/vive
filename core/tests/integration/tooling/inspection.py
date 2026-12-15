@@ -465,6 +465,9 @@ def check():
     assert scalar["symbol"] == "vive_entry" and scalar["without"] == ["loop-lowering"], scalar
     view = row["proofs"]["renderedViews"]
     assert view["status"] == "proved" and view["counts"]["workers"] == 2, view
+    assert row["proofs"]["renderedExport"]["status"] == "proved"
+    copied, = query("coverage", "std/byte_copy.vive", "byte_copy")["exports"]
+    assert copied["proofs"]["renderedExport"]["status"] == "proved"
 
     groups = (package_entries, typed_services, stranded_join, transaction_service, scoped_frames, joined_workers,
               isolation, library_protocols, owned_collections, byte_ordinals, vector_callers, slice_callers, provider_clients, foreign_trust,

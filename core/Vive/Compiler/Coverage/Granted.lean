@@ -55,11 +55,13 @@ def grantedExport (input graph : Checked) (q : CheckedProc) (types : Typing.Chec
 
 def publicReports (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) (grants := true) : List (String × Value) :=
-  let views := renderedViews graph q types units
+  let reports := viewReports graph q types units
+  let views := reports.map (·.views)
   let result := if views.isSome && q.decl.args.all (·.ty == .word) then
     views else renderedExport input graph q types units
   let granted := if grants && result.isSome then grantedExport input graph q types units else none
-  result.toList.map ("renderedExport", ·) ++ granted.toList.map ("grantedExport", ·) ++
+  let entry := result.orElse fun _ => reports.bind (fun r => r.linked ())
+  entry.toList.map ("renderedExport", ·) ++ granted.toList.map ("grantedExport", ·) ++
     views.toList.map ("renderedViews", ·)
 
 end Vive.Compiler.Coverage

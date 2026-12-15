@@ -129,8 +129,24 @@ private def editRules :=
   ["host","preflight","rejected","source_iff","returns","Effect.read","Effect.captured","Effect.transferred","Effect.kept","Effect.refused","defined"].map
     ("ViveProofs.Renderer.Views.ABI.Edits." ++ ·)
 
+structure ViewReports where
+  views : Value
+  linked : Unit → Option Value := fun _ => none
+
+/-- The linked entry uses the active runtime macros. With a conditional
+    translation unit both selected workers must have passed. -/
+private def linkedEntry (configured : Bool) (assumptions : List String) : Value :=
+  let methods := if configured then
+      ["configured_eq", "configured_rejected", "configured_defined", "configured_source_iff"]
+    else ["linked_eq", "rejected", "defined", "linked_source_iff"]
+  proved (methods.map ("ViveProofs.Renderer.Views.ABI." ++ ·)) [
+    "Rejected input or result ranges preserve the caller's heap",
+    "Each finite call with the supplied arguments has defined behavior in the model",
+    "For admitted arguments, the linked entry and original Reference procedure have the same completed outcomes for status, result publication and final bytes"]
+    ("The runtime header satisfies Vive.C.Views.Runtime.Active and Vive.C.Views.Runtime.Checked for the target configuration and caller byte order" :: assumptions)
+
 private def describe (c : PublicCall graph name)
-    (profiles : List Bool := []) (also : List String := []) (copies := false) (extra : Helpers := {}) : Value :=
+    (profiles : List Bool := []) (also : List String := []) (copies := false) (extra : Helpers := {}) : ViewReports :=
   let copies := copies || ViewCopies.used c.body.image.all
   let (rules,requirements) := (helpers c.body.image.all extra).contract
   let w := c.wrapper
@@ -144,21 +160,23 @@ private def describe (c : PublicCall graph name)
     "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"]
   let cursor := if c.taken != 0 then ["Success publishes the returned inputs in the declared result order"] else if edit then ["Preflight checks edit pointer alignment. On either status the caller observes the final value of each edited word"] else []
   let backing := if c.edits != 0 then ["Edited inputs are writable uint64_t objects with eight-byte alignment. Reference starts with their values in native byte order. The comparison observes only the initial and final states of a sequential call"] else []
+  let assumptions := header ++ backing ++ ViewNumeric.assumptions c.body.image.all also ++ [
+      "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
+      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ requirements
   let report := proved (boundary ++ configured ++ control ++ ViewCopies.names copies ++ rules)
     (ranges ++ cursor ++ ViewNumeric.admission w.strict ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
       "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ ViewCopies.guarantees copies)
-    (header ++ backing ++ ViewNumeric.assumptions c.body.image.all also ++ [
-      "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
-      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ requirements)
+    assumptions
   let mode := if profiles.length > 1 then "target profiles" else if c.body.path.isDirect then "direct" else "optimized"
-  counted (withField report "comparison" (encode mode))
+  let views := counted (withField report "comparison" (encode mode))
     ([("inputs",encode w.inputs.length),("resultWords",encode (w.outputs.length + c.taken)),("regions",encode (w.regions.length + c.edits + c.taken))] ++
       (if c.taken != 0 then [("returnedInputs",encode c.taken)] else if edit then [("editedWords",encode c.edits)] else []) ++ workerCounts c.body)
+  ⟨views,fun _ => if edit then none else some (linkedEntry (!profiles.isEmpty) assumptions)⟩
 
-def renderedViews (graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
-    (units : Products) : Option Value := do
+def viewReports (graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
+    (units : Products) : Option ViewReports := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone && (Native.ViewC.shape q).isSome)
   let edited := d.args.any (·.hostEdit) || Native.ViewC.carriedWords d
@@ -168,7 +186,7 @@ def renderedViews (graph : Checked) (q : CheckedProc) (types : Typing.CheckResul
   match read raw with
   | .ok c => return describe c
   | .error (why,guarded) =>
-    let gap := if guarded then withField (fail why) "established" (proved preflight ranges header) else fail why
+    let gap : ViewReports := {views := if guarded then withField (fail why) "established" (proved preflight ranges header) else fail why}
     let .ok unit := raw | return gap
     unless (guarded || edited) && C.Preprocessor.Projection.sensitive unit.unit do return gap
     let variant := fun fast => read (Rendered.Views.Profile.output (some fast) raw)
@@ -181,8 +199,9 @@ def renderedViews (graph : Checked) (q : CheckedProc) (types : Typing.CheckResul
         describe c [false,true] (ViewNumeric.primitives workers) (ViewCopies.used workers) (helpers workers)
       | _,_ => gap
     let profile := fun fast result => match result with
-      | .ok c => describe c [fast]
+      | .ok c => (describe c [fast]).views
       | .error (reason,_) => fail reason
-    return withField report "profiles" (.object [("sizeOrUnoptimized",profile false cold),("speed",profile true hot)])
+    let profiles := Value.object [("sizeOrUnoptimized",profile false cold),("speed",profile true hot)]
+    return {report with views := withField report.views "profiles" profiles}
 
 end Vive.Compiler.Coverage
