@@ -156,24 +156,9 @@ theorem physical (in_ : name ∈ cert.forward.names) (target : graph.findProc? n
     cases Except.ok.inj (Option.some.inj issued)
     exact ⟨_,hit,source⟩
 
-open Reference.Machine in
 theorem run (before : cert.meaning.findProc? root = some a) (after : graph.findProc? root = some b) :
-    (∃ r, Provider.Execution cert.meaning policy oracle (frame a args) [] m start r final host ∧
-      Link.outcome r = out) ↔
-    (∃ r, Provider.Execution graph policy oracle (frame b args) [] m start r final host ∧
-      Link.outcome r = out) := by
-  obtain ⟨_,_,a',b',pair⟩ := cert.forward.lookup root cert.forward.rootMem
-  cases Option.some.inj (a'.symm.trans before)
-  cases Option.some.inj (b'.symm.trans after)
-  have local_ := v.local_
-  simp only [after,Option.any_some,Option.isNone_iff_eq_none] at local_
-  constructor
-  · rintro ⟨_,e,same⟩
-    obtain ⟨r,other,eq⟩ := cert.forward.run before after (pair.header.2.1.trans local_) e
-    exact ⟨r,other,eq.symm.trans same⟩
-  · rintro ⟨_,e,same⟩
-    obtain ⟨r,other,eq⟩ := cert.backward.run after before local_ e
-    exact ⟨r,other,eq.symm.trans same⟩
+    Link.SameRuns cert.meaning graph a b policy oracle args m start final host out :=
+  cert.forward.sameRuns cert.backward before after v.local_
 
 end Certificate
 end Vive.Compiler.Correspondence.Whole

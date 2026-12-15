@@ -313,10 +313,16 @@ private theorem provider_back_execution (valid : Valid p q rename names fixedNat
       obtain ⟨_,rest,result⟩ := ih frames stack
       exact ⟨_,.next other rest,result⟩
 
+/-- Compare completed serial executions under one policy and provider.
+    An observation includes every returned slot or a fault, final memory and provider state. -/
+abbrev SameRuns (left right : Checked) (a b : CheckedProc) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (args : Slots) (m : Memory) (start : σ) (final : Memory) (host : σ) (out : Option (Bool × Slots)) :=
+  (∃ r, Provider.Execution left policy oracle (frame a args) [] m start r final host ∧ outcome r = out) ↔
+  (∃ r, Provider.Execution right policy oracle (frame b args) [] m start r final host ∧ outcome r = out)
+
 theorem Certificate.provider (cert : Certificate p q rename root fixedNativeNames)
     (before : p.findProc? root = some a) (after : q.findProc? (rename root) = some b) :
-    (∃ r, Provider.Execution p policy oracle (frame a args) [] m start r final host ∧ outcome r = out) ↔
-    (∃ r, Provider.Execution q policy oracle (frame b args) [] m start r final host ∧ outcome r = out) := by
+    SameRuns p q a b policy oracle args m start final host out := by
   obtain ⟨_,_,left,right,h⟩ := cert.valid.pair cert.contains
   cases Option.some.inj (before.symm.trans left)
   cases Option.some.inj (after.symm.trans right)

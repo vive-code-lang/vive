@@ -73,20 +73,8 @@ theorem entry :
 /-- Both directions preserve the same provider, including its state and
     any recorded trace. No external implementation is proved by this claim. -/
 theorem run (before : cert.meaning.findProc? root = some a) (after : graph.findProc? root = some b) :
-    (∃ r, Provider.Execution cert.meaning policy oracle (frame a args) [] m start r final host ∧
-      Link.outcome r = out) ↔
-    (∃ r, Provider.Execution graph policy oracle (frame b args) [] m start r final host ∧
-      Link.outcome r = out) := by
-  obtain ⟨_,_,_,_,_,h,h',site⟩ := cert.entry
-  cases Option.some.inj (h.symm.trans before)
-  cases Option.some.inj (h'.symm.trans after)
-  constructor
-  · rintro ⟨_,e,same⟩
-    obtain ⟨r,other,eq⟩ := cert.forward.run before after site.local_ e
-    exact ⟨r,other,eq.symm.trans same⟩
-  · rintro ⟨_,e,same⟩
-    obtain ⟨r,other,eq⟩ := cert.backward.run after before (site.body.header.2.1.symm.trans site.local_) e
-    exact ⟨r,other,eq.symm.trans same⟩
+    Link.SameRuns cert.meaning graph a b policy oracle args m start final host out :=
+  cert.forward.sameRuns cert.backward before after cert.local_
 
 theorem reference (before : cert.meaning.findProc? root = some a) (after : graph.findProc? root = some b) :
     (∃ n r, exec cert.meaning policy n (frame a args) [] m = .ok (r,final) ∧ Link.outcome r = out) ↔

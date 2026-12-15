@@ -180,12 +180,23 @@ theorem Certificate.run (cert : Certificate p q root)
     (actual : Provider.Execution p policy oracle (frame a args) [] m start answer final host) :
     ∃ r, Provider.Execution q policy oracle (frame b args) [] m start r final host ∧
       Link.outcome answer = Link.outcome r := by
-  obtain ⟨_,_,left,right,h⟩ := cert.lookup root cert.rootMem
-  cases Option.some.inj (left.symm.trans before)
-  cases Option.some.inj (right.symm.trans after)
+  have h := cert.rootBody before after
   unfold frame
   rw [←Link.entrySlots_eq h.header.1]
   exact simulate cert.lookup actual (h.enter local_) .nil
+
+/-- Opposite alignments preserve observations in both directions. -/
+theorem Certificate.sameRuns (forward : Certificate p q root) (backward : Certificate q p root)
+    (before : p.findProc? root = some a) (after : q.findProc? root = some b)
+    (local_ : (q.findProc? root).any (·.decl.nativeLeaf.isNone)) :
+    Link.SameRuns p q a b policy oracle args m start final host out := by
+  simp only [after,Option.any_some,Option.isNone_iff_eq_none] at local_
+  have same := (forward.rootBody before after).header.2.1
+  constructor <;> rintro ⟨_,e,seen⟩
+  · obtain ⟨r,ran,eq⟩ := forward.run before after (same.trans local_) e
+    exact ⟨r,ran,eq.symm.trans seen⟩
+  · obtain ⟨r,ran,eq⟩ := backward.run after before local_ e
+    exact ⟨r,ran,eq.symm.trans seen⟩
 
 theorem Certificate.execute (cert : Certificate p q root)
     (before : p.findProc? root = some a) (after : q.findProc? root = some b)

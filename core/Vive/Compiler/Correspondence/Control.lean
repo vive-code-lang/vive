@@ -124,35 +124,21 @@ theorem Expansion.word (cert : Expansion commands ctx graph q)
   obtain ⟨_,meaning,continuation,eval⟩ := WordUse.Valid.run ⟨body,authored,span⟩ ran
   exact ⟨j,_,meaning,continuation,matched,eval⟩
 
-open Reference.Machine in
 /-- Equality of obtainable outcomes, including memory and arbitrary
     external observations. Only the number of pure jumps can differ. -/
 theorem Expansion.run (cert : Expansion commands ctx graph q)
     (forward : Alignment.Certificate (withEntry graph cert.proc) graph q.decl.name)
     (backward : Alignment.Certificate graph (withEntry graph cert.proc) q.decl.name)
     (target : graph.findProc? q.decl.name = some q) :
-    (∃ result, Provider.Execution (withEntry graph cert.proc) policy oracle
-      (frame cert.proc args) [] m before result out after ∧ Link.outcome result = observed) ↔
-    (∃ result, Provider.Execution graph policy oracle
-      (frame q args) [] m before result out after ∧ Link.outcome result = observed) := by
+    Link.SameRuns (withEntry graph cert.proc) graph cert.proc q policy oracle args m before out after observed := by
   have source : (withEntry graph cert.proc).findProc? q.decl.name = some cert.proc := by
     rw [←cert.name]
     exact here
-  constructor
-  · rintro ⟨result,exec,eq⟩
-    obtain ⟨r,run,same⟩ := forward.run source target cert.local_ exec
-    exact ⟨r,run,same.symm.trans eq⟩
-  · rintro ⟨result,exec,eq⟩
-    obtain ⟨r,run,same⟩ := backward.run target source cert.concrete exec
-    exact ⟨r,run,same.symm.trans eq⟩
+  exact forward.sameRuns backward source target (by rw [target]; simpa using cert.concrete)
 
-open Reference.Machine in
 theorem Certificate.run (cert : Certificate s input graph named q)
     (target : graph.findProc? q.decl.name = some q) :
-    (∃ result, Provider.Execution (withEntry graph cert.proc) policy oracle
-      (frame cert.proc args) [] m before result out after ∧ Link.outcome result = observed) ↔
-    (∃ result, Provider.Execution graph policy oracle
-      (frame q args) [] m before result out after ∧ Link.outcome result = observed) :=
+    Link.SameRuns (withEntry graph cert.proc) graph cert.proc q policy oracle args m before out after observed :=
   cert.toExpansion.run cert.forward cert.backward target
 
 end Vive.Compiler.Correspondence.Frame

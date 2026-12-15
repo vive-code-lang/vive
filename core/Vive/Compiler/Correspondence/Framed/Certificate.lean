@@ -127,28 +127,13 @@ theorem replaces (cert : Certificate c) (member : m ∈ c.members) (source : ret
     cases Option.some.inj (h.symm.trans source)
     exact ⟨t, in_⟩
 
-open Core.Reference Core.Reference.Machine in
 /-- The original frames, both outcomes and all provider observations
     are preserved for the independent interpretation. Unconditional
     transfer counts and fault locations are abstracted by alignment. -/
 theorem run (cert : Certificate c) (source : cert.meaning.findProc? root = some a)
     (target : graph.findProc? root = some b) :
-    (∃ r, Provider.Execution cert.meaning policy oracle (frame a args) [] m start r final host ∧
-      Link.outcome r = out) ↔
-    (∃ r, Provider.Execution graph policy oracle (frame b args) [] m start r final host ∧
-      Link.outcome r = out) := by
-  obtain ⟨_, _, h, h', pair⟩ := cert.forward.lookup _ cert.forward.rootMem
-  cases Option.some.inj (h.symm.trans source)
-  cases Option.some.inj (h'.symm.trans target)
-  have local_ := v.local_
-  simp only [target, Option.any_some, Option.isNone_iff_eq_none] at local_
-  constructor
-  · rintro ⟨_, ran, eq⟩
-    obtain ⟨answer, same, output⟩ := cert.forward.run source target (pair.header.2.1.trans local_) ran
-    exact ⟨answer, same, output.symm.trans eq⟩
-  · rintro ⟨_, ran, eq⟩
-    obtain ⟨answer, same, output⟩ := cert.backward.run target source local_ ran
-    exact ⟨answer, same, output.symm.trans eq⟩
+    Link.SameRuns cert.meaning graph a b policy oracle args m start final host out :=
+  cert.forward.sameRuns cert.backward source target v.local_
 
 end Certificate
 end Vive.Compiler.Correspondence.Framed

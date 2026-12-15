@@ -133,13 +133,9 @@ theorem Translation.mapping {cert : Certificate catalog q} (t : Translation cert
     · cases made
   · cases made
 
-open Reference Reference.Machine in
 theorem Body.run {cert : Certificate catalog q} (b : Body cert ctx graph)
     (target : graph.findProc? q.decl.name = some q) :
-    (∃ result, Provider.Execution (Frame.withEntry graph b.expansion.proc) policy oracle
-      (Machine.frame b.expansion.proc args) [] m before result out after ∧ Link.outcome result = observed) ↔
-    (∃ result, Provider.Execution graph policy oracle
-      (Machine.frame q args) [] m before result out after ∧ Link.outcome result = observed) :=
+    Link.SameRuns (Frame.withEntry graph b.expansion.proc) graph b.expansion.proc q policy oracle args m before out after observed :=
   b.expansion.run b.forward b.backward target
 
 /-- Select the physical declaration before renaming or specializing its worker. -/

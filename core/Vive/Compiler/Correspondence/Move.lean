@@ -87,10 +87,7 @@ theorem Certificate.key (cert : Certificate before after rename root)
 theorem Certificate.provider (cert : Certificate before after rename root)
     (left : cert.selected.meaning.findProc? root = some a)
     (right : cert.reselected.meaning.findProc? (rename root) = some b) :
-    (∃ r, Provider.Execution cert.selected.meaning policy oracle (Machine.frame a args) [] m host r out final ∧
-      Link.outcome r = result) ↔
-    (∃ r, Provider.Execution cert.reselected.meaning policy oracle (Machine.frame b args) [] m host r out final ∧
-      Link.outcome r = result) := by
+    Link.SameRuns cert.selected.meaning cert.reselected.meaning a b policy oracle args m host out final result := by
   obtain ⟨_,_,old,moved,_⟩ := cert.graph.valid.pair cert.graph.contains
   exact (cert.selected.run left old).trans ((cert.graph.provider old moved).trans
     (cert.reselected.run right (by simpa only [cert.entry] using moved)).symm)
