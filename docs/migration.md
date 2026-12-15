@@ -418,6 +418,9 @@ the [imported `Keep`](../tests/migration/price_rules.vive491) reads
 `End::Left` from the caller’s catalog. The patch carries the selected
 names in the row and quotes them so another column cannot change the
 price. The five prices still form the word 57418.
+A [column or mask](../tests/migration/price_columns.vive491) follows
+the selected member. Here `End::End.cents` is 57 and `End::End.mask`
+is 2, so the result is 572.
 
 The draft could select the same code member twice. In
 [this example](../tests/migration/inner_column.vive491),

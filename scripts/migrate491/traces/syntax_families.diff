@@ -65,7 +65,7 @@
            if token.text == "," || token.text == "]" then none else some ⟨family,token.text,0,.ordinal⟩
        if let some ⟨name,member,extra,read⟩ := label then
 +        if subset.isNone && !path.isEmpty then dbg_trace (selectionRead path token raw name)
-+        if subset.isNone && raw.isNone && !path.isEmpty && extra == 3 && Identifier.valid member then
++        if subset.isNone && raw.isNone && !path.isEmpty && extra >= 3 && Identifier.valid member then
 +          for (t,isMember) in [(token,false),(tokens[i+3]!,true)] do
 +            let site := Lean.toJson (path,t.line,t.column)
 +            let data := Lean.toJson ((path,t.line),t.migrationRows,isMember,t.text)
