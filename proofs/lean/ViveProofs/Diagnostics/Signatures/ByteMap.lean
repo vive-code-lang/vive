@@ -43,7 +43,8 @@ private theorem safe (spec : MapSpec) (name origin loc private_) :
   cases spec.capture
   case' some c => cases c
   all_goals
-    cases spec.inPlace <;> cases spec.reverseInput <;> simp [valid]
+    cases spec.inPlace <;> cases spec.reverseInput <;>
+      cases (spec.input.bytes == spec.output.bytes) <;> simp [valid]
   all_goals repeat' first | rfl | constructor
 
 theorem map_opcodes (spec : MapSpec) (name origin loc private_) {row : Line} (mem : row ∈ (spec.elaborate name origin loc private_).body) :
