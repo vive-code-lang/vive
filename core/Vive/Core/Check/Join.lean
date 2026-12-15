@@ -65,79 +65,87 @@ private theorem joinLive.advance {i stop : USize} (h : i < stop) : (i+1).toNat =
   rw [USize.toNat_add, USize.toNat_one, Nat.mod_eq_of_lt]
   exact Nat.lt_of_le_of_lt (Nat.succ_le_of_lt (USize.lt_iff_toNat_lt.mp h)) stop.toNat_lt_size
 
-/-- Read both frames and update the result with the same bounded cursor.
-    The ordinary scan covers any remaining indices in the logical model. -/
-private def joinLive.bounded (slots : Array Slot) (old incoming : Live)
-    (fits : slots.size ≤ min old.size incoming.size) (i : USize)
-    (changed : Bool) (result : Live) (wide : slots.size ≤ result.size) : Result (Option Live) :=
+/-- Each prior write precedes the cursor. Read the original state of
+    the current slot from the accumulating frame. -/
+private def joinLive.bounded (slots : Array Slot) (incoming : Live)
+    (fits : slots.size ≤ incoming.size) (i : USize) (changed : Bool)
+    (result : Live) (wide : slots.size ≤ result.size) : Result (Option Live) :=
   if h : i < slots.usize then do
     have inside : i.toNat < slots.size := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp h) (Nat.mod_le ..)
-    match ← change? (slots.uget i inside) slots.size
-        (old.uget i (by omega)) (incoming.uget i (by omega)) with
-    | none => bounded slots old incoming fits (i+1) changed result wide
+    match ← change? slots[i] slots.size result[i] incoming[i] with
+    | none => bounded slots incoming fits (i+1) changed result wide
     | some v =>
-      bounded slots old incoming fits (i+1) true (result.uset i v (by omega)) (by simpa [Array.uset] using wide)
-  else scan slots old incoming i.toNat changed result
+      bounded slots incoming fits (i+1) true (result.uset i v (by omega)) (by simpa [Array.uset] using wide)
+  else .ok (if changed then some result else none)
 termination_by slots.usize.toNat - i.toNat
 decreasing_by
   all_goals
     rw [joinLive.advance h]
     exact Nat.sub_succ_lt_self _ _ (USize.lt_iff_toNat_lt.mp h)
 
-private theorem joinLive.bounded_eq (slots : Array Slot) (old incoming : Live)
-    (fits : slots.size ≤ min old.size incoming.size) (i : USize)
-    (changed : Bool) (result : Live) (wide : slots.size ≤ result.size) :
-    bounded slots old incoming fits i changed result wide =
+private theorem joinLive.bounded_eq {slots : Array Slot} {old incoming result : Live} {i : USize}
+    {fits : slots.size ≤ incoming.size}
+    (full : slots.usize.toNat = slots.size) (wide : slots.size ≤ result.size)
+    (same : ∀ k (h : k < slots.size), i.toNat ≤ k → old[k]! = result[k]) :
+    bounded slots incoming fits i changed result wide =
       scan slots old incoming i.toNat changed result := by
-  by_cases h : i < slots.usize
-  · have inside : i.toNat < slots.size := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp h) (Nat.mod_le ..)
-    rw [bounded, dif_pos h, scan, dif_pos inside,
-      getElem!_pos old _ (by omega), getElem!_pos incoming _ (by omega)]
-    dsimp only [Array.uget]
-    cases change? slots[i.toNat] slots.size (old[i.toNat]'(by omega)) (incoming[i.toNat]'(by omega)) with
-    | error e => rfl
-    | ok next =>
-      cases next <;> dsimp only [bind, Except.bind] <;> rw [bounded_eq, advance h]
-      simp [Array.uset, Array.set!, Array.setIfInBounds, Nat.lt_of_lt_of_le inside wide]
-  · rw [bounded, dif_neg h]
-termination_by slots.usize.toNat - i.toNat
-decreasing_by
-  all_goals
-    rw [joinLive.advance h]
-    exact Nat.sub_succ_lt_self _ _ (USize.lt_iff_toNat_lt.mp h)
+  induction i,changed,result,wide using bounded.induct slots incoming with
+  | case1 i changed result wide h inside keep put =>
+    rw [bounded, dif_pos h, scan, dif_pos inside, same _ inside (Nat.le_refl _),
+      getElem!_pos incoming _ (by omega)]
+    rw [advance h] at keep put
+    simp only [Array.ugetElem_eq_getElem,bind,Except.bind]
+    generalize change? _ _ _ _ = merged
+    rcases merged with e | (_ | v)
+    · rfl
+    · exact keep fun k inside later => same k inside (by omega)
+    · dsimp only
+      rw [put]
+      · simp [Array.uset,Array.set!,Array.setIfInBounds,Nat.lt_of_lt_of_le inside wide]
+      · intro k inside later
+        rw [same k inside (by omega)]
+        exact (Array.getElem_set_ne (by omega) (by omega) (by omega)).symm
+  | case2 _ _ _ _ h =>
+    rw [bounded,dif_neg h,scan,dif_neg (by rwa [←full,←USize.lt_iff_toNat_lt])]
 
 private theorem joinLive.scan_self (slots : Array Slot) (s : Live) (i : Nat) :
     scan slots s s i false s = .ok none := by
-  by_cases h : i < slots.size
-  · have same : absorbsArrival slots[i] s[i]! s[i]! :=
-      absorbsArrival_iff.mpr (.inr rfl)
-    rw [scan, dif_pos h]
-    simp only [change?, same, ↓reduceIte, bind, Except.bind]
-    exact scan_self slots s (i+1)
-  · rw [scan, dif_neg h]; rfl
+  rw [scan]
+  split
+  · simp [change?,absorbsArrival_iff,bind,Except.bind,scan_self slots s (i+1)]
+  · rfl
 termination_by slots.size - i
+
+/-- The incoming machine size bounds both the incoming reads and the
+    number of declarations visited by the cursor. -/
+private def joinLive.merge (slots : Array Slot) (old incoming : Live) :=
+  if fits : slots.size ≤ old.size ∧ slots.size ≤ incoming.usize.toNat then
+    bounded slots incoming (Nat.le_trans fits.2 (Nat.mod_le ..)) 0 false old fits.1
+  else scan slots old incoming 0 false old
+
+private theorem joinLive.merge_eq : merge slots old incoming = scan slots old incoming 0 false old := by
+  unfold merge
+  split
+  · rename_i fits
+    exact bounded_eq (Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt fits.2 incoming.usize.toNat_lt_size)) _
+      (fun k _ _ => getElem!_pos old k _)
+  · rfl
 
 /-- `none` means that the arrival leaves the old join unchanged.
     Shared frames bypass the scan entirely. -/
 def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option Live) :=
-  if fits : slots.size ≤ min old.size incoming.size then
-    let merged := Thunk.mk fun _ => joinLive.bounded slots old incoming fits 0 false old (by omega)
-    if withPtrEq old incoming (fun _ => merged.get matches .ok none) (by
-      intro eq
-      subst incoming
-      simp [merged, Thunk.get, Thunk.mk, joinLive.bounded_eq, joinLive.scan_self]) then .ok none
-    -- Binding this result shares the scan with the test of the inlined thunk.
-    else do return ← merged.get
-  else joinLive.scan slots old incoming 0 false old
+  if withPtrEq old incoming (fun _ => joinLive.merge slots old incoming matches .ok none) (by
+    intro eq
+    subst incoming
+    simp [joinLive.merge_eq,joinLive.scan_self]) then .ok none
+  -- The bind shares the computed result with the unchanged test.
+  else do return ← joinLive.merge slots old incoming
 
 /-- Both cursors implement the ascending slot walk, including its first conflict. -/
 theorem joinLive_eq_scan : joinLive slots old incoming = joinLive.scan slots old incoming 0 false old := by
-  unfold joinLive
-  split
-  · simp only [withPtrEq, Thunk.get, Thunk.mk, joinLive.bounded_eq, USize.toNat_zero]
-    cases joinLive.scan slots old incoming 0 false old with
-    | error _ => rfl
-    | ok next => cases next <;> rfl
-  · rfl
+  simp only [joinLive,withPtrEq,joinLive.merge_eq]
+  cases joinLive.scan slots old incoming 0 false old with
+  | error _ => rfl
+  | ok next => cases next <;> rfl
 
 end Vive.Core.Check
