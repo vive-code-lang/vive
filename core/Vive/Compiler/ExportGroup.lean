@@ -4,6 +4,7 @@ import Vive.Compiler.CommandSource
 import Vive.Compiler.Entries
 import Vive.Compiler.Native
 import Vive.Compiler.Options
+import Vive.Core.DeferredIndex
 import Vive.Source.Module.TypeNames
 
 namespace Vive.Compiler
@@ -70,31 +71,46 @@ private def byOrigin (files : Source.Files) (read : String → α) : Analysis.Na
     | some cell => cell.get
     | none => read file⟩
 
-/-- A function-only reexport still uses types in the worker's defining file. -/
-private def rustLabel (scopes : Analysis.NameIndex (Source.Symbols × Thunk Source.Symbols))
-    (root : String) (names : Source.Symbols) (origin key : String) :=
-  if let some name := (scopes.get root).1[key]? then name else
-  let (localNames,hidden) := scopes.get origin
-  match localNames[key]? with
-  | some name => if names.contains name then "::" ++ name else name
-  | none => hidden.get.getD key key
+/-- Type labels and projection names in a worker's scope before Rust escaping. -/
+structure HostNames where
+  label : String → String
+  resolve : String → String
+
+def hostNames (files : Source.Files) : Analysis.NameIndex HostNames :=
+  let root := files.texts.head!.1
+  let declared file := (files.names.getD file {}).nominals
+  let names := declared root
+  let publicNames := Core.deferredIndex fun _ => rustLabels names
+  byOrigin files fun origin =>
+    let local_ := declared origin
+    let preferred := if origin == root then publicNames else Core.deferredIndex fun _ => rustLabels local_
+    let hidden := Core.deferredIndex fun _ => files.hiddenTypeNames origin
+    let label key :=
+      if let some name := publicNames.get[key]? then name else
+      let name := match preferred.get[key]? with
+        | some name => name
+        | none => hidden.get.getD key key
+      if names.contains name then "::" ++ name else name
+    -- Only a mapping outside both lexical scopes needs the reverse index.
+    let nested := Core.deferredIndex fun _ => hidden.get.fold (init := ({} : Source.Symbols))
+      fun table key _ => table.insert (label key) key
+    let resolve name :=
+      if let some key := names[name]? then key else
+      if let some key := local_[name]? then key else nested.get.getD name name
+    ⟨label,resolve⟩
 
 private def hostProjections (files : Source.Files) (graph : Core.Checked)
     (rust : Option Core.Native.BorrowedABI.Projection) (c : Option HostView.C.Binding) :
     Core.HostProjections × (String → String → String) :=
-  let root := files.texts.head!.1
-  let declared file := (files.names.getD file {}).nominals
-  let names := declared root
-  let scopes := byOrigin files fun file =>
-    (rustLabels (declared file), Thunk.mk fun _ => files.hiddenTypeNames file)
-  let label := rustLabel scopes root names
+  let scopes := hostNames files
+  let label origin := (scopes.get origin).label
   if rust.isNone && c.isNone then (fun _ => pure (none,none),label) else
   let project : Core.HostProjections := fun origin => do
-    let aliases := if origin == root then names else Source.FileExports.overlay (declared origin) names
-    let host ← c.mapM (·.resolve aliases)
+    let scope := scopes.get origin
+    let host ← c.mapM (·.resolve scope.resolve)
     let some req := rust | return (none,host)
-    let members := req.members.map fun m => {m with record := aliases.getD m.record m.record}
-    return (some {req with members, label := label origin},host)
+    let members := req.members.map fun m => {m with record := scope.resolve m.record}
+    return (some {req with members, label := scope.label},host)
   let projections := byOrigin files project
   let select : Core.HostProjections := fun key => do projections.get (← graph.procedure key).decl.origin
   (select,label)

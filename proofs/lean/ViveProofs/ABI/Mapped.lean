@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ExportGroup
 import Vive.Compiler.Rendered.Host
 import ViveProofs.ABI.Mapped.Publication
 import ViveProofs.Exports.Source
@@ -54,21 +55,25 @@ def document (files : Vive.Source.Files) (name : String) (req : Request) : Resul
   let ⟨input,built⟩ ← Result.attach (Vive.Compiler.fromFiles files)
   return ⟨input,built,← certify input name req⟩
 
+def resolve (files : Vive.Source.Files) (input : Checked) (name : String) (authored : Binding) :
+    Result Binding := do
+  let worker ← input.procedure name
+  authored.resolve ((Vive.Compiler.hostNames files).get worker.decl.origin).resolve
+
 structure Files (files : Vive.Source.Files) (spec name symbol : String) (style : Bool) where
   input : Checked
   built : Vive.Compiler.fromFiles files = .ok input
   authored : Binding
   parsed : Binding.parse spec = .ok authored
   binding : Binding
-  resolved : authored.resolve (files.names.getD files.texts.head!.1 {}).nominals = .ok binding
+  resolved : resolve files input name authored = .ok binding
   issued : Export input name (request symbol style binding)
 
 def certifyFiles (files : Vive.Source.Files) (spec name symbol : String) (style := false) :
     Result (Files files spec name symbol style) := do
   let ⟨input,built⟩ ← Result.attach (Vive.Compiler.fromFiles files)
   let ⟨authored,parsed⟩ ← Result.attach (Binding.parse spec)
-  let names := (files.names.getD files.texts.head!.1 {}).nominals
-  let ⟨binding,resolved⟩ ← Result.attach (authored.resolve names)
+  let ⟨binding,resolved⟩ ← Result.attach (resolve files input name authored)
   return ⟨input,built,authored,parsed,binding,resolved,← certify input name (request symbol style binding)⟩
 
 def parse (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)

@@ -77,25 +77,26 @@ def Binding.parse (text : String) : Except String Binding := do
     binding ← (binding.clause words).mapError fun e => s!"C host binding line {i+1}: {e}"
   return {binding with headers := binding.headers.reverse}
 
-private def resolveKeys (names : Std.HashMap String String) (rows : Std.HashMap String α) :
+private def resolveKeys (keyOf : String → String) (rows : Std.HashMap String α) :
     Except String (Std.HashMap String α) := do
   let mut resolved : Std.HashMap String α := {}
   for (name,row) in rows do
-    let key := names.getD name name
+    let key := keyOf name
     if resolved.contains key then throw s!"duplicate C mapping for '{name}'"
     resolved := resolved.insert key row
   return resolved
 
-def Binding.resolve (b : Binding) (names : Std.HashMap String String) : Except String Binding := do
+def Binding.resolve (b : Binding) (keyOf : String → String) : Except String Binding := do
   let mut fields : Std.HashMap String (Std.HashMap String Field) := {}
   for (name,items) in b.fields do
-    let key := names.getD name name
-    let mut row := fields.getD key {}
+    let key := keyOf name
+    let some previous := fields[key]? | fields := fields.insert key items; continue
+    let mut row := previous
     for (member,field) in items do
       if row.contains member then throw s!"duplicate C projection for '{name}.{member}'"
       row := row.insert member field
     fields := fields.insert key row
-  return {b with fields, types := ← resolveKeys names b.types, owners := ← resolveKeys names b.owners}
+  return {b with fields, types := ← resolveKeys keyOf b.types, owners := ← resolveKeys keyOf b.owners}
 
 /-- A single mapping may serve multiple export roots. Check the entire logical
     schema reachable from this root, including types of nested slice elements. -/

@@ -118,7 +118,11 @@ projections can use `Detail.ready` or `member_fields.Payload.ready`.
 The Rust trait calls the associated type `Detail`.
 If a module reexports just `inspect`, both projection files can still
 use the names from the module that declares `inspect`. The exporting
-module's own visible names take precedence.
+module's own visible names take precedence. For a nested host type hidden
+from both files, use its qualified name in the defining file, such as
+`rows.deep.Cell.amount`. If the exporting file binds that spelling to a
+different record, use `::rows.deep.Cell.amount` for the hidden field.
+Write these names before Rust identifier escaping in both projection files.
 
 - Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs. The [incremental exporter](native_artifacts.py) removes retired exports for each requested source and prefix. Groups sharing an output directory need distinct C symbols.
 - Place `--interface FILE` immediately after `export-many` or `export-local` to request a JSON manifest. Each item in `exports` names its declaration, files, providers and checked workers. For an imported worker, `procedure` is the name declared in its source file. `instance` identifies its checked specialization. A re-export can select that worker under a different name. Read each worker’s `symbol` from the manifest when inspecting generated C. Private names can change across builds. Clang may inline or remove the worker. Source coordinates survive elimination of a separate worker definition.

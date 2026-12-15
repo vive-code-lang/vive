@@ -81,6 +81,7 @@ def main():
         assert views.stat().st_mtime_ns == original
         compile_c = [cc, "-std=c11", "-pthread", "-I", runtime, "-I", FIXTURES]
         check_projection(binary / "nativeC", out, compile_c)
+        check_nested_projection(binary / "nativeC", out, compile_c)
         check_invalidation(binary / "nativeC", out)
         objects = []
         for src in [*sorted(out.glob("*.c")), runtime / "runtime.c"]:
@@ -120,6 +121,41 @@ def check_host_writes(vive, out):
     for lhs in ("row.amount", "g.rows[i].amount"):
         file.write_text(schema + f"  {lhs} = 7\n  return row.amount\n")
         expect_rejection([vive, "check", file], f":5:3: S_EFFECT: '{lhs.split('.')[0]}' borrows read-only host data")
+
+
+def check_nested_projection(native, out, compile_c):
+    # The facade and the nested field owner use m.X for distinct records.
+    d = out / "nested"
+    d.mkdir()
+    (d / "cell.vive").write_text("module m\npub host X value:word\n")
+    (d / "row.vive").write_text('import "cell.vive" (X)\npub host R child:X\n')
+    (d / "other.vive").write_text("pub host X value:word\n")
+    (d / "worker.vive").write_text('import "row.vive" (R)\nimport "other.vive" (X)\n'
+                                   'pub fn inspect(row:R, other:X):word\n'
+                                   '  return row.child.value *% 2 +% other.value\n')
+    facade = d / "facade.vive"
+    facade.write_text('pub import "worker.vive" (inspect)\nimport "other.vive" as m\n')
+    members = d / "members"
+    members.write_text("R.child item\n::m.X.value a\nm.X.value b\n")
+    run = subprocess.run
+    run([native, "bind-rust", "--host", "super::App", "--members", members,
+         facade, d, "inspect", "vive_nested"], check=True)
+    (d / "caller.rs").write_text(
+        "mod vive_nested; struct App; struct A { a: u64 } struct B { b: u64 } struct R { item: A }\n"
+        "impl vive_nested::Host for App { type R = R; type ViveEsc_58_58_109_46_88 = A;"
+        " type ViveEsc_109_46_88 = B; }\n"
+        "fn main() { assert_eq!(vive_nested::evaluate(&R {item:A {a:42}}, &B {b:7}), Some(91)); }\n")
+    run([*compile_c, "-c", d / "vive_nested.c", "-o", d / "worker.o"], check=True)
+    run([os.environ.get("RUSTC", "rustc"), "--edition=2021", "-Awarnings", d / "caller.rs",
+         "-C", f"link-arg={d / 'worker.o'}", "-o", d / "caller"], check=True)
+    run([d / "caller"], check=True)
+
+    (d / "rows.h").write_text("struct A { uint64_t a; }; struct B { uint64_t b; }; struct R { struct A item; };\n")
+    mapping = d / "rows.c-host"
+    mapping.write_text("include rows.h\ntype R struct R\ntype ::m.X struct A\ntype m.X struct B\n"
+                       "R.child item address\n::m.X.value a\nm.X.value b\n")
+    run([native, "export-many", facade, d, "inspect", "vive_mapped", "--c-host", mapping], check=True)
+    run([*compile_c, "-I", d, "-c", d / "vive_mapped.c", "-o", d / "mapped.o"], check=True)
 
 
 def check_projection(native, out, compile_c):
