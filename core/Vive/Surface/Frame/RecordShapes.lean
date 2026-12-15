@@ -89,14 +89,6 @@ def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String
     caller can only borrow the child opaquely. Access still follows its path. -/
 abbrev ChildNames := List String → String → List String
 
-def RecordShape.resolveSelectors (shape : RecordShape) (names : ChildNames) : RecordShape :=
-  if !shape.selectors.ordered.any (·.1 == "*") then shape else
-    let choices := shape.selectors.ordered.flatMap fun (name,child) =>
-      if name != "*" then [(name,child)] else
-        let ty := shape.field? child
-        (ty.toList.flatMap (names shape.parameters)).map (·,child)
-    {shape with selectors := .ofList choices}
-
 /-- A file's own and directly imported declarations take precedence.
     Consult the transitive imports only when a name is missing. -/
 structure RecordShapes where
@@ -130,12 +122,17 @@ def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordSh
 def RecordShapes.includeDirect (scope provider : RecordShapes) : RecordShapes :=
   {scope with direct := scope.direct.insertMany provider.direct, selectedNames := scope.selectedNames.insertMany provider.selectedNames}
 
-/-- Expand wildcards after every child and alias has a layout. -/
+/-- Resolve wildcard selections in the declaring product. -/
 def RecordShapes.withChildNames (scope : RecordShapes) (names : ChildNames) : RecordShapes :=
   if !scope.selectedNames.contains "*" then scope else
-    let direct := scope.direct.map (fun _ shape => shape.resolveSelectors names)
-    let selectedNames := direct.fold (fun keys _ shape => shape.indexSelectors keys) (scope.selectedNames.erase "*")
-    {scope with direct,selectedNames}
+    let initial := {scope with selectedNames := scope.selectedNames.erase "*"}
+    scope.direct.fold (init := initial) fun resolved key shape =>
+      if !shape.selectors.ordered.any (·.1 == "*") then resolved else
+        let choices := shape.selectors.ordered.flatMap fun (name,child) =>
+          if name != "*" then [(name,child)] else
+            let ty := shape.field? child
+            (ty.toList.flatMap (names shape.parameters)).map (·,child)
+        resolved.insert key {shape with selectors := .ofList choices}
 
 private def fieldList (tokens : List String) (readableOnly := false) : Option (List (String × String)) := do
   let mut shape := #[]
@@ -311,6 +308,9 @@ def RecordShapes.preparedAlias? (shapes : RecordShapes) (params : List String)
     | _ => none
   if let some (name,args) := target then
     if let some layout := shapes.direct[name]? then
+      -- A forwarding alias applies the same arguments in the same order.
+      -- Use the declaring binder and share its original layout.
+      if args == params.map Core.Ty.var && args.length == layout.parameters.length then return layout
       let bound ← (layout.bind name (args.map spell)).toOption
       return {bound with parameters := params.map key}
   guard shapes.indirect.isNone

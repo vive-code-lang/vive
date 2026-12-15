@@ -24,22 +24,15 @@ theorem field_lookup (rows : List (String × String)) (n : String) (distinct : (
     · obtain ⟨before,after,rfl,_⟩ := List.lookup_eq_some_iff.mp found
       simp
 
-private theorem declared_insert (a : RecordShapes) (n name key : String) (shape : RecordShape)
-    (canonical : Vive.Core.TypeExpr.nominalKey name = key) :
-    (a.insert n shape).declared? name = if n = key then some shape else a.declared? name := by
-  by_cases eq : n = key <;>
-    simp [RecordShapes.declared?,RecordShapes.insert,HashMap.getElem?_insert,canonical,eq]
-
 private theorem fold_declared (table : HashMap String α) (layout : String → α → Option RecordShape)
     (s : RecordShapes) (name key : String) (canonical : Vive.Core.TypeExpr.nominalKey name = key) :
-    (table.fold (fun out n d => (layout n d).elim out (out.insert n)) s).declared? name =
+    ({s with direct := table.fold (fun out n d => (layout n d).elim out (out.insert n)) s.direct} : RecordShapes).declared? name =
       ((table[key]?).bind (layout key) <|> s.declared? name) := by
-  let add := fun (out : RecordShapes) (x : String × α) => (layout x.1 x.2).elim out (out.insert x.1)
+  let add := fun (out : HashMap String RecordShape) (x : String × α) => (layout x.1 x.2).elim out (out.insert x.1)
   let selected := (table[key]?).bind (layout key)
   let found := fun (x : String × α) => x.1 == key
-  have walk (xs : List (String × α)) (out : RecordShapes) (subset : ∀ x ∈ xs, x ∈ table.toList) :
-      (xs.foldl add out).declared? name =
-        ((if xs.any found then selected else none) <|> out.declared? name) := by
+  have walk (xs : List (String × α)) (out : HashMap String RecordShape) (subset : ∀ x ∈ xs, x ∈ table.toList) :
+      (xs.foldl add out)[key]? = ((if xs.any found then selected else none) <|> out[key]?) := by
     induction xs generalizing out with
     | nil => rfl
     | cons x xs ih =>
@@ -49,17 +42,18 @@ private theorem fold_declared (table : HashMap String α) (layout : String → �
       by_cases eq : n = key
       · subst n
         cases h : layout key d <;> cases xs.any found <;>
-          simp [add,found,selected,member,h,declared_insert _ _ _ _ _ canonical]
+          simp [add,found,selected,member,h,HashMap.getElem?_insert]
       · have miss : found (n,d) = false := beq_eq_false_iff_ne.mpr eq
         rw [miss,Bool.false_or]
-        cases h : layout n d <;> simp [add,eq,h,declared_insert _ _ _ _ _ canonical]
-  rw [HashMap.fold_eq_foldl_toList,walk table.toList s (fun _ h => h)]
+        cases h : layout n d <;> simp [add,eq,h,HashMap.getElem?_insert]
+  simp only [RecordShapes.declared?,canonical]
+  rw [HashMap.fold_eq_foldl_toList,walk table.toList s.direct (fun _ h => h)]
   cases h : table[key]? with
   | none => simp [selected,h]
   | some d =>
     have seen : table.toList.any found := List.any_eq_true.mpr
       ⟨(key,d),HashMap.mem_toList_iff_getElem?_eq_some.mpr h,by simp [found]⟩
-    simp [seen,selected,h]
+    cases hd : layout key d <;> simp [seen,selected,h,hd]
 
 /-- A selector gets the same layout as projecting every prepared alias. -/
 theorem selected_alias (scope : Thunk Vive.Source.Headers.Products) (name : String) :

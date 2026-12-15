@@ -142,7 +142,7 @@ def FrameSource.localScope (s : FrameSource) (imports : FrameInterface) : FrameI
       if hidden || words.head? == some "resource" then layouts.declare d else layouts) shapes) visible
   {imports with calls,
                 codes := imports.codes.includeDirect s.localCodes
-                shapes := (calls.aliasShapes shapes).withChildNames (calls.childNames own.calls)
+                shapes := calls.layouts shapes own.calls
                 tables := (imports.tables.insertMany own.tables).insertMany s.privateTables}
 
 end Vive.Source

@@ -96,8 +96,11 @@ def aliasShape? (s : Callables) (shapes : RecordShapes) (name : String) (decl : 
 def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes :=
   match s.layoutScope? shapes with
   | none => shapes
-  | some types => types.foldAliases (fun out name decl =>
-      (s.aliasShape? shapes name decl).elim out (out.insert name)) shapes
+  | some types =>
+    -- Specialization changes types. The target layout already indexed every field name.
+    let direct := types.foldAliases (fun out name decl =>
+      (s.aliasShape? shapes name decl).elim out (out.insert name)) shapes.direct
+    {shapes with direct}
 
 /-- A collection or its element can use a forward alias. The type
     scope resolves the alias. Field visibility comes from this file. -/
@@ -176,17 +179,18 @@ def clearOnReentry (calls : Callables) (shapes : RecordShapes) (ty : String)
   !singleVisit && (shapes.isScalar ty ||
     (scratch && !ty.contains '@' && calls.canForget shapes ty))
 
-/-- Only a wildcard needs the child's header. Share the same type
-    scope used for storage and preserve the declaration's parameter names. -/
-def childNames (calls : Callables) (locals : Callables := {}) : ChildNames :=
-  let own := locals.typeOrigins
-  let shared := calls.typeOrigins
-  let aliases := calls.aliasScope
-  fun params ty => Id.run do
-    let scope := (aliases.bind fun f => f.get.toOption).getD {}
+/-- Select stored fields before specializing aliases. Reuse the complete
+    child layout when visible. An opaque child contributes names from
+    its header, while each access still requires the original grant. -/
+def layouts (calls : Callables) (shapes : RecordShapes) (locals : Callables := {}) :=
+  let names := fun params ty => Id.run do
+    let scope := (calls.aliasScope.bind fun f => f.get.toOption).getD {}
     let .ok (.named name _) := scope.resolve params ty | return []
-    let some (h :: _) := own[name]? <|> shared[name]? | return []
+    if let some (.product _ fields) := (shapes.declared? name).map RecordShape.layout then
+      return fields.ordered.map Prod.fst
+    let some (h :: _) := locals.typeOrigins[name]? <|> calls.typeOrigins[name]? | return []
     return productNames h.words
+  calls.aliasShapes (shapes.withChildNames names)
 
 /-- A bare reference names its referent. The new loan retains the
     original reference just like a projection with a nonempty path. -/

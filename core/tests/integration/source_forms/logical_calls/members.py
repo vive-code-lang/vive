@@ -602,6 +602,24 @@ pub fn caller(n) -> first last adjustment
         assert observe(fn, 8) == (8, 7, 2)
         self.check_framed()
 
+    def test_wildcard_alias_keeps_the_childs_grant(self):
+        (self.work / "provider.vive").write_text("""pub opaque record Child<T> open in caller.vive read key:T hidden:T derive copy forget
+pub record Row<T> child(*):Child<T> derive copy forget
+pub type View<U> = Row<U>
+pub fn make(n:word):View<word>
+  return Row<word>(Child<word>(n, n +% 1))
+""")
+        source = """import "provider.vive" (make)
+pub fn caller(n:word) -> first second:word
+  row := make(n)?
+  return row.key, row.hidden
+"""
+        assert observe(self.export(source, [WORD]), 7)[:2] == (7, 8)
+        self.check_framed()
+        other = self.source.with_name("other.vive")
+        other.write_text(source)
+        self.assert_rejected([VIVE, "check", other], "private to its module")
+
     def test_selected_members(self):
         (self.work / "window.vive").write_text("""places: word
 pub record Cell repr C payload derive copy forget

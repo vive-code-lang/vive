@@ -215,8 +215,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
       let target := peerPath file peer
       views.insert target ((views.getD target {}).declare decl)) layouts) {}
   let frames := headers.fold (fun all _ provider => all.insertMany provider.calls.frames) ({} : Std.HashMap String FrameSyntax.Frame)
-  let names := providers.calls.childNames {}
-  let shapes := (providers.calls.aliasShapes providers.shapes).withChildNames names
+  let shapes := providers.calls.layouts providers.shapes
   let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes.direct[id]?),selectedNames := shapes.selectedNames}
   let catalog := Thunk.pure providers.codes
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
