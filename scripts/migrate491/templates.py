@@ -243,7 +243,8 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed, members):
         text = src.apply((token.end, stop))
         # The trace can spell a composed default using a caller's formal
         # instead of its eventual value. Keep the composition in the gap.
-        names = added | needs.keys() if "{" in text else added
+        # A projected input already has a per-caller choice of spelling.
+        names = added | needs.keys() if "{" in text and key not in mixed else added
         needs[key] = names.intersection(re.findall(r"\w+", text))
     for order, move in _orders(row, first, header, added, actuals, fallback, needs):
         plans = {}
