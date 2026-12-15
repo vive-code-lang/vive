@@ -552,6 +552,21 @@ pub fn caller(tag:word):word
         self.source.write_text(source.replace("  i := 50\n", "").replace("Select(x,i)", "Select(x,7)"))
         self.assert_rejected([VIVE, "check", self.source], "no visible place 'i'")
 
+    def test_fragment_worker_suggests_the_written_input(self):
+        source = """signature Args(`return`:word)
+fragment Bump(place dst)
+  add := fn(..row:Args):word
+    row.`return` +%= 1
+    return row.`return`
+  dst = add(1)?
+pub fn caller() -> out:word
+  expand Bump(out)
+"""
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "'row.`return`' is read-only", "'val `return`'")
+        fn = self.export(source.replace("Args(`return`:word)", "Args(val `return`:word)"), [], outputs=1)
+        self.assertEqual(observe(fn), (2,))
+
     def test_worker_roles_selected_by_the_caller(self):
         fn = self.export("""signature Args(i:word)
 fragment Pick(place dst, syntax term, syntax roles)

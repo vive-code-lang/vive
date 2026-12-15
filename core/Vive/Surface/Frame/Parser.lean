@@ -77,13 +77,19 @@ def declarationSite (d : Source.Line) : Compile String := do
   return s!"{path}:{d.number}:{d.column}"
 
 def readOnlyReason? (name : String) (consume := false) : Compile (Option String) := do
-  let l := (← get).logical
-  let name := name.takeWhile (· != '.')
-  unless l.readOnly.contains name do return none
-  let row := (← get).calls.bodySites[l.declaration.number-1]?
+  let s ← get
+  let l := s.logical
+  let slot := name.takeWhile (· != '.')
+  unless l.readOnly.contains slot do return none
+  let path := (s.signature.logical.bind (·.inputPaths?)).bind (·.lookup slot)
+  let labels := path.getD [(s.slotLabels.lookup slot).getD slot]
+  let names := labels.map (Surface.spellName ∘ SourceSlots.operandLabel)
+  let name := names.getLast?.getD slot
+  let display := ".".intercalate names
+  let row := s.calls.bodySites[l.declaration.number-1]?
   let origin := locateLine row l.declaration
   let change := if consume then s!"'take {name}' to consume it" else s!"'edit {name}' to update it"
-  return some s!"'{name}' is read-only at {← declarationSite origin}. Declare {change}. If the type permits copying, use 'val {name}' to work on a copy."
+  return some s!"'{display}' is read-only at {← declarationSite origin}. Declare {change}. If the type permits copying, use 'val {name}' to work on a copy."
 
 def writablePlace (n : Token) (action := "assignment") : Compile String := do
   let place ← resolveOperand n (required := false)

@@ -34,6 +34,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     else if h.inputGroups.widths.isEmpty then pure tokens
     else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h.inputGroups tokens true calls.placeVisible)
   let child : State := {
+    slotLabels := h.declaration.sourceSlots
     calls
     observed := s.observed.map fun _ => {}
     ambientArithmetic := logical.arithmetic.ambient
@@ -164,7 +165,7 @@ def read (run : Compile Unit) : Compile Token := do
       pure (wrap r compiled,c)
   let frame := compiled.editor?.elim c.frame (·.refusal c.frame captures)
   let lifted := Source.Declaration.worker decl.header worker (signature frame extra env) #[]
-  let generated := compiled.procedureBody {lifted with sourceSlots := decl.sourceSlots} (lifted := true)
+  let generated := compiled.procedureBody lifted (lifted := true)
   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
   if let some trace := compiled.observed then
     let inner := compiled.observedBody trace
