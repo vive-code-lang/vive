@@ -1397,30 +1397,22 @@ def _row_selections(files, scopes, rows):
                 use = f"{p}:{line}"
         yield from selected_cells(src, site, name, value, paths)
 
-    # A row can select a later declaration or one in a different file.
-    # Keep the declaration observed at the use with its supplying cell.
-    def carry(src, pos, site, name, paths, event, reference):
-        env = bindings(src, site)
-        for (home, offset), at in supplied(src, pos, site, name, env, paths):
-            home._traces.setdefault(event, []).append((offset, (at, reference)))
-
-    for src in files.values():
-        for pos, (site, (file, name, decl, steps)) in tuple(src.trace("signature_read")):
-            if steps:
-                carry(src, pos, site, name, (steps,), "signature_read", (file, name, decl, ()))
-        for (pos, site, name), paths in src.type_rows.items():
-            if any(paths) and (src, pos, site, name) not in tables:
-                carry(src, pos, site, name, paths, "syntax_read", name)
-
     type_cells = defaultdict(dict)
     reads = defaultdict(set)
     for src in files.values():
-        typed = ((pos, site, name) for pos, (site, name) in src.trace("syntax_read")
-                 if (pos, site, name) in src.type_rows)
-        for pos, site, name in dict.fromkeys(typed):
-            _, value = _name_input(src, pos, bindings(src, site))
-            for (home, offset), at in selected_cells(src, site, name, value, src.type_rows[pos, site, name]):
-                type_cells[home][offset, (at, name)] = None
+        # Keep the selected declaration with its supplying cell. Use type cells
+        # only for scope resolution to avoid rewriting a layout at that site.
+        for pos, (site, (file, name, decl, steps)) in tuple(src.trace("signature_read")):
+            if steps:
+                env = bindings(src, site)
+                for (home, offset), at in supplied(src, pos, site, name, env, (steps,)):
+                    home._traces.setdefault("signature_read", []).append((offset, (at, (file, name, decl, ()))))
+        for (pos, site, name), paths in src.type_rows.items():
+            if any(paths) and (src, pos, site, name) not in tables:
+                env = bindings(src, site)
+                for (home, offset), at in supplied(src, pos, site, name, env, paths):
+                    type_cells[home][offset, (at, name)] = None
+
         # A collection read already resolved any row binder. Keep that name.
         collections = set()
         for (line, col), (name, _) in src.trace("collection_reads"):
