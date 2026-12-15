@@ -59,13 +59,7 @@ abbrev Index := DefinitionIndex Parser.parseWorker
 variable {read : String → Option (Worker B V)} {texts : List String} (t : DefinitionIndex read texts)
 
 theorem indexedWith (sym : String) : t.get (·.name) sym = resolveWith read texts sym := by
-  rw [DefinitionIndex.first]
-  generalize texts = seq
-  induction seq with
-  | nil => rfl
-  | cons text xs ih =>
-    rw [resolveWith_cons,←ih]
-    cases h : (read text).filter (·.name == sym) <;> simp [h]
+  rw [DefinitionIndex.first,resolveWith_first]
 
 def locateIndexedWith (sym : String) :
     Option {d : DefinitionWith read texts sym // resolveWith read texts sym = some d.worker} :=

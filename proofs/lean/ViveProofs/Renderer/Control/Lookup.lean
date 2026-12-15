@@ -21,12 +21,10 @@ theorem parse (text : String) : Parser.parseWorker text = (Parser.parsePhysical 
 theorem resolved (texts : List String) (symbol : String) :
     Worker.resolve texts symbol = (Worker.physical texts symbol).map normalized := by
   change Worker.resolveWith Parser.parseWorker texts symbol = (Worker.resolveWith Parser.parsePhysical texts symbol).map _
-  induction texts with
-  | nil => rfl
-  | cons text xs ih =>
-    rw [Worker.resolveWith_cons,Worker.resolveWith_cons,parse,ih]
-    cases Parser.parsePhysical text with
-    | none => rfl
-    | some w => by_cases same : w.name = symbol <;> simp [Option.filter,same,beq_eq_false_iff_ne]
+  rw [Worker.resolveWith_first,Worker.resolveWith_first,List.map_findSome?]
+  congr 1
+  funext text
+  simp only [Function.comp_apply,parse]
+  cases Parser.parsePhysical text <;> simp [Option.filter,apply_ite]
 
 end ViveProofs.Renderer.Control

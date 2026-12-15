@@ -11,16 +11,12 @@ structure DefinitionWith (read : String → Option (Worker B V)) (texts : List S
   parsed : read text = some worker
   named : worker.name = symbol
 
-def locateWith (read : String → Option (Worker B V)) (symbol : String) :
-    (texts : List String) → Option (DefinitionWith read texts symbol)
-  | [] => none
-  | text :: texts => do
+@[specialize] def locateWith (read : String → Option (Worker B V)) (symbol : String) (texts : List String) :
+    Option (DefinitionWith read texts symbol) :=
+  texts.attach.findSome? fun ⟨text,member⟩ =>
     match parsed : read text with
-    | some w =>
-      if same : w.name = symbol then return ⟨text,w,.head _,parsed,same⟩
-    | none => pure ()
-    let d ← locateWith read symbol texts
-    return ⟨d.text,d.worker,.tail _ d.member,d.parsed,d.named⟩
+    | none => none
+    | some w => if same : w.name = symbol then some ⟨text,w,member,parsed,same⟩ else none
 
 abbrev Definition := DefinitionWith Parser.parseWorker
 
@@ -35,12 +31,19 @@ def resolveWith (read : String → Option (Worker B V)) (texts : List String) (s
 
 def physical (texts : List String) : Resolver := resolveWith Parser.parsePhysical texts
 
+theorem resolveWith_first (read : String → Option (Worker B V)) (texts : List String) (sym : String) :
+    resolveWith read texts sym = texts.findSome? fun text => (read text).filter (·.name == sym) := by
+  rw [resolveWith,locateWith,List.map_findSome?]
+  conv => rhs; rw [←List.unattach_attach (l := texts),List.unattach,List.findSome?_map]
+  congr 1
+  funext ⟨text,mem⟩
+  simp only [Function.comp_apply]
+  split <;> simp_all [Option.filter]
+
 theorem resolveWith_cons {read : String → Option (Worker B V)} (text : String) (xs : List String) (symbol : String) :
     Worker.resolveWith read (text :: xs) symbol =
       ((read text).filter (·.name == symbol) <|> Worker.resolveWith read xs symbol) := by
-  unfold resolveWith
-  rw [locateWith]
-  split <;> rename_i h <;> cases rest : locateWith read symbol xs <;> simp [h,rest,Option.filter]
-  all_goals split <;> rfl
+  rw [resolveWith_first,resolveWith_first,List.findSome?_cons]
+  cases (read text).filter (·.name == symbol) <;> rfl
 
 end Vive.C.Scalar.Worker

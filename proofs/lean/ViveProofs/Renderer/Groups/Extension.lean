@@ -7,19 +7,12 @@ import Vive.C.Scalar.Program
 namespace ViveProofs.Renderer.Groups
 open Vive.C.Scalar
 
-private theorem resolve_cons (text : String) (xs : List String) (symbol : String) :
-    Worker.resolve (text :: xs) symbol =
-      ((Parser.parseWorker text).filter (·.name == symbol) <|> Worker.resolve xs symbol) :=
-  Worker.resolveWith_cons (read := Parser.parseWorker) text xs symbol
-
 theorem resolve_append (hit : Worker.resolve xs symbol = some w) : Worker.resolve (xs ++ more) symbol = some w := by
-  induction xs with
-  | nil => contradiction
-  | cons text xs ih =>
-    simp only [List.cons_append,resolve_cons] at hit ⊢
-    cases h : (Parser.parseWorker text).filter (·.name == symbol) with
-    | some => simpa [h] using hit
-    | none => simpa [h] using ih (by simpa [h] using hit)
+  change Worker.resolveWith Parser.parseWorker xs symbol = some w at hit
+  change Worker.resolveWith Parser.parseWorker (xs ++ more) symbol = some w
+  rw [Worker.resolveWith_first] at hit ⊢
+  rw [List.findSome?_append,hit]
+  rfl
 
 private theorem step_append (valid : Program.step xs w current stack ≠ .undefined) :
     Program.step (xs ++ more) w current stack = Program.step xs w current stack := by

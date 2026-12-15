@@ -52,6 +52,9 @@ private def tableCase : IO Unit := do
   unless (rejected 0).bind Cell.contents == some 80 do throw (IO.userError "changed index on refusal")
   let wrong := text.replace " < " " <= "
   let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  let definitions := List.replicate 131072 "" ++ [wrong,text]
+  unless (Worker.locate parsed.name definitions).map (·.text) == some wrong do
+    throw (IO.userError "skipped the first complete worker definition")
   if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated an unsafe subscript")
   let .undefined := run wrong 80 | throw (IO.userError "expected out-of-bounds access")
 
