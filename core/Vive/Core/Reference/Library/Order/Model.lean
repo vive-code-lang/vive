@@ -9,16 +9,23 @@ namespace Vive.Core.Reference.Library.Order
 
 open Adapter
 
-inductive Operation where | min | max | same | less | within
+/-- The reversed comparison keeps the first argument on a tie. -/
+inductive Operation where
+  | min (rev : Bool := false)
+  | max (rev : Bool := false)
+  | same | less | within
   deriving DecidableEq
-def Operation.all : List Operation := [.min,.max,.same,.less,.within]
+def Operation.all : List Operation := [.min,.max,.same,.less,.min true,.max true,.within]
 def Operation.name : Operation → String
-  | .min => "min" | .max => "max" | .same => "same" | .less => "less" | .within => "within"
-def Operation.boolean : Operation → Bool | .min | .max => false | _ => true
+  | .min _ => "min" | .max _ => "max" | .same => "same" | .less => "less" | .within => "within"
+def Operation.boolean : Operation → Bool | .min _ | .max _ => false | _ => true
 def Operation.arity (q : Operation) := if q = .within then 3 else 2
 def Operation.shape (q : Operation) (p : CheckedProc) :=
-  p.decl.args.map (fun s => (s.ty,s.live)) = List.replicate q.arity (Ty.word,true) ++ [(.word,false)]
-instance (q : Operation) (p : CheckedProc) : Decidable (q.shape p) := inferInstanceAs (Decidable (_ = _))
+  let t := (p.decl.args.head?.map (·.ty)).getD .word
+  let result := if q.boolean && p.decl.args[q.arity]?.any (·.ty == .boolean) then Ty.boolean else t
+  t.intDomain?.any (·.rep.width == .u64) ∧
+    p.decl.args.map (fun s => (s.ty,s.live)) = List.replicate q.arity (t,true) ++ [(result,false)]
+instance (q : Operation) (p : CheckedProc) : Decidable (q.shape p) := by unfold Operation.shape; infer_instance
 
 inductive ArgName where | x | y | z
   deriving DecidableEq
@@ -37,14 +44,14 @@ def admissible (q : Operation) (d : Domain) (r : Request) :=
 instance (q : Operation) (d : Domain) (r : Request) : Decidable (admissible q d r) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 
 def first (x y : Int) : Operation → Bool
-  | .min | .less => decide (x < y)
-  | .max => decide (y < x)
+  | .min false | .max true | .less => decide (x < y)
+  | .min true | .max false => decide (y < x)
   | .same => decide (x = y)
   | .within => decide (y ≤ x)
 def test (q : Operation) (d : Domain) (r : Request) := first (d.read r.x) (d.read r.y) q
 def upper (d : Domain) (r : Request) := decide (d.read r.x ≤ d.read r.z)
 def answer (q : Operation) (d : Domain) (r : Request) := match q with
-  | .min | .max => if test q d r then r.x else r.y
+  | .min rev | .max rev => if test q d r != rev then r.x else r.y
   | .same | .less => flag (test q d r)
   | .within => flag (test q d r && upper d r)
 
@@ -52,7 +59,7 @@ def spec (q : Operation) (d : Domain) (r : Request) : Call :=
   ⟨frame q r none,r.mem,r.policy,0,decide (admissible q d r),frame q r (if admissible q d r then some (answer q d r) else none),r.mem⟩
 
 def meaning (q : Operation) (x y z : Int) : Int := match q with
-  | .min => min x y | .max => max x y
+  | .min _ => min x y | .max _ => max x y
   | .same => if x=y then 1 else 0
   | .less => if x<y then 1 else 0
   | .within => if y≤x ∧ x≤z then 1 else 0
@@ -60,7 +67,7 @@ def readOut (q : Operation) (d : Domain) (x : UInt64) := if q.boolean then (x.to
 
 theorem exact_value (q : Operation) (d : Domain) (r : Request) :
     readOut q d (answer q d r) = meaning q (d.read r.x) (d.read r.y) (d.read r.z) := by
-  cases q <;> simp [readOut,Operation.boolean,meaning,answer,test,first,upper,flag]
+  cases q <;> (try cases ‹Bool›) <;> simp [readOut,Operation.boolean,meaning,answer,test,first,upper,flag]
   all_goals split <;> first | omega | simp_all
 
 theorem reversed (d : Domain) (r : Request) (h : d.read r.z < d.read r.y) : answer .within d r = 0 := by

@@ -545,6 +545,13 @@ It refuses an empty vector and otherwise returns the last resident.
 The caller `skips_one` also refuses a one-element vector, so it has
 no proof of `vector.pop`.
 
+For [64-bit integers](../Vive/Core/Reference/Library/Order/Model.lean)
+this reader can prove a minimum, maximum, equality, strict comparison or closed
+interval test. The report states how to interpret the inputs and any
+range the worker itself enforces. The C entry can reject an out-of-range input
+before the worker runs. Look for that guard in `renderedExport`, as in
+[`run_min`](../../surface/tests/stdlib/order/client.vive).
+
 For an ordinary generic with a refusal-free default, `bodies` also
 includes its exact overrides. Checking their exits tells the reader
 whether a caller always receives a result. For example, `map_reserve`

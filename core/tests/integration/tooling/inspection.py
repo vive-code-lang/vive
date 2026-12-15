@@ -533,7 +533,7 @@ def check():
         assert row["proofs"].get("renderedExport", {}).get("status") == "proved", row["proofs"]["renderedViews"]
 
     groups = (package_entries, typed_services, stranded_join, transaction_service, scoped_frames, joined_workers,
-              isolation, library_protocols, owned_collections, byte_readers, byte_ordinals, vector_callers, slice_callers, word_spans, provider_clients, foreign_trust,
+              isolation, library_protocols, owned_collections, byte_readers, byte_ordinals, vector_callers, integer_order, slice_callers, word_spans, provider_clients, foreign_trust,
               forward_inputs, deque_trials, reexported_coverage)
     with ThreadPoolExecutor() as pool:
         jobs = [pool.submit(group) for group in groups]
@@ -799,6 +799,15 @@ def vector_callers():
                  "hide_tag", "hide_word", "next_word", "wrong_index", "skips_one",
                  "wrong_status", "false_clear", "wrong_match", "first_check", "first_only", "ignore", "extra", "reversed", "overwrite", "backward"):
         assert proofs[name] is None, name
+
+
+def integer_order():
+    for file, name, operation in (("stdlib/order/client.vive", "run_min", "min"),
+                                  ("stdlib/order/client.vive", "run_private", "same"),
+                                  ("numeric/signed/source.vive", "less", "less")):
+        row, = query("coverage", "../surface/tests/" + file, name)["exports"]
+        proof = row["proofs"]["librarySemantics"]
+        assert proof["status"] == "proved" and proof["operation"] == "order." + operation
 
 
 def slice_callers():

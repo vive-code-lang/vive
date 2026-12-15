@@ -27,7 +27,7 @@ theorem keyOf (s : Case q d) (x : Input s) (i) : (env s x).scalar (rank d i) = d
   unfold rank Domain.rank key; split <;> rfl
 
 def choice (a b : Bool) : Operation → Slot
-  | .min | .max => if a then reg .x else reg .y
+  | .min rev | .max rev => if a != rev then reg .x else reg .y
   | .same | .less => lit a
   | .within => lit (a && b)
 def output (q : Operation) : Route → Slot | .reject .. => .vacant | .pass a b => choice a b q

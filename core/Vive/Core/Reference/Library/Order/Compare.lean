@@ -45,8 +45,8 @@ private structure Trial where
   a : Mark
   b : Mark
 private def firstTest (q : Operation) (d : Domain) : Trial := match q with
-  | .min | .less => ⟨.lt,rank d .x,rank d .y⟩
-  | .max => ⟨.lt,rank d .y,rank d .x⟩
+  | .min false | .max true | .less => ⟨.lt,rank d .x,rank d .y⟩
+  | .min true | .max false => ⟨.lt,rank d .y,rank d .x⟩
   | .same => ⟨.eq,.raw .x,.raw .y⟩
   | .within => ⟨.le,rank d .y,rank d .x⟩
 private def lastTest (d : Domain) : Trial := ⟨.le,rank d .x,rank d .z⟩
@@ -66,8 +66,12 @@ private theorem eq_ (d : Domain) (x y) : IR.Cmp.eq.eval x y = decide (d.read x =
   simp only [IR.Cmp.eval,beq_iff_eq,decide_eq_true_eq]; exact inject d.isSigned x y
 private theorem tried (x : Input k) : (firstTest q d).eval x = test q d x.val := by
   cases q
-  · exact lt_ x .x .y
-  · exact lt_ x .y .x
+  · cases ‹Bool›
+    · exact lt_ x .x .y
+    · exact lt_ x .y .x
+  · cases ‹Bool›
+    · exact lt_ x .y .x
+    · exact lt_ x .x .y
   · exact eq_ d x.val.x x.val.y
   · exact lt_ x .x .y
   · exact le_ x .y .x
