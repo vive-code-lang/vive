@@ -2,6 +2,7 @@
 import Vive.Analysis.Reachable.Fold
 import Vive.Analysis.Tables
 import Vive.Core.IR.Object
+import Vive.Core.IR.TypeTraversal
 
 namespace Vive.Core
 
@@ -14,8 +15,7 @@ def Record.byName (records : List Record) : Std.HashMap String Record :=
 def Ty.storedTypes (byName : Std.HashMap String Record) (roots : List Ty) : Result (List Ty) :=
   let children : Ty → Result (List Ty)
     | .named n args => return (byName[n]?).toList.flatMap fun r => (r.fieldsAt args).map (·.ty)
-    | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e | .view _ e => return [e]
-    | _ => return []
+    | t => return t.inner?.toList
   Analysis.Reachable.reachableFromRoots roots children
 
 /-- Non-generic C products are validated once at declaration. Generic

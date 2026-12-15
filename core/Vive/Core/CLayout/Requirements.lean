@@ -42,7 +42,7 @@ theorem represented : (∃ ts, typeDependencies p t = .ok ts) ↔ Represented p.
 set_option maxHeartbeats 500000 in
 theorem child (ok : typeDependencies p t = .ok ts) : u ∈ ts ↔ Child p.records t u := by
   cases t <;> try solve
-    | simp [typeDependencies,pure,Except.pure,throw,throwThe] at ok <;> subst ts <;> simp [Child]
+    | simp [typeDependencies,Ty.inner?,pure,Except.pure,throw,throwThe] at ok <;> subst ts <;> simp [Child]
   rename_i n args
   cases h : p.records.find? (·.name == n)
   · simp [typeDependencies,h,throw,throwThe] at ok

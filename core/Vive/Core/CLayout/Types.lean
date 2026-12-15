@@ -35,13 +35,12 @@ def methodLayout? (slot : Ty × MethodMode) : Option Ty :=
 
 def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
-  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. => return []
   | .var n => throw ("unresolved native type parameter: " ++ n)
   | .arrayPrefix n e => return [.array n e]
-  | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
     let some record := p.findRecord? name | throw s!"unknown record '{name}'"
     recordDependencies p.records name args record
+  | other => return other.inner?.toList
 
 /-- An always-initialized cell leaves null available for the empty arm
     of a private two-case sum. Follow only fields with guaranteed occupancy. -/
