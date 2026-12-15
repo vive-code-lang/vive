@@ -58,6 +58,7 @@ fn width<T>(item:T):word => sizeof<T>()
 fn shared_width<T>(a b:T):word => sizeof<T>()
 fn forward<T>(x:T):T => x
 private fn size_at<T>(pair:Pair<T>, n:T):word => sizeof<T>()
+fn labeled<T,K>(item:T, key:K):T => item
 fn prefer<T>(a b:T):T => a
 fn second_size<A,B>(row:Columns<B,A>, a:A, b:B):word => sizeof<B>()
 fn selected_width(flag:bool):word
@@ -75,6 +76,11 @@ fn selected_width(flag:bool):word
   guard second_size([.(0,y),Columns(x,0)][0],255,255)? == 8
   guard second_size([.(0,y),forward(Columns(x,0))?][0],255,255)? == 8
   guard width([.(x,0),forward([0,255])?][0])? == 16
+  last:u16 := 65535
+  parent := [.(.(0,last +% last)),labeled(Row(Columns(x,0)),y)?][0]
+  row := parent.item
+  guard second_size(row,255,255)? == 8 && row.y == 65534
+  guard width([.(x,0),labeled([0,255],y)?][0])? == 16
   return size_at(.(x,x),forward(255)?)?
 
 record Tagged<T> tag:Mark<T> value:T derive copy forget

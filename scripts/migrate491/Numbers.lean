@@ -393,6 +393,13 @@ decreasing_by
 /-- A caller can select the complete input type of a nested expression.
     Read it after argument inference, including defaults shared by named peers. -/
 def pinCall (s : State) (c resolved : Callable) (xs : Array Expr) : Bool := Id.run do
+  -- If the result omits a key, a sibling cannot reconstruct the entire
+  -- specialization. The completed producer still has all its arguments.
+  for f in c.successResults, g in resolved.successResults do
+    unless (g.type.bind s.calls.storageType?).any aggregate do continue
+    let some result := f.type | continue
+    if needsTypeArgument c.typeParams result && c.typeParams.any (fun p => !needsTypeArgument [p] result) then
+      return true
   let inputs := c.inputs
   for f in inputs, g in resolved.inputs, e in xs do
     if (c.inputHint f).isSome then continue
