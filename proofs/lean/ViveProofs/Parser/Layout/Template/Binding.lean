@@ -441,16 +441,18 @@ private theorem aligned_eq (ts : Array Token) (removed : Nat) :
 
 abbrev renamed (env : Frame.Substitution.Bindings) (ts : Array Token) (lex : Frame.RowBinding.Lexical) :=
   let index := Frame.RowBinding.pendingNames lex env ts
-  if index.pending.isEmpty then id else fun t => Frame.RowBinding.rename lex (Frame.RowBinding.candidates lex index t) t
+  if index.words.isEmpty then fun (_ : Nat) t => t else Frame.RowBinding.rename lex index env ts
 
 theorem prepared_eq (env ts lex) :
-    Frame.RowBinding.prepared env ts lex = ts.map (renamed env ts lex) := by
+    Frame.RowBinding.prepared env ts lex = ts.mapIdx (renamed env ts lex) := by
   unfold Frame.RowBinding.prepared renamed
   dsimp only
-  split <;> simp
+  split
+  · apply Array.ext <;> simp
+  · rfl
 
 @[simp] theorem prepared_size (env ts lex) : (Frame.RowBinding.prepared env ts lex).size = ts.size := by
-  rw [prepared_eq,Array.size_map]
+  rw [prepared_eq,Array.size_mapIdx]
 
 def Substituted (env : Frame.Substitution.Bindings) (removed : Nat) (ts out : Array Token) (sites : Frame.RowSites := none)
     (sources : Frame.RowBinding.Lexical := {}) :=
@@ -498,7 +500,7 @@ theorem Substituted.origin (h : Substituted env removed ts out sites sources) (h
       (∀ a, i ≤ a → a < j → ts[a]!.line = ts[i]!.line ∧ ts[a]!.column = ts[i]!.column + extent ts i a) ∧
       let body := aligned (rowTemplate ts) removed
       t = resolvedCopy sources sites env (Frame.RowBinding.prepared env body sources) k
-        (renamed env body sources (positioned (rowTemplate ts) removed k (spanToken ts i j))) := by
+        (renamed env body sources k (positioned (rowTemplate ts) removed k (spanToken ts i j))) := by
   obtain ⟨template,trace,eq⟩ := h
   have arrived := trace.unique (source ts)
   subst template
@@ -508,7 +510,7 @@ theorem Substituted.origin (h : Substituted env removed ts out sites sources) (h
   have raw : k < (rowTemplate ts).toList.length := by simpa [aligned] using inside
   obtain ⟨i,j,_,e⟩ := trace.member (List.getElem_mem raw)
   refine ⟨i,j,k,e.bounds.1,e.bounds.2,by simpa using raw,fun _ => e.position,?_⟩
-  simp only [prepared_eq,Array.toList_map,List.getElem_map,aligned,List.toList_toArray,List.getElem_mapIdx]
+  simp only [prepared_eq,Array.toList_mapIdx,aligned,List.toList_toArray,List.getElem_mapIdx]
   rw [e.origin]
 
 theorem Substituted.size (h : Substituted env removed ts out sites sources) : out.size = (rowTemplate ts).size := by

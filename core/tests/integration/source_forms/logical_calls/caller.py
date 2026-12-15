@@ -32,7 +32,7 @@ class Caller(unittest.TestCase):
                         "--export-name", "caller", "-o", saved], check=True)
         return saved.read_text()
 
-    def export(self, text, inputs, *options):
+    def export(self, text, inputs, *options, outputs=3):
         self.source.write_text(text)
         unit = self.work / "caller.c"
         with unit.open("wb") as out:
@@ -42,7 +42,7 @@ class Caller(unittest.TestCase):
         subprocess.run([os.getenv("CC", "cc"), "-O2", "-shared", "-fPIC", "-I", CORE / "runtime",
                         unit, "-o", lib], check=True)
         fn = c.CDLL(str(lib)).vive_caller
-        fn.argtypes = inputs + [OUT, OUT, OUT]
+        fn.argtypes = inputs + [OUT] * outputs
         fn.restype = c.c_bool
         return fn
 
@@ -65,6 +65,6 @@ class Caller(unittest.TestCase):
 
 
 def observe(fn, *inputs):
-    values = [WORD(999) for _ in range(3)]
+    values = [WORD(999) for _ in range(len(fn.argtypes) - len(inputs))]
     assert fn(*inputs, *(c.byref(v) for v in values))
     return tuple(v.value for v in values)

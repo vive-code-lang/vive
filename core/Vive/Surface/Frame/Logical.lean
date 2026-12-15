@@ -296,6 +296,11 @@ private def mix (raw made holes : LocalMarks) (old new : Nat) : LocalMarks :=
   | (i,m)::before, (j,n)::after_ =>
     let left := holes.takeWhile fun (p,s) => p+s.width <= i
     let right := holes.dropWhile fun (p,_) => p < i+m.width
+    -- A private mark and a forwarded hole can cover the same span.
+    -- Keep the pending binder when rendering changes the mark's width.
+    let n := match (holes.lookup i).bind (·.pending?) with
+      | some pending => {n with pending? := some pending}
+      | none => n
     left.map shift ++ (j,n) :: mix before after_ right (i+m.width) (j+n.width)
   | _,_ => holes.map shift
 

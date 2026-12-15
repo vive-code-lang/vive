@@ -4666,6 +4666,16 @@ same scope as the corresponding written command. This includes
 supplies one or more of these words. The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.
+If a selected header binds a role that was still open, forwarding
+that hole through a helper MUST preserve the original binding site.
+An exact protected input such as ``syntax {`key`}`` leaves an
+unfilled `{key}` open to the selected bare column.
+A helper default that receives an unbound bare name MUST prefer
+a nearer exact column to an enclosing protected fallback. If an
+earlier selection supplied a name now bound as its own column,
+the default MUST keep that column distinct.
+A literal code member prefix MUST stay fixed. With `k = X`,
+`Rates::k{k}` selects `Rates::kX`.
 Distinct roots MUST stay distinct even when the completed names have
 the same spelling. Repeated invocations MUST keep declarations
 private to each copy. Selecting another header or

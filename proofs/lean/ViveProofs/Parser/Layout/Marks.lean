@@ -12,12 +12,15 @@ open Frame (Replacement LocalMark LocalMarks RowOrigin privateStem privateSymbol
 open Frame.Logical (privateTokens markedName suppliedParts suppliedHole)
 
 def Authored (row : RowOrigin) (col : Nat) (m : LocalMark) :=
-  ∃ scope, row.fragment = some scope ∧ scope.mark? row.changes (col-1) = some m
+  ∃ scope, row.fragment = some scope ∧
+    (Frame.TokenOrigin.locate (some scope) row.changes (col-1)).mark? row = some m
 
 private theorem corner (h : row.privateMark? col text = some m) : Authored row col m := by
-  simp [RowOrigin.privateMark?,Option.bind_eq_some,guard] at h
-  obtain ⟨scope,found,_,hit,_⟩ := h
-  exact ⟨scope,found,hit⟩
+  cases scope : row.fragment with
+  | none => simp [RowOrigin.privateMark?,scope] at h
+  | some origin =>
+    simp [RowOrigin.privateMark?,scope,Option.bind_eq_some,guard] at h
+    exact ⟨origin,scope,by simpa [RowOrigin.mark?,RowOrigin.token,scope] using h.2.1⟩
 
 private theorem piece (h : (off,m) ∈ row.privateParts col i parts) : Authored row (col+off) m := by
   induction parts generalizing i with
@@ -42,7 +45,7 @@ theorem address (h : (off,m) ∈ row.privateMarks col text) : Authored row (col+
     split at hit
     · cases e : row.fragment with
       | none => simp [e] at live
-      | some scope => exact ⟨scope,e,by simpa [RowOrigin.token,e,Frame.LocalRow.mark?] using hit⟩
+      | some scope => exact ⟨scope,e,by simpa [RowOrigin.mark?,RowOrigin.token,e] using hit⟩
     · cases hit
   split at h
   · simp at h
@@ -164,7 +167,7 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
        (i = e.start ∧ Frame.Family.inBraces hole ∧ ∃ name,
          (∃ input, InputKey origin row.caller hole input ∧
             Frame.Family.explicit? row.caller input = some name ∧
-            m = {width:=name.length,spelling?:=some key}) ∨
+            m = row.deferMark hole {width:=name.length,spelling?:=some key}) ∨
          (origin.holeInput? row.caller hole = none ∧
             Frame.Family.explicit? row.caller hole = some name ∧
             m = {width:=name.length} ∧ m.width < t.text.length))) := by
@@ -199,6 +202,11 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
       exact .inl ⟨input,input_key h,called,value.symm⟩
     | none =>
       simp only [h,Option.map_none,Option.getD_none] at called value
+      have exactMark (key) : row.deferMark key {width:=name.length} = {width:=name.length} := by
+        unfold RowOrigin.deferMark
+        split <;> simp
+      change row.deferMark _ {width:=name.length} = m at value
+      rw [exactMark] at value
       exact .inr ⟨rfl,called,value.symm,by simpa [←value] using named⟩
 
 /-- An ordinary syntax input keeps its text. The new role consists

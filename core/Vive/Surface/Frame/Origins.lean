@@ -218,12 +218,15 @@ def LocalRow.supplied (row : LocalRow) (remaining : Nat) :=
   if m.width == value.length then m.spelling?
   else m.spelling?.map (· ++ value.drop m.width)
 
+def LocalRow.exactInput (row : LocalRow) (name : String) :=
+  (row.keys["{" ++ name ++ "}"]?).any (!·.declared)
+
 /-- A quoted use keeps its spelling. A hole keeps the declared mark
     if the fragment has an exact input for that marked role. -/
 def LocalMark.atKey (m : LocalMark) (key : String) (scope? : Option LocalRow := none) :=
   if key.front == '`' then {m with spelling? := some key} else
   if Family.inBraces key && m.spelling?.any (fun name =>
-      !scope?.any fun row => (row.keys["{" ++ name ++ "}"]?).any (!·.declared)) then
+      !scope?.any (·.exactInput name)) then
     {m with spelling? := some (Family.unbraced key)}
   else m
 
@@ -242,9 +245,20 @@ def TokenOrigin.locate (scope : Option LocalRow) (changes : List Replacement) (o
       let name := sourceSlice r.source first width r.positions
       .bound name (r.keys.find? name) offset
 
-def TokenOrigin.mark? (scope? : Option LocalRow) : TokenOrigin → Option LocalMark
+/-- An unfilled hole can temporarily select a protected input before a
+    row supplies the binder's keywords. Record the site before forwarding
+    it through a helper whose own inputs can have the same spelling. -/
+def RowOrigin.deferMark (row : RowOrigin) (hole : String) (m : LocalMark) :=
+  if let some plan := row.privateRoots.selected? then
+    if m.pending?.isNone && m.spelling?.isSome && Family.inBraces hole &&
+        !row.caller.contains (Family.unbraced hole) then
+      {m with pending? := some (plan.address,Family.unbraced hole)}
+    else m
+  else m
+
+def TokenOrigin.mark? (row : RowOrigin) : TokenOrigin → Option LocalMark
   | .bound name entry offset => entry.bind fun key =>
-    (key.marks.lookup offset).map fun m => if key.declared then m.atKey name scope? else m
+    (key.marks.lookup offset).map fun m => if key.declared then row.deferMark name (m.atKey name row.fragment) else m
   | _ => none
 
 @[inline] def TokenOrigin.owner? (origin : TokenOrigin) (literal : Option ModuleSite) : Option ModuleSite :=
@@ -253,12 +267,11 @@ def TokenOrigin.mark? (scope? : Option LocalRow) : TokenOrigin → Option LocalM
   | .caller => none
   | .bound _ entry offset => entry.bind fun key => if key.declared then literal else key.modules.lookup offset
 
-def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat)
-    (cache : Replacement.Cache changes := none) :=
-  (TokenOrigin.locate (some scope) changes off cache).mark? (some scope)
-
 @[inline] def RowOrigin.token (row : RowOrigin) (column : Nat) :=
   TokenOrigin.locate row.fragment row.changes (column-1) row.cache
+
+def RowOrigin.mark? (row : RowOrigin) (column : Nat) :=
+  (row.token column).mark? row
 
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
@@ -289,7 +302,7 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
   guard (if text == "{".toSubstring then Family.bracedName name else
     text.take name.length == name.toSubstring &&
       (Family.inputName name || (row.privateRoots.selected?.isSome && name.front.isDigit)))
-  return {width := name.length, spelling? := input.map fun _ => key}
+  return row.deferMark hole {width := name.length, spelling? := input.map fun _ => key}
 
 @[inline] def holeStart (text : String) (byte := 0) :=
   let first := Lexer.byteAt text byte
@@ -436,9 +449,9 @@ def sameScope (sites : Array RowOrigin) (a b : Site) : Bool :=
 def RowOrigin.module? (o : RowOrigin) (column : Nat) := (o.owner? column).map (·.file)
 
 def RowOrigin.privateMark? (o : RowOrigin) (col : Nat) (text : String) : Option LocalMark := do
-  let row ← o.fragment
+  let _ ← o.fragment
   guard (text.startsWith privateStem)
-  let mark ← row.mark? o.changes (col-1) o.cache
+  let mark ← o.mark? col
   let width := mark.width
   guard (width == text.length || (privateStem.length < width && width < text.length &&
     (text.toSubstring.drop width).all fun c => c.isAlphanum || c == '_'))
@@ -464,7 +477,7 @@ def RowOrigin.privateParts (row : RowOrigin) (column offset : Nat) : List String
     | first :: rest => row.privateParts col first.length rest
 
 def RowOrigin.privateMarks (row : RowOrigin) (col : Nat) (text : String) :=
-  row.marksAt col text fun _ => (row.token col).mark? row.fragment
+  row.marksAt col text fun _ => row.mark? col
 
 structure ExpandedRow where
   text : String

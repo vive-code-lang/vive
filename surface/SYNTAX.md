@@ -4310,6 +4310,18 @@ If `syntax step` selects `for` and `syntax lead` selects `i`,
 of `{lead}n` stays literal here. Write `{lead}{n}` to include the
 private selection. Use `static step {n} in [7]` to share the binder.
 
+Suppose a fragment receives `u16` for ``syntax `key` `` and a row
+selects `static for key in [u8]`. Passing `` `key` `` to a helper
+gives it `u16`. Passing `{key}` selects the private `u8`.
+The helper can pass either input to another fragment. If a helper
+receives an unbound bare `key`, its default selects the nearer bare
+column before a protected column in an enclosing loop. A name
+already selected as another column of the same row stays distinct.
+
+If the selected loop binds `k` to `X`, `Rates::k{k}` selects
+`Rates::kX` and `f_{k}k()?` calls `f_Xk`. The member prefix and
+the suffix after the hole keep their literal spelling.
+
 An enclosing loop can supply the keywords in a static selection, a
 runtime `for` or a `let` declaration. Both kinds of loop accept ranges
 such as `1..3`. A generated local like `cell_{i}` keeps its private

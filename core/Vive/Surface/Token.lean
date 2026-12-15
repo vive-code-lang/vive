@@ -10,6 +10,8 @@ structure Frame.LocalMark where
   width : Nat
   /-- A private place keeps its authored spelling for roles and types. -/
   spelling? : Option String := none
+  /-- Invocation and role of a hole whose private binder can be selected later. -/
+  pending? : Option (String × String) := none
   deriving Repr, DecidableEq
 
 abbrev Frame.LocalMarks := List (Nat × Frame.LocalMark)

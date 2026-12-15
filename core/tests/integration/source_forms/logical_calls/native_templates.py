@@ -2977,6 +2977,86 @@ pub fn caller() -> outer inner picked:word
         self.assertEqual(observe(fn), (65535, 4294967295, 10 + 65535 + 4294967295))
         self.check_framed("sourceProgram")
 
+    def test_nested_headers_keep_selected_roles_distinct(self):
+        fn = self.export("""fragment Give(place dst, syntax key, x:word=word({key}.max))
+  dst = x
+fragment Ordinal(place dst, syntax T)
+  static for T, {`T`} in [u16]
+    expand Give(dst,T)
+fragment Pair(place dst, syntax T)
+  static for (T,`T`) in [(u32,u8)]
+    expand Give(dst,{`T`})
+fragment Nested(place dst, syntax {T})
+  static for op in [static]
+    op for T in [u16]
+      op for {T} in [u8]
+        op for (`T`,{`T`}) in [(u8,u8)]
+          expand Give(dst,T)
+fragment Collision(place dst, syntax `T`)
+  static for op in [static]
+    op for `T` in [u8]
+      op for (T,{T},{`T`}) in [(u16,u32,u8)]
+        expand Give(dst,T)
+pub fn caller() -> ordinal pair nested clash:word
+  static for `T` in [u8]
+    expand Ordinal(ordinal,T)
+    expand Pair(pair,`T`)
+    expand Collision(clash,T)
+  expand Nested(nested,`T`)
+""", [], outputs=4)
+        self.assertEqual(observe(fn), (65535, 4294967295, 65535, 4294967295))
+        self.check_framed("sourceProgram")
+
+    def test_selected_loop_preserves_given_and_unfilled_roles_through_helpers(self):
+        fn = self.export("""type key = u32
+fragment Give(place dst, syntax item, x:word=word({item}.max))
+  dst = x
+fragment Relay(place dst, syntax key)
+  expand Give(dst,key)
+fragment Read(place given, place inner, syntax op, syntax loop, syntax sep, syntax `key`)
+  op loop key sep [u8]
+    expand Relay(given,`key`)
+    expand Relay(inner,{key})
+fragment Narrow(place dst, place literal, syntax op, syntax loop, syntax sep, syntax {`key`})
+  op loop key sep [u8]
+    literal = word(`key`.max)
+    expand Relay(dst,{key})
+fragment Wrap(place dst,place literal)
+  static expand a b c in [static for in]
+    expand Narrow(dst,literal,a,b,c,u16)
+fragment Both(place given, place inner)
+  static for key in [u16]
+    static expand a b c in [static for in]
+      expand Read(given,inner,a,b,c,key)
+fragment Exact(place dst, syntax key)
+  static for key in [u8]
+    expand Give(dst,key)
+pub fn caller() -> given inner narrow literal near:word
+  expand Both(given,inner)
+  static for key in [u16]
+    expand Wrap(narrow,literal)
+  static for `key` in [u16]
+    expand Exact(near,key)
+""", [], outputs=5)
+        self.assertEqual(observe(fn), (65535, 255, 255, 4294967295, 255))
+        self.check_framed("sourceProgram")
+
+    def test_selected_names_keep_literal_members_and_suffixes(self):
+        fn = self.export("""codes Rates = kX=13 XX=29
+fn f_X():word => 2
+fn f_Xk():word => 5
+fn f_XX():word => 3
+fragment Pick(place code,place call,syntax op)
+  op for k in [X]
+    code = word(Rates::k{k})
+    call = f_{k}k()? +% f_`k`()?
+pub fn caller() -> a b:word
+  static for op in [static]
+    expand Pick(a,b,op)
+""", [], outputs=2)
+        self.assertEqual(observe(fn), (13, 7))
+        self.check_framed("sourceProgram")
+
     def test_selected_keywords_precede_binders(self):
         fn = self.export("""fn pass(n:word):word => n
 pub fn caller() -> a b:word

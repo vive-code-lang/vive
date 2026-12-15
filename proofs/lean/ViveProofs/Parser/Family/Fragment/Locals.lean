@@ -355,25 +355,44 @@ theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.S
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
     translate its position back across any later indentation changes. -/
-theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mark) :
-    ∃ before e after_, edits = before ++ e :: after_ ∧
-      let x := before.foldl (fun n edit => edit.original n) i
+theorem marked_origin {row : RowOrigin} (scope : row.fragment = some source)
+    (hit : row.mark? col = some mark) :
+    ∃ before e after_, row.changes = before ++ e :: after_ ∧
+      let x := before.foldl (fun n edit => edit.original n) (col-1)
       let j := after_.foldl (fun n edit => edit.original n) e.start
       let key := (source.source.drop j).take e.removed
       e.start ≤ x ∧ x < e.start + e.inserted ∧
       ∃ name entry pinned, source.keys[name]? = some entry ∧
         Registered key name ∧
         (x-e.start,pinned) ∈ entry.marks ∧
-        mark = (if entry.declared then pinned.atKey key (some source) else pinned) := by
-  unfold LocalRow.mark? TokenOrigin.locate at hit
-  rw [Layout.Marks.map_lookup (TokenOrigin.mark? (some source))] at hit
+        mark = (if entry.declared then row.deferMark key (pinned.atKey key (some source)) else pinned) := by
+  unfold RowOrigin.mark? RowOrigin.token TokenOrigin.locate at hit
+  rw [scope,Layout.Marks.map_lookup (TokenOrigin.mark? row)] at hit
   obtain ⟨before,e,after_,edits,lo,hi,hit⟩ := Layout.Marks.replaced hit
-  simp only [TokenOrigin.mark?,sourceSlice,Text.window_eq] at hit
+  simp only [TokenOrigin.mark?,scope,sourceSlice,Text.window_eq] at hit
   obtain ⟨entry,at_,chosen⟩ := Option.bind_eq_some.mp hit
   obtain ⟨pinned,found,rfl⟩ := Option.map_eq_some.mp chosen
   obtain ⟨name,registered,key⟩ := lookup at_
   obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
   exact ⟨before,e,after_,edits,lo,hi,name,entry,pinned,registered,key,by simp [eq],rfl⟩
+
+/-- A helper keeps the earlier site. A new pending selection belongs
+    to a written hole with no input at that spelling. -/
+theorem deferred_origin (row : RowOrigin) (hole : String) (mark : LocalMark) :
+    let made := row.deferMark hole mark
+    let name := Family.unbraced hole
+    made = mark ∨ ∃ plan, row.privateRoots.selected? = some plan ∧
+      mark.pending? = none ∧ mark.spelling?.isSome ∧ Family.inBraces hole ∧
+      !row.caller.contains name ∧ made = {mark with pending? := some (plan.address,name)} := by
+  unfold RowOrigin.deferMark
+  split
+  · rename_i p chosen
+    split
+    · rename_i live
+      simp only [Bool.and_eq_true,Option.isNone_iff_eq_none] at live
+      exact .inr ⟨p,chosen,live.1.1.1,live.1.1.2,live.1.2,live.2,rfl⟩
+    · exact .inl rfl
+  · exact .inl rfl
 
 /-- A colon after a private root can introduce its type or label an
     operand. The label keeps the authored spelling and the place stays private. -/

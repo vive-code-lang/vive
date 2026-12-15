@@ -244,7 +244,8 @@ theorem helper_hole (scope : Lexical) (t : Token)
   intro bare
   have view : scope.columns env t =
       if bare != key && env.contains bare && !scope.free t bare then env.erase key else {} := by
-    simp [Lexical.columns,active,hole,column_,start,present,denied,bare]
+    have public_ : ('{' == Vive.Identifier.privatePrefix.front) = false := by decide
+    simp [Lexical.columns,active,hole,column_,start,present,denied,bare,public_]
   rw [view]
   split
   · refine ⟨by simp,?_⟩

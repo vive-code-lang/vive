@@ -92,59 +92,52 @@ private theorem composed (env t parts lex) : (Frame.RowBinding.composed env t pa
     split <;> rfl
   exact fresh _ _
 
-private theorem aliased (aliases written t) : Located t (Frame.RowBinding.localToken aliases written t) := by
-  have fresh (pending : Frame.LocalMarks) (text : String) :
-      Located t {t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse} := by
-    split <;> exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  have keep (parts read) : Located t (Frame.RowBinding.compose t parts id read) := fresh _ _
+private theorem aliased (read member t) : Located t (Frame.RowBinding.localToken read member t) := by
+  have whole (o : Option (String × String)) :
+      Located t (match o with
+        | none => t
+        | some (slot,key) => {t with text := slot, role := .composed [(0,⟨slot.length,some key,none⟩)]}) := by
+    cases o with
+    | none => exact .refl
+    | some p => cases p; exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
   unfold Frame.RowBinding.localToken
+  dsimp only
   split
   · split
-    · exact .refl
-    · split
-      · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
-      · split
-        · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-        · exact .refl
-  · split
+    · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
     · split
       · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
       · exact .refl
+  · split
+    · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
     · have branch {yes no : Token} (b : Bool) (ht : Located t yes) (hf : Located t no) :
           Located t (if b then yes else no) := by split <;> assumption
       apply branch
       · exact .refl
-      · apply branch
-        · exact keep _ _
+      · split
+        · exact whole _
         · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
-private theorem renamed (lex) (pending : Frame.RowBinding.PendingNames) (t) :
-    Located t (Frame.RowBinding.rename lex pending t) := by
-  induction pending generalizing t with
-  | nil => exact .refl
-  | cons pair rest ih =>
-    obtain ⟨header,aliases⟩ := pair
-    unfold Frame.RowBinding.rename
-    rw [List.foldl_cons]
-    dsimp only
-    split
-    · exact ih t
-    · exact (aliased ..).trans (ih _)
-
-private theorem chosen (env ts lex t) : Located t (Template.renamed env ts lex t) := by
+private theorem chosen (env ts lex i t) : Located t (Template.renamed env ts lex i t) := by
   dsimp only [Template.renamed]
   split
   · exact .refl
-  · exact renamed ..
+  · have keep (skip : Bool) (read member) :
+        Located t (if skip then t else Frame.RowBinding.localToken read member t) := by
+      split
+      · exact .refl
+      · exact aliased ..
+    exact keep _ _ _
 
 theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
     Traced p.origins (p.bind row).2.template.toList := by
   change Traced p.origins (Frame.RowBinding.prepared (Frame.RowBinding.columns p.parent p.selection row).1
     (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.lexical).toList
-  rw [Template.prepared_eq,Array.toList_map,Template.dedent_eq]
+  rw [Template.prepared_eq,Array.toList_mapIdx,Template.dedent_eq]
   intro t hit
-  obtain ⟨before,mem,rfl⟩ := List.mem_map.mp hit
-  obtain ⟨k,ok,rfl⟩ := List.mem_mapIdx.mp mem
+  obtain ⟨k,inside,rfl⟩ := List.mem_mapIdx.mp hit
+  have ok : k < (Frame.rowTemplate p.raw).toList.length := by simpa using inside
+  rw [List.getElem_mapIdx]
   obtain ⟨i,j,_,e⟩ := (Template.source p.raw).member (List.getElem_mem ok)
   have live := Nat.lt_of_lt_of_le e.bounds.1 e.bounds.2
   have hit : p.raw[i]! ∈ p.raw.toList := by
