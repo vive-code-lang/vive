@@ -47,7 +47,6 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         manifests, files = observe_project(paths[0], draft, features)
     else:
         manifests, files = {}, observe_files(paths, draft, libraries)
-    spawn.propagate(files)
     sdk_values.attach(files, draft.resolve(), paths[0].resolve().parent, manifests)
 
     @cache
@@ -56,7 +55,8 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
 
     results = collections.set_results(files, manifests)
     pairs = packages.bind_catalogs(files, manifests) if manifests else {}
-    captures.rewrite(files, sdk_fragments.bind(files, standard))
+    workers = captures.rewrite(files, sdk_fragments.bind(files, standard))
+    spawn.propagate(files, workers)
     for src in files.values():
         imports.prepare(src)
         numbers.type_arguments(src)

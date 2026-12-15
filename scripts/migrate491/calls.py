@@ -1,11 +1,83 @@
 """Preserve the draft reader's choice of calls, comparisons and tuple writes."""
 from bisect import bisect_left
+from collections import defaultdict
+from functools import cached_property
 from itertools import pairwise
 import re
 
 from .assignments import local_sites
-from .signatures import declaration_name
+from .products import name_end
+from .signatures import declaration_name, headers
 from .templates import NAME, expand_name
+
+
+class WorkerBindings:
+    """Resolve checked names and unique workers in unselected family arms."""
+
+    def __init__(self, files, families):
+        self.families = families
+        self.origins = {src: dict(src.bindings["origins"]) for src in files.values()}
+
+    @cached_property
+    def generated(self):
+        return {(src, p["name"]): self.families[p["location"]]
+                for src in self.origins for p in src.procedures if p["location"] in self.families}
+
+    def scopes(self, src, site):
+        if (family := self.families.get(site)) and family.instances:
+            for _, caller, env, _ in family.instances:
+                yield caller, env
+        else:
+            yield src, {}
+
+    @cached_property
+    def sites(self):
+        sites = defaultdict(set)
+        for src in self.origins:
+            for h in headers(src):
+                if h.kind == "proc":
+                    site = f"{src.path}:{h.tokens[0].line}"
+                    for scope, env in self.scopes(src, site):
+                        sites[str(scope.path), expand_name(h.name, env)[1]].add(site)
+        return {key: next(iter(group)) for key, group in sites.items() if len(group) == 1}
+
+    def site(self, src, name):
+        origin = self.origins[src].get(name, str(src.path))
+        return self.sites.get((origin, name))
+
+    def from_caller(self, src, provider, family, name, target=None):
+        if src is provider:
+            return False
+        origin = self.origins[src].get(name)
+        home = self.generated.get((src, target or name))
+        if origin is None and target is None and (site := self.site(src, name)):
+            # Both the call and the importer's declaration can be skipped.
+            origin, home = str(src.path), self.families.get(site)
+        declared = self.origins[provider]
+        if origin is None or origin == declared.get(name):
+            return False
+        return family is None or home is not family or name in declared or name in family.default_names
+
+
+def skipped_target_indices(row):
+    """Locate worker names in an unselected storage call."""
+    def following(i):
+        return bisect_left(row, name_end(row[i:]), key=lambda t: t.start)
+
+    op = row[0].text.partition(".")[0]
+    first = following(0)
+    if op == "parallel":
+        starts = [first, *(i + 1 for i, t in enumerate(row) if t.text == "|")]
+        starts = [i + (row[i].text == "invoke") for i in starts if i < len(row)]
+    elif op == "fork" and first < len(row):
+        starts = [first, following(first)]
+    elif op in {"invoke", "tail", "call"}:
+        starts = [first]
+    else:
+        return
+    for i in starts:
+        if i < len(row):
+            yield i
 
 
 def frame_calls(src):

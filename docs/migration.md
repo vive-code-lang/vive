@@ -101,10 +101,16 @@ When a family takes a table from a package dependency, the caller’s new
 import selects that table. If a public procedure launches workers only when
 the family expands in another file, migration adds `!{spawn}` to the
 declaration in the family. A `fork` or `parallel` in a
-[skipped static arm](../tests/migration/skipped_launch.vive491) also
+[skipped static arm](../tests/migration/skipped_workers.vive491) also
 adds `!{spawn}` to the public worker and its checked public callers.
-Migration follows a skipped direct call when its target names one local
-worker declaration. Checked private instances keep their own call edges.
+Migration follows a skipped direct call when its target names one worker
+in scope, including a declaration introduced by an imported family.
+Checked private instances keep their own call edges.
+Both the [importer](../tests/migration/skipped_launch.vive491) and the
+provider declare a private `adjust`. The family’s default selects the
+importer’s worker. Migration passes it explicitly even though the call
+and the declaration are both skipped. When a parallel call spans several
+lines, each worker keeps its original scope.
 When a family supplies the launch keyword or a fork’s required `with`,
 migration uses the expanded instruction to edit the original operand cut.
 If a selected direct call gets its optional marker from an input, migration

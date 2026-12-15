@@ -1,38 +1,40 @@
 """Declare authority for public callers that can reach a draft worker launch."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 
-from .products import name_end
+from .calls import skipped_target_indices
 from .signatures import declaration_name, headers
+from .templates import expand_name
 
 
-def _local_calls(src):
-    """Resolve unselected storage calls to unique declarations in their source file."""
-    if not src.skipped_calls:
-        return
-    sites = defaultdict(list)
-    for h in headers(src):
-        if h.kind == "proc":
-            sites[h.name].append(f"{src.path}:{h.tokens[0].line}")
-    private = {site for _, (site, hidden) in src.call_graph[0] if hidden}
-    expanded = defaultdict(set)
-    for line, (_, words) in src.trace("inactive_worker"):
-        if len(words) > 1:
-            expanded[line].add(words[1].partition("(")[0].partition("<")[0])
-    for line, row in src.skipped_calls:
-        if row[0].text.partition(".")[0] not in {"invoke", "call", "tail"}:
+def _skipped_calls(files, workers):
+    """Follow local and instantiated workers without merging checked private instances."""
+    for src in files.values():
+        if not src.skipped_calls:
             continue
-        end = name_end(row)
-        written = next((declaration_name(row, i) for i, t in enumerate(row) if t.start >= end), "")
-        names = expanded[row[0].line]
-        if not names or "{" in written:
-            names = names | {written}
-        for name in names:
-            targets = sites.get(name, ())
-            if len(targets) == 1 and targets[0] not in private:
-                yield f"{src.path}:{line}", targets[0]
+        private = Counter(site for _, (site, hidden) in src.call_graph[0] if hidden)
+        expanded = defaultdict(set)
+        for line, (_, words) in src.trace("inactive_worker"):
+            if len(words) > 1:
+                expanded[line].add(words[1].partition("(")[0].partition("<")[0])
+        for line, row in src.skipped_calls:
+            if row[0].text.partition(".")[0] not in {"invoke", "call", "tail"}:
+                continue
+            caller = f"{src.path}:{line}"
+            written = next((declaration_name(row, i) for i in skipped_target_indices(row)), "")
+            for scope, env in workers.scopes(src, caller):
+                _, name = expand_name(written, env)
+                names = expanded[row[0].line]
+                # Different importers can select different workers on this row.
+                if not names or name in names:
+                    names = {name}
+                elif "{" in name:
+                    names = names | {name}
+                for target in names:
+                    if (site := workers.site(scope, target)) and private[site] < 2:
+                        yield caller, site
 
 
-def propagate(files):
+def propagate(files, workers):
     """A public launch bound applies even to a caller of a specialization without a launch."""
     edges = {"fork": "->", "parallel": "|"}
     skipped = {f"{src.path}:{line}" for src in files.values() for line, row in src.skipped_calls
@@ -50,10 +52,9 @@ def propagate(files):
         declared.update(nodes.values())
         for caller, target in calls:
             callers[nodes[target]].add(nodes[caller])
-    for src in files.values():
-        for caller, target in _local_calls(src):
-            declared.add(caller)
-            callers[target].add(caller)
+    for caller, target in _skipped_calls(files, workers):
+        declared.add(caller)
+        callers[target].add(caller)
     pending = list(reached)
     while pending:
         for caller in callers[pending.pop()] - reached:

@@ -1092,6 +1092,24 @@ def _captured_name(scopes, rows):
     return prefix
 
 
+def _skipped_workers(workers, selections):
+    """Keep a skipped worker or its default in the importing caller's scope."""
+    from .calls import skipped_target_indices
+
+    for provider in workers.origins:
+        for _, row in provider.skipped_calls:
+            site = f"{provider.path}:{row[0].line}"
+            fragment = workers.families.get(site)
+            if fragment is None:
+                continue
+            for i in skipped_target_indices(row):
+                pos = row[i].start
+                for use, caller, env, _ in fragment.instances:
+                    _, name = _name_input(provider, pos, env)
+                    if workers.from_caller(caller, provider, fragment, name):
+                        selections[caller].append((site, pos, name, True, [((use,), env)]))
+
+
 def _selected_names(foreign, selections, scopes, rows, marks, prefix):
     """Keep selected names in each caller's scope, including omitted inputs."""
     prefixes = defaultdict(set)
@@ -1123,6 +1141,14 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
     for caller in dict.fromkeys([*foreign, *selections]):
         path = str(caller.path)
         calls = foreign[caller]
+        starts = {}
+        for site in {line for line, _ in calls}:
+            provider, row = rows[site]
+            # The right parallel worker can follow a multiline operand list.
+            for i, depth in provider.call_positions(row[0].line):
+                line = provider.tokens[i].line
+                if not depth and line != row[0].line:
+                    starts[f"{provider.path}:{line}"] = site
         used, missing = set(), calls.copy()
         names = {name for _, name in calls}
         targets = selections[caller]
@@ -1134,6 +1160,7 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
                 continue
             file, line, column = caller.authored(path, index, col)
             site = f"{file}:{line}"
+            site = starts.get(site, site)
             if (site, target) in calls:
                 pos = rows[site][0].offset(line, column)
                 uses = list(_expanded_uses(caller, index, scopes[site]))
@@ -1843,6 +1870,8 @@ def _value_operations(files, scopes, pending, declared):
 
 
 def rewrite(files, sdk=()):
+    from .calls import WorkerBindings
+
     fragments = defaultdict(Fragment)
     for src in files.values():
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
@@ -1885,7 +1914,8 @@ def rewrite(files, sdk=()):
     _bind_frames(files)
     operations = {src: _operations(src, linked, renamed, casts) for src in files.values()}
     if not targets and not fragments and not any(src.selectors or src.hidden_catalogs for src in files.values()):
-        return _value_operations(files, {}, operations, local_names)
+        _value_operations(files, {}, operations, local_names)
+        return WorkerBindings(files, {})
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
     forwarded = defaultdict(set)
@@ -1993,16 +2023,15 @@ def rewrite(files, sdk=()):
     declarations = {key: (name, owner.get(key[1]), formals)
                     for key, name, formals in worker_sites(files)}
     foreign = defaultdict(set)
-    origins = {src: dict(src.bindings["origins"]) for src in files.values()}
-    generated = {(src, p["name"]): families[p["location"]]
-                 for src in files.values() for p in src.procedures if p["location"] in families}
+    workers = WorkerBindings(files, families)
+    origins = workers.origins
     scopes = owner | families
     for src in files.values():
         generic = {s["name"]: s["type_params"] for s in src.signatures if s["scope"] == "local"}
         groups = {slot: path[0] for paths in src.trace("group_paths") for slot, path in paths}
         # Package calls can still name the source worker after its
         # declaration acquired a private, file-qualified procedure name.
-        workers = {(p["origin"], name): binding for p in src.procedures
+        aliases = {(p["origin"], name): binding for p in src.procedures
                    if (binding := declarations.get((p["sourceName"], p["location"])))
                    for name in (p["name"], p["sourceName"])}
         # A named package module lowers local calls to generated procedure names.
@@ -2010,7 +2039,7 @@ def rewrite(files, sdk=()):
         authored = {p["name"]: p["sourceName"].removeprefix(unit) for p in src.procedures
                     if unit and p["origin"] == str(src.path)}
         for proc in src.procedures:
-            _, home, formals = workers.get((proc["origin"], proc["name"]), (None, None, ()))
+            _, home, formals = aliases.get((proc["origin"], proc["name"]), (None, None, ()))
             params = set(generic.get(proc["sourceName"], ()))
             scope = scopes.get(proc["location"])
             slots, labels = _frame(proc, facts)
@@ -2024,7 +2053,7 @@ def rewrite(files, sdk=()):
                 outer = _observe_slots(op, fragment, words.get(site, ()), slots, labels)
                 called = set()
                 for target in op["targets"]:
-                    if worker := workers.get((proc["origin"], target)):
+                    if worker := aliases.get((proc["origin"], target)):
                         name, declaring, _ = worker
                         if declaring is not fragment:
                             called.add(name)
@@ -2033,11 +2062,11 @@ def rewrite(files, sdk=()):
                 if (fragment or site in families) and (provider := rows[site][0]) is not src:
                     for target in op["targets"]:
                         name = authored.get(target, target)
-                        if name in origins[src] and origins[src][name] != origins[provider].get(name):
+                        family = None if fragment else families[site]
+                        if workers.from_caller(src, provider, family, name, target):
                             if fragment:
                                 called.add(name)
-                            elif (generated.get((src, target)) is not families[site] or name in origins[provider]
-                                  or name in families[site].default_names):
+                            else:
                                 foreign[src].add((site, name))
                 if fragment:
                     # Include a plain argument from a skipped call when the
@@ -2095,7 +2124,7 @@ def rewrite(files, sdk=()):
             site = f"{src.path}:{src.position(pos)[0]}"
             if template := scopes.get(site):
                 # A namespace qualifies siblings that the family already declares.
-                if not closure and generated.get((src, target)) is template:
+                if not closure and workers.generated.get((src, target)) is template:
                     continue
                 if closure and (target in template.declared or (src.position(pos)[0], target) in nested):
                     continue
@@ -2115,6 +2144,7 @@ def rewrite(files, sdk=()):
             if scope != src.path or start > line:
                 template.share({name})
     _lexical_workers(files, scopes, operations, local_names, origins, owner, selections)
+    _skipped_workers(workers, selections)
     prefixes = _selected_names(foreign, selections, templates_by_site, rows, braces, capture)
     _locals(files, fragments, owner, rows)
     # A draft default could read a place from the caller, bypassing
@@ -2210,3 +2240,4 @@ def rewrite(files, sdk=()):
     for site, fragment in fragments.items():
         _expose(fragment, *rows[site], rows, gaps, scopes)
     _select_templates(targets, rows, scopes)
+    return workers

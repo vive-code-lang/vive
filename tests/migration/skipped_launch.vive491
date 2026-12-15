@@ -1,31 +1,30 @@
-private proc add_one in n:word ok = err =
+import skipped_workers.vive
+private proc advance in n:word ok = err =
   add n n 1
   return ok
 end
 
-family Launch Op Cut Worker
-  static for version in [1]
+private proc hold in n:word ok = err =
+  return ok
+end
+
+instantiate Launch([1], fork, with, step, advance)
+
+family Report Versions Relay
+  static for version in Versions
     static if version == 0
-      proc step in a:word b:word ok = err =
-        {Op} add_one add_one {Cut} a -> ready ready
-      ready:
-        return ok
-      end
-      proc relay in a:word b:word ok = err =
-        call {Worker} with a b ?
+      private proc adjust in n:word ok = err =
+        add n n 1
         return ok
       end
     pub fn worker():word
       static if version
-        return 42
+        return 0
       static else
-        a := 18
-        b := 21
-        if !try parallel invoke add_one(
-          a
-        ) | invoke add_one(b) fail
-        invoke relay(a, b)?
+        a := 0
+        b := 0
+        invoke Relay(a, b)?
         return a +% b
-instantiate Launch fork with step
+instantiate Report [1] relay
 
-fn main():word => worker()?
+fn main():word => launched()? + worker()?
