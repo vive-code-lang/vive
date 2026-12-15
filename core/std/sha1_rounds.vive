@@ -26,8 +26,7 @@ namespace sha1
     read state[0] u32be(a, b, c, d, e)
     block := edit ring[..64]
     round := 0
-    constants:word[4] := [0x5a827999 0x6ed9eba1 0x8f1bbcdc 0xca62c1d6]
-    for phase, key in constants
+    static for phase, key in [0x5a827999 0x6ed9eba1 0x8f1bbcdc 0xca62c1d6]
       # Choose, parity, majority and parity each run for twenty rounds.
       repeat 20
         f := if phase == 0 then (c ^ d) & b ^ d else if phase == 2 then (b | c) & d | b & c else b ^ c ^ d
