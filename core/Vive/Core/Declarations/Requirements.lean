@@ -268,6 +268,7 @@ structure MethodSelections where
   effects : String → Option (Nat × List Effects.Event) := fun _ => none
   inputs : String → InputUse := fun _ => {}
   withoutDestinations : String → List (Option Nat) := fun _ => []
+  inactive : String → Option (Std.HashSet ProcInstance) := fun _ => none
 
 /-- Intersect a granted input path with the resource actually passed to
     the method. Leave a check on the enclosing call if an origin is open. -/
@@ -395,9 +396,16 @@ private def methodCalls (v : RequirementView) (sites : Sites) (dormant : Thunk (
       for (site,j) in calls.get.2.get do
         out := out.require (site.subst types) (.ownerRead none j)
     return out
+  let calls := fun (review : Bool) name =>
+    (if review then written name else sites name).flatMap fun (n,ts) => via review ⟨n,ts⟩
+  let inactive := fun name =>
+    if dormant.get.isEmpty then none else
+    let active := Std.HashSet.ofList (calls false name)
+    some <| Std.HashSet.ofList ((calls true name).filter (!active.contains ·))
   {base with
     inputs := inputs
-    calls := fun name => (written name).flatMap fun (n,ts) => via true ⟨n,ts⟩
+    calls := calls true
+    inactive := inactive
     permissions := permissions v (via false) project}
 
 /-- Follow checked calls up to the next method, including generated slice
@@ -474,9 +482,16 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
   let renamed := fun (calls : List TypeGrowth.Call) =>
     if names.isEmpty then calls else calls.map fun (target,ts) => (source target,ts)
   let sites := fun n => renamed ((bodies[n]?.bind (·.callSites.toOption)).getD [])
+  -- An inactive call can select a worker through a forwarded position,
+  -- a repeated argument, a literal, a projection or stored destinations.
+  let arena := deferredIndex fun _ => p.arenaReads?
   let dormant := deferredIndex fun _ => bodies.fold (init := ({} : Std.HashMap String (List TypeGrowth.Call))) fun table n q =>
-    let more := q.unreachableGenerics.filter fun (callee,ts) =>
-      !growing.get.contains (q.decl.name,ProcInstance.mk callee ts)
+    let slots := deferredIndex fun _ => (ValueInputs.bodyScope q.decl).slots.toArray
+    let more := q.unreachableCalls fun callee ts args =>
+      !ts.isEmpty && !growing.get.contains (q.decl.name,ProcInstance.mk callee ts) &&
+      let width := q.decl.args.length
+      args.any (· < width) || !(ScalarInputs.candidateArguments slots.get width args).isEmpty ||
+        args.any fun i => arena.get.any (·.contains slots.get[i]!.ty)
     if more.isEmpty then table else table.insert n (renamed more)
   let project := fun (a : ProcInstance) grants =>
     match facts.get[a.name]?.bind (·.get) with

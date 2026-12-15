@@ -443,20 +443,18 @@ end
         invoke(lib, error="via.requires now needs")
 
 
-def callback_reads(work):
-    # The callback keeps its C signature when its private scratch type changes.
-    # The read preserves Empty, so case consumes m even when T has no disposer.
-    source = """variant Maybe<T> = Empty | Full data:T
-proc inspect<T>(read m:Maybe<T>) ok = err =
+# The read preserves Empty, so case consumes m even when T has no disposer.
+CALLBACK_DRIVER = """variant Maybe<T> = Empty | Full data:T
+proc inspect<T>(read m:Maybe<T>,arg:word) ok = err =
   locals r:ref<Maybe<T>>
   ref.local r m
   drop r
   return ok
 end
-proc visit<T> in row:ref<word> value?:word ok = value err =
+proc visit<T> in row:ref<word> arg:word value?:word ok = value err =
   locals m:Maybe<T>
   inject m Empty
-  call inspect<T> m -> clear clear
+  call inspect<T> m arg -> clear clear
 clear:
   case m Empty -> done clear
 done:
@@ -466,6 +464,11 @@ end
 extern c noescape fn request<T>(row:&word) -> value:word = visit_row via visit<word>
 pub fn hold<T>(n:word):word => request<T>(&n)?
 """
+
+
+def callback_reads(work):
+    # The callback keeps its C signature when its private scratch type changes.
+    source = CALLBACK_DRIVER
     lib = package(work, "driver", source)
     app = package(work, "observer", """import driver as p
 pub fn watch(n:word):word => p.hold<destinations<word>>(n)?
@@ -1736,6 +1739,22 @@ end
         assert old["ownerReads"] == new["ownerReads"] and old.get(fact) != new.get(fact)
         failure = subprocess.run(check, capture_output=True)
         assert failure.returncode and b"requires edit" in failure.stderr, failure
+
+    # Activating a checked method can start a private read at the concrete tuple.
+    live = CALLBACK_DRIVER.replace("via visit<word>", "via visit<T>") + """proc quiet(read m:Maybe<word>,arg:word) ok = err =
+  return ok
+end
+bind inspect<word> quiet
+"""
+    inactive = live.replace("  inject m Empty", "  ref.word value row\n  return ok\nunused:\n  inject m Empty")
+    client.write_text("import lib as p\npub fn watch(n:word):word => p.hold<destinations<word>>(n)?\n")
+    earlier = capture(inactive)["procedures"]["hold"]["applications"]
+    binding = json.loads(subprocess.check_output(api))["bindings"]
+    subprocess.run(check, check=True, stdout=subprocess.DEVNULL)
+    assert earlier != capture(live)["procedures"]["hold"]["applications"]
+    assert binding != json.loads(subprocess.check_output(api))["bindings"]
+    failure = subprocess.run(check, capture_output=True)
+    assert failure.returncode and b"requires edit" in failure.stderr, failure
 
     # An integer parameter has no fixed scalar representation in the ABI.
     pair = "pub fn pair<T:integer>(edit a b:T)\n"

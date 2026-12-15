@@ -4632,6 +4632,12 @@ inside the default but cannot skip a second read in the caller.
 The report can omit a forwarding duty if every choice grants the read
 unconditionally.
 
+An application marked `"reachable":false` occurs only on paths outside
+the executable call graph. An input check can still consult the selected
+worker. If the same method and type tuple occur on an executable path,
+the marker is absent. Activating the call can impose the worker’s own
+requirements, even when the forwarded positions stay the same.
+
 Read checks include unreachable instructions. For example, a
 call to `loop<T,cell<U>>` in an unreachable block of `loop<T,U>`
 adds a layer of `cell` on each pass. Executable specialization can

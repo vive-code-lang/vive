@@ -384,6 +384,8 @@ use a reader even when `keep<word,i16,u32>` writes the word. With
 Owner reads and [scalar checks](../../core/spec/SPEC.md#literal-and-repeated-scalar-arguments)
 include forwarded positions in unreachable Core instructions. A required
 read can select a finite instance there even if no reachable call selects it.
+An application found only on these paths carries `"reachable":false`.
+The marker is absent if an executable path also selects that tuple.
 
 A `readOnly` duty covers a scalar. An `ownerRead` duty covers a stored
 owner. `ifReadOnly` names the caller input and `position` names the

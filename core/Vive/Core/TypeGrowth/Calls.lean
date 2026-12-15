@@ -53,16 +53,20 @@ namespace Vive.Core
       if more.isEmpty then return edges
       more.foldlM (init := edges) fun es c => TypeGrowth.addCall reader caller.decl.name es c
 
-/-- The scalar checker sees calls outside the executable instruction graph. -/
-def CheckedProc.unreachableGenerics (q : CheckedProc) : List TypeGrowth.Call := Id.run do
+/-- Inspect the operands of calls outside the executable instruction graph. -/
+@[inline] def CheckedProc.unreachableCalls (q : CheckedProc)
+    (keep : String → List Ty → List Nat → Bool) : List TypeGrowth.Call := Id.run do
   let .ok flow := q.bodyFlow | return []
   if flow.allReachable then return []
   let mut calls := []
   for h : pc in [:flow.live.size] do
     if flow.live[pc] then continue
-    if let .step (.call name ts ..) .. := q.code[pc]! then
-      if !ts.isEmpty then calls := (name,ts) :: calls
+    if let .step (.call name ts args _) .. := q.code[pc]! then
+      if keep name ts args then calls := (name,ts) :: calls
   return calls
+
+def CheckedProc.unreachableGenerics (q : CheckedProc) : List TypeGrowth.Call :=
+  q.unreachableCalls fun _ ts _ => !ts.isEmpty
 
 /-- Unreachable calls within a growing parameter cycle. Every such
     cycle crosses at least one unreachable edge, because the executable

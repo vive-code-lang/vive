@@ -49,11 +49,15 @@ private def View.requirements (v : View) (m : Member) (name : String) (source? :
   let inputs := if ordinary && !Declarations.uncoveredInput m.signature m.abi.readOnly then {}
     else v.selections.inputs m.signature.name
   let inputs := if ordinary then {inputs with bankWrites := [], ownerWrites := []} else inputs
-  let duties := Core.deferredIndex fun _ => v.selections.permissions m.signature.name
+  let checks := Core.deferredIndex fun _ =>
+    (v.selections.permissions m.signature.name,v.selections.inactive m.signature.name)
   let apps := selections.filterMap fun app => do
-    let uses := Declarations.applicationRequirements (duties.get.getD app []) (inputs.forwarded.getD app [])
-    guard (!uses.isEmpty || !named.contains app)
+    let (duties,inactive) := checks.get
+    let dormant := inactive.any (·.contains app)
+    let uses := Declarations.applicationRequirements (duties.getD app []) (inputs.forwarded.getD app [])
+    guard (dormant || !uses.isEmpty || !named.contains app)
     let row := toJson {app with name := reference v.declarations.procedures[app.name]!}
+    let row := if dormant then row.setObjVal! "reachable" (toJson false) else row
     if uses.isEmpty then return row
     return row.setObjVal! "requires" (Promises.unique (uses.map toJson))
   let blocked := if ordinary then [] else Declarations.bodyExcludes v.restrictions m.signature.name

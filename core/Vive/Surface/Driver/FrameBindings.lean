@@ -176,16 +176,17 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
   let mut calls : Std.HashMap String (List Selection) := {}
   for n in Std.HashSet.ofList workers do
     let some p := view.procedures[n]? | continue
-    let checks := Core.deferredIndex fun _ => (selections.permissions n,(selections.inputs n).forwarded)
+    let checks := Core.deferredIndex fun _ => (selections.permissions n,(selections.inputs n).forwarded,selections.inactive n)
     let hidden := if names.contains n then [] else p.params.zip (params p)
     for (a,j) in (view.applications n selections).zipIdx do
       if (view.methods.lookup a.name).isNone then continue
-      let (duties,forwarded) := checks.get
+      let (duties,forwarded,inactive) := checks.get
+      let body := if inactive.any (·.contains a) then [("reachable",toJson false)] else []
       let inputs := forwarded.getD a []
       let uses := duties.getD a []
       let uses := if hidden.isEmpty then uses else uses.map (·.subst hidden)
       let a := if hidden.isEmpty then a else a.subst hidden
-      let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, inputs, position := j}
+      let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, inputs, body, position := j}
       calls := calls.alter a.name fun xs => some (site :: xs.getD [])
   let choice := fun (kind target : String) (ts : List Core.Ty) =>
     let p := view.procedures[target]!
