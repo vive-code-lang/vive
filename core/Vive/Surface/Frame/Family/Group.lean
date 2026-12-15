@@ -4,14 +4,14 @@ import Vive.Source.Rows.Indented
 namespace Vive.Surface.Frame.FamilyBody
 
 /-- The first row after a grouped header or invocation. -/
-@[specialize lists] def groupEnd (lines : Array String) (i : Nat) (depth := 0) (lists := false) : Nat :=
+def groupEnd (lines : Array String) (i : Nat) (depth := 0) (lists := false) : Nat :=
   if h : i < lines.size then
     let next := Source.Rows.nesting lines[i].toSubstring depth lists
     if next == 0 then i+1 else groupEnd lines (i+1) next lists
   else i
 termination_by lines.size - i
 
-@[specialize lists] def group (lines : Array String) (i : Nat) (lists := false) : Nat × String :=
+def group (lines : Array String) (i : Nat) (lists := false) : Nat × String :=
   let stop := groupEnd lines i 0 lists
   let text := if stop == i+1 then lines[i]! else String.intercalate "\n" (lines.extract i stop).toList
   (stop,text)
