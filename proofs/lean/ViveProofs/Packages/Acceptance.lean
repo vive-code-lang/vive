@@ -18,18 +18,16 @@ theorem planned (ran : Receipts.before req units = .ok l) :
 def Accepted (req : LinkRequest) (units : List Vive.Compiler.Package.Unit) :=
   Preparation.Accepted req units ∧ ∀ l, Receipts.before req units = .ok l → Ready l req.exports (req.options units)
 
-def Law := ∀ req units, (∃ out, req.compile units = .ok out) ↔ Accepted req units
-
-theorem criterion (preflight : Preparation.Law) : Law := by
-  intro request images
+theorem criterion (request : LinkRequest) (images : List Vive.Compiler.Package.Unit) :
+    (∃ out, request.compile images = .ok out) ↔ Accepted request images := by
   constructor
   · rintro ⟨out,ok⟩
     refine ⟨?_,fun _ h => (planned h).mp ⟨out,ok⟩⟩
     rw [Receipts.run] at ok
     obtain ⟨l,ran,_⟩ := Result.bind_ok ok
-    exact (preflight request images).mp ⟨l,ran⟩
+    exact (Preparation.preflight request images).mp ⟨l,ran⟩
   · rintro ⟨yes,after⟩
-    obtain ⟨l,ok⟩ := (preflight request images).mpr yes
+    obtain ⟨l,ok⟩ := (Preparation.preflight request images).mpr yes
     exact (planned ok).mpr (after l ok)
 
 /-- The driver resolves the implicit cleanup roots before ordinary placement.
@@ -39,12 +37,12 @@ theorem resolved_source {p : Checked} {expanded : LinkRequest}
     req.compileSources units = expanded.compile units := by
   simp only [LinkRequest.compileSources,LinkRequest.compile,linked,bind,Except.bind,names]
 
-theorem checked_source (accepted : Law) (built : req.compileSources units = .ok out) :
+theorem checked_source (built : req.compileSources units = .ok out) :
     ∃ p expanded, link units = .ok p ∧ req.explicitRoots p = .ok expanded ∧
       expanded.trusted = req.trusted ∧ Accepted expanded units := by
   obtain ⟨p,linked,rest⟩ := Result.bind_ok built
   obtain ⟨expanded,names,_⟩ := Result.bind_ok rest
-  refine ⟨p,expanded,linked,names,?_,(accepted expanded units).mp ⟨out,?_⟩⟩
+  refine ⟨p,expanded,linked,names,?_,(criterion expanded units).mp ⟨out,?_⟩⟩
   · unfold LinkRequest.explicitRoots at names
     obtain ⟨_,_,done⟩ := Result.bind_ok names
     obtain ⟨_,_,done⟩ := Result.bind_ok done

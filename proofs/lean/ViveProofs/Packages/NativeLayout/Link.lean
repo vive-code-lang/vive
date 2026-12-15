@@ -53,8 +53,8 @@ theorem keys_iff (src : Catalogs us) (done : link us = .ok p) (items : List Proc
     (∃ keys, KeyLower.requests p items = .ok keys) ↔ Cost.KeyRequests.Ready p items :=
   let profile := linked src done
   Cost.KeyRequests.layouts_iff profile.growth profile.layouts
-theorem compile_iff {req : LinkRequest} (lib : Preparation.Law) (src : Catalogs us) :
+theorem compile_iff {req : LinkRequest} (src : Catalogs us) :
     (∃ out, req.compile us = .ok out) ↔ Declarations.Accepted req us :=
-  Declarations.criterion_of_growth lib fun _ done => (linked src done).growth
+  Declarations.criterion_of_growth fun _ done => (linked src done).growth
 
 end ViveProofs.Packages.NativeLayout

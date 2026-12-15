@@ -85,14 +85,13 @@ theorem Planned.archives (p : Planned r inputs outputs) (files : (certifyAll arc
 
 /-- Resolving implicit cleanup calls adds no permissions. The same
     recipe stream is produced by the accepted explicit request. -/
-theorem Planned.authority (p : Planned r inputs outputs) (files : (certifyAll archive us inputs).isOk)
-    (law : Acceptance.Law) :
+theorem Planned.authority (p : Planned r inputs outputs) (files : (certifyAll archive us inputs).isOk) :
     let units := us.map image
     ∃ program expanded, Vive.Compiler.Package.link units = .ok program ∧
       r.explicitRoots program = .ok expanded ∧ expanded.trusted = r.trusted ∧
       Acceptance.Accepted expanded units ∧ expanded.compile units = .ok p.plan := by
   have built := p.archives files
-  obtain ⟨_,_,linked,roots,trusted,accepted⟩ := Acceptance.checked_source law built
+  obtain ⟨_,_,linked,roots,trusted,accepted⟩ := Acceptance.checked_source built
   rw [Acceptance.resolved_source linked roots] at built
   exact ⟨_,_,linked,roots,trusted,accepted,built⟩
 

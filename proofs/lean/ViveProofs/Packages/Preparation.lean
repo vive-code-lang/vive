@@ -51,6 +51,4 @@ theorem preflight (req : LinkRequest) (images : List Vive.Compiler.Package.Unit)
     rw [merged]
     exact (placement).mpr eligible
 
-def Law := ∀ req units, (∃ r, Receipts.before req units = .ok r) ↔ Accepted req units
-
 end ViveProofs.Packages.Preparation

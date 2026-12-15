@@ -72,6 +72,8 @@ Given a record table and slot scope, [`Resolver.resolve_iff`](ViveProofs/CoreSyn
 
 `ViveProofs.Typing.Producer.Images.files` proves that every worker retained by `specializeRoots` after a successful `Compiler.fromFiles` has a valid typing signature and an empty type parameter list. This holds for any configuration. For linked package members, `Images.specialized_monomorphic` also establishes concrete headers. `Cost.Materialization.build` proves that a successful request plan for the discovered instances produces an image. Each derived worker has a concrete header and no explicit fault row. [Signature proof](ViveProofs/Typing/Producer/Images.lean) · [Materialization proof](ViveProofs/Cost/Materialization/Images.lean) · [Worker origin](ViveProofs/Diagnostics/KeySources/Origin.lean) · [Executable check](checks/StructuralKeys.lean)
 
+For a package link request, [`Acceptance.criterion`](ViveProofs/Packages/Acceptance.lean) characterizes successful planning by the placement and recipe checks. Given certified archives, [`Planned.authority`](ViveProofs/Packages/Codec/Text/Pipeline.lean) proves that resolving explicit roots preserves the request’s list of trusted native origins and yields the same plan.
+
 ## Prove a property of an entry
 
 [The division example](../../surface/spec/examples/checked-division.vive) defines quotient and remainder over unsigned 64-bit words. [`Division.specification`](ViveProofs/Examples.lean#L67) proves that after validation both workers terminate in Reference and preserve memory for **every** pair of inputs. Both refuse when `b = 0`. For `b > 0` they return `q` and `r` with `b*q + r = a` and `r < b` in the natural numbers. [Worker proofs](ViveProofs/Examples/Division.lean)

@@ -37,9 +37,9 @@ theorem linked_keys (done : link us = .ok graph) (items : List ProcInstance) :
     (∃ keys, KeyLower.requests graph items = .ok keys) ↔ Cost.KeyRequests.Ready graph items :=
   Cost.KeyRequests.layouts_iff (linked_growth done) (linked_inline done)
 
-theorem compilation {request : LinkRequest} (lib : Preparation.Law) (us : Images) :
+theorem compilation {request : LinkRequest} (us : Images) :
     (∃ out, request.compile us = .ok out) ↔ Declarations.Accepted request us :=
-  Declarations.criterion_of_growth lib (fun _ run => linked_growth run)
+  Declarations.criterion_of_growth (fun _ run => linked_growth run)
 
 def SourceForms (us : Images) := ∀ u ∈ us, Separate u.records
 

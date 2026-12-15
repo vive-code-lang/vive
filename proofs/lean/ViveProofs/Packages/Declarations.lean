@@ -24,7 +24,7 @@ def Accepted (req : LinkRequest) (us : Images) :=
   Preparation.Accepted req us ∧
     ∀ l, Receipts.before req us = .ok l → Acceptance.Typed.Ready l req.exports (req.options us)
 
-theorem criterion_of_growth (lib : Preparation.Law)
+theorem criterion_of_growth
     (growth : ∀ p, link us = .ok p → Typing.Nominals.Admitted p.records) :
     (∃ out, req.compile us = .ok out) ↔ Accepted req us := by
   have full (l) (ran : Receipts.before req us = .ok l) :
@@ -32,13 +32,13 @@ theorem criterion_of_growth (lib : Preparation.Law)
     obtain ⟨p,read,_⟩ := Result.bind_ok ran
     exact Acceptance.Typed.compile read ran (.inl (growth p read))
   constructor
-  · exact fun made => ⟨((Acceptance.criterion lib req us).mp made).1,fun l ran => (full l ran).mp made⟩
+  · exact fun made => ⟨((Acceptance.criterion req us).mp made).1,fun l ran => (full l ran).mp made⟩
   · rintro ⟨before,valid⟩
-    obtain ⟨l,ran⟩ := (lib req us).mpr before
+    obtain ⟨l,ran⟩ := (Preparation.preflight req us).mpr before
     exact (full l ran).mpr (valid l ran)
 
-theorem criterion (lib : Preparation.Law) (owned : Owned us) (order : Layered us) :
+theorem criterion (owned : Owned us) (order : Layered us) :
     (∃ out, req.compile us = .ok out) ↔ Accepted req us :=
-  criterion_of_growth lib (fun _ read => (typed read owned order).growth)
+  criterion_of_growth (fun _ read => (typed read owned order).growth)
 
 end ViveProofs.Packages.Declarations
