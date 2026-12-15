@@ -5005,8 +5005,20 @@ On success, `pack` moves both buffers into `frame`. Each iteration
 of a `static for` has its own scope, so a handler installed there
 ends before the next iteration.
 
-A fragment can put the caller’s statements between setup and
-cleanup. Mark that position with `..body` on its own line.
+Write `..body` on its own line wherever a statement fragment takes
+an indented block. The caller must supply that block. To update an
+older fragment whose last loop or branch continued into the caller,
+put `..body` inside that loop or branch. Forwarding also needs an
+explicit splice, as in [EachBit](../core/std/bit_indices.vive).
+If some calls used to omit the block, supply the work they should
+do there or give those callers a separate fragment. The
+[491 migration](../docs/migration.md) uses known callers to place
+each splice.
+
+The block sees the caller’s names. Its `break` or `continue` targets
+the innermost loop at the splice. Returning or refusing there can
+skip the fragment’s remaining statements. Use the normal cleanup
+rules when a value has to be restored on every exit.
 The [slot helper](../core/std/acquire.vive) does this so other
 operations can use the store while an item is away.
 
@@ -5049,7 +5061,7 @@ fragment Swap place a place b
 `saved` in the caller's argument still denotes the field. Names in
 a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
-`static name := value`. An assembly fragment can select its `..body` at most once.
+`static name := value`. An assembly fragment takes a block only when it selects its `..body`, at most once.
 
 Private bindings include `:=` declarations, typed groups such as
 `a b:T := value`, all groups in a `let`, initialized `using` names,

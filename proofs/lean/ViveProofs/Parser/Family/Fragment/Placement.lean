@@ -58,6 +58,9 @@ private theorem arranged (path : String) (n : Nat) :
     | call site pre post =>
       cases post with
       | none =>
+        dsimp only at hit
+        split at hit
+        · cases hit
         have k := ih _ _ _ hit
         simpa [indexes,nest,Function.comp_def,append,ordinals] using k
       | some args =>

@@ -208,6 +208,8 @@ def _expansions(files, signature, calls):
             target = new.get(selected["name"])
             added = _apply(src, src.rows[call], (src, call) in gaps, selected, target,
                            slots[str(path)], rebound, children[src.path, call])
+            if target and target["requires_body"] and not selected["requires_body"]:
+                src.required_sdk_blocks.add(call)
             workers = literal[path, line]
             if target and workers:
                 syntax = {p["name"] for p in target["parameters"] if p["mode"] == "syntax"}

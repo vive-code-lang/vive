@@ -352,7 +352,19 @@ pub fn caller(index) -> first second used
         fn = self.export(source, [WORD])
         assert observe(fn, 7) == (17, 37, 2)
         assert not fn(2**64 - 1, *(c.byref(WORD()) for _ in range(3)))
+        tail = """fragment Step(place n)
+  if n == 4
+    n +%= 2
+pub fn caller():word
+  n := 4
+  expand Step(n)
+    n +%= 1
+  return n
+"""
         for text, diagnostic in [
+            (tail, "selected no ..body"),
+            (tail.replace("pub fn", "fragment Pass(place n)\n  expand Step(n)\n    ..body\npub fn")
+                 .replace("  expand Step(n)\n    n", "  expand Pass(n)\n    n"), "selected no ..body"),
             (source.replace("x += index", "x += )"), "caller.vive:11:10:"),
             (source.replace("x += index\n    y += x", "/* empty */"), "expected an indented fragment body"),
             ("import mutate (CopyRaw)\nproc get in out?:word ok = out err =\n"

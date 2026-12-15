@@ -209,10 +209,14 @@ abbrev Blocks := Option (Array Piece)
 
 def hole (u : Use) := u.family.body.findIdx? Collection.bodyMarker
 
-/-- All leaves preceding the first splice are already in final order.
-    Inner calls can begin the plan on behalf of their outer calls. -/
-def start (items : Blocks) (marker : Option Nat) (rows : Array ExpandedRow) : Blocks :=
-  if items.isNone && marker.isSome then some (rows.mapIdx fun i r => .line r i true)
+/-- An indented caller also needs a placement decision when no splice was selected. -/
+def supplied (site : ExpandedRow) : List Pending → Bool
+  | [] => false
+  | (r,_) :: rest => if FamilyBody.content r.text then FamilyBody.padding r.text > FamilyBody.padding site.text
+    else supplied site rest
+
+def start (items : Blocks) (needed : Bool) (rows : Array ExpandedRow) : Blocks :=
+  if items.isNone && needed then some (rows.mapIdx fun i r => .line r i true)
   else items
 
 /-- An instruction selection can move or omit the authored splice. -/
@@ -251,7 +255,7 @@ def collect (path : String) (fs : FamilyPass.Prepared) (stack : List Pending)
       let u ← resolve path fs r active
       let kids ← inserted u r (active.enter r u) []
       let marker := hole u
-      let before := start items marker out.rows
+      let before := start items (marker.isSome || supplied r rest) out.rows
       let (next,children) ← collect path fs kids (fun _ => false) 0 {out with expanded := true} (before.map fun _ => #[])
       collect path fs rest ignore (at_+1) next (close r u marker before children)
     else
@@ -280,7 +284,10 @@ def arrange (path : String) (n : Nat) (stack : List Item)
   | (.line _ i note,d)::tail =>
     if h : i < n then arrange path n tail (out.push ⟨⟨i,h⟩,if note then 0 else d⟩)
     else throw "invalid statement fragment position"
-  | (.call _ kids none,d)::tail => arrange path n (nest kids d ++ tail) out
+  | (.call site kids none,d)::tail =>
+    if (tail.find? (·.1.content)).any (attached (FamilyBody.padding site.text + d)) then
+      failure path site "this fragment selected no ..body for the supplied block"
+    else arrange path n (nest kids d ++ tail) out
   | (.call site pre (some (col,post)),d)::tail =>
     if let some repeated := post.find? (fun p => Collection.bodyMarker p.row.text) then
       failure path repeated.row "a fragment can select ..body only once"

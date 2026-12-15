@@ -4861,19 +4861,29 @@ place. The caller's arguments and block keep their own bindings.
 Private locals require an `fn` or embedded `surface frame` body, with
 its ordinary scope, loan and cleanup rules.
 
-Write `..body` on a line of its own inside a statement fragment to
-put an indented caller block there. The fragment may contain one such
-line. In assembly, static selection may emit that line at most once.
-Each invocation must then supply a nonempty block. Names inside
-the block come from the caller. Fragment parameters are substituted
-in the fragment’s own lines only. The block inherits the surrounding
-control flow, so an early return or refusal can bypass later
-statements. Nest another invocation in the caller’s block to compose
-two operations. Recursion from the fragment definition remains an error.
+A statement fragment can declare one `..body` line. When it does,
+`expand` MUST supply a nonempty indented block. Without the splice,
+`expand` MUST have no block. In assembly this decision uses the
+selected rows, which may contain the splice at most once. There is
+no default block. Forward a block through another fragment by
+indenting `..body` under that invocation. Recursion from the fragment
+definition remains an error.
 
-Without `..body`, a block following `expand` continues the last
-block opened by the fragment. The [set-bit traversal](../SYNTAX.md#build-a-record-that-owns-several-collections)
-uses this to keep the loop body at the call site.
+Names in the supplied rows come from the caller. Fragment parameters
+are substituted in the fragment’s own lines only. The caller’s block
+runs at the splice, under the expanded conditions and repetitions.
+`break` and `continue` target the innermost runtime loop there,
+which may belong to the fragment. `return` and `fail` target the
+nearest function or spawned body. A worker cannot transfer to an
+outer loop. A transfer can bypass statements following the splice.
+The ordinary cleanup and join rules apply.
+
+A compatible 1.x update of a public fragment MUST preserve its
+documented block admission, the inputs on which the block runs, its
+order and multiplicity, and the transfer targets and cleanup behavior.
+It MUST preserve required caller labels, result roles and checked
+effects. Equal parameter lists and sets of exits do not establish
+these promises.
 
 A family or fragment argument can be an ordered table on one line.
 Use the same rows as in a static loop. In `expand VisitLabels emit row ["begin" first, "end" last]`,

@@ -1,12 +1,82 @@
 """Supply the inputs of migrated template headers and their checked uses."""
+from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
+import re
 
 from .draft import Draft, Token
 from .edits import fresh
 from .templates import argument_start, parenthesized, target_start
+
+
+def trailing_blocks(files, calls):
+    """Keep draft continuations in their original branch or loop."""
+    fragments, targets = {}, defaultdict(set)
+    for path, src in files.items():
+        bodies = defaultdict(list)
+        for line, header in src.template_lines.items():
+            bodies[header].append(src.rows[line])
+        for header, body in bodies.items():
+            key = path, header
+            if key not in calls:
+                continue
+            labels = [t.text for t in src.rows[header]]
+            if "fragment" not in labels or "asm" in labels:
+                continue
+            if any("".join(t.text for t in row) == "..body" for row in body):
+                continue
+            fragments[key] = body[0][0].column, (path, body[-1][0].line)
+            for site, _ in calls[key]:
+                targets[site].add(key)
+        for line in src.required_sdk_blocks:
+            targets.setdefault((path, line), set())
+
+    # Keep a trailing comment on its statement, even across a newline.
+    ending = re.compile(r"(?:[ \t]*/\*.*?\*/)*[^\r\n]*", re.DOTALL)
+
+    def append(site, column, text):
+        path, line = site
+        src = files[path]
+        pos = ending.match(src.text, src.rows[line][-1].end).end()
+        newline = "\r\n" if src.text.startswith("\r\n", pos) else "\n"
+        src.replace(pos, pos, newline + " " * (column - 1) + text)
+
+    supplied = {}
+    for path, line in targets:
+        src = files[path]
+        i = bisect_right(src.tokens, line, key=lambda t: t.line)
+        if i < len(src.tokens):
+            inset = src.tokens[i].column - src.rows[line][0].column
+            if inset > 0:
+                supplied[path, line] = inset
+
+    # A new splice after a terminal expansion can supply its block in turn.
+    required = {}
+    pending = sorted(supplied)
+    while pending:
+        site = pending.pop()
+        for key in sorted(targets[site]):
+            base, last = fragments[key]
+            column = base + supplied[site]
+            src = files[key[0]]
+            if key in required:
+                if required[key] != column:
+                    src.review(src.offset(key[1]), "The callers supplied blocks at different depths. "
+                               "Choose where ..body runs and align the callers before migrating.")
+                continue
+            required[key] = column
+            append(last, column, "..body")
+            inset = column - src.rows[last[1]][0].column
+            if inset > 0 and last in targets:
+                supplied[last] = inset
+                pending.append(last)
+
+    for site, keys in targets.items():
+        src = files[site[0]]
+        if site not in supplied and (site[1] in src.required_sdk_blocks or keys & required.keys()):
+            append(site, src.rows[site[1]][0].column + 2, "let _:word")
 
 
 def parameter_range(row):

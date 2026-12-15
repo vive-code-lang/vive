@@ -5,6 +5,7 @@ pub fragment DrainBits syntax index syntax pending
   while pending != 0
     ctz index pending
     pending &= pending -% 1
+    ..body
 
 # Visit indices from a snapshot. The body may edit the original mask.
 pub fragment EachBit syntax index pending:word

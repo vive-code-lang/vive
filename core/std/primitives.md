@@ -337,6 +337,29 @@ Unequal ranks, negative dimensions and spans above the word range refuse.
 Zero width or a zero dimension gives `0, 0` for a valid shape. Rank zero
 describes one scalar and gives `0, width`.
 
+The underlying [`MeasureLayout`](strided_range.vive) fragment requires
+an indented block. It visits dimensions above one in declaration order
+and supplies an axis with its step magnitude and count. On an empty
+layout it returns zeros directly from the expanding procedure. Earlier
+visits may already have run when a later dimension is empty or invalid.
+Its empty-layout handler also catches a failed `guard` in the supplied
+block. Explicit `fail` bypasses that handler.
+
+<!-- vive:check -->
+```vive
+import std.strided_range (MeasureLayout)
+
+pub fn largest_step(width:word, shape strides:i64[]):word
+  let origin extent:word
+  largest := 0
+  expand MeasureLayout width shape strides origin extent axis
+    largest = max(largest, axis.step)
+  return largest
+```
+
+For the shape and strides above, `largest_step(2, [2, 3], [16, -4])?`
+gives 16. Changing the shape to `[2, 0]` gives 0.
+
 ### Check whether cells overlap
 
 Import `std/strided_layout.vive` and pass an array of

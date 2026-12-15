@@ -105,10 +105,12 @@ pub fragment MeasureLayout width place shape place strides place origin place ex
     expand MeasureAxis extent count raw shift extent ..
     origin +%= shift
     axis := LayoutAxis(magnitude count)
+    ..body
 
 pub fn byte_layout_envelope(width:word, shape strides:i64[]) -> first span:word
   let extent origin:word
   expand MeasureLayout ..
+    drop axis
   return origin extent
 
 # Check all active rows against one allocation.

@@ -21,7 +21,9 @@ are released in reverse order.
 [`EachBit`](bit_indices.vive) visits the set bits of an unsigned mask
 in ascending order. It reads the mask once into a word, so the body
 can change the original. `DrainBits` and `ScanBits` consume a word in
-place. Use `ScanBits` to inspect the current bit or stop before clearing it.
+place. All three require an indented block. `DrainBits` clears each bit
+before the block runs. `ScanBits` clears it afterward, so a `break`
+leaves the current bit set and a `continue` can revisit it indefinitely.
 
 In the same module, `low_mask(count)` sets the first `count` bits. It
 returns the full word for counts of 64 or more. Use
@@ -812,6 +814,7 @@ field. Both accept a final count for an active prefix and return its length
 when every row precedes the bound.
 
 Use `expand PartitionRange i first limit before` for a half-open interval.
+Both searches require an indented block.
 The [implementation](partition_point.vive) reads the bounds once.
 An empty or reversed interval returns `first` without testing any index.
 Give each search in the same scope its own probe name.

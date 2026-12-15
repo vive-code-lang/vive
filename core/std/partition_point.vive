@@ -18,9 +18,11 @@ pub fragment PartitionRange syntax pos syntax first syntax limit syntax before l
   mid, before = hi, 0
   while try invoke partition_next(pos, hi, mid, before)
     pos := mid
+    ..body
 
 pub fragment PartitionPoint syntax pos syntax count syntax before
   expand PartitionRange pos 0 count before
+    ..body
 
 # Search a sorted prefix by a record field. The default range is the whole sequence.
 pub fragment LowerBoundBy syntax pos syntax rows syntax field syntax key syntax count=rows.len local before

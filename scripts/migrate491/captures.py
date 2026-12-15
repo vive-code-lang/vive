@@ -13,7 +13,7 @@ from .fields import bind_fields
 from .names import fresh_alias, private_workers, quote_place, receiver_roles, storage_parts
 from .products import TYPED, type_rows
 from .templates import NAME, expand_name, parameter_tokens
-from .template_inputs import insert_inputs, parameter_range, shared_expansions
+from .template_inputs import insert_inputs, parameter_range, shared_expansions, trailing_blocks
 
 
 @dataclass(eq=False)
@@ -2553,6 +2553,7 @@ def rewrite(files, sdk=()):
     calls = defaultdict(set)
     for src in files.values():
         src.template_calls = calls
+        src.required_sdk_blocks = set()
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
         src.template_binders = set()
         src.namespace_labels = set()
@@ -2949,4 +2950,5 @@ def rewrite(files, sdk=()):
     for site, fragment in fragments.items():
         _expose(fragment, *rows[site], rows, gaps, scopes)
     _select_templates(files, targets, rows, scopes)
+    trailing_blocks(files, calls)
     return workers

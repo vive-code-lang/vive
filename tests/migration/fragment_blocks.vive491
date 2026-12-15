@@ -1,0 +1,25 @@
+import std/bit_indices.vive
+
+fragment Visit(dst)
+  if dst < 5
+    if dst == 4
+      dst +%= 2 /* The next visit may
+                     enter this branch too. */
+
+fragment Forward(dst)
+  expand Visit(dst)
+
+fn visit(n:word):word
+  x := n
+  expand Forward(x)
+  # For n=3 the inner branch is skipped.
+    // For n=4 its write reaches this addition.
+    x +%= 1
+  expand Visit(x)
+  return x
+
+fn main():word
+  mask := 6
+  let bit:word
+  expand DrainBits(bit, mask)
+  return mask +% visit(3)? *% 100 +% visit(4)? *% 10 +% visit(5)?

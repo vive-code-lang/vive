@@ -240,6 +240,12 @@ pub fn main():word => mark()?
                 assert run_main(exe, generated, f"-D__builtin_cpu_supports(f)={support}") == answer
         variant = tmp / "parts.vive"
         source = lanes.read_text()
+        omitted = source.replace("static if part != 0", "static if true")
+        variant.write_text(omitted)
+        unexpected = subprocess.run([ISSUER, variant, "--trust-asm-module", variant], capture_output=True)
+        assert unexpected.returncode and b"selected no ..body" in unexpected.stderr
+        variant.write_text(omitted.replace("      |> {instruction} $0, %[width]\n", ""))
+        subprocess.check_output([ISSUER, variant, "--trust-asm-module", variant])
         variant.write_text(source.replace("static if part != 0", "static if false"))
         repeated = subprocess.run([ISSUER, variant, "--trust-asm-module", variant], capture_output=True)
         assert repeated.returncode and b"can select ..body only once" in repeated.stderr

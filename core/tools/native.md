@@ -521,6 +521,8 @@ Both fragments suffix their assembler names with `%=` so the
 [caller](../tests/integration/native_assembly/exchange.vive) can keep
 its own macros and symbols in scope.
 
+Supply a nonempty block under `expand` exactly when the selected
+fragment emits `..body`. A static condition may omit that line.
 You can call another fragment inside the block. In the
 [lane example](../tests/integration/native_assembly/lanes.vive),
 `expand IncludeBits width` passes the value of the parameter `width`.

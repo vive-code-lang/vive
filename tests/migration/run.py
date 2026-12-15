@@ -48,6 +48,7 @@ OUTCOMES = {
     "generated_workers": 9,
     "worker_labels": 2072,
     "supplied_binders": 183,
+    "fragment_blocks": 675,
     "inner_column": 1818565624312424,
     "initial_column": 1413,
     "crossed_column": 442,
@@ -1738,6 +1739,14 @@ def check(draft, vive):
                 assert run(old, "run", unused, "--entry", "main")["value"] == 42
                 assert main(["--write", str(unused)], draft=draft, vive=vive)
                 assert unused.read_text() == source
+            if name == "fragment_blocks":
+                # One continuation belongs to the inner branch, the other to the outer.
+                mixed = path.with_name("mixed.vive")
+                text = path.read_text().replace("  expand Visit(x)\n", "  expand Visit(x)\n      x +%= 1\n")
+                mixed.write_text(text)
+                assert run(old, "run", mixed, "--entry", "main")["value"] == 775
+                assert main(["--write", str(mixed)], draft=draft, vive=vive)
+                assert mixed.read_text() == text
             if name == "worker_operand":
                 source = path.read_text()
                 family = source.replace("Launch(Place, Selected)", "Launch(Place, Selected, Worker)")

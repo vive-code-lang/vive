@@ -8,19 +8,31 @@ namespace ViveProofs.Parser.Family.Fragment
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.FamilyPass (Prepared)
 open Vive.Surface.Frame.FamilyFragment (Batch Active Pending hidden invokes indentation)
-open Vive.Surface.Frame.FamilyFragment.Body (Blocks hole start close line collect)
+open Vive.Surface.Frame.FamilyFragment.Body (Blocks hole supplied start close line collect)
+open Vive.Surface.Frame.FamilyBody (padding content)
+
+def indented (site : ExpandedRow) (rs : List ExpandedRow) :=
+  (rs.find? (fun r => content r.text)).any fun r => padding r.text > padding site.text
+
+private theorem supplied_eq (site) (ps : List Pending) :
+    supplied site ps = indented site (ps.map Prod.fst) := by
+  induction ps with
+  | nil => simp [supplied,indented]
+  | cons x xs ih =>
+    rcases x with ⟨r,a⟩
+    cases h : content r.text <;> simp [supplied,indented,h,ih]
 
 def pieces (ts : List Tree) (ignore : Nat → Bool)
-    (i : Nat) (seen : Array ExpandedRow) (out : Blocks) : Blocks :=
+    (i : Nat) (seen : Array ExpandedRow) (out : Blocks) (more : List ExpandedRow := []) : Blocks :=
   match ts with
   | [] => out
   | .leaf r :: tail =>
     let next := out.map fun xs => xs.push (line r seen.size (ignore i))
-    pieces tail ignore (i+1) (seen.push r) next
+    pieces tail ignore (i+1) (seen.push r) next more
   | .branch r u kids :: tail =>
-    let before := start out (hole u) seen
+    let before := start out ((hole u).isSome || indented r (tail.map Tree.row ++ more)) seen
     let nested := pieces kids (fun _ => false) 0 seen (before.map fun _ => #[])
-    pieces tail ignore (i+1) (seen ++ (leaves kids).toArray) (close r u (hole u) before nested)
+    pieces tail ignore (i+1) (seen ++ (leaves kids).toArray) (close r u (hole u) before nested) more
 termination_by sizeOf ts
 
 private theorem done : collect path fs [] ignore i batch out = .ok (batch,out) := by rw [collect]; rfl
@@ -35,7 +47,7 @@ private theorem join (b : Batch) (r) (u) (cs ts) :
 
 private theorem descend (h : Ready path fs r a u kids) (ok : ignore i = false) :
     collect path fs ((r,a)::tail) ignore i b out = (do
-      let before := start out (hole u) b.rows
+      let before := start out ((hole u).isSome || supplied r tail) b.rows
       let (next,children) ← collect path fs (under (a.enter r u) kids) (fun _ => false) 0
         {b with expanded:=true} (before.map fun _ => #[])
       collect path fs tail ignore (i+1) next (close r u (hole u) before children)) := by
@@ -46,7 +58,7 @@ private theorem descend (h : Ready path fs r a u kids) (ok : ignore i = false) :
 private theorem Forest.blocks (h : Forest path fs ps ts) (tail : List Pending) (i : Nat) (b : Batch) (out : Blocks) :
     collect path fs (ps++tail) (fun _ => false) i b out =
       collect path fs tail (fun _ => false) (i+ps.length) (extend b ts)
-        (pieces ts (fun _ => false) i b.rows out) := by
+        (pieces ts (fun _ => false) i b.rows out (tail.map Prod.fst)) := by
   induction h generalizing tail i b out with
   | empty => simp [pieces]
   | leaf plain _ ih =>
@@ -54,12 +66,12 @@ private theorem Forest.blocks (h : Forest path fs ps ts) (tail : List Pending) (
     simp only [Bool.not_false,Bool.true_and,if_neg (mt invokes_iff.mp plain)]
     rw [ih,pieces,shift]
     simp [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
-  | @branch r a u _ _ _ _ ready _ _ kids rest =>
+  | @branch r a u _ _ stack _ ready _ following kids rest =>
     rw [List.cons_append,descend ready rfl]
-    have inner := kids [] 0 {b with expanded:=true} ((start out (hole u) b.rows).map fun _ => #[])
+    have inner := kids [] 0 {b with expanded:=true} ((start out ((hole u).isSome || supplied r (stack ++ tail)) b.rows).map fun _ => #[])
     rw [List.append_nil,done] at inner
     simp only [inner,bind,Except.bind]
-    rw [rest,pieces,←join]
+    rw [rest,pieces,←join,supplied_eq,List.map_append,following.roots]
     simp [extend,Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
 
 private def numbered (n : Nat) (rs : List ExpandedRow) : List Pending :=
@@ -68,13 +80,18 @@ private def numbered (n : Nat) (rs : List ExpandedRow) : List Pending :=
 private theorem numbered_cons : numbered n (r::rs) = (r,(activeAt n)) :: numbered (n+1) rs := by
   simp [numbered, List.mapIdx_cons, Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
 
+private theorem numbered_rows (i) (rs) : (numbered i rs).map Prod.fst = rs := by
+  induction rs generalizing i with
+  | nil => simp [numbered]
+  | cons _ _ ih => simp [numbered_cons,ih]
+
 private theorem Series.blocks {rows : List ExpandedRow} (h : Series path fs m i rows ts) (same : ∀ i, ignore i = true ↔ m i)
     (tail : List Pending) (b : Batch) (out : Blocks) :
     collect path fs (numbered i rows ++ tail) ignore i b out =
-      collect path fs tail ignore (i+rows.length) (extend b ts) (pieces ts ignore i b.rows out) := by
+      collect path fs tail ignore (i+rows.length) (extend b ts) (pieces ts ignore i b.rows out (tail.map Prod.fst)) := by
   induction h generalizing tail b out with
   | nil => simp [numbered,pieces]
-  | @next n r _ rs _ head _ rest =>
+  | @next n r _ rs _ head following rest =>
     rw [numbered_cons,List.cons_append]
     cases head with
     | leaf copy =>
@@ -86,10 +103,10 @@ private theorem Series.blocks {rows : List ExpandedRow} (h : Series path fs m i 
       simp [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
     | @branch u _ _ visible ready kids =>
       rw [descend ready (Bool.eq_false_iff.mpr (mt (same _).mp visible))]
-      have inner := kids.blocks [] 0 {b with expanded:=true} ((start out (hole u) b.rows).map fun _ => #[])
+      have inner := kids.blocks [] 0 {b with expanded:=true} ((start out ((hole u).isSome || supplied r (numbered (n+1) rs ++ tail)) b.rows).map fun _ => #[])
       rw [List.append_nil,done] at inner
       simp only [inner,bind,Except.bind]
-      rw [rest,pieces,←join]
+      rw [rest,pieces,←join,supplied_eq,List.map_append,numbered_rows,following.rows]
       simp [extend,Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
 
 private theorem Fault.blocks (h : Fault path fs r a msg) (ok : ignore i = false) :
@@ -163,7 +180,7 @@ def blocks (p : Prepared) (ts : List Tree) : Blocks :=
 def Ordinary : List Tree → Prop
   | [] => True
   | .leaf _ :: tail => Ordinary tail
-  | .branch _ u kids :: tail => hole u = none ∧ Ordinary kids ∧ Ordinary tail
+  | .branch r u kids :: tail => hole u = none ∧ indented r (tail.map Tree.row) = false ∧ Ordinary kids ∧ Ordinary tail
 termination_by ts => sizeOf ts
 
 private theorem skipped (ts : List Tree) (h : Ordinary ts) :
@@ -176,7 +193,7 @@ private theorem skipped (ts : List Tree) (h : Ordinary ts) :
     exact skipped tail h
   | .branch _ _ kids :: tail =>
     rw [Ordinary] at h
-    simp [pieces,h.1,start,close,skipped kids h.2.1,skipped tail h.2.2]
+    simp [pieces,h.1,h.2.1,start,close,skipped kids h.2.2.1,skipped tail h.2.2.2]
 termination_by sizeOf ts
 
 theorem Ordinary.blocks (h : Ordinary ts) : blocks p ts = none := by

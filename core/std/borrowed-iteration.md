@@ -22,7 +22,8 @@ The first command checks the entry and both exits. The second prints `{"status":
 In a package, keep the imports in the examples below and add
 `std = { modules = ["segments"] }` under `[dependencies]`.
 Use [`Segments`](segments.vive) when one sequence holds the elements
-and another holds a length for each row.
+and another holds a length for each row. Supply an indented block that
+receives the index and a view of the row.
 
 <!-- vive:check -->
 ```vive

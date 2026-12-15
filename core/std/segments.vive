@@ -9,6 +9,7 @@ pub fragment Segments syntax i syntax items syntax source syntax counts local st
     size := word(length)
     items := source[start, size]
     start += size
+    ..body
 
 # Visit consecutive chunks, giving the body the first index and active count.
 pub fragment Chunks length:word width:word syntax first syntax count local cursor size
