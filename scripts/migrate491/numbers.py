@@ -708,18 +708,7 @@ def _table_input(src, selector, uses, end):
     """One invocation can select several named tables in an outer loop."""
     def argument(role, inputs):
         request = {selector: (selector.start, role, inputs)}
-        name = instance_arguments(src, request, caller_scope=True, unused="_").get(selector)
-        if role != "row_list" or not name:
-            return name
-
-        def supplied(render):
-            # Each checked list already includes the catalog reads in its bounds.
-            for at, (width, _) in src.selector_marks.items():
-                if selector.start <= at < end:
-                    render(at, at + width)
-            return name
-
-        return supplied
+        return instance_arguments(src, request, caller_scope=True, unused="_").get(selector)
 
     def sites(use):
         return (sites(use.parent) if use.parent else ()) + (use.site,)
@@ -730,7 +719,26 @@ def _table_input(src, selector, uses, end):
         values[use].add(value)
         written[sites(use)].add(value)
     if all(len(lists) == 1 for lists in written.values()):
-        return argument("row_list", values)
+        # An inner selector can read a new column of its outer row.
+        # Those names exist only inside the enclosing loop.
+        i = src.token_index[selector.start]
+        outer = {k for f in src.column_inputs if f["first"] <= i < f["stop"] for k in f.get("extra", ())}
+        lists = set.union(*values.values())
+        if len(lists) == 1 and any(v in outer for row in next(iter(uses.values())) for v in row):
+            name = lists.pop()
+        else:
+            name = argument("row_list", values)
+        if not name:
+            return
+
+        def supplied(render):
+            # Each checked list already includes the catalog reads in its bounds.
+            for at, (width, _) in src.selector_marks.items():
+                if selector.start <= at < end:
+                    render(at, at + width)
+            return name
+
+        return supplied
 
     callers = defaultdict(dict)
     first = {}
