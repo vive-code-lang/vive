@@ -46,7 +46,7 @@ theorem left (g : Layout p q) (s : Neighbors w x c h l k r) (width : w.size < UI
   have := room.bound
   have loc : x.parent+10+(x.pos+1)-1=x.point+10 := by unfold Site.point;omega
   intro frame
-  refine At.bin (g.body.site 8) (WordCopy.subtract (show 1 ≤ x.parent+10+(x.pos+1) by omega)) rfl ?_
+  refine At.bin (g.body.site 8) (IndexedSort.subtract (show 1 ≤ x.parent+10+(x.pos+1) by omega)) rfl ?_
   refine Indices.load (g.body.site 9) w (i:=x.parent+10+(x.pos+1)-1) rfl rfl (by omega) (by omega) ?_
   rw [loc,s.edges.1]
   refine Indices.load (g.body.site 10) w (i:=x.left) rfl rfl (by omega) (by omega) ?_

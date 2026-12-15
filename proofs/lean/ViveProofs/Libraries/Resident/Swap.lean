@@ -10,7 +10,7 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Window
 
-private theorem contents_swap (hi : i < xs.size) (hj : j < xs.size) :
+theorem contents_swap (hi : i < xs.size) (hj : j < xs.size) :
     contents (xs.swap i j) = IndexedSort.swap (contents xs) i j := by
   funext k
   by_cases a : i = k

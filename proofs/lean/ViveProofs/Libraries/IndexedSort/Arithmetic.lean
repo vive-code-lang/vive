@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.BTree.Repack.Code
-import ViveProofs.Libraries.Resident.Transfers
+import ViveProofs.Libraries.IndexedSort.Execution
 
-namespace ViveProofs.Libraries.BTree.Repack
+namespace ViveProofs.Libraries.IndexedSort
 
-open Vive.Core Reference Library IndexedSort
+open Vive.Core Reference Library
 
 theorem quotient (a : i < UInt64.size) (b : j < UInt64.size) : i.toUInt64 / j.toUInt64 = (i/j).toUInt64 := by
   rw [←UInt64.toNat_inj,UInt64.toNat_div,UInt64.toNat_ofNat_of_lt' a,UInt64.toNat_ofNat_of_lt' b,
@@ -44,4 +43,4 @@ theorem subtract {i j : Nat} (le : j ≤ i) : i.toUInt64 - j.toUInt64 = (i-j).to
   rw [Nat.sub_add_cancel le] at eq
   rw [←eq]; simp
 
-end ViveProofs.Libraries.BTree.Repack
+end ViveProofs.Libraries.IndexedSort

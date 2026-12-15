@@ -19,7 +19,7 @@ private theorem shorten (g : Layout p q false) (r : x.Room w) (live : 1 ≤ w.ma
   have := r.right.size
   intro s
   refine At.bin (g.body.site 15) (add x.right 1) rfl ?_
-  refine At.bin (g.body.site 16) (WordCopy.subtract live) rfl ?_
+  refine At.bin (g.body.site 16) (IndexedSort.subtract live) rfl ?_
   have room : Fits (fill x false w w) (x.right+1) x.right (w.map x.right-1) := ⟨by omega,by omega,by omega⟩
   obtain ⟨_,_,_,_,ran,u,rfl,rfl,rfl,a⟩ := Slice.worker (pol:=pol) (m:=m) g.proof room (w.sized (x.right+10))
   refine At.call g.slice (g.body.site 17) (fun s => s.set 0 u.slot) ran rfl (restore_set rfl) ?_

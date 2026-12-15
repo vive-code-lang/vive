@@ -46,7 +46,7 @@ theorem leaf (g : Layout p q) (b : Block w a 0 r) (width : w.size < UInt64.size)
     | false => change (0:UInt64)-0=0;decide
     | true =>
       change r.count.toUInt64 - (1:Nat).toUInt64 = (r.slots.length-1).toUInt64
-      rw [slots,WordCopy.subtract (by omega)]
+      rw [slots,IndexedSort.subtract (by omega)]
   obtain ⟨_,_,_,_,ran,u,rfl,rfl,rfl,e⟩ := Leaf.worker (a:=a) (i:=k) (pol:=pol) (m:=m) g.leaf width (by omega) (by omega)
   obtain ⟨t,tree,hit⟩ := Leaf.correct (free:=f) b low e
   let slot := w.map (a+1+k)

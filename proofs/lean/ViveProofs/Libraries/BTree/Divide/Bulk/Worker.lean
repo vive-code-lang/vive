@@ -58,7 +58,7 @@ theorem worker (g : Layout p q) (x : Entry.Needle v) (ready : Insert.Available v
       show 3≠i by omega,show 4≠i by omega]) 44
   have kept_ : v.n.toUInt64-(moving x).n.toUInt64=(staying x).n.toUInt64 := by
     rw [remains,←moved]
-    exact WordCopy.subtract (by have := (moving x).last;omega)
+    exact IndexedSort.subtract (by have := (moving x).last;omega)
   refine Produces.start g.body (n:=49) (s:=start x small) ?_ initial
   refine Records.unpack (g.body.site 0) (Pages.TakeSlot.parts v) rfl ?_
   refine Records.unpack (g.body.site 1) (Pages.TakeSlot.parts small) rfl ?_

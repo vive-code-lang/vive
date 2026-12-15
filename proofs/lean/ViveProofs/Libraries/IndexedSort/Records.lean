@@ -1,11 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.BTree.Memory
+import ViveProofs.Libraries.IndexedSort.Execution
 
-namespace ViveProofs.Libraries.BTree
+namespace ViveProofs.Libraries.IndexedSort.Records
 
-open Vive.Core Reference Library IndexedSort
-
-namespace Records
+open Vive.Core Reference Library
 
 def take (s : Bank) (i : Nat) := Bank.set s i none
 def place (s : Bank) (x : Nat × Value) := Bank.set s x.1 (some x.2)
@@ -61,6 +59,4 @@ theorem unpack (site : q.code[pc]? = some (.step (.unpack i fields) y z))
   simp only [runOp,source,bind,Except.bind,pure,Except.pure,packed_set,placed]
   rfl
 
-end Records
-
-end ViveProofs.Libraries.BTree
+end ViveProofs.Libraries.IndexedSort.Records

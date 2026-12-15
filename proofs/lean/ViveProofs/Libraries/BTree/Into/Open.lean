@@ -2,7 +2,7 @@
 import ViveProofs.Libraries.BTree.Into.Tracks
 import ViveProofs.Libraries.BTree.Length.Reader
 import ViveProofs.Libraries.BTree.Traversal.Bank
-import ViveProofs.Libraries.BTree.Records
+import ViveProofs.Libraries.IndexedSort.Records
 
 namespace ViveProofs.Libraries.BTree
 

@@ -5,7 +5,6 @@ namespace ViveProofs.Libraries.BTree.Pages.Merge
 
 open Vive.Core Reference Library IndexedSort
 open Resident.Stable (Indices)
-open WordCopy (subtract)
 
 variable {x : Site} {w v : Indices} {p : Checked} {pol : RunPolicy} {q : CheckedProc} {m : Memory}
 

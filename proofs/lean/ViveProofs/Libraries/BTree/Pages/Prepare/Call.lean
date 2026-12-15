@@ -40,7 +40,7 @@ theorem combine (g : Layout p q) (s : Neighbors w x c h l k r) (width : w.size <
   cases back with
   | true =>
     have previous : (x.pos+1).toUInt64 - 1 = x.pos.toUInt64 := by
-      have h := WordCopy.subtract (show 1 ≤ x.pos+1 by omega)
+      have h := IndexedSort.subtract (show 1 ≤ x.pos+1 by omega)
       rw [Nat.add_sub_cancel] at h
       exact h
     refine At.bin (g.body.site 17) previous rfl ?_

@@ -22,7 +22,7 @@ theorem shift (g : Layout p q) (plan : Plan v a i key j) :
     exact At.rebase (finish g plan cp) rfl
   intro _
   refine At.bin (g.body.site 11) (add (a+1+i) 1) rfl ?_
-  refine At.bin (g.body.site 12) (WordCopy.subtract low) rfl ?_
+  refine At.bin (g.body.site 12) (IndexedSort.subtract low) rfl ?_
   let x : WordCopy.Input := ⟨v.nodes,a+1+i,a+1+i+1,v.nodes.map a-i,v.words,by omega,by omega,by omega⟩
   have valid : WordCopy.fits x.w x.src x.dst x.n := by unfold WordCopy.fits;simp only [x];omega
   obtain ⟨_,_,_,_,ran,u,rfl,rfl,done⟩ := WordCopy.worker (p:=p) (pol:=pol) (m:=m) g.proof x

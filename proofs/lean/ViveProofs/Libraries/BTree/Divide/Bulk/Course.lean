@@ -29,7 +29,7 @@ private theorem second (g : Layout p q) (x : Entry.Needle v) (buf : Buffer (movi
   have next := build (pol:=pol) (m:=m) g x buf slots reserve (linked x before after) (same.trans keep)
   intro s
   refine At.borrow (g.body.site 10) v.table rfl ?_
-  refine At.bin (g.body.site 11) (WordCopy.subtract x.cut.1) rfl ?_
+  refine At.bin (g.body.site 11) (IndexedSort.subtract x.cut.1) rfl ?_
   refine At.call g.chain (g.body.site 12) (mark out z 13 (head x true)) ran rfl (restore_four rfl) ?_
   refine At.clear (g.body.site 66) 11 rfl ?_
   exact At.rebase next rfl

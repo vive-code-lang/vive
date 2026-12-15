@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.WordCopy.Model
+import ViveProofs.Libraries.IndexedSort.Arithmetic
 import ViveProofs.Libraries.Resident.Transfers
 
 namespace ViveProofs.Libraries.WordCopy
@@ -67,10 +68,5 @@ abbrev Runs (x : Input) (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : M
     (pc : Nat) (patch : Bank → Bank) := ∀ s, At p pol q 14 pc m (patch s) (x.post m)
 
 end Input
-
-theorem subtract {i j : Nat} (le : j ≤ i) : i.toUInt64 - j.toUInt64 = (i-j).toUInt64 := by
-  have eq := add (i-j) j
-  rw [Nat.sub_add_cancel le] at eq
-  rw [←eq]; simp
 
 end ViveProofs.Libraries.WordCopy

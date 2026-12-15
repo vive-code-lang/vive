@@ -22,7 +22,7 @@ theorem stop (g : Layout p q back) (room : x.Room w) (a : adjust x back w t) (li
   have done : post x back w m true out m := ⟨_,rfl,rfl,rfl,t,a,rfl⟩
   intro s
   cases back <;>
-    refine At.bin (g.body.site _) (WordCopy.subtract live) rfl ?_ <;>
+    refine At.bin (g.body.site _) (IndexedSort.subtract live) rfl ?_ <;>
     refine Indices.store (g.body.site _) t (i:=donor) (j:=k) rfl rfl rfl low (by omega) ?_ <;>
     refine Indices.store (g.body.site _) (t.write donor k) (i:=c) (j:=5) rfl rfl rfl
       (by simpa using high) (by omega) ?_ <;>

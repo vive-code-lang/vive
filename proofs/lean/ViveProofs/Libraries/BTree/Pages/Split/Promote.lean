@@ -65,7 +65,7 @@ theorem move (g : Layout p q) (h : Room w x) (cp : sliced x w v) :
     exact At.rebase (write (s:=s) g h cp skip) rfl
   intro _
   refine At.bin (g.body.site 9) (add x.point 1) rfl ?_
-  refine At.bin (g.body.site 10) (WordCopy.subtract h.low) rfl ?_
+  refine At.bin (g.body.site 10) (IndexedSort.subtract h.low) rfl ?_
   have room : Fits v x.point (x.point+1) (w.map x.parent-x.pos) :=
     ⟨by omega,by unfold Site.point;omega,by unfold Site.point;omega⟩
   obtain ⟨_,_,_,_,ran,t,rfl,rfl,rfl,z⟩ := Shift.worker (m:=m) (pol:=pol) g.gap room

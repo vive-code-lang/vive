@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Cursor.Empty
-import ViveProofs.Libraries.BTree.Records
+import ViveProofs.Libraries.IndexedSort.Records
 import ViveProofs.Libraries.Resident.Stable.IndexPlan.Passes
 
 namespace ViveProofs.Libraries.BTree

@@ -20,9 +20,9 @@ private theorem offset (g : Layout p q) (x : Slice v) (up : Bool) (lt : k<x.n)
     exact At.rebase (fun _ => next (s 19)) rfl
   refine Resident.testEq (i:=1) (j:=0) (g.body.site 6) three rfl (by decide) (by decide) (by omega) ?_
   intro _
-  refine At.bin (g.body.site 9) (WordCopy.subtract (Nat.le_of_lt lt)) ?_ ?_
+  refine At.bin (g.body.site 9) (IndexedSort.subtract (Nat.le_of_lt lt)) ?_ ?_
   · rw [two,ten];rfl
-  refine At.bin (g.body.site 10) (WordCopy.subtract (show 1≤x.n-k by omega)) rfl ?_
+  refine At.bin (g.body.site 10) (IndexedSort.subtract (show 1≤x.n-k by omega)) rfl ?_
   exact next _
 
 theorem write (g : Layout p q) (x : Entry.Needle v) (u : Arena)

@@ -38,7 +38,7 @@ theorem worker (g : Layout p q) (plan : Plan v a i key j) :
   have width := v.width
   obtain ⟨_,ok⟩ := plan.slots
   have links := ok.links
-  refine At.bin (g.body.site 5) (WordCopy.subtract (show 1≤v.free.toNat by omega)) (by rw [f];rfl) ?_
+  refine At.bin (g.body.site 5) (IndexedSort.subtract (show 1≤v.free.toNat by omega)) (by rw [f];rfl) ?_
   rw [←eq]
   refine Indices.load (g.body.site 6) v.links (i:=pick v) rfl rfl (by omega) (by omega) ?_
   refine At.rebase more ?_

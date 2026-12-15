@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.BTree.Memory
+import ViveProofs.Libraries.IndexedSort.Target
+import Vive.Compiler.Correspondence.Equality
 
-namespace ViveProofs.Libraries.BTree
+namespace ViveProofs.Libraries.IndexedSort
 
-open Vive.Core Reference Library IndexedSort
+open Vive.Core Reference Library
 
 /-- A wrapper and the selected callee implementing its operation. -/
 structure Delegate (p : Checked) (q : CheckedProc) (code : String → List Instr) (locals : Nat)
@@ -17,4 +18,4 @@ def delegate (p : Checked) (q : CheckedProc) (pc : Nat) (code : String → List 
   let t ← target p q pc
   return ⟨t,(← body? q (code t.name) locals).down,← read_ t.proc⟩
 
-end ViveProofs.Libraries.BTree
+end ViveProofs.Libraries.IndexedSort

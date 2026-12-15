@@ -46,7 +46,7 @@ theorem scan (g : Layout p q v.projection) (b : Block v.nodes a h r) (s : Binds 
   refine At.clear (g.body.site 15) 13 rfl ?_
   refine At.clear (g.body.site 16) 14 rfl ?_
   refine At.call g.locate (g.body.site 17) (fun s => (s.set 13 (reg i)).put 14 (Locate.bit key.isSome)) run rfl (restore_pair rfl) ?_
-  refine At.bin (g.body.site 18) (WordCopy.subtract low) rfl ?_
+  refine At.bin (g.body.site 18) (IndexedSort.subtract low) rfl ?_
   exact At.rebase (next i low hit) rfl
 
 end ViveProofs.Libraries.BTree.Divide.Count

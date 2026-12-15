@@ -25,7 +25,7 @@ theorem write (g : Layout p q) (x : Slice v) (ready : (region v size).Ready t (x
   refine At.set (g.body.site 6) j.toUInt64 rfl ?_
   refine Indices.store (i:=j) (j:=x.prev i) (g.body.site 7) z rfl rfl rfl inside (v.slot_fit (x.live low)) ?_
   refine At.bin (g.body.site 8) (add j 1) rfl ?_
-  refine At.bin (g.body.site 9) (WordCopy.subtract (show 1≤x.n-i by omega)) rfl ?_
+  refine At.bin (g.body.site 9) (IndexedSort.subtract (show 1≤x.n-i by omega)) rfl ?_
   refine At.rebase step ?_
   unfold active
   rw [x.prev_next,Nat.sub_sub]

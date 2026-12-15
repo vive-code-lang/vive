@@ -5,7 +5,7 @@ namespace ViveProofs.Libraries.BTree.Pages.Leaf
 
 open Vive.Core Reference Library IndexedSort
 open Resident.Stable (Indices)
-open WordCopy (Copied subtract)
+open WordCopy (Copied)
 
 def code (name : String) : List Instr :=
   [.step (.load 5 0 (.reg 1)) 1 12,

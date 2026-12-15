@@ -13,7 +13,7 @@ private theorem report (g : Layout p q v.projection) (live : v.n≠0) :
   have up : v.n-x.place < UInt64.size := Nat.lt_of_le_of_lt (Nat.sub_le _ _) v.fit
   have eq : high x = decide (v.n-x.place<x.place) := by simp [high,live]
   intro s
-  refine At.bin (g.body.site 52) (WordCopy.subtract within) rfl ?_
+  refine At.bin (g.body.site 52) (IndexedSort.subtract within) rfl ?_
   refine Resident.selectMin (g.body.site 53) up low rfl rfl ?_
   refine lt (g.body.site 54) up low rfl rfl ?_
   rw [←eq]
@@ -32,7 +32,7 @@ theorem finish (g : Layout p q v.projection) (live : v.n≠0) (side : Bool) :
     refine At.set (g.body.site 51) x.place.toUInt64 rfl ?_
     exact At.rebase (report g live) rfl
   refine At.test (g.body.site 48) false rfl ?_
-  refine At.bin (g.body.site 49) (WordCopy.subtract (Nat.sub_le v.n x.place)) rfl ?_
+  refine At.bin (g.body.site 49) (IndexedSort.subtract (Nat.sub_le v.n x.place)) rfl ?_
   rw [show v.n-(v.n-x.place)=x.place by omega]
   refine At.jump (g.body.site 50) ?_
   exact At.rebase (report g live) rfl
