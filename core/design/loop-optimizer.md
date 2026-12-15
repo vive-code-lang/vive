@@ -67,7 +67,9 @@ interval, so one containment test decides whether an edge is a backedge.
 
 Each natural loop and its children occupy a contiguous interval of
 instruction ranks, even if the source places a body before its header.
-All regions of the worker share one array mapping instructions to ranks.
+Discovery counts a nested loop’s blocks when it contracts the loop into
+its parent. The first block of that subtree in source order reserves the
+whole interval. All regions share one array mapping instructions to ranks.
 [Discovery](../Vive/Core/Optimize/Loops/Info.lean) records SSA arguments
 on entries, backedges and exits. An edge between blocks of the same
 innermost loop needs this record only when it reaches the header.

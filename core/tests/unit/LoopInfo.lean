@@ -35,6 +35,13 @@ private def nested (order : Array Nat) : Bool := Id.run do
 
 #guard nested (Array.range 9)
 #guard nested #[0,6,8,4,1,7,3,2,5]
+-- The first block of both loops is in the inner body, before either header.
+#guard nested #[0,4,6,8,1,7,3,2,5]
+
+-- Block 0 is unreachable. Neither entry into the 4↔5 cycle dominates it.
+#guard Vive.ControlFlow.immediateDominators
+  #[[3],[2,6],[3,5],[4],[5],[4],[3]]
+  #[[],[],[1],[0,2,6],[3,5],[2,4],[1]] 1 == #[7,1,1,1,1,1,1]
 
 -- The 1↔2 cycle has two entries. Loop 2 inside it has a self-loop child 3.
 private def irreducible := discover <| CheckedProc.ofCode default

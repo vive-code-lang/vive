@@ -19,14 +19,12 @@ private structure DominatorLinks where
 
 /-- Return the label with minimum semidominator on the linked path, and
     compress that path. Vertex numbers here are DFS preorder indices. -/
-private def DominatorLinks.evaluate (links : DominatorLinks) (semi : Array Nat) (v : Nat) :
+private def DominatorLinks.evaluate (links : DominatorLinks) (semi : Array Nat) (firstLinked v : Nat) :
     Nat × DominatorLinks := Id.run do
-  let none := semi.size
-  if links.ancestor[v]! == none then return (v,links)
   let mut links := links
   let mut path := []
   let mut x := v
-  while links.ancestor[links.ancestor[x]!]! != none do
+  while links.ancestor[x]! ≥ firstLinked do
     path := x :: path
     x := links.ancestor[x]!
   for i in path do
@@ -55,29 +53,34 @@ def immediateDominators (edges predecessors : Array (List Nat)) (root : Nat) : A
       parent := parent.push p
       stack := edges[v]!.foldr (fun child work => (child,i) :: work) stack
   let size := vertex.size
-  let mut semi := Array.range size
-  let mut links : DominatorLinks := ⟨Array.replicate size size,Array.range size⟩
+  -- The DFS parent is a predecessor. If it wins the semidominator
+  -- search, it is also the immediate dominator and needs no bucket.
+  let mut semi := parent
+  let mut links : DominatorLinks := ⟨parent,Array.range size⟩
   let mut bucket := Array.replicate size ([] : List Nat)
-  let mut idom := Array.replicate size 0
+  let mut idom := parent
   for offset in [1:size] do
     let w := size-offset
-    let mut best := w
+    -- Links are active on a suffix of DFS preorder. It starts above w
+    -- during the predecessor search and at w when resolving the bucket.
+    let ancestor := parent[w]!
+    let mut best := ancestor
     for pred in predecessors[vertex[w]!]! do
       let v := number[pred]!
-      if v == n then continue
-      let (u,next) := links.evaluate semi v
-      links := next
-      best := min best semi[u]!
-    semi := semi.set! w best
-    bucket := bucket.modify best (w :: ·)
-    let ancestor := parent[w]!
-    links := {links with ancestor := links.ancestor.set! w ancestor}
+      if v ≤ w then best := min best v
+      else if v != n then
+        let (u,next) := links.evaluate semi (w+1) v
+        links := next
+        best := min best semi[u]!
+    if best != ancestor then
+      semi := semi.set! w best
+      bucket := bucket.modify best (w :: ·)
     for v in bucket[ancestor]! do
-      let (u,next) := links.evaluate semi v
+      let (u,next) := links.evaluate semi w v
       links := next
       idom := idom.set! v (if semi[u]! < semi[v]! then u else ancestor)
     bucket := bucket.set! ancestor []
-  let mut result := (Array.replicate n n).set! root root
+  let mut result := number.set! root root
   for i in [1:size] do
     if idom[i]! != semi[i]! then idom := idom.set! i idom[idom[i]!]!
     result := result.set! vertex[i]! vertex[idom[i]!]!

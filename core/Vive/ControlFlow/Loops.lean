@@ -126,8 +126,7 @@ def LoopForest.discover (edges : Array (List Nat)) : LoopForest := Id.run do
   let n := edges.size
   let mut links := Array.range n
   let mut owner := Array.replicate n n
-  let mut minima := Array.range n
-  let mut beginAt := Array.replicate n ([] : List Nat)
+  let mut sizes := Array.replicate n 1
   let mut parents := Array.replicate edges.size (none : Option Nat)
   let mut children := Array.replicate edges.size (#[] : Array Nat)
   let mut headers := #[]
@@ -136,7 +135,7 @@ def LoopForest.discover (edges : Array (List Nat)) : LoopForest := Id.run do
     if pending.isEmpty then continue
     headers := headers.push head
     owner := owner.set! head head
-    let mut low := head
+    let mut size := 1
     while true do
       let b :: rest := pending | break
       pending := rest
@@ -144,44 +143,37 @@ def LoopForest.discover (edges : Array (List Nat)) : LoopForest := Id.run do
       links := compressed
       if block == head then continue
       links := links.set! block head
-      -- A contracted child already knows its earliest original block.
-      low := min low minima[block]!
+      -- A contracted child contributes its whole subtree.
+      size := size + sizes[block]!
       if owner[block]! == block then
         parents := parents.set! block (some head)
         children := children.modify head (·.push block)
       else
         owner := owner.set! block head
       pending := preds[block]! ++ pending
-    minima := minima.set! head low
-    beginAt := beginAt.modify low (head :: ·)
-  -- Insert each child at its earliest original block. Siblings and their
-  -- intervening statements stay in source order, and a nested loop becomes
-  -- one contiguous interval even when its original block numbers interleave.
-  let mut units := Array.replicate (n+1) (#[] : Array (Sum Nat Nat))
+    sizes := sizes.set! head size
+  -- At the first block of a subtree, reserve its entire interval in its
+  -- parent. Newly encountered ancestors all start at that same position.
+  -- Slot n owns the blocks outside loops. A cursor past n is uninitialized.
+  let mut next := (Array.replicate (n+1) (n+1)).set! n 0
+  let mut rank := Array.replicate n 0
+  let mut order := Array.replicate n 0
   for b in [:n] do
-    for h in beginAt[b]! do units := units.modify (parents[h]!.getD n) (·.push (.inr h))
-    units := units.modify owner[b]! (·.push (.inl b))
-  let mut rank := Array.replicate n n
-  let mut first := Array.replicate n 0
-  let mut stop := Array.replicate n 0
-  let mut order := #[]
-  let mut stack := [(n,units[n]!.toList)]
-  while true do
-    let (h,work) :: rest := stack | break
-    match work with
-    | [] =>
-      if h < n then stop := stop.set! h order.size
-      stack := rest
-    | .inl b :: more =>
-      rank := rank.set! b order.size
-      order := order.push b
-      stack := (h,more) :: rest
-    | .inr child :: more =>
-      first := first.set! child order.size
-      stack := (child,units[child]!.toList) :: (h,more) :: rest
+    let mut h := owner[b]!
+    let mut path := []
+    while next[h]! > n do
+      path := h :: path
+      h := parents[h]!.getD n
+    let pos := next[h]!
+    for child in path do
+      next := next.set! h (pos + sizes[child]!)
+      h := child
+    next := next.set! h (pos + 1)
+    rank := rank.set! b pos
+    order := order.set! pos b
   let loops := headers.map fun h =>
-    let lo := first[h]!
-    let hi := stop[h]!
+    let hi := next[h]!
+    let lo := hi - sizes[h]!
     ⟨h,lo,hi,Thunk.mk (fun _ => sortedSlice order lo hi),parents[h]!,children[h]!⟩
   return ⟨loops,if residual then residualCycles layout.order preds dom else #[],layout.order,owner,order,rank⟩
 
