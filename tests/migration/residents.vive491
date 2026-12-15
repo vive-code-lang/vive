@@ -3,6 +3,10 @@ private fn increment(edit a b:word, accept:word)
   guard accept != 0
   b += 3
 
+private fn reset(edit i:word):word
+  i = 0
+  return 1
+
 fn run(i accept:word):word
   let dense:word[2] = ..0
   let sparse:slots<word>
@@ -10,6 +14,10 @@ fn run(i accept:word):word
   using sparse
   n := 7
   slots.put sparse 0 n ?
+  j := 2
+  if try increment(edit dense[j], edit sparse[j], reset(edit j)?)
+    fail
+  guard j == 0
   if try increment(edit dense[i], edit sparse[i], accept)
     return sparse[0]
   return 20 + dense[0]

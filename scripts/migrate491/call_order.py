@@ -207,7 +207,34 @@ def _residents(src, offset, event, args, suffix, names, _receiver, frame):
     simple, rows = event
     if not simple:
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
-    operands = ",".join("".join(t.text for t in arg) for arg in args)
+    written = ["".join(t.text for t in arg) for arg in args]
+    steps, moves, coordinates = [], [], {}
+
+    def save(tokens, base, name=None):
+        a, b = tokens[0].start, tokens[-1].end
+        if name is None:
+            name = fresh(names, base)
+            steps.append((f"{name} := ", a, b))
+        moves.append((a, b, name))
+        return name
+
+    # The draft captured leading coordinates, ran the argument calls,
+    # then checked which residents were available.
+    n = len(rows)
+    if n < len(args) and written[n].endswith(")?"):
+        for arg, (_, store, index) in zip(args, rows):
+            place = arg[1:] if arg[0].text == "edit" else arg
+            if "".join(t.text for t in place) != f"{store}[{index}]":
+                raise ValueError("locate the resident before evaluating its later arguments")
+            if not index.isdecimal():
+                left = next(i for i, t in enumerate(place) if t.text == "[")
+                coordinates[index] = save(place[left + 1:-1], "coord", coordinates.get(index))
+        calls = {at for at, _ in src.trace("worker_access")}
+        for j in range(n, len(args)):
+            if not written[j].endswith(")?") or args[j][0].start not in calls:
+                break
+            written[j] = save(args[j], "arg")
+    operands = ",".join(written)
     checks, loans, selections = [], {}, []
     tables = {store for kind, store, _ in rows if kind == "sparse"}
     for kind, store, index in rows:
@@ -215,6 +242,7 @@ def _residents(src, offset, event, args, suffix, names, _receiver, frame):
         if selection not in operands:
             raise ValueError("locate the resident and its captured index before testing this call")
         selections.append(selection)
+        index = coordinates.get(index, index)
         if kind == "sparse":
             store = loans.get(store, store)
             if "[" in store:
@@ -235,7 +263,7 @@ def _residents(src, offset, event, args, suffix, names, _receiver, frame):
         operands = operands.replace(selection, "_")
     if not re.fullmatch(r"[\w.,:]+", operands):
         raise ValueError("evaluate the arguments before checking the selected resident")
-    _stage(src, offset, suffix, [], [], checks, names, frame)
+    _stage(src, offset, suffix, steps, moves, checks, names, frame)
 
 
 def _stage(src, offset, suffix, steps, moves, checks, names, frame=None, computed=False):
