@@ -59,45 +59,28 @@ theorem Extends.absent {v : Value} (h : Extends a b) (last : b[v]? = none) : a[v
   | none => rfl
   | some f => rw [h v f hit] at last; cases last
 
-private def missing (s : Cache) : List Value → Nat
-  | [] => 0
-  | v :: vs => if s[v]? = none then missing s vs + 1 else missing s vs
+private def missing (c : Context) (s : Cache) :=
+  (keys c).filter fun v => decide (s[v]? = none)
 
-private theorem Extends.count (h : Extends a b) (vs : List Value) : missing b vs ≤ missing a vs := by
-  induction vs with
-  | nil => exact Nat.le_refl _
-  | cons v vs ih =>
-    rw [missing,missing]
-    by_cases g : b[v]? = none
-    · simp [g,h.absent g,ih]
-    · simp only [if_neg g]
-      split <;> omega
+def rank (c : Context) (s : Cache) := (missing c s).length
 
-private theorem Extends.fewer (h : Extends a b) (pending : a[v]? = none) (present : b[v]? ≠ none)
-    (inList : v ∈ vs) : missing b vs < missing a vs := by
-  induction inList with
-  | head rest =>
-    have := h.count rest
-    simpa [missing,pending,present] using Nat.lt_succ_of_le this
-  | tail w mem ih =>
-    rw [missing,missing]
-    by_cases g : b[w]? = none
-    · simp [g,h.absent g,ih]
-    · simp only [if_neg g]
-      split <;> omega
-
-def rank (c : Context) (v : Value) (s : Cache) :=
-  missing s (keys c) + (if v ∈ keys c then 0 else 1)
-
-theorem decreases {s : Cache} (next : src ∈ keys c) (pending : s[v]? = none)
-    (grown : Extends (s.insert v {}) t) : rank c src t < rank c v s := by
-  have lt : Extends s t := (Extends.self.install pending).trans grown
-  simp only [rank,next,↓reduceIte,Nat.add_zero]
-  split
-  · rename_i member
-    have present : t[v]? ≠ none := fun h => by simpa using grown.absent h
-    exact lt.fewer pending present member
-  · exact Nat.lt_succ_of_le (lt.count _)
+theorem inserted (c : Context) (s : Cache) (v : Value) (k : Known) :
+    rank c (s.insert v k) ≤ rank c s ∧
+      (v ∈ keys c → s[v]? = none → rank c (s.insert v k) < rank c s) := by
+  have sub : (missing c (s.insert v k)).Sublist (missing c s) := by
+    apply List.sublist_filter_iff.mpr
+    refine ⟨missing c (s.insert v k),List.filter_sublist,?_⟩
+    symm
+    apply List.filter_eq_self.mpr
+    intro x hx
+    have hit := of_decide_eq_true (List.mem_filter.mp hx).2
+    rw [Std.HashMap.getElem?_insert] at hit
+    split at hit <;> first | contradiction | exact decide_eq_true hit
+  refine ⟨sub.length_le,fun member absent => Nat.lt_of_not_ge fun short => ?_⟩
+  have prev : v ∈ missing c s := List.mem_filter.mpr ⟨member,decide_eq_true absent⟩
+  rw [← sub.eq_of_length_le short] at prev
+  have found := of_decide_eq_true (List.mem_filter.mp prev).2
+  simp at found
 
 end
 end Memo

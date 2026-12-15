@@ -19,11 +19,36 @@ theorem lift (h : Ensures p q run) (conv : ∀ x, q x → t x) : Ensures p t run
   fun s ok => ⟨(h s ok).1,conv _ (h s ok).2⟩
 end Ensures
 
-variable {inv : σ → Prop} {value : Words}
+def Produces (c : Context) (post : Known → Prop) : Memo.Task c → Prop
+  | .done k => post k
+  | .read v _ then_ => ∀ k, Covers (Origin c v) k → Produces c post (then_ k)
+
+theorem Produces.lift (h : Produces c q job) (map : ∀ k, q k → t k) : Produces c t job := by
+  induction job with
+  | done k => exact map k h
+  | read _ _ _ ih => exact fun k ok => ih k (h k ok)
+
+def Supplies (c : Context) (post : α → Prop) (action : Memo.Build c α) :=
+  ∀ (goal : Known → Prop) (next : α → Memo.Task c),
+    (∀ x, post x → Produces c goal (next x)) → Produces c goal (action next)
+
+namespace Supplies
+theorem pure_ {q : α → Prop} (h : q a) : Supplies c q (pure a) :=
+  fun _ _ next => next _ h
+
+theorem then_ (h : Supplies c q action) (k : ∀ x, q x → Supplies c t (f x)) :
+    Supplies c t (action >>= f) :=
+  fun goal next end_ => h goal _ fun x hx => k x hx goal next end_
+
+theorem lift (h : Supplies c q action) (map : ∀ x, q x → t x) : Supplies c t action :=
+  fun goal next end_ => h goal next fun x hx => end_ x (map x hx)
+end Supplies
+
+variable {c : Context} {value : Words}
 
 private theorem choose (a : Covers (value l) s) (b : Covers (value r) t)
-    (left : Ensures inv (Covers (value u)) x) (right : Ensures inv (Covers (value v)) y) :
-    Ensures inv (Covers (Calculates value i (.select cmp slot l r u v))) (match compare? cmp s t with
+    (left : Supplies c (Covers (value u)) x) (right : Supplies c (Covers (value v)) y) :
+    Supplies c (Covers (Calculates value i (.select cmp slot l r u v))) (match compare? cmp s t with
       | some take => if take then x else y
       | none => do return selectArms cmp l r u v s t (← x) (← y)) := by
   split
@@ -39,26 +64,26 @@ private theorem choose (a : Covers (value l) s) (b : Covers (value r) t)
     intro u uh
     apply right.then_
     intro v vh
-    apply Ensures.pure_
+    apply Supplies.pure_
     rintro z ⟨w,h,l_,r_,got⟩
     have rel := cmp.edge_sound w h
     cases side : cmp.eval w h <;> rw [side] at rel <;> simp only [side,Bool.false_eq_true,↓reduceIte] at got
     · exact joined_right (onArm_matches (a _ l_) (b _ r_) (vh _ got.1) rel got.2.1 got.2.2)
     · exact joined_left (onArm_matches (a _ l_) (b _ r_) (uh _ got.1) rel got.2.1 got.2.2)
 
-theorem operation_sound {op : WordOp} {read : (w : Word) → w ∈ Memo.operands op → StateM σ Known}
-    (h : ∀ w mem, Ensures inv (Covers (value w)) (read w mem)) :
-    Ensures inv (Covers (Calculates value dst op)) (Memo.operation op dst read) := by
+theorem operation_sound {op : WordOp} {read : (w : Word) → w ∈ Memo.operands op → Memo.Build c Known}
+    (h : ∀ w mem, Supplies c (Covers (value w)) (read w mem)) :
+    Supplies c (Covers (Calculates value dst op)) (Memo.operation op dst read) := by
   unfold Memo.operation
   split
   · exact h _ _
   · apply (h _ _).then_
     intro f af
-    apply Ensures.pure_
+    apply Supplies.pure_
     rintro _ ⟨x,src,rfl⟩
     exact counted _ (af x src)
-  · exact Ensures.pure_ narrow
-  · apply Ensures.pure_
+  · exact Supplies.pure_ narrow
+  · apply Supplies.pure_
     split
     · exact fun _ h => within UInt64.zero_le (h ‹_›)
     · exact anything
@@ -66,14 +91,14 @@ theorem operation_sound {op : WordOp} {read : (w : Word) → w ∈ Memo.operands
     intro f af
     apply (h _ _).then_
     intro g bg
-    apply Ensures.pure_
+    apply Supplies.pure_
     rintro _ ⟨x,y,ax,by_,pos,rfl⟩
     exact divmod (af x ax) (bg y by_) pos _
   · apply (h _ _).then_
     intro f af
     apply (h _ _).then_
     intro g bg
-    apply Ensures.pure_
+    apply Supplies.pure_
     rintro _ ⟨x,y,ax,by_,rfl⟩
     exact binary (af x ax) (bg y by_) _
   · apply (h _ _).then_
@@ -81,8 +106,8 @@ theorem operation_sound {op : WordOp} {read : (w : Word) → w ∈ Memo.operands
     apply (h _ _).then_
     intro g bg
     exact choose af bg (h _ _) (h _ _)
-  · exact Ensures.pure_ narrow
-  · exact Ensures.pure_ narrow
-  · exact Ensures.pure_ anything
+  · exact Supplies.pure_ narrow
+  · exact Supplies.pure_ narrow
+  · exact Supplies.pure_ anything
 
 end ViveProofs.Optimization.WordFacts

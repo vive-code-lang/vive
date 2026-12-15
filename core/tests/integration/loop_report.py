@@ -80,7 +80,7 @@ pub fn fold(n:word) -> result:word
             trip = plan["profiles"][0]["plan"]["regions"][0]["facts"]["trip"]
             assert (trip and trip["step"]) == step, trip
 
-        steps = 32_768
+        steps = 65_536
         fold.write_text("pub proc fold in n:word result?:word ok = result err =\n"
                         "  locals i:word\n  set i 0\nnext:\n  lt i n else done\n" +
                         "  add i i 1\n" * steps + "  jump next\ndone:\n  set result i\n  return ok\nend\n")

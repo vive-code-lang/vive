@@ -678,6 +678,13 @@ only from a single comparison edge. A failed window preflight and
 a refusal by the callee reach the same target. Either rules out a
 unique comparison there.
 
+The [word query](../Vive/Core/SSA/WordFacts/Query.lean) saves unfinished
+calculations on a stack. It reads operands in order and skips the
+unchosen arm when it can decide a selection. A dependency on a pending
+key sees the full word range. The result preserves the caller's earlier
+answers and [replays](../../proofs/lean/ViveProofs/Optimization/WordFacts/Replay.lean)
+in any extension of the resulting cache.
+
 The checked product of two variable words must have a zero high half.
 With a literal factor `k > 1`, both `i * k` and `k * i` first test
 `i <= word.max / k`. Packed cell indexing uses the same bound with the

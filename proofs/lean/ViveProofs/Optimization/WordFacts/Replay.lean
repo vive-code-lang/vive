@@ -23,33 +23,19 @@ theorem Replays.next_ (h : Replays action) (rest : ∀ x, Replays (f x)) : Repla
   rw [repeatA t (bc.trans cd)]
   exact repeatB t cd
 
-private theorem recorded (v : SSA.Value) (nlit : ∀ n, v ≠ .literal n) (ninput : ∀ i, v ≠ .input i) :
-    (known c v s).2[v]? = some (known c v s).1 := by
-  unfold known
-  rw [Memo.query.eq_3 _ _ _ nlit ninput]
-  split
-  · assumption
-  · simp
-
-private theorem cached (hit : s[v]? = some f) (nlit : ∀ n, v ≠ .literal n) (ninput : ∀ i, v ≠ .input i) :
-    known c v s = (f,s) := by
-  unfold known
-  rw [Memo.query.eq_3 _ _ _ nlit ninput]
-  split
-  · rename_i eq; rw [hit] at eq; cases eq; rfl
-  · rename_i eq; rw [hit] at eq; cases eq
-
 theorem known_replays (c : Context) (v : SSA.Value) : Replays (known c v) := by
   intro s
-  refine ⟨(Memo.query c v s).property,fun t h => ?_⟩
-  by_cases lit : ∃ n, v = .literal n
-  · obtain ⟨n,rfl⟩ := lit
-    simp [known,Memo.query]
-  by_cases input : ∃ i, v = .input i
-  · obtain ⟨i,rfl⟩ := input
-    simp [known,Memo.query]
-  simp only [not_exists] at lit input
-  exact cached (h _ _ (recorded v lit input)) lit input
+  obtain ⟨extends_,issued⟩ := (Memo.query c v s).property
+  refine ⟨extends_,fun t h => ?_⟩
+  have hit : Memo.ready? c v t = some (known c v s).1 := by
+    cases v <;> first | exact issued | exact h _ _ issued
+  unfold known
+  rw [Memo.query]
+  split
+  · rename_i k found
+    cases Option.some.inj (found.symm.trans hit)
+    rfl
+  · rename_i wrong; rw [hit] at wrong; cases wrong
 
 theorem wordFacts_replays (c : Context) (w : Word) : Replays (wordFacts c w) := by
   cases w <;> first | exact known_replays _ _ | exact .pure_
