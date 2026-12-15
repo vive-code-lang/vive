@@ -28,6 +28,13 @@ private def inherited (names : Definitions) (program : Program) : Result (Std.Ha
   let targets := (links.getD · [])
   Analysis.Reachable.extendFromRoots (roots.flatMap targets) (pure ∘ targets) {}
 
+/-- Use the same file-local preparation as `Source.Files.moduleAt`. -/
+def filePreparation (files : Source.Files) (file text : String) : Source.FrameSource :=
+  let imports := files.frameImports[file]?
+  if imports.isNone && files.names.contains file then {} else
+    let saved := imports.bind fun _ => files.preparedFrames[file]?
+    (saved <|> (Source.standaloneFrame text (some file) (imports.getD {})).toOption).getD {}
+
 /-- Restore captured lexical source once per queried module. -/
 def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
   let files := src.toFiles
@@ -40,22 +47,22 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
   let layouts := deferredIndex fun _ => do
     let ls ← frameLayouts p tables (← modules.get)
     return {ls with children,inherited := ← inherited names (← src.declarations.get).program}
-  let lexical := fun file => (files.preparedFrames.getD file {}).localScope (files.frameImports.getD file {})
-  let scope := fun file _ => do return (lexical file,← layouts.get)
-  let docs := indexDocuments files.texts fun file text => do
-    let imports := files.frameImports.getD file {}
-    let prepared ← files.preparedFrames[file]? <|> do
-      guard (!files.names.contains file)
-      (Source.standaloneFrame text (some file) imports).toOption
-    if prepared.headers.isEmpty then none else
+  let docs := indexDocuments files.texts fun file text =>
+    let prepared := filePreparation files file text
+    let lexical := prepared.localScope (files.frameImports.getD file {})
+    let body := if prepared.headers.isEmpty then none else
       let snapshot := Surface.Package.FramedText.ofFile text prepared (files.names.getD file {})
-      some (LogicalSource.prepare layouts (prepared.localScope imports) file snapshot)
+      some (LogicalSource.prepare layouts lexical file snapshot)
+    (lexical,body)
+  let scope := fun file _ => do
+    let some doc := docs[file]? | throw "missing lexical source file"
+    return (doc.get.1,← layouts.get)
   Catalog.ofProgram p (tables := tables) (scope := scope) fun proc => do
     if ← declaredProvider layouts names p proc then return none
     if Frame.providerForwarder p proc then return none
     withProjection (← children.get) proc fun target lookup => do
       let origin := lookup.origin
-      let some doc := docs[origin]?.bind Thunk.get | return none
+      let some doc := docs[origin]?.bind (·.get.2) | return none
       LogicalSource.find doc target (lookup.resolve names doc)
 
 abbrev fileCatalog (files : Source.Files) (p : Checked) := (FileSource.of files).catalog p

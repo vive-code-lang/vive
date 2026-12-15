@@ -40,10 +40,7 @@ theorem file_layouts {imports : Vive.Source.FrameInterface} {p : Vive.Source.Fra
 
 /-- Use the captured frame, or prepare the unbound text just as admission does. -/
 def preparation (files : Vive.Source.Files) (file : String) : Vive.Source.FrameSource :=
-  (files.preparedFrames[file]? <|> do
-    guard (!files.names.contains file)
-    let text ← files.texts.lookup file
-    (Vive.Source.standaloneFrame text (some file) (files.frameImports.getD file {})).toOption).getD {}
+  filePreparation files file ((files.texts.lookup file).getD "")
 
 def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
   .ofFile text (preparation files file) (files.names.getD file {})
@@ -74,14 +71,19 @@ theorem document_source {prepare : String → α → β} (found : (indexDocument
 theorem file_header (cert : Physical.Certificate (fileCatalog files p) q) :
     ∃ ms m d worker, files.modules = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧ d ∈ m.declarations ∧
       d.header.location = q.decl.location ∧ Physical.header d = .ok worker ∧
-      cert.source.environment = (files.preparedFrames.getD q.decl.origin {}).localScope
-        (files.frameImports.getD q.decl.origin {}) := by
+      ∃ text, files.texts.lookup q.decl.origin = some text ∧ cert.source.environment =
+        (filePreparation files q.decl.origin text).localScope (files.frameImports.getD q.decl.origin {}) := by
   obtain ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,_⟩ := cert.retained
   refine ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,?_⟩
   obtain ⟨_,lookup,_⟩ := cert.scope
   simp only [fileCatalog,FileSource.catalog,Catalog.ofProgram] at lookup
-  obtain ⟨_,_,made⟩ := bind_ok lookup
-  exact (congrArg Prod.fst (Except.ok.inj made)).symm
+  split at lookup
+  · rename_i doc slot
+    obtain ⟨text,retained,_,ready⟩ := document_source slot
+    obtain ⟨_,_,made⟩ := bind_ok lookup
+    rw [ready] at made
+    exact ⟨text,retained,(congrArg Prod.fst (Except.ok.inj made)).symm⟩
+  · cases lookup
 
 theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some s)) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileBody files q.decl.origin proc s) := by
@@ -105,18 +107,14 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some s)) :
     obtain ⟨entry,slot,prepared⟩ := Option.bind_eq_some.mp found
     obtain ⟨text,retained,_,made⟩ := document_source slot
     rw [made] at prepared
-    obtain ⟨frame,picked,prepared⟩ := Option.bind_eq_some.mp prepared
+    dsimp only at prepared
     split at prepared
     · cases prepared
     cases prepared
     change files.texts.lookup lookup.origin = some text at retained
-    have actual : preparation files lookup.origin = frame := by
-      unfold preparation
-      simp only [retained,Option.bind_some]
-      exact congrArg (fun f => f.getD {}) picked
     refine ⟨text,retained,?_⟩
-    unfold fileContext snapshot
-    rw [actual]
+    unfold fileContext snapshot preparation
+    rw [retained]
     exact payload body same
   · cases body
 

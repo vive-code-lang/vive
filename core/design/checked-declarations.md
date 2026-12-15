@@ -714,9 +714,11 @@ and interleaving proofs use these definitions throughout the graph.
 For example, run `./dev coverage core/tests/integration/packages/direct direct_read`.
 The caller reaches the imported `wire_read` and `wire_copy<word>`.
 The reader finds each declaration before specializing its types and
-checking its instructions. For a standalone `Source.Files` value with
-only `texts`, it prepares the Surface headers from the original text
-just as file admission does. A different callee body can invalidate
+checking its instructions. A standalone `Source.Files` value can supply
+only `texts`. The reader prepares each file’s lexical scope once and
+uses it for both Surface and labelled workers. For instance, an input
+of type `Counter` in a `proc` uses the same `type Counter = word` alias
+as its `fn` caller. A different callee body can invalidate
 `sourceProgram` even if the caller’s own `sourceEvaluation` still holds.
 
 Run `./dev coverage core/tests/integration/callable/reduce.vive dynamic_fold`

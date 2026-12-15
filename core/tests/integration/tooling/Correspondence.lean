@@ -42,6 +42,17 @@ private def allClaims (p : Checked) (query : Compiler.Correspondence.Reader)
     let claims := query.claims g named root {}
     for key in ["sourceEvaluation","sourceOwnership","selectedLink","sourceProgram"] do proved claims key
 
+private def testUnbound : IO Unit := do
+  let (loaded,_) ← unit "type Counter = word
+pub proc inc in x:Counter out?:word ok = out err =
+  add out x 1
+  return ok
+end
+pub fn next(x:Counter):word => inc(x)?"
+  for input in [{texts := loaded.texts}, {loaded.toFiles with preparedFrames := {}}] do
+    let (source,p) ← admit input
+    allClaims p (report source p)
+
 private def packaged (files : Source.Files) (name : String) : IO Unit := do
   let dir ← IO.currentDir
   let module : Surface.Package.ModuleSpec := {name := name,sources := ["source.vive"]}
@@ -666,6 +677,7 @@ def ProgramTests.correspondence : IO Unit := do
   testPlatformClock
   testValues
   testVariant
+  testUnbound
   testRetained
   testScalarOrder
   testFrames
