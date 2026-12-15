@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Comparison
-import Vive.Core.Optimize.Loops.Lanes.Helpers
+import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.WordPath
 import Vive.Core.Optimize.LiveOut
@@ -40,16 +40,11 @@ private def increment (p : CheckedProc) (start : Nat) (home : Nat) (amount : Arg
   guard (dst == home && ((x == .reg home && y == amount) || (y == .reg home && x == amount)))
   p.followJumps? next
 
-private def proved (cap : Value → Nat) (t : Test) : Bool := Id.run do
-  if let some b := t.constant? then return b
-  let low := fun (x : Value) => (x.literal?.map UInt64.toNat).getD 0
-  return match t.cmp.edge t.takeTrue with
-  | .atMost => cap t.left ≤ low t.right
-  | .atLeast => cap t.right ≤ low t.left
-  | .less => cap t.left < low t.right
-  | .greater => cap t.right < low t.left
-  | .equal => false
-  | .different => cap t.left < low t.right || cap t.right < low t.left
+private def proved (cap : Value → Nat) (t : Test) : Bool :=
+  match t.constant? with
+  | some result => result
+  -- Equality needs identical operands or two literals.
+  | none => t.cmp.edge t.takeTrue != .equal && t.decideWith? cap == some true
 
 /-- Close the carried bounds under one scalar step. If a recurrence keeps
     growing, the word-width bound remains valid and finite to compute. -/
