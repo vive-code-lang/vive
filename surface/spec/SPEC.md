@@ -3582,7 +3582,12 @@ publish the declaration. A requested lookup has its family's visibility.
 In a declaration family or `static for` loop, a bound name can supply
 a keyword or part of one. Catalog headings and schemas support
 `pub`, `static`, `codes`, `table`, `c`, `lookup`, `by` and `columns`.
-Each copy binds its own names and member expressions. Write the
+Each copy binds its own names and member expressions. Use the same
+bindings in column names, types, defaults and named overrides. For example,
+with `tag=A`, `bits=8` and `fee=7`, the schema
+`columns label{tag}:bytes=.. cents:u{bits}={fee}` becomes
+`columns labelA:bytes=.. cents:u8=7`. The row `One label{tag}: "a"`
+sets `labelA` to `"a"` and keeps the default 7 for `cents`. Write the
 `order by name` directive literally before the member rows.
 A line beginning with a literal `static for` still opens a loop. Use
 `static {for}` to supply the catalog kind from a binder named `for`.

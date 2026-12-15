@@ -122,6 +122,14 @@ pub fn price():word => word(costs[0])"
 instantiate Paint(Small, pub, static, codes, lookup)
 pub fn caller():word => Small::Red.width + color(\"Red\")?"
   discard <| IO.ofExcept (pair.readModule "projected column margins" projected)
+  let labels := "family Prices(tag, bits, fee)
+  codes Cost lookup read by label{tag} columns label{tag}:bytes=.. cents:u{bits}={fee}
+    One label{tag}: \"a\"
+instantiate Prices(A,8,7)
+pub fn main():word => read(\"a\")? + Cost::One.cents"
+  discard <| IO.ofExcept (pair.readModule "computed columns and named override" labels)
+  if (pair.read "unknown column binder" (labels.replace "columns label{tag}" "columns label{missing}")).isOk then
+    throw <| IO.userError "a composed column name escaped its binders"
   if (pair.read "missing catalog indent" "codes Tags\n    columns width:u8\nRed 17").isOk then
     throw <| IO.userError "an unindented row cannot supply a catalog entry"
   let stored := "type Amount = word

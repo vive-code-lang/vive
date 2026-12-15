@@ -72,7 +72,7 @@ projected-columns = column-line | NEWLINE, INDENT, column-line, { column-line },
 column-line = code-column, { code-column }, NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
 projected-name = ( code-name | family-name ), [ "=", ( INT | code-name | family-name ) ] ;
-projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ code-name, ":" ], ( code-attribute | family-symbol | projected-bytes ) }, NEWLINE
+projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ member-name, ":" ], ( code-attribute | family-symbol | projected-bytes ) }, NEWLINE
               | catalog-call
               | static-binding, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, projected-rows, DEDENT,
@@ -81,7 +81,8 @@ projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" 
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
-code-member = ( code-name | template-keyword ), [ "=", ( INT | scalar-member | template-keyword ) ] ;
+member-name = code-name | template-keyword ;
+code-member = member-name, [ "=", ( INT | scalar-member | template-keyword ) ] ;
 code-name = IDENT | reserved-word ;
 catalog-name = place-path | [ place-path, "." ], family-name, { ".", name-part } ;
 code-value = catalog-name, code-selector ;
@@ -93,12 +94,12 @@ code-attributes = columns-keyword, column-line, code-entries ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 column-family = ( column-width | template-keyword ), "<", catalog-name, [ ".", "mask" ] ;
 (* A template supplies a supported width or complete column type. *)
-column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" | family-parameter ;
+column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" | family-parameter | template-keyword ;
 (* A byte column accepts a quoted byte string or a name as literal bytes.
    Its ".." default supplies the current member name. *)
 (* A type close immediately followed by a default lexes as one token. *)
-code-column = code-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) ]
-            | code-name, ":", column-family, ">=", ( code-attribute | ".." ) ;
+code-column = member-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) ]
+            | member-name, ":", column-family, ">=", ( code-attribute | ".." ) ;
 (* Table indices are row numbers. A column schema selects numeric types only. *)
 numeric-table = [ "pub" ], "table", code-name,
                 ( column-width, [ "offsets", code-name, column-width ], NEWLINE, INDENT, integer-row, { integer-row }
@@ -125,9 +126,9 @@ template-row = template-cell, { template-cell }, NEWLINE ;
 template-cell = integer-cell | name-part, ".", name-part
               | [ "-" ], ( FLOAT | ( INT | name-part ), [ "/", ( INT | name-part ) ] ) ;
 code-entries = code-entry, { code-entry } ;
-code-entry = ( code-member | code-group ), { [ code-name, ":" ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-entry = ( code-member | code-group ), { [ member-name, ":" ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;
-code-attribute = numeric-cell | code-value | catalog-name, "::", "[", "]" | code-name | BYTE-STRING ;
+code-attribute = numeric-cell | code-value | catalog-name, "::", "[", "]" | member-name | BYTE-STRING ;
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;
