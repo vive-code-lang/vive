@@ -155,9 +155,9 @@ private def shortReduction {p : CheckedProc} (f : Facts p) (plan : Lanes.Plan p)
 
 /-- An internal worker can receive views smaller than a single bulk
     group. Compute the incoming sites only when that could affect cost. -/
-def shortWindows (graph : Checked) (root : String) : String → Nat → Nat → Bool :=
-  let index := deferredIndex fun _ => ContextCalls.CallIndex.forRoot graph root
-  fun name slot width => name != root && index.get.sites[name]?.any fun rows => rows.all fun site =>
+def shortWindows (root : String) (index : Thunk ContextCalls.CallIndex) (name : String)
+    (slot width : Nat) : Bool :=
+  name != root && index.get.sites[name]?.any fun rows => rows.all fun site =>
     let input := site.args?.bind fun args => args[slot]?.bind SSA.Binding.input?
     input.any fun v => (shortWindow site.caller width v).run' {}
 

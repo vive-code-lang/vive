@@ -77,13 +77,14 @@ def context (graph : Checked) (root : String) (inputs : InputPlan) (effects : Ef
   let storage := Thunk.mk fun _ =>
     let bounds := Std.HashMap.ofList <| workers.map fun w => (w.proc.decl.name,w.base.bits)
     Loops.Storage.prepare graph root effects bounds
+  let sites := deferredIndex fun _ => ContextCalls.CallIndex.forRoot graph root effects.procedures.get
   { options, policy, choices, effects, wordInputs, storage,
     demands := BitDemand.program graph root wordInputs.arguments,
     extents := Elision.incoming graph root inputs (if options.accesses then wordInputs.extents else {}),
     words := WordNarrow.summaries graph effects.procedures,
     arities := Reference.incomingArities graph,
     caseDecisions := if options.variants then Variants.decisions graph.records else fun _ => #[],
-    shortWindows := Loops.shortWindows graph root,
+    shortWindows := Loops.shortWindows root sites,
     counts := SlotRestore.fieldCounts graph.records }
 
 /-- Preserve one lazy site analysis across planning and emission. -/
