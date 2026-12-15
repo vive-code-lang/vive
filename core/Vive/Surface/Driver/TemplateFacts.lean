@@ -3144,8 +3144,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     if branches then
       if let some op := TemplateDeclarations.control? raw.trimLeft then
         iterations := iterations || op == "for"
+        stop := Frame.FamilyBody.groupEnd f.body j 0 true
+        previous := ""
         continue
-    let clause := Thunk.mk fun _ => Frame.FamilyBody.group f.body j
+    let clause := Thunk.mk fun _ => Frame.FamilyBody.group f.body j symbolic
     let nestedAfter := fun last =>
       let next := Frame.FamilyBody.next f.body Frame.FamilyBody.content last
       f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!)

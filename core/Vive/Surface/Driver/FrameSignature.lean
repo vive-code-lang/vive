@@ -510,7 +510,8 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
     let locals := Std.HashSet.ofArray (f.locals.keys.map key)
     let supplied := fun text =>
       let name := key text
-      public_.contains name || locals.contains name || text.contains '{'
+      public_.contains name || locals.contains name || text.contains '{' ||
+        f.locals.selected?.any (fun (h : Frame.FragmentHeads) => h.commands.contains text)
     let mut unused := locals
     let mut rows := []
     let mut stop := 0
@@ -545,8 +546,7 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
       let action := match fixed? with
         | some (_,rest) => ("expand",controlText f.assembly rest)
         | none =>
-          let tokens := if f.assembly then tokens else selectorTokens tokens terms fun k =>
-            supplied k || f.locals.selected?.any (fun (h : Frame.FragmentHeads) => h.commands.contains k)
+          let tokens := if f.assembly then tokens else selectorTokens tokens terms supplied
           ("form",if body then "..body" else controlText f.assembly {path:=f.file,tokens})
       shown := (j,pad,action,tokens) :: shown
       if !body && head != "expand" && (tokens.any (fun t => t.text matches "::" | ".") ||

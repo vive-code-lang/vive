@@ -1217,6 +1217,19 @@ pub fragment Visit syntax x syntax y syntax sep=in
     original = capture(layered)
     assert original != capture(layered.replace("A return", "A fail").replace("act 7", "act"))
     assert original == capture(layered.replace("[static for in]", "[\n      static for in,\n    ]"))
+    catches = """fn ask(x:word):word
+  if x == 0 fail
+  return x
+pub fragment Visit
+  static for intro step link in [static for in]
+    static for handle send link [or return]
+      got := ask(0) handle send 7
+  ..body
+"""
+    for row in (catches, catches.replace("static for handle", "intro step handle")):
+        blocked = capture(row)
+        assert blocked != capture(row.replace("ask(0)", "ask(1)"))
+        assert blocked == capture(row.replace("[or return]", "[\n      or return,\n    ]"))
     fields = supplied.replace("static table Choices\n  1 4, 2 5", "record Choices a b:u8 derive copy forget")
     fields = fields.replace("sep Choices", "sep Choices(..)")
     assert capture(fields) != capture(fields.replace("a b:u8", "a b c:u8"))
