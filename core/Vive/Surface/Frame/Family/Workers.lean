@@ -40,17 +40,20 @@ abbrev WorkerSites := Array (List WorkerSite)
 
 namespace WorkerSites
 
+@[inline] private def depthAfter (depth : Nat) (key : String) :=
+  match key with
+  | "(" | "[" => depth+1
+  | ")" | "]" => depth-1
+  | _ => depth
+
 /-- A nested call or array can contain a selection arrow. Only
     a leading arm arrow can replace the worker's indented body. -/
 private def nestedWorker (ts next : Array Token) : Bool := Id.run do
   if next[0]!.column ≤ ts[0]!.column then return false
   let mut depth := 0
   for t in next do
-    match t.text with
-    | "(" | "[" => depth := depth+1
-    | ")" | "]" => depth := depth-1
-    | "=>" | ":=" => if depth == 0 then return t.text == ":="
-    | _ => pure ()
+    if depth == 0 && (t.text matches "=>" | ":=") then return t.text == ":="
+    depth := depthAfter depth t.text
   return true
 
 /-- A cleanup initializer with no written result can also be a
@@ -114,32 +117,17 @@ private def atKeyword (candidate : String → Bool)
   if choice?.isNone then return second
   return (read first).toList ++ second
 
-/-- A supplied expression arrow can end a written signature. Save
-    that reading only for iterations which supply the arrow. -/
-private def atOperator (candidate : String → Bool) (inputs : Array String)
-    (ts : Array Token) (nested : Bool) (op : Nat) :
-    List Head := Id.run do
-  if !keywordAt ts (op+1) then return []
-  -- An arrow inside a call or a list does not close the worker header.
-  if nested || ts.any (·.text == "=>") then
-    let written := atKeyword candidate ts nested op
-    unless written.isEmpty do return written
-  if inputs.isEmpty then return []
-  -- A nested static row can supply the keyword while a declared
-  -- input supplies the arrow.
-  let mut heads := []
-  let binding := ts[op]!.text
-  for i in [op+2:ts.size-1] do
+/-- Only ungrouped inputs can supply a worker's binding or body arrow.
+    Read these positions once, even when both operators are supplied. -/
+private def operatorInputs (inputs : Array String) (ts : Array Token) : Array Nat := Id.run do
+  if inputs.isEmpty then return #[]
+  let mut positions := #[]
+  let mut depth := depthAfter 0 ts[0]!.text
+  for i in [1:ts.size-1] do
     let key := ts[i]!.text
-    -- One input cannot supply both `:=` and `=>`.
-    if key == binding || !input inputs.contains key then continue
-    -- An arithmetic operator still needs its right operand. Only `>>`
-    -- can also complete a signature by closing nested type arguments.
-    if (IntegerOp.parse? ts[i-1]!.text).any (· != .shiftR) then continue
-    let alternate := ts.set! i {ts[i]! with text := "=>"}
-    let workers := atKeyword candidate alternate nested op
-    heads := workers.map (fun h => {h with conditions := ⟨key,"=>",true⟩ :: h.conditions}) ++ heads
-  return heads
+    depth := depthAfter depth key
+    if depth == 0 && input inputs.contains key then positions := positions.push i
+  return positions
 
 private def workerHeads (candidate : String → Bool) (inputs : Array String)
     (ts : Array Token) (nested : Bool) :
@@ -150,13 +138,25 @@ private def workerHeads (candidate : String → Bool) (inputs : Array String)
   -- operators to the body, but none introduces a worker on this row.
   if ts[0]!.text == "static" && (ts[1]!.text matches "for" | "expand") &&
       !candidate "static" && !candidate ts[1]!.text then return []
-  if let some op := ts.findIdx? (·.text == ":=") then return atOperator candidate inputs ts nested op
-  if inputs.isEmpty then return []
+  let binding := ts.findIdx? (·.text == ":=")
+  let supplied := operatorInputs inputs ts
+  let written := nested || ts.any (·.text == "=>")
   let mut heads := []
-  for i in [1:ts.size-1] do
-    let key := ts[i]!.text
-    if input inputs.contains key then
-      heads := atOperator candidate inputs ts nested i ++ heads
+  for op in binding.elim supplied (fun i => #[i]) do
+    if !keywordAt ts (op+1) then continue
+    if written then
+      let workers := atKeyword candidate ts nested op
+      unless workers.isEmpty do
+        heads := workers ++ heads
+        continue
+    for i in supplied do
+      let key := ts[i]!.text
+      if i < op+2 || key == ts[op]!.text then continue
+      -- Only `>>` can also complete a signature by closing type arguments.
+      if (IntegerOp.parse? ts[i-1]!.text).any (· != .shiftR) then continue
+      let alternate := ts.set! i {ts[i]! with text := "=>"}
+      let workers := atKeyword candidate alternate nested op
+      heads := workers.map (fun h => {h with conditions := ⟨key,"=>",true⟩ :: h.conditions}) ++ heads
   return heads
 
 def collect (candidate : String → Bool) (inputs body : Array String)
