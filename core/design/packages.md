@@ -4420,6 +4420,12 @@ predicate spans several lines. Adding a second operand
 changes which result rows can use `Gate`. Changing `n` to `7`
 leaves the count unchanged. An explicit `fail` uses `err`.
 
+If a syntax input can supply the transfer, `command` names that
+input. A default such as `syntax test=if` helps the reviewer locate
+the action. When the caller can also supply the test or separator,
+`pattern` can show the unresolved tail. In `if try probe x` with
+an indented body, `x` is a call operand.
+
 Look under `selections` for a conditional requirement and
 `expansions` for one imposed by a helper. A `loop` entry for
 `break` or `continue` means the caller supplies the loop.

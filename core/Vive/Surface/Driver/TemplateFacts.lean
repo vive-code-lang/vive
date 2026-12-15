@@ -2612,7 +2612,13 @@ private def statementExit? (path : String) (ts : Array Token) (scope : ReturnSco
       row := row.setObjVal! "spread" (Json.mkObj [("position",toJson k),("mode",.str mode)])
   return row
 
-private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token)
+private def suppliedKeyword? (f : Frame.DeclarationFamily) (keys : Thunk Keys) (links : Thunk Links)
+    (key : String) : Option String := do
+  let name ← input? keys.get key
+  if let some arg := links.get[name]?.filter (!·.argument) then return arg.text
+  (f.parameters.find? (·.key == name)).bind (·.default?)
+
+private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token) (indented : Bool)
     (j : Nat) (scopes : Thunk Scopes) (scope : ReturnScope) (keys : Thunk Keys)
     (original : Thunk (Array Token)) (links : Thunk Links) (known : Thunk Captured) : List GuardCall := Id.run do
   let label? := fun (i : Nat) (kind : String) (used : List String) => do
@@ -2630,18 +2636,39 @@ private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token)
       let commands := values.toList.filter fun word => exitForms.contains word || word == "if"
       if commands.isEmpty then none else some commands
     else if f.locals.selected?.isSome || f.locals.keys.contains key then (scopes.get.at? j).bind (·.column? key) else none
-  let start := if ts[0]?.any (·.text == "on") then 2 else if ts[0]?.any (·.text == "else") then 1 else 0
+  let word := fun (t : Token) =>
+    (suppliedKeyword? f keys links (selectorName t)).getD (Frame.Family.unbraced t.text)
+  let head := word ts[0]!
+  let start := if head == "on" then 2 else if head == "else" then 1 else 0
   let some first := ts[start]? | return []
   let tests? := column? first.text
   let mut i := start
-  if first.text == "if" || tests?.any (·.contains "if") then
+  let input := fun t => input? keys.get (selectorName t)
+  let unknown := fun t => (input t).isSome && (suppliedKeyword? f keys links (selectorName t)).isNone
+  let conditional := (if start == 0 then head else word first) == "if" || tests?.any (·.contains "if")
+  let mut symbolicTail := false
+  if conditional || tests?.isNone && unknown first then
     let branch := ts.extract start ts.size
-    let words := "then" :: exitForms
+    -- Resolve the separator and the preceding operand. The original
+    -- transfer token still identifies a caller-supplied command.
+    let branch := if keys.get.isEmpty && !branch.any (·.text.contains '{') then branch else
+      branch.map fun t => {t with text := word t}
+    let branch := if branch[0]!.text == "if" then branch else branch.modify 0 fun t => {t with text := "if"}
     let selected := fun (_ : Unit) => branch.toList.filterMap fun t =>
       if (column? t.text).any (·.any exitForms.contains) then some t.text else none
-    let some pos := Frame.Logical.Conditional.boundary branch words <|>
-      Frame.Logical.Conditional.boundary branch (selected () ++ keys.get.keys) | return []
-    i := start+pos+(if branch[pos]!.text == "then" then 1 else 0)
+    -- With an indented body a bare input can be a call operand.
+    let pos? := Frame.Logical.Layout.Line.transfer branch true indented <|>
+      Frame.Logical.Conditional.boundary branch (selected () ++ if indented then [] else keys.get.keys)
+    if let some pos := pos? then
+      if conditional then
+        let separator := branch[pos]!.text == "then"
+        i := start+pos+(if separator then 1 else 0)
+        symbolicTail := !separator && unknown ts[i]! && ts[i+1]?.any (fun t => (input t).isSome)
+      else
+        let op := branch[pos]!.text
+        symbolicTail := op == "then" || exitForms.contains op ||
+          (statementExit? f.file branch scope pos op true).isSome
+    else if conditional then return []
   let some token := ts[i]? | return []
   let names? := if i == start then tests? else column? token.text
   let inputs := if start != i && tests?.isSome then [first.text] else []
@@ -2651,7 +2678,13 @@ private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token)
       (statementExit? f.file ts scope i op supplied).map fun row =>
         ({site := j,inputs,exit? := some row} : GuardCall)
   if let some names := names? then return names.eraseDups.filterMap (emit · false inputs)
-  if let some key := input? keys.get (selectorName token) then
+  if let some key := input token then
+    if symbolicTail then
+      -- The caller can supply the test or its separator. Keep the
+      -- trailing syntax instead of assuming an operand count.
+      let tail := headingText (ts.extract (i+1) ts.size)
+      let row := scope.use (Json.mkObj [("command",.str key),("pattern",.str tail)])
+      return [{site := j,inputs := key :: tail :: inputs,exit? := some row}]
     if let some arg := links.get[key]?.filter (!·.argument) then
       return (emit arg.text false (key :: inputs)).toList
     return (emit key true (key :: inputs)).toList
@@ -2893,7 +2926,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let row := scope_.use <| Json.mkObj ([("body",.str kind)] ++ Json.opt "heading" scope_.worker?)
           guards := {site := j,inputs := [],exit? := some (atStep plan? j row)} :: guards
       else if scope_.worker?.isNone then
-        let read := fun words source => statementUses f words j selectors scope_ inputs source links known
+        let read := fun words source => statementUses f words opens j selectors scope_ inputs source links known
         let exits := match Frame.Logical.Layout.Line.recovery ts false with
           | none => read ts original
           | some pos =>
@@ -2909,11 +2942,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let site ← selectors.get.at? j
           guard (!site.loops.isEmpty)
           (closedKeyword? site known key).filter (!·.contains '{')
-        let supplied? := fun (_ : Unit) => do
-          let name ← input? inputs.get key
-          if let some arg := links.get[name]?.filter (!·.argument) then return arg.text
-          (f.parameters.find? (·.key == name)).bind (·.default?)
-        (picked? <|> supplied? ()).getD key
+        (picked? <|> suppliedKeyword? f inputs links key).getD key
       let first := keyword original.get[0]!
       let depth := Frame.FamilyBody.padding f.body[j]!
       if first matches "for" | "while" | "repeat" then

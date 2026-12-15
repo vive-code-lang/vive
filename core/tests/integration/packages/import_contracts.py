@@ -1025,6 +1025,12 @@ pub fragment Copy(v, place dest)
     assert exits == capture(gate.replace("return n", "return 7"))["templates"]
     for replacement in ("return n, 7", "fail"):
         assert exits != capture(gate.replace("return n", replacement))["templates"]
+    keywords = "pub fragment Gate syntax x syntax test=if syntax op=return\n  test 0 == {x} {op} 7\n"
+    assert capture(keywords)["templates"]["Gate"]["exits"] == [{"command": "op", "operands": 1}]
+    required = keywords.replace("=if", "")
+    assert capture(required) != capture(required.replace("{op} 7", "fail"))
+    probe = "fn probe(x:word)\n  guard x == 0\npub fragment Gate syntax x\n  if try probe x\n    ..body\n"
+    assert not capture(probe)["templates"]["Gate"].get("exits")
     pair = gate.replace("return n", "return n n")
     assert capture(pair) == capture(pair.replace("return n n", "return n, n"))
 
