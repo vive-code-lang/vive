@@ -110,7 +110,7 @@ theorem complete (ready : Inspectable p r policy pool) (mem : destination p root
     exact .inl ⟨d,_,why,run,located run⟩
   exact .inr ⟨by rw [CallRestrictions.witness,CallRestrictions.diagnostic,missing]; rfl, fun _ _ _ => h.absent⟩
 
-private theorem collected (hit : CallPolicy.collectBodies policy native qs direct edges = .ok g)
+private theorem collected {native : Std.HashSet String} (hit : CallPolicy.collectBodies policy native qs direct edges = .ok g)
     (mem : q ∈ qs) : ∃ issue, q.violation? policy native = .ok issue := by
   induction qs generalizing direct edges with
   | nil => cases mem
