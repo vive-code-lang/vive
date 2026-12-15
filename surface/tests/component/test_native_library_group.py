@@ -1,4 +1,5 @@
 """Compile the independent Linux C callers against single and grouped exports."""
+import ctypes
 import json
 from pathlib import Path
 import subprocess
@@ -36,6 +37,7 @@ class NativeLibraryGroup(LibraryCaller):
         source = HERE.parents[3] / 'core/tests/integration/linked_calls/banks.vive'
         library = self.build(source, ['main'])
         self.consume(library, HERE / 'saved.c')
+        self.assertFalse(hasattr(ctypes.CDLL(str(library / 'libvive.so')), 'vv_rt_save'))
 
     def test_shared_success_and_refusal_field(self):
         source = HERE.parents[3] / 'core/tests/integration/source_forms/frame_places.vive'

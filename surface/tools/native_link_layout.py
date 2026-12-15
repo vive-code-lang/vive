@@ -13,14 +13,14 @@ def flags(layout):
     return [*DIAGNOSTIC_FLAGS, *TRANSFORM_FLAGS]
 
 
-def shared_library_command(cc, opt, runtime, header, sources, output, link_flags):
+def shared_library_command(cc, opt, runtime, source, output, link_flags):
     """Link Core exports with their Linux thread and math libraries."""
     # Clang can append an unconditional -lpthread after the user's linker scope
     # for -pthread. Select the Linux thread declarations and link that library
     # explicitly after the exports, preserving the driver's other dependencies.
     return [cc, '-std=c11', '-O' + opt, '-D_REENTRANT', '-fPIC', '-shared',
             '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-Wl,-z,defs',
-            *link_flags, '-I', runtime, '-include', header, *sources,
+            *link_flags, '-I', runtime, '-fvisibility=hidden', source,
             '-Wl,--push-state,--as-needed', '-lpthread', '-lm', '-Wl,--pop-state', '-o', output]
 
 

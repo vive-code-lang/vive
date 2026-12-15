@@ -52,18 +52,17 @@ def build(args):
         files, description = selection.emit(products, exports, runtime)
         unit = stage / 'exports.c'
         with unit.open('w') as output_c:
+            # Only declarations in the public header have default ELF visibility.
+            output_c.write('#pragma GCC visibility push(default)\n'
+                           f'#include "exports/{description["header"]}"\n'
+                           '#pragma GCC visibility pop\n')
+            if any(p['runtime'] for p in products):
+                output_c.write('#include "runtime.c"\n')
             for product in products:
                 output_c.write(product['code'])
                 output_c.write('\n')
-        sources = [unit]
-        if any(p['runtime'] for p in products):
-            sources.append(runtime / 'runtime.c')
-            symbols = stage / 'exports.map'
-            symbols.write_text('{ global: ' + ' '.join(s + ';' for s in selection.symbols) + ' local: *; };\n')
-            link_flags.extend(['-Xlinker', '--version-script', '-Xlinker', symbols])
         library = stage / 'libvive.so'
-        command(native_link_layout.shared_library_command(cc, args.opt, runtime,
-            files[description['header']], sources, library, link_flags))
+        command(native_link_layout.shared_library_command(cc, args.opt, runtime, unit, library, link_flags))
         notices = licenses()
         files.update({'libvive.so': library, 'VIVE-LICENSE.txt': notices / 'LICENSE',
                       'VIVE-NOTICE.txt': notices / 'NOTICE'})

@@ -313,7 +313,7 @@ A framed entry can call procedures in other files. For example, building [`compu
 
 The output directory must be new, with an existing parent. It contains `libvive.so`, the C header, `api.json` and license notices. Wait for `manifest.json` before reading the bundle. The builder publishes it last, after rechecking the source and any provider. A single entry defaults to the C symbol `vive_entry`. With `--export-name`, use an ASCII C identifier beginning with `vive_`.
 
-If a selected entry needs Core’s frame runtime, the builder includes a private copy in `libvive.so`. The [saved-word example](../core/tests/integration/linked_calls/banks.vive) restores a word saved by a nested call. Its [C caller](tests/build/library-group/saved.c) links against the bundle alone.
+If a selected entry needs Core’s frame runtime, the C compiler sees the runtime and entries in one translation unit and can inline private calls. Only the public entry points are visible outside `libvive.so`. The [saved-word example](../core/tests/integration/linked_calls/banks.vive) restores a word saved by a nested call. Its [C caller](tests/build/library-group/saved.c) links against the bundle alone.
 
 On Linux, the linker retains the system math library (`libm`) when a generated operation needs it. The [floating-point caller](tests/build/library-group/math.c) combines [fused multiply-add and square root](../core/tests/integration/typed_lanes/maps.vive) through `libvive.so`.
 
