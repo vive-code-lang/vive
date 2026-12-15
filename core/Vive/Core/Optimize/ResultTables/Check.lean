@@ -52,26 +52,24 @@ inductive Tail (q : CheckedProc) (ends : Finish) (dest : Nat) : Nat → Writes �
   | store (site : q.code[pc]? = some (.step (.set dst (.lit value)) next no)) (rest : Tail q ends dest next writes n) :
       Tail q ends dest pc ((dst,value)::writes) (n+1)
 
-def tail? (q : CheckedProc) (finish : Find ends) (dest pc : Nat) (ws : Writes) :
-    (n : Nat) → Option (PLift (Tail q ends dest pc ws n))
-  | 0 => none
-  | n+1 => do
-    if empty : ws = [] then
-      if let some t := finish pc dest then return ⟨empty ▸ .done t.down⟩
-      guard (pc != dest)
-    match h : q.code[pc]? with
-    | some (.jump next) =>
-      let t ← tail? q finish dest next ws n
-      return ⟨.jump h t.down⟩
-    | some (.step (.set dst (.lit c)) next _) =>
-      match ws with
-      | w::rest =>
-        if same : (dst,c) = w then
-          let t ← tail? q finish dest next rest n
-          return ⟨same ▸ .store h t.down⟩
+def tail? (q : CheckedProc) (finish : Find ends) (dest pc : Nat) (ws : Writes) (fuel : Nat) :=
+  walk pc ws fuel id
+where
+  walk {goal : Prop} (pc : Nat) (ws : Writes) :
+      (n : Nat) → (Tail q ends dest pc ws n → goal) → Option (PLift goal)
+    | 0,_ => none
+    | n+1,close =>
+      let done := if empty : ws = [] then
+        (finish pc dest).map fun t => PLift.up (close (empty ▸ .done t.down))
+      else none
+      if done.isSome || ws.isEmpty && pc == dest then done
+      else match h : q.code[pc]?, ws with
+      | some (.jump next),ws => walk next ws n fun rest => close (.jump h rest)
+      | some (.step (.set dst (.lit c)) next _), (slot,v)::more =>
+        if same : dst = slot ∧ c = v then
+          walk next more n fun rest => close (same.1 ▸ same.2 ▸ .store h rest)
         else none
-      | [] => none
-    | _ => none
+      | _,_ => none
 
 inductive Route (q : CheckedProc) (ends : Finish) (p : Plan) (key : UInt64) : Bool → Nat → Nat → Prop where
   | end_ (tail : Tail q ends (p.outcome key).1 pc (p.outcome key).2 n) : Route q ends p key false pc n
@@ -90,42 +88,43 @@ private theorem defaulted (h : Covered p seen) (passed : key ∉ seen) : p.outco
     exact (inside p key valid).trans (atKey.resolve_left passed)
   · exact outside p key valid
 
-private def routes? (q : CheckedProc) (finish : Find ends) (p : Plan) (seen : Std.HashSet UInt64) (first : Bool) (pc : Nat) :
-    (n : Nat) → Option (PLift (∀ key ∉ seen, Route q ends p key first pc n))
-  | 0 => none
-  | n+1 => do
-    if h : first = false ∧ pc = p.miss then
-      let done ← tail? q finish p.fallback.1 pc p.fallback.2 (n+1)
-      if ok : Covered p seen then
-        return ⟨fun key passed => h.1 ▸ .end_ (by rw [defaulted ok passed]; exact done.down)⟩
-      else none
-    if let some t := test? q pc then
-      if same : t.slot = p.slot then
-        let k := t.key
-        let arm ← tail? q finish (p.outcome k).1 t.yes (p.outcome k).2 n
-        let rest ← routes? q finish p (seen.insert k) false t.no n
-        return ⟨by
-          intro key passed
-          apply Route.test (same ▸ t.site)
-          by_cases hit : key = k
-          · subst key
-            simpa [k] using Route.end_ (p:=p) (key:=k) arm.down
-          · have remaining : key ∉ seen.insert k := by simp [Std.HashSet.mem_insert,Ne.symm hit,passed]
-            simpa [show key ≠ t.key from hit] using rest.down key remaining⟩
-    if h : first = false then
-      match site : q.code[pc]? with
-      | some (.jump next) =>
-        let rest ← routes? q finish p seen false next n
-        return ⟨fun key passed => h ▸ .jump site (rest.down key passed)⟩
-      | _ => none
-    else none
-
 def Claim (q : CheckedProc) (pc : Nat) (p : Plan) (ends := Stop q) :=
   ∀ key, Route q ends p key true pc q.code.size
 
-def inspect? (q : CheckedProc) (finish : Find ends) (pc : Nat) (p : Plan) : Option (PLift (Claim q pc p ends)) := do
-  let all_ ← routes? q finish p {} true pc q.code.size
-  return ⟨fun key => all_.down key Std.HashSet.not_mem_empty⟩
+/-- Keep the proof from the current comparison back to the head in
+    Prop, so the reader can follow the miss edge in constant stack space. -/
+def inspect? (q : CheckedProc) (finish : Find ends) (pc : Nat) (p : Plan) : Option (PLift (Claim q pc p ends)) :=
+  walk {} true pc q.code.size fun all_ key => all_ key Std.HashSet.not_mem_empty
+where
+  walk {goal : Prop} (seen : Std.HashSet UInt64) (first : Bool) (pc : Nat) :
+      (n : Nat) → ((∀ key ∉ seen, Route q ends p key first pc n) → goal) → Option (PLift goal)
+    | 0,_ => none
+    | n+1,close => do
+      if h : first = false ∧ pc = p.miss then
+        let done ← tail? q finish p.fallback.1 pc p.fallback.2 (n+1)
+        if ok : Covered p seen then
+          return ⟨close fun key passed => h.1 ▸ .end_ (by rw [defaulted ok passed]; exact done.down)⟩
+        else none
+      else match test? q pc with
+      | some t =>
+        if same : t.slot = p.slot then
+          let row := p.outcome t.key
+          let arm ← tail? q finish row.1 t.yes row.2 n
+          walk (seen.insert t.key) false t.no n fun rest => close <| by
+            intro key passed
+            apply Route.test (same ▸ t.site)
+            by_cases hit : key = t.key <;> simp [hit]
+            · exact .end_ arm.down
+            · exact rest key (by simp [Std.HashSet.mem_insert,Ne.symm hit,passed])
+        else none
+      | none =>
+        if h : first = false then
+          match site : q.code[pc]? with
+          | some (.jump next) =>
+            walk seen false next n fun rest =>
+              close fun key passed => h ▸ .jump site (rest key passed)
+          | _ => none
+        else none
 
 def checked? (q : CheckedProc) := inspect? q (stop? q)
 

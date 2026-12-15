@@ -1,6 +1,8 @@
 """Compare integer oracles against typed Reference calls and native C."""
 import ctypes as c
+from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 
 from check import CORE, HERE, SOURCE
 
@@ -224,6 +226,17 @@ def random_words():
     ])
 
 
+def long_dispatch(source):
+    # Exercise both a long path to a single write and a long chain of misses.
+    n = 32_768
+    tests = ''.join(f't{i}:\n  eq key {i} -> arm{i % 2} t{i + 1}\n' for i in range(1, n))
+    jumps = ''.join(f'j{i}:\n  jump j{i + 1}\n' for i in range(2 * n))
+    source.write_text('pub proc grouped in key:word x?:word ok = x err =\n'
+                      f'  eq key 0 -> j0 t1\n{tests}t{n}:\n  return err\n{jumps}j{2 * n}:\n  jump arm0\n'
+                      'arm0:\n  set x 7\n  return ok\narm1:\n  set x 2\n  return ok\nend\n')
+    return Probe('grouped', [u64], u64, [(0, 7), (n - 2, 7), (n - 1, 2), (n, None)], source)
+
+
 def probes():
     for group in (residue_windows, bitmap_scalars, integer_bounds, member_values, mixed_widths,
                   score_updates, products_and_quotients, wide_division, random_words):
@@ -235,4 +248,5 @@ def probes():
 
 
 if __name__ == '__main__':
-    check_probes(SOURCE, probes())
+    with TemporaryDirectory() as work:
+        check_probes(SOURCE, [*probes(), long_dispatch(Path(work) / 'dispatch.vive')])
