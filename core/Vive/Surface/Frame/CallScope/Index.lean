@@ -203,20 +203,20 @@ def workerInput (s : Callables) (owner : String × Nat) (name : String) :=
   (s.workerSlot? owner name).isSome
 
 /-- Keep the grammatical spelling until a reader selects a place. -/
-def workerToken (s : Callables) (t : Token) : Token := Id.run do
+def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) : Token := Id.run do
   let source := if t.role matches .spelling _ then t.operandName else t
   let name := source.unquoted.text
   let some roles := s.workerFormals[name]? | return t
   let some owner := s.fragment? t.toSite | return t
   let some slot := roles.lookup owner.definition | return t
-  -- A caller-supplied role can match the written name of a captured place.
-  -- Only a private worker slot shadows that place in the fragment body.
-  if slot == name || slot == t.unquoted.text then return t
+  -- A supplied role keeps a captured place with the same spelling.
+  -- A static column can bear that spelling without binding a place.
+  if slot == t.unquoted.text || (slot == name && places.contains t.unquoted.text) then return t
   return {source with role := .privateWord slot}
 
-def workerTokens (s : Callables) (tokens : Array Token) :=
+def workerTokens (s : Callables) (places : Std.HashSet String) (tokens : Array Token) :=
   if s.workerFormals.isEmpty then tokens else tokens.mapIdx fun i t =>
-    if i > 0 && [".","::"].contains tokens[i-1]!.text then t else s.workerToken t
+    if i > 0 && [".","::"].contains tokens[i-1]!.text then t else s.workerToken t places
 
 /-- A literal in a statement fragment cannot name an unrelated caller place. -/
 def freeInput? (s : Callables) (t : Token) : Option String := do

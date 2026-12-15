@@ -27,9 +27,10 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     (Std.HashMap.emptyWithCapacity captures.all.size)
   let types := captureTypes types captures.all
   let calls := workerCalls s.calls b.fn.toSite h shapes shadow aliases
-  let tokens := calls.workerTokens tokens
+  let bind := calls.workerTokens s.cursor.placeNames
+  let tokens := bind tokens
   let tokens ← if !h.expression.isEmpty then
-      let expr := {h with expression := calls.workerTokens h.expression}
+      let expr := {h with expression := bind h.expression}
       liftM (expr.expressionBody s.cursor.path {} calls.placeVisible)
     else if h.inputGroups.widths.isEmpty then pure tokens
     else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h.inputGroups tokens true calls.placeVisible)

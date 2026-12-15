@@ -115,7 +115,7 @@ structure SyntaxContext where
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let calls := ctx.views.calls
-  let tokens := calls.workerTokens words.tokens.toArray
+  let tokens := calls.workerTokens ctx.places words.tokens.toArray
   let groups := ctx.exits.inputGroups
   let tokens := if groups.widths.isEmpty then tokens else
     tokens.mapIdx fun i t =>
