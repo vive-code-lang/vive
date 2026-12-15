@@ -46,9 +46,14 @@ For example, if `source.vive` uses `import shapes as sh;`, run
 `./vive migrate source.vive`. The patch includes `shapes.vive` even if
 the draft compiler couldn't run that file on its own.
 
-If a script calls `./vive run`, read the JSON `status` as well as the
-process exit code. A failed numeric check or borrowed read can change from
-`trap` to `err` (exit 0). Review the [arithmetic choice](#distinguish-refusal-from-a-trap)
+If a script calls `./vive run FILE --entry NAME`, read
+[`result` and `status`](../surface/BUILDING.md#choose-the-entry-point).
+The draft’s `value` field is gone. A scalar Boolean result is JSON
+`false` or `true`. The positional call `./vive run FILE NAME` returns
+it as `0` or `1`.
+
+Check `status` even on exit 0. A failed numeric check or borrowed read can change from
+`trap` to `err`. Review the [arithmetic choice](#distinguish-refusal-from-a-trap)
 before using `--write`. An out-of-domain record input can now be
 rejected with `S_INPUT` (exit 2) before the call.
 
