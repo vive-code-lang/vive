@@ -1,0 +1,8 @@
+fragment ReadRows
+  static for Tail in [lue lid]
+    item:Report := Va{Tail}(7)?
+    sum += extract(move item)?
+
+fragment ReadReport worker slot
+  slot:Report := worker(7)?
+  sum += extract(move slot)?

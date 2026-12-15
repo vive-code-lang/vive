@@ -297,7 +297,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         row = provider.position(pos)[0]
         kind = base.rsplit("_", 1)[-1]
         parameter = base == "parameter_type"
-        caller_input = base in ("frame_storage", "selected_interface") or (
+        caller_input = base in ("frame_storage", "selected_interface", "selected_worker") or (
             parameter and f"{provider.path}:{row}" not in provider.parameter_scopes)
         specialized = caller_input or parameter or base in (
             "operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame", "selected_template", "worker")

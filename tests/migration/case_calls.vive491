@@ -1,4 +1,5 @@
-variant Report = Value payload:word | u8 payload:word derive copy forget
+import "case_worker.vive"
+variant Report = Value payload:word | u8 payload:word | Valid payload:word derive copy forget
 fn Value(n:word):Report => Report.Value(n + 1)
 private fn u8(n:word):Report => Report.u8(n + 2)
 fn next(edit count:word):word
@@ -8,7 +9,14 @@ fn extract(take r:Report):word
   match r
     Value(v) => return v
     u8(v) => return v
+    Valid(v) => return v
 fn main():word
+  sum:word := 0
+  expand ReadRows
+  guard sum == 15
+  expand ReadReport Value first
+  expand ReadReport Valid last
+  guard sum == 30
   guard extract(u8(9)?)? == 11
   count := 1
   r:Report := if count == 1 then Value(next(edit count)?)? else Value(2 * next(edit count)?)?

@@ -1659,6 +1659,7 @@ def check(draft, vive):
                         "iterator_steps": ("iterator_read",),
                         "selected_calls": ("worker_rows",),
                         "callback_defaults": ("callback_steps",),
+                        "case_calls": ("case_worker",),
                         "selected_catalogs": ("catalog_rows", "east", "west", "fees"),
                         "fragment_issuers": ("fragment_codec", "fragment_private", "fragment_public", "fragment_client"),
                         "selected_cells": ("fees", "fee_columns"),

@@ -1515,7 +1515,7 @@ def _worker_name(name, callee, qualified, quote):
 def _lexical_workers(files, scopes, operations, declared, origins, owner, names):
     """Keep the separate decisions made at each use of a rebound syntax input."""
     sources = defaultdict(list)
-    rebound = set()
+    rebound = {}
     workers = {(scopes.get(site), name) for (_, site), name, _ in worker_sites(files)}
     resolved = defaultdict(set)
     # Two uses can have the same argument site but different workers in the body.
@@ -1561,8 +1561,11 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                         _, value = _name_input(provider, at, env)
                         names[caller].append((body, at, value, True, [(route, env)]))
 
-                if linked or explicit or local or (selector and closure) or (composed and (closure or alias)):
-                    rebound.add(binding)
+                if selector and explicit:
+                    # Pass foreign selections in the row from the caller that owns the worker.
+                    rebound[binding] = "selected_worker"
+                elif linked or explicit or local or (selector and closure) or (composed and (closure or alias or quote)):
+                    rebound.setdefault(binding, "worker")
                 target = _worker_name(name, callee, closure or alias, quote or explicit or (closure and not local))
                 importer = caller if alias and not closure else None
                 sources[provider, term.span(), binding, composed].append((src, key, rows, target, importer))
@@ -1580,7 +1583,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 importer.worker_imports.add(target)
             selections.append((src, site, rows, target))
         if required:
-            provider.bound_names[span] = [("worker", selections)]
+            provider.bound_names[span] = [(rebound[binding], selections)]
     for src, selected in resolved.items():
         for key in selected:
             del operations[src][key]
