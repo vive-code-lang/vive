@@ -7,33 +7,51 @@ import Vive.JsonInput.Tree
 namespace Vive.Compiler.Package.TreeCodec
 open Lean
 
-/-- A generated record codec supplies one list per field. -/
-@[inline] private def joinFields : List (List α) → List α
-  | [a] :: [b] :: rest => a :: b :: rest.flatten
-  | rows => rows.flatten
+/-- Each derived field contributes one entry or none. Sharing the
+    tail lets inlining eliminate the temporary lists. -/
+@[inline] private def prependField (more : List (List α) → List α) : List (List α) → List α
+  | [] => []
+  | row :: rows =>
+    let rest := more rows
+    match row with
+    | [] => rest
+    | [a] => a :: rest
+    | _ => row ++ rest
+
+@[inline] private def joinFields : List (List α) → List α :=
+  let two more := prependField (prependField more)
+  let four more := two (two more)
+  four (four List.flatten)
 
 @[scoped csimp] private theorem joinFields_eq : @List.flatten = @joinFields := by
-  funext α rows
-  unfold joinFields
-  split <;> rfl
+  funext α
+  have one : @prependField α List.flatten = List.flatten := by
+    funext rows
+    cases rows with
+    | nil => rfl
+    | cons row rows =>
+      simp only [prependField]
+      split <;> rfl
+  simp only [joinFields,one]
 
 @[noinline] private def singleton (key : String) (value : Json) : Json :=
   .obj (.node .red .leaf key value .leaf)
 
-@[noinline] private def entries (order : Ordering) (a : String) (x : Json) (b : String) (y : Json)
-    (rest : List (String × Json)) : Json :=
-  let tree : RBNode String (fun _ => Json) := match order with
-    | .lt => .node .black (.node .red .leaf b y .leaf) a x .leaf
-    | .eq => .node .black .leaf b y .leaf
-    | .gt => .node .black .leaf a x (.node .red .leaf b y .leaf)
-  .obj (rest.foldl (fun t (k,v) => t.insert compare k v) tree)
+@[noinline] private def firstTwo (order : Ordering) (a : String) (x : Json) (b : String) (y : Json) :
+    RBNode String (fun _ => Json) :=
+  match order with
+  | .lt => .node .black (.node .red .leaf b y .leaf) a x .leaf
+  | .eq => .node .black .leaf b y .leaf
+  | .gt => .node .black .leaf a x (.node .red .leaf b y .leaf)
 
-/-- Known field names let derived writers compute the order once
-    and build the first two nodes without a temporary list. -/
+/-- Derived writers can compare known field names once and build the
+    first two nodes directly. Inlining the fold exposes the next field. -/
 @[inline] private def writeObject : List (String × Json) → Json
   | [] => .obj .leaf
   | [(key,value)] => singleton key value
-  | (a,x) :: (b,y) :: rest => entries (compare b a) a x b y rest
+  | (a,x) :: (b,y) :: rest =>
+    let tree := firstTwo (compare b a) a x b y
+    .obj (inline (rest.foldl (fun t (k,v) => t.insert compare k v) tree))
 
 @[scoped csimp] private theorem writeObject_eq : Json.mkObj = writeObject := by
   funext fields
@@ -41,7 +59,7 @@ open Lean
   split <;> try rfl
   rename_i a x b y rest
   cases h : compare b a <;>
-    simp [entries,Json.mkObj,RBNode.insert,RBNode.ins,RBNode.isRed,RBNode.setBlack,h] <;> rfl
+    simp [firstTwo,Json.mkObj,RBNode.insert,RBNode.ins,RBNode.isRed,RBNode.setBlack,h] <;> rfl
 
 def object (name : String) (fields : List (String × Json)) := singleton name (Json.mkObj fields)
 
