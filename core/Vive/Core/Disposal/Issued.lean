@@ -1,78 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Disposal.SourceAdmission
 import Vive.Core.Result.Lists
+import Vive.Core.Check.Names
 
 namespace Vive.Core.Disposal
 open AdmissionInstances
 
 private abbrev AliasState := MProd (List (ProcInstance × String)) (Std.HashSet String)
 private def keys (state : AliasState) := (state.1.map Prod.fst).reverse
-
-private theorem accumulated_keys (xs : List ProcInstance) (state : AliasState)
-    (step : ProcInstance → AliasState → Id (ForInStep AliasState))
-    (adds : ∀ i s, ∃ next, step i s = .yield next ∧
-      keys next = keys s ++ (if i.types.isEmpty then [] else [i])) :
-    keys (forIn xs state step : Id AliasState) = keys state ++ xs.filter (fun i => !i.types.isEmpty) := by
-  induction xs generalizing state with
-  | nil => simp [List.forIn_nil]
-  | cons i xs ih =>
-    obtain ⟨next,advance,keysNext⟩ := adds i state
-    rw [List.forIn_cons,advance]
-    change keys (forIn xs next step : Id AliasState) = _
-    rw [ih next,keysNext]
-    cases empty : i.types.isEmpty <;> simp [List.filter_cons,empty,List.append_assoc]
-
-private theorem issued_keys (instances : List ProcInstance) (used : Std.HashSet String)
-    (step : ProcInstance → AliasState → Id (ForInStep AliasState))
-    (adds : ∀ i s, ∃ next, step i s = .yield next ∧
-      keys next = keys s ++ (if i.types.isEmpty then [] else [i])) :
-    (Id.run (do
-      let r ← forIn instances ⟨[],used⟩ step
-      return r.1.reverse)).map Prod.fst = instances.filter (fun i => !i.types.isEmpty) := by
-  have h := accumulated_keys instances ⟨[],used⟩ step adds
-  cases run : (forIn instances ⟨[],used⟩ step : Id AliasState) with
-  | mk names final =>
-    rw [run] at h
-    simpa [run,keys,List.map_reverse,Id.run] using h
-
-/-- The production table keeps precisely the enumerated nonempty type tuples, in order. -/
-theorem nameInstances_keys (p : Checked) (instances : List ProcInstance) :
-    (nameInstances p instances).map Prod.fst = instances.filter (fun i => !i.types.isEmpty) := by
-  dsimp only [nameInstances]
-  apply issued_keys instances (p.procs.foldl (init := ({} : Std.HashSet String)) (fun names q => names.insert q.decl.name))
-  intro i state
-  cases state with
-  | mk names used =>
-    cases empty : i.types.isEmpty with
-    | true => exact ⟨⟨names,used⟩,by simp [empty],by simp [empty]⟩
-    | false =>
-      refine ⟨_,rfl,?_⟩
-      simp [keys,empty]
-
-private theorem lookup_of_key {rows : List (ProcInstance × String)}
-    (member : i ∈ rows.map Prod.fst) : ∃ name, rows.lookup i = some name := by
-  induction rows with
-  | nil => simp at member
-  | cons pair rows ih =>
-    obtain ⟨key,name⟩ := pair
-    cases equal : i == key with
-    | true => exact ⟨name,by simp [List.lookup,equal]⟩
-    | false =>
-      have tail : i ∈ rows.map Prod.fst := by
-        simp only [List.map_cons,List.mem_cons] at member
-        rcases member with same | inTail
-        · subst key
-          simp at equal
-        · exact inTail
-      obtain ⟨name,hit⟩ := ih tail
-      exact ⟨name,by simp [List.lookup,equal,hit]⟩
-
-/-- Every enumerated instantiation with actual type arguments has a lookup name. -/
-theorem enumerated_instance_named (member : inst ∈ instances) (typed : inst.types.isEmpty = false) :
-    ∃ symbol, (nameInstances p instances).lookup inst = some symbol := by
-  apply lookup_of_key
-  rw [nameInstances_keys]
-  exact List.mem_filter.mpr ⟨member,by simp [typed]⟩
 
 private structure Registry (original : List String) (state : AliasState) : Prop where
   reserved : ∀ n ∈ original, n ∈ state.snd
@@ -97,60 +32,64 @@ private theorem reserved_names (procs : List CheckedProc) (used : Std.HashSet St
 private theorem Registry.issue (h : Registry original ⟨names,used⟩) (fresh : symbol ∉ used) :
     Registry original ⟨(inst,symbol)::names,used.insert symbol⟩ := by
   constructor
-  · intro n member
-    exact Std.HashSet.mem_insert.mpr (.inr (h.reserved n member))
-  · intro n member
-    rcases List.mem_cons.mp member with same | tail
-    · subst n
-      exact Std.HashSet.mem_insert_self
-    · exact Std.HashSet.mem_insert.mpr (.inr (h.issued n tail))
-  · intro n member
-    rcases List.mem_cons.mp member with same | tail
-    · subst n
-      exact fun held => fresh (h.reserved symbol held)
-    · exact h.separated n tail
+  · exact fun n mem => Std.HashSet.mem_insert.mpr (.inr (h.reserved n mem))
+  · simp only [List.map_cons,List.forall_mem_cons]
+    exact ⟨Std.HashSet.mem_insert_self,fun n mem => Std.HashSet.mem_insert.mpr (.inr (h.issued n mem))⟩
+  · simp only [List.map_cons,List.forall_mem_cons]
+    exact ⟨fun held => fresh (h.reserved symbol held),h.separated⟩
   · exact List.nodup_cons.mpr ⟨fun held => fresh (h.issued symbol held),h.unique⟩
 
-private theorem preserved_registry (instances : List ProcInstance) (state : AliasState)
-    (step : ProcInstance → AliasState → Id (ForInStep AliasState)) (initial : Registry original state)
-    (preserves : ∀ i s, Registry original s → ∃ next, step i s = .yield next ∧ Registry original next) :
-    Registry original (forIn instances state step : Id AliasState) := by
-  induction instances generalizing state with
-  | nil => simpa [List.forIn_nil] using initial
-  | cons inst rest ih =>
-    obtain ⟨next,advance,valid⟩ := preserves inst state initial
-    rw [List.forIn_cons,advance]
-    exact ih next valid
-
-private theorem issued_symbols (instances : List ProcInstance) (used : Std.HashSet String)
+/-- The naming loop preserves the registry while issuing one symbol for each typed key. -/
+private theorem issued (xs : List ProcInstance) (state : AliasState)
     (step : ProcInstance → AliasState → Id (ForInStep AliasState))
-    (initial : Registry original ⟨[],used⟩)
-    (preserves : ∀ i s, Registry original s → ∃ next, step i s = .yield next ∧ Registry original next) :
-    let names := Id.run (do let state ← forIn instances ⟨[],used⟩ step; return state.fst.reverse)
-    (names.map Prod.snd).Nodup ∧ ∀ n ∈ names.map Prod.snd, n ∉ original := by
-  have valid := preserved_registry instances ⟨[],used⟩ step initial preserves
-  cases run : (forIn instances ⟨[],used⟩ step : Id AliasState) with
-  | mk names final =>
-    rw [run] at valid
-    have reversed : (names.map Prod.snd).reverse.Nodup := by
-      simpa [List.Nodup,List.pairwise_reverse,ne_comm] using valid.unique
-    simpa [run,Id.run,List.map_reverse] using And.intro reversed valid.separated
+    (valid : Registry original state)
+    (adds : ∀ i s, Registry original s → ∃ next, step i s = .yield next ∧ Registry original next ∧
+      keys next = keys s ++ (if i.types.isEmpty then [] else [i])) :
+    let names := Id.run (do let r ← forIn xs state step; return r.fst.reverse)
+    names.map Prod.fst = keys state ++ xs.filter (fun i => !i.types.isEmpty) ∧
+      (names.map Prod.snd).Nodup ∧ ∀ n ∈ names.map Prod.snd, n ∉ original := by
+  induction xs generalizing state with
+  | nil =>
+    simpa [List.forIn_nil,Id.run,keys,List.map_reverse,List.Nodup,List.pairwise_reverse,ne_comm] using
+      And.intro valid.unique valid.separated
+  | cons i xs ih =>
+    obtain ⟨next,advance,held,more⟩ := adds i state valid
+    rw [List.forIn_cons,advance]
+    have tail := ih next held
+    rw [more] at tail
+    cases empty : i.types.isEmpty <;> simpa [List.filter_cons,empty,List.append_assoc] using tail
+
+private theorem naming (p : Checked) (instances : List ProcInstance) :
+    let names := nameInstances p instances
+    names.map Prod.fst = instances.filter (fun i => !i.types.isEmpty) ∧
+      (names.map Prod.snd).Nodup ∧ ∀ n ∈ names.map Prod.snd, n ∉ p.procs.map (·.decl.name) := by
+  dsimp only [nameInstances]
+  apply issued instances ⟨[],p.procs.foldl (init := ({} : Std.HashSet String)) (fun names q => names.insert q.decl.name)⟩
+  · exact ⟨fun _ mem => reserved_names p.procs {} (.inr mem), by simp, by simp, by simp⟩
+  · rintro i ⟨names,used⟩ valid
+    cases empty : i.types.isEmpty with
+    | true => exact ⟨⟨names,used⟩,by simp [empty],valid,by simp [empty]⟩
+    | false => exact ⟨_,rfl,valid.issue (freshName_unused used _),by simp [keys,empty]⟩
+
+/-- The production table keeps precisely the enumerated nonempty type tuples, in order. -/
+theorem nameInstances_keys (p : Checked) (instances : List ProcInstance) :
+    (nameInstances p instances).map Prod.fst = instances.filter (fun i => !i.types.isEmpty) :=
+  (naming p instances).1
 
 /-- Issued names are distinct and cannot shadow an original checked procedure. -/
 theorem nameInstances_symbols (p : Checked) (instances : List ProcInstance) :
     ((nameInstances p instances).map Prod.snd).Nodup ∧
-      ∀ n ∈ (nameInstances p instances).map Prod.snd, n ∉ p.procs.map (·.decl.name) := by
-  dsimp only [nameInstances]
-  apply issued_symbols instances (p.procs.foldl (init := ({} : Std.HashSet String)) (fun names q => names.insert q.decl.name))
-  · exact ⟨fun n mem => reserved_names p.procs {} (.inr mem),by simp,by simp,by simp⟩
-  · intro inst state valid
-    cases state with
-    | mk names used =>
-      cases empty : inst.types.isEmpty with
-      | true => exact ⟨⟨names,used⟩,by simp [empty],valid⟩
-      | false =>
-        refine ⟨_,rfl,valid.issue ?_⟩
-        exact freshName_unused used _
+      ∀ n ∈ (nameInstances p instances).map Prod.snd, n ∉ p.procs.map (·.decl.name) :=
+  (naming p instances).2
+
+/-- Every enumerated instantiation with actual type arguments has a lookup name. -/
+theorem enumerated_instance_named (member : inst ∈ instances) (typed : inst.types.isEmpty = false) :
+    ∃ symbol, (nameInstances p instances).lookup inst = some symbol := by
+  have issued : inst ∈ (nameInstances p instances).map Prod.fst := by simp [nameInstances_keys,member,typed]
+  obtain ⟨entry,mem,rfl⟩ := List.mem_map.mp issued
+  apply Option.ne_none_iff_exists'.mp
+  intro miss
+  simpa using List.lookup_eq_none_iff.mp miss entry mem
 
 private theorem view_symbol (built : view dispatch bodies (inst,symbol) = .ok pair) :
     pair.1.decl.name = symbol := by
@@ -166,38 +105,12 @@ private theorem view_symbol (built : view dispatch bodies (inst,symbol) = .ok pa
 theorem view_names {entries : List (ProcInstance × String)}
     (built : entries.mapM (view dispatch bodies) = .ok rows) :
     rows.map (fun pair => pair.1.decl.name) = entries.map Prod.snd := by
-  induction entries generalizing rows with
-  | nil =>
-    have eq : [] = rows := Except.ok.inj built
-    simp [← eq]
-  | cons entry entries ih =>
-    cases first : view dispatch bodies entry with
-    | error message => simp [List.mapM_cons,first,Bind.bind,Except.bind] at built
-    | ok pair =>
-      cases rest : entries.mapM (view dispatch bodies) with
-      | error message => simp [List.mapM_cons,first,rest,Bind.bind,Except.bind] at built
-      | ok tail =>
-        have eq : pair::tail = rows := by
-          simpa [List.mapM_cons,first,rest,Bind.bind,Except.bind,pure,Except.pure] using built
-        cases eq
-        cases entry with
-        | mk inst symbol => simp [view_symbol first,ih rest]
-
-private theorem find_unique_name {entries : List CheckedProc}
-    (unique : (entries.map (·.decl.name)).Nodup) (member : proc ∈ entries) :
-    entries.find? (fun q => q.decl.name == proc.decl.name) = some proc := by
-  induction entries with
-  | nil => simp at member
-  | cons other rest ih =>
-    have names := List.nodup_cons.mp unique
-    rcases List.mem_cons.mp member with same | tail
-    · subst other
-      simp
-    · have diff : other.decl.name ≠ proc.decl.name := by
-        intro equal
-        apply names.1
-        exact List.mem_map.mpr ⟨_,tail,equal.symm⟩
-      simpa [List.find?_cons,diff] using ih names.2 tail
+  apply List.ext_getElem (by simp [Result.mapM_length built])
+  intro i hi hj
+  simp only [List.length_map] at hi hj
+  obtain ⟨pair,at_,cell⟩ := Result.mapM_target built (List.getElem?_eq_getElem hj)
+  have hit := Option.some.inj ((List.getElem?_eq_getElem hi).symm.trans at_)
+  simpa [hit] using view_symbol (inst := entries[i].1) (symbol := entries[i].2) cell
 
 /-- A rewritten call finds its actual specialized body by name in the safety
     graph. No distinct-name hypothesis is required from the caller. -/
@@ -223,7 +136,8 @@ theorem prepared_alias_lookup {p safe : Checked} {sources origins : List Proc}
   have names : rows.unzip.1.map (·.decl.name) = (nameInstances p instances).map Prod.snd := by
     rw [List.unzip_fst,List.map_map]
     exact view_names built
-  have hit := find_unique_name (names ▸ unique) present
+  have hit := findDecl?_named (name := fun q => q.decl.name) (names ▸ unique) present
+  rw [findDecl?_eq] at hit
   have absent : p.procs.find? (fun q => q.decl.name == symbol) = none := by
     apply List.find?_eq_none.mpr
     intro q mem same
