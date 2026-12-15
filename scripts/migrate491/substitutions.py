@@ -254,16 +254,22 @@ class RowExpression:
 
 def _row_expressions(reads):
     paths, labels, rebound = {}, defaultdict(lambda: defaultdict(set)), set()
-    for term, use, rows, role, value, token, bound in reads:
+    spellings = defaultdict(set)
+    for term, use, rows, role, value, token, bound, origin in reads:
         route = use, tuple((tuple(site), i) for site, (i, _) in rows)
         if route not in paths:
             paths[route] = term, use, rows, "expression", RowExpression(use, token.string)
-        key = token.start(), role
+        # Declaration substitution can change the length of an
+        # earlier name. Match these reads by their written position.
+        key = (origin[:2], origin[2], role) if origin else ((), token.start(), role)
+        if origin:
+            spellings[key].add((token[0], bound is not None))
         paths[route][-1].targets[key] = token.span(), _code_label(role, value)
         if bound is not None:
             labels[use][token.span(), role, token[0]].add(value)
             if bound != value:
                 rebound.add(key)
+    rebound.update(k for k, forms in spellings.items() if len(forms) > 1)
     for _, use, _, _, operand in paths.values():
         # A second row can read the name selected by the first. That
         # occurrence needs the actual value from each checked row.
@@ -305,18 +311,22 @@ def row_codes(src):
             offset = at - _expanded_column(src, pos, path, index)
             if offset >= 0 and (token := NAME.match(raw, offset)):
                 bound = next((v for _, (_, row) in rows for k, v in row if k == token[0]), None)
-                operands[pos].append((term, (path, index), rows, role, value, token, bound))
-                # An outer catalog alone follows the caller's lexical
-                # default. A row in the helper can bind that name again.
-                local = any(src.invocations.get((path, line)) == calls for (line, _), _ in rows)
-                if bound is not None and (local or role != "catalog"):
-                    selected.add(pos)
-                elif rows and role != "catalog" and (actual := src.arguments.get((path, index, at + 1))):
+                actual = src.arguments.get((path, index, at + 1))
+                scopes = [src.invocations.get((path, line)) for (line, _), _ in rows]
+                origin = actual[1] if rows and actual and not any(scopes) else None
+                operands[pos].append((term, (path, index), rows, role, value, token, bound, origin))
+                if rows and role != "catalog" and actual:
                     _, (file, line, col) = actual
                     caller = src.files.get(file)
                     written = caller and NAME.match(caller.text, caller.offset(line, col))
                     if written and written[0] != token[0]:
-                        selected.add(pos)
+                        # A composed name already has its caller's
+                        # scope unless a helper introduces another row.
+                        if not origin:
+                            selected.add(pos)
+                        continue
+                if bound is not None and (calls in scopes or role != "catalog"):
+                    selected.add(pos)
                 continue
         reads[pos].append((term, use, rows, role, value))
         if not rows or pos in shadowed:

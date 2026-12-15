@@ -169,6 +169,12 @@ class _Instance:
     local: tuple[tuple[str, str], ...] = ()
     rows: tuple[tuple[tuple[Path, int, int], int], ...] = ()
 
+    def outer_call(self):
+        use = self
+        while use.parent and use.parent.site:
+            use = use.parent
+        return use
+
 
 def _invocation(src, calls, scopes=None, indices=None):
     scopes = scopes or {}
@@ -220,8 +226,7 @@ def shared_value(src, instances):
         return value
     # Two callers can write the same local alias for different types.
     for use in instances:
-        while use and use.parent and use.parent.site:
-            use = use.parent
+        use = use.outer_call() if use else None
         if use and use.site and use.site[0] != src.path:
             here, there = syntax_scope(src), syntax_scope(src.files[use.site[0]])
             if any(here.get(n) != there.get(n) for n in syntax_names(value)):
@@ -589,20 +594,20 @@ def _inner_cells(src):
     return cells, skipped
 
 
-def _operand_values(src, pos, choices):
+def _operand_roles(src, pos, readings):
     """Bring a reread name into the expression through its own selected column."""
     targets = defaultdict(lambda: defaultdict(set))
-    for use, operands in choices.items():
+    for use, operands in readings:
         for operand in operands:
             for key, (_, value) in operand.targets.items():
                 targets[key][use].add(value)
     requests = {k: (pos, "selected_operand", targets[k]) for k in sorted(targets)}
     roles = instance_arguments(src, requests, unused="_")
-    if roles:
+    if roles and (line := src.template_lines.get(src.position(pos)[0])):
         # Name the column at the caller as well. Its spelling must be
         # distinct from any outer column supplying one of its cells.
         names = all_spellings(src.files.values())
-        head = src.path, src.template_lines[src.position(pos)[0]]
+        head = src.path, line
         marks = {}
         columns = {name for form in src.column_inputs for name in form.get("extra", ())}
         for name in sorted(columns.intersection(roles.values())):
@@ -610,7 +615,27 @@ def _operand_values(src, pos, choices):
             actual = {site: marks[name] for site, _ in sorted(src.template_calls[head])}
             _template_input(src, head, name, actual, None)
         roles = {k: marks.get(v, v) for k, v in roles.items()}
-    return {u: {v.render(src, pos, roles) for v in operands} for u, operands in choices.items()}
+    return roles
+
+
+def _operand_values(src, pos, choices):
+    # If the helper added no rows, bind the labels where the caller
+    # writes the expression. Relays can then pass it as one input.
+    scopes = defaultdict(dict)
+    for use in choices:
+        call = use.outer_call()
+        if call.parent and call.parent.rows == use.rows:
+            scopes[call.site][use] = call.parent
+        else:
+            scopes[None][use] = use
+    values = {}
+    for site, owners in scopes.items():
+        caller = src.files[site[0]] if site else src
+        at = caller.rows[site[1]][0].start if site else pos
+        roles = _operand_roles(caller, at, ((owner, choices[u]) for u, owner in owners.items()))
+        for u in owners:
+            values[u] = {v.render(src, pos, roles) for v in choices[u]}
+    return values
 
 
 def _inner_operands(src):

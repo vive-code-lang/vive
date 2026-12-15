@@ -505,6 +505,14 @@ carries those choices to both occurrences of `price`. In the generated
 and then `Regular`. Passing `Fare::{Standard}.low` to `Units` keeps
 the two fees, 5 and 7.
 
+In [two generated procedures](../tests/migration/generated_fees.vive491),
+`Base_{stop}` names the base fee at the original stop. The inner
+`stop` changes `Fee::Pier` in `ticket_Pier` and `Fee::Riverside`
+in `ticket_Riverside`. Migration adds columns to the two loops and
+passes the sum through `Route`. The fees are 31 and 35 at Pier,
+29 and 33 at Riverside. Review the added columns when changing
+the list of stops.
+
 When a [guard skips a row or an entire call](../tests/migration/price_guards.vive491),
 the [imported helper](../tests/migration/guard_rates.vive491) still
 binds the inputs in the enclosing loop. The patch fills unused code

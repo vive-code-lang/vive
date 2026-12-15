@@ -368,7 +368,8 @@ def operand_column(src, pos, instances, choose, kind, unused, *, reuse):
                 if reuse and values == _values(src, form, i):
                     return name
             name = _alias(src, form["fields"][0].strip("{}"), kind)
-            return add(src, form, name, values)
+            occupied = {k for f in src.column_inputs for k in f.get("extra", ())}
+            return add(src, form, fresh(src.spellings | occupied, name), values)
 
 
 def argument_type(src, instances, kind):
