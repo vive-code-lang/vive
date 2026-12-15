@@ -10,13 +10,8 @@ open Result Typing
 private def Established (p : Checked) (key : Formal) :=
   ∀ q, p.findProc? key.1 = some q → ReadPlan p key
 
-private theorem required (done : problemAt loc (requireReadOnly (Forwarding.indexed p)
-    cache p.proceduresByName[n]! share i why) = .ok ()) : Established p (n,i) := by
+private theorem required (good : acceptsReadOnly p p.proceduresByName[n]! i (.indexed p)) : Established p (n,i) := by
   intro q found
-  have hit := of_mapError done
-  unfold requireReadOnly at hit
-  split at hit <;> try contradiction
-  rename_i good
   have byName : p.proceduresByName[n]? = some q := (Contracts.indexed _ _).trans found
   simp only [getElem!_def,byName] at good
   have eq := (findDecl?_member found).2
@@ -135,9 +130,10 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
     · rename_i cached
       cases h
       exact ⟨_,rfl,initial,initial.1 _ (Std.HashSet.mem_iff_contains.mpr cached)⟩
-    obtain ⟨_,call,h⟩ := bind_ok h
+    split at h <;> try contradiction
+    rename_i allowed
     cases h
-    have fresh := required call
+    have fresh := required allowed
     exact ⟨_,rfl,remember initial fresh,fresh⟩)).2
 
 theorem repeated_candidate (hit : q.code[(pc : Nat)]? = some (.step (.call n ts args ws) y z))

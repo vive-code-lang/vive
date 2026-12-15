@@ -116,7 +116,7 @@ structure AdmittedRead (p : Checked) (q : CheckedProc) (i : Nat) (s : Slot) : Pr
 theorem admittedReads (ok : checkRequiredReadOnly p = .ok ()) :
     ∀ q ∈ p.procs, ∀ i ∈ readPositions q.decl,
       ∃ s, q.decl.args[i]? = some s ∧ AdmittedRead p q i s := by
-  unfold checkRequiredReadOnly at ok
+  unfold checkRequiredReadOnly Reader.withInputs at ok
   simp only [bind_pure] at ok
   obtain ⟨_,scan,_⟩ := bind_ok ok
   let asked := fun (q : CheckedProc) i => ∃ s, q.decl.args[i]? = some s ∧ AdmittedRead p q i s
@@ -125,6 +125,7 @@ theorem admittedReads (ok : checkRequiredReadOnly p = .ok ()) :
   obtain ⟨_,pass,h⟩ := bind_ok h
   cases h
   refine ⟨⟨_,rfl⟩,?_⟩
+  obtain ⟨_,pass,_⟩ := bind_ok pass
   apply each (p := asked q) pass
   intro i _ _ h
   split at h <;> try contradiction
