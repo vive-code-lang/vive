@@ -30,25 +30,29 @@ theorem prepared (ok : Prepared v r t k) : Prepared (Replace.tree v i live value
 theorem ready (ok : Ready v x s) : Ready (Replace.tree v i live value) x s :=
   ⟨ok.lower,ok.upper, fun lt => prepared live value (ok.front lt),fun lt => prepared live value (ok.back lt)⟩
 
-def fields (tree : Value) (v : Arena) (x : Interval) (s : Paths) :=
-  [tree,image v x s,Value.word x.length.toUInt64]
+/- The stored count includes the keys outside the initial window. They
+remain in the map and are never visited by this iterator. -/
+variable (outside : Nat)
 
-def iterator (v : Arena) (x : Interval) (s : Paths) := Value.record (fields v.object v x s)
+def fields (tree : Value) (v : Arena) (x : Interval) (s : Paths) :=
+  [tree,image v x s,Value.word (x.length+outside).toUInt64]
+
+def iterator (v : Arena) (x : Interval) (s : Paths) := Value.record (fields outside v.object v x s)
 
 def ticketFields (v : Arena) (x : Interval) (s : Paths) (i : Nat) :=
-  fields (Replace.pending v i) v x s ++ [.word (v.slot i).toUInt64,v.key i]
+  fields outside (Replace.pending v i) v x s ++ [.word (v.slot i).toUInt64,v.key i]
 
-def ticketOf (v : Arena) (x : Interval) (s : Paths) (i : Nat) := Value.record (ticketFields v x s i)
+def ticketOf (v : Arena) (x : Interval) (s : Paths) (i : Nat) := Value.record (ticketFields outside v x s i)
 
 def nextOut (v : Arena) (x : Interval) (s : Paths) (b : Bool) (out : Paths) :=
-  if x.live then #[none,some (ticketOf v (x.next b) out (x.rank b)),some (v.value (x.rank b))]
-  else #[some (iterator v x s),none,none]
+  if x.live then #[none,some (ticketOf outside v (x.next b) out (x.rank b)),some (v.value (x.rank b))]
+  else #[some (iterator outside v x s),none,none]
 
-def args (v : Arena) (x : Interval) (s : Paths) : Array (Option Value) := #[some (iterator v x s),none,none]
+def args (v : Arena) (x : Interval) (s : Paths) : Array (Option Value) := #[some (iterator outside v x s),none,none]
 
-def putArgs (v : Arena) (x : Interval) (s : Paths) (i : Nat) (value : Value) := #[some (ticketOf v x s i),some value,none]
+def putArgs (v : Arena) (x : Interval) (s : Paths) (i : Nat) (value : Value) := #[some (ticketOf outside v x s i),some value,none]
 
-def putOut (v : Arena) (x : Interval) (s : Paths) := #[none,none,some (iterator v x s)]
+def putOut (v : Arena) (x : Interval) (s : Paths) := #[none,none,some (iterator outside v x s)]
 
 end Mutable
 

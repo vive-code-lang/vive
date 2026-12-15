@@ -45,20 +45,20 @@ private def slots (v : Arena) (x : Interval) (s : Paths) (u : Bank) :=
   (((u.set 11 (some s.front.value)).set 12 (some s.back.value)).set 13 (reg (Range.ticket v x false))).set 14 (reg (Range.ticket v x true))
 
 /-- Subtracting one from the selected handle refuses exactly on an empty interval. -/
-theorem worker (g : Layout p q b) (ok : Ready v x s) :
-    ∃ cost out, Returns p pol cost (Machine.frame q (args v x s)) m (useful x)
-      (nextOut v x s b out) m ∧ Ready v (x.next b) out ∧ Shift.Update s out x b := by
-  let a := Bank.empty.set 0 (some (iterator v x s))
-  let P : Post := fun yes vals mem => ∃ t, yes=useful x ∧ vals=nextOut v x s b t ∧ mem=m ∧
+theorem worker (g : Layout p q b) (outside : Nat) (ok : Ready v x s) :
+    ∃ cost out, Returns p pol cost (Machine.frame q (args outside v x s)) m (useful x)
+      (nextOut outside v x s b out) m ∧ Ready v (x.next b) out ∧ Shift.Update s out x b := by
+  let a := Bank.empty.set 0 (some (iterator outside v x s))
+  let P : Post := fun yes vals mem => ∃ t, yes=useful x ∧ vals=nextOut outside v x s b t ∧ mem=m ∧
     Ready v (x.next b) t ∧ Shift.Update s t x b
-  have proof : Produces p pol (Machine.frame q (args v x s)) m P := by
-    have init : args v x s ++ Array.replicate 21 none = packed 24 a := by
-      refine Traversal.initialSlots (n:=3) (args v x s) a rfl ?_ 21
+  have proof : Produces p pol (Machine.frame q (args outside v x s)) m P := by
+    have init : args outside v x s ++ Array.replicate 21 none = packed 24 a := by
+      refine Traversal.initialSlots (n:=3) (args outside v x s) a rfl ?_ 21
       intro j h
       simp [a,Bank.set,Bank.empty,show 0≠j by omega]
     refine Produces.start g.body (n:=24) (s:=a) ?_ init
     refine At.set (g.body.site 0) (dir b) rfl ?_
-    refine Records.unpack (g.body.site 1) (fields v.object v x s) rfl ?_
+    refine Records.unpack (g.body.site 1) (fields outside v.object v x s) rfl ?_
     refine Records.unpack (g.body.site 2) (pathFields v x s) rfl ?_
     refine Records.unpack (g.body.site 3) (Replace.original v) rfl ?_
     refine At.write (g.body.site 4) 6 (Range.ticket v x b).toUInt64 (by cases b <;> rfl) ?_
@@ -73,11 +73,11 @@ theorem worker (g : Layout p q b) (ok : Ready v x s) :
       have loc : (Range.ticket v x b).toUInt64 - 1 = (v.slot i).toUInt64 := by
         rw [ticket_eq h]
         exact IndexedSort.dec _
-      have len : x.length = y.length + 1 := by
+      have len : x.length+outside = (y.length+outside)+1 := by
         rw [Interval.length_next]
         unfold Interval.length Interval.live at *
         omega
-      have num : x.length.toUInt64 - 1 = y.length.toUInt64 := by rw [len,IndexedSort.dec]
+      have num : (x.length+outside).toUInt64 - 1 = (y.length+outside).toUInt64 := by rw [len,IndexedSort.dec]
       obtain ⟨_,out,ran,held,shift⟩ := Shift.worker (m:=m) (pol:=pol) g.inner ok h b
       refine At.bin (g.body.site 6) loc rfl ?_
       refine Records.pack (g.body.site 7) (Replace.original v) rfl ?_
@@ -90,8 +90,8 @@ theorem worker (g : Layout p q b) (ok : Ready v x s) :
       refine At.bin (g.body.site 13) num rfl ?_
       refine Records.pack (g.body.site 14) (pathFields v y out) rfl ?_
       refine Records.pack (g.body.site 15) (Replace.fields v (Replace.hole v i)) rfl ?_
-      refine Records.pack (g.body.site 16) (ticketFields v y out i) rfl ?_
-      refine At.finish (g.body.site 17) #[none,some (ticketOf v y out i),some (v.value i)] rfl ?_
+      refine Records.pack (g.body.site 16) (ticketFields outside v y out i) rfl ?_
+      refine At.finish (g.body.site 17) #[none,some (ticketOf outside v y out i),some (v.value i)] rfl ?_
       exact ⟨out,by simp [useful,h],by simp [nextOut,h,i,y],rfl,held,shift⟩
     · intro zero
       have h : ¬x.live := by
@@ -100,8 +100,8 @@ theorem worker (g : Layout p q b) (ok : Ready v x s) :
         simp [handle] at zero
       refine Records.pack (g.body.site 18) (pathFields v x s) rfl ?_
       refine Records.pack (g.body.site 19) (Replace.original v) rfl ?_
-      refine Records.pack (g.body.site 20) (fields v.object v x s) rfl ?_
-      refine At.finish (g.body.site 21) (args v x s) rfl ?_
+      refine Records.pack (g.body.site 20) (fields outside v.object v x s) rfl ?_
+      refine At.finish (g.body.site 21) (args outside v x s) rfl ?_
       exact ⟨s,by simp [useful,h],by simp [args,nextOut,h],rfl,by simpa [Interval.next,h] using ok,.unchanged s⟩
   obtain ⟨cost,_,_,_,done,t,rfl,rfl,rfl,held,shift⟩ := proof
   exact ⟨cost,t,done,held,shift⟩
