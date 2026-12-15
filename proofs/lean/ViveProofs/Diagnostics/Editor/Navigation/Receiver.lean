@@ -54,21 +54,29 @@ theorem method_name (i : Index) (key : String) : MethodTarget i (i.methodName ke
     · exact .inl rfl
     · exact .inr ⟨missing,preferred_name ns hit⟩
 
-/-- The row contains a token at the selected position and the symbol
-    names the callee of the lowered call on that row. -/
-def Receiver (i : Index) (line : Vive.Source.Line) (p : Pos) (s : Symbol) : Prop :=
-  ∃ call, line.content.call? = .ok (some call) ∧
-    ∃ t ∈ i.doc.row line.number, i.doc.start t = p ∧
-      ∃ (key : String) (target : Symbol), MethodTarget i key (Vive.Source.Targets.name call.target) ∧
-        i.callee? p key = some target ∧ s = {target with name := key}
+/-- A projected member is still a token on the rendered row. The lookup name
+    is either the lowered key or an alias for that key in this file. -/
+def MethodLink (i : Index) (line : Nat) (target : String) (p : Pos) (s : Symbol) :=
+  ∃ t ∈ i.doc.row line, i.doc.start t = p ∧
+    ∃ (name : String) (source : Symbol), MethodTarget i name target ∧
+      i.callee? p name = some source ∧ s = {source with name}
 
-theorem receiver_call (selected : i.methodUse? line = some (p,s)) : Receiver i line p s := by
-  unfold Index.methodUse? Index.methodAt? at selected
-  split at selected <;> try contradiction
-  simp only [bind, Option.bind_eq_some] at selected
+theorem method_link (selected : i.methodAt? n col key i.methodAliases = some (p,s)) :
+    MethodLink i n key p s := by
+  unfold Index.methodAt? at selected
+  simp only [bind,Option.bind_eq_some] at selected
   obtain ⟨pos,_,_,_,parsed,_,_,_,token,site,_,_,target,lookup,equal⟩ := selected
   cases Option.some.inj equal
-  exact ⟨_,by assumption,token,Array.mem_of_getElem? site,rfl,_,target,method_name _ _,lookup,rfl⟩
+  exact ⟨token,Array.mem_of_getElem? site,rfl,_,target,method_name _ _,lookup,rfl⟩
+
+def Receiver (i : Index) (line : Vive.Source.Line) (p : Pos) (s : Symbol) : Prop :=
+  ∃ call, line.content.call? = .ok (some call) ∧
+    MethodLink i line.number (Vive.Source.Targets.name call.target) p s
+
+theorem receiver_call (selected : i.methodUse? line = some (p,s)) : Receiver i line p s := by
+  unfold Index.methodUse? at selected
+  split at selected <;> try contradiction
+  exact ⟨_,by assumption,method_link selected⟩
 
 def Lowered (i : Index) (units : List Vive.Source.Module) (file : String) (p : Pos) (sym : Symbol) :=
   ∃ u ∈ units, ∃ d ∈ u.declarations, d.procedure.isSome ∧ d.header.file = some file ∧
@@ -101,53 +109,150 @@ theorem receiver_site {i : Index} (hit : (i.bodyUses units file namespaces visib
         exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,
           line,Array.mem_toList.mp hl,receiver_call resolved⟩
 
-@[local simp] private theorem frame_sites (i : Index) : (i.frames ps prefixes).lowered = i.lowered := rfl
+private abbrev Targets := Std.HashMap String (Std.HashMap (Nat × Nat) String)
 
-/-- Package indexing keeps the call's source module and its path within
-    the package selected for this document. -/
+def workerTarget (t : Targets) (worker : String) (site : Nat × Nat) :=
+  (t[worker]?).bind (·[site]?)
+
+private theorem selected_call (t : Targets) (worker name key dest : String) (site at_ : Nat × Nat)
+    (hit : workerTarget (t.alter name fun prior => some ((prior.getD {}).insert at_ dest)) worker site = some key) :
+    workerTarget t worker site = some key ∨ (name = worker ∧ at_ = site ∧ dest = key) := by
+  unfold workerTarget at hit
+  rw [Std.HashMap.getElem?_alter] at hit
+  split at hit
+  · rename_i eq
+    cases beq_iff_eq.mp eq
+    change ((t[worker]?.getD {}).insert at_ dest)[site]? = some key at hit
+    rw [Std.HashMap.getElem?_insert] at hit
+    split at hit
+    · rename_i same
+      exact .inr ⟨rfl,beq_iff_eq.mp same,Option.some.inj hit⟩
+    · left
+      cases prior : t[worker]? <;> simp_all [workerTarget]
+  · exact .inl hit
+
+/-- A worker has a procedure header in the selected file and a lowered
+    instruction with this sole target on the selected row. -/
+def WorkerCall (i : Index) (units : List Vive.Source.Module) (file : String) (visible : String → String)
+    (worker : String) (site : Nat × Nat) (key : String) : Prop :=
+  ∃ u ∈ units, ∃ d ∈ u.declarations, d.procedure.isSome ∧ d.header.file = some file ∧
+    i.templates.get.contains d.header.number ∧ visible (d.sourceName?.getD (Vive.Source.Targets.name d.procedure.get!.name)) = worker ∧
+    ∃ line ∈ d.body, line.number = site.1 ∧ Vive.Source.Targets.ofInstruction line.content = [key]
+
+theorem worker_site (i : Index)
+    (hit : workerTarget (i.bodyUses units file namespaces visible).lowered.get.calls worker site = some key) :
+    workerTarget i.lowered.get.calls worker site = some key ∨ WorkerCall i units file visible worker site key := by
+  let present := fun (sites : BodySites) => workerTarget sites.calls worker site = some key
+  revert hit
+  unfold Index.bodyUses
+  index_loops
+  intro hit
+  apply origin present hit
+  intro u hu sites found
+  apply origin present found
+  intro d hd names seen
+  simp only [Id.run] at seen
+  split at seen <;> try exact .inl seen
+  next current =>
+    simp only [Bool.and_eq_true,beq_iff_eq] at current
+    apply origin present seen
+    intro line hl entries got
+    simp only [Id.run,present,ForInStep.value] at got
+    split at got <;> try exact .inl got
+    next generated =>
+      split at got <;> try exact .inl got
+      next target actual =>
+        split at got <;> try exact .inl got
+        rcases selected_call _ _ _ _ _ _ _ got with old | ⟨same,rfl,rfl⟩
+        · exact .inl old
+        · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,by simpa using generated,same,
+            line,Array.mem_toList.mp hl,rfl,actual⟩
+
+/-- Both editor entry paths start with empty lowered sites and retain
+    the file scope in which the receiver targets were named. -/
+def BodyOrigin (idx : Index) (doc : Document) (units : List Vive.Source.Module)
+    (file : String) (visible : String → String) : Prop :=
+  ∃ (i : Index) (ns : Bool), i.doc = doc ∧ i.lowered.get = {} ∧ i.calls.fileScope = idx.calls.fileScope ∧
+    idx.lowered.get = (i.bodyUses units file ns visible).lowered.get
+
+theorem BodyOrigin.receiver (source : BodyOrigin idx doc units file visible) (hit : idx.methodSites[p]? = some s) :
+    ∃ i, i.doc = doc ∧ Lowered i units file p s := by
+  obtain ⟨i,ns,page,empty,_,sites⟩ := source
+  rw [Index.methodSites,sites,←Index.methodSites] at hit
+  rcases receiver_site hit with old | emitted
+  · simp [Index.methodSites,empty] at old
+  · exact ⟨i,page,emitted⟩
+
+theorem BodyOrigin.worker_method (source : BodyOrigin idx doc units file visible) (shown : Index)
+    (aliases : shown.calls.fileScope = idx.calls.fileScope)
+    (hit : workerTarget idx.lowered.get.calls worker site = some key)
+    (link : shown.methodAt? site.1 site.2 key idx.lowered.get.aliases = some (p,s)) :
+    (∃ i, i.doc = doc ∧ WorkerCall i units file visible worker site key) ∧ MethodLink shown site.1 key p s := by
+  obtain ⟨i,ns,page,empty,scope,sites⟩ := source
+  rw [sites] at hit link
+  rcases worker_site i hit with prior | emitted
+  · simp [workerTarget,empty] at prior
+  · have eq : (i.bodyUses units file ns visible).lowered.get.aliases = shown.methodAliases := by
+      change i.methodAliases = shown.methodAliases
+      simp only [Index.methodAliases,aliases,scope]
+    rw [eq] at link
+    exact ⟨⟨i,page,emitted⟩,method_link link⟩
+
+theorem image_sites :
+    BodyOrigin (Project.index doc spec img deps a) doc a.modules
+      (Project.documentKey spec.request doc.path) Vive.Identifier.short := by
+  obtain ⟨idx,ps,prefixes,start,done_⟩ := State.frame_setup (spec := spec) (img := img) (deps := deps) (a := a) doc
+  rw [done_]
+  exact ⟨Project.privateHeaders idx img,!prefixes.isEmpty,
+    congrArg (fun e => e.1.doc) start,congrArg Prod.snd start,rfl,rfl⟩
+
 theorem image_receiver (hit : (Project.index doc spec img deps a).methodSites[p]? = some s) :
     ∃ i, i.doc = doc ∧ Lowered i a.modules
-      (Project.documentKey spec.request doc.path) p s := by
-  obtain ⟨idx,ps,prefixes,start,done_⟩ := State.frame_setup (spec := spec) (img := img) (deps := deps) (a := a) doc
-  rw [done_,Index.methodSites,frame_sites,←Index.methodSites] at hit
-  rcases receiver_site hit with old | source
-  · have empty : (Project.privateHeaders idx img).methodSites = {} := congrArg Prod.snd start
-    simp [empty] at old
-  · have page : (Project.privateHeaders idx img).doc = doc := congrArg (fun e => e.1.doc) start
-    exact ⟨_,page,source⟩
+      (Project.documentKey spec.request doc.path) p s :=
+  image_sites.receiver hit
 
-@[local simp] private theorem type_sites (i : Index) :
-    (i.frameTypes docs units rs file keys expansion).lowered = i.lowered := rfl
+private theorem from_frames (i : Index) (page : i.doc = doc) (empty : i.lowered.get = {}) :
+    BodyOrigin ((i.bodyUses units doc.path ns).frames ps prefixes) doc units doc.path id :=
+  ⟨i,ns,page,empty,rfl,rfl⟩
 
-@[local simp] private theorem header_sites (i : Index) :
-    (i.headers docs names calls).lowered = i.lowered := rfl
-
-@[local simp] private theorem empty_sites : (Thunk.pure ({} : BodySites)).get.methods = {} := rfl
+private theorem failed_sites (i : Index) :
+    BodyOrigin {i with error := err} doc units file visible = BodyOrigin i doc units file visible := rfl
 
 open Returned
 
-/-- The modules came from the load performed by this editor request. -/
+/-- When loading or collecting declarations fails, no lowered site exists. -/
+theorem physical_sites (run : Returned (Vive.Editor.physical doc files library?) u idx v) :
+    idx.lowered.get = {} ∨ ∃ providers after data next modules,
+      Returned (Vive.Surface.ModuleGraph.providerPaths library?.toList files) u providers after ∧
+      Returned (Vive.Source.loadEntry doc.path files.toList providers) after data next ∧
+      data.modules = .ok modules ∧ BodyOrigin idx doc modules doc.path id := by
+  unfold Vive.Editor.physical at run
+  obtain ⟨providers,after,paths,run⟩ := then_.mp run
+  obtain ⟨data,next,read,run⟩ := then_.mp run
+  simp only [proceed] at run
+  obtain ⟨calls,_,_,run⟩ := then_.mp run
+  split at run
+  · exact .inl (by rw [←(given.mp run).1]; rfl)
+  split at run
+  · exact .inl (by rw [←(given.mp run).1]; rfl)
+  split at run <;>
+    refine .inr ⟨providers,after,data,next,_,paths,read,by assumption,?_⟩
+  all_goals
+    rw [←(given.mp run).1]
+    try rw [failed_sites]
+    apply from_frames
+    · simp only [State.types,State.headers]
+    · rfl
+
 theorem physical_receiver (run : Returned (Vive.Editor.physical doc files library?) u idx v)
     (hit : idx.methodSites[p]? = some sym) :
     ∃ providers after data next modules i,
       Returned (Vive.Surface.ModuleGraph.providerPaths library?.toList files) u providers after ∧
       Returned (Vive.Source.loadEntry doc.path files.toList providers) after data next ∧
       data.modules = .ok modules ∧ i.doc = doc ∧ Lowered i modules doc.path p sym := by
-  unfold Vive.Editor.physical at run
-  obtain ⟨providers,after,paths,run⟩ := then_.mp run
-  obtain ⟨data,next,read,run⟩ := then_.mp run
-  simp only [proceed] at run
-  obtain ⟨calls,_,_,run⟩ := then_.mp run
-  unfold Index.methodSites at hit
-  repeat' first
-    | rw [←(given.mp run).1] at hit; simp only [frame_sites,type_sites,header_sites] at hit
-    | split at run
-  all_goals try simp at hit
-  all_goals
-    rw [←Index.methodSites] at hit
-    rcases receiver_site hit with earlier | source
-    · simp [Index.methodSites] at earlier
-    · refine ⟨providers,after,data,next,_,_,paths,read,by assumption,?_,source⟩
-      simp only [State.types,State.headers]
+  rcases physical_sites run with none_ | ⟨providers,after,data,next,modules,paths,read,parsed,source⟩
+  · simp [Index.methodSites,none_] at hit
+  · obtain ⟨i,page,emitted⟩ := source.receiver hit
+    exact ⟨providers,after,data,next,modules,i,paths,read,parsed,page,emitted⟩
 
 end ViveProofs.Diagnostics.Editor.Navigation

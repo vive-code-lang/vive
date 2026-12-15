@@ -17,7 +17,7 @@ structure Anchors where
 def anchors (i : Index) : Anchors := ⟨i.doc,i.error,i.bodies⟩
 
 /-- Frame headers and slots leave receiver sites in place. -/
-def entries (i : Index) := (anchors i,i.methodSites)
+def entries (i : Index) := (anchors i,i.lowered.get)
 
 theorem retaining_anchors {f : α → Index → Id (ForInStep Index)} {xs : List α}
     (stay : ∀ a s, anchors (f a s).run.value = anchors s)
