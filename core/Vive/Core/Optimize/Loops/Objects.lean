@@ -5,7 +5,7 @@ import Vive.Core.Optimize.Loops.WordPath
 namespace Vive.Core.Loops.Ordered
 
 private inductive ObjectInput where
-  | copy (source : Nat)
+  | copy (source : Nat) (loan : Option Nat)
   | fill (value : Arg)
 
 inductive AppendInput where
@@ -14,7 +14,7 @@ inductive AppendInput where
   | singleton (source : Nat)
 
 inductive ObjectOutput where
-  | copy (view counter finish source : Nat)
+  | copy (view counter finish source value : Nat) (loan : Option Nat)
   | fill (view counter finish back : Nat) (item : Arg) (stage : Option Nat)
   | append (buffer : Nat) (input : AppendInput)
 
@@ -38,12 +38,12 @@ private def operand? (p : CheckedProc) (head pc i : Nat) : Option Read := do
   match ← p.code[pc]? with
   | .step (.object (.read val src (.reg j) _)) store _ =>
     guard (i == j)
-    return ⟨.copy src,val,store,true⟩
+    return ⟨.copy src none,val,store,true⟩
   | .step (.borrowCell loan src (.reg j)) read _ =>
     let .step (.scalar val (.project via ⟨true,[]⟩)) endLoan _ ← p.code[← p.followJumps? read]? | none
     let .step (.drop discarded) store _ ← p.code[← p.followJumps? endLoan]? | none
     guard (i == j && via == loan && discarded == loan && !p.occupiedAt head loan)
-    return ⟨.copy src,val,store,true⟩
+    return ⟨.copy src (some loan),val,store,true⟩
   | .step (.scalar val op) store _ => return ⟨.fill (← copiedOperand? op),val,store,true⟩
   | .step (.set val a) store _ => return ⟨.fill a,val,store,true⟩
   | .step (.object (.write _ _ item _)) .. =>
@@ -66,7 +66,7 @@ private def indexedOutput? (p : CheckedProc) (head i finish : Nat) (src : Read) 
   let step ← WordUpdate.read? p (← p.followJumps? next)
   guard (step.slot == i && step.delta == 1 && (← p.followJumps? step.yes) == head)
   let dst := match src.input with
-    | .copy source => ObjectOutput.copy view i finish source
+    | .copy source loan => ObjectOutput.copy view i finish source src.value loan
     | .fill item => .fill view i finish step.yes item (if src.temporary then some src.value else none)
   return (dst,elem,shape)
 
@@ -82,7 +82,7 @@ private def appendOutput? (p : CheckedProc) (head buf : Nat) (lastIndex : Option
   guard (value == src.value && src.temporary)
   let elem ← appendElement? p head buf owner next
   let input := match src.input with
-    | .copy source => AppendInput.copy source lastIndex
+    | .copy source _ => AppendInput.copy source lastIndex
     | .fill value => .fill value
   return (.append buf input,elem,.scalar elem)
 
@@ -111,7 +111,7 @@ def objectTransfer? (p : CheckedProc) (head : Nat) : Option ObjectTransfer := do
       pure (j,next)
     | _,_ => pure (i,body)
   let src ← operand? p head read index
-  guard (index == i || (src.input matches .copy _) && src.value != index)
+  guard (index == i || (src.input matches .copy ..) && src.value != index)
   guard (src.value != i)
   if src.temporary then guard (!p.occupiedAt head src.value && limit != .reg src.value)
   let (dst,elem,shape) ← match length with
@@ -120,7 +120,7 @@ def objectTransfer? (p : CheckedProc) (head : Nat) : Option ObjectTransfer := do
   let slots := p.decl.slots
   -- The source must be available at the loop header.
   match src.input with
-  | .copy source =>
+  | .copy source _ =>
     guard (p.occupiedAt head source)
     let ty := (← slots[source]?).ty
     guard (ty == .slice elem || ty == .view false elem || ty == .view true elem)

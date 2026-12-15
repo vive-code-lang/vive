@@ -44,7 +44,7 @@ private def orderedRecipe (p : CheckedProc) (slot : Nat → String) (admitted : 
       | .copy .. => s!"{range} fits {extent}"
       | _ => s!"prefix of {range} within {extent}"
     match c.destination with
-    | .copy _ _ _ source | .append _ (.copy source _) =>
+    | .copy _ _ _ source .. | .append _ (.copy source _) =>
       return recipe "typed range copy"
         [fits s!"{slot source} and {target}", s!"disjoint ranges of {c.shape.layout.size}-byte elements"]
     | .fill .. | .append _ (.fill _) =>

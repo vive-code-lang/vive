@@ -31,6 +31,10 @@ def output (j : Job) (m : Memory) (k : Nat) : ByteArray :=
 def «prefix» (j : Job) (m : Memory) (k : Nat) : Memory :=
   m.set! j.dst.region (j.output m k)
 
+def row (j : Job) (m : Memory) (i : UInt64) :=
+  memcpy (j.output m j.count) (buffer j.width (fun _ => 0))
+    (j.dst.position i j.width).toNat 0 j.width
+
 structure Extent (j : Job) (m : Memory) (v : View) : Prop where
   region : v.region < m.size
   limit : j.stop ≤ v.length

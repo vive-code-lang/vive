@@ -2018,9 +2018,9 @@ The [element proofs](../../proofs/lean/ViveProofs/Renderer/Copying/Elements.lean
 relate bulk byte effects to ordered element stores. They assume fitted,
 initialized storage.
 
-For a call-free worker that ends in one copy from a view or a host
-record slice, or one fill from a live record or integer, the [C reader](../Vive/C/Objects/Bulk/Reader.lean)
-also checks the guard, loop and return. A record fill can read the
+For a call-free worker with one accelerated copy from a view or host
+slice, or one fill from a live record or integer, the [C reader](../Vive/C/Objects/Bulk/Reader.lean)
+also checks the guard, loop and continuation. A record fill can read the
 original seed directly or through a private copy. For an integer fill,
 the guard and the store must read the same live slot with the same C type.
 From `core/`, run
@@ -2033,8 +2033,11 @@ compares both build configurations. The [fill proof](../../proofs/lean/ViveProof
 shows that a nonempty run reaches the same allocation bytes, cursor and
 private element slot as the checked loop. A short destination therefore
 reaches the original refusal edge with all earlier writes visible.
-A complete copy can skip private scratch writes. It preserves the
-return status, public values and allocation bytes. For a [slice copy](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Slice.lean),
+A fitted, disjoint copy recovers the last element from the destination
+and any slice pointer from the source. The
+[copy proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Copy.lean)
+shows that every slot and byte matches the checked loop before execution
+continues. If the helper declines the copy, the original loop runs. For a [slice copy](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Slice.lean),
 the checked loop borrows each element before copying it. Each incoming
 slice occupies a separate, immutable allocation in the model. The region
 index is its parameter position, and the first element is at offset zero.

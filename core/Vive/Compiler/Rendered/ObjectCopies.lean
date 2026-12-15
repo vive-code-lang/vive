@@ -22,7 +22,7 @@ def input : Bulk.Loop w g → Kind
 
 abbrev Layout (c : ObjectWorkers.Certificate p l root u) (loop : Bulk.Loop c.link.image.worker g) :=
   let b := loop.counter
-  (∀ i ∈ b.temp :: loop.temps, i < c.link.image.scope.vars.length) ∧
+  (∀ i ∈ b.temp :: loop.refs, i < c.link.image.scope.vars.length) ∧
   ∀ pc : Fin c.link.image.proc.code.size, C.label pc = g.header →
     Held c pc b.cursor (.number wide) ∧ HeldBound c pc b.bound ∧
     Held c pc b.src (input loop) ∧ Held c pc b.dst (.view g.width)
@@ -38,7 +38,7 @@ def read : ObjectProfiles.Reader copies := fun {_ l root _} t => do
   | some hot =>
     let pair ← Bulk.inspect hot c.link.image.worker fun i =>
       match c.link.image.scope.kind i with
-      | .object t => some t
+      | .object t | .external _ t => some t
       | _ => none
     if ok : Layout c pair.cycle then
       return ⟨hot,by rw [←t.hot.exact]; exact parsed,pair,ok⟩

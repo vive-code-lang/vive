@@ -100,36 +100,23 @@ private theorem PaintSteps.laps (body : PaintSteps p j base s item heap)
     (k : Nat) (hit : k < j.clipped.count) :
     Path c base ⟨g.header,s,heap 0⟩
       ⟨p.back,(supplied p item s).set! p.cursor (some (.number (j.index (k+1)))),heap (k+1)⟩ := by
-  have step {label : String} {t : Slots} (k : Nat) (hit : k < j.clipped.count) (point : Reaches c (.atom (g.branch p.start)) label)
-      (at_ : Progress p j t (j.index k)) (src : t[p.src]? = s[p.src]?) :
-      Path c base ⟨label,t,heap k⟩
-        ⟨p.back,(supplied p item t).set! p.cursor (some (.number (j.index (k+1)))),heap (k+1)⟩ := by
-    have less := index_lt (Nat.lt_of_lt_of_le hit (clipCount j))
-    have branch := walk (base := base) (m := heap k) point at_.branch
-    rw [if_pos less] at branch
-    rw [index_succ]
-    exact Path.trans branch ((body k t hit at_ src).trans (walk p.advance ((at_.supplied valid).advance less)))
-  induction k with
-  | zero => exact step 0 hit (.here p.first) (by simpa only [index_zero] using pos) rfl
-  | succ k prev =>
-    have ready := pos.supplied valid
-    have at_ := ready.next (j.index (k+1))
-    have next := step (k+1) hit p.again at_ (by
-      simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,ready.live,p.fresh.2.2.1,suppliedSource pos valid])
-    rw [suppliedAgain pos] at next
-    exact (prev (by omega)).trans next
+  let save := fun _ : Nat => supplied p item
+  have laps : Laps p j base s j.clipped.count save heap := by
+    intro k t hit at_ src _
+    exact ⟨body k t hit at_ src,at_.supplied valid,(suppliedSource at_ valid).trans src⟩
+  have size : ∀ k, (save k s).size = s.size := by cases item <;> simp [save,supplied]
+  exact (laps.through (clipCount j) size (fun _ => suppliedAgain pos item) pos k hit).1
 
-theorem paintShortcut {q : Counter c g} (input : g.fill = some (q.paint seed))
+theorem paintShortcut {q : Counter c g} (input : g.action = .paint (q.paint seed))
     (read : seed.bytes c.worker.vars base s g.src = some buf)
     (ready : (q.paint seed).prepare c.worker.vars s g.src = some (supplied q item s))
     (valid : item.isSome → q.Staged)
     (same : j.src = j.dst) (width : j.width = g.width) (pos : Progress q j s j.first)
     (fits : j.active → j.clipped.FillFits m)
     (body : j.clipped.FillFits m → PaintSteps q j base s item (j.clipped.paint (stores q) m buf)) :
-    Shortcut c g base temps s m := by
+    Shortcut c g base s m := by
   have job := pos.fillJob (base := base) same width
   intro label
-  left
   simp only [Gate.enter,input,Gate.fillEnter,job,bind,Option.bind,pure]
   by_cases hit : j.active
   · have h := fits hit

@@ -70,6 +70,38 @@ theorem sourceRow (ok : ObjectC.Printable s) (plain : s.bytePlain)
   have := part.inside
   exact (stable b (by omega)).symm.trans seen
 
+open C.Objects C.Objects.Bulk in
+/-- A plain object has no padding, so the copied row restores the exact last load. -/
+theorem restored (ok : aligned s) (plain : s.bytePlain)
+    (h : j.Fits m) (hit : k < j.count) (width : s.layout.size = j.width)
+    (original : Stored m[j.src.region]! s (j.pos j.src+k*j.width) item)
+    (saved : Stored temp s 0 item) (extent : temp.size = s.layout.size) :
+    temp = j.row m (j.index k) := by
+  let buf := j.row m (j.index k)
+  have size_ : buf.size = j.width := by simp [buf,Job.row]
+  have source := h.source.room
+  have target := h.target.room
+  unfold Job.size at source target
+  have copy : Image Pattern (fetch buf) s 0 item := by
+    apply original.raw.move ok
+    intro i seen b old
+    have := seen.inside
+    have range := Nat.mul_le_mul_right j.width hit
+    rw [Nat.succ_mul] at range
+    have fit : (j.pos j.dst+k*j.width)+j.width ≤ (j.output m j.count).size := by simp [Job.output];omega
+    simp only [fetch,buf,Job.row,position h.target hit]
+    rw [memcpy_in (by omega) (by omega) (by simp; omega)]
+    simp only [Job.output,Nat.add_assoc]
+    rw [memcpy_in (by omega) (by omega) (by omega)]
+    simpa [fetch,Nat.add_assoc] using old
+  apply bytesEqual
+  intro i
+  by_cases inside : i < s.layout.size
+  · exact saved.raw.agrees copy (plain_member ok plain (by omega) (by omega))
+  change temp.data[i]? = buf.data[i]?
+  exact (getElem?_neg temp.data i (by change ¬i < temp.size;omega)).trans
+    (getElem?_neg buf.data i (by change ¬i < buf.size; omega)).symm
+
 theorem step_read (ok : ObjectC.Printable s) (plain : s.bytePlain)
     (h : j.Fits m) (hit : k < j.count) (width : s.layout.size = j.width)
     (idx : (env vars cells base).word g.index = some (j.index k))
@@ -78,7 +110,8 @@ theorem step_read (ok : ObjectC.Printable s) (plain : s.bytePlain)
     (target : C.Objects.Machine.index vars tmp = some t)
     (storage : C.Objects.Machine.numeric vars tmp = (ObjectC.stage s).map C.Objects.Machine.ctype)
     (home : t < cells.size) :
-    ∃ d item, object vars cells base (j.prefix m k)
+    let d := C.Objects.Machine.decode vars tmp (j.row m (j.index k))
+    ∃ item, object vars cells base (j.prefix m k)
       (.read tmp g s.layout.size (ObjectC.copies mode s) (ObjectC.block s).checks yes) =
         some ⟨yes,cells.set! t (some d),j.prefix m k⟩ ∧
       Stored m[j.src.region]! s (j.pos j.src+k*j.width) item ∧
@@ -90,7 +123,8 @@ theorem step_read (ok : ObjectC.Printable s) (plain : s.bytePlain)
   change Stored buf s 0 item at stored
   change pos+s.layout.size ≤ data.size at fit
   let d := C.Objects.Machine.decode vars tmp buf
-  refine ⟨d,item,?_,original,decoded_input stored size_ direct storage ?_⟩
+  rw [← restored ok.1 plain h hit width original stored size_]
+  refine ⟨item,?_,original,decoded_input stored size_ direct storage ?_⟩
   · have good := ObjectC.checks_exec (from_ := 0) (src := buf) ok (by omega)
     rw [stored.decoded] at good
     have addr : (j.src.position (j.index k) s.layout.size).toNat = pos := by

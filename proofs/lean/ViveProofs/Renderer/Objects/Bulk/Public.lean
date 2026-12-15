@@ -29,19 +29,9 @@ theorem dispatch (fuel : Nat) :
 private abbrev Outcomes (h c : Status) :=
   (∀ ok bytes, h = .returned ok bytes ↔ c = .returned ok bytes) ∧ (h = .undefined ↔ c = .undefined)
 
-private theorem outcomes (pair : Together e.workers.baseline.link.image.proc.decl.args.length x y) :
+private theorem outcomes (pair : Together rel x y) :
     Outcomes (release e.wrapper.header args base x) (release e.wrapper.header args base y) := by
-  cases pair with
-  | pending => simp [Outcomes,C.Objects.Public.release]
-  | @returned s t _ _ eq =>
-    have same : ∀ d ∈ C.Objects.Public.destinations e.wrapper.header.parameters, s[d.1]?.join = t[d.1]?.join := by
-      intro d hd
-      have valid := (e.wrapper.results d hd).1
-      cases hit : e.workers.baseline.link.image.proc.decl.args[d.1]? with
-      | none => simp [hit] at valid
-      | some _ => rw [eq _ (List.getElem?_eq_some_iff.mp hit).1]
-    rw [C.Objects.Public.release_congr same]
-    simp [Outcomes]
+  cases pair <;> simp [Outcomes,C.Objects.Public.release]
 
 private theorem paired (helpers : C.Views.Helpers.Linked h)
     (init : Public.admitted e.base args dst base → Public.Initial e.base args dst base m) :
@@ -53,10 +43,10 @@ private theorem paired (helpers : C.Views.Helpers.Linked h)
   by_cases admitted : C.Objects.Public.preflight e.wrapper.header (prepare args dst) base h
   · have pass : C.Objects.Public.preflight e.base.wrapper.header (prepare args dst) base h := admitted
     simp only [admitted,pass,↓reduceIte]
-    obtain ⟨_,_,fwd,bwd⟩ := prefixes e.workers cfg defs (init ((Public.preflight_iff e.base helpers).mp pass)).values
+    obtain ⟨fwd,bwd⟩ := prefixes e.workers cfg defs (init ((Public.preflight_iff e.base helpers).mp pass)).values
     constructor
     · intro i
-      obtain ⟨j,_,pair⟩ := fwd i
+      obtain ⟨j,pair⟩ := fwd i
       exact ⟨j,outcomes e pair⟩
     · intro j
       obtain ⟨i,pair⟩ := bwd j

@@ -110,7 +110,7 @@ theorem fillPayload (cell : s[p.src]? = some (some d))
 theorem fillShortcut (p : Fill c g) (same : j.src = j.dst) (width : j.width = g.width)
     (pos : Progress p.toCounter j s j.first) (input : FillPayload p base s val buf)
     (fits : j.active → j.clipped.FillFits m) :
-    Shortcut c g base [] s m := by
+    Shortcut c g base s m := by
   let heap := j.clipped.paint (stores p.toCounter) m buf
   have write (h : j.clipped.FillFits m) (k) (hit : k < j.clipped.count) (t : Slots)
       (now : Progress p.toCounter j t (j.index k)) (item : t[p.temp]? = s[p.src]?) :

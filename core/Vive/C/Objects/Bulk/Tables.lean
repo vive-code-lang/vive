@@ -84,13 +84,16 @@ private def pairs (label header : String) : (h c : Table Stmt) →
     else none
   | _,_ => none
 
+abbrev Statements (c : Code) :=
+  {rows : List (String × Group.Statement) // ∀ l, Group.lookup c l = rows.lookup l}
+
 def sites (h c : Code) (label header : String) :
-    Option (PLift ((∀ l, l ≠ label → Site label header (Group.lookup h l) (Group.lookup c l)) ∧
-      ∀ l, Plain (Group.lookup c l))) := do
+    Option { _rows : Statements c // (∀ l, l ≠ label → Site label header (Group.lookup h l) (Group.lookup c l)) ∧
+      ∀ l, Plain (Group.lookup c l) } := do
   let hot ← ordinary h (some label)
   let cold ← ordinary c none
   let checked ← pairs label header hot.val cold.val
-  return ⟨by
+  return ⟨⟨cold.val,fun l => cold.property l (by simp)⟩,by
     constructor
     · intro l ne
       rw [hot.property l (by simp [Ne.symm ne]),cold.property l (by simp)]

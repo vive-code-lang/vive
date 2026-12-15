@@ -1908,10 +1908,12 @@ rejects an address of a private copy in place of an edited input,
 including when the optimizer candidate omits the binding.
 
 The [C reader](../Vive/C/Objects/Bulk/Reader.lean) checks both speed
-settings. An accelerated range copy can skip private loads. The reader
-checks that the reply leaves their destinations unused. The
-[copy example](../../proofs/lean/checks/ViewC.lean) returns the number
-of unread elements and rejects a worker that returns the skipped element.
+settings. For a fitted copy it checks that the worker recovers the last
+element from the destination and any borrowed pointer from the source.
+Every slot and byte then matches the checked loop, so execution can
+continue even if the next operation refuses. The
+[copy example](../../proofs/lean/checks/ViewC.lean) copies from a slice,
+then attempts one more write. It rejects a changed index or pointer.
 
 A fill repeats the same literal or input through the available range.
 The [input proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Uniform.lean)

@@ -14,11 +14,16 @@ def Gate.job (g : Gate) (vars : Machine.Vars) (cells : Slots) (base : Bases) : O
 /-- Interpret the helper and its enclosing branch. A declined copy leaves
     storage intact and falls through to the next physical label. -/
 def Gate.enter (g : Gate) (vars : Machine.Vars) (base : Bases) (f : Frame) : Option Frame := do
-  if let some paint := g.fill then return ← g.fillEnter paint vars base f
-  let j ← g.job vars f.slots base
-  if j.accepts base then
-    return ⟨g.finish, ← Machine.put vars f.slots g.index j.stop.toNat, j.prefix f.heap j.count⟩
-  return {f with label := g.header}
+  match g.action with
+  | .paint paint => g.fillEnter paint vars base f
+  | .copy tmp ref =>
+    let j ← g.job vars f.slots base
+    if j.accepts base then
+      let i := j.stop-1
+      let slots := ref.elim f.slots fun r => f.slots.set! r (some (.descriptor ⟨j.src.region,j.src.position i j.width,1⟩))
+      let slots ← Machine.set vars slots tmp (Machine.decode vars tmp (j.row f.heap i))
+      return ⟨g.finish, ← Machine.put vars slots g.index j.stop.toNat, j.prefix f.heap j.count⟩
+    return {f with label := g.header}
 
 def coldStep (c : Code) (base : Bases) (f : Frame) : Status :=
   (Group.step (fun _ => none) base c f []).visible

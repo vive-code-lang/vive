@@ -166,12 +166,18 @@ def transferObjects (e : Operands) (c : ObjectTransfer) (store : String → Stri
   let limit := e.arg c.limit
   match c.destination with
   | .append b src => return appendObjects e c b src
-  | .copy view cursor exit source =>
+  | .copy view cursor exit source value loan =>
     let dst := e.place view
     let i := e.place cursor
     let src := e.place source
-    let test := s!"vv_try_copy_range({dst}.data, {dst}.len, {src}.data, {src}.len, {i}, {limit}, {word c.shape.layout.size})"
-    return Statement.join "\n" (guarded test [Statement.text s!"{i} = {limit};", go exit])
+    let width := word c.shape.layout.size
+    let test := s!"vv_try_copy_range({dst}.data, {dst}.len, {src}.data, {src}.len, {i}, {limit}, {width})"
+    let last := s!"({limit} - UINT64_C(1)) * {width}"
+    let snapshot := Statement.text s!"memcpy(&{e.place value}, {dst}.data + {last}, {width});"
+    let recover := loan.toList.map fun ref =>
+      Statement.text s!"{e.place ref} = (const void *)((const uint8_t *){src}.data + {last});"
+    let finish := [Statement.text s!"{i} = {limit};", go exit]
+    return Statement.join "\n" (guarded test (recover ++ snapshot :: finish))
   | .fill view cursor exit back item stage =>
     let dst := e.place view
     let i := e.place cursor

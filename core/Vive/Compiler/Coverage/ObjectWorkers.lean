@@ -45,7 +45,7 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
     else []
   let full := c.link.image.all.all fun f => (f.proc.decl.slots.drop f.worker.worker.vars.length).all (·.placeHome.isSome)
   let prefixes := if mode == .copy then
-    ["Both speed settings have defined operations at every finite prefix. The allocation table and all cells match a reached scalar prefix, except for private loads skipped by a completed range copy"]
+    ["Both speed settings have defined operations at every finite prefix. The allocation table and all cells match a reached scalar prefix"]
     else
     [s!"Every finite prefix has defined operations in the model. At its fuel limit the location, stack, {if full then "live" else "retained"} values and entire allocation table agree with the optimized reference continuation",
      "Each live source slot has its value in a declared C cell or in the corresponding member bytes of a partitioned inline object" ++

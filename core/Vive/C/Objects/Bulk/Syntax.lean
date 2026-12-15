@@ -18,6 +18,11 @@ structure Paint where
   moves : Copies
   deriving DecidableEq, Repr
 
+inductive Action where
+  | copy (item : Place) (ref : Option Nat)
+  | paint (fill : Paint)
+  deriving DecidableEq, Repr
+
 /-- A declined gate enters the adjacent checked header. -/
 structure Gate where
   dst : Place
@@ -27,7 +32,7 @@ structure Gate where
   width : Nat
   finish : String
   header : String
-  fill : Option Paint := none
+  action : Action
   deriving DecidableEq, Repr
 
 open Read
@@ -86,24 +91,45 @@ private def fill (h : Machine.Code) (header : String) : Read Gate := do
     pure (some first)
   let next ← target "= stop;"
   skip "}"
-  return ⟨dst,src,idx,stop,l.size,finish,header,some ⟨input,temp,next,moves⟩⟩
+  return ⟨dst,src,idx,stop,l.size,finish,header,.paint ⟨input,temp,next,moves⟩⟩
 
-private def copy (header : String) : Read Gate := do
+private def last (view : Place) (limit : Expr) (width : Int) : Read Unit := do
+  equal (Parser.field "data") view
+  equal (after "+ (" Parser.operand) limit
+  equal (after "- UINT64_C(1)) *" Parser.limit) width
+
+private def recover (vars : Machine.Vars) (dst src : Place) (limit : Expr) (width : Int) : Read Action := do
+  let loan ← if ← accept "memcpy(&" then pure none else do
+    let some home := Machine.index vars (← Parser.exterior) | failure
+    skip "= (const void *)((const uint8_t *)"
+    last src limit width
+    skip "); memcpy(&"
+    pure (some home)
+  let value ← Parser.exterior
+  skip ","
+  last dst limit width
+  equal (after "," Parser.limit) width
+  skip ");"
+  return .copy value loan
+
+private def copy (vars : Machine.Vars) (header : String) : Read Gate := do
   let dst ← after "if (vv_try_copy_range(" descriptor
   let src ← descriptor
   let index ← Parser.exterior
   let limit ← after "," Parser.operand
   let width ← after "," Parser.limit
-  equal (after ")) {" Parser.exterior) index
+  skip ")) {"
+  let snapshot ← recover vars dst src limit width
+  equal Parser.exterior index
   equal (after "=" Parser.operand) limit
   let finish ← target ";"
   skip "}"
   guard (width > 0)
-  return ⟨dst,src,index,limit,width.toNat,finish,header,none⟩
+  return ⟨dst,src,index,limit,width.toNat,finish,header,snapshot⟩
 
 def parseGate (h : Machine.Code) (ts : Tokens) (header : String) :=
   match ts with
-  | .name "if" :: .symbol "(" :: .name "vv_try_copy_range" :: _ => complete (copy header) ts
+  | .name "if" :: .symbol "(" :: .name "vv_try_copy_range" :: _ => complete (copy h.worker.vars header) ts
   | .name "if" :: _ => complete (fill h header) ts
   | _ => none
 

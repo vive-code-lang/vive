@@ -49,28 +49,26 @@ structure Counter (c : Code) (g : Gate) where
   again : Reaches c (.atom (g.branch start)) back
 
 /-- Only staged transfers write the element slot. -/
-abbrev Counter.Staged (p : Counter c g) := p.temp ≠ p.src ∧ p.bound ≠ .reg p.temp ∧ c.worker.params.length ≤ p.temp
+abbrev Counter.Staged (p : Counter c g) := p.temp ≠ p.src ∧ p.bound ≠ .reg p.temp
 
 structure Cycle (c : Code) (g : Gate) extends Counter c g where
   staged : toCounter.Staged
-  copy : g.fill = none
+  copy : g.action = .copy tmp none
   failRead : String
   mode : ObjectC.LoadMode
   read : Reaches c (.atom (.object (.read tmp ⟨⟨g.src,load g.index⟩,failRead⟩ g.width (ObjectC.copies mode shape) (ObjectC.block shape).checks store))) start
 
 structure SliceCycle (c : Code) (g : Gate) extends Counter c g where
   staged : toCounter.Staged
-  copy : g.fill = none
   ty : String
   ref : Nat
+  copy : g.action = .copy tmp (some ref)
   (next failRead : String)
-  object_ : Storage.named ty = none
-  aggregate : ObjectC.stage shape = none
-  privateRef : c.worker.params.length ≤ ref
+  storage : Storage.named ty = ObjectC.stage shape
   distinct : ref ≠ cursor ∧ bound ≠ .reg ref ∧ ref ≠ dst ∧ ref ≠ src ∧ ref ≠ temp
   refRead : Reaches c (.local_ (.sequence (.item ref ⟨⟨src,false,0,"vv_slice"⟩,none,g.width,ty⟩
     (load g.index) next failRead))) start
-  read : Reaches c (.local_ (.copy temp ⟨ref,true,0,ty⟩ g.width none store)) next
+  read : Reaches c (.local_ (.copy temp ⟨ref,true,0,ty⟩ g.width (ObjectC.stage shape) store)) next
 
 /-- A same-type cast can surround the scalar loaded into the staging slot. -/
 def scalarSource (ty : Scalar.CType) : Expr → Option Place
@@ -89,7 +87,7 @@ def Counter.paint (p : Counter c g) (seed : Seed) : Paint :=
 
 structure Fill (c : Code) (g : Gate) extends Counter c g where
   ty : String
-  fill : g.fill = some (toCounter.paint (.slot ty))
+  fill : g.action = .paint (toCounter.paint (.slot ty))
   storage : Storage.named ty = ObjectC.stage shape
   seed : ObjectC.stage shape = none ∨
     (¬ (g.src matches .field ..) ∧ Machine.numeric c.worker.vars g.src = (ObjectC.stage shape).map Machine.ctype)
@@ -107,7 +105,7 @@ structure Fixed (c : Code) (g : Gate) extends Counter c g where
   kind : Storage
   (seed value : Scalar.Number)
   expr : Expr
-  fill : g.fill = some (toCounter.paint (.literal kind seed))
+  fill : g.action = .paint (toCounter.paint (.literal kind seed))
   assign : Reaches c (.atom (.assign tmp expr store)) start
   output : ObjectC.stage shape = some kind
   eval : initializer expr = some value
@@ -126,10 +124,9 @@ def Loop.counter : Loop c g → Counter c g
   | .fill p => p.toCounter
   | .fixed p => p.toCounter
 
-def Loop.temps : Loop c g → List Nat
-  | .slice p => [p.temp,p.ref]
-  | .copy p => [p.temp]
-  | .fill _ | .fixed _ => []
+def Loop.refs : Loop c g → List Nat
+  | .slice p => [p.ref]
+  | _ => []
 
 def Plain : Option Group.Statement → Prop
   | some (.call ..) | some .fault => False
@@ -140,31 +137,6 @@ inductive Site (label header : String) : Option Group.Statement → Option Group
   | jump : Site label header (some (.atom (.jump label))) (some (.atom (.jump header)))
   | assign (p e) : Site label header (some (.atom (.assign p e label))) (some (.atom (.assign p e header)))
 
-/-- A shortcut and the ordered loop can differ only in these private slots. -/
-def kept (c : Code) (temps : List Nat) (p : Place) :=
-  (Machine.index c.worker.vars p).any (!temps.contains ·)
-
-def readsKept (c : Code) (temps : List Nat) : Expr → Bool
-  | .literal .. => true
-  | .load (.outer (.field p "len")) | .load (.outer p) => kept c temps p
-  | .cast _ x | .unary _ x => readsKept c temps x
-  | .binary _ x y => readsKept c temps x && readsKept c temps y
-  | .wordSelect a x y => readsKept c temps a && readsKept c temps x && readsKept c temps y
-  | _ => false
-
-/-- Both profiles take the same exit without observing skipped loads. -/
-def reply (h c : Code) (temps : List Nat) (l : String) : Nat → Bool
-  | 0 => false
-  | fuel+1 =>
-    match Group.lookup c l with
-    | some (.atom b) => decide (Group.lookup h l = some (.atom b)) &&
-      match b with
-      | .ret _ => true
-      | .jump next => reply h c temps next fuel
-      | .assign dst x next => kept c temps dst && readsKept c temps x && reply h c temps next fuel
-      | _ => false
-    | _ => false
-
 structure Pair (h c : Code) where
   label : String
   gate : Gate
@@ -174,16 +146,11 @@ structure Pair (h c : Code) where
   locals : h.worker.locals = c.worker.locals
   entry : h.worker.entry = c.worker.entry
   cold : Group.lookup c label = none
-  absent : Group.lookup h label = none
   site : ∀ l, l ≠ label → Site label gate.header (Group.lookup h l) (Group.lookup c l)
   plain : ∀ l, Plain (Group.lookup c l)
 
-abbrev Pair.copyReply (p : Pair h c) (temps : List Nat) :=
-  p.gate.fill = none → reply h c temps p.gate.finish c.blocks.length = true
-
 structure Transfer (h c : Code) extends Pair h c where
   cycle : Loop c gate
-  done : toPair.copyReply cycle.temps
 
 theorem Pair.vars (p : Pair h c) : h.worker.vars = c.worker.vars := by
   rw [Scalar.Worker.vars,Scalar.Worker.vars,p.params,p.locals]

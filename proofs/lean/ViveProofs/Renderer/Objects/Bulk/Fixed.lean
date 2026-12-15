@@ -44,7 +44,7 @@ private theorem stagePath (p : Fixed c g) (temp : p.temp < s.size) :
 
 theorem fixedShortcut (p : Fixed c g) (same : j.src = j.dst) (width : j.width = g.width)
     (pos : Progress p.toCounter j s j.first) (fits : j.active → j.clipped.FillFits m) :
-    Shortcut c g base [] s m := by
+    Shortcut c g base s m := by
   have ready : (p.toCounter.paint (.literal p.kind p.seed)).prepare c.worker.vars s g.src =
       some (supplied p.toCounter (some (scalarItem p)) s) := by
     simp [Paint.prepare,guard,Counter.paint,p.staged.1,Machine.set,p.tHome,pos.temp,supplied,scalarItem,Machine.converted,p.cell]

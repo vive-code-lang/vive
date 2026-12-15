@@ -92,7 +92,7 @@ def LiveJob (p : C.Objects.Bulk.Loop c.link.image.worker g) (base : Bases) (w : 
   ∃ (j : Job) (m : Memory), j.width = g.width ∧ Progress p.counter j w.slots j.first ∧ m.regions = w.heap ∧
     LiveInput c p base m w.slots j ∧
     ObjectC.Machine.Live c.link.image.scope.alignments base m j.dst j.width ∧
-    ∀ i ∈ p.temps, i < w.slots.size
+    ∀ i ∈ p.refs, i < w.slots.size
 
 private theorem ready {b : C.Objects.Bulk.Loop c.link.image.worker g} (layout : Layout c b)
     (cur : Group.Current c.link.image c.link.target.notes policy base m c.link.image.top start pc s cells [])
@@ -103,8 +103,8 @@ private theorem ready {b : C.Objects.Bulk.Loop c.link.image.worker g} (layout : 
   obtain ⟨_,n⟩ := boundResident c cur stop
   obtain ⟨val,data,s,ks⟩ := resident c cur src
   obtain ⟨_,_,d,kd⟩ := resident c cur dst
-  have valid : ∀ i ∈ b.counter.temp :: b.temps, i < cells.size := by rw [cur.store.size]; exact layout.1
-  have room := fun i (hit : i ∈ b.temps) => valid i (List.mem_cons_of_mem _ hit)
+  have valid : ∀ i ∈ b.counter.temp :: b.refs, i < cells.size := by rw [cur.store.size]; exact layout.1
+  have room := fun i (hit : i ∈ b.refs) => valid i (List.mem_cons_of_mem _ hit)
   have tmp := valid b.counter.temp (by simp)
   cases ki
   cases kd with | @view dstView _ target =>
@@ -141,7 +141,7 @@ theorem header (a : ∀ l, C.Objects.Bulk.Plain (C.Objects.Group.lookup c.link.i
       exact ready c layout cur at_
 
 private theorem shortcut {b : C.Objects.Bulk.Loop c.link.image.worker g} (h : LiveJob c b base w) :
-    Shortcut c.link.image.worker g base b.temps w.slots w.heap := by
+    Shortcut c.link.image.worker g base w.slots w.heap := by
   obtain ⟨j,m,width,progress,heap,src,dst,room⟩ := h
   cases b with
   | fixed p => exact fixedShortcut p src width progress (fun yes => heap ▸ fillFits yes dst.resident)
@@ -151,7 +151,7 @@ private theorem shortcut {b : C.Objects.Bulk.Loop c.link.image.worker g} (h : Li
       fun yes => heap ▸ fits yes live.resident dst.resident⟩
   | slice p =>
     obtain ⟨slot,live⟩ := src
-    exact SliceReady.shortcut (p := p) ⟨j,width,progress,slot,room p.ref (by simp [C.Objects.Bulk.Loop.temps]),
+    exact SliceReady.shortcut (p := p) ⟨j,width,progress,slot,room p.ref (by simp [C.Objects.Bulk.Loop.refs]),
       fun yes => heap ▸ fits yes live.resident dst.resident⟩
   | fill p =>
     obtain ⟨same,_,_,input⟩ := src
@@ -159,12 +159,8 @@ private theorem shortcut {b : C.Objects.Bulk.Loop c.link.image.worker g} (h : Li
 
 theorem safe (pair : C.Objects.Bulk.Transfer hot c.link.image.worker) (layout : Layout c pair.cycle)
     (init : Initial c base args m) :
-    Safe pair.toPair base pair.cycle.temps (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) := by
-  refine ⟨?_,?_,?_⟩
-  · cases pair.cycle with
-    | fill _ | fixed _ => simp [C.Objects.Bulk.Loop.temps]
-    | copy p => simpa [C.Objects.Bulk.Loop.temps] using p.staged.2.2
-    | slice p => simpa [C.Objects.Bulk.Loop.temps] using And.intro p.staged.2.2 p.privateRef
+    Safe pair.toPair base (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) := by
+  constructor
   · intro n
     rw [←cold c pair.plain n]
     exact Objects.defined c init n

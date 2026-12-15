@@ -54,12 +54,12 @@ theorem follow (go : Bulk.cold c base k f = .running w) (n) :
     · exact ih go
     all_goals cases go
 
-theorem Safe.after {p : Pair h c} (ok : Safe p base temps f) (go : Bulk.cold c base k f = .running w) :
-    Safe p base temps w := by
-  refine ⟨ok.1,?_,?_⟩
-  · intro n; rw [← follow go]; exact ok.2.1 _
+theorem Safe.after {p : Pair h c} (ok : Safe p base f) (go : Bulk.cold c base k f = .running w) :
+    Safe p base w := by
+  refine ⟨?_,?_⟩
+  · intro n; rw [← follow go]; exact ok.1 _
   · intro n v at_ label
-    exact ok.2.2 _ v ((follow go n).trans at_) label
+    exact ok.2 _ v ((follow go n).trans at_) label
 
 theorem Path.trans (a : Path c base f g) (b : Path c base g h) : Path c base f h := by
   obtain ⟨i,first⟩ := a

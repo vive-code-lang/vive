@@ -23,25 +23,19 @@ def Ready (p : Cycle c g) (base : Bases) (f : Frame) :=
 def Path (c : Code) (base : Bases) (f w : Frame) :=
   ∃ n, Bulk.cold c base n f = .running w
 
-def Outside (temps : List Nat) (s t : Slots) := ∀ n, n ∉ temps → s[n]? = t[n]?
+/-- Each shortcut resumes at a checked state with the same complete slot file and heap. -/
+def Shortcut (c : Code) (g : Gate) (base : Bases) (s : Slots) (m : Memory) :=
+  ∀ label, ∃ f, g.enter c.worker.vars base ⟨label,s,m⟩ = some f ∧ Path c base ⟨g.header,s,m⟩ f
 
-/-- A shortcut can resume at any reached checked state. A finished
-    copy may also omit writes to private scratch. -/
-def Shortcut (c : Code) (g : Gate) (base : Bases) (temps : List Nat) (s : Slots) (m : Memory) :=
-  ∀ label, (∃ f, g.enter c.worker.vars base ⟨label,s,m⟩ = some f ∧ Path c base ⟨g.header,s,m⟩ f) ∨
-    g.fill = none ∧ ∃ a b mem, g.enter c.worker.vars base ⟨label,s,m⟩ = some ⟨g.finish,a,mem⟩ ∧
-      Path c base ⟨g.header,s,m⟩ ⟨g.finish,b,mem⟩ ∧ Outside temps a b
-
-def Safe (p : Pair h c) (base : Bases) (temps : List Nat) (f : Frame) :=
-  (∀ i ∈ temps, c.worker.params.length ≤ i) ∧
+def Safe (p : Pair h c) (base : Bases) (f : Frame) :=
   (∀ n, Bulk.cold c base n f ≠ .undefined) ∧
   ∀ n w, Bulk.cold c base n f = .running w → w.label = p.gate.header →
-    Shortcut c p.gate base temps w.slots w.heap
+    Shortcut c p.gate base w.slots w.heap
 
-def Same (arity : Nat) (s t : Slots) := ∀ i < arity, s[i]? = t[i]?
+def sameStorage (a b : Frame) := a.slots = b.slots ∧ a.heap = b.heap
 
-inductive Together (arity : Nat) : Status → Status → Prop where
-  | pending : Together arity (.running f) (.running g)
-  | returned (same : Same arity s t) : Together arity (.returned ok s heap) (.returned ok t heap)
+inductive Together (running : Frame → Frame → Prop) : Status → Status → Prop where
+  | pending (same : running f g) : Together running (.running f) (.running g)
+  | returned : Together running (.returned ok s heap) (.returned ok s heap)
 
 end ViveProofs.Renderer.Objects.Bulk
