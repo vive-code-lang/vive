@@ -11326,3 +11326,5 @@ Interface review at `56ff780ae2346e38ddec2940c3681ced0ba33517`: Reviewed shared 
 Interface review at `3011b148bd368a8f22764e1f9d5ab343adf632cf`: Reviewed the slot-derived window cache in the typing proofs and resolved worker markers in the draft migration tool. The current language and contracts are unchanged.
 
 Interface review at `1adc522f3b9ca303a67aa874c7f23d59da2d8ffd`: Reviewed supplied local worker headings, generated editor references, borrowed numeric and callback migration, capture witnesses, loop discovery, and wider native proof readers.
+
+Interface review at `a0958bacb186e48234e64e744f5b2cf26450e62a`: Reviewed byte-prefix units, stored-word demand, native stride selection, B-tree split proofs, wide worker widths, and concurrent draft reader builds. Source rules are unchanged.

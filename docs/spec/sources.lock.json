@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "1adc522f3b9ca303a67aa874c7f23d59da2d8ffd",
+  "reviewed_commit": "a0958bacb186e48234e64e744f5b2cf26450e62a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed supplied local worker headings, generated editor references, borrowed numeric and callback migration, capture witnesses, loop discovery, and wider native proof readers.",
+  "review_reason": "Reviewed byte-prefix units, stored-word demand, native stride selection, B-tree split proofs, wide worker widths, and concurrent draft reader builds. Source rules are unchanged.",
   "paths": [
     ".github/workflows/",
     "Makefile",
