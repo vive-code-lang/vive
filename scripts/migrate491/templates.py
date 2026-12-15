@@ -19,11 +19,13 @@ def forwarded_ranges(src):
 
 
 def rewrite(src):
+    for call in src.shared_calls.values():
+        call.forward()
     # Separate touching operands where the draft reader started another argument.
     arguments = {src.offset(line, col) for line, args in src.trace("template_actuals")
                  for _, (col, _) in args[1:] if col is not None}
     for left, arg in pairwise(src.tokens):
-        if arg.start in arguments and left.end == arg.start and left.text != ",":
+        if arg.start in arguments and left.end == arg.start and left.text not in (",", "("):
             src.replace(arg.start, arg.start, " ")
     for line in src.trace("template_headers"):
         pos = src.offset(line)
@@ -45,7 +47,7 @@ def rewrite(src):
     for line, col, paren, required, keys in forwarded_ranges(src):
         # A trailing draft default was forwarded too. Preserve that choice
         # with explicit operands, keeping the marker for any required prefix.
-        names = ([".."] if required or line in src.shared_markers else []) + keys
+        names = ([".."] if required else []) + keys
         spelling = (", " if paren else " ").join(names) if keys else ".."
         pos = src.offset(line, col)
         ranges.setdefault(pos, set()).add(src.forwarded_heads.get(pos, spelling))
@@ -304,8 +306,18 @@ def parenthesized(row, first):
     return first < len(row) and row[first].text == "("
 
 
+def target_start(row):
+    return {"expand": 1, "instantiate": 1, "defaults": 2}.get(row[0].text, 0)
+
+
 def argument_start(row):
-    return {"expand": 2, "instantiate": 2, "defaults": 3}.get(row[0].text, 1)
+    first = target_start(row) + 1
+    while first < len(row) and row[first-1].end == row[first].start:
+        if row[first].text not in ("{", "}") and not (
+                row[first-1].text in ("{", "}") and row[first].text.isidentifier()):
+            break
+        first += 1
+    return first
 
 
 def _remove_range(src, row, col):

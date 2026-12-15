@@ -1,0 +1,6 @@
+fragment Select(step)
+  expand Visit{step}(2,3)
+  expand Visit{step}(4)
+
+fragment VisitLeft(h, tens=7, units=tens)
+  a +%= h *% 100 +% tens *% 10 +% units

@@ -234,10 +234,12 @@ def _template_input(provider, head, base, actual, rows, partial):
     if key in provider.instance_inputs:
         return provider.instance_inputs[key]
     if shared := provider.shared_templates.get(head[1]):
-        name = actual[shared.site]
+        name = actual[next(iter(shared.sites))]
         bound = {t.text for t in provider.tokens if provider.template_lines.get(t.line, t.line) == head[1]}
+        if base == "operand_type" and (name in bound or any(actual[site] != name for site in shared.sites)):
+            name = fresh(bound | set(provider.instance_inputs.values()), base)
         if isinstance(name, str) and re.fullmatch(r"[A-Za-z_]\w*", name) and name not in bound:
-            shared.supply(head, ["syntax " + name], lambda site: [actual[site]])
+            shared.supply(["syntax " + name], lambda site: [actual[site]])
             provider.instance_inputs[key] = name
             return name
     used = {t.text for t in provider.tokens} | set(provider.instance_inputs.values())
@@ -367,7 +369,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
                         continue
                     provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
                     return
-                target = (shared, head) if shared and shared.site == site else None
+                target = (shared.sites[site], head) if shared and site in shared.sites else None
                 value = select(caller, rows[site][0].start, base, parents, target)
                 if value is None:
                     return

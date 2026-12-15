@@ -211,7 +211,7 @@ class Draft(Source):
         self.dependency_routes = {}
         self.fragment_inputs = set()
         self.shared_templates = {}
-        self.shared_markers = set()
+        self.shared_calls = {}
         self.instance_inputs = {}
         self.worker_inputs = {}
         self.receiver_targets = {}

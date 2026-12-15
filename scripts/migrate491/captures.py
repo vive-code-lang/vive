@@ -119,14 +119,19 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         inputs = [("syntax " if n in fragment.syntax else "place ") + arg
                   for n, arg in zip(names, arguments)]
     private, mixed = _private_owners(fragment, src, rows, scopes)
+    shared = src.shared_templates.get(row[0].line)
+    if shared and not any(mixed & omitted for omitted in private.values()):
+        def supplied(site):
+            call = f"{site[0]}:{site[1]}"
+            return [fragment.fallbacks[key][1].get(call, arg) if key in fragment.fallbacks else arg
+                    for key, arg in zip(names, arguments)]
+        shared.supply(inputs, supplied)
+        return
     if mixed:
         src.added_defaults.add(row[0].line)
         roles = dict(zip(names, inputs))
         for plan in templates.lexical_defaults(src, row[:end], first, roles, rows, private, mixed, fragment.fallbacks):
             _insert_around(*plan)
-        return
-    if shared := src.shared_templates.get(row[0].line):
-        shared.supply((src.path, row[0].line), inputs, lambda _: names)
         return
     insert_inputs(src, row[:end], first, inputs, front)
     for site in fragment.callers:
@@ -1493,14 +1498,28 @@ def _bind_roles(renamed, reads, kind, applications=()):
             src.bound_names[span] = [(kind, calls)]
 
 
-def _select_templates(targets, rows, scopes):
+def _select_templates(files, targets, rows, scopes):
     """Supply the selected declaration through each enclosing expansion."""
     from .numbers import instance_arguments, observed_instance
 
     requests = defaultdict(dict)
+    for caller in files.values():
+        for (name, issuer), sites in caller.template_uses.items():
+            for site in sites:
+                src, row = rows[site]
+                if call := src.shared_calls.get(row[0].line):
+                    alias = targets.get(site, {}).get((str(caller.path), name), name)
+                    call.names.setdefault((name, issuer), set()).add((caller.path, alias))
+                first = row[templates.target_start(row)]
+                if first.text != "{" and not src.text.startswith("{", first.end):
+                    continue
+                # A composed name inherits the scope of its leading part.
+                caller.worker_imports.add(name)
+                if caller is not src and issuer != str(src.path):
+                    targets[site].setdefault((str(caller.path), name), name)
     for site, aliases in targets.items():
         src, row = rows[site]
-        term = NAME.match(src.text, row[templates.argument_start(row) - 1].start)
+        term = NAME.match(src.text, row[templates.target_start(row)].start)
         scope = scopes.get(site)
         own = aliases.get((str(src.path), term[0]))
         if own and not scope:
@@ -2176,7 +2195,7 @@ def rewrite(files, sdk=()):
     def places(fragment, site):
         for key, values in defaults.get(site, {}).items():
             earlier, _ = fragment.default_sources.get(key, (None, None))
-            if not earlier and len(values) == 1:
+            if not earlier and key in fragment.bound and len(values) == 1:
                 value, = values
                 if value in fragment.slots:
                     yield key, value
@@ -2251,10 +2270,11 @@ def rewrite(files, sdk=()):
         name = t.text.strip("`")
         if name in family.inputs and (explicit or name not in family.supplied_names):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
+    authored_gaps = gaps.copy()
     substitutions.separate_inputs(files, fragments, rows, gaps)
     _value_operations(files, scopes | fragments, operations, local_names)
-    shared_expansions(fragments, rows, gaps, owner)
+    shared_expansions(fragments, rows, authored_gaps, owner)
     for site, fragment in fragments.items():
         _expose(fragment, *rows[site], rows, gaps, scopes)
-    _select_templates(targets, rows, scopes)
+    _select_templates(files, targets, rows, scopes)
     return workers

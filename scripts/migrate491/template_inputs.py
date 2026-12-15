@@ -5,7 +5,8 @@ from functools import cached_property
 from pathlib import Path
 
 from .draft import Draft, Token
-from .templates import argument_start, move_defaults, parenthesized
+from .edits import fresh
+from .templates import argument_start, parenthesized, target_start
 
 
 def parameter_range(row):
@@ -39,13 +40,13 @@ def insert_inputs(src, row, first, values, front, before=None):
 
 @dataclass
 class SharedExpansion:
-    """One authored call that selected several different fragment headers."""
+    """A call to a fragment also selected through a shared expansion."""
     caller: Draft
     args: list[Token]
-    before: int | None
-    marker: bool
-    targets: dict = field(default_factory=dict)
-    moves: list = field(default_factory=list)
+    gap: int | None
+    wrappers: dict
+    names: dict = field(default_factory=dict)
+    targets: list = field(default_factory=list)
     widths: list = field(default_factory=list)
 
     @property
@@ -70,17 +71,132 @@ class SharedExpansion:
                     selected[caller].add((template.path, template.template_lines[row]))
         return selected
 
-    def supply(self, head, inputs, actual):
-        (provider, header, first, before), direct = self.targets[head]
-        insert_inputs(provider, header, first, inputs, False, before)
-        for src, row, col in direct:
-            insert_inputs(src, row, argument_start(row), actual((src.path, row[0].line)), False, col)
-        if self.args[0].line not in self.caller.shared_markers:
-            self.caller.shared_markers.add(self.args[0].line)
-            for src, move in self.moves:
-                src.replace(*move)
-            if not self.marker:
-                insert_inputs(self.caller, self.args, argument_start(self.args), [".."], False, self.before)
+    def forward(self):
+        if not self.gap and not any(extra for _, _, extra in self.targets):
+            return
+        choices, ranges = {}, set()
+        ambiguous = False
+        for plan, values, extra in self.targets:
+            prefix = values[:len(plan.required)]
+            tail = [v for v in values[len(plan.required):] if v is not None]
+            actual = [value for _, value in extra]
+            args = tuple(prefix + actual + tail)
+            for name in self.names.get((plan.name, str(plan.source.path)), [(self.caller.path, plan.name)]):
+                if choices.setdefault(name, args) != args:
+                    ambiguous = True
+            same = next((i for i, (name, value) in enumerate(extra) if name != value), len(extra))
+            # After .., positional overrides address the last parameters.
+            # A partial override must stay beside its original parameter.
+            after = actual[same:] + tail
+            if after and None in values:
+                ranges.add(None)
+            else:
+                while prefix and prefix[-1] == plan.required[len(prefix)-1]:
+                    if prefix[-1].startswith("{"):
+                        break
+                    prefix.pop()
+                ranges.add(tuple(prefix + [".."] + after))
+        if len(self.targets) > 1 and len(ranges) == 1 and None not in ranges:
+            self.invoke(ranges.pop())
+        elif ambiguous:
+            self.caller.review(self.args[0].start, "Distinguish these callbacks when passing their defaults")
+        elif len(set(choices.values())) == 1:
+            self.invoke(next(iter(choices.values())))
+        else:
+            self.dispatch(choices)
+
+    def dispatch(self, choices):
+        # Pass the written operands first. Each private fragment binds only
+        # the names its selected header needs. Carry the callee too, so its
+        # declaration is still resolved in the module that supplied it.
+        shared = {(self.caller.path, k): v for (_, k), v in choices.items()}
+        by_scope = any(shared[self.caller.path, k] != v for (_, k), v in choices.items())
+        if not by_scope:
+            choices = shared
+        fields = sorted({k for xs in choices.values() for k in xs if isinstance(k, int)})
+        used = {s for xs in choices.values() for s in xs if isinstance(s, str)}
+        # The draft could forward {n} and n as distinct operands.
+        fields.extend(sorted(s for s in used if s.startswith("{")))
+        selected = fresh(used, "callee")
+        operands = {col: fresh(used, f"arg{i+1}") for i, col in enumerate(fields)}
+        layout = tuple((name, tuple(operands.get(k, k) for k in values))
+                       for name, values in sorted(choices.items()))
+        if layout not in self.wrappers:
+            taken = {t.text for src in self.caller.files.values() for t in src.tokens}
+            taken.update(pattern.format(k) for previous, pattern in self.wrappers.items()
+                         for (_, k), _ in previous)
+            # A literal prefix selects a helper here. If two callers supply
+            # different declarations under one name, a suffix keeps each
+            # helper in the lexical scope of the supplied name.
+            while True:
+                stem = fresh(taken, "Call")
+                pattern = "{}" + stem if by_scope else stem + "{}"
+                if all(pattern.format(k) not in taken for _, k in choices):
+                    break
+            self.wrappers[layout] = pattern
+            for (path, name), values in layout:
+                owner = self.caller.files[path]
+                begin = owner.offset(owner.tokens[0].line)
+                names = dict.fromkeys([selected, *operands.values(), *values])
+                args = ", ".join("syntax " + key for key in names)
+                owner.replace(begin, begin,
+                    f"fragment {pattern.format(name)}({args})\n  expand {selected}({', '.join(values)})\n\n",
+                    order=-4)
+        self.invoke(fields, self.wrappers[layout])
+
+    def invoke(self, fields, pattern=None):
+        src, row = self.caller, self.args
+        first = argument_start(row)
+        grouped = parenthesized(row, first)
+        start = row[first].end if grouped else row[first-1].end
+        stop = row[-1].start if grouped else row[-1].end
+        tokens = [t for t in row if start <= t.start < stop]
+        starts = {k for k in fields if isinstance(k, int)}
+        spans = {}
+        end = stop
+        for t in reversed(tokens):
+            if t.column == self.gap:
+                src.forwarded_heads[t.start] = ".."
+                end = t.start
+            if t.column in starts:
+                spans[t.column] = t.start, end
+                end = t.start
+
+        target = row[target_start(row)]
+
+        def text(render):
+            values = [render(*spans[k]).rstrip().removesuffix(",").rstrip() if isinstance(k, int) else k
+                      for k in fields]
+            if pattern:
+                name = render(target.start, row[first-1].end)
+                key = name if "{" in name else "{" + name + "}"
+                args = ", ".join([name, *values, ".."])
+                return f"{pattern.format(key)}({args})"
+            return ", ".join(values) if grouped else " " + " ".join(values)
+
+        src.replace(target.start if pattern else start, row[-1].end if pattern else stop, text)
+
+
+@dataclass
+class SharedHeader:
+    """Insert captures and instance-specific inputs once, ahead of defaults."""
+    source: Draft
+    row: list[Token]
+    first: int
+    required: list[str]
+    before: int | None
+    sites: dict = field(default_factory=dict)
+    arguments: dict = field(default_factory=dict)
+
+    @property
+    def name(self):
+        return self.row[self.first-1].text
+
+    def supply(self, inputs, actual):
+        insert_inputs(self.source, self.row, self.first, inputs, False, self.before)
+        names = [s.rsplit(" ", 1)[-1] for s in inputs]
+        for site, arguments in self.arguments.items():
+            arguments.extend(zip(names, actual(site)))
 
 
 def _actuals(src, row):
@@ -119,57 +235,44 @@ def shared_expansions(fragments, rows, gaps, owner):
             continue
         for site in fragment.callers:
             targets[site].add(head)
-    for site, heads in targets.items():
-        if len(heads) < 2:
-            continue
+    wrappers = {}
+    selected = defaultdict(list)
+    for head in sorted({h for heads in targets.values() if len(heads) > 1 for h in heads}):
+        src, row, first, fields, required = _header(*rows[head])
+        before = list(fields.values())[required].column if required < len(fields) else None
+        renamed = src.renamed_formals.get(row[0].line, {})
+        names = [renamed.get(k, k) for k in list(fields)[:required]]
+        plan = SharedHeader(src, row, first, names, before)
+        src.shared_templates[row[0].line] = plan
+        for site in sorted(fragments[head].callers):
+            caller, args = rows[site]
+            line = args[0].line
+            if line not in caller.shared_calls:
+                gap, _ = gaps.get(site, (None, False))
+                caller.shared_calls[line] = SharedExpansion(caller, args, gap, wrappers)
+            call = caller.shared_calls[line]
+            cols = next(cs for cs in _actuals(caller, args) if len(cs) == len(fields))
+            enclosing = caller.renamed_formals.get(caller.template_lines.get(args[0].line), {})
+            values = [enclosing.get(k, k) if c and c == call.gap else c for k, c in zip(fields, cols)]
+            extra = plan.arguments[call.site] = []
+            call.targets.append((plan, values, extra))
+            if len(targets[site]) > 1:
+                plan.sites[call.site] = call
+                forwarded = {k for k in values if isinstance(k, str)}
+                selected[site].append((fragments[head].inputs, forwarded))
+
+    for site, choices in selected.items():
         # Different callbacks can use disjoint caller places. Pass a
         # spelling through each wrapper until the chosen fragment binds it.
-        required = [fragments[h].inputs for h in heads]
+        required = [slots | names for slots, names in choices]
+        forwarded = set.union(*(names for _, names in choices))
         pending = [(site, set.union(*required) - set.intersection(*required))]
         while pending:
             call, names = pending.pop()
             if parent := owner.get(call):
                 names = names & parent.inputs - parent.syntax - parent.written
                 if names:
-                    for name in sorted(names):
+                    parent.syntax.update(names & forwarded)
+                    for name in sorted(names - forwarded):
                         parent.member(name, name, {})
                     pending.extend((s, names) for s in parent.callers)
-        caller, args = rows[site]
-        gap, _ = gaps.get(site, (None, False))
-        actuals = _actuals(caller, args)
-        if not actuals:
-            continue
-        # Insert one same-name range. At an existing marker, extend the
-        # original range. Otherwise keep omitted defaults after the range.
-        positions = sorted({c for cols in actuals for c in cols if c and (not gap or c < gap)})
-        count = len(positions)
-        headers = {h: _header(*rows[h]) for h in heads}
-        slot = min(count, *(required for _, _, _, _, required in headers.values()))
-        if gap and slot < count:
-            continue
-        shared = SharedExpansion(caller, args, positions[slot] if slot < count else None, bool(gap))
-        for head, (src, row, first, fields, required) in headers.items():
-            others = fragments[head].callers - {site}
-            if any(len(targets[s]) > 1 or s in gaps for s in others):
-                break
-            direct = []
-            for other in others:
-                file, tokens = rows[other]
-                cols, = _actuals(file, tokens)
-                direct.append((file, tokens, cols[slot] if slot < len(cols) else None))
-            names, at = list(fields), slot
-            if slot < count < len(names):
-                # The range must include the omitted defaults. Keep the
-                # supplied overrides together after it.
-                if not slot or slot != required or any(col for _, _, col in direct):
-                    break
-                move = move_defaults(row, first, fields, names[slot:], names[count:] + names[slot:count])
-                if not move:
-                    break
-                shared.moves.append((src, move))
-                at = count
-            before = fields[names[at]].column if at < len(names) else None
-            shared.targets[src.path, row[0].line] = (src, row, first, before), direct
-        else:
-            for path, line in shared.targets:
-                caller.files[path].shared_templates[line] = shared
