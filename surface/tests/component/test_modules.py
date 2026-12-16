@@ -283,6 +283,63 @@ pub fragment Relay(syntax mid, place dst)
         ]:
             self.assertNotEqual(observe(action, "mid,Cell", left), observe(action, "Cell,mid", right))
 
+    def test_an_open_worker_input_reviews_the_column_that_fills_it(self):
+        provider = """pub record Cell value:word derive copy forget
+pub record Pair left:Cell right:Cell derive copy forget
+signature: part.right.value:Pair
+signature: spare.left.value:Pair
+fragment Relay(place dst,syntax apply,syntax role)
+  expand apply(dst,fn({role}):word)
+pub fragment Give(place dst,syntax apply,syntax `key`=Other,syntax name=Open)
+  static for spareColumn in [spare]
+    static for {name} in [part]
+      expand apply(dst,fn({`key`}):word)
+"""
+        client = """import lib (Give,Cell,Pair)
+fragment Use(place dst,syntax heading)
+  worker := {heading}
+    value = 9
+    return word(0)
+  pair := Pair(Cell(1),Cell(2))
+  done := worker(edit pair)?
+  dst = pair.left.value *% 10 +% pair.right.value +% done
+pub fn run() -> result:word
+  expand Give(result,Use,{Open})
+"""
+        def report(source):
+            return request("api", path="lib.vive", source=source)["templates"]["Give"]
+
+        def run(source):
+            return request("run", path="app.vive", source=client, files={"lib.vive": source},
+                           entry="run")["observation"]["result"]
+
+        relay = provider.replace("apply(dst,fn({`key`}):word)", "Relay(dst,apply,`key`)")
+        bare = relay.replace("`key`", "key")
+        marked = relay.replace("`key`", "{key}")
+        peer = relay.replace("for {name}", "for `key`").replace("apply,`key`)", "apply,{key})")
+        suffix = relay.replace("syntax `key`", "syntax {key}").replace("for {name}", "for key")
+        suffix = suffix.replace("fn({role})", "fn({role}_Tag)").replace("part.right", "part_Tag.right")
+        joined = provider.replace("fn({`key`})", "fn(role_`key`)").replace(" part.right", " role_part.right")
+        fixed = provider.replace("pub fragment Give(", "fragment Inner(").replace("{name}", "{Open}") + """
+pub fragment Give(place dst, syntax apply, syntax ignored)
+  expand Inner(dst,apply,{Open})
+"""
+        forms = {
+            "direct": provider, "relay": relay, "bare": bare, "marked": marked,
+            "joined": joined, "peer": peer, "suffix": suffix, "fixed": fixed,
+        }
+        for form, readonly in forms.items():
+            with self.subTest(form=form):
+                edit = readonly.replace("signature: ", "signature edit: ", 1)
+                swap = edit.replace(".right.", ".left.")
+                with self.assertRaisesRegex(Diagnostic, "assignment requires an edit"):
+                    run(readonly)
+                self.assertEqual((run(edit), run(swap)), (19, 92))
+                active = report(edit)
+                self.assertNotEqual(report(readonly), active)
+                self.assertNotEqual(report(swap), active)
+                self.assertEqual(report(edit.replace("signature: spare", "signature edit: spare")), active)
+
     def test_a_quoted_column_preserves_the_supplied_worker_edit_permission(self):
         library = """pub fragment Give(place dst,syntax job,syntax kind)
   expand job(dst,fn({kind}):word)

@@ -2224,7 +2224,9 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
       let braced := column.front == '{' && key.front != '{'
       for n in used do
         let name := (input? (if braced then lexical.get else syntax_) n).getD n
-        if name == key then
+        let peer := call?.isSome && name == key && n.front == '{' && varies key &&
+          (column.front == '{' && n != column || column.front == '`' && n != marker column)
+        if name == key && !peer then
           -- Another spelling of this column can hide the explicit
           -- slot. Overriding the input may expose its bare column.
           if varies key && Frame.Family.bracedName n && column.front != '{' &&
@@ -2240,6 +2242,13 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         let overlap := key?.isSome && varies key && n.front == '{' && role key == role n
         if !supplied && !overlap && (f.locals.keys.contains name || known.contains name ||
             loops.any (·.names.contains name)) then continue
+        -- An open input can supply another column's hole. Preserve the
+        -- chosen row even if both spellings resolve to the same input.
+        if peer || call?.isSome && column.front == '{' &&
+            (braced || name.front == '`') && varies name then
+          active := true
+          varying := addColumn varying {column,operand := n,depth? := some outer.length}
+          continue
         if braced && (n.front != '{' || supplied && name.front == '{') then continue
         let exact := key?.isNone && (f.statements || Frame.Family.bracedName column) && root == role n
         let pair : ColumnMatch := {column,operand := if braced || exact || overlap then n else name}
@@ -3844,7 +3853,7 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
 private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : Thunk Captured)
     (ts : Array Token) (bound : Bool) (shape : Option Frame.Logical.Header)
     (sites : Thunk ColumnSites := .pure {}) (line := 0)
-    (supplied? : Option (Captured × Bool) := none) : StateM Reads Unit := do
+    (supplied? : Option (Captured × Bool) := none) (links : Thunk Links := .pure {}) : StateM Reads Unit := do
   let omitted := fun (t : Token) => Id.run do
     let some i := ts.findIdx? (fun u => u.line == t.line && u.column == t.column) | return none
     return if ts[i+1]?.any (·.text == ":") then none else some (selectorName t)
@@ -3855,7 +3864,28 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
   let (cells,defaulted) := supplied?.getD ({},false)
   let column := fun k => cells.contains k || loops.get.any (·.names.contains k)
   let boundNames := if cells.isEmpty then known else known.map (·.insertMany cells.toList)
+  let select := fun name =>
+    selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) () fun _ _ role => recordRole b role
   for key in names do
+    -- An input may arrive as another column's hole. Project that row
+    -- before reading its settings, keeping a closed input on its row.
+    if supplied?.isSome && !loops.get.isEmpty then
+      let root := leadingName key
+      let raw := Frame.Family.unbraced root
+      unless column root || column raw do
+        let pick := fun slot => select (marker slot ++ key.drop root.length)
+        let open_ := (input? links.get root).any (·.kind == .caller)
+        if open_ || raw != root then
+          for loop in loops.get do
+            for slot in loop.names do
+              if !Frame.Family.bracedName slot && !known.get.contains slot then continue
+              let same := Frame.Family.roleKey slot == Frame.Family.roleKey root
+              if same && raw == root && (root.front == '`' || slot == marker root) then continue
+              if open_ || same && (links.get[slot]?).any (·.kind == .caller) then pick slot
+        if let some role := argument? known.get root then
+          if role.workerRole?.isNone && Frame.Family.bracedName role.text && column role.text then
+            pick role.text
+            continue
     if key.contains '{' then
       let mut name := key
       if supplied?.isSome && key.front == '{' && key.back == '}' then
@@ -3874,11 +3904,11 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
             read role
             continue
           name := slot
-      selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) () fun _ _ role => recordRole b role
+      select name
     else
       if supplied?.isSome && !defaulted && column key && known.get.contains key then
         if let some role := cells[key]?.join then read role
-        else selectedRoles b f.definitionId boundNames loops.get key (sites.get.select line key) () fun _ _ role => read role
+        else select key
         continue
       let key := if defaulted && key.front == '`' && !known.get.contains key && column key then
         Source.memberName key else key
@@ -4755,8 +4785,6 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     if k.front == '`' && (cells.contains k || operand?.any (fun o => o.loops.any (·.names.contains k))) then
       acc.insertIfNew (marker (Source.memberName k)) value
     else acc
-  workerSettings owner b (.pure inputs) ts false none
-    (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line)) (some (cells,head.defaulted))
   let prior := inputs
   let inputs := if !head.defaulted then inputs.insertMany cells.toList else
     cells.fold (init := inputs) fun env k v =>
@@ -4782,6 +4810,12 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
           let slot := if shared then marker t.text else (slots[t.text]?).getD (marker (toString env.size))
           (i+1,out ++ slot,slots.insert t.text slot,if shared then env else env.insert slot a)
     if slots.isEmpty then (text,inputs) else (pieces,env)
+  let (earlier,heading) := if text == head.text then (prior,ts) else
+    let roles := prior.insertMany ((inputs.filter fun k _ => !cells.contains k && !prior.contains k).toList)
+    (roles,(lex owner.file text owner.firstLine).toOption.elim ts Frame.rowTemplate)
+  workerSettings owner b (.pure earlier) heading false none
+    (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line))
+    (some (cells,head.defaulted)) (operand?.elim (.pure {}) (·.links))
   let (text,inputs) := if head.defaulted || cells.isEmpty then (text,inputs) else
     -- Keep a bare annotation and a hole distinct even in a heading with both.
     let (env,marks) := inputs.fold (init := (inputs,({} : Keys))) fun (env,marks) k v =>

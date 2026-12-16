@@ -1823,6 +1823,11 @@ A quoted input can also name a quoted column. When
 `` syntax `part`=prior `` supplies `` static for `part` in [lane] ``,
 `` fn({part},{`part`}) `` uses `prior` and `lane` in that order.
 The same roles travel through separate helper inputs.
+If a public syntax input can supply the hole of a different column
+in that scope, the report MUST cover the worker settings of the
+selected cell, including its opened fields and edit permission.
+A helper forwarding the selection MUST keep its supplier.
+A fixed hole narrows this selection to its column.
 A heading supplied by a default before the loop keeps its earlier
 input binding through the loop and nested calls.
 Explicit annotations also keep separate bindings for a bare

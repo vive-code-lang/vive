@@ -5621,6 +5621,13 @@ If the input and column names are both quoted, as in
 `{part}` keeps `prior`. Both `` `part` `` and `` {`part`} ``
 in a heading supplied inside the loop use `lane`.
 Review both settings if the heading uses both roles.
+A caller can also pass `{Open}` to a separate syntax input such
+as `` syntax `key` ``. Inside `static for {Open} in [lane]`,
+`` fn({`key`}):word `` then uses `lane` from the file that
+supplied the cell. A helper can receive the same selection through
+a bare, quoted or braced input. Changing which field `lane` opens
+or whether the worker may edit it requires a new template approval.
+A fixed hole leaves unrelated roles private.
 In `syntax part=prior, syntax intro=fn({part}):word`, the default
 binds `prior` before the loop begins. Passing `intro` inside the
 loop keeps that binding. Annotations also retain their scope. With
