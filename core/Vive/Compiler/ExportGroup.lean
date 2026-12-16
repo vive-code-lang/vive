@@ -54,15 +54,12 @@ structure ExportGroup where
   label : String → String → String
 
 /-- Prefer an unqualified import for Rust, breaking ties in lexical order. -/
-private def rustLabels (names : Source.Symbols) : Source.Symbols := Id.run do
-  let mut labels : Source.Symbols := {}
-  for (name,key) in names do
-    if let some prev := labels[key]? then
+private def rustLabels (names : Source.Symbols) : Source.Symbols :=
+  names.fold (init := ({} : Source.Symbols)) fun labels name key =>
+    labels.alter key fun old => some <| old.elim name fun prev =>
       if prev.contains '.' == name.contains '.' then
-        if prev < name then continue
-      else if name.contains '.' then continue
-    labels := labels.insert key name
-  return labels
+        if prev < name then prev else name
+      else if name.contains '.' then prev else name
 
 /-- Workers in a batch can share one imported scope, even across reexports. -/
 private def byOrigin (files : Source.Files) (read : String → α) : Analysis.NameIndex α :=
@@ -78,9 +75,11 @@ structure HostNames where
 
 def hostNames (files : Source.Files) (c : Option HostView.C.Binding := none)
     (rust : Option Core.Native.BorrowedABI.Projection := none) : Analysis.NameIndex HostNames :=
+  let members := Core.deferredIndex fun _ =>
+    rust.elim {} fun p => Std.HashSet.ofList (p.members.map (·.record))
   let projected name :=
     c.any (fun b => b.types.contains name || b.fields.contains name || b.owners.contains name) ||
-    rust.any (fun b => b.members.any (·.record == name))
+    members.get.contains name
   let root := files.texts.head!.1
   let declared file := (files.names.getD file {}).nominals
   let facade := files.names.getD root {}
