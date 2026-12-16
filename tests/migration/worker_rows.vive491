@@ -43,20 +43,22 @@ fragment RowInput dst
   get := fn(item:word):word => read_item(..)? +% item
   dst += get(1)?
 
+codes Narrow = base=1 high=2
 signature Short(x:word) -> sum:word
 signature Long(y:word) -> sum:word
-fragment PairCell dst n C T
+fragment PairCell dst n C T unit=1
   {C}_read := fn:C
     return i
   get := fn(v(..):T):word
     return n +% amount
-  dst +%= {C}_read(1)? +% get(T(1))?
+  dst +%= {C}_read(1)? +% get(T(unit))?
 signature Named(x:word) -> sum:word
 fragment ReadRow dst n rows
-  static for C T in rows
-    expand PairCell dst n C T
+  static for C T units in rows
+    expand PairCell dst n C T units
 fragment PairRows dst n more=[Named Wide]
-  static for C T in [Short Narrow, Long Wide]
-    expand ReadRow dst n [C T]
+  static for C T charge unit in [Short Narrow Cost::min Narrow::base, Long Wide Cost::max Narrow::high]
+    expand ReadRow dst charge [C T unit]
+    expand PairCell dst charge C T unit
   static for C T in more
     expand PairCell dst n C T

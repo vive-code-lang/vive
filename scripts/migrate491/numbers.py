@@ -528,6 +528,9 @@ def _observed_tables(src, forms):
             scope = _invocation(src, calls, {len(calls): dict(env)})
         key = _invocation(src, calls), scope, (line, tuple(map(tuple, rows)))
         if key not in tables[t]:
+            if links := form.get("catalog_cells"):
+                caller = src.path_for(calls[-1][0][0])
+                rows = [[links.get((caller, cell), cell) for cell in row] for row in rows]
             tables[t][key] = rows
     if src.inner_cells:
         # A procedure has no template caller to supply different lists.

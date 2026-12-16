@@ -730,6 +730,10 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
             names = syntax_names(value)
             selected = {n for n in names if n in bindings[caller] and
                         bindings[caller][n] != bindings[src].get(n)}
+            # The draft syntax registry keeps the imported catalog even when
+            # a local record of the same name supplies the selected type.
+            if typed and caller is not src:
+                selected.update(names & caller.local_exports & caller.hidden_catalogs.keys())
             # A package may supply the same type in both files without an import.
             if linked:
                 required = (names & linked).difference(src.linked_binders.get(site, ()))
@@ -1644,7 +1648,8 @@ def _row_selections(files, scopes, rows):
             if column:
                 rereads[src, src.offset(*at), tuple(site), _element_name(value)][row_path(steps)] = column
 
-    def selected_cells(src, pos, site, name, value, paths, typed):
+    def selected_cells(src, pos, site, name, value, paths, root):
+        typed = root is _element_name
         # The draft records the selected rows from innermost to outermost.
         # A helper can receive a column bound by another fragment's row.
         for steps in paths:
@@ -1657,7 +1662,7 @@ def _row_selections(files, scopes, rows):
                     take = candidates.get(route)
                     column = take or column
                 selected = dict(fields).get(column)
-                if not selected or (_element_name(selected) if typed else selected) != name:
+                if not selected or root(selected) != name:
                     continue
                 file, header, _ = src.authored(site[0], at, col)
                 if not (entry := loops.get((file, header))):
@@ -1697,7 +1702,7 @@ def _row_selections(files, scopes, rows):
                         reader.type_operands[focus, use, route] = column
                 reader, focus, use = home, offset, owner
 
-    def supplied(src, pos, site, name, env, paths):
+    def supplied(src, pos, site, name, env, paths, root=str):
         # In a helper the checked table can belong to a forwarded
         # expression or to the selected row of an enclosing fragment.
         key, value = _name_input(src, pos, env)
@@ -1712,7 +1717,7 @@ def _row_selections(files, scopes, rows):
                                 and expand_name(raw, bindings)[1] == name):
                             yield (home, term.start), site
                 use = f"{p}:{line}"
-        yield from selected_cells(src, pos, site, name, value, paths, (pos, (site, name)) in src.type_reads)
+        yield from selected_cells(src, pos, site, name, value, paths, root)
 
     reads = defaultdict(set)
     for src in files.values():
@@ -1728,7 +1733,8 @@ def _row_selections(files, scopes, rows):
         for (pos, site, name), paths in src.type_rows.items():
             if any(paths) and pos not in src.row_codes and (src, pos, site, name) not in tables:
                 env = bindings(src, site)
-                for (home, offset), at in supplied(src, pos, site, name, env, paths):
+                root = _element_name if (pos, (site, name)) in src.type_reads else str
+                for (home, offset), at in supplied(src, pos, site, name, env, paths, root):
                     home.type_cells[offset, (at, name)] = None
 
         # A collection read already resolved any row binder. Keep that name.
@@ -1742,15 +1748,16 @@ def _row_selections(files, scopes, rows):
         cells = {first for loop in src.selectors for row in loop["cells"] for first, last in row if first != last}
         for pos, (site, name) in dict.fromkeys(src.trace("catalog_read")):
             env = bindings(src, site)
-            if (src, pos, site, name) in tables:
-                paths = src.type_rows.get((pos, site, name), ())
-                if uses := dict.fromkeys(supplied(src, pos, site, name, env, paths)):
-                    for (home, offset), at in uses:
-                        home._traces.setdefault("syntax_read", []).append((offset, (at, name)))
-                        reads[home, offset].add(name)
-                    continue
-            elif (site[0], name) in hidden:
+            table = (src, pos, site, name) in tables
+            if not table and (site[0], name) in hidden:
                 continue  # A code read has its own issuer even if the table needs an alias.
+            paths = src.type_rows.get((pos, site, name), ())
+            if (table or any(paths)) and (uses := dict.fromkeys(
+                    supplied(src, pos, site, name, env, paths, _selection_root))):
+                for (home, offset), at in uses:
+                    home._traces.setdefault("syntax_read", []).append((offset, (at, name)))
+                    reads[home, offset].add(name)
+                continue
             if cells:
                 # A row cell can carry a whole code expression. Edit its
                 # catalog in the cell instead of replacing the loop binder.

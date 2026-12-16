@@ -45,7 +45,7 @@ fn main():word
   guard extra == 2
   i := 40
   expand ReadPair extra
-  guard extra == 248
+  guard extra == 261
   total := 0
   expand Each total
   min := fn(a b:word) => a + b + 40

@@ -396,6 +396,23 @@ def bind_fields(rows, scopes, selections, prefix):
                 continue
         before = t.line if (src, t.start) in operands else None
         position = src.tokens.index(t)
+        if t.start in src.varying_selectors and (src, t.start) in operands:
+            # The caller supplies a complete list. Rebind its qualified code cells there.
+            form = next(s for s in src.selectors if s["selector"] == position)
+            links = form.setdefault("catalog_cells", {})
+            for selector, (calls, (_, (entries, _))) in src.observed_rows:
+                if selector != t:
+                    continue
+                caller = files[src.path_for(calls[-1][0][0])]
+                imported = imports(caller, names)
+                for cells in entries:
+                    for cell in cells:
+                        name, sep, tail = cell.partition("::")
+                        if sep and name in imported:
+                            alias = layout(caller, name, {name}, set(), 1, None, set())
+                            links[caller.path, cell] = alias + sep + tail
+            if links:
+                continue
         target = follow(src, template, names, position, raw)
         if target:
             # The selected owner consumes the whole operand, including its prefix.
