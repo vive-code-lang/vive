@@ -49,7 +49,7 @@ theorem Traced.finish {ts out : Array Token} (nonempty : 0 < ts.size) (prior : T
 
 def Pattern.origins (p : Pattern) := p.anchor :: p.raw.toList
 
-private theorem cell_ordinal (t : Token) (site : Site) :
+theorem cell_ordinal (t : Token) (site : Site) :
     (t.atCell site).ordinal = t.ordinal := by
   cases h : t.part with
   | assembled file line i =>

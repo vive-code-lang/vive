@@ -239,7 +239,12 @@ private theorem selector_site (mem : u ∈ Frame.selectorParts t) : Static.Locat
   rcases Template.Selector.part mem with plain | ⟨_,_,site,_,key⟩
   · exact selected_site plain
   · refine Static.Located.trans ?_ (selected_site key)
-    exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+    refine ⟨rfl,?_,Nat.le_refl _,.inr rfl⟩
+    unfold Frame.Selector.indexPart
+    split
+    · rename_i h
+      exact (eq_of_beq h).symm
+    · exact Static.cell_ordinal t site
 
 private theorem rendered_name (t : Token) : Static.Located t (Frame.Logical.renderedName t) := by
   have fresh (pending : Frame.LocalMarks) (text : String) :
