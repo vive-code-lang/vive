@@ -3075,6 +3075,141 @@ private def loopScopes (scopes : Scopes) (site : Nat) : List TemplateDeclaration
     if g.loops.length != scopes.groups[i]!.loops.length then groups := g :: groups
   return groups.reverse
 
+/-- Keep the supplier of each written cell, even when two cells
+    become the same word after substitution. -/
+private def suppliedSites? (group : TemplateDeclarations.Scope) (links : Thunk Links)
+    (tuples : Array OperandScope) (reader : Origin) (known : Captured) : Option (Array (Thunk CellSource)) := do
+  let (i,text) ← (input? links.get group.dependency).bind Link.tuple?
+  let (o,source,ordinal) ← mixedCells? group tuples i text reader known
+  let home := o.family.definitionId
+  let loop ← group.loops.head?
+  return loop.names.mapIdx fun j _ => Core.deferredIndex fun _ =>
+    if j < ordinal then {home} else
+    let sites := source.map fun fields => (catalogName home o.early fields[j-ordinal]!).elim home (·.site)
+    let first := sites[0]?.getD home
+    if sites.all (· == first) then {home := first} else {home,varying := sites}
+
+/-- A separately marked or quoted column wins over its bare alias. -/
+private def columnMatch? (word : String) (first : (String → Bool) → Option α) : Option α :=
+  let lookup := fun (name : String → String) => first (fun k => name k == name word)
+  lookup id <|> lookup Frame.Family.unbraced <|> lookup Frame.Family.roleKey
+
+/-- An inner alias can share a name with an exact column in an outer row. -/
+private def columnIndex? (word : String) (loop : Frame.Family) (outer : List Frame.Family) : Option Nat := do
+  let j ← columnMatch? word (fun test => loop.names.findIdx? test)
+  guard (loop.names[j]! == word || !outer.any (·.names.contains word))
+  return j
+
+/-- Bracketed arguments can mix suppliers. A catalog has one owner. -/
+private def ColumnSites.source? (sites : ColumnSites) (line : Nat) (word : String) :
+    Option (Nat × Frame.Family × CellSource) := Id.run do
+  let mut column := leadingName word
+  let mut index := sites.rows.sites[line]?.getD 0
+  for _ in [:index] do
+    if index == 0 then break
+    let group := sites.rows.groups[index]!
+    let current := index
+    index := group.parent
+    if group.dependency.isEmpty then continue
+    let some loop := group.loops.head? | continue
+    let some j := columnIndex? column loop group.loops.tail | continue
+    if let some arg := argument? sites.inputs group.dependency then
+      let field? := (sites.cells[current]?.bind (·.get)).bind (·[j]?)
+      return some (current,loop,field?.elim {home := arg.site} Thunk.get)
+    column := group.dependency
+  return none
+
+/-- A list written inside a loop can reorder or repeat fields from the
+    same supplied row. An open cell can also read an earlier column. -/
+private def ColumnSites.projections (sites : ColumnSites) (line : Nat) (names : List String) :
+    List Nat := Id.run do
+  if sites.inputs.isEmpty || (sites.rows.at? line).all (fun g => g.loops.tail.isEmpty) then return []
+  let mut i := sites.rows.sites[line]?.getD 0
+  let mut groups := []
+  let mut inline_ := false
+  let mut supplied := false
+  for _ in [:i] do
+    if i == 0 then break
+    let j := i
+    let g := sites.rows.groups[j]!
+    i := g.parent
+    if g.dependency.isEmpty then continue
+    let some loop := g.loops.head? | continue
+    groups := j :: groups
+    if g.dependency.front == '[' then
+      inline_ := inline_ || names.any fun k =>
+        (columnMatch? (leadingName k) (fun test => loop.names.findIdx? test)).isSome
+    else if let some arg := argument? sites.inputs g.dependency then
+      supplied := supplied || inline_ && arg.site != sites.home ||
+        arg.text.front == '[' && arg.text.contains '{' && loop.rows.any (·.any Frame.Family.bracedName) ||
+        (sites.cells[j]?.bind (·.get)).isSome && (inline_ || loop.rows.any (·.any composed))
+  return if supplied then groups.reverse else []
+
+/-- A cell already named in its supplier can share its spelling
+    with a hole resolved by the helper. -/
+private structure CellOrigin where
+  home : Origin
+  literal := false
+  deriving BEq, Hashable
+
+private abbrev Suppliers := List (String × CellOrigin)
+private abbrev BoundRow := List (String × Option CellOrigin)
+
+private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
+    (names : List String) : Array Suppliers := Id.run do
+  let mut rows : Array BoundRow := #[names.map fun k => (k,none)]
+  for i in groups do
+    let g := sites.rows.groups[i]!
+    let some loop := g.loops.head? | continue
+    if loop.rows.isEmpty then continue
+    let arg? := argument? sites.inputs g.dependency
+    let mut expanded := #[]
+    let mut seen : Std.HashSet BoundRow := {}
+    for current in rows do
+      let fields := current.map fun (key,site?) =>
+        if site?.isSome then none else
+        columnIndex? (leadingName key) loop g.loops.tail
+      let openCell := fun (entry : String × Option CellOrigin) => entry.2.isSome && composed entry.1
+      if fields.all Option.isNone && !current.any openCell then
+        expanded := expanded.push current
+        continue
+      for row in loop.rows, r in [:loop.rows.size] do
+        let env := Frame.Substitution.environment loop.names row
+        let values := current.zipWith (fun entry j? => match j? with
+          | none =>
+            if openCell entry then (symbolic (.pure sites.inputs) entry.1 env,entry.2) else entry
+          | some j =>
+            let site? := arg?.bind fun arg =>
+              let list := arg.text.front == '['
+              if list && Frame.Family.bracedName row[j]! then none else
+              let field? := (sites.cells[i]?.bind (·.get)).bind (·[j]?)
+              let home := field?.elim arg.site fun cell => cell.get.varying[r]?.getD cell.get.home
+              some ({home,literal := if list then !row[j]!.contains '{' else home != sites.home} : CellOrigin)
+            (substitute entry.1 env,site?)) fields
+        let (found,next) := seen.containsThenInsert values
+        seen := next
+        unless found do expanded := expanded.push values
+    rows := expanded
+  return rows.map (List.map fun (name,site?) =>
+    (name,site?.getD {home := (argument? sites.inputs name).elim sites.home (·.site)}))
+
+private def ColumnSites.select (sites : ColumnSites) (line : Nat) (word : String) : CellSites := Id.run do
+  let mut cells : Std.HashMap String (List Origin) := {}
+  let groups := sites.projections line [word]
+  unless groups.isEmpty do
+    for row in sites.project groups [word] do
+      for (name,origin) in row do
+        let site := origin.home
+        let seen := cells.getD name []
+        unless seen.contains site do cells := cells.insert name (site :: seen)
+    return {cells}
+  let some (_,loop,source) := sites.source? line word | return {}
+  for row in loop.rows, site in source.varying do
+    let name := symbolic (.pure sites.inputs) word (Frame.Substitution.environment loop.names row)
+    let seen := cells.getD name []
+    unless seen.contains site do cells := cells.insert name (site :: seen)
+  return {defaults := [source.home],cells}
+
 /-- A supplied collection can contain the same spelling from several
     files. Interpret its written cells in the scope that supplied them. -/
 private def projectedOperands (b : Review) (owner : OperandScope) (tuples : Array OperandScope) : OperandScope := Id.run do
@@ -4403,141 +4538,6 @@ private def retainParts (slots : Captured) (links : Links) (owners : Array Opera
     out := out.insert key {link with tuple? := some (updated.size,text)}
     updated := updated.push {owner with early := owner.early.insertMany parts}
   return (out,updated)
-
-/-- Keep the supplier of each written cell, even when two cells
-    become the same word after substitution. -/
-private def suppliedSites? (group : TemplateDeclarations.Scope) (links : Thunk Links)
-    (tuples : Array OperandScope) (reader : Origin) (known : Captured) : Option (Array (Thunk CellSource)) := do
-  let (i,text) ← (input? links.get group.dependency).bind Link.tuple?
-  let (o,source,ordinal) ← mixedCells? group tuples i text reader known
-  let home := o.family.definitionId
-  let loop ← group.loops.head?
-  return loop.names.mapIdx fun j _ => Core.deferredIndex fun _ =>
-    if j < ordinal then {home} else
-    let sites := source.map fun fields => (catalogName home o.early fields[j-ordinal]!).elim home (·.site)
-    let first := sites[0]?.getD home
-    if sites.all (· == first) then {home := first} else {home,varying := sites}
-
-/-- A separately marked or quoted column wins over its bare alias. -/
-private def columnMatch? (word : String) (first : (String → Bool) → Option α) : Option α :=
-  let lookup := fun (name : String → String) => first (fun k => name k == name word)
-  lookup id <|> lookup Frame.Family.unbraced <|> lookup Frame.Family.roleKey
-
-/-- An inner alias can share a name with an exact column in an outer row. -/
-private def columnIndex? (word : String) (loop : Frame.Family) (outer : List Frame.Family) : Option Nat := do
-  let j ← columnMatch? word (fun test => loop.names.findIdx? test)
-  guard (loop.names[j]! == word || !outer.any (·.names.contains word))
-  return j
-
-/-- Bracketed arguments can mix suppliers. A catalog has one owner. -/
-private def ColumnSites.source? (sites : ColumnSites) (line : Nat) (word : String) :
-    Option (Nat × Frame.Family × CellSource) := Id.run do
-  let mut column := leadingName word
-  let mut index := sites.rows.sites[line]?.getD 0
-  for _ in [:index] do
-    if index == 0 then break
-    let group := sites.rows.groups[index]!
-    let current := index
-    index := group.parent
-    if group.dependency.isEmpty then continue
-    let some loop := group.loops.head? | continue
-    let some j := columnIndex? column loop group.loops.tail | continue
-    if let some arg := argument? sites.inputs group.dependency then
-      let field? := (sites.cells[current]?.bind (·.get)).bind (·[j]?)
-      return some (current,loop,field?.elim {home := arg.site} Thunk.get)
-    column := group.dependency
-  return none
-
-/-- A list written inside a loop can reorder or repeat fields from the
-    same supplied row. An open cell can also read an earlier column. -/
-private def ColumnSites.projections (sites : ColumnSites) (line : Nat) (names : List String) :
-    List Nat := Id.run do
-  if sites.inputs.isEmpty || (sites.rows.at? line).all (fun g => g.loops.tail.isEmpty) then return []
-  let mut i := sites.rows.sites[line]?.getD 0
-  let mut groups := []
-  let mut inline_ := false
-  let mut supplied := false
-  for _ in [:i] do
-    if i == 0 then break
-    let j := i
-    let g := sites.rows.groups[j]!
-    i := g.parent
-    if g.dependency.isEmpty then continue
-    let some loop := g.loops.head? | continue
-    groups := j :: groups
-    if g.dependency.front == '[' then
-      inline_ := inline_ || names.any fun k =>
-        (columnMatch? (leadingName k) (fun test => loop.names.findIdx? test)).isSome
-    else if let some arg := argument? sites.inputs g.dependency then
-      supplied := supplied || inline_ && arg.site != sites.home ||
-        arg.text.front == '[' && arg.text.contains '{' && loop.rows.any (·.any Frame.Family.bracedName) ||
-        (sites.cells[j]?.bind (·.get)).isSome && (inline_ || loop.rows.any (·.any composed))
-  return if supplied then groups.reverse else []
-
-/-- A cell already named in its supplier can share its spelling
-    with a hole resolved by the helper. -/
-private structure CellOrigin where
-  home : Origin
-  literal := false
-  deriving BEq, Hashable
-
-private abbrev Suppliers := List (String × CellOrigin)
-private abbrev BoundRow := List (String × Option CellOrigin)
-
-private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
-    (names : List String) : Array Suppliers := Id.run do
-  let mut rows : Array BoundRow := #[names.map fun k => (k,none)]
-  for i in groups do
-    let g := sites.rows.groups[i]!
-    let some loop := g.loops.head? | continue
-    if loop.rows.isEmpty then continue
-    let arg? := argument? sites.inputs g.dependency
-    let mut expanded := #[]
-    let mut seen : Std.HashSet BoundRow := {}
-    for current in rows do
-      let fields := current.map fun (key,site?) =>
-        if site?.isSome then none else
-        columnIndex? (leadingName key) loop g.loops.tail
-      let openCell := fun (entry : String × Option CellOrigin) => entry.2.isSome && composed entry.1
-      if fields.all Option.isNone && !current.any openCell then
-        expanded := expanded.push current
-        continue
-      for row in loop.rows, r in [:loop.rows.size] do
-        let env := Frame.Substitution.environment loop.names row
-        let values := current.zipWith (fun entry j? => match j? with
-          | none =>
-            if openCell entry then (symbolic (.pure sites.inputs) entry.1 env,entry.2) else entry
-          | some j =>
-            let site? := arg?.bind fun arg =>
-              let list := arg.text.front == '['
-              if list && Frame.Family.bracedName row[j]! then none else
-              let field? := (sites.cells[i]?.bind (·.get)).bind (·[j]?)
-              let home := field?.elim arg.site fun cell => cell.get.varying[r]?.getD cell.get.home
-              some ({home,literal := if list then !row[j]!.contains '{' else home != sites.home} : CellOrigin)
-            (substitute entry.1 env,site?)) fields
-        let (found,next) := seen.containsThenInsert values
-        seen := next
-        unless found do expanded := expanded.push values
-    rows := expanded
-  return rows.map (List.map fun (name,site?) =>
-    (name,site?.getD {home := (argument? sites.inputs name).elim sites.home (·.site)}))
-
-private def ColumnSites.select (sites : ColumnSites) (line : Nat) (word : String) : CellSites := Id.run do
-  let mut cells : Std.HashMap String (List Origin) := {}
-  let groups := sites.projections line [word]
-  unless groups.isEmpty do
-    for row in sites.project groups [word] do
-      for (name,origin) in row do
-        let site := origin.home
-        let seen := cells.getD name []
-        unless seen.contains site do cells := cells.insert name (site :: seen)
-    return {cells}
-  let some (_,loop,source) := sites.source? line word | return {}
-  for row in loop.rows, site in source.varying do
-    let name := symbolic (.pure sites.inputs) word (Frame.Substitution.environment loop.names row)
-    let seen := cells.getD name []
-    unless seen.contains site do cells := cells.insert name (site :: seen)
-  return {defaults := [source.home],cells}
 
 private def operandAliases (fields : List String) (inputs : Thunk Keys) : Keys :=
   let keys := Std.HashMap.ofList (fields.map fun k => (k,k))
