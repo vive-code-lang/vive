@@ -73,6 +73,8 @@ def primitiveArguments (s : Callables) (op : String) (operand : Parse String) :
       let token ← Surface.peek
       let ty ← typeWord [",",")"]
       return if token.text.front == '`' then SourceSlots.operandName ty else ty
+    else if Source.Targets.storageHandler op then do
+      if (← get).pos == first then typeWord [",",")"] true else place
     else place
   let wire := byteAccess op && !s.byteLayouts.isEmpty
   if !wire && s.bodySites.isEmpty && op != "pack" && op != "unpack" then return (← parseOperands id bare,[])

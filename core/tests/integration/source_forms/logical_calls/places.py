@@ -1663,6 +1663,24 @@ pub fn caller(val `else` right:word):word
         assert [observe(fn, 42, k)[0] for k in (0, 1)] == [42, 42]
         self.check_framed()
 
+    def test_handler_and_group_input_with_the_same_name(self):
+        (self.work / "wire.vive").write_text("""pub record Slot width:word derive copy forget
+pub fn extent(edit self:Slot, stamp:word)
+  self.width = stamp
+""")
+        text = """import "wire.vive"
+bytefields wire 8 tag:u8@0
+signature Input extent:word
+fn serve(edit box:wire.Slot[1], ..wire:Input)
+  edit.call wire.extent box 0 wire.extent ?
+pub fn caller(n:word):word
+  box:wire.Slot[1] := ..0
+  serve(edit box,n)?
+  return box[0].width
+"""
+        for source in (text, self.saved(text)):
+            fn = self.export(source, [WORD], outputs=1)
+            assert observe(fn, 37) == (37,)
     def test_frame_positions_include_storage_and_signature_groups(self):
         source = """frame G left:word right:word
 signature Cost(x y:word)
