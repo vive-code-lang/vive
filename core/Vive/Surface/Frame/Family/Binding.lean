@@ -305,8 +305,8 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
 
 /-- An operand names its most recent active declaration. Each use
     keeps the declaring invocation and the slot it wrote. -/
-private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)
-    (m : LocalMark) (t : Token) (stored := false) : Option String := do
+@[inline] private def Lexical.addressSite? (lex : Lexical) (env : Substitution.Bindings)
+    (m : LocalMark) (t : Token) (stored := false) : Option (Nat × String) := do
   let some (.via issuer uses) := m.pending? | none
   uses.findSome? fun (owner,formal) =>
     let read := fun input => lex.supplied.findSome? fun (line,slots) => do
@@ -319,13 +319,17 @@ private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)
         guard (((row.token t.sourceColumn).parameters row).contains (owner,some input))
       let id := slotId line name
       guard (env.contains (slotKey id))
-      return id
+      return (line,id)
     read formal <|> do
       -- Leave a new protected binder in this statement free to mask
       -- its bare name. A helper may already have received that name.
       guard (issuer.isSome && formal.front == '{' &&
         (issuer != some owner || lex.rows[t.sourceLine-1]?.bind (·.statement?) != some owner))
       read (Family.unbraced formal)
+
+private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)
+    (m : LocalMark) (t : Token) (stored := false) : Option String :=
+  (lex.addressSite? env m t stored).map Prod.snd
 
 private def choice (lex : Lexical) (env : Substitution.Bindings) (mark : LocalMark) (key : String) :=
   let requested := markedKey mark key
@@ -883,6 +887,38 @@ abbrev InnerRows := Array (Option Substitution.Bindings)
     (if scopes.isEmpty then Array.replicate size none else scopes).set! i (some env)
   else scopes
 
+/-- An earlier invocation can supply the name of a column. An
+    enclosing row of the receiving invocation cannot rename its binder. -/
+private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : Option (String × Bool) := do
+  let value? := scope.outer[t.text]?
+  let prior := if value?.isSome then t.text else Family.parameterKey t
+  let row ← lex.rows[t.sourceLine-1]?
+  let .bound key (some arg) 0 := row.token t.sourceColumn | none
+  guard (!arg.declared)
+  let recipient ← row.statement?
+  let site? := match t.role with
+    | .composed [(0,m)] => if m.width == t.text.length then lex.addressSite? scope.outer m t else none
+    | _ => none
+  let (line,selected?) ← site?.map (fun (line,id) => (line,scope.outer[slotKey id]?)) <|>
+    (lex.headers.find? (·.1.contains prior)).map (fun (_,line) => (line,value?))
+  if (lex.rows[line-1]?.bind (·.statement?)) == some recipient then return (t.text,false)
+  if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
+    return (t.text,false)
+  guard (key.front == '{' || prior.front != '{' && prior.front != '`')
+  let value ← selected?
+  guard (value != t.text)
+  return (value,key.front != '{' && row.caller.contains key)
+
+@[inline] def Lexical.declaration (lex : Lexical) (live : List Scope) (env : Substitution.Bindings)
+    (ts : Array Token) (i : Nat) (t : Token) (role : TokenRole) (bound : Token) := Id.run do
+  let s::_ := live | return bound
+  unless s.binder ≤ i && i+1 < s.selector do return bound
+  if (role matches .catalog ..) || lex.literal env ts i t then return bound
+  let some (text,bare) := lex.headerInput? s t | return bound
+  if text == t.text then return t
+  if bare then return {t with text,role := .ordinary}
+  return {t with text,role := .composed [(0,{width := text.length,spelling? := some text})]}
+
 /-- Bind in source order and retain the scope of each nested selection. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     (stack : List Scope) (out : Array Token) (sites : RowSites := none) (lex : Lexical := {})
@@ -897,7 +933,9 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     let plain := skip || lex.literal view ts i t
     let value := if plain then t else token view t lex
     let next := descend ts env live i value.text lex
-    let emitted := if plain then t else resolveCell view ts i (selected lex sites view ts i t value)
+    let place := if plain then t else selected lex sites view ts i t value
+    let bound := if plain then t else resolveCell view ts i place
+    let emitted := lex.declaration live view ts i t place.role bound
     walk ts outer (i+1) next (out.push emitted) sites lex (remember scopes ts.size i emitted stack env)
   else (out,scopes)
 termination_by ts.size-i

@@ -3285,6 +3285,13 @@ Inside another static loop,
 `static for {i} in [0, {i}]` uses the outer `{i}` to choose the
 second value. Within the inner body, `{i}` refers to the selected
 value and a bare `i` keeps its outer meaning.
+
+An exact input such as ``syntax {`T`}`` can receive a column
+from the caller. If the caller binds `{T}` to `First` and
+passes `{T}`, the header ``static for (T,{`T`}) in [(i,j)]``
+binds two distinct columns. Passing `T` and ``{`T`}`` to a
+helper gives it `i` and `j`.
+
 For `syntax K=u32`, nest `static for {K} in [u16]` inside
 `static for K in [u8]`. The inner `sizeof<{K}>()` is 2 whether
 you omit the argument or pass `u32`. If the caller selects

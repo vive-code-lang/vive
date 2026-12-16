@@ -127,11 +127,26 @@ def locatedCopy (sources : Frame.RowBinding.Lexical) (sites : Frame.RowSites) (e
   if Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i t then t
   else Frame.RowBinding.selected sources sites (envAt sources env ts i) ts i t (copy sources env ts i t)
 
+open Frame.RowBinding in
+@[simp] private theorem declaration_literal (lex : Lexical) (h : lex.literal b ts i t) :
+    lex.declaration live b ts i t role bound = bound := by
+  cases live <;> simp [Lexical.declaration,Id.run,h]
+
+open Frame.RowBinding in
+@[simp] private theorem declaration_catalog (lex : Lexical) :
+    lex.declaration live b ts i t (.catalog name cell keys) bound = bound := by
+  cases live <;> simp [Lexical.declaration,Id.run]
+
 /-- A nested cell may select a different place than its declaration spelling. -/
 def resolvedCopy (sources : Frame.RowBinding.Lexical) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings)
     (ts : Array Token) (i : Nat) (t : Token) :=
   if Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i t then t
-  else Frame.RowBinding.resolveCell (envAt sources env ts i) ts i (locatedCopy sources sites env ts i t)
+  else
+    let stack := scopes sources env ts i
+    let live := if stack.isEmpty then [] else Frame.RowBinding.active ts i t stack
+    let b := envAt sources env ts i
+    let place := locatedCopy sources sites env ts i t
+    sources.declaration live b ts i t place.role (Frame.RowBinding.resolveCell b ts i place)
 
 /-- A forwarded name is protected according to its supplying invocation. -/
 theorem protected_supplier (t : Token) (sources : Array Frame.RowOrigin)
@@ -411,7 +426,11 @@ theorem emitted_eq (live : i < (ts : Array Token).size) :
     let b := sources.columns (bindingsAt sources env ts i) ts[i]
     let plain := Frame.RowBinding.unbound b ts[i] || Frame.RowBinding.Lexical.literal sources b ts i ts[i]
     let value := if plain then ts[i] else Frame.RowBinding.token b ts[i] sources
-    (if plain then ts[i] else Frame.RowBinding.resolveCell b ts i (Frame.RowBinding.selected sources sites b ts i ts[i] value)) = resolvedCopy sources sites env ts i ts[i] := by
+    let stack := scopes sources env ts i
+    let active := if stack.isEmpty then [] else Frame.RowBinding.active ts i ts[i] stack
+    let place := if plain then ts[i] else Frame.RowBinding.selected sources sites b ts i ts[i] value
+    sources.declaration active b ts i ts[i] place.role
+      (if plain then ts[i] else Frame.RowBinding.resolveCell b ts i place) = resolvedCopy sources sites env ts i ts[i] := by
   dsimp only
   rw [show sources.columns (bindingsAt sources env ts i) ts[i] = envAt sources env ts i by
     simp [envAt,live]]

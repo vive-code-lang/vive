@@ -156,10 +156,16 @@ theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
   refine (joined p.raw i j).trans (Located.trans ?_ (chosen ..))
   exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
+private theorem declaration (lex : Frame.RowBinding.Lexical) (seen : Located t bound) :
+    Located t (lex.declaration live env tokens i t role bound) := by
+  simp only [Frame.RowBinding.Lexical.declaration,Id.run]
+  repeat' first | exact seen | exact Located.refl | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩ | split
+
 private theorem copy (src sites env tokens i t) : Located t (Template.resolvedCopy src sites env tokens i t) := by
   unfold Template.resolvedCopy
   split
   · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+  apply declaration
   apply resolved
   unfold Template.locatedCopy
   split

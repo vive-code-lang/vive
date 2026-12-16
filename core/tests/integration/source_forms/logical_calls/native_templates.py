@@ -3134,6 +3134,20 @@ pub fn caller() -> size code tag:word
         self.source.write_text(source.replace("in Modes", "in Hidden"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Hidden")
 
+    def test_exact_input_names_a_distinct_column_before_forwarding(self):
+        source = """codes Tag = First=3 i=5 j=6
+fragment Use(place dst, syntax a, syntax b)
+  dst = word(Tag::{a}) *% 10 +% word(Tag::{b})
+fragment Pair(place dst, syntax {`T`})
+  static for (T,{`T`}) in [(i,j)]
+    expand Use(dst,T,{`T`})
+pub fn caller() -> dst:word
+  static for {T} in [First]
+    expand Pair(dst,{T})
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 56)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_nested_binder_can_take_its_name_from_the_caller(self):
         source = """type First = u32
 fragment Read(place dst, place base, syntax `target`)
