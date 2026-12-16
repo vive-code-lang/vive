@@ -593,23 +593,6 @@ def CallPath.roleCalls (path : CallPath) (subject : String) (node : Invocation)
       if p.key == key then actual else if p.input.captured then p.key else marker p.key
     path.reinvoke root args none (some key)
 
-/-- A forwarded public input can have a different name at each column.
-    Keep only the binder spellings that the header's supplier map associates
-    with the original marker. -/
-def Invocation.columnRoles (node : Invocation) : String → List String :=
-  let cells := node.headers.toList.flatMap fun r => Id.run do
-    let some frag := r.origin.fragment | return []
-    let .ok ts := lex "" frag.source 1 | return []
-    let ts := Frame.rowTemplate ts
-    let splice := ts[1]?.any (·.text == "expand")
-    let .ok (head,_) := Pass.finish (Frame.Family.loopHead true splice) {path := "",tokens := ts}
-      | return []
-    let names := head.names.toList.map Frame.Family.roleKey
-    return names.flatMap fun name => (roleSpellings name).filterMap fun k =>
-      (r.origin.caller[k]?).map fun actual => (actual,name)
-  fun key => (cells.filterMap fun (actual,name) =>
-    if actual == marker key then some name else none).eraseDups.flatMap roleSpellings
-
 /-- Keep one lazy map across repeated keyword and operand lookups. -/
 @[noinline] def placeholders (f : Frame.DeclarationFamily) : Thunk Frame.Substitution.Bindings :=
   Thunk.mk fun _ => .ofList (f.names.toList.map fun key => (key,Frame.Family.unbraced key))
@@ -760,6 +743,38 @@ private structure WrittenLoop where
 
 def literalRows (arity : Nat) (c : Cursor) :=
   (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
+
+/-- A public input can change names at each forwarded column. Read
+    its supplier at the written header, including continuation lines. -/
+def Invocation.headerKeys (node : Invocation) :
+    (String → List String) × List String × Thunk (List String) := Id.run do
+  let body := node.headers.map fun row => row.origin.fragment.elim row.text (·.source)
+  let mut mapped : Std.HashMap String (List String) := {}
+  let mut names := []
+  let mut nested := []
+  for i in [:body.size] do
+    unless control? body[i]!.toSubstring.trimLeft == some "for" do continue
+    let .ok (raw,_) := Frame.StaticBlock.header "" body i | continue
+    let tokens := Frame.rowTemplate raw
+    let splice := tokens[1]?.any (·.text == "expand")
+    let .ok (head,rest) := Pass.finish (Frame.Family.loopHead true splice) {path := "",tokens} | continue
+    if !names.isEmpty then nested := (head.fields.size,rest) :: nested
+    names := head.names.toList ++ names
+    let caller := node.headers[i]!.origin.caller
+    for label in head.names do
+      let name := Frame.Family.roleKey label
+      for role in roleSpellings name do
+        let some actual := caller[role]? | continue
+        mapped := mapped.insert actual (name :: mapped.getD actual [])
+  let offers := fun key => (mapped.getD (marker key) []).reverse.eraseDups.flatMap roleSpellings
+  let usable := fun (xs : List String) =>
+    ((xs.map Frame.Family.roleKey).filter fun k => k != "_" && Frame.Family.inputName k).eraseDups
+  -- An earlier column can name one of the cells in a later list.
+  let values := Thunk.mk fun _ => usable <| nested.flatMap fun (arity,c) =>
+    ((literalRows arity c).getD #[]).flatMap id |>.toList
+  return (offers,usable names,values)
+
+def Invocation.columnRoles (node : Invocation) := node.headerKeys.1
 
 private def listArgument (path name : String) : Option Cursor := do
   let raw ← (lex path name 1).toOption
