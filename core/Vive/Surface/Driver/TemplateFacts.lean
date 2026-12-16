@@ -3673,7 +3673,7 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
         members := members.push {p with text := slot}
         continue
     if syntax?.isNone && !supplied && !related.isEmpty then
-      if n.front == '{' then continue
+      if n.front == '{' || n.front == '`' && related.contains n then continue
       let quoted := "`" ++ key ++ "`"
       let bare := f.locals.keys.contains key || related.contains quoted && related.contains (marker key)
       let protected_ := f.locals.keys.contains quoted
@@ -4010,6 +4010,12 @@ private def columnMatch? (word : String) (first : (String → Bool) → Option �
   let lookup := fun (name : String → String) => first (fun k => name k == name word)
   lookup id <|> lookup Frame.Family.unbraced <|> lookup Frame.Family.roleKey
 
+/-- An inner alias can share a name with an exact column in an outer row. -/
+private def columnIndex? (word : String) (loop : Frame.Family) (outer : List Frame.Family) : Option Nat := do
+  let j ← columnMatch? word (fun test => loop.names.findIdx? test)
+  guard (loop.names[j]! == word || !outer.any (·.names.contains word))
+  return j
+
 /-- Bracketed arguments can mix suppliers. A catalog has one owner. -/
 private def ColumnSites.source? (sites : ColumnSites) (line : Nat) (word : String) :
     Option (Nat × Frame.Family × CellSource) := Id.run do
@@ -4022,7 +4028,7 @@ private def ColumnSites.source? (sites : ColumnSites) (line : Nat) (word : Strin
     index := group.parent
     if group.dependency.isEmpty then continue
     let some loop := group.loops.head? | continue
-    let some j := columnMatch? column (fun test => loop.names.findIdx? test) | continue
+    let some j := columnIndex? column loop group.loops.tail | continue
     if let some arg := argument? sites.inputs group.dependency then
       let field? := (sites.cells[current]?.bind (·.get)).bind (·[j]?)
       return some (current,loop,field?.elim {home := arg.site} Thunk.get)
@@ -4069,7 +4075,7 @@ private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
     for current in rows do
       let fields := current.map fun (key,site?) =>
         if site?.isSome then none else
-        columnMatch? (leadingName key) (fun test => loop.names.findIdx? test)
+        columnIndex? (leadingName key) loop g.loops.tail
       let openCell := fun (entry : String × Option Origin) => entry.2.isSome && composed entry.1
       if fields.all Option.isNone && !current.any openCell then
         expanded := expanded.push current
@@ -4112,12 +4118,18 @@ private def operandAliases (fields : List String) (inputs : Thunk Keys) : Keys :
   fields.foldl (init := keys) fun names k =>
     let raw := Frame.Family.unbraced k
     let quoted := "`" ++ raw ++ "`"
+    let plain := Frame.Family.roleKey k
+    let slot := marker plain
+    -- An explicit hole selects its marked column before a protected peer.
+    let names := if k.front == '{' && raw.front == '`' && !keys.contains plain &&
+        !keys.contains slot && !inputs.get.contains k && (input? inputs.get slot).isNone then names.insert slot k else names
     let names := if k.front == '{' && !keys.contains quoted && inputs.get.contains quoted then
       names.insert quoted k else names
     let name := if k.front == '{' then raw else quoted
     if keys.contains name then names else
-    let plain := Frame.Family.roleKey k
-    names.insert name (if keys.contains plain then plain else k)
+    let selected := if k == plain && keys.contains slot && !inputs.get.contains slot then slot else
+      if keys.contains plain then plain else k
+    names.insert name selected
 
 /-- A simple cell with no binding or declaration cannot supply a separate role. -/
 private def mayNameRole (lexical : Source.FileExports) (roles : Frame.PlaceTypes) (known : Captured) (item : String) :=
@@ -4173,8 +4185,9 @@ private def selectedOperands (known bound : Captured) (aliases : Keys)
   written.zipWith (fun p q =>
     if p.input.captured || omitted p then q else
     let raw := operandText p
-    if raw.front == '[' || (aliases[raw]?).any (·.front == '{') || (workerText? known raw).isSome then
-      {q with text := raw} else
+    let alias? := aliases[raw]?
+    if raw.front == '[' || alias?.any (·.front == '{') || (workerText? known raw).isSome then
+      {q with text := if raw.front == '{' then alias?.getD raw else raw} else
     -- Keep the braces around each supplied component. The leading
     -- component determines which file supplies the assembled name.
     if (mentions marks {} raw).isEmpty then q else {q with text := raw}) supplied
@@ -6614,7 +6627,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 else if p.text.front != '`' || current.contains p.text then hint? else
                 let name := Source.memberName p.text
                 if declared.contains name then hint? else
-                (bound[name]?.join).elim hint? fun a =>
+                let key := if aliases[p.text]? == some name then name else marker name
+                (argument? bound key).elim hint? fun a =>
                   some {hint?.getD {} with whole? := some (a.site,a.text),exact := true}
               for carried in readings do
                 let (supplied,links,actuals) := callInputs available_

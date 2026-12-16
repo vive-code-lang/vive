@@ -4904,6 +4904,14 @@ receiving helper binds a bare column named `key` and forwards `key`,
 the earlier row can supply the caller's `Old` and `Old_Rate`. Check
 the supplying files in `referencedTypes` before renewing a template pin.
 
+If the fragment binds `item` to its own `Fresh` and `{item}` to the
+caller's `Old`, forwarding `item` passes `Fresh` and forwarding
+`{item}` passes `Old`. If it binds `` `item` `` and `` {`item`} ``
+instead, use `` `item` `` for `Fresh` and `{item}` for `Old`.
+Both loop orders keep these files distinct. With a bare `item` column
+and an earlier `syntax {item}=Old` input, forwarding `` `item` `` as
+the leading part of `{part}_Rate` reads the fragment's `Fresh_Rate`.
+
 With a public input `` syntax `col`=Price `` and one loop
 `static for {col} in [Sale]`, pass `{col}` for the selected `Sale`
 or `` {`col`} `` for the input. A helper default that reads the

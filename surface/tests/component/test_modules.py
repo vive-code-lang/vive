@@ -3521,6 +3521,39 @@ pub fn run() -> dst:word
         run = request('run', path='app.vive', source=caller, files=files, entry='run')
         self.assertEqual(run['observation']['result'], 1632)
 
+    def test_marked_and_unmarked_columns_keep_separate_suppliers(self):
+        provider = """type Fresh = u8
+type Fresh_Rate = u8
+type Old = u64
+type Old_Rate = u32
+fragment Width(place dst,syntax a,syntax b,syntax c,x:word={a}.bit_width,y:word={b}.bit_width,z:word={c}_Rate.bit_width)
+  dst = (x *% 100 +% y) *% 100 +% z
+"""
+        client = """import lib (Read)
+type Old = u16
+type Old_Rate = u64
+type Fresh = u32
+type Fresh_Rate = u16
+pub fragment Get(place dst)
+  expand Read(dst,[Old])
+pub fn run() -> dst:word
+  expand Get(dst)
+"""
+        for name, earlier, uses, bits in [
+            ('item', '', {'Old_Rate'}, 64),
+            ('`item`', '', {'lib.Fresh_Rate'}, 8),
+            ('item', ',syntax {item}=Old', {'lib.Old', 'lib.Fresh_Rate'}, 8),
+        ]:
+            header = f'pub fragment Read(place dst,syntax rows{earlier})\n'
+            rows = [f'{name} in [Fresh]', f'{{{name}}} in rows']
+            for outer, inner in (rows, rows[::-1]):
+                body = f'  static for {outer}\n    static for {inner}\n      expand Width(dst,{name},{{item}},`item`)'
+                files = {'lib.vive': provider + header + body}
+                view = request('api', path='app.vive', source=client, files=files)
+                self.assertEqual(set(view['aliases']), {'lib.Fresh', 'Old'} | uses)
+                result = request('run', path='app.vive', source=client, files=files, entry='run')
+                self.assertEqual(result['observation']['result'], 81600 + bits)
+
     def test_forwarded_column_keeps_the_other_type_argument_quoted(self):
         model = """type T = u16
 type Other = u8
