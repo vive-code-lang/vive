@@ -4813,6 +4813,11 @@ receives an unbound bare `key`, its default selects the nearer bare
 column before a protected column in an enclosing loop. A name
 already selected as another column of the same row stays distinct.
 
+If a helper receives `{mid}` for `syntax key` and binds
+`static for key in [typed]`, `key[0] = 9` edits `typed`.
+Give that view edit access. To keep editing the place selected by
+`{mid}`, pass it as a second input without rebinding it in the loop.
+
 If the selected loop binds `k` to `X`, `Rates::k{k}` selects
 `Rates::kX` and `f_{k}k()?` calls `f_Xk`. The member prefix and
 the suffix after the hole keep their literal spelling.

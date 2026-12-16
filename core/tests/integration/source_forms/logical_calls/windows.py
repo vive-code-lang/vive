@@ -535,6 +535,25 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
         assert not raw(*args) and (a.value, b.value, d.value) == (255, 255, 255)
         assert typed(*args) and (a.value, b.value, d.value) == (255, 254, 255)
 
+    def test_a_whole_relayed_hole_can_name_a_new_writable_column(self):
+        source = """fragment Apply(place typed,syntax key,syntax prior)
+  static for key in [typed]
+    prior[0] = 4
+    key[0] = 9
+fragment Relay(place typed,place raw,syntax mid)
+  static for {mid} in [raw]
+    expand Apply(typed,{mid},{mid})
+pub fn caller(edit typed:mutview<u8>,edit raw:mutbytes)
+  static for {T} in [typed]
+    expand Relay(typed,raw,{T})
+"""
+        fn = self.export(source, [BYTE, c.c_size_t] * 2, outputs=0)
+        typed, raw = c.c_uint8(1), c.c_uint8(2)
+        self.assertTrue(fn(c.byref(typed), 1, c.byref(raw), 1))
+        self.assertEqual((typed.value, raw.value), (9, 4))
+        self.source.write_text(source.replace("edit typed:mutview", "typed:view"))
+        self.assert_rejected([VIVE, "check", self.source], "requires a mutable typed view")
+
     def test_fragment_column_preserves_an_earlier_writable_default(self):
         fn = self.export("""fragment Apply(place typed, place raw, syntax key, syntax held={key})
   static for {held} in [typed]

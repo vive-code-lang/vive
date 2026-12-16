@@ -1729,6 +1729,8 @@ private def Compounds.parts? (names : Compounds) (lex : Lexical) (t : Token) : O
       let part := t.text.drop i
       let width ← if part.startsWith name.raw then some name.raw.length else
         if part.startsWith name.name then some name.name.length else none
+      -- A whole hole uses column lookup, including any new binder.
+      guard (width != t.text.length || !Family.bracedName name.raw)
       return (i,{width,spelling? := some name.id,pending? := some (.via none [use])})
   guard (!inserted.isEmpty)
   let prior := marks.filter fun (i,_) => !inserted.any fun (j,m) => j ≤ i && i < j+m.width
