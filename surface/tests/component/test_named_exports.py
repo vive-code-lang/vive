@@ -520,6 +520,7 @@ pub fn extent<T>(k:Key<T>, fallback:T):word => sizeof<T>()
 """)
         unit = request('emit-core-export', path=provider, entry='make',
                        exportName='build', outputDir=self.base)
+        self.assertEqual([(m['source'], m['line']) for m in unit['mappings']], [(str(provider), 3)])
         (self.base / 'box.vive').write_text(unit['core'])
         rows = request('export-group', path=provider, entries=['key', 'extent'],
                        outputDir=self.base)['entries']

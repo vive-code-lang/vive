@@ -45,14 +45,14 @@ pub fn caller(n:word):word
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "unit.vive"
             source_map = Path(directory) / "unit.map.json"
-            subprocess.run([ROOT / "surface/vive", "emit-core-export", FIXTURE, "--entry", "deep8",
+            subprocess.run([ROOT / "surface/vive", "emit-core", FIXTURE, "--entry", "deep8", "--inputs", "0",
                             "--output", output, "--map", source_map], check=True)
             unit = output.read_text().splitlines()
             mapped = json.loads(source_map.read_text())
             calls = [r for r in mapped["mappings"] if unit[r["core_line"] - 1].strip().startswith("call d7 ")]
             self.assertEqual([(r["source"], r["line"], r["column"]) for r in calls],
                              [(str(FIXTURE), lines.index(row) + 1, col) for col in columns])
-            run = request("run", path=output, entry=mapped["core_entry"], inputs=[0])
+            run = request("run", path=output, entry=mapped["core_entry"], inputs=[])
             self.assertEqual(run["observation"], {"status": "ok", "result": 256})
 
 

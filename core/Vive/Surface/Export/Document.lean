@@ -149,6 +149,9 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
     if let some (groups,role) := role? then
       for sig in groups do out := out.line sig
       out := out.line role
+    else if out.mapped && (d.header.content matches .text ("pub" :: "import" :: _)) then
+      out := out.row (writeHeader name d) (some (Site.atPosition d.header.number d.header.column))
+        (if sourceFiles then d.header.file else none)
     else out := out.row (writeHeader name d)
     let labels := if role?.isNone then {} else Source.inputNames (d.procedure.bind (·.frame.logical)) SourceSlots.operandName
     for ln in d.body do

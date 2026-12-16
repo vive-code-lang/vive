@@ -45,7 +45,7 @@ def replay(test, folder, accessor):
                     with test.subTest(case=row["id"], file=file.name):
                         # The authored Core control takes a word and checks the bound inside the worker.
                         if row["id"] == "I06-source-entry-guard" and name == entry:
-                            with test.assertRaisesRegex(Diagnostic, "outside Wide"):
+                            with test.assertRaisesRegex(Diagnostic, r"outside (?:\w+\.)?Wide \(0\.\.=63\)"):
                                 observe(file, inputs, name)
                         else:
                             result = observe(file, inputs, name)

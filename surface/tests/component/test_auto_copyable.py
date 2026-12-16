@@ -29,7 +29,7 @@ class RepeatedRecordCalls(unittest.TestCase):
                     continue  # The reused signed histories run in test_signed_domains.
                 entry = row['entry']
                 with self.subTest(entry=entry):
-                    graph = request('emit-core-export', path=HERE / row['source'], entry=entry)
+                    graph = request('emit-core-export', path=HERE / row['source'], entry=entry, outputDir=tmp)
                     path.write_text(graph['core'])
                     keys = ('value', 'counter', 'ready')
                     arg = dict(zip(keys, row['semantic_inputs'], strict=True))

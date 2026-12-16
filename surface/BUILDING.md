@@ -408,6 +408,15 @@ Keep the defining file for callable exports and launchers if it declares
 local types and a dependency imports that file or supplies a public method
 or policy. A private helper can use a local type to select an override.
 
+For a linked entry the source map points to the declaration in the
+defining file. To inspect instruction locations in a closed program,
+use `emit-core --inputs` with the same arguments as `run`.
+
+If you call the request API with self-contained `source` text and no
+`outputDir`, a single-entry snapshot can declare its own types. For
+named callables that share types, save the issuer and pass the actual
+destination as `outputDir`. The CLI gets this directory from `-o`.
+
 For `pub fn pass<K:key>(x:word):word => x`, use `--entry pass --export-name keep`.
 The declaration still has `<K:key>`. Select it with `--entry keep` in the generated file.
 

@@ -415,7 +415,8 @@ private def Input.sharesTypes (i : Input) : Source.Declaration → Bool :=
     (typeRoots (frameTypes p.frame true)).any shared || p.frame.ok.fields.any group || p.frame.err.fields.any group
 
 /-- Emit a portable frame or publish one name from its original file. -/
-private def product (i : Input) (out : FilePath) (name : String) (alias : Option String) : Except String Export.Product := do
+private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
+    (snapshot := false) : Except String Export.Product := do
   let root ← entryDecl i.entries.get name
   let alias ← alias.elim (pure name) (exportName root)
   let physical := i.physical.get
@@ -426,7 +427,8 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
         physical.imported.contains alias || local_.any (!·.isPrivate) then
       failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
         "S_DUPLICATE" s!"export name {alias} is already in the module or its public imports"
-  if i.symbol name != name || i.sharesTypes root || physical.retainSource then return i.linked out root alias
+  if i.symbol name != name || (!snapshot && i.sharesTypes root) || physical.retainSource then
+    return i.linked out root alias
   let declarations := physical.root.declarations
   if alias == name then return ← render i out name declarations
   -- Only a private worker with no lexical name can still occupy the alias.
@@ -542,7 +544,9 @@ def handle (op : String) (req : FileRequest) : IO Json := do
       return (productJson p mapped).setObjVal! "observation" result
     return json [("observation",result)]
   | "emit-core-export" =>
-    return productJson (← IO.ofExcept <| product i (← outputDir r) (← callEntry r) (string? r "exportName")) mapped
+    -- A self-contained text request has no saved issuer for an import to name.
+    let snapshot := (string? r "source").isSome && (string? r "outputDir").isNone && i.dependencies.isEmpty
+    return productJson (← IO.ofExcept <| product i (← outputDir r) (← callEntry r) (string? r "exportName") snapshot) mapped
   | "emit-core" | "build" =>
     let entry ← callEntry r
     let inputs := requestInputs r
