@@ -285,7 +285,7 @@ def _targets(ws):
     return ()
 
 
-def _share_place_prefix(src, fragment, pos, expanded, name):
+def _share_place_prefix(src, fragment, pos, expanded, name, parents=()):
     """Forward the checked first parts of a place selected by an expansion."""
     parts = src.place_prefixes.get((pos, expanded, name))
     if not parts and (calls := src.enclosing(expanded, pos)):
@@ -294,8 +294,9 @@ def _share_place_prefix(src, fragment, pos, expanded, name):
         if key in args:
             parts = {args[key]}
     if parts:
-        fragment.syntax.update(parts)
-        fragment.share(parts & (fragment.written | fragment.default_names))
+        for home in chain((fragment,), parents):
+            home.syntax.update(parts)
+            home.share(parts & (home.written | home.default_names))
 
 
 def _owners(files, owner, words, rows, fragments):
@@ -2011,7 +2012,9 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
             if scope and token and "{" in token[0]:
                 # Another static arm may declare the complete name literally.
                 scope.shared.add(worker.name)
-                _share_place_prefix(src, scope, pos, worker.site, worker.name)
+                # A calling fragment may supply the worker's prefix as a default.
+                parents = (scopes.get(f"{p}:{line}") for (p, line), _ in src.enclosing(worker.site, pos))
+                _share_place_prefix(src, scope, pos, worker.site, worker.name, filter(None, parents))
             workers[scope, worker.name].add(token[0] if token else None)
     resolved = defaultdict(set)
     # Two uses can have the same argument site but different workers in the body.
@@ -2068,7 +2071,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 if selector and explicit:
                     # Pass foreign selections in the row from the caller that owns the worker.
                     rebound[binding] = "selected_worker"
-                elif linked or explicit or local or (selector and closure) or (composed and (closure or alias or quote)):
+                elif linked or explicit or closure or (composed and (alias or quote)):
                     rebound.setdefault(binding, "worker")
                 selected = closure and not same and (not local or formal in scope.default_sources)
                 target = _worker_name(name, callee, closure or alias, quote or explicit or selected)

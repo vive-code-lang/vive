@@ -11,13 +11,16 @@ family Build name=pick
   private fn name:Args -> score:word = x
 
 fn read_Args():word => 77
-fragment Read dst active=true prefix=Arg suffix=s
+fragment CheckWorker dst callback
+  guard dst == callback()?
+fragment Read dst active=true prefix=Arg suffix=s stem=read_Arg
   static if active
     read_{prefix}{suffix} := fn(..left:Arg{suffix}):word => left.x
   static else
     read_Args := fn():word => 11
   dst = read_{prefix}{suffix}()?
   guard dst == read_Args()?
+  expand CheckWorker dst {stem}{suffix}
 
 fragment Extra dst
   expand Read dst
