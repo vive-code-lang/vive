@@ -954,9 +954,10 @@ supplied by `..` also gives its `name`. Omitted inputs appear as
 Only earlier syntax arguments substitute into a default.
 If a body uses that input to name a static column, references to the
 same input select the column, including when forwarded to a helper.
-If a selected cell fixes a component of a helper's type name,
-the template MUST report only choices that match that component,
-even if a different public input remains open.
+For a composed type or catalog name, the template MUST report
+only choices that match each fixed component. A component whose
+cell comes from an open input MUST remain selectable, even when
+the column has only one row.
 An independent operand with the same spelling keeps its own selection
 and access requirements, even when both a bare and a protected
 column name the other input. The two columns retain their respective

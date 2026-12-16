@@ -707,6 +707,18 @@ The template promises `Cost_Now`. An independent `syntax prior`
 does not add `Cost_Then` to the promise. Passing `prior` to that
 helper can make other types selectable.
 
+An input can also supply a column's only cell. With
+`syntax name, syntax side`, suppose `static for {name} in [prior]`
+encloses `static for {side} in [Now]` and the helper receives
+`Cost_{side}_{name}`. Supplying `Then` for `prior` selects
+`Cost_Now_Then`. The promise includes it and excludes
+`Cost_Then_Then`, even when both inputs receive `Slot`.
+
+With `syntax {name}, syntax {side}`, a caller who gives the
+first column the name `Now` lets `[Now]` read its cell. In that
+case both holes can select `Then` and the promise includes
+`Cost_Then_Then`.
+
 The receiving fragment can fill a hole passed as syntax.
 If it selects a new column and passes that exact hole through a
 helper, the earlier layout stays private. With a fixed `syntax key`

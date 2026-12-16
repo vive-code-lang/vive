@@ -2018,7 +2018,13 @@ private def selectedRows (known : Captured) (loops : List Frame.Family)
   let slots? := slots? <|>
     if loops.tail.isEmpty || !values.any composed then none else some (indexColumns loops {} id id)
   let (values,loops) := slots?.elim (values,loops) fun (words,indexed,_) =>
-    (values.map (substitute · words),indexed)
+    -- A single-row scope has already replaced each slot by its
+    -- cell. Inside a name, a cell supplied by an input stays open.
+    let holes := Thunk.mk fun _ => words.map fun key value =>
+      if key.front == '{' && known.contains value && Frame.Family.inputName value then
+        marker value else value
+    let read := fun text => substitute text (if indexed.isEmpty && composed text then holes.get else words)
+    (values.map read,indexed)
   let bind := fun (row : Option String × List String) env =>
     let argument := fun text => if composed text && !env.contains text then
       symbolic (.pure known) text env else substitute text env
@@ -2146,7 +2152,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
   let mut embedded := Thunk.mk fun _ => words.foldl (fun out xs => out ++ parts (xs.filter composed)) #[]
   let words := words.map parts
   let joint := Thunk.mk fun _ => requirements words
-  let mut used := words.foldl (· ++ ·) #[]
+  let mut operands := words.foldl (· ++ ·) #[]
   let mut selectors : Array (String × List String × Bool) := #[]
   let varies := fun k => (links.get[k]?).any (·.argument)
   -- Count only written operands. The extra markers used to read
@@ -2193,6 +2199,10 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
     let mut active := false
     for column in l.names do
       let root := role column
+      -- Two explicit columns keep their authored holes even if the
+      -- caller supplies the same spelling for both.
+      let used := if shared.size < 2 || column.front != '{' then operands else operands.filter fun n =>
+        n.front != '{' || role n == root || !loops.any (·.names.contains n)
       -- Equal supplied names can share a column or retain their own slot.
       if !tied.isEmpty then
         let x := tied.getD root root
@@ -2374,12 +2384,12 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           fixed := {pair with operand,depth? := if exact then some outer.length else first?} :: fixed
     -- A later column can also read a matching name in its selector.
     let selected := fun n => rowReads [l] n || l.names.any (fun k => role k == role n)
-    if !outer.isEmpty && (active || used.any selected) then
+    if !outer.isEmpty && (active || operands.any selected) then
       for row in l.rows do
         for column in l.names, cell in row do
           let names := operandNames cell
           let keys := parts names
-          used := used ++ keys
+          operands := operands ++ keys
           selectors := selectors.push (role column,keys.toList.map role,names.any (fun k => k.contains '{' || syntax_.contains k))
           if names.any composed then
             let more := if names.all composed then keys else parts (names.filter composed)

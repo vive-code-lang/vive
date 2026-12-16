@@ -2285,6 +2285,38 @@ pub fragment Read(place dst, syntax member)
                 reviews.append(request('api', path='lib.vive', source=body)['fingerprint'])
             self.assertNotEqual(*reviews)
 
+    def test_review_keeps_the_fixed_and_selectable_parts_of_a_name(self):
+        lib = """type Cost_Now_Then = u16
+type Cost_Then_Then = u8
+fragment Read(place dst, syntax kind, limit:word=word({kind}.max))
+  dst = limit
+pub fragment Choose(place dst, syntax name, syntax side, syntax prior={name})
+  static for {name} in [prior]
+    static for {side} in [Now]
+      expand Read(dst,Cost_{side}_{name})
+"""
+        call = """import lib (Choose)
+pub fn run() -> dst:word
+  expand Choose(dst,Slot,Slot,Then)
+"""
+        def value(source, client):
+            run = request("run", path="app.vive", source=client, files={"lib.vive": source}, entry="run")
+            return run["observation"]["result"]
+
+        def review(source):
+            return request("api", path="lib.vive", source=source)["fingerprint"]
+
+        paired = lib.replace("{name} in [prior]\n    static for {side} in [Now]\n      expand",
+                             "({name},{side}) in [(prior,Now)]\n    expand")
+        for source, client in ((lib, call), (paired, call.replace("Slot,Slot", "Left,Right"))):
+            self.assertEqual(value(source, client), 65535)
+            self.assertNotEqual(review(source), review(source.replace("u16", "u32")))
+            self.assertEqual(review(source), review(source.replace("u8", "u32")))
+
+        protected = lib.replace("syntax name, syntax side", "syntax {name}, syntax {side}")
+        self.assertEqual(value(protected, call.replace("Slot,Slot", "Now,Slot")), 255)
+        self.assertNotEqual(review(protected), review(protected.replace("u8", "u32")))
+
     def test_relaying_a_selected_type_leaves_the_dormant_alias_private(self):
         lib = """type Cost_Now = u16
 type Cost_Then = u8
