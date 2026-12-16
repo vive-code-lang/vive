@@ -234,6 +234,16 @@ pub fn caller():word
 """)
         self.assert_rejected([VIVE, "check", self.source], "duplicate slot")
 
+    def test_host_accessor_and_record_field_in_the_same_call(self):
+        self.source.write_text("""pub host Cell value:word
+pub host Root child:Cell
+type Borrowed = Root
+pub record Row value:word derive copy forget
+fn add(a b:word):word => a +% b
+pub fn caller(h:Borrowed, r:Row):word => add(h.child.value, r.value)?
+""")
+        self.check_framed("sourceProgram")
+
     def test_forwarded_record_field_is_read_after_later_argument_edits(self):
         fn = self.export("""record Row x:word derive copy forget
 type Inner = Row

@@ -127,10 +127,15 @@ theorem PlaceScope.shared_iff {s : PlaceScope} : s.shared? e = some n ↔ s.loan
     obtain ⟨b,fs⟩ := pair
     cases fs <;> simp
 
+/-- A host accessor yields a value in a fresh slot. Its parent has no physical record path. -/
+def PlaceScope.hostRecord (s : PlaceScope) (ty : String) : Bool :=
+  (s.shapes.referent? ty).any fun shape => shape.layout matches .host ..
+
 /-- Select a declared word from a nominal record path in the
     caller's lexical environment. -/
 def PlaceScope.declaresWord (s : PlaceScope) (path : String × List String) :=
-  !path.2.isEmpty && s.types[path.1]?.any fun ty => (s.shapes.project ty path.2).toOption.any s.shapes.isWord
+  !path.2.isEmpty && s.types[path.1]?.any fun ty =>
+    !s.hostRecord ty && (s.shapes.project ty path.2).toOption.any s.shapes.isWord
 
 def PlaceScope.field? (scope : PlaceScope) : Expr → Option (String × List String)
   | e@(.field ..) => (scope.path? e).filter scope.declaresWord

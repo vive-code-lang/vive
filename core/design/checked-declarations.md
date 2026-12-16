@@ -1372,7 +1372,11 @@ Within `..`, the replay takes optional inputs from the declaration and
 records any typed slot initialized for a default before dispatch.
 In a complete `invoke` frame, an unqualified physical input lends its
 named slot. A later operand can update that slot before dispatch.
-A scalar `view` or `val` input keeps the value it read earlier. Replay
+A scalar `view` or `val` input keeps the value it read earlier.
+For [a word read from a host field](../tests/integration/source_forms/logical_calls/arguments.py),
+`sourceFramed` checks the accessor and observes the value in its result
+slot. `Framed.PlaceScope.field_iff` describes paths inside ordinary
+records. The external accessor remains trusted. Replay
 uses the literal value for an immediate word, including an `edit` role
 that Core verifies is read-only. The [`bumps` example](../tests/integration/source_forms/frame_places/inputs.py)
 covers a write on refusal and a pair of joined workers.

@@ -72,11 +72,11 @@ theorem Address.direct_iff {scope : PlaceScope} :
 theorem PlaceScope.field_iff {scope : PlaceScope} :
     scope.field? e = some (base,keys) ↔
       (∃ expr tok, e = .field expr tok) ∧ scope.Spells e base keys ∧ keys ≠ [] ∧
-        ∃ ty leaf, scope.types[base]? = some ty ∧ scope.shapes.project ty keys = .ok leaf ∧
-          scope.shapes.isWord leaf := by
+        ∃ ty leaf, scope.types[base]? = some ty ∧ scope.hostRecord ty = false ∧
+          scope.shapes.project ty keys = .ok leaf ∧ scope.shapes.isWord leaf := by
   have h : scope.declaresWord (base,keys) = true ↔
-      keys ≠ [] ∧ ∃ ty leaf, scope.types[base]? = some ty ∧ scope.shapes.project ty keys = .ok leaf ∧
-        scope.shapes.isWord leaf := by
+      keys ≠ [] ∧ ∃ ty leaf, scope.types[base]? = some ty ∧ scope.hostRecord ty = false ∧
+        scope.shapes.project ty keys = .ok leaf ∧ scope.shapes.isWord leaf := by
     unfold declaresWord
     cases scope.types[base]? with
     | none => simp
