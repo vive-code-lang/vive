@@ -4378,6 +4378,27 @@ pub fn run() -> dst:word
                 run = request("run", path="main.vive", source=text, entry="run")
                 self.assertEqual(run["observation"]["result"], original)
 
+    def test_composed_widths_keep_the_supplier_of_the_first_part(self):
+        source = """import issuer (Store)
+type Lane_Width = u8
+type Width_Lane = u64
+pub fragment Edit(place data)
+  expand Store(data,[Lane])
+"""
+        files = {"issuer.vive": """type Lane_Width = u32
+type Width_Lane = u16
+type Local_Lane = u64
+record State bit_width:word derive copy forget
+pub fragment Store(place data,syntax fields)
+  static for f in fields
+    data.u16le[0] = {f}_Width.bit_width
+    data.u16le[1] = Width_{f}.bit_width
+    Local_{f} := State(3)
+    data.u16le[2] = Local_{f}.bit_width
+"""}
+        api = request("api", source=source, path="user.vive", files=files)
+        self.assertEqual(set(api.get("aliases", {})), {"Lane_Width", "issuer.Width_Lane"})
+
     def test_review_keeps_a_quoted_part_in_one_forwarded_cell(self):
         user = """import issuer (Store)
 pub fragment Edit(place data)

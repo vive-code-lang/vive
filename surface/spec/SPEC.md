@@ -601,6 +601,9 @@ For a byte read or write, the review records the layouts selected
 where each row obtained the field's leading name.
 The review of a type or layout in a forwarded list joins the letters of
 a quoted component to the adjacent parts of the same cell.
+For a composed name such as `{item}_Width`, a numeric or layout
+property selects the completed name in the scope of its first part.
+The item alone need not be a type.
 The provider's review covers complete names available in its scope.
 When a literal binder and its selected value can both reach the caller,
 the review includes each available type, catalog and indexed column.

@@ -5535,6 +5535,13 @@ Using `` [`A`,other] `` also selects the fragment's `A_left` in
 the first row. If the list goes to another helper, the composed name
 stays in one cell. A type or byte layout read there keeps its supplier.
 
+An item can supply just part of a type name. If you pass `[Lane]`,
+a helper that reads `{item}_Width.bit_width` selects your `Lane_Width`.
+With `Width_{item}.bit_width` it selects its own `Width_Lane`. You need
+no type named `Lane`. The pin follows the completed name for properties
+such as `bit_width` and `extent`. Reading a field of a local record with
+that name leaves the unrelated type out of the pin.
+
 Suppose `expand Choose(data,{Beta})` passes a layout to `syntax {T}`.
 A loop binding `{Beta}` inside `Choose` leaves that layout in place.
 A loop binding `{T}` there selects its own cell. The pin follows the

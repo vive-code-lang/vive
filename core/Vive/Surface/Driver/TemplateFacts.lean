@@ -1109,20 +1109,29 @@ private def suppliedTypeRefs (b : Review) (a : Fixed) :=
   let names := a.refs.map fun (file,ty) => (file,if Frame.Family.bracedName ty then Frame.Family.roleKey ty else ty)
   nominalRefs b.providers {a with refs? := some names}
 
+private abbrev TypeOperands := Std.HashMap String (List Fixed)
+
+/-- Keep the selected spelling and its supplier together until a use
+    completes the name. A literal prefix belongs to the reader. -/
+private def typeWords (site : Origin) (inputs : TypeOperands) (name : String) : List Fixed :=
+  if let some values := input? inputs name then values else
+  if !name.contains '{' then [] else
+  let key := leadingName (name.dropWhile (· != '{'))
+  ((input? inputs key).getD []).filterMap fun a =>
+    composedName site (({} : Captured).insert key (some a)) name
+
 /-- A supplied input can name a type or its from_bits operation.
     Body reads consult only these bindings, never private locals. -/
-private def syntaxTypes (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured) :
-    Std.HashMap String (List String) := Id.run do
+private def syntaxOperands (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured) : TypeOperands := Id.run do
   unless b.hasTypes.get do return {}
   let mut issued := {}
   for p in f.parameters do
     if p.input.captured then continue
     let some a := argument? scope.get p.key | continue
-    let refs := suppliedTypeRefs b a
-    if !refs.isEmpty || (a.text.front matches '[' | '{') then issued := issued.insert p.key refs
+    issued := issued.insert p.key [a]
   return issued
 
-private def readsType (issued : Thunk (Std.HashMap String (List String))) (text : String) :=
+private def readsType (issued : Thunk TypeOperands) (text : String) :=
   (text.contains '(' || text.contains '.' || text.contains ':') &&
     !Frame.FamilyDirective.starts text.toSubstring.trimLeft "expand" && !issued.get.isEmpty
 
@@ -1328,14 +1337,15 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
     expression and its type operands can come from different files. -/
 private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List Frame.Family)
     (known : Thunk Captured) (text : String) (expressions : Links)
-    (static_ := false) (caller := false) (issued : Std.HashMap String (List String) := {}) : List String := Id.run do
+    (static_ := false) (caller := false) (issued : TypeOperands := {}) : List String := Id.run do
   unless caller || !issued.isEmpty || text.contains '.' || text.contains '(' || !expressions.isEmpty do return []
   unless b.hasTypes.get do return []
   let site := f.definitionId
   let (types,liveName) := lexicalInputs f loops known
   let refs := fun ty =>
     if issued.isEmpty then inputTypes f b types true ty fun key => known.get.contains key && !liveName key else
-    (typeRoots [ty] issued.contains).flatMap fun name => (input? issued name).getD []
+    (typeRoots [ty] issued.contains).flatMap fun name =>
+      (typeWords site issued name).flatMap (suppliedTypeRefs b)
   -- A caller can replace a syntax default or a whole row collection.
   -- A helper may receive only part of a name, as in `ops.{name}`.
   let fixed := fun key (value : Option Fixed) =>
@@ -1387,6 +1397,7 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
     let key := ts[i]!.text
     let owner := spelling i j
     if !issued.isEmpty then
+      if f.statements && key.contains '{' && b.place key owner then return []
       if !f.statements && (argument? known.get owner).any (fun a => b.place key a.text) then return []
       return refs owner
     if static_ || (owner.contains '{' && (input? known.get key).isNone) then return refs owner
@@ -2342,6 +2353,7 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
   let o ← tuples[i]?
   guard (text.front == '[')
   let home := o.family.definitionId
+  let mut acquired := false
   let mut o := o
   if text.contains '{' then
     for loop in group.loops.tail do
@@ -2350,7 +2362,8 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
         let a := if loop.rows.size == 1 then slotValue reader known loop.rows[0]![j]!
           else {site := reader,text := key}
         o := {o with early := o.early.insert key (some a)}
-  guard (forwarded && reader.1 != home.1 || o.early.values.any fun a => a.any (·.site != home))
+        acquired := true
+  guard (acquired || forwarded && reader.1 != home.1 || o.early.values.any fun a => a.any (·.site != home))
   let loop ← group.loops.head?
   let values ← group.rows?
   let width := (← values[0]?).size
@@ -2798,7 +2811,7 @@ private def layoutScopes (f : Frame.DeclarationFamily) (b : Review) (args : Thun
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
     (decls? : Option Reads := none) (outer? : Option Projection := none)
-    (enclosing : Captured := {}) (issued := Core.deferredIndex fun _ => syntaxTypes f b scope)
+    (enclosing : Captured := {}) (issued := Core.deferredIndex fun _ => syntaxOperands f b scope)
     (owners : Thunk (Thunk Links × Array OperandScope) := .pure (.pure {},#[])) : CatalogReads := Id.run do
   let links := Thunk.mk fun _ => if b.supplied.isEmpty then argumentLinks f else b.supplied
   let inputs := Thunk.mk fun _ => syntaxKeys f
@@ -2852,12 +2865,11 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           {l with argument? := some g.dependency} else l
       let (words,regions,_) := if let some columns := statementRows f scope.get loops then columns [] [] else
         indexColumns loops (scope.get.map fun key _ => key) id id
-      let read := fun (env : Std.HashMap String (List String)) (term : String) =>
-        (typeRoots [(bitsOwner? term).getD term] env.contains).flatMap fun name => (input? env name).getD []
-      let selected := fun (parts : Captured) (text : String) =>
-        (selectedSlot? f.definitionId scope.get loops parts text).map (·.flatMap (suppliedTypeRefs b))
-      let mut bindings := issued.get.filterMap fun key refs =>
-        (argument? scope.get key).map fun a => (selected {} a.text).getD refs
+      let read := fun (env : TypeOperands) (term : String) =>
+        (typeRoots [(bitsOwner? term).getD term] env.contains).flatMap (typeWords f.definitionId env)
+      let selected := selectedSlot? f.definitionId scope.get loops
+      let mut bindings := issued.get.filterMap fun key values =>
+        (argument? scope.get key).map fun a => (selected {} a.text).getD values
       for l in regions.reverse, group in groups.reverse do
         let prior := bindings
         let source? := l.argument?.bind (argument? scope.get)
@@ -2866,7 +2878,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           mixedCells? group owners.get.2 i text f.definitionId scope.get
         let rows := if source?.isSome then (group.loops.headD l).rows else l.rows
         for key in l.names, j in [:l.names.size] do
-          let refs := rows.mapIdx fun i row =>
+          let values := rows.mapIdx fun i row =>
             let cell := row[j]!
             if let some (o,cells,ordinal) := mixed? then
               if j < ordinal then [] else
@@ -2874,10 +2886,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
               let key := leadingName text
               let each? := if (argument? o.early key).any (fun a => !a.literal && a.text == key)
                 then selected o.early text else none
-              each?.getD ((fixedArgument b o.family.definitionId o.early true text).toList.flatMap (suppliedTypeRefs b))
-            else if let some arg := source? then suppliedTypeRefs b {site := arg.site,text := cell}
+              each?.getD (fixedArgument b o.family.definitionId o.early true text).toList
+            else if let some arg := source? then [({site := arg.site,text := cell} : Fixed)]
             else read prior cell
-          bindings := bindings.insert key refs.toList.flatten.eraseDups
+          bindings := bindings.insert key values.toList.flatten.eraseDups
       let typed := words.map fun _ key => read bindings key
       if typed.values.all List.isEmpty then return none
       return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed)
@@ -3375,7 +3387,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       if a.reads.isEmpty then item else item.setObjVal! "constants" (Json.mkObj a.reads)
   let report := fun (inputs : Array Json) => Json.mkObj <| [("inputs",.arr inputs)] ++ Json.opt "control" (plan?.map (·.steps))
   let (received,remote) := reached.rowInputs.partition (·.traversal?.any (·.site == f.definitionId))
-  let issued := Core.deferredIndex fun _ => syntaxTypes f b known
+  let issued := Core.deferredIndex fun _ => syntaxOperands f b known
   if selectors?.isNone && !constrained && outer?.isNone && received.isEmpty &&
       plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector f (indexedInputs b f known) known) &&
       !f.body.any (readsType issued) then return {row := report inputs,rowInputs := remote}
@@ -3400,7 +3412,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       if !p.input.captured && !(catalog.layouts.isEmpty && reached.layouts.isEmpty && reached.types.isEmpty) then
         let used := fun k => catalog.layouts.contains k || reached.layouts.contains k ||
           reached.types.any (·.get.any (·.key == k))
-        let refs := ((issued.get.getD p.key []).filter used).map b.display
+        let refs := (((issued.get.getD p.key []).flatMap (suppliedTypeRefs b)).filter used).map b.display
         unless refs.isEmpty || refs == [text] do inputs := inputs.modify i (·.setObjVal! "references" (toJson refs))
   let row := report inputs
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
