@@ -4582,6 +4582,11 @@ A helper keeps the binding of each field name. Pass `tag` to both
 `syntax {K}` and `syntax target`. Inside `static for {K} in [marker]`,
 a helper receiving `Packet.{K}` and `Packet.{target}` gets
 `Packet.marker` and `Packet.tag` even if it declares its own `{tag}` column.
+In a fragment, `static for first in [first]` also keeps both uses
+of the name. If you pass `first` to `syntax k`, `Fee::{k}` reads
+`Fee::first`, `Lane_{k}` names `Lane_first`, and `row.{k}`
+selects the field `row.first`. A value expression
+such as `word(k)` reads the fragment’s local `first`.
 If an inner loop gets its column name from a syntax input, a
 private `{col}` still selects its own column. Passing that
 selection to a helper gives `Tag::{key}` and `Book_{key}` the

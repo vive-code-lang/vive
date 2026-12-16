@@ -834,6 +834,8 @@ def placeSite (t : Token) := match t.role with
 
 /-- An expression reads the cell's place with its original index sites. -/
 @[inline] def resolveCell (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) : Token := Id.run do
+  if t.role matches .privateWord _ none then
+    if i > 0 && ts[i-1]!.text == "." then return {t with role := .ordinary}
   let .catalog place cell indices := t.role | return t
   if Family.followsQuote t.text || lexicalOperand env ts i place then return t
   let role := if indices.isEmpty then .ordinary else TokenRole.indexed indices
@@ -1588,6 +1590,15 @@ def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowS
   let some (names,line) := lex.headers.head? | return (env,sites)
   let some (head,slots) := lex.supplied.head? | return (env,sites)
   if head != line then return (env,sites)
+  -- A private column can select its own spelling. A catalog still
+  -- reads the written name, while a place read needs the private slot.
+  let own := slots.filter fun (key,formal) =>
+    privateName key && env[key]? == some key &&
+      lex.rows[line-1]?.any (fun row => row.fragment.any fun f => (f.keys[formal]?).any (·.declared))
+  let env := own.foldl (fun acc (key,formal) => acc.insert key formal) env
+  let sites := if own.isEmpty then sites else sites.map fun read key => do
+    let cell ← read key
+    return if (own.lookup key).isSome then {cell with role := .privateWord key} else cell
   let aliases := slots.flatMap fun (key,formal) => Id.run do
     unless env.contains key do return []
     let issued := [(slotKey (slotId line key),key)]

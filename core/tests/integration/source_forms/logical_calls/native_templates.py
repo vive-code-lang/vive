@@ -190,6 +190,34 @@ pub fn caller(edit dst:mutbytes, i j:word):word
         self.assertEqual(observe(fn, data, len(data), 1, 3), (65,))
         self.assertEqual(list(data), [1, 2, 3, 65, 5])
 
+    def test_a_private_column_can_read_its_local_and_lexical_name(self):
+        fn = self.export("""record Row first alternate:word derive copy forget
+codes Fee = first=3 alternate=7
+type Lane_first = bytes<u32le>
+type Lane_alternate = bytes<u8>
+fragment Read(place dst,syntax T)
+  static for {T} in [alternate]
+    expand Put(dst,T)
+fragment Put(place dst,syntax k,rate:word=word(Fee::{k}))
+  row := Row(0,0)
+  held := &row.alternate
+  row.{k} = word(k)
+  dst.Lane_{k}[0] = rate +% row.first +% word(held)
+fragment Work(place dst)
+  first := 13
+  static for first in [first]
+    expand Read(dst,first)
+pub fn caller(edit dst:mutbytes):word
+  expand Work(dst)
+  return word(dst[0])
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 4)(17, 34, 51, 68)
+        self.assertFalse(fn(data, 1, c.byref(WORD())))
+        self.assertEqual(list(data), [17, 34, 51, 68])
+        self.assertEqual(observe(fn, data, 4), (16,))
+        self.assertEqual(list(data), [16, 0, 0, 0])
+        self.check_framed("sourceProgram")
+
     def test_an_independent_hole_keeps_the_callers_layout_and_bounds(self):
         fn = self.export("""type Lane_Left = bytes<u8>
 type Lane_Right = bytes<u32le>

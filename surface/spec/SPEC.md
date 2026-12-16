@@ -941,6 +941,9 @@ and access requirements, even when both a bare and a protected
 column name the other input. The two columns retain their respective
 roles when that input selects a column in the caller. This applies
 even when the selected column and its value have the same name.
+A private column selecting its own spelling MUST retain the written
+name for catalog members and field names. In a place root it MUST
+retain the private binding.
 When a helper uses an independent operand in a name like `Lane_{key}`,
 the selected layout determines both the bytes written and the required extent.
 A hole filled by a quoted column at
