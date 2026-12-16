@@ -324,12 +324,33 @@ def visibleRole (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal)
         ts[1]?.any (fun t => !(row.token t.column matches .literal)) do return true
   return (supplied? scope.find? (placeKey (Family.roleKey f.key))).isSome
 
+/-- A range supplies a whole operand. Its selected parts cross the same
+    body as an explicitly written argument. -/
+def rangeKey (origin : Option RowOrigin) (roles : LocalKey) (text : String) (s : Cursor) : LocalKey := Id.run do
+  if text.front != '[' && roles.holes.isEmpty then return roles
+  let some site := origin.bind (·.statement?) | return roles
+  let prior := Std.HashMap.ofList roles.parameters
+  let scopes := fun i => site :: prior.getD i []
+  let mut parameters := prior
+  if text.front == '[' then
+    for t in s.tokens[1:s.pos] do
+      let i := t.column-1
+      parameters := parameters.insert i (scopes i)
+  for (i,m) in roles.holes do
+    if selectedPart (some m) i (fun _ => some text) then
+      parameters := parameters.insert i (scopes i)
+  return {roles with parameters := parameters.toList}
+
+def rangeText (origin : Option RowOrigin) (roles : LocalKey) : Parse (String × LocalKey) := do
+  let text ← textual
+  return (text,rangeKey origin roles text (← get))
+
 /-- A required name occupies the range marker, including for a capture. -/
 def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
   if optional f then return ← defaultOperand gap.begin_ f
   guard (visibleRole origin gap f)
   let (raw,roles) := binding origin gap f.key
-  let text ← (readLine textual gap.begin_.path raw gap.site.line).toOption
+  let (text,roles) ← (readLine (rangeText origin roles) gap.begin_.path raw gap.site.line).toOption
   let roles := rangeRoles origin gap f text roles
   return {gap with toTemplateFormal := f, text, supplied? := some roles}
 

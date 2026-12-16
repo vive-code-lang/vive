@@ -584,7 +584,8 @@ reports the selectable types, including element types when a column
 supplies a whole array. An unused column adds no type dependency.
 A statement fragment's body cannot rebind an argument read by a
 later default. A selector list supplied whole or by default keeps
-its cells' original scopes through nested calls. For example, given
+its cells' original scopes through nested calls, including a `..`
+that forwards a required list by name. For example, given
 `syntax T=A, syntax rows=[{T}]`, passing `B` in a caller's
 `static for B in [u8]` selects `u8` for the item. A
 `static for T in [u16]` in the fragment leaves that choice intact.

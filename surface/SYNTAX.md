@@ -3050,8 +3050,10 @@ Later defaults such as `n:u8={book}::Width` follow the scope of
 `book`, even if the helper comes from another file. With
 `syntax T=u32, syntax rows=[{T}]`, passing `u8` for `T`
 puts `u8` in `rows`. A later `static for T in [u16]` in
-the fragment leaves that item unchanged. Another helper can bind
-the same name again and still [iterate the original list](../core/tests/integration/source_forms/logical_calls/native_templates.py).
+the fragment leaves that item unchanged. If `Visit` requires `dst` and
+`rows`, both `expand Visit(dst,rows)` and `expand Visit(..)` let it
+[iterate the original list](../core/tests/integration/source_forms/logical_calls/native_templates.py),
+even when the caller supplies `rows` explicitly.
 Passing `Fees::{key}` likewise keeps the caller's selection of `key`
 if a loop in the helper binds that name.
 

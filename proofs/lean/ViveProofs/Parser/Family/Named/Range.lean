@@ -7,14 +7,24 @@ import ViveProofs.Parser.Family.Named.Document
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 open Frame (TemplateFormal RowOrigin)
-open Frame.DeclarationFamily (Operand readLine textual optional defaultOperand supply binding visibleRole rangeRoles provided layout fill readRange arguments)
+open Frame.DeclarationFamily (Operand readLine rangeText rangeKey optional defaultOperand
+  supply binding visibleRole rangeRoles provided layout fill readRange arguments)
 
 namespace Declared
 
+def Forwarded (origin : Option RowOrigin) (roles : Frame.LocalKey) : Reading (String × Frame.LocalKey) :=
+  fun s v t => ∃ text, Textual s text t ∧ (text,rangeKey origin roles text t) = v
+
+theorem rangeText_iff : Reads (rangeText origin roles) s v t ↔ Forwarded origin roles s v t := by
+  simp only [rangeText,Forwarded,reads_bind,reads_get,reads_pure,textual_iff,and_assoc,
+    exists_and_left,exists_eq_left',exists_eq_left]
+  simp only [←and_assoc,exists_eq_right]
+
 def Inserted (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) (x : Operand) :=
   if optional f then Default gap.begin_ f x else
-    visibleRole origin gap f ∧ ∃ text, Document Textual gap.begin_.path (binding origin gap f.key).1 gap.site.line text ∧
-      x = {gap with toTemplateFormal:=f, text, supplied?:=some (rangeRoles origin gap f text (binding origin gap f.key).2)}
+    visibleRole origin gap f ∧ ∃ v, Document (Forwarded origin (binding origin gap f.key).2)
+        gap.begin_.path (binding origin gap f.key).1 gap.site.line v ∧
+      x = {gap with toTemplateFormal:=f, text:=v.1, supplied?:=some (rangeRoles origin gap f v.1 v.2)}
 
 theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x := by
   unfold supply Inserted
@@ -23,9 +33,9 @@ theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x 
   simp only [h,↓reduceIte]
   cases hb : binding origin gap f.key with
   | mk raw roles =>
-    simp only [←readLine_iff textual_iff]
+    simp only [←readLine_iff rangeText_iff]
     cases allowed : visibleRole origin gap f <;>
-      cases got : readLine textual gap.begin_.path raw gap.site.line <;>
+      cases got : readLine (rangeText origin roles) gap.begin_.path raw gap.site.line <;>
         simp [guard,failure,allowed,got,Except.toOption,eq_comm]
 
 inductive Inserts (origin : Option RowOrigin) (gap : Operand) : List TemplateFormal → List Operand → Prop
