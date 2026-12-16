@@ -223,15 +223,17 @@ theorem Chosen.span (h : Chosen p sep n params s xs t) : Span s t := by
   | omitted => exact .refl
   | cons _ a b _ ih => exact (a.span.trans b.progress.1).trans ih
 
-theorem chosen_iff : Reads (actuals p sep n fs) s xs t ↔ Chosen p sep n fs s xs t := by
-  induction fs generalizing sep n s xs with
+private theorem chosen_go (rev : List Operand) :
+    Reads (actuals.go p sep n fs rev) s xs t ↔
+    ∃ ys, Chosen p sep n fs s ys t ∧ rev.reverseAux ys = xs := by
+  induction fs generalizing sep n s rev with
   | nil =>
-    simp only [actuals,reads_pure]
+    simp only [actuals.go,reads_pure]
     constructor
-    · rintro ⟨rfl,rfl⟩; exact .nil
-    · intro h; cases h; exact ⟨rfl,rfl⟩
+    · rintro ⟨eq,rfl⟩; exact ⟨[],.nil,eq⟩
+    · rintro ⟨_,h,eq⟩; cases h; exact ⟨eq,rfl⟩
   | cons f rest ih =>
-    rw [actuals]
+    rw [actuals.go]
     simp only [reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
     by_cases stop : defaultsHere p n f s
     · simp only [stop,↓reduceIte]
@@ -239,22 +241,24 @@ theorem chosen_iff : Reads (actuals p sep n fs) s xs t ↔ Chosen p sep n fs s x
       · intro h
         split at h
         · rename_i ys eq
-          obtain ⟨rfl,rfl⟩ := (reads_pure _).mp h
-          exact .omitted stop (defaults_iff.mp eq)
+          obtain ⟨joined,rfl⟩ := (reads_pure _).mp h
+          exact ⟨ys,.omitted stop (defaults_iff.mp eq),joined⟩
         · simp at h
-      · intro h
+      · rintro ⟨ys,h,eq⟩
         cases h with
-        | omitted _ tail => simp [defaults_iff.mpr tail]
+        | omitted _ tail => simp only [defaults_iff.mpr tail,reads_pure,eq,and_self]
         | cons explicit => contradiction
-    · rw [if_neg stop,require_then]
-      simp only [reads_bind,selected_iff,reads_pure,and_assoc,exists_and_left]
+    · simp only [if_neg stop,reads_bind,actuals.next,require_then,selected_iff,ih]
       constructor
-      · rintro ⟨u,mark,x,v,read,ys,w,more,rfl,rfl⟩
-        exact .cons stop mark read (ih.mp more)
-      · intro h
+      · rintro ⟨x,v,⟨u,mark,read⟩,ys,more,eq⟩
+        exact ⟨x::ys,.cons stop mark read more,eq⟩
+      · rintro ⟨ys,h,eq⟩
         cases h with
         | omitted => contradiction
-        | cons _ mark read more => exact ⟨_,mark,_,_,read,_,t,ih.mpr more,rfl,rfl⟩
+        | cons _ mark read more => exact ⟨_,_,⟨_,mark,read⟩,_,more,eq⟩
+
+theorem chosen_iff : Reads (actuals p sep n fs) s xs t ↔ Chosen p sep n fs s xs t := by
+  simp [actuals,chosen_go]
 
 end Declared
 
