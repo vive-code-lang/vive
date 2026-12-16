@@ -5386,6 +5386,12 @@ uses the byte layout visible where the column obtained its name.
 wrote the field. The template pin follows the selected column even
 when a quoted operand and an earlier default share a name.
 
+Suppose `expand Choose(data,{Beta})` passes a layout to `syntax {T}`.
+A loop binding `{Beta}` inside `Choose` leaves that layout in place.
+A loop binding `{T}` there selects its own cell. The pin follows the
+selected layout whether `Choose` writes `data.{T}[0]` itself or passes
+`{T}` to a helper that writes the field.
+
 A literal field used only in the private body stays
 private. If an earlier [template promise](../tests/integration/packages/import_contracts.py)
 omits a selected layout, inspect `vive package contract DIR --entry Read`

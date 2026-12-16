@@ -3057,6 +3057,27 @@ pub fragment Read(place dst)
     assert chosen != capture(named.replace("u32", "u64"))
     assert chosen != capture(named.replace("Width(dst,{`T`})", "Width(dst,T)"))
 
+    writes = """type Wide = bytes<u64be>
+type Narrow = bytes<u16le>
+fragment Store(place data, syntax key)
+  data.{key}[0] = 513
+fragment Relay(place data, syntax key)
+  expand Store(data,{key})
+fragment Choose(place data, syntax {T})
+  static for {Beta} in [Narrow]
+    expand Relay(data,{T})
+pub fragment Put(place data)
+  static for {Beta} in [Wide]
+    expand Choose(data,{Beta})
+"""
+    rebound = writes.replace("{Beta} in [Narrow]", "{T} in [Narrow]")
+    direct = rebound.replace("expand Relay(data,{T})", "data.{T}[0] = 513")
+    for example, selected in ((writes, "u64be"), (rebound, "u16le"), (direct, "u16le")):
+        contract = capture(example)
+        for layout in ("u64be", "u16le"):
+            edited = capture(example.replace(layout, "u32be"))
+            assert (contract != edited) == (layout == selected)
+
     (work / "impl.vive").write_text("""type Cell = bytes<u16be>
 pub fragment Read(place dst, place src, syntax items)
   static for {T} in items

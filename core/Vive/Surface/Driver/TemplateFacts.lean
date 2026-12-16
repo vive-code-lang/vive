@@ -1920,6 +1920,13 @@ private def namesHelper (call : NestedUse) (name column : String) :=
   let helper := bound (({} : Keys).insert name (Frame.Family.roleKey column)) call.target
   helper == call.target || (choices (Source.labelPath helper) fun _ => #[call.name]).contains call.name
 
+/-- A closed input has already acquired its name. A newly declared
+    column with the same spelling as the value cannot bind that input. -/
+private def anchoredOperand (known : Captured) (links : Thunk Links) (n column : String) : Bool :=
+  Frame.Family.roleKey n != Frame.Family.roleKey column &&
+  (argument? known n).any (fun a => a.literal && a.spelling?.isNone && a.text.front != '{' &&
+    !(a.text.front == '`' && column == marker a.text)) && !(input? links.get n).any (·.argument)
+
 /-- If a syntax operand names a column, the caller can give it
     the same spelling as another operand or a lexical catalog. -/
 private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (links : Thunk Links)
@@ -2049,7 +2056,8 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         if root == input then some caller else if root == caller then some input else none
       let rebound := fun n =>
         if peers.isEmpty then false else
-        if root == role n then n == column || !l.names.contains n else peers.contains (role n)
+        if root == role n then n == column || !l.names.contains n else
+        peers.contains (role n) && !anchoredOperand known links n column
       if !peers.isEmpty then
         for n in used do
           if n != column && rebound n then
@@ -2125,6 +2133,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           active := true
           varying := addColumn varying pair (if varies name then marker name else term)
         else if direct || pattern == term then
+          if f.statements && key?.isNone && anchoredOperand known links n column then continue
           active := true
           fixed := pair :: fixed
     -- A later column can also read a matching name in its selector.
@@ -3031,6 +3040,9 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     -- it again. Keep both the supplied name and the selected cell.
     let arg? := argument? known n <|> if n.front != '{' then none else
       syntax?.bind fun a => (argument? known a.key).filter (·.privateColumn?.isSome)
+    if related == [n] && n.front == '{' && arg?.any (fun a =>
+        a.privateColumn?.any (fun k => k.front == '{' && role k != key)) &&
+        !(input? links.get n).any (·.argument) then continue
     let prior? := arg?.filter fun a => !related.isEmpty &&
       (a.privateColumn?.isSome && n.front == '{' || related.any (·.front != '{') || suffix.get)
     let selected? := prior?.bind fun a =>
@@ -3075,7 +3087,8 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     let value := arg?.elim key (·.text)
     let alias? := names.find? fun k =>
       (input? known k).isNone && (if supplied then
-        key != value && (!f.statements || k.front == '{') && Frame.Family.roleKey k == value
+        key != value && (!f.statements || k.front == '{') && Frame.Family.roleKey k == value &&
+          (!f.statements || !anchoredOperand known links n k)
       else n.front != '{' && Frame.Family.roleKey k == key &&
         (!f.statements || k.front != '`' || n.front == '`'))
     if let some a := arg? then
@@ -3605,7 +3618,6 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
     let home := fun i => homes[i]!.headD f.definitionId
     let first := layoutSelectors f b known tokens home
     slots.flatMap fun i =>
-      if homes[i]!.isEmpty && !row[i]!.contains '{' then [] else
       first[i]! ++ homes[i]!.tail.flatMap fun site =>
         (layoutSelectors f b known tokens (fun j => if j == i then site else home j))[i]!
 
