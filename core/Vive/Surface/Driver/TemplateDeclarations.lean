@@ -16,7 +16,8 @@ structure ColumnChoice where
   input? : Option (String × String)
   deriving BEq
 
-abbrev ColumnMatches := Array String → Array (String × ColumnChoice)
+/-- Match marked names and exact operand spellings against one header. -/
+abbrev ColumnMatches := Array String → Array String → Array (String × ColumnChoice)
 
 structure ColumnResolver where
   parameter : String → Bool
@@ -757,10 +758,11 @@ private def selectedPart? (text name : String) : Option (String × String) := do
 
 /-- Select one assignment for the whole requirement, even if its
     columns came from separate headers. -/
-def Scope.matching? (g : Scope) (holes : Array String) (split := false) : Option (List Frame.Family) := do
+def Scope.matching? (g : Scope) (holes : Array String) (split := false)
+    (exact : Array String := #[]) : Option (List Frame.Family) := do
   let select ← g.selected?
   let mut picks : Std.HashMap String (Array ColumnChoice) := {}
-  for (name,choice) in select holes do
+  for (name,choice) in select holes exact do
     let old := if let some found := picks[name]? then found else
       if g.loops.any (·.names.contains name) then #[⟨name,"",0,none⟩] else #[]
     unless old.contains choice do picks := picks.insert name (old.push choice)
@@ -817,22 +819,28 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
     fields.filterMap fun (name,open_) => if open_ || name == "_" then none else some (Frame.Family.roleKey name)
   let prior := Core.deferredIndex fun _ => g.loops.foldl (init := ({} : Frame.Substitution.Bindings)) fun m l =>
     l.names.foldl (fun env n => env.insert n n) m
-  let resolve := fun (varying : Bool) (holes : Array String) => Id.run do
+  let resolve := fun (varying : Bool) (holes : Array String) (exact : Array String) => Id.run do
+    let keys := holes ++ exact
     let mut picks := #[]
     for key in loop.names, (text,open_) in fields do
       if varying != open_ || key == "_" || !open_ && text == key then continue
-      let names := if open_ then choices (if text.contains '{' then text else marker text) (fun _ => holes)
+      let names := if open_ then choices (if text.contains '{' then text else marker text) (fun _ => keys)
         else #[text]
       for name in names do
         unless Frame.Family.inputName (Frame.Family.unbraced name) do continue
         if open_ && fixed.get.contains (Frame.Family.roleKey name) then continue
+        let choice : ColumnChoice := ⟨key,name,g.loops.length+1,if open_ then selectedPart? text name else none⟩
+        -- A protected input can own {Book} while a column still
+        -- supplies the unmarked Book from its exact position.
+        if exact.contains name && !c.parameter name && !loop.names.contains name then
+          picks := picks.push (name,choice)
+          if !holes.contains name then continue
         for (_,alias) in Frame.CodeProjection.selectedAliases prior.get key name name [] do
           if c.parameter alias || loop.names.contains alias ||
               (Frame.Family.explicit? prior.get (Frame.Family.unbraced alias)).isSome then continue
-          let choice : ColumnChoice := ⟨key,name,g.loops.length+1,if open_ then selectedPart? text name else none⟩
           picks := picks.push (alias,choice)
     return picks
-  let columns := resolve false #[]
+  let columns := resolve false #[] #[]
   let slots := columns.map fun (_,choice) => loop.names.idxOf choice.key
   let aliases? := if tuple?.isSome || !slots.isEmpty then some slots else none
   let loop := if columns.isEmpty then loop else
@@ -911,8 +919,8 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
     return {binder.family cells with argument? := loop.argument?, sites := .common site? b.index?}
   let issue? := issue?.filter fun r => !r.tupleOnly || tupleKey?.isSome
   let (loop,resolve?,aliases?) := issue?.elim (loop,none,none) (·.issue g tupleKey? b.index? loop)
-  let selected? := if let some outer := g.selected? then some fun names =>
-    resolve?.elim #[] (· names) ++ (outer names).filter fun (name,_) =>
+  let selected? := if let some outer := g.selected? then some fun names exact =>
+    resolve?.elim #[] (· names exact) ++ (outer names exact).filter fun (name,_) =>
       -- A protected column supplies the plain form only if no earlier
       -- declaration claimed it.
       !loop.names.contains name || !name.contains '`' &&

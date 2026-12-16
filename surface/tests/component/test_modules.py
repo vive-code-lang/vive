@@ -2916,6 +2916,26 @@ pub fragment Quote(place dst,syntax fields)
             changed = request("api", path="lib.vive", source=source.replace(old, new))["fingerprint"]
             self.assertEqual(changed == pin, old == "High 7")
 
+    def test_an_exact_column_can_fill_the_bare_name_beside_a_protected_input(self):
+        source = """codes Book = Fee=2
+codes Cost = Fee=4
+codes A = Fee=7
+codes B = Fee=8
+fragment Charge(place dst,syntax fields,syntax {Book}=Cost)
+  static for {fields} in [(A,B)]
+    dst = word(Book::Fee) *% 10 +% word({Book}::Fee)
+pub fragment Quote(place dst,syntax names)
+  expand Charge(dst,names)
+"""
+        for fields, price in (("Book,Item", 74), ("Item,Book", 84), ("{Book},Item", 24)):
+            app = f"import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst,({fields}))"
+            result = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": source})
+            self.assertEqual(result["observation"]["result"], price)
+        pin = request("api", path="lib.vive", source=source)["fingerprint"]
+        for price in (4, 7, 8):
+            changed = source.replace(f"Fee={price}", "Fee=9")
+            self.assertNotEqual(pin, request("api", path="lib.vive", source=changed)["fingerprint"])
+
     def test_bare_catalog_can_select_a_column_or_keep_its_lexical_name(self):
         header = """codes Book = Fee=1
 codes A = Fee=7

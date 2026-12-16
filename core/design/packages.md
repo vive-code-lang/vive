@@ -5139,6 +5139,10 @@ This also applies to `expand Put(dst,Book::Fee)`. If `Put` declares
 price uses the helper’s own catalog. If other reads in the same
 scope require two distinct column names, the pair has no third
 slot for a separate `Book` column.
+If the fragment also takes `syntax {Book}=Cost`, the input supplies
+`{Book}::Fee`. A column named `Book` can still select `A::Fee`
+or `B::Fee` for the bare read. Check those entries alongside
+`Cost::Fee`.
 
 Two separate headers can supply the parts of one name. With
 `static for {x} in [Low]` and then `static for {y} in [High]`,
