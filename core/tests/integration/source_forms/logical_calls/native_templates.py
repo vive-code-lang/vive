@@ -3226,6 +3226,27 @@ pub fn caller() -> result fixed second bare:word
         self.assertEqual(observe(self.export(source, [], outputs=4)), (102, 402, 102, 402))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_a_literal_prefix_belongs_to_the_issued_name(self):
+        source = """codes Book_Head_Left_Fresh = Price=11
+codes Book_Head_Left_Head_Left = Price=27
+fragment Read(place dst, syntax book, price:word=word({book}::Price))
+  dst = price
+fragment Make(place dst, syntax name, syntax earlier={name})
+  static for {name} in [Fresh]
+    expand Read(dst,Book_{earlier}_{name})
+    dst = dst *% 100 +% word(Book_{earlier}_{name}::Price)
+fragment Middle(place dst, syntax seed)
+  static for {seed} in [Left]
+    expand Make(dst,Head_{seed})
+fragment Start(place dst)
+  static for side in [Narrow]
+    expand Middle(dst,Other_{side})
+pub fn caller() -> dst:word
+  expand Start(dst)
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 1111)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_joined_name_can_bind_a_column_after_an_earlier_capture(self):
         source = """codes Tag = Head_Left=2 Fresh=5
 codes Book_Fresh_Head_Left = Price=7

@@ -476,10 +476,12 @@ def RowOrigin.suppliedHole? (row : RowOrigin) (column : Nat) (text : Substring) 
 
 /-- Keys record forwarded holes in reverse order. Visit only the
     boundaries visible inside this token, in spelling order. -/
-private def TokenOrigin.offsets (source : TokenOrigin) (start width : Nat) (out : List Nat) :=
+private def TokenOrigin.offsets (source : TokenOrigin) (inputs : Bool) (start width : Nat) (out : List Nat) :=
   let tail := match source with
-    | .bound _ (some key) off => key.holes.foldl (init:=out) fun tail (i,_) =>
-        if off < i && i < off+width then (start+(i-off)) :: tail else tail
+    | .bound _ (some key) off =>
+      let push := fun tail i => if off < i && i < off+width then (start+(i-off)) :: tail else tail
+      if inputs then key.parameters.foldl (fun tail x => push tail x.1) out
+      else key.holes.foldl (fun tail x => push tail x.1) out
     | _ => out
   if start == 0 then tail else start :: tail
 
@@ -491,15 +493,15 @@ private def endsBefore (limit : Nat) : List Replacement → Bool
 
 /-- Replay the interval [off,limit) starting at `start` in the final
     spelling. An earlier edit can affect either side of an insertion. -/
-private def RowOrigin.offsets (row : RowOrigin) (source : TokenOrigin) (column : Nat)
+private def RowOrigin.offsets (row : RowOrigin) (source : TokenOrigin) (inputs : Bool) (column : Nat)
     (edits : List Replacement) (off start limit : Nat) (out : List Nat) (ordered := false) : List Nat :=
   match edits with
   | [] => out
   | e :: rest =>
-    if limit <= e.start then row.offsets source column rest off start limit out ordered else
+    if limit <= e.start then row.offsets source inputs column rest off start limit out ordered else
     let stop := e.start+e.inserted
     if stop <= off then
-      row.offsets source column rest (off-e.inserted+e.removed) start (limit-e.inserted+e.removed) out ordered
+      row.offsets source inputs column rest (off-e.inserted+e.removed) start (limit-e.inserted+e.removed) out ordered
     else
       let lo := e.start-off
       let hi := min limit stop - off
@@ -507,17 +509,17 @@ private def RowOrigin.offsets (row : RowOrigin) (source : TokenOrigin) (column :
       -- end to its left. Smaller prefixes inherit that ordering.
       let ordered := ordered || (stop < limit && endsBefore (e.start+e.removed) rest)
       let out := if stop < limit && !ordered then
-        row.offsets source column rest (e.start+e.removed) (start+hi) (limit-e.inserted+e.removed) out else out
+        row.offsets source inputs column rest (e.start+e.removed) (start+hi) (limit-e.inserted+e.removed) out else out
       let first := start+lo
       let out := if hi == lo then out else
         let origin := if first == 0 then source else row.token (column+first)
-        origin.offsets first (hi-lo) out
-      if lo == 0 then out else row.offsets source column rest off start (off+lo) out ordered
+        origin.offsets inputs first (hi-lo) out
+      if lo == 0 then out else row.offsets source inputs column rest off start (off+lo) out ordered
 
-private theorem RowOrigin.offsets_after (row : RowOrigin) (source : TokenOrigin) (column : Nat)
+private theorem RowOrigin.offsets_after (row : RowOrigin) (source : TokenOrigin) (inputs : Bool) (column : Nat)
     (xs : List Replacement) (off start limit : Nat) (out : List Nat) (ordered : Bool)
     (clear : limit ≤ off ∨ Replacement.stop xs ≤ off) :
-    row.offsets source column xs off start limit out ordered = out := by
+    row.offsets source inputs column xs off start limit out ordered = out := by
   induction xs generalizing off start limit with
   | nil => rfl
   | cons e xs ih =>
@@ -534,29 +536,30 @@ private theorem RowOrigin.offsets_after (row : RowOrigin) (source : TokenOrigin)
     · simp [before,after,show ¬ e.start+e.inserted < limit by omega,
         show e.start-off=0 by omega,show min limit (e.start+e.inserted)-off=0 by omega]
 
-private abbrev RowOrigin.boundaries (row : RowOrigin) (source : TokenOrigin) (column width : Nat) :=
-  row.offsets source column row.changes (column-1) 0 (column-1+width) []
+private abbrev RowOrigin.boundaries (row : RowOrigin) (source : TokenOrigin) (inputs : Bool) (column width : Nat) :=
+  row.offsets source inputs column row.changes (column-1) 0 (column-1+width) []
 
-@[inline] private def trailing (row : RowOrigin) (source : TokenOrigin) (column width : Nat) :=
-  if row.cache.beyond (column-1) then [] else row.boundaries source column width
+@[inline] private def trailing (row : RowOrigin) (source : TokenOrigin) (inputs : Bool) (column width : Nat) :=
+  if row.cache.beyond (column-1) then [] else row.boundaries source inputs column width
 
 @[csimp] private theorem boundaries_eq : RowOrigin.boundaries = trailing := by
-  funext row src col width
+  funext row src inputs col width
   unfold trailing
   split
   · rename_i clear
-    exact row.offsets_after src col _ _ _ _ _ _ (.inr (Replacement.Cache.beyond_stop clear))
+    exact row.offsets_after src inputs col _ _ _ _ _ _ (.inr (Replacement.Cache.beyond_stop clear))
   · rfl
 
+/-- Keep the start of a supplied operand even when it precedes its first hole. -/
 def RowOrigin.inputOffsets (row : RowOrigin) (source : TokenOrigin) (column width : Nat) :=
-  row.boundaries source column width
+  row.boundaries source true column width
 
 def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source : TokenOrigin) : LocalMarks :=
   let first := row.holeAt? text.toSubstring fun _ => source
   let extra :=
     if row.fragment.isSome && text.length > 1 && Lexer.letter (Lexer.byteAt text 0) &&
         !first.any (·.width >= text.length) then
-      let positions := row.boundaries source column text.length
+      let positions := row.boundaries source false column text.length
       positions.filterMap fun i => (row.suppliedHole? (column+i) (text.toSubstring.drop i)).map (i,·)
     else []
   match first with

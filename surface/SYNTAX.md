@@ -3316,7 +3316,9 @@ to `syntax name, syntax earlier={name}`. Inside
 `earlier` for `Head_Left`. A bare `static for name in [Fresh]`
 gives the same two values. A helper receiving these as `current`
 and `prior` can write `Book_{current}_{prior}` to select
-`Book_Fresh_Head_Left`.
+`Book_Fresh_Head_Left`. Passing `Head_{side}` also works.
+Then `Book_{earlier}_{name}` selects `Book_Head_Left_Fresh`
+both in the loop and when passed as one name to a helper.
 If `syntax {Name}` receives `` `Cell` ``, then inside
 `static for {Name} in [Narrow]`, pass `Cell` for the original
 layout or `{Cell}` for `Narrow`. A helper that declares its own

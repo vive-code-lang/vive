@@ -5419,7 +5419,8 @@ protected input supplies the selected name. References to
 the binder by its authored or resolved braced name MUST read
 the new row. If earlier selections assemble the name, the binder
 MUST bind the complete name. Uses of that input inside another
-name take the new value for the entire input. A separate input
+name take the new value for the entire input, including any literal
+prefix, even when forwarded to another helper. A separate input
 that captured the earlier name retains that name.
 If a selected header binds a role that was still open, forwarding
 that hole through a helper MUST preserve the original binding site.

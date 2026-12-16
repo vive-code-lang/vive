@@ -1556,12 +1556,18 @@ private def Compounds.parts? (names : Compounds) (lex : Lexical) (t : Token) : O
     | _ => none
   let row ← lex.rows[t.sourceLine-1]?
   let source := row.token t.sourceColumn
-  let extra := if let .bound _ (some entry) off := source then
-    entry.parameters.filterMap fun (j,_) => if off < j && j < off+t.text.length then
-      some (j-off + (entry.marks.countP fun x => off ≤ x.1 && x.1 < j)) else none
-  else []
-  let written := row.inputOffsets source t.sourceColumn t.text.length
-  let starts := (0 :: marks.map Prod.fst ++ extra ++ written).eraseDups
+  -- Each rendered private symbol extends the written operand by one character.
+  let endings := if !t.text.contains Identifier.privatePrefix.front then [] else Id.run do
+    let mut ends := []
+    let mut pos := 0
+    for part in (t.text.splitOn Identifier.privatePrefix).dropLast do
+      pos := pos + part.length
+      ends := pos :: ends
+      pos := pos + Identifier.privatePrefix.length - 1
+    return ends
+  let rendered := fun i => i + endings.countP (· < i)
+  let written := row.inputOffsets source t.sourceColumn (t.text.length-endings.length)
+  let starts := 0 :: written.map rendered
   let inserted : LocalMarks := starts.filterMap fun i =>
     let origin := if i == 0 then source else row.token (component t i).sourceColumn
     (origin.uses row).findSome? fun (owner,used) => do
