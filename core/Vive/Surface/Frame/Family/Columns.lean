@@ -113,7 +113,9 @@ def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset
       let (family,_) ← Source.memberParts? token
       family.toNat?
     let select := (index?.bind (readers[·]?)).getD home
-    select name
+    -- A caller or sibling uses the instantiating catalog. Freeze a visible
+    -- value before a loop reads this row in the template's defining file.
+    select name <|> (s.group? name).map fun _ => s
 
 def generated (codes : Codes) (site? : Nat → Option RowOrigin) (d : Source.Declaration) :=
   (site? d.header.number).any fun o =>

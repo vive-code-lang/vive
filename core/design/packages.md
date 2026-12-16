@@ -4414,6 +4414,10 @@ supply catalog options, a positional cell can fall in different
 columns. Check `constants` for the members each layout reads. The file
 that wrote `Price` supplies the catalog, unless this instance declares it.
 To use a catalog from the caller, make its name a template parameter.
+For example, if you pass `Index` as `book` to a family that emits the
+row `First {book}::A`, a loop over the generated rows and an indexed
+read of that column both use your `Index::A`. Omitting `book=Index`
+uses the family’s own `Index` for both reads.
 If `shade` defaults to `R`, a caller can still select `Tint_B` for
 `data:u8[Tint_{shade}::Color]`. Changing `Tint_B::Color` changes the
 array size and the report. Look under `collections` for the rows

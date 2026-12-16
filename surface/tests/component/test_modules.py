@@ -2423,6 +2423,24 @@ pub fn offset():word => Plan::First.at
         with self.assertRaisesRegex(Diagnostic, "unknown code 'Index::High'"):
             request('run', files={'writer.vive': plan}, **args)
 
+    def test_generated_code_rows_keep_the_price_when_a_loop_reads_them(self):
+        provider = """codes Index = A=2
+pub family Make(name, book=Index)
+  codes Cell columns n:u8
+    First {book}::A
+  static for (_,v) in Cell
+    pub fn {name}(edit dst:mutbytes, i:word):word
+      dst.u8[@v] = 71
+      return Cell::n[i]
+"""
+        for args, offset in [('editBytes, Index', 1), ('editBytes', 2)]:
+            caller = f'import writer (Make)\ncodes Index = A=1\ninstantiate Make({args})\n'
+            obs = request('run', path='root.vive', source=caller, files={'writer.vive': provider},
+                          entry='editBytes', inputs=['hex:aabbcc', 0])['observation']
+            expected = [170, 187, 204]
+            expected[offset] = 71
+            self.assertEqual(obs, dict(status='ok', result=offset, mutableBytes=[expected]))
+
     def test_selected_code_dimensions_keep_the_book_and_label_in_one_row(self):
         source = """codes Left = First=1 Second=9 label=7
 codes Right = First=3 Second=2
