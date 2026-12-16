@@ -41,11 +41,11 @@ private def countGuard (e : Operands) (c : Counted) (minimum : Nat) := Id.run do
     if let some {transfer := .fill _, destination := dst, ..} := c.bulk then
       if dst.width > 1 then return s!"({a} > {b} && (laps = {a} - {b}) >= {needed})"
     return distanceGuard a b needed
-  return s!"vv_loop_count({e.place t.counter}, {e.arg t.limit}, {decide (t.step < 0)}, {word t.step.natAbs}, " ++
+  return s!"vv_rt_loop_count({e.place t.counter}, {e.arg t.limit}, {decide (t.step < 0)}, {word t.step.natAbs}, " ++
   s!"{decide (t.phase < 0)}, {word t.phase.natAbs}, {relation t.relation}, {t.postTest}, &laps) && laps >= {needed}"
 
 def spanGuard (place : Nat → String) (arg : Arg → String) (s : Span) :=
-  s!"vv_loop_span(laps, {place s.view}.len, {s.width}, {arg s.base}, {decide (s.scale < 0)}, " ++
+  s!"vv_rt_loop_span(laps, {place s.view}.len, {s.width}, {arg s.base}, {decide (s.scale < 0)}, " ++
   s!"{word s.scale.natAbs}, {decide (s.offset < 0)}, {word s.offset.natAbs}, {decide (s.step < 0)}, {word s.step.natAbs})"
 
 /-- Span fitting has already established that this unsigned expression equals

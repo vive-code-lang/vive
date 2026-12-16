@@ -17,7 +17,7 @@ private def prefix_ : Read (Body → Function) := do
   let invalid ← after "{" condition
   let first ← arg "return false; first ="
   let overflow ← after "; } else {" condition
-  let start ← arg "return false; if (!vv_loop_offset("
+  let start ← arg "return false; if (!vv_rt_loop_offset("
   let sign ← arg ","
   let offset ← arg ","
   skip ", &first)) return false; }"
@@ -26,7 +26,7 @@ private def prefix_ : Read (Body → Function) := do
 def read (header : String) : Option Function := do
   let params := "uint64_t count, uint64_t extent, uint64_t width, uint64_t base, bool subtract_base, uint64_t scale,
     bool subtract_offset, uint64_t offset, bool down, uint64_t step"
-  let (body,ts) ← prefix_ (← Header.functionTokens header "vv_loop_span" params)
+  let (body,ts) ← prefix_ (← Header.functionTokens header "vv_rt_loop_span" params)
   return body (← Runtime.Parser.finish ts)
 
 end Vive.C.Scalar.Ordered.Span.Parser

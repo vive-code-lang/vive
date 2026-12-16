@@ -105,7 +105,7 @@ def Count.parse (scope : Parser.Scope) (local_ : String) : Tokens → Option Cou
     let .cond (.binary .gt hi lo) _ _ := expr | none
     guard (decide (expr = distance hi lo))
     return .inline hi lo
-  | .name "vv_loop_count" :: .symbol "(" :: ts => do
+  | .name "vv_rt_loop_count" :: .symbol "(" :: ts => do
     let (start,.symbol "," :: ts) ← Parser.expression scope ts | none
     let (limit,.symbol "," :: .name down :: .symbol "," :: ts) ← Parser.expression scope ts | none
     let (step,.symbol "," :: .name negative :: .symbol "," :: ts) ← literal ts | none

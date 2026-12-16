@@ -74,7 +74,7 @@ struct vv_rt_allocation_policy {
 };
 extern struct vv_rt_allocation_policy vv_rt_allocation_policy;
 
-static inline bool vv_admits_allocation(uint64_t bank, uint64_t epoch) {
+static inline bool vv_rt_admits_allocation(uint64_t bank, uint64_t epoch) {
     return !vv_rt_allocation_policy.fail_all &&
         !(vv_rt_allocation_policy.deny_identity && vv_rt_allocation_policy.bank == bank &&
           vv_rt_allocation_policy.epoch == epoch);

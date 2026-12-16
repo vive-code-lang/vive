@@ -34,7 +34,7 @@ def fitsByte (x : Expr) := Expr.binary .le x (.literal .int 255)
 def Plan.measure (p : Plan) := Scalar.Ordered.distance p.limit (operand p.index)
 
 private def space (index : Place) (limit : Expr) : Read (Place × Bounds) := do
-  if ← Read.accept "vv_loop_span(laps," then
+  if ← Read.accept "vv_rt_loop_span(laps," then
     let .field view "len" ← object | failure
     skip ", 1,"
     guard ((← object) == index)

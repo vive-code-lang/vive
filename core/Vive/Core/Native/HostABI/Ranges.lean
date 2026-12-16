@@ -128,8 +128,8 @@ private def inputRegions (layout : Layout) (owned : Std.HashSet Ty) (minimum : O
     return input [s!"{n} > SIZE_MAX / sizeof *{p}"] [.range false s!"{p}, {n} * sizeof *{p}"]
   | .span =>
     let (helper, bound) := match minimum.filter (·.source == i) with
-      | some m => ("vv_word_span_required", ", UINT64_C(" ++ toString (LoadRuns.maximum m.group.reads) ++ ")")
-      | none => ("vv_word_span_size", "")
+      | some m => ("vv_rt_word_span_required", ", UINT64_C(" ++ toString (LoadRuns.maximum m.group.reads) ++ ")")
+      | none => ("vv_rt_word_span_size", "")
     return ⟨[s!"!{helper}({p}, {n}{bound}, &b{i})"], [.range false s!"{p}, b{i}"], [s!"  size_t b{i};"]⟩
   | _ => return input [] [.range s.ty.isExclusiveView s!"{p}, {n}"]
 

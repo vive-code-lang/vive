@@ -56,13 +56,13 @@ private def globals (ls : List String) : Option Unit := do
 
 def allocator (header body : List String) : Option Unit := do
   globals header
-  functionBody header "static inline bool vv_admits_allocation" "uint64_t bank, uint64_t epoch" do
+  functionBody header "static inline bool vv_rt_admits_allocation" "uint64_t bank, uint64_t epoch" do
     skip "return !vv_rt_allocation_policy.fail_all && !(vv_rt_allocation_policy.deny_identity &&"
     skip "vv_rt_allocation_policy.bank == bank && vv_rt_allocation_policy.epoch == epoch);"
   functionBody body "bool vv_rt_heap_enabled" "void"
     (skip "return !vv_rt_allocation_policy.fail_all;")
   functionBody body "bool vv_rt_allocation_allowed" "const struct vive_row *row, uint64_t count"
-    (skip "return vv_admits_allocation(row->bank, row->next) && count <= SIZE_MAX / sizeof(uint64_t);")
+    (skip "return vv_rt_admits_allocation(row->bank, row->next) && count <= SIZE_MAX / sizeof(uint64_t);")
 
 def read (src : Source) (mode : Bool) : Option Kernel := do
   let (header,body) ← Banking.Parser.units src mode

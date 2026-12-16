@@ -56,13 +56,13 @@ private def writer (text : String) : Option (Nat × Pair) :=
 
 private def range (text : String) : Option Nat := do
   let args := "const unsigned char *p, size_t cap, size_t lo, size_t hi, bool live"
-  Read.function text "bool" "vv_occupancy_range" args do
+  Read.function text "bool" "vv_rt_occupancy_range" args do
     skip "if (lo == hi) return true; unsigned tag = vv_run_count(p,cap);"
     skip "if (!tag) return hi-lo == 1 ? (p[lo] != 0) == live : memchr(p+lo, !live, hi-lo) == NULL;"
     skip "for (unsigned i=0; i+1<tag; ++i) { vv_live_run r=vv_run_read(p,i);"
     skip "if (r.lo >= hi) break; if (r.hi > lo) return live && r.lo <= lo && hi <= r.hi; } return !live;"
   Read.function text "bool" "vv_slots_has_runs" "const vv_slots *s, uint64_t i" do
-    let n ← num "return i < s->cap && vv_occupancy_range(s->used,s->cap,i,i+"
+    let n ← num "return i < s->cap && vv_rt_occupancy_range(s->used,s->cap,i,i+"
     skip ", true);"
     return n
 

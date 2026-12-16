@@ -14,7 +14,7 @@ int main(void) {
                 const size_t n=counts[j];
                 size_t bytes=0;
                 const bool want=n>ends[k] && n<=limit && addresses[i]%_Alignof(uint64_t)==0;
-                bool ok=vv_word_span_required((const uint64_t *)addresses[i],n,ends[k],&bytes);
+                bool ok=vv_rt_word_span_required((const uint64_t *)addresses[i],n,ends[k],&bytes);
                 assert(ok==want && (!ok || bytes==n*sizeof(uint64_t)));
                 ++calls;
             }

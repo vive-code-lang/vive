@@ -113,7 +113,7 @@ private def single : Read (Window → Option Cut) := do
 private def pitched : Read (Window → Option Cut) := do
   let index ← Read.after "!(!(" primary
   let rows ← Read.after ">=" primary
-  let .field parent "len" ← Read.after "|| !vv_byte_windows_fit(" Read.load | failure
+  let .field parent "len" ← Read.after "|| !vv_rt_byte_windows_fit(" Read.load | failure
   let first ← Read.arg ","
   let width ← Read.arg ","
   let pitch ← Read.arg ","

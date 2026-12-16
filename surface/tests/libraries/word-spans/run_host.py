@@ -74,7 +74,7 @@ def reviewed_wrapper(generated, symbol):
             'vv_byte_ranges_overlap(p0,b0,result1,sizeof*result1))returnfalse;' in compact,
             'missing pre-body span range/output separation checks')
     calls = set(re.findall(r'\b([A-Za-z_]\w*)\s*\(', prefix))
-    require(calls <= {'if', 'sizeof', 'UINT64_C', 'vv_word_span_size', 'vv_word_span_required',
+    require(calls <= {'if', 'sizeof', 'UINT64_C', 'vv_rt_word_span_size', 'vv_rt_word_span_required',
                      'vv_byte_range_valid', 'vv_byte_ranges_overlap'}, 'unexpected call before host preflight')
     return prefix
 

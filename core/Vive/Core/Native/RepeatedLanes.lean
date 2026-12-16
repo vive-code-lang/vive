@@ -45,7 +45,7 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     let first := e.arg start
     let pitch := if stride == m.pitch then "pitch" else e.arg stride
     let src := place s.view
-    fits := fits.push s!"vv_byte_windows_fit((uint64_t){src}.len, {first}, {bytes s}, {pitch}, rows)"
+    fits := fits.push s!"vv_rt_byte_windows_fit((uint64_t){src}.len, {first}, {bytes s}, {pitch}, rows)"
     let relative := fun () =>
       let same := if s.sameStride dst then s!"{first} == {output} || " else ""
       s!"({same}{first} >= {output} + {bytes dst} || {output} >= {first} + {bytes s})"
@@ -178,7 +178,7 @@ def seededTile (e : Emitter) (seed update : Plan e.proc) (m : SeededTile seed up
   let high := 64 / bytes
   let mut test := #[
     s!"{e.place seed.counter} == 0", "rows", "columns",
-    s!"columns <= {dst}.len / {bytes}", s!"vv_byte_windows_fit({src}.len, first, columns * {bytes}, pitch, rows)"]
+    s!"columns <= {dst}.len / {bytes}", s!"vv_rt_byte_windows_fit({src}.len, first, columns * {bytes}, pitch, rows)"]
   unless e.admittedFP do test := test.push "vv_ieee_admitted()"
   unless (update.disjoint? e.admittedByteLoans m.src.view m.dst.view).isSome do
     test := test.push s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"

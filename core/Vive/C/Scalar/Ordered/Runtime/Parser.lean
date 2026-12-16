@@ -53,13 +53,13 @@ private def arms : Nat → Tokens → Option (List (WordRelation × Body) × Bod
 def library (header : String) : Option Library := do
   Header.layout header "enum vv_loop_relation {"
     "VV_LOOP_LT, VV_LOOP_LE, VV_LOOP_GT, VV_LOOP_GE, VV_LOOP_EQ, VV_LOOP_NE" "};"
-  let offset ← functionTokens header "vv_loop_offset"
+  let offset ← functionTokens header "vv_rt_loop_offset"
     "uint64_t base, bool negative, uint64_t offset, uint64_t *value"
-  let count ← functionTokens header "vv_loop_count"
+  let count ← functionTokens header "vv_rt_loop_count"
     ("uint64_t start, uint64_t limit, bool down, uint64_t step, bool negative_phase, uint64_t phase, " ++
       "enum vv_loop_relation test, bool post, uint64_t *count")
   let cases ← consume
-    ("uint64_t first, k = 0; if (!vv_loop_offset(start,negative_phase,phase,&first)) return false; " ++
+    ("uint64_t first, k = 0; if (!vv_rt_loop_offset(start,negative_phase,phase,&first)) return false; " ++
       "switch (test) {") count
   let (choices,_) ← arms cases.length cases
   return ⟨← finish offset,choices⟩

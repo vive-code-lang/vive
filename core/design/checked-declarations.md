@@ -962,7 +962,7 @@ invariant stop word read by the loop body, as in
 The [checksum example](../../proofs/lean/checks/ViewC.lean) rejects
 an extra byte of capacity or the wrong view in the emitted guard.
 A fitted loop uses the same entry test and checks each cursor's
-first position, width and stride with `vv_loop_span`.
+first position, width and stride with `vv_rt_loop_span`.
 
 In a typed copy loop, `i < n` leaves room to increase a word cursor
 by one. The [comparison proof](../Vive/Core/Difference/Comparison.lean)

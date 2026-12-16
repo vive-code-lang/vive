@@ -107,7 +107,7 @@ theorem openWindow (h : Storage vars.length m s c homes) [Named homes vars]
 namespace Rows
 
 /-- Match the complete footprint test, including the parameter order. -/
-def helper (header : String) := C.Read.function header "bool" "vv_byte_windows_fit"
+def helper (header : String) := C.Read.function header "bool" "vv_rt_byte_windows_fit"
   "uint64_t len, uint64_t first, uint64_t width, uint64_t pitch, uint64_t rows"
   (C.Read.skip "if (!width || !rows) return true;
     if (width > len || first > len - width) return false;

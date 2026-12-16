@@ -25,7 +25,7 @@ structure Plan where
   deriving Repr, DecidableEq
 
 private def span : Read (Place × Place × Bool) := do
-  skip "&& vv_loop_span(laps,"
+  skip "&& vv_rt_loop_span(laps,"
   let .field v "len" ← load | failure
   skip ", 1,"
   let pos ← load

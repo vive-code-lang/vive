@@ -88,7 +88,7 @@ def build(args, out):
                 library = out/(f'{task}-rust.a' if language == 'rust' else f'{task}-cpp.o')
                 link = cxx if language == 'cpp' else cc
                 header += f'extern bool host_control({argspec});\n'
-                guard = ('size_t b; if (!vv_byte_range_valid(out,sizeof *out) || !vv_word_span_size(p,n,&b) || '
+                guard = ('size_t b; if (!vv_byte_range_valid(out,sizeof *out) || !vv_rt_word_span_size(p,n,&b) || '
                          '!vv_byte_range_valid(p,b) || vv_byte_ranges_overlap(p,b,out,sizeof *out)) return false;\n')
                 body = (guard if arm.endswith('-checked') else '') + 'return host_control(p,n,key,out);'
             bridge = out/f'{task}-{arm}-bridge.c'

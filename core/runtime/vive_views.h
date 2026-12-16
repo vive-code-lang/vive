@@ -10,18 +10,18 @@ enum vv_loop_relation {
     VV_LOOP_LT, VV_LOOP_LE, VV_LOOP_GT, VV_LOOP_GE, VV_LOOP_EQ, VV_LOOP_NE
 };
 
-static inline bool vv_loop_offset(uint64_t base, bool negative, uint64_t offset,
-                                  uint64_t *value) {
+static inline bool vv_rt_loop_offset(uint64_t base, bool negative, uint64_t offset,
+                                     uint64_t *value) {
     if (offset > (negative ? base : UINT64_MAX - base)) return false;
     *value = negative ? base - offset : base + offset;
     return true;
 }
 
-static inline bool vv_loop_count(uint64_t start, uint64_t limit, bool down,
-                                 uint64_t step, bool negative_phase, uint64_t phase,
-                                 enum vv_loop_relation test, bool post, uint64_t *count) {
+static inline bool vv_rt_loop_count(uint64_t start, uint64_t limit, bool down,
+                                    uint64_t step, bool negative_phase, uint64_t phase,
+                                    enum vv_loop_relation test, bool post, uint64_t *count) {
     uint64_t first, k = 0;
-    if (!vv_loop_offset(start, negative_phase, phase, &first)) return false;
+    if (!vv_rt_loop_offset(start, negative_phase, phase, &first)) return false;
     switch (test) {
     case VV_LOOP_LT:
         if (first < limit) {
@@ -70,10 +70,10 @@ static inline bool vv_loop_count(uint64_t start, uint64_t limit, bool down,
 }
 
 /* For consecutive descending cells, a wrapped first + step fits zero cells. */
-static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
-                                uint64_t base, bool subtract_base, uint64_t scale,
-                                bool subtract_offset, uint64_t offset,
-                                bool down, uint64_t step) {
+static inline bool vv_rt_loop_span(uint64_t count, uint64_t extent, uint64_t width,
+                                   uint64_t base, bool subtract_base, uint64_t scale,
+                                   bool subtract_offset, uint64_t offset,
+                                   bool down, uint64_t step) {
     if (!count) return true;
     uint64_t first;
     if (subtract_base) {
@@ -81,7 +81,7 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
         first = offset - base * scale;
     } else {
         if (scale && base > UINT64_MAX / scale) return false;
-        if (!vv_loop_offset(base * scale, subtract_offset, offset, &first)) return false;
+        if (!vv_rt_loop_offset(base * scale, subtract_offset, offset, &first)) return false;
     }
     if (width == step && step) {
         if (down) return first + step <= extent && count <= (first + step) / step;
@@ -251,8 +251,8 @@ static inline bool vv_byte_word_mismatch(const uint8_t *data, uint64_t pos, size
 }
 
 /* The first byte already matches. The last chunk can overlap a matched prefix. */
-static inline bool vv_byte_run_mismatch(const uint8_t *data, uint64_t n, size_t width,
-                                       uint64_t fill, uint64_t *at) {
+static inline bool vv_rt_byte_run_mismatch(const uint8_t *data, uint64_t n, size_t width,
+                                           uint64_t fill, uint64_t *at) {
     uint64_t last = n - width;
     for (uint64_t pos = 1; pos < last; pos += width)
         if (vv_byte_word_mismatch(data, pos, width, fill, at)) return true;
@@ -268,10 +268,10 @@ static inline bool vv_byte_mismatch(const uint8_t *data, uint64_t n, uint64_t va
     }
 #ifdef VV_LITTLE_WORD
     const uint64_t fill = value * UINT64_C(0x0101010101010101);
-    if (n >= 16) return vv_byte_run_mismatch(data, n, 16, fill, at);
-    if (n >= 8) return vv_byte_run_mismatch(data, n, 8, fill, at);
-    if (n >= 4) return vv_byte_run_mismatch(data, n, 4, fill, at);
-    return n >= 2 && vv_byte_run_mismatch(data, n, 2, fill, at);
+    if (n >= 16) return vv_rt_byte_run_mismatch(data, n, 16, fill, at);
+    if (n >= 8) return vv_rt_byte_run_mismatch(data, n, 8, fill, at);
+    if (n >= 4) return vv_rt_byte_run_mismatch(data, n, 4, fill, at);
+    return n >= 2 && vv_rt_byte_run_mismatch(data, n, 2, fill, at);
 #else
     for (uint64_t pos = 1; pos < n; ++pos) {
         if (data[pos] != value) {

@@ -21,7 +21,7 @@ private def coefficient (ts : Tokens) : Option (Bool × UInt64 × Tokens) := do
   return (negative == "true",n,tail)
 
 def Span.parse (ts : Tokens) : Option Span := do
-  let ts ← consume "vv_loop_span(laps," ts
+  let ts ← consume "vv_rt_loop_span(laps," ts
   let (length_,.symbol "," :: .number width :: .symbol "," :: ts) ← Scalar.Parser.expression {} ts | none
   guard (width < UInt64.size)
   let (base,ts) ← Scalar.Parser.expression {} ts
@@ -31,7 +31,7 @@ def Span.parse (ts : Tokens) : Option Span := do
   return ⟨length_,width.toUInt64,base,subtractBase,scale,subtractOffset,offset,down,step⟩
 
 private def after : Tokens → Option Clause
-  | ts@(.name "vv_loop_span" :: _) => (Span.parse ts).map .window
+  | ts@(.name "vv_rt_loop_span" :: _) => (Span.parse ts).map .window
   | ts => (term ts).map .scalar
 
 private def terms (before : List Expr) : List Tokens → Option Guard

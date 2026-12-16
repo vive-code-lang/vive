@@ -6,8 +6,8 @@
 
 /* Endpoint test shared by all projections of a signed-pitch window series.
    The member check and offset are separate so the footprint is loop invariant. */
-static inline bool vv_byte_windows_fit(uint64_t len, uint64_t first, uint64_t width,
-                                       uint64_t pitch, uint64_t rows) {
+static inline bool vv_rt_byte_windows_fit(uint64_t len, uint64_t first, uint64_t width,
+                                          uint64_t pitch, uint64_t rows) {
     if (!width || !rows) return true;
     if (width > len || first > len - width) return false;
     const bool back = pitch >> 63;
@@ -127,7 +127,7 @@ static inline size_t vv_word_index(uint64_t offset) {
 }
 
 /* Word spans use element counts internally and byte extents for host alias checks. */
-static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
+static inline bool vv_rt_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
     if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
         return false;
     *bytes = count * sizeof *data;
@@ -136,8 +136,8 @@ static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t 
 
 /* The leading reads require element last. The word count is
    between last + 1 and the largest count convertible to a byte extent. */
-static inline bool vv_word_span_required(const uint64_t *data, size_t count,
-                                         uint64_t last, size_t *bytes) {
+static inline bool vv_rt_word_span_required(const uint64_t *data, size_t count,
+                                            uint64_t last, size_t *bytes) {
     const size_t limit = SIZE_MAX / sizeof *data;
     if (last >= limit) return false;
     const size_t first = (size_t)last + 1;

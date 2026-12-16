@@ -62,7 +62,7 @@ private def Helpers.contract (selected : Helpers) : List String × List String :
   let moves := if selected.moves then ["ViveProofs.Renderer.Views.Group.memmoveLinked"] else []
   let rows := if selected.rows then ["ViveProofs.Renderer.Views.Loans.Rows.linked"] else []
   let footprint := if selected.rows then
-    ["Linking vv_byte_windows_fit requires a header accepted by ViveProofs.Renderer.Views.Loans.Rows.helper and Vive.C.Scalar.Header.Product.inspect for the active __SIZEOF_INT128__ setting"] else []
+    ["Linking vv_rt_byte_windows_fit requires a header accepted by ViveProofs.Renderer.Views.Loans.Rows.helper and Vive.C.Scalar.Header.Product.inspect for the active __SIZEOF_INT128__ setting"] else []
   let addresses := if selected.relocations || selected.spans || selected.moves then
     ["Distinct live allocation bytes have distinct representable, nonnull addresses"] else []
   let copy := if selected.relocations then

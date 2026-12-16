@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Ordered.Runtime.Model
 
-/-! Execute a parsed vv_loop_span call. The first address is
+/-! Execute a parsed vv_rt_loop_span call. The first address is
     calculated either by checked subtraction from an offset or by
     a call to the actual offset helper with a temporary result. -/
 namespace Vive.C.Scalar.Ordered.Span

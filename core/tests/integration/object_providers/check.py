@@ -41,6 +41,7 @@ def header_examples(root):
 def frame_symbols(root):
     source = root / 'frames.vive'
     source.write_text("""pub extern c proc receive = vive_reserve_private in x?:word ok x err -
+pub extern c proc offset = vv_loop_offset in x:word down:bool y:word z?:word ok x down y z err x down y
 pub proc read in data:owner x?:word ok data x err data x
   call receive x else refused
   return ok
@@ -60,19 +61,30 @@ end
     # Neither the copied owner nor the branch can take names from the provider
     # or another public entry in the same translation unit.
     unit = subprocess.check_output([NATIVE, 'export-local', source, 'receive', 'vive_pair_first',
-                                    'read', 'vive_init', 'flip', 'vive_allocation_policy',
+                                    'read', 'vive_init', 'flip', 'vive_allocation_policy', 'offset', 'vive_offset',
                                     '--trust-foreign-module', source], text=True)
+    # The owner pulls in the loop guards. A matching external signature
+    # must still reach the provider in the other translation unit.
+    provider = root / 'offset.c'
+    provider.write_text("""#include <stdint.h>
+#include <stdbool.h>
+bool vv_loop_offset(uint64_t x, bool down, uint64_t y, uint64_t *out) {
+    *out = 100 + (down ? x - y : x + y);
+    return true;
+}
+""")
     caller = root / 'mixed.c'
     caller.write_text(unit + """
 bool vive_reserve_private(uint64_t *out) { *out = 41; return true; }
 int main(void) {
     uint64_t out;
     return !(vive_pair_first(&out) && out == 41 && vive_init(NULL, 0, &out) && out == 41
-             && vive_allocation_policy(&out) && out == 1);
+             && vive_allocation_policy(&out) && out == 1
+             && vive_offset(1, false, 2, &out) && out == 103);
 }
 """)
     subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-pthread', '-I', CORE / 'runtime',
-                    caller, CORE / 'runtime/runtime.c', '-o', root / 'mixed'], check=True)
+                    caller, provider, CORE / 'runtime/runtime.c', '-o', root / 'mixed'], check=True)
     subprocess.run([root / 'mixed'], check=True)
 
 

@@ -79,7 +79,7 @@ def Emitter.arg (e : Emitter) : Arg → String :=
   C.word fun i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i
 
 def Emitter.windowsFit (e : Emitter) (parent : String) (start count pitch rows : Arg) :=
-  s!"vv_byte_windows_fit({parent}.len, {e.arg start}, {e.arg count}, {e.arg pitch}, {e.arg rows})"
+  s!"vv_rt_byte_windows_fit({parent}.len, {e.arg start}, {e.arg count}, {e.arg pitch}, {e.arg rows})"
 
 /-- A valid empty window retains its parent's pointer. For a scaled
     window use the same bounds order as a typed open. -/

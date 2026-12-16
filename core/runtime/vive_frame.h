@@ -49,7 +49,7 @@ static inline bool vv_workspace_snapshot(vv_owner *out, vv_word_workspace *works
 /* The input is the first owner issued in bank zero. An unbanked worker
    observes only the allocation decision and (in a traced build) its receipt. */
 static inline bool vv_copy_entry_owner(vv_owner *out, const uint64_t *words, size_t count) {
-    if (!vv_admits_allocation(0, 0) || !vv_owner_from(out, words, count)) return false;
+    if (!vv_rt_admits_allocation(0, 0) || !vv_owner_from(out, words, count)) return false;
 #ifdef VV_OBSERVE_OWNERS
     out->issued = true;
 #endif

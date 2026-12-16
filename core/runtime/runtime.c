@@ -110,7 +110,7 @@ static void discard(struct vive_node **head) {
 bool vv_rt_heap_enabled(void) { return !vv_rt_allocation_policy.fail_all; }
 
 bool vv_rt_allocation_allowed(const struct vive_row *row, uint64_t count) {
-    return vv_admits_allocation(row->bank, row->next)
+    return vv_rt_admits_allocation(row->bank, row->next)
         && count <= SIZE_MAX / sizeof(uint64_t);
 }
 

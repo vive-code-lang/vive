@@ -54,8 +54,8 @@ static inline void vv_occupancy_grow(unsigned char *to, unsigned char *from,
     memset(to+old, 0, cap-old);
 }
 
-static inline bool vv_occupancy_range(const unsigned char *p, size_t cap,
-                                      size_t lo, size_t hi, bool live) {
+static inline bool vv_rt_occupancy_range(const unsigned char *p, size_t cap,
+                                         size_t lo, size_t hi, bool live) {
     if (lo == hi) return true;
     unsigned tag = vv_run_count(p, cap);
     if (!tag) return hi-lo == 1 ? (p[lo] != 0) == live :
@@ -228,7 +228,7 @@ static inline bool vv_slots_change_one(vv_slots *s, size_t i, bool put) {
                 goto done;
             }
         }
-        if (vv_occupancy_range(p,s->cap,i,i+1,true) == put) return false;
+        if (vv_rt_occupancy_range(p,s->cap,i,i+1,true) == put) return false;
         vv_occupancy_set(p,s->cap,i,i+1,put);
     }
 done:
@@ -237,11 +237,11 @@ done:
 }
 
 static inline bool vv_slots_has_runs(const vv_slots *s, uint64_t i) {
-    return i < s->cap && vv_occupancy_range(s->used,s->cap,i,i+1,true);
+    return i < s->cap && vv_rt_occupancy_range(s->used,s->cap,i,i+1,true);
 }
 
 static inline bool vv_slots_vacant_runs(const vv_slots *s, uint64_t i) {
-    return i < s->cap && vv_occupancy_range(s->used,s->cap,i,i+1,false);
+    return i < s->cap && vv_rt_occupancy_range(s->used,s->cap,i,i+1,false);
 }
 
 static inline uint64_t vv_slots_find_runs(const vv_slots *s, uint64_t start, uint64_t limit) {
@@ -273,14 +273,14 @@ static inline bool vv_slots_move_within_mode(vv_slots *s, uint64_t first, uint64
         s->used[dest] = 1;
         return true;
     }
-    if (runs ? !vv_occupancy_range(s->used, s->cap, first, stop, true) :
+    if (runs ? !vv_rt_occupancy_range(s->used, s->cap, first, stop, true) :
                memchr(s->used + first, 0, stop - first) != NULL) return false;
     if (first == dest) return true;
     size_t distance = first < dest ? dest - first : first - dest;
     size_t exposed = distance < count ? distance : count;
     size_t incoming = dest < first ? dest : dest + count - exposed;
     size_t outgoing = dest < first ? stop - exposed : first;
-    if (runs ? !vv_occupancy_range(s->used, s->cap, incoming, incoming+exposed, false) :
+    if (runs ? !vv_rt_occupancy_range(s->used, s->cap, incoming, incoming+exposed, false) :
                memchr(s->used + incoming, 1, exposed) != NULL) return false;
     memmove(data + dest * stride, data + first * stride, count * stride);
     if (runs) {
@@ -318,7 +318,7 @@ static inline bool vv_slots_rotate_mode(vv_slots *s, uint64_t first, uint64_t cu
                                         uint64_t stop, size_t stride, bool runs) {
     if (first > cut || cut > stop || stop > s->cap) return false;
     if (first == stop) return true;
-    if (runs ? !vv_occupancy_range(s->used, s->cap, first, stop, true) :
+    if (runs ? !vv_rt_occupancy_range(s->used, s->cap, first, stop, true) :
                memchr(s->used + first, 0, stop - first) != NULL) return false;
     if (cut == first || cut == stop) return true;
     unsigned char *start = (unsigned char *)s->data + first * stride;

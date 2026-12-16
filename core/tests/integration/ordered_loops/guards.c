@@ -30,8 +30,8 @@ int main(void) {
     for (size_t i = 0; i < sizeof trips / sizeof trips[0]; ++i) {
         const struct trip *t = &trips[i];
         uint64_t count = 0;
-        bool finite = vv_loop_count(t->start, t->limit, t->down, t->step,
-                                    t->negative, t->phase, t->relation, t->post, &count);
+        bool finite = vv_rt_loop_count(t->start, t->limit, t->down, t->step,
+                                       t->negative, t->phase, t->relation, t->post, &count);
         if (finite != t->finite || (finite && count != t->count)) {
             fprintf(stderr, "trip %zu returned finite=%d, count=%llu\n",
                     i, finite, (unsigned long long)count);
@@ -40,9 +40,9 @@ int main(void) {
     }
     for (size_t i = 0; i < sizeof spans / sizeof spans[0]; ++i) {
         const struct span *s = &spans[i];
-        bool fits = vv_loop_span(s->count, s->extent, s->width, s->base,
-                                 s->negative_scale, s->scale, s->negative_offset,
-                                 s->offset, s->down, s->step);
+        bool fits = vv_rt_loop_span(s->count, s->extent, s->width, s->base,
+                                    s->negative_scale, s->scale, s->negative_offset,
+                                    s->offset, s->down, s->step);
         if (fits != s->fits) {
             fprintf(stderr, "span %zu returned fits=%d\n", i, fits);
             return 1;

@@ -731,7 +731,7 @@ pub fn checksum(a b:bytes, first count:word) -> value:word
     let u := hot.product.unit
     let wrong := if arithmetic == "checked" then
         u.definitions.map (·.replace "a0.len / UINT64_C(1)" "(a0.len + UINT64_C(1))")
-      else u.definitions.map (·.replace "vv_loop_span(laps, a1.len," "vv_loop_span(laps, a0.len,")
+      else u.definitions.map (·.replace "vv_rt_loop_span(laps, a1.len," "vv_rt_loop_span(laps, a0.len,")
     if (Native.ViewC.Group.readGroup hot.graph "checksum" hot.header.wrapper.target {u with definitions := wrong}).isOk then
       throwError "accepted an incorrect {arithmetic} loop capacity"
 

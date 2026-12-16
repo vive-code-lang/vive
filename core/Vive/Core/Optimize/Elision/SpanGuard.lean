@@ -9,7 +9,7 @@ def first (s : Span) (base : Nat) :=
   if s.scale < 0 then s.offset.natAbs - product
   else if s.offset < 0 then product - s.offset.natAbs else product + s.offset.natAbs
 
-/-- The unsigned tests used by vv_loop_span and vv_loop_offset. -/
+/-- The unsigned tests used by vv_rt_loop_span and vv_rt_loop_offset. -/
 def checkedStart (s : Span) (base : Nat) :=
   let product := base * s.scale.natAbs
   if s.scale < 0 then 0 ≤ s.offset ∧ base ≤ s.offset.natAbs / s.scale.natAbs

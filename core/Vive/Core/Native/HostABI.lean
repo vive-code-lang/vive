@@ -118,7 +118,7 @@ private def acquisition (banked workspace : Bool) : String × List String :=
   if banked then
     ("!vv_rt_allocation_allowed(&rows[0], count) || !" ++ acquire, ["  vv_issue_owner(&rows[0], &x0);"])
   else if workspace then
-    ("!vv_admits_allocation(0, 0) || !" ++ acquire, ["#ifdef VV_OBSERVE_OWNERS", "  x0.issued = true;", "#endif"])
+    ("!vv_rt_admits_allocation(0, 0) || !" ++ acquire, ["#ifdef VV_OBSERVE_OWNERS", "  x0.issued = true;", "#endif"])
   else ("!vv_copy_entry_owner(&x0, data, count)", [])
 
 def copiedRegion (call : String) (mayFault banked workspace : Bool) (dispose : List String) : Mask.Region where
