@@ -3692,6 +3692,26 @@ pub fn caller() -> a b c d literal selected:word
                 self.assertEqual(observe(fn), (32, 8, 32, 8, 32, 8))
                 self.check_framed("sourceProgram")
 
+    def test_a_quoted_name_keeps_its_selected_suffix_in_a_forwarded_list(self):
+        source = """record Row A_left_end:word[2] A_right_end:word[2] derive copy forget
+fragment Relay(place row, syntax keys)
+  static for {Side} in [right]
+    static for pick in keys
+      row.{pick}[0] = 7
+fragment Give(place row, syntax stem=`A`, syntax keys=[{stem}_{Side}_end])
+  static for {Side} in [left]
+    expand Relay(..)
+pub fn caller():word
+  row := Row([1,3],[2,4])
+  held := row.A_right_end[..]
+  expand Give(row)
+  return row.A_left_end[0] *% 10 +% held[0]
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (72,))
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("held := row.A_right_end", "held := row.A_left_end"))
+        self.assert_rejected([VIVE, "check", self.source], "live read")
+
     def test_a_body_tuple_cannot_replace_prior_operand_components(self):
         fn = self.export("""codes Fees = left=41 right=42 Xleft=11 Xright=13
 fragment Add(place dst,syntax price)

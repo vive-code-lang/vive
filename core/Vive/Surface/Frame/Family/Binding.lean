@@ -571,9 +571,10 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
     Text between holes is literal, even when it spells a local name. -/
 @[specialize] private def foldHoles (t : Token) (f : α → Nat → String → α) (init : α) : α := Id.run do
   let s := t.text
-  if s.front == '"' || s.front == '`' then return init
+  if s.front == '"' then return init
+  let first := if s.front == '`' then (Substitution.quotedEnd s '`' 0).byteIdx else 0
   let mut out := init
-  for pos in [:s.utf8ByteSize] do
+  for pos in [first:s.utf8ByteSize] do
     if Lexer.byteAt s pos != Lexer.ascii '{' then continue
     let stop := Substitution.holeEnd s ⟨pos⟩
     if s.get stop == '}' then

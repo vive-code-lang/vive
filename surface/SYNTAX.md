@@ -4561,6 +4561,9 @@ If an inner loop gets its column name from a syntax input, a
 private `{col}` still selects its own column. Passing that
 selection to a helper gives `Tag::{key}` and `Book_{key}` the
 same component even if the input's value is also spelled `col`.
+If `stem` supplies `` `A` `` and `{Side}` selects `left`,
+forwarding `[{stem}_{Side}_end]` keeps `A_left_end`. An inner
+`static for {Side} in [right]` leaves that name unchanged.
 In a helper with `syntax key`, `static for {key} in [u8]`
 lets `expand Read(dst,{key})` pass `u8`. Writing `expand Read(dst,key)`
 passes the original input through the loop. Each later helper can make

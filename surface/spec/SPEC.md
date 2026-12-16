@@ -5805,8 +5805,9 @@ or a syntax input. When `{n}` is supplied for `syntax key`, both `key`
 and `{key}` select `{n}`. A separate binder for `{key}` MUST resolve
 its value in the selected cell’s scope and leave `key` unchanged. Each
 occurrence of a hole in an interpolated name MUST retain its own
-binding, including after a literal prefix or another hole. This rule
-applies whether the supplied argument is a bare name or another hole.
+binding, including after a literal prefix, a quoted component or
+another hole. A bare name, a quoted name or a hole can supply an
+earlier component. Forwarding a list MUST keep each selection.
 A segment supplied by a default retains the helper's scope. The
 first segment determines where the complete name resolves.
 
