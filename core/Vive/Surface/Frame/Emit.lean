@@ -211,7 +211,7 @@ private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) :
       -- Surviving fields of an opened owner share a control scope
       -- even if their release order already matches the slot order.
       groups.map fun xs => xs.flatMap fun root =>
-        if root == n then fields.reverse.filter owned else [root]
+        if c.onSuccess && root == n then fields.reverse.filter owned else [root]
     | _ => groups
   let priorities :=
     if groups.any (·.length > 1) then

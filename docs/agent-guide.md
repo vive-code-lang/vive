@@ -786,7 +786,7 @@ pub fn inspect(serial value:word): word
 | Later refusal | `on fail return fallback`, `on fail drop(v)`, or an indented `on fail` body |
 | End now | `drop v` or `drop(a, b)` in order. No scheduled drop. |
 
-**Keep a `using` place live until disposal.** Scope exits and faults close registrations in reverse order. Return operands run first. `using on fail` runs only on refusal. Faults also release remaining owners.
+**Keep `using` places live at ordinary exits.** Exits and faults close live registrations in reverse order. Return operands run first. `using on fail` runs only on refusal. Faults also release remaining owners.
 
 `?` and a failed `guard valid` propagate to the nearest handler. Falling through propagates again. **`fail` skips refusal handlers**, including `using on fail`. `fault()` unwinds separately.
 

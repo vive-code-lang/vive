@@ -425,7 +425,7 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
       | ["drop",n] => if owned n then [n] :: groups else groups
       | "pack" :: n :: parts | "inject" :: n :: _ :: parts =>
         groups.map fun xs => xs.flatMap fun home =>
-          if home == n then parts.reverse.filter owned else [home]
+          if c.onSuccess && home == n then parts.reverse.filter owned else [home]
       | _ => groups
     let drops := groups.flatMap fun xs => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
     -- Only singleton groups can be implicit in descending local order.
