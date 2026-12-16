@@ -474,13 +474,18 @@ pub fn run(n:word):word
         provider = self.base / 'worker "A".vive'
         provider.write_text('pub import "step.vive" (next as adjust)\n')
         source = self.base / 'source.vive'
-        source.write_text('import proc adjust\npub fn run(n:word):word\n  return adjust(n)?\n')
+        source.write_text("""import proc adjust
+pub interface run
+  fn value(self:Self):word
+pub fn run(n:word):word => adjust(n)?
+""")
         moved = self.base / 'moved'
         moved.mkdir()
         args = dict(path=source, providerFiles=[str(provider)], entry='run', outputDir=moved)
-        exported = request('emit-core-export', exportName='visit', **args)
+        exported = [(request('emit-core-export', exportName=name, **args), [19])
+                    for name in ('visit', '_source', '_provider0')]
         bound = request('emit-core', inputs=[19], **args)
-        for unit, inputs in [(exported, [19]), (bound, [])]:
+        for unit, inputs in exported + [(bound, [])]:
             result = request('run', path=moved / 'entry.vive', entry=unit['core_entry'],
                              source=unit['core'], inputs=inputs)
             self.assertEqual(result['observation']['result'], 20)

@@ -189,9 +189,14 @@ private def exportName (target : Source.Declaration) (name : String) : Except St
   Frame.Callable.checkName target.header name
   return name
 
-private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declaration :=
-  i.providers.toArray.mapIdx fun n (path : String) =>
-    let words := ["import",Source.relativeImport path out,"as",s!"_provider{n}"]
+private def qualifier (stem selected : String) :=
+  if stem == selected then stem.push '_' else stem
+
+private def selectedProviders (i : Input) (out : FilePath) : String → Array Source.Declaration :=
+  let paths := i.providers.toArray.mapIdx fun n (path : String) =>
+    (Source.relativeImport path out,s!"_provider{n}")
+  fun selected => paths.map fun (path,name) =>
+    let words := ["import",path,"as",qualifier name selected]
     {header := ⟨1,words,i.root.file,1⟩}
 
 /-- Prefer names visible from the generated file. An inferred slot can
@@ -216,7 +221,7 @@ private def Input.rootPath (i : Input) (out : FilePath) :=
 private def Input.launchImports (i : Input) (out : FilePath) (d : Source.Declaration) (p : Core.Proc) :
     Array Source.Declaration := Id.run do
   let dep := fun path => ({header := {d.header with content := ["import",path]}} : Source.Declaration)
-  let mut ds := (selectedProviders i out).push {header := {d.header with content := ["import",i.rootPath out,"as","_source"]}}
+  let mut ds := (selectedProviders i out "main").push {header := {d.header with content := ["import",i.rootPath out,"as","_source"]}}
   let c := p.capabilities
   if c.used then
     let edges := [c.entry,c.yes,c.no]
@@ -343,11 +348,11 @@ private def Input.linked (i : Input) (out : FilePath) : Source.Declaration → S
   let providers := selectedProviders i out
   fun d alias =>
     let row : Source.FileImport := {
-      name := path,relative := true,alias := some "_source",
+      name := path,relative := true,alias := some (qualifier "_source" alias),
       line := d.header.number,kind := .publish,
       selected := #[(Source.Targets.name d.procedure.get!.name,alias)]}
     let pick := {header := {d.header with content := importWords row path} : Source.Declaration}
-    ⟨alias,providers.push pick⟩
+    ⟨alias,(providers alias).push pick⟩
 
 private def Input.reservedName (i : Input) (n : String) :=
   let names := i.files.names.getD i.root.file.get! {}
