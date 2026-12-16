@@ -724,6 +724,14 @@ first column the name `Now` lets `[Now]` read its cell. In that
 case both holes can select `Then` and the promise includes
 `Cost_Then_Then`.
 
+In `Pair(dst,name,name)`, the helper receives the same input
+as `a` and `b`. If it forms `Cost_{a}_{b}` before rebinding
+either parameter, the two parts agree. The promise can include
+`Cost_Left_Left` and `Cost_Right_Right`. It excludes
+`Cost_Left_Right`. Passing `Pair(dst,name,peer)` with public
+`syntax peer=name` allows that mixed pair because the caller
+can override `peer`.
+
 The receiving fragment can fill a hole passed as syntax.
 If it selects a new column and passes that exact hole through a
 helper, the earlier layout stays private. With a fixed `syntax key`

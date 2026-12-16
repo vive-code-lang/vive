@@ -2453,6 +2453,27 @@ pub fragment Read(place dst, syntax member)
                 reviews.append(request('api', path='lib.vive', source=body)['fingerprint'])
             self.assertNotEqual(*reviews)
 
+    def test_repeated_input_stays_one_choice_through_a_helper(self):
+        lib = """type Cost_Left_Left = u8
+type Cost_Left_Right = u16
+type Cost_Right_Right = u32
+fragment Read(place dst, syntax kind, n:word=word({kind}.max))
+  dst = n
+fragment Pair(place dst, syntax a, syntax b)
+  expand Read(dst,Cost_{a}_{b})
+pub fragment Price(place dst, syntax name, syntax peer=name)
+  expand Pair(dst,name,name)
+"""
+        def review(source):
+            return request("api", path="lib.vive", source=source)["fingerprint"]
+
+        for key in ("name", "`name`"):
+            same = lib.replace("name", key)
+            independent = same.replace(f"{key},{key})", f"{key},peer)")
+            self.assertEqual(review(same), review(same.replace("u16", "u32")))
+            self.assertNotEqual(review(same), review(same.replace("u8", "u32")))
+            self.assertNotEqual(review(independent), review(independent.replace("u16", "u32")))
+
     def test_review_keeps_the_fixed_and_selectable_parts_of_a_name(self):
         lib = """type Cost_Now_Then = u16
 type Cost_Then_Then = u8

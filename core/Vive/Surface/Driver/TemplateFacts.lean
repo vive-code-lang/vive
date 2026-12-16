@@ -2570,8 +2570,8 @@ private def linkBindings (values : Links) :=
   values.fold (init := ({} : Frame.Substitution.Bindings)) fun env key a =>
     if key == a.text then env else
     let env := env.insert key a.text
-    if !a.argument || !Identifier.valid (Frame.Family.unbraced a.text) then env else
-    env.insert ("{" ++ Frame.Family.unbraced key ++ "}") ("{" ++ Frame.Family.unbraced a.text ++ "}")
+    if !a.argument || !Frame.Family.inputName (Frame.Family.unbraced a.text) then env else
+    env.insert (marker key) (marker a.text)
 
 private def layoutLinks (values : Links) :=
   values.filter fun _ a => !a.layouts.isEmpty
@@ -3346,7 +3346,8 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
       let argument := !omitted p && !(mentions parameters.get {} text).isEmpty
       -- Resolve a supplied expression at its original type sites. Later
       -- helpers may forward it verbatim or embed it in another expression.
-      let layouts := if omitted p then [] else queries p text expressions.get
+      let layouts := if omitted p then [] else
+        queries p (if argument && composed text then raw else text) expressions.get
       let tuple? := tuple?.bind fun i => if suppliedTuple p then some (i,text) else none
       {text := raw,reads,layouts,tuple?,kind := if argument then .caller else .fixed}
     let follows? := if omitted p && !p.input.captured then alias?.map (·.copied text) else none
@@ -3359,6 +3360,9 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
     let value := if !given || link.tuple?.any (·.2 == "..") then none
       else if let some owner := owner? then argument? owner.local_ text
       else (supply p.text values?).map fun a =>
+        -- The public operand can use the same input in several slots.
+        let a := if link.argument && composed a.text && a.text == p.text then
+          {a with text := link.text} else a
         let a := privateSlots[p.key]?.elim a fun k => {a with privateColumn? := some k}
         let a := (spelled p).elim a fun hint => {a with spelling? := some hint}
         (roles p).elim a fun choice => {a with workerRole? := some choice}

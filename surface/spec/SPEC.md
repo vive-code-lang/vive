@@ -985,7 +985,10 @@ same input select the column, including when forwarded to a helper.
 For a composed type or catalog name, the template MUST report
 only choices that match each fixed component. A component whose
 cell comes from an open input MUST remain selectable, even when
-the column has only one row.
+the column has only one row. When every hole in a name reads
+the same open input, the template MUST match them to one
+choice, even if a helper calls them by different names.
+A separately supplied input can differ from its default.
 An independent operand with the same spelling keeps its own selection
 and access requirements, even when both a bare and a protected
 column name the other input. The two columns retain their respective
