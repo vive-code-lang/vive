@@ -2107,8 +2107,9 @@ pub fn caller() -> result:word
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_quoted_worker_input_keeps_its_field_and_edit_mode(self):
-        def check(column, key, call, suffix, role, result):
-            selection = f"  static for {column} in [decoy]\n    expand Relay(dst,apply,{key})"
+        def check(column, key, call, suffix, role, result, relay=True):
+            apply = f"Relay(dst,apply,{key})" if relay else f"apply(dst,fn({key}):word)"
+            selection = f"  static for {column} in [decoy]\n    expand {apply}"
             if suffix:
                 selection = "  static for {target} in [decoy]\n" + indent(selection, "  ")
             source = f"""record Item value:word derive copy forget
@@ -2119,6 +2120,8 @@ fragment Relay(place dst,syntax apply,syntax key)
   expand apply(dst,fn({{key}}{suffix}):word)
 fragment Select(place dst,syntax apply,syntax `col`)
 {selection}
+fragment Forward(place dst,syntax name)
+  expand Select(dst,Change,{{name}})
 fragment Change(place dst,syntax head)
   worker := {{head}}
     value = 9
@@ -2135,13 +2138,15 @@ pub fn caller() -> result:word
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  "assignment requires an edit parameter")
 
-        spellings = (("{col}", "{`col`}"), ("{`col`}", "{col}"))
+        spellings = (("{col}", "{`col`}"), ("{`col`}", "{col}"),
+                     ("{col}", "`col`"), ("{`col`}", "`col`"))
         calls = ("expand Select(result,Change,target)",
                  "expand Select(result,Change,`target`)",
+                 "expand Forward(result,`target`)",
                  "static for T in [target]\n    expand Select(result,Change,{T})")
-        for (column, key), call in product(spellings, calls):
-            check(column, key, call, "", "target", 19)
-        for column, key in spellings:
+        for (column, key), call, relay in product(spellings, calls, (False, True)):
+            check(column, key, call, "", "target", 19, relay)
+        for column, key in spellings[:2]:
             call = "static for {T} in [target]\n    expand Select(result,Change,{T})"
             check(column, column, call, "_Tag", "decoy_Tag", 92)
             check(column, key, call, "_Tag", "target_Tag", 19)

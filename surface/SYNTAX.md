@@ -4584,8 +4584,9 @@ If you pass `fn(..key):word` to a fragment using `{head}`,
 the splice reads bare `key`. Write `fn(..{key}):word` to
 select a separate `{key}` column.
 With `` syntax `col` `` and `static for {col} in [decoy]`,
-pass `` {`col`} `` to use the caller's worker signature, including
-its fields and edit permissions. The caller can pass `target`,
+write `` fn({`col`}):word `` or `` fn(`col`):word `` to use the
+caller's worker signature. Passing either key through another
+fragment keeps the same fields and edit permissions. The caller can pass `target`,
 `` `target` `` or `{T}` under `static for T in [target]`.
 Pass `{col}` to use `decoy`.
 If a helper takes this column as `syntax key` and forms

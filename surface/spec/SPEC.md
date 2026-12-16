@@ -5559,8 +5559,9 @@ for `syntax head` supplied as `fn(..key):word` selects bare `key`.
 The same rule applies to the first operand of a supplied expression
 such as `key::Fee`, `key.field`, `key[0]` or `key(1)?`.
 For `` syntax `col` ``, if one of `{col}` or `` {`col`} `` is a
-column and the other names a supplied worker signature, forwarding
-that other spelling MUST retain the signature's fields and modes.
+column and the other names a supplied worker signature, using
+that other spelling or the bare `` `col` `` directly or through
+another fragment MUST retain the signature's fields and modes.
 Quoting the actual argument or selecting it from a caller's static
 row MUST NOT change which spelling refers to the column. This also
 applies to operands inside selectors and to each component
