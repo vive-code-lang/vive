@@ -10,18 +10,20 @@ from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 class Members(Caller):
     def test_reexport_one_method_of_a_renamed_interface(self):
         (self.work / "provider.vive").write_text("""pub type Count = u16
+pub bytefields Header 2 tag:u8@0
 pub interface Probe
   fn key(self:Self):word
 fn add(x:word):word => x +% 37
 impl Probe for word
   key = add
 """)
-        (self.work / "bridge.vive").write_text('pub import "provider.vive" (Probe as Reader)\n')
+        (self.work / "bridge.vive").write_text(
+            'pub import "provider.vive" (Probe as Reader, Header as Reader_key)\n')
         (self.work / "keys.vive").write_text('pub import "bridge.vive" (Reader_key as lookup)\n')
         fn = self.export("""import "keys.vive" (lookup)
-pub fn caller(x:word):word => lookup(x)?
+pub fn caller(x:word):word => lookup(x)? +% lookup.extent
 """, [WORD], outputs=1)
-        assert observe(fn, 5) == (42,)
+        assert observe(fn, 5) == (44,)
         self.source.write_text("""pub import "provider.vive" (Probe as Reader, Count as Reader_key)
 pub fn caller(x:word):word => word(Reader_key(x))
 """)

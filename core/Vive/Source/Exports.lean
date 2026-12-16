@@ -153,14 +153,13 @@ def ImportPlan.publish (plan : ImportPlan) (units : ExportIndex) : ExportIndex :
   let expose := fun (index : ExportIndex) owner (d : Selection) src =>
     index.alter owner fun old => some ((old.getD {}).select src d.name d.local_)
   let mut index := units
-  let mut pending := #[]
+  -- An interface introduces method names absent from the explicit edge graph.
+  -- Publish them first, then carry every declaration sharing each selected name.
+  if plan.forwarding.size > 1 && units.values.any (fun api => !api.protocols.isEmpty) then
+    for (owner,d) in plan.forwarding do
+      let src := index.getD d.source {}
+      if src.protocols.contains d.name then index := expose index owner d src
   for (owner,d) in plan.forwarding do
-    let src := index.getD d.source {}
-    if src.contains d.name then index := expose index owner d src
-    else pending := pending.push (owner,d)
-  -- An interface selection also publishes individually selectable methods.
-  -- Once its name arrives, their own aliases follow the explicit edge order.
-  for (owner,d) in pending do
     index := expose index owner d (index.getD d.source {})
   return index
 
