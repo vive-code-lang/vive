@@ -120,8 +120,10 @@ If a module reexports just `inspect`, both projection files can still
 use the names from the module that declares `inspect`. The exporting
 module's imported and public names take precedence. If it adds a private
 `host Row`, you can still use `Row` from the module that declares
-`inspect`. To map both types in one file, use `::Row` for the imported
-procedure and `Row` for a procedure declared in the exporting file.
+`inspect`. If a local procedure takes the private type, a shared C
+mapping can use `::Row` for the imported type and `Row` for the private
+type. For Rust, give each procedure its own `--members` file. Using
+`::Row` for `inspect` also selects the escaped name in its generated trait.
 
 For a nested host type hidden from both files, use its qualified name
 in the defining file, such as `rows.deep.Cell.amount`. If an imported or
