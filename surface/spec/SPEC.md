@@ -5940,6 +5940,12 @@ For a fixed list of catalog and member pairs, review MUST retain
 which two names each row supplied together.
 Prices from distinct suppliers of the same written catalog name
 MUST remain distinguishable even when their values agree.
+Review MUST retain the prices reached by omitting a public syntax
+input even when another input is open. If an override selects a
+different catalog at the same helper selector, review MUST retain
+both prices. An unbound caller input alone MUST NOT identify a
+same-named private catalog in the helper. An unused syntax input
+MUST NOT widen review of a fixed helper call.
 A literal code member prefix MUST stay fixed. With `k = X`,
 `Rates::k{k}` selects `Rates::kX`.
 Distinct roots MUST stay distinct even when the completed names have

@@ -187,7 +187,7 @@ private abbrev IssuedFields := Std.HashMap (Nat × Nat) (List MemberName)
 /-- Each field keeps the lexical dot on the helper's row and the
     declaration selected by the caller at the issuing column. -/
 private def issuedFields? (path : CallPath) (lines : Array Nat) (compact := false) (columns : List Nat := []) : Option IssuedFields := do
-  guard ((path.selected || !columns.isEmpty) && path.root.parameters.all (·.input.captured))
+  guard ((path.selected || !columns.isEmpty) && path.closed)
   let file := path.root.file
   let call ← path.issue true
   let rows ← (call.rows columns lines).toOption
@@ -617,7 +617,7 @@ private structure LayoutScope where
 
 private structure Review extends Source.HeaderBindings where
   pending : List String := []
-  callPath? : Option CallPath := none
+  callPath : Thunk (Option CallPath) := .pure none
   initializerChoices? : Option (Thunk IssuedDefaults) := none
   priced := false
   tables : String → Frame.TableScope
@@ -634,6 +634,8 @@ private structure Review extends Source.HeaderBindings where
   hasTypes : Thunk Bool
   hasCatalogs : Thunk Bool
   supplied : Links := {}
+
+private abbrev Review.callPath? (b : Review) := b.callPath.get
 
 private def codeTokens (site : Origin) (s : String) :=
   (lex site.1 s site.2).toOption.getD #[]
@@ -1042,7 +1044,9 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
     let target? : Option Fixed := match use with
       | .initializer sites _ =>
-        some {site := suppliedOrigin origin.1 sites ts[i]!,text := Source.labelPath family}
+        -- An unresolved leading input still belongs to the public caller.
+        if family.front == '{' then none else
+          some {site := suppliedOrigin origin.1 sites ts[i]!,text := Source.labelPath family}
       | _ => catalogName origin args.get family
     let some target := target? | continue
     let alias? := if !indexed || !named || label?.isSome || row?.isSome then none else
@@ -1096,7 +1100,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
           if origin.1 == home then catalog else
           let expanded := ts.size != expected.size
           let written := if expanded then family else expected[i]!.text
-          if expanded || b.callPath?.any (·.multiple) then
+          if expanded || b.callPath?.any (fun p => p.optional || p.multiple) then
             -- A middle helper and its caller can supply different
             -- declarations with the same name at the same selector.
             let owner? := b.callPath?.bind fun p =>
@@ -1557,7 +1561,10 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
     | none => fallback item
     | some issued =>
       let names := issued.get.types
-      if let some values := names[ty]? then values.flatMap (nominalMatches b.providers) else
+      if b.callPath?.any (·.optional) then
+        let selected := names[ty]?.getD ((typeRoots [item] names.contains).flatMap (names.getD · []))
+        fallback item ++ (selected.filter (·.text.front != '{')).flatMap (nominalMatches b.providers)
+      else if let some values := names[ty]? then values.flatMap (nominalMatches b.providers) else
       -- Normalizing the type here would erase a protected input.
       let roots := typeRoots [item] names.contains
       if !roots.any names.contains then fallback item else
@@ -1801,7 +1808,7 @@ private def issuedLayouts? (b : Review) (path : CallPath)
       else closed := false
   -- If the selectors emitted no operand row, it offers no fields.
   guard (!keys.isEmpty || !ts.pop.any (fun t => t.toSite.sourceLine == rows.size))
-  let replaced := if closed then layouts.contains else keys.contains
+  let replaced := if closed && !path.optional then layouts.contains else keys.contains
   return plainLayouts keys.reverse ++ previous.filter (fun ref => !replaced ref.key)
 
 private def inputLayouts (b : Review) (path? : Option CallPath)
@@ -3715,10 +3722,11 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       earlier := earlier.insert param.key value
     next := i
     let inputs := Thunk.pure earlier
-    if let some (values,fields) := initializerReads? b f.definitionId text then
+    let issued? := initializerReads? b f.definitionId text
+    if let some (values,fields) := issued? then
       reads := values ++ reads
       columnTypes := fields ++ columnTypes
-    else
+    if issued?.isNone || b.callPath?.any (·.optional) then
       reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
       -- Only an index or a field can add a type to the scalar reads above.
       if indexed || (text.contains '[' && hasSelector text) ||
@@ -3886,7 +3894,7 @@ private def issuedOperands (path : CallPath)
     (inputs : Thunk Keys) (scopes : Thunk Scopes) (carried : Std.HashMap String RowOperand) :
     Option (Array (Std.HashMap String RowOperand)) := do
   -- Each header sees the enclosing column. The call sees the last one.
-  guard (path.root.parameters.all (·.input.captured))
+  guard path.closed
   let step ← path.steps.head?
   let lists := (step.line :: step.columns).filterMap fun i => do
     let scope ← scopes.get.at? i
@@ -4238,7 +4246,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (enclosing : Captured) (reached : Reads) (fieldOnly initializerOnly : Bool) : Report := Id.run do
   let scope := b.inputs?.getD {}
   -- A type sees the whole invocation. A default sees only earlier arguments.
-  let render := renderOperand f supplied b.initializerChoices?
+  let render := renderOperand f supplied (if b.callPath?.any (·.optional) then none else b.initializerChoices?)
   let applied := Thunk.mk fun _ => Id.run do
     let mut env := literals enclosing
     let mut defaults := #[]
@@ -6068,13 +6076,7 @@ private def relayedRoles (b : Review) (h : SuppliedHeading) (inputs : Captured) 
   let o := offer.scope
   unless path.selected && o.procedural && path.steps.head?.any (·.target == o.family.definitionId) do return {}
   let target := offer.target
-  let closed := fun (p : Frame.TemplateFormal) => p.input.captured || p.key == target || marker p.key == target
-  unless path.root.parameters.all closed do
-    -- An unused public input cannot change the selection. Check it
-    -- with the same substitution reader that identifies lexical inputs.
-    let names := (privateWords path.root).2
-    let used := path.root.body.foldl (mentions names) {}
-    unless path.root.parameters.all (fun p => closed p || !used.contains (Frame.Family.roleKey p.key)) do return {}
+  unless path.used.all (fun k => k == target || marker k == target) do return {}
   let keys := (headingRoles ts).map fun t =>
     (workerRoleKey? ts t).filter fun key =>
       (Frame.Family.bracedName key || inputs.contains key) && !(input? o.links.get key).any (·.kind == .caller)
@@ -7041,7 +7043,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           b.callPath?.bind fun p => CallPath.enter p g.definitionId selectors j loops
         let mut calls := []
         let headings? := callPath?.filter fun path =>
-          path.root.parameters.all (·.input.captured) &&
+          (path.closed || (path.selected && path.optional)) &&
           (g.parameters.any fun p => (p.input matches .capture (.value (some _))) || p.default?.isSome) &&
           g.parameters.any fun p =>
             (path.selected && !p.input.captured) || p.default?.any (·.contains '{') || match p.input with
@@ -7064,13 +7066,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         -- Open alternatives share the same invocation of the closed column.
         let mut fieldChoices? := none
         if let some path := callPath? then
-          if path.selected && !direct && fieldBody g then
+          if path.selected && !path.optional && !direct && fieldBody g then
             fieldChoices? := (← get).fieldCalls[path.steps]?
             if fieldChoices?.isNone then
               if let some fields := exclusiveFields? path g then
                 modify fun r => {r with fieldCalls := r.fieldCalls.insert path.steps fields}
                 fieldChoices? := some fields
-        let initializerOnly := initializerChoices?.any fun choices =>
+        let initializerOnly := !callPath?.any (·.optional) && initializerChoices?.any fun choices =>
           initializerBody g && (!choices.get.types.isEmpty || !choices.get.defaults.isEmpty)
         let precise := initializerOnly || fieldChoices?.isSome
         let exact := precise || loops.isEmpty || (!interpolated && exactColumns loops &&
@@ -7348,7 +7350,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let item := match cached? with
                   | some (_,item) => item
                   | none =>
-                    let item := expansion g {b with initializerChoices?,callPath?,priced} operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
+                    let item := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
                     {item with row,layouts := plainLayouts roles ++ item.layouts}
                 set {next with rowInputs := item.rowInputs ++ previous}
@@ -7551,7 +7553,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Review)
     let own := if (reviewedSettings g).isEmpty then roles else
       ((b.roles.get[g.definitionId]?).bind (·.get.toOption)).getD roles
     ReviewScan.call fun _ =>
-      headerReads g {b with callPath? := supplied.callPath?, initializerChoices? := supplied.initializerChoices?} own (needed || g.file != f.file) templates
+      headerReads g {b with callPath := .pure supplied.callPath?, initializerChoices? := supplied.initializerChoices?} own (needed || g.file != f.file) templates
         (.pure (available.get.erase g.definitionId)) (some supplied) project?
 termination_by available.get.size
 decreasing_by exact fewerFamilies _found
@@ -7613,8 +7615,8 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
          shapes := scope.shapes,headers,tables := fun owner => (files.frameImports.getD owner {}).calls.tables,
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
-      let bindings := if f.statement?.isSome then
-        {bindings with callPath? := some (CallPath.start f name templates)} else bindings
+      let callPath := Thunk.mk fun _ => f.statement?.map fun _ => CallPath.start f name templates
+      let bindings := {bindings with callPath}
       let roles ← bindings.enter (.family f.arithmetic f.definitionId (reviewedSettings f)) {}
       let known := Thunk.mk fun _ => fixedInputs f bindings {}
       let visit := fun (project? : Option Projection) =>

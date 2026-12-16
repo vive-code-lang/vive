@@ -1508,8 +1508,13 @@ If two callers supply different catalogs both named `X`, the review
 can list `{key}=X::N` and `{key}[1]=X::N`. The first comes from
 the public fragment. The bracketed number counts calls back from
 the reader, so `[1]` selects its immediate caller.
-Review prices reachable through overrides before updating an explicit
-template pin.
+
+Before replacing a template pin, check the prices shown for
+omissions and overrides. A helper can read prices from two
+different catalogs at the same selector. For example, if the
+public input defaults to `` `Left` ``, look for
+`{book}_Book=Left_Book::Buy` even when the caller supplies a
+second catalog for another part of the price.
 
 Suppose you pass `apple` to `syntax col`. The fragment binds `col`
 to `First` and then to `Second` in a nested row. Passing `apple`

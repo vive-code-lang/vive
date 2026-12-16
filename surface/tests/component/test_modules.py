@@ -4639,6 +4639,37 @@ pub fragment Quote(place dst)
         self.assertNotEqual(pin(lib.replace("Price_Left", "Spare")), pin(lib))
         self.assertEqual(pin(lib.replace("Price_Right", "Spare")), pin(lib))
 
+    def test_public_defaults_preserve_another_callers_selection(self):
+        helper = """codes rate = Local=6
+pub fragment Price(place dst, syntax plan, syntax book, n:word=(word({book}_Book::Buy) +% word({plan}::Local)))
+  dst = n
+"""
+        lib = """import helper (Price)
+codes i_Book = Buy=11
+codes j_Book = Buy=12
+codes col_Book = Buy=13
+fragment Relay(place dst, syntax source, syntax col)
+  static for {col} in [j]
+    expand Price(dst,source,col)
+pub fragment Quote(place dst, syntax rate, syntax name=`i`)
+  expand Relay(dst,rate,name)
+"""
+        other = lib.replace("for {col}", "for col").replace("source,col)", "source,`col`)")
+        other = other.replace("name=`i`", "name=i")
+        for body, calls in ((lib, [("", 11)]), (other, [("", 13), (",`col`", 12)])):
+            def pin(provider, leaf=helper):
+                return request("api", path="lib.vive", source=provider, files={"helper.vive": leaf})["fingerprint"]
+
+            original = pin(body)
+            self.assertEqual(pin(body, helper.replace("Local=6", "Local=9")), original)
+            for arg, value in calls:
+                app = ("import lib (Quote)\ncodes Plan = Local=1\n"
+                       f"pub fn main() -> n:word\n  expand Quote(n,Plan{arg})\n")
+                run = request("run", source=app, path="app.vive", entry="main",
+                              files={"lib.vive": body, "helper.vive": helper})
+                self.assertEqual(run["observation"]["result"], value + 1)
+                self.assertNotEqual(pin(body.replace(f"Buy={value}", "Buy=99")), original)
+
     def test_quoted_component_uses_the_supplied_column_in_either_scope(self):
         source = """codes Book_pear = Buy=7
 codes Book_lime = Buy=8

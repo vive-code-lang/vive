@@ -129,23 +129,61 @@ structure CallStep where
 structure CallPath where
   root : Frame.DeclarationFamily
   call? : Thunk (Option Invocation)
+  used : Std.HashSet String := {}
+  /-- The projected syntax defaults can be overridden at the public call. -/
+  optional := false
   steps : List CallStep := []
   issuers : List (String × Nat) := []
   multiple : Bool := false
 
+def CallPath.closed (path : CallPath) := path.used.isEmpty
+
 def CallPath.selected (path : CallPath) := !path.issuers.isEmpty
 
+/-- Use the substitution reader so a quoted literal does not look like
+    a template input of the same name. -/
+def mentions (keys : Frame.Substitution.Bindings) (used : Std.HashSet String) (text : String) :=
+  if keys.isEmpty then used else if Identifier.valid text then
+    keys[text]?.elim used used.insert
+  else
+    let row := Frame.Substitution.scan text keys 0 0 ⟨"",{number := 0}⟩
+    row.origin.changes.foldl (init := used) fun found e =>
+      found.insert ((row.text.drop e.start).take e.inserted)
+
 def CallPath.start (f : Frame.DeclarationFamily) (name : String)
-    (templates : Thunk (Std.HashMap String Frame.DeclarationFamilies)) : CallPath :=
+    (templates : Thunk (Std.HashMap String Frame.DeclarationFamilies)) : CallPath := Id.run do
+  let mut defaults := []
+  let mut required : Frame.Substitution.Bindings := {}
+  for p in f.parameters do
+    if p.input.captured then continue
+    if let some text := p.default? then
+      defaults := (⟨p.key,text,none⟩ : Frame.DeclarationFamily.DefaultInput) :: defaults
+    else required := required.insert p.key ("{" ++ Frame.Family.unbraced p.key ++ "}")
+  -- Defaults can forward earlier inputs. Walk those dependencies only
+  -- when the body consumes the receiving slot.
+  let keys : Frame.Substitution.Bindings := f.parameters.foldl (init := {}) fun m p =>
+    if p.input.captured then m else
+      let n := Frame.Family.roleKey p.key
+      ((m.insert p.key p.key).insert n p.key).insert ("`" ++ n ++ "`") p.key
+  let used := if keys.isEmpty then {} else f.body.foldl (mentions keys) {}
+  let used := defaults.foldl (init := used) fun s p =>
+    if s.contains p.key then mentions keys s p.source else s
+  -- An omission and an open operand can contribute to the same price.
+  let optional := defaults.any fun p => used.contains p.key
+  let omitted := if optional then defaults.reverse else []
   let call? : Thunk (Option Invocation) := templates.map fun defs =>
     let values := f.parameters.filterMap fun p =>
       if let .capture binding := p.input then
         some {formal := p.key,start := 0,stop := 0,binding : Frame.DeclarationFamily.Capture} else none
-    let use := ({name,family := f,bindings := {},values} : Frame.DeclarationFamily.Use).scoped f.firstLine {root := 0}
+    let bindings : Frame.Substitution.Bindings :=
+      if omitted.isEmpty then {} else required.insertMany (values.toList.map fun v => (v.formal,v.formal))
+    let raw := ({name,family := f,bindings,values,omitted} : Frame.DeclarationFamily.Use)
+    let use := raw.scoped f.firstLine {root := 0}
+    let use := if omitted.isEmpty then use else use.completed
     let families := {direct := defs.getD f.file {},definitions := defs : Frame.TemplateScope}
     some {use,prepared := {families,expanded := true,rows := #[],books := use.books},
           active := {root := 0,privateRoots := use.privateRoots}}
-  {root := f,call?}
+  return {root := f,call?,used,optional}
 
 /-- Keep the controls that filter each literal column, in lexical order. -/
 def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
@@ -1102,16 +1140,6 @@ private def Siblings.candidates (m : Siblings) (i : Nat) (name : String) (produc
       if k == key then [] else
       let shapes := (k,d.elim catalog (·.scope.get)) :: variants.map fun (n,d) => (n,d.scope.get)
       shapes.filterMap fun (n,scope) => (scope.fields? n).map fun _ => select scope n
-
-/-- Use the substitution reader so a quoted literal does not look like
-    a template input of the same name. -/
-def mentions (keys : Frame.Substitution.Bindings) (used : Std.HashSet String) (text : String) :=
-  if keys.isEmpty then used else if Identifier.valid text then
-    keys[text]?.elim used used.insert
-  else
-    let row := Frame.Substitution.scan text keys 0 0 ⟨"",{number := 0}⟩
-    row.origin.changes.foldl (init := used) fun found e =>
-      found.insert ((row.text.drop e.start).take e.inserted)
 
 /-- Distinct invocations may forward different arguments through a
     helper with the same contract. Show each entry once in this scope. -/
