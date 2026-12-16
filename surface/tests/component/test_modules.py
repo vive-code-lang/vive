@@ -5746,6 +5746,31 @@ pub fragment Store(place data,syntax fields,syntax suffix=Size)
                       entry="main", inputs=["hex:" + "aa" * 10])
         self.assertEqual(run["observation"]["mutableBytes"], [[8, 0, 16, 0, 3, 0, 16, 0, 4, 0]])
 
+    def test_default_components_reach_a_caller_through_singleton_columns(self):
+        issuer = """bytefields Cover_Page 7 tag:u8@0
+bytefields Cover_Fold 5 tag:u8@0
+bytefields pre_post 9 tag:u8@0
+codes Fee_Page = Amount=11
+fragment Send(place dst,syntax W,syntax field,syntax cost)
+  expand W(dst,field,cost)
+pub fragment Offer(place dst,syntax F,syntax post=Page,syntax pre=Cover)
+  static for title in [pre]
+    static for (part,price) in [(post,`Fee`)]
+      expand Send(dst,F,{title}_{part},{price}_Page)
+"""
+        client = """import issuer (Offer)
+fragment Read(place dst,syntax layout,syntax fee)
+  dst = {layout}.extent +% word({fee}::Amount)
+pub fn run() -> dst:word
+  expand Offer(dst,Read,Fold)
+"""
+        api = request("api", path="issuer.vive", source=issuer)
+        self.assertEqual({t["name"] for t in api["byteLayouts"]}, {"Cover_Page", "Cover_Fold"})
+        changed = request("api", path="issuer.vive", source=issuer.replace("Amount=11", "Amount=12"))
+        self.assertNotEqual(api["templates"]["Offer"], changed["templates"]["Offer"])
+        run = request("run", path="main.vive", source=client, files={"issuer.vive": issuer}, entry="run")
+        self.assertEqual(run["observation"]["result"], 16)
+
     def test_a_caller_selected_helper_receives_completed_quoted_names(self):
         issuer = """bytefields Cover_Page 7 tag:u8@0
 bytefields Edge_Page 8 tag:u8@0

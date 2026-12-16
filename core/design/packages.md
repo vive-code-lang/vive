@@ -5768,6 +5768,12 @@ its `A_left` layout. If the operand names a worker, look for its
 heading in `offeredWorkers`. A worker input can also use the
 completed name to select a type from `signature:`.
 
+Suppose `syntax post=Page,syntax pre=Cover` are inputs. Loops over
+`title in [pre]` and `part in [post]` give `{title}_{part}` the
+default name `Cover_Page`. Pass `Fold` for `post` to select
+`Cover_Fold`. The provider’s pin includes both layouts even if a
+private helper forwards the name to your callback.
+
 An item can supply just part of a type name. If you pass `[Lane]`,
 a helper that reads `{item}_Width.bit_width` selects your `Lane_Width`.
 It selects its own `Width_Lane` with `Width_{item}.bit_width` or

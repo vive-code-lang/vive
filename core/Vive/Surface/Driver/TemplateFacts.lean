@@ -2396,9 +2396,10 @@ private def selectedRows (known : Captured) (loops : List Frame.Family)
   let (values,loops) := slots?.elim (values,loops) fun (words,indexed,_) =>
     -- A single-row scope has already replaced each slot by its
     -- cell. Inside a name, a cell supplied by an input stays open.
-    let holes := Thunk.mk fun _ => words.map fun key value =>
-      if key.front == '{' && known.contains value && Frame.Family.inputName value then
-        marker value else value
+    let holes := Thunk.mk fun _ => words.fold (init := words) fun env key value =>
+      let hole := marker key
+      if (key == hole || !words.contains hole) && known.contains value && Frame.Family.inputName value then
+        env.insert hole (marker value) else env
     let read := fun text => readPieces known loops text (if indexed.isEmpty && composed text then holes.get else words)
     (values.map read,indexed)
   let bind := fun (row : Option String × List String) env =>
@@ -5734,7 +5735,7 @@ private def namedOperand (b : Review) (role : Fixed) : StateM Reads Unit := do
   if role.spelling?.any (·.caller) then return
   let site := role.site
   let scope := b.names site.1
-  let name := Source.labelPath role.text
+  let name := Source.labelPath (renderedPattern role.text)
   if scope.codes.contains name || scope.tables.contains name || scope.nominals.contains name then
     modify fun r => {r with alternateNames := (site,name) :: r.alternateNames}
   let procedures := scope.procedures
