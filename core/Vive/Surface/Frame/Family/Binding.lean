@@ -353,7 +353,8 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
       -- another input issues the same name or its protected form,
       -- each keeps its own address in either declaration order.
       let shared := fun key => lex.supplied.any (fun (i,other) => i != line &&
-        other.any (fun (issued,_) => issued == key || issued == slotKey key))
+        other.any (fun (issued,peer) => (issued == key || issued == slotKey key) &&
+          !(lex.rows[i-1]?.bind (fun h => h.fragment.bind (·.keys.find? peer))).any (·.declared)))
       if input.front != '{' && name.front == '`' && header.caller[input]? == some name &&
           env.contains (slotKey name) then
         guard (selected name || shared name)
