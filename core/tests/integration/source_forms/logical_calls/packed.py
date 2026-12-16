@@ -603,6 +603,21 @@ pub fn caller(i:word):word => at(Offset(i))?
             assert observe(fn, 1) == (98,)
             self.check_framed("sourceProgram")
 
+    def test_fragment_extent_and_supplied_group_can_share_a_name(self):
+        (self.work / "wire.vive").write_text("""pub bytefields row 17 tag:u8@0
+pub fragment Width syntax dst syntax group
+  add {dst} row.extent {group}.extent
+""")
+        fn = self.export("""import "wire.vive" (Width, row)
+signature Input extent:word
+pub fn caller(..row:Input):word = core(result)
+  expand Width result row
+  return ok
+end
+""", [WORD], outputs=1)
+        assert observe(fn, 67) == (84,)
+        self.check_proofs("sourceProgram")
+
     def test_generic_extent_binds_before_specialization(self):
         fn = self.export("""bytefields row 8 tag:u8@0
 record Size extent:word derive copy forget

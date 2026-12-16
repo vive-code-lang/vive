@@ -2652,7 +2652,8 @@ when their parent is mutable. A buffer cannot copy from its own live slice.
 A byte layout's extent is a word constant in expressions. In
 `bytes.write(dst, Header.tag, Header.extent + n)?`, the selector
 names the field. A layout written in a fragment resolves in the
-fragment's scope. A supplied layout resolves in the argument's
+fragment's scope, even if a caller imports the same layout and
+has a place of the same name. A supplied layout resolves in the argument's
 scope. Field and layout selectors retain their names even when a
 fragment input, a private local or a caller place has the same name.
 For example, if both an imported layout and a grouped record input are

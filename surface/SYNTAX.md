@@ -304,7 +304,9 @@ if that slot is vacant. The caller evaluates each word once from left
 to right before the instruction. For a byte layout named `Header`,
 `Header.extent` gives its size in bytes. If that path names a slot or
 a visible record field, the slot or field wins, including in a family.
-Use a different import alias for the layout. Name the destinations, stores
+A fragment must receive the caller’s place to use its fields. A literal
+`Header.extent` in that fragment still selects its own layout. Use a
+different import alias to read the layout in the caller. Name the destinations, stores
 and layout selectors. In a fragment, `read.place(out, row, tag)`
 selects the field named `tag`, even if a place input is also named
 `tag`. If a fragment passes `tag` to a helper’s `syntax {key}`,

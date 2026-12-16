@@ -243,14 +243,18 @@ private def Context.typedOperands (ctx : Context) (idx : ExtentIndex) (row : Row
     let (target,later) := Targets.consume targets i
     targets := later
     let t ← route.elim (pure t) (bindType · ctx.path op target i t)
-    let text ← if target then lexicalWorker calls line t else do
-      -- An issued layout can differ from the one visible here. A bound
-      -- place still wins, including in a worker with a grouped input.
-      let issued := calls.extentAt t
-      if issued.toOption != some t.text && calls.placeVisible t && current.any (fun d =>
-          d.procedure.any (fun p => idx.val ctx p (localRows d) t.text)) then
-        pure t.text
-      else issued
+    let text ←
+      if target then lexicalWorker calls line t
+      else if !Core.ByteFields.isExtent t.text || operandRole (op :: args) i != .place then pure t.text
+      -- Deferring a literal even when both files select the same layout
+      -- would expose the caller's unrelated places.
+      else if !calls.placeVisible t then calls.extentAt t true
+      else
+        let issued := calls.extentAt t
+        if issued.toOption != some t.text && current.any (fun d =>
+            d.procedure.any (fun p => idx.val ctx p (localRows d) t.text)) then
+          pure t.text
+        else issued
     words := words.push {t with text}
   let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args)}
