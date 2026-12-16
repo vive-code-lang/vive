@@ -4038,6 +4038,30 @@ pub family Build(name)
         self.assertEqual(original, fingerprint(source.replace('=97', '=96')))
         self.assertNotEqual(original, fingerprint(source.replace('=4', '=5')))
 
+    def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
+        source = """record T_L a:word b:word derive copy forget
+record T_R b:word a:word derive copy forget
+fragment Use(place dst, syntax key, v:{key}={key}(1,2))
+  dst = v.a
+fragment Read(place dst, syntax names, syntax sides)
+  static for {Side} in sides
+    static for item in names
+      expand Use(dst,{item})
+"""
+        fixed = """pub fragment Give(place dst)
+  expand Read(dst,[T_{Side}],[L])
+"""
+        offered = """pub fragment Give(place dst, syntax sides=[L])
+  expand Read(dst,[T_{Side}],sides)
+"""
+        def review(text, call):
+            return request('api', path='rows.vive', source=text + call)
+        left = source.replace('T_L a:word b:word', 'T_L b:word a:word')
+        right = source.replace('T_R b:word a:word', 'T_R a:word b:word')
+        self.assertNotEqual(review(source, fixed), review(left, fixed))
+        self.assertEqual(review(source, fixed), review(right, fixed))
+        self.assertNotEqual(review(source, offered), review(right, offered))
+
     def test_collection_defaults_and_overrides_reach_private_signatures(self):
         source = """static table Keys
   Red

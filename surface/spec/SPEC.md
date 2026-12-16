@@ -623,6 +623,9 @@ with `tag=A,items=[H_{tag}]`, a loop that uses the item as a generated
 parameter type can select `H_B` when the caller passes `B`. The template
 reports the selectable types, including element types when a column
 supplies a whole array. An unused column adds no type dependency.
+A list such as `[T_{Side}]` can leave a component for a private
+helper to fill. If only `L` can fill `{Side}`, a typed default using
+the item depends on `T_L`. Editing `T_R` leaves that approval intact.
 A default such as `syntax prior={price}` reads the earlier input
 when the fragment is called. If a row binds `price` to `Fresh`,
 `prior` keeps the original catalog or type. The bare alias

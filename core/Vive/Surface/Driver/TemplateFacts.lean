@@ -1451,6 +1451,7 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
       if let .ok [ty] := Core.TypeExpr.applicationArgs app root then return refs ty
   let .ok raw := lex site.1 text site.2 | return []
   let ts := Frame.rowTemplate raw
+  let inputs := known.map fun keys => keys.map fun _ _ => "_"
   let shape := Thunk.mk fun _ =>
     -- Recognize a supplied array head before identifying computed counts.
     let args := ts.map fun t =>
@@ -1535,7 +1536,11 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
         -- An unfilled leading segment still has no declaration site.
         let openHead := direct && word.front == '{' && leadingName word != word &&
           (input? known.get (leadingName word)).isNone
-        unless openHead || Core.reservedTypeName root.text do out := refs word :: out
+        -- A list can leave a later component for a receiving column to fill.
+        -- Review the completed name there, just as for an unfilled head.
+        let openCell := direct && text.front == '[' && word.contains '{' &&
+          (Frame.Substitution.text word inputs.get).contains '{'
+        unless openHead || openCell || Core.reservedTypeName root.text do out := refs word :: out
       continue
     through := max through stop
     if ts[stop]!.text == "." then
