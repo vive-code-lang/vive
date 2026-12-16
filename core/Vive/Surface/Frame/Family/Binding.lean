@@ -35,6 +35,10 @@ def LocalMark.token (m : LocalMark) (t : Token) :=
 
 namespace RowBinding
 
+structure WorkerMask where
+  types : Std.HashSet Nat
+  names : List String
+
 structure Scope where
   column : Nat
   binder : Nat
@@ -44,7 +48,7 @@ structure Scope where
   inner : Substitution.Bindings
   end? : Option Nat
   depth : Nat
-  workerTypes? : Option (Std.HashSet Nat) := none
+  worker? : Option WorkerMask := none
 
 private def selectorEnd (ts : Array Token) (start : Nat) :=
   match ts[start]?.map (·.text) with
@@ -85,6 +89,9 @@ private def suppliedName (sources : Array RowOrigin) (t : Token) :=
       offset == 0 && key.front == '{' && !arg.declared || (arg.holes.lookup offset).isSome
     else false
 
+private def shadowsRole (env : Substitution.Bindings) (name : String) :=
+  env.contains name || env.contains ("{" ++ name ++ "}")
+
 /-- A static value can cross many later workers. Read the full
     signature only if the row can shadow one of its names. -/
 private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.Bindings) : Bool := Id.run do
@@ -99,7 +106,7 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
       depth := Logical.Rows.depthAfter t.text depth
     else
       if t.text == "=>" then return false
-      if t.text.front == '`' || env.contains t.placeKey.text then return true
+      if t.text.front == '`' || shadowsRole env t.placeKey.text then return true
       if ts[j-1]!.text != ":" && Logical.implicitRole ts j then return true
   return false
 
@@ -900,7 +907,7 @@ def placeSite (t : Token) := match t.role with
   | [] => outer
   | s::_ =>
     if i >= s.body then
-      if s.workerTypes?.any (fun types => types.contains i || interpolated sources t) then s.outer else s.inner
+      if s.worker?.any (fun worker => worker.types.contains i || interpolated sources t) then s.outer else s.inner
     else if i < s.binder || i >= s.selector then s.outer
     else if i+1 == s.selector then if t.text == "in" then {} else s.outer
     else if ts[i-1]!.text == "{" then {} else s.inner
@@ -935,7 +942,7 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
   else Logical.workerHeader? row 0 nested
   let names := roles.filterMap fun t => do
     let name := t.placeKey.text
-    guard (outer.contains name && !name.contains '{' && !suppliedName lex.rows t && !lex.free t name)
+    guard (shadowsRole outer name && !name.contains '{' && !suppliedName lex.rows t && !lex.free t name)
     -- A role supplied inside a heading can still select its own column.
     if let some row := lex.rows[t.sourceLine-1]? then
       if let .bound _ (some _) (_+1) := row.token t.sourceColumn then
@@ -953,14 +960,14 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
   let names := names ++ inherited.flatMap fun (name,slot) =>
     (inheritedName? roles name).elim [] fun spelling =>
       let key? := (author.bind (·.find? spelling)).map (privateSymbol ∘ SuppliedInput.text)
-      (spelling :: key?.toList).filter fun key => outer.contains key &&
+      (spelling :: key?.toList).filter fun key => shadowsRole outer key &&
         (slot == name || author.all (fun a => visible lex.rows lex.headers a.definition key))
   guard (!names.isEmpty)
   let inner := names.foldl (fun (env : Substitution.Bindings) name =>
     let key := "{" ++ name ++ "}"
     let env := env.erase name
     if env.contains key then env else env.insert key (outer.getD name name)) outer
-  return ⟨column,head,head,head+1,outer,inner,none,0,some (.ofList (annotations.map (· + head)))⟩
+  return ⟨column,head,head,head+1,outer,inner,none,0,some ⟨.ofList (annotations.map (· + head)),names⟩⟩
 
 @[inline] def descend (ts : Array Token) (env : Substitution.Bindings)
     (live : List Scope) (i : Nat) (head : String) (lex : Lexical) : List Scope :=
@@ -979,6 +986,11 @@ abbrev InnerRows := Array (Option Substitution.Bindings)
     (if scopes.isEmpty then Array.replicate size none else scopes).set! i (some env)
   else scopes
 
+private def selectsInput (entry : LocalKey) (site : String × Nat) (name : String) :=
+  ((entry.parameters.lookup 0).getD []).any fun
+    | (owner,.selected (some slot)) => owner == site && Family.unbraced slot == name
+    | _ => false
+
 /-- An earlier invocation can supply the name of a column. An
     enclosing row of the receiving invocation cannot rename its binder. -/
 private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : Option (String × Bool) := do
@@ -994,6 +1006,9 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
       found || !input.suppliesName name && (row.caller[name]?).map privateSymbol == some prior
     guard (!captured)
   let recipient ← row.statement?
+  if Family.bracedName t.text then
+    if let some selected := scope.outer[cellKey scope.outer t.text]? then
+      if selectsInput arg recipient selected then return (selected,true)
   let site? := match t.role with
     | .composed [(0,m)] =>
       if m.width != t.text.length then none else
@@ -1044,23 +1059,19 @@ def Lexical.workerColumn (lex : Lexical) (live : List Scope) (env : Substitution
     (ts : Array Token) (i : Nat) (t : Token) (role : TokenRole) (bound : Token) : Token := Id.run do
   let .composed [(0,m)] := role | return bound
   let s::_ := live | return bound
-  unless i ≥ s.body && s.workerTypes?.any (!·.contains i) &&
-      s.outer.contains t.text && !s.inner.contains t.text do return bound
+  unless i ≥ s.body && s.worker?.any (fun w => !w.types.contains i && w.names.contains t.text) do return bound
   let requested := cellKey env (firstKey env t lex)
   if lex.before t requested || lex.foreign t requested ||
       memberSite lex.rows env ts i || lexicalOperand env ts i t.text then return bound
   let some (.via id uses) := m.pending? | return bound
-  let some (_,line) := lex.headers.find? (·.1.contains t.text) | return bound
-  let some formal := (lex.supplied.lookup line).bind (·.lookup t.text) | return bound
+  let column := if s.outer.contains t.text then t.text else slotKey t.text
+  let some (_,line) := lex.headers.find? (·.1.contains column) | return bound
+  let some formal := (lex.supplied.lookup line).bind (·.lookup column) | return bound
   let some header := lex.rows[line-1]? | return bound
   let some site := header.statement? | return bound
   let some input := uses.lookup site | return bound
   unless m.width == t.text.length && Family.unbraced input == t.text do return bound
-  let key := header.fragment.bind (·.keys[formal]?)
-  let slots := (key.bind (·.parameters.lookup 0)).getD []
-  unless slots.any (fun
-    | (owner,.selected (some slot)) => site == owner && Family.unbraced slot == t.text
-    | _ => false) do return bound
+  unless (header.fragment.bind (·.keys[formal]?)).any (selectsInput · site t.text) do return bound
   let parts := [(0,{m with pending? := some (.via id ((site,formal)::uses))})]
   let issued := {t with role := .composed parts}
   return resolveCell env ts i (selected lex lex.cells env ts i issued (composed env issued parts lex))
@@ -1444,6 +1455,20 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
   let remaining := marks.filter (fun (i,_) => (picked.lookup i).isNone)
   return {t with role := .composed ((picked ++ remaining).mergeSort fun a b => a.1 ≤ b.1)}
 
+/-- A helper can supply a complete worker name through an outer column.
+    Keep the recipient's bare operand and whole value hole distinct. -/
+private def Context.completedInput? (p : Context) (recipient : Option (String × Nat)) (names : Array String)
+    (source supplied : Token) : Option (String × Option LocalMark) := do
+  let .composed [(0,m)] := source.role | none
+  guard (m.width == source.text.length && Family.bracedName source.text)
+  let some (.via _ uses) := m.pending? | none
+  let input ← uses.lookup (← recipient)
+  let value ← p.env[cellKey p.env source.text]?
+  guard (value != source.text && !p.lexical.precedes source recipient)
+  if input == value && supplied.text == value then return (value,none)
+  guard (input == slotKey value && names.contains value)
+  return (value,some {m with width := value.length})
+
 /-- Keep an explicitly selected outer value when a worker shadows its
     column, and any completed name bound here. Read the other operands
     with all active columns visible. -/
@@ -1455,6 +1480,8 @@ def Context.body (p : Context) (first : Nat) (written : Array Token) (names : Ar
     if let some kept := p.carried? p.template[first-1]! source (held[i]?.getD []) then kept
     else if let some key := p.innerHole? first names origins source then
       {source with text := key, role := .ordinary}
+    else if let some (text,mark) := p.completedInput? recipient names source supplied then
+      {source with text,role := mark.elim .ordinary (fun m => .composed [(0,m)])}
     else if supplied.text != source.text && !p.lexical.precedes source recipient &&
         (((interpolated origins source || selectedHole origins names source) &&
           !p.openColumn first names origins source) ||

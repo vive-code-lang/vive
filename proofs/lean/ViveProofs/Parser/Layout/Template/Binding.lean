@@ -81,7 +81,7 @@ def point (ts : Array Token) (outer : Frame.Substitution.Bindings)
 theorem held_body (ts : Array Token) (s : Frame.RowBinding.Scope) (t : Token)
     (held : s.end?.isSome ∨ s.depth ≠ 0) (opened : s.body ≤ i) (pending : s.end? ≠ some i) :
     (point ts env (s::outer) i t sources).1 =
-      if s.workerTypes?.any (fun types => types.contains i || Frame.RowBinding.interpolated sources.rows t)
+      if s.worker?.any (fun worker => worker.types.contains i || Frame.RowBinding.interpolated sources.rows t)
         then s.outer else s.inner := by
   cases stop : s.end? with
   | some last =>

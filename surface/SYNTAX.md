@@ -4715,7 +4715,9 @@ to pass the surrounding template input explicitly.
 Suppose you pass `left` to `syntax left` and omit `syntax column={left}`.
 Inside `static for column in [right]`, a worker binding both fields reads
 its own `left` by bare name. The value `{left}` selects `right` through
-the default. Pass `left` independently for `column` to keep `{left}`
+the default. A helper can receive `left` from a static row in
+`syntax key` and forward it as `key` or `{key}`.
+Pass `left` independently for `column` to keep `{left}`
 at its caller value. Either way, `sizeof<{left}>()` and the byte layout in
 `data.{left}[@0]` keep the caller’s type.
 In `fn(x:Ty y:Ty) -> a:Ty b:Ty`, the

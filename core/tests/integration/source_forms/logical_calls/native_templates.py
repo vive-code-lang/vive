@@ -1388,14 +1388,23 @@ pub fragment Read(place dst, syntax left, syntax first={left}, syntax column={fi
 """)
         fn = self.export("""import provider (Read)
 type left = u16
-pub fn caller() -> inherited independent:word
+fragment Relay(place selected,place separate,syntax target,syntax other)
+  expand Read(selected,{target})
+  expand Read(separate,{target},other)
+pub fn caller() -> inherited independent selected separate:word
   left := 6
-  saved := 0
-  expand Read(saved,left)
-  expand Read(independent,left,left)
-  inherited = saved
-""", [])
-        self.assertEqual(observe(fn)[:2], (752, 762))
+  a := 0
+  b := 0
+  c := 0
+  expand Read(a,left)
+  expand Read(b,left,left)
+  static for T in [left]
+    expand Relay(c,separate,{T},left)
+  inherited = a
+  independent = b
+  selected = c
+""", [], outputs=4)
+        self.assertEqual(observe(fn), (752, 762, 752, 762))
         self.check_framed("sourceProgram")
 
     def test_worker_column_leaves_the_byte_layout_selector_in_its_own_scope(self):

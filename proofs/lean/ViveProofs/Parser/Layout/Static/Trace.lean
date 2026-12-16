@@ -314,6 +314,10 @@ theorem Sourced.part (src : Sourced roots pending ts) (bound : first < last → 
     split
     · obtain ⟨_,mem,seen⟩ := authored
       exact ⟨_,mem,seen.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩⟩
+    split
+    · rename_i text mark origin
+      obtain ⟨_,mem,seen⟩ := authored
+      cases mark <;> exact ⟨_,mem,seen.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩⟩
     · split
       · exact part _ (List.getElem_mem inside)
       · exact authored

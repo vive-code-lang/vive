@@ -5813,7 +5813,9 @@ loop keeps the caller's column.
 If the worker hides a static column named through a default such as
 `syntax column={left}`, the whole value hole `{left}` MUST select that
 column when `left` names the worker role. The default may pass through
-earlier aliases of the same input. An independently supplied column,
+earlier aliases of the same input. Forwarding a name selected in an
+outer row through a helper MUST preserve these readings for written
+and inherited worker roles. An independently supplied column,
 even with the same spelling, MUST leave the earlier input separate.
 Type operands and member names, including byte layout selectors, keep
 their supplier.
