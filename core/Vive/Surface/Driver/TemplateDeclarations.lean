@@ -160,6 +160,14 @@ def mentions (keys : Frame.Substitution.Bindings) (used : Std.HashSet String) (t
     row.origin.changes.foldl (init := used) fun found e =>
       found.insert ((row.text.drop e.start).take e.inserted)
 
+private def openRoles (params : Array Frame.TemplateFormal) (bindings : Frame.Substitution.Bindings)
+    (open_ : Frame.TemplateFormal → Bool) : Frame.Substitution.Bindings :=
+  params.foldl (init := {}) fun keys p =>
+    if (p.input matches .capture .constant) || open_ p then
+      let name := bindings.getD p.key p.key
+      keys.insert name name
+    else keys
+
 def CallPath.start (f : Frame.DeclarationFamily) (name : String)
     (templates : Thunk (Std.HashMap String Frame.DeclarationFamilies)) : CallPath := Id.run do
   let mut defaults := []
@@ -193,11 +201,7 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
     let use := raw.scoped f.firstLine {root := 0}
     let use := if omitted.isEmpty then use else use.completed
     let families := {direct := defs.getD f.file {},definitions := defs : Frame.TemplateScope}
-    let openValues := f.parameters.foldl (init := ({} : Frame.Substitution.Bindings)) fun keys p =>
-      if (p.input matches .capture .constant) || required.contains p.key then
-        let name := use.bindings.getD p.key p.key
-        keys.insert name name
-      else keys
+    let openValues := openRoles f.parameters use.bindings fun p => required.contains p.key
     some {use,openValues,prepared := {families,expanded := true,rows := #[],books := use.books},
           active := Frame.FamilyFragment.Active.enter {root := 0} ⟨"",{number := f.firstLine}⟩ use}
   let marked? := if used.isEmpty || (!optional && required.isEmpty) then none else some (prepare true)
@@ -361,7 +365,7 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
 /-- Resolve a spelling supplied by an open column with the original
     target and row indices. No invocation cache shares that assignment. -/
 def CallPath.reinvoke (path : CallPath) (root : Invocation) (args : List String)
-    (ambient? : Option Frame.ExpandedRow := none) :
+    (ambient? : Option Frame.ExpandedRow := none) (fixed? : Option String := none) :
     Option Invocation := do
   let file := path.root.file
   let pad := ambient?.elim "  " fun h => Frame.FamilyFragment.indentation h ++ "  "
@@ -371,7 +375,9 @@ def CallPath.reinvoke (path : CallPath) (root : Invocation) (args : List String)
   let use ← (Frame.FamilyFragment.resolve file root.prepared row prev).toOption
   guard (use.family.definitionId == path.root.definitionId)
   let active := Frame.FamilyFragment.Active.enter prev row use
-  path.issueFrom {use,active,prepared := root.prepared,pad,headers := ambient?.toList.toArray}
+  let openValues := fixed?.elim {} fun key =>
+    openRoles use.family.parameters use.bindings fun p => !p.input.captured && p.key != key
+  path.issueFrom {use,active,openValues,prepared := root.prepared,pad,headers := ambient?.toList.toArray}
 
 /-- Project the statement headers alone when no captured value is needed. -/
 def CallPath.reissue (path : CallPath) (root : Invocation) (args : List String)
@@ -497,8 +503,29 @@ def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (in
     let part := if root && input head && !head.contains '{' then "{" ++ head ++ "}" else head
     return part ++ tail
 
+/-- Replace only live private static slots. Their addresses are prefix-free.
+    The enclosing tokens and arithmetic operators keep their original sites. -/
+def Invocation.residualTokens (node : Invocation) (ts : Array Token) : Array Token :=
+  if node.openValues.isEmpty then ts else
+  let slots : Thunk (Std.TreeMap String String) := Thunk.mk fun _ =>
+    node.openValues.fold (init := ({} : Std.TreeMap String String)) fun (m : Std.TreeMap String String) key value =>
+      if key.startsWith Frame.privateStem then m.insert (Frame.privateSymbol key) value else m
+  ts.map fun t =>
+    if !t.text.contains Identifier.privatePrefix.front then t else
+    match t.text.splitOn Identifier.privatePrefix with
+    | head :: parts =>
+      let text := parts.foldl (init := head) fun word tail =>
+        let part := Identifier.privatePrefix ++ tail
+        match slots.get.getEntryLE? part with
+        | some (mark,key) =>
+          if !part.startsWith mark then word ++ part else
+          word ++ "{" ++ Frame.Family.unbraced key ++ "}" ++ part.drop mark.length
+        | none => word ++ part
+      {t with text}
+    | [] => t
+
 def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
-    (books? : Option Frame.Codes := none) :
+    (books? : Option Frame.Codes := none) (open? : Option Invocation := none) :
     Except String (Array Frame.RowOrigin × Array Token × CellAlternatives × Array Token) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
@@ -511,6 +538,7 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
   let ts ← Frame.Logical.expandStatic {sites := e.sites,codes} file ts
   let ts := Frame.Logical.renderedNames ts
   let resolved := if books?.isNone then ts else
+    let ts := open?.elim ts fun node => node.residualTokens ts
     match Frame.Logical.CodeScope.resolve file codes ts with
     | .ok resolved => resolved
     | .error _ => computedNames codes {} (fun _ => false) (Frame.rowTemplate ts)
@@ -542,6 +570,45 @@ def Scopes.active (g : Scopes) := g.groups[0]?.any fun s => s.body?.isSome && s.
 def Scopes.at? (g : Scopes) (i : Nat) := g.sites[i]?.map fun k => g.groups[k]!
 
 def marker (key : String) := "{" ++ Frame.Family.unbraced key ++ "}"
+
+/-- The lexical spellings that can bind a private column. -/
+def roleSpellings (formal : String) : List String :=
+  let key := Frame.Family.roleKey formal
+  let quote := "`" ++ key ++ "`"
+  [key,quote,marker key,marker quote]
+
+/-- Bind one offered input at a time. Other syntax inputs and captured
+    constants stay open on the same path through the earlier calls. -/
+def CallPath.roleCalls (path : CallPath) (subject : String) (node : Invocation)
+    (offers : String → List String := roleSpellings) : Array Invocation := Id.run do
+  let params := path.root.parameters.toList
+  let roles := params.flatMap fun p =>
+    if p.input.captured || !path.used.contains p.key then [] else
+    (offers p.key).map fun actual => (p.key,actual)
+  if roles.isEmpty then return #[]
+  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
+  let some root := top.call?.get | return #[]
+  return roles.toArray.filterMap fun (key,actual) =>
+    let args := params.map fun p =>
+      if p.key == key then actual else if p.input.captured then p.key else marker p.key
+    path.reinvoke root args none (some key)
+
+/-- A forwarded public input can have a different name at each column.
+    Keep only the binder spellings that the header's supplier map associates
+    with the original marker. -/
+def Invocation.columnRoles (node : Invocation) : String → List String :=
+  let cells := node.headers.toList.flatMap fun r => Id.run do
+    let some frag := r.origin.fragment | return []
+    let .ok ts := lex "" frag.source 1 | return []
+    let ts := Frame.rowTemplate ts
+    let splice := ts[1]?.any (·.text == "expand")
+    let .ok (head,_) := Pass.finish (Frame.Family.loopHead true splice) {path := "",tokens := ts}
+      | return []
+    let names := head.names.toList.map Frame.Family.roleKey
+    return names.flatMap fun name => (roleSpellings name).filterMap fun k =>
+      (r.origin.caller[k]?).map fun actual => (actual,name)
+  fun key => (cells.filterMap fun (actual,name) =>
+    if actual == marker key then some name else none).eraseDups.flatMap roleSpellings
 
 /-- Keep one lazy map across repeated keyword and operand lookups. -/
 @[noinline] def placeholders (f : Frame.DeclarationFamily) : Thunk Frame.Substitution.Bindings :=
