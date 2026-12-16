@@ -2684,6 +2684,144 @@ private structure CallerUse where
   source : String
   operands : Cursor
 
+private structure ComparisonSites where
+  groups : Array (Array Nat)
+  joined : Array (Nat × Nat)
+  nested : Bool
+
+/-- A number can fill a count inside an application and also
+    start a comparison. Share choices for repeated applications,
+    keeping the surrounding words as well as the open input. -/
+private def comparisonSites (cursor shaped : Cursor) (open_ : Token → Bool) : ComparisonSites := Id.run do
+  let tokens := shaped.tokens
+  let mut groups : Array (Array String × Array Nat) := #[]
+  let mut joined : Array (Nat × Nat) := #[]
+  let mut end_ := 0
+  let mut nested := false
+  for i in [cursor.pos+1:tokens.size] do
+    unless tokens[i]!.text == "<" do continue
+    let root := tokens[i-1]!
+    unless Identifier.valid root.text || root.text.front == '`' do continue
+    let some stop := Parser.applicationEnd tokens i root tokens[i]! | continue
+    unless cursor.tokens.any open_ (i-1) stop do continue
+    nested := nested || i < end_
+    end_ := max end_ stop
+    if tokens[stop]!.text == "." || tokens[stop+1]?.any (·.text == ")") then
+      joined := joined.push (i,stop)
+    let keys := (cursor.tokens.extract (i-1) stop).map (·.text)
+    if let some j := groups.findIdx? (·.1 == keys) then
+      groups := groups.modify j fun (names,sites) => (names,sites.push i)
+    else groups := groups.push (keys,#[i])
+  return ⟨groups.map Prod.snd,joined,nested⟩
+
+/-- A captured comparison needs a right operand. In sizeof<Pair<T,U>>()
+    the final close must stay with its opener. Other syntax can still
+    supply names and operators when the helper expands. -/
+private def ComparisonSites.admits (sites : ComparisonSites) (p : Operand) :=
+  !p.input.captured || p.supplied?.isSome || !sites.joined.any fun (start,stop) =>
+    start < p.begin_.pos && p.begin_.pos < stop && stop ≤ p.last.pos
+
+/-- Once the remaining choices are all in the tail, a prefix matters
+    through its arity and the inputs the helper reads. -/
+private def comparisonPrefixes (helper : Frame.DeclarationFamily) (sites : ComparisonSites)
+    (layouts : Array (Cursor × Nat)) (spread : Bool) (stop : Nat) := Id.run do
+  let refs := Thunk.mk fun _ =>
+    let keys := Frame.Substitution.environment helper.names helper.names
+    let used := helper.body.foldl (mentions keys) {}
+    helper.parameters.foldl (init := used) fun used p =>
+      let used := p.default?.elim used (mentions keys used)
+      if let .capture (.value (some ty)) := p.input then mentions keys used ty.val else used
+  let mut seen : Std.HashSet (Nat × List (Nat × Nat)) := {}
+  let mut out := #[]
+  for (s,n) in layouts do
+    let params := if spread then helper.parameters else helper.parameters.extract 0 n
+    if let .ok (args,_) := Pass.finish (Frame.DeclarationFamily.operands params) s then
+      if args.any (fun p => p.last.pos ≤ stop && !sites.admits p) then continue
+      let spans := args.map fun p =>
+        if p.input.captured || p.supplied?.isSome || refs.get.contains p.key then (p.begin_.pos,p.last.pos)
+        else (0,0)
+      let (present,next) := seen.containsThenInsert (n,spans)
+      if present then continue
+      seen := next
+    out := out.push (s,n)
+  return out
+
+/-- Only a split that can fill the declared inputs matters. Use the
+    same attached groups and forwarding boundaries as expansion. -/
+private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
+    (helper : Frame.DeclarationFamily) (paren spread : Bool)
+    (read : Cursor → Option NestedUse) : List NestedUse := Id.run do
+  let params := helper.parameters
+  let groups := if choices.joined.isEmpty || !params.all (·.input.captured) then choices.groups else
+    choices.groups.filter fun sites => sites.any fun i => !choices.joined.any (·.1 == i)
+  if groups.isEmpty then return []
+  let count := fun (s : Cursor) =>
+    (Frame.DeclarationFamily.suffix paren (if paren then {s with pos := s.pos+1} else s) s.tokens.size).length
+  let compare_ := fun (s : Cursor) (sites : Array Nat) =>
+    let tokens := sites.foldl (fun ts i => ts.modify i fun t => {t with text := "<="}) s.tokens
+    {s with tokens}
+  -- A bare final capture can span several space-separated terms.
+  -- A forwarded range can fill zero positions.
+  let maximum := if !paren && !spread && params.back?.any (·.input.captured) then cursor.tokens.size
+    else params.size + if spread then 1 else 0
+  let accept := fun s => (read s).filter fun c => c.operands.all choices.admits
+  if groups.size == 1 then return (accept (compare_ cursor groups[0]!)).toList
+  let base := count cursor
+  if base ≥ maximum then return []
+  let minimum := if spread then 0 else params.countP (!Frame.DeclarationFamily.optional ·)
+  -- A range fills the middle. Fix its prefix from the left and
+  -- its suffix from the right before sharing unused syntax.
+  let independent := groups.all (·.size == 1)
+  let groups := if !spread || !independent then groups else
+    let pivot := (cursor.tokens.findIdx? (·.text == "..")).getD cursor.tokens.size
+    let left := fun (g : Array Nat) => g[0]! < pivot
+    (groups.filter left) ++ (groups.filter (!left ·)).reverse
+  -- A split inside another application can expose the same comma.
+  -- Count that layout directly instead of adding independent gains.
+  let gains := groups.map fun sites =>
+    if choices.nested then maximum else count (compare_ cursor sites) - base
+  let mut remaining := gains.foldl (· + ·) 0
+  let mut layouts := #[(cursor,base)]
+  let shared := !choices.nested && (!spread || independent) && !helper.assembly &&
+    !helper.body.any (fun s => (s.splitOn "..").length > 1)
+  let mut through := 0
+  for sites in groups, gain in gains, i in [:groups.size] do
+    if gain == 0 then continue
+    remaining := remaining-gain
+    let mut next := #[]
+    for (s,n) in layouts do
+      if n+remaining ≥ minimum then next := next.push (s,n)
+      let split := compare_ s sites
+      let size := if choices.nested then count split else n+gain
+      if size ≤ maximum && size+remaining ≥ minimum then next := next.push (split,size)
+    through := max through sites[sites.size-1]!
+    let stop := if spread then 0 else groups[i+1]?.elim cursor.tokens.size (·[0]!)
+    layouts := if shared && next.size > 1 && (spread || through < stop) then
+      comparisonPrefixes helper choices next spread stop else next
+  return layouts.toList.filterMap fun (s,n) => if n == base then none else accept s
+
+/-- A supplied piece of syntax can carry the opener or closer.
+    Read known spellings, keeping each part at the original operand. -/
+private def suppliedAngles (args : Captured) (cursor shaped : Cursor) :
+    Option (Cursor × Array Nat) := do
+  let parts := args.filterMap fun _ v => v.bind fun a =>
+    if a.text.contains '<' || a.text.contains '>' then some a.text else none
+  guard (!parts.isEmpty)
+  let mut tokens := #[]
+  let mut index := #[]
+  for i in [cursor.pos:cursor.tokens.size] do
+    let t := cursor.tokens[i]!
+    let text := substitute t.text parts
+    if text == t.text then
+      tokens := tokens.push shaped.tokens[i]!
+      index := index.push i
+    else
+      let xs ← (lex cursor.path text t.line).toOption
+      for x in xs.pop do
+        tokens := tokens.push {t with text := x.text}
+        index := index.push i
+  return ({cursor with tokens,pos := 0},index)
+
 /-- Review the caller's choice and read each known helper's own parameters. -/
 private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (b : Review)
     (args : Captured) (links : Thunk Links) (target? : Option Token)
@@ -2698,7 +2836,8 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   -- that shape to delimit commas in an application, then recover
   -- the authored operands from the same token positions.
   let hole := fun (t : Token) => t.text.contains '{' && t.text.contains '}' && !(t.text.back matches '"' | '`')
-  let openTypes := cursor.tokens.any (·.text == "<") cursor.pos && cursor.tokens.any hole cursor.pos
+  let angles := cursor.tokens.any (·.text == "<") cursor.pos
+  let openTypes := angles && cursor.tokens.any hole cursor.pos
   let shaped := if !openTypes then cursor else
     {cursor with tokens := cursor.tokens.map fun t => if hole t then {t with text := "T"} else t}
   let recover := fun (p : Operand) =>
@@ -2732,12 +2871,34 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let origin? : Option Frame.RowOrigin := if cursor.tokens.any (·.text == "..") cursor.pos then
     some {number := 0,caller := inputKeys f args}
   else none
+  let supplied := Thunk.mk fun _ => suppliedAngles args cursor shaped
+  let sites := Thunk.mk fun _ => comparisonSites cursor shaped fun t =>
+    hole t || args.contains t.text || loops.any (·.names.contains t.text)
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
     let scope := enclosing?.elim scope fun pair => .pure pair.1
-    (templateChoices f names lookup scope text).filterMap fun item => do
-      let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) shaped).toOption
-      let operands := if openTypes then operands.map recover else operands
-      return ({toSelection := item,target := text,operands,row?,enclosing?} : NestedUse)
+    (templateChoices f names lookup scope text).flatMap fun item =>
+      let read := fun (authored : Bool) (c : Cursor) => do
+        let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) c).toOption
+        let operands := if authored then operands else operands.map recover
+        return ({toSelection := item,target := text,operands,row?,enclosing?} : NestedUse)
+      let call? := read (!openTypes) shaped
+      let applied? : Option NestedUse := do
+        let (c,index) ← supplied.get
+        let extra ← read true c
+        let operands := extra.operands.map fun p =>
+          if omitted p || p.supplied?.isSome then p else
+          let begin_ := {cursor with pos := index[p.begin_.pos]!}
+          let last := {cursor with pos := index[p.last.pos-1]!+1}
+          recover {p with begin_,last}
+        let span := fun (p : Operand) => if p.supplied?.isSome then none else some (p.begin_.pos,p.last.pos)
+        guard (call?.all fun (use : NestedUse) => use.operands.map span != operands.map span)
+        return {extra with operands}
+      let calls := call?.toList ++ applied?.toList
+      if !angles then calls else
+      let paren := Frame.DeclarationFamily.argumentList item.family.parameters origin?
+        (Frame.DeclarationFamily.atToken shaped.tokens shaped.pos)
+      if paren && origin?.isNone && call?.any (fun use => !use.operands.any omitted) then calls else
+      calls ++ comparisonCalls sites.get shaped item.family paren origin?.isSome (read false)
   if !selectors.isEmpty && selectors.length < loops.length then
     let workers := workerRows b f.definitionId known links.get selectors
     return (caller?,workers.toList.flatMap fun pair => read key none (some pair))

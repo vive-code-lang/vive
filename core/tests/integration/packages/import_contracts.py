@@ -1880,6 +1880,51 @@ pub fragment Use(place dst)
     call, = old["templates"]["Use"]["expansions"]
     assert call["constants"] == {"Fee::Base": 7}
     assert capture(compared.replace("Base=7", "Base=8")) != old
+    # A caller can keep the type arguments together or pass two comparisons.
+    choices = """codes Fee = Base=7 Spare=9
+fragment Bill(place dst,syntax first,syntax second,price:word=1)
+  dst = price
+pub fragment Use(place dst,syntax n=Name)
+  expand Bill(dst,{n}<6,4>(3),word(Fee::Base))
+"""
+    default, supplied = capture(choices)["templates"]["Use"]["expansions"]
+    assert default["defaults"] == [[3, "1"]]
+    assert supplied["inputs"][-1]["constants"] == {"Fee::Base": 7}
+    bare = choices.replace("(dst,{n}<6,4>(3),word(Fee::Base))",
+                           " dst {n}<6 4>(3) word(Fee::Base) +% word(2)")
+    # The same number can fill an array count and start a comparison.
+    counted = """codes Fee = Base=7 Spare=9
+fragment Bill(place dst,size:word,first:word,second:word,price:word=word(Fee::Base))
+  if first == 1 && second == 1
+    dst = size +% price
+pub fragment Use(place dst,syntax n=4,syntax op=+%)
+  expand Bill(dst,sizeof<array<u8,{n}>>(),{n}<6,4>(3) op word(0))
+"""
+    # The inner applications can expose commas shared with the outer one.
+    nested = """codes Fee = Base=7 Spare=9
+fragment Bill(place dst,syntax a,syntax b,syntax c,syntax d,syntax e,price:word=1)
+  dst = price
+pub fragment Use(place dst,syntax n=4)
+  expand Bill(dst,{n}<{n}<6,4>.x,{n}<7,5>.y,4>(3),word(Fee::Base))
+"""
+    # A declared syntax default can supply the opening angle.
+    partial = """codes Fee = Base=7 Spare=9
+fragment Bill(place dst,syntax a,syntax b,price:word=word(Fee::Base))
+  dst = price
+pub fragment Use(place dst,syntax start=Name<6)
+  expand Bill(dst,{start},4>(3),word(1))
+"""
+    # Required inputs can move across the range without taking a default.
+    ranged = """codes Fee = Base=7 Spare=9
+fragment Bill(place dst,syntax a,price:word,syntax extra)
+  dst = price
+pub fragment Use(place dst,syntax start=Name<6,syntax stop=4>(3),syntax extra=ignore)
+  expand Bill(dst,start,stop,word(Fee::Base),..)
+"""
+    for current in (choices, bare, counted, nested, partial, ranged):
+        old = capture(current)
+        assert capture(current.replace("Base=7", "Base=8")) != old
+        assert capture(current.replace("Spare=9", "Spare=10")) == old
     # Each column can independently supply a part of the same u8 input.
     prices = """codes Left = Width=1 Fee=3 Spare=5
 codes Right = Width=2 Fee=4 Spare=6

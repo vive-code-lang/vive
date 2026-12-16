@@ -853,6 +853,19 @@ An omitted syntax argument takes its default in the helper’s scope.
 When splitting a nested call into arguments, the review treats braces
 inside a quoted token as literal. They cannot turn a comparison into
 a type application that absorbs the next argument.
+When a nested call spells `<` and `>`, an open name can change where
+its arguments end. With `n=4`,
+`{n}<6,4>(3)` supplies two comparisons. With an identifier in
+that position the adjacent angles can keep the comma inside one
+application. For a known helper, the review includes the input
+requirements and applied defaults of both readings when they fit
+the declaration. The closing angle of a capture such as
+`sizeof<Pair<T,U>>()` stays with the opener. A comparison
+needs a right operand. Other syntax can still supply an operator
+inside the captured expression. An angle supplied by a known
+syntax argument or default can also change which operand or default
+fills an input. Punctuation introduced only by a later caller can form
+an argument list absent from the report.
 When caller syntax can give a column and an operand the same name,
 the review includes the requirements of the matching row. If one
 input type or default reads several columns, it follows them together.

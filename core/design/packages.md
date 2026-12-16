@@ -4654,6 +4654,25 @@ arguments after `dst`. The helper may discard the first and use
 Older draft pins can omit the call. Before updating one, review
 the helper’s newly listed defaults and code values.
 
+A syntax input can change whether a helper takes its default.
+Suppose `Bill` takes `place dst, syntax a, syntax b, price:word=1`
+and discards `a` and `b`. In
+`expand Bill(dst,{n}<6,4>(3),word(Fee::Base))`, supplying `Name`
+for `n` keeps `Name<6,4>(3)` together as one argument. The price
+defaults to 1. Supplying `4` separates the comparisons and passes
+`word(Fee::Base)` as the price. Look for both entries in
+`expansions`. An earlier draft pin can omit the second one.
+To keep the two comparisons separate, write
+`expand Bill(dst,({n} < 6),(4 > (3)),word(Fee::Base))`.
+Both callers now pass the price.
+
+A default such as `syntax start=Name<6` can supply the opener
+in `expand Bill(dst,{start},4>(3),word(1))`. Here the second
+syntax input takes `word(1)` and the price defaults. If your
+client supplies punctuation absent from the provider, also test
+that call after updating the package. Its argument list may not
+appear in the provider’s report.
+
 The input type shows known code values. If the caller supplies `Sizes::*.len`
 for `N`, the count comes from the caller’s file.
 If that caller can choose `Ink_{shade}::*.len`, check each matching length.
