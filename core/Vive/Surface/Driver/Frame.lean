@@ -384,16 +384,17 @@ private def Input.sharesTypes (i : Input) : Source.Declaration → Bool :=
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String) : Except String Export.Product := do
   let root ← entryDecl i.entries.get name
   let alias ← alias.elim (pure name) (exportName root)
-  if i.symbol name != name || i.sharesTypes root || i.physical.get.retainSource then return i.linked out root alias
   let physical := i.physical.get
+  let local_ := if alias == name then none else physical.locals[alias]?
+  if alias != name then
+    let names := i.files.names.getD i.root.file.get! {}
+    if names.procedures.contains alias || i.reservedName alias ||
+        physical.imported.contains alias || local_.any (!·.isPrivate) then
+      failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
+        "S_DUPLICATE" s!"export name {alias} is already in the module or its public imports"
+  if i.symbol name != name || i.sharesTypes root || physical.retainSource then return i.linked out root alias
   let declarations := physical.root.declarations
   if alias == name then return ← render i out name declarations
-  let names := i.files.names.getD i.root.file.get! {}
-  let local_ := physical.locals[alias]?
-  if names.procedures.contains alias || i.reservedName alias ||
-      physical.imported.contains alias || local_.any (!·.isPrivate) then
-    failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
-      "S_DUPLICATE" s!"export name {alias} is already in the module or its public imports"
   -- Only a private worker with no lexical name can still occupy the alias.
   let declarations := if local_.isSome then rename declarations alias (i.freshWorker alias) else declarations
   render i out alias (rename declarations name alias)
