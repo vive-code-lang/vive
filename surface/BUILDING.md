@@ -395,7 +395,8 @@ Use `emit-core-export` to inspect or compile a procedure with runtime inputs. It
 
 If the generated module imports the defining file, keep that file and
 its dependencies available. A [column read](tests/component/test_named_exports.py)
-such as `Rate::fee[i]` can require a worker only the defining file can name.
+such as `Rate::fee[i]` keeps this import if the column comes from
+another file or `Rate.fee` already names a different worker.
 
 A signature that uses a local type, alias or named frame also keeps its
 defining file. For example, given `type Key<I> = word`, an exported

@@ -21,15 +21,17 @@ def modulePrefix (mod : String) := "#`module_" ++ Identifier.component mod ++ "_
 
 def declarationSymbol (names : FileNames) (n : String) := names.own.procedures.getD n n
 
-def symbol (names : FileNames) (n : String) :=
-  (Targets.bound? n <|> names.procedures[n]? <|> names.tables[n]?).getD n
-
-/-- Numeric workers have a physical field suffix. Only the parent is a source binding. -/
+/-- The declaration and physical calls to its columns share the new
+    identity assigned when this file is imported. -/
 def tableTarget? (names : FileNames) (n : String) : Option String := do
-  if names.own.tables.isEmpty then none
+  if names.own.tables.isEmpty && names.own.codes.isEmpty then none
   if let some id := names.own.tables[n]? then return id
-  let [root,field] := n.splitOn "." | none
-  return (Surface.ColumnName.mk (← names.own.tables[root]?) field).qualified
+  let (owner,field) ← Identifier.qualified n
+  let id ← names.own.tables[owner]? <|> names.own.codes[owner]?
+  return (Surface.ColumnName.mk id field).qualified
+
+def symbol (names : FileNames) (n : String) :=
+  (Targets.bound? n <|> names.procedures[n]? <|> names.tables[n]? <|> names.tableTarget? n).getD n
 
 def methodBindings (ns : FileNames) (selected : Targets.Methods) : Symbols :=
   selected.map fun _ (target,_) =>

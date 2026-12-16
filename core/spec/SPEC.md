@@ -5372,6 +5372,10 @@ When a template reads its own private table, calls to the payload and offsets re
 For a numeric table with named columns, each table and label pair has
 its own worker. For example, `A.B_x` and `A_B.x` keep distinct workers
 when a source file or package imports either table under an alias.
+A physical call to `Rate.fee` first selects an exact procedure or table
+with that name. Otherwise, if this file defines the table or code
+family `Rate`, the call follows its `fee` column when another file
+imports this one.
 
 #### Computed tables
 

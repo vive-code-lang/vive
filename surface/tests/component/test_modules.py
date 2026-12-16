@@ -3364,6 +3364,9 @@ pub fn total(i:word):word => Rate::base[i] +% Rate::fee[i]
         core = request("emit-core-export", path="rates.vive", source=source, entry="total")
         got = request("run", path="out.vive", source=core["core"], entry=core["core_entry"], inputs=[0])
         self.assertEqual(got["observation"]["result"], 10)
+        caller = 'import "out.vive" (total)\npub fn main():word => total(0)?\n'
+        got = request("run", path="caller.vive", source=caller, files={"out.vive": core["core"]})
+        self.assertEqual(got["observation"]["result"], 10)
 
     def test_emitted_generics_keep_shadowed_imports(self):
         files = {"hue.vive": "pub type Item = u8"}

@@ -82,9 +82,11 @@ pub fn run():word
             self.assertEqual(self.replay(unit)['result'], expected)
 
     def test_export_can_read_local_and_imported_columns(self):
-        (self.base / 'rates.vive').write_text('pub codes Price columns fee:word\n  Low 7\n  High 13\n')
+        (self.base / 'rates.vive').write_text('pub codes Price columns fee:word\n  Low 7\n  High 13\n'
+                                              'pub table fee u16\n  81 82\n')
         path = self.base / 'quote.vive'
-        for header in ['table Rate\n  columns fee:u16\n  7\n  13\n',
+        local = 'table Rate\n  columns fee:u16\n  7\n  13\n'
+        for header in [local, 'import "rates.vive" as Rate\n' + local,
                        'import "rates.vive" (Price as Rate)\n']:
             path.write_text(header + 'pub fn quote(i:word):word => word(Rate::fee[i])\n')
             unit = request('emit-core-export', path=path, entry='quote',

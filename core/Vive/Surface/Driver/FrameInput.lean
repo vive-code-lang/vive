@@ -85,7 +85,9 @@ private def hiddenTables (files : Source.Files) (file : String) (modules : List 
   let mut hidden := {}
   for m in modules do
     for d in m.declarations do
-      if d.isColumn then hidden := hidden.insert d.words[1]!
+      if !d.isColumn then continue
+      let key := d.words[1]!
+      if m.file != some file || names.symbol key != key then hidden := hidden.insert key
   for (label,id) in names.tables do
     if names.procedures.contains label then hidden := hidden.insert id
     if let some (.rows key) := workers[id]? then hidden := hidden.insert key
