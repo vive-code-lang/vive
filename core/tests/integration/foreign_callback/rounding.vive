@@ -60,13 +60,14 @@ pub fn drop_fields [trap] (raw route:word):word
       return raw - 1
   using pair := Bundle(Token(1), Token(2), 0)
   if route == 6
-    with edit pair as left right tag
-      right.id = 6
-      scope
-        using right
+    place selected = pair.second
+    scope
+      using selected
+      with edit pair as left right tag
+        right.id = 6
         tag = raw - 1
-      right = Token(2)
-      return tag
+    selected = Token(2)
+    return pair.tag
   if route == 8
     place first = pair.first
     first.id = 6

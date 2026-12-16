@@ -172,6 +172,15 @@ private def extendsOrder (tailId : Nat) : List String → List Close → Bool
   | n :: ns, c :: cs => c.words == ["drop",n] && extendsOrder tailId ns cs
   | _, [] => false
 
+/-- An earlier registration can name a subplace of the opened owner.
+    Its original path now leads through one of the explicit field slots. -/
+private def State.openedField? (st : State) (root : String) (parts : List String) (home : String) : Option String := do
+  guard (home.startsWith (root ++ "."))
+  let field :: path := (home.drop (root.length + 1)).splitOn "." | none
+  let fields ← (st.shapes.fields (← st.types[root]?) none).toOption
+  let slot ← parts[fields.findIdx (·.1 == field)]?
+  return ".".intercalate (slot :: path)
+
 /-- Faults skip both lexical return paths. Preserve registered drops
     when the frame's descending homes need reordering. -/
 private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) : State := Id.run do
@@ -216,8 +225,10 @@ private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) :
     | "pack" :: n :: fields | "inject" :: n :: _ :: fields =>
       -- Surviving fields of an opened owner share a control scope
       -- even if their release order already matches the slot order.
-      groups.map fun (parent,xs) => (parent,xs.flatMap fun root =>
-        if c.onSuccess && root == n then fields.reverse.filter owned else [root])
+      if !c.onSuccess then groups else
+        groups.map fun (parent,xs) => (parent,xs.flatMap fun home =>
+          if home == n then fields.reverse.filter owned
+          else [(st.openedField? n fields home).getD home])
     | _ => groups
   let priorities :=
     if groups.any (fun (parent,xs) => (parent.isSome && !xs.isEmpty) || xs.length > 1) then

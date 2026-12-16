@@ -423,8 +423,13 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
       | ["drop",n] => if owned n then (none,[n]) :: groups else groups
       | "pack" :: n :: parts | "inject" :: n :: _ :: parts =>
         if !c.onSuccess then groups else
+          let aliases := Thunk.mk fun _ =>
+            let fields := st.types[n]?.bind fun t => (ctx.source.environment.shapes.fields t none).toOption
+            Std.HashMap.ofList ((fields.getD []).map (fun f => n ++ "." ++ f.1) |>.zip parts)
           groups.map fun (root,xs) => (root,xs.flatMap fun home =>
-            if home == n then parts.reverse.filter owned else [home])
+            if home == n then parts.reverse.filter owned
+            else if home.startsWith (n ++ ".") then [Surface.Frame.placePath {} aliases.get home]
+            else [home])
       | _ => groups
     let groups := groups.map fun
       | (_,[]) => []
