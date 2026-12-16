@@ -235,7 +235,7 @@ end Template
 def checkField (name key : String) (old current : Json) (entry : String := name) : Result _root_.Unit := do
   let field := name ++ "." ++ key
   match key with
-  | "frame" | "type" | "table" | "codes" | "template" | "signature" | "referencedTypes" =>
+  | "frame" | "type" | "table" | "codes" | "template" | "signature" | "referencedTypes" | "bindings" =>
     unless same current old || key == "template" && Template.keeps old current do
       throw s!"{field} changed. Compare 'vive package contract --entry {entry}'"
   | "requires" => checkNeeds old current (field ++ " now needs ")

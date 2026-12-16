@@ -9412,6 +9412,11 @@ Set `contract = "api.json"` under `[package]` to pin selected public promises. A
 A reviewed type includes parameterized alias applications in readable
 fields and reachable aliases. Inference can depend on the application
 even when it expands to the same storage type.
+A pinned `bindings` MUST preserve the selected generic’s default,
+exact tuples, receivers, families, associated types and reachable layouts.
+It includes public target identities and declared bounds. It excludes
+private worker names, bodies and bindings of unselected methods.
+Omitting this field leaves dispatch choices open.
 A worker’s `frame.logical.slotTypes` preserves applications of
 parameterized aliases in its inputs and results, including indirect uses.
 The worker’s `referencedTypes` includes the aliases and argument types

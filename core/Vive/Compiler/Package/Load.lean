@@ -36,6 +36,23 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
 
 abbrev OpenTables := List String → IO (List Member)
 
+/-- A pinned dispatch reads every provider of the selected method,
+    including the absence of overrides and layouts reached only by a key. -/
+private def dispatchReads (identity : String) (modules : List Surface.Package.Interface)
+    (published : List Promises.Published) (expected : Json) : List String :=
+  let get := fun (row : Json) k => (row.getObjVal? k).toOption.getD .null
+  let reads := fun (row : Json) symbol =>
+    match row.getObjVal? "bindings" with
+    | .error _ => []
+    | .ok b =>
+      let types := (Surface.Package.jsonPairs (get b "referencedTypes")).toOption.getD []
+      ("bindings/" ++ symbol) :: types.map (fun (n,_) => "type/" ++ n)
+  let workers := published.flatMap fun w => reads (get expected w.name) w.worker.signature.name
+  let types := Surface.Package.exportedNames identity modules (·.nominals)
+  workers ++ types.flatMap fun e =>
+    let methods := get (get expected e.name) "methods"
+    (e.source.exports.inherent.getD e.symbol {}).toList.flatMap fun (label,key) => reads (get methods label) key
+
 /-- Display the defining member or, if its interface wasn't imported,
     a public name that selects the same declaration. -/
 private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMap String Source.FileNames)
@@ -82,6 +99,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
         let more ← supply wanted
         IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[]⟩]))
       IO.ofExcept ((check dep source headers).mapError report)
+  let mut prepared := prepared
   if let some contract := r.contract then
     let path := System.FilePath.mk r.directory / contract
     let expected ← JsonInput.readFile path
@@ -91,6 +109,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
     let bindings := linkedTemplates prepared.templateBindings result.image.templateMembers ++ r.templateBindings.getD []
     let (published,shapes) := Promises.published r.identity interfaces units forms bindings (some expected)
     IO.ofExcept ((Promises.check published expected shapes).mapError fun err => s!"{path}: {err}")
+    prepared := {prepared with uses := dispatchReads r.identity interfaces published expected ++ prepared.uses}
   return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
 
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))

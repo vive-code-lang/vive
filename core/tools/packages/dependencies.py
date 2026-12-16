@@ -103,6 +103,7 @@ class Visibility:
         for key, value in state["index"].items():
             if key == "bindings":
                 for name, row in value:
+                    self.owners["bindings/" + name][i] = row
                     if row["hasDefault"]:
                         self.owners["default/" + name][i] = True
                     for kind in ("targets", "receivers", "families"):
@@ -147,6 +148,8 @@ class Visibility:
         matches = filter(scope.contains, values)
         if key.startswith("overrides/"):
             return sorted({name for i in matches for name in values[i]})
+        if key.startswith("bindings/"):
+            return [values[i] for i in sorted(matches)]
         if key == "overlap":
             owners = [values[i] for i in sorted(matches)]
             return owners if len(owners) > 1 else []
@@ -210,6 +213,11 @@ def observations(product, lookup, edges, full, tables=frozenset()):
         used.update(("proc/" + name, "impl/" + name, ("full/" if use_body else "body/") + name))
 
     probes.update(product["logicalUses"])
+    for key in product["logicalUses"]:
+        if key.startswith("bindings/"):
+            for row in lookup(key):
+                for n in method_targets(row):
+                    probes.update(("proc/" + n, "impl/" + n))
     observed = {key: value for key in used if (value := lookup(key)) is not None}
     observed.update({key: lookup(key) for key in probes})
     native = {n: value for n in names if (value := lookup("native/" + n)) is not None}

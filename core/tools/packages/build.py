@@ -23,7 +23,7 @@ from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import declaration_name, defining_types, public_interface
-from .images import bounded_worker
+from .images import bounded_worker, method_targets
 from .manifest import SDK_ROOT, lock, manifest_path, selected_member, public_names, resolve
 from .regions import Regions
 
@@ -227,6 +227,7 @@ def declaration_query(packages, images, entry, *, contract):
     request.update(templates=[], templateBindings=[])
     if contract:
         request["units"] = []
+        dispatch = needed.copy()
         visible = {s for _, s in public_names(root.identity, logical, "nominals")}
     else:
         request.update(headers=[], loanRoots=[])
@@ -260,6 +261,12 @@ def declaration_query(packages, images, entry, *, contract):
                 request["templates"].extend(image.get("templates", ()))
                 request["templateBindings"].extend(image.get("templateBindings", ()))
                 continue
+            # A dependency can extend the selected method. Its associated
+            # types need not appear in any slot of the generic frame.
+            unit["methods"] = [(n, row) for n, row in image["methods"] if n in dispatch]
+            if unit["methods"]:
+                needed.update(t for _, row in unit["methods"] for t in method_targets(row))
+                nominals = True
         if templates:
             # Keep every definition of a selected key in this image. The
             # compiler applies the same collision rule on import and query.

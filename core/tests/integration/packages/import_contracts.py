@@ -772,6 +772,15 @@ end
         assert ("caller@1" in changed["admitted_packages"]) == (side == "Right"), changed
     assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 8
 
+    # The joint package publishes both choices even though this caller uses only Right.
+    (joint / "both.json").write_text(json.dumps(invoke(joint, "contract", "--entry", "pick")))
+    manifest = joint / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="both.json"'))
+    invoke(joint)
+    left = work / "Left" / "lib.vive"
+    left.write_text(left.read_text().replace("bind pick<Left> increment", ""))
+    invoke(joint, error="pick.bindings changed")
+
 
 def open_receiver(work):
     exact = "bind finish<Policy,Ticket> settle\n"
@@ -1249,6 +1258,39 @@ end
     pin({"requires": [{"withoutDestinations": 0}]})
     verify(active)
     verify(moved)
+
+
+def dispatch_promises(work):
+    lib = package(work, "decode", 'pub import "relay.vive" (Keys_one as first)\n')
+    (lib / "relay.vive").write_text('pub import "detail.vive" (Inspect as Keys)\n')
+    detail = lib / "detail.vive"
+    source = """type N = u8
+pub interface Inspect<T>
+  fn one(self:Self):T
+fn extract(n:word):N => N(n)?
+impl Inspect<N> for word
+  one = extract
+"""
+    detail.write_text(source)
+    app = package(work, "next", """import decode (first)
+pub fn main():word
+  n:word := 255
+  x := first(n)?
+  return word(x +% 1)
+""", "decode")
+    pin = invoke(lib, "contract", "--entry", "first")
+    spec = lib / "choices.json"
+    spec.write_text(json.dumps(pin))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="choices.json"'))
+    detail.write_text(source.replace("extract", "parse"))
+    assert invoke(app, "run", "--entry", "main")["result"] == 0
+    detail.write_text(source.replace("u8", "u16"))
+    for cache in ("cache", "cold"):
+        invoke(app, cache=cache, error="first.bindings changed")
+    del pin["first"]["bindings"]
+    spec.write_text(json.dumps(pin))
+    assert invoke(app, "run", "--entry", "main")["result"] == 256
 
 
 def export_promises(work):
@@ -3415,6 +3457,6 @@ if __name__ == "__main__":
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
-        export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
+        dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         receiver_promises, table_promises, catalog_promises,
         template_promises, saved_template_dependencies)

@@ -3277,6 +3277,11 @@ that selection’s contract.
 For an unqualified sequence read, a place in the supplying scope
 can hide a private table. That table contributes no row or column
 promise for this read.
+A pinned `bindings` MUST preserve the selected generic’s default,
+exact tuples, receivers, families, associated types and reachable layouts.
+It includes public target identities and declared bounds. It excludes
+private worker names, bodies and bindings of unselected methods.
+Omitting this field leaves dispatch choices open.
 A worker’s `frame.logical.slotTypes` preserves applications of
 parameterized aliases in its inputs and results, including indirect uses.
 The worker’s `referencedTypes` includes the aliases and argument types

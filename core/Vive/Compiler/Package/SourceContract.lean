@@ -14,6 +14,7 @@ import Vive.Surface.Driver.TemplateFacts
     the declarations and implementations supplied by its import closure. -/
 namespace Vive.Compiler.Package.SourceContract
 open Core Lean
+open Promises (reference)
 
 private structure View where
   declarations : Declarations.RequirementView
@@ -21,10 +22,6 @@ private structure View where
   selections : Declarations.MethodSelections
   restrictions : CallPolicies (Std.HashSet String)
   slots : Promises.SlotTypes
-
-/-- Equal source names in distinct files can carry separate obligations. -/
-private def reference (d : Proc) :=
-  d.linkageOrigin.getD d.origin ++ "::" ++ d.sourceName
 
 private def View.applications (v : View) (name : String) :=
   (v.declarations.applications name v.selections).filter fun app => v.declarations.methods.contains app.name
@@ -90,14 +87,6 @@ private def View.target (v : View) (caller n : String) : Json :=
     ("readOnly",toJson m.abi.readOnly),("ownerReads",toJson m.abi.ownerReads),("bankWrites",toJson m.abi.byteBankWrites)] ++
     callbackFacts m
 
-private def View.bindings (v : View) (caller : String) (b : ProcedureBindings) : Json :=
-  let target := v.target caller
-  Json.mkObj [
-    ("default",toJson b.hasDefault),
-    ("targets",Promises.unique (b.targets.map fun (ts,n) => toJson (ts,target n))),
-    ("receivers",Promises.unique (b.receivers.map fun (t,n) => toJson (t,target n))),
-    ("families",Promises.unique (b.families.map fun (n,f) => toJson (n,f.params,f.associated,target f.target)))]
-
 private def View.member (v : View) (worker : Member) (h : Option Source.Declaration)
     (slice? : Option Proc := none) : Json :=
   let m := slice?.elim worker (sliceMember · worker)
@@ -105,7 +94,7 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let frame := h.bind (·.procedure) |>.map (·.frame)
   let shape := frame.map fun f => Promises.sourceShape f (v.slots.getD d.name [])
   let name := reference d
-  let methods := v.declarations.methods[worker.signature.name]?.map (v.bindings name)
+  let methods := v.declarations.methods[worker.signature.name]?.map (Promises.methodBindings (v.target name))
   let facts := Promises.offer {m with requirements := []} shape
   facts.mergeObj <| Json.mkObj <|
     v.requirements worker m.abi name slice? ++ Json.opt "bindings" methods ++ Json.opt "provider" (providerFacts? d) ++
@@ -221,7 +210,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable selections (.ofList entries)
   let bindings := required.map fun (d,b) =>
     let name := reference d
-    let choices := view.bindings name b
+    let choices := Promises.methodBindings (view.target name) b
     (name,if b.hasDefault then choices.setObjVal! "fallback" (view.target name d.name) else choices)
   let reachable := if u.methods.isEmpty then reachable else
     let policies := required.map fun (d,_) => Declarations.procedure d.name d view.declarations false

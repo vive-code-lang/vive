@@ -5199,6 +5199,19 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 
 Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. Pin [`ownerReads`](#compare-standard-library-releases) to keep storage permissions at every previously allowed substitution. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
 
+For a generic procedure, save `bindings` to keep its dispatch choices.
+This field records whether a default exists, the exact type tuples,
+receivers and receiver families, their associated types and the layouts
+those choices expose. It identifies public targets and records declared
+bounds by parameter position. Private worker names and bodies stay
+private. A generic with only a default can pin the absence of overrides.
+
+For example, `pub import "relay.vive" (Keys_one as first)` exposes just
+one method. If its implementation for `word` changes the associated
+result from `u8` to `u16`, adding one with `+%` at 255 gives 256 instead
+of 0. Save `first.bindings` from `./vive package contract DIR --entry first`
+to catch that change. A pin that omits `bindings` leaves those choices open.
+
 An empty refusal result list means the caller gets no additional outputs
 on refusal. To require a worker to have no ordinary refusal, pin
 `{"serial":{"ensures":["withoutRefusal"]}}` for the

@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Methods
 import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Sources
 import Vive.Surface.Driver.TemplateFacts
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Core.Declarations.Names
+import Vive.Core.DeferredIndex
 import Vive.Compiler.FrameFacts
 
 namespace Vive.Compiler.Package.Promises
@@ -51,6 +53,18 @@ private def includeTypes (frames : FrameNames) (refs : List String → Option St
   -- The family's generated layouts already occupy "frames".
   let frames := layouts.map fun (_,v) => ("referencedFrames",v)
   row.mergeObj (Json.mkObj (frames ++ refs (roots ++ Surface.Driver.typeRoots slots) none))
+
+/-- Equal source names in distinct files can carry separate obligations. -/
+def reference (d : Proc) :=
+  d.linkageOrigin.getD d.origin ++ "::" ++ d.sourceName
+
+/-- Keep dispatch keys in the same order for source review and authored promises. -/
+def methodBindings (target : String → Json) (b : ProcedureBindings) : Json :=
+  Json.mkObj [
+    ("default",toJson b.hasDefault),
+    ("targets",unique (b.targets.map fun (ts,n) => toJson (ts,target n))),
+    ("receivers",unique (b.receivers.map fun (t,n) => toJson (t,target n))),
+    ("families",unique (b.families.map fun (n,f) => toJson (n,f.params,f.associated,target f.target)))]
 
 /-- Resolve each annotation once across the selected signatures. -/
 def slotIndex (written : WrittenTypes) (frames : List Source.Declaration) : SlotTypes :=
@@ -117,7 +131,8 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
     let shapes := Thunk.mk fun _ => frames.foldl Surface.Frame.RecordShapes.declare {}
     writtenTypes (records.map (Declarations.nominal records none)) calls shapes
   let slots := if calls.aliasScope.isNone then {} else slotIndex written.get frames
-  let (workers,find) := publish identity modules (units.flatMap (·.members)) frames (units.flatMap (·.slices)) slots
+  let members := units.flatMap (·.members)
+  let (workers,find) := publish identity modules members frames (units.flatMap (·.slices)) slots
   (workers,fun wanted => do
     let forms := Surface.Package.exportedNames identity modules (·.exports.templates)
     let selected := forms.filterMap fun e => do
@@ -140,13 +155,31 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
     let exports := Surface.Package.exportedNames identity modules (·.nominals)
     let named := Std.HashSet.ofList (exports.map (·.symbol))
     let saved := fun (j : Option Json) key => j.bind fun x => (x.getObjVal? key).toOption
+    let methods := Analysis.Associations.table (← mergeMethods units)
+    -- Open implementations can constrain their arguments. Preserve the
+    -- positions without publishing a private worker's parameter names.
+    let bounds := Core.deferredIndex fun _ => Std.HashMap.ofList <| members.filterMap fun m => do
+      let d := m.signature
+      guard (!d.bounds.isEmpty)
+      return (d.name,unique (d.bounds.map fun (k,n) => toJson (d.params.idxOf n,k)))
+    let target := fun n =>
+      let owner? := (find n n).map fun w => reference w.worker.signature
+      Json.mkObj (Json.opt "definition" owner? ++ Json.opt "bounds" bounds.get[n]?)
+    let choices := fun (d : Proc) => Id.run do
+      -- A caller can also pin a generic before its first exact override.
+      let default? : Option ProcedureBindings := if d.params.isEmpty then none else some {hasDefault := true}
+      let some b := methods[d.name]? <|> default? | return none
+      let types := b.targets.flatMap Prod.fst ++ b.receivers.map Prod.fst ++
+        b.families.flatMap (fun (n,f) => Ty.named n [] :: f.associated)
+      return some ((methodBindings target b).mergeObj (Json.mkObj (refs (Declarations.typeReferences types) none)))
     let params := fun (w : Published) (claim? : Option Json) =>
       -- A newly public name must not drop an earlier pin of its unnamed layout.
       let prior := saved claim? "referencedTypes"
       let roots := (Declarations.typeReferences (w.worker.signature.args.map (·.ty))).filter fun n =>
         !named.contains n || prior.any fun s => (s.getObjVal? n).isOk
       let args := (slots.getD w.worker.signature.name []).flatMap (·.2.names)
-      refs (args ++ roots) none
+      let bindings? := if pinned?.isNone || (saved claim? "bindings").isSome then choices w.worker.signature else none
+      Json.opt "bindings" bindings? ++ refs (args ++ roots) none
     let inputs := workers.flatMap fun w =>
       if !wanted w.name then [] else
         (params w (saved pinned? w.name)).map fun (k,v) => (w.name,k,v)
