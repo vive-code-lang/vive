@@ -1290,6 +1290,12 @@ pub fn run() -> dst:word
                     api = request('api', path='lib.vive', source=source)
                     self.assertEqual(api['aliases']['Key']['resolved']['kind'], kind)
 
+    def test_review_reaches_the_last_call_in_a_long_fragment(self):
+        source = "pub fragment Give(place dst, syntax take)\n"
+        source += "  expand take(dst,1)\n" * 4096 + "  expand take(dst,3)\n"
+        choices = request("api", path="lib.vive", source=source)["templates"]["Give"]["expansions"]
+        self.assertEqual([c["operands"] for c in choices], ["(dst,1)", "(dst,3)"])
+
     def test_review_follows_a_caller_matching_another_column(self):
         lib = """type First = u8
 type Left = u8

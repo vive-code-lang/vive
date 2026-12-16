@@ -3794,6 +3794,17 @@ private def tableMembers (names : Source.LocalNames.Inventory) : Source.LocalNam
     return fields.keys.toArray.map fun field =>
       (name ++ "::" ++ field.drop (name.length + 1),public_,row)
 
+/-- Finish one statement before advancing. Specializing the loop into
+    the whole stateful visitor retains its continuations across sites. -/
+private structure HeaderSites where
+  size : Nat
+
+@[nospecialize, noinline] private def visitHeaders (h : HeaderSites) (init : α)
+    (visit : Nat → α → StateM Reads (ForInStep α)) : StateM Reads α :=
+  forIn ([:h.size] : Std.Range) init visit
+
+private instance : ForIn (StateM Reads) HeaderSites Nat := ⟨visitHeaders⟩
+
 private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
     (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection)
@@ -3955,7 +3966,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let mut typedPatterns : Std.HashMap Nat SelectedPattern := {}
   let mut stop := 0
   let mut previous := ""
-  for j in [:f.body.size] do
+  for j in HeaderSites.mk f.body.size do
     let k := selected.sites[j]?.getD 0
     if k == regions.size then
       let parent := regions[selected.groups[k]!.parent]!
