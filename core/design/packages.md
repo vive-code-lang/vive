@@ -4698,6 +4698,9 @@ Likewise, `expand put(dst,arg,Cell)` can pass two names spelled
 `Cell` with different types for a worker input. When `arg` comes
 from an earlier call, follow `source` on the call and on each
 substituted syntax `argument` back to its supplier’s `roles`.
+For `expand put tail`, follow `tail` to the helper input that
+supplied it. A list rendered as `(dst,Cell,Cell)` can have
+`(dst,arg,Cell)` as its `source`.
 Review that order before replacing an older draft pin.
 With `syntax gap=..`, check which inputs precede `gap` and the
 defaults applied by `expand put(dst,gap)`. For example, an earlier

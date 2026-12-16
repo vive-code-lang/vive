@@ -3285,7 +3285,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
       fragmentOperands issuer paren {view with pos := operands.pos} possible assembly bindings.values
     let range := spread || origin?.isSome &&
       (Frame.DeclarationFamily.suffix paren operands operands.tokens.size).contains true
-    let names := if range then allNames () else [key,source]
+    let names := if range then allNames () else [key,written]
     let slots := if !range || !suppliedRoot then [] else rangeSlots (origin?.elim [] (·.caller.keys)) columns
     let (row,source) := forwardedOperands row source slots
     let fragments := if anchored then [] else words ++ slots

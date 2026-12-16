@@ -726,6 +726,7 @@ and pass either one to another helper. Check `source` for their order.
 If a helper receives two names spelled `Cell`, their `roles` can
 give different types to a worker input. When `argument` is the
 same for both, check `source` for the name before substitution.
+If the call unpacks `tail`, check the helper’s input for `tail` too.
 If the helper reads `{book}::{item}`, either input can keep its
 lexical name while the other selects a column. Check `constants`
 for those prices too.

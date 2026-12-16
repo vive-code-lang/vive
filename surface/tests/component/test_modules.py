@@ -1170,7 +1170,11 @@ fragment Deliver(place dst,syntax left,syntax right)
 pub fn run() -> dst:word
   expand Use(dst,Deliver)
 """
-        for provider in (lib, wrapped):
+        unpacked = lib.replace('put(dst,arg,Cell)', 'Via(put,(dst,arg,Cell))') + """
+fragment Via(syntax put,syntax tail)
+  expand put tail
+"""
+        for provider in (lib, wrapped, unpacked):
             pins = []
             for source, result in [(provider, 255), (provider.replace(',arg,Cell)', ',Cell,arg)'), 65535)]:
                 pins.append(request('api', path='lib.vive', source=source)['fingerprint'])

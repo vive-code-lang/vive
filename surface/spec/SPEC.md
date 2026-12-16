@@ -800,6 +800,9 @@ reached roles, types or catalog reads. Its `operands`, `forwarded`,
 `source` gives the call’s operands before substitution when it
 forwards a list or substitution changes their spelling. Two
 operands with equal text can bind names in different scopes.
+If the call unpacks a list, the helper reports the input
+that names the list. Its `argument` or applied default gives
+the operands.
 Each known target’s entry lists `inputs` in declaration order with
 their `mode` and optional `type`. Fixed syntax arguments substitute
 into the annotation. A required input
