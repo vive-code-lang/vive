@@ -1060,7 +1060,8 @@ pub fragment Give(place dst,syntax put=Width,Key:word=23)
 """
         preset = provider.replace('Key:word=23)', 'Key:word=23,syntax args=(dst,..))')
         preset = preset.replace('expand Relay(put,(dst,..))', 'expand Relay(put,args)')
-        for source in (provider, provider.replace('(dst,..)', '(dst,Key)'), preset):
+        alias = preset.replace('syntax args=(dst,..)', 'syntax first=(dst,..),syntax args=first')
+        for source in (provider, provider.replace('(dst,..)', '(dst,Key)'), preset, alias):
             fields = dict(path='lib.vive', files={'wire.vive': wire})
             api = request('api', source=source, **fields)
             supplied, default = api['templates']['Give']['expansions'][0]['expansions']

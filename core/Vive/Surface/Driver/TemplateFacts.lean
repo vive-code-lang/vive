@@ -2177,6 +2177,9 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
       let owner : OperandScope := ⟨family,0,earlier,route,earlier,route,inputs,[],[],f.statements⟩
       link := {link with tuple? := some ((← get).tuples.size,text)}
       modify fun r => {r with tuples := r.tuples.push owner}
+    else if !p.input.captured && !passed.contains p.key then
+      if let some ref := (p.default?.bind (input? names)).bind (·.tuple?) then
+        link := {link with tuple? := some ref}
     earlier := earlier.insert p.key known[p.key]!
     names := names.insert p.key link
   return .pure names

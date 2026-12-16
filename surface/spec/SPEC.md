@@ -773,7 +773,8 @@ When a fragment passes an argument list as syntax and another fragment
 unpacks it, the reader resolves the target at the invocation and the
 operands where the list was supplied. A range in the list uses the
 bindings visible at that site. If the list is a syntax default, the
-range can supply only earlier inputs. An expired static binding is absent
+range can supply only earlier inputs. A later default that names
+the list keeps this scope. An expired static binding is absent
 from `forwarded`. This rule also applies to known targets when
 a forwarded name determines an input type or default.
 Each known target’s entry lists `inputs` in declaration order with
