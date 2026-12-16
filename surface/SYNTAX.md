@@ -4640,7 +4640,9 @@ error. For example, rename the second column of `(n,{n})` to
 with input `` syntax `col` ``, an outer `static for col in [old]`
 leaves both names in a nested `` (col,`col`) `` header intact.
 Passing `other` gives that header two names. Passing `col` repeats
-one name and is an error.
+one name and is an error. The same comparison applies to
+`` ({col},{`col`}) `` after two enclosing loops bind the bare
+and quoted names to different values.
 Suppose `{T}` and `{U}` both receive columns that select `u8`.
 Even inside `static for {T} in [u64]`, the header `({T},{U})`
 would declare `u8` twice. Supply distinct names for those columns.

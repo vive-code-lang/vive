@@ -972,7 +972,9 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
     guard (!captured)
   let recipient ← row.statement?
   let site? := match t.role with
-    | .composed [(0,m)] => if m.width == t.text.length then lex.addressSite? scope.outer m t else none
+    | .composed [(0,m)] =>
+      if m.width != t.text.length then none else
+        lex.addressSite? scope.outer m t (m.pending? matches some (.via none _))
     | _ => none
   let (line,name,selected?) ← site?.map (fun (line,name,id) => (line,name,scope.outer[slotKey id]?)) <|>
     (lex.headers.find? (·.1.contains prior)).map (fun (_,line) => (line,t.text,value?))

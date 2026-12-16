@@ -5502,7 +5502,9 @@ resolved names. Check the names after accounting for shadowing in
 the receiving scope. Quotes, braces and private addresses do not make
 two uses of the same name distinct. Repeated bare `_` discards
 are allowed. A quoted identifier `` `_` `` follows the name rule.
-Separate declarations can shadow the same name.
+Separate declarations can shadow the same name. When a nested header
+in the same fragment invocation rebinds columns together, it MUST
+compare their declared names even if they hold different values.
 When a relay supplies an interpolated argument as a column name,
 the receiving fragment MUST read that column when it uses the same
 input in the body or passes it to another helper. If the binder

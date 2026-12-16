@@ -322,6 +322,19 @@ pub fn caller() -> answer:word
         self.source.write_text(source.replace("(u8,u64)", "(u8,u8)"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
 
+    def test_nested_columns_compare_their_names_after_two_selections(self):
+        source = """fragment Pair(place dst,syntax T)
+  static for `T` in [u8]
+    static for T in [u16]
+      static for ({T},{`T`}) in [(u32,u64)]
+        dst = word({T}.bit_width) *% 100 +% word({`T`}.bit_width)
+pub fn caller() -> answer:word
+  expand Pair(answer,Other)
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (3264,))
+        self.source.write_text(source.replace("Other", "T"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
+
     def test_supplied_name_and_explicit_quoted_column(self):
         source = """fragment Pair(place dst, syntax T)
   static for (T,`T`) in [(u32,u16)]
