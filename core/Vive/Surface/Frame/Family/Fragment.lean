@@ -251,18 +251,39 @@ private def ColumnSlot.selects (s : ColumnSlot) (role value : String) :=
   role == s.role || s.literal && same ||
     Family.unbraced value == s.name && (same || s.literal && Family.roleKey role == Family.roleKey s.role)
 
+/-- Components inside a supplied tuple can form one column name. Keep
+    their original sites with that column and replace its entire span. -/
+private def tupleColumns (stem value : String) (marks : LocalMarks) (keys : LocalKeys) :
+    LocalMarks × LocalKeys := Id.run do
+  let .ok ts := lex "" value 1 | return (marks,keys)
+  let mut rest := marks
+  let mut fields := []
+  let mut keys := keys
+  for t in rowTemplate ts do
+    unless t.text.contains '{' && !Family.bracedName t.text do continue
+    let start := t.sourceColumn-1
+    let width := t.text.length
+    let (before,tail) := rest.span (·.1 < start)
+    let (parts,after_) := tail.span (·.1 < start + width)
+    if parts.isEmpty then continue
+    let symbol := stem ++ "_" ++ toString start
+    keys := keys.insert (privateSymbol symbol) {marks := parts.map fun (j,m) => (j-start,m)}
+    fields := (start,{width}) :: before.reverse ++ fields
+    rest := after_
+  return (fields.reverse ++ rest, keys)
+
 /-- A syntax input can contain an entire tuple. Rename its marked
     columns on the header only. Other operands still use the originals. -/
-def tupleSlots (stem value : String) (entry : LocalKey) : String × LocalKey := Id.run do
+def tupleSlots (stem value : String) (entry : LocalKey) (parts : LocalMarks) : String × LocalKey := Id.run do
   let mut text := ""
   let mut marks := []
   let mut start := 0
   let positions := SourcePositions.build value
-  for (i,m) in entry.marks.mergeSort (fun a b => a.1 < b.1) do
+  for (i,m) in parts do
     text := text ++ sourceSlice value start (i-start) positions
     let name := sourceSlice value i m.width positions
     let symbol := stem ++ "_" ++ toString i
-    let spelling := "{" ++ name ++ "}"
+    let spelling := if name.contains '{' then name else "{" ++ name ++ "}"
     marks := (text.length, {width := symbol.length, spelling? := some spelling : LocalMark}) :: marks
     text := text ++ symbol
     start := i+m.width
@@ -271,7 +292,7 @@ def tupleSlots (stem value : String) (entry : LocalKey) : String × LocalKey := 
 /-- Record the new slot in the same edits and private marks that carry
     operands through nested expansions. Earlier inputs keep their sites. -/
 def projectRow (row : ExpandedRow) (outer inner : List ColumnSlot)
-    (separator := 0) (stem := "") : ExpandedRow := Id.run do
+    (separator := 0) (stem := "") (joined := false) : ExpandedRow := Id.run do
   let some src := row.origin.fragment | return row
   if row.origin.changes.isEmpty then return row
   let positions := SourcePositions.build row.text
@@ -284,9 +305,13 @@ def projectRow (row : ExpandedRow) (outer inner : List ColumnSlot)
     if let .bound role entry 0 := row.origin.token (edit.start+1) then
       let roles := if edit.start+1 < separator then inner else outer
       if edit.start+1 < separator && value.front == '(' && entry.any (!·.marks.isEmpty) then
-        let (tuple,slots) := tupleSlots (stem ++ "T" ++ Identifier.component (Family.roleKey role)) value (entry.getD {})
+        let prefix_ := stem ++ "T" ++ Identifier.component (Family.roleKey role)
+        let arg := entry.getD {}
+        let ordered := arg.marks.mergeSort (fun a b => a.1 < b.1)
+        let columns := if joined then tupleColumns prefix_ value ordered keys else (ordered,keys)
+        let (tuple,slots) := tupleSlots prefix_ value arg columns.1
         value := tuple
-        keys := keys.insert role slots
+        keys := columns.2.insert role slots
       else if let some s := roles.find? (·.selects role value) then
         let wrap := value.front == '{' || role.front == '{'
         value := if wrap then "{" ++ s.symbol ++ "}" else s.symbol
@@ -320,8 +345,9 @@ private def loopInput (path : String) (sites : Array RowOrigin) (ts : Array Toke
   | .error _ => FamilyDirective.loopInput path (ts.map fun (t : Token) => Id.run do
     unless t.text.contains '{' && !Family.bracedName t.text do return t
     let some row := sites[t.sourceLine-1]? | return t
-    let .bound _ (some arg) 0 := row.token t.sourceColumn | return t
-    unless Identifier.valid (columnName t arg.marks (fun _ => "X")) true do return t
+    let .bound _ (some arg) offset := row.token t.sourceColumn | return t
+    let marks := if offset == 0 then arg.marks else (arg.slice offset t.text.length).marks
+    unless Identifier.valid (columnName t marks (fun _ => "X")) true do return t
     return {t with text := Identifier.privatePrefix ++ t.text})
 
 /-- A projected catalog reads source after the fragment calls expand.
@@ -360,10 +386,11 @@ def projectInputs (u : Use) (rows : List ExpandedRow) (active : Active) : List E
           let quote := if (Family.unbraced key).front == '`' then "Q" else "S"
           let symbol := stem ++ brace ++ quote ++ Identifier.component (Family.roleKey key)
           inner := ⟨margin,key,name,symbol,literal⟩ :: inner
+        let joined := b.names.any privateName
         for j in [i:stop] do
           let r := src[j]!
           let split := if j+1 < sep.line then r.text.length+1 else if j+1 == sep.line then sep.column else 0
-          out := out.push (projectRow r scope inner split stem)
+          out := out.push (projectRow r scope inner split stem joined)
         scope := inner
         continue
     depth := Source.Rows.nesting row.text.toSubstring depth

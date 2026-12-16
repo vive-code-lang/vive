@@ -917,6 +917,9 @@ fragment Row(syntax key,syntax y,syntax other)
 """
     rows.write_text(assembled)
     assert invoke(app, *args) == expected
+    pair = assembled.replace("Row({a}_Tag,{b},Tail)", "Row({a}_Tag,{b},({a}_Tag,Tail))")
+    rows.write_text(pair.replace("for ({key},{other})", "for other"))
+    assert invoke(app, *args) == expected
     rows.write_text(assembled.replace(",Tail)", ",Base_Tag)"))
     invoke(app, error="duplicate family parameter")
     # Both occurrences on the inner header must keep their private

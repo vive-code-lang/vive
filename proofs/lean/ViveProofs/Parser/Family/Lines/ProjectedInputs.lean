@@ -20,7 +20,7 @@ private theorem component (key) : Single (Vive.Identifier.component key) :=
   fun h => (by unfold Wire.Component.NameChar; decide : ¬Wire.Component.NameChar '\n') (Wire.Component.alphabet h)
 
 private theorem tuple_single (stem : Single root) (value : Single text) (entry : LocalKey) :
-    Single (tupleSlots root text entry).1 := by
+    Single (tupleSlots root text entry parts).1 := by
   simp only [tupleSlots,List.forIn_eq_foldlM,Id.run,pure_bind,bind,pure,Functor.map,←List.foldl_eq_foldlM]
   refine Single.append ?_ (value.drop _)
   apply List.foldlRecOn (motive := fun v : ForInStep (MProd _ (MProd _ String)) => Single v.value.snd.snd)
@@ -34,7 +34,7 @@ private theorem tuple_single (stem : Single root) (value : Single text) (entry :
       ((stem.append (by decide : Single "_")).append (number _))
 
 private theorem projectRow_single (h : Single row.text) (left : Symbols outer) (right : Symbols inner)
-    (stem : Single root) : Single (projectRow row outer inner sep root).text := by
+    (stem : Single root) : Single (projectRow row outer inner sep root joined).text := by
   simp only [projectRow,List.forIn_eq_foldlM,Id.run,pure_bind]
   split <;> try exact h
   split <;> try exact h

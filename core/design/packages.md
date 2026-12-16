@@ -738,7 +738,8 @@ a loop binding `{key}` also binds `{Base_Tag}`. Bare `key` still
 names the supplied `Base_Tag` catalog.
 If the helper binds a tuple, the names it receives must still be
 distinct after the enclosing loop selects its row. This also applies
-when one syntax input supplies the whole tuple. For example,
+when one syntax input supplies the whole tuple, including names
+assembled from earlier selections such as `({a}_Tag, Tail)`. For example,
 `expand Row(a, (a, Tail))` passes the earlier `a` as the first input.
 Binding the pair in `Row` leaves that input unchanged.
 With `syntax {a}` and `syntax earlier={a}`, a private
