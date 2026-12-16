@@ -1350,11 +1350,18 @@ pub fn total_cost(counts:word[]):word
 ```
 
 A tuple binds the name and columns in order. Each `_` skips one binding.
-`static for member in Action` still binds just the name. Tuple parameters
-can have any distinct names. Unsigned values bind as word literals, floating
-values as their IEEE bit words, and byte values as quoted literals.
+`static for member in Action` still binds just the name. Unsigned
+values bind as word literals, floating values as their IEEE bit words,
+and byte values as quoted literals.
 The same bindings work through an imported package header or in a
 [derived table](#derive-a-lookup-from-several-code-families).
+
+Column names in one tuple must be distinct after substitution. With
+`syntax {T}`, a caller who supplies `Beta` can bind `(T, {T})` to
+`T` and `Beta`. If both columns resolve to `T`, braces or backticks
+alone cannot distinguish them. Rename one column, update its uses and
+review the public fragment’s selected types and constants before
+replacing its `template` pin. An inner loop can still shadow an outer name.
 
 Use `lookup action by label` to search a `bytes` column. Each key must
 be nonempty and distinct after decoding escapes. This example uses

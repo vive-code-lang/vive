@@ -1671,8 +1671,8 @@ private def groupedRole (l : Frame.Family) (root : String) : Bool :=
     the preceding columns, before its new names enter scope. -/
 private def indexColumns (loops : List Frame.Family) (marks : Keys)
     (column : String → String) (aliases : Keys → Keys)
-    (same : ColumnPath := []) (heading? : Option Keys := none) (earlier : List String := [])
-    (privateRole? : Option (String → String) := none) : ColumnScope := Id.run do
+    (same : ColumnPath := []) (heading? : Option Keys := none)
+    (earlier : List String := []) : ColumnScope := Id.run do
   let resolve := fun (words : Keys) (slots : List (String × String)) =>
     slots.foldr (fun (name,slot) env => env.insert name slot) words
   let mut selected := []
@@ -1699,12 +1699,6 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
           if earlier.contains (Frame.Family.roleKey cell) then cell else bind cell
         if selected == before then #[selected] else #[selected,before]
     let cells := if fixed then rows[0]!.map (substitute · names) else #[]
-    -- An overlapping tuple reads the earlier binding while forming
-    -- its header. That name still selects its original column.
-    let previous? := if depth == 0 || l.names.size < 2 then none else
-      privateRole?.bind fun role =>
-        let names := Frame.Family.boundNames true l.names.toList
-        if Vive.allDistinct (names.map role) then none else some (marks,role)
     let mut cols := #[]
     for k in l.names do
       if k == "_" then
@@ -1715,10 +1709,7 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
         if heading?.isSome then marker k else k
       names := names.insert slot value
       let key := column k
-      unless previous?.any (fun (m,role) =>
-          let old := Frame.RowBinding.cellKey m key
-          m.contains old && (old == key || role key == role old)) do
-        marks := marks.insert key slot
+      marks := marks.insert key slot
       prior? := prior?.map (·.insert key slot)
       cols := cols.push slot
     -- Tuple columns enter scope together. Apply aliases to the
@@ -1817,12 +1808,7 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured)
     if keys.contains (marker k) || keys.contains (marker (role k)) then k else marker k
   -- Keep the same scope for each possible assignment to these columns.
   let assign := fun same earlier =>
-    let column := column same
-    let privateRole? := if !closed then none else
-      some fun k =>
-        let name := Frame.Family.unbraced (column k)
-        if f.locals.keys.contains name then marker name else role name
-    indexColumns loops marks column aliases same (earlier := earlier) (privateRole? := privateRole?)
+    indexColumns loops marks (column same) aliases same (earlier := earlier)
   let written := Thunk.mk fun _ => assign [] []
   return fun same earlier => if same.isEmpty && earlier.isEmpty then written.get else assign same earlier
 
