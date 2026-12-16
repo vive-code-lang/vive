@@ -1689,6 +1689,19 @@ expression can read both `` `key`::{member} `` and
 `key`. The second reads `Right_Fee`. Review both catalogs in
 `constants` before renewing the approval.
 
+The same choices survive a call to a helper that takes
+`` `key` `` and `{member}` separately. Look in the helper’s
+`constants` inside `expansions`.
+
+A caller and an imported helper can each own a catalog named
+`First_Pos`. Suppose you pass `First` to the helper’s
+`` syntax `key` ``. It binds a bare column `key` over `[Left]`
+and then a quoted column over `[First_Pos]`. With an open member
+`Last`, the helper can read its own offset as `` `key`::Last ``
+and yours as `` `key`_Pos::Last ``. Inspect both values under
+`First_Pos::Last` and `` `key`_Pos=First_Pos::Last `` before saving the
+new template approval.
+
 With a bare input `syntax key`, the two private columns
 `` `key` `` and `` {`key`} `` can each supply a fee.
 The whole catalog uses the quoted column. The component
@@ -5115,6 +5128,11 @@ For an input type such as `stem{(idx)}`, follow the name after the
 suffix is computed. Passing `Right` and `(1+2)` selects `Right3` where
 `Right` came from. The helper’s private `Right3` can change without
 affecting that selection.
+In a default that also reads `word(tag{key}.max)`, passing
+`Left` for `tag` and forwarding a public static input for `key`
+adds the domains reachable through that input. In `referencedTypes`,
+check their bounds alongside `Right3`. Changing the public input
+doesn’t change the fixed suffix or the file that supplied either name.
 A static branch or loop that selects a typed input or a default can
 have its own `expansions` under `selections`, including inside a
 generated worker. A call in another arm can impose a different

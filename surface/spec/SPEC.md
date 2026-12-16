@@ -781,6 +781,11 @@ file that supplied `Right`. Review MUST use this selection for both
 an input type and a layout query in an omitted default. If another
 helper forwards the computed index, each code in the expression
 keeps its supplying module.
+An open syntax or static input MUST preserve independent fixed
+selections in the same expression. In `word(stem{idx}.max) +%
+word(tag{key}.max)`, if only `key` can vary, review includes the
+fixed domain and each domain the caller can select through `key`.
+Each prefix keeps its own supplier.
 If the caller can change `idx`, the review MUST also cover the other
 imports selectable by a decimal suffix, even when the helper declares
 a default for `idx`. A fixed `0x3` selects the same name as `3`.
@@ -892,6 +897,11 @@ selected by the plain argument `key`.
 Keep the authored spelling of each hole inside a longer name.
 For example, `{key}_Fee` can select the inner cell when an
 explicit override binds a nested protected column.
+When only the member remains open in a fixed column selection,
+the review MUST use the catalog selected at the statement, even
+if a helper receives the name and the member separately. Keep
+a catalog from another file under the helper’s written selector
+so the same name in two files can contribute both values.
 For an indexed selection such as `Rates::{field}[i]`, the optional
 `columnTypes` object maps each selectable qualified field name
 to the type of the indexed value. It also gives the types of byte

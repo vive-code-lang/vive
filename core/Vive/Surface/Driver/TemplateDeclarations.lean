@@ -123,6 +123,7 @@ structure Invocation extends IssuedCall where
   active : Frame.FamilyFragment.Active
   /-- Static inputs that a nested initializer can read through the call. -/
   inputHeaders? : Option (Array Frame.ExpandedRow) := none
+  openValues : Frame.Substitution.Bindings := {}
 
 /-- Walk a nested invocation only when its statement columns are fixed.
     Paths are shared with earlier calls until a consumer requests rows. -/
@@ -135,6 +136,7 @@ structure CallStep where
 structure CallPath where
   root : Frame.DeclarationFamily
   call? : Thunk (Option Invocation)
+  marked? : Option (Thunk (Option Invocation)) := none
   used : Std.HashSet String := {}
   /-- The projected syntax defaults can be overridden at the public call. -/
   optional := false
@@ -178,20 +180,28 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
     if s.contains p.key then mentions keys s p.source else s
   -- An omission and an open operand can contribute to the same price.
   let optional := defaults.any fun p => used.contains p.key
-  let omitted := if optional then defaults.reverse else []
-  let call? : Thunk (Option Invocation) := templates.map fun defs =>
+  let prepare : Bool → Thunk (Option Invocation) := fun open_ => templates.map fun defs =>
+    let omitted := if optional && !open_ then defaults.reverse else []
+    let required := if !open_ then required else defaults.foldl (init := required) fun m p =>
+      m.insert p.key ("{" ++ Frame.Family.unbraced p.key ++ "}")
     let values := f.parameters.filterMap fun p =>
       if let .capture binding := p.input then
         some {formal := p.key,start := 0,stop := 0,binding : Frame.DeclarationFamily.Capture} else none
     let bindings : Frame.Substitution.Bindings :=
-      if omitted.isEmpty then {} else required.insertMany (values.toList.map fun v => (v.formal,v.formal))
+      if omitted.isEmpty && !open_ then {} else required.insertMany (values.toList.map fun v => (v.formal,v.formal))
     let raw := ({name,family := f,bindings,values,omitted} : Frame.DeclarationFamily.Use)
     let use := raw.scoped f.firstLine {root := 0}
     let use := if omitted.isEmpty then use else use.completed
     let families := {direct := defs.getD f.file {},definitions := defs : Frame.TemplateScope}
-    some {use,prepared := {families,expanded := true,rows := #[],books := use.books},
-          active := {root := 0,privateRoots := use.privateRoots}}
-  return {root := f,call?,used,optional}
+    let openValues := f.parameters.foldl (init := ({} : Frame.Substitution.Bindings)) fun keys p =>
+      if (p.input matches .capture .constant) || required.contains p.key then
+        let name := use.bindings.getD p.key p.key
+        keys.insert name name
+      else keys
+    some {use,openValues,prepared := {families,expanded := true,rows := #[],books := use.books},
+          active := Frame.FamilyFragment.Active.enter {root := 0} ⟨"",{number := f.firstLine}⟩ use}
+  let marked? := if used.isEmpty || (!optional && required.isEmpty) then none else some (prepare true)
+  return {root := f,call? := prepare false,marked?,used,optional}
 
 /-- Keep the controls that filter each literal column, in lexical order. -/
 def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
@@ -254,10 +264,15 @@ def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
     group := g.parent
   return inputs.merge columns (· < ·)
 
+/-- A static input depending on a public operand is still symbolic.
+    Independent constants in the same declaration can already be evaluated. -/
+def Invocation.constant (node : Invocation) (v : Frame.DeclarationFamily.Capture) :=
+  (v.binding matches .constant) && (node.openValues.isEmpty || !node.openValues.contains (node.use.bindings.getD v.formal v.formal))
+
 def Invocation.inputCall (parent : Invocation) : IssuedCall :=
   let headers := parent.inputHeaders?.getD parent.headers
   let bindings := parent.site?.elim #[] fun site =>
-    let constants := parent.use.values.filter (fun v => v.binding matches .constant)
+    let constants := parent.use.values.filter parent.constant
     constants.map (Frame.FamilyFragment.captured site (Frame.FamilyFragment.captureInputs parent.use))
   {parent.toIssuedCall with headers := headers ++ bindings}
 
@@ -316,7 +331,13 @@ private def Invocation.enter (parent : Invocation) (file : String) (step : CallS
   let inputHeaders? := if prior != step.columns then (inputs.rows prior #[]).toOption
     else if inputs.headers.size == parent.headers.size then none
     else some (inputs.headers ++ rows.extract parent.headers.size (rows.size-1))
-  return {use,active,inputHeaders?,prepared := parent.prepared,site? := some r,headers := rows.pop,
+  let openValues := if parent.openValues.isEmpty then parent.openValues else
+    use.values.foldl (init := parent.openValues) fun keys v =>
+      if !(v.binding matches .constant) then keys else
+      let source := v.supplied?.elim ((r.text.drop v.start).take (v.stop-v.start)) Prod.fst
+      let name := use.bindings.getD v.formal v.formal
+      if (mentions keys {} source).isEmpty then keys.erase name else keys.insert name name
+  return {use,active,inputHeaders?,openValues,prepared := parent.prepared,site? := some r,headers := rows.pop,
           pad := Frame.FamilyFragment.indentation r : Invocation}
 
 def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
@@ -329,9 +350,10 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
   let file := path.root.file
   let next := fun (p : Invocation) => p.enter file step scopes
   let call? := path.call?.map (·.bind next)
+  let marked? := path.marked?.map fun node => node.map (·.bind next)
   let prior := path.issueFrom
   let issueFrom := fun root => (prior root).bind next
-  return {path with steps := step :: path.steps,issuers,multiple,call?,issueFrom}
+  return {path with steps := step :: path.steps,issuers,multiple,call?,marked?,issueFrom}
 
 /-- Resolve a spelling supplied by an open column with the original
     target and row indices. No invocation cache shares that assignment. -/
@@ -442,6 +464,36 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
       start := j+1
   return (if first == 0 then raw else keep ++ raw.extract first raw.size,choices)
 
+def computedSuffixes (ts : Array Token) (name : Nat → Nat → Option String) : Array Token := Id.run do
+  let mut start := 0
+  let mut out := #[]
+  for i in [1:ts.size] do
+    if i ≤ start || !Frame.Logical.CodeScope.Formula.opener ts i || !Frame.Template.adjacent ts (i-1) then continue
+    let stop := Frame.Logical.Calls.through ts.size (fun j => ts[j]!.text != "}") (i+1)
+    let some last := ts[stop]? | continue
+    let some text := name i stop | continue
+    let t := ts[i-1]!.through last
+    out := (out ++ ts.extract start (i-1)).push {t with text}
+    start := stop+1
+  return if start == 0 then ts else out ++ ts.extract start ts.size
+
+/-- A computed suffix determines the decimal spelling. The leading
+    input still determines which module supplies the selected name. -/
+def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (input : String → Bool)
+    (ts : Array Token) : Array Token :=
+  let resolved := if keys.isEmpty then ts else ts.map (Frame.RowBinding.token keys)
+  computedSuffixes ts fun i stop => do
+    let head := ts[i-1]!.text
+    guard (head.contains '{' || Identifier.valid head || input head)
+    let tail := match Frame.Logical.CodeScope.Formula.splice codes resolved i with
+      | .ok (.join digits _) => digits
+      | _ =>
+        let terms := (ts.extract (i+1) stop).toList.map fun t => Frame.Family.unbraced t.text
+        "{(" ++ String.join terms ++ ")}"
+    let root := !(i > 1 && [".","::"].contains ts[i-2]!.text)
+    let part := if root && input head && !head.contains '{' then "{" ++ head ++ "}" else head
+    return part ++ tail
+
 def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
     (books? : Option Frame.Codes := none) :
     Except String (Array Frame.RowOrigin × Array Token × CellAlternatives × Array Token) := do
@@ -455,7 +507,10 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
   let codes := books?.elim {} fun scope => Frame.CodeProjection.fragmentScope scope e
   let ts ← Frame.Logical.expandStatic {sites := e.sites,codes} file ts
   let ts := Frame.Logical.renderedNames ts
-  let resolved := if books?.isSome then ((Frame.Logical.CodeScope.resolve file codes ts).toOption).getD ts else ts
+  let resolved := if books?.isNone then ts else
+    match Frame.Logical.CodeScope.resolve file codes ts with
+    | .ok resolved => resolved
+    | .error _ => computedNames codes {} (fun _ => false) (Frame.rowTemplate ts)
   return (e.sites,resolved,choices,ts)
 
 def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)

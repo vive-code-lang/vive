@@ -355,19 +355,6 @@ private def TypeOperands.record (names : TypeOperands) (key : String) (item : Fi
   if prior.any (fun a => a.site.1 == item.site.1 && a.text == item.text && a.refs? == item.refs?) then names
   else names.insert key (item :: prior)
 
-private def computedSuffixes (ts : Array Token) (name : Nat → Nat → Option String) : Array Token := Id.run do
-  let mut start := 0
-  let mut out := #[]
-  for i in [1:ts.size] do
-    if i ≤ start || !Frame.Logical.CodeScope.Formula.opener ts i || !Frame.Template.adjacent ts (i-1) then continue
-    let stop := Frame.Logical.Calls.through ts.size (fun j => ts[j]!.text != "}") (i+1)
-    let some last := ts[stop]? | continue
-    let some text := name i stop | continue
-    let t := ts[i-1]!.through last
-    out := (out ++ ts.extract start (i-1)).push {t with text}
-    start := stop+1
-  return if start == 0 then ts else out ++ ts.extract start ts.size
-
 /-- Keep the written suffix together when its issued name identifies the supplier. -/
 private def initializerNames (text : String) (ts : Array Token) (used : String → Bool := fun _ => true) :=
   if !text.contains '{' then ts else
@@ -386,6 +373,8 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
     key.contains '{' || f.parameters.any (fun p => p.key == key && !p.input.captured)
   -- A type uses the authored spelling even when a captured place on
   -- this row has a fresh identity with the same spelling.
+  -- An unbound input can still be three tokens when no static row runs.
+  let actual := if expected.size == actual.size then actual else Frame.rowTemplate actual
   let actual := actual.map (·.operandName)
   let mut found := known
   if expected.size == actual.size then
@@ -425,7 +414,7 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
 /-- Keep only the annotated or defaulted bindings. A static input
     contributes its expression before evaluation. A syntax default
     already has a marked expression even though it emits no binding. -/
-private def initializerRows (call : IssuedCall) (site : Frame.ExpandedRow) :
+private def initializerRows (invoked : Invocation) (call : IssuedCall) (site : Frame.ExpandedRow) :
     Array Frame.ExpandedRow × Array (Option String × Option String) := Id.run do
   let u := call.use
   let env := Frame.FamilyFragment.captureInputs u
@@ -439,7 +428,7 @@ private def initializerRows (call : IssuedCall) (site : Frame.ExpandedRow) :
       | _ => none
     let d? := (u.omitted.find? (·.captureIndex? == some i)).map (·.source)
     -- Later operands see the computed constant. Keep its default as a separate read.
-    if v.binding matches .constant then
+    if invoked.constant v then
       let reads := fun text => (mentions (placeholders u.family).get {} text).contains (Frame.Family.unbraced v.formal)
       if u.omitted.any (fun p => p.key != v.formal && reads p.source) ||
           u.values.any (fun field => match field.binding with
@@ -460,6 +449,7 @@ private def initializerRows (call : IssuedCall) (site : Frame.ExpandedRow) :
 
 private structure IssuedDefaults where
   types : TypeOperands := {}
+  fixed? : Option (Thunk TypeOperands) := none
   sites : Array Frame.RowOrigin := #[]
   defaults : Std.HashMap String (List (Array Token)) := {}
 
@@ -469,7 +459,7 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
   let file := path.root.file
   let invoked ← path.call?.get
   let call := {invoked.toIssuedCall with headers := invoked.inputHeaders?.getD invoked.headers}
-  let (rows,operands) := initializerRows call (← call.site?)
+  let (rows,operands) := initializerRows invoked call (← call.site?)
   let headers := if path.multiple then call.headers.size else 0
   let (sites,ts,_) ← (issuedCells file rows headers true (some (codes file))).toOption
   let offset := call.headers.size + 1
@@ -1017,23 +1007,6 @@ private def rejoinedTokens (text : String) (ts : Array Token) (spelled := false)
   let joined := Frame.rowTemplate marked
   if spelled then joined else joined.map Frame.Logical.renderedName
 
-/-- A computed suffix determines the decimal spelling. The leading
-    input still determines which module supplies the selected name. -/
-private def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (input : String → Bool)
-    (ts : Array Token) : Array Token :=
-  let resolved := ts.map (Frame.RowBinding.token keys)
-  computedSuffixes ts fun i stop => do
-    let head := ts[i-1]!.text
-    guard (head.contains '{' || Identifier.valid head || input head)
-    let tail := match Frame.Logical.CodeScope.Formula.splice codes resolved i with
-      | .ok (.join digits _) => digits
-      | _ =>
-        let terms := (ts.extract (i+1) stop).toList.map fun t => Frame.Family.unbraced t.text
-        "{(" ++ String.join terms ++ ")}"
-    let root := !(i > 1 && [".","::"].contains ts[i-2]!.text)
-    let part := if root && input head && !head.contains '{' then "{" ++ head ++ "}" else head
-    return part ++ tail
-
 /-- Arithmetic reads retain each operand's supplier even when the
     result appends to a name in a different module. -/
 private def operandBooks (b : Review) (site : Origin) (args : Captured) (ts : Array Token) : Frame.Codes :=
@@ -1354,7 +1327,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
           if origin.1 == home then catalog else
           let expanded := ts.size != expected.size
           let written := if expanded then family else expected[i]!.text
-          if expanded || b.callPath?.any (fun p => p.optional || p.multiple) then
+          if expanded || b.callPath?.any (fun p => !p.closed || p.multiple) then
             -- A middle helper and its caller can supply different
             -- declarations with the same name at the same selector.
             let owner? := b.callPath?.bind fun p =>
@@ -1866,9 +1839,14 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
     | none => fallback item
     | some issued =>
       let names := issued.get.types
-      if b.callPath?.any (·.optional) then
+      if b.callPath?.any (!·.closed) then
         let selected := names[ty]?.getD ((typeRoots [item] names.contains).flatMap (names.getD · []))
-        fallback item ++ (selected.filter (·.text.front != '{')).flatMap (nominalMatches b.providers)
+        -- A same-named overriding column can still contribute a
+        -- different layout. Otherwise a bound operand settles its supplier.
+        let exact := !b.callPath?.any (·.selected) && names[ty]?.any fun values =>
+          values.all (fun a => !a.text.contains '{' && !(nominalMatches b.providers a).isEmpty) &&
+            issued.get.fixed?.all (fun marked => marked.get[ty]? == some values)
+        (if exact then [] else fallback item) ++ (selected.filter (·.text.front != '{')).flatMap (nominalMatches b.providers)
       else if let some values := names[ty]? then values.flatMap (nominalMatches b.providers) else
       -- Normalizing the type here would erase a protected input.
       let roots := typeRoots [item] names.contains
@@ -4136,18 +4114,102 @@ private def statementTypes (f : Frame.DeclarationFamily) (text : String)
     else if t.text != "\n" then row := row.push t
   return known
 
+/-- Read open scalar members in the statement the lexical binder issued.
+    A caller can still rename a column if a header contains an input. -/
+private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : CallPath)
+    (line stop_ headers : Nat) (rows : Array Frame.ExpandedRow) (sites : Array Frame.RowOrigin)
+    (tokens : Array Token) (multiple : Bool) : Option (Observed × Bool) := do
+  let file := path.root.file
+  let keys := syntaxKeys path.root
+  let fixed := (rows.extract 0 headers).all fun r => (mentions keys {} r.text).isEmpty
+  let ts := tokens.filter fun t => t.line > headers && t.text != "<eof>"
+  if fixed && ts.isEmpty then return ([],true)
+  let original := Core.deferredIndex fun _ =>
+    let text := "\n".intercalate (f.body.extract line stop_).toList
+    let ts := codeTokens (file,headers+1) text
+    Frame.rowTemplate (ts.map fun t => if t.text.front == '`' then {t with role := .composed []} else t)
+  let b := if multiple then {b with callPath := .pure (some {path with multiple := true})} else b
+  let mut terms := []
+  let mut stop := 0
+  for j in [:ts.size] do
+    if j < stop then continue
+    let t := ts[j]!
+    let (name,slot?,last) := selectorAt ts j
+    guard (!name.contains '{' && (input? keys t.text).isNone)
+    if let some slot := slot? then
+      let holes := if Frame.Family.bracedName slot then #[slot] else (holeNames slot).map marker
+      guard (!holes.isEmpty && holes.all fun h => (input? keys h).isSome)
+      let end_ := if ts[last]?.any (·.text == ".") then last+2 else last
+      guard (!indexedAt ts j end_)
+      let actual := ts.extract j end_
+      let mut written := actual
+      -- An imported operand keeps its name here, just as in a default.
+      if (suppliedOrigin file sites t).1 != f.file then
+        let colon := ts[last-2]!.toSite
+        let at_ := sites[colon.sourceLine-1]!.column colon.sourceColumn
+        let pos ← original.get.findIdx? fun k => k.text == "::" && k.line == colon.sourceLine && k.column == at_
+        written := actual.set! 0 original.get[pos-1]!
+      let (values,fields) := openSelections b f.definitionId {} (.pure {}) actual (.initializer sites written)
+      guard fields.isEmpty
+      terms := values ++ terms
+      stop := end_
+    else
+      guard (t.text != "::")
+      if indexedAt ts j last then
+        guard (!(b.names (suppliedOrigin file sites t).1).tables.contains name)
+  guard (!terms.isEmpty)
+  return (terms,fixed)
+
+/-- Review each arm of an open test at its own statement. The binder
+    still filters closed conditions and resolves private columns. -/
+private def projectArms (node : Invocation) (rows : Array Frame.ExpandedRow)
+    (headers : Nat) := Id.run do
+  if node.openValues.isEmpty then return rows
+  let grouped := Thunk.mk fun _ => rows.map (·.text)
+  let mut keys := node.openValues
+  let mut out := rows
+  for j in [:headers] do
+    let r := rows[j]!
+    let op := Frame.FamilyDirective.control? r.text.toSubstring.trimLeft
+    unless op == some "if" || op == some "let" do continue
+    let (stop,test) := Frame.FamilyBody.group grouped.get j true
+    if (mentions keys {} test).isEmpty then continue
+    let indent := Frame.FamilyBody.padding r.text
+    let mut body := "()"
+    if op == some "let" then
+      let .ok raw := lex "" test 1 | continue
+      let .ok (key,_) := Frame.StaticWord.binder "" (Frame.rowTemplate raw) 0 | continue
+      keys := keys.insert key key
+    else
+      let second := rows[stop+1]?.any fun g =>
+        Frame.FamilyDirective.control? g.text.toSubstring.trimLeft == some "else" &&
+          indent == Frame.FamilyBody.padding g.text
+      body := if second then "static if false" else "static if true"
+    out := out.set! j {r with text := r.text.take indent ++ body}
+    for k in [j+1:stop] do out := out.set! k {rows[k]! with text := ""}
+  -- An open initializer can name a fixed catalog before its value is
+  -- known. Keep byte positions so the lexical sites still identify it.
+  let r := out[headers]!
+  if Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "let" then
+    let indent := Frame.FamilyBody.padding r.text
+    let offset := indent + "static ".length
+    let text := String.mk (List.replicate offset ' ') ++ r.text.drop offset
+    out := out.set! headers {r with text}
+  return out
+
 /-- Bind a computed body selector with its invocation's static operands.
     The header sites keep a forwarded label in its original file. -/
 private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     (loops : List Frame.Family) (scalar typed : Bool) :
-    Option (Observed × List IndexedRead × Option TypeOperands) := do
+    Option (Observed × List IndexedRead × Option TypeOperands × Bool) := do
   let path ← b.callPath?
-  guard (path.closed || b.supplied.values.any (!·.reads.isEmpty))
-  let invoked ← path.call?.get
+  let openRow := !path.closed && (path.selected || !loops.isEmpty)
+  let node := if openRow || typed then path.marked?.getD path.call? else path.call?
+  let invoked ← node.get
   let call := invoked.inputCall
   let family := call.use.family
   let (stop,source) := Frame.FamilyBody.group family.body line true
-  guard (typed || call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
+  guard (typed || openRow || call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
     Frame.Logical.CodeScope.Formula.present (codeTokens family.definitionId source))
   let columns ← Scopes.columnLines? (.pure scopes) line loops true (conditions := typed)
   let lines := (List.range' line (stop-line)).toArray
@@ -4155,15 +4217,17 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let file := path.root.file
   let books := b.issuedBooks file
   let headers := rows.size - lines.size
+  let rows := if !path.closed then projectArms invoked rows headers else rows
   let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books)).toOption
-  let names := if typed && path.closed then statementTypes family source sites ts headers else some {}
-  unless scalar do return ([],[],names)
+  let names := if typed then statementTypes family source sites ts headers else some {}
+  unless scalar do return ([],[],names,false)
   guard (!path.closed || !ts.any fun t => t.line > headers && t.text.contains '{')
   let use := SelectorUse.initializer sites #[]
-  -- An open call can still supply a fixed amount. The terminal
-  -- selection in its default row does not exhaust the caller's options.
-  let (values,fields) := if path.closed then
-      openSelections b family.definitionId {} (.pure {}) ts use else ([],[])
+  let selected? := if !openRow then none else
+    issuedMembers? b family path line stop headers rows sites ts (loops.any (·.rows.size > 1))
+  let (values,fields) := match selected? with
+    | some (values,_) => (values,[])
+    | none => openSelections b family.definitionId {} (.pure {}) ts use
   -- Each computed name replaces its arithmetic operands. Review the
   -- reached words in their original scopes before that replacement.
   let mut prices := values
@@ -4178,7 +4242,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
           (codeTokens family.definitionId t.text).pop.map fun part => t.toSite.token part.text
         else #[t]
       prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
-  return (prices,fields,names)
+  return (prices,fields,names,selected?.elim path.closed Prod.snd)
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
@@ -4338,7 +4402,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let typeRow := selected && f.statements &&
         (computed || guarded || assembled && (!scopes.words.isEmpty || loops.isEmpty && view.callPath?.any (fun p => !p.multiple && !p.steps.isEmpty)))
       let statement? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow else none
-      let names? := statement?.elim (some ({} : TypeOperands)) fun (_,_,names) => names
+      let names? := statement?.elim (some ({} : TypeOperands)) fun (_,_,names,_) => names
       if let some names := names? then
         let (args,typed,columns?) := active?.getD (scope,{},none)
         let mut typed := typed
@@ -4364,13 +4428,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
                 reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
       unless indexed do continue
       if computed then
-        if let some (values,fields,_) := statement? then
+        if let some (values,fields,_,complete) := statement? then
           reads := values ++ reads
           columnTypes := fields ++ columnTypes
-          -- A public static input can still vary when all syntax is fixed.
-          let exposed := view.callPath?.any fun path =>
-            !path.closed || path.root.parameters.any fun p => p.input matches .capture .constant
-          unless exposed do continue
+          if complete then continue
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
       let read := fun (loops : List Frame.Family) (text : String) (selected : Bool) (exact : Array String) =>
@@ -4465,7 +4526,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     if let some (values,fields) := issued? then
       reads := values ++ reads
       columnTypes := fields ++ columnTypes
-    if issued?.isNone || b.callPath?.any (·.optional) then
+    if issued?.isNone || b.callPath?.any (!·.closed) then
       reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
       -- Only an index or a field can add a type to the scalar reads above.
       if indexed || (text.contains '[' && hasSelector text) ||
@@ -5222,7 +5283,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (enclosing : Captured) (reached : Reads) (fieldOnly initializerOnly : Bool) : Report := Id.run do
   let scope := b.inputs?.getD {}
   -- A type sees the whole invocation. A default sees only earlier arguments.
-  let render := renderOperand f supplied (if b.callPath?.any (·.optional) then none else b.initializerChoices?)
+  let render := renderOperand f supplied (if b.callPath?.any (!·.closed) then none else b.initializerChoices?)
   let applied := Thunk.mk fun _ => Id.run do
     let mut env := literals enclosing
     let mut defaults := #[]
@@ -8054,10 +8115,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let straight := exactColumns loops && !written.contains '`' && b.callPath?.any (·.steps.isEmpty)
         let direct := straight && g.parameters.all fun p => p.default?.isNone && Identifier.valid p.key true
         let headings? := callPath?.filter fun path =>
-          (path.closed || (path.selected && path.optional)) &&
           (g.parameters.any fun p => (p.input matches .capture (.value (some _))) || p.default?.isSome) &&
           (g.parameters.any fun p =>
-            (path.selected && !p.input.captured) || p.default?.any (·.contains '{') || match p.input with
+            (path.selected && (path.closed || path.optional) && !p.input.captured) || p.default?.any (·.contains '{') || match p.input with
               | .capture (.value (some ty)) => ty.val.contains '{'
               | _ => false) &&
           !(straight && path.steps.head?.any (·.columns.length == 1) &&
@@ -8068,7 +8128,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             let key := (path.root.definitionId,path.steps)
             if let some choices := (← get).initializers[key]? then pure (some choices) else
               let choices := Core.deferredIndex fun _ =>
-                (issuedInitializers? b.issuedBooks path).getD {}
+                let books := b.issuedBooks
+                let call? := if path.optional then path.call? else path.marked?.getD path.call?
+                let issued := (issuedInitializers? books {path with call?}).getD {}
+                let fixed? := if !path.optional then none else path.marked?.map fun node => Core.deferredIndex fun _ =>
+                  ((issuedInitializers? books {path with call? := node}).getD {}).types
+                {issued with fixed?}
               modify fun r => {r with initializers := r.initializers.insert key choices}
               pure (some choices)
         -- Open alternatives share the same invocation of the closed column.
@@ -8080,7 +8145,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               if let some fields := exclusiveFields? b.issuedBooks path g then
                 modify fun r => {r with fieldCalls := r.fieldCalls.insert path.steps fields}
                 fieldChoices? := some fields
-        let initializerOnly := !callPath?.any (·.optional) && initializerChoices?.any fun choices =>
+        let initializerOnly := callPath?.all (·.closed) && initializerChoices?.any fun choices =>
           initializerBody g && (!choices.get.types.isEmpty || !choices.get.defaults.isEmpty)
         let precise := initializerOnly || fieldChoices?.isSome
         let exact := precise || loops.isEmpty || (!interpolated && exactColumns loops &&
@@ -8340,7 +8405,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               -- An explicit operand reads earlier static words in the caller.
               let operandTypes : Thunk (Option (Thunk IssuedDefaults)) := Thunk.mk fun _ => do
                 guard (!selectors.get.words.isEmpty && b.callPath?.any (·.closed))
-                let (_,_,names?) ← issuedBody? b selectors.get j loops false true
+                let (_,_,names?,_) ← issuedBody? b selectors.get j loops false true
                 let names ← names?
                 let types := names.filter fun key values =>
                   key.contains '{' && values.all (fun a => !(nominalMatches b.providers a).isEmpty)

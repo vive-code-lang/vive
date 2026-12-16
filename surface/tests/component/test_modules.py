@@ -7455,6 +7455,47 @@ pub fragment Relay(place dst,syntax put,syntax arg,syntax tail)
                           files={"wire.vive": relay})
             self.assertEqual(run["observation"]["result"], expected)
 
+    def test_review_preserves_an_input_shared_by_a_catalog_and_its_member(self):
+        wire = """codes Fee_First = First=3
+codes Fee_Left = Left=5
+fragment Take(place dst,syntax group,syntax member)
+  dst = word(Fee_{group}::{member})
+pub fragment Read(place out,syntax `key`=First)
+  static for key in [Left]
+    expand Take(out,`key`,{`key`})
+"""
+        client = "import wire (Read)\npub fn probe() -> out:word\n  expand Read(out,First)\n"
+        run = request("run", path="app.vive", source=client, files={"wire.vive": wire}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 3)
+        pin = request("api", path="wire.vive", source=wire)["fingerprint"]
+        edit = wire.replace("First=3", "First=8")
+        self.assertNotEqual(request("api", path="wire.vive", source=edit)["fingerprint"], pin)
+
+    def test_review_keeps_both_suppliers_of_the_same_selected_offset(self):
+        wire = """import provider (Issue)
+codes First_Pos = At=0 Last=3
+pub fragment Put(place data,syntax member=At)
+  expand Issue(data,First,{member})
+"""
+        provider = """codes First_Pos = At=0 Last=2
+codes First_Pos_Pos = At=0 Last=8
+pub fragment Issue(place data,syntax `key`=First,syntax field=At)
+  static for key in [Left]
+    static for `key` in [First_Pos]
+      data.u16le[@word(`key`::{field}) +% word(`key`_Pos::{field})] = 513
+"""
+        source = "import wire (Put)\npub fn probe(edit data:mutbytes)\n  expand Put(data,Last)\n"
+        api = request("api", path="wire.vive", source=wire, files={"provider.vive": provider})
+        for old in (2, 3, 8):
+            changed = wire.replace(f"Last={old}", "Last=5")
+            files = {"provider.vive": provider.replace(f"Last={old}", "Last=5")}
+            review = request("api", path="wire.vive", source=changed, files=files)
+            files["wire.vive"] = changed
+            run = request("run", path="app.vive", source=source, files=files,
+                          entry="probe", inputs=["hex:00000000000000"])["observation"]
+            self.assertEqual(run["status"], "ok" if old == 8 else "err")
+            self.assertEqual(review["fingerprint"] != api["fingerprint"], old != 8)
+
     def test_review_keeps_a_whole_catalog_and_its_selected_component_distinct(self):
         client = "import wire (Quote)\npub fn probe() -> out:word\n  expand Quote(out,First,Extra)\n"
         for slot, left, columns, active in (
@@ -8268,6 +8309,38 @@ pub fn put(edit dst:mutbytes):word
         for original in (source, named, guarded, unused):
             swapped = original.replace("A as K, B as R", "B as K, A as R")
             self.assertNotEqual(observe(original, [255, 1, 1, 2]), observe(swapped, [255, 1, 2, 2]))
+
+    def test_open_input_preserves_other_computed_domains(self):
+        lib = """import tables (Charge)
+codes Offset = Next=1
+domain Right3 = 1..=128
+domain Right4 = 1..=112
+domain Left3 = 1..=7
+domain Left5 = 1..=9
+pub fragment Write(place dst,static k=3)
+  expand Charge(dst,Right,(Offset::Next+2),Left,{k})
+"""
+        tables = """codes Offset = Next=2
+domain Right3 = 1..=109
+pub fragment Charge(place dst,syntax stem,static idx,syntax tag,static key,
+    n:word=(word(stem{idx}.max) +% word(tag{key}.max)))
+  dst[1] = n
+"""
+        app = "import front (Write)\npub fn probe(edit dst:mutbytes)\n  expand Write(dst,5)\n"
+
+        def observe(provider, helper, expected):
+            files = {"tables.vive": helper}
+            api = request("api", path="front.vive", source=provider, files=files)
+            files["front.vive"] = provider
+            run = request("run", path="app.vive", source=app, files=files,
+                          entry="probe", inputs=["hex:0055"])
+            self.assertEqual(run["observation"]["mutableBytes"], [[0, expected]])
+            return api["fingerprint"]
+
+        base = observe(lib, tables, 137)
+        self.assertNotEqual(base, observe(lib.replace("128", "130"), tables, 139))
+        self.assertNotEqual(base, observe(lib.replace("..=9", "..=8"), tables, 136))
+        self.assertEqual(base, observe(lib.replace("112", "114"), tables.replace("109", "111"), 137))
 
     def test_an_open_argument_can_select_an_independent_field(self):
         lib = """bytefields First 4 tag:u16le@0
