@@ -73,6 +73,91 @@ structure Scopes where
   clauses : List (Nat × Clause) := []
   products? : Option (Array String) := none
 
+/-- Walk a nested invocation only when its statement columns are fixed.
+    Paths are shared with earlier calls until a consumer requests rows. -/
+structure CallStep where
+  target : String × Nat
+  line : Nat
+  columns : List Nat
+
+structure CallPath where
+  root : Frame.DeclarationFamily
+  steps : List CallStep := []
+  issuers : List (String × Nat) := []
+
+def CallPath.selected (path : CallPath) := !path.issuers.isEmpty
+
+def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family) : Option (List Nat) := do
+  if loops.isEmpty then return []
+  guard (loops.all fun l => l.argument?.isNone && l.rows.size == 1)
+  let s := scopes.get
+  let mut i := s.sites[line]?.getD 0
+  let mut columns := []
+  for _ in [:i] do
+    if i == 0 then break
+    let g := s.groups[i]!
+    guard (g.dependency.front == '[')
+    columns := g.site :: columns
+    i := g.parent
+  return columns
+
+def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
+    (loops : List Frame.Family) : Option CallPath := do
+  let columns ← Scopes.columnLines? scopes line loops
+  let site := path.steps.head?.elim path.root.definitionId (·.target)
+  let issuers := if columns.isEmpty then path.issuers else (site.1,site.2+line) :: path.issuers
+  return {path with steps := {target,line,columns} :: path.steps,issuers}
+
+structure IssuedCall where
+  use : Frame.DeclarationFamily.Use
+  site? : Option Frame.ExpandedRow := none
+  headers : Array Frame.ExpandedRow := #[]
+  pad : String := "  "
+
+/-- Project the original rows, retaining their private names and suppliers. -/
+def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat) :
+    Except String (Array Frame.ExpandedRow) := do
+  let u := call.use
+  let scopes := u.rows
+  let expand := fun pad j =>
+    let local_ := u.atLine j scopes
+    u.family.expandRow j local_.bindings pad local_.keys u.privateRoots
+      (indent := Frame.FamilyBody.padding u.family.body[j]!)
+  let mut rows := call.headers
+  let mut pad := call.pad
+  for j in columns do
+    rows := rows.push (← expand pad j)
+    pad := pad ++ "  "
+  for j in lines do rows := rows.push (← expand pad j)
+  return rows
+
+/-- Resolve the exact lexical invocations, including their earlier
+    defaults. A different or unresolved target still needs open review. -/
+def CallPath.issue (path : CallPath) (name : String) (fs : Frame.TemplateScope) : Option IssuedCall := do
+  let f := path.root
+  let values := f.parameters.filterMap fun p =>
+    if let .capture binding := p.input then
+      some {formal := p.key,start := 0,stop := 0,binding : Frame.DeclarationFamily.Capture} else none
+  let root := ({name,family := f,bindings := {},values} : Frame.DeclarationFamily.Use).scoped f.firstLine {root := 0}
+  let prepared := {families := fs,expanded := true,rows := #[],books := root.books : Frame.FamilyPass.Prepared}
+  let mut active := ({root := 0,privateRoots := root.privateRoots} : Frame.FamilyFragment.Active)
+  let mut call := ({use := root} : IssuedCall)
+  for step in path.steps.reverse do
+    let rows ← (call.rows step.columns #[step.line]).toOption
+    let r := rows.back!
+    let use ← (Frame.FamilyFragment.resolve f.file prepared r active).toOption
+    guard (use.family.definitionId == step.target)
+    active := Frame.FamilyFragment.Active.enter active r use
+    call := ⟨use,some r,rows.pop,Frame.FamilyFragment.indentation r⟩
+  return call
+
+/-- Bind the projected columns exactly as in a statement body. -/
+def issuedTokens (file : String) (rows : Array Frame.ExpandedRow) : Except String (Array Frame.RowOrigin × Array Token) := do
+  let e := Frame.Expansion.pack rows
+  let raw ← lex file e.source 1
+  let ts ← Frame.Logical.expandStatic {sites := e.sites} file (Frame.Logical.privateTokens e.sites raw)
+  return (e.sites,Frame.Logical.renderedNames ts)
+
 def Scopes.declarations (g : Scopes) (f : Frame.DeclarationFamily) :=
   g.products?.elim f fun body => {f with body,literal := ⟨_,rfl⟩,selectors := ⟨_,rfl⟩}
 

@@ -152,6 +152,57 @@ private def ReturnScope.use (s : ReturnScope) (row : Json) :=
   let row := if s.loop then row.setObjVal! "in_loop" (.bool true) else row
   if s.worker?.isSome then row.setObjVal! "in_worker" (.bool true) else row
 
+private abbrev IssuedFields := Std.HashMap (Nat × Nat) MemberName
+
+/-- Each field keeps the lexical dot on the helper's row and the
+    declaration selected by the caller at the issuing column. -/
+private def issuedFields? (path : CallPath) (name : String) (templates : Thunk Source.FamilyMap)
+    (lines : Array Nat) : Option IssuedFields := do
+  guard path.selected
+  let file := path.root.file
+  let defs := templates.get
+  let call ← path.issue name {direct := defs.getD file {},definitions := defs}
+  let rows ← (call.rows [] lines).toOption
+  let (sites,ts) ← (issuedTokens file rows).toOption
+  let mut fields := ({} : IssuedFields)
+  for i in [1:ts.size] do
+    let dot := ts[i-1]!
+    unless dot.text == "." do continue
+    let src := sites[dot.toSite.sourceLine-1]!
+    unless src.statement? == call.use.family.statement? do continue
+    let value := ts[i]!
+    let who := (Frame.ownerAt? sites value.toSite).elim file (·.file)
+    let cell := sites[value.toSite.sourceLine-1]!
+    fields := fields.insert (src.number,src.column dot.toSite.sourceColumn) ((who,cell.number),value.text)
+  return fields
+
+/-- If an input is used only in an issued field, no separate matching
+    column or spelling search is needed for it. -/
+private def exclusiveFields? (path : CallPath) (name : String) (g : Frame.DeclarationFamily)
+    (templates : Thunk Source.FamilyMap) : Option IssuedFields := do
+  guard path.selected
+  guard (g.roles.isEmpty && g.parameters.all fun p =>
+    p.default?.isNone && (p.input matches .text | .capture .place))
+  guard (g.body.any fun s => s.contains '.' && s.contains '{')
+  let names := g.parameters.filterMap fun p => if p.input.captured then none else some (Frame.Family.roleKey p.key)
+  let mut lines := #[]
+  let mut slots := []
+  for j in [:g.body.size] do
+    let src := g.body[j]!
+    guard (!Frame.FamilyDirective.invokes src.toSubstring && !Frame.FamilyDirective.control src.toSubstring.trimLeft)
+    let ts := Frame.rowTemplate (← (lex g.file src 1).toOption)
+    if src.contains '{' then lines := lines.push j
+    for i in [:ts.size] do
+      let text := ts[i]!.text
+      if text.contains '{' then
+        guard (i > 0 && ts[i-1]!.text == "." && Frame.Family.bracedName text)
+        slots := (g.firstLine+j,ts[i-1]!.column) :: slots
+      else guard (!names.contains (Frame.Family.roleKey text))
+  guard (!slots.isEmpty)
+  let fields ← issuedFields? path name templates lines
+  guard (slots.all fields.contains)
+  return fields
+
 private structure Passed where
   plan? : Option ControlPlan
   target : ReturnScope
@@ -160,6 +211,8 @@ private structure Passed where
   dispatch? : Option (Captured × Links)
   /-- Explicit columns in the caller's row survive an intervening call. -/
   slots : Captured
+  callPath? : Option CallPath
+  fieldChoices? : Option IssuedFields
 
 private structure Actual where
   implicit : Bool
@@ -172,7 +225,7 @@ private inductive RowOperand where
   | supplied (value : Actual)
 
 private abbrev UseId := Origin × List Actual × List (String × Option Fixed) ×
-  Option Projection × Option String × ReturnScope
+  Option Projection × Option String × ReturnScope × List Origin
 private abbrev Operand := Frame.DeclarationFamily.Operand
 
 private abbrev Observed := List (Array Token × Int)
@@ -332,6 +385,7 @@ private structure LayoutScope where
   deriving Inhabited
 
 private structure Review extends Source.HeaderBindings where
+  callPath? : Option CallPath := none
   tables : String → Frame.TableScope
   plan? : Option ControlPlan := none
   place : String → String → Bool := fun _ _ => false
@@ -3832,13 +3886,17 @@ private def layoutSlot (b : Review) (text : String) := text.contains '{' && text
 /-- A supplied field can select a layout from another file. Keep each
     receiver with its row and leave literal private body fields alone. -/
 private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured) (links : Thunk Links)
-    (sites : Thunk ColumnSites) (line : Nat) : List String := Id.run do
+    (choices : Thunk IssuedFields) (sites : Thunk ColumnSites) (line : Nat) : List String := Id.run do
   let ts := Frame.rowTemplate (codeTokens f.definitionId f.body[line]!)
   let slots := (List.range ts.size).filter fun i => i > 0 && ts[i-1]!.text == "." && ts[i]!.text.contains '{'
   if slots.isEmpty then return []
   let loops := (sites.get.rows.at? line).elim [] (·.loops)
   if loops.isEmpty then
-    let field := layoutSelectors f b args ts fun _ => f.definitionId
+    let selected := fun (i : Nat) => do
+      guard (slots.contains i)
+      let (site,text) ← choices.get[(f.firstLine+line,ts[i-1]!.column)]?
+      return [(layoutFields b site args ts[i]! false (some {site,text})).1]
+    let field := layoutSelectors f b args ts (fun _ => f.definitionId) selected
     return slots.flatMap fun i => field[i]!
   let ts := slots.foldl (init := ts) fun ts i =>
     let t := ts[i]!
@@ -5730,13 +5788,16 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let links := enclosing?.elim links fun p => .pure p.2
         let route := if enclosing?.isNone then route else links
         let loops := if enclosing?.isNone then loops else loops.take (loops.length-dispatch.length)
+        let callPath? := if !procedural || !g.statements then none else
+          b.callPath?.bind fun p => CallPath.enter p g.definitionId selectors j loops
         let mut calls := []
-        let exact := loops.isEmpty || (!interpolated && exactColumns loops &&
+        let fieldChoices? := callPath?.bind fun path => exclusiveFields? path b.subject g templates
+        let exact := fieldChoices?.isSome || loops.isEmpty || (!interpolated && exactColumns loops &&
           !target.operands.any (fun p => p.supplied?.isSome && !omitted p))
         let slots? := if exact || g.assembly || target.row?.isSome then none else
           if enclosing?.isSome || owner?.isSome || dynamic then statementRows f local_ loops else
           (columns.get[selectors.get.sites[j]!]?).bind Thunk.get
-        let late := procedural && !g.assembly && !loops.isEmpty
+        let late := procedural && !g.assembly && !loops.isEmpty && fieldChoices?.isNone
         let nested := procedural && !g.assembly && (late || early?.isSome) &&
           g.body.any (fun s => Frame.FamilyDirective.invokes s.toSubstring)
         let ⟨members,columns,alternatives,components,lexicalNames,privateSlots⟩ :=
@@ -5774,7 +5835,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             let text := ((argument? declared (operandText p)).map (·.text)).getD ""
             if text.front == '[' || text.front == '{' && composed text then mentions open_ seen text else seen
           slots.filter used.contains
-        let (captures,retain) := captureColumns sites inputs line f.definitionId target loops b declared
+        let (captures,retain) := if fieldChoices?.isSome then ([],false) else
+          captureColumns sites inputs line f.definitionId target loops b declared
         let forward := Core.deferredIndex fun _ => sites.get.forward line captures
         let aliases := if captures.isEmpty then {} else operandAliases captures inputs
         let renamed := if retain then aliases.filter (· != ·) else aliases
@@ -5922,7 +5984,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let enclosing := slots.filter fun k _ => (input? names.get k).isNone
               -- Each sequence has the helper's declared arity.
               let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids
-              let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_)
+              -- The same spelling in sibling columns can reach different
+              -- declarations even when the supplied arguments agree.
+              let issuers := callPath?.elim [] (·.issuers)
+              let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuers)
               let r ← get
               let cached? := r.reports[use]?
               let seen := cached?.any (·.1 == b.subject)
@@ -5934,7 +5999,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let previous := r.rowInputs
               let selectors? ← if seen then pure none else do
                 set {r with rowInputs := []}
-                follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst,slots⟩ project? _found
+                follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,fieldChoices?⟩ project? _found
               let next ← get
               let item := match cached? with
                 | some (_,item) => item
@@ -6105,10 +6170,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       modify fun r => {r with types := .pure args :: r.types}
 
   unless layoutLines.isEmpty do
+    let choices := (passed?.bind (·.fieldChoices?)).elim (Core.deferredIndex fun _ =>
+      (b.callPath?.bind fun path => issuedFields? path b.subject templates layoutLines).getD {}) Thunk.pure
     let known := layoutInputs known
     let workers := layoutScopes f b known outer? (← get).headers
     for j in layoutLines do
-      let layouts := suppliedLayouts f {b with layout := workers[j]!} known links sites j
+      let layouts := suppliedLayouts f {b with layout := workers[j]!} known links choices sites j
       unless layouts.isEmpty do modify fun r => {r with layouts := layouts ++ r.layouts}
   let selected := if guards.isEmpty then selected else selectors.get
   let scopes := selected.guarded guards (passed?.isNone && !(← get).expansions.isEmpty) plan?
@@ -6126,7 +6193,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Review)
     let own := if (reviewedSettings g).isEmpty then roles else
       ((b.roles.get[g.definitionId]?).bind (·.get.toOption)).getD roles
     ReviewScan.call fun _ =>
-      headerReads g b own (needed || g.file != f.file) templates
+      headerReads g {b with callPath? := supplied.callPath?} own (needed || g.file != f.file) templates
         (.pure (available.get.erase g.definitionId)) (some supplied) project?
 termination_by available.get.size
 decreasing_by exact fewerFamilies _found
@@ -6188,6 +6255,8 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
          shapes := scope.shapes,headers,tables := fun owner => (files.frameImports.getD owner {}).calls.tables,
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
+      let bindings := if f.statement?.isSome && f.parameters.all (·.input.captured) then
+        {bindings with callPath? := some {root := f}} else bindings
       let roles ← bindings.enter (.family f.arithmetic f.definitionId (reviewedSettings f)) {}
       let known := Thunk.mk fun _ => fixedInputs f bindings {}
       let visit := fun (project? : Option Projection) =>

@@ -4941,6 +4941,40 @@ pub fragment Store(place src,syntax `kind`=Cell)
                 run = request("run", **module, entry="editCell", inputs=["hex:22334455"])
                 self.assertEqual(run["observation"]["mutableBytes"], [expected])
 
+    def test_review_follows_the_selected_byte_column_through_nested_scopes(self):
+        prefix = """type Early = bytes<u16le>
+type Late = bytes<u32be>
+type Extra = bytes<u24le>
+fragment Apply(place dst, syntax ty)
+  dst.{ty}[@0] = 513
+"""
+        quoted = """pub fragment Edit(place data)
+  static for {key} in [Early]
+    static for key in [Late]
+      expand Apply(data,`key`)
+"""
+        relayed = """fragment Relay(place data, syntax key)
+  static for key in [Early]
+    static for {value} in [Late]
+      expand Apply(data,key)
+pub fragment Edit(place data)
+  expand Relay(data,{value})
+"""
+        probe = "pub fn editCell(edit src:mutbytes):word\n  expand Edit(src)\n  return 0\n"
+        sibling = """  static for {key} in [Extra]
+    static for key in [Late]
+      expand Apply(data,`key`)
+"""
+        for body, expected, aliases in (
+            (quoted, [1, 2, 68, 85], {"Early"}),
+            (relayed, [1, 2, 68, 85], {"Early"}),
+            (quoted + sibling, [1, 2, 0, 85], {"Early", "Extra"}),
+        ):
+            module = dict(path="lib.vive", source=prefix + body + probe)
+            run = request("run", **module, entry="editCell", inputs=["hex:22334455"])
+            self.assertEqual(run["observation"]["mutableBytes"], [expected])
+            self.assertEqual(set(request("api", **module)["aliases"]), aliases)
+
     def test_quoted_layout_keeps_its_selection_through_a_helper(self):
         app = """import lib (Read)
 type Cell = bytes<u16le>

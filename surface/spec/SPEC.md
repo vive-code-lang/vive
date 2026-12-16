@@ -1045,6 +1045,11 @@ A nested column keeps the form written in its own header. For
 as it does when the outer column has a different name.
 A public fragment that supplies this fixed argument records the
 selected layout in its API. Edits to the unused layout stay private.
+A closed column supplied to a field keeps its issuing file through
+nested calls. If `static for {key} in [Early]` encloses
+`static for key in [Late]` and no input binds `key`, passing
+`` `key` `` as `ty` selects `Early` for `dst.{ty}[@0]`.
+A public template MUST record the selected byte layout.
 A supplied role keeps its earlier selection
 through a helper default. A nested hole in an unfilled default can
 still read a nearer column. An enclosing row

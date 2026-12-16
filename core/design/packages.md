@@ -5547,8 +5547,14 @@ These rules apply to reads and writes. Suppose a helper receives
 `{pick}_lane` as `key` and declares `static for {key} in [Chosen]`.
 In that loop `src.{key}[0]` uses the width and byte order of `Chosen`.
 A separate input holding the earlier `{pick}_lane` retains that layout.
-The template pin follows the selected column even when a quoted
-operand and an earlier default share a name.
+The template pin follows the column that supplied the field name
+through each helper. For example, nest `static for key in [Late]`
+inside `static for {key} in [Early]`. Pass `` `key` `` to a helper's
+`syntax ty` for `dst.{ty}[@0] = 513`. With no input named `key`,
+the write uses `Early`. Review its width and byte order in
+`referencedTypes`. Editing `Late` alone preserves the pin. If an older
+pin recorded a different layout, review the selected one before
+replacing the pin.
 
 An argument can fill part of a selector. With public `syntax key=left`
 and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`
