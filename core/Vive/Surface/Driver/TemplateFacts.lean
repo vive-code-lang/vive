@@ -4361,9 +4361,14 @@ where
         if let some j := quoted? then guard (row.file == some f.file && row.number == f.firstLine+j)
         -- Keep an unfilled hole with its own row and supplier when
         -- another helper or a static branch may leave it unused.
-        let hole := holes.any (·.key == p.key)
-        guard (if hole then arg.text == operandText p && (arg.site.role matches .ordinary)
-          else Identifier.valid key || quoted?.isSome && Identifier.valid (Source.memberName key))
+        -- A receiver can add one pending mark around the entire hole.
+        let hole := Frame.Family.bracedName arg.text && arg.text == operandText p &&
+          match token.role with
+          | .ordinary => true
+          | .composed [(0,mark)] => mark.pending?.isSome && mark.width == arg.text.length
+          | _ => false
+        guard (hole || !holes.any (·.key == p.key) &&
+          (Identifier.valid key || quoted?.isSome && Identifier.valid (Source.memberName key)))
         -- Worker signatures are keyed by the supplying declaration.
         let site := (Frame.ownerAt? sites token.toSite).elim (file,row.number) fun owner =>
           owner.inputs?.elim (owner.file,row.number) (·.definition)

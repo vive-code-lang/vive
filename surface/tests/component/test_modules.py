@@ -5776,7 +5776,8 @@ pub fragment Choose(place dst)
         idle = idle.replace('Forward(dst,{item}', 'Forward(dst,{`side`},{item}')
         relay = idle.replace('syntax row)', 'syntax row, syntax ignored)')
         relay = relay.replace('Read(dst,Fee_{tag}_{lane})', 'Read(dst,Fee_{tag}_{lane},extra)')
-        for source in [idle, relay]:
+        unbound = relay.replace('{`side`}', '{`unused`}').replace(',extra)', ',{extra})')
+        for source in [idle, relay, unbound]:
             selected = review(source, 21)
             self.assertNotEqual(selected, review(source.replace('Fee_Fresh_L 2', 'Fee_Fresh_L 1'), 11))
             self.assertEqual(selected, review(source.replace('Fee_Fresh_R 2', 'Fee_Fresh_R 3'), 21))

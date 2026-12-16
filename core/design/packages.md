@@ -5251,6 +5251,7 @@ helper that forms `Fee_{tag}_{lane}`. If the selected pairs are
 in the file that supplies `Fee_`. Editing `Fee_Fresh_R` leaves
 this approval intact. Even when a helper forwards an unfilled hole like
 `` {`side`} `` to an unused input, the approval records both pairs.
+The same applies to `{unused}` when no column binds `unused`.
 If your earlier pin omitted these layouts, review them before renewing it.
 
 Suppose the second column is `side` and the caller passes
