@@ -624,7 +624,9 @@ when the fragment is called. If a row binds `price` to `Fresh`,
 includes the selected constants in helper defaults and the layout of
 a field such as `data.{prior}[0]`.
 If a caller passes `key` for `price`, a separately bound `{key}`
-MUST leave the reviewed choice unchanged. A copy of a replaceable
+MUST leave the reviewed choice unchanged. Supplying `key`
+independently for `prior` or forwarding the earlier copy to a
+helper MUST preserve its selection. A copy of a replaceable
 input MUST retain each selectable dependency, including through
 a name such as `Cost_{prior}`.
 A selector list supplied whole or by default keeps

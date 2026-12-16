@@ -1975,10 +1975,8 @@ private def namesHelper (call : NestedUse) (name column : String) :=
     name. A separate, closed input keeps its earlier value. -/
 private def anchoredOperand (known : Captured) (links : Thunk Links) (n column : String) : Bool :=
   n != column && (n != marker column || known.contains n) &&
-  (argument? known n).any fun a =>
-    a.literal && a.text.front != '{' &&
-    let link := input? links.get n
-    !link.any (·.argument) && (a.spelling?.isNone || link.any (·.follows?.isSome))
+  (argument? known n).any (fun a => a.literal && a.spelling?.all (·.exact) && a.text.front != '{') &&
+  !(input? links.get n).any (·.argument)
 
 /-- The closest copy in a chain of defaults takes precedence over
     an earlier input, even when the latter names an inner column. -/

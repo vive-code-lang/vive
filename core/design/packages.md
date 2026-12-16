@@ -684,6 +684,8 @@ and `constants` in its nested `expansions` and their layouts in
 show which file supplies a quoted type.
 If `key` selects `One` and `{key}` selects `Fresh`, passing `key`
 for `price` gives `syntax prior={price}` the earlier `One`.
+Passing `key` separately for `prior` also keeps `One` when the
+helper binds a new column through `price`.
 Look for `Cost_One::N` in `constants` when a helper default reads
 `Cost_{prior}::N`. If the caller can replace `One`, check the
 member of each catalog that the caller can select.

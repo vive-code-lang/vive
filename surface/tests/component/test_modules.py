@@ -1323,7 +1323,8 @@ pub fragment Choose(place dst,syntax label=One)
 
         fixed = provider.replace("[label]", "[One]")
         self.assertEqual(review(fixed), review(fixed.replace("N=5", "N=9")))
-        for lib, active in ((fixed, 1), (provider, 3)):
+        peer = fixed.replace("syntax prior={price}", "syntax prior").replace("Wrap(dst,key)", "Wrap(dst,key,key)")
+        for lib, active in ((fixed, 1), (peer, 1), (provider, 3)):
             changed = lib.replace(f"N={active}", "N=9")
             result = request("run", path="app.vive", source=app, files={"lib.vive": changed}, entry="run")
             self.assertEqual(result["observation"]["result"], 9)
