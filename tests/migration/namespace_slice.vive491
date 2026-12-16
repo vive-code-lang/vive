@@ -1,0 +1,14 @@
+import std/mutable_slice.vive
+import std/owned_vector.vive
+
+namespace slice
+private fn flip(edit child sibling:mutslice<word>)
+  reverse_mut(edit child)?
+
+namespace
+fn main():word
+  rows := [2 5 9]
+  using vec := vector_from_slice(rows[..])?
+  split.call(slice_flip, vec, 2)?
+  guard vector_pop(edit vec)? == 9
+  return vector_pop(edit vec)?

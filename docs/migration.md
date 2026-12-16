@@ -1672,6 +1672,9 @@ when adapting a call by hand or replacing a local wrapper.
   In a [slice sort](../tests/migration/slice_order.vive491), use
   `slice_sort_by(edit child, policy)?`. Migration keeps the child edit
   and passes the shared policy directly, including inside a split callback.
+  In a [namespaced callback](../tests/migration/namespace_slice.vive491),
+  the patch selects the imported worker by its declared name. For example,
+  `reverse_mut(edit child)?` becomes `slice_reverse_mut(edit child)?`.
   For [structural keys](../tests/migration/structural_reads.vive491),
   keep the edit on the accumulator or result. For example,
   `equal_ref_owner(edit a b same)?` becomes `equal_ref_owner(a b, edit same)?`.

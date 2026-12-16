@@ -141,7 +141,8 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     let d := p.decl
     guard (used.contains d.name && d.name != d.sourceName)
     guard ((env.calls.find? d.sourceName).bind (·.modulePath) == some d.origin)
-    return (d.name,toJson d.sourceName)
+    return d
+  used := used.insertMany (workers.map (·.sourceName))
   let text := source ++ frame.expansion.elim "" (fun e => "\n" ++ e.source)
   used := Source.Rows.foldVisible text (fun seen row =>
     if Source.RowHead.begins row.slice ["map"] || Source.RowHead.begins row.slice ["private","map"] then
@@ -181,7 +182,9 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
       (env.templates.lookup? name).map (·.file) <|>
       (env.inputTemplates.lookup? (".." ++ name)).map (·.file) <|> grants[name]?
     return (name,origin)
-  let callees := checked.procs.filterMap fun p =>
+  let declaredWorkers := workers.filterMap fun d =>
+    if d.origin != label then some (d.sourceName,(d.location,d.sourceName)) else none
+  let callees := declaredWorkers ++ checked.procs.filterMap fun p =>
     if used.contains p.decl.name && p.decl.origin != label then
       some (p.decl.name,(p.decl.location,p.decl.sourceName)) else none
   -- A local reference has a declaration site. A reference before that
@@ -350,7 +353,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     ("numeric",toJson (words.toList.filter fun n => n != "bool" && (Core.TypeExpr.builtinAtom n).any (·.isScalar))),
     ("privateTypes",toJson privateTypes.keys), ("privateTables",toJson frame.privateTables.keys),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
-    ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),
+    ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj (workers.map fun d => (d.name,toJson d.sourceName))),
     ("numericSites",toJson numericSites),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
     ("caseTags",Json.mkObj caseTags),
