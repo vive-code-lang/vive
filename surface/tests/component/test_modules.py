@@ -1490,6 +1490,27 @@ pub fragment Read(place dst,syntax names,syntax op=ops.sizeof,syntax name=sizeof
             client = source.replace('Hidden = u8', 'Hidden = ' + kind) + call
             self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], result)
 
+    def test_projected_rows_preserve_ordered_statement_type_selections(self):
+        fields = dict(path='app.vive', files={'widths.vive': 'pub type A = u8\npub type B = u32'})
+        reports = []
+        for left, right, expected in [('A', 'B', 32), ('B', 'A', 8)]:
+            source = f'import widths ({left} as L, {right} as R)\n' + """type Start = u16
+fragment Read(syntax dst, syntax T)
+  {dst} = T.bit_width
+fragment Each(syntax dst, syntax T, syntax prior=T)
+  static for T in [L,R]
+    expand Read({dst},{prior})
+pub fragment Run(syntax dst)
+  {dst} = 7
+  expand Each({dst},Start)
+pub fn run() -> dst:word
+  expand Run(dst)
+"""
+            self.assertEqual(request('run', entry='run', source=source, **fields)['observation']['result'], expected)
+            reports.append(request('api', source=source, **fields))
+        self.assertEqual(reports[0]['aliases'], reports[1]['aliases'])
+        self.assertNotEqual(reports[0]['fingerprint'], reports[1]['fingerprint'])
+
     def test_default_distinguishes_rebound_imports_in_the_same_inventory(self):
         fields = dict(path='app.vive', files={'lib.vive': 'pub type A = u8\npub type B = u16'})
         reports = []

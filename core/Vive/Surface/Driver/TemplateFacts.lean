@@ -6094,18 +6094,27 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
         ReviewScan.finish scan {initial with reports,clauses,tuples}
       let content := fragmentContent f
       let projection : Projection := {origin := f.definitionId,fields := [],inputs := []}
-      let mut project? := if content == .members then some projection else none
+      let memberCalls := content == .members && hasTypes.get &&
+        f.body.any (fun s => Frame.FamilyDirective.invokes s.toSubstring)
+      let mut project? := if content == .members && !memberCalls then some projection else none
       let mut reads := visit project?
       -- A known member helper or a caller-selected target can supply
       -- rows. Retain the intervening selectors and fixed arguments.
-      if content == .delegation && reads.delegated then
+      let mut imports := []
+      if memberCalls || (content == .delegation && reads.delegated) then
         project? := some projection
-        reads := visit project?
+        let members := visit project?
+        -- A syntax-only delegation can run as a statement too. Preserve
+        -- that visit's ordered selections if member projection binds
+        -- different nominal types, even within the same inventory.
+        unless reads.layouts == members.layouts do
+          imports := reads.layouts.map spell
+          types := reads.layouts ++ types
+        reads := members
       reports := reads.reports
       tuples := reads.tuples
       clauses := reads.clauses
       types := reads.layouts ++ types
-      let mut imports := []
       let mut selectors := #[]
       for ref in reads.types.reverse.flatMap (·.get) do
         let ty := ref.key

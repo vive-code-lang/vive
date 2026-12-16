@@ -674,6 +674,9 @@ also uses a supplied loop keyword and a private place named `pick`.
 Each shadows the protected input only inside its own block. After
 a private place named `catalog` leaves scope, `expand use(..)` can
 again supply the input declared as `syntax {catalog}`.
+If a fragment can contribute catalog rows, check its own `references`.
+A statement call can select different types from those shown in
+the projected rows. Review their order before renewing the pin.
 When a helper binds the same name as a private column in the calling
 fragment, its defaults can read types and code members from either
 module. If the helper declares a column through a supplied name

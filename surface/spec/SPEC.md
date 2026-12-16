@@ -962,6 +962,12 @@ review name differs from the substituted spelling, the input
 gives its ordered `references`. Exchanging the suppliers can
 change the pin even when both inputs spell `Cell` and the set
 of reached types stays the same.
+An all-syntax fragment can supply catalog rows or run in a procedure.
+If its calls select different types in a procedure, the fragment's
+own `references` field preserves those ordered selections. For example,
+`static for T in [L,R]` followed by `expand Read({dst},{prior})`
+can select both imported widths through `syntax prior=T`. Swapping
+the imports changes which width `Read` writes last.
 For an explicit operand passed to a typed value parameter,
 `argument` shows the expression that must fit the type. It also
 identifies operands used in a type or an applied default. A reported
