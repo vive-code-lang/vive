@@ -318,14 +318,14 @@ private def pieceSite (r : RowOrigin) (col n : Nat) (p : Nat × LocalMark) :=
   if p.1 == 0 then none else (r.owner? (col+p.1)).map (n+p.1,·)
 
 private def pieceScopes (r : RowOrigin) (col n : Nat) (p : Nat × LocalMark) :=
-  let ids := (r.token (col+p.1)).parameters r
+  let ids := (r.token (col+p.1)).uses r
   if p.1 == 0 || ids.isEmpty then none else some (n+p.1,ids)
 
 private theorem shifted_holes (parts : LocalMarks) (r : RowOrigin) (col n : Nat) (key : LocalKey) :
     (parts.foldl (init:=key) fun k (x : Nat × LocalMark) =>
       {k with holes := (n+x.1,x.2)::k.holes,
               parameters :=
-                let scopes := if x.1 == 0 then [] else (r.token (col+x.1)).parameters r
+                let scopes := if x.1 == 0 then [] else (r.token (col+x.1)).uses r
                 if scopes.isEmpty then k.parameters else (n+x.1,scopes)::k.parameters
               modules := if x.1 == 0 then k.modules else
                 match r.owner? (col+x.1) with
@@ -340,7 +340,7 @@ private theorem shifted_holes (parts : LocalMarks) (r : RowOrigin) (col n : Nat)
     rcases p with ⟨i,m⟩
     rw [List.foldl_cons,ih]
     by_cases first : i = 0 <;> cases h : r.owner? (col+i) <;>
-      cases q : (r.token (col+i)).parameters r <;>
+      cases q : (r.token (col+i)).uses r <;>
         simp [pieceSite,pieceScopes,List.filterMap_cons,first,h,q]
 
 /-- Defaults retain every earlier selection. A braced name or a whole
@@ -349,8 +349,16 @@ theorem default_scope {row : RowOrigin} {id : String × Nat} (site : row.stateme
     (parameter : row.role = .parameter) (read : row.token column = .bound key entry i) :
     let slot? := if key.front == '{' || (i == 0 && row.fragment.any (·.source == key))
       then some key else none
-    (row.token column).parameters row = (id,slot?) :: ((entry.bind fun k => k.parameters.lookup i).getD []) := by
-  simp [read,TokenOrigin.parameters,RowOrigin.selected,parameter,site]
+    (row.token column).uses row = (id,.selected slot?) :: ((entry.bind fun k => k.parameters.lookup i).getD []) := by
+  simp [read,TokenOrigin.uses,Id.run,RowOrigin.selected,parameter,site]
+
+/-- A body forwards the input it used and retains all previous selections. -/
+theorem supplied_scope {row : RowOrigin} {id : String × Nat} {e : LocalKey}
+    (site : row.statement? = some id) (input : e.declared = false)
+    (whole : row.selected key (some e) 0 = false)
+    (read : row.token col = .bound key (some e) 0) :
+    (row.token col).uses row = (id,.supplied key) :: (e.parameters.lookup 0).getD [] := by
+  simp [read, TokenOrigin.uses, Id.run, site, whole, input]
 
 /-- The first part supplies the token's module. Each private root,
     supplied piece and interior module retains its relative column. -/
@@ -360,7 +368,7 @@ theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.S
     next.marks = ((r.privateMarks t.column t.text).map fun (i,m) => (n+i,m)).reverse ++ key.marks ∧
     next.holes = (parts.map fun (i,m) => (n+i,m)).reverse ++ key.holes ∧
     next.parameters = (parts.filterMap (pieceScopes r t.column n)).reverse ++
-      (let scopes := (r.token t.column).parameters r
+      (let scopes := (r.token t.column).uses r
        if scopes.isEmpty then key.parameters else (n,scopes)::key.parameters) ∧
     next.modules = ((if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column).toList.map
       (n,·)) ++ ((parts.filterMap (pieceSite r t.column n)).reverse ++ key.modules) := by

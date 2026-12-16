@@ -163,7 +163,10 @@ def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool 
   let some formal := (lex.supplied.lookup line).bind (·.lookup key) | return false
   let some owner := lex.rows[line-1]?.bind (·.statement?) | return false
   if key.front == '{' || formal.front != '{' then return false
-  return uses.any (·.1 == owner) && !uses.contains (owner,formal)
+  if uses.any (·.1 == owner) then return !uses.contains (owner,formal)
+  let some row := lex.rows[t.sourceLine-1]? | return false
+  let trail := (row.token t.sourceColumn).supplies row
+  return trail.any (·.1 == owner) && !trail.contains (owner,formal)
 
 def Lexical.free (lex : Lexical) (t : Token) (key : String) (i : Nat := 0) :=
   lex.sibling t i key || lex.before t key || ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
@@ -286,12 +289,17 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
 /-- An operand names its most recent active declaration. Each use
     keeps the declaring invocation and the slot it wrote. -/
 private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)
-    (m : LocalMark) (t : Token) : Option String := do
+    (m : LocalMark) (t : Token) (stored := false) : Option String := do
   let some (.via issuer uses) := m.pending? | none
   uses.findSome? fun (owner,formal) =>
     let read := fun input => lex.supplied.findSome? fun (line,slots) => do
       guard (lex.rows[line-1]?.bind (·.statement?) == some owner)
       let (name,_) ← slots.find? fun (_,key) => key == input
+      -- A bare quoted operand keeps its lexical choice. An alias
+      -- can still identify this exact input in its default.
+      if stored && input.front != '{' && (input.front == '`' || (Family.unbraced name).front == '`') then
+        let row ← lex.rows[t.sourceLine-1]?
+        guard (((row.token t.sourceColumn).parameters row).contains (owner,some input))
       let id := slotId line name
       guard (env.contains (slotKey id))
       return id
@@ -1176,10 +1184,7 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
           if let .bound slot _ 0 := source then (site,slot) :: prior else prior
         else prior
       let declared := p.reused.findSome? fun (_,col) => col.formal?.filter (fun f => uses.contains (site,f))
-      if let some formal := declared then
-        if let some m := marks.lookup i then
-          if m.pending? matches some (.via ..) then return (i,m) :: out
-        return (i,{width,spelling? := some (Family.unbraced formal)}) :: out
+      if declared.isSome then return out
     let some ⟨line,symbol,formal?,parameterOnly⟩ := p.reused.lookup key | return out
     if earlier && recipient.any (fun site => formal?.any (lex.namesInput arg site)) then
       return (i,{width,spelling? := some (slotId header.sourceLine key)}) :: out
@@ -1403,25 +1408,35 @@ def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowS
   let cells := sites.map fun read k => read ((aliases.lookup k).getD k)
   return (bound,cells)
 
-/-- A whole private operand can already have lost its interpolation
-    marks. Its source still records the input and each use. -/
-private def Lexical.wordInput? (lex : Lexical) (env : Substitution.Bindings) (t : Token) : Option LocalMark := do
-  guard (t.role matches .spelling _ | .privateWord ..)
+private def Lexical.priorInput? (lex : Lexical) (env : Substitution.Bindings)
+    (t : Token) (width : Nat) : Option LocalMark := do
   let row ← lex.rows[t.sourceLine-1]?
   let source := row.token t.sourceColumn
-  let .bound _ (some entry) 0 := source | none
-  guard (!entry.declared)
-  let site ← row.statement?
-  let m := source.passed row {width := t.text.length,pending? := some (.via (some site) source.receivers)}
-  let id ← lex.address? env m t
+  let uses := source.supplies row
+  let m : LocalMark := {width,pending? := some (.via none uses)}
+  let id ← lex.address? env m t true
   return {m with spelling? := some id}
 
+/-- A supplied input can name a new column even after its original
+    interpolation has selected a value. -/
+private def Lexical.wordInput? (lex : Lexical) (env : Substitution.Bindings)
+    (t : Token) : Option LocalMark := do
+  match t.role with
+  | .composed marks => guard (!(marks.lookup 0).any (·.width < t.text.length))
+  | .ordinary => guard (t.text.contains '{' || env.contains t.text)
+  | .spelling _ | .privateWord .. => pure ()
+  | _ => none
+  lex.priorInput? env t t.text.length
+
 def Lexical.selectedInput (lex : Lexical) (env : Substitution.Bindings) (t : Token) : Token :=
+  if let some mark := lex.wordInput? env t then {t with role := .composed [(0,mark)]} else
   if let .composed marks := t.role then
     let marks := marks.map fun (i,m) =>
-      (i,(lex.address? env m (if i == 0 then t else component t i)).elim m (fun id => {m with spelling? := some id}))
+      let part := if i == 0 then t else component t i
+      let id? := lex.address? env m part <|>
+        if i == 0 then none else (lex.priorInput? env part m.width).bind (·.spelling?)
+      (i,id?.elim m (fun id => {m with spelling? := some id}))
     {t with role := .composed marks}
-  else if let some m := lex.wordInput? env t then {t with role := .composed [(0,m)]}
   else t
 
 def Lexical.boundColumns (lex : Lexical) (parent : Option Context) (f : Family)

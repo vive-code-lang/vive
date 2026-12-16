@@ -5518,6 +5518,10 @@ same spelling as the supplied type MUST NOT redirect the input.
 If two inputs supply the same layout, a protected declaration
 through one input MUST preserve the other input’s layout and
 defining module.
+When a default supplies the name of a new column, a later operand
+that selects that column MUST retain its value and site through
+helper calls. This applies to complete names and to individual
+components of layout and worker member names.
 If `i` is a fragment input, forwarding bare `i` MUST preserve the
 value or place supplied by the caller, even if the caller also has a
 local named `i`.

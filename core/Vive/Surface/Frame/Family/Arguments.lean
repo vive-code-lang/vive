@@ -16,7 +16,7 @@ def moreParameters (fragment : Bool) : Parse Bool := do
 
 def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let source := row.token token.column
-  let scopes := source.parameters row
+  let scopes := source.uses row
   let key := {key with parameters := if scopes.isEmpty then key.parameters else (offset,scopes)::key.parameters}
   let refs := source.workers row token.column
   let key := if refs.isEmpty then key else {key with workers := (offset,refs) :: key.workers}
@@ -27,7 +27,7 @@ def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Toke
     let modules := if i == 0 then k.modules else match row.owner? (token.column+i) with
       | none => k.modules
       | some site => (offset+i,site) :: k.modules
-    let scopes := if i == 0 then [] else (row.token (token.column+i)).parameters row
+    let scopes := if i == 0 then [] else (row.token (token.column+i)).uses row
     let parameters := if scopes.isEmpty then k.parameters else (offset+i,scopes)::k.parameters
     {k with holes := (offset+i,m)::k.holes,modules,parameters}
   let site? := source.owner? (if token.text == ".." then row.rangeSite? path else row.literal?)
@@ -333,7 +333,7 @@ def rangeKey (origin : Option RowOrigin) (roles : LocalKey) (text : String) (s :
   if !selector && roles.holes.isEmpty && !text.contains '{' then return roles
   let some site := origin.bind (·.statement?) | return roles
   let prior := Std.HashMap.ofList roles.parameters
-  let scopes := fun i => (site,none) :: prior.getD i []
+  let scopes := fun i => (site,OperandUse.selected none) :: prior.getD i []
   let mut parameters := prior
   let first := if selectedPart none 0 text then 0 else 1
   for t in s.tokens[first:s.pos] do

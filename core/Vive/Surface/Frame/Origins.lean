@@ -33,6 +33,13 @@ structure WorkerSource where
   width : Nat
   alias? : Option String := none
 
+/-- A selected operand predates a body. An explicit supply inside
+    that body can name a declaration through this particular input. -/
+inductive OperandUse where
+  | selected (slot? : Option String)
+  | supplied (slot : String)
+  deriving DecidableEq
+
 structure SuppliedInput (roles : Type) where
   text : String
   marks : LocalMarks
@@ -40,7 +47,7 @@ structure SuppliedInput (roles : Type) where
   owner? : Nat → Option (ModuleOrigin roles)
   holes : LocalMarks
   workers : List WorkerSource := []
-  parameters : List (Nat × List ((String × Nat) × Option String)) := []
+  parameters : List (Nat × List ((String × Nat) × OperandUse)) := []
 
 structure InputBindings (roles : Type) where
   definition : String × Nat
@@ -81,9 +88,8 @@ structure LocalKey where
       token starts refer to the instantiating module. -/
   modules : List (Nat × ModuleSite) := []
   workers : List (Nat × List WorkerSource) := []
-  /-- A whole default name or an explicit hole keeps the input's key.
-      A selected component or range records only the enclosing body. -/
-  parameters : List (Nat × List ((String × Nat) × Option String)) := []
+  /-- Preserve the roles of individual components across applications. -/
+  parameters : List (Nat × List ((String × Nat) × OperandUse)) := []
 
 private def within (start width : Nat) (items : List (Nat × α)) :=
   items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
@@ -336,16 +342,32 @@ def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKe
     (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any
       (selectedPart (entry.bind (·.holes.lookup i)) i)
 
-def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) : List ((String × Nat) × Option String) :=
-  if let .bound name entry i := source then
-    let inherited := ((entry.bind fun k => k.parameters.lookup i)).getD []
-    let selected := row.selected name entry i
-    if selected then row.statement?.elim inherited fun site =>
-      let key? := if name.front == '{' || (i == 0 && row.role matches .parameter && row.fragment.any (·.source == name))
-        then some name else none
-      (site,key?) :: inherited
-    else inherited
-  else []
+def TokenOrigin.uses (source : TokenOrigin) (row : RowOrigin) :
+    List ((String × Nat) × OperandUse) := Id.run do
+  let .bound name entry i := source | return []
+  let inherited := (entry.bind (·.parameters.lookup i)).getD []
+  let some site := row.statement? | return inherited
+  if row.selected name entry i then
+    let key? := if name.front == '{' || (i == 0 && row.role matches .parameter && row.fragment.any (·.source == name))
+      then some name else none
+    return (site,.selected key?)::inherited
+  if i == 0 && entry.any (!·.declared) then return (site,.supplied name)::inherited
+  return inherited
+
+def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) :=
+  (source.uses row).filterMap fun
+    | (site,.selected key?) => some (site,key?)
+    | _ => none
+
+/-- Follow whole aliases up to an earlier selection in the same
+    statement. Selections supplied by other statements remain in scope. -/
+def TokenOrigin.supplies (source : TokenOrigin) (row : RowOrigin) :=
+  (source.uses row).foldr (init:=[]) fun (site,use) acc =>
+    match use with
+    | .supplied key => (site,key) :: acc
+    | .selected key? => match key?.filter (·.front != '{') with
+      | some key => (site,key) :: acc
+      | none => acc.dropWhile (·.1 == site)
 
 def TokenOrigin.workers (source : TokenOrigin) (row : RowOrigin) (column : Nat) : List WorkerSource := Id.run do
   let .bound key carrier offset := source | return []
@@ -372,7 +394,11 @@ def LocalRow.copiedHole? (scope : LocalRow) (name : String) (offset : Nat) :=
 def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) : LocalMark := Id.run do
   let .bound key (some e) 0 := source | return m
   let some site := row.statement? | return m
-  if e.declared || !Family.inBraces key && m.pending?.isNone || row.selected key (some e) 0 then return m
+  if e.declared || !Family.inBraces key && m.pending?.isNone then return m
+  if row.selected key (some e) 0 then
+    if m.spelling?.isSome && m.pending?.isNone && ((e.modules.lookup 0).bind (·.inputs?)).isNone then
+      return {m with pending? := some (.via (some site) [])}
+    return m
   let r := (site,key)
   match m.pending? with
   | some (.delayed ..) => return m

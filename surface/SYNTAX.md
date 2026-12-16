@@ -4491,6 +4491,11 @@ the same choice. A loop over a literal column named after the supplied
 type leaves that type unchanged. If two inputs supply the same layout,
 rebinding just one through a protected column leaves the other at
 its original layout.
+A default can supply a later declaration too. With
+`syntax key=i, syntax prior=lane_{key}, syntax copy={prior}`,
+`static for copy in [lane_j]` makes `expand Read(dst,copy)`
+pass `lane_j`. If the helper uses this name as a worker’s loan
+source, the loan must come from that member.
 Give each column and its optional row index a different name.
 Bracing or quoting the same resolved name twice in one header is an
 error. For example, rename the second column of `(n,{n})` to

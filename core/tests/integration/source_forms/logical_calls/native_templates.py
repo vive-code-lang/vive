@@ -3436,6 +3436,27 @@ pub fn caller(edit src:mutbytes) -> out:word
         self.assertEqual(list(data), [42, 0, 3])
         self.check_framed("sourceProgram")
 
+    def test_rebinding_a_default_selects_only_its_forwarded_component(self):
+        fn = self.export("""type Small = bytes<u16le>
+type Wide = bytes<u24be>
+fragment Set(syntax first,syntax next,place dst)
+  {first}[@0] = 42
+  {next}[@2] = 43
+  dst = {next}.stride
+fragment Relay(place x,syntax {mid},place dst,syntax {via}={mid})
+  static for {via} in [Wide]
+    expand Set(x.{mid},x.{via},dst)
+pub fn caller(edit src:mutbytes) -> out:word
+  static for {K} in [Small]
+    expand Relay(src,{K},out)
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 5)(1, 2, 3, 4, 5)
+        self.assertFalse(fn(data, 4, c.byref(WORD())))
+        self.assertEqual(list(data), [42, 0, 3, 4, 5])
+        self.assertEqual(observe(fn, data, 5), (3,))
+        self.assertEqual(list(data), [42, 0, 0, 0, 43])
+        self.check_framed("sourceProgram")
+
     def test_a_shadowed_column_cannot_change_a_default_lender(self):
         self.source.write_text("""signature Pair first:&owner second:&owner
 fragment Borrow(syntax F=first,syntax rows=[F])
