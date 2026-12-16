@@ -4362,6 +4362,8 @@ For example, with `item` bound to 3, a local function
 In a [worker that inherits opened fields](../core/tests/integration/compatibility/1.0/worker_columns.vive),
 the names selected by `row(left right):Pair` bind in the same scope
 as those opened by `row(..):Pair`.
+After `signature: reading.left:Pair`, both `fn(reading)` and
+`fn(&reading)` bind `left` inside the worker.
 To generate a role name from `syntax name`,
 write `fn({name}:word)` and refer to that input as `{name}`.
 A static row can also supply a private place. In the

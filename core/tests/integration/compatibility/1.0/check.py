@@ -72,6 +72,8 @@ if __name__ == "__main__":
               [(6, 7, 5, 576777), (4, 1, 9, 914111), (2**64 - 1, 7, 5, None)],
               HERE / "worker_columns.vive"),
         Probe("selected_pair", [Word], Word, [(5, 59)], HERE / "worker_columns.vive"),
+        Probe("read_digits", [Word], Word, [(5, 5938), (2**64 - 1, None)], HERE / "worker_columns.vive"),
+        Probe("numbered_digits", [], Word, [(5955,)], HERE / "worker_columns.vive"),
         Probe("rejoin", [Word], Word, [(0, 7), (37, 37)], HERE / "slots.vive"),
         Probe("answer", [Word], Word, [(0, None), (1, 103), (5, 5)], HERE / "reply.vive"),
         # Mutually importing workers exchange a value whose type is private to parity.

@@ -98,8 +98,12 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
           | throw s!"expected indexed storage, found '{path.ty}'"
         pure elem
     path ← selectFields calls shapes {path with ty := elem,items := path.items ++ [(idx,[])]} fields
+  -- The label selects a field at its declaration. An inherited operand binds at the input.
+  let bind := fun (name : Token) =>
+    let name := if b.target.role matches .forwarded then b.target.toSite.forwarded name.text else name
+    (calls.workerToken name).placeKey
   match b.names with
-  | .alias name => return [(name,path)]
+  | .alias name => return [(bind name,path)]
   | .fields [] _ | .remaining _ =>
     if let some ("cell",elem) := shapes.indexed? path.ty then
       if (shapes.fields elem).isOk then path := cellPayload path elem
@@ -117,9 +121,7 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
   | .fields fields selector? =>
     fields.mapM fun (field,label) => do
       let .ok selected := selectFields calls shapes path [{label with text := field}] | throw s!"unknown field '{b.spelling}.{field}'"
-      -- An inherited opening selects the field at its label and binds it at the splice.
-      let binder := if b.target.role matches .forwarded then b.target else label
-      let t := if selector?.isSome then label else binder.toSite.forwarded field
-      return ((calls.workerToken t).placeKey,selected)
+      let t := if selector?.isSome then label else label.toSite.forwarded field
+      return (bind t,selected)
 
 end Vive.Surface.Frame

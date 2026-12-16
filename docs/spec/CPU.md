@@ -164,6 +164,11 @@ column in the first call. Changing the column name exposes the caller’s
 With caller value 6 and inner pair (7, 5), the three calls append 57, 67 and 77.
 In `selected_pair`, `{left}` retains the caller’s `place` operand.
 Bare `left` reads 9 from the inner pair even though the outer worker binds 2.
+In `read_digits`, both `&reading` and `reading` inherit the selection
+`reading.left`. With caller value 5 the borrowed worker returns 59.
+The next worker combines column 3 with field 8 to return 38.
+In `numbered_digits`, the generated role `v{K}` shadows bare `v3`
+only for `K=3`. Both calls read 5 through `{v3}`.
 
 The [status reader](../../core/tests/integration/compatibility/1.0/status.vive) imports two renamed declarations. It relies on the private layout’s byte order and the table’s row boundaries, including an empty row.
 

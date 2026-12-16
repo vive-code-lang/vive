@@ -1408,7 +1408,9 @@ projection checks the current row on each use, so an unused opening
 does not require the row to be present.
 
 An unannotated live input inherits the selection declared in
-`signature:` or `signature edit:`. A new selection replaces that
+`signature:` or `signature edit:`. A worker binds each inherited
+field at the input, including a single field selected by a path such
+as `reading.left`. A new selection replaces that
 default. A written type suppresses the inherited selection. An
 explicit mode changes the permission. An output or a vacant parameter
 inherits only the type. All names obey the usual scope and loan rules.
@@ -5068,6 +5070,9 @@ or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads
 the nearest worker with that role. With a fragment parameter `place i`,
 `{i}` reads the supplied operand.
+A literal prefix in `fn(v{K}:word)` binds the completed name in
+the worker. For `K=3`, bare `v3` reads that input and `{v3}`
+reads the surrounding template input.
 In `fn(..row:{args})`, `row` is still literal. A written field
 in `fn({row}(i):Pair)` has its own binding, while implicit fields
 in `fn({row}(..):Pair)` follow the root. A default retains its

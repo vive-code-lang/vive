@@ -151,10 +151,21 @@ def selection (target : Token) (rename : Option Token)
   let names ← placeNames target rename last.back?
   return ⟨target,fields.toList,names,items.toList.map fun (i,fs) => (i,fs.toList)⟩
 
+structure WorkerNames where
+  roles : List Token
+  annotations : List Nat
+  inherits : Bool
+
+/-- A trailing unannotated role can inherit a field opening. -/
+@[inline] def implicitRole (ts : Array Token) (i : Nat) : Bool :=
+  !(ts[i]!.text matches "(" | ")" | ",") &&
+    ts[i+1]?.any (fun t => t.text matches "," | ")" | "=" | "->" | "=>" | "<eof>" | "<indent>")
+
 /-- Locate worker roles before specialization. A projection binds its
     root and opened names. Types, signature names and defaults may still
     be template arguments. A lender refers to a role. -/
-def workerNames (ts : Array Token) (first : Nat := 0) : List Token × List Nat := Id.run do
+def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
+  let mut inherits := ts[first]?.any (fun t => t.text matches ":" | "=>" | "<eof>")
   let mut names := []
   let mut annotations := []
   let mut stop := first
@@ -166,6 +177,7 @@ def workerNames (ts : Array Token) (first : Nat := 0) : List Token × List Nat :
     let prev := if i == first then "" else ts[i-1]!.text
     if prev == "." then continue
     if t.text == "->" then inputs := false
+    if t.text == ".." then inherits := true
     if inputs && (i == first || prev == "(" || prev == ",") then
       if let .ok mode _ := parameterMode .inputs {path := "",tokens:=ts,pos:=i} then
         unless mode.isEmpty do continue
@@ -185,25 +197,23 @@ def workerNames (ts : Array Token) (first : Nat := 0) : List Token × List Nat :
         unless lender do annotations := j :: annotations
         stop := j+1
     else
+      if (inputs && implicitRole ts i) || (t.text.front != '{' && t.text.contains '{') then
+        inherits := true
       names := t :: names
       if ts[i+1]?.any startsSelector then
         if let .ok binding end_ := selection t none placeIndex {path := "",tokens:=ts,pos:=i+1} then
           stop := end_.pos
           match binding.names with
           | .alias alias => names := alias :: names
-          | .fields fields _ => names := fields.map Prod.snd ++ names
+          | .fields fields _ =>
+            if fields.isEmpty then inherits := true
+            names := fields.map Prod.snd ++ names
           | .remaining _ => pure ()
-  return (names,annotations)
-
-/-- A spread, whole contract or contextual heading may bind names
-    that do not appear in the written parameter list. -/
-def inheritsWorker (row : Array Token) (head : Nat) : Bool :=
-  row[head+1]?.any (fun t => t.text matches ":" | "=>" | "<eof>") ||
-    (row.find? (fun t => t.text matches ".." | "=>")).any (·.text == "..")
+  return ⟨names,annotations,inherits⟩
 
 /-- An initializer can call a procedure literally named `fn`. Use the
     same body test when a template supplies the keyword. -/
-def workerHeader? (row : Array Token) (head : Nat) (nested : Bool) : Option (List Token × List Nat) := do
+def workerHeader? (row : Array Token) (head : Nat) (nested : Bool) : Option WorkerNames := do
   guard (Layout.Line.headerBody row (head+1) (nested && !row[row.size-2]?.any (·.text == "?")))
   return workerNames row (head+1)
 

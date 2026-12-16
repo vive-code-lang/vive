@@ -171,7 +171,7 @@ private def scopedHeader (b : Binding) (calls : Callables) (h : Logical.Header) 
   if !owned then
     let first := b.params.find? fun t => t.text == "=>" || privateName t.placeKey.text
     unless first.any (·.text != "=>") do return (h,[])
-  let (binders,annotations) := Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))
+  let ⟨binders,annotations,_⟩ := Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))
   let aliases := shadows h binders
   unless owned do return (h,aliases)
   let binders := if b.selection?.isSome then b.key :: binders else binders
@@ -221,7 +221,14 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     let (h,aliases) := scopedHeader b calls {h with headers := parent.headers}
     let inputGroups := h.visibleInputs parent.inputGroups
     ({h with inputGroups},aliases)
-  let mut scope := parent.headers
+  let defaultsAt := fun (d : PlaceTypes) =>
+    if d.inputOpenings.isEmpty then d else
+      let roles := if b.selection?.isSome then [b.key] else
+        (Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))).roles
+      let inputOpenings := roles.foldl (init := d.inputOpenings) fun m t =>
+        m.modify t.operandName.unquoted.text fun r => {r with target := t.toSite.forwarded r.target.text}
+      {d with inputOpenings}
+  let mut scope := {parent.headers with defaults := defaultsAt parent.headers.defaults}
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
     if b.params[0]!.text == "=>" then
@@ -232,7 +239,7 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
   let h ← if let some selection := b.selection? then do
       let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
-      let parse := residentHeader b.fn site.file defaults worker
+      let parse := residentHeader b.fn site.file (defaultsAt defaults) worker
       pure (← Pass.finish parse {path := origin,tokens := b.params,typeName?}).1
     else Logical.localHeader origin site.file scope b.fn worker b.params typeName?
   return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}

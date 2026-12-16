@@ -28,3 +28,27 @@ fragment Select(place dst, place left, syntax fields)
 
 pub fn selected_pair(left:word) -> result:word
   expand Select(result, left, Fields)
+
+signature: reading.left:Pair
+
+fragment Read(place dst, syntax left)
+  f := fn(&reading):word => {left} * 10 + left
+  pair := Pair(9, 6)
+  dst = f(&pair)?
+
+pub fn read_digits(left:word):word
+  dst := 0
+  expand Read(dst, left)
+  static for left in [3]
+    f := fn(scale:word reading):word => {left} * scale + left
+    return dst * 100 + f(10, Pair(8, 2))?
+
+fragment Numbered(place dst, syntax v3, syntax K)
+  f := fn(v{K}:word):word => {v3} * 10 + v3
+  dst = 100 * dst + f(9)?
+
+pub fn numbered_digits():word
+  n := 0
+  expand Numbered(n, 5, 3)
+  expand Numbered(n, 5, 4)
+  return n

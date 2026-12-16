@@ -99,7 +99,7 @@ private def atKeyword (candidate : String → Bool)
   let choice? := if !moved || paired then none else if supplied then some (opener,"move")
     else if candidate (Source.memberName ts[first+1]!.text) then some (ts[first+1]!.text,"fn") else none
   let read (head : Nat) : Option Head := do
-    let (names,types) ← Logical.workerHeader? ts head nested
+    let ⟨names,types,inherits⟩ ← Logical.workerHeader? ts head nested
     let conditions : List WorkerCondition := (workerKeyword? ts head).toList.map fun key => ⟨key,"fn",true⟩
     let conditions := choice?.elim conditions fun (key,token) => ⟨key,token,head != first⟩ :: conditions
     let conditions := if ts[op]!.text == ":=" then conditions else ⟨ts[op]!.text,":=",true⟩ :: conditions
@@ -113,7 +113,6 @@ private def atKeyword (candidate : String → Bool)
     let roles := names.filterMap fun t =>
       let key := Source.memberName t.text
       if binds key then some (key,t.text) else none
-    let inherits := Logical.inheritsWorker ts head
     return ⟨head,conditions,.ofList roles,.ofList types,op,ts,inherits⟩
   if !moved then return (read first).toList
   let second := (read (first+1)).toList

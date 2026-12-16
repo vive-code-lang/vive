@@ -91,6 +91,7 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
     else
       if t.text == "=>" then return false
       if t.text.front == '`' || env.contains t.placeKey.text then return true
+      if ts[j-1]!.text != ":" && Logical.implicitRole ts j then return true
   return false
 
 /-- The header that binds a name can differ from the file supplying
@@ -653,18 +654,18 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
   guard (contextual || overlapsWorker ts head outer)
   let (start,column,stop,nested) := workerExtent ts i head
   let row := (ts.extract head stop).push (ts[head]!.toSite.token "<eof>")
-  let (roles,annotations) ← if edit then do
+  let ⟨roles,annotations,inherits⟩ ← if edit then do
     guard (nested && (token outer ts[start]!).text == "edit")
     -- The resident binds inside the edit. Its destinations and failure
     -- branch are selected in the surrounding procedure.
     let exits := (row.findIdx? (fun t => t.text matches "->" | "else")).getD row.size
-    let (inputs,types) := Logical.workerNames (row.extract 0 exits) 1
-    some (inputs,types ++ List.range' exits (stop-head-exits))
+    let ⟨inputs,types,_⟩ := Logical.workerNames (row.extract 0 exits) 1
+    some (Logical.WorkerNames.mk inputs (types ++ List.range' exits (stop-head-exits)) false)
   else Logical.workerHeader? row 0 nested
   let names := roles.filterMap fun t =>
     let name := t.placeKey.text
     if outer.contains name && !name.contains '{' && !interpolated lex.rows t && !lex.free t name then some name else none
-  let inherited := if edit || !Logical.inheritsWorker row 0 then [] else
+  let inherited := if !inherits then [] else
     let header := (ts.extract start head) ++ row
     lex.workerRoles <| header.mapIdx fun offset t =>
       let j := start+offset
