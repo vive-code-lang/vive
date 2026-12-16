@@ -895,6 +895,12 @@ private def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindi
 private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     (closed : Bool) (word : String) (reads? : Option Observed := none)
     (isLocal : String → Bool := fun _ => false) (defaultKey? : Option String := none) : Option Fixed :=
+  let word := if word.contains '{' && word.contains '(' then
+      let original := Frame.rowTemplate (codeTokens site word)
+      let tokens := computedNames (b.books site.1) (literals args) args.contains original
+      if original.size == tokens.size then word else
+        Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)
+    else word
   let slots := closed && word.contains '{'
   -- An exact slot passes its name and scope through every helper.
   -- A quoted literal in a longer name can still use the column.
@@ -955,8 +961,13 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
   let root := (leadingName (columnName site word)).takeWhile (· != '[')
   let place? := if isLocal root then some root else (argument? args root).bind (·.place?)
   let value := if place?.isSome then value.map fun a => {a with place?} else value
-  if closed && !args.contains key && (Identifier.valid (Source.labelName key) true || fixedList args key) then
+  if !closed || args.contains key then value else
+  if Identifier.valid (Source.labelName key) true || (number.value? key).isSome || fixedList args key then
     value.map fun a => {a with literal := true}
+  else if key.front == '(' then
+    match Frame.Dimension.evaluate {} (codeTokens site key).pop with
+    | .ok (_,text) => value.map fun a => {a with text,literal := true}
+    | _ => value
   else value
 
 /-- A live input keeps its lexical name in a type or catalog selector. -/
@@ -1923,6 +1934,9 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
   let .ok raw := lex site.1 text site.2 | return []
   let ts := if caller then rejoinedTokens text raw else Frame.rowTemplate raw
   let ts := b.initializerChoices?.elim ts fun names => initializerNames text ts fun key => names.get.types.contains key
+  let ts := if text.contains '{' && Frame.Logical.CodeScope.Formula.present ts then
+      computedNames (b.books f.file) (literals known.get) (fun k => known.get.contains k || issued.contains k) ts
+    else ts
   let inputs := known.map fun keys => keys.map fun _ _ => "_"
   let shape := Thunk.mk fun _ =>
     -- Recognize a supplied array head before identifying computed counts.
@@ -4232,7 +4246,12 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
         let a := privateSlots[p.key]?.elim a fun k => {a with privateColumn? := some k}
         let a := (spelled p).elim a fun hint => {a with spelling? := some hint}
         (roles p).elim a fun choice => {a with workerRole? := some choice}
-    let syntax_ := if given then syntax_.insert p.key value else syntax_
+    -- A supplied static amount also replaces the helper's default.
+    -- Keep a caller's choice open even when it supplies no fixed value.
+    let syntax_ := if given then syntax_.insert p.key value
+      else if !omitted p && p.input matches .capture .constant then
+        syntax_.insert p.key (if link.argument then none else supply text values?)
+      else syntax_
     (syntax_,next.insert p.key link,⟨p.supplied?.isSome,value,link⟩ :: actuals)
 
 /-- The caller's private column can name one slot of a tuple while

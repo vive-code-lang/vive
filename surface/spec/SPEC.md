@@ -771,6 +771,9 @@ file that supplied `Right`. Review MUST use this selection for both
 an input type and a layout query in an omitted default. If another
 helper forwards the computed index, each code in the expression
 keeps its supplying module.
+If the caller can change `idx`, the review MUST also cover the other
+imports selectable by a decimal suffix, even when the helper declares
+a default for `idx`. A fixed `0x3` selects the same name as `3`.
 
 When a loop supplies a computed index, review MUST use the position
 of each row in the original list. In `static for i,key in [A,A,B]`,

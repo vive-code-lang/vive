@@ -5507,6 +5507,9 @@ fixed by `static for key in [R]` selects only `K_R`. Check
 `matchedImports` for queries in scalar defaults and arguments
 and for open byte selectors such as `src.K_{key}[0]`. A change
 of import can switch the byte order for the same key.
+For `stem{(idx)}.bit_width`, supplying `W_` and a replaceable
+index can select imports named `W_3` and `W_4`. A fixed `0x3`
+selects only `W_3`. Neither case selects `W_spare`.
 When a fragment delegates a width query, look for selected import
 pairs on the public fragment too. A helper’s omitted `syntax prior=T`
 can follow a later `T` column. `syntax prior={T}` keeps the earlier

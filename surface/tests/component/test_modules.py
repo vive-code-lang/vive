@@ -2058,6 +2058,27 @@ pub fn run() -> dst:word
             self.assertEqual(request('run', entry='run', **fields)['observation']['result'], 32)
             self.assertEqual(set(request('api', **fields).get('aliases', {})), {'Lane_A_A', 'Lane_B_B'})
 
+    def test_computed_width_in_a_default_follows_the_actual_amount(self):
+        files = {'types.vive': "pub type A = u8\npub type B = u16\npub type C = u32\n"}
+        source = """import types (A as W_3, B as W_4, C as W_spare)
+fragment Width(place dst,syntax stem,static idx=1,n:word=stem{(idx)}.bit_width)
+  dst = n
+pub fragment Read(place dst,syntax ord=3)
+  expand Width(dst,W_,ord)
+pub fn main():word
+  let x y:word
+  expand Read(x)
+  expand Read(y,4)
+  return x +% y
+"""
+        fields = dict(path='app.vive', source=source, files=files)
+        self.assertEqual(request('run', entry='main', **fields)['observation']['result'], 24)
+        read = request('api', **fields)['templates']['Read']
+        self.assertEqual(dict(read['matchedImports']), {'W_3': 'types.A', 'W_4': 'types.B'})
+        fields['source'] = source.replace('W_,ord', 'W_,0x3')
+        self.assertEqual(request('run', entry='main', **fields)['observation']['result'], 16)
+        self.assertEqual(request('api', **fields)['templates']['Read']['references'], ['types.A'])
+
     def test_default_and_byte_selectors_keep_their_imported_names(self):
         files = {'types.vive': """pub type Big = bytes<u16be>
 pub type Little = bytes<u16le>
