@@ -285,7 +285,7 @@ pub fn combine(src lut:bytes, edit dst:mutbytes)
         (CORE / "tests/integration/ambient_f32/rows.vive", "row_cells", "row_cells",
          "fitted floating-point map", "--trust-foreign-module", CORE / "std/ambient_f32.vive"),
         (source, "sum_u64le", "sum_u64le", "grouped lanes"),
-        (CORE / "std/int32_rows.vive", "convert_int32_inplace", "int32_integer_6",
+        (CORE / "std/int32_rows.vive", "convert_int32_inplace", "clamp_int32_6",
          "invariant selection of fitted maps"),
     ]:
         status, data = report(binary, path, entry, proc, "c", *options)
