@@ -23,5 +23,9 @@ theorem operation (env : FieldsNamed rs) (start : Frame b) (ok : PlaceOperands.o
   cases opened
   · exact prior
   · apply Inventory.push prior; right; reserved_word "element"
+  · simp only [PlaceOperands.Builder.fieldRef]
+    split
+    · exact prior
+    · apply Inventory.push prior; right; reserved_word "field"
 
 end ViveProofs.CoreSyntax.StorageOp.Prepared

@@ -50,6 +50,12 @@ theorem operation (source : Source base site) (start : All (Source base) b.befor
   · exact ⟨prior,same⟩
   · refine ⟨All.push.mpr ⟨prior,?_⟩,same.trans (relocated ..)⟩
     exact (source.follows same).accepts _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])
+  · refine ⟨?_,same.trans (relocated ..)⟩
+    simp only [Builder.fieldRef]
+    split
+    · exact prior
+    · exact All.push.mpr ⟨prior,(source.follows same).accepts _ rfl
+        (by simp [introduced,Line.words,Vive.Source.Instruction.words,FieldProjection.words])⟩
 
 /-- Normalizing a projected path preserves the location of its parent. -/
 theorem normalized (d : Proc) (prior : All (Source base) lines) :

@@ -1039,6 +1039,11 @@ The source place can include the field path, as in `read.place p.serial other.se
 With `values:slice<word>` and an array field `packet.samples:array<word,3>`,
 `borrow.place values packet.samples` lends all three elements. A whole
 field loan has no bounds refusal.
+For a buffer field, `set n row.items.len` reads the live element count
+and `read.place limit row.items capacity` reads its capacity. Neither
+query needs an earlier read or edit of the field. A nominal record's
+fields named `len` and `capacity` keep their declared meanings.
+
 The checker can bind a read-only input field before a window choice.
 Repeated selections can use the same reference slot.
 A call that passes the whole input can return to another field use

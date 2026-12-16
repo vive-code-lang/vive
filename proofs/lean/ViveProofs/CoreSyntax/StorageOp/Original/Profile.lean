@@ -9,18 +9,24 @@ import Vive.Core.Check.Elaboration
 namespace ViveProofs.CoreSyntax.StorageOp.Original
 open Vive.Core
 
-def Paths (ln : Line) := ∀ t ∈ ln.words.tail, FieldProjection.path? t = none
+def Paths (ln : Line) :=
+  (∀ t ∈ ln.words.tail, FieldProjection.path? t = none) ∧
+  ∀ dst src keys, ln.words = "read.place" :: dst :: src :: keys →
+    Check.PlaceOperands.measurePath? (Check.Continuation.split keys).1 = none
 
 private theorem irrelevant (h : Paths ln) (d : Proc) : Check.PlaceOperands.relevant d ln = false := by
   unfold Check.PlaceOperands.relevant
-  unfold Paths at h
+  obtain ⟨h,plain⟩ := h
   generalize ln.words = ws at *
   split
   case h_1 dst src =>
     change (((FieldProjection.path? dst).bind _).isSome ||
       (((FieldProjection.path? src).bind _).isSome && _)) = false
     rw [h dst (by simp),h src (by simp)]; rfl
-  case h_2 dst rest | h_3 dst rest _ =>
+  case h_2 dst src keys =>
+    change (((FieldProjection.path? dst).bind _).isSome || ((FieldProjection.path? src).bind _).isSome || _) = false
+    rw [h dst (by simp),h src (by simp),plain _ _ _ rfl]; rfl
+  case h_3 dst rest _ =>
     change ((FieldProjection.path? dst).bind _).isSome = false
     rw [h dst (by simp)]; rfl
   case h_5 =>

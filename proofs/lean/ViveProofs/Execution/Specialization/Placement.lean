@@ -110,6 +110,11 @@ theorem operation (aliases : Aliases d) (source : Holds d site) (start : All (Ho
   cases opened
   · exact ⟨prior,kept⟩
   · exact ⟨All.push.mpr ⟨prior,Ground.plain (show "lend elements" ∉ heads by decide)⟩,fresh_ (by decide)⟩
+  · refine ⟨?_,fresh_ (by decide)⟩
+    simp only [PlaceOperands.Builder.fieldRef]
+    split
+    · exact prior
+    · exact All.push.mpr ⟨prior,Ground.plain (show "borrow.place" ∉ heads by decide)⟩
 
 private theorem project (cmd : String) (h : (cmd == "read.place" || cmd == "borrow.place")) : cmd ∉ heads := by
   simp at h

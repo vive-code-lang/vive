@@ -8,6 +8,7 @@ import Vive.Core.SourceScope
 import Vive.Core.FieldProjection
 import Vive.Core.IR.Operands
 import Vive.Core.Check.Operands
+import Vive.Core.Check.Resolve.References
 import Vive.Core.TypeBindings
 
 /-! Resolve projected operands to existing fields, reads or loans.
@@ -167,6 +168,12 @@ private def needsHome (site : Line) (token : String) := match site.words with
   | "clear" :: home :: _ | "save" :: home :: _ | "restore" :: _ :: home :: _ => home == token
   | _ => false
 
+def Builder.fieldRef (b : Builder) (site : Line) (token root : String)
+    (fields : List String) (ty : Ty) : Builder × String :=
+  match b.entryFields[(FieldProjection.words "" root fields true).drop 2]? with
+  | some ref => (b,ref)
+  | none => b.project site token root fields ty true
+
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool)
     (declared : DeclaredSlots d := .direct d) : Result (Builder × String) := do
@@ -185,9 +192,7 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields
   if needsHome site token then throw s!"field '{token}' is read-only"
   if wantsRef || readsSequence site token formal t then
-    if let some ref := b.entryFields[(FieldProjection.words "" name fields true).drop 2]? then
-      return (b,ref)
-    return b.project site token name fields t true
+    return b.fieldRef site token name fields t
   if (t matches .array ..) && formal.any (fun f => f.ty.isExclusiveView) then
     throw s!"cannot edit the inline array '{token}' through a shared place"
   unless (t.useParams records .duplicate).isSome do throw s!"'{token}' cannot be copied from a shared place"
@@ -202,11 +207,19 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
       if !(ty matches .ref _) then return b.borrow site token ty
   fieldActual records d site b token formal byValue declared
 
+def measurePath? (path : List String) : Option (List String × String) := do
+  let attr :: fields@(_ :: _) := path.reverse | none
+  guard (attr == "len" || attr == "capacity")
+  return (fields.reverse,attr)
+
 def relevant (d : Proc) (line : Line) (declared : DeclaredSlots d := .direct d) : Bool := match line.words with
   | ["borrow.place",dst,src] =>
     (unboundPath? declared dst).isSome ||
       ((unboundPath? declared src).isSome && (declared.val dst).any sharedSequence)
-  | "read.place" :: dst :: _ | "borrow.place" :: dst :: _ => (unboundPath? declared dst).isSome
+  | "read.place" :: dst :: src :: fields =>
+    (unboundPath? declared dst).isSome || (unboundPath? declared src).isSome ||
+      (measurePath? (Continuation.split fields).1).isSome
+  | "borrow.place" :: dst :: _ => (unboundPath? declared dst).isSome
   | "end loans" :: _ => false
   | _ :: args => args.any fun a => (unboundPath? declared a).any fun (root,_) =>
       (declared.val root).any (FieldProjection.acceptsReceiver ·.ty)
@@ -236,6 +249,7 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
     if let some (root,fields) := unboundPath? declared args.head! then
       let (state,_) ← b.place records d (← b.index root) fields
       return (state,line)
+    if cmd == "read.place" then return (b,line)
   let (b,names) ← args.zipIdx.foldlM (resolveArg records d line cmd declared) (b,[])
   let actual := names.reverse
   return (b,{line with content := placedOp cmd args actual :: actual})
@@ -257,9 +271,27 @@ def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) : Builder 
 def windowParent (dst : Ty) : Ty :=
   if dst.isByteView then .view dst.isExclusiveView .octet else dst
 
+/-- Read a storage measure through the same field address as a direct
+    storage operation. Nominal members retain their declared meaning. -/
+def Builder.storageReader? (b : Builder) (rs : List Record) (d : Proc)
+    (src : String) (path : List String) : Option (String × List String × Ty × String) := do
+  let scope := OperandScope.fromNames d b.slots b.positions
+  let (root,path) := scope.projection src path
+  let (keys,attr) ← measurePath? path
+  let ty := (← scope.find? root).ty
+  let (_,member) ← (FieldProjection.resolve rs d.layoutSite ty keys).toOption
+  guard (storageMeasure? (.ref member) attr).isSome
+  return (root,keys,member,attr)
+
 def operation (records : List Record) (d : Proc) (site : Line) (initial : Builder)
     (declared : DeclaredSlots d := .direct d) : Result (Builder × Line) := do
   let (b,line) ← resolvePlaces records d site initial declared
+  if let "read.place" :: dst :: src :: keys := line.words then
+    let (path,edge) := Continuation.split keys
+    if let some (root,fields,ty,attr) := b.storageReader? records d src path then
+      let token := String.intercalate "." (root :: fields)
+      let (b,ref) := b.fieldRef line token root fields ty
+      return (b,{line with content := ["read.place",dst,ref,attr] ++ edge})
   let "view.open" :: dst :: root :: args := line.words | return (b,line)
   let src ← b.index root
   if b.slots[src]!.ty.isWindow then return (b,line)

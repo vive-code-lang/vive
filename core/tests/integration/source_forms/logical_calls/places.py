@@ -470,6 +470,38 @@ pub fn caller(n:word):word
         self.source.write_text(source.replace("return last[0]", "using next := compact.next(cur)?\n    return last[0]"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_storage_queries_and_nominal_fields(self):
+        source = """record Named len capacity:word derive copy forget
+record Bundle items:buffer<word> names:Named
+proc dimensions(read row:Bundle,n?:word) ok = n err =
+  locals limit width extra:word
+  set n row.items.len
+  read.place limit row.items capacity
+  set width row.names.len
+  read.place extra row names capacity
+  mul n n 10
+  add n n limit
+  mul n n 100
+  add n n width
+  add n n extra
+  return ok
+end
+pub fn caller(count:word):word
+  items := buffer.init<word>(4)?
+  using on fail items
+    for i in 0..count
+      buffer.put(items,i)?
+  using row := Bundle(move items,Named(3,17))
+  return dimensions(row)?
+"""
+        fn = self.export(source, [WORD])
+        self.check_framed("sourceOwnership")
+        assert [observe(fn, n)[0] for n in (0, 2, 4)] == [420, 2420, 4420]
+
+        self.source.write_text(source.replace("read.place limit row.items capacity",
+                                              "read.place row.names.len row.items capacity\n  set limit 4"))
+        self.assert_rejected([VIVE, "check", self.source], "input 'row' requires edit")
+
     def test_last_kept_through_a_read_only_cursor(self):
         source = """record Pending items:compact<word>
 proc recent(read row:Pending, n?:word) ok = n err =

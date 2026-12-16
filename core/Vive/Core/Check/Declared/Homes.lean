@@ -147,6 +147,10 @@ theorem operation (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
   cases opened
   · exact prior
   · exact prior.trans (.push _ _ rfl)
+  · simp only [PlaceOperands.Builder.fieldRef]
+    split
+    · exact prior
+    · exact prior.trans (.push _ _ rfl)
 
 open Elaboration
 

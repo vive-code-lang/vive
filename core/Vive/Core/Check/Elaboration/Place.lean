@@ -52,7 +52,7 @@ inductive Actual (rs : List Record) (d : Proc) (line : Line) (b : Builder) (key 
 
 private theorem field_cases (ok : fieldActual rs d line b key formal snap = .ok pair) :
     Actual rs d line b key pair := by
-  simp only [fieldActual,pure_bind] at ok
+  simp only [fieldActual,Builder.fieldRef,pure_bind] at ok
   repeat' first
     | (cases Except.ok.inj ok
        first | exact .same | exact .project .. | exact .place work | exact .reuse (by assumption))
@@ -114,8 +114,8 @@ theorem Resolved.preserves (resolved : Resolved rs d line b pair) (p : Builder �
       cases Except.ok.inj done
       exact ih (arg prev use_) rest
 
-/-- After resolving the fields, the only possible prelude borrows a
-    resident sequence and substitutes its descriptor as the parent. -/
+/-- A window can borrow its elements. A projected storage query can
+    borrow the descriptor or reuse an earlier field address. -/
 inductive Opened (b : Builder) (site : Line) : Builder × Line → Prop where
   | direct : Opened b site (b,site)
   | view (op : site.words = "view.open" :: dst :: src :: args)
@@ -123,6 +123,9 @@ inductive Opened (b : Builder) (site : Line) : Builder × Line → Prop where
       (storage : ¬b.slots[i]!.ty.isWindow) (compatible : lendsRange b.slots[i]!.ty (windowParent b.slots[j]!.ty)) :
     Opened b site (b.lend site src (windowParent b.slots[j]!.ty),
       {site with content := ["view.open",dst,(b.lend site src (windowParent b.slots[j]!.ty)).slots.back!.name] ++ args})
+  | measure (dst token root : String) (fields : List String) (ty : Ty) (attr : String) (edge : List String) :
+      Opened b site ((b.fieldRef site token root fields ty).1,
+        {site with content := ["read.place",dst,(b.fieldRef site token root fields ty).2,attr] ++ edge})
 
 theorem operation_cases (ok : operation rs d site b = .ok pair) :
     ∃ mid row, resolvePlaces rs d site b = .ok (mid,row) ∧ Opened mid row pair := by
@@ -132,7 +135,7 @@ theorem operation_cases (ok : operation rs d site b = .ok pair) :
   dsimp only at ok
   repeat' first
     | cases Except.ok.inj ok
-      first | exact .direct | apply Opened.view <;> assumption
+      first | exact .direct | exact .measure .. | apply Opened.view <;> assumption
     | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     | split at ok
     | contradiction
