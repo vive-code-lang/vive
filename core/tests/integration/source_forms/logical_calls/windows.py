@@ -136,18 +136,21 @@ pub fn caller(i side:word):word
         self.check_framed("sourceProgram", "sourceSafety")
 
     def test_both_call_exits_lend_fields_of_the_returned_input(self):
-        fn = self.export("""record Pair left right:word[2] derive copy forget
+        for refusal, want in [("if i == 0 then row.right[..] else row.left[..]", 12),
+                              ("local[..]", 42)]:
+            fn = self.export(f"""record Pair left right:word[2] derive copy forget
 fn peek(view row:Pair, n:word):word
   guard n == 0
   return row.left[1]
 fn observe(view row:Pair, i n:word):word
   let value:word
+  local:word[2] := [41,43]
   let rows:word[]
   if try invoke peek(row,n,value)
     rows = if i == 0 then row.left[..] else row.right[..]
   else
     value = 1
-    rows = if i == 0 then row.right[..] else row.left[..]
+    rows = {refusal}
   answer := rows[0] +% value
   drop rows
   peek(row,0)?
@@ -156,9 +159,9 @@ pub fn caller(i n:word):word
   row := Pair([11,13],[21,23])
   return observe(row,i,n)?
 """, [WORD, WORD], outputs=1)
-        assert observe(fn, 1, 0) == (34,)
-        assert observe(fn, 1, 1) == (12,)
-        self.check_framed("sourceProgram")
+            assert observe(fn, 1, 0) == (34,)
+            assert observe(fn, 1, 1) == (want,)
+            self.check_framed("sourceProgram")
 
     def test_forwarded_window_skips_a_vacant_result(self):
         fn = self.export("""proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word) err(=)

@@ -8013,7 +8013,7 @@ such as `if first then packet.left[..] else packet.right[..]` borrows
 the selected array at its own length. The two lengths can differ.
 A read-only record input or a captured record can lend its fields this
 way. When `if try invoke` passes the whole record to a reader,
-both arms can select field windows.
+one arm can select a field and the other a local array or another field.
 If one arm uses `packet.right[i,1]`, only that arm checks `i`.
 In `if first then packet.else[..] else packet.right[..]`, the first
 `else` names the field and the second separates the arms.

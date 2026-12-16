@@ -1042,7 +1042,8 @@ field loan has no bounds refusal.
 The checker can bind a read-only input field before a window choice.
 Repeated selections can use the same reference slot.
 A call that passes the whole input can return to another field use
-on either exit. Core renews the field address on those paths.
+on either exit. Core renews the address before a join can retain it,
+even if the other path lends a local array.
 Each range checks its own bounds at the original instruction.
 
 A named input group can supply the record. If `lot.offer.bid` is an input,
