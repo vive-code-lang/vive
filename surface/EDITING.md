@@ -245,6 +245,21 @@ facts, not every type, external implementation, allocation count or ABI
 setting. Use the batch editor for proof coverage and Reference checks,
 then test both warm and clean native builds against independent expectations.
 
+## Preview checked spacing
+
+For a standalone function file without imports or a module header, run
+`python3 -m surface.tools.format_preview FILE` with the same package
+compiler as the two-tree review. The command prints a proposed source
+on stdout. Keep the input separate from redirected output. Invalid
+input or a changed checked program exits 2 without a preview.
+
+This experiment normalizes spacing inside parentheses, around commas
+and around `:=`. It leaves indentation, comments, quoted text and
+the attachment of type arguments alone. It compares both versions as
+`lib.vive` in isolated packages. Only use it for self-contained code:
+it does not resolve the original project's dependencies, run proofs,
+compare native binaries or certify a template in every caller.
+
 ## Strict single-file body edits
 
 Use `./vive edit` to replace one handwritten function body in the entry file. Preserve the indentation shown by `inspect`. For an inline body, include the leading `=>`. For an imported function, edit the file that defines it.
