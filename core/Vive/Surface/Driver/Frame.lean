@@ -349,8 +349,10 @@ private def Input.linked (i : Input) (out : FilePath) : Source.Declaration → S
     let pick := {header := {d.header with content := importWords row path} : Source.Declaration}
     ⟨alias,providers.push pick⟩
 
-private def Input.selectedName (i : Input) (n : String) :=
-  i.files.importPlan.scopes[i.root.file.get!]?.any (·.selectedNames.contains n)
+private def Input.reservedName (i : Input) (n : String) :=
+  let names := i.files.names.getD i.root.file.get! {}
+  names.selections.contains n || names.tables.contains n || names.nominals[n]?.any fun key =>
+    !i.declarations.byteLayouts.any (·.name == key)
 
 /-- Generated workers share a file with lowered and selected declarations. -/
 private def Input.freshWorker (i : Input) (stem : String) : String := Id.run do
@@ -370,7 +372,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   if alias == name then return ← render i out name declarations
   let names := i.files.names.getD i.root.file.get! {}
   let local_ := physical.locals[alias]?
-  if names.procedures.contains alias || names.tables.contains alias || i.selectedName alias ||
+  if names.procedures.contains alias || i.reservedName alias ||
       physical.imported.contains alias || local_.any (!·.isPrivate) then
     failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
       "S_DUPLICATE" s!"export name {alias} is already in the module or its public imports"
@@ -381,7 +383,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
 /-- Admit the caller beside the already resolved source declarations. Its
     printed form names the same worker through a lexical import if needed. -/
 private def Input.caller (i : Input) (name : String) (inputs : Except String (Array Json)) :
-    Except String (Source.Module × (FilePath → Except String Export.Product)) := do
+    Except String (String × Source.Module × (FilePath → Except String Export.Product)) := do
   let physical := i.physical.get
   let root ← executableEntry i.entries.get name
   let symbol := i.symbol name
@@ -392,11 +394,14 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
   let main ← entryInput root (scalarMain root.header d abi)
   if physical.imported.contains "main" then
     throw "Standalone execution needs 'main'. Rename the provider's 'main' or make it private."
-  let inner := if physical.locals.contains "main" then i.freshWorker "_frame_main" else "main"
+  -- Move the launcher when the existing name belongs to data or an import.
+  let reserved := i.reservedName "main"
+  let launch := if reserved then i.freshWorker "main" else "main"
+  let inner := if !reserved && physical.locals.contains "main" then i.freshWorker "_frame_main" else "main"
   let ds := if inner == "main" then physical.root.declarations else rename physical.root.declarations "main" inner
-  let captured := ds.push (main (if symbol == "main" then inner else symbol))
-  return ({i.root with declarations := captured}, fun out =>
-    if physical.retainSource || symbol != name || i.selectedName "main" then
+  let captured := ds.push ((main (if symbol == "main" then inner else symbol)).renameProcedure launch)
+  return (launch,{i.root with declarations := captured}, fun out =>
+    if physical.retainSource || symbol != name || reserved then
       let wrapper := (i.outputTypes out true).coreBody (main ("_source." ++ name))
       .ok ⟨"main",(i.launchImports out root d).push wrapper⟩
     else render i out "main" captured)
@@ -491,14 +496,14 @@ def handle (op : String) (req : FileRequest) : IO Json := do
     let root := i.symbol entry
     let direct := entry == "main" && inputs.toOption.any (·.isEmpty) &&
       (Compiler.checkExecutable i.checked root).isOk
-    let (unit,print) ← if direct then pure (i.root,fun dir => product i dir entry none)
+    let (launch,unit,print) ← if direct then pure (root,i.root,fun dir => product i dir entry none)
       else IO.ofExcept (i.caller entry inputs)
     let report ← if op == "emit-core" || field? r "observationOnly" != some (.bool true) then do
         pure <| productJson (← IO.ofExcept (print (← outputDir r))) mapped
       else pure (json [])
     if op == "emit-core" then return report
     let checked ← if direct then pure i.checked else IO.ofExcept (Compiler.check (unit :: i.dependencies))
-    return report.setObjVal! "observation" (← buildCore checked r (if direct then root else "main"))
+    return report.setObjVal! "observation" (← buildCore checked r launch)
   | _ => throw <| IO.userError s!"{req.path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 
 end Vive.Surface.Driver.FrameRequest

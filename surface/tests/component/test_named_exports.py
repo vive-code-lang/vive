@@ -347,6 +347,21 @@ pub fn client(n:word):word => run(n)? +% 2
             with self.assertRaisesRegex(Diagnostic, 'S_DUPLICATE'):
                 request('emit-core-export', exportName=alias, **opts)
 
+    def test_generated_main_preserves_types_and_tables(self):
+        path = self.base / 'price.vive'
+        opts = dict(path=path, entry='price', outputDir=self.base)
+        for decl, read, expected in [('type main = u16', 'main(n)', 1),
+                                     ('table main u8\n  2 5', 'main[n]', 5)]:
+            path.write_text(f'pub {decl}\npub fn price(n:word):word => word({read})\n')
+            unit = request('emit-core', inputs=[1], **opts)
+            self.assertEqual(self.replay(unit)['result'], expected)
+            with self.assertRaisesRegex(Diagnostic, 'S_DUPLICATE'):
+                request('emit-core-export', exportName='main', **opts)
+            binary = self.base / 'price'
+            subprocess.run([ROOT / 'vive', 'build', path, '--entry', 'price',
+                            '--inputs', '1', '-o', binary], check=True)
+            self.assertEqual(json.loads(subprocess.check_output([binary]))['rows'][0]['word'], expected)
+
     def test_local_aliases_respect_selected_imports(self):
         (self.base / 'dep.vive').write_text('fn hidden(x:word):word\n  return x + 1\n'
                                             'pub fn step(x:word):word\n  return hidden(x)?\n')
