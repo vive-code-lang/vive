@@ -4073,10 +4073,13 @@ pub fragment Store(place src,syntax first,syntax second)
             self.assertEqual(run["observation"]["mutableBytes"], [[42, 0, 0, 0, 43]])
         quoted = app.replace("expand Store(src,Cell,Cell)",
                              "static for `K` in [Cell]\n    expand Store(src,`K`,`K`)")
-        run = request("run", path="app.vive", source=quoted, files={"lib.vive": bare},
-                      entry="editPair", inputs=["hex:0102"])
-        self.assertEqual(run["observation"]["status"], "err")
-        self.assertEqual(run["observation"]["mutableBytes"], [[42, 0]])
+        default = bare.replace("first", "`first`").replace("second", "`second`")
+        default = default.replace("syntax `second`)", "syntax `second`={`first`})")
+        for source, body in ((quoted, bare), (app.replace("Cell,Cell", "Cell"), default)):
+            run = request("run", path="app.vive", source=source, files={"lib.vive": body},
+                          entry="editPair", inputs=["hex:01020304"])
+            self.assertEqual(run["observation"]["status"], "err")
+            self.assertEqual(run["observation"]["mutableBytes"], [[42, 0, 3, 4]])
 
     def test_joined_column_keeps_its_choice_beside_a_supplied_name(self):
         source = """codes Tag = i=5 j=6 k=7
