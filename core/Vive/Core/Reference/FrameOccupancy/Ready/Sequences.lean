@@ -15,7 +15,7 @@ def SequenceOperands (rs : List Record) (a : Facts) : Op → Prop
   | .compactOpen _ i x => StorageOperand rs a i .buffer ∧ WordOperand a x
   | .compactKeep i x => StorageOperand rs a i .cursor ∧ a[x]!.present = some true
   | .compactClose _ i | .compactNext i _ | .compactNextBack i _ => StorageOperand rs a i .cursor
-  | .compactLast _ i => ∃ t, a[i]!.cursor? = some t
+  | .compactLast _ i => a[i]!.cursor?.isSome
   | _ => False
 
 theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperands rs row op) :
@@ -49,7 +49,7 @@ theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperan
   case' compactClose | compactNext | compactNextBack =>
     obtain ⟨_, _, cursor⟩ := seen.observe ok
   case' compactLast =>
-    obtain ⟨_, _, cursor, _⟩ := seen.sharedCursor ok.choose_spec
+    obtain ⟨_, _, cursor, _⟩ := seen.sharedCursor (Option.isSome_iff_exists.mp ok).choose_spec
   all_goals
     simp only [runOp, Option.mapM, projectWindow, Value.elements, Value.liveCells?, Result.pure_ok, Result.ok_bind,
       Bool.false_eq_true, ↓reduceIte, *]
