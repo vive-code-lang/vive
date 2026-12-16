@@ -5846,7 +5846,9 @@ the fragment declares a local with the same bare name. If nested
 caller rows declare both `x` and `{x}`, neither can supply a private
 name by matching its spelling. This also applies to an earlier selection
 carried through a new binder and to each component of a name such
-as `{slot}_Lane`.
+as `{slot}_Lane`. Passing a column through a separate input can
+fill a written hole. It MUST NOT hide a bare or quoted name bound
+independently by a private helper.
 With `` syntax `slot` `` and `static for {slot} in [a]`,
 forwarding the caller’s `{label}` through a syntax default MUST
 leave `` {`slot`} `` on the caller’s selection, even if `label`

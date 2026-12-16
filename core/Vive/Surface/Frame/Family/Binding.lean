@@ -215,7 +215,11 @@ def Lexical.suppliedColumn (lex : Lexical) (provider : StatementInputs) (key : S
 
 def Lexical.unsupplied (lex : Lexical) (t : Token) (key : String) :=
   ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
-    !visible lex.rows lex.headers provider.definition key && !lex.suppliedColumn provider key
+    !visible lex.rows lex.headers provider.definition key &&
+      (!lex.suppliedColumn provider key ||
+        !provider.parameter && !t.text.contains '{' && !hasColumn provider.caller.contains key &&
+          !((lex.headers.find? (·.1.contains t.text)).bind fun (_,line) =>
+            lex.rows[line-1]?.bind (·.statement?)).any (· == provider.definition))
 
 /-- Each rendered private symbol has one extra terminal character. -/
 private def component (t : Token) (i : Nat) : Token :=

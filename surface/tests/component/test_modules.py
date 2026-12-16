@@ -2394,6 +2394,26 @@ pub fn run(edit dst:mutbytes):word
                     short = write(2)
                     self.assertEqual((short["status"], short["mutableBytes"]), ("err", [[170, 170]]))
 
+    def test_an_unrelated_input_leaves_a_private_layout_in_scope(self):
+        lib = """type Left = bytes<u32le>
+type role = bytes<u16be>
+fragment Pick(place dst,syntax name)
+  static for name in [Left]
+    dst.{name}[0] = 513
+pub fragment Read(place dst,syntax spare)
+  expand Pick(dst,`role`)
+"""
+        app = """import lib (Read)
+pub fn run(edit dst:mutbytes):word
+  static for {`role`} in [First]
+    expand Read(dst,{`role`})
+  return 0
+"""
+        for data, status, image in (("aaaa", "err", [170, 170]), ("aaaaaaaa", "ok", [1, 2, 0, 0])):
+            result = request("run", path="app.vive", source=app, files={"lib.vive": lib},
+                             entry="run", inputs=["hex:" + data])["observation"]
+            self.assertEqual((result["status"], result["mutableBytes"]), (status, [image]))
+
     def test_an_earlier_input_keeps_its_layout_inside_a_new_column(self):
         lib = """type First_Lane = bytes<u32le>
 type Last_Lane = bytes<u16be>
