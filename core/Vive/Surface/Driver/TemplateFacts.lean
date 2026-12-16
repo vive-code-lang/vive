@@ -3339,6 +3339,7 @@ private def selectedRole? (home : Origin) (bound : Captured) (written : List Ope
   let raw := Source.Targets.name (operandText slot)
   guard (raw.front != '{' && !p.input.captured && !omitted p)
   let field ← aliases[raw]?
+  guard (field.front != '{' || raw == operandText slot)
   let a ← bound[field]?.join
   let literal := (home,Source.memberName raw)
   let selected := (a.site,a.text)
@@ -4398,7 +4399,8 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
         let use := fun _ role => namedOperand b role
         if rowReads o.loops key then operandRoles b f.definitionId (some o) args key use
         let marked := marker key
-        if o.loops.any (·.names.contains marked) then operandRoles b f.definitionId (some o) args marked use
+        if name == stem && o.loops.any (·.names.contains marked) then
+          operandRoles b f.definitionId (some o) args marked use
         if o.loops.any (·.names.contains stem) || stem.contains '{' && rowReads o.loops stem then continue
       if let some origin := (argument? args stem).bind (·.workerRole?) then
         let literal : Fixed := {site := origin.literal.1,text := origin.literal.2}

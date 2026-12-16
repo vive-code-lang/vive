@@ -4664,6 +4664,9 @@ The caller expands the fragment and calls the worker with its default
 handling fee. The loop `static for service in [Rate]` passes
 `service<Item<u16>>` to `Relay`. The worker stays bound to `Rate`
 when `Relay` forwards it in the default list `(dst,quote,price)`.
+With a loop over `{service}`, write `{service}<Item<u16>>` to pass
+`Rate`. The bare application `service<Item<u16>>` then names a
+worker called `service`, even through `Relay`.
 A caller can also select a worker from a list, static table or code
 family. Review both workers’ inputs, defaults
 and exits in `offeredWorkers`. These facts don’t include worker bodies

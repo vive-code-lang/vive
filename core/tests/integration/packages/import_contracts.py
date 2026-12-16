@@ -246,6 +246,14 @@ pub fn main() -> value:word
     for name in ("Set", "Send", "Inspect", "Read"):
         assert invoke(archive, "contract", "--entry", name) == {name: promise[name]}
 
+    # With a marked binder, the bare application names the literal worker.
+    literal = body.read_text().replace("for service in", "for {service} in")
+    literal = literal.replace("deliver,quote,service", "deliver,Local,service")
+    body.write_text(literal)
+    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
+    body.write_text(literal.replace("units:word=0", "units:word=3"))
+    assert invoke(app, "run", "--entry", "main")["result"] == 141
+
 
 def saved_template_dependencies(work):
     fixture = HERE.parent / "compatibility/1.0/local_rate"

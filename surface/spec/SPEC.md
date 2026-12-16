@@ -582,7 +582,9 @@ or an application such as `Rate<T>`. The template’s `offeredWorkers`
 reports the worker’s heading, including defaults and both exits. Worker
 calls use the selected statement rows. A forwarded name keeps the scope
 of the cell that supplied it. A body edit that preserves the heading
-can keep the same promise.
+can keep the same promise. If the loop binds `{service}`, the bare
+worker name in `service<T>` stays literal. `{service}<T>` selects
+that column.
 Fragment lookup precedes procedure-local statement selection.
 An assembly loop can select a name from a supplied list before dispatch.
 Its review includes lexical fragments in list elements and tuple fields.
