@@ -5276,6 +5276,8 @@ When a relay supplies an interpolated argument as a column name,
 the receiving fragment MUST read that column when it uses the same
 input in the body or passes it to another helper. If the binder
 is braced, a bare use keeps the selection supplied by the caller.
+A nested column named after the caller’s argument MUST leave a
+read or edit through the relayed input attached to its own column.
 The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.

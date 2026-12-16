@@ -73,6 +73,23 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
+    def test_relayed_width_preserves_the_other_bytes(self):
+        fn = self.export("""type Wide = bytes<u64be>
+type Narrow = bytes<u16le>
+fragment Edit(place data, syntax item)
+  static for item in [Narrow]
+    static for {Wide} in [unused]
+      data.{item}[0] = 513
+fragment Send(place data, syntax input)
+  expand Edit(data,{input})
+pub fn caller(edit data:mutbytes):word
+  expand Send(data,Wide)
+  return 0
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 8)(*b"ABCDEFGH")
+        self.assertEqual(observe(fn, data, len(data)), (0,))
+        self.assertEqual(bytes(data), b"\x01\x02CDEFGH")
+
     def test_relayed_inputs_select_their_own_columns(self):
         fn = self.export("""type Part = u8
 fragment Add(place dst, syntax {key})

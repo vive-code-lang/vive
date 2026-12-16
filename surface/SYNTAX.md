@@ -3082,7 +3082,10 @@ and reads `{key}.bit_width` keeps your choice.
 A relay can pass `{name}` as `item` to a fragment that writes
 `static for item in [3]`. Inside this loop, reading `item` or
 passing `{item}` to another helper selects 3, even if the caller
-supplied the name of a runtime value. See the [relay example](../core/tests/integration/source_forms/logical_calls/native_templates.py).
+supplied the name of a runtime value. If `item` selects a two-byte
+view, `data.{item}[0] = 513` writes two bytes. A nested column
+named after the caller’s argument leaves that view intact.
+See the [relay examples](../core/tests/integration/source_forms/logical_calls/native_templates.py).
 
 If a caller binds `` `T` `` to `u16` and passes `` `T` `` for `syntax T`,
 an inner row ``static for (T,`other`) in [(u16,u8)]`` can pass ``{`T`}``

@@ -298,7 +298,8 @@ private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)
     read formal <|> do
       -- Leave a new protected binder in this statement free to mask
       -- its bare name. A helper may already have received that name.
-      guard (issuer.isSome && formal.front == '{' && lex.rows[t.sourceLine-1]?.bind (·.statement?) != some owner)
+      guard (issuer.isSome && formal.front == '{' &&
+        (issuer != some owner || lex.rows[t.sourceLine-1]?.bind (·.statement?) != some owner))
       read (Family.unbraced formal)
 
 private def choice (lex : Lexical) (env : Substitution.Bindings) (mark : LocalMark) (key : String) :=
