@@ -6,6 +6,19 @@ from caller import BYTE, CORE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Windows(Caller):
+    def test_core_export_keeps_grouped_window_bounds(self):
+        text = """signature Input data:bytes at count:word
+fn first(x:bytes):word => x[0]
+fn pick(..window:Input):word
+  left := first("A[B]"[window.at,window.count])?
+  right := first(window.data[window.at,window.count])?
+  return left +% right
+pub fn caller(at count:word):word => pick("CDEF",at,count)?
+"""
+        fn = self.export(self.saved(text), [WORD, WORD], outputs=1)
+        assert observe(fn, 1, 2) == (159,)
+        assert not fn(3, 2, c.byref(WORD()))
+
     def test_frame_keeps_the_slots_and_units_of_shadowed_inputs(self):
         fn = self.export("""record State n:word derive copy forget
 fn mark(edit dst:mutbytes)

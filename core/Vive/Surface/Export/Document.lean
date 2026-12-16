@@ -113,6 +113,21 @@ private def physicalWorker (d : Declaration) : Declaration := Id.run do
       | none => operand w
     {ln with content := .text ((label.map (· ++ ":")).toList ++ words)}}
 
+/-- A window keeps both scalar bounds in the operand token. Its base
+    can be a byte literal containing brackets or other punctuation. -/
+private def inputOperand (labels : Std.HashMap String String) (w : String) : String :=
+  let slot := fun (n : String) =>
+    if Identifier.privateName n && n.contains '.' then
+      ".".intercalate ((n.splitOn ".").modifyHead fun root => labels.getD root root)
+    else labels.getD n n
+  if w.back == ']' && w.contains '[' then
+    let tail := (w.toSubstring.takeRightWhile (· != '[')).toString
+    let base := w.dropRight (tail.length + 1)
+    let bounds := (tail.dropRight 1).splitOn ","
+    slot base ++ "[" ++ ",".intercalate (bounds.map slot) ++ "]"
+  else if w.contains '@' && !Core.ByteLiterals.quoted w then Frame.mapAnchors w slot
+  else slot w
+
 def Document.declarations (out : Document) (declarations : Array Declaration) (sourceFiles := true) :
     Document := Id.run do
   let mut out := out
@@ -129,11 +144,7 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
     let labels := if role?.isNone then {} else Source.inputNames (d.procedure.bind (·.frame.logical)) SourceSlots.operandName
     for ln in d.body do
       let words := if labels.isEmpty then ln.words else Id.run do
-        let words := ln.words.map fun w =>
-          if w.contains '@' then Frame.mapAnchors w (fun n => labels.getD n n)
-          else if Identifier.privateName w && w.contains '.' then
-            ".".intercalate ((w.splitOn ".").modifyHead fun n => labels.getD n n)
-          else labels.getD w w
+        let words := ln.words.map (inputOperand labels)
         if let op :: dst :: root :: fields := words then
           if (op == "read.place" || op == "borrow.place") && fields.contains "`else`" then
             return Core.FieldProjection.words dst root (fields.map SourceSlots.operandLabel) (op == "borrow.place")
