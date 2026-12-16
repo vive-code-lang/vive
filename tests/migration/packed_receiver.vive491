@@ -1,7 +1,0 @@
-record Row n:word derive copy forget
-fn Row_avg(row:Row, a b bits:word):word => row.n
-fn main():word
-  lane := Row(91)
-  direct := lane.avg(17, 3, 8)
-  nested := 0 +% lane.avg(17, 3, 8)
-  return direct *% 100 +% nested

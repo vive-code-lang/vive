@@ -1,8 +1,0 @@
-type Scale = range<200,1000,u32>
-family Amount name carrier
-  fn name(v:Scale):word
-    static offset := carrier.max.bits
-    return word(v + {offset})
-static for (target, width) in [(low, i8), (high, u8)]
-  instantiate Amount target width
-pub fn main():word => low(200)? + high(200)?

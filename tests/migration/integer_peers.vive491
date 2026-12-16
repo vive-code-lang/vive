@@ -1,9 +1,0 @@
-signature Input(stamp:u8)
-fn first<T>(..group:Input, x y:T):T => x
-fn checked(..group:Input):word
-  return first(..group, x:if group.stamp == 0 then 255 + 1 else 0 - 1, y:u8(group.stamp))?
-fn wrapped(..group:Input):word
-  return first(..group, x:255 +% 1, y:u8(group.stamp))?
-pub fn main():word
-  if try checked(u8(1), invalid) return 0
-  return checked(u8(0))? + wrapped(u8(1))?

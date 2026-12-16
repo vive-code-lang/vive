@@ -1,7 +1,0 @@
-import fragment_codec.vive
-import fragment_client.vive
-pub fn main():word
-  let x:word
-  expand Start x
-  expand More x
-  return 100 * local()? + 10 * consume()? + x

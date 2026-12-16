@@ -1,4 +1,0 @@
-family Widths()
-  static for suffix in [A B]
-    fn size{suffix}():word => sizeof<Unit{suffix}>()
-instantiate Widths()

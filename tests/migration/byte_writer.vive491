@@ -1,8 +1,0 @@
-import "output.vive"
-fn fill(edit output:mutbytes):word
-  used := output.write(1, "hi")?
-  return used
-pub fn main():word
-  data:u8[4] := [1 2 3 4]
-  count := fill(edit data[..])?
-  return count +% word(data[1])?

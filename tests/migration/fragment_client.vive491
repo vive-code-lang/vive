@@ -1,7 +1,0 @@
-import fragment_codec.vive
-fragment Add dst
-  dst += 3
-pub fn consume():word
-  x := 1
-  expand Relay Add x
-  return x

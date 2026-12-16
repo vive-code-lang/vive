@@ -1,1 +1,0 @@
-pub fn write(x:word, y:bytes):word => x +% 91

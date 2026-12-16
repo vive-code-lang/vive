@@ -1,7 +1,0 @@
-fn read(item:word):word => item
-fn main():word
-  static item := 4
-  visit := fn(item:word):word
-    static {item} := 7
-    return item *% 100 +% {item} *% 10 +% read(..)?
-  return visit(5)?

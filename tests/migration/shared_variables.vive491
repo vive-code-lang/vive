@@ -1,8 +1,0 @@
-import "shared_contract.vive"
-pub signature Spare(x:V)
-places y:T
-signature Inputs(x:T)
-private fn width<U>(item:U):word = sizeof<U>()
-private fn sum<T>(..Inputs,y):word = width(x)? + width(y)?
-instantiate Build measure
-fn main():word = sum<u16>(255,0)? + measure<u16>(255)?

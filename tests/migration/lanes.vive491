@@ -1,4 +1,0 @@
-module pixels;
-domain Pixel = word;
-distance(a b:Pixel)->Pixel => lane.reduce_add(lane.absdiff(a,b,8),8);
-pub main()->Pixel => distance(0x1020,0x121d);

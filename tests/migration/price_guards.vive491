@@ -1,9 +1,0 @@
-import "guard_rates.vive"
-codes Book = Small=4 Book=5
-fragment Read(dst)
-  expand Cost(dst,1,day,rate,backup)
-fn main() -> dst:word
-  dst = 0
-  expand Read(dst)
-  expand Cost(dst,0,backup,day,rate)
-  expand Cost(dst,1,backup,day,rate)

@@ -1,3 +1,0 @@
-fragment Advance worker root cursor n
-  using item := worker<word>(edit root cursor)?
-  dup n item

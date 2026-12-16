@@ -1,3 +1,0 @@
-type Count = word
-type Identity<T> = T
-fn first(a:word, b:Identity<Count>):word => a

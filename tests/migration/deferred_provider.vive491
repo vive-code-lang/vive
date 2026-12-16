@@ -1,4 +1,0 @@
-fragment Apply(dst,op)
-  other := 17
-  static for item in [other]
-    dst = op

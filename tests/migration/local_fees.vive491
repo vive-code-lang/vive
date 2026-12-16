@@ -1,8 +1,0 @@
-table Zone
-  columns tax:u8
-  7
-  8
-end
-codes Store columns fee:u8
-  Day 3
-  Night 6

@@ -1,6 +1,0 @@
-import "bill_store.vive"
-import "billing.vive"
-fn main():word
-  n := 0
-  Bill(n)
-  return n

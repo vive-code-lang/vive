@@ -1,6 +1,0 @@
-import "local_fees.vive"
-import "charge_rows.vive"
-fn main():word
-  n := 0
-  expand Charge(n,(Store_fee[Store::Night]))
-  return n

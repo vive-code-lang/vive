@@ -1,8 +1,0 @@
-codes Shop = Low=7 High=9
-codes item = Low=5
-fragment Take(dst,book)
-  dst = book.len
-fragment Nested(dst,{item},book)
-  static for item in [Shop]
-    static for other in [{item}]
-      expand Take(dst,book)

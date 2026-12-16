@@ -1,9 +1,0 @@
-fragment Score({item}, count={item})
-  score = cost{item} *% 100 +% count *% 10 +% item
-
-fn main():word
-  item := 5
-  cost7 := 2
-  score := 0
-  expand Score(7)
-  return score

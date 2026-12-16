@@ -1,4 +1,0 @@
-proc advance in %Counter.ready ok = err =
-  add n n n
-  return ok
-end

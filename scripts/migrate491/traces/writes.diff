@@ -1,7 +1,0 @@
---- a/core/Vive/Surface/Frame/Expressions/Value.lean
-+++ b/core/Vive/Surface/Frame/Expressions/Value.lean
-@@ -177,2 +177,4 @@
-         if ty == "mutbytes" && method == "write" then
-+          let site := Lean.toJson ((← get).cursor.path,t.line,t.column)
-+          dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "byte_writers",site,.str receiver]).compress)
-           let #[offset,source] := args | problem t "write expects an offset and a byte view"

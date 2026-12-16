@@ -1,6 +1,0 @@
-codes Bstep = One=1
-type Bstep = u8
-pub fn A_step(x:word):word => x + 1
-pub fn B_step(x:word):word => x + 10
-record BFields x y:word derive copy forget
-pub fn A_Fields(n:word):word => n

@@ -1,6 +1,0 @@
-imports fees fee_columns
-variant BillingFeeA = Empty | Rate derive copy forget
-type BillingFeeB = u8
-types Billing: *
-instantiate Quotes
-fn main():word => quoteA()? + 100 * quoteB()? + 10000 * baseA()? + 1000000 * baseB()?

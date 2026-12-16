@@ -1,8 +1,0 @@
-fragment Record(dst,n:word)
-  dst = dst *% 10 +% n
-fragment Keep(dst,{T},{S},{V})
-  static for T in [Left]
-    static for (S,backup) in [(End,{T})]
-      static for V in [T]
-        static price := {V}::T
-        expand Record(dst,word(price))

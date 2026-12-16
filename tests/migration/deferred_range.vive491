@@ -1,9 +1,0 @@
-import "deferred_provider.vive"
-fn pass(item:word):word => item
-fn use(item y:word):word
-  let dst:word
-  static for item in [y]
-    expand Apply(dst, (pass(..)?))
-    dst +%= item
-  return dst
-pub fn main():word => use(3,7)?
