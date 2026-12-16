@@ -5051,7 +5051,8 @@ With a public input `` syntax `col`=Price `` and one loop
 or `` {`col`} `` for the input. A helper default that reads the
 input's `Fee` pins `Price::Fee`. Binding `` {`col`} `` instead
 leaves `{col}` available for the input. If the helper reads only that
-input, editing the fragment’s private `Sale::Fee` leaves the approval intact.
+input, editing the fragment’s private `Sale::Fee` leaves the approval
+intact, even when another fragment forwards the input.
 
 For example, supply `New` for `` syntax `item` ``. If
 `` static for {`item`} in rows `` selects the caller’s `Old`, an inner
@@ -5061,6 +5062,12 @@ pass a name through its own column, as in `static for pick in [New]`
 followed by `expand Bill(dst,pick)`. That selection can read a catalog
 from a different file than `expand Bill(dst,New)`. Review the suppliers
 of the selected constants before renewing an approval that omitted them.
+
+Suppose `Bill` passes `[Old]` and `{name}` to `Read` as `list` and
+`` syntax `price` ``. If `Read` binds `` `price` `` first in `[Fresh]`
+and then in `list`, calling `` Bill(dst,`name`) `` can make `{price}_Tag`
+select `Old_Tag`. A helper that reads its `Fee` pins `Old_Tag::Fee`
+in the file that supplied `Old`.
 
 Suppose `col` is a public input with default `i`. Passing `col` to the
 helper still selects `i` by default. If the caller supplies `j`,

@@ -2688,9 +2688,12 @@ pub fragment Use(place dst,syntax `c`=Fee)
   static for {column} in [Other]
     expand Read(dst,{operand})
 """
-        saved = capture(supplied)
-        assert capture(supplied.replace("Base=7", "Base=8")) != saved
-        assert capture(supplied.replace("Base=17", "Base=18")) == saved
+        wrapped = supplied.replace("pub fragment Use(", "fragment Select(")
+        wrapped += "pub fragment Use(place dst,syntax input=Fee)\n  expand Select(dst,input)\n"
+        for input_case in (supplied, wrapped):
+            saved = capture(input_case)
+            assert capture(input_case.replace("Base=7", "Base=8")) != saved
+            assert capture(input_case.replace("Base=17", "Base=18")) == saved
     # Two equal-arity readings put Fee in b or c. The default range needs c.
     forwarded = """codes Fee = Base=7 Spare=9
 fragment Read(place dst,syntax c,price:word=word({c}::Base))

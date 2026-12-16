@@ -4602,10 +4602,18 @@ private def offeredSlot (p : Operand) :=
   let word := operandText p
   if word.front == '{' then leadingName word else word
 
+/-- A plain hole can refer to a quoted input. Its supplied name
+    can also bind a column when the caller offers a whole quote. -/
+private def quotedInput? (inputs : Thunk Keys) (word : String) : Option String := do
+  guard (word.front == '{')
+  let key ← input? inputs.get word
+  guard (Frame.Family.unbraced key != Frame.Family.unbraced word)
+  return Frame.Family.roleKey key
+
 /-- Replay spellings that can bind a private column. An earlier
     public name can also choose a later, omitted syntax default. -/
 private def columnOffers (path : CallPath) (words : List Operand)
-    (loops : List Frame.Family) (bound : String → Bool) : Array ColumnOffer := Id.run do
+    (loops : List Frame.Family) (bound : String → Bool) (inputs : Thunk Keys) : Array ColumnOffer := Id.run do
   let formals := path.root.parameters.toList
   let syntax_ := formals.filter fun p => !p.input.captured
   let keys := Thunk.mk fun _ => syntax_.foldl (init := ({} : Keys)) fun m p =>
@@ -4642,12 +4650,14 @@ private def columnOffers (path : CallPath) (words : List Operand)
   let literals := terms.eraseDups.filter fun word =>
     let name := Source.memberName word
     Identifier.valid name && !bound name
+  let quoted := terms.filterMap (quotedInput? inputs)
+  let literals := if quoted.isEmpty then literals else (quoted ++ literals).eraseDups
   let mut offers := #[]
   for p in syntax_ do
     if !used.contains p.key then continue
     let quote := "`" ++ Frame.Family.roleKey p.key ++ "`"
     let authored := path.root.body.any fun row => !(row.splitOn quote).tail.isEmpty
-    let slots := if authored then quote :: slots else slots
+    let slots := if authored || !quoted.isEmpty then quote :: slots else slots
     let omitted := formals.reverse.takeWhile fun q => q.key != p.key && Frame.DeclarationFamily.optional q
     let actuals := formals.take (formals.length - omitted.length)
     let follows := omitted.any fun q =>
@@ -4720,10 +4730,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let word := if open_ then offeredSlot p else operandText p
     let key := Frame.Family.roleKey word
     let name := if open_ then Frame.Family.unbraced else Frame.Family.roleKey
-    -- A public hole can name a quoted input. In a nested call the
-    -- supplied spelling can also select the caller's private column.
-    let publicHole := open_ && word.front == '{' && f.definitionId == path.root.definitionId
-    let formal := name (if publicHole then (input? inputs.get word).getD word else word)
+    let formal := name word
     Identifier.valid key && (relay p || !f.parameters.any (fun x => name x.key == formal)) &&
       (if bound key then open_ else !f.locals.keys.contains key)
   let projections := given.filterMap fun p => do
@@ -4808,7 +4815,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       some ({names := formals.get.filter fun _ k => keys.contains k,offers} : OperandRelay)
   if path.closed then
     return (forward #[],pure ((← read (← path.issue true) none {}).1.map supply))
-  let offers := columnOffers path words loops bound
+  let offers := columnOffers path words loops bound inputs
   let offers := if !words.any relay then offers else inherited?.elim offers fun r =>
     (r.offers.toList ++ offers.toList).eraseDups.toArray
   -- The same issued call can occur under several enclosing selections.
@@ -4876,6 +4883,10 @@ where
         guard (hole || !holes.any (·.key == p.key) &&
           (Identifier.valid key || suffixPart key ||
             (quoted?.isSome || paired && key.front == '`') && Identifier.valid (Source.memberName key) true))
+        -- This unfilled input belongs to the caller. Its receiving
+        -- row cannot supply a private catalog for that spelling.
+        if hole && !path.closed && (quotedInput? inputs arg.text).isSome &&
+            (Frame.ownerAt? sites token.toSite).isNone then return (p.key,none)
         -- Worker signatures are keyed by the supplying declaration.
         let issued := fun (v : Operand) =>
           let line := sites[v.site.toSite.sourceLine-1]!.number
