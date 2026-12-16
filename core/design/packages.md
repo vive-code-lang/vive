@@ -4662,6 +4662,12 @@ family. Review both workers’ inputs, defaults
 and exits in `offeredWorkers`. These facts don’t include worker bodies
 or headings used only inside the provider’s implementation.
 
+The same operand can supply two catalogs. For example, a loop over
+`bill in [Sale]` can pass `` `bill` `` through a helper's default list.
+In a consumer with input `syntax rate`, `rate::Fee` can name `bill::Fee`
+and `{rate}::Fee` can name `Sale::Fee`. Review both fees in the call's
+`constants`. The same choices can supply types and indexed columns.
+
 To pin a lexical type, catalog, worker or fragment, pass its complete name.
 If you pass `Rate` and the caller alone appends `_price`, the provider's
 contract can omit `Rate_price`. The application still has to check the

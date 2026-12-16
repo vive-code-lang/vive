@@ -228,6 +228,7 @@ private structure Reads extends Generated where
   signatures : Array Selection := #[]
   methods : Array (String × String) := #[]
   workers : Array (String × String) := #[]
+  alternateNames : List MemberName := []
   /-- A projected visit can replace these headings before their types are needed. -/
   types : List (Thunk (List TypeSelection)) := []
   layouts : List String := []
@@ -3058,7 +3059,9 @@ private def captureColumns (sites : Thunk ColumnSites) (line : Nat) (home : Orig
   let fields := fields.filter used.contains
   if fields.any (fun k => (sites.get.source? line k).any fun (_,_,s) =>
       s.home != home || !s.varying.isEmpty) then return (fields,true)
-  if b.roles.get.isEmpty && (b.names home.1).procedures.isEmpty then return ([],false)
+  let lexical := b.names home.1
+  if b.roles.get.isEmpty && lexical.procedures.isEmpty && lexical.codes.isEmpty &&
+     lexical.tables.isEmpty && lexical.nominals.isEmpty then return ([],false)
   let aliases := keys.filter (· != ·)
   let marked := target.operands.any (fun p => !omitted p && !p.input.captured && p.key.front == '{')
   if !marked && !terms.any (fun t => !(mentions aliases {} t).isEmpty) then
@@ -4007,11 +4010,15 @@ private def operandRoles (site : Origin) (o? : Option OperandScope) (args : Capt
       return ← selectedRoles site (.pure o.local_) o.loops key (o.sites.get.select o.line key) use
   if let some role := catalogName site args key then use args role
 
-private def namedWorker (b : Review) (role : Fixed) : StateM Reads Unit := do
+private def namedOperand (b : Review) (role : Fixed) : StateM Reads Unit := do
   if role.spelling?.any (·.caller) then return
   let site := role.site
+  let scope := b.names site.1
+  let name := Source.labelPath role.text
+  if scope.codes.contains name || scope.tables.contains name || scope.nominals.contains name then
+    modify fun r => {r with alternateNames := (site,name) :: r.alternateNames}
   let key := Source.labelPath (Source.Targets.name role.text)
-  let procedures := (b.names site.1).procedures
+  let procedures := scope.procedures
   let candidates := choices key fun _ => procedures.keys.toArray
   for k in candidates.qsort (· < ·) do
     if procedures.contains k then modify fun r => {r with workers := r.workers.push (site.1,k)}
@@ -4022,7 +4029,7 @@ private def collectionRoles (b : Review) (args : Captured) (value : Fixed) (oper
   let site := value.site
   let use := fun role => do
     recordRole b role
-    namedWorker b role
+    namedOperand b role
   if value.text.front == '[' && value.text.back == ']' then
     let tokens := Frame.rowTemplate (codeTokens site ((value.text.drop 1).dropRight 1))
     let .ok (rows,_) := Pass.finish (Frame.Family.tableLine Frame.DeclarationFamily.textual) {path := site.1,tokens} | return
@@ -4081,7 +4088,7 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
       let stem := Source.Targets.name name
       if o.procedural && !o.loops.isEmpty then
         let key := offeredKey o.loops stem
-        let use := fun _ role => namedWorker b role
+        let use := fun _ role => namedOperand b role
         if rowReads o.loops key then operandRoles f.definitionId (some o) args key use
         let marked := marker key
         if o.loops.any (·.names.contains marked) then operandRoles f.definitionId (some o) args marked use
@@ -4092,9 +4099,9 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
         unless assembly do
           recordRole b literal
           recordRole b hole
-        if origin.alias then namedWorker b literal
-        namedWorker b hole
-      for (site,key) in operandChoices f assembly (.pure args) name do namedWorker b {site,text := key}
+        if origin.alias then namedOperand b literal
+        namedOperand b hole
+      for (site,key) in operandChoices f assembly (.pure args) name do namedOperand b {site,text := key}
   let issued := rows.toList.flatMap fun args => names.flatMap (operandChoices f assembly (.pure args))
   return issued.flatMap fun (site,key) => matchingFragments templates.get [] site key
 
@@ -4792,6 +4799,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           callerRows := next
           item := value
         else item := read call.source
+        let alternatives := (← get).alternateNames
+        unless alternatives.isEmpty do
+          modify fun r => {r with alternateNames := []}
+          for (site,key) in alternatives.eraseDups do
+            let (cells,columns) := openSelections b site {} (.pure {}) (codeTokens site key) (.offer true)
+            item := {item with direct := cells ++ item.direct,columnTypes := columns ++ item.columnTypes}
+            if let some t := (b.names site.1).nominals[key]? then
+              unless item.layouts.contains t do item := {item with layouts := t :: item.layouts}
         let layouts := lists.flatMap (·.layouts) ++ item.layouts
         unless layouts.isEmpty do modify fun r => {r with layouts := layouts ++ r.layouts}
         let row := if lists.isEmpty then call.row else

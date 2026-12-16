@@ -591,6 +591,8 @@ all choices of earlier inputs, including those the caller can override.
 Passing the selection through another helper’s list or argument
 group preserves the supplier of each name and its row.
 The provider's review covers complete names available in its scope.
+When a literal binder and its selected value can both reach the caller,
+the review includes each available type, catalog and indexed column.
 If only a caller builds a new type, catalog or fragment name by appending
 text to an operand, the provider may be unable to name that dependency.
 

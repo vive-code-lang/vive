@@ -127,6 +127,32 @@ pub fn probe() -> dst:word
         self.assertNotEqual(report(provider, helper.replace('u16', 'u32')), old)
         self.assertEqual(report(provider, helper.replace('u64', 'u8')), old)
 
+    def test_literal_and_selected_catalogs_survive_a_list_relay(self):
+        provider = """codes Sale = Fee=7
+codes bill = Fee=11
+codes Future = Fee=61
+fragment Relay(place dst, syntax render, syntax price, syntax pair=(dst,price))
+  expand render pair
+pub fragment Send(place out, syntax render)
+  static for bill in [Sale]
+    expand Relay(out,render,`bill`)
+"""
+        caller = """import lib (Send)
+fragment Total(place dst, syntax rate)
+  dst = word(rate::Fee) +% word({rate}::Fee)
+pub fn test() -> dst:word
+  expand Send(dst,Total)
+"""
+        def observe(lib, total):
+            run = request('run', path='main.vive', files={'lib.vive': lib}, source=caller, entry='test')
+            self.assertEqual(run['observation']['result'], total)
+            return request('api', path='lib.vive', source=lib)['templates']['Send']
+
+        report = observe(provider, 18)
+        for price in (7, 11):
+            self.assertNotEqual(report, observe(provider.replace(f'Fee={price}', f'Fee={price + 1}'), 19))
+        self.assertEqual(report, observe(provider.replace('Fee=61', 'Fee=62'), 18))
+
     def test_selected_operand_keeps_its_worker_settings(self):
         selector = """signature: lane:u16
 pub fragment Pick(place dst, syntax job, syntax first, syntax rows=[(first,lane)])
