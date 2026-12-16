@@ -122,6 +122,9 @@ private structure Link where
   reads : Constants := []
   layouts : List String := []
   kind : Supply := .fixed
+  /-- A default can follow a chain of earlier bare inputs.
+      Copying a marked name ends that chain. -/
+  follows? : Option (List String) := none
   /-- The enclosing column that supplied this syntax operand. -/
   column? : Option String := none
   /-- An argument list supplied by an enclosing fragment. -/
@@ -1950,6 +1953,14 @@ private def anchoredOperand (known : Captured) (links : Thunk Links) (n column :
   (argument? known n).any (fun a => a.literal && a.spelling?.isNone && a.text.front != '{') &&
   !(input? links.get n).any (·.argument)
 
+/-- The closest copy in a chain of defaults takes precedence over
+    an earlier input, even when the latter names an inner column. -/
+private def followedColumn? (links : Thunk Links) (loops : List Frame.Family) (name : String) : Option String := do
+  let earlier ← (input? links.get name).bind (·.follows?)
+  let binds := fun key => loops.any (·.names.contains key)
+  if binds name || binds (Frame.Family.unbraced name) then return name
+  return (earlier.find? binds).getD name
+
 /-- If a syntax operand names a column, the caller can give it
     the same spelling as another operand or a lexical catalog. -/
 private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (links : Thunk Links)
@@ -2182,8 +2193,9 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           active := true
           varying := addColumn varying pair (if varies name then marker name else term)
         else if direct || pattern == term then
-          if f.statements && (key?.isNone || Frame.Family.bracedName n) &&
-              anchoredOperand known links n column then continue
+          if f.statements && anchoredOperand known links n column then
+            let prior? := followedColumn? links loops n
+            if key?.isNone || prior?.elim (Frame.Family.bracedName n) (· != column) then continue
           active := true
           -- A later bare column does not replace the named slot.
           let exact := braced && role n != root && n == marker term && loops.any (·.names.contains key)
@@ -2992,6 +3004,10 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
       let layouts := if omitted p then [] else queries p.input text expressions.get
       let tuple? := tuple?.bind fun i => if suppliedTuple p then some (i,text) else none
       {text := raw,reads,layouts,tuple?,kind := if argument then .caller else .fixed}
+    let follows? := if omitted p && !p.input.captured && alias?.isSome then
+        some (if Frame.Family.bracedName text then [] else text :: link.follows?.getD [])
+      else none
+    let link := {link with follows?}
     let link := if let some (.column k) := source? then {link with column? := some k} else link
     let given := !omitted p && !p.input.captured
     let values? := if direct && !p.text.isEmpty then some observed else none
@@ -3707,6 +3723,12 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
   if loops.isEmpty then
     let field := layoutSelectors f b args ts fun _ => f.definitionId
     return slots.flatMap fun i => field[i]!
+  let ts := slots.foldl (init := ts) fun ts i =>
+    let t := ts[i]!
+    let names := (operandNames t.text).foldl (init := ({} : Keys)) fun names name =>
+      let key := (followedColumn? links loops name).getD name
+      if key == name then names else names.insert name (marker key)
+    if names.isEmpty then ts else ts.set! i {t with text := bound names t.text}
   let suppliers := ts.map fun t =>
     if t.text.contains '{' then sites.get.select line (t.text.dropWhile (· != '{')) else {}
   let columns := Thunk.mk fun _ => loops.tail.foldl openColumns args.get

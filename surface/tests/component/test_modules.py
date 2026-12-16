@@ -1300,6 +1300,48 @@ pub fragment Build(place dst)
             self.assertEqual(after['aliases']['hue.Lane']['resolved']['kind'], 'u16')
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_review_follows_the_spelling_of_a_default_at_supply(self):
+        source = """codes Old = N=1
+codes Fresh = N=2
+codes Last = N=3
+fragment Give(place dst,syntax code,n:word=word({code}::N))
+  dst = n
+fragment Read(place dst,syntax base,syntax price=base,syntax prior=%s)
+  static for price in [Fresh]
+    static for base in [Last]
+      expand Give(dst,%s)
+pub fragment Quote(place dst)
+  expand Read(dst,Old)
+pub fn run() -> dst:word
+  expand Quote(dst)
+"""
+        for copy, arg, active in (("price", "{prior}", 2), ("{price}", "prior", 1)):
+            text = source % (copy, arg)
+            before = request("api", path="main.vive", source=text)["fingerprint"]
+            self.assertEqual(request("run", path="main.vive", source=text, entry="run")["observation"]["result"], active)
+            for n in (1, 2, 3):
+                edited = request("api", path="main.vive", source=text.replace(f"N={n}", "N=7"))
+                self.assertEqual(edited["fingerprint"] != before, n == active)
+
+    def test_review_follows_a_bare_default_into_a_byte_selector(self):
+        source = """type Old = bytes<u16be>
+type Fresh = bytes<u16le>
+fragment Write(place src,syntax mode,syntax saved=mode,syntax prior=saved)
+  static for mode in [Fresh]
+    src.{prior}[0] = 513
+pub fragment Put(place src)
+  expand Write(src,Old)
+pub fn run(edit src:mutbytes):word
+  expand Put(src)
+  return 0
+"""
+        def observe(text, data):
+            call = request("run", path="main.vive", source=text, entry="run", inputs=["hex:ffff"])
+            self.assertEqual(call["observation"]["mutableBytes"], [data])
+            return request("api", path="main.vive", source=text)["fingerprint"]
+
+        self.assertNotEqual(observe(source, [1, 2]), observe(source.replace("u16le", "u16be"), [2, 1]))
+
     def test_layout_defaults_keep_the_scope_of_forwarded_types(self):
         files = {'reads.vive': """type Lane = u32
 type Limit = u8

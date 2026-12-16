@@ -614,8 +614,14 @@ with `tag=A,items=[H_{tag}]`, a loop that uses the item as a generated
 parameter type can select `H_B` when the caller passes `B`. The template
 reports the selectable types, including element types when a column
 supplies a whole array. An unused column adds no type dependency.
-A statement fragment's body cannot rebind an argument read by a
-later default. A selector list supplied whole or by default keeps
+A default such as `syntax prior={price}` reads the earlier input
+when the fragment is called. If a row binds `price` to `Fresh`,
+`prior` keeps the original catalog or type. The bare alias
+`syntax prior=price` follows that binding to `Fresh`. Passing
+`prior` or `{prior}` to a helper preserves this choice. The review
+includes the selected constants in helper defaults and the layout of
+a field such as `data.{prior}[0]`.
+A selector list supplied whole or by default keeps
 its cells' original scopes through nested calls, including a `..`
 that forwards a required list by name. For example, given
 `syntax T=A, syntax rows=[{T}]`, passing `B` in a caller's
