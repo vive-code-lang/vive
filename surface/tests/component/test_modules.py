@@ -1084,6 +1084,36 @@ pub fragment Give(place dst,syntax put=Width,Key:word=23)
             client = source + 'pub fn run() -> dst:word\n  expand Give(dst)'
             self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], 1)
 
+    def test_caller_can_unpack_two_lists_with_different_catalog_prices(self):
+        wire = """codes Cell = Base=2
+pub fragment Relay(place dst,syntax put,syntax left,syntax Key=Cell)
+  expand put(left,(dst,..))
+"""
+        lib = """import wire (Relay)
+codes Cell = Base=1
+pub fragment Give(place dst,syntax put,syntax Key=Cell)
+  expand Relay(dst,put,(dst,..))
+"""
+        app = """import lib (Give)
+fragment Price(place dst,syntax Key)
+  dst = word({Key}::Base)
+fragment Take(syntax first,syntax second)
+  expand Price first
+pub fn run() -> dst:word
+  expand Give(dst,Take)
+"""
+        reports = []
+        for relay, price in [(wire, 1), (wire.replace('left,(dst,..)', '(dst,..),left'), 2)]:
+            files = {'wire.vive': relay}
+            api = request('api', source=lib, path='lib.vive', files=files)
+            call = api['templates']['Give']['expansions'][0]['expansions'][0]
+            self.assertEqual(call['constants']['Cell::Base'], 2)
+            self.assertEqual(call['operandLists'][0]['constants']['Cell::Base'], 1)
+            reports.append(api['fingerprint'])
+            actual = request('run', source=app, path='app.vive', entry='run', files={**files, 'lib.vive': lib})
+            self.assertEqual(actual['observation']['result'], price)
+        self.assertNotEqual(*reports)
+
     def test_generated_fragment_range_uses_early_syntax_bindings(self):
         provider = """type Key = u8
 pub family Make name put

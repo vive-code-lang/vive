@@ -2547,8 +2547,9 @@ private def templateChoices (f : Frame.DeclarationFamily)
 /-- A caller can dispatch an operand or unpack a parenthesized
     argument list. Assembly can also select from a list before dispatch. -/
 private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : Cursor)
-    (possible : String → Bool := fun _ => true) (assembly := false) (args : Captured := {}) : List String := Id.run do
+    (possible : String → Bool := fun _ => true) (assembly := false) (args : Captured := {}) : List String × Bool := Id.run do
   let mut names := []
+  let mut spread := false
   let mut next := c.pos
   let mut depth := 0
   for i in [c.pos:c.tokens.size-1] do
@@ -2567,6 +2568,9 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
       depth := depth+1
       continue
     next := stop
+    if root == ".." && stop == i+1 then
+      spread := true
+      continue
     if root.front.isDigit || stop == i+1 && !possible root then continue
     unless Identifier.valid (Frame.Family.roleKey root) true || root.contains '{' do continue
     let (token,extra) := Frame.Logical.signatureAt c.tokens i
@@ -2578,7 +2582,7 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
     let raw := Frame.Family.unbraced key
     let captured := Frame.Family.bracedName key && f.parameters.any (fun p => p.input.captured && p.key == raw)
     names := (if captured then raw else key) :: names
-  return names.reverse
+  return (names.reverse,spread)
 
 private def fragmentChoices (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (operand assembly : Bool) :=
   let lookup := fun (site : Origin) name => ((templates.getD site.1 {})[name]?).filter (·.statements)
@@ -2587,7 +2591,7 @@ private def fragmentChoices (templates : Source.FamilyMap) (f : Frame.Declaratio
   templateChoices f fun site key =>
     if !operand || !(key.front == '(' || assembly && key.front == '[') then matchName site key else
     let tokens := Frame.rowTemplate (codeTokens site key)
-    let keys := fragmentOperands f true {path := site.1,tokens,pos := 1} (assembly := assembly)
+    let (keys,_) := fragmentOperands f true {path := site.1,tokens,pos := 1} (assembly := assembly)
     keys.flatMap fun item => matchName site (Source.labelPath item)
 
 private def signatureChoices (f : Frame.DeclarationFamily) (scope : Source.InputTemplates) :=
@@ -3016,12 +3020,24 @@ private def listOperand? (tuples : Array OperandScope) (list : Nat × String) : 
   let tokens := Frame.rowTemplate (codeTokens owner.family.definitionId list.2)
   return (owner,{path := owner.family.file,tokens})
 
-private abbrev ListOffer := OperandScope × Cursor × List String
+private def rangeSlots (keys : List String) (loops : List Frame.Family) :=
+  ((keys ++ loops.flatMap (·.names.toList)).eraseDups.toArray.qsort (· < ·)).toList
+
+private def forwardedOperands (row : Json) (source : String) (slots : List String) :=
+  if slots.isEmpty then (row,source) else
+    (row.setObjVal! "forwarded" (toJson slots),source ++ " (" ++ ",".intercalate slots ++ ")")
+
+private structure ListOffer where
+  owner : OperandScope
+  words : List String
+  row? : Option Json
+  layouts : List String
+
 private abbrev ListOffers := Std.HashMap (Bool × List (Nat × String)) (List ListOffer)
 
 /-- A relay can wrap an earlier list among other operands. Visit each
     written list once with its own input spellings and declaration scope. -/
-private def retainedLists (tuples : Array OperandScope) (route : Thunk Links) (names : List String) (assembly : Bool) :
+private def retainedLists (b : Review) (tuples : Array OperandScope) (route : Thunk Links) (names : List String) (assembly : Bool) :
     StateM ListOffers (List ListOffer) := do
   if tuples.isEmpty then return []
   let lists := fun (links : Thunk Links) (names : List String) =>
@@ -3034,10 +3050,19 @@ private def retainedLists (tuples : Array OperandScope) (route : Thunk Links) (n
     let view := if !c.tokens.any (·.text == "<") then c else
       let sites := openAngles owner.early owner.loops c (applicationShape c)
       sites.get.groups.foldl comparisonView c
-    let words := fragmentOperands owner.family true {view with pos := 1} (assembly := assembly) (args := owner.early)
-    (owner,c,words)
+    let (words,range) := fragmentOperands owner.family true {view with pos := 1} (assembly := assembly) (args := owner.early)
+    let slots := if !range then [] else
+      let visible := owner.family.locals.visible owner.line (inputKeys owner.family owner.early)
+      rangeSlots visible.keys owner.loops
+    -- Lists from different sites can carry the same name at different prices.
+    let (row,source) := forwardedOperands (Json.mkObj [("operands",.str key.2)]) key.2 slots
+    let reads := expressionReads owner.family b owner.local_ owner.links owner.inputs owner.loops
+      owner.procedural source (operands? := some c)
+    let row? := if slots.isEmpty && reads.layouts.isEmpty && reads.direct.isEmpty && reads.columnTypes.isEmpty
+      then none else some (reads.report row b.display)
+    (⟨owner,words ++ slots,row?,reads.layouts⟩ : ListOffer)
   let next := fun (row : Option ListOffer) =>
-    row.elim [] fun (owner,_,words) => lists owner.route words
+    row.elim [] fun offer => lists offer.owner.route offer.words
   let found := (Analysis.Reachable.collectFromRoots roots inspect (fun row => .ok (next row))
     Option.toList).toOption.getD []
   modify (·.insert key found)
@@ -3095,24 +3120,15 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     -- A caller's helper can name local static words as well as inputs.
     let paren := cursor.tokens[cursor.pos]?.any (·.text == "(")
     let operands := if paren then {shaped with pos := cursor.pos+1} else shaped
-    let range := origin?.isSome && (Frame.DeclarationFamily.suffix paren operands operands.tokens.size).contains true
     -- A literal prefix keeps the selected target in the defining
     -- file. Only a supplied leading name can reach a caller's helper.
     let root := leadingName key
     let suppliedRoot := (input? inputs root).isSome || bound &&
       selectors.any fun l => (Frame.Family.boundNames true l.names.toList).contains root
-    let names := if range then allNames () else [key,source]
-    -- An external helper can request any bound role. Keep the authored
-    -- marker in the report and read the available names as operands.
-    let slots := if !range || !suppliedRoot then [] else
-      let keys := origin?.elim [] (·.caller.keys) ++ columns.flatMap (·.names.toList)
-      (keys.eraseDups.toArray.qsort (· < ·)).toList
-    let row := if slots.isEmpty then row else row.setObjVal! "forwarded" (toJson slots)
-    let source := if slots.isEmpty then source else source ++ " (" ++ ",".intercalate slots ++ ")"
     -- A relay can bind the target to a lexical prefix such as
     -- Read_{key}. Its helpers already have applied input reports.
     let anchored := (input? links.get root).any fun a => a.text.front != '{' && (leadingName a.text).contains '{'
-    let fragments := if !suppliedRoot || anchored then [] else
+    let (words,spread) := if !suppliedRoot || anchored then ([],false) else
       let visible := templates.getD issuer.file {}
       let dispatch := owner?.elim selectors (·.dispatch)
       let possible := fun (name : String) => !assembly && !issuer.roles.isEmpty || !dispatch.isEmpty || name.front == '`' || name.contains '{' ||
@@ -3120,7 +3136,13 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
       -- A comparison can expose a whole name between commas. Splitting
       -- every open application keeps those names without enumerating arities.
       let view := if angles then sites.get.groups.foldl comparisonView cursor else cursor
-      fragmentOperands issuer paren {view with pos := operands.pos} possible assembly bindings.values ++ slots
+      fragmentOperands issuer paren {view with pos := operands.pos} possible assembly bindings.values
+    let range := spread || origin?.isSome &&
+      (Frame.DeclarationFamily.suffix paren operands operands.tokens.size).contains true
+    let names := if range then allNames () else [key,source]
+    let slots := if !range || !suppliedRoot then [] else rangeSlots (origin?.elim [] (·.caller.keys)) columns
+    let (row,source) := forwardedOperands row source slots
+    let fragments := if anchored then [] else words ++ slots
     return {suppliedRoot,row,names,source,fragments,operands := cursor}
   let supplied := Thunk.mk fun _ => (suppliedAngles bindings.angles.get cursor).map fun (source,index) =>
     let c := applicationShape source
@@ -3905,7 +3927,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             r.expansions.insertIdx! pos row}
         return reads?.elim calls fun names => {site := j,inputs := names,row? := if nested then some row else none} :: calls
       if let some call := caller? then
-        let (lists,next) := (retainedLists (← get).tuples route call.fragments assembly).run listOffers
+        let (lists,next) := (retainedLists b (← get).tuples route call.fragments assembly).run listOffers
         listOffers := next
         unless call.fragments.isEmpty do
           -- A forwarded list belongs to its author. Reading its completed
@@ -3915,7 +3937,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               names.filter fun name => ((input? o.route.get name).bind Link.tuple?).isNone
             if words.isEmpty then pure [] else reviewOffers templates b assembly o words
           let direct ← read operands call.fragments
-          let extra ← lists.mapM fun (owner,_,words) => read owner words
+          let extra ← lists.mapM fun list => read list.owner list.words
           let offers := direct ++ extra.flatten
           unless offers.isEmpty do modify fun r => {r with offers := offers.reverse ++ r.offers}
         let operands? := if call.suppliedRoot then some call.operands else none
@@ -3927,8 +3949,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           callerRows := next
           item := value
         else item := read call.source
-        unless item.layouts.isEmpty do modify fun r => {r with layouts := item.layouts ++ r.layouts}
-        let row := scope_.use (item.report call.row b.display)
+        let layouts := lists.flatMap (·.layouts) ++ item.layouts
+        unless layouts.isEmpty do modify fun r => {r with layouts := layouts ++ r.layouts}
+        let row := if lists.isEmpty then call.row else
+          -- Equal expanded spellings can carry different bindings.
+          let source := Frame.DeclarationFamily.tokenText call.operands (call.operands.tokens.size-1)
+          let row := call.row.setObjVal! "source" (.str source)
+          let supplied := lists.filterMap (·.row?)
+          if supplied.isEmpty then row else row.setObjVal! "operandLists" (toJson supplied)
+        let row := scope_.use (item.report row b.display)
         guards ← record row (if branch then some call.names else none) (← get).expansions.size guards
       -- Iterate choices with one review state. A chain of StateM
       -- actions here keeps a call frame for each matching row.

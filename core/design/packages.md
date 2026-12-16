@@ -4681,6 +4681,11 @@ call. A default such as `sizeof<{Key}>()` can depend on a private
 type at the site supplying the list. Older draft pins can omit this
 call or its references. Review the changed aliases and defaults
 before replacing the pin.
+A caller can receive several lists at once. If `tail` holds
+`(dst,..)`, exchanging the arguments in `expand put(tail,(dst,..))`
+can change which file supplies `Cell::Base`. Both lists still have
+the same expanded spelling. Compare `source` for the order and
+`constants` on the call and in `operandLists` for each price.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in

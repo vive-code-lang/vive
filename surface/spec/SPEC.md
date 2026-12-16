@@ -777,6 +777,13 @@ range can supply only earlier inputs. A later default that names
 the list keeps this scope. An expired static binding is absent
 from `forwarded`. This rule also applies to known targets when
 a forwarded name determines an input type or default.
+The caller can also receive a list as one argument and unpack it
+later. A literal `..` in that list contributes to `forwarded`.
+For lists passed on by name, `operandLists` gives each list with
+reached roles, types or catalog reads. Its `operands`, `forwarded`,
+`references` and `constants` belong to the list’s own scope.
+`source` gives the call’s operands before substitution. Two lists
+with equal text can bind different names at the same positions.
 Each known target’s entry lists `inputs` in declaration order with
 their `mode` and optional `type`. Fixed syntax arguments substitute
 into the annotation. A required input
