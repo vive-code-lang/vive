@@ -297,15 +297,17 @@ def projectInputs (u : Use) (rows : List ExpandedRow) (active : Active) : List E
         let sep := c.tokens[c.pos-1]!
         let mut inner := scope
         let addr := String.intercalate "_" ((active.address i).map toString)
-        let mut labels : Std.HashMap String Nat := {}
+        let mut labels : Std.HashMap String String := {}
         for (name,key) in RowBinding.inputSlots sites c.tokens 0 b.names c.tokens do
           let literal := privateKeys.contains key
           let label := Family.roleKey (if literal then key else name)
           if label == "_" then continue
           -- Give duplicate spellings the same name for the catalog check.
-          let n := labels.getD label labels.size
-          labels := labels.insert label n
-          let symbol := privateStem ++ "P_" ++ addr ++ "_" ++ toString n
+          -- One mark can serve the binder and its earlier use on this
+          -- very row. Keep the symbol when this role shadows itself.
+          let current := labels[label]? <|> (scope.find? (·.role == key)).map (·.symbol)
+          let symbol := current.getD (privateStem ++ "P_" ++ addr ++ "_" ++ toString labels.size)
+          labels := labels.insert label symbol
           inner := ⟨margin,key,name,symbol,literal⟩ :: inner
         for j in [i:stop] do
           let r := src[j]!
