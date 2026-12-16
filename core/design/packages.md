@@ -854,6 +854,9 @@ When a row supplies `` `Low` `` and `` `High` ``,
 `{Book}_Price::Tag_{Kind}` selects `Low_Price::Tag_High`
 in the file supplying `{Book}`. In a byte splice,
 `({Book}_Data::Tag_{Kind}.text)` uses the same supplier.
+If a helper receives these columns as `` syntax `a`,syntax `b` ``,
+check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
+against that supplier’s catalogs.
 Also check `byteSplices` when a helper reads `(piece.text)`.
 If `piece` defaults to a member, the review includes that member’s
 bytes even when its numeric value stays the same. The same rule

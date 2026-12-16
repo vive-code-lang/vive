@@ -1701,6 +1701,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     let b := before i
     let (column,inputs) := schema?.getD (b,known)
     for word in values do
+      let word := if word.contains '`' then slotName known.get word else word
       let loops := here.elim [] (·.forTerm word)
       if word == "(" || word == ")" then
         inside := word == "("
