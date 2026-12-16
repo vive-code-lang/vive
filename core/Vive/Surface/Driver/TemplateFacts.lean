@@ -186,19 +186,22 @@ private abbrev IssuedFields := Std.HashMap (Nat × Nat) (List MemberName)
 
 /-- Each field keeps the lexical dot on the helper's row and the
     declaration selected by the caller at the issuing column. -/
-private def issuedFields? (path : CallPath) (lines : Array Nat) (compact := false) (columns : List Nat := []) : Option IssuedFields := do
+private def issuedFields? (books : String → Frame.Codes) (path : CallPath) (lines : Array Nat)
+    (compact := false) (columns : List Nat := []) : Option IssuedFields := do
   guard ((path.selected || !columns.isEmpty) && path.closed)
   let file := path.root.file
   let call ← path.issue true
   let rows ← (call.rows columns lines).toOption
   let headers := if compact && path.multiple then call.headers.size + columns.length else 0
-  let (sites,ts,cells) ← (issuedCells file rows headers).toOption
+  let (sites,ts,cells) ← (issuedCells file rows headers (books? := some (books file))).toOption
   let mut fields := ({} : IssuedFields)
   for i in [1:ts.size] do
     let dot := ts[i-1]!
     unless dot.text == "." do continue
     let src := sites[dot.toSite.sourceLine-1]!
     unless src.statement? == call.use.family.statement? do continue
+    -- An open ordinal still needs its symbolic choices.
+    if (Frame.Logical.CodeScope.Formula.head? ts i).isSome then continue
     let value := ts[i]!
     let slot := (src.number,src.column dot.toSite.sourceColumn)
     let pos := (value.toSite.sourceLine,value.toSite.sourceColumn)
@@ -206,6 +209,7 @@ private def issuedFields? (path : CallPath) (lines : Array Nat) (compact := fals
       let who := (Frame.ownerAt? sites t.toSite).elim file (·.file)
       ((who,sites[t.toSite.sourceLine-1]!.number),t.operandName.text)
     fields := fields.insert slot (if path.multiple then names.reverseAux (fields.getD slot []) else names)
+  guard (!fields.isEmpty || !ts.any (·.text == "."))
   return fields
 
 /-- A syntax input has a marked expression but emits no binding. Read it
@@ -233,7 +237,7 @@ private def fieldBody (g : Frame.DeclarationFamily) :=
 
 /-- If an input is used only in an issued field, no separate matching
     column or spelling search is needed for it. -/
-private def exclusiveFields? (path : CallPath) (g : Frame.DeclarationFamily) : Option IssuedFields := do
+private def exclusiveFields? (books : String → Frame.Codes) (path : CallPath) (g : Frame.DeclarationFamily) : Option IssuedFields := do
   let names := g.parameters.filterMap fun p => if p.input.captured then none else some (Frame.Family.roleKey p.key)
   let mut lines := #[]
   let mut slots := []
@@ -249,7 +253,7 @@ private def exclusiveFields? (path : CallPath) (g : Frame.DeclarationFamily) : O
         slots := (g.firstLine+j,ts[i-1]!.column) :: slots
       else guard (!names.contains (Frame.Family.roleKey text))
   guard (!slots.isEmpty)
-  let fields ← issuedFields? path lines true
+  let fields ← issuedFields? books path lines true
   guard (slots.all fields.contains)
   return fields
 
@@ -656,6 +660,9 @@ private structure Review extends Source.HeaderBindings where
   supplied : Links := {}
 
 private abbrev Review.callPath? (b : Review) := b.callPath.get
+
+private def Review.issuedBooks (b : Review) (file : String) : Frame.Codes :=
+  {b.books file with declaration? := fun owner => some (b.names owner)}
 
 private def codeTokens (site : Origin) (s : String) :=
   (lex site.1 s site.2).toOption.getD #[]
@@ -1676,7 +1683,16 @@ private def selectedSlot? (site : Origin) (known : Captured) (loops : List Frame
     selected token for receiver parsing and vary only its open parts. -/
 private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) (t : Token)
     (vary : Bool) (issued? : Option Fixed := none) : Token × List Token := Id.run do
-  let some arg := issued? <|> if t.text.contains '{' then fixedArgument b site inputs.get true t.text
+  -- A bare stem after the dot belongs to the member. Substitute only
+  -- its numeric operands, including an input that shares the stem.
+  let member? : Option Fixed := if issued?.isSome || !t.text.contains '(' then none else do
+    let ts := Frame.rowTemplate (codeTokens site t.text)
+    let (stem,_) ← Frame.Logical.CodeScope.Formula.head? ts 0
+    guard (!stem.isEmpty)
+    let #[name,_] := computedNames (b.books site.1) (literals inputs.get) (fun _ => false) ts | none
+    return {site,text := name.text}
+  let inputs := if member?.isSome then Thunk.pure ({} : Captured) else inputs
+  let some arg := issued? <|> member? <|> if t.text.contains '{' then fixedArgument b site inputs.get true t.text
     else some ({site,text := t.text} : Fixed) | return (t,[])
   let token := fun text =>
     let text := renderedPattern text
@@ -3858,7 +3874,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let lines := (List.range' line (stop-line)).toArray
   let rows ← (call.rows (scopes.inputColumns family line columns) lines).toOption
   let file := path.root.file
-  let books := {b.books file with declaration? := fun owner => some (b.names owner)}
+  let books := b.issuedBooks file
   let headers := rows.size - lines.size
   let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books)).toOption
   guard (!ts.any fun t => t.line > headers && t.text.contains '{')
@@ -4515,8 +4531,7 @@ where
       (symbol? : Option String) (prior : Std.HashSet (List IssuedCell)) := do
     let file := path.root.file
     let cols := if computed then (path.call?.get.bind (·.inputHeaders?)).getD call.headers else call.headers
-    let books? := if computed then
-      some {b.books file with declaration? := fun owner => some (b.names owner)} else none
+    let books? := if computed then some (b.issuedBooks file) else none
     let (sites,tokens,_) ← (issuedCells file (cols.push site) 0 true books?).toOption
     let mut rows := #[]
     let mut seen := prior
@@ -5277,13 +5292,16 @@ private def selectorSlots (f : Frame.DeclarationFamily) (args : Thunk Captured)
 private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured) (links : Thunk Links)
     (choices : Thunk IssuedFields) (sites : Thunk ColumnSites) (selection : Thunk (Nat → Option ColumnScope))
     (line : Nat) (nested : List Frame.Family → Bool → Option IssuedFields) : List TypeSelection := Id.run do
-  let ts := Frame.rowTemplate (codeTokens f.definitionId f.body[line]!)
+  let text := f.body[line]!
+  let ts := initializerNames text (Frame.rowTemplate (codeTokens f.definitionId text))
   let slots := (List.range ts.size).filter fun i => i > 0 && ts[i-1]!.text == "." && ts[i]!.text.contains '{'
   if slots.isEmpty then return []
   let loops := (sites.get.rows.at? line).elim [] (·.loops)
-  let choices := if loops.isEmpty then choices else Core.deferredIndex fun _ =>
-    let compact := slots.all fun i => Frame.Family.bracedName ts[i]!.text
-    (nested loops compact).getD {}
+  let projected? := if loops.isEmpty then none else
+    nested loops (slots.all fun i => Frame.Family.bracedName ts[i]!.text)
+  -- A successful empty projection has no live row under its guards.
+  if projected?.any (·.isEmpty) then return []
+  let choices := if loops.isEmpty then choices else .pure (projected?.getD {})
   let chosen := fun (i : Nat) => choices.get[(f.firstLine+line,ts[i-1]!.column)]?
   if loops.isEmpty || slots.all (fun i => (chosen i).isSome) then
     let selected := fun (i : Nat) => do
@@ -7580,8 +7598,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             let key := (path.root.definitionId,path.steps)
             if let some choices := (← get).initializers[key]? then pure (some choices) else
               let choices := Core.deferredIndex fun _ =>
-                let books := fun file => {b.books file with declaration? := fun owner => some (b.names owner)}
-                (issuedInitializers? books path).getD {}
+                (issuedInitializers? b.issuedBooks path).getD {}
               modify fun r => {r with initializers := r.initializers.insert key choices}
               pure (some choices)
         -- Open alternatives share the same invocation of the closed column.
@@ -7590,7 +7607,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           if path.selected && !path.optional && !direct && fieldBody g then
             fieldChoices? := (← get).fieldCalls[path.steps]?
             if fieldChoices?.isNone then
-              if let some fields := exclusiveFields? path g then
+              if let some fields := exclusiveFields? b.issuedBooks path g then
                 modify fun r => {r with fieldCalls := r.fieldCalls.insert path.steps fields}
                 fieldChoices? := some fields
         let initializerOnly := !callPath?.any (·.optional) && initializerChoices?.any fun choices =>
@@ -8069,7 +8086,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
 
   unless layoutLines.isEmpty do
     let choices := (passed?.bind (·.fieldChoices?)).elim (Core.deferredIndex fun _ =>
-      (b.callPath?.bind fun path => issuedFields? path layoutLines).getD {}) Thunk.pure
+      (b.callPath?.bind fun path => issuedFields? b.issuedBooks path layoutLines).getD {}) Thunk.pure
     let known := layoutInputs known links
     let selection := selectorSlots f known copies headerRows
     let workers := layoutScopes f b known outer? (← get).headers
@@ -8078,7 +8095,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let path ← b.callPath?
         let columns ← Scopes.columnLines? selectors j loops true
         let multiple := path.multiple || loops.any (·.rows.size > 1)
-        issuedFields? {path with multiple} #[j] compact columns
+        issuedFields? b.issuedBooks {path with multiple} #[j] compact columns
       unless layouts.isEmpty do modify fun r => {r with layouts := layouts.reverseAux r.layouts}
   let selected := if guards.isEmpty then selected else selectors.get
   let scopes := selected.guarded guards (passed?.isNone && !(← get).expansions.isEmpty) plan?

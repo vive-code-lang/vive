@@ -5518,6 +5518,12 @@ pairs on the public fragment too. A helper’s omitted `syntax prior=T`
 can follow a later `T` column. `syntax prior={T}` keeps the earlier
 selection. Editing an alias used by neither the selected query nor
 another part of the contract leaves the approval valid.
+If you pass `Count` for `syntax Name` and `1` for `i` to an
+imported helper with `codes Offset = Tag=1`, check both aliases.
+The worker type `Pick<Name{(i+Offset::Tag)}>` uses your `Count2`.
+The field `buf.Name{(i+Offset::Tag)}[@0]` uses the helper’s `Name2`.
+Save both layouts in `template.referencedTypes`. An approval that
+omits the byte format leaves its order open.
 A generated `frame State` can shadow a provider’s `State`. If a static
 branch or an empty loop can omit the local layout, the worker may still
 use the provider’s layout. The contract includes both possibilities.

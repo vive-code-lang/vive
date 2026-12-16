@@ -1962,6 +1962,44 @@ pub fn run(edit buf:mutbytes) -> dst:word
         changed = fixed.replace("Small_B = u16", "Small_B = u8").replace("u16le", "u16be")
         self.assertEqual(observe(fixed, 255, [2, 1]), observe(changed, 255, [2, 1]))
 
+    def test_a_computed_worker_and_byte_field_keep_their_own_prefixes(self):
+        helper = """codes Offset = Tag=1
+type Name2 = bytes<u16le>
+type Name3 = bytes<u16be>
+interface Pick<T>
+  fn get(self:&Self,x:T):T
+pub fragment Bind(place dst,place buf,syntax Name,syntax n) local f
+  using f:Pick<Name{(n+Offset::Tag)}> := fn => x -% 1
+  buf.Name{(n+Offset::Tag)}[@0] = 513
+  dst = word(f.get(0)?)
+"""
+        owner = """import step (Bind)
+codes Offset = Tag=2
+type Count2 = u16
+type Count3 = u8
+pub fragment Build(place dst,place buf)
+  expand Bind(dst,buf,Count,1)
+"""
+        client = """import lib (Build)
+pub fn probe(edit buf:mutbytes) -> dst:word
+  expand Build(dst,buf)
+"""
+
+        def observe(step, lib, value, data):
+            files = {"step.vive": step, "lib.vive": lib}
+            result = request("run", path="main.vive", files=files, source=client, entry="probe",
+                             inputs=["hex:ffff"])["observation"]
+            self.assertEqual((result["result"], result["mutableBytes"]), (value, [data]))
+            return request("api", path="lib.vive", files=files)["fingerprint"]
+
+        projected = helper.replace("  buf.Name{(n+", "  static for row in [n]\n    buf.Name{(row+")
+        for step in (helper, projected):
+            pin = observe(step, owner, 65535, [1, 2])
+            self.assertNotEqual(pin, observe(step, owner.replace("u16", "u8"), 255, [1, 2]))
+            self.assertNotEqual(pin, observe(step.replace("u16le", "u16be"), owner, 65535, [2, 1]))
+            idle = step.replace("u16be", "u16le")
+            self.assertEqual(pin, observe(idle, owner.replace("u8", "u16"), 65535, [1, 2]))
+
     def test_review_follows_a_bare_default_into_a_byte_selector(self):
         source = """type Old = bytes<u16be>
 type Fresh = bytes<u16le>
