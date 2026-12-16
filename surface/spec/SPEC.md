@@ -772,6 +772,10 @@ an input type and a layout query in an omitted default. If another
 helper forwards the computed index, each code in the expression
 keeps its supplying module.
 
+When a loop supplies a computed index, review MUST use the position
+of each row in the original list. In `static for i,key in [A,A,B]`,
+`Fee_{(i)}` selects `Fee_0`, `Fee_1` and `Fee_2`.
+
 Suppose a caller supplies `syntax T` and omits `syntax prior=T`.
 In `static for T in [Narrow]`, forwarding `{prior}` to a width
 query selects `Narrow`. With `syntax prior={T}` it selects the

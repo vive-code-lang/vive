@@ -3124,6 +3124,25 @@ pub fn run(edit data:mutbytes):word
                       entry="run", inputs=["hex:aaaaaaaaaaaaaaaa"])
         self.assertEqual(run["observation"]["mutableBytes"], [[2, 1, 1, 2, 170, 170, 170, 170]])
 
+    def test_repeated_cells_keep_their_ordinals_in_a_computed_selector(self):
+        wire = """codes Fee_0 = Last=1
+codes Fee_1 = Last=2
+codes Fee_2 = Last=3
+fragment Read(place dst,syntax member)
+  static for i,key in [One,One,Two]
+    dst = word(Fee_{(i)}::{member})
+pub fragment Get(place dst)
+  expand Read(dst,Last)
+"""
+        client = "import wire (Get)\npub fn probe() -> dst:word\n  expand Get(dst)\n"
+        pins = []
+        for value in (3, 8):
+            source = wire.replace("Last=3", f"Last={value}")
+            run = request("run", path="app.vive", source=client, files={"wire.vive": source}, entry="probe")
+            self.assertEqual(run["observation"]["result"], value)
+            pins.append(request("api", path="wire.vive", source=source)["fingerprint"])
+        self.assertNotEqual(*pins)
+
     def test_a_computed_body_selector_keeps_the_callers_rate_and_selected_fee(self):
         pay = """codes Tag = Rate=3
 codes Fee = low1=11 low3=31

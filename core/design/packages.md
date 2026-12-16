@@ -800,6 +800,11 @@ file as `book`. With `Local_{book}`, your file supplies
 `Local_`. With a fixed catalog and ordinal, check the
 provider's selected name, such as `Local_Paid`.
 Review changed dependencies before replacing a draft pin.
+If a helper loops over `static for i,key in [A,A,B]` and reads
+`Fee_{(i)}::{member}` with `Last` for `member`, check all three
+prices in the call's `constants`, from `Fee_0::Last` through
+`Fee_2::Last`. Each occurrence of `A` has its own position.
+
 In `static for op in [read callback]`, the two calls to `op(x)`
 use the template's `read` and the supplied `callback` respectively.
 The first part of a generated name determines its scope. For

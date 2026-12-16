@@ -311,7 +311,10 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
     -- Alternatives for the cell alone do not name the joined layout.
     if !sameOnly && Frame.Template.starts raw i &&
         Frame.Template.follows raw (Frame.Template.piece raw i "" id).1 then return (raw,{})
-    if t.sourceLine ≤ headers && t.text == "[" && i > 0 && raw[i-1]!.text == "in" then
+    -- Even identical cells can select different names through the
+    -- leading ordinal in `static for i,key in ...`.
+    if t.sourceLine ≤ headers && t.text == "[" && i ≥ 3 && raw[i-1]!.text == "in" &&
+        (raw[i-3]!.text == "for" || raw[i-3]!.text == "expand") then
       let stride := if sameOnly && !raw[i+2]?.any (·.text == ",") then 1 else 2
       let mut stop := i+1
       let mut names := #[]
