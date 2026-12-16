@@ -37,7 +37,8 @@ theorem machine (b : Relabel) {f : Frame} (hit : (b.proc f.proc).code[f.pc]? = f
   | some instr =>
     cases instr with
     | fault =>
-      simp [Machine.advance,frame,hit,at_,stack,caller,List.foldl_map,Except.map,next,nextWith,b.header]
+      simp [Machine.advance,frame,hit,at_,stack,caller,List.foldl_map,Except.map,next,nextWith,
+        Machine.Frame.unwinding,Machine.Continuation.unwinding,CheckedProc.prioritiesAt,b.header]
       rfl
     | ret ok => simp only [Machine.advance,frame,hit,at_]; cases ks <;> rfl
     | jump dst => simp only [Machine.advance,frame,hit,at_]; rfl
