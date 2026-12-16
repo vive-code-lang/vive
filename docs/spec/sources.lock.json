@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "a887078815a7745bb3c394e8229e8de0755c1d4e",
+  "reviewed_commit": "145394ecc387c75301a03ee49ca2f38586924670",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "review_reason": "Keep inferred types, lexical suppliers and loan permissions through calls and field use. Require distinct resolved names in a single list of static columns. Check ordered cleanup, native workers and diagnostics.",
   "paths": [

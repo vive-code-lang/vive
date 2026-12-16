@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.517 / contract 529<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a887078815a7745bb3c394e8229e8de0755c1d4e">a887078</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.517 / contract 529<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/145394ecc387c75301a03ee49ca2f38586924670">145394e</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -567,7 +567,12 @@ that forwards a required list by name. For example, given
 <code>static for T in [u16]</code> in the fragment leaves that choice intact.
 The item still selects <code>u8</code> if a second helper binds <code>B</code> again.
 The same rule applies to an input substituted into a larger operand
-such as <code>Fees::{key}</code>. An unfilled hole can still request a column.
+such as <code>Fees::X{key}</code>. A byte view <code>src.{Layout}</code> retains the
+selected layout and byte order through explicit and named forwarding.
+A default that copies a whole input or list item preserves the
+supplied spelling. Writing <code>[{T}]</code> in the default cannot turn
+a supplied lexical name into a request for a braced column.
+An unfilled hole can still request a column.
 In <code>bindings</code> and <code>selections</code>, the report keeps an applied type
 such as <code>Alias&lt;Lane&gt;</code> together and spaces comparison operators.
 The review binds each written type argument before removing quotes.
@@ -789,7 +794,13 @@ their <code>mode</code> and optional <code>type</code>. Fixed syntax arguments s
 into the annotation. A required input
 supplied by <code>..</code> also gives its <code>name</code>. Omitted inputs appear as
 <code>defaults</code> pairs of zero-based argument position and expression.
-Only earlier syntax arguments substitute into a default. When
+Only earlier syntax arguments substitute into a default.
+If a body uses that input to name a static column, references to the
+same input select the column, including when forwarded to a helper.
+A whole bare name in a syntax default aliases the bare input, even
+through a chain of defaults. A protected column leaves that bare
+input unchanged. A braced selection or a name inside a list retains
+its earlier value. When
 substitution changes the spelling, the input includes the original
 <code>annotation</code> alongside its <code>type</code>, or the substituted <code>default</code>
 alongside the expression in <code>defaults</code>.
@@ -4731,14 +4742,19 @@ resolved names. Quotes, braces and private addresses do not make
 two uses of the same name distinct. Repeated bare <code>_</code> discards
 are allowed. A quoted identifier <code>`_`</code> follows the name rule.
 Separate declarations can shadow the same name.
+When a relay supplies an interpolated argument as a column name,
+the receiving fragment MUST read that column when it uses the same
+input in the body or passes it to another helper. If the binder
+is braced, a bare use keeps the selection supplied by the caller.
 The same rule applies to range
 selectors, runtime <code>for</code> and declarations such as <code>let</code>. A generated name
 MUST keep its private root when a row supplies its suffix.
 A column in the receiving fragment MUST leave a nested braced
-binder intact until its selector runs. If the caller supplied a name
-from an earlier column, the declaration uses that column’s selected
-name and keeps its braces. The new binder then names its own
-selected value.
+binder intact until its selector runs. If the caller supplied a bare,
+braced or quoted column, the declaration uses the name selected
+by that column and keeps the new binder’s braces. References to
+the binder by its authored or resolved braced name MUST read
+the new row.
 If a selected header binds a role that was still open, forwarding
 that hole through a helper MUST preserve the original binding site.
 An exact protected input such as <code>syntax {`key`}</code> leaves an
@@ -4863,6 +4879,9 @@ braced operands inside it. For example, substituting <code>{head}</code>
 for <code>syntax head</code> supplied as <code>fn(..key):word</code> selects bare <code>key</code>.
 The same rule applies to the first operand of a supplied expression
 such as <code>key::Fee</code>, <code>key.field</code>, <code>key[0]</code> or <code>key(1)?</code>.
+For <code>syntax `col`</code>, if one of <code>{col}</code> or <code>{`col`}</code> is a
+column and the other names a supplied worker signature, forwarding
+that other spelling MUST retain the signature's fields and modes.
 A required role at <code>expand Read(..)</code> also uses the nearest worker that
 binds it. If a selected contract omits the role, the fragment MUST
 retain any binding supplied by an enclosing worker. A selection inside
@@ -4948,6 +4967,14 @@ keeps its own selection.
 A private column selected explicitly in a name MUST agree with
 the same selection in a member, even if a nested declaration
 takes the private column's spelling from a syntax input.
+When a syntax input supplies a nested column name, a helper that
+explicitly forwards the column MUST select that declaration. Later
+helpers MUST retain the selection until another explicit use selects
+a column declared through its own input. A literal binder with the
+same spelling as the supplied type MUST NOT redirect the input.
+If two inputs supply the same layout, a protected declaration
+through one input MUST preserve the other input’s layout and
+defining module.
 If <code>i</code> is a fragment input, forwarding bare <code>i</code> MUST preserve the
 value or place supplied by the caller, even if the caller also has a
 local named <code>i</code>.
@@ -10413,5 +10440,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: a887078815a7745bb3c394e8229e8de0755c1d4e -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 145394ecc387c75301a03ee49ca2f38586924670 -->
 </body></html>

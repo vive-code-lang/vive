@@ -72,6 +72,18 @@ For a custom `TransposedPanels` transfer, declare `dst`, `src`, `first` and `lay
 
 Escaping faults release a callee's live owners before unwinding callers from nearest to oldest. Each activation honors ordinary `using` registrations in reverse order. A place keeps its priority if it is emptied and refilled. A fault skips `using on fail` handlers and then releases any remaining live owners in reverse declaration order in the complete checked frame. In Core, put `unwind first second` immediately before a call or `fault` to release those live owners first, in the written order. Use `unwind first { pair = right left }` to keep an opened `pair` at its original position after the priority owner `first`. A field can be its own priority. `unwind pair.right pair one` disposes of the live right field first, the remainder of `pair` next and `one` last. In `unwind { right left } other`, both fields share the floating-point controls of a single disposal. A caller that needs deterministic controls recovers them before dropping `other`.
 
+A selected component such as `X{key}` or `src.{Layout}` keeps its binding through a forwarded list, expression or byte view. This also applies when the selected cell follows a literal prefix, as in `Tag_{key}`. If a nested quoted column and an outer protected column share a name, use the protected spelling in a relayed suffix to select the outer column. To request a fixed catalog, pass its complete name. If `{key}` is still open when supplied, the first matching declaration fills it. To select a different cell, pass it explicitly at the new binding.
+
+A default such as `[{T}]` uses the name you pass to `T`. If the caller binds only `` {`Local`} ``, pass that spelling to select the column. Passing `` `Local` `` supplies the lexical name.
+
+If an imported fragment reads a named offset from a code family, declare or import the column in that fragment’s file. To use a family from the caller, pass it as a syntax input. An unrelated caller declaration cannot supply a missing offset. Likewise, a code column’s initializer can use only the families declared or imported where you define the column. A loop over a supplied family reads its declared prices, the same as indexed access. For a private price, name the family inside the template or use its default.
+
+When two inputs share a layout, an inner fragment can rebind one and leave the other unchanged. Forward the named input that owns each column, even when the two layout names are identical. This choice determines which bytes the fragment reads or writes.
+
+Use `syntax alias=column` to follow a bare column. Use `syntax saved={column}` to keep the earlier selection when a helper binds that column. To read the previous field while binding the default itself, pass it through a separate saved input.
+
+With ``syntax `key` ``, a loop over `{key}` leaves ``{`key`}`` available for the quoted input. If the loop binds ``{`key`}`` instead, use `{key}` for that input. To read the selected column, use the spelling in the loop header. This choice also determines a worker’s edit permissions.
+
 ### Packages and saved interfaces
 
 - If `bridge` exports an interface as `Writer`, publish its method with `pub import bridge (Writer_push as send)`. Calls through `send` use the original dispatch. If `Writer_push` also names a visible type or a different worker, rename one declaration.
@@ -144,6 +156,12 @@ Update Lean callers of the affected interfaces.
 - For `Paths`, show that `measurePath?` finds no `.len`, `.capacity` or `.tag` suffix in the keys of `read.place`. A projected query can select the checked address of its field.
 - Construct `Vive.Source.Bodies.State` by field name to keep the default `extents` lookup.
 - In a positional `RowBinding.Context` constructor, add `reused` for earlier cells. Store each name with a `PriorColumn` containing its line, symbol and optional formal. `LocalKey` and `SuppliedInput` also take `parameters` by offset. These lists default to `[]` with named fields.
+- Pass the operand text to `selectedPart`. In `token_roles`, include the selected scopes of components inside the token.
+- Apply `supplied_origin` to a copied name in a parameter default or to a new column request, according to how the argument was supplied.
+- Supply the written family to `Codes.values`. Use the provider and its scope from the conclusion of `indexed_provider`.
+- Give `Scope.owned_family` a nonempty catalog and use its equivalence for the keys.
+- When folding row bindings or entering a fragment, pass the directive tokens and declared input slots to `RowBinding.foldM` and `Context.enter`. Include the `via` case when matching `MarkScope`. `Lexical.boundColumns` gives the prepared row’s bindings and their source sites.
+- For `SuppliedInput.parameters`, `LocalKey.parameters` and `TokenOrigin.parameters`, pair the enclosing `(file, line)` with an optional input key. A whole name or explicit hole can keep that key. A component or range with only the body scope uses `none`.
 
 ## Draft 516 / contract 528 — Upgrade draft programs by hand and review inferred types
 
@@ -11891,3 +11909,5 @@ Interface review at `51ccc23f8628bbb2f463006ff2fd74703eaa0868`: Preserve inferre
 Interface review at `7ebf4e6574c52a44bea38db0bfa565e8a3985892`: Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.
 
 Interface review at `a887078815a7745bb3c394e8229e8de0755c1d4e`: Keep inferred types, lexical suppliers and loan permissions through calls and field use. Require distinct resolved names in a single list of static columns. Check ordered cleanup, native workers and diagnostics.
+
+Interface review at `145394ecc387c75301a03ee49ca2f38586924670`: Keep inferred types, lexical suppliers and loan permissions through calls and field use. Require distinct resolved names in a single list of static columns. Check ordered cleanup, native workers and diagnostics.
