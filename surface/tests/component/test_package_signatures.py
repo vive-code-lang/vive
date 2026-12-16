@@ -204,6 +204,20 @@ pub fn start_step():word
             path.write_text(manifest)
             self.assertEqual(self.invoke(root, *args)["result"], 8)
 
+    def test_aliased_loan_keeps_its_declared_input_path(self):
+        with workspace() as root:
+            leaf = package(root, "leaf", "", '[[module]]\nname="api"\ninterface="decl.vive"\nsources=["impl.vive"]\n')
+            (leaf / "decl.vive").write_text("pub type Window = bytes\npub signature In(src:Window)\n"
+                                            "pub fn borrow(..left:In) -> result:Window\n")
+            (leaf / "impl.vive").write_text("implements borrow(here)\n  return here\n")
+            local, = self.invoke(root, "signature", leaf, "--entry", "impl.vive#borrow")["signatures"]
+            self.assertEqual(local["success"][0]["type"], "leaf.api.Window@left.src")
+            self.invoke(root, "pack", leaf, "-o", root / "leaf.vpkg")
+            app = package(root, "app", "pub import leaf.api (Window as Span, borrow as view)\n",
+                          '[dependencies]\nleaf={artifact="../leaf.vpkg"}\n')
+            row, = self.invoke(root, "signature", app, "--entry", "view")["signatures"]
+            self.assertEqual(row["success"][0]["type"], "Span@left.src")
+
     def test_nominal_alias_and_local_namesake_remain_distinct(self):
         with workspace() as root:
             package(root, "leaf", """pub record Cell value:word derive copy forget

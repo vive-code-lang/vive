@@ -446,7 +446,7 @@ A declared `!{spawn}` bound remains a caller obligation even when the current bo
 ./vive signature surface/tests/queries/package-signatures/effects-source.vive --entry run
 ```
 
-Use `./vive signature ROOT --entry MODULE.MEMBER` for an exported declaration in a source package or its `.vpkg`. The row identifies the defining file, public labels and suggested import and call. See the [package signature example](README.md#find-how-to-call-a-procedure).
+Use `./vive signature ROOT --entry MODULE.MEMBER` for an exported declaration in a source package or its `.vpkg`. The row identifies the defining file, public labels and suggested import and call. An inferred loan keeps the visible type alias and the input’s declared path. For example, an exported result `Span@left.src` borrows from `left.src` even if the implementation calls that input `here`. See the [package signature example](README.md#find-how-to-call-a-procedure).
 
 ## Concurrent work and interruption
 

@@ -205,11 +205,13 @@ def displayMembers (frame : Source.Signature) :=
 
 def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     (types : TypeNames := {}) (labels : SignatureNames := {visible := scope.nominals.bindings})
-    (qualify : String → String := id) : SignatureInfo :=
+    (qualify : String → String := id) (lenders? : Option Source.Symbols := none) : SignatureInfo :=
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
-  let c := if c.frame.openReceiver?.isSome || words.head? == some "proc" then shownOrigins scope target c else c
+  let c := match lenders? with
+    | some roots => {c with frame := withLenders c.frame roots}
+    | none => if c.frame.openReceiver?.isSome || words.head? == some "proc" then shownOrigins scope target c else c
   let owner := if c.typeParams.isEmpty && !target.contains '<' then "" else
     let label := labels.owner? <|> orig.file.bind fun f => (_root_.System.FilePath.mk f).fileStem
     label.getD "_source" ++ "."

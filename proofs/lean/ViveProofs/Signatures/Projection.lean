@@ -124,4 +124,67 @@ theorem template_origin (ok : r.forms ms (r.displayTypes ms) = .ok rows) (hit : 
   obtain ⟨pub,ordinary⟩ := Bool.and_eq_true_iff.mp yes
   exact ⟨defs,e,label,read,member,pub,ordinary,m,root,key,name,rfl,rfl,rfl,wanted⟩
 
+/-- A reported public lender resolves through the same defining worker and
+    header as the procedure, including the implementation's place names. -/
+theorem defining_lender (hit : r.declarations[symbol]? = some h)
+    (checked : h.lenders? = some names) (lender : names[slot]? = some root) :
+    ∃ bindings rows, (bindings,rows) ∈ r.headers ∧ ∃ d ∈ rows,
+      d.header = h.line ∧ d.procedure = some h.procedure ∧
+      ∃ pairs, (symbol,pairs) ∈ r.loanRoots.getD [] ∧
+        ∃ localSlot localRoot, (localSlot,localRoot) ∈ pairs ∧
+          let labels := Std.HashMap.ofList d.sourceSlots
+          labels.getD localSlot localSlot = slot ∧ labels.getD localRoot localRoot = root := by
+  unfold SignatureRequest.declarations at hit
+  have original := (inserted _ {} hit).resolve_right (by simp)
+  obtain ⟨⟨bindings,rows⟩,file,entry⟩ := List.mem_flatMap.mp original
+  obtain ⟨d,member,match_⟩ := List.mem_filterMap.mp entry
+  cases visible : d.isPrivate <;> simp [guard,failure,visible] at match_
+  obtain ⟨p,body,found⟩ := Option.bind_eq_some.mp match_
+  cases found
+  let labels := Std.HashMap.ofList d.sourceSlots
+  let rename := fun (pair : String × String) =>
+    (labels.getD pair.1 pair.1, labels.getD pair.2 pair.2)
+  change ((Std.HashMap.ofList (r.loanRoots.getD []))[Source.Targets.name p.name]?).bind
+    (fun ps => some (Std.HashMap.ofList (ps.map rename))) = some names at checked
+  obtain ⟨pairs,indexed,approved⟩ := Option.bind_eq_some.mp checked
+  cases approved
+  have declared := (inserted _ {} indexed).resolve_right (by simp)
+  have named := (inserted _ {} lender).resolve_right (by simp)
+  obtain ⟨⟨a,b⟩,part,mapped⟩ := List.mem_map.mp named
+  exact ⟨bindings,rows,file,d,member,rfl,body,pairs,declared,a,b,part,
+    congrArg Prod.fst mapped,congrArg Prod.snd mapped⟩
+
+/-- Every eligible slot receives its exact lender. -/
+theorem lender_added {sig : Source.Signature} {roots : Std.HashMap String String} {i : Nat}
+    (at_ : sig.entry[i]? = some (.slot f)) (type_ : f.type = some ty)
+    (omitted : ty.contains '@' = false) (loan : roots[f.name]? = some root) :
+    (withLenders sig roots).entry[i]? = some (.slot {f with type := some (ty ++ "@" ++ root)}) := by
+  simp [withLenders,Id.run,List.getElem?_map,at_,loan,type_,omitted]
+
+/-- At a changed position, only the type spelling gains the matching
+    lender. Written origins and non-slot entries stay intact. -/
+theorem lender_update {sig : Source.Signature} {roots : Std.HashMap String String} {i : Nat}
+    (changed : (withLenders sig roots).entry[i]? ≠ sig.entry[i]?) :
+    ∃ (f : Source.Formal) (ty root : String),
+      sig.entry[i]? = some (.slot f) ∧ f.type = some ty ∧ ty.contains '@' = false ∧
+      roots[f.name]? = some root ∧
+      (withLenders sig roots).entry[i]? = some (.slot {f with type := some (ty ++ "@" ++ root)}) := by
+  simp only [withLenders, List.getElem?_map, Id.run] at changed ⊢
+  cases field : sig.entry[i]? with
+  | none => simp [field] at changed
+  | some slot =>
+    cases slot with
+    | group _ | capability _ => simp [field] at changed
+    | slot f =>
+      cases lender : roots[f.name]? with
+      | none => simp [field, lender] at changed
+      | some root =>
+        cases spell : f.type with
+        | none => simp [field, lender, spell] at changed
+        | some ty =>
+          cases has : ty.contains '@' with
+          | true => simp [field, lender, spell, has] at changed
+          | false =>
+            exact ⟨f,ty,root,rfl,spell,has,lender,by simp [lender,spell,has]⟩
+
 end ViveProofs.Signatures

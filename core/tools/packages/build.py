@@ -171,13 +171,23 @@ def hidden_type_names(packages, images, request):
             yield key, label
 
 
-def case_slots(packages, images, file, label):
+def signatures(image):
+    yield from (m["signature"] for m in image["members"])
+    yield from (s["source"] for s in image["slices"])
+
+
+def loan_roots(signatures, key):
+    """Supply each checked worker, even when it has no exact lender."""
+    for sig in signatures:
+        roots = [(a["name"], a["loanFrom"]) for a in sig["args"]
+                 if a.get("loanFrom") is not None and not a["otherOrigins"] and a.get("secondView") is None]
+        yield sig[key], roots
+
+
+def case_slots(packages, images, local, label):
     """Use checked types so a transparent alias keeps its variant cases."""
     slots = {}
-    for member in images.header(packages[-1])["members"]:
-        sig = member["signature"]
-        if (sig.get("issuedIn") or sig["origin"]) != file or sig["sourceName"].rsplit(".", 1)[-1] != label:
-            continue
+    for sig in local:
         for slot in sig["args"]:
             ty = slot["ty"]
             if isinstance(ty, dict) and "named" in ty:
@@ -209,12 +219,16 @@ def declaration_query(packages, images, entry, *, contract):
         request["units"] = []
         visible = {s for _, s in public_names(root.identity, logical, "nominals")}
     else:
-        request["headers"] = []
+        request.update(headers=[], loanRoots=[])
         if entry and "#" in entry:
             path, _, label = entry.rpartition("#")
             file = root.identity + "/" + path
-            request["caseSlots"] = list(case_slots(packages, images, file, label))
-            for h in images.header(root)["headers"]:
+            image = images.header(root)
+            local = [s for s in signatures(image) if (s.get("issuedIn") or s["origin"]) == file
+                     and s["sourceName"].rsplit(".", 1)[-1] == label]
+            request["caseSlots"] = list(case_slots(packages, images, local, label))
+            request["loanRoots"].extend(loan_roots(local, "sourceName"))
+            for h in image["headers"]:
                 if h["file"] != file:
                     continue
                 request["issuer"] = h["file"]
@@ -246,10 +260,10 @@ def declaration_query(packages, images, entry, *, contract):
             templates.difference_update(key for key, _ in rows)
         if not needed and not targets and not nominals:
             continue
-        slices = [s for s in image["slices"] if s["source"]["name"] in needed]
-        names = needed.intersection(m["signature"]["name"] for m in image["members"])
-        names.update(s["source"]["name"] for s in slices)
+        checked = [s for s in signatures(image) if s["name"] in needed]
+        names = {s["name"] for s in checked}
         if contract:
+            slices = [s for s in image["slices"] if s["source"]["name"] in names]
             # An exclusive worker has hidden coordinate slots. The compiler
             # projects its grants and effects onto the public slice arguments.
             workers = names | {bounded_worker(s) for s in slices}
@@ -278,6 +292,8 @@ def declaration_query(packages, images, entry, *, contract):
                 nominals = any(n not in visible for n in LINKED_TYPE.findall(json.dumps(slots)))
             if nominals:
                 unit["records"] = image["records"]
+        else:
+            request["loanRoots"].extend(loan_roots(checked, "name"))
         for file in image["headers"]:
             rows = [d for d in file["declarations"]
                     if (declaration_name(d["procedure"]["name"]) in names if d["procedure"] else nominals)]

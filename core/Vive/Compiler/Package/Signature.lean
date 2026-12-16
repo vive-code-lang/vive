@@ -30,6 +30,7 @@ structure SignatureRequest extends DeclarationRequest where
   hiddenTypes : Option (List (String × String)) := none
   issuer : Option String := none
   caseSlots : Option (List String) := none
+  loanRoots : Option (List (String × List (String × String))) := none
   deriving FromJson
 
 namespace SignatureRequest
@@ -39,14 +40,25 @@ structure Header where
   names : Std.HashMap String String
   line : Source.Line
   procedure : Source.Procedure
+  lenders? : Option Source.Symbols := none
+
+/-- Transparent types retain their public spelling. Use the checked worker's
+    loans and the defining header's labels, even for a renamed implementation. -/
+private def lenders? (loans : Std.HashMap String (List (String × String)))
+    (key : String) (d : Source.Declaration) : Option Source.Symbols := do
+  let roots ← loans[key]?
+  let names := Std.HashMap.ofList d.sourceSlots
+  return Analysis.toMap roots fun (slot,root) => (names.getD slot slot,names.getD root root)
 
 def declarations (r : SignatureRequest) : Std.HashMap String Header :=
+  let loans := Std.HashMap.ofList (r.loanRoots.getD [])
   .ofList (r.headers.flatMap fun (bindings,rows) =>
     let names := Std.HashMap.ofList bindings
     rows.filterMap fun d => do
       guard (!d.isPrivate)
       let p ← d.procedure
-      return (Source.Targets.name p.name,⟨names,d.header,p⟩))
+      let key := Source.Targets.name p.name
+      return (key,⟨names,d.header,p,lenders? loans key d⟩))
 
 /-- One defining header may appear under several public names. -/
 def selected (r : SignatureRequest) (modules : List Interface) :
@@ -68,7 +80,7 @@ def display (types : Surface.Frame.TypeNames) (e : ExportedName) (h : Header) :
   let p := h.procedure
   let (_,call) ← Surface.Frame.Callable.ofProcedure h.line {p with frame := p.frame.bindFrames h.names}
   let qualify := Surface.Driver.importTarget e.source.qualifiedName
-  let info := Surface.Driver.frameSignatureInfo {} (qualify e.localName) call types (labels e.source) qualify
+  let info := Surface.Driver.frameSignatureInfo {} (qualify e.localName) call types (labels e.source) qualify h.lenders?
   return {info with
     name := e.name, scope := "package", public_ := true
     callTemplates := ("import","import " ++ e.source.qualifiedName) :: info.calls}
@@ -120,11 +132,13 @@ def localReport (r : SignatureRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
   let types := r.retainedNames.insertMany (Surface.Package.frameTypeNames modules)
   let mut infos := #[]
+  let loans := Std.HashMap.ofList (r.loanRoots.getD [])
   for d in r.headers.flatMap Prod.snd do
     let some (key,name,p) := r.worker? d | continue
     let (_,call) ← Surface.Frame.Callable.ofProcedure d.header p
     let info := Surface.Driver.frameSignatureInfo {} name call types
       {hasCase? := r.caseSlots.map fun names slot _ => names.contains slot.name}
+      (lenders? := lenders? loans (d.sourceName?.getD (Source.Targets.name p.name)) d)
     let public_ := modules.any fun m => m.package == r.identity && m.core.values.contains (Source.Targets.name p.name)
     infos := infos.push {info with name := key, scope := "local",public_}
   Surface.Driver.signatureReport r.identity r.entry infos
