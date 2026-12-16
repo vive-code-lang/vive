@@ -2,6 +2,7 @@
 import Lean
 import ViveProofs.Traversal
 import ViveProofs.Concurrency.Confluence
+import ViveProofs.Concurrency.Locality
 import Vive.Core.Reference.Interleaving.Authority.Check
 import Vive.Core.Declarations.Linked
 
@@ -85,4 +86,11 @@ private def check (p : Checked) : Option (PLift (Behavior p)) := do
 run_cmd
   let files ← Vive.Source.load "../../surface/tests/concurrency/scopes/partition.vive"
   let cert ← IO.ofExcept (ViveProofs.Traversal.certify files "run")
-  let some _ := check cert.1.selected.graph | throwError "missing schedule-independent partition result"
+  let p := cert.1.selected.graph
+  let some _ := check p | throwError "missing schedule-independent partition result"
+  unless Vive.Core.Reference.Locality.supports p do throwError "missing serial partition replay"
+  let procs := p.procs.map fun q =>
+    if q.decl.name != "run" then q else
+      {q with decl := {q.decl with args := q.decl.args.modify 0 fun a => {a with ty := .bytes}}}
+  if Vive.Core.Reference.Locality.supports {p with procs} then
+    throwError "a read-only input delegated a writable window"

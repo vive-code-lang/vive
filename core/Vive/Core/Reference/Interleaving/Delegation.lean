@@ -18,7 +18,8 @@ private theorem published {xs : List α} {pick : α → Nat} {put : α → Optio
       · exact .inl ((Slots.set_other targeted).symm.trans last)
     · exact .inr ⟨x,.tail _ inside,valid⟩
 
-private theorem image {i : Nat} {result : Slots} (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
+/-- A live slot after a call comes from the caller or a corresponding formal. -/
+theorem restoredSource {i : Nat} {result : Slots} (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (atSlot : (restoreArgs (moveArgs s xs) xs (restoreParents parents result))[i]! = some v) :
     s[i]! = some v ∨ ∃ j, (i,j) ∈ xs.zipIdx ∧ result[j]! = some v := by
   rcases published (pick := Prod.fst) (put := fun pair => (restoreParents parents result)[pair.2]!) atSlot
@@ -62,7 +63,7 @@ theorem Watch.receive {p : Checked} {k : Watch p.records} {pc : Nat}
   · rw [Slots.read_congr (original i originalSlot)] at seen
     exact prior i v seen
   simp only [Bool.and_eq_true,found target,Option.any_some,Bool.not_eq_true'] at mutable
-  rcases image prepared seen with originalSlot|⟨j,pair,received⟩
+  rcases restoredSource prepared seen with originalSlot|⟨j,pair,received⟩
   · exact prior i v originalSlot
   have edit : editable child.decl j := by simpa using List.all_eq_true.mp mutable.2.2 (i,j) pair
   have width := ((callRights ok here site target).1 (i,j) pair edit).2

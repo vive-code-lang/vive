@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Interference.Reads
 import Vive.Core.Reference.Interleaving.ByteSteps
+import Vive.Core.Reference.Locality
 
 /-! Disposing of a borrowed descriptor leaves the shared store intact.
     A buffer of such values returns its retained capacity. Two concurrent
@@ -11,16 +12,11 @@ open Vive.Core Reference Interleaving
 open Confluence (Thread Job job)
 open FrameOccupancy.Composition (Layout Shaped layout)
 
-private def inert : Layout → Bool
-  | .word | .octet | .fp _ | .bytes | .text | .span | .reference _ | .slice _ => true
-  | _ => false
+open Vive.Core.Reference.Locality (inert unused)
 
 private def accounted (rs : List Record) : Layout → Bool
   | .buffer t => inert (layout rs t)
   | t => inert t
-
-private theorem unused (shape : Shaped records ty value) (kind : inert ty) : release value m = m := by
-  cases shape <;> first | contradiction | rw [release.eq_def]
 
 private theorem discarded (xs : List Value) (simple : ∀ v ∈ xs, ∀ m, release v m = m) : xs.foldr release m = m := by
   induction xs with

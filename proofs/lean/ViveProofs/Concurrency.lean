@@ -3,6 +3,7 @@ import Vive.Compiler.Service.Banks.Emission
 import Vive.C.Service.Runtime
 import Vive.Core.Effects.Execution
 import ViveProofs.Concurrency.Workers
+import ViveProofs.Concurrency.Locality
 import ViveProofs.Concurrency.Confluence
 import ViveProofs.Concurrency.Interference
 import ViveProofs.Concurrency.Bridge

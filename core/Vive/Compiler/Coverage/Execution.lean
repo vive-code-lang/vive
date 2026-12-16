@@ -8,6 +8,7 @@ import Vive.Compiler.Coverage.ByteOrigin
 import Vive.Compiler.Coverage.ObjectCodec
 import Vive.Compiler.Coverage.WorkerService
 import Vive.Core.Reference.Interleaving.Partitions
+import Vive.Core.Reference.Locality
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.Runnable.Execute
 import Vive.Core.Reference.Interleaving.Authority.Check
@@ -110,9 +111,14 @@ private def byteReports (graph : Checked) (name : String) (checks : EntryChecks 
     let answer := fun (run : Unit → Value) => match checked with
       | .error e => unsupported graph e.procedure e.pc e.reason
       | .ok _ => run ()
-    let bytes := answer fun _ => report
-      (evidence ++ ["Vive.Core.Reference.Interleaving.Hosted.Protected.readOnly"])
-      (claims ++ byteClaims) (byteInputs ++ assumptions)
+    let bytes := answer fun _ =>
+      let (proofs,facts) := if checks.frame.isOk && Reference.Locality.supports graph then
+        (["ViveProofs.Concurrency.Locality.replay","ViveProofs.Concurrency.Locality.exchange"],
+         ["For fixed input slots and run policy, equal readable bytes preserve serial Reference success or refusal, returned slots and final editable bytes",
+          "Two such calls can exchange order with identical replies and final memory when neither can write any byte the other can read"])
+        else ([],[])
+      report (evidence ++ ["Vive.Core.Reference.Interleaving.Hosted.Protected.readOnly"] ++ proofs)
+        (claims ++ byteClaims ++ facts) (byteInputs ++ assumptions)
     let workers := if graph.procs.any Parallel.hasGate then split.toList.map fun origin =>
       ("workerSeparation",answer fun _ => separation graph name names report assumptions origin) else []
     ("byteAuthority",bytes) :: workers
