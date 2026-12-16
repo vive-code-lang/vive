@@ -1823,15 +1823,17 @@ private def selectedSlot? (site : Origin) (known : Captured) (loops : List Frame
     selected token for receiver parsing and vary only its open parts. -/
 private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) (t : Token)
     (vary : Bool) (issued? : Option Fixed := none) : Token × List Token := Id.run do
-  -- A bare stem after the dot belongs to the member. Substitute only
-  -- its numeric operands, including an input that shares the stem.
-  let member? : Option Fixed := if issued?.isSome || !t.text.contains '(' then none else do
+  -- The dot protects a literal prefix even when an input with that
+  -- name supplies a component later in the same selector.
+  let member? : Option Fixed := if issued?.isSome || !t.text.contains '{' then none else do
+    let stem := t.text.takeWhile (· != '{')
+    guard (Identifier.valid stem)
+    if !t.text.contains '(' then
+      guard (inputs.get.contains stem)
+      return {site,text := t.text}
     let ts := Frame.rowTemplate (codeTokens site t.text)
-    let (stem,_) ← Frame.Logical.CodeScope.Formula.head? ts 0
-    guard (!stem.isEmpty)
     let #[name,_] := computedNames (b.books site.1) (literals inputs.get) (fun _ => false) ts | none
     return {site,text := name.text}
-  let inputs := if member?.isSome then Thunk.pure ({} : Captured) else inputs
   let some arg := issued? <|> member? <|> if t.text.contains '{' then fixedArgument b site inputs.get true t.text
     else some ({site,text := t.text} : Fixed) | return (t,[])
   let token := fun text =>
@@ -1840,10 +1842,12 @@ private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) 
     | some key => {t with text,role := .signatureType key}
     | none => {t with text}
   unless arg.text.contains '{' do return (token arg.text,[])
-  let field := token (bound (operandBindings inputs.get fun _ => true) arg.text)
+  let bind := fun keys =>
+    if member?.isSome then (bound keys ("." ++ arg.text)).drop 1 else bound keys arg.text
+  let field := token (bind (operandBindings inputs.get fun _ => true))
   unless vary do return (field,[])
   let parts := operandBindings inputs.get fun a => a.literal || a.text.contains '{'
-  let pattern := Source.labelName (bound parts arg.text)
+  let pattern := Source.labelName (bind parts)
   unless pattern.contains '{' && !Frame.Family.bracedName pattern do return (field,[])
   let names := choices (renderedPattern pattern) fun _ =>
     (b.names arg.site.1).nominals.keys.toArray ++ b.headers.get.calls.packetKeys.toArray
@@ -7146,6 +7150,15 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
 /-- A stored worker can inherit both exits from its single-method interface. -/
 private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
     (loops : List Frame.Family) (slots? : Option ColumnScope) (ty : String) : StateM Reads Unit := do
+  -- Mark each supplied prefix before a column spells the rest of its
+  -- name. The interface and its type arguments have independent origins.
+  let ty := if !ty.contains '{' || inputs.get.isEmpty then ty else
+    let ts := codeTokens site ty
+    let tokens := ts.mapIdx fun i t =>
+      let root := i == 0 || ["<",","].contains ts[i-1]!.text
+      if root && ts[i+1]?.any (·.text == "{") && Frame.Template.adjacent ts i && inputs.get.contains t.text then
+        {t with text := marker t.text} else t
+    Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)
   let read := fun (args : Thunk Captured) term => (fixedArgument b site args.get true term).toList
   let args := match slots? with
     | none => fromLoops read inputs loops ty

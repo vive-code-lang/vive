@@ -2042,12 +2042,18 @@ pub fn probe(edit buf:mutbytes) -> dst:word
             return request("api", path="lib.vive", files=files)["fingerprint"]
 
         projected = helper.replace("  buf.Name{(n+", "  static for row in [n]\n    buf.Name{(row+")
-        for step in (helper, projected):
-            pin = observe(step, owner, 65535, [1, 2])
-            self.assertNotEqual(pin, observe(step, owner.replace("u16", "u8"), 255, [1, 2]))
-            self.assertNotEqual(pin, observe(step.replace("u16le", "u16be"), owner, 65535, [2, 1]))
+        plain = helper.replace("{(n+Offset::Tag)}", "{n}")
+        fixed = owner.replace("Count,1", "Count,2")
+        loop = plain.replace("  using f:Pick<Name{n}>", "  static for k in [2]\n    using f:Pick<Name{k}>")
+        loop = loop.replace("  buf.", "    buf.").replace("  dst =", "    dst =")
+        quoted = loop.replace("syntax Name,", "syntax `Name`,").replace("Pick<Name{k}>", "Pick<`Name`{k}>")
+        pairs = ((helper, owner), (projected, owner), (plain, fixed), (loop, fixed), (quoted, fixed))
+        for step, source in pairs:
+            pin = observe(step, source, 65535, [1, 2])
+            self.assertNotEqual(pin, observe(step, source.replace("u16", "u8"), 255, [1, 2]))
+            self.assertNotEqual(pin, observe(step.replace("u16le", "u16be"), source, 65535, [2, 1]))
             idle = step.replace("u16be", "u16le")
-            self.assertEqual(pin, observe(idle, owner.replace("u8", "u16"), 65535, [1, 2]))
+            self.assertEqual(pin, observe(idle, source.replace("u8", "u16"), 65535, [1, 2]))
 
     def test_review_follows_a_bare_default_into_a_byte_selector(self):
         source = """type Old = bytes<u16be>

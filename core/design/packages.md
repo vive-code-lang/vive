@@ -5572,6 +5572,8 @@ If you pass `Count` for `syntax Name` and `1` for `i` to an
 imported helper with `codes Offset = Tag=1`, check both aliases.
 The worker type `Pick<Name{(i+Offset::Tag)}>` uses your `Count2`.
 The field `buf.Name{(i+Offset::Tag)}[@0]` uses the helper’s `Name2`.
+Inside `static for row in [2]`, `Pick<Name{row}>` uses your `Count2`
+and `buf.Name{row}[@0]` still uses the helper’s `Name2`.
 Save both layouts in `template.referencedTypes`. An approval that
 omits the byte format leaves its order open.
 A generated `frame State` can shadow a provider’s `State`. If a static
