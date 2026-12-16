@@ -55,13 +55,17 @@ def main():
             status, exact = report(binary, source, "caller", worker, "c")
             assert status == 0 and {p["plan"]["instance"] for p in exact["profiles"]} == {worker}
 
-        # A fixed run can fit an output cursor across calls to a pixel reader.
+        # Duplicating the helper pays only when the fitted view is independent.
         strip = Path(tmp) / "strip.vive"
-        strip.write_text("fn channel(src:bytes, i:word):word => (src.u24be[@3*i] / (i + 1)) & 255\n"
-                         "pub fn strip(src:bytes, edit dst:mutbytes, start:word)\n"
-                         "  pos := start\n  for i in ..16\n"
-                         "    dst[pos] = channel(src, i)?\n    pos = pos +% 1\n")
-        assert selected(binary, strip, "strip")
+        for target in ("notes", "dst"):
+            strip.write_text("fn channel(src:bytes, edit edits:mutbytes, i:word):word\n"
+                             "  edits[i] = i + 47\n"
+                             "  return (src.u24be[@3*i] / (i + 1)) & 255\n"
+                             "pub fn strip(src:bytes, edit dst notes:mutbytes, start:word)\n"
+                             "  pos := start\n  for i in ..16\n"
+                             f"    value := channel(src, edit {target}, i)?\n"
+                             "    dst[pos] = value\n    pos = pos +% 1\n")
+            assert bool(selected(binary, strip, "strip")) == (target == "notes")
 
         # The backedge reads the predecessor returned on either reply.
         fold = Path(tmp) / "fold.vive"

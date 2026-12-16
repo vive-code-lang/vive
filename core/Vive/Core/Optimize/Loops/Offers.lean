@@ -13,17 +13,21 @@ private def guardPrice (v : Ordered.Counted) := v.fit.size + v.arithmetic.bounde
 private def shortCopy (group : Nat) : Work :=
   {loads := 2, stores := 2, branches := group.log2 + 1}
 
-private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
-    (regionWork : Thunk Work) (size : Nat) (effects : Thunk RegionEffects) : Cost := Id.run do
+private def countedCost (p : CheckedProc) (r : Region) (variants : Array Ordered.Counted) (trips : Option Nat)
+    (regionWork : Thunk Work) (effects : Thunk RegionEffects) : Cost := Id.run do
   let mut best : Cost := {scalar := {}, trips}
   let mut setup : Work := {}
   for v in variants do
     let bulk := v.bulk.isSome
     setup := setup + {arithmetic := v.fit.size * 2, branches := guardPrice v}
-    -- Fitting a separate cursor over a known trip count can also expose
-    -- the bounds of inlined accesses that advance alongside it.
-    if (trips.isNone || v.fit.separate.isEmpty) && !bulk && guardSavings v == 1 && v.motion.items.isEmpty &&
-        regionWork.get.calls != 0 && (regionWork.get.stores != 0 || effects.get.footprint.writes != 0) then continue
+    -- A known trip can expose bounds in a helper if the fitted cursor
+    -- advances through a view independent of the call.
+    if !bulk && guardSavings v == 1 && v.motion.items.isEmpty && regionWork.get.calls != 0 &&
+        (regionWork.get.stores != 0 || effects.get.footprint.writes != 0) then
+      let some span := v.fit.separate[0]? | continue
+      if trips.isNone || r.members.any (fun pc => match p.code[pc]! with
+          | .step (.call _ _ args _) .. => args.contains span.view
+          | _ => false) then continue
     let scalar : Work := {branches := guardSavings v, arithmetic := v.motion.items.size +
       (if v.trip.step.natAbs == 1 then 0 else 1)}
     let lanes := if bulk then 8 else 1
@@ -37,7 +41,7 @@ private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
                      tailWork := tail
                      lanes, trips}
     if c.quote.score > best.quote.score then best := c
-  return {best with entry := setup, dispatch := {branches := variants.size}, addedInstructions := size * variants.size}
+  return {best with entry := setup, dispatch := {branches := variants.size}, addedInstructions := r.size * variants.size}
 
 def Offer.ordered {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
     (regionWork : Thunk Work) (effects : Thunk RegionEffects) : Offer p stored := Id.run do
@@ -69,7 +73,7 @@ def Offer.ordered {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : 
         let entry := fill.entry + {arithmetic := 1, branches := 1, loads := 1}
         {fill with grouped := {stores := 1}, entry, addedInstructions := fill.addedInstructions + 3}
       | _ => {price false with grouped := {stores := 1}}
-    | .counted _ variants => countedCost (variants.map (·.toCounted)) trips regionWork r.size effects
+    | .counted _ variants => countedCost p r (variants.map (·.toCounted)) trips regionWork effects
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}

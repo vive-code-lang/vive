@@ -2005,9 +2005,9 @@ the planner credits no savings there.
 
 When an ordered loop with a call and a store can hoist just one check,
 the planner prices the extra copy if the trip count is known and the
-check fits a separate cursor. For example, fitting the output cursor
-of a pixel loop can help the C compiler eliminate bounds checks in an
-inlined input helper.
+check fits a separate cursor whose view is never passed to a call.
+For example, fitting the output cursor of a pixel loop can help the C
+compiler eliminate bounds checks in an inlined input helper.
 
 If a fixed input selects a loop that calls a helper on varying data,
 the planner leaves the checks inside the loop when the new streams
