@@ -50,6 +50,24 @@ fragment forwards it to another. Check nested static rows with distinct
 values for each column. A type, a field and a worker can have the same
 spelling and different meanings.
 
+## Keep the intended arithmetic width
+
+An alias can supply a type argument even if every value occupies a
+`word`. Check generic calls after a static expression, conversion,
+field read or buffer operation. Here `extent` returns the size of `I` in
+bytes. Expect 2 and 8. The first call infers `u16` from `k`. Use `<word>`
+as in the second call if an older draft relied on 64-bit arithmetic.
+
+<!-- vive:check -->
+```vive
+type Tag<I> = word
+fn extent<I>(x:Tag<I>, n:I):word => sizeof<I>()
+
+pub fn main() -> inferred explicit:word
+  static k := word(1) +% Tag<u16>(1)
+  return extent(k,0)?, extent<word>(k,0)?
+```
+
 ## Distinguish refusal from a trap
 
 Choose the integer policy the caller relies on. Checked overflow refuses.
@@ -90,6 +108,9 @@ Set `language = "1"` under `[package]` in each source manifest.
 Update dependencies first and rebuild draft `.vpkg` archives from their
 sources. Review exports, grants and any minimum compiler version using
 the [package guide](../core/design/packages.md#choose-a-language-and-compiler-release).
+When refreshing a [public promise](../core/design/packages.md#pin-a-public-promise),
+check the input and result types in `frame.logical.slotTypes`. If a slot
+names an alias, check its definition in `referencedTypes` too.
 From a package directory, run `vive check .`, `vive test .` and
 `vive build .`.
 
