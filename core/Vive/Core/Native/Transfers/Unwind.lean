@@ -9,6 +9,23 @@ namespace Vive.Core.Native
 namespace Transfers
 open Reference
 
+/-- Grouping effects leaves every selected slot in its original position. -/
+theorem faultGroups_order (homes : Array Nat) (route : List Nat) :
+    (faultGroups homes route).flatMap Prod.snd = route := by
+  induction route with
+  | nil => rfl
+  | cons i rest ih =>
+    change (faultGroups.add homes i (faultGroups homes rest)).flatMap Prod.snd = _
+    have step (gs : List (Nat × List Nat)) :
+        (faultGroups.add homes i gs).flatMap Prod.snd = i :: gs.flatMap Prod.snd := by
+      cases gs with
+      | nil => rfl
+      | cons head tail =>
+        rcases head with ⟨p, fields⟩
+        simp only [faultGroups.add]
+        split <;> simp
+    rw [step, ih]
+
 private theorem added (run : Emitter.cleanups.add e initial site = .ok later) :
     (∀ route ∈ initial, route ∈ later) ∧ ∀ passed, site.1.faultArgs e.faulty = some passed →
       ∃ route ∈ later, e.cleanup site.2 passed = .ok route := by
@@ -48,7 +65,8 @@ theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : 
     (site : (instr,pc) ∈ code) (fault : instr.faultArgs e.faulty = some passed) :
     let route := Cleanup.prioritize (e.proc.prioritiesAt pc) ((e.proc.unwindAt pc).filter fun i => !passed.contains i)
     ∃ label drops, e.faultJump plans pc passed = .ok (.jump label) ∧
-      route.mapM (fun i => do return e.disposeValue (← e.typeAt i) (e.place i)) = (.ok drops : Result _) ∧
+      (faultGroups e.faultHomes.get route).flatMap Prod.snd = route ∧
+      e.faultDrops e.faultHomes route = .ok drops ∧
       C.Statement.mark label ++ " " ++ String.intercalate " " (drops ++ ["return -1;"]) ∈ exits := by
   obtain ⟨route,called,ticket⟩ := (collected table).2 _ site passed fault
   have fetch : e.cleanup pc passed = .ok route := ticket
@@ -62,7 +80,7 @@ theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : 
   obtain ⟨exit_,member,emit⟩ := Result.mapM_keeps built
     ((List.mem_zipIdx_iff_getElem? (x := (route,plans.idxOf route))).mpr (Analysis.ListCounts.at_index called))
   obtain ⟨drops,rendered,marker⟩ := Result.bind_ok emit
-  refine ⟨"F" ++ toString (plans.idxOf route),drops,?_,shape ▸ rendered,?_⟩
+  refine ⟨"F" ++ toString (plans.idxOf route),drops,?_,faultGroups_order ..,shape ▸ rendered,?_⟩
   · simp [Emitter.faultJump,fetch,bind,Except.bind,pure,Except.pure]
   · rw [←Except.ok.inj marker] at member
     exact member

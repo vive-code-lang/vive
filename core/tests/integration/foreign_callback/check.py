@@ -16,7 +16,7 @@ def main(work):
     loans = HERE / "loans.vive"
     typed = ["weighted", "distance", "high_bits"]
     for file, roots in [(lines, ["score", "cancel"]), (HERE / "typed.vive", typed),
-                        (rounding, ["round_pair"]), (loans, ["score_weights"])]:
+                        (rounding, ["round_pair", "drop_fields"]), (loans, ["score_weights"])]:
         request = [BIN / "nativeC", "export-many", "--interface", work / "api.json", file, work]
         for root in roots:
             request += [root, "vive_" + root]
@@ -30,7 +30,8 @@ def main(work):
                         HERE / "client.c", *(work / f"vive_{name}.c" for name in typed), *workers, "-lm", "-o", binary], check=True)
         subprocess.run([binary], check=True)
 
-    exercise(work / "vive_score.c", work / "vive_cancel.c", work / "vive_round_pair.c", work / "vive_score_weights.c")
+    exercise(work / "vive_score.c", work / "vive_cancel.c", work / "vive_round_pair.c",
+             work / "vive_drop_fields.c", work / "vive_score_weights.c")
 
     # Package the captures as a named group and run the same client after callback relocation.
     library = work / "weights"
@@ -62,6 +63,7 @@ sources = ["lens.vive", "rounding.vive", "lines.vive"]
 weights = { artifact = "weights.vpkg" }
 [exports]
 round_pair = "vive_round_pair"
+drop_fields = "vive_drop_fields"
 score_weights = "vive_score_weights"
 at = "vive_at"
 accumulate = "vive_accumulate"

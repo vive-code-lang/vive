@@ -1,3 +1,4 @@
+#include "vive_drop_fields.abi.h"
 #include "vive_round_pair.abi.h"
 #include "vive_round_pair.providers.h"
 #include <fenv.h>
@@ -66,7 +67,21 @@ static void rounding(void) {
     }
 }
 
+static unsigned drops;
+
+void observe_drop(uint64_t id) {
+    assert(fegetround() == (id == 2 ? FE_TONEAREST : FE_UPWARD));
+    assert(!fesetround(FE_UPWARD));
+    drops = drops * 10 + id;
+}
+
 int main(void) {
+    for (unsigned route = 0; route < 3; route++) {
+        uint64_t out = 73;
+        drops = 0;
+        assert(!vive_drop_fields(0, route, &out));
+        assert(out == 73 && drops == 21 && fegetround() == FE_TONEAREST);
+    }
     rounding();
     const uint8_t data[] = "a\nbb\nccc";
     uint64_t result = 99;

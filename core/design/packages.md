@@ -2948,8 +2948,9 @@ If the release can change controls, declare `dispose clobbers_fp c release`
 or `dispose clobbers_fp via release`. The [Python package](../packages/cpython/README.md)
 uses this rule for finalizers. A strict worker restores its controls
 once after dropping a whole owner. Its fields share the changes until
-then. Integer-only callers can observe the final controls. A cleanup
-worker that needs deterministic arithmetic always restores its caller.
+then, including when a fault settles the surviving fields of a record
+opened for editing. Integer-only callers can observe the final controls.
+A cleanup worker that needs deterministic arithmetic always restores its caller.
 The effect follows owned storage through separate compilation. A loan
 does not release the value behind it.
 

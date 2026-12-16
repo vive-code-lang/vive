@@ -25,9 +25,32 @@ where
     let plan ← e.cleanup site.2 args
     return if plans.contains plan then plans else plans ++ [plan]
 
+/-- Adjacent surviving fields of the same logical owner share one host effect scope. -/
+def faultGroups (homes : Array Nat) (plan : List Nat) : List (Nat × List Nat) :=
+  plan.foldr add []
+where
+  add (slot : Nat) (groups : List (Nat × List Nat)) :=
+    let home := homes[slot]!
+    match groups with
+    | (parent,fields)::rest =>
+      if parent == home then (home,slot::fields)::rest else (home,[slot])::groups
+    | [] => [(home,[slot])]
+
+def Emitter.faultHomes (e : Emitter) : Thunk (Array Nat) :=
+  Thunk.mk fun _ => Slot.indexHomes e.slots id fun homes parent _ => homes[parent]!
+
+def Emitter.faultDrops (e : Emitter) (homes : Thunk (Array Nat)) (plan : List Nat) : Result (List String) :=
+  if e.fpEnvironment && e.effectfulDrops.isSome && plan.any (fun i => e.slots[i]!.placeHome.isSome) then
+    (faultGroups homes.get plan).mapM fun (home,fields) => do
+      let bodies ← fields.mapM fun i => do return e.layout.drop (← e.typeAt i) (e.place i)
+      return e.protectDrop (← e.typeAt home) (String.intercalate " " bodies)
+  else
+    plan.mapM fun i => do return e.disposeValue (← e.typeAt i) (e.place i)
+
 def Emitter.faultExits (e : Emitter) (plans : List (List Nat)) : Result (List Statement) :=
+  let homes := e.faultHomes
   plans.zipIdx.mapM fun (plan,i) => do
-    let drops ← plan.mapM fun slot => do return e.disposeValue (← e.typeAt slot) (e.place slot)
+    let drops ← e.faultDrops homes plan
     return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
 
 def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat) (args : List Nat) :
