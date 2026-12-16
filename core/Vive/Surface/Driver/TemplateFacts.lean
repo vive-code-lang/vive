@@ -3165,6 +3165,10 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     let supplied := (input? known n).isSome
     let syntax? := if f.statements then f.parameters.find? (fun a => !a.input.captured && role a.key == key) else none
     let related := if f.statements then names.filter (fun col => role col == key) else []
+    -- A fixed protected hole keeps its input beside an ordinary column.
+    if n.front == '{' && n.contains '`' && related == [marker key] &&
+        syntax?.any (fun a => marker a.key == n) &&
+        !(input? links.get n).any (·.argument) then continue
     if nested then
       let distinct := fun (k : String) => k.front == '{' || k != n && marker k != n
       if let some slot := related.find? (fun k => distinct k && (input? known k).isNone) then

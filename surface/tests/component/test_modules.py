@@ -1927,6 +1927,26 @@ pub fragment Quote(place dst)
                     changed = request("api", path="lib.vive", source=source.replace("First=8", "First=7"))
                     self.assertEqual(api == changed, active != "First")
 
+    def test_a_fixed_protected_hole_keeps_its_layout_through_a_helper(self):
+        lib = """bytefields Left_Tag 2 id:u8@0
+bytefields Right_Tag 3 id:u8@0
+fragment Width(place dst,syntax label,n:word={label}.extent)
+  dst = n
+fragment Name(place dst,syntax part)
+  expand Width(dst,{part}_Tag)
+fragment Relay(place dst,syntax `key`)
+  static for {key} in [Right]
+    expand Name(dst,{`key`})
+pub fragment Pick(place dst)
+  expand Relay(dst,`Left`)
+"""
+        app = "import lib (Pick)\npub fn run() -> n:word\n  expand Pick(n)\n"
+        out = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+        self.assertEqual(out["observation"]["result"], 2)
+        review = request("api", path="lib.vive", source=lib)
+        self.assertNotEqual(review, request("api", path="lib.vive", source=lib.replace("Tag 2", "Tag 4")))
+        self.assertEqual(review, request("api", path="lib.vive", source=lib.replace("Tag 3", "Tag 4")))
+
     def test_review_follows_a_caller_matching_another_column(self):
         lib = """type First = u8
 type Left = u8

@@ -708,6 +708,10 @@ The receiving fragment can fill a hole passed as syntax.
 If it selects a new column and passes that exact hole through a
 helper, the earlier layout stays private. Check the selected layout
 before renewing an older pin that included both.
+If `` syntax `key` `` is fixed to `Left` and `{key}` selects `Right`,
+passing `` {`key`} `` to a helper as `part` keeps `Left`. A default
+that reads `{part}_Tag.extent` records `Left_Tag`. Edits to
+`Right_Tag` stay private.
 While `pick := 3` is in scope, `{pick}` reads 3 in a value
 expression. In `{pick}::Low`, the place’s spelling selects the
 provider’s catalog named `pick`. The template reports that price
