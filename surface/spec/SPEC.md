@@ -581,7 +581,10 @@ A caller can also call a lexical worker supplied as a complete name
 or an application such as `Rate<T>`. The template’s `offeredWorkers`
 reports the worker’s heading, including defaults and both exits. Worker
 calls use the selected statement rows. A forwarded name keeps the scope
-of the cell that supplied it. A body edit that preserves the heading
+of the cell that supplied it. For an omitted worker input type, an
+exact column supplies its role even through a marked helper parameter.
+A separately marked column can leave an earlier input or a literal
+role of the same name available. A body edit that preserves the heading
 can keep the same promise. If the loop binds `{service}`, the bare
 worker name in `service<T>` stays literal. `{service}<T>` selects
 that column.

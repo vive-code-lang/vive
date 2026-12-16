@@ -178,6 +178,30 @@ pub fn test() -> dst:word
             self.assertNotEqual(report, observe(provider.replace(f'Fee={price}', f'Fee={price + 1}'), 19))
         self.assertEqual(report, observe(provider.replace('Fee=61', 'Fee=62'), 18))
 
+    def test_worker_role_follows_an_exact_column_before_a_marked_input(self):
+        code = """signature: sale:u8 price:u16 spare:u64
+fragment Relay(place dst, syntax INPUT)
+  step := fn({key}):word => word({key} -% 1)
+  dst = step(0)?
+pub fragment Use(place dst, syntax DEFAULT=spare)
+  static for FIELD in [price]
+    expand Relay(dst,OPERAND)
+"""
+        buyer = "import lib (Use)\npub fn probe() -> dst:word\n  expand Use(dst)\n"
+        def observe(lib, value):
+            run = request('run', path='main.vive', source=buyer, files={'lib.vive': lib}, entry='probe')
+            self.assertEqual(run['observation']['result'], value)
+            return request('api', path='lib.vive', source=lib)['templates']['Use']
+
+        for default, field, operand, parameter, width, total in [
+            ('{sale}', 'sale', 'sale', '{key}', 'u16', 65535),
+            ('{sale}', '{sale}', 'sale', 'key', 'u8', 255),
+            ('`sale`', '{sale}', '`sale`', 'key', 'u16', 65535),
+        ]:
+            src = code.replace('DEFAULT', default).replace('FIELD', field)
+            src = src.replace('OPERAND', operand).replace('INPUT', parameter)
+            self.assertNotEqual(observe(src, total), observe(src.replace(width, 'u32'), 4294967295))
+
     def test_selected_operand_keeps_its_worker_settings(self):
         selector = """signature: lane:u16
 pub fragment Pick(place dst, syntax job, syntax first, syntax rows=[(first,lane)])
@@ -216,8 +240,8 @@ pub fn probe() -> dst:word
             self.assertEqual(base, observe(provider, choose.replace('u16', 'u64'), source, 255))
             self.assertNotEqual(base, observe(provider.replace('u8', 'u32'), choose, source, 4294967295))
 
-        # Marking the receiver's syntax input can keep the literal column name.
-        pick = selector.replace('COLUMN', 'part').replace('OPERAND', 'part')
+        # A separately marked column leaves the literal role available.
+        pick = selector.replace('COLUMN', '{part}').replace('OPERAND', 'part')
         source = caller.replace('syntax term', 'syntax {term}').replace('BODY', read)
         self.assertNotEqual(observe(provider, pick.replace('lane:u16', 'lane:u16 part:u8'), source, 255),
                             observe(provider, pick.replace('lane:u16', 'lane:u16 part:u16'), source, 65535))

@@ -3280,11 +3280,14 @@ private def ColumnSites.select (sites : ColumnSites) (line : Nat) (word : String
     unless seen.contains site do cells := cells.insert name (site :: seen)
   return {defaults := [source.home],cells}
 
-private def operandAliases (fields : List String) : Keys :=
+private def operandAliases (fields : List String) (inputs : Thunk Keys) : Keys :=
   let keys := Std.HashMap.ofList (fields.map fun k => (k,k))
   fields.foldl (init := keys) fun names k =>
     let raw := Frame.Family.unbraced k
-    let name := if k.front == '{' then raw else "`" ++ raw ++ "`"
+    let quoted := "`" ++ raw ++ "`"
+    let names := if k.front == '{' && !keys.contains quoted && inputs.get.contains quoted then
+      names.insert quoted k else names
+    let name := if k.front == '{' then raw else quoted
     if keys.contains name then names else
     let plain := Frame.Family.roleKey k
     names.insert name (if keys.contains plain then plain else k)
@@ -3297,14 +3300,14 @@ private def mayNameRole (lexical : Source.FileExports) (roles : Frame.PlaceTypes
 
 /-- A row can supply the name inside an operand, heading or list.
     When the selected helper also comes from the row, keep its selector. -/
-private def captureColumns (sites : Thunk ColumnSites) (line : Nat) (home : Origin)
+private def captureColumns (sites : Thunk ColumnSites) (inputs : Thunk Keys) (line : Nat) (home : Origin)
     (target : NestedUse) (loops : List Frame.Family) (b : Review) : List String × Bool := Id.run do
   if loops.isEmpty then return ([],false)
   let terms := target.operands.filterMap fun p =>
     if omitted p || p.input.captured then none else some (operandText p)
   if terms.isEmpty then return ([],false)
   let fields := (loops.flatMap (·.names.toList)).eraseDups
-  let keys := operandAliases fields
+  let keys := operandAliases fields inputs
   let used := terms.foldl (mentions keys) {}
   if used.isEmpty then return ([],false)
   let used := target.row?.elim used fun pair => mentions keys used pair.1
@@ -3345,7 +3348,7 @@ private def selectedOperands (known bound : Captured) (aliases : Keys)
     let text := if (workerText? known word).isSome then substitute word marks else word
     {q with text}) supplied
 
-private def selectedRole? (home : Origin) (bound : Captured) (written : List Operand)
+private def selectedRole? (home : Origin) (inputs : Thunk Keys) (known bound : Captured) (written : List Operand)
     (aliases : Keys) (p : Operand) : Option RoleSource := do
   let slot ← written.find? (·.key == p.key)
   let raw := Source.Targets.name (operandText slot)
@@ -3355,7 +3358,13 @@ private def selectedRole? (home : Origin) (bound : Captured) (written : List Ope
   let a ← bound[field]?.join
   let literal := (home,Source.memberName raw)
   let selected := (a.site,a.text)
-  let hole := if p.key.front == '{' then literal else selected
+  let hole :=
+    if field == raw then selected
+    else if inputs.get.contains raw && (field.front != '{' || p.key.front == '{') then
+      (argument? known raw).elim literal fun a => (a.site,a.text)
+    else if inputs.get.contains field || field.front == '{' &&
+        (p.key.front == '{' || inputs.get.contains ("`" ++ raw ++ "`")) then literal
+    else selected
   return {literal,hole,marked := field.front == '{', alias := field != raw}
 
 private abbrev Suppliers := List (String × Origin)
@@ -5198,9 +5207,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let used := target.operands.foldl (init := ({} : Std.HashSet String)) fun seen p =>
             if omitted p then mentions open_ seen p.text else seen
           slots.filter used.contains
-        let (captures,retain) := captureColumns sites line f.definitionId target loops b
+        let (captures,retain) := captureColumns sites inputs line f.definitionId target loops b
         let forward := Core.deferredIndex fun _ => sites.get.forward line captures
-        let aliases := if captures.isEmpty then {} else operandAliases captures
+        let aliases := if captures.isEmpty then {} else operandAliases captures inputs
         let renamed := if retain then aliases.filter (· != ·) else aliases
         -- Fixed collections keep the same input scope. Several names
         -- can select the same rows in that scope.
@@ -5296,7 +5305,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let apply := if !retain then supply else
                 issue (local_.insertMany keys) (bindings.map (·.insertMany keys))
               let roles := if bound.isEmpty then (fun _ => none) else
-                selectedRole? f.definitionId bound target.operands aliases
+                selectedRole? f.definitionId inputs declared bound target.operands aliases
               let args := if !retain then operands else
                 selectedOperands local_ bound renamed target.operands operands
               if retain then

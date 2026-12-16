@@ -5378,10 +5378,12 @@ In `static for part in Keys`, a fragment can pass the selected name
 to a caller's helper with `expand job(dst,part)`. Check `roles` for
 the names in that column. Passing `[part]` or `fn({part}):word`
 keeps the same settings.
-If the binder is `{part}`, a helper receiving `part` can use the
-literal name or wrap it in braces to select the column. A marked
-helper parameter such as `syntax {name}` can also keep a plain
-column name literal. The report includes both choices.
+Suppose the worker takes `fn({name})` and the helper declares
+`syntax {name}`. With `static for part in [lane]`, passing `part`
+supplies `lane`. With `static for {part} in [lane]`, passing `part`
+uses the earlier input named `part` if present, or the literal role
+`part`. Passing `{part}` selects `lane` in this loop. Review the
+settings in the file that supplied the chosen name.
 A default such as `syntax intro=fn(part):word` keeps its literal
 role even if a later selector binds `part` where you pass `intro`.
 
