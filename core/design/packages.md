@@ -5424,6 +5424,12 @@ of its fresh result, both speed and size builds can inline the [producer
 and its caller](../../surface/tests/records/modules/alpha.vive). This lets
 the C compiler omit unused fields even in deeply nested records.
 
+An export can forward a scalar input and pass a literal by value in the
+same call. In the [genesis writer](../../benchmarks/cases/ports/defradb/source/genesis_block/lww.vive),
+the caller supplies the priority and the export fixes the entry count.
+A speed build can inline a single-use, loop-free callee here. This leaves
+existing inline decisions and specialization of nested calls intact.
+
 For an unchanged package graph, the driver can reuse admission without
 loading each declaration and its imported contracts. It compares the ordered
 package inputs, current source files and aliases, and each package's saved

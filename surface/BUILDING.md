@@ -316,8 +316,8 @@ The output directory must be new, with an existing parent. It contains `libvive.
 The C compiler sees the selected entries and any required frame runtime in
 one translation unit. Under speed optimization, Vive requests inlining for
 a private worker at the end of a single-use call chain that returns a fresh
-record, variant or array. It can also inline [aggregate adapters and
-indexed lookups](../core/design/packages.md#what-the-compiler-reuses).
+record, variant or array. It can also specialize [calls with fixed and
+dynamic scalar inputs, aggregate adapters and indexed lookups](../core/design/packages.md#what-the-compiler-reuses).
 This lets the C compiler construct results in place and read fields
 directly from borrowed storage. If an export reads fields from its sole
 private callee's fresh result, a size build can inline both workers too.

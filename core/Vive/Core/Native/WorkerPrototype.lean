@@ -257,13 +257,23 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     -- builds. Keeping either call boundary can materialize unused fields.
     if !program && straight && isEntry name then
       if let [c] := calls then
-        if let some (leaf,_,[]) := edges[c.name]? then
-          let projected := leaf.proc.decl.isPrivate && unique c.name && leaf.loops.offers.isEmpty &&
-            (leaf.proc.decl.args.zip c.args).any fun (s,i) =>
+        if let some (callee,_,next) := edges[c.name]? then
+          let single := unique c.name && callee.loops.offers.isEmpty
+          let projected := single && next.isEmpty && callee.proc.decl.isPrivate &&
+            (callee.proc.decl.args.zip c.args).any fun (s,i) =>
               !s.live && aggregate s.ty && frame.proc.code.any fun
                 | .step (.scalar _ (.project src _)) .. => src == i
                 | _ => false
           if projected then chosen := (chosen.insert name .resident).insert c.name .resident
+          -- Specialize mixed fixed and dynamic scalar inputs only here.
+          -- Leave fully fixed calls and nested workers available for cloning.
+          else if single && !chosen.contains c.name && callee.loops.info.regions.isEmpty &&
+              CallPlacement.forwardsFrame frame.proc then
+            let args := c.args.toArray
+            let byValue := Std.HashSet.ofList (callee.valueInputs.map (args[·]!))
+            if frame.valueInputs.any (fun i => frame.slots[i]!.ty.isScalar && byValue.contains i) &&
+                frame.proc.code.any (fun | .step (.set i (.lit _)) .. => byValue.contains i | _ => false) then
+              chosen := chosen.insert c.name .always
     let sole := unique name
     let selecting := selectors.contains name
     unless selecting || expose.contains name do
