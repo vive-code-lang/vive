@@ -5389,6 +5389,9 @@ Nested inputs with the same spelling from the same supplier shadow
 each other. Both syntax names then select the nearer worker input.
 A fragment’s default and a name supplied by its caller remain distinct
 in either order. A forwarded default keeps its original supplier.
+Supplying the `fn` keyword separately MUST preserve each role’s supplier.
+A heading supplied as one syntax argument binds its inputs and any
+inherited open fields in the receiving worker.
 An unqualified `..Sig` binds the inherited inputs at the worker even
 when the caller supplies the signature name.
 An explicit group qualifier in `fn(..{key}:Args)` follows the same

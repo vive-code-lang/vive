@@ -1843,9 +1843,9 @@ pub fn caller(pick:word):word
     def test_nested_worker_lenders_follow_their_supplier(self):
         source = """record Job value:word derive copy forget
 signature Data(job:&Job)
-fragment Bind(place loan, syntax g, syntax inner, syntax via, syntax outer=loan)
+fragment Bind(place loan, syntax g, syntax mk, syntax inner, syntax via, syntax outer=loan)
   g := fn(..{outer}:Data):word
-    middle := fn(..{via}:Data):word
+    middle := mk(..{via}:Data):word
       read := fn(..{inner}:Data) -> cell:&word@loan.job
         return &{outer}.job.value
       last := Job(7)
@@ -1857,7 +1857,7 @@ fragment Bind(place loan, syntax g, syntax inner, syntax via, syntax outer=loan)
     next := Job(5)
     return middle(&next)?
 fragment Relay(place held, syntax g, syntax inner, syntax via=loan)
-  expand Bind(held,g,inner,via)
+  expand Bind(held,g,fn,inner,via)
 pub fn caller():word
   first := Job(1)
   row := Job(3)
@@ -1873,6 +1873,30 @@ pub fn caller():word
         self.assertEqual(observe(self.export(capture, [], outputs=1)), (115,))
         self.source.write_text(capture.replace("@{loan}", "@first"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "unknown borrow source")
+
+    def test_supplied_worker_header_binds_opened_fields(self):
+        source = """record Job value:word derive copy forget
+signature edit: item.value:Job
+fragment Make(place dst, syntax apply, syntax key)
+  static for slot in [{key}]
+    expand apply(dst,fn({slot}):word)
+fragment Start(place dst, syntax apply)
+  expand Make(dst,apply,item)
+fragment Take(place dst, syntax head)
+  item := Job(3)
+  value := word(2)
+  worker := {head}
+    value = value +% 1
+    return value
+  sample := Job(7)
+  n := worker(edit sample)?
+  dst = n *% 10 +% sample.value
+pub fn caller() -> result:word
+  expand Start(result,Take)
+"""
+        fn = self.export(source, [], outputs=1)
+        self.assertEqual(observe(fn), (88,))
+        self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_worker_lender_needs_its_own_group_member(self):
         source = """signature Data slot:&owner

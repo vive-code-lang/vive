@@ -4359,6 +4359,9 @@ If the caller supplies `read` for `key` and only `outer` defaults,
 `@read` and `@{outer}` name the outer input. `@{key}` names the inner
 input. Forwarding `key` through another fragment preserves who
 supplied it, as in the [nested lender example](../core/tests/integration/source_forms/logical_calls/native_templates.py).
+Passing `fn` as syntax for the keyword preserves each role’s supplier.
+If you pass `fn(item):word` as a single heading, the receiving worker
+binds `item` and any fields opened by its signature.
 You can supply group names, opened fields and the resident in an indexed edit.
 In `fn(..{key}:Data)`, `{key}.value` selects the group member,
 `{read}.value` selects the captured field and `read.value` follows
