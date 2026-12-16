@@ -17,13 +17,15 @@ If the value fits in two bytes and the buffer has room, the caller receives
 
 The [diamond client](diamond/source.vive) reaches the
 [same increment](diamond/cell.vive) through two imports.
-Both calls return the same nominal `Byte` type. If the first byte starts at
+Both calls return the same nominal `Byte` type. Its range check ensures that
+`word(value)` fits in the destination byte. If the first byte starts at
 254, the first increment writes 255. The second fails and publishes no
 result. The earlier byte edit remains visible.
 
 ## Replay
 
 ```sh
+./vive coverage surface/tests/libraries/byte-module-dag/diamond/source.vive twice
 python3 -m unittest surface.tests.component.test_byte_module_dag
 python3 surface/tests/libraries/byte-module-dag/runtime.py /tmp/vive-byte-graph
 ```
