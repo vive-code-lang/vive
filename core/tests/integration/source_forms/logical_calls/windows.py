@@ -60,6 +60,25 @@ pub fn caller(src:bytes, layout(..):&Layout):word
 """)
         self.check_framed("sourceEvaluation")
 
+    def test_inferred_slice_borrows_an_array_field(self):
+        source = """record Row items:word[2] derive copy forget
+fn change(edit row:Row):word
+  row.items[0] = 88
+  return 0
+fn tail<T>(items:T[], from:word) -> part:T[]@items => items[from..]
+pub fn caller() -> current saved:word
+  row := Row([11,12])
+  snapshot := row.items
+  selected := tail(row.items,change(edit row)?)?
+  prior := tail(snapshot,0)?
+  return selected[0], prior[0]
+"""
+        fn = self.export(source, [], outputs=2)
+        assert observe(fn) == (88, 11)
+        self.check_framed("sourceProgram", "renderedObjects")
+        self.source.write_text(source.replace("  return selected", "  row.items[0] = 2\n  return selected"))
+        self.assert_rejected([VIVE, "check", self.source], "live read")
+
     def test_whole_field_choice_lends_the_selected_extent(self):
         fn = self.export("""record Packet left:word[2] right:word[3] derive copy forget
 pub fn caller(first:bool, i:word):word

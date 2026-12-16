@@ -355,7 +355,7 @@ def Evaluator.payload (eval : Evaluator) (e : Expr) (dest : Option String) (chec
 def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do
   if ty == some "word" then return ← eval.word e expected
   if let some t := ty then
-    if let some path ← sharedSequence? e t eval.coordinateInput then return path
+    if let some path ← sharedSequence? e (·.storageType? t) eval.coordinateInput then return path
     if ← (operandContext (← get)).needsInputSlot e t then
       return ← eval.value e (some (← freshSlot t))
   eval.value e none expected

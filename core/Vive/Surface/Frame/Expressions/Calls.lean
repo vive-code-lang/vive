@@ -278,6 +278,10 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
   if grant.isSome then return ← eval.value a grant
   let s ← get
   let (ty,expected) ← (operandContext s).inputReceiver callee a f hint
+  -- A generic slice supplies its loan form even when its element
+  -- type must still be inferred from the selected field.
+  if ty.isNone then
+    if let some path ← sharedSequence? a (fun c => f.type.bind (c.formalType? callee)) eval.coordinateInput then return path
   eval.input a ty expected
 
 private def protect (owner : TemporaryOwner) : Compile Unit :=
@@ -475,7 +479,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         else Option.isSome <$> heldDescriptor? root
       let name ← if let some src := opened? then pure src
       else if projected then eval.valuePlace (if mode == "edit" then .unary (a.site.token "edit") root else root)
-      else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput selected true then pure path else do
+      else if let some path ← sharedSequence? root (fun c => f.type.bind (c.formalType? callee)) eval.coordinateInput selected true then pure path else do
         let place ← resolvePlace (site.token "[") root
         captureUse place.root (callee.mode f)
         pure place.path

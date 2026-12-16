@@ -293,10 +293,10 @@ def borrowedPath? (t : Token) (e : Expr) (known : Option IndexedPath := none) : 
     problem t "expected an addressable resident"
   return some path
 
-def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String)
+def sharedSequence? (e : Expr) (formal : Callables → Option Core.Ty) (index : Expr → Compile String)
     (selected : Option IndexedPath := none) (window := false) : Compile (Option String) := do
   unless (e matches .field .. | .index ..) &&
-      ((← get).calls.storageType? formal).any (fun dst => dst.byteCarrier matches .bytes | .view false _ | .slice _) do
+      (formal (← get).calls).any (fun dst => dst.byteCarrier matches .bytes | .view false _ | .slice _) do
     return none
   let sequence := (← get).calls.viewStorage
   if (placePath e).isSome then

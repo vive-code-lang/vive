@@ -8233,9 +8233,13 @@ slice lends a read-only byte range until the comparison finishes.
 For an addressed record in an array, buffer or slice, a logical call like
 `scan(rows[i].samples, rows[i].samples[first,count])?` borrows the inline
 array field directly. Each index is evaluated once per argument. Shared
-byte and typed view inputs can also borrow the entire field. To edit
-the parent in the same call, first take a snapshot with
-`saved = rows[i].samples` and lend `saved`.
+byte and typed view inputs can also borrow the entire field. A slice
+input such as `T[]` borrows `row.samples` even when the call infers
+`T` from that field. A later argument can change its contents before
+the slice opens. A returned slice keeps the field borrowed through
+its last use. [Loan and snapshot example](../../core/tests/integration/source_forms/logical_calls/windows.py)
+To lend a snapshot while the callee edits the parent, first bind
+`saved := rows[i].samples` and lend `saved`.
 [Examples](../../core/tests/integration/object_providers/provider.vive)
 
 `data[..n]` selects the first `n` initialized elements with the same
