@@ -274,7 +274,7 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
   let mut from_ := 0
   for row in sites do
     for (k,v) in row.caller do
-      if v.contains '{' && !Frame.Family.bracedName v then return (raw,{})
+      if !sameOnly && v.contains '{' && !Frame.Family.bracedName v then return (raw,{})
       owner := (owner.insert (Frame.Family.roleKey k) 0).insert (Frame.Family.roleKey v) 0
     if let some frag := row.fragment then
       for k in frag.keys.keys do owner := owner.insert (Frame.Family.roleKey k) 0
@@ -284,7 +284,7 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
     -- A substituted name can join a literal to a marked local even
     -- after the invocation consumed the braces around the column.
     if let .composed marks := t.role then
-      if marks.any (fun (_,m) => m.width != t.text.length) then return (raw,{})
+      if !sameOnly && marks.any (fun (_,m) => m.width != t.text.length) then return (raw,{})
     -- A forwarded quote can keep adjacent pieces in separate tokens.
     -- Alternatives for the cell alone do not name the joined layout.
     if !sameOnly && Frame.Template.starts raw i &&
@@ -316,18 +316,28 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
   let mut first := 0
   let mut choices : CellAlternatives := {}
   for (i,stride,names) in lists do
-    -- Compound names need the bound token. Repeated copies of a
-    -- fresh literal from the same scope use the same declaration.
+    -- An initializer records distinct words in first-use order. Removing
+    -- another occurrence of the same fresh literal in the same scope
+    -- preserves that order even when two columns form one name.
     if sameOnly then
-      let key := names[0]!
-      unless names.all (fun n => n.text == key.text && Frame.sameScope sites key.toSite n.toSite) do continue
+      let mut seen : Std.HashMap String Site := {}
+      for j in [:names.size] do
+        let t := names[j]!
+        unless owner.getD t.text 0 == i do continue
+        unless sites[t.sourceLine-1]!.token t.sourceColumn matches .literal do continue
+        if let some site := seen[t.text]? then
+          unless Frame.sameScope sites site t.toSite do continue
+          let stop := i+stride*j+2
+          if first < stop-stride then keep := keep ++ raw.extract first (stop-stride)
+          first := stop
+        else seen := seen.insert t.text t.toSite
+      continue
     let mut start := 0
     for j in [:names.size+1] do
       if names[j]?.any (fun n => owner.getD n.text 0 == i) then continue
       if j > start+1 then
         let t := names[start]!
-        unless sameOnly do
-          choices := choices.insert (t.sourceLine,t.sourceColumn) (names.extract start j).toList
+        choices := choices.insert (t.sourceLine,t.sourceColumn) (names.extract start j).toList
         keep := keep ++ raw.extract first (i+stride*start+2)
         first := i+stride*(j-1)+2
       start := j+1
