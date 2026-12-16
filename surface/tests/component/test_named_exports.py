@@ -386,6 +386,14 @@ pub fn client(n:word):word => run(n)? +% 2
         unit = request('emit-core', **opts)
         self.assertEqual(self.replay(unit)['result'], 10)
 
+    def test_scalar_launcher_uses_an_imported_alias_in_a_copied_module(self):
+        (self.base / 'units.vive').write_text('domain Weight = 1..=15\npub type Units<Tag> = Weight\n')
+        price = self.base / 'price.vive'
+        price.write_text('import "units.vive" (Units as Cost)\npub fn due(q:Cost<u8>):word => word(q)\n')
+        unit = request('emit-core', path=price, entry='due', inputs=[7], outputDir=self.base)
+        price.unlink()
+        self.assertEqual(self.replay(unit)['result'], 7)
+
     def test_generated_main_preserves_types_and_tables(self):
         path = self.base / 'price.vive'
         opts = dict(path=path, entry='price', outputDir=self.base)

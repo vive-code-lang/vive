@@ -199,19 +199,6 @@ private def selectedProviders (i : Input) (out : FilePath) : String → Array So
     let words := ["import",path,"as",qualifier name selected]
     {header := ⟨1,words,i.root.file,1⟩}
 
-/-- Prefer names visible from the generated file. An inferred slot can
-    mention a constructor the source never imported by name. -/
-private def Input.outputTypes (i : Input) (out : FilePath) : Frame.TypeNames := Id.run do
-  let root := i.root.file.get!
-  let mut types := i.typeNames.bindings
-  let prefixes := i.files.modulePrefixes out
-  for (file,ns) in i.files.names do
-    if ns.own.nominals.isEmpty || file == root then continue
-    let stem := prefixes.get file
-    for (name,symbol) in ns.own.nominals do
-      if !types.contains symbol then types := types.insert symbol (stem ++ name)
-  return types
-
 private def Input.rootPath (i : Input) (out : FilePath) : Except String String := do
   let file := i.root.file.get!
   unless file.endsWith ".vive" do
@@ -236,6 +223,19 @@ private def launchGrants (d : Source.Declaration) (p : Core.Proc) (declarations 
         ds := ds.push {header := {d.header with content := words}}
   return ds
 
+private def scalarDomains (p : Core.Proc) : List (String × String) :=
+  p.args.filterMap fun s => match s.ty with
+    | .integer dom => dom.name?.map (fun key => (key,s.name))
+    | _ => none
+
+private def domainLabels (scope : Core.TypeScope) (names : Source.Symbols) : Source.Symbols :=
+  names.fold (init := ({} : Source.Symbols)) fun acc name key =>
+    let (key,label) := match scope.alias? key with
+      | some (params,.integer dom) =>
+        (dom.name?.getD key, Frame.Interface.applied name (params.map fun _ => "word"))
+      | _ => (key,name)
+    acc.insert key (Source.preferredSpelling label acc[key]?)
+
 /-- A launcher can name a scalar domain through its issuer or a public alias.
     The entry file may itself select just the procedure. -/
 private def Input.launch (i : Input) (out : FilePath) (d : Source.Declaration) (p : Core.Proc)
@@ -243,21 +243,14 @@ private def Input.launch (i : Input) (out : FilePath) (d : Source.Declaration) (
   let imports := (selectedProviders i out "main").push {header := {d.header with content := ["import",← i.rootPath out,"as","_source"]}}
   let mut ds := launchGrants d p imports
   let mut types : Source.Symbols := {}
-  let domains := p.args.filterMap fun s => match s.ty with
-    | .integer dom => dom.name?.map (fun key => (key,s.name))
-    | _ => none
+  let domains := scalarDomains p
   if !domains.isEmpty then
     let scope := i.files.publicCalls.typeScope
     for (file,_) in i.files.texts do
       let root := file == i.root.file.get!
       let ns := if root then "_source" else s!"_type{ds.size}"
       let names := (i.files.exports.getD file {}).nominals
-      let labels := names.fold (init := ({} : Source.Symbols)) fun acc name key =>
-        let (key,label) := match scope.alias? key with
-          | some (params,.integer dom) =>
-            (dom.name?.getD key, Frame.Interface.applied name (params.map fun _ => "word"))
-          | _ => (key,name)
-        acc.insert key (Source.preferredSpelling label acc[key]?)
+      let labels := domainLabels scope names
       let before := types.size
       for (key,_) in domains do
         if let some label := labels[key]? then
@@ -292,7 +285,7 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
   let factories := i.physical.get.factories
   if imported.isEmpty && factories.isEmpty && i.root.frameNames.isEmpty then return ds
   let names := i.files.names.getD file {}
-  let types := i.outputTypes out
+  let types := i.typeNames
   let qualified := Thunk.mk fun _ => Source.preferredNames (names.nominals.filter fun n _ => n.contains '.')
   let spellings : SignatureNames := {visible := names.nominals,qualified}
   let procedures := Source.preferredNames (names.tables.insertMany names.procedures)
@@ -461,11 +454,19 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
   let inner := if !reserved && physical.locals.contains "main" then i.freshWorker "_frame_main" else "main"
   let ds := if inner == "main" then physical.root.declarations else rename physical.root.declarations "main" inner
   let ds := if symbol == name then ds else launchGrants root d ds
-  let captured := ds.push ((main (if symbol == "main" then inner else symbol)).renameProcedure launch)
-  return (launch,{i.root with declarations := captured}, fun out =>
-    if physical.retainSource || symbol != name || reserved then
-      i.launch out root d (main ("_source." ++ name))
-    else render i out "main" captured)
+  let caller := (main (if symbol == "main" then inner else symbol)).renameProcedure launch
+  let captured := ds.push caller
+  return (launch,{i.root with declarations := captured}, fun out => do
+    if !physical.retainSource && symbol == name && !reserved then
+      -- The worker retains authored aliases. The launcher's locals start
+      -- with physical domain identities, which may be private to an import.
+      let visible := Thunk.mk fun _ => i.typeNames.bindings
+      let hidden := (scalarDomains d).filter fun (key,_) => key.contains '#' && !visible.get.contains key
+      if hidden.isEmpty then return ← render i out "main" captured
+      let labels := domainLabels i.files.publicCalls.typeScope (i.files.names.getD i.root.file.get! {}).nominals
+      if hidden.all (fun (key,_) => labels.contains key) then
+        return ← render i out "main" (ds.push ((labels : Frame.TypeNames).coreBody caller))
+    i.launch out root d (main ("_source." ++ name)))
 
 private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do
   let symbol := i.symbol entry

@@ -10324,6 +10324,8 @@ When binding a service published by another file, `build` and
 require. Procedures written in the forwarding file still need their own
 imports to use those protocols.
 
+When `emit-core` copies the procedure, its generated `main` can name a
+scalar domain through an alias visible in that file.
 A generated `main` that imports the entry needs a public name for each
 scalar domain in its frame. `emit-core` uses a public domain or an alias
 from the imported files. If neither is available, `S_INPUT` identifies

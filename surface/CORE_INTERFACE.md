@@ -85,7 +85,7 @@ A literal `Row.extent` in an imported fragment uses its own module’s
 
 If a match infers a temporary whose type has no visible name in the caller, the emitted entry imports the original procedure. The same applies when an imported signature gives a slot a type private to its own file, even if it specifies the type only on an exit such as `err(x,out:Key)`. Set `-o` to the intended destination because the import path is relative to that directory.
 
-When `emit-core` generates a `main` that imports the requested entry, it also imports any modules needed to name the entry’s scalar domains. For a private `domain Weight = 1..=15`, you can publish `pub type Units = Weight`. A relay may publish just the procedure. See [fixed-input builds](spec/SPEC.md#s-build-001).
+When `emit-core` copies the worker, its generated `main` can use the same imported type aliases. When it links to the entry, `main` also imports any modules needed to name the entry’s scalar domains. For a private `domain Weight = 1..=15`, you can publish `pub type Units = Weight`. A relay may publish just the procedure. See [fixed-input builds](spec/SPEC.md#s-build-001).
 
 An emitted code family or positional table keeps its column schema and source cells. If a family and a table share a name, the file keeps both declarations in source order. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
 
