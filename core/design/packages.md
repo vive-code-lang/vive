@@ -702,6 +702,9 @@ does not add `Cost_Then` to the promise. Passing `prior` to that
 helper can make other types selectable.
 
 The receiving fragment can fill a hole passed as syntax.
+If it selects a new column and passes that exact hole through a
+helper, the earlier layout stays private. Check the selected layout
+before renewing an older pin that included both.
 While `pick := 3` is in scope, `{pick}` reads 3 in a value
 expression. In `{pick}::Low`, the place’s spelling selects the
 provider’s catalog named `pick`. The template reports that price

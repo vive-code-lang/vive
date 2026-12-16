@@ -3181,13 +3181,12 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
         let k := if k == quoted && !protected_ && bare then key else k
         if k != n then members := members.push {p with text := k}
       continue
+    -- Passing a fixed hole to a helper preserves its sole selected column.
+    if related == [n] && n.front == '{' && !(input? links.get n).any (·.argument) then continue
     -- A protected operand can reach this call before a row binds
     -- it again. Keep both the supplied name and the selected cell.
     let arg? := argument? known n <|> if n.front != '{' then none else
       syntax?.bind fun a => (argument? known a.key).filter (·.privateColumn?.isSome)
-    if related == [n] && n.front == '{' && arg?.any (fun a =>
-        a.privateColumn?.any (fun k => k.front == '{' && role k != key)) &&
-        !(input? links.get n).any (·.argument) then continue
     let prior? := arg?.filter fun a => !related.isEmpty &&
       (a.privateColumn?.isSome && n.front == '{' || related.any (·.front != '{') || suffix.get)
     let selected? := prior?.bind fun a =>
