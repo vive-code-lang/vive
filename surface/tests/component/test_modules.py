@@ -2063,6 +2063,7 @@ pub fragment Use(place dst,syntax pick,syntax `T`=C,syntax rows=[T `T`])
 
         before = api(src)
         self.assertEqual(set(before.get('aliases', {})), {'T'})
+        self.assertNotEqual(before, api(src.replace('f32', 'f64')))
         self.assertNotEqual(before, api(src.replace('Item 4', 'Item 9')))
         self.assertEqual(before, api(src, link.replace('Item 20', 'Item 22')))
 

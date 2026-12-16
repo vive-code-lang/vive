@@ -909,7 +909,7 @@ private def loopRows [BEq α] [Hashable α] (bind : α → Frame.Substitution.Bi
     in a catalog name must leave the input selectable. -/
 private def symbolic (known : Thunk Captured) (text : String) (env : Frame.Substitution.Bindings) :=
   let bindings := if !text.contains '{' then env else env.fold (init := env) fun args name value =>
-    if !known.get.contains value || value.front == '{' then args else
+    if !known.get.contains value || !Frame.Family.inputName value then args else
     args.insert ("{" ++ Frame.Family.unbraced name ++ "}") ("{" ++ value ++ "}")
   Frame.Substitution.text text bindings
 
