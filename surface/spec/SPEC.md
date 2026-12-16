@@ -5495,6 +5495,11 @@ result outside 0 through 2⁶⁴ − 1 is an error. The decimal digits form
 a literal such as `{(4 * i)}` or a suffix of an adjacent name such as
 `w{(i - 1 + 4) % 4}`. An excluded branch contributes no expression. [Expression and suffix proof](../../proofs/lean/ViveProofs/Parser/Layout/StaticWord.lean)
 
+A fragment that appends a computed suffix MUST NOT gain access to an
+existing caller place, even if the caller supplies both pieces separately.
+The caller can pass the complete computed name. A worker can declare
+that name as its own parameter without exposing the caller's place.
+
 In an unparenthesized selection, a comma after the first binder assigns
 it the zero-based position of each row. For `static for i, field factor
 in [hi 2, lo 4]`, the first expansion binds `i` to 0, `field` to `hi`

@@ -5636,7 +5636,10 @@ Pass the whole name of an existing place. If `Store` writes a `place dst`,
 `expand Store(right2)` updates the caller's `right2`. A caller with
 `static for stem in [right]` can write `expand Store({stem}2)`.
 Passing `right` alone to a fragment that adds `2` gives it no access to
-`right2`. Selecting the name from a list or forwarding it preserves this rule.
+`right2`. For a computed suffix, pass `expand Store(stem{(1+1)})`
+in that caller's loop. Passing `stem` and `{(1+1)}` separately still
+leaves the fragment without access to `right2`. Selecting the name
+from a list or forwarding it preserves this rule.
 
 To call a local function, pass its complete name as a `syntax` input.
 For example, suppose both a module procedure and a local function are

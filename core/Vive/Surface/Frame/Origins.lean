@@ -363,10 +363,12 @@ private def TokenOrigin.extended? (source : TokenOrigin) (row : RowOrigin) (colu
   let owner ← row.statement?
   guard (!key.isEmpty)
   let fragment ← row.fragment
-  let rest := fragment.positions.suffix (row.column column - 1 + key.length)
-  guard (!rest.isEmpty)
-  let next := rest.front
-  guard (next == '{' || next == '`' || next == '_' || next.isAlphanum)
+  let start := row.column column - 1
+  let joined := fun (i : Nat) (brace : Char) =>
+    let rest := fragment.positions.suffix i
+    let c := rest.front
+    !rest.isEmpty && (c == brace || c == '`' || c == '_' || c.isAlphanum)
+  guard (joined (start+key.length) '{' || start > 0 && joined (start-1) '}')
   return owner
 
 def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKey) (i : Nat) :=

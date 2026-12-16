@@ -269,9 +269,11 @@ def workerTokens (s : Callables) (places : Std.HashSet String) (tokens : Array T
 def freeInput? (s : Callables) (t : Token) : Option String := do
   guard (!privateName t.text && (!(t.role matches .forwarded) || t.part matches .assembled ..))
   let site := if let .rowPlace _ cell := t.role then cell else t.toSite
-  let owner ← (s.fragment? site).map (·.definition) <|> do
-    let issuer ← assemblyAt? s.bodySites site
-    return (s.bodySites[t.line-1]?.bind (·.statement?)).getD issuer
+  let home := s.fragment? site
+  let issuer ← home.map (·.definition) <|> assemblyAt? s.bodySites site
+  -- A worker can bind a name assembled by an earlier fragment.
+  let owner := if home.isNone || (t.role matches .rowPlace ..) then
+    (s.bodySites[t.line-1]?.bind (·.statement?)).getD issuer else issuer
   let root := t.text.takeWhile (· != '.')
   guard (s.workerSlot? owner root != some root)
   return root

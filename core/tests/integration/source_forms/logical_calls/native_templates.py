@@ -3137,6 +3137,28 @@ pub fn caller() -> a b c:word
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  f"needs an input for '{name}'")
 
+    def test_arithmetic_suffix_keeps_the_assemblers_place_scope(self):
+        source = """fragment Use(place dst,syntax slot)
+  slot = 89
+  dst = slot
+fragment Relay(place dst,syntax stem,syntax tail,syntax name=stem{tail})
+  expand Use(dst,name)
+pub fn caller() -> value after:word
+  right3 := 29
+  static for x in [right]
+    expand Relay(value,x,{(1+2)})
+  after = right3
+"""
+        for name in ("stem{tail}", "stem{(1+2)}"):
+            self.source.write_text(source.replace("stem{tail}", name))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                                 "needs an input for 'right3'")
+        supplied = source.replace("x,{(1+2)})", "x,{(1+2)},x{(1+2)})")
+        self.assertEqual(observe(self.export(supplied, [], outputs=2)), (89, 89))
+        worker = source.replace("slot = 89\n  dst = slot",
+                                "read := fn({slot}:word) -> out:word\n    return slot\n  dst = read(67)?")
+        self.assertEqual(observe(self.export(worker, [], outputs=2)), (67, 29))
+
     def test_joined_alias_cannot_read_or_assign_a_caller_local(self):
         source = """fragment Access(place dst,syntax field,syntax slot={field}_Offer)
   BODY
