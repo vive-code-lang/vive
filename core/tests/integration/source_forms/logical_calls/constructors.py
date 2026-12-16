@@ -821,6 +821,64 @@ pub fn caller(bits:word) -> size wrapped raw:word
             assert observe(fn, bits) == (1, 0, bits)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_resident_reads_keep_the_element_arguments(self):
+        fn = self.export("""type Tag<I> = word
+type Rows<I> = buffer<Tag<I>>
+type Ticket<I> = destination<Tag<I>>
+fn fill<I>(out:&destinations<word>, take dst:Ticket<I>@out, n:I)
+  tag := sizeof<I>()
+  slots.fill(out, dst, tag)
+fn bump<I:integer>(x:Tag<I>, n:I):I => if x == 1 then n +% 1 else n
+fn peek<I:integer>(x:&Tag<I>, n:I):I => bump(x, n)?
+fn cut(edit rows:mutslice<Tag<u8>>):word
+  row := rows[..][0]
+  guard peek(&rows[0,1][0], 255)? == 0
+  return bump(row, 255)?
+pub fn caller() -> loan value taken:word
+  x:Tag<u8> := 1
+  rows:Rows<u8> := buffer.init<Tag<u8>>(1)?
+  using on fail rows
+    buffer.put(rows, x)?
+    guard cut(edit rows[..])? == 0
+  compact.open(cur, rows)
+  using cur
+  compact.keep(cur, compact.next(cur)?)?
+  a := [peek(compact.last(cur)?, 255)?, u16(1)]
+  n := bump(compact.last(cur)?, 255)?
+  let pool:destinations<Tag<u8>>
+  slots.prepare(pool, 1)?
+  out := &pool
+  if try slots.claim(ticket, out, 0)
+    fill(out, move ticket, 1)?
+  slots.finish(table, pool)
+  using table
+  return a[0], n, bump(slots.take(table, 0)?, 255)?
+""", [])
+        assert observe(fn) == (0, 0, 0)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_copies_and_edits_keep_the_element_arguments_of_a_cut(self):
+        fn = self.export("""type Tag<I> = word
+fn bump<I:integer>(x:Tag<I>, n:I):I => if x == 7 then n +% 1 else n
+fn write<I:integer>(edit x:Tag<I>, n:I):I
+  x = 3
+  return n +% 1
+pub fn caller() -> copied cut edited:word
+  xs:Tag<u8>[2] := [3,7]
+  row := xs[1..][0]
+  slice.open(view, xs, 1, 1)?
+  borrowed := &view[0]
+  dup(copy, borrowed)
+  drop(borrowed)
+  drop(view)
+  guard bump(&xs[1], 255)? == 0
+  edit.call(write, xs, 1, 255, n)?
+  guard xs[1] == 3
+  return bump(copy, 255)?, bump(row, 255)?, n
+""", [])
+        assert observe(fn) == (0, 0, 0)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_borrowed_computed_input_fixes_the_result_before_promotion(self):
         fn = self.export("""type Tag<I> = word
 fn id<T>(x:T):T => x

@@ -397,7 +397,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       return ← floatConstant t e (some out)
   -- A scalar receiver can read a loan or widen an integer. Typed
   -- operations publish through scalarResult.
-  if (dest.isSome || expected.isSome) && (e matches .name .. | .field .. | .index .. | .unary {text := "&", ..} _) then
+  if (dest.isSome || expected.isSome) && scalarPlaceRead e then
     let target := (← dest.mapM placeType).join <|> expected
     if let some ty := target then
       let shapes := (← get).shapes

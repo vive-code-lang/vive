@@ -91,7 +91,7 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
   let some source := calls.storageType? from_ | throw "expected a contiguous sequence"
   let requested := target.bind calls.storageType?
   let some (op,kind) := Surface.Frame.Callables.typedWindow? source edit requested | throw "expected a contiguous sequence"
-  let ty := calls.spelling kind
+  let ty := calls.windowSpelling from_ kind target
   let w ← match ← byteProjection? window.parent with
     | some (root,_) => do
       let (name,fields) ← address root
@@ -99,8 +99,8 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
     | none => pure window
   let child := (← declaredType? w.parent).bind Core.ExclusiveSlices.element?
   if let some elem := child then
-    if op == "slice.open" && Windows.entire w.start w.count then
-      return ← childSlice site (← w.receiver).name elem.spelling dst
+    if op == "slice.open" && w.entire then
+      return ← childSlice site (← w.receiver).name elem.spelling (some (← result dst ty))
   let stride := kind.packedFormat?.elim 1 (·.layout.bytes)
   if Surface.Frame.Callables.wholeCut w.parent w.start w.count source (requested.getD kind) stride then
     if w.parent matches .field .. then return ← projection w.parent (some (← result dst ty))
@@ -171,7 +171,7 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
     if let some ty := expected then
       if ((← read).source.environment.shapes.predicateForm? ty).isSome then
         return ← x.eval (some (← temporary ty))
-  if x.term matches .name .. | .field .. | .index .. | .unary {text := "&", ..} _ then
+  if Surface.Frame.scalarPlaceRead x.term then
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes
       if (shapes.scalar? ty).isSome then

@@ -820,6 +820,11 @@ to storage set by a field, element or loan of another input. A widened
 input keeps the other type arguments of its declared alias. A shift
 uses its data operand alone. Predicates produce `bool`.
 
+A fresh copy, element, edit input or loan carries the source type
+arguments through the corresponding selection. A change of container
+preserves the element arguments. The worker matches the selected
+spelling while Core checks the same storage and permissions.
+
 A single aggregate can supply several independent type arguments.
 Match computed aggregates and named inputs in declaration order.
 A typed slot still fixes the parameter’s storage.

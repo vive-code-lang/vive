@@ -310,6 +310,9 @@ private def Callables.inferredResult? (s : Callables) (c : Callable)
 private def OperandContext.writtenSource? (t : Token) (args : List Expr)
     (expected : Option String) : m (Option (OperandType ⊕ (Callable × Option Expr))) := do
   if let .fromBits ty := t.role then return some (.inl (fixedType ty))
+  if t.isIntrinsic then
+    if let some kind := ResidentRead.ofName? t.text then
+      return (h.calls.itemType? kind (args.head?.bind h.declared)).map fun ty => .inl (fixedType ty)
   let received := if t.text == "." then do
     let (ty,.named ctor) ← constructorType? h.shapes h.calls t expected | none
     some (ty,ctor)
@@ -526,7 +529,9 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
   | e@(.unary op x) => do
     if negativeAtom e then return ⟨none,.signed⟩
     if op.text == "!" then return fixedType "bool"
-    unless arithmeticInput e do return ⟨h.declared e,.typed⟩
+    unless arithmeticInput e do
+      let place := if op.text == "&" then .unary op (Expressions.storedReceiver x) else e
+      return ⟨h.declared place,.typed⟩
     let item ← h.inspect none x
     let t := item.spelling?.map (h.shapes.numberType h.calls.storageType?)
     return {item with spelling? := if op.text == "-" then t.map arithmeticType else t}
@@ -885,6 +890,15 @@ private def OperandHints.valuePeers : OperandHints m α :=
     declared := fun e => (h.declared e).map (value e)
     ordinary := fun x => value (h.term x) <$> h.ordinary x}
 
+private def residentLoan (t : Token) : Bool :=
+  t.isIntrinsic && (ResidentRead.ofName? t.text matches some .loan)
+
+/-- A scalar receiver reads through a place or a loan of a resident. -/
+def scalarPlaceRead : Expr → Bool
+  | .name .. | .field .. | .index .. | .unary {text := "&", ..} _ => true
+  | .call t _ | .propagate _ (.call t _) => residentLoan t
+  | _ => false
+
 private def OperandContext.lendsResult (h : OperandContext m) :
     Expr → m Bool
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
@@ -892,6 +906,7 @@ private def OperandContext.lendsResult (h : OperandContext m) :
     return false
   | .unary {text := "&", ..} _ => pure true
   | e@(.call t ⟨args⟩) | e@(.propagate _ (.call t ⟨args⟩)) => do
+    if residentLoan t then return true
     unless resultCall e do return false
     let some (c,_) ← h.lexicalCallee? t args | return false
     let [out] := c.successResults | return false
@@ -902,8 +917,9 @@ private def OperandContext.lendsResult (h : OperandContext m) :
     open. Keep a matching spelling and lend or widen at that precision. -/
 private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α) : m (Option String) := do
   let e := h.term x
-  if (e matches .unary ..) && !arithmeticInput e then return none
   let some formal := h.calls.readType? c f | return none
+  if let .unary op _ := e then
+    unless arithmeticInput e || (op.text == "&" && formal.isScalar) do return none
   let arith := arithmeticInput e && h.calls.erasesArguments
   let computed := e matches .call .. | .propagate .. | .field .. | .index ..
   if let .ref t := formal then

@@ -274,9 +274,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     return (NamedInput.mk f.name name read_ begin_ ready none,held,saved)
   let grant := (← get).choiceLenders?.bind (·.slots.lookup (.input arg.term.site f.name))
   if let .unary marker e := arg.term then
-    if marker.text == "&" && PlacePath.parse e matches some (.index ..) then
-      return ← finish (← arg.eval grant) none none
-    if ["edit", "move", "&"].contains marker.text then
+    if ["edit", "move"].contains marker.text ||
+        (marker.text == "&" && (PlacePath.parse e matches some (.root ..))) then
       let (base, fields) ← address e
       if marker.text == "&" then
         let ty ← (if c.typeParams.isEmpty then f.type else none).elim (borrowType e) pure

@@ -1805,6 +1805,19 @@ the result destination can constrain a literal input. Two different
 scalar aliases with identical storage supply no matching arguments
 on that basis alone.
 
+A fresh copy keeps the type arguments of its source or referent.
+A take, a loan, an edit and a cut keep the arguments of the stored
+element. Opening a compaction cursor or reserving a destination
+slot also preserves them. A scalar input can read the loan from
+`compact.last(cur)?` just as it reads a named loan. Core checks
+the same storage and permissions.
+
+With `type Tag<I> = word` and
+`fn bump<I:integer>(x:Tag<I>, n:I):I => n +% 1`,
+`bump(buffer.take(rows)?, 255)?` returns zero if `rows` contains a
+`Tag<u8>`. Binding the item to a fresh place before the call gives
+the same result. Use `bump<word>(...)` to select word arithmetic.
+
 An inferred constructor uses typed field storage first. Match
 remaining parameters in field declaration order, then apply numeric
 literal defaults. Retain a matched spelling that resolves to the

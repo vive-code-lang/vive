@@ -15,7 +15,7 @@ structure AliasProjection where
 private abbrev Projections := Std.HashMap String AliasProjection
 
 def AliasScope.projects (ty : Core.Ty) : Bool :=
-  ty matches .array .. | .view .. | .slice .. | .ref .. | .buf .. | .cell .. | .slots .. | .named _ (_ :: _)
+  ty.inner?.isSome || (ty matches .named _ (_ :: _))
 
 private def aliasLink (scope : Core.TypeScope) (decl : Option Core.TypeExpr) : Bool :=
   if let some (.app n _) := decl then (scope.alias? n).isSome else false

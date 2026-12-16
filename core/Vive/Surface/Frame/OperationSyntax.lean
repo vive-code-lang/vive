@@ -336,7 +336,10 @@ def ResultShape.operands? (op : String) (args : List α) (text : α → String) 
 def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : RecordShapes)
     (parent : Option String) (place : String → String) : Option (List String) := do
   let spelling ← parent
-  let ty ← calls.storageType? spelling
+  let ty ← calls.projectionType? (match shape with
+    | .newCell => fun _ _ value => value
+    | .copy => AliasScope.asLoan
+    | _ => AliasScope.parent) spelling
   match shape with
   | .range =>
     guard (ty matches .view ..)
