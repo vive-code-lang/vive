@@ -3764,6 +3764,10 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
           name := slot
       selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) () fun _ _ role => recordRole b role
     else
+      if supplied?.isSome && !defaulted && key.front != '`' && column key && known.get.contains key then
+        if let some role := cells[key]?.join then read role
+        else selectedRoles b f.definitionId boundNames loops.get key (sites.get.select line key) () fun _ _ role => read role
+        continue
       let key := if defaulted && key.front == '`' && !known.get.contains key && column key then
         Source.memberName key else key
       let role? := if bound && shape.isSome then some {site := f.definitionId,text := key}

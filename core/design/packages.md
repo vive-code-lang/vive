@@ -5503,6 +5503,9 @@ Inside a complete heading, `fn(part):word` declares a role named
 `part`. If an earlier syntax input supplies that name, check its
 settings. Otherwise check the role declared in the issuing file.
 To select the column, supply `fn({part}):word` inside the loop.
+When `syntax part=prior` supplies the name of a bare
+`static for part in [lane]` column, both `fn(part):word` and
+`fn({part}):word` supplied inside that loop read `lane`.
 In `syntax part=prior, syntax intro=fn({part}):word`, the default
 binds `prior` before the loop begins. Passing `intro` inside the
 loop keeps that binding. Annotations also retain their scope. With

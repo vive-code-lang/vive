@@ -347,16 +347,15 @@ pub fragment Choose(place dst, FORMALS)
   dst = step(0)?
 """
         client = "import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)\n"
-        for formals, role, bits in [
-            ('syntax part=prior, syntax intro=fn(part):word', 'prior', 16),
-            ('syntax intro=fn(part):word, syntax part=prior', 'part', 32),
-            ('syntax part=prior, syntax intro=fn({part}):word', 'prior', 16),
-            ('syntax part=prior', 'lane', 8),
-            ('syntax `part`=prior, syntax intro=fn({part}):word', 'prior', 16),
+        for formals, operand, role, bits in [
+            ('syntax part=prior, syntax intro=fn(part):word', 'intro', 'prior', 16),
+            ('syntax intro=fn(part):word, syntax part=prior', 'intro', 'part', 32),
+            ('syntax part=prior, syntax intro=fn({part}):word', 'intro', 'prior', 16),
+            ('syntax part=prior', 'fn({part}):word', 'lane', 8),
+            ('syntax part=prior', 'fn(part):word', 'lane', 8),
+            ('syntax `part`=prior, syntax intro=fn({part}):word', 'intro', 'prior', 16),
         ]:
-            lib = source.replace('FORMALS', formals)
-            if 'intro' not in formals:
-                lib = lib.replace('Take(dst,intro)', 'Take(dst,fn({part}):word)')
+            lib = source.replace('intro', operand).replace('FORMALS', formals)
             wire = {'wire.vive': take.replace('NAME', role)}
             def observe(width):
                 code = lib.replace(f'{role}:u{bits}', f'{role}:u{width}')

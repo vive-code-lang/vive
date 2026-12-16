@@ -1697,7 +1697,9 @@ binding when the helper interpolates the argument or places it in a list.
 In a supplied heading such as `fn(part)`, a bare input name comes
 from an earlier syntax input of that spelling or from the issuing
 file. Supply `fn({part})` inside a loop to use a column named `part`.
-In a default issued before the loop, `{part}` keeps its earlier
+If that earlier input supplies the name of a bare `static for part`
+column, passing `fn(part)` in the loop also selects its current cell.
+A heading supplied by a default before the loop keeps its earlier
 input binding through the loop and nested calls.
 Explicit annotations also keep separate bindings for a bare
 input and its marked column when both occur in a supplied heading.
