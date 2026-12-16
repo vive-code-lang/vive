@@ -3800,20 +3800,33 @@ private def layoutScopes (f : Frame.DeclarationFamily) (b : Review) (args : Thun
 private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     (loops : List Frame.Family) : Option (Observed × List IndexedRead) := do
   let path ← b.callPath?
-  guard (path.root.parameters.all (·.input.captured))
+  guard path.closed
   let invoked ← path.call?.get
-  let call := {invoked.toIssuedCall with headers := invoked.inputHeaders?.getD invoked.headers}
-  let text := call.use.family.body[line]!
-  let values := call.use.values.filter (fun v => v.binding matches .constant)
-  guard (!values.isEmpty || Frame.Logical.CodeScope.Formula.present (codeTokens call.use.family.definitionId text))
+  let call := invoked.inputCall
+  let family := call.use.family
+  let (stop,source) := Frame.FamilyBody.group family.body line true
+  guard (call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
+    Frame.Logical.CodeScope.Formula.present (codeTokens family.definitionId source))
   let columns ← Scopes.columnLines? (.pure scopes) line loops true
-  let env := Frame.FamilyFragment.captureInputs call.use
-  let bound := call.site?.elim #[] fun site => values.map (Frame.FamilyFragment.captured site env)
-  let rows ← (({call with headers := call.headers ++ bound} : IssuedCall).rows columns #[line]).toOption
+  let lines := (List.range' line (stop-line)).toArray
+  let rows ← (call.rows (scopes.inputColumns family line columns) lines).toOption
   let file := path.root.file
   let books := {b.books file with declaration? := fun owner => some (b.names owner)}
-  let (sites,ts,_) ← (issuedCells file rows (rows.size - 1) true (some books)).toOption
-  return openSelections b call.use.family.definitionId {} (.pure {}) ts (.initializer sites #[])
+  let headers := rows.size - lines.size
+  let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books)).toOption
+  guard (!ts.any fun t => t.line > headers && t.text.contains '{')
+  let use := SelectorUse.initializer sites #[]
+  let (values,fields) := openSelections b family.definitionId {} (.pure {}) ts use
+  -- Each computed name replaces its arithmetic operands. Review the
+  -- reached words in their original scopes before that replacement.
+  let mut prices := values
+  if raw.size != ts.size then
+    for i in [:raw.size] do
+      unless Frame.Logical.CodeScope.Formula.opener raw i do continue
+      let stop := Frame.Logical.Calls.through raw.size (fun j => raw[j]!.text != "}") (i+1)
+      let amount := raw.extract (i+1) stop
+      prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
+  return (prices,fields)
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
@@ -3936,7 +3949,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     for text in f.body, i in [:f.body.size] do
       let site := scopes.at? i
       -- A row can supply a selector to a later indexed read.
-      let indexed := hasSelector text || text.contains '[' && site.any (!·.loops.isEmpty)
+      let grouped := if f.statements && text.contains '(' then (Frame.FamilyBody.group f.body i true).2 else text
+      let computed := f.statements && grouped.contains '{' && Vive.Text.hasPair grouped ':'
+      let indexed := computed || hasSelector text || text.contains '[' && site.any (!·.loops.isEmpty)
       let scope := shadows?.elim scope fun shadow => scope.map (shadow i)
       let loops := site.elim [] (·.loops)
       let active? := if !bodyTypes || !readsType issued text then none else if loops.isEmpty && shadows?.isNone then some (scope,issued.get,none)
@@ -3966,10 +3981,14 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             for ref in suppliedTypes view a do
               reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
       unless indexed do continue
-      if f.statements && text.contains '{' && Vive.Text.hasPair text ':' then
+      if computed then
         if let some (values,fields) := issuedBody? view scopes i loops then
           reads := values ++ reads
           columnTypes := fields ++ columnTypes
+          -- A public static input can still vary when all syntax is fixed.
+          let exposed := view.callPath?.any fun path =>
+            path.root.parameters.any fun p => p.input matches .capture .constant
+          unless exposed do continue
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
       let read := fun (loops : List Frame.Family) (text : String) (selected : Bool) =>
@@ -4767,10 +4786,21 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let uses := if !constrained then {} else
     usedInputs (if fieldOnly then args.filter (fun p => !omitted p) else args) (some links)
   let types := Thunk.mk fun _ => inputBindings f b supplied (.pure links) known true
+  let bodyInputs := args.filter fun p => !omitted p && (p.input matches .capture .constant)
+  let reads? := selectors?.map (·.guards)
+  let reads? := if bodyInputs.isEmpty then reads? else
+    let keys := staticKeys (placeholders f).get
+    let used := f.body.foldl (mentions keys) {}
+    let bound := Thunk.mk fun _ => b.callPath?.any (fun path =>
+      path.call?.get.any (·.inputHeaders?.isSome))
+    let names := bodyInputs.filterMap fun p =>
+      let key := Frame.Family.unbraced p.key
+      if used.contains key && (!links[p.key]!.reads.isEmpty || bound.get) then some key else none
+    if names.isEmpty then reads? else some ((reads?.getD {}).insertMany names)
   let guardReads := fun (p : Operand) =>
-    !omitted p && (selectors?.any (fun g => g.guards.contains (Frame.Family.unbraced p.key)) ||
-      (p.input matches .capture .constant) && !links[p.key]!.reads.isEmpty && f.body.any (fun term =>
-        (mentions (placeholders f).get {} term).contains p.key))
+    let key := Frame.Family.unbraced p.key
+    !omitted p && (selectors?.any (fun g => g.guards.contains key) ||
+      !links[p.key]!.reads.isEmpty && reads?.any (·.contains key))
   let positions := args.toArray
   let mut inputs := positions.map fun p =>
     let forwarded := if plan?.isSome || p.supplied?.isSome && !omitted p then some p.key else none
@@ -4797,7 +4827,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let issued := Core.deferredIndex fun _ => syntaxOperands f b known
   if selectors?.isNone && !constrained && outer?.isNone && received.isEmpty &&
       plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector f (indexedInputs b f known) known) &&
-      !f.body.any (readsType issued) then return {row := report inputs,rowInputs := remote}
+      !f.body.any (readsType issued) then return {row := report inputs,rowInputs := remote,required? := reads?}
   let view := {b with supplied := links,plan?}
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f view known.get outer?
@@ -4806,7 +4836,6 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (route,r.tuples)
   let catalog := templateConstants f view known supplied
     (fun i => positions[i]?.any omitted) body? outer? enclosing issued owners
-  let reads? := selectors?.map (·.guards)
   let required? := if !f.assembly && constrained then some ((reads?.getD {}).insertMany
     (uses.toList.map Frame.Family.unbraced)) else reads?
   let passed := args.flatMap fun p =>

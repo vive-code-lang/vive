@@ -97,6 +97,7 @@ private inductive Clause where
   | call (use : GuardCall)
 
 structure Scopes where
+  words : Std.HashMap Nat (List (Nat × String × String)) := {}
   groups : Array Scope := #[]
   sites : Array Nat := #[]
   issued : Thunk Siblings := .pure {}
@@ -137,6 +138,8 @@ structure CallPath where
   /-- The projected syntax defaults can be overridden at the public call. -/
   optional := false
   steps : List CallStep := []
+  /-- Replay the same lexical steps with a different public assignment. -/
+  issueFrom : Invocation → Option Invocation := some
   issuers : List (String × Nat) := []
   multiple : Bool := false
 
@@ -214,6 +217,49 @@ def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame
     i := g.parent
   return columns
 
+/-- A bare static word can be read in quotes. Keep an independently
+    bound quoted name when the scope supplies one. -/
+def staticKeys (keys : Frame.Substitution.Bindings) :=
+  keys.fold (init := keys) fun m name key =>
+    if Identifier.valid name then m.insertIfNew ("`" ++ name ++ "`") key else m
+
+/-- Keep the earlier static words read at this site. Walk toward the
+    enclosing row so a later binding cannot enter an earlier test. -/
+def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
+    (columns : List Nat) (values : Array Frame.DeclarationFamily.Capture := #[]) : List Nat := Id.run do
+  if line == 0 || s.words.isEmpty then return columns
+  let mut group := s.sites[line]!
+  let mut site := line
+  -- A required capture supplied by the range occupies the marker,
+  -- so its lexical name need not appear on the invocation row.
+  let keys := s.groups[group]!.bindings
+  let mut needed := values.foldl (init := ({} : Std.HashSet String)) fun m v =>
+    if (v.binding matches .constant) && v.start != v.stop && v.supplied?.isSome
+    then
+      let key := Frame.DeclarationFamily.placeKey (Frame.Family.roleKey v.formal)
+      (Frame.DeclarationFamily.supplied? (fun name => keys[name]?) key).elim m m.insert
+    else m
+  let mut inputs := []
+  for _ in [:group+1] do
+    let g := s.groups[group]!
+    let keys := staticKeys g.bindings
+    needed := mentions keys needed (Frame.FamilyBody.group f.body site true).2
+    for (j,key,input) in s.words.getD group [] do
+      if j < site && needed.contains key then
+        inputs := j :: inputs
+        needed := mentions keys (needed.erase key) input
+    if group == 0 then break
+    site := g.site
+    group := g.parent
+  return inputs.merge columns (· < ·)
+
+def Invocation.inputCall (parent : Invocation) : IssuedCall :=
+  let headers := parent.inputHeaders?.getD parent.headers
+  let bindings := parent.site?.elim #[] fun site =>
+    let constants := parent.use.values.filter (fun v => v.binding matches .constant)
+    constants.map (Frame.FamilyFragment.captured site (Frame.FamilyFragment.captureInputs parent.use))
+  {parent.toIssuedCall with headers := headers ++ bindings}
+
 /-- Project the original rows, retaining their private names and suppliers. -/
 def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat) :
     Except String (Array Frame.ExpandedRow) := do
@@ -223,31 +269,52 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
     let local_ := u.atLine j scopes
     u.family.expandRow j local_.bindings pad local_.keys u.privateRoots
       (indent := Frame.FamilyBody.padding u.family.body[j]!)
+  let following := fun (j : Nat) (pad : String) =>
+    let stop := Frame.FamilyBody.groupEnd u.family.body j 0 true
+    (List.range' (j+1) (stop-j-1)).mapM (expand (pad ++ "  "))
   let mut rows := call.headers
   let mut pad := call.pad
   for j in columns do
-    if Frame.FamilyDirective.control? u.family.body[j]!.toSubstring.trimLeft == some "else" then
+    let op := Frame.FamilyDirective.control? u.family.body[j]!.toSubstring.trimLeft
+    if op == some "let" then
+      let row ← expand pad j
+      let text := u.family.body[j]!
+      -- Keep the value's lexical reads before the static word reduces.
+      let drop := Frame.FamilyBody.padding text + "static ".length
+      let value := Frame.Substitution.instantiate (row.origin.withChanges []) text drop
+        (u.atLine j scopes).bindings pad
+      let tail := (← following j pad).toArray
+      rows := ((rows.push value ++ tail).push row) ++ tail
+      continue
+    if op == some "else" then
       -- Keep the other arm empty of reads. The statement expander
       -- pairs the two headers at the same indentation.
       rows := rows.push ⟨pad ++ "()",default⟩
       pad := pad.dropRight 2
-    rows := rows.push (← expand pad j)
+    rows := rows.push (← expand pad j) ++ (← following j pad).toArray
     pad := pad ++ "  "
-  for j in lines do rows := rows.push (← expand pad j)
+  for j in lines do
+    let row ← expand pad j
+    if lines.size == 1 && Frame.FamilyFragment.invokes row then
+      let depth := Source.Rows.nesting row.text.toSubstring 0
+      let tail := Frame.FamilyFragment.Invocation.following u.family.file (← following j pad) depth
+      rows := rows.push (Frame.FamilyFragment.Invocation.joined row tail)
+    else rows := rows.push row
   return rows
 
-private def Invocation.enter (parent : Invocation) (file : String) (step : CallStep) :
+private def Invocation.enter (parent : Invocation) (file : String) (step : CallStep) (scopes : Thunk Scopes) :
     Option Invocation := do
   let rows ← (parent.toIssuedCall.rows step.columns #[step.line]).toOption
   let r := rows.back!
   let use ← (Frame.FamilyFragment.resolve file parent.prepared r parent.active).toOption
   guard (use.family.definitionId == step.target)
   let active := Frame.FamilyFragment.Active.enter parent.active r use
-  let inputHeaders? := parent.site?.bind fun s =>
-    let constants := parent.use.values.filter (fun v => v.binding matches .constant)
-    if constants.isEmpty && parent.inputHeaders?.isNone then none else
-    let bindings := constants.map (Frame.FamilyFragment.captured s (Frame.FamilyFragment.captureInputs parent.use))
-    some (parent.inputHeaders?.getD parent.headers ++ bindings ++ rows.extract parent.headers.size (rows.size-1))
+  let prior := if step.line == 0 then step.columns else
+    scopes.get.inputColumns parent.use.family step.line step.columns use.values
+  let inputs := parent.inputCall
+  let inputHeaders? := if prior != step.columns then (inputs.rows prior #[]).toOption
+    else if inputs.headers.size == parent.headers.size then none
+    else some (inputs.headers ++ rows.extract parent.headers.size (rows.size-1))
   return {use,active,inputHeaders?,prepared := parent.prepared,site? := some r,headers := rows.pop,
           pad := Frame.FamilyFragment.indentation r : Invocation}
 
@@ -259,8 +326,11 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
   let issuers := if columns.isEmpty then path.issuers else (site.1,site.2+line) :: path.issuers
   let step := {target,line,columns : CallStep}
   let file := path.root.file
-  let call? := path.call?.map fun prev => prev.bind fun p => p.enter file step
-  return {path with steps := step :: path.steps,issuers,multiple,call?}
+  let next := fun (p : Invocation) => p.enter file step scopes
+  let call? := path.call?.map (·.bind next)
+  let prior := path.issueFrom
+  let issueFrom := fun root => (prior root).bind next
+  return {path with steps := step :: path.steps,issuers,multiple,call?,issueFrom}
 
 /-- Resolve a spelling supplied by an open column with the original
     target and row indices. No invocation cache shares that assignment. -/
@@ -275,8 +345,7 @@ def CallPath.reissue (path : CallPath) (root : Invocation) (args : List String)
   let use ← (Frame.FamilyFragment.resolve file root.prepared row prev).toOption
   guard (use.family.definitionId == path.root.definitionId)
   let active := Frame.FamilyFragment.Active.enter prev row use
-  let mut node : Invocation := {use,active,prepared := root.prepared,pad,headers := ambient?.toList.toArray}
-  for step in path.steps.reverse do node ← node.enter file step
+  let node ← path.issueFrom {use,active,prepared := root.prepared,pad,headers := ambient?.toList.toArray}
   return node.toIssuedCall
 
 /-- A different or unresolved target still needs open review. -/
@@ -368,9 +437,9 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
       start := j+1
   return (if first == 0 then raw else keep ++ raw.extract first raw.size,choices)
 
-def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
+def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
     (books? : Option Frame.Codes := none) :
-    Except String (Array Frame.RowOrigin × Array Token × CellAlternatives) := do
+    Except String (Array Frame.RowOrigin × Array Token × CellAlternatives × Array Token) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
   -- A condition can distinguish equal cells by their iteration index.
@@ -381,8 +450,14 @@ def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat)
   let codes := books?.elim {} fun scope => Frame.CodeProjection.fragmentScope scope e
   let ts ← Frame.Logical.expandStatic {sites := e.sites,codes} file ts
   let ts := Frame.Logical.renderedNames ts
-  let ts := if books?.isSome then ((Frame.Logical.CodeScope.resolve file codes ts).toOption).getD ts else ts
-  return (e.sites,ts,choices)
+  let resolved := if books?.isSome then ((Frame.Logical.CodeScope.resolve file codes ts).toOption).getD ts else ts
+  return (e.sites,resolved,choices,ts)
+
+def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
+    (books? : Option Frame.Codes := none) :
+    Except String (Array Frame.RowOrigin × Array Token × CellAlternatives) := do
+  let (sites,ts,choices,_) ← issuedSpelling file rows headers sameOnly books?
+  return (sites,ts,choices)
 
 /-- Bind all the projected columns exactly as in a statement body. -/
 def issuedTokens (file : String) (rows : Array Frame.ExpandedRow) (headers := 0) :
@@ -1286,6 +1361,9 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
   let ordered := plan?.isSome
   if all.clauses.isEmpty then return all
   if calls.isEmpty && all.active && !all.groups[0]!.assembly then return {}
+  let read := fun (g : Scope) (used : Std.HashSet String) (text : String) =>
+    let keys := if !all.words.isEmpty && text.contains '`' then staticKeys g.bindings else g.bindings
+    mentions keys used text
   let mut out := all.groups
   let mut paired : Std.HashSet Nat := {}
   let mut rebound : Std.HashSet String := {}
@@ -1295,7 +1373,7 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
     match clause with
     | .call use =>
       let i := all.sites[use.site]!
-      let used := use.inputs.foldl (mentions out[i]!.bindings) (needed[i]!.getD {})
+      let used := use.inputs.foldl (read out[i]!) (needed[i]!.getD {})
       needed := needed.set! i (some used)
       if let some row := use.row? then
         out := out.modify i fun g => {g with expansions := g.expansions.push (stepUse plan? use.site row)}
@@ -1308,7 +1386,7 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
       let g := out[i]!
       rebound := rebound.insert name
       out := out.set! i {g with definitions := g.definitions.push (key,input)}
-      needed := needed.set! i (some (mentions g.bindings (active.erase name) input))
+      needed := needed.set! i (some (read g (active.erase name) input))
     | .enter i op range =>
       let g := out[i]!
       let test := op == "if" || op == "else"
@@ -1335,7 +1413,7 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
       let dependency := if test then g.selector else if loop || range then g.dependency else ""
       if loop then
         for key in names do active := active.erase (Frame.Family.unbraced key)
-      unless dependency.isEmpty do active := mentions g.bindings active dependency
+      unless dependency.isEmpty do active := read g active dependency
       let pending := (needed[g.parent]!).elim active (·.insertMany active.toList)
       needed := needed.set! g.parent (some pending)
       let shown := {g with dependency,definitions := g.definitions.reverse,expansions := g.expansions.reverse,exits := g.exits.reverse}
@@ -1366,6 +1444,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
         Source.RowHead.begins (Source.RowHead.bare row) ["asm","fn"] || worker row) then return {}
   let mut groups : Array Scope :=
     #[{indent := f.indent,bindings := identity.get,assembly := f.assembly,body? := if fragment then some 0 else none}]
+  let mut words : Std.HashMap Nat (List (Nat × String × String)) := {}
   let mut clauses := if fragment then [(0,Clause.enter 0 "fragment" false)] else []
   let candidates : Std.HashSet Nat := f.locals.selected?.elim {} fun heads =>
     heads.rows.foldl (init := {}) fun found row =>
@@ -1402,6 +1481,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       let .ok (key,c) := Frame.StaticWord.binder f.file tokens 0 | continue
       let name := Frame.Family.unbraced key
       let input := expression (tokens.extract c.pos tokens.size)
+      words := words.insert parent ((i,name,input) :: words.getD parent [])
       if privateBody then clauses := (i,.bind parent key input) :: clauses
       let fixed := if privateBody then g.fixed else g.fixed.map fun env =>
         match Frame.FamilyDirective.readTokens f.file tokens env (.pure (.ok {})) none #[] with
@@ -1457,7 +1537,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses
     groups := groups.push scope
   if !fragment && groups.size == 1 && groups[0]!.definitions.isEmpty then return {issued := earlier}
-  return {groups,sites,clauses,products?,issued := earlier}
+  return {groups,sites,words,clauses,products?,issued := earlier}
 
 /-- Restore protection on a literal root. A syntax input may instead
     supply a different catalog, including one with the same prefix. -/

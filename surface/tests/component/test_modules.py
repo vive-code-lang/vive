@@ -3247,6 +3247,41 @@ pub fn run():word
         self.assertNotEqual(pin, price(pay, lib.replace("Rate=7", "Rate=6"), 37))
         self.assertEqual(pin, price(pay.replace("low1=11", "low1=12"), lib, 38))
 
+        # The helper uses a literal prefix and reads two earlier static words.
+        pay = """codes Fee = low3=31 stem3=71
+pub fragment Charge(place dst,syntax stem,static amount)
+  static price := (`amount` /
+    2)
+  dst = word(`amount`) + word(Fee::
+    stem{(`price`)})
+"""
+        lib = """import pay (Charge)
+codes Tag = Rate=7
+pub fragment Offer(place dst,syntax note=unused)
+  static rate := Tag::Rate
+  expand Charge(dst,
+    low,`rate`)
+"""
+        pin = price(pay, lib, 78)
+        self.assertNotEqual(pin, price(pay.replace("stem3=71", "stem3=63"), lib, 70))
+        self.assertNotEqual(pin, price(pay, lib.replace("Rate=7", "Rate=6"), 77))
+        self.assertEqual(pin, price(pay.replace("low3=31", "low3=41"), lib, 78))
+
+        plain = "pub fragment Charge(place dst,syntax stem,static amount)\n  dst = `amount`\n"
+        implicit = lib.replace("static rate", "static `amount`").replace("`rate`", "..")
+        for caller in (lib, implicit):
+            self.assertNotEqual(price(plain, caller, 7), price(plain, caller.replace("Rate=7", "Rate=6"), 6))
+
+        # The same two fees are selected in reverse order. The amount
+        # consumed by the suffix belongs to the helper's own catalog.
+        pay = """codes Fee = low0=31 low1=33
+codes Tag = Rate=6
+pub fragment Charge(place dst,syntax stem,static amount)
+  static for i in [0,1]
+    dst = word(Fee::{stem}{((Tag::Rate + i) % 2)})
+"""
+        self.assertNotEqual(price(pay, lib, 33), price(pay.replace("Rate=6", "Rate=7"), lib, 31))
+
     def test_a_column_named_by_an_earlier_quote_prices_its_new_layout(self):
         provider = """type Outer = bytes<u64be>
 type Inner = bytes<u16le>

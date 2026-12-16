@@ -1598,6 +1598,18 @@ For a closed call, inspect that member in the helper's `constants`.
 If the caller supplies `Tag::Rate` for `amount`, check `Tag::Rate` in the
 static input's `constants` too. A rate of 6 selects the same label
 but can change the result when the statement also reads `amount`.
+The same review follows `static rate := Tag::Rate` before the call
+and `static price := amount / 2` inside the helper. For example,
+`Fee::stem{price}` uses the literal prefix `stem` and selects
+`Fee::stem3`. To use the input `low` instead, write
+`Fee::{stem}{price}`. An unused public syntax parameter leaves
+this selection closed. The review follows continued lines, quoted
+words and required static inputs forwarded by `..`.
+
+Look for codes used in the arithmetic too. For example,
+`Fee::low{((Tag::Rate + i) % 2)}` with `i` in `[0,1]` selects both
+`low0` and `low1`. Changing an even rate to an odd one reverses
+their order, so the review includes `Tag::Rate` as well.
 
 With `static for key in [Left,Right]` and a nested
 `static for cell in [key]`, an offset such as

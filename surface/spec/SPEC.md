@@ -1311,6 +1311,15 @@ from a static input, its review MUST include the selected value in
 the catalog's supplying file. A catalog value passed as a static
 input and read by the body MUST retain its own supplier even when
 two different rates select the same member.
+A static word bound before the call or before the selector MUST
+keep its lexical scope, including when read in quotes or forwarded
+by `..` to a required input. A code consumed by the arithmetic
+MUST keep its value and supplier even if the same set of names
+is selected. An unused public input MUST NOT prevent review of a
+fixed selection. A literal prefix followed by a computed suffix
+selects the literal name even when an input has the same spelling.
+Continuing a grouped operand, selector or static binding on
+another line MUST preserve these requirements.
 If a protected input supplies a bare column name, an earlier quoted
 column MUST leave the whole hole open for that binding. A field
 write and an interpolation of that input in a catalog name MUST
