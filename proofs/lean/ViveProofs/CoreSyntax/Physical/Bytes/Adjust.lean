@@ -3,7 +3,7 @@ import ViveProofs.CoreSyntax.Physical.Bytes.Extent
 
 /-! A set substitutes only its source operand. A call substitutes
     actuals before the first successor, preserving the callee and
-    continuation words. Moves and drops refer only to places. -/
+    continuation words. Storage places and views keep their names. -/
 namespace ViveProofs.CoreSyntax.Physical.Bytes
 open Vive.Core (ByteFields)
 open Types (Each each_iff)
@@ -16,14 +16,32 @@ def CallInputs (ls : List ByteFields) (record : String → ByteFields.Receiver) 
   | [] => [] = out
   | f :: ws => ∃ xs, Each (Extent ls record) (ws.takeWhile actual) xs ∧ f :: (xs ++ ws.dropWhile actual) = out
 
+def Operand (ls : List ByteFields) (record : String → ByteFields.Receiver)
+    (roles : Array Vive.Source.StorageOp.Role) (item : String × Nat) (out : String) :=
+  if roles[item.2]? matches some .place | some .view then item.1 = out
+  else Extent ls (fun n => match record n with
+    | .record => if ls.any (·.name == n) then .layout else .slot
+    | kind => kind) item.1 out
+
+private theorem operand_iff :
+    ByteFields.extentOperand ls record roles x = .ok y ↔ Operand ls record roles x y := by
+  unfold ByteFields.extentOperand Operand
+  cases roles[x.2]? with
+  | none => exact extent_iff
+  | some role =>
+    cases role <;> first | exact extent_iff | simp
+
+private theorem indexed_iff {xs : List (String × Nat)} :
+    xs.mapM (ByteFields.extentOperand ls record roles) = .ok ys ↔ Each (Operand ls record roles) xs ys := by
+  rw [each_iff]
+  exact ⟨fun h => h.imp fun _ _ _ e => operand_iff.mp e, fun h => h.imp fun _ _ _ e => operand_iff.mpr e⟩
+
 def Adjust (ls : List ByteFields) (record : String → ByteFields.Receiver) (cmd : String) (args out : List String) :=
   if Vive.Source.Call.direct cmd then CallInputs ls record args out else
     match cmd,args with
     | "set", [dst,src] => ∃ x, Extent ls record src x ∧ [dst,x] = out
-    | "drop",_ | "move",_ => args = out
-    | _,_ => Each (Extent ls (fun n => match record n with
-        | .record => if ls.any (·.name == n) then .layout else .slot
-        | kind => kind)) args out
+    | _,_ => Each (Operand ls record (Vive.Source.StorageOp.operandRoles cmd (args.takeWhile actual).length))
+        args.zipIdx out
 
 theorem extents_iff {xs : List String} :
     xs.mapM (ByteFields.extentWord ls record) = .ok ys ↔ Each (Extent ls record) xs ys := by
@@ -35,7 +53,7 @@ theorem adjust_iff : ByteFields.extentArgs ls record cmd args = .ok out ↔ Adju
   dsimp only
   split
   · cases args <;> simp [CallInputs,span_eq,bind_iff,extents_iff,actual,pure,Except.pure] <;> rfl
-  · split <;> simp_all [-List.any_eq_true,bind_iff,extent_iff,extents_iff,pure,Except.pure] <;> rfl
+  · split <;> simp_all [bind_iff,extent_iff,indexed_iff,pure,Except.pure] <;> rfl
 
 def Needed (args : List String) := ∃ arg ∈ args, Ending arg
 

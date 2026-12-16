@@ -1505,7 +1505,7 @@ A `bytefields` declaration names an unsigned 64-bit extent in bytes and one or m
 
 A grouped slot named `g.extent` keeps its value even if the file declares a byte layout named `g`. This applies to saved Core procedures as well. For a field of a grouped record such as `g.item.extent`, the receiver is the declared slot `g.item`. In `bytes.read value data g.field u16be ?`, the explicit layout makes `g.field` the byte offset. Omit the layout to read a named byte field.
 
-`drop` and `move` consume places. In these instructions, `row.extent` selects the field even when `row` also names a byte layout. Declaring an unrelated layout leaves accesses to the record field unchanged.
+A storage operand that requires a place or view keeps its name. For example, even with a byte layout named `row`, `row.extent` selects the field in `drop row.extent` and the destination in `add row.extent n 1`. Declaring an unrelated layout leaves accesses to the record field unchanged.
 
 The layout name must be distinct from type names declared in the same scope. Omit `pub` to keep the layout local. After `import "wire.vive" (Header as Packet)`, use `Packet.kind` or `wire.Header.kind`. The same rule applies to `extent`. Use `pub import` to re-export the selected name. Two providers can define different layouts named `Header`. Each procedure uses the names in its own file.
 

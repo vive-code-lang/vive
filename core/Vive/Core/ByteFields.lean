@@ -1,5 +1,6 @@
 import Vive.SourceSlots.Names
 import Vive.Source.Call
+import Vive.Source.StorageOps
 import Vive.Core.IR.ByteFields
 import Vive.Core.ByteLayout
 import Vive.Core.IR.Declarations
@@ -89,6 +90,11 @@ def extentWord (layouts : List ByteFields) (receiver : String → Receiver) (tok
       | .layout => return toString (← named layouts name).extent
   return token
 
+def extentOperand (layouts : List ByteFields) (receiver : String → Receiver)
+    (roles : Array Vive.Source.StorageOp.Role) (item : String × Nat) : Result String :=
+  if roles[item.2]? matches some .place | some .view then .ok item.1
+  else extentWord layouts (operandReceiver layouts receiver) item.1
+
 def extentArgs (layouts : List ByteFields) (receiver : String → Receiver)
     (command : String) (args : List String) : Result (List String) := do
   let resolve := extentWord layouts
@@ -98,8 +104,9 @@ def extentArgs (layouts : List ByteFields) (receiver : String → Receiver)
     return callee :: ((← actuals.mapM (resolve receiver)) ++ edges)
   match command, args with
   | "set", [dst, src] => pure [dst, ← resolve receiver src]
-  | "drop", _ | "move", _ => pure args
-  | _, _ => args.mapM (resolve (operandReceiver layouts receiver))
+  | _, _ =>
+    let roles := Vive.Source.StorageOp.operandRoles command (args.takeWhile Vive.Source.Call.argument).length
+    args.zipIdx.mapM (extentOperand layouts receiver roles)
 
 /-- The fourth operand distinguishes a typed offset from a named field. -/
 def fieldArgs? (layouts : List ByteFields) (command : String) (args : List String) :

@@ -212,6 +212,14 @@ private def indexed (ss : List Section) : Analysis.NameIndex (Option Section) :=
 /-- All arities of a spelling belong to the same grammar section. -/
 def catalog := lookup sections
 
+def roles? (forms : List Family) (arity : Nat) : Option (List Role) := do
+  let form ← forms.find? fun f => f.args.length == arity || (f.extra.isSome && f.args.length < arity)
+  return form.args ++ form.extra.elim [] (List.replicate (arity-form.args.length))
+
+def operandRoles (command : String) (arity : Nat) : Array Role :=
+  let forms := (catalog.get command).elim [] (fun s => s.families.filter (·.verbs.contains command))
+  ((roles? forms arity).getD []).toArray
+
 def group? (key : String) : Option Group := (catalog.get key).map Section.group
 
 theorem group_mem (hit : group? key = some group) :

@@ -513,9 +513,14 @@ pub fn caller(edit data:mutbytes, i j:word):word
     def test_drop_and_refill_extent_field(self):
         text = """bytefields row 8 kind:u8@0
 record Cell extent:owner
+record Size extent:word derive copy forget
+fn grow(n:word):word
+  row := Size(n)
+  row.extent +%= 1
+  return row.extent
 pub fn caller(n:word):word
   using row := Cell(owner.new(1)?)
-  replacement := owner.new(n)?
+  replacement := owner.new(grow(n)?)?
   place first = row.extent
   drop first
   first = move replacement
@@ -523,7 +528,7 @@ pub fn caller(n:word):word
 """
         for source in (text, self.saved(text)):
             fn = self.export(source, [WORD], outputs=1)
-            assert observe(fn, 23) == (23,)
+            assert observe(fn, 23) == (24,)
 
     def test_wire_selector_and_payload_in_nested_scope(self):
         fn = self.export("""bytefields Header 8 tag:u8@1
