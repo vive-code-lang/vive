@@ -3046,6 +3046,11 @@ Later defaults such as `n:u8={book}::Width` follow the scope of
 bind both `item` and `` `item` ``, `..` uses the bare `item` for
 a role called `item`. Write `` `item` `` to select the quoted column.
 
+Suppose your file declares `type T = u32` and a fragment binds
+`static for T in [u8]`. Pass `` `T` `` to select the file’s type or
+`T` to select the column. A helper that declares `` syntax `key` ``
+and reads `{key}.bit_width` keeps your choice.
+
 If a caller binds `` `T` `` to `u16` and passes `` `T` `` for `syntax T`,
 an inner row ``static for (T,`other`) in [(u16,u8)]`` can pass ``{`T`}``
 as `key`. The helper's default `word({key}.max)` reads `u16.max`.

@@ -345,7 +345,7 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
   match origin.keys[hole]? with
   | none =>
     let key := Family.unbraced hole
-    if caller.contains hole || origin.keys[key]?.any (fun e => !e.declared && !e.marks.isEmpty) then none else some key
+    if caller.contains hole || (Family.explicit? origin.keys key).any (fun e => !e.declared && !e.marks.isEmpty) then none else some key
   | some entry => if entry.declared then some hole else none
 
 /-- The template can bind its own marked column. Elsewhere a

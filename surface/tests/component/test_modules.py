@@ -3142,6 +3142,8 @@ pub fragment Probe(place dst)
     static for {T} in [u16]
       expand Read(dst,T)
       expand Read(dst,{T})
+  static for T in [u8]
+    expand Read(dst,`T`)
 """
         app = """import lib (Read, Probe)
 type T = u64
@@ -3157,7 +3159,7 @@ pub fn run():word
         for parameter in ("key", "`key`"):
             read = lib.replace("syntax key", "syntax " + parameter)
             run = request("run", path="app.vive", source=app, files={"lib.vive": read}, entry="run")
-            self.assertEqual(run["observation"]["result"], 32166416)
+            self.assertEqual(run["observation"]["result"], 32_16_32_64_16)
 
     def test_quoted_column_leaves_the_braced_column_and_bare_name_in_scope(self):
         source = """codes Book_first = Fee=1

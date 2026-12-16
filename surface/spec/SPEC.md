@@ -853,7 +853,9 @@ omits `{T}` and `Right` if the caller passes `T`.
 An exact protected input such as ``syntax {`T`}`` keeps its spelling
 when a bare hole selects the same private slot. If `{key}` selects
 a helper input declared as `` syntax `key` ``, it keeps the binding
-supplied for that input. A supplied role keeps its earlier selection
+supplied for that input, including a quoted operand that refers to a
+lexical type while a bare column of the same name is in scope.
+A supplied role keeps its earlier selection
 through a helper default. A nested hole in an unfilled default can
 still read a nearer column. An enclosing row
 that binds none of the spellings does not change the choice.
