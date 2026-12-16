@@ -2943,6 +2943,10 @@ For a whole slice of an inline array such as `row.payload.items`,
 through private C records and checks the array’s declared extent.
 The record typedef supplies the type of each named field. Byte offsets
 for object projections still require C layout assertions.
+For a mutable window, generated C addresses the inline array from
+the start of its enclosing object. The C compiler supplies the
+field offset with `offsetof`. This keeps suffix edits visible to
+the caller under GCC’s interprocedural optimization.
 [Whole-field example](../tests/integration/source_forms/logical_calls/windows.py)
 
 An interface call can have the same window proof. Try

@@ -119,7 +119,17 @@ def lend (e : Emitter) (dst src : Nat) (n : LoanExtent) (yes : Nat) : Result Sta
   let owner := placeExpression (e.place src) ⟨(← e.typeAt src) matches .ref _, []⟩
   let (data,count) := match n with
     | .place _ => (s!"&({owner})","1")
-    | .fixed k _ => (s!"&({owner}.data)",toString k)
+    | .fixed k _ =>
+      -- GCC can miss writes at nonzero offsets from a member pointer across calls.
+      -- Count bytes from the enclosing object, using the C compiler's field offset.
+      let start := if ty.isExclusiveView then
+          match e.fieldHomes[src]? with
+          | some (root,path) =>
+            let field := ((e.labels root).descend "" path).drop 1
+            s!"&({e.place root}) + offsetof({e.layout.ctype e.slots[root]!.ty}, {field}.data)"
+          | none => s!"&({owner})"
+        else s!"&({owner}.data)"
+      (start,toString k)
     | .slice | .buffer _ => (owner ++ ".data",owner ++ ".len")
   return e.place dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){(" ++ ptr ++ " *)" ++ data ++ ", " ++ count ++ "}; " ++ go yes
 

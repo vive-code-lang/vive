@@ -219,6 +219,19 @@ pub fn caller(edit src:mutview<u8>) -> old count next:word
         assert (a.value, b.value, d.value) == (51, 52, 53)
         self.check_framed("renderedViews")
 
+    def test_caller_sees_edits_to_a_constant_field_suffix(self):
+        fn = self.export("""record Row tag:word cells:word[2] derive copy forget
+fn change(edit row:Row):word
+  tail := edit row.cells[1..]
+  tail[0] = 42
+  return tail.len
+pub fn caller(tag:word):word
+  row := Row(tag,[11,23])
+  n := change(edit row)?
+  return n +% row.cells[1] +% row.tag
+""", [WORD], outputs=1)
+        assert observe(fn, 7) == (50,)
+
     def test_conditional_calls_lend_whole_array_fields(self):
         fn = self.export("""record Pair a b:word[2] derive copy forget
 fn stay(s:word[]) -> part:word[]@s => s[..]
