@@ -268,7 +268,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let hints := operandHints (← get) (bindingHint true)
       if let some p ← hints.choiceLenders? prior e picked ty resolve parent then
         let arm := fun (arg : Expr) => do
-          let some arm := p.arms.lookup arg.site | receive arg result
+          let some arm := p.arms.lookup arg.site | receive arg picked
           unless arm.aliases.isEmpty do
             modify fun st => {st with types := st.types.insertMany arm.aliases}
           discard <| receive arg arm.target
