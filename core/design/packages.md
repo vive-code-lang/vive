@@ -5203,6 +5203,11 @@ Likewise, `expand put(dst,arg,Cell)` can pass two names spelled
 `Cell` with different types for a worker input. When `arg` comes
 from an earlier call, follow `source` on the call and on each
 substituted syntax `argument` back to its supplier’s `roles`.
+A helper’s list default can pair the public inputs `root` and
+`leaf`. When a row binds `(p,q)` from that default and passes
+`{p}_{q}`, the operand’s `source` is `{p}_{q}` and its `argument`
+is `{root}_{leaf}`. If a second helper forwards it as `key`,
+the `source` becomes `key` and the `argument` stays the same.
 For `expand put tail`, follow `tail` to the helper input that
 supplied it. A list rendered as `(dst,Cell,Cell)` can have
 `(dst,arg,Cell)` as its `source`.

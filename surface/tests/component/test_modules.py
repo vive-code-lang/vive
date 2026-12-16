@@ -7296,6 +7296,24 @@ pub fragment Tally(place dst,syntax F,syntax part=Page)
         worker, = view["Tally"]["offeredWorkers"]
         self.assertEqual((worker["name"], worker["parameters"][0]["default"]), ("Tally_Page", "6"))
 
+    def test_a_saved_operand_reports_the_public_inputs(self):
+        source = """fragment Final(place dst,syntax W,syntax key)
+  expand W(dst,key)
+fragment Send(place dst,syntax W,syntax key)
+  expand Final(dst,W,key)
+fragment Select(place dst,syntax F,syntax stem,syntax tail,syntax parts=[(stem,tail)])
+  static for (p,q) in parts
+    expand Send(dst,F,{p}_{q})
+pub fragment Give(place dst,syntax F,syntax root=Book,syntax leaf=Page)
+  expand Select(dst,F,root,leaf)
+"""
+        view = request("api", source=source, path="issuer.vive")["templates"]["Give"]
+        calls = view["expansions"][0]["selections"][0]["expansions"]
+        saved, = [call for call in calls if call["inputs"][2].get("source") == "{p}_{q}"]
+        forwarded = saved["expansions"][0]["inputs"][2]
+        self.assertEqual(saved["inputs"][2]["argument"], "{root}_{leaf}")
+        self.assertEqual((forwarded["source"], forwarded["argument"]), ("key", "{root}_{leaf}"))
+
     def test_a_caller_selected_helper_receives_completed_quoted_names(self):
         issuer = """bytefields Cover_Page 7 tag:u8@0
 bytefields Edge_Page 8 tag:u8@0

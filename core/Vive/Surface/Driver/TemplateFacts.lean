@@ -7891,6 +7891,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   let (next,owners) := retainParts slots links (← get).tuples
                   links := next
                   modify fun r => {r with tuples := owners}
+                -- Later helpers read the same public inputs that supplied
+                -- the list, even if a row has since shadowed their names.
+                if rebound then
+                  let names := linkBindings defaults
+                  links := links.map fun _ a => {a with text := substitute a.text names}
                 let enclosing := slots.filter fun k _ => (input? names.get k).isNone
                 -- Each sequence has the helper's declared arity.
                 let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids

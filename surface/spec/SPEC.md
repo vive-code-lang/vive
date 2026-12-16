@@ -1189,6 +1189,9 @@ input with the same mode already meets it.
 The reader omits fixed syntax already displayed by substitution or
 an input already identified by `name`. It retains public input
 names through nested calls, even when their defaults are identical.
+When a list default reads these inputs, an `argument` assembled
+from its cells MUST preserve their public spelling through
+subsequent calls. Each `source` gives that call’s own operand.
 Commas inside a nested type application stay within that argument
 even when a type name still needs caller syntax.
 An operand can also carry `constants` for its lexical code reads.
