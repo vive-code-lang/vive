@@ -1085,9 +1085,12 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
           if let "type" :: _ :: "packed" :: cells := words then
             let (id,fields) ← (Core.packedDeclaration n cells).toOption
             return (id.val,fields)
-          let wire ← (Core.ByteFields.parse words).toOption
-          let fields := wire.fields.foldl (fun (fields : Core.PackedFields) f =>
-            fields.insert f.name ⟨.integer f.layout,some f.offset.toNat⟩) {}
+          -- Admission already checked names and disjointness across entries.
+          let extent ← (Core.ByteFields.literal (← words[2]?)).toOption
+          let mut fields : Core.PackedFields := {}
+          for entry in words.drop 3 do
+            let [f] ← (Core.ByteFields.addField n extent [] entry).toOption | none
+            fields := fields.insert f.name ⟨.integer f.layout,some f.offset.toNat⟩
           return (name,fields)
         let some (key,entries) := layout | continue
         if inScope then idx := idx.presentType visible {symbol with typeName := key}
