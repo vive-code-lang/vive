@@ -23,6 +23,24 @@ class NamedExports(unittest.TestCase):
         return request('run', path=self.output, source=unit['core'],
                        entry=entry or unit['core_entry'], inputs=inputs)['observation']
 
+    def test_nested_input_survives_a_live_constructor_with_the_same_fields(self):
+        # The first argument stays live while the value and loan resolve the same dotted path.
+        path = self.base / 'offer.vive'
+        path.write_text("""record Bid else:word derive copy forget
+record Offer bid:Bid derive copy forget
+record Lot offer:Offer derive copy forget
+signature Cell(bid:Bid)
+signature Row(..offer:Cell)
+fn peek(y:&word) -> value:word
+  ref.word value y
+fn sum(x:Lot, a b:word):word => a +% b
+fn quote(.._frame3:Row):word
+  return sum(Lot(Offer(Bid(73))), _frame3.offer.bid.else, peek(&_frame3.offer.bid.else)?)?
+pub fn run(n:word):word => quote(Bid(n))?
+""")
+        unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
+        self.assertEqual(self.replay(unit, 7)['result'], 14)
+
     def test_reexport_resolves_import_labels_before_alias_checks(self):
         (self.base / 'rates.vive').write_text('pub fn `unit-cost`(n:word):word => n +% 3\n'
                                               'pub variant `rate-kind` = Paid n:word | Free\n')
