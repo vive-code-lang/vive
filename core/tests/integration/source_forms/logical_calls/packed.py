@@ -78,13 +78,13 @@ pub fn caller(data:mutbytes):word
         self.assert_rejected([VIVE, "check", self.source], "fragment needs an input for 'u16be'")
 
     def test_fragment_supplies_byte_offset_and_destination(self):
-        text = """fn first(view:bytes):word = core(result)
+        text = """fn else(view:bytes):word = core(result)
   bytes.read result view 0 u8 ?
   return ok
 end
 fragment Pick syntax dst syntax src syntax start=off
-  call first {src}[{start},1] {dst} ?
-pub fn caller(buf:bytes, off:word):word = core(result)
+  call else {src}[{start},1] {dst} ?
+pub proc caller in buf:bytes off:word result ok = result err =
   expand Pick result buf off
   return ok
 end
@@ -95,6 +95,21 @@ end
                                ("result", text.replace("{dst}", "result"))):
             self.source.write_text(source)
             self.assert_rejected([VIVE, "check", self.source], f"fragment needs an input for '{hidden}'")
+
+    def test_fragment_keeps_variant_return_tag_separate_from_payload(self):
+        text = """variant Result = Hit value:word | Miss derive forget
+fragment Pick syntax dst syntax payload=secret
+  return {dst} Hit {payload}
+pub fn caller(i:word):Result = core(out)
+  locals Hit secret:word
+  set secret i
+  expand Pick out secret
+end
+"""
+        self.source.write_text(text)
+        self.check_proofs("sourceProgram")
+        self.source.write_text(text.replace("Pick out secret", "Pick out"))
+        self.assert_rejected([VIVE, "check", self.source], "fragment needs an input for 'secret'")
 
     def test_tabulated_fragment_requires_a_local_input(self):
         text = """fragment Copy syntax out syntax from=n

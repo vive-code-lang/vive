@@ -36,7 +36,7 @@ private def localRows (d : Declaration) : List (List String) := Id.run do
     | _ => break
   return rows.reverse
 
-private abbrev SlotTypes := Surface.Frame.RecordShapes × Std.HashMap String String
+private abbrev SlotTypes := Surface.Frame.RecordShapes × Std.HashMap String (Option String)
 
 private def Context.slotTypes (ctx : Context) (p : Procedure) (rows : List (List String)) : SlotTypes := Id.run do
   let (calls,shapes) := ctx.calls.enter p.name ctx.shapes
@@ -44,11 +44,11 @@ private def Context.slotTypes (ctx : Context) (p : Procedure) (rows : List (List
     | .group marker => calls.framePlaces ctx.path marker
     | _ => []
   let mut types := p.frame.withTypes fun typeOf =>
-    Std.HashMap.ofList (formals.filterMap fun f => (typeOf f).map fun ty => (f.name,ty))
+    Std.HashMap.ofList (formals.map fun f => (f.name,typeOf f))
   for names in rows do
     for decl in sharedTypes names do
       if let [name,ty] := splitFields decl ':' then
-        types := types.insert (if name.endsWith "?" then name.dropRight 1 else name) ty
+        types := types.insert (if name.endsWith "?" then name.dropRight 1 else name) (some ty)
   return (shapes,types)
 
 private def SlotTypes.bound : SlotTypes → String → Bool
@@ -56,7 +56,7 @@ private def SlotTypes.bound : SlotTypes → String → Bool
     if types.contains word then true else
     let path := word.splitOn "."
     let (root,tail) := Core.FieldProjection.receiver types.contains (path.headD word) path.tail
-    types[root]?.any fun ty => ((shapes.withSlotType ty).project ty tail).isOk
+    types[root]?.join.any fun ty => ((shapes.withSlotType ty).project ty tail).isOk
 
 private def Context.extentPlace (ctx : Context) (p : Procedure) (rows : List (List String)) : String → Bool :=
   (ctx.slotTypes p rows).bound
@@ -241,6 +241,24 @@ private def Context.requireInput (ctx : Context) (bound : String → Bool) (word
     check part pos
     pos := pos + part.length + 1
 
+/-- Control rows delimit actuals differently. In a fork or dispatch,
+    `else` can name a slot. In a direct call it can name the target. -/
+private def fragmentPlaces (op : String) (args : List String) (targets : List Nat) : Nat → Bool :=
+  match op with
+  | "locals" | "return" | "jump" | "branch" => fun _ => false
+  | "match" | "case" => fun _ => true
+  | "dispatch" | "taildispatch" =>
+    let start := targets.getLast?.getD 0 + 1
+    let stop := args.idxOf "->"
+    fun i => i == 1 || (start < i && i ≤ stop)
+  | "fork" | "parallel" =>
+    let stop := args.idxOf "->"
+    fun i => i ≤ stop
+  | _ =>
+    let start := if op == "inject" then 2 else targets.getLast?.getD 0
+    let stop := start + ((args.drop start).takeWhile Call.argument).length
+    fun i => i ≤ stop
+
 private def Context.typedOperands (ctx : Context) (idx : ExtentIndex) (row : Rows.Row) (current : Option Declaration)
     (line : Line) : Except String Line := do
   let calls := ctx.calls
@@ -249,15 +267,14 @@ private def Context.typedOperands (ctx : Context) (idx : ExtentIndex) (row : Row
     return (← ctx.headerWorker row {header}).header
   if current.any (·.procedure.isNone) then return line
   let (label,op :: args) := statement line.words | return line
+  -- A variant return injects its payload before returning success.
+  let op := if op == "return" && (args matches _ :: _ :: _) then "inject" else op
   let targets := Targets.indices (op :: args)
   let typed := op == "locals" || op == "field" || (LayoutQuery.fromOp? op).isSome || !targets.isEmpty
   let fragment := ctx.sites[row.number-1]?.any (·.statement?.isSome)
   let rewrite := typed || Surface.Frame.Callables.byteAccess op || args.any Core.ByteFields.isExtent
   unless fragment || rewrite do return line
-  let places :=
-    if !fragment || ["locals","return","jump","branch"].contains op then 0
-    else if op == "match" || op == "case" then args.length
-    else (args.takeWhile Call.argument).length
+  let places := if fragment then fragmentPlaces op args targets else fun _ => false
   let bound := fun w => current.any fun d => d.procedure.any fun p => idx.val ctx p (localRows d) w
   let name := ((current.bind (·.procedure)).map (·.name)).getD ""
   let route := if typed then calls.localTypes? name else none
@@ -267,7 +284,7 @@ private def Context.typedOperands (ctx : Context) (idx : ExtentIndex) (row : Row
     if n < head then return (targets,words)
     let i := n+1-head
     let (target,later) := Targets.consume targets i
-    if i ≤ places && !target && !Core.ByteFields.isExtent word && operandRole (op :: args) i == .place then
+    if places i && !target && !Core.ByteFields.isExtent word && operandRole (op :: args) i == .place then
       ctx.requireInput bound word l col
     unless rewrite do return (later,words)
     let t := (Surface.Site.atPosition l col).token word

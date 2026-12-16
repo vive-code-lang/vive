@@ -307,7 +307,9 @@ a visible record field, the slot or field wins, including in a family.
 In an instruction body, pass each caller place to the fragment.
 For `call first {src}[{start},1] {dst} ?`, declare `syntax src`,
 `syntax start` and `syntax dst`. Supply all three to `expand`.
-Pass the place to access its fields too. A literal
+For `return {dst} Hit {src}`, supply the destination and payload.
+The case name `Hit` stays literal.
+Pass a caller’s record to access its fields. A literal
 `Header.extent` in that fragment still selects its own layout. Use a
 different import alias to read the layout in the caller. Name the destinations, stores
 and layout selectors. In a fragment, `read.place(out, row, tag)`

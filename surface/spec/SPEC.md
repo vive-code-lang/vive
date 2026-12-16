@@ -2403,12 +2403,14 @@ captured position. [Example with both exits](../../core/tests/integration/source
 
 An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A storage group such as `%State` occupies one position in this range, including in a signature imported from a source or packed package. Core expands its fields in declaration order, just as for `invoke send(%State)?`. An empty argument list supplies no caller places, including on either arm of `invoke parallel`.
 
-In an instruction body, a statement fragment MUST receive the caller's
-places as syntax inputs, including locals declared after `tabulate`.
-This applies to reads, writes and each place
-in a call window. Passing `buf` alone does not give a fragment access
-to the caller's `off` in `{src}[off,1]`. A default is written in the
-fragment's scope and obeys the same rule.
+In an instruction body, a statement fragment MUST receive each named
+caller place as a syntax input, including vacant slots with inferred
+types and locals declared after `tabulate`. In `return {dst} Hit {src}`, the case name `Hit` stays
+literal. Supply the destination and the payload. This rule applies
+to each place in a call window, even if the target is named `else`.
+Passing `buf` alone does not give a fragment access to the caller's
+`off` in `{src}[off,1]`. A default is written in the fragment's
+scope and obeys the same rule.
 
 A statement fragment MUST receive the caller’s storage group explicitly. A literal `%State` or a `..` that would select the group cannot capture the caller’s fields. For example, `fragment Fill(place delta, syntax members)` can use `invoke assign(.., members)?` for a worker taking `delta` and `%State`. With `expand Fill(seed, %State)`, the forwarded `delta` is `seed`, even if the caller also has a place named `delta`. [Grouped call example](../../core/tests/integration/source_forms/frame_places/inputs.py)
 
