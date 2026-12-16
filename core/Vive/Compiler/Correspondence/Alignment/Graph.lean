@@ -41,7 +41,8 @@ def edges (left right : Checked) (a b : CheckedProc) (pc : Nat × Nat) :
     unless op = other ∧ a.prioritiesAt pc.1 = b.prioritiesAt (head b pc.2) do throw (error ())
     return branches left right op yes no y z
   | some instr =>
-    unless b.code[head b pc.2]? = some instr ∧ a.prioritiesAt pc.1 = b.prioritiesAt (head b pc.2) do throw (error ())
+    unless b.code[head b pc.2]? = some instr ∧
+      (instr = .fault → a.prioritiesAt pc.1 = b.prioritiesAt (head b pc.2)) do throw (error ())
     return []
   | none => throw (error ())
 
@@ -215,7 +216,7 @@ theorem Site.faultPriority (s : Site p q names a b i j) (hit : a.code[i]? = some
   simp only [edges,hit] at h
   split at h <;> try contradiction
   rename_i same
-  exact same.2
+  exact same.2 trivial
 
 theorem Site.step (s : Site p q names a b i j) (hit : a.code[i]? = some (.step op y z)) :
     ∃ l r, b.code[head b j]? = some (.step op l r) ∧ Site p q names a b y l ∧
