@@ -119,7 +119,10 @@ theorem MoreNames.live (h : MoreNames tuple selecting s true t) : (token s).text
 def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined selection := false)
     (index? : Option String := none) :=
   let columns := Frame.Family.boundNames selection (index?.toList ++ names)
-  let key := if selection && joined && !columns.tail.isEmpty then Frame.Family.columnRole t (names.length + index?.isSome.toNat) Frame.Family.roleKey else Frame.Family.roleKey
+  let key := if selection && joined && !columns.tail.isEmpty then
+      let roots := Frame.Family.columnRoots t (names.length + index?.isSome.toNat) Frame.Family.roleKey
+      Frame.Family.columnRole roots Frame.Family.roleKey
+    else Frame.Family.roleKey
   (columns.map key).Nodup ∧ ∃ u,
     Series (Binder joined) (MoreNames tuple selection) s names u ∧ Required tuple ")" u t
 

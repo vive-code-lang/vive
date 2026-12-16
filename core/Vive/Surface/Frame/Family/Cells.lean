@@ -257,7 +257,7 @@ def moreNames (tuple selection : Bool) : Parse Bool := do
 
 /-- A projected identifier still names its private root and any
     supplied suffix. Read those spellings once across the header. -/
-def columnRole (s : Cursor) (count : Nat) (role : String → String) : String → String := Id.run do
+def columnRoots (s : Cursor) (count : Nat) (role : String → String) : Std.HashMap String String := Id.run do
   let mut roots : Std.HashMap String String := {}
   let mut left := count
   for i in [:s.pos] do
@@ -270,9 +270,11 @@ def columnRole (s : Cursor) (count : Nat) (role : String → String) : String �
       if let some name := written then roots := roots.insert t.text (role name)
     left := left-1
     if left == 0 then break
-  return fun name =>
-    let key := role name
-    if key.front == '{' then role key else roots.getD key key
+  return roots
+
+def columnRole (roots : Std.HashMap String String) (role : String → String) (name : String) :=
+  let key := role name
+  if key.front == '{' then role key else roots.getD key key
 
 def parameters (tuple : Bool) (joined selection := false) (role := roleKey)
     (index? : Option String := none) : Parse (Array String) := do
@@ -280,7 +282,9 @@ def parameters (tuple : Bool) (joined selection := false) (role := roleKey)
   if tuple then expect ")"
   let s ← get
   let columns := boundNames selection (index?.toList ++ names.toList)
-  let key := if selection && joined && !columns.tail.isEmpty then columnRole s (names.size + index?.isSome.toNat) role else role
+  let key := if selection && joined && !columns.tail.isEmpty then
+      columnRole (columnRoots s (names.size + index?.isSome.toNat) role) role
+    else role
   unless Vive.allDistinct (columns.map key) do
     syntaxError (← peek) "duplicate family parameter"
   return names
