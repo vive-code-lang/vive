@@ -291,7 +291,7 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
   let op := if keyword.text == "for" || keyword.text == "expand" then keyword.text else (token outer keyword).text
   guard (op == "for" || op == "expand")
   let parse := fun tokens pos =>
-    (Pass.finish (Family.binders true <* expect "in") {path := "",tokens,pos}).toOption
+    (Pass.finish (Family.binders true id <* expect "in") {path := "",tokens,pos}).toOption
   let (head,start) ← ((parse ts (i+2)).map fun (head,cursor) => (head,cursor.pos)) <|> do
     let stop ← Family.loopSeparator? ts (i+2) (fun t => (token outer t).text == "in")
     let fields := (ts.extract (i+2) stop).push {ts[stop]! with text := "in"}

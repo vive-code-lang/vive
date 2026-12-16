@@ -73,22 +73,27 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
-    def test_private_tuple_keeps_quoted_columns_distinct(self):
+    def test_private_tuple_checks_resolved_column_names(self):
         source = """fragment Pair(place dst, syntax {x}, syntax {y})
   dst = {x} *% 100 +% {y}
 fragment Make(place dst, syntax {n})
   static for n in [1]
     static for {n} in [2]
-      static for (`n`,{`n`}) in [(3,4)]
-        expand Pair(dst,`n`,{`n`})
-pub fn caller() -> result:word
+      static for (`n`,{`m`}) in [(3,4)]
+        expand Pair(dst,`n`,{`m`})
+fragment Join(place dst, syntax key)
+  static for (Lane_i,Lane_{key}) in [(2,3)]
+    dst = Lane_i *% 10 +% Lane_{key}
+pub fn caller() -> result joined:word
   expand Make(result,`n`)
+  expand Join(joined,j)
 """
-        fn = self.export(source, [], outputs=1)
-        self.assertEqual(observe(fn), (304,))
+        fn = self.export(source, [], outputs=2)
+        self.assertEqual(observe(fn), (304, 23))
         self.check_framed("sourceProgram", "sourceEvaluation")
-        self.source.write_text(source.replace("(`n`,{`n`}) in [(3,4)]", "(`n`,{`n`},{`n`}) in [(3,4,5)]"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
+        for old, new in [("{`m`}", "{`n`}"), ("Join(joined,j)", "Join(joined,i)")]:
+            self.source.write_text(source.replace(old, new))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
 
     def test_selected_loop_keeps_bare_and_braced_columns_distinct(self):
         fn = self.export("""fragment Pick(place dst, syntax {left}, syntax {right})
@@ -3442,25 +3447,25 @@ type Wide = u16
 fragment Assign(place out, syntax key, value:word=word({key}.max))
   out = value
 pub fragment Outer(place dst, syntax T=u8)
-  static for (T,`T`) in [(Wide,u8)]
+  static for (T,`other`) in [(Wide,u8)]
     static for {`T`} in [u8]
       expand Assign(dst,T)
 pub fragment Inner(place dst, syntax {`T`}=u8)
   static for {`T`} in [u8]
-    static for (`T`,{T}) in [(u8,u8)]
+    static for (`other`,{T}) in [(u8,u8)]
       expand Assign(dst,T)
 pub fragment Pick(place dst, syntax op, syntax loop, syntax sep, syntax slot, syntax value={n})
   op loop n sep [7]
     op loop slot sep [5]
       dst +%= {value}
 pub fragment Quoted(place dst, syntax T)
-  static for (T,`T`) in [(Wide,u8)]
-    static for (`T`,{T}) in [(Wide,u8)]
+  static for (T,`other`) in [(Wide,u8)]
+    static for (`T`,{other}) in [(Wide,u8)]
       expand Assign(dst,`T`)
 type Other_Other = u8
 type Right_Right = u16
 pub fragment Suffix(place dst, syntax S)
-  static for (S,`S`) in [(Left,Right)]
+  static for (first,`S`) in [(Left,Right)]
     expand Assign(dst,{S}_{S})
 """)
         fn = self.export("""import provider (Outer, Inner, Pick, Quoted, Suffix)
@@ -3490,21 +3495,21 @@ pub fn caller() -> outer inner picked:word
         fn = self.export("""fragment Give(place dst, syntax key, x:word=word({key}.max))
   dst = x
 fragment Ordinal(place dst, syntax T)
-  static for T, {`T`} in [u16]
+  static for index, T in [u16]
     expand Give(dst,T)
 fragment Pair(place dst, syntax T)
-  static for (T,`T`) in [(u32,u8)]
+  static for (T,`other`) in [(u32,u8)]
     expand Give(dst,{`T`})
 fragment Nested(place dst, syntax {T})
   static for op in [static]
     op for T in [u16]
       op for {T} in [u8]
-        op for (`T`,{`T`}) in [(u8,u8)]
+        op for (`T`,{`other`}) in [(u8,u8)]
           expand Give(dst,T)
 fragment Collision(place dst, syntax `T`)
   static for op in [static]
     op for `T` in [u8]
-      op for (T,{T},{`T`}) in [(u16,u32,u8)]
+      op for (first,{T},{`other`}) in [(u16,u32,u8)]
         expand Give(dst,{T})
 pub fn caller() -> ordinal pair nested clash:word
   static for `T` in [u8]

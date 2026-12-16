@@ -118,7 +118,9 @@ theorem MoreNames.live (h : MoreNames tuple selecting s true t) : (token s).text
 
 def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined selection := false)
     (index? : Option String := none) :=
-  ((Frame.Family.boundNames selection (index?.toList ++ names)).map (Frame.Family.columnKey selection Frame.Family.roleKey)).Nodup ∧ ∃ u,
+  let columns := Frame.Family.boundNames selection (index?.toList ++ names)
+  let key := if selection && joined && !columns.tail.isEmpty then Frame.Family.columnRole t (names.length + index?.isSome.toNat) Frame.Family.roleKey else Frame.Family.roleKey
+  (columns.map key).Nodup ∧ ∃ u,
     Series (Binder joined) (MoreNames tuple selection) s names u ∧ Required tuple ")" u t
 
 theorem Parameters.distinct (h : Parameters tuple s xs t joined selection index?) :
@@ -128,11 +130,14 @@ theorem Parameters.distinct (h : Parameters tuple s xs t joined selection index?
   rw [List.pairwise_map] at unique
   exact unique.imp (by intro a b ne eq; exact ne (congrArg _ eq))
 
-private theorem finish_iff (names : Array String) (keys : List String) :
+private theorem finish_iff (names : Array String) (keys : Cursor → List String) :
     Reads (do
-      unless Vive.allDistinct keys do syntaxError (← peek) "duplicate family parameter"
-      return names) s xs t ↔ keys.Nodup ∧ names = xs ∧ s = t := by
-  by_cases ok : Vive.allDistinct keys <;> simp [←CoreSyntax.allDistinct_iff,ok]
+      let c ← get
+      unless Vive.allDistinct (keys c) do syntaxError (← peek) "duplicate family parameter"
+      return names) s xs t ↔ (keys s).Nodup ∧ names = xs ∧ s = t := by
+  rw [reads_bind]
+  simp only [reads_get,and_assoc,exists_and_left,exists_eq_left']
+  by_cases ok : Vive.allDistinct (keys s) <;> simp [←CoreSyntax.allDistinct_iff,ok]
 
 theorem parameters_iff : Reads (Frame.Family.parameters tuple joined selection (index? := index?)) s names t ↔
     Parameters tuple s names.toList t joined selection index? := by

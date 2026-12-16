@@ -3044,7 +3044,7 @@ bind both `item` and `` `item` ``, `..` uses the bare `item` for
 a role called `item`. Write `` `item` `` to select the quoted column.
 
 If a caller binds `` `T` `` to `u16` and passes `` `T` `` for `syntax T`,
-an inner row ``static for (T,`T`) in [(u16,u8)]`` can pass ``{`T`}``
+an inner row ``static for (T,`other`) in [(u16,u8)]`` can pass ``{`T`}``
 as `key`. The helper's default `word({key}.max)` reads `u16.max`.
 A row over an unrelated name leaves this choice alone. A selected
 type alias keeps its supplying module. When the caller supplies
@@ -4412,8 +4412,11 @@ If only the private columns `i` and `{i}` exist, a backticked
 `` `i` `` can fall back to `{i}` in an interpolation. Both
 `Tag::{key}` and `Book_{key}` then use that column. A whole
 catalog name such as `{key}::Price` can still use the literal name.
-A private tuple ``static for (`n`,{`n`}) in [(3,4)]`` can likewise
-bind two cells. Repeat the exact spelling to select either one.
+Give each column and its optional row index a different name.
+Bracing or quoting the same resolved name twice in one header is an
+error. For example, rename the second column of `(n,{n})` to
+`{total}` and use `{total}` to read it. You can repeat the discard
+`_` or bind the same name in separate nested loops.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

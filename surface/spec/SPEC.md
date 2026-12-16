@@ -838,21 +838,14 @@ In a fragment or a generated worker, a static selection can control
 the target, a typed input or a default. Its `expansions` show that arm’s
 requirements. The review includes the code reads and lexical bindings
 that control the selection.
-The review keeps distinct spellings of row positions and columns before substitution.
-Given a live input `` `T` `` and `` static for (T,`T`) in [(Left,Right)] ``,
-a static binding that uses `` T.bit_width + `T`.bit_width `` reads
-`Left` and `Right`. Expansion checks the resolved column names for
-duplicates.
-With `syntax T=First` in that row, a caller’s protected column can
-change which type `T.bit_width` reads. The review keeps each row’s
-columns separate even when their written names repeat. For example,
-put `static for (T,{T}) in [(Middle,Right)]` inside
-`static for {T} in [Left]`. The default selects `Left` for
-`{T}.bit_width`. Passing `{T}` selects `Right`. Passing bare `word`
-makes the first inner column bind `word` to `Middle`. In a further
-`static for ty in [{T}]`, the conversion in `word(ty.bit_width)` then
-produces a `Middle`. A hole in a longer type name can likewise refer
-to a different column.
+The review keeps the spellings of row positions and columns until
+substitution. With `syntax {T}`, giving the name `Other` to
+`static for (T,{T}) in [(Left,Right)]` binds `T` to `Left` and
+`Other` to `Right`. Giving it `T` makes the names coincide and
+expansion rejects that header.
+A nested row can shadow an enclosing binding. Its selector uses
+the enclosing scope. A static binding in the body can name the
+selected type or use a column as part of a longer type name.
 For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default
 `word({key}.bit_width)` reads the lexical `T` if the caller
@@ -917,12 +910,9 @@ a forwarded name. A hole can still read the name supplied earlier.
 For `sizeof<{key}>()` that name carries the supplying file’s type
 scope. A matching type declared in the intervening file cannot
 replace it.
-In a fragment without syntax inputs, a private column and a
-protected slot can have the same root. With ``({`S`}, S)`` bound
-to `(Alt, First)`, forwarding bare `S` to `{book}::Price`
-selects `First::Price`. If a nested tuple uses an enclosing
-explicit slot to form its header, the same slot can still supply
-a later static binding. An explicitly named helper input can also
+In a fragment without syntax inputs, binding ``({`AltBook`}, S)``
+to `(Alt, First)` and forwarding bare `S` to `{book}::Price`
+selects `First::Price`. An explicitly named helper input can also
 keep a whole catalog name while a prefixed type uses a private
 column. The review follows each read in its own scope.
 An ordinary statement expands its fragment calls before binding its
@@ -5240,8 +5230,11 @@ same scope as the corresponding written command. This includes
 `static`, the loop keyword and `in`, even when an enclosing column
 supplies one or more of these words. Distinct column spellings MUST
 remain in scope through the same rows as in a literal `static for`.
-A private tuple MUST distinguish a braced column from its unbraced
-spelling and reject a repeated binding of the exact same name.
+A static header MUST give its columns and optional index distinct
+resolved names. Quotes, braces and private addresses do not make
+two uses of the same name distinct. Repeated bare `_` discards
+are allowed. A quoted identifier `` `_` `` follows the name rule.
+Separate declarations can shadow the same name.
 The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.

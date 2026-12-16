@@ -255,16 +255,33 @@ def moreNames (tuple selection : Bool) : Parse Bool := do
     return next != "in" && next != "<eof>"
   return false
 
-/-- Projection gave this column its private address. Its braced
-    spelling can still bind a separate position of the same row. -/
-def columnKey (selection : Bool) (role : String → String) (name : String) :=
-  if selection && name.front == '{' && privateName (unbraced name) then name else role name
+/-- A projected identifier still names its private root and any
+    supplied suffix. Read those spellings once across the header. -/
+def columnRole (s : Cursor) (count : Nat) (role : String → String) : String → String := Id.run do
+  let mut roots : Std.HashMap String String := {}
+  let mut left := count
+  for i in [:s.pos] do
+    let t := s.tokens[s.pos-1-i]!
+    if t.text matches "," | ")" | "{" | "}" then continue
+    if privateName t.text then
+      let written := match t.role with
+        | .composed ((0,m)::_) => m.spelling?.map (· ++ t.text.drop m.width)
+        | _ => t.privateSpelling? t.text
+      if let some name := written then roots := roots.insert t.text (role name)
+    left := left-1
+    if left == 0 then break
+  return fun name =>
+    let key := role name
+    if key.front == '{' then role key else roots.getD key key
 
 def parameters (tuple : Bool) (joined selection := false) (role := roleKey)
     (index? : Option String := none) : Parse (Array String) := do
   let names ← series (parameter joined) (moreNames tuple selection)
   if tuple then expect ")"
-  unless Vive.allDistinct ((boundNames selection (index?.toList ++ names.toList)).map (columnKey selection role)) do
+  let s ← get
+  let columns := boundNames selection (index?.toList ++ names.toList)
+  let key := if selection && joined && !columns.tail.isEmpty then columnRole s (names.size + index?.isSome.toNat) role else role
+  unless Vive.allDistinct (columns.map key) do
     syntaxError (← peek) "duplicate family parameter"
   return names
 
