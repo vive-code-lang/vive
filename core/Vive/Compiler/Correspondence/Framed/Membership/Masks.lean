@@ -8,10 +8,11 @@ namespace Vive.Compiler.Correspondence.Framed.Collection
 open Core
 
 theorem mask_bound (values : List Nat) : mask chunk values < UInt64.size := by
-  induction values with
-  | nil => simp [mask,UInt64.size]
+  rw [mask,List.foldl_eq_foldr_reverse]
+  induction values.reverse with
+  | nil => simp [UInt64.size]
   | cons k ks ih =>
-    rw [mask]
+    simp only [List.foldr_cons]
     split
     · apply Nat.or_lt_two_pow (n := 64) _ ih
       rw [Nat.one_shiftLeft]

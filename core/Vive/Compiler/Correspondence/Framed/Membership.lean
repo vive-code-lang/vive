@@ -9,23 +9,23 @@ open Surface (Expr Site)
 
 abbrev below (x hi : Nat) (inclusive : Bool) := if inclusive then x ≤ hi else x < hi
 
-def mask (chunk : Nat) : List Nat → Nat
-  | [] => 0
-  | y :: ys =>
-    if y / 64 = chunk then (1 <<< (y % 64)) ||| mask chunk ys else mask chunk ys
+def mask (chunk : Nat) (values : List Nat) : Nat :=
+  values.foldl (fun bits y => if y / 64 = chunk then (1 <<< (y % 64)) ||| bits else bits) 0
 
 /-- The selector and shift test exactly the written values, including
     duplicates, zero, and the bit at the end of each group. -/
 theorem mask_iff (x : Nat) (values : List Nat) :
     (mask (x/64) values).testBit (x%64) = true ↔ x ∈ values := by
-  induction values with
-  | nil => simp [mask]
+  rw [mask,List.foldl_eq_foldr_reverse,←List.mem_reverse]
+  simp only [Nat.one_shiftLeft]
+  induction values.reverse with
+  | nil => simp
   | cons y ys ih =>
     by_cases eq : y/64 = x/64
     · have rem : y%64 = x%64 ↔ x = y := by omega
-      simp [mask, eq, Nat.testBit_or, Nat.one_shiftLeft, Nat.testBit_two_pow, rem, ih]
+      simp [eq, Nat.testBit_or, Nat.testBit_two_pow, rem, ih]
     · have ne : x ≠ y := by omega
-      simp [mask, eq, ne, ih]
+      simp [eq, ne, ih]
 
 inductive Members where
   | words (values : List Expr)

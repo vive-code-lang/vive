@@ -405,6 +405,11 @@ pub fn caller(x:word) -> calls value accepted:word
         for x in (0, 1, 2, 3, 4, 8, 9, 2**64-1):
             assert observe(fn, x) == (1 + int(1 <= x < 9), x, x in (2, 3, 8))
 
+    def test_long_byte_set_proof(self):
+        keys = "A" * 262_144
+        self.source.write_text(f'pub fn caller(x:word):word\n  if x in b"{keys}" return 7\n  return 4\n')
+        self.check_framed("renderedWorker")
+
     def test_byte_membership(self):
         fn = self.export(r"""fn counted(edit calls:word, x:word):word
   calls +%= 1
