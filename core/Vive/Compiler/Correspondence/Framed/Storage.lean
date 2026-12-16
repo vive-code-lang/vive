@@ -12,10 +12,11 @@ open Surface (Site Expr)
 private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Option Input)
     (target : Option String) : Read String := do
   let some step := path.steps.back? | throw "expected a host selection"
-  let storage := (← read).calls.hostStorage path.type
   let from_ ← base.eval none
-  let directly := (← target.mapM typeOf).join.bind (← read).calls.hostType? == some path.type
-  let dst ← result (if directly then target else none) storage
+  let ctx ← read
+  let directly := (← target.mapM typeOf).join.bind ctx.calls.hostType? == some path.type
+  let dst ← if directly then pure target.get! else
+    temporary (step.spelling ctx.calls ctx.source.environment.shapes (← get).types[from_]?)
   match step with
   | .field site owner field _ => effect site "field" [dst, from_, owner ++ "." ++ field]
   | .index site _ _ =>

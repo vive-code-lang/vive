@@ -40,6 +40,7 @@ def main (args : List String) : IO Unit := do
   let point := fun n => HostInput.record "Point" [.word n]
   let samples := HostInput.record "Samples" [point 23,.slice [point 19]]
   run graph "tagged_points" [samples] (some 19)
+  run graph "inline_point" [samples] (some 0)
   run graph "sample_at" [samples,.word 0] (some 42)
   run graph "sample_at" [samples,.word 1] none
   run graph "stored" [point 41] (some 41)

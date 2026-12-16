@@ -21,12 +21,10 @@ def readHost (index : Expr → Compile String) (path : Host.Path) (dest : Option
   let target := (← dest.mapM placeType).join.bind calls.hostType?
   for h : i in [:path.steps.size] do
     let step := path.steps[i]
-    let ty := match step with
-      | .field _ _ _ ty | .index _ _ ty => ty
-      | .length _ => Core.Ty.word
-    let storage := calls.hostStorage ty
-    let out ← if i+1 == path.steps.size && target == some ty then pure dest.get!
-      else freshSlot storage
+    let out ← if i+1 == path.steps.size && target == some step.type then pure dest.get!
+      else do
+        let st ← get
+        freshSlot (step.spelling calls st.shapes st.types[source]?)
     match step with
     | .field site record member _ => emit site ["field",out,source,record ++ "." ++ member]
     | .index site pos _ => emit site ["get",out,source,← index pos,"?"]
