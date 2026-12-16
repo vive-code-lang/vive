@@ -115,7 +115,10 @@ Include `vive_inspect.abi.h` in the caller and link `vive_inspect.o`. The entry 
 Use the record names in scope in the source you export. This example
 imports `Payload as Detail` from `member_fields`. Both C and Rust
 projections can use `Detail.ready` or `member_fields.Payload.ready`.
-The Rust trait calls the associated type `Detail`.
+The Rust trait calls the associated type `Detail`. Through a linked
+export or bundle, Rust also keeps an unambiguous short type name from
+the issuer. For example, the [lookup caller](../tests/integration/host_text/results.rs)
+uses `values::Reply` with the original worker and the saved bundle.
 If a module reexports just `inspect`, both projection files can still
 use the names from the module that declares `inspect`. A [saved reexport](../tests/integration/host_views.py)
 also retains the original exporting module’s mapping names. The exporting

@@ -4021,8 +4021,11 @@ The binding describes the logical records in terms of existing C structs.
 C and Rust projection files resolve record names in the exporting file's
 scope. Here `import member_fields (Payload as Detail, Row, Group, checked_amount)`
 makes `Detail.ready` and `member_fields.Payload.ready` name the same field.
-Rust's generated trait uses the unqualified type name when available.
-If several aliases qualify, it uses the first in lexical order.
+Rust's generated trait and value types prefer an unqualified name.
+If a reexport exposes only a qualified spelling, Rust keeps the
+issuer’s short name when it still identifies the same type. A projection
+that uses the qualified spelling keeps that name. Within one scope,
+ties between aliases are resolved in lexical order.
 For a reexport, the exporting file's imported and public names take
 precedence. Both adapters follow the intermediate public reexports
 toward the file that declares the procedure. Workers from one file

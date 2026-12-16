@@ -117,10 +117,19 @@ def hostNames (files : Source.Files) (c : Option HostView.C.Binding := none)
     let preferred := if origin == root then publicNames else Core.deferredIndex fun _ => rustLabels local_
     let hidden := Core.deferredIndex fun _ => files.hiddenTypeNames origin
     let label key :=
-      if let some name := publicNames.get[key]? then name else
-      let name := match parents.findSome? (fun p => p.2.get[key]?) <|> preferred.get[key]? with
-        | some name => name
-        | none => hidden.get.getD key key
+      let outer := publicNames.get[key]? <|> parents.findSome? (fun p => p.2.get[key]?)
+      let name := match outer with
+        | some name =>
+          if name.contains '.' && !projected name then
+            -- Importing a worker can also expose a qualified name for its
+            -- public types. Keep an unambiguous short name from its issuer.
+            let short (labels : Thunk Source.Symbols) := (labels.get[key]?).filter fun n =>
+              !n.contains '.' && !(rootKey? n).any (· != key)
+            (parents.findSome? (fun p => short p.2) <|> short preferred).getD name
+          else name
+        | none => match preferred.get[key]? with
+          | some name => name
+          | none => hidden.get.getD key key
       if (rootKey? name).any (· != key) then "::" ++ name else name
     -- Only a mapping outside both lexical scopes needs the reverse index.
     let nested := Core.deferredIndex fun _ => hidden.get.fold (init := ({} : Source.Symbols))
