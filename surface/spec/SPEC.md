@@ -5820,7 +5820,9 @@ in the fragment, including one supplied through a private helper. A braced
 alias of a quoted input retains the supplier of that input even if
 the fragment declares a local with the same bare name. If nested
 caller rows declare both `x` and `{x}`, neither can supply a private
-name by matching its spelling.
+name by matching its spelling. This also applies to an earlier selection
+carried through a new binder and to each component of a name such
+as `{slot}_Lane`.
 With `` syntax `slot` `` and `static for {slot} in [a]`,
 forwarding the caller’s `{label}` through a syntax default MUST
 leave `` {`slot`} `` on the caller’s selection, even if `label`

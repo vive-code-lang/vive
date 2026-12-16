@@ -2272,15 +2272,17 @@ pub fn run(edit data:mutbytes):word
                 self.assertEqual(result["observation"]["mutableBytes"], [expected])
 
     def test_a_callers_column_leaves_a_private_selection_in_scope(self):
-        for formal, outer, inner, relay, actual, operand, wide in (
-            ("name", "name", "name", "item", "`role`", "{role}", True),
-            ("`name`", "{name}", "`name`", "{item}", "role", "{role}", False),
-            ("`name`", "{name}", "name", "item", "`role`", "`role`", False),
-            ("role", "role", "{role}", "item", "{`role`}", "`role`", True),
-            ("role", "role", "{`role`}", "item", "`role`", "{`role`}", True),
-            ("role", "`role`", "role", "item", "`role`", "{`role`}", False),
-            ("{`role`}", "{`role`}", "`role`", "item", "`role`", "{role}", True),
-            ("role", "role", "role", "{item}", "{`role`}", "{`role`}", True),
+        wide, narrow = [1, 2, 0, 0], [1, 2, 170, 170]
+        for formal, outer, inner, relay, actual, operand, expected in (
+            ("name", "name", "name", "item", "`role`", "{role}", wide),
+            ("`name`", "{name}", "`name`", "{item}", "role", "{role}", narrow),
+            ("`name`", "{name}", "name", "item", "`role`", "`role`", narrow),
+            ("role", "role", "{role}", "item", "{`role`}", "`role`", wide),
+            ("role", "role", "{`role`}", "item", "`role`", "{`role`}", wide),
+            ("role", "`role`", "role", "item", "`role`", "{`role`}", narrow),
+            ("{`role`}", "{`role`}", "`role`", "item", "`role`", "{role}", wide),
+            ("role", "role", "role", "{item}", "{`role`}", "{`role`}", wide),
+            ("role", "{role}", "{role}", "item", "{role}", "role", None),
         ):
             lib = f"""type Left = bytes<u16le>
 type role = bytes<u16be>
@@ -2296,7 +2298,7 @@ fragment Send(place dst,syntax item)
 pub fragment Store(place dst)
   expand Send(dst,{actual})
 """
-            for names in ((), ("role",), ("{role}",), ("`role`",), ("{`role`}",), ("role", "{role}")):
+            for names in ((), ("role",), ("{role}",), ("`role`",), ("{`role`}",), ("role", "{role}"), ("role", "`role`")):
                 rows = [f"static for {name} in [First]" for name in names] + ["expand Store(dst)"]
                 call = "\n".join("  " * depth + row for depth, row in enumerate(rows, 1))
                 app = f"""import lib (Store)
@@ -2309,10 +2311,36 @@ pub fn run(edit dst:mutbytes):word
                     return request("run", path="app.vive", source=app, files={"lib.vive": lib},
                                    entry="run", inputs=["hex:" + "aa" * n])["observation"]
 
-                self.assertEqual(write(4)["mutableBytes"], [[1, 2] + ([0, 0] if wide else [170, 170])])
-                if wide:
+                if expected is None:
+                    with self.assertRaises(Diagnostic):
+                        write(4)
+                    continue
+                self.assertEqual(write(4)["mutableBytes"], [expected])
+                if expected == wide:
                     short = write(2)
                     self.assertEqual((short["status"], short["mutableBytes"]), ("err", [[170, 170]]))
+
+    def test_an_earlier_input_keeps_its_layout_inside_a_new_column(self):
+        lib = """type First_Lane = bytes<u32le>
+type Last_Lane = bytes<u16be>
+fragment Write(place dst,syntax `slot`)
+  static for `slot` in [Last]
+    dst.{slot}_Lane[0] = 513
+fragment Pick(place dst,syntax column)
+  static for column in [First]
+    expand Write(dst,{part})
+pub fragment Read(place dst)
+  expand Pick(dst,`part`)
+"""
+        app = """import lib (Read)
+pub fn run(edit dst:mutbytes):word
+  static for {part} in [Shadow]
+    expand Read(dst)
+  return 0
+"""
+        result = request("run", path="app.vive", source=app, files={"lib.vive": lib},
+                         entry="run", inputs=["hex:aaaaaaaa"])
+        self.assertEqual(result["observation"]["mutableBytes"], [[1, 2, 0, 0]])
 
     def test_external_range_exposes_lexical_types_through_bound_roles(self):
         provider = """type Lane = %s

@@ -703,11 +703,11 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
           env.erase chosen else env
       else
         let bare := Family.unbraced chosen
-        let quote := "`" ++ bare ++ "`"
         if bare != chosen && env.contains bare && !lex.free part bare then env.erase chosen
-        else if (explicitKey? env part).any (· != chosen) ||
-            env.contains quote && !lex.free part quote then (env.erase chosen).erase bare
-        else {}
+        else
+          let view := (env.erase chosen).erase bare
+          let quote := "`" ++ bare ++ "`"
+          if view.contains quote && lex.free part quote then view.erase quote else view
     if Family.bracedName t.text then select env 0 t.text
     else if t.text.contains '{' then
       let marks := match t.role with | .composed parts => parts | _ => []
@@ -1427,15 +1427,21 @@ private def Context.hidden (p : Context) (i : Nat) (names : Array String)
     let some raw := quotedAlias? header names formal key | return acc
     return (raw,formal) :: acc
   let names := quotes.foldl (fun names col => names.push col.1) names
+  let selected := fun name =>
+    let key := cellKey p.env name
+    if !Family.inBraces name || (inputs.lookup name).isNone then key else
+      let column := {p.template[i]! with text := name, role := TokenRole.ordinary}
+      let slot := cellKey (p.lexical.columns p.env column) name
+      if p.env.contains slot then slot else key
   -- A binder may hide a different spelling of its role. Save each
   -- physical key once, with its original site and brace distinction.
   let keys := if !statement then names else
     p.lexical.headers.foldl (fun keys (outer,_) =>
       outer.foldl (fun keys k =>
-        if hasColumn names.contains k && !keys.any (fun name => cellKey p.env name == k)
+        if hasColumn names.contains k && !keys.any (fun name => selected name == k)
         then keys.push k else keys) keys) names
   keys.foldl (init := []) fun kept name => Id.run do
-    let key := cellKey p.env name
+    let key := selected name
     let some (_,line) := p.lexical.headers.find? (·.1.contains key) | return kept
     let own := names.contains name
     let formal := if own then inputs.lookup name <|> quotes.lookup name else none
@@ -1475,6 +1481,7 @@ private def Context.reserved (p : Context) (first size : Nat) : Array (List Scop
 def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Option Token := do
   guard (!p.reused.isEmpty)
   let lex := p.lexical
+  let env := lex.columns p.env t
   let receiver := lex.rows[header.sourceLine-1]?
   let recipient := receiver.bind (·.statement?)
   let marks := match t.role with | .composed ms => ms | _ => []
@@ -1484,7 +1491,7 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
     let earlier := if i == 0 then earlier else lex.precedes arg recipient
     -- A written hole requests the first available column. Once bound,
     -- its mark names that cell through any subsequent shadowing.
-    let key := if unfilled then cellKey p.env key else key
+    let key := if unfilled then cellKey env key else key
     if earlier then
       if let some m := marks.lookup i then
         if let some (.via _ uses) := m.pending? then
@@ -1492,7 +1499,7 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
               col.formal?.any fun f => uses.contains (site,f)) then return (i,m) :: out
     if let some site := recipient.filter (fun _ => !earlier) then
       if let some m := marks.lookup i then
-        if (lex.address? p.env m arg).isSome then return (i,m) :: out
+        if (lex.address? env m arg).isSome then return (i,m) :: out
       let uses := (lex.rows[arg.sourceLine-1]?).elim [] fun row =>
         let source := row.token arg.sourceColumn
         let prior := source.supplies row
@@ -1529,11 +1536,11 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
     return kept
   let marked := marks.foldl (init := []) fun out (i,m) =>
     let key := (t.text.drop i).take m.width
-    let request := choice lex p.env t i m key
-    carry out i m.width (cellKey p.env request) false
+    let request := choice lex env t i m key
+    carry out i m.width (cellKey env request) false
   let input := if !assembled t then
-      let key := firstKey p.env t lex
-      let slot := cellKey p.env key
+      let key := firstKey env t lex
+      let slot := cellKey env key
       let supplied := marks.isEmpty && ((p.reused.lookup slot).bind (·.formal?)).isSome
       if earlier || supplied then carry [] 0 t.text.length slot false
       else []
