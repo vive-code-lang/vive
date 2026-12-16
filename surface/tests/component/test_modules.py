@@ -2530,6 +2530,30 @@ pub fragment Get(place dst)
             run = request('run', path='lib.vive', source=source, entry='run')
             self.assertEqual(run['observation']['result'], 8)
 
+    def test_a_list_default_keeps_earlier_inputs_and_open_holes(self):
+        source = """type Wide = u16
+type Narrow = u8
+type Extra = u32
+fragment Width(place dst,syntax key,n:word=key.bit_width)
+  dst = dst *% 100 +% n
+fragment Choose(place dst,syntax T,syntax saved=[T,{Q}])
+  static for T in [Narrow]
+    static for {Q} in [Extra]
+      static for item in saved
+        expand Width(dst,item)
+pub fragment Read(place dst)
+  dst = 0
+  expand Choose(dst,Wide)
+pub fn run() -> dst:word
+  expand Read(dst)
+"""
+        for rows, alias, result in (('saved', 'Wide', 1632), ('[T,{Q}]', 'Narrow', 832)):
+            text = source.replace('in saved', 'in ' + rows)
+            view = request('api', path='lib.vive', source=text)
+            self.assertEqual(set(view['aliases']), {alias, 'Extra'})
+            run = request('run', path='lib.vive', source=text, entry='run')
+            self.assertEqual(run['observation']['result'], result)
+
     def test_list_types_follow_the_written_argument(self):
         source = """type Base = u16
 type Picked = u8

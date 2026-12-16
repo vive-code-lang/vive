@@ -4937,7 +4937,12 @@ retains each cell’s original file and spelling. For a bare input
 `T` beside a `{T}` column, `[T]` supplies the input and `[{T}]`
 supplies the column. A list default reads earlier
 inputs at its declaration. Check their types even when a later
-column reuses the input or type name. For `[{stem}_{Side}]`, if
+column reuses the input or type name. For example, pass `Wide` to
+`syntax T, syntax saved=[T]`. Inside `static for T in [Narrow]`,
+a loop over `saved` still supplies `Wide`. A loop over `[T]` there
+supplies `Narrow`. If you pass the item to a helper that reads
+`key.bit_width`, check the selected alias in `referencedTypes`
+before replacing an earlier draft pin. For `[{stem}_{Side}]`, if
 `stem` is `A` and a marked column fills `{Side}` with `left`,
 the helper reads `A_left` even inside its own `Side` loop. In a
 closed call, changing only `A_right` leaves this selection intact.

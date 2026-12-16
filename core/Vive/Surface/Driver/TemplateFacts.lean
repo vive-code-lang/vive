@@ -1743,6 +1743,9 @@ private def addColumn (groups : ColumnGroups) (pair : ColumnMatch) (label := pai
 private def hasPeer (l : Frame.Family) (column root : String) :=
   l.names.size > 1 && l.names.any (fun k => k != column && Frame.Family.roleKey k == root)
 
+private def suppliedList (l : Frame.Family) :=
+  l.sites matches .common (some _) _
+
 /-- Assign each column its own slot. An inner selector is read using
     the preceding columns, before its new names enter scope. -/
 private def indexColumns (loops : List Frame.Family) (marks : Keys)
@@ -1763,8 +1766,11 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
     let rows := if depth == 0 then l.rows else
       let names := resolve (prior?.getD marks) selected
       let holes := Thunk.mk fun _ => aliases names
+      -- A supplied list keeps its selected names. An open hole
+      -- in the same list can still ask for a surrounding column.
+      let supplied := suppliedList l
       let bind := fun (cell : String) =>
-        if l.argument?.isSome && composed cell then cell else
+        if supplied && !cell.contains '{' || l.argument?.isSome && composed cell then cell else
         substitute cell (if cell.contains '{' then holes.get else names)
       if earlier.isEmpty then l.rows.map (·.map bind) else
       -- A later selector can still use the name the caller supplied
@@ -1916,7 +1922,7 @@ private def pairedSlots (loops : List Frame.Family) (read? : Option ColumnReader
     (pairs : ColumnPath) (earlier : List String) :=
   if let some read := read? then some (read pairs earlier)
   else if pairs.isEmpty && earlier.isEmpty && (loops.tail.isEmpty ||
-      !loops.any (fun l => l.argument?.isSome && l.rows.any (·.any composed))) then none
+      !loops.any (fun l => suppliedList l || l.argument?.isSome && l.rows.any (·.any composed))) then none
   else some (indexColumns loops {} id id pairs (earlier := earlier))
 
 /-- A selector and its operands must come from the same declaration row. -/

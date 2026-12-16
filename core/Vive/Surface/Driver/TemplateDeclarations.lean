@@ -295,6 +295,8 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let first ← choices.head?
   let alternatives := if choices.tail.isEmpty then [] else choices
   let loop := {first with
+    sites := if !g.loops.isEmpty && target?.any (fun k => k.name.front == '[') then
+      .common (some {toSite := c.tokens[c.pos]!.toSite}) b.index? else first.sites
     rows := choices.tail.foldl (fun acc l => acc ++ l.rows) first.rows
     argument? := if sources.any (·.argument) || more.any Option.isNone then some input else none}
   let bindings := loop.names.foldl (init := g.bindings) fun args n =>
