@@ -3495,20 +3495,22 @@ private def RoleSource.role (s : RoleSource) : Fixed :=
 /-- A selected role belongs to the cell that supplied its name, even
     when a caller chooses the worker that eventually reads it. -/
 private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) (loops : List Frame.Family)
-    (key : String) (origins : CellSites) (use : Captured → Fixed → StateM Reads Unit) : StateM Reads Unit := do
+    (key : String) (origins : CellSites) (init : α) (use : α → Captured → Fixed → StateM Reads α) : StateM Reads α := do
   -- A bare cell in [key] keeps its literal name. Only an explicit
   -- hole can select a separately supplied marked column.
   let bare := known.map fun args => args.filter fun _ a => !(a.any (·.workerRole?.isSome))
   let (args,selected) := match columnRoles? b home known loops key origins with
     | some names => (known,names)
     | none => loopRows (symbolic bare) known loops key
+  let mut out := init
   for name in selected do
     let homes := origins.read name
     for site in (if homes.isEmpty then [home] else homes) do
       let picked? := (argument? args.get name).bind (·.workerRole?)
       let role? := picked?.map RoleSource.role
       let role? := role? <|> catalogName site args.get name
-      if let some role := role? then use args.get role
+      if let some role := role? then out ← use out args.get role
+  return out
 
 private def layoutSlot (b : Review) (text : String) := text.contains '{' && text.contains '.' && b.hasTypes.get
 
@@ -3572,7 +3574,7 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
             read role
             continue
           name := slot
-      selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) fun _ role => recordRole b role
+      selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) () fun _ _ role => recordRole b role
     else
       let key := if defaulted && key.front == '`' && !known.get.contains key && column key then
         Source.memberName key else key
@@ -4414,7 +4416,7 @@ private def operandRoles (b : Review) (site : Origin) (o? : Option OperandScope)
   if let some o := o? then
     let key := offeredKey o.loops key
     if o.procedural && rowReads o.loops key then
-      return ← selectedRoles b site (.pure o.local_) o.loops key (o.sites.get.select o.line key) use
+      return ← selectedRoles b site (.pure o.local_) o.loops key (o.sites.get.select o.line key) () fun _ => use
   if let some role := catalogName site args key then use args role
 
 private def namedOperand (b : Review) (role : Fixed) : StateM Reads Unit := do
@@ -4465,51 +4467,50 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
   let rows := if o.dispatch.isEmpty then #[o.early] else
     (workerRows b f.definitionId (.pure o.early) o.route.get o.dispatch).map Prod.fst
   let workers := if o.procedural && o.dispatch.isEmpty then #[o.local_] else rows
-  unless assembly do
-    let use := fun (operand? : Option OperandScope) (args : Captured) (role : Fixed) => do
-      if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role operand?
-      else
-        recordRole b role
-        collectionRoles b args role
-    -- A relay's target is fixed before iteration. The worker sees
-    -- the caller's operand after the relay's columns were selected.
-    for args in workers do
-      for key in names do
-        if key.front == '[' then
-          collectionRoles b args {site := f.definitionId,text := key} (some o)
-        else if key.contains '(' || key.contains ':' then
-          if let some role := fixedArgument b f.definitionId args false key then use (some o) args role
-        else
-          let use := use (some o)
-          operandRoles b f.definitionId (some o) args key use
-          -- A caller can wrap a whole operand in a worker input hole.
-          if o.procedural && key.front != '{' && !o.loops.isEmpty then
-            let bare := offeredKey o.loops key
-            -- An explicitly marked helper input can keep the literal name.
-            if o.loops.any (·.names.contains bare) then
-              if let some role := catalogName f.definitionId args key then use args role
-            let marked := marker bare
-            if o.loops.any (·.names.contains marked) then operandRoles b f.definitionId (some o) args marked use
+  let receive := fun (args : Captured) (role : Fixed) => do
+    if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role (some o)
+    else
+      recordRole b role
+      collectionRoles b args role
+  -- The same selected cell can supply a worker input and a declaration.
+  let select := fun (targets : Array Fixed) (key : String) (input target : Bool) =>
+    selectedRoles b f.definitionId (.pure o.local_) o.loops key (o.sites.get.select o.line key) targets fun acc args role => do
+      if input then receive args role
+      return if target then acc.push role else acc
+  let inScope := o.procedural && !o.loops.isEmpty
+  let mut targets := #[]
   for args in workers do
     for name in names do
       let stem := Source.Targets.name name
-      if o.procedural && !o.loops.isEmpty then
-        let key := offeredKey o.loops stem
-        let use := fun _ role => namedOperand b role
-        if rowReads o.loops key then operandRoles b f.definitionId (some o) args key use
-        let marked := marker key
-        if name == stem && o.loops.any (·.names.contains marked) then
-          operandRoles b f.definitionId (some o) args marked use
-        if o.loops.any (·.names.contains stem) || stem.contains '{' && rowReads o.loops stem then continue
+      let simple := !assembly && name.front != '[' && !name.contains '(' && !name.contains ':'
+      unless assembly || simple do
+        if name.front == '[' then collectionRoles b args {site := f.definitionId,text := name} (some o)
+        else if let some role := fixedArgument b f.definitionId args false name then receive args role
+      -- A specialization such as f<T> supplies the whole input and names f.
+      for raw in (if simple && name != stem then [name,stem] else [stem]) do
+        let key := if inScope then offeredKey o.loops raw else raw
+        let input := simple && raw == name
+        let picks := inScope && rowReads o.loops key
+        let wrapped := input && raw.front != '{'
+        if picks then targets ← select targets key input (raw == stem)
+        -- An operand can keep its literal name or select a separate hole.
+        if input && (!picks || wrapped && o.loops.any (·.names.contains key)) then
+          if let some role := catalogName f.definitionId args raw then receive args role
+        if inScope && raw == name then
+          let marked := marker key
+          if marked != key && o.loops.any (·.names.contains marked) then targets ← select targets marked wrapped (raw == stem)
+      if inScope && (o.loops.any (·.names.contains stem) || stem.contains '{' && rowReads o.loops stem) then continue
       if let some origin := (argument? args stem).bind (·.workerRole?) then
         let literal : Fixed := {site := origin.literal.1,text := origin.literal.2}
         let chosen : Fixed := {site := origin.chosen.1,text := origin.chosen.2}
         unless assembly do
           recordRole b literal
           recordRole b chosen
-        if origin.alias then namedOperand b literal
-        namedOperand b chosen
-      for (site,key) in operandChoices f assembly (.pure args) name do namedOperand b {site,text := key}
+        if origin.alias then targets := targets.push literal
+        targets := targets.push chosen
+      for (site,key) in operandChoices f assembly (.pure args) name do targets := targets.push {site,text := key}
+  -- Preserve first-use order after reviewing workers and their collections.
+  for role in targets do namedOperand b role
   let issued := rows.toList.flatMap fun args => names.flatMap (operandChoices f assembly (.pure args))
   return issued.flatMap fun (site,key) => matchingFragments templates.get [] site key
 
