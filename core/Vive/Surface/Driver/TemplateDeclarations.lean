@@ -406,6 +406,14 @@ def marker (key : String) := "{" ++ Frame.Family.unbraced key ++ "}"
 @[noinline] def placeholders (f : Frame.DeclarationFamily) : Thunk Frame.Substitution.Bindings :=
   Thunk.mk fun _ => .ofList (f.names.toList.map fun key => (key,Frame.Family.unbraced key))
 
+/-- A caller column can supply a hole even when the formal is bare.
+    Leave its literal spelling separate from the local ordinal. -/
+def guardInputs (inputs : Frame.Substitution.Bindings) (test : String) : Frame.Substitution.Bindings :=
+  if !test.contains '{' then inputs else
+  inputs.fold (init := inputs) fun env key value =>
+    let env := if key.front == '{' then env else env.insert (marker key) value
+    if key.front == '`' then env.insert (marker (Frame.Family.roleKey key)) value else env
+
 def Scope.column? (s : Scope) (name : String) : Option (List String) :=
   s.loops.findSome? fun loop => do
     let i ← loop.names.findIdx? (fun key => Frame.Family.unbraced key == name)
@@ -1391,7 +1399,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
         !f.body.any (fun row => (control? row.toSubstring.trimLeft).isSome) first stop then continue
     let test? : Thunk (Option Bool) := if op != "if" then .pure none else g.fixed.map fun env =>
       -- A fixed local can shadow a bare name while its caller hole stays open.
-      let env := identity.get.insertMany env.toList
+      let env := (guardInputs identity.get selector).insertMany env.toList
       match Frame.FamilyDirective.readTokens f.file tokens env (.pure (.ok {})) none #[] with
       | .ok (.rows _ value) => value
       | _ => none

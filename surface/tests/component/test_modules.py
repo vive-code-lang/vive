@@ -494,6 +494,17 @@ pub fragment Give(place dst,syntax apply,syntax key=base,syntax heading=fn({key}
                 self.assertNotEqual(report(swap), active)
                 self.assertEqual(report(edit.replace("signature: spare", "signature edit: spare")), active)
 
+        for binder, column, operand in (("idx", "{`choice`}", "`choice`"), ("`idx`", "idx", "{idx}")):
+            with self.subTest(ordinal=binder):
+                edit = indexed.replace("signature: part", "signature edit: part")
+                edit = edit.replace("syntax {idx}", "syntax " + binder).replace("for idx,", "for " + binder + ",")
+                edit = edit.replace("[part,part]", "[part]")
+                app = client.replace("  expand Give", "  static for " + column + " in [2]\n    expand Give")
+                app = app.replace("{Open}", operand + ",{key}")
+                swap = edit.replace("part.right", "part.left")
+                self.assertEqual((run(edit, app), run(swap, app)), (19, 92))
+                self.assertNotEqual(report(edit), report(swap))
+
     def test_a_quoted_column_preserves_the_supplied_worker_edit_permission(self):
         library = """pub fragment Give(place dst,syntax job,syntax kind)
   expand job(dst,fn({kind}):word)

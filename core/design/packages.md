@@ -6161,6 +6161,9 @@ input. Even with a numeric default such as `syntax idx=2`, the
 caller can supply the name `idx` and a second input `{key}`.
 A default `fn({key}):word` offered at `idx == 1` then reads
 `lane`. Review its settings.
+If the guard reads `{idx}`, the caller can pass `` `choice` ``
+inside `` static for {`choice`} in [1] ``. The hole reads `1` on
+both rows, so review `first` as well.
 A heading default can name another column in the tuple
 or an enclosing loop. If `syntax outer` receives
 `outer` and `` syntax `inner` `` receives `{outer}`, the default

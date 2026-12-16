@@ -5113,8 +5113,7 @@ private def workerArms (o : OperandScope) : WorkerArms := Id.run do
     let (_, .ok raw) := f.selector i | continue
     let ts := Frame.rowTemplate raw
     let fixed := scopes.groups[parent]!.fixed.get
-    -- A separate public hole stays open beside the bare ordinal.
-    let bindings := inputs.get.insertMany fixed.toList
+    let bindings := (guardInputs inputs.get f.body[i]!).insertMany fixed.toList
     let mut inner : Std.HashSet String := {}
     for g in loopScopes scopes parent do
       let some l := g.loops.head? | continue

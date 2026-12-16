@@ -2098,7 +2098,9 @@ contribute worker settings. A separate syntax input such as
 `{idx}` keeps its own binding beside a bare ordinal `idx`.
 Even if a public syntax input defaults to a number, the report
 MUST include any worker settings a caller can select by supplying
-the ordinal’s name.
+the ordinal’s name. When an explicit hole in the condition reads
+a caller column, the report MUST include settings from each
+row that the caller's value can enable.
 When a heading default receives a hole for another column in
 the tuple or an enclosing row, the review MUST include that
 column’s settings.
