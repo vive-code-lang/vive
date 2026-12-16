@@ -51,6 +51,26 @@ pub fn caller() -> out:word
         self.assertEqual(observe(fn)[0], 54)
         self.check_framed("sourceProgram")
 
+    def test_selected_keyword_inherits_the_stored_workers_lender(self):
+        source = """interface Read
+  fn get(self:&Self, item other:&owner):&owner@other
+fragment Compute(place dst, syntax item)
+  static for item in [other]
+    static for head in [fn]
+      using f:Read := head
+        return &{item}
+      using a := owner.from(11)?
+      using b := owner.from(19)?
+      using loan := f.get(&a,&b)?
+      dst = loan[0]?
+pub fn caller() -> dst:word
+  expand Compute(dst,`n`)
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (19,))
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("return &{item}", "return &item"))
+        self.assert_rejected([VIVE, "check", self.source], "must derive")
+
     def test_adjacent_worker_groups_keep_type_inputs_and_bind_roles(self):
         fn = self.export("""fragment Compute(place dst, syntax Ty, syntax y)
   f := fn(x:{Ty} y:{Ty}) -> a:Ty b:Ty

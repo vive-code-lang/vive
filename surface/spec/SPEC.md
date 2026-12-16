@@ -5680,7 +5680,9 @@ and fragment inputs, private places and static columns. This includes
 module-level declaration loops. A literal worker role in a statement
 fragment MUST NOT capture the caller's operands or names in `..body`.
 The same rule covers expression workers, inherited inputs and results,
-group qualifiers, opened fields and indexed edits. Call labels keep
+group qualifiers, opened fields and indexed edits. In `using f:Read := head`,
+a static column supplying `fn` selects the method's roles for an indented
+body just as it does for an expression. Call labels keep
 their declared spelling.
 
 Declare a literal signature before the family or fragment using it.

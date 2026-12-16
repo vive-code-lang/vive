@@ -52,10 +52,10 @@ private def nestedWorker (ts next : Array Token) : Bool := Id.run do
     depth := Source.Rows.listDepth depth t.text
   return true
 
-/-- A cleanup initializer with no written result can also be a
-    constructor. Let its supplied keyword decide. -/
+/-- A cleanup initializer with operands can be a constructor.
+    A standalone keyword leaves the roles to the selected interface. -/
 private def workerKeyword? (ts : Array Token) (head : Nat) : Option String :=
-  if ts[0]!.text != "using" || ts[head]!.text == "fn" then none else
+  if ts[0]!.text != "using" || ts[head]!.text == "fn" || ts[head+1]?.all (·.text == "<eof>") then none else
     let result := Logical.Layout.Line.firstIndex? ts (fun i t =>
       t.text == "=>" || t.text == "->" || t.text == ":" && ts[i-1]!.text == ")") (head+1)
     if result.isSome then none else some ts[head]!.text

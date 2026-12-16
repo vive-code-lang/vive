@@ -5590,6 +5590,10 @@ cleanup. Indent the function body, then resume at the declaration's
 indentation to call `task.get()?`. Use `using on fail` when success
 transfers the callable and refusal leaves it live for cleanup.
 [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
+Inside `static for head in [fn]`, `using task:Read := head` also
+inherits the method's inputs. If the method names an input `item`,
+an indented body reads it with `item`. Use `{item}` for an enclosing
+column of that name.
 For one expression, use `using task:Read := fn => saved`. The method
 supplies the input names and result type. Keep the backticks on a
 keyword input in the body and in a named call, as in
