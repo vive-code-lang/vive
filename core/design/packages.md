@@ -6269,6 +6269,8 @@ call, including any reads before the argument was forwarded.
 This includes a `..` argument. Even when the public caller can
 override the name, a receiver with `syntax leaf=key` can select
 `third::N` through `{key}::N` and `Lane_third` through `Lane_{leaf}`.
+If the expression also reads `key::N`, check `first::N` and
+`third::N` separately. Editing either can change its result.
 If no row selects a private code or layout, editing it leaves this
 pin unchanged.
 

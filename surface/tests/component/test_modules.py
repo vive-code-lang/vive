@@ -4056,6 +4056,14 @@ pub fragment Read(place dst,syntax key)
             self.assertNotEqual(base, review(owner.replace('N=4', 'N=8'), source))
             self.assertNotEqual(base, review(owner, source.replace('u32', 'u64')))
 
+        both = copied.replace("sizeof<Lane_{leaf}>()", "word(key::N)")
+        run = request('run', path='app.vive', source=caller, entry='probe',
+                      files={'lib.vive': owner, 'reader.vive': both})
+        self.assertEqual(run['observation']['result'], 42)
+        base = review(owner, both)
+        for value in ("N=2", "N=4"):
+            self.assertNotEqual(base, review(owner.replace(value, "N=8"), both))
+
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
         for a, b, operand, args in (("{T}", "T", "{P}", "P,T"), ("`T`", "P", "{T}", "T,T")):

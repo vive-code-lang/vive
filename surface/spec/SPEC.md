@@ -6270,7 +6270,9 @@ helper copies the input or its explicit hole into a syntax default.
 If another receiver rebinds the copied name, review MUST include
 the selections made at each receiver, including inputs supplied by
 `..`. Review MUST distinguish an explicit use of an input from a
-separate default that copies it.
+separate default that copies it. If `key::N` and `{key}::N` select
+different declarations in the same expression, review MUST include
+both.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

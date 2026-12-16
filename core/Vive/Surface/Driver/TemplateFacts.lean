@@ -4927,7 +4927,7 @@ where
           else {site,text := key,literal := !hole}
         let value := part?.elim value fun part =>
           if arg.text.front != '`' then value else
-          {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text), exact := true}}
+          {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text)}}
         return (p.key,some value)
       if static then
         for p in args do
