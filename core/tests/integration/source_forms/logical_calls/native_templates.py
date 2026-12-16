@@ -1807,6 +1807,26 @@ pub fn caller(pick:word):word
             self.source.write_text(program.replace("@{name}|", "@"))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")
 
+    def test_fragment_worker_group_can_share_a_captured_record_name(self):
+        source = """record Item n:word derive copy forget
+record Job value:Item derive copy forget
+signature Data(value:Item)
+fragment Bind(place loan, syntax g, syntax name=loan)
+  g := fn({name}:Job):word
+    inner := fn(..{name}:Data):word
+      return {loan}.value.n *% 10000 +% loan.value.n *% 100 +% {name}.value.n
+    return inner(Item(23))?
+pub fn caller() -> own supplied:word
+  held := Job(Item(11))
+  next := Job(Item(17))
+  expand Bind(held, first)
+  expand Bind(held, second, loan)
+  return first(next)?, second(next)?
+"""
+        fn = self.export(source, [], outputs=2)
+        self.assertEqual(observe(fn), (112323, 111123))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_fragment_workers_forward_their_bound_input_groups(self):
         fn = self.export("""record Row value:word derive copy forget
 signature S value:word

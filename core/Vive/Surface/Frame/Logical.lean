@@ -205,14 +205,17 @@ private def outerScope (normalized : Bool) (ts : Array Token) : Array Bool := Id
 /-- A local worker's own group can hide a fragment place with the
     same spelling. A caller group requires a supplied qualifier. -/
 def qualifier? (groups : Source.InputGroups) (available : Token → Bool) (t : Token) : Option String :=
-  let place := t.placeKey
-  let label := if Identifier.privateName place.text && groups.widths.contains place.text then place else place.operandName.unquoted
+  let label := t.placeKey.unquoted
   if groups.widths.contains label.text && available label then some label.text else none
 
 /-- Keep keywords executable and protect recovered labels such as `true`. -/
 def named (t : Token) (root : String) : Token :=
   let text := if t.text == root then root else "`" ++ root ++ "`"
   {t with text, role := .groupInput root}
+
+/-- A whole-place mark cannot replace the selected member. -/
+private def keepsReceiver (t : Token) :=
+  !Identifier.privateName t.text && !(t.role matches .privateWord ..)
 
 /-- The last body token is the parser's end marker. -/
 def write (path : String) (available : Token → Bool) (scopes : Nat → Source.InputGroups) (ts : Array Token) (i : Nat)
@@ -228,7 +231,7 @@ def write (path : String) (available : Token → Bool) (scopes : Nat → Source.
           let last := ts[stop-1]!
           unless depth != 0 || t.line == last.line do
             failAt path t.toSite "S_SIGNATURE" "enclose a continued input selection in parentheses"
-          let role := if ts[stop]?.any (·.text == ".") && !Identifier.privateName t.placeKey.text then t.role else .groupInput key
+          let role := if ts[stop]?.any (·.text == ".") && keepsReceiver t then t.role else .groupInput key
           let value := ({t with text := name, role} : Token).through last
           return ← write path available scopes ts (max stop (i+1)) (out.push value) depth
         if Identifier.privateName t.placeKey.text then

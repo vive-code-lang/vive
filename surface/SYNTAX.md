@@ -4345,7 +4345,10 @@ if it can also borrow from the captured place. With `place read`
 and `syntax key=read`, `{read}` and `@{read}` still name the capture.
 If `outer` and `key` both default to `read`, a nested `fn({key}:&Row)`
 shadows the enclosing `fn({outer}:&Row)` even in `@{outer}`.
-You can also supply group names, opened fields and the resident in an indexed edit.
+You can supply group names, opened fields and the resident in an indexed edit.
+In `fn(..{key}:Data)`, `{key}.value` selects the group member,
+`{read}.value` selects the captured field and `read.value` follows
+bare `read` even when both fields have the same type.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

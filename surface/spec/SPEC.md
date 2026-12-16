@@ -5364,6 +5364,10 @@ from either can declare both as `&word@{key}|{i}`. A contextual
 keyword such as `read` follows the same rule in both positions.
 Nested inputs with the same spelling from the same supplier shadow
 each other. Both syntax names then select the nearer worker input.
+An explicit group qualifier in `fn(..{key}:Args)` follows the same
+binding rule. Selecting `.field` from `{key}`, `{i}` or bare `i`
+preserves the selected root, even if the capture and group both
+have that field.
 An unqualified signature selected with `fn(..{args})`
 or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads
