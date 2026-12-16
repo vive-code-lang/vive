@@ -190,6 +190,27 @@ pub fn caller(edit dst:mutbytes, i j:word):word
         self.assertEqual(observe(fn, data, len(data), 1, 3), (65,))
         self.assertEqual(list(data), [1, 2, 3, 65, 5])
 
+    def test_rebinding_two_aliased_inputs_preserves_each_layout(self):
+        for first, second in (("k in [Left]", "peer in [Middle]"),
+                              ("peer in [Middle]", "k in [Left]")):
+            fn = self.export(f"""codes Fee = Left=7 Middle=13
+type Lane_Left = bytes<u8>
+type Lane_Middle = bytes<u32le>
+fragment Write(place dst,syntax k,syntax peer=k)
+  static for {first}
+    static for {second}
+      dst.Lane_{{peer}}[0] = word(Fee::{{peer}})
+pub fn caller(edit dst:mutbytes):word
+  expand Write(dst,Right)
+  return word(dst[0])
+""", [BYTE, c.c_size_t], outputs=1)
+            data = (c.c_uint8 * 4)(17, 34, 51, 68)
+            self.assertFalse(fn(data, 1, c.byref(WORD())))
+            self.assertEqual(list(data), [17, 34, 51, 68])
+            self.assertEqual(observe(fn, data, 4), (13,))
+            self.assertEqual(list(data), [13, 0, 0, 0])
+            self.check_framed("sourceProgram")
+
     def test_a_private_column_can_read_its_local_and_lexical_name(self):
         fn = self.export("""record Row first alternate:word derive copy forget
 codes Fee = first=3 alternate=7

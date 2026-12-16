@@ -4599,6 +4599,10 @@ Suppose you pass a protected column’s `Right` to `syntax name`.
 Inside `static for name in [Fresh]`, `{name}_Tag` names
 `Fresh_Tag`. A helper reading that layout’s extent uses
 `Fresh_Tag.extent`, and the public review includes `Fresh_Tag`.
+If you declare `syntax k, syntax peer=k` and bind both inputs,
+`Lane_{peer}` follows the column named by `peer`. For example,
+`static for peer in [Middle]` and `static for k in [Left]` select
+`Lane_Middle` for that layout in either nesting order.
 If an inner loop gets its column name from a syntax input, a
 private `{col}` still selects its own column. Passing that
 selection to a helper gives `Tag::{key}` and `Book_{key}` the

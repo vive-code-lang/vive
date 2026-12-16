@@ -659,6 +659,9 @@ A separate column named `Left` cannot capture that component.
 If a receiving helper uses its input to name a new column, a component
 supplied through that input MUST follow the new column just as a whole
 operand does. The review MUST identify the resulting declaration.
+When a default copies another input and both inputs name columns in the
+same invocation, each component MUST use the column named by its own
+input in either nesting order.
 If a helper receives `` `Paid` `` for `syntax key`, a required
 `n:Fee_{key}` selects `Fee_Paid` and a default `sizeof<{key}_Fee>()`
 selects `Paid_Fee`. Both type bindings belong in the public template's review.
