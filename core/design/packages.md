@@ -5406,6 +5406,11 @@ can select `A_left` by default or `A_right` when the caller supplies
 `right`. A template pin for a helper that reads the domain maximum
 tracks both bounds. Editing `B_right` leaves that pin unchanged.
 
+If you pass `[A_{side}]` to an imported fragment, the list keeps
+the choices for `side` from your call. Even if a helper binds its
+own `side` before reading the list, the pin tracks your `A_left`
+and `A_right`. Changing a helper's private `A_left` has no effect.
+
 Suppose `expand Choose(data,{Beta})` passes a layout to `syntax {T}`.
 A loop binding `{Beta}` inside `Choose` leaves that layout in place.
 A loop binding `{T}` there selects its own cell. The pin follows the

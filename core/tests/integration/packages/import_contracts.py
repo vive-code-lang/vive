@@ -3104,6 +3104,30 @@ pub fragment Quote(place out, syntax key=left)
         edited = capture(labels.replace(f"1..={number}", "1..=19"))
         assert (edited != contract) == (number != 17)
 
+    reader = """codes A_left = Pick=7
+fragment Limit(place dst, syntax k, value:word=word({k}::Pick))
+  dst = value
+fragment Read(place dst, syntax bag)
+  static for side in [right]
+    static for pick in bag
+      expand Limit(dst,{pick})
+pub fragment Here(place dst, syntax side, syntax bag)
+  static for side in [right]
+    expand Read(dst,{bag})
+"""
+    forwarded = """import "impl.vive" (Here)
+codes A_left = Pick=11
+codes A_right = Pick=13
+pub fragment Quote(place out, syntax side=left)
+  expand Here(out,side,[A_{side}])
+"""
+    (work / "impl.vive").write_text(reader)
+    contract = capture(forwarded)
+    for number in (11, 13):
+        assert capture(forwarded.replace(f"Pick={number}", "Pick=19")) != contract
+    (work / "impl.vive").write_text(reader.replace("Pick=7", "Pick=19"))
+    assert capture(forwarded) == contract
+
     (work / "impl.vive").write_text("""type Cell = bytes<u16be>
 pub fragment Read(place dst, place src, syntax items)
   static for {T} in items

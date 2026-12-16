@@ -1696,7 +1696,9 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
     let rows := if depth == 0 then l.rows else
       let names := resolve (prior?.getD marks) selected
       let holes := Thunk.mk fun _ => aliases names
-      let bind := fun (cell : String) => substitute cell (if cell.contains '{' then holes.get else names)
+      let bind := fun (cell : String) =>
+        if l.argument?.isSome && composed cell then cell else
+        substitute cell (if cell.contains '{' then holes.get else names)
       if earlier.isEmpty then l.rows.map (·.map bind) else
       -- A later selector can still use the name the caller supplied
       -- before the column was bound. Keep its cells together.
@@ -1844,7 +1846,8 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured)
 private def pairedSlots (loops : List Frame.Family) (read? : Option ColumnReader)
     (pairs : ColumnPath) (earlier : List String) :=
   if let some read := read? then some (read pairs earlier)
-  else if pairs.isEmpty && earlier.isEmpty then none
+  else if pairs.isEmpty && earlier.isEmpty && (loops.tail.isEmpty ||
+      !loops.any (fun l => l.argument?.isSome && l.rows.any (·.any composed))) then none
   else some (indexColumns loops {} id id pairs (earlier := earlier))
 
 /-- A selector and its operands must come from the same declaration row. -/
@@ -5428,12 +5431,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let local_ := inherited.fold (init := local_) fun args k value =>
             if (input? args k).isSome then args else args.insert k value
           let bindings := (lexicalInputs f loops (.pure local_)).1
-          let issue := fun (known : Captured) (names : Thunk Captured) =>
+          let issue := fun (home : Origin) (known : Captured) (names : Thunk Captured) =>
             if g.assembly || outer?.isSome || fields?.isSome then fun text _ =>
-              rowArgument b f.definitionId known siblings text else fun text observed =>
-              fixedArgument b f.definitionId (syntaxBindings known names text) true text observed
+              rowArgument b home known siblings text else fun text observed =>
+              fixedArgument b home (syntaxBindings known names text) true text observed
                 fun root => f.statements && f.locals.keys.contains root
-          let supply := issue local_ bindings
+          let supply := issue f.definitionId local_ bindings
           let read := operandCodes b f.definitionId bindings
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
             {origin := f.definitionId,fields,inputs := local_.toList,siblings}
@@ -5498,13 +5501,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let mut bound : Captured := {}
               for k in captures, v in values.drop holes.length do
                 let site? := (homes.find? (·.1 == k)).map Prod.snd
-                let value := (supply v none).map fun a => {a with site := site?.getD a.site}
+                let value := issue (site?.getD f.definitionId) local_ bindings v none
                 bound := bound.insert k value
                 if retain then available_ := available_.insert k {text := v}
               let keys := if retain then bound.toList else []
               let current := local_.insertMany keys
               let apply := if !retain then supply else
-                let give := issue current (bindings.map (·.insertMany keys))
+                let give := issue f.definitionId current (bindings.map (·.insertMany keys))
                 fun text values => (give text values).map fun a =>
                   match a.worker? with
                   | some head =>
