@@ -2413,6 +2413,13 @@ private def fixedSelection (owner : Frame.DeclarationFamily) (args : Captured)
   let arg ← selected?.join
   return {arg with text := Source.labelPath arg.text}
 
+/-- An ordinary statement must bind a worker or forward a role to
+    another fragment before a header can read the file's settings. -/
+private def reviewedSettings (f : Frame.DeclarationFamily) : Frame.RoleDirectives :=
+  if f.roles.isEmpty || !f.statements || !f.locals.workers.isEmpty || f.locals.selected?.isSome ||
+      f.parameters.any (fun p => p.input matches .text) ||
+      f.body.any (fun s => s.contains ':' || Frame.FamilyDirective.invokes s.toSubstring) then f.roles else #[]
+
 /-- Review omitted roles where the worker obtained their names.
     A readable literal role shadows any identically named syntax input. -/
 private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : Thunk Captured)
@@ -4049,7 +4056,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Review)
   scanHeaders f b roles needed templates available passed? outer? fun g supplied project? _found =>
     -- Once every nominal in this file was reached, only crossing into
     -- another scope can introduce types a local helper still needs.
-    let own := if g.roles.isEmpty then roles else
+    let own := if (reviewedSettings g).isEmpty then roles else
       ((b.roles.get[g.definitionId]?).bind (·.get.toOption)).getD roles
     headerReads g b own (needed || g.file != f.file) templates
       (.pure (available.get.erase g.definitionId)) (some supplied) project?
@@ -4111,7 +4118,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
          shapes := scope.shapes,headers,tables := fun owner => (files.frameImports.getD owner {}).calls.tables,
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
-      let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}
+      let roles ← bindings.enter (.family f.arithmetic f.definitionId (reviewedSettings f)) {}
       let known := Thunk.mk fun _ => fixedInputs f bindings {}
       let visit := fun (project? : Option Projection) =>
         let initial := project?.elim {} fun _ =>
