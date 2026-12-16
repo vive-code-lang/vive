@@ -862,7 +862,7 @@ fragment Snapshot place dst place current saved again=saved later=(again + 1)
 pub fn caller(input) -> choices matches snapshot
   key := input
   choices matches = ..0
-  expand Cases [1 0, 2 0, 4 1, 8 2, 16 1] (weight, tag) key tag
+  expand Cases [1 0, 2 0, 4 1, 8 2, 16 1] (weight, tag) key {tag}
     choices += weight
     if weight == 2 then key = 1
     if weight == 4 then key = 2

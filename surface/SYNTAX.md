@@ -3135,7 +3135,8 @@ fragment uses `{value}` without supplying `n`.
 
 Use [`Cases`](../core/std/catalog_rows.vive) to test a value against
 a table. With one column, give its name and the value to match.
-With several columns, name the key last.
+With several columns, pass the key in braces as the last operand.
+An unbraced name there still refers to the caller’s value.
 
 <!-- vive:check -->
 ```vive
@@ -3148,7 +3149,7 @@ pub fn cell_bytes(width:word):word
 
 pub fn bonus(code:word):word
   total := 0
-  expand Cases [1 7, 3 7] (weight, tag) code tag
+  expand Cases [1 7, 3 7] (weight, tag) code {tag}
     total += weight
   return total
 ```
