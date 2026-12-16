@@ -103,8 +103,8 @@ def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
   liftM (Surface.Host.resolve member lookup e)
 
 def hostStorage? (e : Expr) : Read (Option String) := do
-  let calls := (← read).calls
-  return (← hostPath? e).map (calls.hostStorage ·.type)
+  let some path ← hostPath? e | return none
+  return some ((operandContext (← read) (← get)).hostBinding e path.type)
 
 def numberHint (hint : Read String) : Read String := do
   let ty ← hint

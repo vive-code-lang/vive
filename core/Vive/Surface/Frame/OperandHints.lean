@@ -80,6 +80,11 @@ private def NamedConstructor.spelling (c : NamedConstructor) :=
 private abbrev Callables.hasArguments (s : Callables) :=
   AliasScope.hasArguments s.aliasScope
 
+/-- A named host selection keeps the same type arguments as the inline operand. -/
+@[inline] def OperandContext.hostBinding (e : Expr) (storage : Core.Ty) : String :=
+  let written := if h.calls.erasesArguments then h.declared e else none
+  written.getD (h.calls.hostStorage storage)
+
 private def bindingArm (a b : Expr) := if a matches .name _ then a else b
 
 /-- A reference choice keeps the first arm's type spelling. A value

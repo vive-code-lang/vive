@@ -9265,8 +9265,10 @@ pub fn read_amount(view group:Group, index:word):word
 
 In a logical procedure, `view row := group.rows[index]` and
 `view rows:Row[] := group.rows` each bind one host descriptor. The
-optional `view` marker requires a host record or a host slice. A
-declaration reads its initializer at that point in the procedure.
+optional `view` marker requires a host record or a host slice. When
+you omit the type, the binding keeps the field or element’s written
+type arguments for later calls, even if its storage omits them.
+A declaration reads its initializer at that point in the procedure.
 If `view` names the first of two destinations, write a comma as in
 `view, size := pair()?`. To initialize both names from one typed value,
 bind `view:T := value` followed by `x := view`.
