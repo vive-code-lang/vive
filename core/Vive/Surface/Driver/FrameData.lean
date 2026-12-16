@@ -21,7 +21,7 @@ private def tables (i : Input) (published : Source.Symbols) : Json := Id.run do
     for d in m.declarations do
       let (symbol,info) ← match d.tableHeader with
         | ["static","table",name] =>
-          pure (name,json [("columns",toJson d.body[0]!.words.length),("length",toJson d.body.size)])
+          pure (name,Compiler.staticTableShape d)
         | ["table",name,ty] => pure (name,cells name ty)
         | ["table",name,ty,"offsets",index,width] =>
           let bounds := cells index width

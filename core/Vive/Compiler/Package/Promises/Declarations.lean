@@ -97,6 +97,9 @@ private def tableRows (labels : Source.LabelIndex) (frames : List Source.Declara
     (wanted : String → Bool) : List (String × String × Json) :=
   if labels.isEmpty then [] else frames.flatMap fun d =>
     match d.tableHeader with
+    | ["static","table",key] =>
+      let names := (labels.getD key []).filter wanted
+      names.map fun name => (name,"table",staticTableShape d)
     | "table" :: key :: ty :: rest =>
       let names := (labels.getD key [] ++ labels.columnNames key).filter wanted
       let offsets := match rest with

@@ -5124,6 +5124,11 @@ type of `Totals::rate[i]`. A row table also reports its offsets
 table and the type of its offsets. These pins allow cell values
 to change and the provider to add other columns.
 
+For a static table, `table` records `columns` and `length`. A loop
+such as `static for key weight in Fields` needs two columns and
+iterates once per row. Pin `Fields.table` to preserve both counts
+while allowing the values in the rows to change.
+
 If only `price` is exported, a client can still pass its result to `charge(..row)`. Renaming the returned record’s `amount` field breaks that call. The procedure’s `referencedTypes` lists types reachable from slots whose type has no public name in this package. Pin this field to preserve those layouts. A later reexport of the type gives it a separate `type` row and keeps the earlier procedure pin valid.
 
 Pin `signature` to keep a public input group, such as `pub signature Quantity(..Defaults)`. If a private group supplies `fee:word=7`, a change to that default can silently change every caller that omits the argument. Use the public name `Quantity` to inspect and pin it. A fragment with the same name has its own `template` field.

@@ -786,18 +786,20 @@ pub fn caller():word => Code::First +% Packet.extent +% Code::First.weight
 
 
 def table_promises(work):
-    source = """pub table Amounts
+    source = """pub static table Fields
+  left 2, right 3
+pub table Amounts
   columns rate:u16
   7
 pub table Rows u8 offsets starts u16
   "ABC"
 """
     lib = package(work, "prices", source)
-    facade = package(work, "stats", "pub import prices (Amounts as Totals, Rows)\n", "prices")
+    facade = package(work, "stats", "pub import prices (Amounts as Totals, Rows, Fields as Weights)\n", "prices")
     offers = invoke(facade, "contract")
     archive = work / "stats.vpkg"
     invoke(facade, "pack", "--no-summaries", "-o", archive)
-    for key in ["Totals::rate", "Rows"]:
+    for key in ["Totals::rate", "Rows", "Weights"]:
         assert invoke(archive, "contract", "--entry", key) == {key: offers[key]}
     (facade / "api.json").write_text(json.dumps(offers))
     manifest = facade / "vive.toml"
@@ -806,6 +808,8 @@ pub table Rows u8 offsets starts u16
     body.write_text(source.replace("rate:u16\n  7", "rate:u16 rebate:u8\n  9 1"))
     invoke(facade)
     for before, after, error in [("rate:u16", "rate:u32", "Totals::rate.table changed"),
+                                 ("left 2, right 3", "left 2", "Weights.table changed"),
+                                 ("left 2, right 3", "left 2 0, right 3 0", "Weights.table changed"),
                                  ("starts u16", "starts u32", "Rows.table changed"),
                                  ("rate", "fee", "no public contract for Totals::rate")]:
         body.write_text(source.replace(before, after))

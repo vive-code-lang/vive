@@ -144,6 +144,9 @@ def nominalPermissions (records : List Core.Record) (r : Core.Record) : Json :=
   let layout := (Core.TypeLayout.parameters? records r).map fun params => ("layout",toJson params)
   Json.mkObj (layout.toList ++ uses)
 
+def staticTableShape (d : Source.Declaration) : Json :=
+  Json.mkObj [("columns",toJson d.body[0]!.words.length),("length",toJson d.body.size)]
+
 def packetFields (fields : Core.PackedFields) : Json := Json.mkObj <| fields.toList.map fun (name,f) =>
   let info := Json.mkObj [("layout",toJson f.format.spelling)]
   (name,f.offset.elim info fun n => info.setObjVal! "offsetBytes" (Surface.Driver.integerJson n))

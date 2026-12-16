@@ -9003,7 +9003,8 @@ any fixed offset.
 
 A pinned `table` MUST preserve the selected numeric table’s element type
 and any offsets table and offset type. Scalar names and `Table::column`
-labels select separate promises. Cell values are outside this promise.
+labels select separate promises. For a static table this pin MUST preserve
+its column and row counts. Cell values are outside this promise.
 
 Within a pinned template and its selection, expansion and input rows,
 `constants`, `columnTypes`, `referencedTypes` and `referencedFrames`
