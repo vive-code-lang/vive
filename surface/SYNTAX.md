@@ -4604,6 +4604,8 @@ These choices also apply when the caller selects `right` by passing
 Even `static for right in [right]` selects a column. If the caller
 passes `{right}` for both inputs, editing `peer` requires access to
 `right` after the helper binds `key`.
+If you pass `peer` to a helper’s `syntax {name}`, the helper’s
+`data.Lane_{name}[0]` uses the layout and byte width of `Lane_right`.
 A helper receiving `peer` also reads `right` in its defaults. To make
 `peer` follow the bare column, declare `syntax peer=key` and omit
 that argument. Passing it explicitly keeps the two inputs independent,

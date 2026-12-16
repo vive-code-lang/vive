@@ -178,6 +178,26 @@ pub fn caller(edit dst:mutbytes, i j:word):word
         self.assertEqual(observe(fn, data, len(data), 1, 3), (65,))
         self.assertEqual(list(data), [1, 2, 3, 65, 5])
 
+    def test_an_independent_hole_keeps_the_callers_layout_and_bounds(self):
+        fn = self.export("""type Lane_Left = bytes<u8>
+type Lane_Right = bytes<u32le>
+fragment Put(place dst,syntax {key})
+  dst.Lane_{key}[0] = 7
+fragment Write(place dst,syntax a,syntax c)
+  static for a in [Left]
+    expand Put(dst,c)
+pub fn caller(edit dst:mutbytes):word
+  static for T in [Right]
+    expand Write(dst,{T},{T})
+  return word(dst[0])
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 4)(17, 34, 51, 68)
+        self.assertFalse(fn(data, 1, c.byref(WORD())))
+        self.assertEqual(list(data), [17, 34, 51, 68])
+        self.assertEqual(observe(fn, data, 4), (7,))
+        self.assertEqual(list(data), [7, 0, 0, 0])
+        self.check_framed("sourceProgram")
+
     def test_relayed_width_preserves_the_other_bytes(self):
         fn = self.export("""type Wide = bytes<u64be>
 type Narrow = bytes<u16le>

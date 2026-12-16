@@ -1346,7 +1346,7 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
     let earlier := if i == 0 then earlier else lex.precedes arg recipient
     -- A written hole requests the first available column. Once bound,
     -- its mark names that cell through any subsequent shadowing.
-    let key := if earlier && unfilled then cellKey p.env key else key
+    let key := if unfilled then cellKey p.env key else key
     if earlier then
       if let some m := marks.lookup i then
         if let some (.via _ uses) := m.pending? then
