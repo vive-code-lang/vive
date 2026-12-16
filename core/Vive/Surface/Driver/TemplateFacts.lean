@@ -678,9 +678,14 @@ private def syntaxBindings (known : Captured) (names : Thunk Captured) (text : S
   if known.isEmpty || Identifier.valid text true && !known.contains text then known else names.get
 
 private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
-    (passed : Captured) (closed := false) : Captured :=
+    (passed : Captured) (closed := false) (slots : Captured := {}) : Captured :=
   f.parameters.foldl (init := {}) fun earlier p =>
     let value := passed[p.key]?.getD <| p.default?.bind fun text =>
+      -- A syntax default can copy a name. A list keeps its holes open
+      -- for the column in scope when the helper reads the list.
+      let earlier := if slots.isEmpty || p.input.captured || text.front == '[' || !text.contains '{' then earlier else
+        slots.fold (init := earlier) fun args k v =>
+          if (input? args k).isSome then args else args.insert k v
       let args := if p.input.captured then earlier else syntaxBindings earlier (lexicalInputs f [] (.pure earlier)).1 text
       if !p.input.captured && (rangeKey? args text).isSome then some {site := f.definitionId,text := ".."}
       else fixedArgument b f.definitionId args closed text (defaulted := true)
@@ -3517,7 +3522,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       else if !p.input.captured then
         if let some a := supplied[p.key]?.join then env := env.insert p.key a.text
     return (env,defaults)
-  let known := Thunk.mk fun _ => fixedInputs f b supplied true
+  let known := Thunk.mk fun _ => fixedInputs f b supplied true enclosing
   let spell := fun ty => if literalName f ty then ty else
     render (codeValues b f.definitionId known ty) applied.get.1
   let constrained := args.any fun p => omitted p || constrains (some links) p
@@ -4872,19 +4877,33 @@ private def ReviewScan.finish (scan : ReviewScan σ α) (initial : σ) :=
 
 private abbrev HeaderScan := ReviewScan Reads
 
-/-- Independent requirements can use separate rows. Combine names
-    that one annotation, default or downstream call can read together. -/
-private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
-    (available : Std.HashSet Origin) (call : NestedUse) (words : List (Array String)) :
+/-- A helper can fill a hole that its inputs leave unclaimed. -/
+private def unclaimed (f : Frame.DeclarationFamily) :=
+  let names := Thunk.mk fun _ => syntaxKeys f
+  fun (text : String) => Id.run do
+    unless text.contains '{' do return []
+    let ts := codeTokens f.definitionId text
+    let mut keys := []
+    for i in [:ts.size] do
+      if Frame.Template.hole ts i then
+        let key := marker ts[i+1]!.text
+        if (input? names.get key).isNone then keys := key :: keys
+    return keys
+
+/-- Find the unclaimed holes of a call. With operand groups, project
+    each joint requirement back to the inputs that satisfy it. -/
+private def inputRequirements (b : Review) (templates : Thunk Source.FamilyMap)
+    (available : Std.HashSet Origin) (call : NestedUse) (words? : Option (List (Array String))) :
     ReviewScan (List (List String)) Unit := do
   let f := call.family
   let mut inputs : Dependencies := {}
-  for (p,row) in call.operands.zip words do
+  for (p,row) in call.operands.zip (words?.getD []) do
     let names := if omitted p then readsFrom inputs p.text else row.toList.map Frame.Family.roleKey
     inputs := inputs.insert p.key (inputs.getD p.key [] ++ names)
-  let read := readsFrom inputs
+  let read := if words?.isSome then readsFrom inputs else unclaimed f
   modify (inputs.values ++ ·)
   for p in call.operands do
+    if words?.isNone && omitted p then modify (read p.text :: ·)
     if let .capture (.value (some ty)) := p.input then modify (read ty.val :: ·)
   let scope := Thunk.mk fun _ =>
     let given := call.operands.foldl (init := ({} : Captured)) fun m p =>
@@ -4904,6 +4923,7 @@ private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
           f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!) then
         modify (read source :: ·)
       continue
+    if words?.isNone then modify (read source :: ·)
     let loops := (selectors.get.at? j).elim [] (·.loops)
     let together := if loops.isEmpty then read else readsFrom (loops.reverse.foldl throughRow inputs)
     -- A forwarding call can pass many independent inputs. Project
@@ -4912,8 +4932,9 @@ private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
     let parse := nestedUses templates.get f b scope.get (.pure {}) none [] [] #[] j fun _ => []
     if let .ok ((_,none,[child]),_) := Pass.finish parse {path := f.file,tokens := ts} then
       if _found : child.family.definitionId ∈ available then
-        let supplied := child.operands.map fun p => if omitted p then #[] else (together (operandText p)).toArray
-        ReviewScan.call fun _ => jointInputs b templates (available.erase child.family.definitionId) child supplied
+        let supplied := words?.map fun _ => child.operands.map fun p =>
+          if omitted p then #[] else (together (operandText p)).toArray
+        ReviewScan.call fun _ => inputRequirements b templates (available.erase child.family.definitionId) child supplied
         continue
     -- A helper selected by the caller can request several roles with `..`.
     let roles := if ts.any (·.text == "..") then inputs.values.flatten else together source
@@ -5430,7 +5451,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       (headerForm? f {} (kindWord row) (headerForms ++ #["pub","asm","method","static","table","places"] ++ productForms)).isSome))
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
   -- Capture types see all syntax inputs, including those fixed by a nested call.
-  let known := Thunk.mk fun _ => fixedInputs f b passed passed?.isSome
+  let known := Thunk.mk fun _ => fixedInputs f b passed passed?.isSome (passed?.elim {} (·.slots))
   -- A value or place named Lane does not change the meaning of n:Lane.
   let typeInputs := Core.deferredIndex fun _ => inputBindings f b passed links known passed?.isSome
   if needed && f.statements then
@@ -5861,9 +5882,16 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let call := if members.isEmpty then target else {target with operands := target.operands ++ members}
         let all := if columns.isEmpty then call else {call with operands := call.operands ++ columns}
         let inherited := passed?.elim {} (·.slots)
+        let names := Thunk.mk fun _ => syntaxKeys g
+        -- An open input can give a column the spelling of a hole read
+        -- by a helper. Select that hole from the same row as its inputs.
+        let free := if !late || !g.statements ||
+            !loops.any (fun l => l.names.any (fun k => (input? route.get k).any (·.argument))) then [] else
+          let reads := (inputRequirements b templates available.get target none).finish []
+          reads.flatten.eraseDups.filter (fun k => (input? names.get k).isNone)
         let (choices_,joint,earlier) := if late then matchingColumns f local_ links inputs loops
-          (Thunk.mk fun _ => relevantNames f loops call)
-          (fun words => (jointInputs b templates available.get call words).finish []) (some target)
+          (Thunk.mk fun _ => relevantNames f loops call ++ free.map fun k => #[k])
+          (fun words => (inputRequirements b templates available.get call (some words)).finish []) (some target)
           alternatives (outerSlots := inherited) else (#[[]],.pure [],[])
         let declared := local_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
@@ -5882,7 +5910,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           else if fields?.isNone || outer?.isSome then [] else selected.catalogs j
         -- Project open slots beside the operands from the same row.
         -- An intervening call can hide a slot a later default reads.
-        let names := Thunk.mk fun _ => syntaxKeys g
         let holes := if !g.statements || loops.isEmpty then [] else
           let slots := (loops.flatMap (·.names.toList)).filter (·.front == '{') |>.eraseDups
           if nested || slots.isEmpty then slots else
@@ -5892,6 +5919,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             let text := ((argument? declared (operandText p)).map (·.text)).getD ""
             if text.front == '[' || text.front == '{' && composed text then mentions open_ seen text else seen
           slots.filter used.contains
+        let holes := if free.isEmpty then holes else (holes ++ free).eraseDups
         let (captures,retain) := if fieldChoices?.isSome then ([],false) else
           captureColumns sites inputs line f.definitionId target loops b declared
         let forward := Core.deferredIndex fun _ => sites.get.forward line captures
@@ -6015,7 +6043,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   tuple? := some r.tuples.size
                   modify fun r => {r with tuples := r.tuples.push owner}
               let slots := if !g.statements then {} else
-                (holes.zip values).foldl (init := inherited) fun slots (k,v) => slots.insert k (supply v none)
+                (holes.zip values).foldl (init := inherited) fun slots (k,v) =>
+                  if v == k && free.contains k then slots else slots.insert k (supply v none)
               -- A marked column can fill a list or supply a name's leading segment.
               let fixed := Thunk.mk fun _ => literals slots
               let apply := if slots.isEmpty then apply else fun text values =>

@@ -2053,6 +2053,29 @@ pub fragment Quote(place dst)
                     changed = request("api", path="lib.vive", source=source.replace("First=8", "First=7"))
                     self.assertEqual(api == changed, active != "First")
 
+    def test_an_open_column_can_supply_a_helpers_unclaimed_hole(self):
+        lib = """bytefields Right_Tag 2 id:u8@0
+bytefields Spare_Tag 5 id:u8@0
+fragment Read(place dst,syntax {`part`},%s)
+  %s
+fragment Width(place dst,syntax label,n:word={label}.extent)
+  dst = n
+fragment Forward(place dst,syntax tag)
+  expand Read(dst,{tag})
+pub fragment Pick(place dst,syntax `key`=Left)
+  static for {key} in [Right]
+    expand Forward(dst,{`key`})
+"""
+        app = "import lib (Pick)\npub fn run() -> n:word\n  expand Pick(n,part)\n"
+        for params, body in [("n:word={part}_Tag.extent", "dst = n"),
+                             ("syntax kept={part}", "expand Width(dst,{kept}_Tag)")]:
+            source = lib % (params, body)
+            out = request("run", path="app.vive", source=app, files={"lib.vive": source}, entry="run")
+            self.assertEqual(out["observation"]["result"], 2)
+            review = request("api", path="lib.vive", source=source)
+            self.assertNotEqual(review, request("api", path="lib.vive", source=source.replace("Tag 2", "Tag 3")))
+            self.assertEqual(review, request("api", path="lib.vive", source=source.replace("Tag 5", "Tag 6")))
+
     def test_a_fixed_protected_hole_keeps_its_layout_through_a_helper(self):
         lib = """bytefields Left_Tag 2 id:u8@0
 bytefields Right_Tag 3 id:u8@0

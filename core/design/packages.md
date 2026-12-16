@@ -729,6 +729,14 @@ If `` syntax `key` `` is fixed to `Left` and `{key}` selects `Right`,
 passing `` {`key`} `` to a helper as `part` keeps `Left`. A default
 that reads `{part}_Tag.extent` records `Left_Tag`. Edits to
 `Right_Tag` stay private.
+The caller can also give a column the name of an unfilled hole.
+Suppose a public fragment takes `` syntax `key`=Left ``, binds
+`{key}` to `Right` and passes `` {`key`} `` through a helper.
+If the caller supplies `part`, a nested helper that declares
+`` syntax {`part`} `` still leaves `{part}` open. A default
+that reads `{part}_Tag.extent` sees `Right_Tag`. With
+`syntax kept={part}`, a later default reading `{kept}_Tag.extent`
+sees the same layout. Check it before renewing the template pin.
 While `pick := 3` is in scope, `{pick}` reads 3 in a value
 expression. In `{pick}::Low`, the place’s spelling selects the
 provider’s catalog named `pick`. The template reports that price
