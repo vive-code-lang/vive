@@ -34,13 +34,24 @@ inductive Chain (path : String) (fs : Context) :
   | next (edge : Edge path fs a h) (rest : Chain path fs (a.enter h.caller h.use) h.child hs r) :
       Chain path fs a h.caller (h::hs) r
 
-private theorem enter {j : Nat} (ready : Ready path fs parent a u kids)
-    (hit : (under (a.enter parent u) kids)[j]? = some (child,b)) (tail : Chain path fs b child hs r) :
+/-- A forest may mix statement and catalog roots. Follow each exact
+    selected row after the preparation appropriate to its root. -/
+inductive SelectedRows (path : String) (fs : Context) :
+    Active → ExpandedRow → List Hop → ExpandedRow → Prop
+  | nil : SelectedRows path fs a r [] r
+  | next {j : Nat} (ready : Ready path fs parent a u kids)
+      (hit : (under (a.enter parent u) kids)[j]? = some (child,b))
+      (tail : SelectedRows path fs b child hs r) :
+      SelectedRows path fs a parent (⟨parent,u,j,child⟩::hs) r
+
+private theorem enter {j : Nat} (mode : a.statements = true) (ready : Ready path fs parent a u kids)
+    (hit : (under (a.enter parent u) kids)[j]? = some (child,b))
+    (tail : b.statements = true → Chain path fs b child hs r) :
     Chain path fs a parent (⟨parent,u,j,child⟩::hs) r := by
   simp only [under,List.getElem?_map,Option.map_eq_some'] at hit
   obtain ⟨_,at_,eq⟩ := hit
   cases eq
-  refine Chain.next (h:=⟨parent,u,j,_⟩) ⟨ready.1,ready.2.1,?_⟩ tail
+  refine Chain.next (h:=⟨parent,u,j,_⟩) ⟨ready.1,ready.2.1,?_⟩ (tail mode)
   obtain ⟨rows,kids,rfl⟩ := ready.2.2
   by_cases before : j < (initializers u parent).length
   · left; rwa [List.getElem?_append_left before] at at_
@@ -48,13 +59,20 @@ private theorem enter {j : Nat} (ready : Ready path fs parent a u kids)
     have live := Nat.le_of_not_gt before
     rw [List.getElem?_append_right live] at at_
     obtain ⟨raw,edits,pos,change,_⟩ := (adapted_rows _ _).member at_
+    simp only [Active.enter,mode,↓reduceIte] at pos
     obtain ⟨slot,lt,row⟩ := kids.member pos
     refine ⟨List.getElem?_eq_none live,?_⟩
     simp only [Hop.slot,Hop.ordinal,change.origin.2.1,row.origin.2,Nat.add_sub_cancel_left]
     exact ⟨lt,raw,edits,row,change⟩
 
+theorem SelectedRows.statements (h : SelectedRows path fs a p hs r) (mode : a.statements = true) :
+    Chain path fs a p hs r := by
+  induction h with
+  | nil => exact .nil
+  | next ready hit tail ih => exact enter mode ready hit ih
+
 theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
-    ∃ a, ps[j]? = some (p,a) ∧ Chain path fs a p hs r := by
+    ∃ a, ps[j]? = some (p,a) ∧ SelectedRows path fs a p hs r := by
   induction at_ generalizing ps with
   | leaf =>
     cases h
@@ -63,7 +81,7 @@ theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
     cases h with
     | branch use children _ =>
       obtain ⟨_,hit,chain⟩ := ih children
-      exact ⟨_,rfl,enter use hit chain⟩
+      exact ⟨_,rfl,.next use hit chain⟩
   | later _ ih =>
     cases h with
     | leaf _ rest | branch _ _ rest => exact ih rest
@@ -79,7 +97,7 @@ theorem Series.chain (h : Series path fs m n rs ts) (at_ : Track ts k j p hs r) 
       cases root with
       | branch _ use kids =>
         obtain ⟨_,hit,chain⟩ := kids.chain sub
-        exact ⟨rfl,enter use hit chain⟩
+        exact ⟨rfl,(SelectedRows.next use hit chain).statements rfl⟩
   | later _ ih =>
     cases h with | next _ tail => simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using ih tail
 
