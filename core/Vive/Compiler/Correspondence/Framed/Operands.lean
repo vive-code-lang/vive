@@ -14,9 +14,8 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
 
 def address (e : Expr) : Read (String × List String) := do
-  let some parts := components e | throw "expected an addressable place"
-  let root :: fields := (← name (".".intercalate parts)).splitOn "." | throw "missing address"
-  return (root, fields)
+  let some path ← resolvedPath? name e | throw "expected an addressable place"
+  return path
 
 def declaredType? (e : Expr) : Read (Option Core.Ty) := do
   let calls := (← read).calls

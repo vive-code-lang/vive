@@ -60,9 +60,10 @@ private structure WindowSources where
   names : Array String := #[]
   roots : Std.HashSet String := {}
   projected : Bool := false
+  nested : Bool := false
 
 private def WindowSources.add (acc : WindowSources) (path : String) :=
-  let name := path.takeWhile fun c => c != '.' && c != '['
+  let name := if Core.ByteLiterals.quoted path then path else path.takeWhile fun c => c != '.' && c != '['
   let acc := {acc with projected := acc.projected || name != path}
   if acc.roots.contains name then acc else
     {acc with names := acc.names.push name, roots := acc.roots.insert name}
@@ -75,10 +76,11 @@ private def windowSources? [Monad m] [Alternative m] (place : String → String)
   | .unary {text := "&", ..} e, acc => windowSources? place producer e acc
   | .field e f, acc =>
     if let some (n,fields) := (Expr.field e f).namedSelector? Token.text then
-      pure (acc.add (place (".".intercalate (n.text :: fields))))
+      let path := if Core.ByteLiterals.quoted n.text then n.text else ".".intercalate (n.text :: fields)
+      pure (acc.add (place path))
     else windowSources? place producer e {acc with projected := true}
-  | .index e .., acc => windowSources? place producer e {acc with projected := true}
-  | .name n, acc => if Core.ByteLiterals.quoted n.text then failure else pure (acc.add (place n.text))
+  | .index e .., acc => windowSources? place producer e {acc with projected := true,nested := true}
+  | .name n, acc => pure (acc.add (place n.text))
   | .call t args, acc => producer t args acc
   | _, _ => failure
 
@@ -128,6 +130,8 @@ private partial def producers [Monad m] (calls : Callables) (place : String → 
   let actuals := Std.HashMap.ofList ((callee.inputs.map (·.name)).zip inputs)
   anchors.foldlM (fun found root => do
     if let some arg := actuals[root]? then
+      let simple := arg matches .name .. | .window (.name _) ..
+      let found := if simple then found else {found with nested := true}
       windowSources? place (producers calls place captured? resolve) arg found
     else
       let some actual := captured? target root | failure
@@ -142,6 +146,7 @@ def expressionResult [Monad m] (calls : Callables) (place : String → String) (
   unless (calls.storageType? ty).any Core.Ty.isLoanResult do
     return if bare == hint then ty else ty ++ hint.drop bare.length
   let some sources ← (windowSources? place (producers calls place captured? resolve) expr {}).run | return ty
+  if sources.names.any Core.ByteLiterals.quoted then return ty
   return ty ++ "@" ++ String.intercalate "|" sources.names.toList
 
 def entireWindow (first count : Expr) :=
@@ -149,15 +154,24 @@ def entireWindow (first count : Expr) :=
 
 /-- A single window or whole field initializes the destination directly.
     A further cut or index leaves an intermediate descriptor in that arm. -/
-private def intermediateView : Expr → Bool → Bool
+private def intermediateView (returned : Bool) : Expr → Bool → Bool
   | .call {text := "if word", ..} ⟨[_,yes,no]⟩, held =>
-    intermediateView yes held || intermediateView no held
-  | .call .., _ => true
-  | .propagate _ src, held | .field src _, held | .unary _ src, held => intermediateView src held
-  | .index src .., held => held || intermediateView src true
+    intermediateView returned yes held || intermediateView returned no held
+  | .call .., held => held || returned
+  | .propagate _ src, held | .field src _, held | .unary _ src, held => intermediateView returned src held
+  | .index src .., held => held || intermediateView returned src true
   | .window src _ i n, held =>
-    held || (src matches .window .. | .call ..) || intermediateView src (!entireWindow i n)
+    held || (src matches .window .. | .call ..) || intermediateView returned src (!entireWindow i n)
   | _, _ => false
+
+/-- A direct call can write the selected slot. When an arm needs
+    another descriptor, first give each literal lender a local name. -/
+def literalLenders [Monad m] (calls : Callables) (place : String → String) (ty : String) (e : Expr)
+    (captured? : String → String → Option String) (resolve : Producer m) : m (Array String) := do
+  unless !ty.contains '@' && (calls.storageType? ty).any Core.Ty.readsOctets do return #[]
+  let some sources ← (windowSources? place (producers calls place captured? resolve) e {}).run | return #[]
+  unless sources.nested || intermediateView false e false do return #[]
+  return sources.names.filter Core.ByteLiterals.quoted
 
 /-- Collect the distinct lenders in arm order, then check the live inputs once.
     Issuance checks the actual projection without executing the other arms. -/
@@ -166,7 +180,7 @@ def initialType [Monad m] (calls : Callables) (sig : Source.Signature) (place : 
     (captured? : String → String → Option String) (resolve : Producer m) : m String := do
   unless (e matches .call {text := "if word", ..} _) && !ty.contains '@' do return ty
   let some target := calls.storageType? ty | return ty
-  let intermediate := (target.isWindow || target matches .slice _) && intermediateView e false
+  let intermediate := (target.isWindow || target matches .slice _) && intermediateView true e false
   let stored := target.readsOctets
   unless stored || (target matches .slice _) || intermediate do return ty
   let some sources ← (windowSources? place (producers calls place captured? resolve) e {}).run | return ty

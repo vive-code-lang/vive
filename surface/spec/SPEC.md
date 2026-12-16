@@ -8311,6 +8311,9 @@ A shared slice can also stay in the caller. For local word arrays and
 first arm. Both arrays stay borrowed until the slice's last use.
 If one arm cuts a slice of octets and the other returns a shared
 byte view, the choice uses the byte view’s layout in either order.
+A literal can back a local shared window, including one selected
+through nested cuts or calls. A result declared to borrow only
+from a procedure input cannot return the literal-backed window.
 For `type Data<F> = bytes`, `a:u8[4]` and `b:Data<f32>`,
 `if first then a[..] else b` has type `bytes`. Reversing the
 arms keeps `Data<f32>`. Binding the choice before a generic

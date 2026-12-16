@@ -422,16 +422,22 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
 
 private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : Site) (test : Term)
     (yes no : Input) (out : String) (kind : Option String) : Read String := do
-  let calls := (← read).calls
-  let some ty := kind.filter calls.selectsLender | conditional site test yes no out
+  let c ← read
+  let some ty := kind.filter c.calls.selectsLender | conditional site test yes no out
   let prior := (← get).choiceLenders?
+  let lits ← c.calls.literalLenders (← get).scope.names.place ty e
+    (Surface.Frame.LocalCall.lender? c.localCalls) producerInputs?
+  for lit in lits do
+    let slot ← valuePlace site lit
+    modify fun s => {s with scope.names.bindings := s.scope.names.bindings.insert lit slot}
+  let picked ← if lits.isEmpty then pure out else temporary (← initialType ty e)
   let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
   modify fun st => {st with lenderTypes? := some []}
-  let plan ← hints.choiceLenders? prior e out ty lenderCall? (temporary ·)
+  let plan ← hints.choiceLenders? prior e picked ty lenderCall? (temporary ·)
   modify fun st => {st with lenderTypes? := none}
   let some p := plan | conditional site test yes no out
   let arm := fun (arg : Input) => do
-    let some arm := p.arms.lookup arg.term.site | arg.readAs (some out)
+    let some arm := p.arms.lookup arg.term.site | arg.readAs (some picked)
     unless arm.aliases.isEmpty do
       modify fun st => {st with types := st.types.insertMany arm.aliases}
     discard <| arg.readAs (some arm.target)
@@ -440,6 +446,9 @@ private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : S
   modify fun st => {st with choiceLenders? := some p}
   alternatives site test.branch (arm yes) (arm no)
   modify fun st => {st with choiceLenders? := prior}
+  unless lits.isEmpty do
+    modify fun s => {s with scope.names.bindings := lits.foldl (·.erase ·) s.scope.names.bindings}
+    return ← put site (some out) picked
   return out
 
 private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token)

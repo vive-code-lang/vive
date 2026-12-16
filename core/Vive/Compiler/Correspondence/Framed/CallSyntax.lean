@@ -106,10 +106,16 @@ def components (e : Expr) : Option (List String) :=
 
 def InputRead.origin (r : InputRead) := (r.place,r.access)
 
-def PlaceScope.path? (scope : PlaceScope) (e : Expr) : Option (String × List String) := do
-  let parts ← components e
-  let root::fields := (scope.names.place (".".intercalate parts)).splitOn "." | none
-  return (root,fields)
+/-- A quoted root is one place even when its bytes contain a dot. -/
+@[inline] def resolvedPath? [Monad m] (resolve : String → m String) (e : Expr) :
+    m (Option (String × List String)) := do
+  let some parts@(head :: tail) := components e | return none
+  if Core.ByteLiterals.quoted head then return some (← resolve head,tail)
+  let root :: fields := (← resolve (".".intercalate parts)).splitOn "." | return none
+  return some (root,fields)
+
+def PlaceScope.path? (scope : PlaceScope) (e : Expr) : Option (String × List String) :=
+  Id.run (resolvedPath? (pure ∘ scope.names.place) e)
 
 def PlaceScope.loan? (scope : PlaceScope) : Expr → Option (String × List String)
   | .unary op e => if op.text == "&" then scope.path? e else none

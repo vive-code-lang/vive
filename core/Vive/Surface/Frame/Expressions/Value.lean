@@ -249,7 +249,13 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let kind ← if dest.isSome then pure context else placeType result
     let calls := (← get).calls
     if let some ty := kind.filter calls.selectsLender then
-      let prior := (← get).choiceLenders?
+      let st ← get
+      let prior := st.choiceLenders?
+      let lits ← calls.literalLenders st.path ty e (LocalCall.lender? st.localCalls) producerInputs?
+      for lit in lits do
+        let slot ← assignSlot t.toSite (some (← freshSlot "bytes")) lit
+        modify fun s => {s with bindings := s.bindings.insert lit slot}
+      let picked ← if lits.isEmpty then pure result else freshSlot (← initialType ty e)
       let resolve := fun arm => do
         let some c ← expressionCall? arm | return none
         return some (c.callee,(← c.operands).toList)
@@ -260,7 +266,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         modify fun st => {st with slotLabels := (slot,name) :: st.slotLabels}
         return slot
       let hints := operandHints (← get) (bindingHint true)
-      if let some p ← hints.choiceLenders? prior e result ty resolve parent then
+      if let some p ← hints.choiceLenders? prior e picked ty resolve parent then
         let arm := fun (arg : Expr) => do
           let some arm := p.arms.lookup arg.site | receive arg result
           unless arm.aliases.isEmpty do
@@ -271,6 +277,9 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         modify fun st => {st with choiceLenders? := some p}
         choose t.toSite (eval.branch test) (arm yes) (arm no)
         modify fun st => {st with choiceLenders? := prior}
+        unless lits.isEmpty do
+          modify fun s => {s with bindings := lits.foldl (·.erase ·) s.bindings}
+          return ← assignSlot t.toSite (some result) picked
         return result
     select result
     return result

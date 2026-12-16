@@ -268,6 +268,20 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
                          [(510, 510, 511, 8), (386, 386, 1985, 8), (130, 256, 640, 8)])
         self.check_framed("sourceProgram")
 
+    def test_literal_lends_to_a_nested_window_choice(self):
+        source = """fn tail(data:bytes<u16be>) -> part:bytes@data => data.bytes[1..]
+pub fn caller(src:bytes, first:bool):word
+  chosen := if first then tail("a.b".u16be)? else src[1..][1..]
+  return chosen[0] +% "a.b"[0]
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, c.c_bool], outputs=1)
+        assert observe(fn, None, 0, True) == (46 + 97,)
+        data = (c.c_uint8 * 3)(5, 8, 13)
+        assert observe(fn, data, 3, False) == (13 + 97,)
+        self.check_framed("byteAuthority")
+        self.source.write_text(source.replace("chosen :=", "chosen:bytes@src :="))
+        self.assert_rejected([VIVE, "check", self.source], "must derive from 'src'")
+
     def test_select_octet_row_or_byte_result(self):
         row = c.c_uint8 * 2
         fn = self.export("""fn tail(data:bytes) -> part:bytes@data => data[1..]
