@@ -299,10 +299,12 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
               (lex.rows[line-1]?.bind (·.statement?)).any (fun site => uses.any (·.1 == site)))
         -- The initializer can be printed in the caller's row.
         -- A selected input still reads where its body would.
-        let before := uses.head?.map Prod.fst
-        let read := lex.rows[t.sourceLine-1]?.bind fun row =>
-          consumer? row (if i == 0 then t else component t i).sourceColumn
-        if mark.pending? matches some (.via ..) then read <|> before else before <|> read
+        let col := (if i == 0 then t else component t i).sourceColumn
+        let row? := lex.rows[t.sourceLine-1]?
+        if mark.pending? matches some (.via ..) then
+          if let some (site,.selected _) := row?.bind (fun r => ((r.token col).uses r).head?) then
+            return site
+        uses.head?.map Prod.fst <|> row?.bind (consumer? · col)
     | _ => none
   let some site := actor | return false
   let address := cellKey env wrapped
@@ -376,22 +378,17 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
           input != formal && name.front == '{' && header.caller[input]? == some name) then
         let actual := (header.caller[input]?).getD name
         let row ← lex.rows[t.sourceLine-1]?
-        -- A quoted alias can be a copy of this invocation's
-        -- earlier selection. Only its own input names the new slot.
         unless selected actual ||
             ((row.token t.sourceColumn).parameters row).contains (owner,some input) ||
-            input == formal && (header.input? input).any (fun arg =>
-              input.front != '`' && arg.supplier? == some owner ||
-                ((arg.parameters.lookup 0).getD []).any fun (site,use) =>
-                  site == owner && use matches .selected (some _)) ||
+            input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner ||
             shared name do
-          -- The caller can fill a hole through a bare or quoted column.
-          -- Its input and any bare alias then read their own declaration.
+          -- An alias can copy this invocation's earlier selection.
+          -- A filled caller hole can also bind a later literal of its own role.
           let key := Family.unbraced actual
-          guard (actual.front == '{' && (selected key || selected ("`" ++ key ++ "`")))
-          -- An inner literal spelling the protected role of this input
-          -- can still bind the hole within the same invocation.
-          if name == actual && Source.memberName key == Family.roleKey input then
+          let filled := actual.front == '{' && (selected key || selected ("`" ++ key ++ "`"))
+          guard (filled || input == formal && (header.input? input).any (fun arg =>
+            ((arg.parameters.lookup 0).getD []).any fun (site,use) => site == owner && use matches .selected (some _)))
+          if filled && name == actual && Source.memberName key == Family.roleKey input then
             if let some (_,inner) := lex.headers.find? (·.1.contains actual) then
               if inner > line && (lex.rows[inner-1]?.bind (·.statement?)) == some owner then
                 guard (env.contains name)

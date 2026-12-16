@@ -477,13 +477,16 @@ pub fn caller():word
   return word(hold) +% pair.left
 """
         plain = source.replace("`R`", "R")
-        same = source.replace("via", "R")
-        same = same.replace("&pair.right", "&pair.left").replace("+% pair.left", "+% pair.middle")
+        middle = source.replace("&pair.right", "&pair.left").replace("+% pair.left", "+% pair.middle")
+        same = middle.replace("via", "R")
+        protected = middle.replace("for `R`", "for R").replace("for via", "for {via}")
         for program, held, edited, expected in (
                 (source, "right", "left", 13),
                 (plain, "right", "left", 13),
                 (plain.replace("syntax key, syntax via=key", "syntax via"), "right", "left", 13),
-                (same, "left", "middle", 45)):
+                (same, "left", "middle", 45),
+                (same.replace("Write(row,{R})", "Write(row,R)"), "left", "middle", 45),
+                (protected.replace("Write(row,{via})", "Write(row,via)"), "left", "middle", 45)):
             self.assertEqual(observe(self.export(program, []))[0], expected)
             self.check_framed("sourceProgram", "sourceOwnership")
             self.source.write_text(program.replace(f"&pair.{held}", f"&pair.{edited}"))

@@ -3055,6 +3055,10 @@ The alias can name a column itself. If the caller passed `{R}` from
 `static for R in [right]`, then inside `static for alias in [left]`,
 passing `{alias}` to a helper selects `left`. An inner `{R}` column
 leaves that selection intact. To change it, bind `{alias}`.
+If the caller passes `` {`R`} `` from `` static for `R` in [right] ``
+and the alias is named `R`, a later `` static for {`R`} in [middle] ``
+can fill that same hole. Passing bare `R` to the helper selects
+`middle` for its field and for a default that reads the field name.
 Inside `static for column in [3]`, `alias` reads 3 even if the caller
 supplied an open hole such as `{M}` for `column`. Defaults of
 `{column}` and `[column]` keep the earlier selection. So does

@@ -1001,6 +1001,8 @@ through a chain of defaults. When the alias names a bare column,
 its uses select that column even if the caller filled a hole through
 a bare or quoted name. In the same invocation, a literal column
 matching that hole can fill the protected role of the same input.
+When a bare alias passes that binding to a helper, an applied
+default and a field using the same input MUST agree on its declaration.
 A protected column leaves that bare
 input unchanged. A braced selection or a name inside a list retains
 its earlier value, including through a bare alias. Each column keeps
