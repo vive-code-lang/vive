@@ -637,6 +637,9 @@ A quoted component contributes the name inside its backticks after
 selection. If `` {`key`} `` selects `` `Left` ``,
 `` {`key`}_Tag.tag `` uses `Left_Tag.tag` at the supplying site.
 A separate column named `Left` cannot capture that component.
+In a statement or inline static selector, `[Lane_{key}]` MUST occupy
+one cell if `{key}` selects `` `Left` ``. It selects `Lane_Left` once
+even when the separate names `Lane_` and `Left` are also defined.
 A default that copies a whole input or list item preserves the
 supplied spelling. Writing `[{T}]` in the default cannot turn
 a supplied lexical name into a request for a braced column.

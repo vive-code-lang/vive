@@ -3,8 +3,47 @@ import Vive.Analysis.ResultOrder
 import Vive.Surface.Frame.Family.Binding
 
 /-! Expand inline static selectors into ordered operands. -/
-namespace Vive.Surface.Frame.Logical.Static
-namespace Elements
+namespace Vive.Surface.Frame.Logical
+
+private def quotedName (t : Token) :=
+  Template.suppliedQuote t ||
+    (t.role matches .composed _ | .ordinary) && (Template.nameChar t.text.front || t.text.front == '`') &&
+      t.text.contains '`'
+
+/-- Once the enclosing rows have selected an input, a quoted component
+    contributes its letters to a longer name. A whole quote still names
+    the protected input. Move retained marks with their components. -/
+def renderedName (t : Token) : Token :=
+  if !quotedName t then t else
+    let letters := fun (s : String) => s.replace "`" ""
+    let name := letters t.text
+    if name == Source.memberName t.text || !Identifier.valid name true then t else
+      if let .composed marks := t.role then
+        RowBinding.compose t marks letters fun _ _ value => (letters value,true)
+      else {t with text := name}
+
+def renderedNames (ts : Array Token) :=
+  if ts.any quotedName then
+    match ts.back? with
+    | none => ts
+    | some marker => ((rowTemplate ts.pop).map renderedName).push marker
+  else ts
+
+/-- Scalar and inline selectors read the same literal list after the
+    enclosing rows have supplied its inputs. Each adjacent composed
+    name occupies one cell. Brackets and the remaining tokens retain
+    their positions relative to the end of the stream. -/
+def selectorTokens (ts : Array Token) (i : Nat) : Array Token := Id.run do
+  let some sep := Family.loopSeparator? ts (i+2) (fun _ => false) | return ts
+  unless ts[sep+1]?.any (·.text == "[") do return ts
+  let first := sep+2
+  let last := Template.bracketEnd ts first 1 - 1
+  unless ts.any quotedName first last do return ts
+  let some marker := ts.back? | return ts
+  let values := (rowTemplate (ts.extract first last)).map renderedName
+  return ((ts.extract 0 first ++ values) ++ ts.extract last (ts.size-1)).push marker
+
+namespace Static.Elements
 
 /-- Group an expression to preserve precedence. A column can use a
     place directly so a shared suffix still identifies the receiver. -/
@@ -15,12 +54,14 @@ def append (opening : Token) (out item : Array Token) : Array Token :=
 
 def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (close : String) : Except String (Family × Nat × Nat) := do
-  let (f,c) ← Pass.finish (familyHeader (some tables)) {path,tokens:=ts,pos:=i}
+  let terms := selectorTokens ts i
+  let (f,c) ← Pass.finish (familyHeader (some tables)) {path,tokens:=terms,pos:=i}
+  let finish := c.pos + (ts.size-terms.size)
   let site := ts[i]!.toSite
-  let arrow := ts[c.pos]!
+  let arrow := ts[finish]!
   unless arrow.text == "=>" do
     failAt path site "S_SYNTAX" "expected => after static element selection"
-  let first := c.pos+1
+  let first := finish+1
   let some stop := elementEnd? ts first [close] |
     failAt path site "S_SYNTAX" s!"expected {close} after the static element"
   unless first < stop do failAt path site "S_SYNTAX" "expected a static element expression"
@@ -68,5 +109,5 @@ def row (outer : Option RowBinding.Context) (first removed : Nat)
     walk (outer.map (window first ts.size removed)) tables path (ts.push (ts.back!.toSite.token "<eof>")) 0 #[]
   else .ok ts
 
-end Elements
-end Vive.Surface.Frame.Logical.Static
+end Static.Elements
+end Vive.Surface.Frame.Logical

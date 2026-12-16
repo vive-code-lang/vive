@@ -26,8 +26,8 @@ def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
       n.boolean ∧ kind = .condition (some (n.number != 0))
   else if ts[i+1]!.text = "else" then
     kind = .condition none ∧ first = i+2
-  else ∃ selection t, Family.Header (some codes) {path,tokens:=ts,pos:=i} selection t (ts[i+1]!.text == "expand") ∧
-    SelectionSpan ts i (t.pos-1) ∧ kind = .family selection ∧ first = t.pos
+  else ∃ selection t, Family.Header (some codes) {path,tokens:=Frame.Logical.selectorTokens ts i,pos:=i} selection t (ts[i+1]!.text == "expand") ∧
+    SelectionSpan ts i (t.pos + (ts.size-(Frame.Logical.selectorTokens ts i).size)-1) ∧ kind = .family selection ∧ first = t.pos + (ts.size-(Frame.Logical.selectorTokens ts i).size)
 
 theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes path ts i kind first := by
   unfold Frame.Logical.Static.read Header
@@ -74,10 +74,11 @@ theorem Header.progress (h : Header codes path ts i kind first) : i < first := b
   split at h
   · rw [h.2]; omega
   · obtain ⟨_,t,got,_,_,rfl⟩ := h
-    exact Nat.lt_of_lt_of_le (show i < i+5 by omega) got.span.2
+    have before : i+5 ≤ t.pos := got.span.2
+    omega
 
 theorem Header.family (h : Header codes path ts i (.family f) first) (loop : Frame.FamilyDirective.operation ts i ≠ "let") :
-    ∃ t, Family.Header (some codes) {path,tokens:=ts,pos:=i} f t (ts[i+1]!.text == "expand") ∧ first = t.pos := by
+    ∃ t, Family.Header (some codes) {path,tokens:=Frame.Logical.selectorTokens ts i,pos:=i} f t (ts[i+1]!.text == "expand") ∧ first = t.pos + (ts.size-(Frame.Logical.selectorTokens ts i).size) := by
   rw [Header,if_neg loop] at h
   split at h
   · simp at h

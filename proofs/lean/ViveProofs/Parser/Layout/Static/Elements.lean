@@ -10,8 +10,9 @@ open Vive.Surface
 open Frame.Logical.Static.Elements (pending walk)
 
 theorem selection (ok : Frame.Logical.Static.Elements.read codes path ts i close = .ok (f,first,last)) :
-    ∃ c, Family.Header (some codes) {path,tokens:=ts,pos:=i} f c ∧
-      ts[c.pos]!.text = "=>" ∧ first = c.pos+1 ∧ first < last ∧
+    ∃ c, Family.Header (some codes) {path,tokens:=Frame.Logical.selectorTokens ts i,pos:=i} f c ∧
+      ts[c.pos + (ts.size-(Frame.Logical.selectorTokens ts i).size)]!.text = "=>" ∧
+      first = c.pos + (ts.size-(Frame.Logical.selectorTokens ts i).size)+1 ∧ first < last ∧
       Frame.elementEnd? ts first [close] = some last := by
   unfold Frame.Logical.Static.Elements.read at ok
   obtain ⟨⟨rows,c⟩,hr,ho⟩ := (bind_result ..).mp ok
@@ -224,9 +225,9 @@ theorem sites (live : i+1 < ts.size) (src : Sourced roots outer ts)
 
 private theorem read (term : EndMarker ts) :
     Result path (Frame.Logical.Static.Elements.read codes path ts i close) := by
-  let s : Cursor := {path,tokens:=ts,pos:=i}
+  let s : Cursor := {path,tokens:=Frame.Logical.selectorTokens ts i,pos:=i}
   unfold Frame.Logical.Static.Elements.read
-  apply Total.Result.bind (Total.Result.finish (Family.ends (some codes) false (base:=s) term).start)
+  apply Total.Result.bind (Total.Result.finish (Family.ends (some codes) false (base:=s) (selector_marker term i)).start)
   rintro ⟨_,_⟩ _
   dsimp only
   repeat' first | split | apply Total.Result.syntaxError | trivial

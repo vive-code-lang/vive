@@ -20,6 +20,13 @@ private theorem family (term : EndMarker ts) :
   | ok r => trivial
   | error e => exact source.failure read
 
+theorem selector_marker (term : EndMarker ts) (i) : EndMarker (Frame.Logical.selectorTokens ts i) := by
+  unfold Frame.Logical.selectorTokens
+  simp only [Id.run]
+  repeat' first | exact term | split
+  unfold EndMarker at *
+  simp_all
+
 theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static.read codes path ts i) := by
   unfold Frame.Logical.Static.read
   dsimp only
@@ -35,7 +42,7 @@ theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static
     · exact (Total.Result.syntaxError _ _).bind (by intros; trivial)
   split
   · trivial
-  · apply (family term).bind
+  · apply (family (selector_marker term i)).bind
     rintro ⟨_,_⟩ _
     split
     · trivial

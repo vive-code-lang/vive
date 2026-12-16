@@ -3083,6 +3083,8 @@ write changes when a helper forwards the view with `..`.
 If `{key}` selects `` `Left` ``, `{key}_Tag` names `Left_Tag`.
 Write `` {`key`}_Tag `` to use the protected input when `{key}`
 selects a nearer column.
+A static list `[Lane_{key}]` makes one selection. To select `Lane_`
+and the value of `key` separately, write `[Lane_, {key}]`.
 
 If nested loops bind both `item` and `` `item` ``, `..` uses the bare `item` for
 a role called `item`. Write `` `item` `` to select the quoted column.

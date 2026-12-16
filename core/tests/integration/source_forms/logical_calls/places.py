@@ -64,6 +64,25 @@ pub fn caller(edit src:mutbytes):word
         self.source.write_text(source.replace("Left_Tag 4 tag", "Left_Tag 4 other"))
         self.assert_rejected([VIVE, "check", self.source], "unknown byte field 'Left_Tag.tag'")
 
+    def test_quoted_static_cell_selects_exactly_one_layout(self):
+        fn = self.export("""bytefields Lane_ 2 tag:u8@0
+bytefields Beta 4 tag:u8@0
+bytefields Lane_Beta 3 tag:u8@0
+fragment Write(place data, place width, syntax key)
+  static for {item} in [Lane_{key}]
+    data.u8[{item}.extent] = 71
+  sizes:word[1] := [static for {item} in [Lane_{key}] => {item}.extent]
+  width = sizes[0]
+pub fn caller(edit src:mutbytes):word
+  size := 0
+  expand Write(src,size,`Beta`)
+  return size
+""", [BYTE, c.c_size_t], outputs=1)
+        self.check_framed("sourceProgram", "sourceOwnership")
+        data = (c.c_uint8 * 4)(5, 11, 17, 19)
+        assert not fn(data, 3, c.byref(WORD())) and list(data) == [5, 11, 17, 19]
+        assert observe(fn, data, 4) == (3,) and list(data) == [5, 11, 17, 71]
+
     def test_indexed_alias_of_default_worker_group(self):
         fn = self.export("""signature Data take value:owner
 fragment Bind(place i, syntax f, syntax key=grp)

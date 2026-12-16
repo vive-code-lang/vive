@@ -28,8 +28,10 @@ def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
   else if tokens[i+1]!.text == "else" then
     return (.condition none,i+2)
   else
-    let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens,pos := i}
-    if tokens[c.pos-1]!.text == "]" || Rows.reaches tokens i (c.pos-1) 0 then return (.family f,c.pos)
+    let terms := selectorTokens tokens i
+    let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens := terms,pos := i}
+    let finish := c.pos + (tokens.size-terms.size)
+    if tokens[finish-1]!.text == "]" || Rows.reaches tokens i (finish-1) 0 then return (.family f,finish)
     else failAt path tokens[i]!.toSite "S_SYNTAX" "keep a static selection on one logical line"
 
 abbrev limit := Rows.indented
