@@ -1563,6 +1563,10 @@ preflight. A scope does not waive any other provider or storage grant.
 The callback after `via` uses the driver's lexical imports. For
 `import "policy.vive" (Worker as Action)`, write `via Action.apply<W>`
 to select the defining worker with the driver's type argument `W`.
+When `via use(weights)` captures a byte view, the callback must
+preserve its descriptor. If an imported worker stops guaranteeing
+that preservation, `vive package check` rechecks the callback even
+when the worker's signature stays the same.
 
 Use `WithSavedFP` or a trusted `noescape saved_fp` driver when a
 callback should start with the current controls and retain accrued

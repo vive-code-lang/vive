@@ -71,6 +71,17 @@ extern c noescape ambient fn visit(p:Cursor, n:word) !{spawn} = run_scope via us
         (lib / "lib.vive").write_text(edit)
         invoke(client, work / "cache", "check", error="floating-point controls")
 
+    held = "pub fn spend(weights:bytes,n:word)\n  guard n < 100\n"
+    (lib / "lib.vive").write_text(held)
+    (client / "lib.vive").write_text("""import items (spend)
+fn use(weights:bytes,n:word)
+  spend(weights,n)?
+extern c noescape fn visit(weights:bytes,n:word) = run_scope via use(weights)
+""")
+    invoke(client, work / "cache", "check")
+    (lib / "lib.vive").write_text(held + "  aux:u8[5] := ..0\n  part:mutbytes := edit aux[..]\n  save part 71\n")
+    invoke(client, work / "cache", "check", error="must preserve its captured loan")
+
 
 def linked_fp_controls(work):
     """Two entries share an integer helper with successive foreign calls."""
