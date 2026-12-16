@@ -5016,9 +5016,14 @@ shadows such a place, `read(..)` forwards the selected place, including
 when its column name is protected.
 
 A syntax argument can supply a binder such as `fn({key}:word)`.
-The supplied name then binds in the caller's rows too. An unqualified
-signature selected with `fn(..{args})` or `fn:{contract}` supplies its
-roles. In `fn(..row:{args})`, `row` is still literal. A written field
+The supplied name then binds in the caller's rows too. If it spells
+`i`, `{key}` reads the worker input and a captured `place i` retains
+its identity. An unqualified signature selected with `fn(..{args})`
+or `fn:{contract}` supplies its roles, including fields it opens
+individually or with `(..)`. For an inherited `i`, bare `i` reads
+the nearest worker with that role. With a fragment parameter `place i`,
+`{i}` reads the supplied operand.
+In `fn(..row:{args})`, `row` is still literal. A written field
 in `fn({row}(i):Pair)` has its own binding, while implicit fields
 in `fn({row}(..):Pair)` follow the root. A default retains its
 defining scope.

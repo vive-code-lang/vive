@@ -117,7 +117,9 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
   | .fields fields selector? =>
     fields.mapM fun (field,label) => do
       let .ok selected := selectFields calls shapes path [{label with text := field}] | throw s!"unknown field '{b.spelling}.{field}'"
-      let t := if selector?.isSome then label else label.toSite.forwarded field
+      -- An inherited opening selects the field at its label and binds it at the splice.
+      let binder := if b.target.role matches .forwarded then b.target else label
+      let t := if selector?.isSome then label else binder.toSite.forwarded field
       return ((calls.workerToken t).placeKey,selected)
 
 end Vive.Surface.Frame

@@ -1,5 +1,5 @@
 record Pair left right:word derive copy forget
-signature Fields(row(..):Pair)
+signature Fields(row(left right):Pair)
 
 fragment Digits(place tens, place left)
   return tens * 10 + left
@@ -19,3 +19,12 @@ pub fn column_digits(left first second:word):word
   expand Append(dst, sample, left, right)
   expand Append(dst, sample, left, right, Fields)
   return dst
+
+fragment Select(place dst, place left, syntax fields)
+  outer := fn(left:word):word
+    inner := fn(..{fields}):word => {left} * 10 + left
+    return inner(Pair(9, 6))?
+  dst = outer(2)?
+
+pub fn selected_pair(left:word) -> result:word
+  expand Select(result, left, Fields)

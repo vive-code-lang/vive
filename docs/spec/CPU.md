@@ -162,6 +162,8 @@ inherit two opened fields. In each call, `..` forwards the inner worker’s
 column in the first call. Changing the column name exposes the caller’s
 `left`. Supplying `Fields` explicitly binds that name in the inner worker.
 With caller value 6 and inner pair (7, 5), the three calls append 57, 67 and 77.
+In `selected_pair`, `{left}` retains the caller’s `place` operand.
+Bare `left` reads 9 from the inner pair even though the outer worker binds 2.
 
 The [status reader](../../core/tests/integration/compatibility/1.0/status.vive) imports two renamed declarations. It relies on the private layout’s byte order and the table’s row boundaries, including an empty row.
 

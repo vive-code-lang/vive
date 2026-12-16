@@ -230,9 +230,10 @@ def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) 
   let some roles := s.workerFormals[name]? | return t
   let some owner := s.fragment? t.toSite | return t
   let some slot := roles.lookup (.statement owner.definition) | return t
-  -- A supplied role keeps a captured place with the same spelling.
-  -- A static column can bear that spelling without binding a place.
-  if slot.place == t.unquoted.text || (slot.place == name && places.contains t.unquoted.text) then return t
+  -- Rebind a worker read marked before entering a nested header.
+  -- A captured operand keeps its place even if a supplied role has its name.
+  if !(t.role matches .privateWord _ (some _)) &&
+      (slot.place == t.unquoted.text || (slot.place == name && places.contains t.unquoted.text)) then return t
   return {source with role := .privateWord slot.place (some {line := slot.line})}
 
 def workerTokens (s : Callables) (places : Std.HashSet String) (tokens : Array Token) :=
