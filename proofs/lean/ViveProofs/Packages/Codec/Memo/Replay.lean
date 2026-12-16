@@ -8,7 +8,7 @@ namespace ViveProofs.Packages.Codec.Memo
 open Lean (Json ToJson FromJson fromJson? toJson)
 open Vive.Core
 
-open Vive.Compiler.Package (SourceRequest Admitted admitSources)
+open Vive.Compiler.Package (SourceRequest Admitted admitSources contractReads)
 open Diagnostics.Editor (Returned)
 open Cost.Cache (Request History)
 
@@ -27,13 +27,13 @@ theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a 
   obtain ⟨_,ms,_,_,src,_⟩ := input
   dsimp only [Vive.Compiler.Package.LoadedSources.admit] at run ⊢
   obtain ⟨⟨q,children⟩,previous,done⟩ := Returned.before.mp run
-  have info : a.product = q ∧ a.modules = ms ∧ a.sources = src := by
+  have info : a.product = q ∧ job r deps a = job r deps {a with modules := ms, sources := src} := by
     repeat' first
-      | (cases (Returned.given.mp done).1; exact ⟨rfl,rfl,rfl⟩)
+      | (cases (Returned.given.mp done).1; exact ⟨rfl,rfl⟩)
       | obtain ⟨_,_,_,done⟩ := Returned.then_.mp done
       | split at done
-  unfold job at accepted
-  rw [info.2.1,info.2.2] at accepted
+  rw [info.2] at accepted
+  dsimp only [job] at accepted
   rw [info.1] at same
   refine Returned.before.mpr ⟨(p,children),?_,?_⟩
   · obtain ⟨dep,merged,built⟩ := Result.bind_ok (Result.of_mapError previous)
@@ -45,7 +45,10 @@ theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a 
     rw [accepted]
     rfl
   dsimp only
-  rw [same]
+  have review : contractReads r src p deps = contractReads r src q deps := by
+    unfold contractReads
+    rw [same]
+  rw [review]
   repeat' first
     | (obtain ⟨rfl,rfl⟩ := Returned.given.mp done; rfl)
     | (obtain ⟨x,y,w,done⟩ := Returned.then_.mp done; refine Returned.then_.mpr ⟨x,y,w,?_⟩)
