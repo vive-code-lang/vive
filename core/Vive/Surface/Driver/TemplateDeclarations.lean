@@ -100,6 +100,19 @@ structure Scopes where
   clauses : List (Nat × Clause) := []
   products? : Option (Array String) := none
 
+/-- A child reuses the parent's prepared imports and active invocation.
+    Sibling uses share the lexical scopes of the parent's body rows. -/
+structure IssuedCall where
+  use : Frame.DeclarationFamily.Use
+  scopes := Thunk.mk fun _ => use.rows
+  site? : Option Frame.ExpandedRow := none
+  headers : Array Frame.ExpandedRow := #[]
+  pad : String := "  "
+
+structure Invocation extends IssuedCall where
+  prepared : Frame.FamilyPass.Prepared
+  active : Frame.FamilyFragment.Active
+
 /-- Walk a nested invocation only when its statement columns are fixed.
     Paths are shared with earlier calls until a consumer requests rows. -/
 structure CallStep where
@@ -110,11 +123,24 @@ structure CallStep where
 
 structure CallPath where
   root : Frame.DeclarationFamily
+  call? : Thunk (Option Invocation)
   steps : List CallStep := []
   issuers : List (String × Nat) := []
   multiple : Bool := false
 
 def CallPath.selected (path : CallPath) := !path.issuers.isEmpty
+
+def CallPath.start (f : Frame.DeclarationFamily) (name : String)
+    (templates : Thunk (Std.HashMap String Frame.DeclarationFamilies)) : CallPath :=
+  let call? : Thunk (Option Invocation) := templates.map fun defs =>
+    let values := f.parameters.filterMap fun p =>
+      if let .capture binding := p.input then
+        some {formal := p.key,start := 0,stop := 0,binding : Frame.DeclarationFamily.Capture} else none
+    let use := ({name,family := f,bindings := {},values} : Frame.DeclarationFamily.Use).scoped f.firstLine {root := 0}
+    let families := {direct := defs.getD f.file {},definitions := defs : Frame.TemplateScope}
+    some {use,prepared := {families,expanded := true,rows := #[],books := use.books},
+          active := {root := 0,privateRoots := use.privateRoots}}
+  {root := f,call?}
 
 def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
     (allRows := false) : Option (List Nat) := do
@@ -131,25 +157,11 @@ def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame
     i := g.parent
   return columns
 
-def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
-    (loops : List Frame.Family) : Option CallPath := do
-  let columns ← Scopes.columnLines? scopes line loops true
-  let multiple := path.multiple || loops.any (·.rows.size > 1)
-  let site := path.steps.head?.elim path.root.definitionId (·.target)
-  let issuers := if columns.isEmpty then path.issuers else (site.1,site.2+line) :: path.issuers
-  return {path with steps := {target,line,columns} :: path.steps,issuers,multiple}
-
-structure IssuedCall where
-  use : Frame.DeclarationFamily.Use
-  site? : Option Frame.ExpandedRow := none
-  headers : Array Frame.ExpandedRow := #[]
-  pad : String := "  "
-
 /-- Project the original rows, retaining their private names and suppliers. -/
 def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat) :
     Except String (Array Frame.ExpandedRow) := do
   let u := call.use
-  let scopes := u.rows
+  let scopes := call.scopes.get
   let expand := fun pad j =>
     let local_ := u.atLine j scopes
     u.family.expandRow j local_.bindings pad local_.keys u.privateRoots
@@ -162,27 +174,27 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
   for j in lines do rows := rows.push (← expand pad j)
   return rows
 
-/-- Resolve the exact lexical invocations, including their earlier
-    defaults. A different or unresolved target still needs open review. -/
-def CallPath.issue (path : CallPath) (name : String) (fs : Frame.TemplateScope)
-    (allRows := false) : Option IssuedCall := do
-  guard (allRows || !path.multiple)
-  let f := path.root
-  let values := f.parameters.filterMap fun p =>
-    if let .capture binding := p.input then
-      some {formal := p.key,start := 0,stop := 0,binding : Frame.DeclarationFamily.Capture} else none
-  let root := ({name,family := f,bindings := {},values} : Frame.DeclarationFamily.Use).scoped f.firstLine {root := 0}
-  let prepared := {families := fs,expanded := true,rows := #[],books := root.books : Frame.FamilyPass.Prepared}
-  let mut active := ({root := 0,privateRoots := root.privateRoots} : Frame.FamilyFragment.Active)
-  let mut call := ({use := root} : IssuedCall)
-  for step in path.steps.reverse do
-    let rows ← (call.rows step.columns #[step.line]).toOption
+def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
+    (loops : List Frame.Family) : Option CallPath := do
+  let columns ← Scopes.columnLines? scopes line loops true
+  let multiple := path.multiple || loops.any (·.rows.size > 1)
+  let site := path.steps.head?.elim path.root.definitionId (·.target)
+  let issuers := if columns.isEmpty then path.issuers else (site.1,site.2+line) :: path.issuers
+  let file := path.root.file
+  let call? := path.call?.map fun prev => do
+    let parent ← prev
+    let rows ← (parent.toIssuedCall.rows columns #[line]).toOption
     let r := rows.back!
-    let use ← (Frame.FamilyFragment.resolve f.file prepared r active).toOption
-    guard (use.family.definitionId == step.target)
-    active := Frame.FamilyFragment.Active.enter active r use
-    call := ⟨use,some r,rows.pop,Frame.FamilyFragment.indentation r⟩
-  return call
+    let use ← (Frame.FamilyFragment.resolve file parent.prepared r parent.active).toOption
+    guard (use.family.definitionId == target)
+    let active := Frame.FamilyFragment.Active.enter parent.active r use
+    return {use,active,prepared := parent.prepared,site? := some r,headers := rows.pop,
+            pad := Frame.FamilyFragment.indentation r : Invocation}
+  return {path with steps := {target,line,columns} :: path.steps,issuers,multiple,call?}
+
+/-- A different or unresolved target still needs open review. -/
+def CallPath.issue (path : CallPath) (allRows := false) : Option IssuedCall :=
+  if path.multiple && !allRows then none else path.call?.get.map (·.toIssuedCall)
 
 abbrev CellAlternatives := Std.HashMap (Nat × Nat) (List Token)
 

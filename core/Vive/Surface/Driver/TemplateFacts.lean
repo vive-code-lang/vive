@@ -180,12 +180,10 @@ private abbrev IssuedFields := Std.HashMap (Nat × Nat) (List MemberName)
 
 /-- Each field keeps the lexical dot on the helper's row and the
     declaration selected by the caller at the issuing column. -/
-private def issuedFields? (path : CallPath) (name : String) (templates : Thunk Source.FamilyMap)
-    (lines : Array Nat) (compact := false) (columns : List Nat := []) : Option IssuedFields := do
+private def issuedFields? (path : CallPath) (lines : Array Nat) (compact := false) (columns : List Nat := []) : Option IssuedFields := do
   guard ((path.selected || !columns.isEmpty) && path.root.parameters.all (·.input.captured))
   let file := path.root.file
-  let defs := templates.get
-  let call ← path.issue name {direct := defs.getD file {},definitions := defs} true
+  let call ← path.issue true
   let rows ← (call.rows columns lines).toOption
   let headers := if compact && path.multiple then call.headers.size + columns.length else 0
   let (sites,ts,cells) ← (issuedCells file rows headers).toOption
@@ -229,8 +227,7 @@ private def fieldBody (g : Frame.DeclarationFamily) :=
 
 /-- If an input is used only in an issued field, no separate matching
     column or spelling search is needed for it. -/
-private def exclusiveFields? (path : CallPath) (name : String) (g : Frame.DeclarationFamily)
-    (templates : Thunk Source.FamilyMap) : Option IssuedFields := do
+private def exclusiveFields? (path : CallPath) (g : Frame.DeclarationFamily) : Option IssuedFields := do
   let names := g.parameters.filterMap fun p => if p.input.captured then none else some (Frame.Family.roleKey p.key)
   let mut lines := #[]
   let mut slots := []
@@ -246,7 +243,7 @@ private def exclusiveFields? (path : CallPath) (name : String) (g : Frame.Declar
         slots := (g.firstLine+j,ts[i-1]!.column) :: slots
       else guard (!names.contains (Frame.Family.roleKey text))
   guard (!slots.isEmpty)
-  let fields ← issuedFields? path name templates lines true
+  let fields ← issuedFields? path lines true
   guard (slots.all fields.contains)
   return fields
 
@@ -348,10 +345,9 @@ private def initializerRows (call : IssuedCall) (site : Frame.ExpandedRow) :
 
 /-- Token line identifies the receiving slot. A selected token's source
     site instead identifies the column that supplied it. -/
-private def issuedInitializers? (path : CallPath) (name : String)
-    (definitions : Source.FamilyMap) : Option TypeOperands := do
+private def issuedInitializers? (path : CallPath) : Option TypeOperands := do
   let file := path.root.file
-  let call ← path.issue name {direct := definitions.getD file {},definitions} true
+  let call ← path.issue true
   let (rows,operands) := initializerRows call (← call.site?)
   let headers := if path.multiple then call.headers.size else 0
   let (sites,ts) ← (issuedTokens file rows headers).toOption
@@ -1679,11 +1675,10 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
 
 /-- Follow complete field paths on the same rows that bind the
     invocation. An open operand still needs its symbolic choices. -/
-private def issuedLayouts? (b : Review) (path : CallPath) (templates : Thunk Source.FamilyMap)
+private def issuedLayouts? (b : Review) (path : CallPath)
     (previous : List TypeSelection) (rows? : IssuedCall → Option (Array Frame.ExpandedRow)) : Option (List TypeSelection) := do
   let file := path.root.file
-  let defs := templates.get
-  let call ← path.issue b.subject {direct := defs.getD file {},definitions := defs} true
+  let call ← path.issue true
   let rows ← rows? call
   let inputs := path.root.parameters.filterMap fun p =>
     if p.input.captured then none else some (Frame.Family.roleKey p.key)
@@ -1718,11 +1713,11 @@ private def issuedLayouts? (b : Review) (path : CallPath) (templates : Thunk Sou
   let replaced := if closed then layouts.contains else keys.contains
   return plainLayouts keys.reverse ++ previous.filter (fun ref => !replaced ref.key)
 
-private def inputLayouts (b : Review) (path? : Option CallPath) (templates : Thunk Source.FamilyMap)
+private def inputLayouts (b : Review) (path? : Option CallPath)
     (key : String) (previous : List TypeSelection) : List TypeSelection :=
   if !previous.any (fun ref => b.headers.get.calls.byteLayouts.contains ref.key) then previous else
   let selected? := (path?.filter (·.selected)).bind fun path =>
-    issuedLayouts? b path templates previous fun call => (call.inputRow? key).map call.headers.push
+    issuedLayouts? b path previous fun call => (call.inputRow? key).map call.headers.push
   selected?.getD previous
 
 /-- Rejoin quoted pieces after row substitution. A whole quoted
@@ -3708,7 +3703,7 @@ private def rowOperands (known : Captured) (links : Thunk Links)
 
 /-- In a closed call a column can receive the spelling of a lexical
     operand. Read its actual cell after earlier headers have bound. -/
-private def issuedOperands (path : CallPath) (subject : String) (templates : Thunk Source.FamilyMap)
+private def issuedOperands (path : CallPath)
     (f : Frame.DeclarationFamily) (target : NestedUse) (loops : List Frame.Family)
     (inputs : Thunk Keys) (carried : Std.HashMap String RowOperand) :
     Option (Array (Std.HashMap String RowOperand)) := do
@@ -3723,8 +3718,7 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
   -- Never pair a projected cell with another row's inferred operand.
   guard (!words.isEmpty && (!path.multiple || words.length == given.length))
   let file := path.root.file
-  let defs := templates.get
-  let call ← path.issue subject {direct := defs.getD file {},definitions := defs} true
+  let call ← path.issue true
   let site ← call.site?
   let (sites,tokens) ← (issuedTokens file (call.headers.push site)).toOption
   let mut rows := #[]
@@ -5295,7 +5289,7 @@ private abbrev ListOffers := Std.HashMap (Bool × Nat × List (Nat × String)) (
 
 /-- A relay can wrap an earlier list among other operands. Visit each
     written list once with its own input spellings and declaration scope. -/
-private def retainedLists (b : Review) (templates : Thunk Source.FamilyMap) (tuples : Array OperandScope) (caller : OperandScope)
+private def retainedLists (b : Review) (tuples : Array OperandScope) (caller : OperandScope)
     (names : List String) (assembly : Bool) (site : Nat) :
     StateM ListOffers (List ListOffer) := do
   if tuples.isEmpty then return []
@@ -5323,7 +5317,7 @@ private def retainedLists (b : Review) (templates : Thunk Source.FamilyMap) (tup
       owner.procedural source (operands? := some c)
     let reads := if range || reads.layouts.isEmpty then reads else
       let input := names.find? fun n => (input? caller.route.get n).bind Link.tuple? == some key
-      input.elim reads fun n => {reads with layouts := inputLayouts b b.callPath? templates n reads.layouts}
+      input.elim reads fun n => {reads with layouts := inputLayouts b b.callPath? n reads.layouts}
     let row? := if slots.isEmpty && reads.layouts.isEmpty && reads.direct.isEmpty && reads.columnTypes.isEmpty
       then none else some (reads.report row b.display)
     (⟨owner,words ++ slots,row?,reads.layouts⟩ : ListOffer)
@@ -5632,7 +5626,7 @@ private def projectedGroups (b : Review) (templates : Thunk Source.FamilyMap)
 
 /-- A selected role can come from another declaration even when its
     cell and the heading both appear in the helper's module. -/
-private def relayedRoles? (templates : Thunk Source.FamilyMap) (b : Review)
+private def relayedRoles? (b : Review)
     (h : SuppliedHeading) (ts : Array Token) (target : String) (o : OperandScope) : Option Captured := do
   let path ← b.callPath?
   guard (path.selected && o.procedural && o.loops.isEmpty && o.family.definitionId == h.site)
@@ -5640,8 +5634,7 @@ private def relayedRoles? (templates : Thunk Source.FamilyMap) (b : Review)
   -- supply a column, so its possible bindings still need open review.
   guard (path.root.parameters.all fun p => p.input.captured || p.key == target || marker p.key == target)
   let file := path.root.file
-  let defs := templates.get
-  let call ← path.issue b.subject {direct := defs.getD file {},definitions := defs}
+  let call ← path.issue false
   let use := call.use
   guard (use.family.definitionId == h.site)
   let heading ← workerHeading? use o.line (h.defaultKey?.getD h.text) call.pad
@@ -5671,7 +5664,7 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     if owner.parameters.any (fun p => p.input.captured && p.key == k) then none else
     some (k,v.map fun t => {toBinding := t})
   let cells : Captured := .ofList <| head.cells.map fun (k,v) => (k,v.map fun t => {toBinding := t})
-  let cells := (operand?.bind (relayedRoles? templates b head ts target)).elim cells (fun cs => cells.insertMany cs.toList)
+  let cells := (operand?.bind (relayedRoles? b head ts target)).elim cells (fun cs => cells.insertMany cs.toList)
   let operand? := operand?.filter (fun o => o.procedural && !o.loops.isEmpty && o.family.definitionId == site)
   let inputs := if head.defaulted then inputs else inputs.fold (init := inputs) fun acc k value =>
     if k.front == '`' && (cells.contains k || operand?.any (fun o => o.loops.any (·.names.contains k))) then
@@ -6540,7 +6533,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         return reads?.elim calls fun names => {site := j,inputs := names,row? := if nested then some row else none} :: calls
       if let some call := caller? then
         let site := if loops.isEmpty then 0 else selectors.get.sites[j]!+1
-        let (lists,next) := (retainedLists b templates (← get).tuples operands call.fragments assembly site).run listOffers
+        let (lists,next) := (retainedLists b (← get).tuples operands call.fragments assembly site).run listOffers
         listOffers := next
         unless call.fragments.isEmpty do
           -- A forwarded list belongs to its author. Reading its completed
@@ -6577,7 +6570,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           if let some path := b.callPath?.filter fun path => path.selected || !loops.isEmpty then
             if let some columns := Scopes.columnLines? selectors j loops true then
               let rows? := fun (c : IssuedCall) => (c.rows columns #[j]).toOption
-              if let some keys := issuedLayouts? b path templates item.layouts rows? then
+              if let some keys := issuedLayouts? b path item.layouts rows? then
                 item := {item with layouts := keys}
         let layouts := lists.flatMap (·.layouts) ++ item.layouts
         unless layouts.isEmpty do modify fun r => {r with layouts := layouts.reverseAux r.layouts}
@@ -6615,7 +6608,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           | some path => do
             let key := (path.root.definitionId,path.steps)
             if let some choices := (← get).initializers[key]? then pure (some choices) else
-              let choices := Core.deferredIndex fun _ => (issuedInitializers? path b.subject templates.get).getD {}
+              let choices := Core.deferredIndex fun _ => (issuedInitializers? path).getD {}
               modify fun r => {r with initializers := r.initializers.insert key choices}
               pure (some choices)
         -- A literal column passed straight from the public fragment
@@ -6628,7 +6621,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           if path.selected && !direct && fieldBody g then
             fieldChoices? := (← get).fieldCalls[path.steps]?
             if fieldChoices?.isNone then
-              if let some fields := exclusiveFields? path b.subject g templates then
+              if let some fields := exclusiveFields? path g then
                 modify fun r => {r with fieldCalls := r.fieldCalls.insert path.steps fields}
                 fieldChoices? := some fields
         let initializerOnly := initializerChoices?.any fun choices =>
@@ -6665,7 +6658,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let declared := local_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
         let readings := if !late then #[carried] else
-          (callPath?.bind fun path => issuedOperands path b.subject templates f target loops inputs carried).getD #[carried]
+          (callPath?.bind fun path => issuedOperands path f target loops inputs carried).getD #[carried]
         let count := (← get).tuples.size
         let tuple? := if target.operands.any suppliedTuple then some count else none
         if tuple?.isSome then
@@ -6866,7 +6859,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     if g.statements && !p.input.captured && Frame.Family.bracedName text &&
                         (input? local_ text).isNone then [] else
                     let keys := layoutTypes b f loops (.pure current) text values (caller := true)
-                    if p.input.captured then keys else inputLayouts b callPath? templates p.key keys)
+                    if p.input.captured then keys else inputLayouts b callPath? p.key keys)
                   spelled tuple? privateSlots roles target.marker? (sources := carried)
                 let mut links := links
                 if !slots.isEmpty then
@@ -7073,7 +7066,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
 
   unless layoutLines.isEmpty do
     let choices := (passed?.bind (·.fieldChoices?)).elim (Core.deferredIndex fun _ =>
-      (b.callPath?.bind fun path => issuedFields? path b.subject templates layoutLines).getD {}) Thunk.pure
+      (b.callPath?.bind fun path => issuedFields? path layoutLines).getD {}) Thunk.pure
     let known := layoutInputs known
     let selection := selectorSlots f known copies headerRows
     let workers := layoutScopes f b known outer? (← get).headers
@@ -7082,7 +7075,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let path ← b.callPath?
         let columns ← Scopes.columnLines? selectors j loops true
         let multiple := path.multiple || loops.any (·.rows.size > 1)
-        issuedFields? {path with multiple} b.subject templates #[j] compact columns
+        issuedFields? {path with multiple} #[j] compact columns
       unless layouts.isEmpty do modify fun r => {r with layouts := layouts.reverseAux r.layouts}
   let selected := if guards.isEmpty then selected else selectors.get
   let scopes := selected.guarded guards (passed?.isNone && !(← get).expansions.isEmpty) plan?
@@ -7163,7 +7156,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
       let bindings := if f.statement?.isSome then
-        {bindings with callPath? := some {root := f}} else bindings
+        {bindings with callPath? := some (CallPath.start f name templates)} else bindings
       let roles ← bindings.enter (.family f.arithmetic f.definitionId (reviewedSettings f)) {}
       let known := Thunk.mk fun _ => fixedInputs f bindings {}
       let visit := fun (project? : Option Projection) =>
