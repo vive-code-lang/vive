@@ -85,10 +85,12 @@ private theorem plain (mem : u ∈ Frame.Selector.plain t) : Selected t u := by
   · obtain rfl := List.mem_singleton.mp mem
     exact ⟨rfl,.inl rfl,id⟩
 
-/-- The next bracket consumes exactly one index site. -/
+/-- The next bracket takes the source location and part of the first index site. -/
 theorem next_index (before : ∀ t ∈ pre, t.text ≠ "[") (bracket : b.text = "[") :
     origins (pre ++ b :: k :: rest) (site :: keys) =
-      pre ++ b :: {k with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn} :: origins rest keys := by
+      pre ++ b ::
+        {k with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := site.part} ::
+        origins rest keys := by
   induction pre with
   | nil => simp [origins,bracket]
   | cons t ts ih =>
@@ -97,7 +99,8 @@ theorem next_index (before : ∀ t ∈ pre, t.text ≠ "[") (bracket : b.text = 
     cases ts <;> simp_all [origins]
 
 private theorem provenance (mem : u ∈ origins ts keys) :
-    ∃ v ∈ ts, u = v ∨ ∃ site ∈ keys, u = {v with sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} := by
+    ∃ v ∈ ts, u = v ∨ ∃ site ∈ keys,
+      u = {v with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := site.part} := by
   fun_induction origins ts keys with
   | case1 t key rest site sites mark ih =>
     rw [origins,if_pos mark] at mem
@@ -120,13 +123,14 @@ private theorem provenance (mem : u ∈ origins ts keys) :
 
 private theorem restored {t : Token} (clean : ∀ v ∈ ts, Selected {t with role := .ordinary} v)
     (mem : u ∈ origins ts keys) : ∃ site ∈ t.toSite :: keys,
-      Selected {t with role := .ordinary, sourceLine := site.sourceLine, sourceColumn := site.sourceColumn} u := by
+      Selected {t with role := .ordinary, sourceLine := site.sourceLine,
+                       sourceColumn := site.sourceColumn, part := site.part} u := by
   obtain ⟨v,hv,at_⟩ := provenance mem
   have h := clean v hv
   rcases at_ with rfl | ⟨site,at_,rfl⟩
   · exact ⟨t.toSite,by simp,h⟩
   · refine ⟨site,by simp [at_],?_,h.role,h.marker⟩
-    change {v.toSite with sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} = _
+    change {v.toSite with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := site.part} = _
     rw [h.site]
 
 /-- An index takes its site from the packed path. A quoted root keeps
@@ -134,7 +138,8 @@ private theorem restored {t : Token} (clean : ∀ v ∈ ts, Selected {t with rol
 theorem part (mem : u ∈ Frame.selectorParts t) :
     Selected t u ∨ ∃ keys, (t.role = .indexed keys ∨ ∃ place cell, t.role = .catalog place cell keys) ∧
       ∃ site ∈ t.toSite :: keys,
-        Selected {t with role := .ordinary,sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} u := by
+        Selected {t with role := .ordinary, sourceLine := site.sourceLine,
+                         sourceColumn := site.sourceColumn, part := site.part} u := by
   have clean := selected {t with role := .ordinary} t.text .ordinary 0 [] (.inl rfl) (by simp)
   unfold Frame.selectorParts at mem
   split at mem
