@@ -33,7 +33,7 @@ private theorem instruction (no : Literal ln.words) :
   all_goals simp [Literal,expansions] at no
 
 theorem pushed (no : Literal ln.words) (ok : appendStatement resolve rs p ln = .ok q) :
-    q.body = p.body.push ln := by
+    q.body = p.body.push ln ∧ q.priorityFields? = p.priorityFields? := by
   have yes := instruction (resolve := resolve) (p := p) no
   unfold appendStatement at ok
   simp only [pure_bind,bind_pure] at ok
@@ -56,6 +56,7 @@ theorem pushed (no : Literal ln.words) (ok : appendStatement resolve rs p ln = .
   split at ok
   · cases ok
   change appendInstruction resolve p ln = .ok q at ok
-  exact congrArg Proc.body (Except.ok.inj (ok.symm.trans yes))
+  cases Except.ok.inj (ok.symm.trans yes)
+  exact ⟨rfl,rfl⟩
 
 end ViveProofs.CoreSyntax.StorageOp.Original

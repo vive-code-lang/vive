@@ -11,15 +11,17 @@ open Vive.Core
 open Grammar (Rules)
 open Ebnf (Accepts)
 
-theorem installed (h : Bound.Installed d q) (profile : Profile d) (plain : d.byteMap = none) : q.body = d.body := by
+theorem installed (h : Bound.Installed d q) (profile : Profile d) (plain : d.byteMap = none) :
+    q.body = d.body ∧ q.priorityFields? = none := by
   obtain ⟨expanded,run,pub⟩ := h
   have first := Bound.unexpanded plain profile.values profile.stage run
-  exact (pub.fixed (first.symm ▸ profile.rows.quiet)).trans first
+  rw [first] at pub
+  exact ⟨pub.fixed profile.rows.quiet,(congrArg Proc.priorityFields? pub.shape).trans profile.fields⟩
 
 theorem initial (s : Bound.Selection o d) (profile : Profile d) (plain : d.byteMap = none) :
     s.stages.input.decl.body = d.body ∧ ∀ pc, s.stages.input.callAt pc = none := by
-  have body := installed s.source profile plain
-  rw [input s.stages (body.symm ▸ profile.rows)]
+  obtain ⟨body,fields⟩ := installed s.source profile plain
+  rw [input s.stages (body.symm ▸ profile.rows) fields]
   exact ⟨body,by simp [Check.Elaboration.Body.callAt]⟩
 
 def Statements (g : Rules) (body : Array Line) :=

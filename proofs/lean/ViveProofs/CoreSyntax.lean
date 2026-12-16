@@ -410,8 +410,10 @@ For the source worker profile in `StorageOp.Original.Profile`,
 `Original.initial` establishes equality of the prepared body and the
 initial body, including their PCs. `Original.observed` derives the
 instruction grammar on each source-spellable direct row of that initial
-worker. The profile keeps value copies and per-line rewrites out of the
-selected worker while allowing these in its sibling procedures. It
+worker. The profile keeps value copies, projected unwind paths and
+per-line rewrites out of the selected worker. Sibling procedures
+can use all three. `Original.profile` proves that straight authored
+rows never install a table of projected priorities. It
 excludes `view.open` because its source type can require a second
 instruction. `PlaceOperands.operation_cases` characterizes that
 expansion. The prepared instruction retains the original location.

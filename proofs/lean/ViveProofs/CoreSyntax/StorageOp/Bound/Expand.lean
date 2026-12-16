@@ -36,11 +36,11 @@ private theorem unstaged (stage : (d.body[0]?).map (·.words) ≠ some ["stage",
 
 theorem unexpanded (plain : d.byteMap = none) (empty : d.valueInputs = [])
     (stage : (d.body[0]?).map (·.words) ≠ some ["stage","results"])
-    (ok : Admission.expandInput false d = .ok q) : q.body = d.body := by
+    (ok : Admission.expandInput false d = .ok q) : q = Admission.initialFrame false d := by
   have done := valueExpansion plain ok
   have no : (Admission.initialFrame false d).valueInputs = [] := empty
   rw [ValueInputs.expand,unstaged (d := Admission.initialFrame false d) stage] at done
   simp [no,bind,Except.bind,pure,Except.pure] at done
-  rw [←done]; rfl
+  exact done.symm
 
 end ViveProofs.CoreSyntax.StorageOp.Bound

@@ -24,7 +24,7 @@ private theorem no_site {ln : Line} (text : ln.content = .text ln.words) (raw : 
 
 theorem step (text : ln.content = .text ln.words) (raw : Plain (statement ln.words).2)
     (run : Vive.Frontend.Body.step resolve records fields r ln = .ok next) :
-    next.proc.body = r.proc.body.push (Body.command ln) := by
+    next.proc.body = r.proc.body.push (Body.command ln) ∧ next.proc.priorityFields? = r.proc.priorityFields? := by
   cases Body.step_view run with
   | declaration _ eq _ =>
     rw [eq,Body.statement_plain (w := "locals") (by decide)] at raw
@@ -35,7 +35,10 @@ theorem step (text : ln.content = .text ln.words) (raw : Plain (statement ln.wor
   | command priorities site _ success =>
     have same := site.resolve_right (no_site text raw.1)
     subst priorities
-    rw [← Body.atLine_body r]
+    have fields : (Body.atLine r).priorityFields? = r.proc.priorityFields? := by
+      unfold Body.atLine
+      split <;> rfl
+    rw [← Body.atLine_body r,←fields]
     split at success
     · exact append text raw.1 success
     · obtain ⟨_,fields,next⟩ := bind_ok success
@@ -52,7 +55,7 @@ private theorem scan (text : ln.content = .text ln.words) (raw : Plain (statemen
     obtain ⟨_,first,rest⟩ := bind_ok run
     rcases List.mem_cons.mp m with rfl | later
     · have code := (Body.scanned rest).code
-      rw [step text raw first] at code
+      rw [(step text raw first).1] at code
       exact Array.mem_toList.mp (code.subset (by simp))
     · exact ih later rest
 

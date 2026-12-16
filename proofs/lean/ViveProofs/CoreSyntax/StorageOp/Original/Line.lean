@@ -16,7 +16,7 @@ theorem words (h : Authored.Words ws) : Authored.Words (statement ws).2 := by
   exact h _ (e ▸ List.mem_append_right _ m)
 
 theorem append (text : ln.content = .text ln.words) (raw : Literal (statement ln.words).2)
-    (run : appendLine resolve rs p seen ln = .ok (q,next)) : q.body = p.body.push (Body.command ln) := by
+    (run : appendLine resolve rs p seen ln = .ok (q,next)) : q.body = p.body.push (Body.command ln) ∧ q.priorityFields? = p.priorityFields? := by
   unfold appendLine at run
   simp only [text,pure_bind] at run
   unfold Body.command

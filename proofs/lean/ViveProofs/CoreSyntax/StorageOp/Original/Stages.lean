@@ -28,15 +28,15 @@ private theorem matching (h : Unchanged d.body) : Check.matchCalls rs scope d = 
     Array.any_eq_false.mpr (fun _ fit => by simp [(h _ (Array.getElem_mem fit)).matching])
   simp [Check.matchCalls,off,pure,Except.pure]
 
-private theorem ready (h : Unchanged d.body) : Check.Elaboration.prepare p scope methods d {} = .ok {decl := d} := by
-  simp [Check.Elaboration.prepare,Check.Elaboration.prepareWithLabels,h.prepare,pure,Except.pure]
+private theorem ready (h : Unchanged d.body) (fields : d.priorityFields? = none) : Check.Elaboration.prepare p scope methods d {} = .ok {decl := d} := by
+  simp [Check.Elaboration.prepare,Check.Elaboration.prepareWithLabels,h.prepare fields,pure,Except.pure]
 
-theorem input (s : Stages p scope methods d out) (h : Unchanged d.body) : s.input = {decl := d} := by
+theorem input (s : Stages p scope methods d out) (h : Unchanged d.body) (fields : d.priorityFields? = none) : s.input = {decl := d} := by
   have first := s.calls
   rw [dispatch h s.dispatch,matching h] at first
   obtain ⟨sel,args⟩ := Prod.mk.inj (Except.ok.inj first.symm)
   have final := s.prepare
-  rw [sel,args,ready h] at final
+  rw [sel,args,ready h fields] at final
   exact Except.ok.inj final.symm
 
 end ViveProofs.CoreSyntax.StorageOp.Original

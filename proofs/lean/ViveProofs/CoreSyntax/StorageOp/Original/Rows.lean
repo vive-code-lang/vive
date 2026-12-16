@@ -25,8 +25,9 @@ private theorem authored (site : File.Interval file hd rows d) (h : Rows rows) :
   exact ⟨rfl,h r pick nonempty⟩
 
 theorem profile (site : File.Interval file hd rows d) (w : Linked.AuthoredWorker ms v m d p)
-    (raw : Rows rows) (values : p.valueInputs = []) : Profile p :=
-  Output.profile values (linked w (authored site raw))
+    (raw : Rows rows) (values : p.valueInputs = []) : Profile p := by
+  obtain ⟨body,fields⟩ := linked w (authored site raw)
+  exact Output.profile values body fields
 
 private theorem label (w : Linked.AuthoredWorker ms v m d p) (mem : row ∈ d.body)
     (src : row.content = .text row.words) (plain : Literal (statement row.words).2)

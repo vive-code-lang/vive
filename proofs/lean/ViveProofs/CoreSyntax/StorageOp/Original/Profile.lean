@@ -52,8 +52,8 @@ theorem Unchanged.quiet (h : Unchanged xs) : Bound.Quiet xs := by
   intro i fit
   simp [(h _ (Array.getElem_mem fit)).parallel]
 
-theorem Unchanged.prepare (h : Unchanged d.body) : Check.Elaboration.needsPreparation d {} = false := by
-  unfold Check.Elaboration.needsPreparation
+theorem Unchanged.prepare (h : Unchanged d.body) (fields : d.priorityFields? = none) : Check.Elaboration.needsPreparation d {} = false := by
+  rw [Check.Elaboration.needsPreparation,fields]
   change (false || _) = false
   rw [Bool.false_or,Array.any_eq_false]
   intro i fit
@@ -64,5 +64,6 @@ structure Profile (d : Proc) : Prop where
   values : d.valueInputs = []
   stage : (d.body[0]?).map (·.words) ≠ some ["stage","results"]
   rows : Unchanged d.body
+  fields : d.priorityFields? = none
 
 end ViveProofs.CoreSyntax.StorageOp.Original
