@@ -359,13 +359,8 @@ private def receiveWindow (root : Term) (edit : Bool) : Read Term := do
   let w ← w.cutSource edit
   let e := Expr.window w.parent cut.term.site w.start w.count
   let view := {scalar e (w.open e.site false) with window? := some w}
-  return select view root.term
-where
-  select (view : Term) : Expr → Term
-    | .field parent key =>
-      let base := select view parent
-      selection (.field base.term key) base none
-    | _ => view
+  return (root.term.members id).2.foldl (fun base key =>
+    selection (.field base.term key) base none) view
 
 private def valuePlace (site : Site) (value : String) : Read String := do
   if Core.ByteLiterals.quoted value then return ← put site (some (← temporary "bytes")) value

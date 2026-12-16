@@ -502,7 +502,9 @@ typed parameter. Use `samples.bytes` for the full backing extent, including
 any incomplete trailing field. Both `data.u24be[i]` and `samples[i]` read
 at byte `3*i`. Use `[@i]` on either view to start at byte `i`. Built-in
 selectors such as `u24be` and `len` keep their meaning even if a visible
-layout alias has the same name.
+layout alias has the same name. In `data.u24le[1..].bytes[1..].u16be[1..][0]`,
+the three cuts skip three bytes, one byte and two bytes, respectively.
+The read takes the next two bytes in big-endian order.
 C callers pass a byte pointer and byte count.
 
 From the repository root, build and run the [execution checks](execution.py)

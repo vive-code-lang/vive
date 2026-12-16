@@ -699,12 +699,12 @@ pub fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
             assert all(v.value == 999 for v in out)
         self.check_framed()
 
-    def test_long_layout_chain_keeps_the_cut_and_final_order(self):
+    def test_long_layout_chain_keeps_each_cut_and_final_order(self):
         chain = ".u16le.BE" * 65536
         self.source.write_text("type BE = bytes<u16be>\n"
-                               f"pub fn caller(src:bytes):word => src.u24le[1..].bytes{chain}[0]\n")
-        run = subprocess.check_output([VIVE, "run", self.source, "caller", "hex:010203040506"])
-        assert json.loads(run)["result"] == 0x0405
+                               f"pub fn caller(src:bytes):word => src.u24le[1..].bytes[1..]{chain}[1..][0]\n")
+        run = subprocess.check_output([VIVE, "run", self.source, "caller", "hex:010203040506070809"])
+        assert json.loads(run)["result"] == 0x0708
         self.check_framed("renderedViews")
 
         self.source.write_text(f"""type BE = bytes<u16be>

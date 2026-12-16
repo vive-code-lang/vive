@@ -129,22 +129,27 @@ private def Evaluator.readPath (eval : Evaluator) (e : Expr) (path : IndexedPath
       emit e.site ["clear",row]
   return out
 
-/-- Rebuild nested cuts inside out. Bind each intermediate descriptor
-    at its own cut, before evaluating the next pair of coordinates. -/
-private def bindCuts (bind_ : Expr → Compile Expr) : Expr → Compile Expr
-  | .field base key => return .field (← bindCuts bind_ base) key
-  | .window parent site first count => do
-    let base ← if clipped parent then bind_ (← bindCuts bind_ parent) else pure parent
-    return .window base site first count
-  | e => pure e
-
+/-- Bind each intermediate window before the next cut. Selectors
+    between cuts retain their order and use the preceding window. -/
 private def Evaluator.cutSource (eval : Evaluator) (parent : Expr) (edit : Bool) (target : Option String := none) : Compile Expr := do
   unless clipped parent || (← heldDescriptor? parent).isSome do return parent
   let edit := edit || (target.bind (← get).calls.storageType?).any Core.Ty.isExclusiveView
   let bind_ := fun (p : Expr) => do
     let src ← eval.valuePlace (if edit then .unary (p.site.token "edit") p else p)
     pure (Expr.name (p.site.token src))
-  bind_ (← bindCuts bind_ parent)
+  let (first,cuts) := path parent parent []
+  cuts.foldlM (fun src cut => bind_ (cut src)) (← bind_ first)
+where
+  path (whole e : Expr) (cuts : List (Expr → Expr)) : Expr × List (Expr → Expr) :=
+    match e with
+    | .field base _ => path whole base cuts
+    | .window base site i n =>
+      if clipped base then
+        let keys := (whole.members id).2
+        let cut := fun src => keys.foldl Expr.field (.window src site i n)
+        path base base (cut :: cuts)
+      else (whole,cuts)
+    | _ => (whole,cuts)
 
 def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
     (dest expected : Option String) : Compile String := do
