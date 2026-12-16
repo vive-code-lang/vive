@@ -221,14 +221,20 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     let (h,aliases) := scopedHeader b calls {h with headers := parent.headers}
     let inputGroups := h.visibleInputs parent.inputGroups
     ({h with inputGroups},aliases)
-  let defaultsAt := fun (d : PlaceTypes) =>
-    if d.inputOpenings.isEmpty then d else
-      let roles := if b.selection?.isSome then [b.key] else
-        (Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))).roles
-      let inputOpenings := roles.foldl (init := d.inputOpenings) fun m t =>
-        m.modify t.operandName.unquoted.text fun r => {r with target := t.toSite.forwarded r.target.text}
-      {d with inputOpenings}
-  let mut scope := {parent.headers with defaults := defaultsAt parent.headers.defaults}
+  let defaultsAt := fun (d : PlaceTypes) => do
+    if d.inputOpenings.isEmpty && (calls.workerOwners b.fn.toSite).isEmpty then return d
+    let roles := if b.selection?.isSome then [b.key] else
+      (Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))).roles
+    let mut selected := d
+    for t in roles do
+      let name := t.operandName.unquoted.text
+      if let some author := calls.fragment? t.toSite then
+        if let some source := d.issuer?.bind (·.roles? author.definition) then
+          selected := Logical.bindRole (← source) selected name
+      let openings := selected.inputOpenings.modify name fun r => {r with target := t.toSite.forwarded r.target.text}
+      selected := {selected with inputOpenings := openings}
+    return selected
+  let mut scope := {parent.headers with defaults := ← defaultsAt parent.headers.defaults}
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
     if b.params[0]!.text == "=>" then
@@ -239,7 +245,7 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
   let h ← if let some selection := b.selection? then do
       let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
-      let parse := residentHeader b.fn site.file (defaultsAt defaults) worker
+      let parse := residentHeader b.fn site.file (← defaultsAt defaults) worker
       pure (← Pass.finish parse {path := origin,tokens := b.params,typeName?}).1
     else Logical.localHeader origin site.file scope b.fn worker b.params typeName?
   return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}
@@ -248,10 +254,10 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     for each formal, group root, private alias and opened field. -/
 private def foldWorkerRoles (calls : Callables) (site : Site) (h : Logical.Header)
     (shapes : RecordShapes) (aliases : List (String × NamedPlace))
-    (bind : α → String → String → α) (init : α) : α := Id.run do
+    (bind : α → String → String → Option WorkerOwner → α) (init : α) : α := Id.run do
   let formals := h.declaration.procedure.get!.frame.formals
   let labels := Std.HashMap.ofList h.declaration.sourceSlots
-  let add := fun acc slot => bind acc (labels.getD slot slot) slot
+  let add := fun acc slot => bind acc (labels.getD slot slot) slot none
   let mut names := formals.foldl (fun m f => add m f.name) init
   for p in h.inputs do
     if let some root := p.inputPath.head? then names := add names root
@@ -263,8 +269,9 @@ private def foldWorkerRoles (calls : Callables) (site : Site) (h : Logical.Heade
     let .ok fields := b.resolve calls shapes types {} b.path [] | continue
     for (key,_) in fields do
       let label := key.operandName.text
-      let slot := if (calls.fragment? key.toSite).isSome then workerKey site label else key.text
-      names := bind names label slot
+      let owner? := (calls.fragment? key.toSite).map (fun a => WorkerOwner.statement a.definition)
+      let slot := if owner?.isSome then workerKey site label else key.text
+      names := bind names label slot owner?
   return names
 
 /-- Project the selected contract in its own scope before a surrounding
@@ -276,7 +283,7 @@ def inheritedRoles (parent : Logical.Header) (calls : Callables) (shapes : Recor
   let site := parent.declaration.header
   let .ok env := b.spec.mapM (Environment.resolve calls site · "worker" calls.parameters) | return []
   let .ok (h,aliases) := b.header "" site calls typeName? parent.headers.defaults parent.exits none env "worker" | return []
-  return foldWorkerRoles calls b.fn.toSite h shapes aliases (fun names label slot => (label,slot)::names) []
+  return foldWorkerRoles calls b.fn.toSite h shapes aliases (fun names label slot _ => (label,slot)::names) []
 
 /-- Formals and fields opened by the signature are worker names.
     Captures and caller aliases stay in their own lexical scopes. -/
@@ -285,7 +292,8 @@ def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes :
   let owners := calls.workerScopes site
   if owners.isEmpty then
     return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
-  let place := fun (names : Std.HashMap String (List (WorkerOwner × WorkerSlot))) label slot =>
+  let place := fun (names : Std.HashMap String (List (WorkerOwner × WorkerSlot))) label slot (supplied? : Option WorkerOwner) =>
+    let owners := supplied?.elim owners fun owner => if owners.contains owner then owners else owner :: owners
     let roles := owners.map fun owner => (owner,WorkerSlot.mk slot site.line)
     names.insert label (roles ++ (names.getD label []).filter (·.2.place != slot))
   let names := foldWorkerRoles calls site h shapes aliases place calls.workerFormals

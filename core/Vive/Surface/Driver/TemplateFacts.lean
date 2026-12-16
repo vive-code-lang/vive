@@ -18,6 +18,12 @@ private def roleFacts (r : Frame.PlaceTypes) (spell : String → String) : Json 
     (name,reportOpening row r.inputOpenings[name]?)
   Json.mkObj <| Json.opt "default" (r.defaultType.map spell) ++ [("named",Json.mkObj named)]
 
+private def reportRoles (row : Json) (types : List String) (spell : String → String)
+    (roles? : Option Frame.PlaceTypes) :=
+  match roles? with
+  | none => (row,types)
+  | some r => (row.setObjVal! "roles" (roleFacts r spell),r.defaultType.toList ++ r.named.values ++ types)
+
 /-- Let ordinary header substitution select whole signatures and input
     splices. Each selected name stands for a group marker during review. -/
 private def headerGroups (path : String) (ts : Array Token) (issuer : Frame.IssuedSignatures) : Array Token := Id.run do
@@ -162,6 +168,7 @@ private structure TypeSelection where
   selector? : Option String := none
 
 private structure Reads extends Generated where
+  workerRoles : Std.HashMap Origin Frame.PlaceTypes := {}
   localCodes? : Option (Nat → String → Bool) := none
   localTables? : Option (Nat → String → Bool) := none
   delegated : Bool := false
@@ -2402,6 +2409,32 @@ private def fixedSelection (owner : Frame.DeclarationFamily) (args : Captured)
   let arg ← selected?.join
   return {arg with text := Source.labelPath arg.text}
 
+/-- Review omitted roles where the worker obtained their names.
+    A readable literal role shadows any identically named syntax input. -/
+private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : Thunk Captured)
+    (ts : Array Token) (bound : Bool) (shape : Option Frame.Logical.Header) : StateM Reads Unit := do
+  let omitted := fun (t : Token) => Id.run do
+    let some i := ts.findIdx? (fun u => u.line == t.line && u.column == t.column) | return none
+    return if ts[i+1]?.any (·.text == ":") then none else some (selectorName t)
+  let names := shape.elim ((Frame.Logical.workerNames ts 2).roles.filterMap omitted) fun h =>
+    (h.inputs ++ h.outputs).filterMap (·.typeRole?)
+  for key in names do
+    let some role := (if key.front == '{' then catalogName f.definitionId known.get key
+      else if bound && shape.isSome then some {site := f.definitionId,text := key}
+      else fixedSelection f known.get key) | continue
+    let name := Source.labelName role.text
+    let some entry := b.roles.get[role.site]? | continue
+    let .ok source := entry.get | continue
+    let possible := choices name fun _ => source.named.keys.toArray
+    let saved := (← get).workerRoles.getD role.site {}
+    let named := possible.foldl (init := saved.named) fun acc n =>
+      (source.named[n]?).elim acc (acc.insert n)
+    let fallback := name.contains '{' || (!source.named.contains name && Identifier.valid name true)
+    let defaultType := if fallback then source.defaultType else saved.defaultType
+    unless named.isEmpty && defaultType.isNone do
+      let value := {source with named,defaultType}
+      modify fun r => {r with workerRoles := r.workerRoles.insert role.site value}
+
 private def templateChoices (f : Frame.DeclarationFamily)
     (names : String → Array String) (find? : Origin → String → Option Frame.DeclarationFamily)
     (known : Thunk Captured) (text : String) : List Selection := Id.run do
@@ -2641,8 +2674,8 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review)
 private def readSignatures (f : Frame.DeclarationFamily) (scope : Source.InputTemplates)
     (args : Captured) (loops : Thunk (List Frame.Family)) (written : String) (i : Nat)
     (original : Thunk (Array Token)) (pre ts : Array Token) : Option (Array Selection) := Id.run do
-  let issuer : Frame.IssuedSignatures := ⟨fun _ _ => some f.definitionId,
-    fun _ n => some {tokens := Frame.Logical.captured n}⟩
+  let issuer : Frame.IssuedSignatures := {
+    origin? := fun _ _ => some f.definitionId, lookup? := fun _ n => some {tokens := Frame.Logical.captured n}}
   let mut header := ts
   -- A signature follows a colon or a splice. Ignore interpolation in the worker name alone.
   if written.contains '{' && (written.toSubstring.dropWhile fun c => c != ':' && c != '.').contains '{' then
@@ -3327,7 +3360,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let args := Thunk.mk fun _ =>
         (annotations.flatMap (inputTypes f b typeInputs passed?.isSome)).map fun key => ({key} : TypeSelection)
       modify fun r => {r with types := args :: r.types}
-  unless plan?.isSome || f.assembly || groups || typed || products || f.body.any (fun s =>
+  let settings := f.statements && !(roles.named.isEmpty && roles.defaultType.isNone)
+  unless plan?.isSome || f.assembly || groups || typed || settings || products || f.body.any (fun s =>
       candidate s.toSubstring || projecting && f.statements && outer?.isNone && transfer s.toSubstring) do return none
   -- A caller can override a public default. A nested invocation fixes omitted arguments.
   let local_ := known.get
@@ -3386,13 +3420,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let ctx : Thunk Source.Headers.Context := Thunk.mk fun _ =>
     {file := some f.file, exportedOnly := false, locate := id, imported := b.books f.file}
   let issuer : Option (Array Selection) → Frame.IssuedSignatures := fun choices? =>
-    ⟨fun _ sibling => if sibling.isSome then none else some f.definitionId, fun _ name => do
+    {origin? := fun _ sibling => if sibling.isSome then none else some f.definitionId
+     lookup? := fun _ name => do
       let a ← fixedSelection f local_ (selectorName name)
       -- A symbolic name can coincide with a private signature that no
       -- row uses. Keep the pattern instead of reporting its default.
       if let some choices := choices? then
         guard (choices.any fun u => u.file == a.site.1 && u.name == a.text)
-      scope.signature? (some a.site) {name with text := a.text}⟩
+      scope.signature? (some a.site) {name with text := a.text}}
   let defaults := {roles.enter with groups := scope.reader,issuer? := some (issuer none)}
   let mut regions : Array Region := #[{inputs := local_,env := {defaults,arithmetic := f.arithmetic}}]
   let mut callerRows : ExpressionRows := {}
@@ -3471,7 +3506,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!)
     let opens := symbolic && projecting && nestedAfter clause.get.1
     let command := symbolic && projecting && transfer clause.get.2.toSubstring
-    unless groups || typed || command || opens || candidate raw || (!f.statements && Source.Rows.topLevel raw &&
+    unless groups || typed || command || opens || settings || candidate raw || (!f.statements && Source.Rows.topLevel raw &&
         group.any (fun g => !g.loops.isEmpty)) do continue
     if !f.statements && Source.Rows.topLevel raw && deferredHead raw then
       let settings := if Frame.Interface.starts raw || Source.Bodies.logicalHead raw then region.settings else []
@@ -3531,7 +3566,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         nests := (depth,{scope_ with edit := true,value := false,loop := false}) :: nests
       else if Frame.Logical.Layout.Line.valueHeader ts then
         nests := (depth,{scope_ with value := true}) :: nests
-    if command && !(typed || groups || opens || expand) then continue
+    if command && !(typed || groups || opens || settings || expand) then continue
     let header : Written := ⟨written,Thunk.mk fun _ => headingText original.get⟩
     let select := fun name forms =>
       let loops := headerLoops j
@@ -3746,7 +3781,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst⟩ project? _found {r with rowInputs := []}
               let item := match cached? with
                 | some (_,item) => item
-                | none => expansion g b operands supplied links project? selectors? child? next.rowInputs
+                | none =>
+                  let item := expansion g b operands supplied links project? selectors? child? next.rowInputs
+                  let (row,layouts) := reportRoles item.row item.layouts b.display next.workerRoles[g.definitionId]?
+                  {item with row,layouts}
               let next := {next with rowInputs := item.rowInputs ++ previous}
               let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
               -- Each branch has its own input requirements and instructions.
@@ -3776,7 +3814,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         unread := (unread.insert j).insertMany (if heading.inherits then region.settings else [])
       else if dataHead raw then
         typedPatterns := typedPatterns.insert j {resolved := header.text.get,written := header.text.get}
-    let workers := if top || !(typed || groups || opens) then #[] else
+    let workers := if top || !(typed || groups || opens || settings) then #[] else
       Frame.WorkerSites.headings workerKeys.get original.get (nestedAfter last) fun key op => (select key #[op]).isSome
     -- An emitted heading may have a public or a public policy prefix.
     for n in [:(if top then min 3 ts.size else workers.size)] do
@@ -3856,9 +3894,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         regions := regions.set! k {region with
           inputs := local_.insert tail[0]!.text none,
           env := {env with signatures := next.signatures,defaults := next.defaults}}
-      else if (typed || emitted) && !(emitted && symbolic) then
+      else if (typed || emitted || settings) && !(emitted && symbolic) then
         let header := Frame.Logical.parseTokens f.file none ts env.signatures defaults
         shape := (if assembly then header.bind (Source.Headers.assemblyHeader ts) else header).toOption
+      if settings && closure then workerSettings f b known ts (literal || words[op]!.text == ":=") shape
       let mut applied := false
       let mut settings? := some []
       if let some h := shape then
@@ -3920,7 +3959,9 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Review)
   scanHeaders f b roles needed templates available passed? outer? fun g supplied project? _found =>
     -- Once every nominal in this file was reached, only crossing into
     -- another scope can introduce types a local helper still needs.
-    headerReads g b roles (needed || g.file != f.file) templates
+    let own := if g.roles.isEmpty then roles else
+      ((b.roles.get[g.definitionId]?).bind (·.get.toOption)).getD roles
+    headerReads g b own (needed || g.file != f.file) templates
       (.pure (available.get.erase g.definitionId)) (some supplied) project?
 termination_by available.get.size
 decreasing_by exact fewerFamilies _found
@@ -4041,9 +4082,9 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       let catalog := templateConstants f bindings known (decls? := some reads) (outer? := project?)
       row := catalog.report row spell (constants catalog.cells ++ reads.cells) imports.reverse
       types := catalog.layouts ++ types
-      unless f.roles.isEmpty do
-        row := row.setObjVal! "roles" (roleFacts roles spell)
-        types := roles.defaultType.toList ++ roles.named.values ++ types
+      let settings? := if f.statements then reads.workerRoles[f.definitionId]? else
+        if f.roles.isEmpty then none else some roles
+      (row,types) := reportRoles row types spell settings?
       facts := facts.insert symbol (close row types)
       allTypes := types ++ allTypes
   let rows := selected.toList.filterMap fun (name,id) => facts[id]?.map (name,·)

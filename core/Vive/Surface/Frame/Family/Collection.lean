@@ -272,7 +272,7 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
     { parameters := args, body := body.rows, file := path, firstLine := body.first+1,
       sourceSite? := if body.first == first then none else some (path,first,1),
       indent := body.indent, statements, arithmetic := s.arithmetic, literal := body.literal.forMode asm,
-      locals, assembly := asm, exported, roles := if statements then #[] else s.roles }
+      locals, assembly := asm, exported, roles := s.roles }
   return {s with pos := body.stop, families := s.families.insert n.text family}
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do

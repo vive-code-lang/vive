@@ -212,6 +212,7 @@ theorem signature_role (sig : SignatureTemplate) (caller : PlaceTypes) (n : Stri
   | nil => simp
   | cons name names ih =>
     rw [List.foldl_cons,ih]
+    dsimp only [Vive.Surface.Frame.Logical.bindRole]
     simp only [List.mem_cons]
     by_cases later : n ∈ names ∧ (sig.defaults.lookup n).isSome
     · simp [later.1,later.2]

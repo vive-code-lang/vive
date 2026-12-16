@@ -16,6 +16,28 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_fragment_reports_the_setting_used_by_a_literal_worker_input(self):
+        provider = """signature: lane:u8 spare:u8
+pub fragment Use(place dst, syntax lane)
+  next := fn(lane):word => word(lane +% 1)
+  dst = next(255)?
+"""
+        caller = """import model (Use)
+signature: lane:u32
+pub fn probe():word
+  dst := 0
+  expand Use(dst, 5)
+  return dst
+"""
+        reports = []
+        for source, expected in [(provider, 0), (provider.replace('spare:u8', 'spare:u16'), 0),
+                                 (provider.replace('lane:u8', 'lane:u16'), 256)]:
+            run = request('run', path='main.vive', source=caller, files={'model.vive': source}, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            reports.append(request('api', path='model.vive', source=source)['fingerprint'])
+        self.assertEqual(reports[0], reports[1])
+        self.assertNotEqual(reports[0], reports[2])
+
     def test_renamed_generic_reports_the_width_required_by_a_private_callee(self):
         provider = 'fn inspect<T:integer>(x:T):word => T.is_signed\npub fn visit<I:integer>(x:I):word => inspect(x)?'
         fields = dict(path='root.vive', files={'model.vive': provider}, source='pub import model (visit as query)')

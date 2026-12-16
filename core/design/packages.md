@@ -5033,6 +5033,11 @@ Pin `signature` to keep a public input group, such as `pub signature Quantity(..
 
 Pin `template` under an exported fragment or declaration family name to preserve its reviewed parameters, defaults, selections, block control and caller exits. For example, `vive package contract DIR --entry Set` follows a reexport of `SetFee as Set`. It can catch a change to a private catalog value that supplies the fee through a nested expansion. The compiler reads the defining scope in both source and packed packages. The row lists captured type shapes and resolved aliases in `referencedTypes`. It keeps captured layouts in `referencedFrames` and generated layouts in `frames`. Narrowing a private alias from `u16` to `u8` can break callers of a generated procedure even if its parameter still reads `n:Width`. The pin covers the reported facts. It does not prove that every expansion still behaves the same.
 
+An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
+can take its parameter type, edit permission and field selection from
+the fragment's defining file. Look under `roles` in the template or
+its helper's expansion to review those settings.
+
 Within a template or its selection, expansion and input rows, `constants`,
 `columnTypes`, `referencedTypes` and `referencedFrames` can gain names.
 Each saved name must keep its entire value in the same row. The ordered

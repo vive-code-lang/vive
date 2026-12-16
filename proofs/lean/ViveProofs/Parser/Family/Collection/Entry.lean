@@ -94,7 +94,7 @@ def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
     sourceSite? := if e.body.first == e.index+1 then none else some (path,e.index+1,1),
     indent := e.body.indent, statements := e.statements, arithmetic := e.arithmetic, literal := e.body.literal.forMode e.assembly,
     locals := resolve e.statements e.assembly e.params e.body.rows e.locals?,
-    assembly := e.assembly, exported := e.exported, roles := if e.statements then #[] else e.roles }
+    assembly := e.assembly, exported := e.exported, roles := e.roles }
 
 theorem Entry.site (e : Entry) (path : String) : (e.family path).declarationSite = (path,e.index+1,1) := by
   by_cases same : e.body.first = e.index+1 <;> simp [DeclarationFamily.declarationSite,Entry.family,same]

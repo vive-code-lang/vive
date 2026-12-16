@@ -1469,6 +1469,13 @@ as `reading.left`. A new selection replaces that
 default. A written type suppresses the inherited selection. An
 explicit mode changes the permission. An output or a vacant parameter
 inherits only the type. All names obey the usual scope and loan rules.
+In a statement fragment, the type, mode and opening declared for
+a literal worker input belong to the defining file. A syntax input
+that supplies the role name uses the settings where that name was
+written, even when another fragment forwards it. A default keeps
+its defining scope. An imported fragment and its compiled package
+retain the same settings. The public template report includes
+the worker's selected settings, even for a private helper.
 See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.

@@ -320,18 +320,21 @@ def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : He
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and binding without a body or cold marker"
   return asForeign provider h
 
+/-- Type, edit permission and field selection belong to the same role. -/
+def bindRole (roles : HeaderRoles) (d : PlaceTypes) (name : String) :=
+  match roles.lookup name with
+  | none => d
+  | some ty =>
+    let editInputs := if roles.editInputs.contains name then d.editInputs.insert name else d.editInputs.erase name
+    let inputOpenings := match roles.inputOpenings[name]? with
+      | some op => d.inputOpenings.insert name op
+      | none => d.inputOpenings.erase name
+    {d with named := d.named.insert name ty,editInputs,inputOpenings}
+
 /-- Only the places supplied by the contract take its lexical roles.
     Added results and the procedure's locals keep their own scope. -/
 def SignatureTemplate.bind (sig : SignatureTemplate) (defaults : PlaceTypes) :=
-  let selected := sig.names.foldl (init := defaults) fun d name =>
-    match sig.defaults.lookup name with
-    | none => d
-    | some ty =>
-      let editInputs := if sig.defaults.editInputs.contains name then d.editInputs.insert name else d.editInputs.erase name
-      let inputOpenings := match sig.defaults.inputOpenings[name]? with
-        | some op => d.inputOpenings.insert name op
-        | none => d.inputOpenings.erase name
-      {d with named := d.named.insert name ty,editInputs,inputOpenings}
+  let selected := sig.names.foldl (bindRole sig.defaults) defaults
   {selected with groups.bound := sig.bound}
 
 /-- Interface inputs and an added exit belong to the consumer. A signature

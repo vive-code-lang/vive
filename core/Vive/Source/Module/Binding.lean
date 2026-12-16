@@ -17,7 +17,6 @@ private def templateKey (files : Files) (file name : String) :=
 def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : String → Surface.Frame.TypeNames)
     (templates : Surface.Frame.DeclarationFamilies) (issued : Std.HashMap String Issued) (codes : String → Surface.Frame.Codes) :
     Except String HeaderScopes := do
-  let templates := templates.filter fun _ d => d.signature?.isSome
   let archived := files.templateBindings
   let scopes := files.names
   let names : String → Surface.Frame.TypeNames := fun file =>
@@ -26,6 +25,15 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
   let base : HeaderScopes := fun file =>
     {types := types file,catalogNames := (scopes.getD file {}).toFileExports,
      providers := names,books,issued := issued.getD file {}}
+  let roles := Thunk.mk fun _ => Id.run do
+    let mut roles : FamilyRoles := {}
+    for group in templates :: files.families.values do
+      for (_,f) in group do
+        if f.statements && !f.roles.isEmpty then
+          roles := roles.insert f.definitionId (Thunk.mk fun _ => (base f.file).declaredRoles f.file f.roles)
+    return roles
+  let base : HeaderScopes := fun file => {(base file) with roles}
+  let templates := templates.filter fun _ d => d.signature?.isSome
   let mut providers : Array InputGroups.Provider := #[]
   let mut available : FamilyMap := {}
   for input in sources do

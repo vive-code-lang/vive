@@ -71,9 +71,7 @@ theorem Walk.role_origin (h : Walk path lines mask {} xs t) (mem : e ∈ xs)
     (hit : (line,raw) ∈ (e.family path).roles) :
     0 < line ∧ line ≤ e.index ∧ ¬mask line ∧ lines[line-1]? = some raw := by
   obtain ⟨_,_,prior,index,⟨_,roles⟩,_⟩ := h.prefix_state mem
-  change (line,raw) ∈ (if e.statements then #[] else e.roles) at hit
-  split at hit
-  · simp at hit
+  change (line,raw) ∈ e.roles at hit
   rw [←roles] at hit
   rcases prior.recorded hit with empty | done
   · simp at empty

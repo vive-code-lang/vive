@@ -17,7 +17,7 @@ def issuedDeclarations (e : Surface.Frame.Expansion) (declared : LocalNames.Inve
   {nominal := declared.nominal.foldl add initial.nominal, codes := declared.codes.foldl add initial.codes,
    tables := declared.tables.foldl add initial.tables}
 
-abbrev FamilyRoles := Std.HashMap (String × Nat) (Except String Surface.Frame.PlaceTypes)
+abbrev FamilyRoles := Std.HashMap (String × Nat) (Thunk (Except String Surface.Frame.PlaceTypes))
 
 /-- Names and expansion sites available while reading file headers. -/
 structure HeaderBindings where
@@ -41,7 +41,7 @@ def HeaderBindings.roleTypes (b : HeaderBindings) (declared : String → Bool :=
   let known := if b.types.bindings.isEmpty && b.inputs?.isNone then declared else b.types.bindings.contains
   some (Surface.Frame.sharedTypes known route)
 
-private def HeaderBindings.declaredRoles (b : HeaderBindings) (path : String)
+def HeaderBindings.declaredRoles (b : HeaderBindings) (path : String)
     (roles : Surface.Frame.RoleDirectives) : Except String Surface.Frame.PlaceTypes := do
   let defining := b.providers path
   let resolve := Surface.Frame.Dimension.declared (b.books path) fun _ name => defining.literal? b.types name
@@ -66,7 +66,8 @@ def signatureOrigin? (sites : Array Surface.Frame.RowOrigin) (family? : Option (
 def HeaderBindings.issuer? (b : HeaderBindings) (family? : Option (String × Nat)) (path : String) :
     Option Surface.Frame.IssuedSignatures := do
   let origin? := signatureOrigin? b.sites family?
-  if let some inputs := b.inputs? then return ⟨origin?,inputs.signature?⟩
+  let roles? := fun owner => (b.roles.get[owner]?).map fun d => d.get.map (·.toHeaderRoles)
+  if let some inputs := b.inputs? then return ⟨origin?,inputs.signature?,roles?⟩
   guard (!b.sites.isEmpty)
   -- Standalone text has no import index. Its local table already holds
   -- the defaults of signatures declared before this template.
@@ -77,7 +78,7 @@ def HeaderBindings.issuer? (b : HeaderBindings) (family? : Option (String × Nat
         let line := site.instance?.elim site.number (·.line)
         guard (line+1 >= origin.2)
     return origin
-  return ⟨route,fun _ _ => none⟩
+  return ⟨route,(fun _ _ => none),roles?⟩
 
 /-- The definition owns omitted types and edit permissions. Ordinary
     nested groups inherit them and may shadow each role once. -/
@@ -85,7 +86,7 @@ def HeaderBindings.enter (b : HeaderBindings) (group : Surface.Frame.GroupBounda
     (outer : Surface.Frame.PlaceTypes) (path := "<source>") : Except String Surface.Frame.PlaceTypes := do
   let .family _ origin roles := group | return outer.enter
   let defaults ← if roles.isEmpty then pure {} else match b.roles.get[origin]? with
-    | some saved => saved
+    | some saved => saved.get
     | none => b.declaredRoles origin.1 roles
   -- Provider keys are already qualified. A selected role can still name
   -- a declaration in the file receiving this instance.
@@ -111,10 +112,10 @@ def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :
     (defining? site name).elim (some name) (·.literal? b.types name)
   let parameter := Surface.Frame.bindParameter e.sites fun site name =>
     ((defining? site name).getD b.types).nominal? name
-  let roles := Thunk.mk fun _ => e.sites.foldl (init := ({} : FamilyRoles)) fun known site =>
+  let roles := Thunk.mk fun _ => e.sites.foldl (init := b.roles.get) fun known site =>
     match site.boundary with
     | .family _ origin rows =>
-      if rows.isEmpty || known.contains origin then known else known.insert origin (b.declaredRoles origin.1 rows)
+      if rows.isEmpty || known.contains origin then known else known.insert origin (Thunk.mk fun _ => b.declaredRoles origin.1 rows)
     | _ => known
   {b with sites := e.sites, typeName? := some {resolve with parameter,frameNames?},roles}
 
