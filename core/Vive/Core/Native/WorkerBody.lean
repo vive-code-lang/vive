@@ -113,18 +113,20 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : TableReader)
 
 /-- The callback settles its row and all extra arguments on a fault.
     Reconstruct just the owner's hole, then use its normal disposer. -/
-private def Layout.residentUnwind (l : Layout) (store : Ty) (root index : String) : Option String :=
-  match store with
+private def IndexedStore.residentUnwind (s : IndexedStore) (index : String) : Option String :=
+  let root := s.place
+  let l := s.layout
+  match s.ty with
   | .array count elem =>
     -- The checked prefix holds the last element in the selected slot.
     -- The direct call left it at the end, so visit it at the same turn.
     let last := count - 1
     let pos := s!"j == {index} ? {last} : j"
-    let drop := l.drop elem (l.typedCell elem root pos)
+    let drop := l.drop elem (s.cell pos)
     some (s!"for (size_t j = {last}; j-- > 0;) " ++ "{ " ++ drop ++ " }")
   | .cell elem => some (l.cellFree elem (root ++ ".data"))
-  | .slots elem =>
-    some (l.slotFunction elem "vacate" ++ s!"(&{root}, {index}); " ++ l.drop store root)
+  | .slots _ =>
+    some (s.slotCall "vacate" [index] ++ "; " ++ l.drop s.ty root)
   | .buf elem =>
     some ("vv_compact rest = {" ++ root ++ ", " ++ index ++ ", (" ++ index ++ ") + 1}; " ++
       l.drop (.compact elem) "rest")
@@ -136,27 +138,24 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
     Result (Option String) := do
   if e.banked then return none
   let some edit := e.graph.residentEdits.lookup e.proc.decl.name | return none
-  let store ← e.typeAt edit.root
-  let root := e.place edit.root
+  let store ← e.indexedStore edit.root
+  let root := store.place
   let index := e.place edit.index
-  let (invalid,offset,elem) ← match store, edit.window with
-    | .array count elem, none =>
-      pure (index ++ " >= " ++ toString count, index, elem)
-    | .cell elem, none => pure (index ++ " != 0", "0", elem)
-    | .slots elem, none =>
-      pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")", index, elem)
-    | .buf elem, none =>
-      pure (index ++ " >= " ++ root ++ ".len", index, elem)
-    | .buf elem, some (start,size) =>
+  let (invalid,offset) ← match store.ty, edit.window with
+    | .array .., none | .buf _, none =>
+      pure (index ++ " >= " ++ storageLength store.ty root, index)
+    | .cell _, none => pure (index ++ " != 0", "0")
+    | .slots _, none => pure ("!" ++ store.slotCall "has" [index], index)
+    | .buf _, some (start,size) =>
       let first := e.place start
       let count := e.place size
       pure (first ++ " > " ++ root ++ ".len || " ++ count ++
         " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count,
-        first ++ " + " ++ index, elem)
+        first ++ " + " ++ index)
     | _, _ => throw "invalid resident edit owner"
   let values := e.inputs[edit.target]?.getD []
   let actual := fun pos value => (if values.contains pos then "" else "&") ++ value
-  let cell := e.layout.typedCell elem root offset
+  let cell := store.cell offset
   let arguments := actual 0 cell :: edit.stateArgs.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
   let (suffix,arguments) := if e.bound.forwarding?.isSome then ("_bound","bound" :: arguments) else ("",arguments)
   let call := e.toModule.symbol edit.target ++ suffix ++ "(" ++ String.intercalate ", " arguments ++ ")"
@@ -171,8 +170,8 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   -- such as an inline array of copyable values, has no cleanup left.
   if !e.faulty.contains e.proc.decl.name || e.slots[edit.root]!.canForget then
     return some (intro ++ "return " ++ call ++ ";\n}")
-  let some unwind := e.layout.residentUnwind store root offset | return none
-  return some (intro ++ "int status = " ++ call ++ ";\n  if (status < 0) { " ++ e.protectDrop store unwind ++ " }\n  return status;\n}")
+  let some unwind := store.residentUnwind offset | return none
+  return some (intro ++ "int status = " ++ call ++ ";\n  if (status < 0) { " ++ e.protectDrop store.ty unwind ++ " }\n  return status;\n}")
 
 private def Emitter.reserved? (e : Emitter) : Option String :=
   let name := e.proc.decl.name

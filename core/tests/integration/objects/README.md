@@ -24,6 +24,8 @@ core/.lake/build/bin/vive run core/tests/integration/objects/packets.vive roundt
 
 `roundtrip` constructs a packet whose first sample is −13. It boxes the packet, then moves the descriptor into a `using` binding. `box_ref(&moved)?` lends the resident, and `read_first(&view.values)?` copies the first sample before the scope drops the box. Run `./dev check source --match objects/execution.py` from the root. The [execution client](execution.py) replays the packet and storage calls in Reference and compiles an independent [C caller](client.c) that declares the packet with an ordinary C array and checks size, alignment and offsets against the generated header.
 
+In [`selected_write`](storage.vive), starting at zero advances the index to one before the caller computes the value two. A nested worker writes that value into the second array element. Reference and the C client both read two after the call. Starting at one instead selects a missing element and refuses.
+
 Use `./dev check source --test core/tests/integration/objects/check.py` for the [complete suite](check.py), including [layout diagnostics](admission.py) and [proof coverage](proofs.py). Only the proof client needs `viveCoverage`.
 
 ## Edit a boxed store

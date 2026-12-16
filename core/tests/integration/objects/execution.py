@@ -29,6 +29,7 @@ STORAGE_CASES = {
     'detached': [(0, 33), (1, 17), (2, 17)],
     'mark_sheet': [(1, 10), (2, None)],
     'resident_fields': [(0, 9, 3), (0, 0, 2), (1, 7, 0)],
+    'selected_write': [(0, 2), (1, None)],
     'selected': [(1, 28), (2, None)],
     'advance': [(8, 9), (7, 24)],
     'reuse_tag': [(3, 28), (0, 13)],

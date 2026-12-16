@@ -39,7 +39,10 @@ def cell (s : IndexedStore) (index : String) (readOnly := false) : String :=
     | .arrayPrefix .. => s.place ++ ".f0"
     | .compact .. => s.place ++ ".storage"
     | _ => s.place
-  s.layout.typedCell s.elem data index readOnly
+  -- Keep array subscripts on the declared member. A pointer cast can
+  -- hide indexed writes from GCC's analysis of nested worker calls.
+  if s.ty.referent matches .array .. | .arrayPrefix .. then s!"{data}.data[{index}]"
+  else s.layout.typedCell s.elem data index readOnly
 
 def elementSize (s : IndexedStore) := s!"sizeof({s.layout.ctype s.elem})"
 

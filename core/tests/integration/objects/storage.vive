@@ -83,6 +83,21 @@ fn replace_sample(edit groups:buffer<Group>, i:word) -> column:word
   groups[0].samples[i] = 3
   return i
 
+fn set_value(edit cell:word, value:word)
+  cell = value
+
+fn next_index(edit x:word):word
+  x += 1
+  return x
+
+fn fill_next(edit items:word[2], val j:word)
+  set_value(edit items[next_index(edit j)?], j + 1)?
+
+pub fn selected_write(i:word):word
+  items:word[2] := ..0
+  fill_next(edit items, i)?
+  return items[1]
+
 pub fn selected(i) -> out
   using groups := buffer.init<Group>(1)?
   let cells:word[2]
