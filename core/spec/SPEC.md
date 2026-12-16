@@ -2254,7 +2254,7 @@ Byte loads can replace only their successful destination, and byte stores change
 
 #### Field snapshots and staged results
 
-A live record or a shared reference to it can supply a `word` field. For example, `set dst row.header.size` reads the current size. Every field on the path must be readable from the caller's module. The checker applies the usual ownership and shared-borrow rules, and the temporary references end at the read.
+A live record or a shared reference to it can supply a `word` field. For example, `set dst row.header.size` reads the current size. With `read row:Row`, calls and arithmetic such as `add dst row.header.size 1` read the field without unpacking `row`. A write or `clear` of the field requires access to the original place. Every field on the path must be readable from the caller's module. The checker applies the usual ownership and shared-borrow rules, and the temporary references end at the read. [Native cases](../tests/integration/source_forms/logical_calls/arguments.py)
 
 An ordinary call takes field snapshots before transferring its inputs. In `call consume sample sample.key out ?`, the callee receives the key and may consume `sample`. A direct field argument requires the receiving word parameter to preserve its value on both ordinary exits. To capture a change, use `sample.key => dst`. The callee then works on a private word, and only success publishes it into `dst`. [Retained field value](examples/scalar-field-snapshot.vive) · [Private field rejection](examples/scalar-field-private.vive)
 

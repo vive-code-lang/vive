@@ -87,6 +87,26 @@ pub fn caller(i:word):word
         assert [observe(fn, i)[0] for i in range(3)] == [11, 13, 99]
         self.check_framed("sourceProgram", "sourceOwnership")
 
+    def test_read_only_parent_supplies_scalar_operands(self):
+        source = """record Item key:word derive copy forget
+record Row item:Item derive copy forget
+fn value(x:word):word => x
+proc twice(read row:Row, n?:word) ok = n err =
+  call value row.item.key n ?
+  add n n row.item.key
+  return ok
+end
+pub fn caller(x:word):word
+  row := Row(Item(x))
+  return twice(row)?
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert observe(fn, 23)[0] == 46
+        self.check_framed("sourceProgram")
+        for write in ("clear row.item.key", "set row.item.key 0"):
+            self.source.write_text(source.replace("call value", f"{write}\n  call value"))
+            self.assert_rejected([VIVE, "check", self.source], "row.item.key")
+
     def test_a_mode_does_not_join_a_primitive_operand_name(self):
         source = """pub fn caller(moveq editq:word) -> a b total:word
   set(a, moveq)

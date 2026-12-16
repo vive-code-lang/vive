@@ -163,11 +163,9 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   -- An opened product binds all its children. A later operand can
   -- reuse one of those slots without walking the layout again.
   if usePlace && (b.position? token).isSome then return (b,token)
-  -- Unpacking a read-only input would write its slot. Lend a view
-  -- or copy the child. ScalarInputs.checkCalls verifies the copy's receiver.
-  if usePlace && canOpen records d.layoutSite ty fields &&
-      !((sequenceInput site token formal || formal.any (fun f => f.live && f.ty.owns)) &&
-        d.requiredReadOnly.contains root) then
+  -- Unpacking writes the parent. Shared roots lend or copy their
+  -- fields through the same checked projections as shared references.
+  if usePlace && !d.requiredReadOnly.contains root && canOpen records d.layoutSite ty fields then
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields
@@ -213,9 +211,9 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
       if let some (root,fields) := unboundPath? declared arg then
         return (b,{line with content := FieldProjection.words dst root fields (op == "ref.local")})
   let cmd :: args := line.words | return (b,line)
-  -- An explicit field projection opens only its destination. A whole
-  -- sequence loan with a dotted source follows the operand route below.
-  if cmd == "read.place" || cmd == "borrow.place" then
+  -- A clear, like a projection's destination, needs the actual home.
+  -- A whole sequence loan with a dotted source follows the operand route.
+  if cmd == "clear" || cmd == "read.place" || cmd == "borrow.place" then
     if let some (root,fields) := unboundPath? declared args.head! then
       let (state,_) ← b.place records d (← b.index root) fields
       return (state,line)
