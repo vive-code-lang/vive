@@ -38,8 +38,22 @@ def operation? (q : CheckedProc) (pc : Nat) := match q.code[pc]? with
   | some (.step op ..) => some op
   | _ => none
 
+structure CopySite where
+  pc : Nat
+  ended : List Nat
+  steps : Nat
+
+/-- On a successful resident lookup, loans needed only by the
+    refusal handler can end before the cell is copied. -/
+def Method.copySite (how : Method) (q : CheckedProc) (y : Nat) : CopySite :=
+  match how, q.code[y]? with
+  | .resident _, some (.step (.endLoans ids) next _) => ⟨next,ids,1⟩
+  | _, _ => ⟨y,[],0⟩
+
 def copies (q : CheckedProc) (l : Layout) (y : Nat) : Method → Prop
-  | .resident loan => loan < q.decl.slots.length ∧ operation? q y = some (clone l.dst loan)
+  | .resident loan =>
+    let at_ := (Method.resident loan).copySite q y
+    loan < q.decl.slots.length ∧ loan ∉ at_.ended ∧ operation? q at_.pc = some (clone l.dst loan)
   | _ => True
 
 instance : Decidable (copies q l y mode) := by cases mode <;> unfold copies <;> infer_instance

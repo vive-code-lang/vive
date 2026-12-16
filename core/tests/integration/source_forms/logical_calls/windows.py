@@ -175,6 +175,21 @@ pub fn caller(i:word):word
         assert [observe(fn, i)[0] for i in (0, 1)] == [42, 99]
         self.check_framed("sourceProgram", "sourceSlicePair")
 
+    def test_indexed_read_releases_unused_failure_loans(self):
+        fn = self.export("""record Box a b:word[2] derive copy forget
+fn read(box:Box, left:bool, i:word):word
+  on fail return (if left then box.a[..] else box.b[..])[0]
+  items := box.a[..]
+  return items[i]
+pub fn caller(left:bool, i:word):word
+  box := Box([65,67],[66,69])
+  return read(box,left,i)?
+""", [c.c_bool, WORD], outputs=1)
+        assert observe(fn, False, 1) == (67,)
+        assert observe(fn, True, 2) == (65,)
+        assert observe(fn, False, 2) == (66,)
+        self.check_framed("sourceProgram")
+
     def test_cursor_reads_and_discarded_results_on_reentry(self):
         fn = self.export("""fn step<T>(edit total:word, val x:T):T
   total +%= 1

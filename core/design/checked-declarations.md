@@ -1559,7 +1559,11 @@ from the type of `edit queue` in each arm.
 For an indexed result such as `return rows[j].keys`, the receiving type
 selects an array value, a loan of the stored sequence or an object-view
 projection. The [reader](../Vive/Compiler/Correspondence/Framed/Storage.lean)
-tracks the indices and field path. A packed projection uses the
+tracks the indices and field path. After a successful `items[i]`, a
+loan needed only by `on fail` can end before the cell is copied.
+The [cell proof](../Vive/Compiler/Correspondence/Framed/Indexed/Cells/Response.lean)
+accounts for each released slot and checks that the cell loan survives
+until the copy. A packed projection uses the
 [byte geometry](../Vive/Compiler/Correspondence/Selection/Instruction.lean)
 of the selected field. The [origin checks](../../proofs/lean/checks/SharedResult.lean)
 also follow the loan through a cell that owns a buffer.

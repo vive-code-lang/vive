@@ -14,14 +14,15 @@ variable {g : Checked} {q : CheckedProc} {policy : RunPolicy} {slots : Slots} {m
 
 def Method.count : Method → Nat | .resident _ => 2 | _ => 1
 
-def Command.exit (c : Command) (q : CheckedProc) := match c.method,q.code[c.yes]? with
+def Command.exit (c : Command) (q : CheckedProc) := match c.method,q.code[(c.method.copySite q c.yes).pc]? with
   | .resident _,some (.step _ y _) => y
   | _,_ => c.yes
 
 def Command.received (c : Command) (l : Layout) (g : Checked) (q : CheckedProc) (policy : RunPolicy)
     (pc : Nat) (slots : Slots) (m : Memory) (item : Reference.Value) :=
-  let result := published c.method l slots item
-  liveAt result l.dst = .ok item ∧ ∀ ks, Span g policy c.method.count
+  let site := c.method.copySite q c.yes
+  let result := published c.method l slots item site.ended
+  liveAt result l.dst = .ok item ∧ ∀ ks, Span g policy (site.steps + c.method.count)
     (.next ⟨q,pc,slots⟩ ks m) (.next ⟨q,c.exit q,result⟩ ks m)
 
 def Command.declined (c : Command) (g : Checked) (q : CheckedProc) (policy : RunPolicy)
@@ -42,12 +43,21 @@ private theorem code_at (known : operation? q i = some op) : ∃ y n, q.code[i]?
   · cases known; exact ⟨_,_,by assumption⟩
   · contradiction
 
+private theorem release (loan y : Nat) (slots : Slots) :
+    let site := (Method.resident loan).copySite q y
+    Span g policy site.steps (.next ⟨q,y,slots⟩ ks m) (.next ⟨q,site.pc,moveArgs slots site.ended⟩ ks m) := by
+  unfold Method.copySite
+  split
+  · rename_i ids next no eq
+    exact .next (Frame.Order.proceed (f:=⟨q,y,slots⟩) eq rfl) .nil
+  · exact .nil
+
 theorem Code.received (h : Code kind g q l pc c) (width : slots.size = q.decl.slots.length)
     (step : runOp policy slots m (c.op l) = .ok ⟨true,granted c.method l slots v,m⟩) :
     c.received l g q policy pc slots m v := by
   have bound : l.dst < slots.size := width.symm ▸ h.bound
-  have got : liveAt (published c.method l slots v) l.dst = .ok v := by
-    cases c.method <;> exact set (by simpa [granted] using bound)
+  have got : liveAt (published c.method l slots v (c.method.copySite q c.yes).ended) l.dst = .ok v := by
+    cases c.method <;> exact set (by simpa [granted,moveArgs_size] using bound)
   refine ⟨got,?_⟩
   intro ks
   have one := Frame.Order.proceed (p:=g) (ks:=ks) (f:=⟨q,pc,slots⟩) h.step step
@@ -56,14 +66,18 @@ theorem Code.received (h : Code kind g q l pc c) (width : slots.size = q.decl.sl
   cases how with
   | descriptor | view => exact .next one .nil
   | resident loan =>
-    obtain ⟨fit,read_⟩ := more
+    obtain ⟨fit,keep,read_⟩ := more
     obtain ⟨dest,_,cp⟩ := code_at read_
     have j : Command.exit ⟨.resident loan,arg,y,n⟩ q = dest := by simp [Command.exit,cp]
     rw [j]
-    have saved : liveAt (granted (.resident loan) l slots v) loan = .ok (.reference v) := set (width.symm ▸ fit)
-    have two := Frame.Order.proceed (p:=g) (ks:=ks) (f:=⟨q,y,granted (.resident loan) l slots v⟩) cp
+    let site := (Method.resident loan).copySite q y
+    let held := granted (.resident loan) l slots v
+    have saved : liveAt (moveArgs held site.ended) loan = .ok (.reference v) := by
+      have value : liveAt held loan = .ok (.reference v) := set (width.symm ▸ fit)
+      simpa [liveAt,moveArgs_slot,site,keep] using value
+    have two := Frame.Order.proceed (p:=g) (ks:=ks) (f:=⟨q,site.pc,moveArgs held site.ended⟩) cp
       (copied (policy:=policy) (m:=m) saved)
-    exact .next one (.next two .nil)
+    exact .next one ((release loan y held).append (.next two .nil))
 
 def Response (c : Command) (l : Layout) (g : Checked) (q : CheckedProc) (policy : RunPolicy)
     (pc : Nat) (slots : Slots) (m : Memory) (parent : Reference.Value) (index : UInt64) :=

@@ -35,8 +35,8 @@ def granted (how : Method) (l : Layout) (slots : Slots) (v : Reference.Value) :=
   | .resident loan => slots.set! loan (some (.reference v))
   | _ => slots.set! l.dst (some v)
 
-def published (how : Method) (l : Layout) (slots : Slots) (v : Reference.Value) := match how with
-  | .resident _ => (granted how l slots v).set! l.dst (some v)
+def published (how : Method) (l : Layout) (slots : Slots) (v : Reference.Value) (ended : List Nat) := match how with
+  | .resident _ => (moveArgs (granted how l slots v) ended).set! l.dst (some v)
   | _ => granted how l slots v
 
 def Found (how : Method) (m : Memory) (root : Reference.Value) (i : Nat) := ∃ v, Selects how m root i v
