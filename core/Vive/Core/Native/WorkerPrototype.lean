@@ -79,7 +79,7 @@ structure InlineRoot where
   name : String
   policy : InlinePolicy
 
-def InlineRoot.requestsClones (root : InlineRoot) := root.policy matches .clones | .host
+def InlinePolicy.requestsClones (p : InlinePolicy) := p matches .clones | .host
 
 /-- A complete table runs its source instructions only at build time.
     They contribute neither calls nor loops to native specialization. -/
@@ -88,15 +88,15 @@ private def WorkerPlan.runsBody (w : WorkerPlan) :=
 
 def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
     (suffix : String := "") (outlined : Bool := false)
-    (inlineRoot : Option InlineRoot := none) : String :=
+    (policy : Option InlinePolicy := none) : String :=
   let e := variantFrame v w.toEmitter
   let qualifier := if e.proc.decl.cold then "static __attribute__((cold, noinline)) "
     else if outlined || e.debugInfo.any (·.stepping) then "static __attribute__((noinline)) "
-    else if let some root := inlineRoot then
+    else if let some p := policy then
       -- Expose a forwarding frame even when host entry checks make the call look cold.
-      let forward := root.policy == .host && CallPlacement.forwardsFrame e.proc
-      let clones := if root.requestsClones && !forward then " && defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)" else ""
-      let size := if root.policy == .resident then "" else " && !defined(__OPTIMIZE_SIZE__)"
+      let forward := p == .host && CallPlacement.forwardsFrame e.proc
+      let clones := if p.requestsClones && !forward then " && defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)" else ""
+      let size := if p == .resident then "" else " && !defined(__OPTIMIZE_SIZE__)"
       "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__)" ++ size ++
         clones ++ "\n__attribute__((always_inline))\n#endif\n"
     else "static inline "
@@ -145,7 +145,7 @@ private structure InlineScan where
     a shared worker can also specialize if all sites pass whole fixed views. -/
 private def inlineChildren (workers : List WorkerPlan) (roots : List String) (isEntry : String → Bool)
     (program : Bool) :
-    Std.HashMap String InlineRoot := Id.run do
+    Std.HashMap String InlinePolicy := Id.run do
   let entry :: _ :: _ := workers | return {}
   let localFrame (e : Emitter) := program || isEntry e.proc.decl.name || e.proc.decl.isPrivate
   let aggregate (ty : Ty) := ty matches .named .. | .array ..
@@ -153,10 +153,12 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
   let mut edges : Std.HashMap String (Emitter × List Nat × List InlineCall) := {}
   let edits := entry.graph.residentEdits
   let residents := Std.HashMap.ofList edits
+  let mut paths := Std.HashSet.ofList roots
   let mut sites : InlineScan := {}
   for w in workers do
     if !w.runsBody then continue
     let d := w.proc.decl
+    let top := isEntry d.name
     sites := {sites with calls := [], lengths := [], selected := {}, places := {}}
     for h : pc in [:w.proc.code.size] do
       match w.proc.code[pc] with
@@ -169,6 +171,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
       | .step (.openSlice dst _ _ (.lit _)) .. =>
         if program then sites := {sites with places := sites.places.insert dst}
       | .step (.call name _ args windows) .. =>
+        if top then paths := paths.insert name
         if let some edit := residents[name]? then
           if args[edit.root]?.any sites.selected.contains then
             sites := {sites with indexed := sites.indexed.insert name}
@@ -189,13 +192,13 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     if w.canSpecialize then
       edges := edges.insert d.name (w.toEmitter,sites.lengths,sites.calls)
   let mut uses := sites.uses
-  let mut chosen : Std.HashMap String InlineRoot := {}
+  let mut chosen : Std.HashMap String InlinePolicy := {}
   for (_,edit) in edits do uses := uses.insert edit.target .shared
   for (name,_) in edits do
     -- Let the host compiler reuse a prior selection from this storage.
     if sites.indexed.contains name && (uses[name]? matches some (.single _)) &&
         edges[name]?.any (fun e => localFrame e.1) then
-      chosen := chosen.insert name ⟨name,.resident⟩
+      chosen := chosen.insert name .resident
     uses := uses.insert name .shared
   let mut pending : List InlineCall := roots.map fun n => ⟨n,[],#[]⟩
   while true do
@@ -210,7 +213,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
         -- Require a fixed descriptor by value at every site. Stop here
         -- so nested shared bodies cannot multiply the inlined work.
         unless frame.valueInputs.any (fun i => fixed[i]?.getD false) do continue
-        if remaining == 1 then chosen := chosen.insert name ⟨name,.always⟩
+        if remaining == 1 then chosen := chosen.insert name .always
         else uses := uses.insert name (.repeated (remaining-1))
         continue
       | _ => pure ()
@@ -220,7 +223,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
         else lengths.any fun i => fixed[i]?.getD false)
       -- Let a lone producer build the host's returned aggregate directly.
       let returned := calls.isEmpty && returnsAggregate frame.proc
-      chosen := chosen.insert name ⟨name, if specialized || returned then .always else .clones⟩
+      chosen := chosen.insert name (if specialized || returned then .always else .clones)
       let calls := if program && specialized then
         let forward := fun i => fixed[i]?.getD false &&
           (!(frame.slots[i]!.ty matches .slice _) || frame.supplied.val.contains i)
@@ -229,31 +232,45 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
           {c with fixed := actuals}
         else calls
       pending := calls ++ pending
-  -- Expose local slots from frame and aggregate adapters to their sole-use
-  -- callees. Visit callers first, leaving recursive workers and loops intact.
   let unique (name : String) := uses[name]? matches none | some (.single _)
   let mut expose : Std.HashSet String := {}
-  let order := entry.effects.foldAcyclic (fun names p => p.decl.name :: names) []
+  -- Keep a returned slot reference with the caller that projects its value.
+  let (order,selectors) := entry.effects.foldAcyclic (fun (names,found) p =>
+    let name := p.decl.name
+    let borrows := !program && p.decl.args.any (fun s =>
+      !s.live && (s.ty matches .ref _) && aggregate s.ty.referent)
+    let selects := (borrows && p.code.any (· matches .step (.borrowCell ..) ..)) ||
+      (!found.isEmpty && match edges[name]? with
+        | some (frame,_,[c]) => frame.loops.info.regions.isEmpty &&
+            found[c.name]?.any (fun ref => ref || p.decl.args.all (·.live))
+        | _ => false)
+    let ref := p.decl.args.any (fun s => !s.live && (s.ty matches .ref _))
+    (name :: names, if selects then found.insert name ref else found)) ([], ({} : Std.HashMap String Bool))
+  -- Find adapters from the entry down. Inside a loop dispatching to
+  -- several workers, leave their call-site choices to the C compiler.
   for name in order do
     let some (frame,_,calls) := edges[name]? | continue
+    let straight := frame.loops.offers.isEmpty && frame.loops.info.regions.isEmpty
+    if paths.contains name && (straight || calls matches [_]) then
+      for call in calls do paths := paths.insert call.name
     let sole := unique name
-    unless expose.contains name do
+    let selecting := selectors.contains name
+    unless selecting || expose.contains name do
       let [call] := calls | continue
-      if frame.proc.decl.locals.isEmpty then continue
-      let carries := call.args.any (fun i => aggregate frame.slots[i]!.ty.referent)
-      -- A shared scalar adapter could duplicate an entire computation.
-      unless carries || sole do continue
-      unless (carries && returnsAggregate frame.proc) || (CallPlacement.forwardTarget? frame.proc true).isSome do continue
-    unless frame.loops.offers.isEmpty && frame.loops.info.regions.isEmpty do continue
-    if !(chosen[name]?.any (·.policy == .resident)) then
-      chosen := chosen.insert name ⟨name,.always⟩
+      if !paths.contains name || frame.proc.decl.locals.isEmpty then continue
+      unless call.args.any (fun i => frame.slots[i]!.ty.referent matches .array .. | .named .. | .slots ..) do
+        continue
+      unless returnsAggregate frame.proc || (CallPlacement.forwardTarget? frame.proc true).isSome do continue
+    unless straight || (selecting && frame.loops.offers.isEmpty) do continue
+    if chosen[name]? != some .resident then chosen := chosen.insert name .always
+    if selecting then continue
     for call in calls do
       unless unique call.name do continue
       -- A shared adapter can still expose a chain. Leave dispatch to several
       -- shared workers in one place instead of copying it to every site.
       if !sole then
         let some (_,_,next) := edges[call.name]? | continue
-        unless (next.filter fun c => !unique c.name).tail.isEmpty do continue
+        if next.countP (fun c => !unique c.name) > 1 then continue
       expose := expose.insert call.name
   return chosen
 
@@ -266,21 +283,22 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
   let children := match inlineRoot with
     | some root => inlineChildren workers (graph.unitEntries root.name) isEntry (root.policy == InlinePolicy.program)
     | none => {}
+  let clones := inlineRoot.any (·.policy.requestsClones)
   workers.map fun e =>
     let name := e.proc.decl.name
     -- Expose the selected call to the same host optimization as a direct invocation.
     let forward := e.callContext.any (fun c => c.source != name) && (CallPlacement.directForwardTarget? e.proc).isSome
     let inlineEntry := if forward || (!inlineWorkers.isEmpty && inlineWorkers.contains name) then
-      some {name, policy := .always}
+      some InlinePolicy.always
     else inlineRoot.bind fun root =>
       if isEntry name then
         if root.policy != .program && e.proc.decl.nativeLeaf.isNone &&
-            (!root.requestsClones || (!e.banked && !e.frames.privateBanks.contains name)) then some root else none
-      else children[name]?.filter fun child => root.requestsClones || !child.requestsClones
-    let signature := e.prototype (outlined := CallPlacement.relocation e.proc) (inlineRoot := inlineEntry)
+            (!clones || (!e.banked && !e.frames.privateBanks.contains name)) then some root.policy else none
+      else children[name]?.filter fun child => clones || !child.requestsClones
+    let signature := e.prototype (outlined := CallPlacement.relocation e.proc) (policy := inlineEntry)
     -- A loop worker outside the inlined chain can survive as a baseline-only
     -- function. Give its typed entry the same targets requested by the driver.
-    let dispatch := inlineRoot.any (·.requestsClones) && inlineEntry.isNone &&
+    let dispatch := clones && inlineEntry.isNone &&
       !e.loops.offers.isEmpty && e.runsBody && e.canSpecialize && !e.debugInfo.any (·.stepping)
     (e, if dispatch then HostABI.specialize signature else signature)
 

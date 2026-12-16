@@ -5359,13 +5359,21 @@ after the budgeted choices. An edit that moves an input copy across
 a branch can change a whole group's placement, even if the body stays
 the same size. [Native edit tests](../tests/integration/packages/plan_calls.py)
 
-A speed build can inline an adapter that prepares local slots and forwards
-one call. A library adapter can also construct a fresh aggregate from a call
-with aggregate operands. Vive can follow further single-use calls, stopping
-at recursion, a natural loop or dispatch to shared workers. This lets the C compiler
-construct the result in place and discard writes to a dead scalar copy on
-refusal. Edits to the caller's own places remain observable.
-[Examples](../tests/integration/source_forms/logical_calls/arguments.py)
+In a speed build, Vive can inline a one-call adapter that prepares local
+slots and passes an aggregate or slot storage. It searches from the entry
+and its direct callees, stopping at an inner loop with multiple calls.
+It can follow an adapter's single-use callees up to a loop, recursion or
+dispatch to shared workers. The C compiler can then construct a result in
+place and discard writes to a dead scalar copy on refusal. [Edits to the
+caller's own places](../tests/integration/source_forms/logical_calls/arguments.py)
+remain observable.
+
+In a library, a worker can also return a reference to a record, variant or
+array in indexed storage. A speed build can inline the lookup and a chain of
+one-call workers that forward or project the reference. Once the chain
+produces a value, only callers with no fresh outputs can extend it. For
+example, [map membership](../../surface/tests/stdlib/hashmap/table.vive)
+uses the lookup to update a caller's count.
 
 For an unchanged package graph, the driver can reuse admission without
 loading each declaration and its imported contracts. It compares the ordered

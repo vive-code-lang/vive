@@ -93,8 +93,7 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : TableReader)
       | .ordinary => prototype
       | .range =>
         -- Native vectorization of an ordered loop uses the dispatcher's target.
-        let root := if body.uses .ordered then some ⟨e.proc.decl.name,InlinePolicy.clones⟩ else none
-        w.prototype .range "_range" (inlineRoot := root)
+        w.prototype .range "_range" (policy := if body.uses .ordered then some .clones else none)
       | .checked => w.prototype .checked "_checked" true
       | .full => w.prototype .full "_full"
       | .finite => w.prototype .finite "_finite"
