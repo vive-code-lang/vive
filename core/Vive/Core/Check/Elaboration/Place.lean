@@ -77,7 +77,7 @@ inductive Resolved (rs : List Record) (d : Proc) (line : Line) (b : Builder) : B
   | destination (hit : b.place rs d root fields = .ok (out,i)) : Resolved rs d line b (out,line)
   | operands (src : line.words = cmd :: args)
       (ran : args.zipIdx.foldlM (resolveArg rs d line cmd) (b,[]) = .ok (out,names)) :
-      Resolved rs d line b (out,{line with content := cmd :: names.reverse})
+      Resolved rs d line b (out,{line with content := placedOp cmd args names.reverse :: names.reverse})
 
 theorem resolvePlaces_cases (ok : resolvePlaces rs d line b = .ok pair) :
     Resolved rs d line b pair := by

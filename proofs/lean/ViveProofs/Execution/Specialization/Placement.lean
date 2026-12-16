@@ -77,14 +77,17 @@ private theorem args (start : All (Holds d) b.before)
 
 private theorem rebuilt (aliases : Aliases d) (source : Holds d site) (start : All (Holds d) b.before)
     (old : site.words = cmd :: xs) (run : (xs.zipIdx).foldlM (resolveArg rs d site cmd) (b,[]) = .ok out) :
-    All (Holds d) out.1.before ∧ Holds d {site with content := cmd :: out.2.reverse} := by
+    All (Holds d) out.1.before ∧ Holds d {site with content := placedOp cmd xs out.2.reverse :: out.2.reverse} := by
   obtain ⟨ys,eq,kept,after⟩ := args start run
   unfold Holds at source
   rw [old] at source
   refine ⟨after,?_⟩
-  change Ground (Visible d) (cmd :: out.2.reverse)
+  change Ground (Visible d) (placedOp cmd xs out.2.reverse :: out.2.reverse)
   simp only [eq,List.append_nil,List.reverse_reverse]
-  exact kept.ground aliases source
+  unfold placedOp borrowedOwnerRead?
+  split
+  · exact kept.ground aliases source
+  split <;> first | exact kept.ground aliases source | apply Ground.plain; dsimp; decide
 
 private theorem fresh_ (plain : cmd ∉ heads) : Holds d {site with content := cmd :: xs} := Ground.plain plain
 

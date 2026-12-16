@@ -128,6 +128,25 @@ pub fn caller(x:word):word
         assert observe(fn, 23)[0] == 24
         self.check_framed("sourceProgram")
 
+    def test_read_only_parent_lends_owner_for_queries(self):
+        fn = self.export("""record Bank rows:owner
+proc peek(read bank:Bank, read i:word, n?:word) ok = n err =
+  locals size:word
+  owner.len size bank.rows
+  owner.load n bank.rows i ?
+  add n n size
+  return ok
+end
+pub fn caller(i:word):word
+  let rows:owner
+  owner.from rows 23 ?
+  using bank := Bank(move rows)
+  return peek(bank, i)?
+""", [WORD], outputs=1)
+        assert observe(fn, 0)[0] == 24
+        assert not fn(1, c.byref(WORD()))
+        self.check_framed("sourceProgram")
+
     def test_a_mode_does_not_join_a_primitive_operand_name(self):
         source = """pub fn caller(moveq editq:word) -> a b total:word
   set(a, moveq)

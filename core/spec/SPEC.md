@@ -2258,7 +2258,7 @@ A live record or a shared reference to it can supply a `word` field. For example
 
 An auxiliary stack belongs to a particular slot. You can `save stack row.header.size` through a shared record. Both `save row.header.size value` and `restore dst row.header.size` require writable access to the field.
 
-Storage queries borrow their source. For example, `buffer.len n row.data` and `buffer.borrow r row.data i ?` can read an initialized buffer in a read-only record. The buffer stays in place, and `r` keeps it borrowed until last use. Array and cursor lengths, buffer capacity, `cell.borrow` and `span.open` can use a shared field the same way.
+Storage queries borrow their source. For example, `buffer.len n row.data` and `buffer.borrow r row.data i ?` can read an initialized buffer in a read-only record. The buffer stays in place, and `r` keeps it borrowed until last use. Array and cursor lengths, buffer capacity, `cell.borrow` and `span.open` can use a shared field the same way. On a shared owner field, `owner.len` and `owner.load` read through a loan with the usual bounds and failure rules.
 
 An ordinary call takes field snapshots before transferring its inputs. In `call consume sample sample.key out ?`, the callee receives the key and may consume `sample`. A direct field argument requires the receiving word parameter to preserve its value on both ordinary exits. To capture a change, use `sample.key => dst`. The callee then works on a private word, and only success publishes it into `dst`. [Retained field value](examples/scalar-field-snapshot.vive) · [Private field rejection](examples/scalar-field-private.vive)
 

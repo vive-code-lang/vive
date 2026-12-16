@@ -11,7 +11,7 @@ open PlaceOperands
 private theorem resolved (source : Source base site) (start : All (Source base) b.before)
     (input : site.words = cmd :: args)
     (ok : (args.zipIdx).foldlM (resolveArg rs d site cmd) (b,[]) = .ok output) :
-    All (Source base) output.1.before ∧ Follows site {site with content := cmd :: output.2.reverse} := by
+    All (Source base) output.1.before ∧ Follows site {site with content := placedOp cmd args output.2.reverse :: output.2.reverse} := by
   have state := fold (i := 0) (fun n v => All (Source base) v.1.before ∧ v.2.length = n) ok ⟨start,rfl⟩ (by
     rintro j ⟨slots,names⟩ ⟨token,pos⟩ next ⟨prior,size⟩ step
     obtain ⟨⟨work,name⟩,read,done⟩ := Result.bind_ok step
@@ -19,12 +19,14 @@ private theorem resolved (source : Source base site) (start : All (Source base) 
     exact ⟨actual source prior read,by simp [size]⟩)
   refine ⟨state.1,Follows.edit _ _ ?_⟩
   intro eq
-  obtain ⟨rfl,empty⟩ := List.cons.inj eq
+  obtain ⟨head,empty⟩ := List.cons.inj eq
   have length := state.2
   have zero := congrArg List.length empty
   simp only [List.length_zipIdx,Nat.zero_add] at length
   simp only [List.length_nil,List.length_reverse,length] at zero
-  rw [input,List.length_eq_zero_iff.mp zero]
+  rw [List.length_eq_zero_iff.mp zero,empty] at head
+  change cmd = _ at head
+  rw [input,head,List.length_eq_zero_iff.mp zero]
 
 private theorem relocated (cmd dst : String) (suffix : List String) (site : Line) :
     Follows site {site with content := cmd :: dst :: suffix} :=

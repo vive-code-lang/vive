@@ -113,12 +113,17 @@ private def unboundPath? (declared : DeclaredSlots d) (token : String) : Option 
 
 private def sharedSequence (s : Slot) := s.ty.byteCarrier matches .bytes | .view false _ | .slice _
 
+def borrowedOwnerRead? : String → Option String
+  | "owner.load" => some "ref.load"
+  | "owner.len" => some "ref.len"
+  | _ => none
+
 private def sequenceInput (site : Line) (token : String) : Option Slot → Bool
   | some s => s.live && sharedSequence s
   | none => match site.words with
     | op :: _ :: src :: _ => src == token &&
-        ["slice.open","view.open","borrow.place","array.get","array.len",
-         "buffer.borrow","buffer.len","buffer.capacity","compact.len","cell.borrow","span.open"].contains op
+        (["slice.open","view.open","borrow.place","array.get","array.len",
+         "buffer.borrow","buffer.len","buffer.capacity","compact.len","cell.borrow","span.open"].contains op || (borrowedOwnerRead? op).isSome)
     | _ => false
 
 private def readsSequence (site : Line) (token : String) (formal : Option Slot) : Ty → Bool
@@ -211,6 +216,10 @@ def resolveArg (records : List Record) (d : Proc) (line : Line) (cmd : String)
   let (b,n) ← actual records d line state.1 item.1 none snapshot declared
   return (b,n :: state.2)
 
+/-- Owner field loans use the reference form of the same memory read. -/
+def placedOp (cmd : String) (args actual : List String) : String :=
+  if args[1]? == actual[1]? then cmd else (borrowedOwnerRead? cmd).getD cmd
+
 def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
     (declared : DeclaredSlots d := .direct d) : Result (Builder × Line) := do
   unless relevant d line declared do return (b,line)
@@ -226,7 +235,8 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
       let (state,_) ← b.place records d (← b.index root) fields
       return (state,line)
   let (b,names) ← args.zipIdx.foldlM (resolveArg records d line cmd declared) (b,[])
-  return (b,{line with content := cmd :: names.reverse})
+  let actual := names.reverse
+  return (b,{line with content := placedOp cmd args actual :: actual})
 
 /-- A typed range on resident elements first borrows the same whole
     descriptor as an unprojected call. Its checked open counts elements. -/
