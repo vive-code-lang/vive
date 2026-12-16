@@ -4473,6 +4473,7 @@ pub fn run() -> dst:word
             ("{T}", "{T}", "given", "other", "{T}", "key", 44),
             ("{T}", "`T`", "T, syntax right=T", "right", "{right}", "key", 33),
             ("`T`", "T", "left, syntax {`right`}={left}", "`right`", "{`right`}", "key", 66),
+            ("{T}", "`T`", "{left}, syntax `right`={left}", "`right`", "`right`", "{key}", 33),
         ):
             provider = f"""domain T = 1..=5
 domain Y = 1..=3

@@ -1115,6 +1115,9 @@ keep the selection and module of the default until another column
 binds that input. A separately declared braced input takes
 precedence over the unbraced alias in both reads, including when
 the input is supplied by a syntax default.
+A quoted input that copies an earlier selection can itself name
+a column. Forwarding that input MUST keep its column in the
+receiving parameter type, value default and body.
 This rule also applies to a code label. If two nested columns
 select different labels, interpolating one in a syntax or value
 default MUST preserve its selection without granting access to a

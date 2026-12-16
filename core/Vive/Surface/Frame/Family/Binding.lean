@@ -372,9 +372,14 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
           input != formal && name.front == '{' && header.caller[input]? == some name) then
         let actual := (header.caller[input]?).getD name
         let row ← lex.rows[t.sourceLine-1]?
+        -- A quoted alias can be a copy of this invocation's
+        -- earlier selection. Only its own input names the new slot.
         unless selected actual ||
             ((row.token t.sourceColumn).parameters row).contains (owner,some input) ||
-            input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner ||
+            input == formal && (header.input? input).any (fun arg =>
+              input.front != '`' && arg.supplier? == some owner ||
+                ((arg.parameters.lookup 0).getD []).any fun (site,use) =>
+                  site == owner && use matches .selected (some _)) ||
             shared name do
           -- The caller can fill a hole through a bare or quoted column.
           -- Its input and any bare alias then read their own declaration.
