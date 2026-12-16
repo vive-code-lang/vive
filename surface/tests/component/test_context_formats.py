@@ -331,6 +331,7 @@ pub fn rank():word
         api = request('api', **query)
         box = next(row for row in api['nominals'] if row['name'] == 'Box')
         self.assertEqual(box['permissions']['copy'], ['K'])
+        self.assertEqual(box['dropClobbersFP'], ['K'])
         self.assertEqual(box['permissions']['layout'], ['K'])
         query['files']['boxes.vive'] = provider.replace('secret:K', 'secret:V')
         with self.assertRaisesRegex(context.Diagnostic, 'does not permit copying'):

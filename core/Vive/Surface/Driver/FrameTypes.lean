@@ -62,9 +62,10 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
   let shapes := (i.files.frameImports.getD i.root.file.get! {}).shapes
   let written := Compiler.writtenTypes declared calls (Thunk.pure shapes) preferred
   let closure := Core.Declarations.typeClosure written.edges scope
+  let disposal := Compiler.disposalFacts i.checked.records
   let records := declared.zipWith (fun r raw =>
     let render := Thunk.mk fun _ =>
-      let row := constructorInfo shapes calls r (encode (Core.Declarations.nominalJsonAs preferred r))
+      let row := disposal raw <| constructorInfo shapes calls r (encode (Core.Declarations.nominalJsonAs preferred r))
       if r.constructible then
         let order := raw.fields.filterMap fun f => if f.isOrderField then some f.name else none
         if order.isEmpty then row else row.setObjVal! "order" (toJson order)

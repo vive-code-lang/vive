@@ -31,8 +31,7 @@ decreasing_by
 
 /-- Revisit a containing declaration only when a dependency gains a bit.
     Recursive stores converge without expanding type applications. -/
-def index (records : List Record) : Option (Ty → Bool) :=
-  if !records.any (fun r => r.disposer.any StorageProvider.clobbersFP) then none else
+private def summarize (records : List Record) : Except String Rows :=
   let decls := Record.byName records
   let users := (CallPolicy.Storage.edges records).foldl (init := ({} : Std.HashMap String (List String)))
     fun back (r,n) => back.alter n fun xs => some (r :: xs.getD [])
@@ -48,8 +47,25 @@ def index (records : List Record) : Option (Ty → Bool) :=
         r.fields.foldl (fun mask f => mask ||| project rows formal f.ty) old
     if next == old then .ok (pending,rows)
     else .ok (users.getD n [] ++ pending,rows.insert n next)
-  match Analysis.Worklist.run (records.map (·.name)) {} visit with
+  Analysis.Worklist.run (records.map (·.name)) {} visit
+
+private def hasProvider (records : List Record) : Bool :=
+  records.any fun r => r.disposer.any StorageProvider.clobbersFP
+
+def index (records : List Record) : Option (Ty → Bool) :=
+  if !hasProvider records then none else
+  match summarize records with
   | .ok rows => some fun ty => (project rows (fun _ => 0) ty).testBit 0
   | .error _ => some (fun _ => true)
+
+/-- A downstream argument can introduce an effect even without a local provider. -/
+def headers (records : List Record) : Record → Option (List String) :=
+  let localEffect := Thunk.mk fun _ => hasProvider records
+  let rows := Thunk.mk fun _ => (summarize records).toOption
+  fun r =>
+    if r.params.isEmpty && !localEffect.get then none else
+    let mask := (rows.get.map (·.getD r.name 0)).getD 1
+    if mask == 0 then none else if mask.testBit 0 then some [] else
+      some (r.params.zipIdx.filterMap fun (p,i) => if mask.testBit (i+1) then some p else none)
 
 end Vive.Core.DropEffects

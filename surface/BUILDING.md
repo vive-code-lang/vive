@@ -989,7 +989,11 @@ comparison unchanged. For a type you cannot construct, an entry
 such as `"ord":["K"]` in `permissions` means the type supports
 borrowed comparison when the argument for `K` does. The `layout` entry
 lists the parameters that need an inline representation for `sizeof`
-and `alignof`. Private storage can change the measured values. Look in
+and `alignof`. Private storage can change the measured values.
+`dropClobbersFP` tells you when disposal can change floating-point controls.
+An empty list means disposal can do so regardless of the type arguments.
+A nonempty list means any of those arguments can supply the effect.
+The key is absent if no disposal declares such an effect. Look in
 `aliases` for the resolved target of a `type` declaration and in
 `packets` for named projections of a packed byte view. These details
 affect the fingerprint. If a field named `key` has type `Tag<u8>`

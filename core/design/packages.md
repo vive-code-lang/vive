@@ -5143,6 +5143,13 @@ In `requires`, `binding.method` names a required method and `binding.types` list
 
 Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private. A pinned call to a child worker keeps the same callee identity and grant positions when you add an unrelated procedure.
 
+Disposing a sealed value inside an ambient callback can make the callback
+inadmissible if a private disposer can change floating-point controls.
+A `type` pin covers this effect. For `pub opaque record Box<T,U> xs:buffer<T>`,
+`"dropClobbersFP":["T"]` means only the argument for `T` can supply it.
+An empty list means a fixed component can supply it. The key is absent
+if no fixed or argument-dependent disposal declares such an effect.
+
 Pin `type` under a public name to preserve a record or variant’s visible field names and order, the child each selected name refers to, constructor defaults, cases and payloads. An alias reports its parameters and resolved target. The pin follows the layouts reachable through aliases, visible fields and case payloads. `vive package contract --entry Row` reports that shape even if `Row` is a reexport. An opaque record’s private constructor defaults can still change.
 
 When callers cannot construct the type, the pin includes its

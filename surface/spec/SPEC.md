@@ -9358,6 +9358,11 @@ The worker’s `referencedTypes` includes the aliases and argument types
 needed to interpret those slots. A pinned `frame` MUST also detect
 the first such application in a previously plain slot.
 
+A pinned `type` MUST preserve whether disposal can change floating-point
+controls. `dropClobbersFP` is absent for no such effect, empty for an
+effect independent of type arguments, or lists the parameters through
+which owned storage can contribute the effect.
+
 For a public frame layout, a pinned `type` MUST preserve slot types
 and order, exposed labels and each named state’s live slot positions.
 Private field names are outside this promise.

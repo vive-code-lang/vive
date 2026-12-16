@@ -85,6 +85,23 @@ pub fn cmp(a b:&Job<word,buffer<word>>):word
     invoke(client, error="Job.type changed")
 
 
+def sealed_disposal(work):
+    source = """opaque record Token dispose c release_value value:word
+pub opaque record Price held:Token
+pub fn price():Price => Price(Token(1))
+"""
+    provider = package(work, "costs", source)
+    promise = invoke(provider, "contract", "--entry", "Price")
+    (provider / "api.json").write_text(json.dumps(promise))
+    manifest = provider / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    body = provider / "lib.vive"
+    body.write_text(source.replace("held", "secret"))
+    invoke(provider)
+    body.write_text(source.replace("dispose c", "dispose clobbers_fp c"))
+    invoke(provider, error="Price.type changed")
+
+
 def referenced_promises(work):
     source = """pub record Price amount:word=35 derive copy forget
 pub type Row = Price
@@ -3209,6 +3226,6 @@ if __name__ == "__main__":
         frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
-        export_promises, exposed_frame, review_shapes, nominal_promises, opaque_type_permissions, referenced_promises, applied_workers,
+        export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         receiver_promises, table_promises, catalog_promises,
         template_promises, saved_template_dependencies)

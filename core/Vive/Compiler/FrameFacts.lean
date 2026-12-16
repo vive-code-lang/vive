@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Names
+import Vive.Core.DropEffects
 import Vive.Core.Requirements.Predicate
 import Vive.Core.TypeLayout
 import Vive.Source.Module.Files
@@ -143,6 +144,11 @@ def nominalPermissions (records : List Core.Record) (r : Core.Record) : Json :=
     return (prop.name,toJson (r.params.filter needed.contains))
   let layout := (Core.TypeLayout.parameters? records r).map fun params => ("layout",toJson params)
   Json.mkObj (layout.toList ++ uses)
+
+/-- Report the effective disposal contract without naming private storage. -/
+def disposalFacts (records : List Core.Record) : Core.Record → Json → Json :=
+  let effects := Core.DropEffects.headers records
+  fun r row => (effects r).elim row fun params => row.setObjVal! "dropClobbersFP" (toJson params)
 
 def staticTableShape (d : Source.Declaration) : Json :=
   Json.mkObj [("columns",toJson d.body[0]!.words.length),("length",toJson d.body.size)]
