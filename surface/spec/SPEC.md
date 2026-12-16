@@ -2135,7 +2135,9 @@ declaration of that role applies. Importing this worker MUST preserve
 its selected settings. A mode before a template name belongs to
 that input. Omitting the comma after a typed input keeps the next
 role separate. Review follows the inputs of the selected heading
-even when a column supplies a mode. A protected hole in an issued
+even when a column supplies a mode. If a public input supplies
+part of a heading, other inputs MUST keep the settings selected
+by their own columns. A protected hole in an issued
 name can remain open to a caller’s column. The report MUST retain
 the provider’s matching role settings. For a complete heading,
 apply supplier and receiver precedence separately to each

@@ -754,6 +754,16 @@ pub fn run() -> dst:word
             self.assertEqual(run(reader, outside), 917)
             self.assertEqual(pin(reader), pin(changed))
 
+        partial = issued.replace("Read(place dst)", "Read(place dst,syntax how)").replace("[(val,q)]", "[({how},q)]")
+        caller = outside.replace("Read(dst)", "Read(dst,view)")
+        files["picker.vive"] = records + "signature edit: pre_r.aa.work:Holder\n" + mode
+        changed = partial.replace("pre_q.bb", "pre_q.aa")
+        self.assertEqual((run(partial, caller), run(changed, caller)), (709, 917))
+        before = pin(partial)
+        self.assertNotEqual(before, pin(changed))
+        files["picker.vive"] = files["picker.vive"].replace("pre_r.aa", "pre_r.bb")
+        self.assertEqual(before, pin(partial))
+
         term = heading.replace("syntax term", "syntax slot,syntax term").replace("{slot}", "{`slot`}")
         files["picker.vive"] = records + "signature edit: pre_r.aa.work:Holder\n" + term
         scoped = outside.replace("  expand Read(dst)", "  static for `slot` in [q,r]\n    expand Read(dst)")
