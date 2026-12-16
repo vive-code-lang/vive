@@ -4609,6 +4609,10 @@ If a default reads `word(Book_{key}::Price)`, the public fragment’s
 approval covers the price from the column that `{key}` selects.
 With `` syntax `R`=R, syntax `T`=`R` ``, bind
 `` `R` `` to `j` and pass `{T}` to the helper. Review `Book_j::Price`.
+If the caller binds `{T}` to `i`, a helper can declare both a bare
+`T` and a second column named by its input. Supply `T` for that input
+and the helper can still read `i` through `{T}`. When two inputs select
+columns this way, review the price from the two selected cells together.
 If you declare a separate input named `` {`right`} ``, forwarding
 that spelling keeps its input even inside `` static for `right` in [Y] ``.
 If `` {`T`} `` and `{T}` select different labels, forwarding one to

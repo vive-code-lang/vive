@@ -2218,6 +2218,7 @@ private structure ColumnMatch where
   column : String
   operand : String
   depth? : Option Nat := none
+  keepsHole : Bool := false
   deriving BEq, Inhabited
 
 private abbrev ColumnPath := List ColumnMatch
@@ -2293,8 +2294,11 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
     -- completed row before the next selector reads its names.
     unless same.isEmpty do
       for key in l.names, slot in cols do
-        for ⟨binder,operand,depth?⟩ in same do
+        for ⟨binder,operand,depth?,keepsHole⟩ in same do
           if binder == key && depth?.all (· == depth) then
+            if keepsHole then
+              let hole := marker operand
+              marks := marks.insertIfNew hole hole
             if depth?.isSome then selected := (operand,slot) :: selected
             else marks := marks.insert operand slot
     unless fixed do indexed := {rows,names := cols,argument? := l.argument? : Frame.Family} :: indexed
@@ -2405,7 +2409,7 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured)
   let column := fun (same : ColumnPath) key =>
     -- A protected token can name a bare local without declaring another.
     if closed && key.front == '`' && !raw.contains key && raw.contains (role key) then role key else
-    if key.front != '{' || same.any (fun ⟨col,field,_⟩ =>
+    if key.front != '{' || same.any (fun ⟨col,field,_,_⟩ =>
         role key == role col && role field == role col && Frame.Family.bracedName field) then key
     else
       let hole := ((input? raw key).map marker).getD key
@@ -2579,7 +2583,7 @@ private def followedColumns (links : Thunk Links) (loops : List Frame.Family) : 
   names.filterMap fun key => do
     let column ← followedColumn? links loops key
     guard (column != key)
-    return ⟨column,key,none⟩
+    return {column,operand := key}
 
 /-- If a syntax operand names a column, the caller can give it
     the same spelling as another operand or a lexical catalog. -/
@@ -2650,6 +2654,10 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
   let value := fun k => (argument? known k).elim k (·.text)
   let mut fixed := []
   let mut varying : ColumnGroups := #[]
+  -- A copied name can couple two columns even when each also
+  -- matches a different operand. Project independent slots here.
+  let independent := Thunk.mk fun _ =>
+    !loops.any (fun l => l.names.any fun k => (input? links.get k).any (·.applied))
   let nearest := Thunk.mk fun _ =>
     loops.reverse.zipIdx.foldl (init := ({} : Std.HashMap String (String × Nat))) fun m (l,i) =>
       l.names.foldl (fun env k => env.insert k (k,i)) m
@@ -2882,6 +2890,12 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         active := true
         if mayVary then
           if first?.isSome then varying := addColumn varying {pair with depth? := first?}
+          -- Reusing a bare column leaves the enclosing call's
+          -- separately bound hole in place.
+          let keepsHole := !supplied && outerSlots.contains n && key? == some column &&
+            n == marker term && outer.any (·.names.contains term) &&
+            independent.get
+          let pair := if keepsHole then {pair with operand := term,keepsHole} else pair
           varying := addColumn varying pair (if varies name then marker name else term)
         else
           -- A later bare column does not replace the named slot.
@@ -7018,7 +7032,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let before? := if nested then
             -- Matching a private column also fixes the name
             -- that this argument supplied to an earlier dispatch.
-            let keys := pairs.foldl (init := keys) fun known ⟨column,operand,_⟩ =>
+            let keys := pairs.foldl (init := keys) fun known ⟨column,operand,_,_⟩ =>
               if f.statements && !Frame.Family.bracedName column then known else
               if (input? keys column).isSome || !(input? route.get operand).any (·.argument) then known else
               let text := Frame.Family.roleKey column

@@ -1249,6 +1249,9 @@ MUST record the selected default even when the call interpolates
 a quoted input or a syntax default copies its column.
 If a quoted alias and its hole select different rows, the template
 MUST record the default selected by the spelling written at the call.
+If an open call reuses a bare local while a separate hole keeps
+its enclosing cell, approval MUST cover that cell. A default assembled
+from several such holes MUST include their joint selections.
 This rule also applies to a code label. If two nested columns
 select different labels, interpolating one in a syntax or value
 default MUST preserve its selection without granting access to a

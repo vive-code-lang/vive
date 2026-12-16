@@ -1655,6 +1655,40 @@ pub fragment Bind(place dst)
             unused = request("api", path="lib.vive", source=lib.replace("N=5", "N=9"))
             self.assertEqual(reviews[0], unused["fingerprint"])
 
+    def test_open_column_names_leave_the_enclosing_holes_independent(self):
+        lib = """codes Book_i_m = N=1
+codes Book_i_n = N=2
+codes Book_j_m = N=3
+codes Book_j_n = N=4
+codes Book_k_p = N=5
+fragment Price(place dst,syntax a,syntax b,n:word=word(Book_{a}_{b}::N))
+  dst = n
+fragment Pick(place dst,syntax S,syntax R)
+  static for T in [j]
+    static for U in [n]
+      static for S in [k]
+        static for R in [p]
+          expand Price(dst,{T},{U})
+pub fragment Read(place dst,syntax x=X,syntax y=Y)
+  static for {T} in [i]
+    static for {U} in [m]
+      expand Pick(dst,x,y)
+"""
+
+        def review(text):
+            return request("api", path="lib.vive", source=text)["fingerprint"]
+
+        joined = lib.replace("syntax a,syntax b", "syntax key").replace("Book_{a}_{b}", "{key}")
+        joined = joined.replace("Price(dst,{T},{U})", "Price(dst,Book_{T}_{U})")
+        for provider in (lib, joined):
+            base = review(provider)
+            self.assertEqual(base, review(provider.replace("N=5", "N=9")))
+            for price, names in enumerate(("T,U", "X,T", "U,Y", "X,Y"), 1):
+                app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{names})"
+                observed = request("run", path="app.vive", source=app, files={"lib.vive": provider}, entry="run")
+                self.assertEqual(observed["observation"]["result"], price)
+                self.assertNotEqual(base, review(provider.replace(f"N={price}", "N=9")))
+
     def test_review_keeps_a_copied_column_beside_an_unused_hole(self):
         provider = """codes Cost_One = N=1
 codes Cost_Spare = N=3
