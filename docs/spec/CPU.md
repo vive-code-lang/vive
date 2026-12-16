@@ -156,6 +156,13 @@ passes the same field by value, by forwarding and by name. A later
 argument resets the meter to 2. Both ordinary reads see 2, and the
 saved value retains the original count.
 
+The [nested workers](../../core/tests/integration/compatibility/1.0/worker_columns.vive)
+inherit two opened fields. In each call, `..` forwards the inner worker’s
+`left`. The template argument `{left}` selects `right` through a static
+column in the first call. Changing the column name exposes the caller’s
+`left`. Supplying `Fields` explicitly binds that name in the inner worker.
+With caller value 6 and inner pair (7, 5), the three calls append 57, 67 and 77.
+
 The [status reader](../../core/tests/integration/compatibility/1.0/status.vive) imports two renamed declarations. It relies on the private layout’s byte order and the table’s row boundaries, including an empty row.
 
 Keep these sources and expected observations unchanged. For each minor release, add a sibling directory for its new features and register its clients alongside the earlier ones. A finite corpus can expose a regression. Passing it does not establish compatibility for every valid program.

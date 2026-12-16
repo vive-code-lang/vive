@@ -1,0 +1,21 @@
+record Pair left right:word derive copy forget
+signature Fields(row(..):Pair)
+
+fragment Digits(place tens, place left)
+  return tens * 10 + left
+
+fragment Append(place dst, place sample, syntax left, syntax column={left}, syntax fields=Fields)
+  outer := fn(..{fields}):word
+    static for column in [right]
+      inner := fn(..{fields}):word
+        expand Digits({left}, ..)
+      return inner(sample)?
+  dst = dst * 100 + outer(Pair(8, 2))?
+
+pub fn column_digits(left first second:word):word
+  sample := Pair(first, second)
+  dst := 0
+  expand Append(dst, sample, left)
+  expand Append(dst, sample, left, right)
+  expand Append(dst, sample, left, right, Fields)
+  return dst
