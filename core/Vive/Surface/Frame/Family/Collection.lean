@@ -208,7 +208,8 @@ def readHead (reserved : Std.HashMap String Bool) (env : Substitution.Bindings) 
 /-- Identity entries distinguish pending column words from literals.
     Keep the actual argument when it is already available. -/
 def commandInputs (heads : FragmentHeads) (env : Substitution.Bindings) :=
-  heads.commands.foldl (fun m name => if m.contains name then m else m.insert name name) env
+  heads.commands.foldl (fun m name =>
+    if m.contains name || !privateKey (Family.unbraced name) then m else m.insert name name) env
 
 def select (heads : FragmentHeads) (env : Substitution.Bindings) :=
   let found := heads.rows.flatMap (readHead heads.reserved (commandInputs heads env))
