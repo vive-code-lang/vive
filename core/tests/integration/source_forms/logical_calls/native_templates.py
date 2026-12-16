@@ -718,6 +718,34 @@ pub fn caller(n:word):word
         self.source.write_text(source.replace("&row.right", "&row.left"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
+    def test_forwarded_field_reads_the_same_default_as_an_explicit_edit(self):
+        source = """record Box first second:word derive copy forget
+fn change(edit ref:word):word
+  ref = 99
+  return 8
+fragment Write(place dst,syntax ref)
+  dst = change(..)?
+fragment Act(place dst,syntax row,syntax key,syntax ref=row.{key})
+  expand Write(..)
+fragment Choose(place dst,syntax role,syntax other,syntax col,syntax saved={role},syntax member=col)
+  static for (role,col) in [(other,second)]
+    expand Act(dst,saved,member)
+pub fn caller() -> done seen held:word
+  left := Box(11,22)
+  right := Box(33,44)
+  borrowed := &right.second
+  static for (r,k) in [(left,fi)]
+    expand Choose(done,{r},right,{k}rst)
+  seen = left.second
+  held = word(borrowed)
+"""
+        for arg in ("..", "edit ref"):
+            fn = self.export(source.replace("change(..)", f"change({arg})"), [], outputs=3)
+            self.assertEqual(observe(fn), (8, 99, 44))
+            self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("saved={role}", "saved=role"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_projected_defaults_follow_the_declared_input_order(self):
         source = """fragment Emit(syntax {n}, static {width}=7, syntax cell={n}, syntax tag={width})
   static n := 11
@@ -736,6 +764,26 @@ pub fn caller():word
         self.source.write_text(source.replace("syntax cell={n}", "syntax cell={later}, static later=2"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "column 'amount': expected")
+
+    def test_forwarded_index_keeps_its_input_after_the_receiver_is_selected(self):
+        fn = self.export("""fn change(edit item:word)
+  item = 99
+fragment Act(syntax data,syntax index,syntax item=data[{index}])
+  change(..)?
+fragment Choose(syntax role,syntax other,syntax key,syntax next,syntax saved={role},syntax at=key)
+  static for (role,key) in [(other,next)]
+    expand Act(saved,at)
+pub fn caller():word
+  left:word[2] := [11,22]
+  right:word[2] := [33,44]
+  first := 0
+  second := 1
+  static for i in [first]
+    expand Choose(left,right,{i},second)
+  return left[1]
+""", [])
+        self.assertEqual(observe(fn)[0], 99)
+        self.check_framed("sourceProgram", "sourceOwnership")
 
     def test_forwarded_code_indices_keep_their_sources(self):
         (self.work / "provider.vive").write_text("""codes Slot columns rank:word

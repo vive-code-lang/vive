@@ -88,11 +88,12 @@ abbrev Frame.RangeCells := List (String × String × Option Frame.CellSite)
 
 /-- Column names and the printed line of their binder, innermost first. -/
 abbrev Frame.RowHeaders := List (Array String × Nat)
+abbrev Frame.RowSlots := List (Nat × List (String × String))
 
 /-- A range chooses its operands after static row expansion. Keep the
     selections and renamings in the order a written name sees them. -/
 inductive RangeStep where
-  | select (cells : Frame.RangeCells) (headers : Frame.RowHeaders)
+  | select (cells : Frame.RangeCells) (headers : Frame.RowHeaders) (supplied : Frame.RowSlots)
   | copy (line : Nat) (stamp : String)
   deriving Repr, DecidableEq
 

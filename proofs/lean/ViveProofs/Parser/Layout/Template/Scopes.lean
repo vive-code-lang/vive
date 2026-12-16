@@ -217,7 +217,7 @@ theorem declared_column (scope : Lexical) (t : Token) {id : String × Nat}
     (binder : scope.rows[line-1]?.bind (·.statement?) = some id)
     (slot : (scope.supplied.lookup line).bind (·.lookup key) = some name)
     (written : scope.rows[t.sourceLine-1]? = some r)
-    (same : r.statement? = some id) (use : r.token t.sourceColumn = .bound name entry 0) :
+    (same : r.statement? = some id) (use : operand r t = .bound name entry 0) :
     scope.before t key = false := by
   simp only [Lexical.before,first]
   simp [Lexical.namesColumn,Lexical.namesInput,slot,written,binder,same,use,Id.run]
@@ -226,13 +226,33 @@ theorem earlier_input (scope : Lexical) (t : Token) {id : String × Nat}
     (first : scope.headers.find? (·.1.contains key) = some (names,line))
     (header : scope.rows[line-1]? = some row)
     (site : row.statement? = some id) (input : scope.rows[t.sourceLine-1]? = some r)
-    (read : (id,slot) ∈ (r.token t.sourceColumn).parameters r)
+    (read : (id,slot) ∈ (operand r t).parameters r)
     (distinct : scope.namesColumn t line key = false) :
     scope.free t key = true := by
   simp only [Lexical.free,Lexical.foreign,Lexical.before,first]
-  have found : ((r.token t.sourceColumn).parameters r).any (fun arg => arg.1 == id) = true :=
+  have found : ((operand r t).parameters r).any (fun arg => arg.1 == id) = true :=
     List.any_eq_true.mpr ⟨(id,slot),read,by simp⟩
   simp [Lexical.precedes,header,site,input,found,distinct]
+
+/-- At the same binding, a forwarded operand and a written operand
+    with the same marks and supplier see the same columns. -/
+theorem operand_visibility (scope : Lexical) (a b : Token) (row : Frame.RowOrigin)
+    (first : scope.rows[a.sourceLine-1]? = some row)
+    (second : scope.rows[b.sourceLine-1]? = some row)
+    (origin : operand row a = operand row b) (marks : a.role = b.role)
+    (supplier : ((Frame.ownerAt? scope.rows a.toSite).bind (·.inputs?)).map (·.definition) =
+      ((Frame.ownerAt? scope.rows b.toSite).bind (·.inputs?)).map (·.definition)) :
+    scope.free a key i = scope.free b key i := by
+  have names : scope.namesInput a = scope.namesInput b := by
+    funext site slot
+    simp only [Lexical.namesInput, first, second, origin]
+  have foreign : scope.foreign a key = scope.foreign b key := by
+    unfold Lexical.foreign
+    cases ha : (Frame.ownerAt? scope.rows a.toSite).bind (·.inputs?) <;>
+      cases hb : (Frame.ownerAt? scope.rows b.toSite).bind (·.inputs?) <;>
+      simp [ha, hb] at supplier ⊢ <;> rw [supplier]
+  simp only [Lexical.free, Lexical.sibling, Lexical.before, foreign,
+    Lexical.precedes, Lexical.namesColumn, Option.any_some, first, second, names, origin, marks]
 
 private theorem frozen_worker (scope : Lexical)
     (stay : scope.before t (cellKey env (firstKey env t scope)) || scope.foreign t (cellKey env (firstKey env t scope))) :

@@ -41,19 +41,36 @@ private def roleCell? (cells : RangeCells) (label : String) :=
   let find := fun key => cells.find? (·.1 == key)
   find label <|> find ("`" ++ label ++ "`")
 
-/-- Replay one static selection. Most actuals are single names. A
-    composed actual uses the same interpolation and origin as source. -/
-private def selectedRole (cells : RangeCells) (t : Token) : Token := Id.run do
-  let hole := (Family.wholeHole? t).bind (roleCell? cells)
-  if let some (_,name,site) := hole <|> roleCell? cells t.text then
-    let some origin := site | return {t with text := name}
-    return {t.atCell origin.toSite with
-      text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed}
-  unless t.text.contains '{' || t.role matches .composed _ do return t
+/-- Give the receiver of a hidden field the same selection as a
+    written receiver. Interpolations already carry their own marks. -/
+private def roleSource (t : Token) : Token := Id.run do
+  let t := if t.role matches .forwarded then {t with role := .ordinary} else t
+  unless t.text.contains '.' do return t
+  let marks := match t.role with | .composed ms => ms | _ => []
+  let root := t.text.takeWhile (· != '.')
+  if marks.head?.any (·.1 == 0) || (root.contains '{' && !Family.bracedName root) then return t
+  return {t with role := .composed ((0,{width := root.length}) :: marks)}
+
+/-- A whole cell names its place directly. For a supplied operand,
+    replay the columns visible to each of its components. -/
+private def selectedRole (lex : RowBinding.Lexical) (cells : RangeCells) (t : Token) : Token := Id.run do
+  let supplied := t.part matches .argument ..
+  if !supplied || lex.supplied.isEmpty then
+    let hole := (Family.wholeHole? t).bind (roleCell? cells)
+    if let some (key,name,site) := hole <|> roleCell? cells t.text then
+      unless supplied && lex.free t key do
+        let some origin := site | return {t with text := name}
+        return {t.atCell origin.toSite with
+          text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed}
+    unless t.text.contains '{' || t.role matches .composed _ do return t
   let env := cellBindings cells
-  let sites := cellSites cells
-  let name := RowBinding.token env t
-  let chosen := (RowBinding.locate sites env t name).placeKey
+  let source := if supplied then lex.selectedInput env (roleSource t) else t
+  let env := lex.columns env source
+  if lex.literal env #[source] 0 source then return t
+  let source := if source.role matches .ordinary then t else source
+  let name := RowBinding.token env source lex
+  let chosen := (RowBinding.locate lex.cells env source name lex).placeKey
+  if chosen.text == t.text && chosen.toSite == t.toSite then return t
   if chosen.toSite != name.toSite && !(chosen.role matches .indexed _) then return {chosen with role := .ordinary}
   return chosen
 
@@ -61,7 +78,8 @@ def Callables.copyRole (calls : Callables) (label t : Token) : Token := Id.run d
   let .copiedRange steps := label.role | return t
   return steps.foldr (fun step (t : Token) =>
     match step with
-    | .select cells _ => selectedRole cells t
+    | .select cells headers supplied =>
+      selectedRole {rows := calls.bodySites,headers,supplied,cells := cellSites cells} cells t
     | .copy line stamp =>
       let scope : Family.Scope := {sites := calls.bodySites}
       Logical.Static.copyToken (scope.privateRoots line) line stamp t) t
@@ -75,7 +93,7 @@ def Callables.rowRole (calls : Callables) (t : Token) : Token :=
 @[inline] private def selects (label : Token) (accepts : RangeCells → RowHeaders → Bool) :=
   match label.role with
   | .copiedRange steps => steps.any fun step => match step with
-    | .select cells headers => accepts cells headers
+    | .select cells headers _ => accepts cells headers
     | .copy .. => false
   | _ => false
 
@@ -101,7 +119,11 @@ def SuppliedInput.operand (arg : StatementInput) (site : Token) :=
     look up a whole quoted place or group by its unquoted name. -/
 def Callables.copyInput (calls : Callables) (label t : Token) (arg : StatementInput) : Token := Id.run do
   let part := (arg.assembly? 0).elim t.part fun owner => .assembled owner.1 owner.2 t.ordinal
-  let t := calls.copyRole label {t with part}
+  let t := if label.role matches .copiedRange _ then
+      let place := {t with part := .argument t.part arg.key 0}
+      let out := calls.copyRole label place
+      if out.toSite == place.toSite then {out with part} else out
+    else {t with part}
   unless arg.marks.isEmpty do return t
   -- A pending public hole still denotes the caller's supplied place.
   let t := if t.role matches .composed _ then {t with role := .forwarded} else t
@@ -117,7 +139,7 @@ def Callables.workerPlace (calls : Callables) (label : Token) (name : String)
   let physical := {label with text := slot.place, role := .forwarded}
   let key? := if let .copiedRange steps := label.role then
       steps.findSome? fun (step : RangeStep) => do
-        let .select cells headers := step | none
+        let .select cells headers _ := step | none
         let has := fun key => cells.any (·.1 == key)
         RowBinding.workerColumn? headers has name slot.place ⟨slot.line,alias?⟩
     else none

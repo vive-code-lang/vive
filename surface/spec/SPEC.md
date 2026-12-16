@@ -1177,7 +1177,12 @@ A supplied role keeps its earlier selection
 through a helper default. A nested hole in an unfilled default can
 still read a nearer column. An enclosing row
 that binds none of the spellings does not change the choice.
-The same rule applies to `..`. If a caller supplies `Cell` for both
+The same rule applies to `..`. If a helper defaults `syntax ref=field.value`,
+then forwarding `ref` to `fn change(edit ref:word)` through `change(..)?`
+MUST select the same receiver and check the same live loans as
+`change(edit ref)?`. This holds through intervening fragments and
+when the receiver and field come from different columns.
+If a caller supplies `Cell` for both
 `syntax {first}` and `syntax {second}`, then `static for {second} in [Cell]`
 can select the local module's `Cell` for the second input. Inside the row,
 `expand Write(..)` supplies the caller's `Cell` to a helper requiring

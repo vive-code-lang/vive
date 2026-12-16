@@ -115,7 +115,7 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
 structure Lexical where
   rows : Array RowOrigin := #[]
   headers : RowHeaders := []
-  supplied : List (Nat × List (String × String)) := []
+  supplied : RowSlots := []
   workerRoles : Array Token → List (String × String) := fun _ => []
   cells : RowSites := none
 
@@ -129,17 +129,24 @@ def visible (rows : Array RowOrigin) (headers : RowHeaders) (id : String × Nat)
   return binder.fragment.any fun f => f.keys.fold (init:=false) fun kept _ input =>
     kept || input.modules.any fun (_,m) => m.inputs?.any (·.definition == id)
 
+/-- A forwarded role is read at the range. Its parameter and offset
+    identify the same operand as a written use. -/
+@[inline] def operand (row : RowOrigin) (t : Token) : TokenOrigin :=
+  match t.part with
+  | .argument _ key offset => .bound key (row.fragment.bind (·.keys[key]?)) offset
+  | _ => row.token t.sourceColumn
+
 /-- A body binder may have the spelling of an earlier argument. It
     cannot supply that argument's occurrence in a later default. -/
 def Lexical.precedes (lex : Lexical) (t : Token) (site? : Option (String × Nat)) :=
   site?.any fun site => lex.rows[t.sourceLine-1]?.any fun row =>
-    ((row.token t.sourceColumn).parameters row).any (fun arg => arg.1 == site)
+    ((operand row t).parameters row).any (fun arg => arg.1 == site)
 
 /-- A column body reads the input that names it. Follow whole bare
     aliases to that input, stopping at an earlier selection. -/
 def Lexical.namesInput (lex : Lexical) (t : Token) (site : String × Nat) (slot : String) : Bool := Id.run do
   let some row := lex.rows[t.sourceLine-1]? | return false
-  let source := row.token t.sourceColumn
+  let source := operand row t
   let prior := source.parameters row
   if row.statement? == some site then
     if let .bound input _ 0 := source then
@@ -174,7 +181,7 @@ def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool 
       if let some (.via _ uses) := (marks.lookup i).bind (·.pending?) then
         if uses.any (·.1 == owner) then return uses
     let some row := lex.rows[t.sourceLine-1]? | return []
-    return (row.token t.sourceColumn).supplies row
+    return (operand row t).supplies row
   -- A generated default operand can precede its named supplier.
   let some (_,input) := trail.find? (fun (site,slot) => site == owner && !slot.isEmpty) | return false
   if key.front == '{' then return Family.roleKey input != Family.roleKey formal
@@ -727,7 +734,7 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token)
   let key := firstKey env source lex
   if roleMarker key && key == t.text then
     let cells := env.toList.map fun (name,value) => (name,value,sites.get? name)
-    return {t with role := t.role.recordRange (.select cells lex.headers)}
+    return {t with role := t.role.recordRange (.select cells lex.headers lex.supplied)}
   let leading := key.front == '{' || (source.role matches .composed ((0,_)::_))
   let key := if key.front == '{' then lex.selectedKey env source 0 key else key
   let some name := env[key]? | return t
@@ -743,7 +750,9 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token)
     | .ordinary => origin.indices?.elim t.role TokenRole.indexed
   let result := {t.atCell origin.toSite with role}
   if leading && name != t.text then
-    let owner? := assemblyAt? lex.rows source.toSite <|>
+    let owner? := assemblyAt? lex.rows source.toSite <|> do
+      -- Selecting a field or index leaves the supplied root intact.
+      guard (!(t.text.startsWith name && ((t.text.toSubstring.drop name.length).front matches '.' | '[')))
       ((ownerAt? lex.rows source.toSite).bind (·.inputs?)).map (·.definition)
     if let some owner := owner? then return {result with part := .assembled owner.1 owner.2 t.ordinal}
   return result
@@ -1753,7 +1762,7 @@ def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowS
 private def Lexical.priorInput? (lex : Lexical) (env : Substitution.Bindings)
     (t : Token) (width : Nat) (marked := 0) : Option LocalMark := do
   let row ← lex.rows[t.sourceLine-1]?
-  let source := row.token t.sourceColumn
+  let source := operand row t
   let uses := source.supplies row
   let m : LocalMark := {width,pending? := some (.via none uses)}
   let (line,_,id) ← lex.addressSite? env m t true
@@ -1847,7 +1856,7 @@ private def Compounds.parts? (names : Compounds) (lex : Lexical) (t : Token) : O
     | .composed parts => some parts
     | _ => none
   let row ← lex.rows[t.sourceLine-1]?
-  let source := row.token t.sourceColumn
+  let source := operand row t
   -- Each rendered private symbol extends the written operand by one character.
   let endings := if !t.text.contains Identifier.privatePrefix.front then [] else Id.run do
     let mut ends := []
@@ -1858,10 +1867,12 @@ private def Compounds.parts? (names : Compounds) (lex : Lexical) (t : Token) : O
       pos := pos + Identifier.privatePrefix.length - 1
     return ends
   let rendered := fun i => i + endings.countP (· < i)
-  let written := row.inputOffsets source t.sourceColumn (t.text.length-endings.length)
+  let width := t.text.length-endings.length
+  let written := if t.part matches .argument .. then source.inputOffsets width
+    else row.inputOffsets source t.sourceColumn width
   let starts := 0 :: written.map rendered
   let inserted : LocalMarks := starts.filterMap fun i =>
-    let origin := if i == 0 then source else row.token (component t i).sourceColumn
+    let origin := if i == 0 then source else operand row (component t i)
     (origin.uses row).findSome? fun (owner,used) => do
       let key ← match used with
         | .assembly => none

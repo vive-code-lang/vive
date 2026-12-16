@@ -209,10 +209,12 @@ where
 private def Callables.copiedTokens (calls : Callables) (range : TokenRole) (ts : Array Token) : Array Token := Id.run do
   let .copiedRange steps := range | return ts
   let bound := steps.foldr (fun step tokens => match step with
-    | .select cells headers =>
+    | .select cells headers supplied =>
       let env := cellBindings cells
       let sites := cellSites cells
-      (RowBinding.walk (rowTemplate tokens) env 0 [] #[] sites {rows := calls.bodySites,headers}).1
+      let lex : RowBinding.Lexical := {rows := calls.bodySites,headers,supplied,cells := sites}
+      let ts := RowBinding.prepared env (rowTemplate tokens) lex
+      (RowBinding.walk ts env 0 [] #[] sites lex).1
     | .copy line stamp =>
       let scope : Family.Scope := {sites := calls.bodySites}
       tokens.map (Logical.Static.copyToken (scope.privateRoots line) line stamp)) ts
@@ -221,22 +223,26 @@ private def Callables.copiedTokens (calls : Callables) (range : TokenRole) (ts :
 /-- Each token keeps its supplier even when hidden in an indexed role.
     Parse whitespace operands before restoring the range's printed site. -/
 private def Callables.roleTokens? (calls : Callables) (path : String) (codes : Codes)
-    (groups : Source.InputGroups) (range : TokenRole) (place : Token) (source? : Option StatementInput) : Option (Array Token) := do
+    (groups : Source.InputGroups) (range place : Token) (source? : Option StatementInput) : Option (Array Token) := do
   let qualify := Logical.qualifyOperands path codes groups calls.placeVisible
   let some arg := source?.filter (fun a => a.text.contains '[' || !groups.widths.isEmpty) |
     let ts := (selectorParts place).toArray
     if groups.widths.isEmpty then return ts
     return (← (qualify (ts.push (place.toSite.token "<eof>"))).toOption).pop
+  -- The selected receiver may come from another row. Replay the
+  -- indices at the original range where the operand was supplied.
+  let copying := range.role matches .copiedRange _
+  let source := if copying then range else place
   let raw ← (lex path arg.text 1).toOption
   let tokens := raw.map fun t =>
     let offset := t.column-1
     let marks := ({marks := arg.marks, holes := arg.holes} : LocalKey).slice offset t.width
     let t := {t with
-      line := place.line, sourceLine := place.sourceLine, sourceColumn := place.sourceColumn
-      part := arg.part place.part offset}
+      line := place.line, sourceLine := source.sourceLine, sourceColumn := source.sourceColumn
+      part := if copying then .argument source.part arg.key offset else arg.part source.part offset}
     Logical.markedInput t marks.marks marks.holes
   let tokens := Logical.SetList.delimit tokens
-  let tokens := (← (qualify (calls.copiedTokens range tokens)).toOption).pop
+  let tokens := (← (qualify (calls.copiedTokens range.role tokens)).toOption).pop
   let last := (← tokens.back?).column
   return tokens.map fun t =>
     {t with
@@ -245,7 +251,7 @@ private def Callables.roleTokens? (calls : Callables) (path : String) (codes : C
       continuation? := place.continuation?}
 
 private def rolePath? (calls : Callables) (cursor : Cursor) (codes : Codes) (groups : Source.InputGroups)
-    (range : TokenRole) (t : Token) (source? : Option StatementInput) : Option Expr := do
+    (range t : Token) (source? : Option StatementInput) : Option Expr := do
   if groups.widths.contains t.text then return .name t
   if cursor.hasPlace t.text then return cursor.placeExpr t
   guard (t.text.front == '`' || Family.pathCell t.text)
@@ -260,7 +266,7 @@ private def rolePath? (calls : Callables) (cursor : Cursor) (codes : Codes) (gro
 /-- A forwarded role denotes a group, a named place or a selected
     path. Resolve code members in the scope of their indices. -/
 def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
-    (groups : Source.InputGroups) (range : TokenRole) (role : ForwardedRole) : Option Expr := do
+    (groups : Source.InputGroups) (range : Token) (role : ForwardedRole) : Option Expr := do
   let label := role.place
   let t := calls.rowRole label
   let read := rolePath? calls cursor codes groups range
@@ -270,7 +276,7 @@ def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
   read supplied.place supplied.source?
 
 private def State.roleExpr? (s : State) (label : Token) :=
-  (s.selectedRole? label).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups label.role)
+  (s.selectedRole? label).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups label)
 
 def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) :=

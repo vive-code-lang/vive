@@ -103,7 +103,7 @@ def Input.inferred (caller : SyntaxContext) (given : List Input)
   let lookup := fun (t : Token) =>
     let actual := (views.calls.fragment? t.toSite).bind fun i => views.calls.inputRole? i t
     let role := actual.getD ⟨t,none⟩
-    (views.calls.roleOperand? cursor caller.codes groups t.role role).getD (cursor.placeExpr role.place)
+    (views.calls.roleOperand? cursor caller.codes groups t role).getD (cursor.placeExpr role.place)
   let source := Surface.Frame.operandSources gap.term views.fields target groups (some ∘ lookup)
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term

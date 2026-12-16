@@ -3076,6 +3076,9 @@ The bare alias still reads the supplied value. If the caller and
 the fragment both define `Cell`, a column selecting the fragment's
 `Cell` keeps that layout when passed through a bare alias, even
 inside a private loop with the same name.
+For example, pass `saved` to a helper with `syntax field,syntax ref=field.value`.
+Both `change(..)?` and `change(edit ref)?` edit the saved record's field
+if `change` takes `edit ref:word`. A live reference to that field prevents the edit.
 If a helper binds `key` to its own `Cell`, `data.{key}` reads that
 layout even when the caller selected a different `Cell`. A separate
 `syntax {key}` input keeps its own binding.

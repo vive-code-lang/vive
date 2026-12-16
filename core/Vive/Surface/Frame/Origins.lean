@@ -629,6 +629,10 @@ private abbrev RowOrigin.boundaries (row : RowOrigin) (source : TokenOrigin) (in
     exact row.offsets_after src inputs col _ _ _ _ _ _ (.inr (Replacement.Cache.beyond_stop clear))
   · rfl
 
+/-- A range has no printed operand. Its argument contains the offsets. -/
+def TokenOrigin.inputOffsets (source : TokenOrigin) (width : Nat) :=
+  source.offsets true 0 width []
+
 /-- Keep the start of a supplied operand even when it precedes its first hole. -/
 def RowOrigin.inputOffsets (row : RowOrigin) (source : TokenOrigin) (column width : Nat) :=
   row.boundaries source true column width
