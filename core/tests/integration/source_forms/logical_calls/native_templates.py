@@ -3503,6 +3503,27 @@ pub fn caller() -> result fixed second bare:word
         self.assertEqual(observe(self.export(source, [], outputs=4)), (102, 402, 102, 402))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_relayed_protected_column_keeps_the_rebound_nominal_type(self):
+        source = """domain Active = 1..=31
+domain Saved = 1..=31
+type Bid_Now = Active
+type Bid_Then = Saved
+fragment Read(place dst, syntax kind, item:kind, limit:word=word({kind}.max))
+  dst = limit +% word(item)
+fragment Relay(place dst, place item, syntax label)
+  expand Read(dst,Bid_{label},item)
+fragment Choose(place dst, place item, syntax {name})
+  static for {name} in [Now]
+    expand Relay(dst,item,{name})
+pub fn caller(item:Active) -> dst:word
+  static for {slot} in [Then]
+    expand Choose(dst,item,{slot})
+"""
+        self.assertEqual(observe(self.export(source, [WORD]), 11)[0], 42)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+        self.source.write_text(source.replace("caller(item:Active)", "caller(item:Saved)"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "expects Bid_Now")
+
     def test_relaying_a_rebound_name_keeps_the_live_field_and_price(self):
         source = """record Row cost_today:word cost_mid_day:word derive copy forget
 codes Bonus = cost_today=11 cost_mid_day=27

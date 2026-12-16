@@ -1641,7 +1641,8 @@ private def Lexical.compounds (lex : Lexical) (env : Substitution.Bindings) : Co
       let input := header.fragment.bind (·.keys[arg]?)
       let marks := input.elim [] (·.marks)
       let inside := fun (x : Nat × LocalMark) => x.2.width < text.length
-      guard (text.contains '{' && !Family.bracedName text || marks.any inside || input.any (·.holes.any inside))
+      guard (text.contains '{' && (formal.front == '{' || !Family.bracedName text) ||
+        marks.any inside || input.any (·.holes.any inside))
       let id_ := slotId line slot
       guard (env.contains (slotKey id_))
       let raw := if marks.isEmpty then text else

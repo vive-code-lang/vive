@@ -3341,6 +3341,10 @@ and `prior` can write `Book_{current}_{prior}` to select
 `Book_Fresh_Head_Left`. Passing `Head_{side}` also works.
 Then `Book_{earlier}_{name}` selects `Book_Head_Left_Fresh`
 both in the loop and when passed as one name to a helper.
+If you pass a column `{slot}` to `syntax {name}`, a loop
+`static for {name} in [Now]` binds that input again. Pass
+`{name}` as `label` and a helper can use `Bid_{label}` for
+`Bid_Now`, including in an input type or default.
 If `syntax {Name}` receives `` `Cell` ``, then inside
 `static for {Name} in [Narrow]`, pass `Cell` for the original
 layout or `{Cell}` for `Narrow`. A helper that declares its own
