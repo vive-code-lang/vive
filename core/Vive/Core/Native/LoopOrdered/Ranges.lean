@@ -51,10 +51,12 @@ def spanGuard (place : Nat → String) (arg : Arg → String) (s : Span) :=
 /-- Span fitting has already established that this unsigned expression equals
     its mathematical index at every executed access. -/
 def firstIndex (e : Operands) (s : Span) :=
-  let coefficient := s.scale % (UInt64.size : Int)
-  let base := if coefficient == 0 then "0" else if coefficient == 1 then e.arg s.base
-    else "(" ++ e.arg s.base ++ " * " ++ word coefficient.toNat ++ ")"
-  if s.offset == 0 then base else
+  let base := match s.scale.natAbs with
+    | 0 => "0"
+    | 1 => e.arg s.base
+    | k => s!"({e.arg s.base} * {word k})"
+  if s.scale < 0 then s!"({word (s.offset % UInt64.size).toNat} - {base})"
+  else if s.offset == 0 then base else
     "(" ++ base ++ (if s.offset < 0 then " - " else " + ") ++ word s.offset.natAbs ++ ")"
 
 private def guarded (test : String) (body : List Statement) : List Statement :=

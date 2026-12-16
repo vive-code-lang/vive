@@ -713,8 +713,9 @@ instructions to report under `renderedObjects`.
 
 The [descending byte cursors](../tests/integration/object_views/proofs.py)
 read a field, write through another cursor, then read a wider field
-at the first address. The speed profile can cache an address such as
-`p *% 2`. The [iteration proof](../../proofs/lean/ViveProofs/Renderer/Views/Iteration/Words.lean)
+at the first address. The speed profile can cache `p *% 2` or
+`48 -% p *% 2`. In the second case, moving `p` back one moves the
+address forward two bytes. The [iteration proof](../../proofs/lean/ViveProofs/Renderer/Views/Iteration/Words.lean)
 relates its unsigned C increment to the signed change per lap, modulo
 2⁶⁴.
 
