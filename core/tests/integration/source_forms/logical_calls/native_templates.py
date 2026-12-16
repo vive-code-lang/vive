@@ -2164,6 +2164,50 @@ pub fn caller(seed:word):word
                                               "Bump(edit dst,`move` amount,out)?"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"])
 
+    def test_forwarded_selector_edits_the_rebound_field(self):
+        fn = self.export("""record Row i j k:word derive copy forget
+fragment Write(place row, syntax key)
+  row.{key} = 9
+fragment Pick(place row, syntax item)
+  static for item in [j]
+    static for {i} in [k]
+      expand Write(row,item)
+fragment Relay(place row, syntax input)
+  expand Pick(row,{input})
+pub fn caller() -> first second third:word
+  dst := Row(1,2,3)
+  expand Relay(dst,i)
+  first = dst.i
+  second = dst.j
+  third = dst.k
+""", [])
+        self.assertEqual(observe(fn), (1, 9, 3))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_only_rebinding_the_default_changes_the_worker_lender(self):
+        source = """record Cell value:word derive copy forget
+signature Pair lane_i:&Cell lane_j:&Cell
+fragment Borrow(place dst, syntax label)
+  f := fn(..g:Pair) -> result:&word@g.lane_{label}
+    return &g.lane_j.value
+  a := Cell(1)
+  b := Cell(2)
+  r := f(&a,&b)?
+  ref.word(dst,r)
+  drop(r)
+fragment Choose(place dst, syntax key, syntax lender={key})
+  static for lender in [j]
+    expand Borrow(dst,lender)
+pub fn caller() -> value:word
+  static for T in [i]
+    expand Choose(value,{T})
+"""
+        for program in (source, source.replace("lane_", "")):
+            self.assertEqual(observe(self.export(program, [], outputs=1)), (2,))
+            self.check_framed("sourceProgram", "sourceEvaluation")
+            self.source.write_text(program.replace("for lender in", "for {key} in"))
+            self.assert_rejected([VIVE, "check", self.source], "must derive")
+
     def test_forwarded_move_label_names_the_inner_worker_input(self):
         fn = self.export("""fragment Digits(place a, place `move`)
   return a *% 10 +% `move`
