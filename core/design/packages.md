@@ -1614,6 +1614,8 @@ review those two pairs. Neither row asks for `Left::Ask`.
 
 For `static {a}, static {b}={a}`, leaving out the second word
 makes `F_{a}_{b}::Buy` read a name with two equal suffixes.
+This holds at every visit through a list such as `[gate,0x1]`.
+It also holds if `static for {pos} in [gate]` passes `{pos}` for `{a}`.
 If a list supplies `[(1,0x1),(2,gate)]` and callers can replace
 `gate`, review `F_1_1::Buy` and each available `F_2_{gate}::Buy`.
 Changing `F_1_2::Buy` leaves this pin alone.

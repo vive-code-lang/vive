@@ -183,6 +183,12 @@ private def ReturnScope.use (s : ReturnScope) (row : Json) :=
   let row := if s.loop then row.setObjVal! "in_loop" (.bool true) else row
   if s.worker?.isSome then row.setObjVal! "in_worker" (.bool true) else row
 
+/-- The headers bind fixed words. Keep every other constant open,
+    including a column that carries the word without an operand role. -/
+private def residualCapture (path : CallPath) (v : Frame.DeclarationFamily.Capture) :=
+  (v.binding matches .constant) &&
+    (path.supplied v.formal || path.call?.get.any fun c => !c.constant v)
+
 /-- An issued static word can still depend on a public input. Keep
     one open slot for each such symbol and its captured copies. -/
 private def residualWords (path : CallPath) (call : IssuedCall)
@@ -190,7 +196,7 @@ private def residualWords (path : CallPath) (call : IssuedCall)
   let u := call.use
   let mut names : Frame.Substitution.Bindings := {}
   for v in u.values do
-    if !(v.binding matches .constant) || !path.supplied v.formal then continue
+    unless residualCapture path v do continue
     let target := Frame.privateSymbol u.bindings[v.formal]!
     let source := match v.supplied?, call.site? with
       | some (text,role), _ =>
@@ -505,8 +511,7 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
   let call := invoked.withConstants path.root
   -- One row can supply a literal where another supplies an open word.
   -- Issue the expression with its own columns before reading its uses.
-  let cells := if !path.multiple then #[] else
-    call.use.values.filter fun v => (v.binding matches .constant) && path.supplied v.formal
+  let cells := if path.multiple then call.use.values.filter (residualCapture path) else #[]
   let bindings := cells.map fun v =>
     Frame.FamilyFragment.captured site (Frame.FamilyFragment.captureInputs call.use) {v with binding := .value none}
   let (rows,operands) := initializerRows {call with headers := call.headers ++ bindings} site
@@ -527,6 +532,7 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
     let group := ts.extract start (j+1)
     let some split := group.findIdx? (·.text == ":=") | continue
     if h : line-first < cells.size then
+      if line == first then bound := words
       let k := Frame.privateSymbol call.use.bindings[cells[line-first].formal]!
       let actual := group.extract (split+1) group.size
       let open_ := actual.any fun t =>
@@ -536,7 +542,10 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
       let value? := if open_ then none else
         let terms := actual.map (residualToken bound)
         (Frame.StaticWord.initializer {codes := .pure (.ok (codes file))} file terms group[split]!.toSite).toOption
-      bound := .pure (bound.get.insert k (value?.getD words.get[k]!))
+      -- The next capture reads this visit's fresh local. An embedded
+      -- selector can still use the address from the original call.
+      let value := value?.getD words.get[k]!
+      bound := .pure ((bound.get.insert k value).insert group[0]!.text value)
       continue
     let (ty?,d?) := operands[line-offset]!
     if let some ty := ty? then

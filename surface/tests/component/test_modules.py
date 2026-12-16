@@ -6873,6 +6873,11 @@ pub fragment Quote(place dst, static gate=1)
                 check(lib.replace("Read(dst)", f"Read(dst{actual})"), results, results)
         mixed = lib.replace("pos in [2]", "(tag,pos) in [(1,0x1),(2,gate)]")
         check(mixed.replace("Read(dst)", "Read(dst,tag,pos)"), [58, 57], [5, 7, 8])
+        for cells, results in (("[0x1,gate]", [55, 57]), ("[gate,0x1]", [55, 75])):
+            copied = lib.replace("[2]", cells).replace("Read(dst)", "Read(dst,pos)")
+            check(copied, results, [5, 7])
+        braced = lib.replace("pos in [2]", "{pos} in [gate]").replace("Read(dst)", "Read(dst,{pos})")
+        check(braced, [5, 7], [5, 7])
 
     def test_an_imported_default_keeps_each_possible_catalog_of_the_issuer(self):
         leaf = "pub fragment Read(place dst, syntax book, fee:word=word({book}::Buy))\n  dst = fee\n"
