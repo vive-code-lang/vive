@@ -5537,7 +5537,12 @@ bare `Assign` literal. The supplied name keeps its own spelling and
 scope. An iteration binding passed through a quoted syntax parameter
 still selects its cell, including in a type or a later default.
 A quoted reference to a bare private column carries both the literal
-declaration and the selected place through nested rows. In
+declaration and the selected place through nested rows. With
+`syntax {key}` and `static for key in [Right]`,
+`` `key`::Extra `` reads the lexical `key` catalog.
+In `` `key`_Fee::Extra `` the column supplies the leading
+component. The same statement can read both `key` and `Right_Fee`,
+and its approval MUST include both selected members. In
 `` static for U in [`T`] ``, `U::Item` names the catalog `T`
 where the quote was written. `static for k in U` iterates that same
 catalog. A place operand `U` reads the selected cell with the scope

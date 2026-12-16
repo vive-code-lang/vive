@@ -2007,6 +2007,14 @@ private def exactColumns : List Frame.Family → Bool
   | [l] => !l.names.any (fun n => n.front == '{')
   | _ => false
 
+/-- A braced input leaves its unbraced column private. In an
+    interpolated name, a quoted piece can read that column. -/
+private def privatePiece? (names : List String) (input n : String) : Option String := do
+  guard (input.front == '{' && n.front == '`' && !names.contains n)
+  let root := Frame.Family.roleKey n
+  guard (names.contains root)
+  return if input == marker n && names.contains (marker root) then marker root else root
+
 private def privateColumns (f : Frame.DeclarationFamily) :=
   f.statements && f.parameters.all (·.input.captured)
 
@@ -2118,6 +2126,29 @@ private def pairedSlots (loops : List Frame.Family) (read? : Option ColumnReader
       !loops.any (fun l => suppliedList l || l.argument?.isSome && l.rows.any (·.any composed))) then none
   else some (indexColumns loops {} id id pairs (earlier := earlier))
 
+/-- A quoted component of a name can select a private column.
+    Keep a whole quoted catalog and an explicit hole unchanged. -/
+private def readPieces (known : Captured) (loops : List Frame.Family) (text : String) (env : Keys) :=
+  if !text.contains '`' then substitute text env else Id.run do
+    let names := loops.flatMap (·.names.toList)
+    let read := fun (k : String) =>
+      if k.front != '`' || known.contains k then k else
+      let root := marker (Frame.Family.roleKey k)
+      let input := if known.contains (marker k) then marker k else if known.contains root then root else ""
+      ((privatePiece? names input k).bind (env[·]?)).getD k
+    let ts := (codeTokens ("",1) text).map fun t =>
+      if t.text.front == '`' then {t with role := .composed []} else t
+    let mut start := 1
+    let mut out := ""
+    for i in [:ts.size] do
+      let head := ts[i]!.column
+      if head < start || !Frame.Template.starts ts i then continue
+      let (next,name) := Frame.Template.gather ts i "" read
+      if next == i+1 then continue
+      out := out ++ ((text.drop (start-1)).take (head-start)) ++ name
+      start := ts[next-1]!.endColumn
+    return substitute (out ++ text.drop (start-1)) env
+
 /-- A selector and its operands must come from the same declaration row. -/
 private def selectedRows (known : Captured) (loops : List Frame.Family)
     (slots? : Option ColumnScope) (row? : Option (String × String)) (values : List String)
@@ -2132,7 +2163,7 @@ private def selectedRows (known : Captured) (loops : List Frame.Family)
     let holes := Thunk.mk fun _ => words.map fun key value =>
       if key.front == '{' && known.contains value && Frame.Family.inputName value then
         marker value else value
-    let read := fun text => substitute text (if indexed.isEmpty && composed text then holes.get else words)
+    let read := fun text => readPieces known loops text (if indexed.isEmpty && composed text then holes.get else words)
     (values.map read,indexed)
   let bind := fun (row : Option String × List String) env =>
     let argument := fun text => if composed text && !env.contains text then
@@ -3474,11 +3505,10 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
           continue
     let wrapped := n.front == '`' && related.contains (marker key) && related.contains (marker n)
     -- A private column keeps its identity even when another input is open.
-    if !supplied && n.front == '`' && related.contains key && !related.contains n &&
-        syntax?.any (·.key.front == '{') then
-      let slot := if syntax?.any (·.key == marker n) && related.contains (marker key) then marker key else key
-      members := members.push {p with text := slot}
-      continue
+    if !supplied then
+      if let some slot := syntax?.bind (fun a => privatePiece? related a.key n) then
+        members := members.push {p with text := slot}
+        continue
     if syntax?.isNone && !supplied && !related.isEmpty then
       if n.front == '{' then continue
       let quoted := "`" ++ key ++ "`"

@@ -1539,6 +1539,13 @@ columns can expose the inner cell when the caller passes a hole.
 If that cell contains `Right` and the body reads `{key}_Fee::{member}`,
 review the private members of `Right_Fee` too.
 
+A braced input such as `syntax {key}` keeps the bare column
+`static for key in [Right]` private. In that scope, a single fee
+expression can read both `` `key`::{member} `` and
+`` `key`_Fee::{member} ``. The first reads the catalog named
+`key`. The second reads `Right_Fee`. Review both catalogs in
+`constants` before renewing the approval.
+
 Use `lookup action by label` to search a `bytes` column. Each key must
 be nonempty and distinct after decoding escapes. This example uses
 member names for lookup because the first two labels are identical.

@@ -4967,6 +4967,25 @@ pub fragment Relay(place dst,syntax put,syntax arg,syntax tail)
                           files={"wire.vive": relay})
             self.assertEqual(run["observation"]["result"], expected)
 
+    def test_review_keeps_a_whole_catalog_and_its_selected_component_distinct(self):
+        client = "import wire (Quote)\npub fn probe() -> out:word\n  expand Quote(out,First,Extra)\n"
+        for slot in ("{key}", "{`key`}"):
+            source = f"""codes key = At=0 Extra=1
+codes key_Fee = At=0 Extra=3
+codes Right_Fee = At=0 Extra=5
+codes Right = At=0 Extra=7
+pub fragment Quote(place out,syntax {slot}=First,syntax member=At)
+  static for key in [Right]
+    out = word(`key`::{{member}}) +% word(`key`_Fee::{{member}})
+"""
+            run = request("run", path="app.vive", source=client, files={"wire.vive": source}, entry="probe")
+            self.assertEqual(run["observation"]["result"], 6)
+            pin = request("api", path="wire.vive", source=source)["fingerprint"]
+            for price in (1, 3, 5, 7):
+                edit = source.replace(f"Extra={price}", "Extra=9")
+                changed = request("api", path="wire.vive", source=edit)["fingerprint"] != pin
+                self.assertEqual(changed, price in (1, 5))
+
     def test_review_follows_columns_in_composed_catalog_names(self):
         def check(source, name, expected):
             client = f"import wire (Quote)\npub fn probe() -> out:word\n  expand Quote(out,{name},Extra)\n"
