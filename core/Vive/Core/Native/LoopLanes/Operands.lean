@@ -115,11 +115,13 @@ private def operation (s : Bindings p) (cap : Value → Nat)
     (rep : WordRep) (op : Bin) (a b : Value) : String := Id.run do
   if ((op matches .shr) && fitsShift32 cap a b) || (rep != .word && LowWord.modular op) then
     return C.binary op (s.low a) (s.low b)
-  if rep != .word then
-    if let .ashr .u64 := op then
+  if let .ashr w := op then
+    if w.bits < 32 && s.narrow.any (fun rs => a.wordRep rs == .signed32) then
+      return s!"(uint64_t)(int32_t){C.signedShiftName s.namePrefix w}((uint{w.bits}_t){s.low a}, {s.low b})"
+    if rep != .word then
+      if w != .u64 then return s.binary op (s.low a) (s.low b)
       if let some (v,k) := SignedLanes.shift32? s.plan (.binary op a b) then
         return s.binary (.ashr .u32) (s.low v) (s.arg (.lit k))
-    else if op matches .ashr _ then return s.binary op (s.low a) (s.low b)
   return s.binary op (s.value a) (s.value b)
 
 private def read (s : Bindings p) (layout : ByteLayout) (view : Nat) (i : String) :=

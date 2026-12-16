@@ -1329,6 +1329,11 @@ uses each term’s unsigned bound to compute its signed range. It traces
 back to their operands. A store of at most four bytes needs only the low
 32 bits. Another use of the same value may still need all 64 bits.
 
+An 8- or 16-bit arithmetic right shift reads the low bits of a signed
+32-bit lane directly. The helper masks the count. The caller promotes
+the signed result through `int32_t` to a full word, so a later store
+or comparison receives the sign-extended value.
+
 When helpers convert 64-bit integers to binary32, the planner extends
 the bounds through each new term. With unchanged input limits,
 [`Body.upperWith_append`](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
