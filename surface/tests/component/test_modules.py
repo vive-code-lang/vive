@@ -4163,6 +4163,12 @@ pub fragment Quote(place dst)
         def review(owner, provider):
             return request('api', path='lib.vive', source=owner, files={'reader.vive': provider})['fingerprint']
 
+        def observe(owner, provider, expected):
+            run = request('run', path='app.vive', source=caller, entry='probe',
+                          files={'lib.vive': owner, 'reader.vive': provider})
+            self.assertEqual(run['observation']['result'], expected)
+            return review(owner, provider)
+
         supplied = """import reader as h
 codes Labels = first=1
 fragment Rows(place dst,syntax cells,syntax first=third)
@@ -4180,10 +4186,7 @@ pub fragment Quote(place dst)
                  (component, body, 4, 2, 8), (protected, body, 4, 2, 8),
                  (protected, body.replace('syntax key', 'syntax `key`'), 4, 2, 8))
         for owner, provider, selected, dormant, value in cases:
-            files = {'lib.vive': owner, 'reader.vive': provider}
-            run = request('run', path='app.vive', source=caller, files=files, entry='probe')
-            self.assertEqual(run['observation']['result'], value)
-            base = review(owner, provider)
+            base = observe(owner, provider, value)
             self.assertNotEqual(base, review(owner, provider.replace(f"={selected}", "=9")))
             self.assertEqual(base, review(owner, provider.replace(f"={dormant}", "=9")))
             self.assertNotEqual(base, review(owner, provider.replace("u16" if selected == 2 else "u32", "u64")))
@@ -4195,10 +4198,7 @@ pub fragment Quote(place dst)
         cases = ((provider, 16, 'u32', 'u16'), (copy, 16, 'u32', 'u16'),
                  (copy.replace("next=key", "next={key}"), 14, 'u16', 'u32'))
         for source, value, active, dormant in cases:
-            run = request('run', path='app.vive', source=caller, entry='probe',
-                          files={'lib.vive': owner, 'reader.vive': source})
-            self.assertEqual(run['observation']['result'], value)
-            base = review(owner, source)
+            base = observe(owner, source, value)
             self.assertNotEqual(base, review(owner.replace("N=12", "N=13"), source))
             self.assertNotEqual(base, review(owner, source.replace(active, "u64")))
             self.assertEqual(base, review(owner, source.replace("N=2", "N=3").replace(dormant, "u64")))
@@ -4210,10 +4210,7 @@ pub fragment Read(place dst,syntax key,syntax next={key})
   dst = (word({next}::N) *% 10 +% sizeof<Lane_{next}>()) *% 100
   expand Jump(dst,{next})
 """
-        run = request('run', path='app.vive', source=caller, entry='probe',
-                      files={'lib.vive': owner, 'reader.vive': forwarded})
-        self.assertEqual(run['observation']['result'], 2244)
-        base = review(owner, forwarded)
+        base = observe(owner, forwarded, 2244)
         for value in ('N=2', 'N=4'):
             self.assertNotEqual(base, review(owner.replace(value, 'N=8'), forwarded))
         for width in ('u16', 'u32'):
@@ -4222,16 +4219,13 @@ pub fragment Read(place dst,syntax key,syntax next={key})
 
         siblings = reader.split('pub fragment')[0] + """fragment Jump(place dst,syntax tag)
   dst = dst *% 100 +% word(tag::N) *% 10 +% sizeof<Lane_{tag}>()
-fragment Step(place dst,syntax phase,syntax next={phase})
+fragment Step(place dst,syntax phase,syntax saved={phase},syntax next={saved})
   expand Jump(dst,{next})
 pub fragment Read(place dst,syntax key,syntax next={key})
   expand Step(dst,next)
   expand Step(dst,{next})
 """
-        run = request('run', path='app.vive', source=caller, entry='probe',
-                      files={'lib.vive': owner, 'reader.vive': siblings})
-        self.assertEqual(run['observation']['result'], 2224)
-        base = review(owner, siblings)
+        base = observe(owner, siblings, 2224)
         for width in ('u16', 'u32'):
             self.assertNotEqual(base, review(owner, siblings.replace(width, 'u64')))
 
@@ -4242,20 +4236,23 @@ pub fragment Read(place dst,syntax key)
   expand Jump(..)
 """
         for source in (copied, copied.replace('Jump(..)', 'Jump(dst,key)')):
-            run = request('run', path='app.vive', source=caller, entry='probe',
-                          files={'lib.vive': owner, 'reader.vive': source})
-            self.assertEqual(run['observation']['result'], 44)
-            base = review(owner, source)
+            base = observe(owner, source, 44)
             self.assertNotEqual(base, review(owner.replace('N=4', 'N=8'), source))
             self.assertNotEqual(base, review(owner, source.replace('u32', 'u64')))
 
         both = copied.replace("sizeof<Lane_{leaf}>()", "word(key::N)")
-        run = request('run', path='app.vive', source=caller, entry='probe',
-                      files={'lib.vive': owner, 'reader.vive': both})
-        self.assertEqual(run['observation']['result'], 42)
-        base = review(owner, both)
+        base = observe(owner, both, 42)
         for value in ("N=2", "N=4"):
             self.assertNotEqual(base, review(owner.replace(value, "N=8"), both))
+
+        unused = reader.split('pub fragment')[0] + """fragment Jump(place dst,syntax key)
+  dst = word(key::N) *% 10 +% sizeof<Lane_{key}>()
+pub fragment Read(place dst,syntax key,syntax next={key})
+  expand Jump(..)
+"""
+        base = observe(owner, unused, 24)
+        self.assertEqual(base, review(owner.replace('N=4', 'N=9'), unused))
+        self.assertNotEqual(base, review(owner, unused.replace('u32', 'u64')))
 
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
