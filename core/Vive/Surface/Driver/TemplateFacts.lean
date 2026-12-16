@@ -1034,9 +1034,15 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
 
 /-- Expressions with different arithmetic can share scalar code reads.
     Keep each catalog with its member. Layout queries use the full expression. -/
-private def readTerms (text : String) (call? : Option Cursor := none) : String := Id.run do
-  if !text.contains ':' || text.contains '.' || text.contains '[' ||
+private def readTerms (text : String) (call? : Option Cursor := none) (types := false) : String := Id.run do
+  if (!types && !text.contains ':') || text.contains '.' || text.contains '[' ||
       text.contains '<' && (call?.isSome || text.contains '>') then return text
+  -- A caller may use a name as a type. Keep its operand boundaries
+  -- and the call heads when sharing reads across scalar literals.
+  if types then
+    if let some c := call? then
+      return Frame.DeclarationFamily.tokenSpan c (c.tokens.size-1) "" fun text t gap =>
+        (if gap then text.push ' ' else text) ++ (if t.text.front.isDigit then "0" else t.text)
   let (ts,start) : Array Token × Nat := match call? with
     | some c => (c.tokens,c.pos)
     | none =>
@@ -3401,7 +3407,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let read := fun text => expressionReads f b local_ links inputs loops procedural text (caller := true)
         let mut item : CatalogReads := {}
         if procedural && !loops.isEmpty then
-          let term := if b.hasTypes.get then call.source else readTerms call.source (some call.operands)
+          let term := readTerms call.source (some call.operands) b.hasTypes.get
           let (value,next) := (readOnce selectors.get.sites[j]! term read).run callerRows
           callerRows := next
           item := value
