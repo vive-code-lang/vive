@@ -89,8 +89,7 @@ theorem candidates (ts : Array Token) {suffixes : Bool} :
 theorem typed_iff : c ∈ typedCounts ts deeper header kind ↔ c ∈ uses ts ∧
     (header = ts.size ∨ c.owner < header ∨
       (∃ r ∈ layoutTypes ts kind, r.1 ≤ c.owner ∧ c.owner < r.2) ∨
-      (header = 0 ∨ ts[c.first]!.line = ts[c.stop]!.line) ∧
-        (argumentSites (typeShape ts (uses ts)) header deeper)[c.owner]?.getD false) := by
+      (argumentSites (typeShape ts (uses ts)) header deeper)[c.owner]?.getD false) := by
   by_cases empty : (uses ts).isEmpty
   · simp [typedCounts,Array.isEmpty_iff.mp empty]
   by_cases full : header = ts.size
