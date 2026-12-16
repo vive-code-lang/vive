@@ -353,7 +353,7 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
 def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : String) :=
   if name.front == '{' then none else do
     let definition ← row.statement?
-    let entry ← origin.keys[key]?
+    let entry ← Family.explicit? origin.keys key
     guard (!entry.declared)
     if let some owner := (entry.modules.lookup 0).bind (·.inputs?) then
       guard (!(owner.parameter && owner.definition == definition))

@@ -3134,8 +3134,10 @@ pub fn run():word
       expand Read(dst,{T})
   return dst
 """
-        run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
-        self.assertEqual(run["observation"]["result"], 32166416)
+        for parameter in ("key", "`key`"):
+            read = lib.replace("syntax key", "syntax " + parameter)
+            run = request("run", path="app.vive", source=app, files={"lib.vive": read}, entry="run")
+            self.assertEqual(run["observation"]["result"], 32166416)
 
     def test_quoted_column_leaves_the_braced_column_and_bare_name_in_scope(self):
         source = """codes Book_first = Fee=1
