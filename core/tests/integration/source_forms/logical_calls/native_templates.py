@@ -2030,8 +2030,10 @@ pub fn caller(seed:word):word
 """
         self.assertEqual(observe(self.export(source, [WORD]), 4)[0], 14)
         self.check_framed("sourceProgram", "sourceEvaluation")
-        ranged = source.replace("return dst +% out", "return Score(..edit move.x)?")
-        self.assertEqual(observe(self.export(ranged, [WORD]), 4)[0], 7)
+        for first in ("..edit", "edit.x"):
+            ranged = source.replace("return dst +% out", f"return Score({first} move.x)?")
+            self.assertEqual(observe(self.export(ranged, [WORD]), 4)[0], 7)
+            self.check_framed("sourceProgram", "sourceEvaluation")
         self.source.write_text(source.replace("Bump edit dst move amount out ?",
                                               "Bump(edit dst,`move` amount,out)?"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"])

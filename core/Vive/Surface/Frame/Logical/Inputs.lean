@@ -67,7 +67,8 @@ def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
     literal cells, code values and indices. -/
 def payload : Parse Unit := do
   let t ← peek
-  if reserved t.text then syntaxError t "expected a positional cell"
+  if reserved t.text && !(transferWord t.text && (← Surface.peekAt 1).text == ".") then
+    syntaxError t "expected a positional cell"
   let value ← Family.value
   discard (referenceFields value)
 
@@ -121,7 +122,7 @@ def beginning (group : Group) (ts : Array Token) (i : Nat) : Scope :=
   let head := if group matches .arguments then Prefix.start else .value
   let scope := {head, group? := some group : Scope}
   if group.closed ts (i+1) then scope else
-  if transferWord ts[i]!.text && !group.named ts i then scope else
+  if transferWord ts[i]!.text && !ts[i+1]?.any (·.text == ".") && !group.named ts i then scope else
   match cells group {path := "", tokens := ts, pos := i} with
   | .ok xs stop =>
     if xs.size > 1 && group.closed ts stop.pos then {scope with head := .packed (xs.toList.drop 1)}
