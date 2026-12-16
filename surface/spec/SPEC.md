@@ -5917,6 +5917,9 @@ to share the layout. An imported alias such as `Packet` gives
 `bytes.read value src Packet.kind ?` the declared offset and byte order.
 In `bytes.write dst Packet.kind value ?`, a local named `Packet` leaves
 the field selector unchanged. `value` names the place visible at the write.
+A grouped input called `Packet.kind` also leaves the selector unchanged.
+To use that input as a byte offset, supply a layout as in
+`bytes.write dst Packet.kind u16be value ?`.
 A later local cannot change an earlier `set n Packet.extent`.
 In a template, each layout name uses the scope of the token that supplied it.
 This applies to every cut of a tuple. If a caller and a family both

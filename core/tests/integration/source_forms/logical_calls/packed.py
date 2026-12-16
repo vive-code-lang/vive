@@ -490,10 +490,13 @@ signature Input field extent:word item:Data
 fn echo(..g:Count):word
   return g.extent
 fn worker(..g:Input, edit data:mutbytes):word
+  let count:word
+  bytes.write data g.field g.extent ?
+  bytes.read count data g.field ?
   data.u16be[@g.field] = 513
   value := data.u16be[@g.extent]
   a := echo(g.extent)?
-  return value +% a +% g.extent +% g.item.extent
+  return count +% value +% a +% g.extent +% g.item.extent
 pub fn caller(edit data:mutbytes, i j:word):word
   info := Data(i)
   total := worker(i,j,info,edit data)?
@@ -502,8 +505,8 @@ pub fn caller(edit data:mutbytes, i j:word):word
         for source in (text, self.saved(text)):
             fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD], outputs=1)
             data = (c.c_uint8 * 3)(0, 0, 0)
-            assert observe(fn, data, 3, 1, 1) == (524,)
-            assert list(data) == [0, 2, 1]
+            assert observe(fn, data, 3, 1, 1) == (525,)
+            assert list(data) == [1, 2, 1]
             result = WORD(999)
             assert not fn(data, 3, 0, 2, c.byref(result))
             assert result.value == 999 and list(data) == [2, 1, 1]

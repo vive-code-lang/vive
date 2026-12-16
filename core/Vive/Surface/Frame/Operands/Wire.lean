@@ -29,7 +29,7 @@ def extentAt (s : Callables) (t : Token) (required := false) : Except String Str
 def byteAccess (op : String) := op == "bytes.read" || op == "bytes.write"
 
 def fieldArgs (s : Callables) (op : String) (args : List Token) : Except String (List String) := do
-  let args := if s.bodySites.isEmpty then args else
+  let args := if s.bodySites.isEmpty && !byteAccess op then args else
     let row := op :: args.map Token.text
     args.mapIdx fun i t =>
       if !privateName t.text || Source.operandRole row (i+1) != .selector then t else
@@ -37,7 +37,7 @@ def fieldArgs (s : Callables) (op : String) (args : List Token) : Except String 
         let t := match t.role with
           | .spelling key => {t with role := .qualified t.toSite (some key)}
           | _ => t
-        t.operandName.unquoted
+        t.callee.operandName.unquoted
   let words := args.map Token.text
   match op,args with
   | "bytes.read",_::_::t::_ | "bytes.write",_::t::_ =>
@@ -65,7 +65,7 @@ def primitiveArguments (s : Callables) (op : String) (operand : Parse String) :
       let ty ← typeWord [",",")"]
       return if token.text.front == '`' then SourceSlots.operandName ty else ty
     else place
-  let wire := byteAccess op && !s.definitions.isEmpty
+  let wire := byteAccess op && !s.byteLayouts.isEmpty
   if !wire && s.bodySites.isEmpty && op != "pack" && op != "unpack" then return (← parseOperands id bare,[])
   let start ← Surface.peek
   let args ← parseOperands (fun text => {start with text}) do
