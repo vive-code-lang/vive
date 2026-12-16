@@ -139,7 +139,7 @@ private structure Selection where
   family : Frame.DeclarationFamily
 
 private structure Traversed where
-  selector : String
+  marked : Bool
   site : Origin
   table : String
 
@@ -463,15 +463,13 @@ private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) 
   let item ← (tables.readColumn (some symbols) codes root field).toOption
   return item.valueType
 
-/-- A scalar table in a namespace and the offset rows of a separate
-    table can have the same qualified name. Preserve both requirements. -/
-private def columnReport (reads : List IndexedRead) : Json :=
-  let scalar := Core.deferredIndex fun _ => Std.HashSet.ofList <|
-    reads.filterMap fun r => if r.traversal?.isNone then some r.name else none
-  Json.mkObj <| reads.map fun r =>
-    let name := r.traversal?.elim r.name fun src =>
-      if scalar.get.contains r.name then src.selector ++ "=" ++ r.name else r.name
-    (name,toJson r.ty)
+/-- Adding a flat table under the same qualified name must leave the
+    existing offset requirement intact. -/
+private def reportIndexes (row : Json) (reads : List IndexedRead) : Json :=
+  let (rows,columns) := reads.partition (·.traversal?.isSome)
+  let add := fun (row : Json) key (items : List IndexedRead) =>
+    if items.isEmpty then row else row.setObjVal! key (Json.mkObj (items.map fun r => (r.name,toJson r.ty)))
+  add (add row "rowTypes" rows) "columnTypes" columns
 
 private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
     (catalog name key : String) (site : Token) (issued : String → Bool) : List IndexedRead :=
@@ -596,7 +594,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
         if b.place root catalog then continue
         let read : IndexedRead := if label.isEmpty then {name,ty := item.valueType} else
           let site := whole?.elim origin (·.site)
-          {name := name ++ ".rows",ty := item.valueType,traversal? := some ⟨family,site,catalog⟩}
+          {name := name ++ ".rows",ty := item.valueType,traversal? := some ⟨family.back == '}',site,catalog⟩}
         columns := read :: columns
         continue
       if indexed then
@@ -1192,7 +1190,7 @@ private def CatalogReads.report (r : CatalogReads) (row : Json) (spell : String 
   let values := constants r.direct ++ inherited
   let row := if values.isEmpty then row else row.setObjVal! "constants" (Json.mkObj values)
   let row := if r.fields.isEmpty then row else row.setObjVal! "fieldGroups" (Json.mkObj r.fields)
-  let row := if r.columnTypes.isEmpty then row else row.setObjVal! "columnTypes" (columnReport r.columnTypes)
+  let row := if r.columnTypes.isEmpty then row else reportIndexes row r.columnTypes
   if r.bytes.isEmpty then row else row.setObjVal! "byteSplices" (Json.mkObj r.bytes)
 
 private def omitted (arg : Operand) := arg.begin_.pos == arg.last.pos
@@ -2318,12 +2316,11 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let rowInputs := catalog.columnTypes.filterMap fun r => do
     let src ← r.traversal?
     guard (src.site != f.definitionId)
-    let selector := (input? links src.selector).elim src.table fun a => a.text.takeWhile (· != '[')
-    return {r with name := src.table ++ ".rows",traversal? := some {src with selector}}
+    return {r with name := src.table ++ ".rows"}
   -- A bare operand forwards the caller's occurrence. A written hole
   -- also exposes a local choice, even when a nested input supplies it.
   let local_ := if rowInputs.isEmpty then catalog.columnTypes else
-    catalog.columnTypes.filter (·.traversal?.all fun t => t.site == f.definitionId || t.selector.back == '}')
+    catalog.columnTypes.filter (·.traversal?.all fun t => t.site == f.definitionId || t.marked)
   let catalog := {catalog with columnTypes := received ++ local_}
   return ⟨catalog.report row b.display,constants catalog.cells,required?,catalog.layouts,rowInputs ++ remote⟩
 

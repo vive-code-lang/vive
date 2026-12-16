@@ -519,17 +519,16 @@ For `Rates::{field}[i]`, check `columnTypes`. An entry such as
 `"Rates::cost": "word"` gives the type of the indexed value.
 For bytes or floating-point values selected by member, look for
 an entry such as `"Names::First.label": "bytes"`.
-For a flat table, `"Price_A": "word"` covers indexing. The entry
-`"Price_A.rows": "word"` covers iteration over a row.
+For a flat table, `"Price_A": "word"` covers indexing. For iteration,
+look for `"Price_A.rows": "word"` in `rowTypes`.
 An indexed default such as `amount:word=Rates::fee[0]` records the
 column type even when its name is fixed.
 If `syntax cell=Rates::fee` supplies `cell[i]`, check `columnTypes`
 where the index occurs, including in a helper’s expansion row.
 Look there too if a syntax default supplies the index. For instance,
 `syntax field=cost[0]` makes `Rates::{field}` an indexed read.
-If `syntax list=T.rows` supplies both a flat table read and a
-traversal, check `T.rows` for the flat type and `list=T.rows`
-for the row type.
+If both maps contain `T.rows`, check the flat table under
+`columnTypes` and the offset row under `rowTypes`.
 For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
 If a `static codes` declaration uses a loop or fragment, check

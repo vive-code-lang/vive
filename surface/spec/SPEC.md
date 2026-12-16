@@ -591,8 +591,8 @@ For an indexed selection such as `Rates::{field}[i]`, the optional
 to the type of the indexed value. It also gives the types of byte
 and floating-point cells selected by member and field.
 A selectable flat table appears under its name. A selection of
-`T.rows[i]` for iteration appears under `T.rows` with the element
-type if `T` has offsets.
+`T.rows[i]` for iteration appears in the separate `rowTypes` map
+under `T.rows` with the element type if `T` has offsets.
 An indexed expression in a parameter default contributes its
 result type even when the table or column name is fixed.
 If the default reads an earlier syntax input, the supplied index
@@ -608,10 +608,9 @@ The index can come from a syntax default too. With
 and retains the scalar members a caller can select.
 An input that supplies `T.rows` keeps the row requirement
 when a fragment indexes it for iteration.
-If a flat table and an offset row share a reported name in the
-same template, the flat read keeps that name. The row read also
-identifies its selector, as in `list=T.rows`. A numeric loop
-endpoint uses the flat read. Zipped sources use the row read.
+When a flat table and an offset row share a name, a numeric
+endpoint uses the flat table. A zipped row source uses the
+offsets. Each map keeps its own type under the shared name.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 contracts used in generated headers or closures, in order of use.

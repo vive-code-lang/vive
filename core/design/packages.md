@@ -4321,7 +4321,7 @@ floating-point cell such as `Names::{key}.label`, the name also
 identifies the member.
 Indexing a flat table with `Price_{key}[i]` records the type under
 each selectable table name. For iteration over `Price_{key}.rows[i]`,
-an entry such as `Price_A.rows` records the type supplied by the row.
+check `rowTypes` for an entry such as `Price_A.rows`.
 The same entry applies when syntax inputs supply `for` or `rows`.
 Removing the offsets removes that entry. A worker place can
 hide a flat table with the same name. An explicit `Name::field[i]`
@@ -4344,14 +4344,11 @@ leaves this default unused.
 If `syntax field=fee[0]` completes `Prices::{field}`, check both
 `columnTypes` and `constants`. The default selects a column and
 a caller can still pass a scalar member.
-A default such as `syntax list=T.rows` can select a row when
-a fragment iterates over `list[0]`. Removing the offsets from
-`T` drops the `T.rows` entry and breaks a pin that saved it.
-If the same template also indexes a flat table imported as
-`T.rows`, the flat read keeps that name. Look for `list=T.rows`
-to check the separate requirement for offsets. A forwarded row
-can also distinguish two uses of a helper. Review each entry in
-`expansions` before updating an earlier pin that combined them.
+A default such as `syntax list=T.rows` can supply an offset row
+for iteration over `list[0]`. If an import also supplies a flat
+table called `T.rows`, check `columnTypes` for its scalar type.
+Removing the offsets breaks the `rowTypes` promise even when the
+flat table supplies the same type.
 A draft pin can show one row for two nested helpers if their reports
 were identical. When only one helper indexes the column, the reports
 now differ. Compare both expansion rows before updating that pin.

@@ -1628,11 +1628,12 @@ pub fragment Quote(place out, syntax i=0)
             "pub fragment Total(place out, syntax list=T.rows)\n"
             "  sum := 0\n  for v in list[0]\n    sum +%= v\n  out = sum\n")
     total = capture(rows)["templates"]["Total"]
-    assert total["columnTypes"] == {"T.rows": "word"}
+    assert total["rowTypes"] == {"T.rows": "word"}
     assert capture(rows.replace(" offsets start u8", ""))["templates"]["Total"] != total
     (work / "rates.vive").write_text("pub table rows u16\n  3\n")
     both = 'import "rates.vive" as T\n' + rows.replace("sum := 0", "sum := list[0]")
-    assert capture(both)["templates"]["Total"]["columnTypes"] == {"T.rows": "word", "list=T.rows": "word"}
+    mixed = capture(both)["templates"]["Total"]
+    assert mixed["rowTypes"] == mixed["columnTypes"] == {"T.rows": "word"}
     two = """table X u8 offsets XEnd u8
   4 8
 table Y u16 offsets YEnd u8
@@ -1646,8 +1647,10 @@ fragment Read(place dst, syntax items)
   for v in items
     dst +%= v
 """
-    calls = capture(two)["templates"]["Total"]["expansions"]
-    assert {tuple(c["columnTypes"]) for c in calls if "columnTypes" in c} == {("X.rows",), ("Y.rows",)}
+    old = capture(two)["templates"]["Total"]
+    assert {tuple(c["rowTypes"]) for c in old["expansions"] if "rowTypes" in c} == {("X.rows",), ("Y.rows",)}
+    flat = 'import "rates.vive" as X\n' + two.replace(" offsets XEnd u8", "")
+    assert capture(flat)["templates"]["Total"] != old
     selected = lookup.replace("out = Prices::{key}[0]", "static for cell in [Prices::{key}]\n    out = cell[0]")
     assert capture(selected.replace("cost:u8", "cost:f32"))["templates"] != capture(selected)["templates"]
     loop = lookup.replace("  out = Prices", "  static for key in [cost]\n    out = Prices")
