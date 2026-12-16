@@ -4039,6 +4039,7 @@ share the intermediate scopes common to their public routes.
 If the exporting file declares a private `Row`, `Row` still
 selects the imported procedure's type. A projection can use `::Row` for
 that type, reserving `Row` for the exporting file's private type.
+This also works when the imported procedure’s module publishes `Row`.
 Nested types outside both scopes use their declared
 module name when unambiguous, otherwise the defining file's
 [import qualifiers](../../surface/BUILDING.md#inspect-a-call).

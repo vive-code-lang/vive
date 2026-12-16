@@ -126,7 +126,8 @@ module's imported and public names take precedence. If it adds a private
 `host Row`, you can still use `Row` from the module that declares
 `inspect`. If a local procedure takes the private type, a shared C
 mapping can use `::Row` for the imported type and `Row` for the private
-type. For Rust, give each procedure its own `--members` file. Using
+type, even if the imported module publishes `Row`. For Rust, give
+each procedure its own `--members` file. Using
 `::Row` for `inspect` also selects the escaped name in its generated trait.
 
 For a nested host type hidden from both files, use its qualified name

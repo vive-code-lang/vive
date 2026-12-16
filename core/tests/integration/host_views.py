@@ -166,6 +166,9 @@ def check_nested_projection(native, out, compile_c):
     run([native, "export-many", facade, d, "inspect", "vive_mapped", "tag", "vive_tag", "--c-host", mapping], check=True)
     bundle = d / "bundle.vive"
     bundle.write_text('pub import "saved.vive" (renamed)\npub import "facade.vive" (inspect)\n')
+    # Publishing R adds worker.R. The explicit ::R must still select row.vive.
+    worker = d / "worker.vive"
+    worker.write_text("pub " + worker.read_text())
     run([native, "export-many", bundle, d, "renamed", "vive_saved", "--c-host", mapping], check=True)
     run([*compile_c, "-I", d, "-c", d / "vive_saved.c", "-o", d / "saved.o"], check=True)
 
