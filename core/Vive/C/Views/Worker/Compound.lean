@@ -76,6 +76,25 @@ def source (vars : Vars) (s : Slots) (p : Place) : Option Field := do
   let .aggregate (.word k :: _) ← s[i]?.join | none
   return .word k
 
+/-- Each member extends the path from a named aggregate slot. -/
+def locate (vars : Vars) : Place → List Nat → Option (Nat × List Nat)
+  | .field p key,ks => do locate vars p ((← memberIndex? key)::ks)
+  | p,ks => (aggregate? vars p).map (·,ks)
+
+theorem locate_slot (hit : aggregate? vars p = some i) : locate vars p ks = some (i,ks) := by
+  cases p <;> first | contradiction | simp [locate,hit]
+
+def descend (xs : List Field) : List Nat → Option (List Field)
+  | [] => some xs
+  | k::ks => do
+    let .fields children ← xs[k]? | none
+    descend children ks
+
+def contents (vars : Vars) (s : Slots) (p : Place) : Option (List Field) := do
+  let (i,ks) ← locate vars p []
+  let .aggregate xs ← s[i]?.join | none
+  descend xs ks
+
 /-- A variant stores the discriminant and only its active payload.
     The reader checks which C member starts that payload. -/
 def step (vars : Vars) (s : Slots) : Compound → Option (String × Slots)
@@ -85,14 +104,13 @@ def step (vars : Vars) (s : Slots) : Compound → Option (String × Slots)
     return (k,s.set! i (some v.cell))
   | .clean _ _ k => some (k,s)
   | .move r variant => do
-    let base ← aggregate? vars r.base
     let ids ← keys vars r
     if r.pack then
+      let base ← aggregate? vars r.base
       let xs ← ids.mapM (readField s)
       return (r.next,s.set! base (some (.aggregate (make r.tag xs))))
     else
-      let .aggregate xs ← s[base]?.join | none
-      take_ r variant s ids xs
+      take_ r variant s ids (← contents vars s r.base)
 
 def Replaced (vars : Vars) (ids : List Nat) (s t : Slots) :=
   ∀ i, t[i]? = s[i]? ∨ i ∈ ids ∧ i < vars.length ∧
@@ -157,17 +175,15 @@ theorem outcome (ran : step vars s u = some (l,t)) :
     exact ⟨.head _,stored (by simp [writes,dst]) dst v⟩
   | clean => cases ran; exact ⟨by simp [targets],.same⟩
   | move r tag =>
-    obtain ⟨i,base,more⟩ := Option.bind_eq_some.mp ran
-    obtain ⟨ids,keys_,res⟩ := Option.bind_eq_some.mp more
+    obtain ⟨ids,keys_,res⟩ := Option.bind_eq_some.mp ran
     split at res
     · rename_i pack
-      obtain ⟨xs,_,eq⟩ := Option.bind_eq_some.mp res
+      obtain ⟨i,base,more⟩ := Option.bind_eq_some.mp res
+      obtain ⟨xs,_,eq⟩ := Option.bind_eq_some.mp more
       cases eq
       exact ⟨.head _,.set (by simp [writes,pack,base]) (room (Option.filter_eq_some.mp base).1) (.inl ⟨_,rfl⟩)⟩
     · rename_i pack
-      obtain ⟨value,_,read⟩ := Option.bind_eq_some.mp res
-      cases value <;> try contradiction
-      dsimp only at read
+      obtain ⟨xs,_,read⟩ := Option.bind_eq_some.mp res
       unfold take_ at read
       split at read
       · obtain ⟨key,hit,eq⟩ := Option.bind_eq_some.mp read
@@ -192,9 +208,7 @@ theorem renamed (label : String → String) (u : Compound) :
     cases r with
     | mk pack base first args arm miss next =>
       cases pack <;> simp [rename,step,keys,take_,Option.map_bind,Function.comp_def]
-      congr 1; funext i; congr 1; funext ids; congr 1; funext v
-      cases v <;> try rfl
-      dsimp only
+      congr 1; funext ids; congr 1; funext xs
       split <;> simp [Option.bind_map,Option.map_bind,Function.comp_def]
 
 end Compound

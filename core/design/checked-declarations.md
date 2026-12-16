@@ -2638,6 +2638,8 @@ range and the ready byte. The [proof](../../proofs/lean/ViveProofs/Renderer/View
 observes the variant tag and active fields in declaration order.
 A nested record may use a local typedef of the same declaration.
 A separate record with identical fields is a different type.
+For a nested projection such as `tree.left.right`, the reader checks
+each C member's position in order from the original slot.
 For an admitted caller with valid operands, `Snapshots.source_iff`
 proves that a given C status, result cell and byte heap are possible
 exactly when a completed worker run and its publication match them.

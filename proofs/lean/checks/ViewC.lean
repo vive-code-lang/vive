@@ -136,11 +136,16 @@ pub fn pick(edit src:mutbytes, i:At):Reply
   src[0]? = 42
   value := src[i]?
   return Reply.Good(Header(value,true))
+record Branch left right:Header derive copy forget
+record Tree left right:Branch derive copy forget
 pub fn field(edit src:mutbytes, i:At):Header
   reply := pick(edit src,i)?
   match reply
     Err => return Header(0,false)
-    Good(value) => return value")
+    Good(value) =>
+      branch := Branch(Header(0,false), value)
+      tree := Tree(branch,branch)
+      return tree.left.right")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "pick")
   let r := request false
   let u ← IO.ofExcept (r.emit src "pick")
@@ -175,6 +180,9 @@ pub fn field(edit src:mutbytes, i:At):Header
     u.unit.declarations.map (·.replace (alias ++ " f0;") "vv_other f0;")
   if (read {u with unit := {u.unit with declarations}}).isOk then
     throwError "accepted an unrelated record with the same fields"
+  let definitions := u.unit.definitions.map (·.replace ".f0.f1;" ".f1.f0;")
+  if (read {u with unit := {u.unit with definitions}}).isOk then
+    throwError "accepted a reversed record path"
 
 run_cmd
   -- The common prefix compares two local windows in each group.

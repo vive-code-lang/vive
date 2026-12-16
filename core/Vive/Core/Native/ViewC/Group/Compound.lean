@@ -87,8 +87,10 @@ def test (f : Member p texts) (pc y n : Nat) : Op → C.Views.Compound → Prop
     places f.worker r i xs ∧ r.next = C.label y ∧ r.pack = false ∧
       payload (shapeAt f i) tag r.first xs.length ∧ tag < 256 ∧
       ((r.tag = some tag ∧ r.miss = some (C.label n)) ∨ (r.tag = none ∧ fixed f pc))
-  | .scalar d (.project i ⟨false,[k]⟩),.move r false =>
-    places f.worker r i [d] ∧ r.next = C.label y ∧ r.pack = false ∧ r.tag = none ∧ r.first = k
+  | .scalar d (.project i ⟨false,path⟩),.move r false =>
+    -- Core records the last field first. The C path starts at the root.
+    (C.Views.Compound.locate f.worker.vars r.base []).map (fun (j,ks) => (j,r.first::ks.reverse)) = some (i,path) ∧
+    C.Views.Compound.keys f.worker.vars r = some [d] ∧ r.next = C.label y ∧ r.pack = false ∧ r.tag = none
   | .scalar d (.copy i),.copy dst src next =>
     field? f.worker.vars dst = some d ∧ field? f.worker.vars src = some i ∧
       next = C.label y ∧ field (shapeAt f i)
