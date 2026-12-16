@@ -4622,11 +4622,19 @@ template. The numbers in `fragmentOperands` index this list from zero.
 A listed fragment can refer to others in the same list. See the
 [invoice example](../tests/integration/packages/import_contracts.py).
 
-To pin a lexical type, catalog or fragment, pass its complete name.
+A caller can also use the supplied name in a call such as `quote()?`.
+In the invoice example, `Local` names both a fragment and a worker.
+The caller expands the fragment and calls the worker with its default
+handling fee. A third operand, `Rate<Item<u16>>`, supplies a worker
+with explicit type arguments. Review both workers’ inputs, defaults
+and exits in `offeredWorkers`. These facts don’t include worker bodies
+or headings used only inside the provider’s implementation.
+
+To pin a lexical type, catalog, worker or fragment, pass its complete name.
 If you pass `Rate` and the caller alone appends `_price`, the provider's
 contract can omit `Rate_price`. The application still has to check the
-completed name. When an older pin lacks the new fragment facts, review
-the change before saving the updated contract.
+completed name. If an older pin omits an offered fragment or worker,
+review its declaration before saving the updated contract.
 
 Each known helper has its own entry with ordered `inputs`. An input
 includes its mode and any type annotation after substituting known

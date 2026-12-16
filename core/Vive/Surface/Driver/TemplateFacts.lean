@@ -213,6 +213,7 @@ private structure Reads extends Generated where
   cells : Constants := []
   signatures : Array Selection := #[]
   methods : Array (String × String) := #[]
+  workers : Array (String × String) := #[]
   /-- A projected visit can replace these headings before their types are needed. -/
   types : List (Thunk (List TypeSelection)) := []
   layouts : List String := []
@@ -2735,8 +2736,8 @@ private def matchingTemplates
   return (candidates.qsort (· < ·)).toList.filterMap lookup
 
 private def templateChoices (f : Frame.DeclarationFamily)
-    (choose : Origin → String → List Selection)
-    (known : Thunk Captured) (text : String) : List Selection := Id.run do
+    (choose : Origin → String → List α)
+    (known : Thunk Captured) (text : String) : List α := Id.run do
   let args := known.get
   let target? := if text.front == '{' then catalogName f.definitionId args text
     else fixedSelection f args text
@@ -2781,7 +2782,8 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
     unless Identifier.valid (Frame.Family.roleKey root) true || root.contains '{' do continue
     let (token,extra) := Frame.Logical.signatureAt c.tokens i
     unless i+1+extra == stop do
-      if !assembly && (c.tokens[i+1]!.text matches "(" | ":") && (selectedForm? args root #["fn"] args.contains).isSome then
+      let applied := c.tokens[i+1+extra]!.text == "<" && c.tokens[stop-1]!.text.back == '>'
+      if applied || !assembly && (c.tokens[i+1]!.text matches "(" | ":") && (selectedForm? args root #["fn"] args.contains).isSome then
         names := Frame.DeclarationFamily.tokenText {c with pos := i} stop :: names
       continue
     let key := selectorName token
@@ -2790,17 +2792,22 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
     names := (if captured then raw else key) :: names
   return (names.reverse,spread)
 
-private def fragmentChoices (templates : Source.FamilyMap) (f : Frame.DeclarationFamily)
-    (operand assembly : Bool) (sites : List Origin) :=
+private def matchingFragments (templates : Source.FamilyMap) (sites : List Origin) :=
   let lookup := fun (site : Origin) name => ((templates.getD site.1 {})[name]?).filter (·.statements)
   let names := fun file => (templates.getD file {}).keys.toArray
-  let matchName := matchingTemplates names lookup
-  templateChoices f fun site key =>
-    if !sites.isEmpty then sites.flatMap fun home => matchName home key else
-    if !operand || !(key.front == '(' || assembly && key.front == '[') then matchName site key else
+  let find := matchingTemplates names lookup
+  fun site key => if sites.isEmpty then find site key else sites.flatMap fun home => find home key
+
+private def operandChoices (f : Frame.DeclarationFamily) (assembly : Bool)
+    (known : Thunk Captured) (text : String) :=
+  let choose := templateChoices f fun site key =>
+    if !(key.front == '(' || assembly && key.front == '[') then [(site,key)] else
     let tokens := Frame.rowTemplate (codeTokens site key)
     let (keys,_) := fragmentOperands f true {path := site.1,tokens,pos := 1} (assembly := assembly)
-    keys.flatMap fun item => matchName site (Source.labelPath item)
+    keys.map fun item => (site,Source.labelPath item)
+  if text.back != '>' then choose known text else
+  let head := Source.Targets.name text
+  (choose known head).map fun (site,key) => (site,key ++ text.drop head.length)
 
 private def signatureChoices (f : Frame.DeclarationFamily) (scope : Source.InputTemplates) :=
   let names := fun file => ((scope.imports.definitions.getD file {}).keys.filterMap fun label =>
@@ -3354,7 +3361,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
       let possible := fun (name : String) =>
         !assembly && (!issuer.roles.isEmpty || column name && !b.roles.get.isEmpty) ||
         !dispatch.isEmpty || name.front == '`' || name.contains '{' ||
-        visible.contains name || (argument? bindings.values name).isSome
+        visible.contains name || (b.names issuer.file).procedures.contains name || (argument? bindings.values name).isSome
       -- A comparison can expose a whole name between commas. Splitting
       -- every open application keeps those names without enumerating arities.
       let view := if angles then sites.get.groups.foldl comparisonView cursor else cursor
@@ -3382,7 +3389,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     (c,index,choices written c,range? <|> origin?)
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
     let scope := enclosing?.elim scope fun pair => .pure pair.1
-    (fragmentChoices templates f false assembly (origins text) scope text).flatMap fun item =>
+    (templateChoices f (matchingFragments templates (origins text)) scope text).flatMap fun item =>
       let read := fun (origin? : Option Frame.RowOrigin) (authored : Bool) (c : Cursor) => do
         let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) c).toOption
         let operands := if authored then operands else operands.map recover
@@ -3572,8 +3579,13 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
           if o.procedural && key.front != '{' && !o.loops.isEmpty then
             let marked := marker (offeredKey o.loops key)
             if o.loops.any (·.names.contains marked) then operandRoles f.definitionId (some o) args marked use
-  return rows.toList.flatMap fun args =>
-    names.flatMap (fragmentChoices templates.get f true assembly [] (.pure args))
+  let issued := rows.toList.flatMap fun args => names.flatMap (operandChoices f assembly (.pure args))
+  for (site,key) in issued do
+    let procedures := (b.names site.1).procedures
+    let candidates := choices (Source.Targets.name key) fun _ => procedures.keys.toArray
+    for k in candidates.qsort (· < ·) do
+      if procedures.contains k then modify fun r => {r with workers := r.workers.push (site.1,k)}
+  return issued.flatMap fun (site,key) => matchingFragments templates.get [] site key
 
 /-- A stored worker can inherit both exits from its single-method interface. -/
 private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
@@ -4690,15 +4702,21 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
         let data := if use.varies then contract.data.setObjVal! "name" (toJson use.name) else contract.data
         signatures := signatures.push data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
-      let mut methods := #[]
-      for (owner,key) in reads.methods.toList.eraseDups do
-        let calls := (files.frameImports.getD owner {}).calls
-        let some (name,call) := calls.firstTarget? key calls.definitions[owner]? | continue
-        let shape := frameSignatureInfo calls name call display.get labels
-        let member := call.frame.member.get!.name
-        methods := methods.push <| Json.mkObj <| [("interface",toJson key),("name",toJson member)] ++ shape.roles
-        types := (typeRoots (frameTypes call.frame true)).filter (!call.typeParams.contains ·) ++ types
-      unless methods.isEmpty do row := row.setObjVal! "methods" (.arr methods)
+      for (method,uses) in [(true,reads.methods),(false,reads.workers)] do
+        let mut entries := #[]
+        for (owner,key) in uses.toList.eraseDups do
+          let calls := (files.frameImports.getD owner {}).calls
+          let scope := calls.definitions[owner]?
+          let callee? := if method then calls.firstTarget? key scope else do
+            let target ← (scope.getD (bindings.names owner)).procedures[key]?
+            return (key, ← calls.find? (Source.Targets.bound target))
+          let some (name,call) := callee? | continue
+          let shape := frameSignatureInfo calls name call display.get labels
+          let title := if method then [("interface",toJson key),("name",toJson call.frame.member.get!.name)]
+            else [("name",toJson key),("kind",toJson shape.kind)]
+          entries := entries.push <| Json.mkObj (title ++ shape.roles)
+          types := (typeRoots (frameTypes call.frame true)).filter (!call.typeParams.contains ·) ++ types
+        unless entries.isEmpty do row := row.setObjVal! (if method then "methods" else "offeredWorkers") (.arr entries)
       let (generated,captured) := reads.toGenerated.report row f (display?.getD {}) labels
       types := captured ++ types
       row := addExpansions generated reads.expansions

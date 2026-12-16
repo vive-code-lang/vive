@@ -126,10 +126,13 @@ pub fragment SetFee(place dst, syntax tag=Local, syntax field=extra)
   expand Taxed(dst, Tax::{tag})
   dst = dst +% fee
 codes Shipping = LocalFee=0
+fn Local(handling:word=0):word => handling
+type Item<T> = T
+fn Rate<T>(units:word=0):word => units *% sizeof<T>()
 fragment Local(place dst, charge:word=word(Shipping::LocalFee))
   dst = charge
 pub fragment Send(place dst, syntax deliver, syntax quote=Local)
-  expand deliver((dst,quote))
+  expand deliver((dst,quote,Rate<Item<u16>>))
 pub interface Work
   fn apply(edit worker:Self)
 pub signature Bind(limit:word=3)
@@ -163,8 +166,9 @@ fragment Local(place dst)
   dst = 99
 fragment Deliver(syntax request)
   expand Dispatch request
-fragment Dispatch(place dst, syntax choose)
+fragment Dispatch(place dst, syntax choose, syntax rate)
   expand choose(dst)
+  dst = dst +% choose()? +% rate()?
 instantiate Make base
 pub fn main() -> value:word
   x := base(u16(0))?
@@ -180,11 +184,15 @@ pub fn main() -> value:word
     assert invoke(app, "run", "--entry", "read", "--inputs", '[{"item":17},[3,4]]')["result"] == 20
     assert invoke(app, "run", "--entry", "main")["result"] == 42
     body = provider / "lib.vive"
+    body.write_text(source.replace("=> handling", "=> handling +% 1"))
+    assert invoke(app, "run", "--entry", "main")["result"] == 43
     body.write_text(source.replace("limit:word=3", "limit:word=5"))
     invoke(app, error="Bind.signature changed")
     for old, new, name in [("Local=7", "Local=8", "Set"), ("tag=Local", "tag=Other", "Set"),
                             ("extra:u8", "adjustment:u8", "Set"),
                             ("LocalFee=0", "LocalFee=1", "Send"),
+                            ("handling:word=0", "handling:word", "Send"),
+                            ("units:word=0", "units:word=1", "Send"),
                             ("dst = n", "dst = n\n  if n == 0 return n", "Set"),
                             ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
                             ("H_B item:word", "H_B item:word flag:bool", "Inspect"),
