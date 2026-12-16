@@ -2440,6 +2440,18 @@ fragment Pass(syntax op,syntax request)
 fragment Wrap(syntax op,syntax nested)
   expand op(0,nested)
 """
+    braced_column = """codes Fee = Base=7
+codes Other = Base=17
+fragment Read(place dst,syntax {c},price:word=word({c}::Base))
+  dst = price
+pub fragment Use(place dst)
+  static for {c} in [Fee]
+    static for `c` in [Other]
+      expand Read(..)
+"""
+    saved = capture(braced_column)
+    assert capture(braced_column.replace("Base=7", "Base=8")) != saved
+    assert capture(braced_column.replace("Base=17", "Base=18")) == saved
     # Two equal-arity readings put Fee in b or c. The default range needs c.
     forwarded = """codes Fee = Base=7 Spare=9
 fragment Read(place dst,syntax c,price:word=word({c}::Base))

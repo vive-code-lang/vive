@@ -838,6 +838,9 @@ range can supply only earlier inputs. A later default that names
 the list keeps this scope. An expired static binding is absent
 from `forwarded`. This rule also applies to known targets when
 a forwarded name determines an input type or default.
+With nested `{item}` and `` `item` `` columns and no bare `item`
+binding in the fragment, a literal `..` supplies `{item}` for a
+required `item` input. Review defaults that read this column.
 A syntax default of `..` supplies only preceding bindings.
 At `expand put(dst,gap)` with `syntax gap=..`, a known target
 can receive a range or an explicit replacement for `gap`.

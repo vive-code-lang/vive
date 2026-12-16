@@ -49,12 +49,15 @@ def bindingRows (slots : Std.HashSet String) (plan : Array (Nat × List String))
 /-- A wrapped column can share a spelling with an independent quoted
     column. Without a bare input, keep the name in its own module and
     let the wrapped column select it only within the declared scope. -/
+@[inline] def foldColumnLabels (inputs : Substitution.Bindings) (slots : Std.HashSet String)
+    (init : α) (insert : α → String → α) :=
+  slots.fold (init := init) fun env key =>
+    if !inputs.contains key && slots.contains ("`" ++ key ++ "`") &&
+        !inputs.contains ("{" ++ key ++ "}") && Identifier.valid key true then insert env key else env
+
 def Use.columnNames (u : Use) (slots : Std.HashSet String) :=
-  slots.fold (init := (u.bindings,u.keys)) fun env key =>
-    if !u.bindings.contains key && slots.contains ("`" ++ key ++ "`") &&
-        !u.bindings.contains ("{" ++ key ++ "}") && Identifier.valid key true then
-      (env.1.insert key key,env.2.insert key {declared := true})
-    else env
+  foldColumnLabels u.bindings slots (u.bindings,u.keys) fun env key =>
+    (env.1.insert key key,env.2.insert key {declared := true})
 
 def Use.rows (u : Use) :=
   let locals := FragmentLocals.atCall u.family u.bindings

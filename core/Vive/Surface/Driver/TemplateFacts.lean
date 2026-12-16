@@ -1746,6 +1746,15 @@ private def inputKeys (f : Frame.DeclarationFamily) (known : Captured) :=
   let inputs := known.map fun key _ => key
   if !f.statements then inputs else f.locals.keys.foldl (fun env key => env.insert key key) inputs
 
+/-- A range asks for a column by its public label before the helper
+    substitutes that column in a type, catalog or nested operand. -/
+private def rangeInputs (f : Frame.DeclarationFamily) (known : Captured) :=
+  let inputs := inputKeys f known
+  let spans := f.locals.spans
+  if spans.size < 2 || spans.all (fun p => inputs.contains p.1) then inputs else
+  let slots := spans.foldl (init := ({} : Std.HashSet String)) fun names p => names.insert p.1
+  Frame.DeclarationFamily.foldColumnLabels inputs slots inputs fun names k => names.insert k (marker k)
+
 /-- Keep bare defaults and explicit slots distinct. A completed catalog
     or type name can itself select a column in the caller's row. -/
 private def renderOperand (f : Frame.DeclarationFamily) (supplied : Captured) : String → Keys → String :=
@@ -4197,7 +4206,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let issuer := owner?.elim f (·.family)
   let bindings := owner?.elim given fun o => {values := o.early}
   let columns := owner?.elim loops (·.loops)
-  let visible := Thunk.mk fun _ => issuer.locals.visible (owner?.elim line (·.line)) (inputKeys issuer bindings.values)
+  let visible := Thunk.mk fun _ => issuer.locals.visible (owner?.elim line (·.line)) (rangeInputs issuer bindings.values)
   let origin? : Option Frame.RowOrigin := if cursor.tokens.any (·.text == "..") cursor.pos then
     some {number := 0,caller := visible.get}
   else none

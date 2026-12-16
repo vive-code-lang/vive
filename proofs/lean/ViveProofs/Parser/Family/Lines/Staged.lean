@@ -210,7 +210,7 @@ private theorem Environment.row (h : Environment env) :
 
 private theorem Environment.columnNames {u : Use} (h : Environment u.bindings) (slots) :
     Environment (u.columnNames slots).1 := by
-  unfold Use.columnNames
+  unfold Use.columnNames Vive.Surface.Frame.DeclarationFamily.foldColumnLabels
   rw [Std.HashSet.fold_eq_foldl_toList]
   apply List.foldlRecOn (motive := fun (env : Vive.Surface.Frame.Substitution.Bindings × Vive.Surface.Frame.LocalKeys) => Environment env.1)
   · exact h

@@ -4902,6 +4902,10 @@ compare the matching `Toll_` catalogs visible to the helper.
 If a forwarded name supplies the entire type in `sizeof<{item}>()`,
 look for the type from the file that supplied the name. An intervening
 row can select a second type by rebinding `item`.
+Suppose nested rows bind `{book}` to `Fee` and `` `book` `` to
+`Other`, with no bare `book` binding in the fragment. If `expand Read(..)` supplies
+`book` and a default reads `{book}::Base`, check `Fee::Base` in
+the expansion before refreshing a draft pin.
 Check private rows even when the caller supplies no syntax. For
 example, a helper with `syntax {key}` can read the price
 `T::Price` and the size of `Bytes_Right` when a fragment binds
