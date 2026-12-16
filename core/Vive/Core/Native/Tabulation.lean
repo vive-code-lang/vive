@@ -82,7 +82,6 @@ def Emitter.tabulation (e : Emitter) (read : TableReader) : Result (List String)
   if e.debugInfo.any (·.stepping) then return []
   let some spec := e.proc.decl.tabulate | return []
   let name := e.proc.decl.name
-  let target := "(*" ++ e.formal 1 ++ ")"
   if let some image := e.rowImage? name then
     return [e.tablePrefix (image.target e) (image.symbol name) image.count]
   let words := (← read name spec).words
@@ -90,7 +89,7 @@ def Emitter.tabulation (e : Emitter) (read : TableReader) : Result (List String)
     | some width => pure (tableDeclaration words width,e.place 0)
     | none => do
       let decl ← rows e.layout e.graph.records e.proc.decl.args[1]!.ty "table" words spec.count
-      pure ("static " ++ decl, target)
+      pure ("static " ++ decl, "(*" ++ e.formal 1 ++ ")")
   return ["  " ++ decl, e.tablePrefix target "table" spec.count]
 
 end Vive.Core.Native

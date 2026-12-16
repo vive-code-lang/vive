@@ -88,6 +88,13 @@ int main(void) {
             if args.run:
                 assert "calculate" in trace and "middle.vive:4" in trace, trace
 
+        # A scalar tabulation overwrites its index and has no second slot to name.
+        table = CORE / "spec/examples/storage-table-arithmetic.vive"
+        source.write_text(run(CORE / ".lake/build/bin/nativeC", table, "--debug-info"))
+        exe = work / "table"
+        run("clang", "-std=c11", "-O2", "-g", "-I", CORE / "runtime", source, "-o", exe)
+        assert run(exe).strip() == "44"
+
         # A fused multiply or branch would erase one of these breakpoints.
         exe = build("choose", "--debug", "-O0", file="decide.vive")
         run(exe)
