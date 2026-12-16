@@ -907,7 +907,7 @@ pub fn probe(cell index:word) -> seen value:word
 
 `dst:buffer<T>` supplies `T` to `buffer.init(src.len)?`. A refused put keeps named offers and drops temporaries. `buffer.put(dst, dst.len)?` appends the old length. Edits keep residents in place.
 
-`compact.open(c, dst)` transfers the buffer. `compact.next(c)?` takes the front and opens a hole for `compact.keep(c, x)?`. `compact.next_back(c)?` takes the tail. `compact.last(c)?` lends the last kept item. `compact.close(dst, c)?` needs contiguous items.
+`compact.open(c,dst)` takes the buffer. `compact.next(c)?` takes the front, making room for `compact.keep(c,x)?`. `compact.next_back(c)?` takes the tail. `compact.last(c)?` lends the last kept item through shared access. `compact.close(dst,c)?` needs contiguous items.
 
 ## 9. Use the standard collections
 

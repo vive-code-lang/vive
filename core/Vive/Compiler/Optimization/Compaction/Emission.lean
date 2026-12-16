@@ -49,9 +49,10 @@ def ofInstr : Instr → Option Site
 def expected (site : Site) (e : Emitter) (pc : Nat) : Option Block := do
   let q := site.request
   let skip := q.skips e.toProcedure pc
-  let .compact t := (←e.proc.decl.slots[q.cursor]?).ty | none
+  let slot ← e.proc.decl.slots[q.cursor]?
+  let .compact t := if q.kind matches .last then slot.ty.referent else slot.ty | none
   let move ← q.kind.move (position e) (e.layout.ctype t) (e.layout.hostBinding t).isSome skip
-  let cursor ← C.Scalar.Parser.parsePlace (e.place q.cursor)
+  let cursor ← C.Scalar.Parser.parsePlace (e.storagePlace q.cursor slot.ty)
   let item ← C.Scalar.Parser.parsePlace (e.place q.item)
   return ⟨⟨move,cursor,item⟩,C.label site.yes,if skip then none else some (C.label site.no)⟩
 

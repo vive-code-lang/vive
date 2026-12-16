@@ -470,6 +470,40 @@ pub fn caller(n:word):word
         self.source.write_text(source.replace("return last[0]", "using next := compact.next(cur)?\n    return last[0]"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_last_kept_through_a_read_only_cursor(self):
+        source = """record Pending items:compact<word>
+proc recent(read row:Pending, n?:word) ok = n err =
+  locals item:ref<word>
+  compact.last item row.items ?
+  ref.word n item
+  return ok
+end
+fn prepare(start:word) -> cur:compact<word>
+  let data:buffer<word>
+  buffer.init data 3 ?
+  on fail drop(data)
+  for j in 1..4
+    item := j *% 11
+    buffer.put data item ?
+  compact.open cur data start ?
+pub fn caller(start:word):word
+  cur := prepare(start)?
+  using row := Pending(move cur)
+  if try invoke recent(row, direct)
+    cursor := &row.items
+    shared := compact.last(cursor)?
+    let n:word
+    ref.word n shared
+    return n +% direct
+  return 0
+"""
+        fn = self.export(source, [WORD])
+        self.check_framed("sourceOwnership", "nativeCompaction")
+        assert [observe(fn, n)[0] for n in range(4)] == [0, 22, 44, 66]
+
+        self.source.write_text(source.replace("ref.word n shared", "using moved := compact.next(row.items)?\n    ref.word n shared"))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_cursor_infers_fresh_destinations_on_each_transition(self):
         fn = self.export("""pub fn caller n:word -> out:word
   rows := buffer.init<word>(1)?

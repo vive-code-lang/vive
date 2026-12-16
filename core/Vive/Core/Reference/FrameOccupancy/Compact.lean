@@ -66,7 +66,11 @@ theorem compact_sound (seen : Matches rs args a s)
   case compactClose => exact (compact_close seen shape ok.1 raw).under (fun _ => room seen ok.2)
   all_goals
     obtain ⟨⟨cap,c⟩,read,next⟩ := Result.bind_ok raw
-    obtain ⟨items,held⟩ := seen.cursorItems shape read
+    first
+    | obtain ⟨items,held⟩ := seen.cursorItems shape read
+    | obtain ⟨_,_,same,items⟩ := seen.sharedCursor shape
+      rw [read] at same
+      cases same
     try dsimp only at next
   case compactNext | compactNextBack =>
     split at next

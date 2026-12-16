@@ -288,7 +288,8 @@ def Shape (g : Env) : Op → Prop
   | .compactOpen c b _ | .compactClose b c =>
       (g.ty b matches .buf _) ∧ (element (g.ty b)).map Ty.compact = some (g.ty c)
   | .compactNext c e | .compactNextBack c e | .compactKeep c e => g.ty c = .compact (g.ty e)
-  | .compactLast d c => (g.ty c matches .compact _) ∧ (element (g.ty c)).map Ty.ref = some (g.ty d)
+  | .compactLast d c => (g.ty c matches .compact _ | .ref (.compact _)) ∧
+      (element (g.ty c).referent).map Ty.ref = some (g.ty d)
   | .releaseEmpty a => (g.ty a matches .buf _ | .slots _)
   | .sinit a .. | .smoveWithin a .. | .srotate a .. => (g.ty a matches .slots _)
   | .shas a .. => ((g.ty a).referent matches .slots _)

@@ -52,6 +52,7 @@ theorem State.compact (h : State g s) (shape : Shape g op) (raw : runOp policy s
   all_goals
     obtain ⟨type_,dest⟩ := shape
     split at type_ <;> try contradiction
+  all_goals
     rename_i t ty
     rw [ty] at dest
     have target := (Option.some.inj dest).symm
@@ -72,13 +73,22 @@ theorem State.compact (h : State g s) (shape : Shape g op) (raw : runOp policy s
     apply (h.values.clear _).put
     apply All.buffer _ ty
     simpa [←eq,All] using h.readCursor target read
-  case compactLast =>
+  all_goals
     split at next <;> try (cases next; exact h.values)
     rename_i last chosen
     cases next
     apply h.values.put
     rw [target]
     have mem : last ∈ c.contents := List.mem_append_left _ (Array.mem_toList.mpr (Array.mem_of_getElem? chosen))
-    exact .ref (h.readCursor ty read _ mem)
+    obtain ⟨_,live,done⟩ := Result.bind_ok read
+    have contents := (h.read live).children
+    rw [ty,layout] at contents
+    cases contents <;> try contradiction
+    try
+      rename_i item
+      cases item.children <;> try contradiction
+    rename_i items
+    cases done
+    exact .ref (items _ mem)
 
 end ViveProofs.Execution.Domains

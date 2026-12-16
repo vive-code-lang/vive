@@ -337,7 +337,8 @@ a popped owner until scope exit.
 On a compaction cursor, `compact.next(cur)?` takes the unread front
 and `compact.next_back(cur)?` takes the unread back. Only the front
 opens a hole. `compact.keep(cur, item)?` fills the first hole and
-accepts a computed offer. End the loan from `compact.last(cur)?`
+accepts a computed offer. `compact.last(cur)?` lends the last kept
+item even when `cur` is a shared reference. End this loan
 before changing the cursor.
 [Examples](../core/tests/integration/source_forms/logical_calls/places.py)
 

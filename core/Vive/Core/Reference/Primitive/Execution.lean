@@ -309,7 +309,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
       let some updated := c.keep item | return ⟨false,keep (),mem⟩
       return ⟨true,(put (.compact cap updated)).set! src none,mem⟩
   | .compactLast dst cursor => do
-    let (_, c) ← readCompact slots cursor
+    let (_, c) ← readSharedCompact slots cursor
     let some last := c.kept.back? | return unchanged false
     return publish dst (.reference last)
   | .equalViews dst a b => do

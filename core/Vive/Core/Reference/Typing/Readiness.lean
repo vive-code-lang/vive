@@ -107,7 +107,7 @@ theorem ready (forms : (op matches .host .. | .caseOf ..) → RecordForms g.reco
     split at kind <;> try contradiction
     all_goals
       rename_i eq
-      simp [StorageOperand, refs, eq, StorageRead.accepts, Fact.kind, Fact.present, layout, args]
+      simp [StorageOperand, refs, eq, StorageRead.accepts, Fact.cursor?, Fact.kind, Fact.present, layout, args]
   case reserve | shrinkTo | swap | copyWithin | extendWithin | reverseRange | releaseEmpty | smoveWithin | srotate =>
     split at shape <;> try contradiction
     all_goals

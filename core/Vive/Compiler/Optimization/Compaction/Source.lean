@@ -65,7 +65,7 @@ def inputs (q : Request) (slots : Slots) : Result (Nat × LogicalCall Value) := 
     let x ← liveAt slots q.item
     return (cap,.keep c x)
   | .last =>
-    let (cap,c) ← readCompact slots q.cursor
+    let (cap,c) ← readSharedCompact slots q.cursor
     return (cap,.last c)
 
 def reply (q : Request) (slots : Slots) (cap : Nat) (out : LogicalReply Value) (mem : Memory) : Effect :=
@@ -94,15 +94,19 @@ theorem run_eq : runOp policy slots mem q.op = (do
       simp only [op,inputs,runOp,h,r,LogicalCall.apply,bind,Except.bind,pure,Except.pure]
     rename_i c x
     cases c.2.keep x <;> rfl
-  | stop | next | nextBack | last =>
+  | last =>
+    cases h : readSharedCompact slots i <;>
+      simp only [op,inputs,runOp,h,LogicalCall.apply,bind,Except.bind,pure,Except.pure]
+    rename_i c
+    cases c.2.kept.back? <;> rfl
+  | stop | next | nextBack =>
     cases h : readCompact slots i <;>
       simp only [op,inputs,runOp,h,LogicalCall.apply,bind,Except.bind,pure,Except.pure]
     rename_i c
     first
     | solve | cases c.2.close <;> rfl
     | solve | cases c.2.next <;> rfl
-    | solve | cases c.2.nextBack <;> rfl
-    | cases c.2.kept.back? <;> rfl
+    | cases c.2.nextBack <;> rfl
 
 theorem step (args : q.inputs slots = .ok (cap,call)) :
     runOp policy slots mem q.op = .ok (q.reply slots cap call.apply mem) := by

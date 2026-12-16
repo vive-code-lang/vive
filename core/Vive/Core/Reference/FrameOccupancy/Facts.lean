@@ -184,6 +184,23 @@ theorem Matches.operand (seen : Matches rs args a s) (typed : a[i]!.fits k) :
   obtain ⟨v,held,shape⟩ := Fact.shaped (seen.slot i) typed
   exact ⟨v,liveAt_iff.mpr held,shape⟩
 
+def Fact.cursor? (fact : Fact) : Option Ty :=
+  match fact.kind with
+  | some (.cursor t) | some (.reference (.compact t)) => some t
+  | _ => none
+
+theorem Matches.sharedCursor (seen : Matches rs args a s) (shape : a[i]!.cursor? = some t) :
+    ∃ cap c, readSharedCompact s i = .ok (cap,c) ∧ ∀ v ∈ c.contents, Shaped rs (layout rs t) v := by
+  unfold Fact.cursor? at shape
+  split at shape <;> cases shape
+  all_goals
+    rename_i desc
+    obtain ⟨v,read,kind⟩ := seen.operand (.inr desc)
+    cases kind
+    first | rename_i inner; cases inner | skip
+    rename_i cap c items
+    exact ⟨cap,c,by rw [readSharedCompact,read];rfl,items⟩
+
 theorem Matches.weaken (h : Matches records args a s) (checked : Refines a b) : Matches records args b s := by
   refine ⟨checked.1.symm.trans h.size, fun i => ?_⟩
   by_cases inside : i < b.size

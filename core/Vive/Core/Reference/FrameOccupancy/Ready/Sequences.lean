@@ -14,7 +14,8 @@ def SequenceOperands (rs : List Record) (a : Facts) : Op → Prop
   | .appendSlice i src => StorageOperand rs a i .buffer ∧ StorageOperand rs a src .slice
   | .compactOpen _ i x => StorageOperand rs a i .buffer ∧ WordOperand a x
   | .compactKeep i x => StorageOperand rs a i .cursor ∧ a[x]!.present = some true
-  | .compactClose _ i | .compactNext i _ | .compactNextBack i _ | .compactLast _ i => StorageOperand rs a i .cursor
+  | .compactClose _ i | .compactNext i _ | .compactNextBack i _ => StorageOperand rs a i .cursor
+  | .compactLast _ i => ∃ t, a[i]!.cursor? = some t
   | _ => False
 
 theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperands rs row op) :
@@ -45,8 +46,10 @@ theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperan
   case' compactKeep =>
     obtain ⟨_, _, cursor⟩ := seen.observe ok.1
     obtain ⟨_, item⟩ := seen.live ok.2
-  case' compactClose | compactNext | compactNextBack | compactLast =>
+  case' compactClose | compactNext | compactNextBack =>
     obtain ⟨_, _, cursor⟩ := seen.observe ok
+  case' compactLast =>
+    obtain ⟨_, _, cursor, _⟩ := seen.sharedCursor ok.choose_spec
   all_goals
     simp only [runOp, Option.mapM, projectWindow, Value.elements, Value.liveCells?, Result.pure_ok, Result.ok_bind,
       Bool.false_eq_true, ↓reduceIte, *]

@@ -26,6 +26,7 @@ private theorem selected_iff (no : ¬Deferred k) :
   all_goals repeat' (apply Cases.args <;> try (intro hd rest))
   all_goals try exact refused
   all_goals try exact length_iff (rs := rs)
+  all_goals try exact last_iff (rs := rs)
   all_goals try simp only [show ("compact.next" == "compact.keep") = false by decide,
     show ("compact.next_back" == "compact.keep") = false by decide,
     show ("compact.next" == "compact.next_back") = false by decide,

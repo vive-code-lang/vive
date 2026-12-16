@@ -39,15 +39,16 @@ theorem Realizes.derive_walk (st : Realizes g f s) (types : HasOperands g op) (r
   case compactLast d i =>
     obtain ⟨what, target⟩ := shape
     split at what <;> try contradiction
-    rename_i elem type_
-    rw [type_] at target
-    have want : g.ty d = .ref elem := (Option.some.inj target).symm
-    have bounds := types.2.1
-    operand_facts at bounds
-    have plain : Ownership.disposable g.records (row g f)[d]! :=
-      row_disposable (by rw [st.width]; exact bounds.2) (by rw [want]; rfl)
-    simp [compact, refs, type_, layout, plain]
-    exact st.describes.write (by rw [want]; rfl)
+    all_goals
+      rename_i elem type_
+      rw [type_] at target
+      have want : g.ty d = .ref elem := (Option.some.inj target).symm
+      have bounds := types.2.1
+      operand_facts at bounds
+      have plain : Ownership.disposable g.records (row g f)[d]! :=
+        row_disposable (by rw [st.width]; exact bounds.2) (by rw [want]; rfl)
+      simp [compact, refs, type_, Fact.cursor?, Fact.kind, layout, plain]
+      exact st.describes.write (by rw [want]; rfl)
 
 theorem Realizes.cursor_step (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
     (ran : runOp policy s m op = .ok out) (kind : family op = .cursor) : Transfer g f s m op out := by

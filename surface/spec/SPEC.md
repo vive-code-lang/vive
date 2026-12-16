@@ -2789,7 +2789,8 @@ uses both operations.
 a keep. `compact.next_back(cur)?` takes the last unread item without
 opening a hole. Exhaustion refuses and preserves any prior scalar.
 `compact.last(cur)?` lends the last kept item, refusing if none was kept.
-End that loan before changing the cursor. The statement forms with
+The source may be a cursor, a shared cursor reference or a readable
+cursor field. End that loan before changing the cursor. The statement forms with
 explicit destinations infer fresh place types from the source, including
 on open and close. Quote the member to call a procedure with a reserved spelling.
 

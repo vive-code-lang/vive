@@ -31,9 +31,10 @@ private theorem accepted (move : q.kind.move arg ty copy skip = some m)
     rfl
 
 structure Operands (e : Emitter) (pc : Nat) (q : Request) (t : Transfer) : Prop where
-  cursor : C.Scalar.Parser.parsePlace (e.place q.cursor) = some t.cursor
   item : C.Scalar.Parser.parsePlace (e.place q.item) = some t.item
-  typed : ∃ decl elem, e.proc.decl.slots[q.cursor]? = some decl ∧ decl.ty = .compact elem ∧
+  typed : ∃ decl elem, e.proc.decl.slots[q.cursor]? = some decl ∧
+    (if q.kind matches .last then decl.ty.referent else decl.ty) = .compact elem ∧
+    C.Scalar.Parser.parsePlace (e.storagePlace q.cursor decl.ty) = some t.cursor ∧
     q.kind.move (position e) (e.layout.ctype elem) (e.layout.hostBinding elem).isSome (q.skips e.toProcedure pc) = some t.move
 
 theorem operands (h : site.expected e pc = some b) : Operands e pc site.request b.toTransfer ∧
@@ -46,7 +47,7 @@ theorem operands (h : site.expected e pc = some b) : Operands e pc site.request 
   obtain ⟨_,cur,tail⟩ := Option.bind_eq_some.mp tail
   obtain ⟨_,item,done⟩ := Option.bind_eq_some.mp tail
   cases done
-  exact ⟨⟨cur,item,s,elem,slot,type_,move⟩,rfl,rfl⟩
+  exact ⟨⟨item,s,elem,slot,type_,cur,move⟩,rfl,rfl⟩
 
 private theorem succeeds {call : LogicalCall α} (safe : call.elidable) : call.apply.success := by
   cases call <;> try contradiction
@@ -74,7 +75,7 @@ theorem agreement (match_ : site.expected e pc = some b)
     (read : site.request.inputs s = .ok (cap,call)) (native : Arguments cap inp call) :
     Corresponds site b s mem policy cap inp call := by
   obtain ⟨maps,yes,no⟩ := operands match_
-  obtain ⟨_,_,_,_,move⟩ := maps.typed
+  obtain ⟨_,_,_,_,_,move⟩ := maps.typed
   have ok : b.move.accepts inp = true := native.accepts.trans (accepted move read)
   let skip := site.request.skips e.toProcedure pc
   have allowed : skip = true → call.elidable := Request.elidable plan reach member arity read

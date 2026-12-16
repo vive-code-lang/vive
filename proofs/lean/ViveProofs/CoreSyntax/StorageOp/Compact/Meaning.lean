@@ -20,6 +20,8 @@ def Meaning (s : OperandScope) (ws : List String) (op : Op) :=
   match ws with
   | ["compact.len",dst,src] =>
     Args.two (fun c i => Operation.len i c) (Visible s Ty.compact src) (Typed s dst .word) op
+  | ["compact.last",dst,src] =>
+    ∃ c elem, Readable s Ty.compact src c elem ∧ Args.one (Operation.compactLast · c) (Ref s dst elem) op
   | ["compact.open",dst,src] => Open s dst src (· = (.lit 0 : Arg)) op
   | ["compact.open",dst,src,start] => Open s dst src (SystemOp.Word s start) op
   | ["compact.close",dst,src] =>
@@ -27,8 +29,6 @@ def Meaning (s : OperandScope) (ws : List String) (op : Op) :=
   | ["compact.next",src,item] => Visit s Operation.compactNext src item op
   | ["compact.next_back",src,item] => Visit s Operation.compactNextBack src item op
   | ["compact.keep",src,item] => Visit s Operation.compactKeep src item op
-  | ["compact.last",dst,src] =>
-    ∃ c elem, Typed s src (.compact elem) c ∧ Args.one (Operation.compactLast · c) (Ref s dst elem) op
   | _ => False
 
 end ViveProofs.CoreSyntax.StorageOp.Compact

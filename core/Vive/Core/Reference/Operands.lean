@@ -32,6 +32,10 @@ def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := 
   let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
   return (cap, state)
 
+def readSharedCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
+  let .compact cap state := (← liveAt slots i).referent | throw "reference: expected compaction cursor"
+  return (cap, state)
+
 def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
   match ← liveAt slots i with
   | .owner _ cells => return cells.toSubarray

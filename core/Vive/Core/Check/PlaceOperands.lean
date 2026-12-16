@@ -123,7 +123,7 @@ private def sequenceInput (site : Line) (token : String) : Option Slot → Bool
   | none => match site.words with
     | op :: _ :: src :: _ => src == token &&
         (["slice.open","view.open","borrow.place","array.get","array.len",
-         "buffer.borrow","buffer.len","buffer.capacity","compact.len","cell.borrow","span.open"].contains op || (borrowedOwnerRead? op).isSome)
+         "buffer.borrow","buffer.len","buffer.capacity","compact.len","compact.last","cell.borrow","span.open"].contains op || (borrowedOwnerRead? op).isSome)
     | _ => false
 
 private def readsSequence (site : Line) (token : String) (formal : Option Slot) : Ty → Bool
