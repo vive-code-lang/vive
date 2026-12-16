@@ -994,6 +994,11 @@ input supplies the column name. If `` syntax `kind` `` receives the
 caller’s `` `Cell` ``, then inside `static for {kind} in [Other]`
 pass `` `kind` `` to use the caller’s layout or `{kind}` to use
 `Other`. The helper’s formal spelling leaves this choice intact.
+A nested column keeps the form written in its own header. For
+`` syntax `kind`=Cell ``, bind `` `kind` `` in a row over
+`[Middle]` and again in an inner row over `[Wide]`. Pass
+`` {`kind`} `` to read `Wide`. Passing `{kind}` keeps `Cell`,
+as it does when the outer column has a different name.
 A public fragment that supplies this fixed argument records the
 selected layout in its API. Edits to the unused layout stay private.
 A supplied role keeps its earlier selection

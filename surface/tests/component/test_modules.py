@@ -4367,6 +4367,25 @@ pub fn run():word
             run = request("run", path="app.vive", source=app, files={"lib.vive": read}, entry="run")
             self.assertEqual(run["observation"]["result"], 32_16_32_64_16)
 
+    def test_a_repeated_quoted_column_keeps_its_form_in_the_inner_scope(self):
+        source = """type Cell = bytes<u16le>
+type Middle = bytes<u24be>
+type Wide = bytes<u32be>
+fragment Store(place data,syntax ty)
+  data.{ty}[@0] = 513
+fragment Relay(place data,syntax `kind`=Cell)
+  static for `kind` in [Middle]
+    static for `kind` in [Wide]
+      expand Store(data,ARG)
+pub fn editCell(edit data:mutbytes):word
+  expand Relay(data)
+  return 0
+"""
+        for arg, expected in [("{kind}", [1, 2, 68, 85]), ("{`kind`}", [0, 0, 2, 1])]:
+            run = request("run", path="main.vive", source=source.replace("ARG", arg),
+                          entry="editCell", inputs=["hex:22334455"])
+            self.assertEqual(run["observation"]["mutableBytes"], [expected])
+
     def test_a_supplied_quote_and_its_protected_column_edit_separate_layouts(self):
         app = """import lib (Store)
 type Cell = bytes<u16le>

@@ -952,7 +952,7 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
           earlier == some (Family.unbraced key) &&
           lex.headers.any (fun (names,outer) => outer < line && names.contains bare) then
         return (name,false)
-    return (bare,name.front != '{')
+    return (bare,key.front != '{' && name.front != '{')
   if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
     return (t.text,false)
   let value ← selected?
@@ -965,8 +965,8 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
   unless s.binder ≤ i && i+1 < s.selector do return bound
   if (role matches .catalog ..) || lex.literal env ts i t then return bound
   let some (text,bare) := lex.headerInput? s t | return bound
-  if text == t.text then return t
   if bare then return {t with text,role := .ordinary}
+  if text == t.text then return t
   return {t with text,role := .composed [(0,{width := text.length,spelling? := some text})]}
 
 /-- Bind in source order and retain the scope of each nested selection. -/
