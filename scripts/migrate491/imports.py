@@ -68,7 +68,7 @@ def _selections(src):
             stem = "".join(words[1:split]) + ("_" if kind == "calls" else "")
             names = words[split + 1:]
             if names == ["*"]:
-                names = [n for k, n, target in selected if kind == k and target == stem + n]
+                names = [n for k, n, target in selected if kind == k and target == stem + n and n not in bindings]
             for name in names:
                 bindings[name] = kind, stem + name
         elif words[:2] == ["namespace", "types"]:
@@ -113,6 +113,7 @@ def _local(src, directives, local, imports=()):
     # A template parameter, a row binder or an observed lexical call
     # can shadow the file selection. Preserve the checked target there.
     observed = {pos for kind in ("worker_alias", "value_ops") for pos, _ in src.trace(kind)}
+    observed.update(row[k + 1].start for row, k, _ in src.declarations({"fn", "proc"}))
     formals = {(h, name) for h, (name, _) in src.trace("template_formal")}
     formals.update(src.exposed_inputs)
     for frame in src.selectors:

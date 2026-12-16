@@ -1,0 +1,8 @@
+imports wildcard_workers
+calls A: step
+calls B: *
+
+namespace B
+private fn seed():word => 2
+namespace
+fn main():word => step(seed()?)?

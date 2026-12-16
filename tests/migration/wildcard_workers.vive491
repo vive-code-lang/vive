@@ -1,0 +1,2 @@
+pub fn A_step(x:word):word => x + 1
+pub fn B_step(x:word):word => x + 10
