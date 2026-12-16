@@ -2665,7 +2665,8 @@ A fresh scoped position can come from a choice of calls. For example,
 `pos := if front then start(src)? else back(src, 1)?` infers the same
 `@src` on both arms even if the producers name that input differently.
 Both arms must [agree on the actual views](../../core/spec/SPEC.md#branches-and-calls),
-including their order for a paired position. If the view is a cut or
+including their order for a paired position. This applies even when an
+imported provider hides all the position’s fields. If the view is a cut or
 a borrowed field, bind it once before the choice. A private expression
 body that forwards a scoped position retains these views in its
 inferred result.

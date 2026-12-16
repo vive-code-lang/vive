@@ -163,16 +163,17 @@ private def payloadTypes (fields : List (String × String)) : Option (List (Stri
     hidden layout only if a structural operation needs its payload types. -/
 def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : Source.RecordMembers) :
     Except String RecordShapes := do
-  let anchored := members.anchor.isSome
+  let anchor := recordAnchor members
+  let ordinary := anchor matches .ordinary
   let readable := if members.fields.contains "read" then
     (fieldList members.productFields true).getD [] else []
-  if !anchored && readable.isEmpty then return shapes
-  let forget := !anchored && members.paired.isNone && members.derives.contains "forget"
-  let duplicate := !anchored && members.paired.isNone && members.derives.contains "copy"
+  if ordinary && readable.isEmpty then return shapes
+  let forget := ordinary && members.derives.contains "forget"
+  let duplicate := ordinary && members.derives.contains "copy"
   let (name,parameters) ← Core.typeApplication raw
   let layout := RecordLayout.opaque (.ofList readable)
   let types := Thunk.mk fun _ => payloadTypes ((fieldList members.productFields).getD [])
-  return shapes.insert name {parameters,layout,anchor := recordAnchor members,forget,duplicate,payloadTypes := types}
+  return shapes.insert name {parameters,layout,anchor,forget,duplicate,payloadTypes := types}
 
 def specializeFields (bindings fields : List (String × String)) (names : TypeNames := {}) :
     Except String (List (String × String)) :=

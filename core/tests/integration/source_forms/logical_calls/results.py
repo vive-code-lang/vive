@@ -205,6 +205,30 @@ pub fn caller(x y:bytes, which:word) -> value:word
         assert [observe(fn, x, len(x), y, len(y), k)[0] for k in (0, 1)] == [14, 10]
         self.check_framed()
 
+    def test_choice_of_imported_opaque_positions(self):
+        (self.work / "positions.vive").write_text("""pub opaque record Side anchored bytes index:word
+pub opaque record Pair paired left right left right:Side
+pub fn pair(a b:bytes, offset:word) -> p:Pair@a&b
+  return Pair(Side(offset), Side(0))
+pub fn read_pair(a b:bytes, take p:Pair@a&b):word
+  unpack p l r
+  unpack l lo
+  unpack r ro
+  return a[lo] + b[ro]
+""")
+        source = """import positions (pair, read_pair)
+pub fn caller(which:word):word
+  x := "AB"
+  y := "C"
+  p := if which == 0 then pair(x, y, 0)? else pair(x, y, 1)?
+  return read_pair(x, y, move p)?
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        self.assertEqual([observe(fn, i) for i in (0, 1)], [(132,), (133,)])
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("pair(x, y, 1)", "pair(y, x, 0)"))
+        self.assert_rejected([VIVE, "check", self.source], "different ordered pair")
+
     def test_inline_match_consumes_only_the_selected_payload(self):
         fn = self.export("""resource Box n:word
 variant Choice = Left value:Box | Right value:Box
