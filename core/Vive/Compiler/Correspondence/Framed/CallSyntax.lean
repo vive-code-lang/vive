@@ -99,9 +99,9 @@ def NamedInput.bounds? (x : NamedInput) : Option String := do
   let (a,b) ← x.grant?.bind Grant.extent?
   return x.actual ++ "[" ++ a.saved ++ "," ++ b.saved ++ "]"
 
-def components : Expr → Option (List String)
-  | .name n => some [n.text]
-  | .field base f => (components base).map (· ++ [f.text])
+def components (e : Expr) : Option (List String) :=
+  match e.members Token.text with
+  | (.name n,keys) => some (n.text :: keys)
   | _ => none
 
 def InputRead.origin (r : InputRead) := (r.place,r.access)

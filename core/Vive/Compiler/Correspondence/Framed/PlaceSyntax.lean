@@ -28,28 +28,43 @@ def rebuild : PlacePath → Expr
 private theorem project_rebuild (p : PlacePath) : (p.project f).rebuild = .field p.rebuild f := by
   cases p <;> rfl
 
-/-- An opened window supplies the indexed receiver slot. Rebuilding
-    the path retains the authored range even when the slot has a fresh name. -/
+/-- Gather fields from the outside in. Subscripts start new field groups.
+    An opened window keeps its original range beside its indexed slot. -/
 def parse (e : Expr) (slot : Option String := none) : Option PlacePath :=
-  match e with
-  | .name n => some (.root n [] none)
-  | .field p k => (parse p slot).map (·.project k)
-  | .index p s i => (parse p slot).map (.index · s i [])
-  | .window .. => slot.map fun name => .root (e.site.token name) [] (some e)
-  | _ => none
+  walk e []
+where
+  walk (e : Expr) (fields : List Token) : Option PlacePath :=
+    match e with
+    | .name n => some (.root n fields.reverse none)
+    | .field p k => walk p (k::fields)
+    | .index p s i => (walk p []).map (.index · s i fields.reverse)
+    | .window .. => slot.map fun name => .root (e.site.token name) fields.reverse (some e)
+    | _ => none
+
+private theorem endField (e : Expr) (keys : List Token) :
+    parse.walk slot e (keys ++ [k]) = (parse.walk slot e keys).map (·.project k) := by
+  cases e with
+  | field e tag => exact endField e (tag::keys)
+  | _ => simp [parse.walk,project,Option.map_map,Function.comp_def]
+termination_by e
+
+theorem parse_field : parse (.field e k) slot = (parse e slot).map (·.project k) :=
+  endField e []
 
 theorem exact (h : parse e slot = some p) : p.rebuild = e := by
-  induction e using parse.induct generalizing p with
-  | case1 n => cases h; rfl
-  | case2 e k ih =>
+  cases e with
+  | name n => cases h; rfl
+  | field e k =>
+    rw [parse_field] at h
     obtain ⟨q,hit,rfl⟩ := Option.map_eq_some'.mp h
-    rw [project_rebuild,ih hit]
-  | case3 e s i ih =>
+    rw [project_rebuild,exact hit]
+  | index e s i =>
     obtain ⟨q,hit,rfl⟩ := Option.map_eq_some'.mp h
     change Expr.index q.rebuild s i = _
-    rw [ih hit]
-  | case4 => obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp h; rfl
-  | case5 => simp [parse] at h
+    rw [exact hit]
+  | window => obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp h; rfl
+  | _ => cases h
+termination_by e
 
 end PlacePath
 

@@ -24,7 +24,10 @@ theorem cell_recorded (parent : Expr) (i : Expr) (path : PlacePath) (parsed : Pl
     (use : path.coordinates.isEmpty || path.later (ctx.editsStorage s (.index parent site i)) i)
     (ran : ((value (.index parent site i) target).run ctx).run s = .ok (dst,out)) :
     CapturedLookup (.index parent site i) (!path.coordinates.isEmpty) dst out := by
-  have hit : PlacePath.parse (.index parent site i) = some (.index path site i []) := by simp [PlacePath.parse,parsed]
+  have hit : PlacePath.parse (.index parent site i) = some (.index path site i []) := by
+    change (PlacePath.parse parent).map _ = _
+    rw [parsed]
+    rfl
   obtain ⟨len,step,last,fields⟩ := selected_fields hit typed
   have simple : singleIndex p step = path.coordinates.isEmpty := by
     simp only [singleIndex,len,fields,List.reverse_nil,List.map_nil,List.isEmpty_nil,Bool.and_true]
@@ -61,7 +64,7 @@ private theorem term_selection (hit : PlacePath.parse e = some (.index p site i 
   | index base _ _ =>
     obtain ⟨_,parsed,_⟩ := Option.map_eq_some'.mp hit
     exact ⟨_,_,index_term parsed⟩
-  | _ => simp [PlacePath.parse] at hit
+  | _ => simp [PlacePath.parse,PlacePath.parse.walk] at hit
 
 /-- Inner subscripts that preserve the storage can follow a path of views or loans.
     Its names and subscripts belong to this exact expression. -/
@@ -102,6 +105,7 @@ theorem field_recorded (parsed : PlacePath.parse (.field e tag) = some (.index p
     CapturedField (.field e tag) dst out := by
   obtain ⟨_,step,last,fields⟩ := selected_fields parsed typed
   have some_ : fs ≠ [] := by
+    rw [PlacePath.parse_field] at parsed
     obtain ⟨_,_,eq⟩ := Option.map_eq_some'.mp parsed
     rename_i p hit
     cases p <;> cases eq

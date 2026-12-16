@@ -11,16 +11,36 @@ inductive Chain : Expr → List Token → Prop
   | name : Chain (.name t) [t]
   | field (base : Chain e ts) : Chain (.field e k) (ts ++ [k])
 
+private theorem suffix (e : Expr) (fs : List String) :
+    e.members Token.text false (fs ++ ks) =
+      (e.members Token.text false fs).map id (· ++ ks) := by
+  cases e with
+  | field base k => exact suffix base (k.text::fs)
+  | _ => rfl
+termination_by e
+
+private theorem components_field (base : Expr) (k : Token) :
+    components (.field base k) = (components base).map (· ++ [k.text]) := by
+  unfold components
+  rw [Expr.members]
+  simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+  have fields := suffix (ks := [k.text]) base []
+  simp only [List.nil_append] at fields
+  rw [fields]
+  obtain ⟨e,keys⟩ := base.members Token.text
+  cases e <;> rfl
+
 theorem Chain.names (written : Chain e ts) : components e = some (ts.map (·.text)) := by
   induction written with
   | name => rfl
-  | field _ ih => simp [components,ih]
+  | field _ ih => simp [components_field,ih]
 
 theorem Chain.of_components {e : Expr} (read_ : components e = some ns) :
     ∃ ts, Chain e ts ∧ ts.map (·.text) = ns := by
   cases e with
   | name k => cases read_; exact ⟨_,.name,rfl⟩
   | field base k =>
+    rw [components_field] at read_
     obtain ⟨parts,hit,rfl⟩ := Option.map_eq_some'.mp read_
     obtain ⟨ts,chain,eq⟩ := Chain.of_components hit
     exact ⟨_,.field chain,by simp [eq]⟩

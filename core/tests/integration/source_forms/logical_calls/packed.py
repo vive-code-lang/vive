@@ -705,6 +705,7 @@ pub fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
                                f"pub fn caller(src:bytes):word => src.u24le[1..].bytes{chain}[0]\n")
         run = subprocess.check_output([VIVE, "run", self.source, "caller", "hex:010203040506"])
         assert json.loads(run)["result"] == 0x0405
+        self.check_framed("renderedViews")
 
     def test_byte_measurements_keep_their_meaning_beside_layout_aliases(self):
         fn = self.export("""type len = bytes<u32be>
