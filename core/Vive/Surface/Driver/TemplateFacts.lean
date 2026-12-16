@@ -1791,10 +1791,10 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
   for l in loops.reverse, depth in [:loops.length] do
     let rows := if depth == 0 then l.rows else
       let names := resolve (prior?.getD marks) selected
-      let holes := Thunk.mk fun _ => aliases names
-      -- A supplied list keeps its selected names. An open hole
-      -- in the same list can still ask for a surrounding column.
+      -- Only marked columns fill the remaining holes in a supplied list.
       let supplied := suppliedList l
+      let holes := Thunk.mk fun _ => if supplied then
+        names.filter (fun k _ => k.front == '{') else aliases names
       let bind := fun (cell : String) =>
         if supplied && !cell.contains '{' || l.argument?.isSome && composed cell then cell else
         substitute cell (if cell.contains '{' then holes.get else names)

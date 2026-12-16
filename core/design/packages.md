@@ -4979,6 +4979,14 @@ The first segment can itself be open. Suppose a caller supplies
 call supplies `{Slot}`. Suppose that column iterates `[A,key]`, with `key`
 supplied as `A` by the caller. The two `A_left` names come from
 different files. If both types are used, the contract records both.
+
+For a default `syntax items=[{T}]`, suppose the caller binds
+`{T}` to `Old` and the helper binds `T` to `Fresh`. An applied
+default that reads the item as a catalog selects `Old`. If the
+helper binds `{T}` to `Fresh`, it selects `Fresh`. Writing `[{T}]`
+directly inside the bare `T` loop also selects `Fresh`. Check the
+selected catalog before replacing an earlier template pin.
+
 A literal type used only in a private statement row stays private.
 When a loop offers a conversion or catalog field to a caller, follow
 each cell back to its supplier. For a forwarded list, a constant like

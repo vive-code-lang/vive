@@ -914,7 +914,9 @@ selects earlier inputs at the declaration, before any statement column
 can reuse their names. If a marked column fills an open part of a
 name in the list, forwarding the list MUST keep that selection.
 At a read or a call that forwards an open segment, the nearest
-matching column supplies its value. The first segment determines
+matching column supplies its value. An enclosing `{T}` column fills
+an open `{T}` in a list default even inside a bare `T` loop. A nearer
+`{T}` column takes precedence. The first segment determines
 where the name resolves, for each operand supplied alone or in a list.
 A spelling constructed only in the private body does not by itself
 select a type.

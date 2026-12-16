@@ -2232,6 +2232,35 @@ pub fn run() -> dst:word
             after = request('api', path='lib.vive', source=source)
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_an_open_list_default_reads_the_nearest_marked_column(self):
+        source = """codes Old = N=2
+codes Fresh = N=3
+fragment Price(place dst,syntax key,n:word=word({key}::N))
+  dst = n
+fragment Select(place dst,syntax items=[{T}])
+  static for T in [Fresh]
+    static for item in items
+      expand Price(dst,item)
+pub fragment Quote(place dst)
+  static for {T} in [Old]
+    expand Select(dst)
+"""
+        call = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst)\n"
+
+        def promise(text):
+            return request('api', path='lib.vive', source=text)['fingerprint']
+
+        for lib, selected, unused in [
+            (source, 2, 3),
+            (source.replace('for T in', 'for {T} in'), 3, 2),
+            (source.replace('in items', 'in [{T}]'), 3, 2),
+        ]:
+            run = request('run', path='app.vive', source=call, files={'lib.vive': lib}, entry='run')
+            self.assertEqual(run['observation']['result'], selected)
+            base = promise(lib)
+            self.assertNotEqual(base, promise(lib.replace(f'N={selected}', 'N=9')))
+            self.assertEqual(base, promise(lib.replace(f'N={unused}', 'N=9')))
+
     def test_protected_syntax_keeps_its_column_in_composed_defaults(self):
         source = """codes i_Fee = Amount=7
 codes j_Fee = Amount=9
