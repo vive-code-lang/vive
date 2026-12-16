@@ -276,6 +276,11 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
   let name := Family.unbraced wrapped
   let quoted := name.front == '`'
   let available := !quoted || env.contains name
+  if !available then
+    -- Only a supplied binder can give its unwrapped quote this column.
+    let owner? := lex.headers.find? (·.1.contains address)
+    if (owner?.bind fun (_,line) => (lex.supplied.lookup line).bind (·.lookup address)).isNone then
+      return true
   let selected := if value == wrapped then name else address
   let some (_,line) := lex.headers.find? (·.1.contains selected) | return available
   let some header := lex.rows[line-1]? | return available

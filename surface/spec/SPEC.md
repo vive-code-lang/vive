@@ -876,6 +876,11 @@ when a bare hole selects the same private slot. If `{key}` selects
 a helper input declared as `` syntax `key` ``, it keeps the binding
 supplied for that input, including a quoted operand that refers to a
 lexical type while a bare column of the same name is in scope.
+With `type Cell = bytes<u16le>` and `` static for {`Cell`} in [Other] ``,
+pass `` `Cell` `` to keep the two-byte layout, or `` {`Cell`} ``
+to select `Other`. Use the explicit hole when an older draft relied
+on the receiving helper to select that column. A column whose name
+comes from a syntax input keeps its supplied binding.
 A supplied role keeps its earlier selection
 through a helper default. A nested hole in an unfilled default can
 still read a nearer column. An enclosing row

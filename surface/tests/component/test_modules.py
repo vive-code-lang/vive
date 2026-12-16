@@ -1536,14 +1536,14 @@ pub fragment Read(place dst)
             (plain, 'codes Ink_Left = Price=7', 'T=First,syntax S=Second',
              'T in [Left]\n    static for {S} in [Ink_{First}]', '{S},Price', 'First,Second'),
             (plain, 'codes Ink_Chosen = Left=7', 'T=First,syntax {S}=Second',
-             '{`T`} in [Left]\n    static for ({S},{`S`}) in [(End,Ink_{T})]', '`S`,`T`', 'Chosen,Pick'),
+             '{`T`} in [Left]\n    static for ({S},{`S`}) in [(End,Ink_{T})]', '{`S`},{`T`}', 'Chosen,Pick'),
             (plain, 'codes Left = Price=3\ncodes End = Price=7', 'T=First,syntax S=Second',
              '{T} in [Left]\n    static for (S,{Other}) in [(End,Right)]', 'S,Price', 'Pick,Pick'),
-            (plain, 'codes Left = Right=7', '{S}=Second', '({S},{`S`}) in [(Left,Right)]', '{S},`S`', 'Right'),
+            (plain, 'codes Left = Right=7', '{S}=Second', '({S},{`S`}) in [(Left,Right)]', '{S},{`S`}', 'Right'),
             (slots, 'codes Left = End=7', 'T=First,syntax {S}=Second',
              '{`T`} in [Left]\n    static for ({S},S) in [(End,T)]', 'S,T', '{`T`},{`T`}'),
             (size, 'type Left_Front = u8[7]', 'T=First,syntax `S`=Second',
-             '({`T`},T) in [(Front,Left)]\n    static for ({`S`},S) in [(End,`Pick`)]', '`S`,`T`', 'End,End'),
+             '({`T`},T) in [(Front,Left)]\n    static for ({`S`},S) in [(End,`Pick`)]', '{`S`},{`T`}', 'End,End'),
         ]:
             source = f"""{declaration}
 fragment Give(place dst,{inputs})
@@ -3313,6 +3313,21 @@ pub fn run():word
             read = lib.replace("syntax key", "syntax " + parameter)
             run = request("run", path="app.vive", source=app, files={"lib.vive": read}, entry="run")
             self.assertEqual(run["observation"]["result"], 32_16_32_64_16)
+
+    def test_quoted_layout_keeps_its_selection_through_a_helper(self):
+        app = """import lib (Read)
+type Cell = bytes<u16le>
+type Other = bytes<u32be>
+pub fn probe(src:bytes) -> dst:word
+  static for {`Cell`} in [Other]
+    expand Read(dst,src,ARG)
+"""
+        for formal in ("ty", "{ty}"):
+            lib = f"pub fragment Read(place dst, place src, syntax {formal})\n  dst = src.{{ty}}[0]\n"
+            for arg, value in [("`Cell`", 0x0503), ("{`Cell`}", 0x03050709)]:
+                run = request("run", path="app.vive", source=app.replace("ARG", arg),
+                              files={"lib.vive": lib}, entry="probe", inputs=["hex:03050709"])
+                self.assertEqual(run["observation"]["result"], value)
 
     def test_quoted_column_leaves_the_braced_column_and_bare_name_in_scope(self):
         source = """codes Book_first = Fee=1
