@@ -53,6 +53,17 @@ private def dispatchReads (identity : String) (modules : List Surface.Package.In
     let methods := get (get expected e.name) "methods"
     (e.source.exports.inherent.getD e.symbol {}).toList.flatMap fun (label,key) => reads (get methods label) key
 
+/-- Reads added to the captured source by a successful dispatch review. -/
+def contractReads (r : SourceRequest) (prepared : Surface.Package.Prepared) (result : Product)
+    (deps : List Unit) (expected : Json) : Result (List String) := do
+  let units := result.image :: deps
+  let interfaces := prepared.scope.modules.toList.map Prod.snd
+  let forms := prepared.templates ++ r.templateImports.getD []
+  let bindings := linkedTemplates prepared.templateBindings result.image.templateMembers ++ r.templateBindings.getD []
+  let (published,shapes) := Promises.published r.identity interfaces units forms bindings (some expected)
+  Promises.check published expected shapes
+  return dispatchReads r.identity interfaces published expected
+
 /-- Display the defining member or, if its interface wasn't imported,
     a public name that selects the same declaration. -/
 private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMap String Source.FileNames)
@@ -103,13 +114,8 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   if let some contract := r.contract then
     let path := System.FilePath.mk r.directory / contract
     let expected ← JsonInput.readFile path
-    let units := result.image :: deps
-    let interfaces := prepared.scope.modules.toList.map Prod.snd
-    let forms := prepared.templates ++ r.templateImports.getD []
-    let bindings := linkedTemplates prepared.templateBindings result.image.templateMembers ++ r.templateBindings.getD []
-    let (published,shapes) := Promises.published r.identity interfaces units forms bindings (some expected)
-    IO.ofExcept ((Promises.check published expected shapes).mapError fun err => s!"{path}: {err}")
-    prepared := {prepared with uses := dispatchReads r.identity interfaces published expected ++ prepared.uses}
+    let reads ← IO.ofExcept ((contractReads r prepared result deps expected).mapError fun err => s!"{path}: {err}")
+    prepared := {prepared with uses := reads ++ prepared.uses}
   return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
 
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))

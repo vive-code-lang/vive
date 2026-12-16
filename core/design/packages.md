@@ -5993,6 +5993,10 @@ can translate groups of files concurrently and collects them in declaration
 order. It reports the same first error as a sequential reader. The
 [package loader proof](../../proofs/lean/ViveProofs/Packages/Loader/Checked.lean)
 traces each admitted module to the path and text that reader translated.
+Without a pinned contract, admission preserves the prepared sources exactly.
+With a pin, `Loader.Reviewed` identifies the JSON read from the contract path
+and the successful dispatch review. Admission prepends the resulting read
+keys to `uses`. The rest of the prepared sources stays unchanged.
 Large frames can also be checked in parallel.
 
 In the saved inputs, a source line with no attributes needs only its words.
