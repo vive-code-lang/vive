@@ -49,6 +49,9 @@ structure Scope where
   definitions : Array (String × String) := #[]
   loops : List Frame.Family := []
   selected? : Option ColumnMatches := none
+  /-- Original positions of the extra names issued by this header.
+      A supplied tuple with no additional names has an empty map. -/
+  aliases? : Option (Array Nat) := none
 
 def holeNames (term : String) : Array String := Id.run do
   unless term.contains '{' do return #[]
@@ -520,14 +523,14 @@ private def selectedPart? (text name : String) : Option (String × String) := do
 
 /-- Select one assignment for the whole requirement, even if its
     columns came from separate headers. -/
-def Scope.select (g : Scope) (holes : Array String) : List Frame.Family := Id.run do
-  let some select := g.selected? | return g.loops
+def Scope.matching? (g : Scope) (holes : Array String) (split := false) : Option (List Frame.Family) := do
+  let select ← g.selected?
   let mut picks : Std.HashMap String (Array ColumnChoice) := {}
   for (name,choice) in select holes do
     let old := if let some found := picks[name]? then found else
       if g.loops.any (·.names.contains name) then #[⟨name,"",0,none⟩] else #[]
     unless old.contains choice do picks := picks.insert name (old.push choice)
-  if picks.isEmpty then return g.loops
+  guard (!picks.isEmpty)
   let columns := picks.toList.toArray
   let mut plans : Array (Array ColumnChoice) := #[#[]]
   for (alias,owners) in columns do
@@ -538,14 +541,18 @@ def Scope.select (g : Scope) (holes : Array String) : List Frame.Family := Id.ru
           guard (prev.key != owner.key || prev.spelling == owner.spelling)
         if let (some (a,x),some (b,y)) := (prev.input?,owner.input?) then guard (a != b || x == y)
       return plan.push owner
-  if plans.isEmpty then return g.loops
+  guard (!plans.isEmpty)
   let names := columns.map (·.1)
-  if let [loop] := g.loops then
+  -- A split assignment keeps original keys available for looking up suppliers.
+  if let [loop] := (if split then [] else g.loops) then
     let indexes := plans.map fun plan => plan.map fun choice => loop.names.idxOf choice.key
     return [{names := loop.names ++ names,argument? := loop.argument?,
              rows := loop.rows.flatMap fun row => indexes.map fun order => row ++ order.map fun i => row[i]!}]
   let rows := plans.map fun plan => plan.map (·.key)
   return {names,rows} :: g.loops
+
+def Scope.select (g : Scope) (holes : Array String) (split := false) : List Frame.Family :=
+  (g.matching? holes split).getD g.loops
 
 def Scope.forTerm (g : Scope) (term : String) : List Frame.Family :=
   if g.selected?.isNone || !term.contains '{' then g.loops else g.select (holeNames term)
@@ -553,7 +560,7 @@ def Scope.forTerm (g : Scope) (term : String) : List Frame.Family :=
 /-- Commit fixed aliases at the header. A schematic input selects only
     names consumed by one requirement. -/
 private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index? : Option String)
-    (row : Frame.Family) : Frame.Family × Option ColumnMatches :=
+    (row : Frame.Family) : Frame.Family × Option ColumnMatches × Option (Array Nat) :=
   let fields := row.names.map fun key => c.field (if index? == some key then none else tuple?) key
   let loop := if tuple?.isNone then row else
     -- A statement can read a literal field beside an earlier input.
@@ -587,11 +594,12 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
           picks := picks.push (alias,choice)
     return picks
   let columns := resolve false #[]
+  let slots := columns.map fun (_,choice) => loop.names.idxOf choice.key
+  let aliases? := if tuple?.isSome || !slots.isEmpty then some slots else none
   let loop := if columns.isEmpty then loop else
-    let slots := columns.map fun (_,choice) => loop.names.idxOf choice.key
     {names := loop.names ++ columns.map (·.1),argument? := loop.argument?,
      rows := loop.rows.map fun row => row ++ slots.map fun i => row[i]!}
-  (loop, if fields.any (·.2) then some (resolve true) else none)
+  (loop, if fields.any (·.2) then some (resolve true) else none, aliases?)
 
 private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Option ColumnResolver)
     (path : String) (tokens : Array Token)
@@ -659,7 +667,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
     return cleared
   let range := g.body?.isSome && literal?.isNone && tokens.any fun t => t.text == ".." || t.text == "..="
   let issue? := issue?.filter fun r => !r.tupleOnly || tupleKey?.isSome
-  let (loop,resolve?) := issue?.elim (loop,none) (·.issue g tupleKey? b.index? loop)
+  let (loop,resolve?,aliases?) := issue?.elim (loop,none,none) (·.issue g tupleKey? b.index? loop)
   let selected? := if let some outer := g.selected? then some fun names =>
     resolve?.elim #[] (· names) ++ (outer names).filter fun (name,_) =>
       -- A protected column supplies the plain form only if no earlier
@@ -667,7 +675,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
       !loop.names.contains name || !name.contains '`' &&
         loop.names.contains (marker ("`" ++ Frame.Family.roleKey name ++ "`"))
     else resolve?
-  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,loops := loop :: g.loops,dependency := input,literalList,rows?,collections},range)
+  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,aliases?,loops := loop :: g.loops,dependency := input,literalList,rows?,collections},range)
 
 /-- A splice with an interpolated member or field remains a pattern
     until its declaration or fragment is instantiated. -/

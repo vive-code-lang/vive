@@ -2916,7 +2916,10 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
   let width := (← values[0]?).size
   let tokens := Frame.rowTemplate (codeTokens home text)
   let source ← TemplateDeclarations.literalRows width {path := home.1,tokens}
-  let ordinal := loop.names.size - width
+  let aliases := group.aliases?.getD #[]
+  let ordinal := loop.names.size - width - aliases.size
+  let source := if aliases.isEmpty then source else source.mapIdx fun i cells =>
+    cells ++ aliases.map fun j => if j < ordinal then loop.rows[i]![j]! else cells[j-ordinal]!
   return (o,source,ordinal)
 
 /-- Innermost column scopes first, in the same order as a site's loops. -/
