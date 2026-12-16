@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.TypeGroups
 import Vive.Source.Syntax
+import Vive.Source.Signature.Labels
 
 namespace Vive.Surface.Export
 open Source
@@ -10,7 +11,7 @@ private def bare (n : String) := if n.endsWith "?" then n.dropRight 1 else n
 private def slotName (spelling : String) := bare (Text.before spelling ':')
 
 def slotNames (frame : Signature) (locals : List String) :=
-  frame.formals.map Formal.name ++ locals.map slotName
+  frame.inputRoots ++ frame.formals.map Formal.name ++ locals.map slotName
 
 /-- Gather the initial unlabelled local declarations in source order. -/
 def leadingLocals (body : Array Line) (i : Nat) (names : List String) : List String × Nat :=

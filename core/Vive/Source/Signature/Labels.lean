@@ -4,6 +4,10 @@ import Vive.Surface.Frame.TypeAnnotation
 
 namespace Vive.Source
 
+/-- Qualified inputs reserve their public root even if each leaf uses a private slot. -/
+def Signature.inputRoots (frame : Signature) :=
+  ((frame.logical.bind (·.inputPaths?)).getD []).filterMap (·.2.head?)
+
 def Signature.protectedSlots (frame : Signature) :=
   frame.entry.filterMap fun f => match f with
     | .slot a => (SourceSlots.protectedNames.lookup a.name).map fun n => (a.name,n)

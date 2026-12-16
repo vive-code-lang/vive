@@ -291,7 +291,8 @@ private def initial (path : String) (file : Option String) (declaration : Source
     types.fold (fun acc _ ty => acc.withSlotType ty) shapes
   let reserved := tokens.foldl (fun names t =>
     let word := symbolText t
-    if Lexer.letter (Lexer.byteAt word 0) || word == "[" then names.insert word else names) scope
+    if Lexer.letter (Lexer.byteAt word 0) || word == "[" then names.insert word else names)
+    (scope.insertMany signature.inputRoots)
   let values := calls.valueNames? shapes logical.qualifier
   let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
   {

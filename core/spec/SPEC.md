@@ -719,7 +719,9 @@ authority, the two exit contexts and any live loans at the call.
 To implement the declared roles with Core instructions, append `= core`
 and end the instructions with `end`. A qualified input keeps its full
 path. For example, `set out price.base` reads the member `base` of
-the input group `price` as one slot. Keep backticks on a role or local slot
+the input group `price` as one slot. When exporting a framed body, Vive
+reserves group roots such as `price` when naming temporary slots and the
+anonymous result. Keep backticks on a role or local slot
 named `` `true` ``, `` `false` `` or `` `else` ``. Use them on the root
 of a group or record path too, as in `` `else`.cost ``. Use the plain field
 label after each dot. For example, `borrow.place x src.value.else` lends

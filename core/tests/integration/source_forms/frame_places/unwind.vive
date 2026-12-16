@@ -28,13 +28,18 @@ proc opened(%Packet, val raw:word, val mode:word)
 
 signature Cell take item:Pair
 signature Row(..slot:Cell)
-fn grouped(..result:Row, take tail:owner, raw:word):word
+signature Last take data:owner
+record Tail data:owner
+fn grouped(..result:Row, .._frame2:Last, raw:word):word
   using result.slot.item
-  using tail
   if raw == 0
+    using held := Tail(move _frame2.data)
+    place last = held.data
+    using last
     place first = result.slot.item.left
     using first
     fault()
+  using held := Tail(move _frame2.data)
   guard raw < 8
   return raw
 
