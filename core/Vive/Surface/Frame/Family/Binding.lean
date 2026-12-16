@@ -1611,16 +1611,31 @@ private def Lexical.wordInput? (lex : Lexical) (env : Substitution.Bindings)
   | _ => none
   lex.priorInput? env t t.text.length
 
-def Lexical.selectedWord (lex : Lexical) (env : Substitution.Bindings) (t : Token) : Token :=
-  if let some mark := lex.wordInput? env t then {t with role := .composed [(0,mark)]} else
-  if let .composed marks := t.role then
-    let marks := marks.map fun (i,m) =>
+private def Lexical.inputMarks (lex : Lexical) (env : Substitution.Bindings)
+    (t : Token) : LocalMarks :=
+  let marks := if let .composed marks := t.role then
+    marks.map fun (i,m) =>
       let part := if i == 0 then t else component t i
       let id? := lex.address? env m part <|>
         if m.width == t.text.length then none else (lex.priorInput? env part m.width).bind (·.spelling?)
       (i,id?.elim m (fun id => {m with spelling? := some id}))
-    {t with role := .composed marks}
-  else t
+  else []
+  -- A protected syntax input can leave a hole unchanged inside a
+  -- longer name. Read its supplied column just like a whole operand.
+  let extra : LocalMarks := if lex.supplied.isEmpty || !t.text.contains '{' then [] else
+    foldHoles t (fun out i key =>
+      if key == t.text || marks.any (fun (j,m) => j ≤ i && i < j + m.width) then out else
+      match lex.priorInput? env (component t i) key.length with
+      | some m => (i,m) :: out
+      | none => out) []
+  if extra.isEmpty then marks else
+    (extra ++ marks).mergeSort fun a b => a.1 ≤ b.1
+
+def Lexical.selectedWord (lex : Lexical) (env : Substitution.Bindings) (t : Token) : Token :=
+  if let some mark := lex.wordInput? env t then {t with role := .composed [(0,mark)]} else
+  match lex.inputMarks env t with
+  | [] => t
+  | marks => {t with role := .composed marks}
 
 def Lexical.boundColumns (lex : Lexical) (parent : Option Context) (f : Family)
     (row : Array String × Nat) (width := 0) :=

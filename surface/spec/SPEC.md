@@ -644,6 +644,10 @@ supplied the column’s name.
 The same rule applies to an input substituted into a larger operand
 such as `Fees::X{key}`. A byte view `src.{Layout}` retains the
 selected layout and byte order through explicit and named forwarding.
+A helper taking `syntax {pick}` reads the same selected column in
+`Fee::{pick}` and in `src.Lane_{tag}_{pick}`. Each part of the layout
+name retains its own selection, including a protected input that
+keeps its original spelling when passed to the helper.
 A quoted component contributes the name inside its backticks after
 selection. If `` {`key`} `` selects `` `Left` ``,
 `` {`key`}_Tag.tag `` uses `Left_Tag.tag` at the supplying site.
