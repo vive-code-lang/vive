@@ -127,6 +127,8 @@ def Callables.workerPlace (calls : Callables) (label : Token) (name : String)
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option ForwardedRole := do
   if let some slot := calls.workerBinding? (.statement inputs.definition) label.text then
     let alias := (DeclarationFamily.roleAlias? inputs.find? label.text).getD label.text
+    let slot := if slot.place != label.text || alias == label.text then slot else
+      ((calls.workerBinding? (.statement inputs.definition) alias).filter (·.line == slot.line)).getD slot
     return calls.workerPlace label label.text slot (some alias)
   let input? := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
   let some input := input?

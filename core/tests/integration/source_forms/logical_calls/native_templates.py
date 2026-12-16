@@ -685,14 +685,15 @@ pub fn caller(n:word) -> out:word
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_worker_input_can_default_to_a_captured_place_name(self):
-        fn = self.export("""fragment Pair(place dst, place value, syntax key=value)
-  g := fn({key}:word):word => {value} *% 10 +% {key}
+        fn = self.export("""fn digits(a b value:word):word => a *% 100 +% b *% 10 +% value
+fragment Pair(place dst, place value, syntax key=value)
+  g := fn({key}:word):word => digits({value},{key},..)?
   dst = g(9)?
 pub fn caller(src:word) -> omitted supplied:word
   expand Pair(omitted,src)
   expand Pair(supplied,src,value)
 """, [WORD])
-        self.assertEqual(observe(fn, 5)[:2], (59, 59))
+        self.assertEqual(observe(fn, 5)[:2], (599, 595))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_protected_inputs_leave_worker_keyword_and_type_literal(self):

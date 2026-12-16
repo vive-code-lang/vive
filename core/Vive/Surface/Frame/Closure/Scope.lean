@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.Declaration
+import Vive.Surface.Frame.Family.Arguments
 import Vive.Surface.Frame.LocalSyntax
 import Vive.Surface.Frame.PlaceBinding
 import Vive.Source.Signature.Labels
@@ -316,9 +317,18 @@ def workerCalls (calls : Callables) (b : Binding) (h : Logical.Header) (shapes :
     names.insert label (roles ++ (names.getD label []).filter (·.2.place != slot))
   let mut names := foldWorkerRoles calls site h shapes aliases place calls.workerFormals
   for t in operands do
-    let some alias := calls.workerAlias? t | continue
-    if let some bindings := names[t.operandName.unquoted.text]? then
-      names := names.insert alias bindings
+    let name := t.operandName.unquoted.text
+    if let some alias := calls.workerAlias? t then
+      if let some bindings := names[name]? then names := names.insert alias bindings
+    else if shadow name && (calls.fragment? t.toSite).isNone then
+      -- A caller-supplied binder and a private place can have the
+      -- same label. Ranges in this fragment can still select its place.
+      let some row := calls.bodySites[site.line-1]? | continue
+      let some id := row.statement? | continue
+      let some key := DeclarationFamily.roleAlias? row.input? name | continue
+      if let some parent := calls.workerBinding? (.statement id) name then
+        unless (calls.workerBinding? (.statement id) key).any (·.line == parent.line) do continue
+      names := names.insert key ((.statement id,⟨key,site.line⟩) :: names.getD key [])
   return {calls with workerFormals := names}
 
 structure Enclosing where

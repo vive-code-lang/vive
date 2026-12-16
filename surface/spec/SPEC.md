@@ -5264,6 +5264,12 @@ The supplied name then binds in the caller's rows too. If it spells
 `i`, `{key}` reads the worker input and a captured `place i` retains
 its identity. This also holds when `syntax key=i` supplies the default
 name. In that worker, `{i}` still reads the captured place.
+If the caller supplies the binder, bare `i` in the fragment can
+still name its own place. With the fragment's default, bare `i`
+names the worker input. A call forwarding `i` with `..` uses the
+same binding as the bare operand for `place i`. If the caller
+supplies `i` and the fragment declares `` place `i` ``, forwarding
+uses that place by its public label.
 An unqualified signature selected with `fn(..{args})`
 or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads
