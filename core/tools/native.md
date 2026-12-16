@@ -118,10 +118,15 @@ projections can use `Detail.ready` or `member_fields.Payload.ready`.
 The Rust trait calls the associated type `Detail`.
 If a module reexports just `inspect`, both projection files can still
 use the names from the module that declares `inspect`. The exporting
-module's own visible names take precedence. For a nested host type hidden
-from both files, use its qualified name in the defining file, such as
-`rows.deep.Cell.amount`. If the exporting file binds that spelling to a
-different record, use `::rows.deep.Cell.amount` for the hidden field.
+module's imported and public names take precedence. If it adds a private
+`host Row`, you can still use `Row` from the module that declares
+`inspect`. To map both types in one file, use `::Row` for the imported
+procedure and `Row` for a procedure declared in the exporting file.
+
+For a nested host type hidden from both files, use its qualified name
+in the defining file, such as `rows.deep.Cell.amount`. If an imported or
+public name in the exporting file binds that spelling to another record,
+use `::rows.deep.Cell.amount` for the hidden field.
 Write these names before Rust identifier escaping in both projection files.
 
 - Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs. The [incremental exporter](native_artifacts.py) removes retired exports for each requested source and prefix. Groups sharing an output directory need distinct C symbols.
@@ -234,8 +239,9 @@ the file that declares it. The [lookup caller](../tests/integration/host_text/re
 can use `Reply` and `Missing` through either entry.
 For a hidden nested type, Rust uses the same qualification rules as
 [`vive signature`](../../surface/BUILDING.md#inspect-a-call) in the
-defining file. If the exporting file binds that name to another type,
-Rust adds `::` before escaping the name, just as it does for host types.
+defining file. An imported or public name in the exporting file can
+refer to a different type. Rust then adds `::` before escaping the name,
+just as it does for host types.
 
 Construct an empty record with `Default::default()`. An array wraps its
 elements in `Array { data: [...] }`.

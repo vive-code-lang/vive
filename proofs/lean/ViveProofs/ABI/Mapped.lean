@@ -58,7 +58,7 @@ def document (files : Vive.Source.Files) (name : String) (req : Request) : Resul
 def resolve (files : Vive.Source.Files) (input : Checked) (name : String) (authored : Binding) :
     Result Binding := do
   let worker ← input.procedure name
-  authored.resolve ((Vive.Compiler.hostNames files).get worker.decl.origin).resolve
+  authored.resolve ((Vive.Compiler.hostNames files (some authored)).get worker.decl.origin).resolve
 
 structure Files (files : Vive.Source.Files) (spec name symbol : String) (style : Bool) where
   input : Checked

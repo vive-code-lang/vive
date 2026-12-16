@@ -134,7 +134,7 @@ def check_nested_projection(native, out, compile_c):
                                    'pub fn inspect(row:R, other:X):word\n'
                                    '  return row.child.value *% 2 +% other.value\n')
     facade = d / "facade.vive"
-    facade.write_text('pub import "worker.vive" (inspect)\nimport "other.vive" as m\n')
+    facade.write_text('pub import "worker.vive" (inspect)\nimport "other.vive" as m\nhost R tag:word\n')
     members = d / "members"
     members.write_text("R.child item\n::m.X.value a\nm.X.value b\n")
     run = subprocess.run
@@ -156,6 +156,11 @@ def check_nested_projection(native, out, compile_c):
                        "R.child item address\n::m.X.value a\nm.X.value b\n")
     run([native, "export-many", facade, d, "inspect", "vive_mapped", "--c-host", mapping], check=True)
     run([*compile_c, "-I", d, "-c", d / "vive_mapped.c", "-o", d / "mapped.o"], check=True)
+
+    facade.write_text(facade.read_text() + "pub fn tag(r:R):word => r.tag\n")
+    mapping.write_text(mapping.read_text().replace("type R ", "type ::R ").replace("R.child", "::R.child")
+                       + "type R struct B\nR.tag b\n")
+    run([native, "export-many", facade, d, "inspect", "vive_mapped", "tag", "vive_tag", "--c-host", mapping], check=True)
 
 
 def check_projection(native, out, compile_c):

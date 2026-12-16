@@ -76,13 +76,25 @@ structure HostNames where
   label : String → String
   resolve : String → String
 
-def hostNames (files : Source.Files) : Analysis.NameIndex HostNames :=
+def hostNames (files : Source.Files) (c : Option HostView.C.Binding := none)
+    (rust : Option Core.Native.BorrowedABI.Projection := none) : Analysis.NameIndex HostNames :=
+  let projected name :=
+    c.any (fun b => b.types.contains name || b.fields.contains name || b.owners.contains name) ||
+    rust.any (fun b => b.members.any (·.record == name))
   let root := files.texts.head!.1
   let declared file := (files.names.getD file {}).nominals
-  let names := declared root
+  let facade := files.names.getD root {}
+  let names := facade.nominals
   let publicNames := Core.deferredIndex fun _ => rustLabels names
   byOrigin files fun origin =>
     let local_ := declared origin
+    -- A private facade declaration matters to an imported worker only if
+    -- the projection explicitly distinguishes the pair with ::name.
+    let rootKey? name := do
+      let key ← names[name]?
+      guard (origin == root || !facade.own.nominals.contains name ||
+        facade.published.nominals.contains name || projected ("::" ++ name))
+      return key
     let preferred := if origin == root then publicNames else Core.deferredIndex fun _ => rustLabels local_
     let hidden := Core.deferredIndex fun _ => files.hiddenTypeNames origin
     let label key :=
@@ -90,19 +102,19 @@ def hostNames (files : Source.Files) : Analysis.NameIndex HostNames :=
       let name := match preferred.get[key]? with
         | some name => name
         | none => hidden.get.getD key key
-      if names.contains name then "::" ++ name else name
+      if (rootKey? name).isSome then "::" ++ name else name
     -- Only a mapping outside both lexical scopes needs the reverse index.
     let nested := Core.deferredIndex fun _ => hidden.get.fold (init := ({} : Source.Symbols))
       fun table key _ => table.insert (label key) key
     let resolve name :=
-      if let some key := names[name]? then key else
+      if let some key := rootKey? name then key else
       if let some key := local_[name]? then key else nested.get.getD name name
     ⟨label,resolve⟩
 
 private def hostProjections (files : Source.Files) (graph : Core.Checked)
     (rust : Option Core.Native.BorrowedABI.Projection) (c : Option HostView.C.Binding) :
     Core.HostProjections × (String → String → String) :=
-  let scopes := hostNames files
+  let scopes := hostNames files c rust
   let label origin := (scopes.get origin).label
   if rust.isNone && c.isNone then (fun _ => pure (none,none),label) else
   let project : Core.HostProjections := fun origin => do

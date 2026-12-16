@@ -3935,11 +3935,15 @@ scope. Here `import member_fields (Payload as Detail, Row, Group, checked_amount
 makes `Detail.ready` and `member_fields.Payload.ready` name the same field.
 Rust's generated trait uses the unqualified type name when available.
 If several aliases qualify, it uses the first in lexical order.
-For a reexport, both adapters next consult the file that declares the
-selected procedure. Nested types outside both scopes use their declared
+For a reexport, the exporting file's imported and public names take
+precedence. Both adapters then consult the file that declares the
+procedure. If the exporting file declares a private `Row`, `Row` still
+selects the imported procedure's type. A projection can use `::Row` for
+that type, reserving `Row` for the exporting file's private type.
+Nested types outside both scopes use their declared
 module name when unambiguous, otherwise the defining file's
 [import qualifiers](../../surface/BUILDING.md#inspect-a-call).
-If the exporting file binds that spelling to a different type, prepend
+If an imported or public name binds that spelling to a different type, prepend
 `::` to select the defining file's type. Both projection files accept
 these names as written. Rust escapes them for its generated trait.
 
