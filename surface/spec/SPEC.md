@@ -8250,6 +8250,11 @@ Assigning a named span to another span borrows its full range.
 A span arm can also open a range on an owner or a shared reference
 to an owner. The selected descriptor keeps its backing storage borrowed.
 An expression call checks the final window after its other arguments.
+When an arm calls a procedure, its returned view borrows from the
+actual inputs. For `tail(data:bytes) -> part:bytes@data`, the choice
+`if first then tail(tail(src)?)? else data` can borrow from `src`
+or `data`. Returning this choice requires both possible lenders.
+[Window choices](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 In a frame, `data[first..stop]` excludes `stop` and has length
 `stop - first`. Omitting `stop` uses the immediate receiver’s `.len`.

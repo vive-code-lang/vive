@@ -54,11 +54,6 @@ def byteAccess (e : Expr) (byte := false) : Read (Expr × Nat) := do
   let scalar := fmt.getD (.integer .u8)
   return (.field base (e.site.token scalar.spelling),if byte then 1 else scalar.layout.bytes)
 
-def initialType (ty : String) (e : Expr) : Read String := do
-  let ctx ← read
-  let s ← get
-  return ctx.calls.initialType ctx.source.signature s.scope.names.place (s.types[·]?) ty e
-
 def heldDescriptor? (e : Expr) : Read (Option Core.Ty) := do
   (← read).calls.heldDescriptor? declaredType? e
 

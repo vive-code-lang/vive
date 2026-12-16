@@ -191,12 +191,24 @@ theorem Callee.arguments_iff (c : Callee) {supplied inferred actuals : List Inpu
     cases e : forwarded (c.positionalInputs grouped) (c.inferredInputs grouped) Input.spelling <;>
       simp [pure,Except.pure] <;> rintro rfl rfl <;> simp [e]
 
-def lenderCall? (e : Expr) : Read (Option (Callable × List Expr)) := do
-  let some (t,args) := invocation e | return none
+private def lenderInputs? (t : Token) (args : Array Expr) : Read (Option (Callee × List Expr)) := do
   let some c ← callee? t args[0]? | return none
   let given := args.toList.mapIdx fun i arg =>
     Input.fromPlace arg (if i == 0 then c.indexedMode else "")
-  return some (c.signature,(← liftM (c.arguments given)).actuals.map Input.term)
+  return some (c,(← liftM (c.arguments given)).actuals.map Input.term)
+
+def lenderCall? (e : Expr) : Read (Option (Callable × List Expr)) := do
+  let some (t,args) := invocation e | return none
+  return (← lenderInputs? t args).map fun (c,xs) => (c.signature,xs)
+
+def producerInputs? : Surface.Frame.Callables.Producer Read := fun t args => do
+  return (← lenderInputs? t args).map fun (c,xs) => (c.target.text,xs)
+
+def initialType (ty : String) (e : Expr) : Read String := do
+  let ctx ← read
+  let s ← get
+  ctx.calls.initialType ctx.source.signature s.scope.names.place (s.types[·]?) ty e
+    (Surface.Frame.LocalCall.lender? ctx.localCalls) producerInputs?
 
 private def editedOperands (backing? : Option InputEdits.Backing) (indexed : Bool)
     (t : Token) (args : Array Expr) : Read (List (Option String)) := do

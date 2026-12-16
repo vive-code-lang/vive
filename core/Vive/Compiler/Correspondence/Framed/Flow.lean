@@ -161,11 +161,7 @@ private def expressionType (body : List Flow) : Read String := do
   let expr ← liftM (Phrase.read (← syntaxContext) words Surface.Frame.valueExpression)
   let ty ← initialHint expr true
   let ctx ← read
-  ctx.calls.expressionResult (← get).scope.names.place ty expr (Surface.Frame.LocalCall.lender? ctx.localCalls) fun t args => do
-    let args := args.toList.map fun v => (term v).toInput
-    let some callee ← callee? t (args.head?.map Input.term) | return none
-    let bound ← liftM (callee.arguments args)
-    return some (callee.target.text,bound.actuals.map Input.term)
+  ctx.calls.expressionResult (← get).scope.names.place ty expr (Surface.Frame.LocalCall.lender? ctx.localCalls) producerInputs?
 
 private def interpretAtom (words : Phrase) (resume : Read Unit := pure ()) : Read Unit := do
   let token :: tail := words | return ← resume

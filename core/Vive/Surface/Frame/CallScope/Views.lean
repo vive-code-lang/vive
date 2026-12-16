@@ -113,7 +113,7 @@ def resultLenders (calls : Callables) (callee : Callable) (positionsOnly := fals
 def frameLenders (calls : Callables) (callee : Callable) : List String :=
   calls.resultLenders callee (results := callee.successResults ++ callee.failureResults)
 
-private abbrev Producer (m : Type → Type) := Token → Array Expr → m (Option (String × List Expr))
+abbrev Producer (m : Type → Type) := Token → Array Expr → m (Option (String × List Expr))
 
 /-- Follow the actual operands selected by each producer, including
     those supplied by named arguments and forwarded groups. -/
@@ -152,7 +152,8 @@ def entireWindow (first count : Expr) :=
 private def intermediateView : Expr → Bool → Bool
   | .call {text := "if word", ..} ⟨[_,yes,no]⟩, held =>
     intermediateView yes held || intermediateView no held
-  | .field src _, held | .unary _ src, held => intermediateView src held
+  | .call .., _ => true
+  | .propagate _ src, held | .field src _, held | .unary _ src, held => intermediateView src held
   | .index src .., held => held || intermediateView src true
   | .window src _ i n, held =>
     held || (src matches .window .. | .call ..) || intermediateView src (!entireWindow i n)
@@ -160,14 +161,15 @@ private def intermediateView : Expr → Bool → Bool
 
 /-- Collect the distinct lenders in arm order, then check the live inputs once.
     Issuance checks the actual projection without executing the other arms. -/
-def initialType (calls : Callables) (sig : Source.Signature) (place : String → String)
-    (lookup : String → Option String) (ty : String) (e : Expr) : String := Id.run do
+def initialType [Monad m] (calls : Callables) (sig : Source.Signature) (place : String → String)
+    (lookup : String → Option String) (ty : String) (e : Expr)
+    (captured? : String → String → Option String) (resolve : Producer m) : m String := do
   unless (e matches .call {text := "if word", ..} _) && !ty.contains '@' do return ty
   let some target := calls.storageType? ty | return ty
-  let intermediate := target.isWindow && intermediateView e false
+  let intermediate := (target.isWindow || target matches .slice _) && intermediateView e false
   let stored := target.readsOctets
   unless stored || (target matches .slice _) || intermediate do return ty
-  let some sources := windowSources? place (fun _ _ _ => none) e {} | return ty
+  let some sources ← (windowSources? place (producers calls place captured? resolve) e {}).run | return ty
   let mut pending := sources.roots
   let mut anchor := sources.projected || intermediate
   for f in sig.entry do

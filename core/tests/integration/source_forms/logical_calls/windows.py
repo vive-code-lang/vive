@@ -148,6 +148,25 @@ pub fn caller(edit src:mutview<u8>) -> old count next:word
         assert (a.value, b.value, d.value) == (51, 52, 53)
         self.check_framed("renderedViews")
 
+    def test_window_choice_maps_nested_calls_to_the_actual_lenders(self):
+        source = """fn tail(data:bytes) -> part:bytes@data => data[1..]
+fn select(src data:bytes, first:bool) -> result:bytes@src|data
+  chosen := if first then tail(tail(src)?)? else data
+  return chosen
+pub fn caller(src data:bytes, first:bool):word
+  value := select(src, data, first)?
+  guard (if first then src[1..][1..] else data[..]) == value
+  return value[0]
+"""
+        fn = self.export(source, [BYTE, c.c_size_t] * 2 + [c.c_bool], outputs=1)
+        data = (c.c_uint8 * 3)(5, 8, 11)
+        assert observe(fn, data, 3, None, 0, True) == (11,)
+        assert observe(fn, None, 0, data, 3, False) == (5,)
+        self.check_framed("byteAuthority")
+
+        self.source.write_text(source.replace("@src|data", "@data"))
+        self.assert_rejected([VIVE, "check", self.source], "must derive from 'data'")
+
     def test_packed_results_use_the_callers_cut_units(self):
         fn = self.export("""fn transfer(a:bytes<u24be>, edit b:mutbytes<u16le>, done:word) -> part:mutbytes<u16le>@b ! original:bytes<u24be>@a
   on fail fail a

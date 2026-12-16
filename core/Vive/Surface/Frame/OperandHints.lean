@@ -1245,15 +1245,13 @@ private def inputAnchor (place : String → String) (e : Expr) (fallback : Strin
   return ({f with type := some target},some target)
 
 /-- A choice allocates the common result slot before either call.
-    Core derives a reference's lenders from the actual inputs.
+    Core derives a loan's lenders from the actual inputs.
     A scoped product must already name the caller's view slots. -/
 @[inline] private def OperandHints.resultHint? (place : String → String) (result : Option String)
     (inputs : m (List (Source.Formal × α))) : m (Option String) := do
   let some ty := result | return none
   unless ty.contains '@' do return some ty
-  if let some kind := h.calls.storageType? ty then
-    if kind matches .ref _ then return some (unanchored ty)
-    if kind.isLoan then return some ty
+  if (h.calls.storageType? ty).any Core.Ty.isLoan then return some (unanchored ty)
   let actuals ← inputs
   return some (reanchor ty fun name => Id.run do
     let some (_,x) := actuals.find? (fun (f,_) => f.name == name) | return name

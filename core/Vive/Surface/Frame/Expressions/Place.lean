@@ -10,8 +10,6 @@ import Vive.Surface.Frame.PackedLayout
 
 namespace Vive.Surface.Frame
 
-def State.initialType (st : State) := st.calls.initialType st.signature st.path (st.types[·]?)
-
 namespace Expressions
 
 def placePath (e : Expr) := e.placePath? Token.text

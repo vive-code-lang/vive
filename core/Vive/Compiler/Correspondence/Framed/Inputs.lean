@@ -194,7 +194,9 @@ def Input.numberInput (x : Input) (promoteBool := true)
     (expected : Option String := none) : Read String := do
   let src ← if expected.isSome then x.readAs none expected
     else if Surface.Frame.needsNumberSlot x.term then
-      x.readAs (some (← temporary (← initialType (← x.numberType) x.term)))
+      let ty ← x.numberType
+      if (← read).source.environment.shapes.isScalar ty then x.readAs (some (← temporary ty))
+      else x.eval none
     else x.eval none
   let some ty ← typeOf src | return src
   if ty == "word" then return src

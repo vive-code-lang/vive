@@ -235,7 +235,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       return ← lendTemporary t.toSite ty home dest
     let result ← if let some slot := dest then pure slot
       else if expected.any shapes.isScalar then freshSlot (← numberType e)
-      else freshSlot ((← get).initialType (← bindingType e) e)
+      else freshSlot (← initialType (← bindingType e) e)
     let kind ← if dest.isSome then pure context else placeType result
     let calls := (← get).calls
     if let some ty := kind.filter calls.reborrows then

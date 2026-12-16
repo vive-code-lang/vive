@@ -71,6 +71,15 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   unless inputs.length == args.size do problem t s!"{t.tagName} expects {inputs.length} inputs"
   return args
 
+def producerInputs? : Callables.Producer Compile := fun t args => do
+  let some call ← resolveCall? t args | return none
+  return some (call.target.text,(← call.operands).toList)
+
+def initialType (ty : String) (e : Expr) : Compile String := do
+  let st ← get
+  st.calls.initialType st.signature st.path (st.types[·]?) ty e
+    (LocalCall.lender? st.localCalls) producerInputs?
+
 namespace Expressions
 
 def observation (op : Token) (arg : Expr) : Compile Observation := do

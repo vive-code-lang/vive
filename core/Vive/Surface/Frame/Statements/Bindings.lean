@@ -27,9 +27,7 @@ def expressionType (s : State) : Except String String := do
     let expr ← syntaxP valueExpression
     let hint ← initialHint expr true
     let env ← get
-    env.calls.expressionResult env.path hint expr (LocalCall.lender? env.localCalls) fun t args => do
-      let some call ← resolveCall? t args | return none
-      return some (call.target.text,(← call.operands).toList)
+    env.calls.expressionResult env.path hint expr (LocalCall.lender? env.localCalls) producerInputs?
   return (← Pass.finish read s).1
 
 def nameFields : Compile Unit := do
@@ -44,7 +42,7 @@ def nameFields : Compile Unit := do
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile String := do
-  let dst ← localStorage n ((← get).initialType ty e)
+  let dst ← localStorage n (← initialType ty e)
   expressionTo dst e
   nameStorage n dst
   return dst

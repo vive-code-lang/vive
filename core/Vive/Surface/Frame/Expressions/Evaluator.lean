@@ -60,7 +60,9 @@ def Evaluator.coordinateInput (eval : Evaluator) (e : Expr) : Compile String := 
 @[inline] private def readNumber (eval : Evaluator) (e : Expr)
     (expected : Option String) (boolean : String → Compile String) : Compile String := do
   let src ← if expected.isNone && needsNumberSlot e then
-      eval.value e (some (← freshSlot ((← get).initialType (← numberType e) e)))
+      let ty ← numberType e
+      if (← get).shapes.isScalar ty then eval.value e (some (← freshSlot ty))
+      else eval.value e
     else eval.value e none expected
   let some ty ← placeType src | return src
   if ty == "word" then return src
@@ -360,7 +362,7 @@ def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected
 private def Evaluator.byteTableRow (eval : Evaluator) (e : Expr) : Compile String := do
   let some row := ByteTable.rowValue? e (← declaredByteType? e)
     | eval.word e (some "bytes")
-  let dst ← freshSlot ((← get).initialType "bytes" row)
+  let dst ← freshSlot (← initialType "bytes" row)
   eval.value row (some dst) (some "bytes")
 
 def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)

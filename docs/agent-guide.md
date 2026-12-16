@@ -630,7 +630,7 @@ pub fn check_quote(src expected:bytes): word
 
 Readers share overlapping spans and views. Logical calls share references. Calls, joins and tuples split arrays, buffers or views. Workers open writable `grid[i].rows` once. Tuples can mix parents. `head mid tail := data[..=a], data[a..b], edit data[b..]` requires `a < b`. Cuts count parent elements or packed cells. Signed indices must evaluate as nonnegative at their declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
 
-A `rows:bytes[]` binding or parameter borrows both regions of `[header payload[..n]]`. `rows[i][..n]` checks the row first. `part := (if use then data[start..] else rows[i])[..n]` evaluates one source. Choices between typed field cuts infer their lenders.
+For `rows:bytes[]`, `[header payload[..n]]` borrows both regions. `rows[i][..n]` checks the row first. `part := (if use then data[start..] else rows[i])[..n]` evaluates one source. Choices infer lenders from typed cuts and call inputs.
 
 ### Choose what each visit does
 
