@@ -5574,6 +5574,15 @@ of import can switch the byte order for the same key.
 For `stem{(idx)}.bit_width`, supplying `W_` and a replaceable
 index can select imports named `W_3` and `W_4`. A fixed `0x3`
 selects only `W_3`. Neither case selects `W_spare`.
+A public fragment without syntax inputs can pass `Frame,4K` to a
+private helper. For `{stem}{size}.bit_width` this selects `Frame4K`.
+Changing `FrameHD` keeps the approval.
+If `size` is `Amount::Tag` and the helper defaults `key=Frame{(size*2)}`,
+the approval follows the code value where the argument was written.
+A value of 3 selects `Frame6`. Changing the tag to 2 selects `Frame4`
+and requires a new approval. With public `syntax book=Amount`,
+passing your own book can change the value of `book::Tag`. Review
+also covers the other names the helper can select through that input.
 Follow a computed name through the controls that select its row.
 If a private helper reads `sizeof<Gate_{(K+1)}>()` only for
 `K == 0`, the approval includes the layout of `Gate_1`. A separate

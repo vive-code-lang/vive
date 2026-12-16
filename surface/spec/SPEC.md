@@ -784,6 +784,16 @@ keeps its supplying module.
 If the caller can change `idx`, the review MUST also cover the other
 imports selectable by a decimal suffix, even when the helper declares
 a default for `idx`. A fixed `0x3` selects the same name as `3`.
+A fixed syntax suffix can start with a digit and retains its spelling.
+If a public fragment takes no syntax inputs and passes `Frame,4K` to
+a helper, its review of `{stem}{size}.bit_width` MUST select only
+`Frame4K`.
+A fixed arithmetic operand such as `Amount::Tag` or `(Amount::Tag)`
+MUST use the code value from the module supplying it. If its value
+is 3, `syntax key=Frame{(size*2)}` with that operand for `size`
+selects only `Frame6`. The review MUST include the consumed code value.
+For a replaceable book or number, the review MUST cover the names
+obtainable through that input, even if the default resolves to 3.
 When an assembled name selects a type in a statement, the review MUST include that type.
 For example, a private helper can iterate over `K` in `[0 1]` and
 read `sizeof<Gate_{(K+1)}>()` under `static if K == 0`. Only

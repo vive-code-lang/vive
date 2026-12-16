@@ -1110,10 +1110,20 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
   let place? := if isLocal root then some root else (argument? args root).bind (·.place?)
   let value := if place?.isSome then value.map fun a => {a with place?} else value
   if !closed || args.contains key then value else
-  if Identifier.valid (Source.labelName key) true || (number.value? key).isSome || fixedList args key then
+  -- A syntax suffix such as 4K retains its spelling. For a numeric
+  -- input the issuing module may already have resolved a code member.
+  -- A syntax operand can end an expression before a later suffix.
+  let fixedSyntax := fun (_ : Unit) => b.callPath?.any fun path =>
+    path.root.parameters.all (·.input.captured)
+  let openInput := fun (t : Token) => (input? args t.text).any fun a => !a.any (·.literal)
+  let amount := if key.contains ':' && !key.contains '{' && fixedSyntax () &&
+      (args.isEmpty || !(codeTokens site key).any openInput) then value.elim key (·.text) else key
+  if Identifier.valid (Source.labelName key) true || (number.value? amount).isSome ||
+      (key.front.isDigit && key.toSubstring.all Frame.Template.nameChar && fixedSyntax ()) ||
+      fixedList args key then
     value.map fun a => {a with literal := true}
   else if key.front == '(' then
-    match Frame.Dimension.evaluate {} (codeTokens site key).pop with
+    match Frame.Dimension.evaluate {} (codeTokens site amount).pop with
     | .ok (_,text) => value.map fun a => {a with text,literal := true}
     | _ => value
   else value

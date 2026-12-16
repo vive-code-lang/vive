@@ -5603,6 +5603,43 @@ pub family Make(name,lhs,rhs)
                 self.assertEqual(results, expected)
                 self.assertNotEqual(changed, pin)
 
+    def test_fixed_name_suffixes_use_the_spelling_or_the_computed_amount(self):
+        literal = """type Frame4K = u32
+type FrameHD = u16
+fragment Bits(place dst,syntax stem,syntax size)
+  dst = {stem}{size}.bit_width
+pub fragment Read(place dst)
+  expand Bits(dst,Frame,4K)
+"""
+        computed = """codes Amount = Tag=3
+type Frame6 = u32
+type Frame4 = u16
+fragment Bits(place dst,syntax size,syntax key=Frame{(size*2)})
+  dst = {key}.bit_width
+pub fragment Read(place dst)
+  expand Bits(dst,Amount::Tag)
+"""
+        program = "import lib (Read)\ncodes Amount = Tag=2\npub fn main() -> dst:word\n  expand Read(dst)\n"
+
+        def pin(text):
+            return request("api", path="lib.vive", source=text)["fingerprint"]
+
+        for provider in (literal, computed, computed.replace("Amount::Tag", "(Amount::Tag)")):
+            with self.subTest(call=provider.splitlines()[-1]):
+                result = request("run", path="app.vive", source=program, files={"lib.vive": provider}, entry="main")
+                self.assertEqual(result["observation"]["result"], 32)
+                original = pin(provider)
+                self.assertEqual(original, pin(provider.replace("u16", "u8")))
+                self.assertNotEqual(original, pin(provider.replace("u32", "u64")))
+        self.assertNotEqual(pin(computed), pin(computed.replace("Tag=3", "Tag=2")))
+        for slot, term, actual in (("book=Amount", "book::Tag", "Amount"), ("k=3", "{k}", "2")):
+            opened = computed.replace("Read(place dst)", f"Read(place dst,syntax {slot})")
+            opened = opened.replace("Amount::Tag", term)
+            caller = program.replace("Read(dst)", f"Read(dst,{actual})")
+            result = request("run", path="app.vive", source=caller, files={"lib.vive": opened}, entry="main")
+            self.assertEqual(result["observation"]["result"], 16)
+            self.assertNotEqual(pin(opened), pin(opened.replace("u16", "u8")))
+
     def test_a_computed_catalog_keeps_the_module_supplying_its_prefix(self):
         def observe(index, params, price, spare):
             files = {
