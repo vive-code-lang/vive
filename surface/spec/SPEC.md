@@ -5836,6 +5836,17 @@ to `word(Book_{book}::Buy)`, template review MUST include
 Under ``syntax {`col`}=pear``, let separate nested rows bind `col`
 and `{col}`. Passing `` `col` `` to this helper selects the `{col}`
 cell in either row order. Review MUST use that cell in `Book_{book}`.
+In a closed statement call, catalog reads and indexed columns in an
+omitted default MUST follow the bindings of that initializer. When
+the supplied `book` is `Left`, `{book}_Book::Buy` uses the supplying
+module’s `Left_Book` and `Rates::{book}[0]` uses the helper’s
+`Rates::Left` column. A declaration with the same name in another
+module MUST NOT displace either selection. The same rule applies
+to a single-column table such as `Price_{book}[0]`.
+For a fixed list of catalog and member pairs, review MUST retain
+which two names each row supplied together.
+Prices from distinct suppliers of the same written catalog name
+MUST remain distinguishable even when their values agree.
 A literal code member prefix MUST stay fixed. With `k = X`,
 `Rates::k{k}` selects `Rates::kX`.
 Distinct roots MUST stay distinct even when the completed names have

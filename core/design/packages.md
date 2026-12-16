@@ -1490,6 +1490,22 @@ Suppose ``syntax {`col`}=pear`` has nested rows binding `col` to
 `pear` and `{col}` to `lime`. Passing `` `col` `` selects
 `Book_lime::Buy`. If the default instead reads `word({book}::Buy)`,
 it selects `col::Buy`.
+
+Suppose a private caller supplies `` `Left` `` to `` syntax `col` ``,
+binds `` {`col`} `` to `Right` and passes `` `col` `` to an imported helper as
+`book`. In that helper’s default, `word({book}_Book::Buy)` reads
+the caller’s `Left_Book::Buy`. `Rates::{book}[0]` reads the
+helper’s `Rates::Left` column. Check the first value and the second
+column’s type. The helper’s own `Left_Book` and the `Right`
+column can change without replacing this pin. For `Price_{book}[0]`,
+check the helper’s `Price_Left` table.
+
+If a list supplies `(Left,Bid)` and `(Right,Ask)` to a default,
+review those two pairs. Neither row asks for `Left::Ask`.
+If two callers supply different catalogs both named `X`, the review
+can list `{key}=X::N` and `{key}[1]=X::N`. The first comes from
+the public fragment. The bracketed number counts calls back from
+the reader, so `[1]` selects its immediate caller.
 Review prices reachable through overrides before updating an explicit
 template pin.
 

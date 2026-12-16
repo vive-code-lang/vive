@@ -4127,6 +4127,88 @@ pub fragment Quote(place out,syntax col=Other)
                 changed = request("api", path="lib.vive", source=source.replace(f"Buy={price}", "Buy=19"))
                 self.assertEqual(changed["fingerprint"] != pin, price != 9)
 
+    def test_helper_default_reviews_the_issued_catalog_and_index(self):
+        helper = """codes Left_Book = Buy=12
+table Rates
+  columns Left:u8 Right:u8
+  3 4
+pub fragment Price(place dst, syntax book, n:word=(word({book}_Book::Buy) +% Rates::{book}[0]))
+  dst = n
+"""
+        lib = """import helper (Price)
+codes Left_Book = Buy=7
+codes Right_Book = Buy=8
+fragment Relay(place dst, syntax `col`)
+  static for {`col`} in [Right]
+    expand Price(dst,`col`)
+pub fragment Quote(place dst)
+  expand Relay(dst,`Left`)
+"""
+        app = "import lib (Quote)\npub fn main() -> n:word\n  expand Quote(n)\n"
+        run = request("run", source=app, path="app.vive", entry="main",
+                      files={"lib.vive": lib, "helper.vive": helper})
+        self.assertEqual(run["observation"]["result"], 10)
+
+        def pin(src, dep):
+            return request("api", path="lib.vive", source=src, files={"helper.vive": dep})["fingerprint"]
+
+        original = pin(lib, helper)
+        self.assertNotEqual(pin(lib.replace("Buy=7", "Buy=9"), helper), original)
+        self.assertNotEqual(pin(lib, helper.replace("Left:u8", "Other:u8")), original)
+        hidden = helper.replace("Buy=12", "Buy=13").replace("Right:u8", "Spare:u8")
+        self.assertEqual(pin(lib.replace("Buy=8", "Buy=11"), hidden), original)
+
+    def test_one_default_reads_same_named_catalogs_from_two_callers(self):
+        leaf = """pub fragment Price(place dst, syntax key, n:word=word({key}::Buy))
+  dst = dst *% 10 +% n
+"""
+        relay = """import leaf (Price)
+codes Rates = Buy=3
+pub fragment Quote(place dst, syntax book)
+  static for key in [Rates,book]
+    expand Price(dst,key)
+"""
+        lib = """import relay (Quote)
+codes Rates = Buy=4
+pub fragment Pair(place dst)
+  expand Quote(dst,Rates)
+"""
+        app = "import lib (Pair)\npub fn main() -> n:word\n  n = 0\n  expand Pair(n)\n"
+        files = {"lib.vive": lib, "relay.vive": relay, "leaf.vive": leaf}
+        run = request("run", source=app, path="app.vive", files=files, entry="main")
+        self.assertEqual(run["observation"]["result"], 34)
+
+        def pin(caller, middle):
+            return request("api", path="lib.vive", source=caller,
+                           files={"relay.vive": middle, "leaf.vive": leaf})["fingerprint"]
+
+        before = pin(lib, relay)
+        self.assertNotEqual(pin(lib.replace("Buy=4", "Buy=5"), relay), before)
+        self.assertNotEqual(pin(lib, relay.replace("Buy=3", "Buy=5")), before)
+
+    def test_indexed_default_keeps_the_table_selected_by_a_private_caller(self):
+        lib = """table Price_Left u8
+  7
+table Price_Right u8
+  8
+fragment Get(place dst, syntax book, n:word=word(Price_{book}[0]))
+  dst = n
+fragment Relay(place dst, syntax col)
+  static for `col` in [Right]
+    expand Get(dst,{col})
+pub fragment Quote(place dst)
+  expand Relay(dst,Left)
+"""
+        app = "import lib (Quote)\npub fn main() -> n:word\n  expand Quote(n)\n"
+        result = request("run", path="app.vive", entry="main", source=app, files={"lib.vive": lib})
+        self.assertEqual(result["observation"]["result"], 7)
+
+        def pin(text):
+            return request("api", path="lib.vive", source=text)["fingerprint"]
+
+        self.assertNotEqual(pin(lib.replace("Price_Left", "Spare")), pin(lib))
+        self.assertEqual(pin(lib.replace("Price_Right", "Spare")), pin(lib))
+
     def test_quoted_component_uses_the_supplied_column_in_either_scope(self):
         source = """codes Book_pear = Buy=7
 codes Book_lime = Buy=8

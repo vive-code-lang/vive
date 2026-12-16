@@ -349,15 +349,21 @@ private def initializerRows (call : IssuedCall) (site : Frame.ExpandedRow) :
     operands := operands.push (none,some p.source)
   return (rows,operands)
 
+private structure IssuedDefaults where
+  types : TypeOperands := {}
+  sites : Array Frame.RowOrigin := #[]
+  defaults : Std.HashMap String (List (Array Token)) := {}
+
 /-- Token line identifies the receiving slot. A selected token's source
     site instead identifies the column that supplied it. -/
-private def issuedInitializers? (path : CallPath) : Option TypeOperands := do
+private def issuedInitializers? (path : CallPath) : Option IssuedDefaults := do
   let file := path.root.file
   let call ← path.issue true
   let (rows,operands) := initializerRows call (← call.site?)
   let headers := if path.multiple then call.headers.size else 0
   let (sites,ts) ← (issuedTokens file rows headers).toOption
   let offset := call.headers.size + 1
+  let mut defaults : Std.HashMap String (List (Array Token)) := {}
   let mut found := {}
   let mut start := 0
   for j in [:ts.size] do
@@ -372,15 +378,19 @@ private def issuedInitializers? (path : CallPath) : Option TypeOperands := do
       if let some colon := group.findIdx? (·.text == ":") then
         found := initializerPairs call.use.family sites found ty (group.extract (colon+1) split) true
     if let some d := d? then
-      found := initializerPairs call.use.family sites found d (group.extract (split+1) group.size)
-  return if path.multiple then found.map fun _ values => values.reverse else found
+      let actual := group.extract (split+1) group.size
+      found := initializerPairs call.use.family sites found d actual
+      if actual.any (fun t => t.text == "::" || t.text == "[") then
+        defaults := defaults.insert d (actual :: defaults.getD d [])
+  let types := if path.multiple then found.map fun _ values => values.reverse else found
+  return {types,defaults,sites := if defaults.isEmpty then #[] else sites}
 
 /-- When annotations and defaults consume all syntax, their issued
     types settle the layout. A catalog or body use can read another name. -/
 private def initializerBody (g : Frame.DeclarationFamily) :=
   let words := placeholders g
   g.roles.isEmpty && g.parameters.any (fun p => !p.input.captured) &&
-    !g.parameters.any (fun p => p.default?.any (·.contains ':') || match p.input with
+    !g.parameters.any (fun p => match p.input with
       | .capture (.value (some ty)) => ty.val.contains ':'
       | _ => false) &&
     g.body.all (fun row =>
@@ -398,7 +408,7 @@ private structure Passed where
   /-- Explicit columns in the caller's row survive an intervening call. -/
   slots : Captured
   callPath? : Option CallPath
-  initializerChoices? : Option (Thunk TypeOperands)
+  initializerChoices? : Option (Thunk IssuedDefaults)
   fieldChoices? : Option IssuedFields
 
 private structure Actual where
@@ -489,7 +499,8 @@ private structure Reads extends Generated where
   typedPatterns : Std.HashMap Nat SelectedPattern := {}
   /-- Reuse the report across this file. Visit it once per public template. -/
   reports : Std.HashMap UseId (String × Report) := {}
-  initializers : Std.HashMap (Origin × List CallStep) (Thunk TypeOperands) := {}
+  initializers : Std.HashMap (Origin × List CallStep) (Thunk IssuedDefaults) := {}
+  prices : Std.HashSet (Origin × List CallStep × List String) := {}
   clauses : Std.HashMap Origin (Option Scopes) := {}
   rowInputs : List IndexedRead := []
   cells : Constants := []
@@ -572,7 +583,8 @@ private structure LayoutScope where
 private structure Review extends Source.HeaderBindings where
   pending : List String := []
   callPath? : Option CallPath := none
-  initializerChoices? : Option (Thunk TypeOperands) := none
+  initializerChoices? : Option (Thunk IssuedDefaults) := none
+  priced := false
   tables : String → Frame.TableScope
   plan? : Option ControlPlan := none
   place : String → String → Bool := fun _ _ => false
@@ -918,6 +930,7 @@ private inductive SelectorUse where
   | operand (read? : Option (String → Observed))
   | body (supplied : Bool)
   | input
+  | initializer (sites : Array Frame.RowOrigin) (written : Array Token)
   | offer (suffix : Bool)
 
 private def indexedAt (ts : Array Token) (first stop : Nat) : Bool :=
@@ -948,7 +961,7 @@ private def rowHeads (args : Captured) (ts : Array Token) : Array (Nat × Nat) :
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
     (ts : Array Token) (use : SelectorUse) : Observed × List IndexedRead := Id.run do
   let suffixes := use matches .offer true
-  let input := use matches .input | .offer _
+  let input := use matches .input | .initializer .. | .offer _
   let caller := !(use matches .operand _)
   let mut out := []
   let mut columns := []
@@ -983,7 +996,11 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     let family := row?.elim path Prod.fst
     let label := label?.getD (row?.elim "" Prod.snd)
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
-    let some target := catalogName origin args.get family | continue
+    let target? : Option Fixed := match use with
+      | .initializer sites _ =>
+        some {site := suppliedOrigin origin.1 sites ts[i]!,text := Source.labelPath family}
+      | _ => catalogName origin args.get family
+    let some target := target? | continue
     let alias? := if !indexed || !named || label?.isSome || row?.isSome then none else
       let (site,term) := indexedWord family target suppliedColumns
       let word := if term.back == ']' then term.takeWhile (· != '[') else term
@@ -1030,7 +1047,20 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
       let home := target.site.1
       let symbols := if b.tableSibling root catalog then {} else (b.names home).tables
       let tables := b.tables home
-      let name := catalogKey origin family target (if alias?.isSome then catalog else writtenRoot root catalog)
+      let name := match use with
+        | .initializer _ expected =>
+          if origin.1 == home then catalog else
+          let expanded := ts.size != expected.size
+          let written := if expanded then family else expected[i]!.text
+          if expanded || b.callPath?.any (·.multiple) then
+            -- A middle helper and its caller can supply different
+            -- declarations with the same name at the same selector.
+            let owner? := b.callPath?.bind fun p =>
+              if home == p.root.file then none else p.steps.findIdx? (·.target.1 == home)
+            let slot := owner?.elim written fun n => written ++ "[" ++ toString n ++ "]"
+            slot ++ "=" ++ catalog
+          else written
+        | _ => catalogKey origin family target (if alias?.isSome then catalog else writtenRoot root catalog)
       if label?.isNone then
         if let some item := symbols[catalog]?.bind (tables.worker? ts[i]!) then
           let row := bare || !label.isEmpty
@@ -1477,7 +1507,7 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
     match b.initializerChoices? with
     | none => fallback item
     | some issued =>
-      let names := issued.get
+      let names := issued.get.types
       if let some values := names[ty]? then values.flatMap (nominalMatches b.providers) else
       -- Normalizing the type here would erase a protected input.
       let roots := typeRoots [item] names.contains
@@ -2069,6 +2099,23 @@ private def operandCodes (b : Review) (site : Origin) (args : Thunk Captured) : 
 private def operandReads (b : Review) (site : Origin) (args : Thunk Captured) :=
   Prod.snd ∘ operandCodes b site args
 
+/-- Read each bound default as a unit. A tuple can supply both a
+    catalog and a member. Its token sites retain the catalog's issuer. -/
+private def initializerReads? (b : Review) (site : Origin) (text : String) :
+    Option (Observed × List IndexedRead) := do
+  let issued ← b.initializerChoices?
+  let rows ← issued.get.defaults[text]?
+  if b.priced then return ([],[])
+  let written := Frame.rowTemplate (codeTokens site text).pop
+  let use := SelectorUse.initializer issued.get.sites written
+  let mut reads := []
+  let mut columns := []
+  for row in rows do
+    let (values,fields) := openSelections b site {} (.pure {}) row use
+    reads := values ++ reads
+    columns := fields ++ columns
+  return (reads,columns)
+
 private def literalName (f : Frame.DeclarationFamily) (name : String) :=
   Identifier.valid name && !f.parameters.any (·.key == name)
 
@@ -2265,10 +2312,10 @@ private def rangeInputs (f : Frame.DeclarationFamily) (known : Captured) :=
 /-- Keep bare defaults and explicit slots distinct. A completed catalog
     or type name can itself select a column in the caller's row. -/
 private def renderOperand (f : Frame.DeclarationFamily) (supplied : Captured)
-    (choices? : Option (Thunk TypeOperands)) : String → Keys → String :=
+    (choices? : Option (Thunk IssuedDefaults)) : String → Keys → String :=
   let hints := Thunk.mk fun _ => supplied.filterMap fun _ a => a.bind (·.spelling?)
   fun text keys => Id.run do
-    let issued? := (choices?.map (·.get)).filter (!·.isEmpty)
+    let issued? := (choices?.map (·.get.types)).filter (!·.isEmpty)
     if let some [value] := issued?.bind (fun names => names[text]?) then return value.text
     if issued?.isNone && (!text.contains '{' || hints.get.isEmpty) then return substitute text keys
     let args := hints.get.filter fun k _ => keys.contains k
@@ -3560,11 +3607,15 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       earlier := earlier.insert param.key value
     next := i
     let inputs := Thunk.pure earlier
-    reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
-    -- Only an index or a field can add a type to the scalar reads above.
-    if indexed || (text.contains '[' && hasSelector text) ||
-        (text.contains '.' && Vive.Text.hasPair text ':') then
-      columnTypes := (select .input b inputs text).2 ++ columnTypes
+    if let some (values,fields) := initializerReads? b f.definitionId text then
+      reads := values ++ reads
+      columnTypes := fields ++ columnTypes
+    else
+      reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
+      -- Only an index or a field can add a type to the scalar reads above.
+      if indexed || (text.contains '[' && hasSelector text) ||
+          (text.contains '.' && Vive.Text.hasPair text ':') then
+        columnTypes := (select .input b inputs text).2 ++ columnTypes
     let contexts := if !f.statements && text.contains '.' && b.hasTypes.get then workers.get.getD p.key [] else []
     if contexts.isEmpty then layouts := layoutTypes b f [] inputs text {} (initializer := true) :: layouts
     else
@@ -4107,7 +4158,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     -- A closed initializer owns the layout of a supplied type, even
     -- when that argument expands to an application or qualified name.
     let selected := b.initializerChoices?.any fun choices =>
-      let names := choices.get
+      let names := choices.get.types
       (names[p.key]? <|> names[marker p.key]?).any fun values =>
         values.all fun a => !(nominalMatches b.providers a).isEmpty
     if Identifier.valid (Frame.Family.roleKey link.text) true || selected then [] else link.layouts
@@ -6728,7 +6779,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 modify fun r => {r with fieldCalls := r.fieldCalls.insert path.steps fields}
                 fieldChoices? := some fields
         let initializerOnly := initializerChoices?.any fun choices =>
-          initializerBody g && !choices.get.isEmpty
+          initializerBody g && (!choices.get.types.isEmpty || !choices.get.defaults.isEmpty)
         let precise := initializerOnly || fieldChoices?.isSome
         let exact := precise || loops.isEmpty || (!interpolated && exactColumns loops &&
           !target.operands.any (fun p => p.supplied?.isSome && !omitted p))
@@ -6995,11 +7046,19 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   set {r with rowInputs := []}
                   let choices? := if direct then some {} else fieldChoices?
                   follow g ⟨b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,initializerChoices?,choices?⟩ project? _found
+                -- All bound default rows share this invocation. Report their
+                -- prices once, even if several syntax arguments are offered.
+                let mut priced := false
+                if let some path := callPath? then
+                  if path.multiple && !seen && initializerChoices?.any (!·.get.defaults.isEmpty) then
+                    let key := (path.root.definitionId,path.steps,(operands.filter omitted).map (·.key))
+                    priced := (← get).prices.contains key
+                    unless priced do modify fun r => {r with prices := r.prices.insert key}
                 let next ← get
                 let item := match cached? with
                   | some (_,item) => item
                   | none =>
-                    let item := expansion g {b with initializerChoices?} operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
+                    let item := expansion g {b with initializerChoices?,callPath?,priced} operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
                     {item with row,layouts := plainLayouts roles ++ item.layouts}
                 set {next with rowInputs := item.rowInputs ++ previous}
