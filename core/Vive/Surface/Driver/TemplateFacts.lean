@@ -2322,8 +2322,19 @@ private def anchoredOperand (known : Captured) (links : Thunk Links) (n column :
 private def followedColumn? (links : Thunk Links) (loops : List Frame.Family) (name : String) : Option String := do
   let earlier ← (input? links.get name).bind (·.follows?)
   let binds := fun key => loops.any (·.names.contains key)
-  if binds name || binds (Frame.Family.unbraced name) then return name
+  -- A declared protected input is separate from the bare column.
+  if binds name || !links.get.contains name && binds (Frame.Family.unbraced name) then return name
   return (earlier.find? binds).getD name
+
+/-- A quoted input can also supply its unquoted hole. -/
+private def followedColumns (links : Thunk Links) (loops : List Frame.Family) : ColumnPath :=
+  if loops.isEmpty then [] else
+  let names := links.get.keys.flatMap fun k =>
+    if k.front == '`' then [k,marker (Frame.Family.roleKey k)] else [k]
+  names.filterMap fun key => do
+    let column ← followedColumn? links loops key
+    guard (column != key)
+    return ⟨column,key,none⟩
 
 /-- If a syntax operand names a column, the caller can give it
     the same spelling as another operand or a lexical catalog. -/
@@ -3246,10 +3257,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let loops := groups.filterMap fun g => g.loops.head?.map fun l =>
         if (argument? scope.get g.dependency).any (fun a => a.text.front == '[') then
           {l with argument? := some g.dependency} else l
-      let copies : ColumnPath := links.get.keys.filterMap fun key => do
-        let column ← followedColumn? links loops key
-        guard (column != key)
-        return ⟨column,key,none⟩
+      let copies := followedColumns links loops
       let (words,regions,_) := if let some columns := statementRows f scope.get loops then columns copies [] else
         indexColumns loops (markers scope.get) id id copies
       let read := fun (env : TypeOperands) (paired : TypeRows) (term operand : String) =>
@@ -4307,11 +4315,20 @@ private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) 
 
 private def layoutSlot (b : Review) (text : String) := text.contains '{' && text.contains '.' && b.hasTypes.get
 
+/-- Index selectors once per scope. Nested bare and protected columns
+    stay distinct, and each bare default follows its nearest rebound input. -/
+private def selectorSlots (f : Frame.DeclarationFamily) (args : Thunk Captured)
+    (links : Thunk Links) (rows : Thunk Scopes) : Thunk (Nat → Option ColumnScope) :=
+  let slots := Core.deferredIndex fun _ => rows.get.groups.map fun g => Core.deferredIndex fun _ =>
+    if g.loops.isEmpty then none else
+    pairedSlots g.loops (statementRows f args.get g.loops) (followedColumns links g.loops) []
+  rows.map fun scope i => scope.sites[i]?.bind fun k => slots.get[k]?.bind Thunk.get
+
 /-- A supplied field can select a layout from another file. Keep each
     receiver with its row and leave literal private body fields alone. -/
 private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured) (links : Thunk Links)
-    (choices : Thunk IssuedFields) (sites : Thunk ColumnSites) (line : Nat)
-    (nested : List Frame.Family → Bool → Option IssuedFields) : List TypeSelection := Id.run do
+    (choices : Thunk IssuedFields) (sites : Thunk ColumnSites) (selection : Thunk (Nat → Option ColumnScope))
+    (line : Nat) (nested : List Frame.Family → Bool → Option IssuedFields) : List TypeSelection := Id.run do
   let ts := Frame.rowTemplate (codeTokens f.definitionId f.body[line]!)
   let slots := (List.range ts.size).filter fun i => i > 0 && ts[i-1]!.text == "." && ts[i]!.text.contains '{'
   if slots.isEmpty then return []
@@ -4327,12 +4344,6 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
       return names.reverse.eraseDups.map fun (site,text) => (layoutFields b site args ts[i]! false (some {site,text})).1
     let field := layoutSelectors f b args ts (fun _ => f.definitionId) selected
     return slots.flatMap fun i => field[i]!
-  let ts := slots.foldl (init := ts) fun ts i =>
-    let t := ts[i]!
-    let names := (operandNames t.text).foldl (init := ({} : Keys)) fun names name =>
-      let key := (followedColumn? links loops name).getD name
-      if key == name then names else names.insert name (marker key)
-    if names.isEmpty then ts else ts.set! i {t with text := bound names t.text}
   let suppliers := ts.map fun t =>
     if t.text.contains '{' then sites.get.select line (t.text.dropWhile (· != '{')) else {}
   let columns := Thunk.mk fun _ => loops.tail.foldl openColumns args.get
@@ -4342,7 +4353,7 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
     if (l.argument?.bind (input? links.get)).any (·.text.front == '[') then
       {l with argument? := none} else l
   let words := ts.map Token.text
-  let (known,rows) := match pairedSlots loops none [] [] with
+  let (known,rows) := match selection.get line with
     | none =>
       loopRows (fun (xs : Array String) env => xs.map (symbolic columns · env)) args (loops.map cells) words
     | some (keys,indexed,names) =>
@@ -5600,9 +5611,14 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
 
 /-- A stored worker can inherit both exits from its single-method interface. -/
 private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
-    (loops : List Frame.Family) (ty : String) : StateM Reads Unit := do
+    (loops : List Frame.Family) (slots? : Option ColumnScope) (ty : String) : StateM Reads Unit := do
   let read := fun (args : Thunk Captured) term => (fixedArgument b site args.get true term).toList
-  for arg in fromLoops read inputs loops ty do
+  let args := match slots? with
+    | none => fromLoops read inputs loops ty
+    | some slots =>
+      let (scope,terms) := selectedRows inputs.get loops (some slots) none [ty] (·.headD ty)
+      terms.toList.flatMap (read (.pure scope))
+  for arg in args do
     let some (file,name) := arg.refs.head? | continue
     let keys := choices (renderedPattern (Source.labelPath name)) fun _ => (b.names file).protocols.keys.toArray
     let methods := (keys.qsort (· < ·)).map (file,·)
@@ -5995,6 +6011,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let typed := typed || !owner.isEmpty
   let products := products || selected.products?.isSome
   let f := selected.declarations f
+  -- A public input can override its default. Only an omitted actual follows the copy.
+  let copies := if passed?.isSome then links else .pure {}
+  let methods := selectorSlots f typeInputs copies headerRows
+  let stored := fun j =>
+    storedMethod b f.definitionId typeInputs (headerLoops j) (if j == 0 then none else methods.get j)
   let line := selected.line f identity
   let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
   let inventory := Thunk.mk fun _ => Source.LocalNames.inventory source.get
@@ -6701,13 +6722,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if op > 1 then
           let operand := selectorName words[op-1]!
           if (argument? local_ operand).any (·.text.front == ':') then
-            storedMethod b f.definitionId typeInputs (headerLoops j) operand
+            stored j operand
           else
             let place := if words[1]!.text != ":" && (choose 0 #["using"]).isSome then
               Frame.Logical.Layout.Line.usingName words 0 else 0
             if place+2 < op && (choose (place+1) #[":"]).isSome then
               let ty := Frame.DeclarationFamily.tokenText {path := f.file,tokens := words,pos := place+2} op
-              storedMethod b f.definitionId typeInputs (headerLoops j) ty
+              stored j ty
         if projecting && !Frame.Logical.hasBodyMarker tail then
           -- The arguments of `if try proc` can look like a worker binding.
           -- When the caller supplies the callee or interface, keep both uses.
@@ -6812,9 +6833,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let choices := (passed?.bind (·.fieldChoices?)).elim (Core.deferredIndex fun _ =>
       (b.callPath?.bind fun path => issuedFields? path b.subject templates layoutLines).getD {}) Thunk.pure
     let known := layoutInputs known
+    let selection := selectorSlots f known copies headerRows
     let workers := layoutScopes f b known outer? (← get).headers
     for j in layoutLines do
-      let layouts := suppliedLayouts f {b with layout := workers[j]!} known links choices sites j fun loops compact => do
+      let layouts := suppliedLayouts f {b with layout := workers[j]!} known links choices sites selection j fun loops compact => do
         let path ← b.callPath?
         let columns ← Scopes.columnLines? selectors j loops true
         let multiple := path.multiple || loops.any (·.rows.size > 1)

@@ -840,8 +840,14 @@ once in order of first use. An open selector includes its matching
 interfaces in name order. If a helper receives a fixed tag, both
 `f:Read_{tag}` and an annotation default such as `syntax method=:Read_{tag}`
 select the corresponding interface. A quoted component contributes its
-letters to the interface name. The method’s roles and declarations referenced
-by interface type arguments contribute to the fingerprint.
+letters to the interface name. In a row, a chain of bare defaults in the
+interface name, type arguments or byte layout selector follows the
+nearest rebound input. An exported input still offers caller overrides.
+When both `key` and `{key}` are columns,
+`{key}` reads the protected column in either declaration order.
+Copying a protected name or assembling an annotation in a default
+keeps the earlier value. The method’s roles and declarations
+referenced by interface type arguments contribute to the fingerprint.
 A generated worker that inherits a whole signature distinguishes
 declared types from parameters using the same names as the signature.
 A generic worker that splices an input group also publishes its

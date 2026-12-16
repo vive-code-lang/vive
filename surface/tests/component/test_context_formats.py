@@ -700,6 +700,18 @@ pub fragment Build(place dst, syntax bind, syntax tag=A) local f
             offer = review_build(fixed)
             self.assertEqual(offer['templates']['Build']['methods'], methods[:1])
             self.assertEqual(review_build(fixed.replace('u8', 'u16')), offer)
+            row = fixed.replace('tag=A', 'key=A, syntax tag=key')
+            row = row.replace('  using f', '  static for key in [B]\n    using f').replace('  dst =', '    dst =')
+            expected = methods[1:] if helper == source else methods[:1]
+            self.assertEqual(review_build(row)['templates']['Build']['methods'], expected)
+            protected = row.replace('tag=key', 'tag={key}')
+            self.assertEqual(review_build(protected)['templates']['Build']['methods'], methods[:1])
+            if helper == source:
+                exported = row.split("pub fragment Build")[0].replace("fragment Run", "pub fragment Build")
+                self.assertEqual(review_build(exported)['templates']['Build']['methods'], methods)
+                whole = row.replace('f:Read_{tag}', 'f:tag').replace('[B]', '[Read_B]')
+                whole = whole.replace('bind, A)', 'bind, Read_A)')
+                self.assertEqual(review_build(whole)['templates']['Build']['methods'], methods[1:])
             quoted = fixed.replace('bind, A)', 'bind, `B`)')
             selection = review_build(quoted)
             self.assertEqual(selection['templates']['Build']['methods'], methods[1:])

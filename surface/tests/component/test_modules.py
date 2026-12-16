@@ -1655,7 +1655,23 @@ pub fn run(edit src:mutbytes):word
             self.assertEqual(call["observation"]["mutableBytes"], [data])
             return request("api", path="main.vive", source=text)["fingerprint"]
 
-        self.assertNotEqual(observe(source, [1, 2]), observe(source.replace("u16le", "u16be"), [2, 1]))
+        joined = source.replace("type ", "type Lane_").replace("src.{prior}", "src.Lane_{prior}")
+        marked = joined.replace("syntax prior=saved", "syntax {prior}=saved")
+        marked = marked.replace("    src.", "    static for prior in [Old]\n      src.")
+        quoted = joined.replace("mode", "`mode`").replace("syntax prior=", "syntax `prior`=")
+        for body in (source, joined, marked, quoted):
+            pin = observe(body, [1, 2])
+            self.assertNotEqual(pin, observe(body.replace("u16le", "u16be"), [2, 1]))
+            self.assertEqual(pin, observe(body.replace("u16be", "u16le"), [1, 2]))
+
+        exported = joined.replace("fragment Write", "pub fragment Write")
+        exported = exported.replace("expand Put(src)", "expand Write(src, Fresh, Fresh, Old)")
+        self.assertNotEqual(observe(exported, [2, 1]), observe(exported.replace("u16be", "u16le"), [1, 2]))
+        dual = joined.replace("  static for mode", "  static for {mode} in [Old]\n    static for mode")
+        dual = dual.replace("    src.Lane_{prior}", "      src.Lane_{mode}")
+        pin = observe(dual, [2, 1])
+        self.assertNotEqual(pin, observe(dual.replace("u16be", "u16le"), [1, 2]))
+        self.assertEqual(pin, observe(dual.replace("u16le", "u16be"), [2, 1]))
 
     def test_layout_defaults_keep_the_scope_of_forwarded_types(self):
         files = {'reads.vive': """type Lane = u32
