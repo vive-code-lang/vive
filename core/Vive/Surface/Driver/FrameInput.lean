@@ -150,13 +150,8 @@ private def physicalModule (files : Source.Files) (root : Source.Module) (progra
   let declarations := root.declarations.map fun d => Id.run do
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
-    let inferred := (locals[Source.Targets.name p.name]?).elim [] fun q => inferredLoanTypes p.frame q.args
-    if inferred.isEmpty then return d
-    let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))
-    let entry := p.frame.entry.map fun
-      | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
-      | field => field
-    return d.withFrame {p.frame with entry}
+    let some q := locals[Source.Targets.name p.name]? | return d
+    return (exactLoanFrame? p.frame q.args).elim d d.withFrame
   return ⟨{root with declarations},locals,imported,retainSource,factories⟩
 
 /-- File capture has already succeeded. Preserve token diagnostics from

@@ -164,13 +164,8 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
   let d := if target.contains '<' then (scope.find? (Source.Targets.name target)).getD c else c
   let .ok aliases := scope.aliasScope.elim (pure {}) (·.get) | return c
   let .ok args := Frontend.Header.arguments aliases.resolve d.typeParams "" d.frame | return c
-  let inferred := inferredLoanTypes c.frame (Frontend.Header.resultOrigins d.frame args)
-  if inferred.isEmpty then return c
-  let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))
-  let entry := c.frame.entry.map fun
-    | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
-    | other => other
-  return {c with frame := {c.frame with entry}}
+  let some frame := exactLoanFrame? c.frame (Frontend.Header.resultOrigins d.frame args) | return c
+  return {c with frame}
 
 /-- Invert the caller's explicit type bindings. Prefer the shortest visible
     spelling, breaking ties by name when two aliases refer to the same type. -/

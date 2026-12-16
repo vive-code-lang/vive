@@ -24,12 +24,14 @@ fn next(result:word, seed:word=0):word
     guard amount.bits == Prices::value[step].bits && Prices::id[step] == step
     result_ ^= amount.bits
   return result +% result_
-fn borrow<T>(src:&T):&T@src => &src
+fn borrow<T>(src:&T):&T => &src
 pub fn adjusted(val x:word) -> err:word
   r := borrow(&x)?
   dup value r
   return next(value)?
 """)
+    row = subprocess.check_output([BIN/'surfaceCompiler', 'signature', source, '--entry', 'borrow<word>'])
+    assert json.loads(row)['signatures'][0]['success'][0]['type'] == '&word@src'
     physical = work / 'physical.vive'
     subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'adjusted',
                     '--output', physical], check=True)
