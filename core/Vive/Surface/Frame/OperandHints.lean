@@ -439,14 +439,18 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
   let ty := unanchored ty
   if !needsTypeArgument c.typeParams ty then return fixedType ty
   let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args receiver | return unknown .typed
+  -- A floating result bound supplies the family, while typed inputs still fix the precision.
+  let result := h.calls.formalType? c ty
+  let bound := match result with
+    | some (.var p) => if c.declaredBounds.contains (.floating,p) then Evidence.floating else .digits
+    | _ => .digits
   if let [(f,e,some x)] := slots then
     if c.frame.member.isNone && f.type == out.type && c.typeParams.contains ty &&
         (c.mode f matches .read | .value) then
       let t ← input (h.calls.receiving? c f out e expected) x
-      return {t with spelling? := t.spelling?.map fun u => (h.scalarLoan? u).getD u}
+      return ⟨t.spelling?.map (fun u => (h.scalarLoan? u).getD u),t.kind.join bound⟩
   let relevant := slots.filter fun (f,_,_) => f.type.any (needsTypeArgument c.typeParams)
-  let params := if c.typeParams.contains ty then [ty] else
-    ((h.calls.formalType? c ty).map fun u => (Core.TypeGrowth.variables u).map Prod.fst).getD []
+  let params := (result.map fun u => (Core.TypeGrowth.variables u).map Prod.fst).getD []
   let (rows,kind) ← h.writtenTypes relevant (fun (f,_,_) => f.type.bind (h.calls.peerParameter? c))
     fun peer (f,e,source) => do
       let context := peer <|> h.calls.receiving? c f out e expected
@@ -456,7 +460,7 @@ private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expecte
       if f.type == out.type || params.contains decl || (h.calls.formalType? c decl).any
           (fun u => u.anyTerm fun | .var p => params.contains p | _ => false) then return item
       return {item with kind := .digits}
-  let kind := if params.isEmpty then .typed else kind
+  let kind := if params.isEmpty then .typed else kind.join bound
   if rows.isEmpty then
     unless expected == some openArgument && ty.back == '>' && h.aggregate ty do return unknown kind
     return ⟨(specializeAnnotation (c.typeParams.map (·,openArgument)) ty).toOption,kind⟩

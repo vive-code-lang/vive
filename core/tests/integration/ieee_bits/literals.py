@@ -101,6 +101,16 @@ pub fn composed(a b c:f32) -> fused separate root:word
 
 fn identity<T>(item:T):T => item
 
+type Same<F> = F
+fn retain<F:float>(x:F):F => x
+fn larger<F:float>(x y:F):Same<F> => max(x, y)
+
+pub fn bounded() -> single pair fixed zero:word
+  a := f32(retain(18014399583223809)?)
+  b := f32(larger(0, 18014399583223809)?)
+  c := f32(larger(f64(0), 18014399583223809)?)
+  return a.bits, b.bits, c.bits, f32(retain(-0)?).bits
+
 pub fn targets() -> narrow wide constant quotient:word
   a := f32(identity(1.0000000596046448)? + 0)
   b := f32(identity<f64>(1.0000000596046448)? + 0)
@@ -163,6 +173,10 @@ def check(work):
     lib.vive_targets.restype = C.c_bool
     assert lib.vive_targets(*(C.byref(x) for x in values))
     assert [v.value for v in values] == [0x3f800001, 0x3f800000, 0, 0x40400000]
+    lib.vive_bounded.argtypes = lib.vive_generic.argtypes
+    lib.vive_bounded.restype = C.c_bool
+    assert lib.vive_bounded(*(C.byref(x) for x in values))
+    assert [v.value for v in values] == [0x5a800001, 0x5a800001, 0x5a800000, 0x80000000]
     lib.vive_widths.argtypes = [C.c_uint64, C.POINTER(C.c_uint64), C.POINTER(C.c_uint64)]
     lib.vive_widths.restype = C.c_bool
     signaling = 0xfff0000000000123
