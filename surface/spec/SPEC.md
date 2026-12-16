@@ -955,6 +955,11 @@ A supplied role keeps its earlier selection
 through a helper default. A nested hole in an unfilled default can
 still read a nearer column. An enclosing row
 that binds none of the spellings does not change the choice.
+The same rule applies to `..`. If a caller supplies `Cell` for both
+`syntax {first}` and `syntax {second}`, then `static for {second} in [Cell]`
+can select the local module's `Cell` for the second input. Inside the row,
+`expand Write(..)` supplies the caller's `Cell` to a helper requiring
+`syntax first`, just as passing `{first}` explicitly does.
 Suppose a fragment binds `static for T in [X]` and passes
 `` `T` `` to `syntax {T}` in another module. That module passes
 `{T}` to its own helper as `key`. Inside `static for {Other} in [Y]`,

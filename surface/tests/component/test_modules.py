@@ -1524,6 +1524,24 @@ instantiate Make run Size
         early = provider.replace('  pub fn', '  static for Key in [u16]\n    pub fn')
         self.assertEqual(run(early.replace('    expand', '      expand')), 2)
 
+    def test_a_range_forwards_the_marked_input_that_the_helper_names(self):
+        library = """type Cell = bytes<u64le>
+fragment Write(place data,syntax first)
+  data.{first}[0] = 513
+pub fragment Store(place data,syntax {first},syntax {second})
+  static for {second} in [Cell]
+    expand Write(..)
+"""
+        app = """import lib (Store)
+type Cell = bytes<u16le>
+pub fn run(edit data:mutbytes):word
+  expand Store(data,Cell,Cell)
+  return 0
+"""
+        run = request("run", path="app.vive", source=app, files={"lib.vive": library},
+                      entry="run", inputs=["hex:ffffffffffffffff"])
+        self.assertEqual(run["observation"]["mutableBytes"], [[1, 2] + [255] * 6])
+
     def test_external_range_exposes_lexical_types_through_bound_roles(self):
         provider = """type Lane = %s
 type Other = u64
