@@ -273,6 +273,10 @@ pub fn run(n a b c d e f g h) -> result
         assert result.value == 72 + sum(3*(i + 36) + 2*i*dynamic for i in range(4))
         assert not run(10, *range(1,9), result)
 
+    # A prepared worker can have a wide argument frame and no local slot after it.
+    (work / "lib.vive").write_text(source.replace("sum += i + a + b + c + d + e + f + g + h", "sum += h"))
+    assert emit(work, "warm", "--debug-info")[1] == emit(work, "freshDebug", "--debug-info")[1]
+
     # An edit can introduce a different floating-point mode into one member.
     (work / "lib.vive").write_text(source.replace("sum += 2*(i", "v := f32(i) + f32(i)\n  sum += 2*(v.bits"))
     bad = subprocess.run([driver, "package", "emit", work, "--cache", work / "warm", "-o", work / "out"],

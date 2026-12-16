@@ -21,8 +21,8 @@ def Emitter.slotName (e : Emitter) (stem : String) (i : Nat) : String :=
     let slot := e.slots[i]!.name
     base ++ "_" ++ readableSuffix ((e.proc.decl.sourceSlots.lookup slot).getD slot)
 
-/-- Individual frame fields use the first argumentCount indices. -/
-def Emitter.frameName (e : Emitter) := e.slotName "f" e.argumentCount
+/-- Fields use the first argumentCount indices. The frame pointer has no source slot. -/
+def Emitter.frameName (e : Emitter) := "f" ++ toString e.argumentCount
 
 def Emitter.formal (e : Emitter) (i : Nat) :=
   if e.bound.addresses.contains i then "(*" ++ e.frameName ++ ").f" ++ toString i
