@@ -4549,6 +4549,9 @@ For example, an outer `` static for {`T`} in [X] `` passes `` `T` ``
 to `syntax S`. Inside `static for S in [Y]`, pass `S` to a second
 helper’s `syntax key`. There `key.max` reads `Y` and `{key}.max`
 reads `X`. Each keeps that choice until you bind the input again.
+A default such as `syntax key={arg}` can also copy an open hole.
+If `arg` supplies `{T}`, `word({key}.max)` can read the column
+for `{T}` when its row opens.
 If only the private columns `i` and `{i}` exist, a backticked
 `` `i` `` can fall back to `{i}` in an interpolation. Both
 `Tag::{key}` and `Book_{key}` then use that column. A whole

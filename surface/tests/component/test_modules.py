@@ -3806,15 +3806,16 @@ pub fn get(x:%s) -> dst:word
             self.assertEqual(caught.exception.code, "S_TYPE")
 
     def test_a_forwarded_type_in_a_default_and_body_has_one_binding(self):
-        for outer, supply, formal, column, send, expected in (
-            ("T", "T", "{`T`}", "{T}", "{T}", 33),
-            ("T", "{`T`}", "T", "T", "`T`", 33),
-            ("{`T`}", "`T`", "T", "T", "T", 44),
-            ("{T}", "`T`", "T", "{T}", "T", 66),
+        for outer, supply, formal, column, send, inputs, expected in (
+            ("T", "T", "{`T`}", "{T}", "{T}", "key", 33),
+            ("T", "T", "{`T`}", "{T}", "{T}", "arg, syntax key={arg}", 33),
+            ("T", "{`T`}", "T", "T", "`T`", "key", 33),
+            ("{`T`}", "`T`", "T", "T", "T", "key", 44),
+            ("{T}", "`T`", "T", "{T}", "T", "key", 66),
         ):
             provider = f"""domain T = 1..=5
 domain Y = 1..=3
-fragment Read(place dst, syntax key, bound:word=word({{key}}.max))
+fragment Read(place dst, syntax {inputs}, bound:word=word({{key}}.max))
   dst = bound *% 10 +% word({{key}}.max)
 pub fragment Inner(place dst, syntax {formal})
   static for {column} in [Y]

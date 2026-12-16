@@ -410,6 +410,11 @@ def TokenOrigin.workers (source : TokenOrigin) (row : RowOrigin) (column : Nat) 
 def LocalRow.copiedHole? (scope : LocalRow) (name : String) (offset : Nat) :=
   (scope.keys.find? name).bind (·.holes.lookup offset)
 
+/-- A default can copy a supplied name whole or into a list. Its
+    braces interpolate the input, without changing its binding. -/
+def LocalRow.copiesInput (origin : LocalRow) (row : RowOrigin) :=
+  row.role matches .default && (origin.source.front == '[' || Family.bracedName origin.source)
+
 /-- Follow explicit applications of a syntax input through helpers. -/
 def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) : LocalMark := Id.run do
   let .bound key (some e) 0 := source | return m
@@ -417,11 +422,14 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
   if e.declared || !Family.inBraces key && m.pending?.isNone then return m
   if row.selected key (some e) 0 then
     -- A parameter reads the same earlier inputs as a body expression.
-    -- A whole alias with no spelling still copies the original binding.
-    if row.role.isParameter && m.spelling?.isSome then
+    if row.role.isParameter && !row.fragment.any (·.copiesInput row) then
       if let some (.syntaxInput id) := m.pending? then
         let uses := source.supplies row
         if !uses.isEmpty then return {m with pending? := some (.via (some id) uses)}
+      -- A copied hole can still be waiting for a column to open.
+      if m.spelling?.isSome && m.pending?.isNone &&
+          (Family.explicit? row.caller (Family.unbraced key)).any (·.front == '{') then
+        return {m with pending? := some (.via none [])}
     if m.spelling?.isSome && m.pending?.isNone && ((e.modules.lookup 0).bind (·.inputs?)).isNone then
       return {m with pending? := some (.via (some site) [])}
     return m
@@ -450,18 +458,10 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
     if caller.contains hole || (Family.explicit? origin.keys key).any (fun e => !e.declared && !e.marks.isEmpty) then none else some key
   | some entry => if entry.declared then some hole else none
 
-/-- A default can copy a supplied name whole or into a list. Its
-    braces interpolate the input, without changing its binding. -/
-def LocalRow.copiesInput (origin : LocalRow) (row : RowOrigin) :=
-  row.role matches .default && (origin.source.front == '[' || Family.bracedName origin.source)
-
 /-- The template can bind its own marked column. Elsewhere a
     supplied input still names the column its author selected. -/
 def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : String) :=
-  if name.front == '{' then
-    -- An expression can read a supplied hole before its column opens.
-    if row.role.isParameter && !origin.copiesInput row then some (MarkScope.via none []) else none
-  else do
+  if name.front == '{' then none else do
     let definition ← row.statement?
     let entry ← Family.explicit? origin.keys key
     guard (!entry.declared)
