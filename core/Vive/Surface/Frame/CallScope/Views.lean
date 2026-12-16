@@ -329,12 +329,17 @@ def byteElement? (ty : Core.Ty) : Option String := do
 def directSelection? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
     (e base : Expr) : m (Option String) := do
   if projectsWindow e then
-    if (fieldPath (Expressions.wireSource base)).1 matches .call .. then return none
+    if evaluated base then return none
     let some (_,ty) ← s.byteReceiver? declared base | return none
     if e matches .field .. then return some "word"
     return byteElement? ty
   if e matches .index .. then return (← s.orderedLayout? declared base).map (·.valueType)
   return none
+where
+  evaluated : Expr → Bool
+    | .window parent .. | .field parent .. => evaluated parent
+    | .propagate .. | .call .. | .awaitTask .. => true
+    | _ => false
 
 private def sharedElement? (ty : Core.Ty) := ty.sliceElement? <|> Core.ExclusiveSlices.element? ty
 

@@ -713,10 +713,10 @@ fn view(src:bytes, edit calls:word) -> out:bytes@src
   return src[..]
 pub fn caller(src:bytes):word
   calls := 0
-  x := view(src, edit calls)?{chain}[@1]
+  x := view(src, edit calls)?{chain}[1..][@1]
   return calls *% 1000 +% x
 """)
-        run = subprocess.check_output([VIVE, "run", self.source, "caller", "hex:010203"])
+        run = subprocess.check_output([VIVE, "run", self.source, "caller", "hex:aabb01020304"])
         assert json.loads(run)["result"] == 1000 + 0x0203
         self.check_framed("renderedViews")
 
