@@ -894,6 +894,8 @@ supplied by `..` also gives its `name`. Omitted inputs appear as
 Only earlier syntax arguments substitute into a default.
 If a body uses that input to name a static column, references to the
 same input select the column, including when forwarded to a helper.
+An independent operand with the same spelling keeps its own selection
+and access requirements.
 A whole bare name in a syntax default aliases the bare input, even
 through a chain of defaults. A protected column leaves that bare
 input unchanged. A braced selection or a name inside a list retains
@@ -5682,9 +5684,10 @@ explicitly forwards the column MUST select that declaration. Later
 helpers MUST retain the selection until another explicit use selects
 a column declared through its own input. A literal binder with the
 same spelling as the supplied type MUST NOT redirect the input.
-If two inputs supply the same layout or field name, a protected
-declaration through one input MUST preserve the other input’s
-binding and defining module even when a later helper shadows that name.
+If two inputs independently supply the same layout or field name, a
+bare or protected declaration through one input MUST preserve the
+other input’s binding and defining module even when a later helper
+shadows that name. This applies to quoted column names too.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual

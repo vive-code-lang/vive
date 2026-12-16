@@ -4546,9 +4546,13 @@ In a helper with `syntax key`, `static for {key} in [u8]`
 lets `expand Read(dst,{key})` pass `u8`. Writing `expand Read(dst,key)`
 passes the original input through the loop. Each later helper can make
 the same choice. A loop over a literal column named after the supplied
-type leaves that type unchanged. If two inputs supply the same layout,
-rebinding just one through a protected column leaves the other at
-its original layout.
+type leaves that type unchanged. If `key` and `peer` independently
+receive `right`, `static expand key in [left]` makes `row.{key}` read
+`row.left`. Writing `row.{peer}` still requires access to `row.right`.
+A helper receiving `peer` also reads `right` in its defaults. To make
+`peer` follow the bare column, declare `syntax peer=key` and omit
+that argument. Passing it explicitly keeps the two inputs independent,
+even when they name the same quoted column.
 A default can supply a later declaration too. With
 `syntax key=i, syntax prior=lane_{key}, syntax copy={prior}`,
 `static for copy in [lane_j]` makes `expand Read(dst,copy)`

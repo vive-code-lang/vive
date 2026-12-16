@@ -154,19 +154,30 @@ def Lexical.before (lex : Lexical) (t : Token) (key : String) :=
   (lex.headers.find? (·.1.contains key)).any fun (_,line) =>
     lex.precedes t (lex.rows[line-1]?.bind (·.statement?)) && !lex.namesColumn t line key
 
+/-- A quoted column can also fill an open, unquoted hole. -/
+private def quoteFallback (t : Token) (i : Nat) (key : String) :=
+  key.front == '`' && ((t.text.drop i).dropWhile (· == '{')).front != '`'
+
 /-- A supplied column cannot reinterpret an independent operand
     merely because the two inputs contain the same word. -/
 def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool := Id.run do
-  let .composed marks := t.role | return false
-  let some (.via _ uses) := (marks.lookup i).bind (·.pending?) | return false
+  if lex.supplied.isEmpty || key.front == '{' then return false
   let some (_,line) := lex.headers.find? (·.1.contains key) | return false
   let some formal := (lex.supplied.lookup line).bind (·.lookup key) | return false
   let some owner := lex.rows[line-1]?.bind (·.statement?) | return false
-  if key.front == '{' || formal.front != '{' then return false
-  if uses.any (·.1 == owner) then return !uses.contains (owner,formal)
-  let some row := lex.rows[t.sourceLine-1]? | return false
-  let trail := (row.token t.sourceColumn).supplies row
-  return trail.any (·.1 == owner) && !trail.contains (owner,formal)
+  let trail := Id.run do
+    if let .composed marks := t.role then
+      if let some (.via _ uses) := (marks.lookup i).bind (·.pending?) then
+        if uses.any (·.1 == owner) then return uses
+    let some row := lex.rows[t.sourceLine-1]? | return []
+    -- An unmarked default can request a column in its own definition.
+    if !(t.role matches .composed _) &&
+        ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any (·.definition == owner) then return []
+    return (row.token t.sourceColumn).supplies row
+  let some input := trail.lookup owner | return false
+  if formal.front == '{' then return !trail.contains (owner,formal)
+  if input.isEmpty || quoteFallback t i key then return false
+  return !trail.any (fun (site,slot) => site == owner && Family.unbraced slot == formal)
 
 def Lexical.free (lex : Lexical) (t : Token) (key : String) (i : Nat := 0) :=
   lex.sibling t i key || lex.before t key || ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
@@ -1195,11 +1206,7 @@ private def Context.hidden (p : Context) (i : Nat) (names : Array String)
     unless (p.env[key]?).any (· != key) do return kept
     let some (_,line) := p.lexical.headers.find? (·.1.contains key) | return kept
     let own := names.contains name
-    -- A bare input can supply a quoted literal. Only a protected
-    -- declaration names that operand as its column.
-    let formal := if own then
-      (inputs.lookup name).filter (fun f => f.front == '{' || name.front != '`')
-      else none
+    let formal := if own then inputs.lookup name else none
     let parameterOnly := !own || !(name.front == '{' || privateName name || formal.isSome)
     if parameterOnly && !statement then return kept
     let kind := if key.front == '{' then "C" else "B"
@@ -1255,7 +1262,7 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
         if (lex.address? p.env m arg).isSome then return (i,m) :: out
       let uses := (lex.rows[arg.sourceLine-1]?).elim [] fun row =>
         let source := row.token arg.sourceColumn
-        let prior := source.receivers
+        let prior := source.supplies row
         if row.statement? == some site then
           if let .bound slot _ 0 := source then (site,slot) :: prior else prior
         else prior
@@ -1264,6 +1271,7 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
           !receiver.any (fun row => row.caller.contains input))
       if p.reused.any (fun (_,col) => col.formal?.any declares) then return out
     let some ⟨line,symbol,formal?,parameterOnly⟩ := p.reused.lookup key | return out
+    if !earlier && quoteFallback t i key && formal?.any (·.front != '{') then return out
     if earlier && recipient.any (fun site => formal?.any (lex.namesInput arg site)) then
       return (i,{width,spelling? := some (slotId header.sourceLine key)}) :: out
     if parameterOnly && !earlier then return out
@@ -1294,9 +1302,8 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
   let input := if !assembled t then
       let key := firstKey p.env t lex
       let slot := cellKey p.env key
-      let protected_ := marks.isEmpty && privateName key &&
-        ((p.reused.lookup slot).bind (·.formal?)).any (·.front == '{')
-      if earlier || protected_ then carry [] 0 t.text.length slot false
+      let supplied := marks.isEmpty && ((p.reused.lookup slot).bind (·.formal?)).isSome
+      if earlier || supplied then carry [] 0 t.text.length slot false
       else []
     else []
   let picked := if !input.isEmpty then input else foldHoles t (fun out i key =>

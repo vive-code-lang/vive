@@ -232,6 +232,31 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn), (9,))
         self.check_framed("sourceProgram")
 
+    def test_a_bare_column_cannot_redirect_an_independent_peer(self):
+        source = """record Pair left:word right:word derive copy forget
+codes Bonus = left=1 right=5
+fragment Read(place dst,syntax pick,n:word=word(Bonus::{pick}))
+  dst = dst *% 10 +% n
+fragment Store(place row,syntax key,syntax peer)
+  static expand key in [left]
+    bonus := 0
+    expand Read(bonus,key)
+    expand Read(bonus,peer)
+    row.{peer} = bonus
+pub fn caller(n:word):word
+  row := Pair(n,3)
+  hold := &row.left
+  expand Store(row,right,right)
+  return word(hold) *% 10 +% row.right
+"""
+        selected = source.replace("expand Store(row,right,right)",
+                                  "static for `T` in [right]\n    expand Store(row,{`T`},{`T`})")
+        for program in (source, selected):
+            self.assertEqual(observe(self.export(program, [WORD]), 7)[0], 85)
+            self.check_framed("sourceProgram", "sourceOwnership")
+            self.source.write_text(program.replace("&row.left", "&row.right"))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_bare_column_alias_keeps_list_and_braced_defaults_distinct(self):
         source = """record Pair left:word right:word derive copy forget
 fragment Pick(place row, syntax column, syntax alias=column, syntax now=alias, syntax saved=[column], syntax old={column})
