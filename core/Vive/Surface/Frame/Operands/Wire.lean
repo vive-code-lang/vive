@@ -41,6 +41,8 @@ def fieldArgs (s : Callables) (op : String) (args : List Token) : Except String 
   let words := args.map Token.text
   match op,args with
   | "bytes.read",_::_::t::_ | "bytes.write",_::t::_ =>
+    let i := if op == "bytes.read" then 3 else 2
+    if Source.operandRole (op :: words) i != .selector then return words
     let some (name,_) := Identifier.qualified t.text | return words
     let some layout ← s.byteLayoutAt? t.toSite name | return words
     return (← Core.ByteFields.fieldArgs? [layout] op words).getD words

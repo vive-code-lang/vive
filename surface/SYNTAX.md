@@ -302,7 +302,9 @@ Use word expressions in parenthesized storage instructions. For example,
 `slots.move(rows, i, rows, i + 1)?` moves the item at `i` to `i + 1`
 if that slot is vacant. The caller evaluates each word once from left
 to right before the instruction. For a byte layout named `Header`,
-`Header.extent` gives its size in bytes. Name the destinations, stores
+`Header.extent` gives its size in bytes. If that path names a slot or
+a visible record field, the slot or field wins, including in a family.
+Use a different import alias for the layout. Name the destinations, stores
 and layout selectors. In a fragment, `read.place(out, row, tag)`
 selects the field named `tag`, even if a place input is also named
 `tag`. If a fragment passes `tag` to a helper’s `syntax {key}`,

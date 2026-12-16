@@ -33,11 +33,8 @@ private theorem Inventory.event {i : Nat} (h : Inventory (Publication text ctx) 
   have pos := (lookup index).2
   cases route : directive ctx.headers ctx.interfaces r s.blocks.current with
   | none =>
-    have read_ := (event_iff pos ctx).mpr step
-    rw [Context.step,route] at read_
-    obtain ⟨_,_,read_⟩ := Vive.Core.Result.bind_ok read_
-    obtain ⟨_,physical,read_⟩ := Vive.Core.Result.bind_ok read_
-    cases read_
+    rw [Event,route] at step
+    obtain ⟨blocks,physical,rfl⟩ := (physical_iff pos.words ..).mp step.1
     exact h.next pos.words (fun _ pub => .literal index pub) (File.Block.original physical empty)
   | some k =>
     rw [Event,route] at step

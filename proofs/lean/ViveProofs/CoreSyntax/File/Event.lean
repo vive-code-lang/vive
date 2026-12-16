@@ -85,7 +85,7 @@ private theorem logical_eq (auth : Authored text r) (ctx : Context) :
 
 theorem event_iff (auth : Authored text r) (ctx : Context) :
     ctx.step r s = .ok (t,skip) ↔ Event text ctx r s t skip := by
-  simp only [Context.step,Event]
+  simp only [Context.step,State.indexAt_eq,Context.issuedOperands_eq,Event]
   cases route : directive ctx.headers ctx.interfaces r s.blocks.current with
   | none =>
     cases raw : ctx.requirePlain r.number r.number with

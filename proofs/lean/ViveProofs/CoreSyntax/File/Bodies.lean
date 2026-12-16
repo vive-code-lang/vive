@@ -63,7 +63,7 @@ theorem Block.original (step : Block ctx r s t) (empty : ctx.sites = #[]) :
   have same (line w : Line) : ctx.bindOperands r s.current line = .ok w → w = line := by
     have mapped (m : Except String Line) : m.map (fun _ => line) = .ok w → w = line := by
       cases m <;> simp [Except.map,eq_comm]
-    simp [Context.bindOperands,empty]
+    simp [Context.bindOperands,Context.issuedOperands,empty]
     split
     · simp [eq_comm]
     · exact mapped _
@@ -82,7 +82,7 @@ theorem Block.original (step : Block ctx r s t) (empty : ctx.sites = #[]) :
 private def Lift (ctx : Context) (r : Row) (s t : State) := ∃ b, Block ctx r s.blocks b ∧ t = {s with blocks := b}
 
 private theorem step_iff (h : Local ctx r ∧ ctx.requirePlain r.number r.number = .ok ()) : ctx.step r i = .ok (j,k) ↔ Lift ctx r i j ∧ k = {} := by
-  simp only [Context.step,h.1 i.blocks.current,h.2,bind_iff,exists_const,true_and,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+  simp only [Context.step,State.indexAt_eq,Context.issuedOperands_eq,h.1 i.blocks.current,h.2,bind_iff,exists_const,true_and,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
   constructor
   · rintro ⟨_,done,rfl,rfl⟩; exact ⟨⟨_,done,rfl⟩,rfl⟩
   · rintro ⟨⟨_,done,rfl⟩,rfl⟩; exact ⟨_,done,rfl,rfl⟩

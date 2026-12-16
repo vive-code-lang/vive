@@ -585,6 +585,24 @@ pub fn caller(n:word):word
             fn = self.export(source, [WORD], outputs=1)
             assert observe(fn, 23) == (24,)
 
+    def test_family_extent_keeps_the_declared_offset(self):
+        wire = self.work / "wire.vive"
+        for layout in ("", "bytefields row 7 tag:u8@0\n"):
+            wire.write_text(layout + """pub record Offset extent:word derive copy forget
+pub family Pick name
+  pub fn {name}(row:Offset):word = core(result)
+    bytes.read result "abcd" row.extent u8 ?
+    return ok
+  end
+""")
+            fn = self.export("""import "wire.vive" (Offset, Pick)
+bytefields row 2 tag:u8@0
+instantiate Pick at
+pub fn caller(i:word):word => at(Offset(i))?
+""", [WORD], outputs=1)
+            assert observe(fn, 1) == (98,)
+            self.check_framed("sourceProgram")
+
     def test_generic_extent_binds_before_specialization(self):
         fn = self.export("""bytefields row 8 tag:u8@0
 record Size extent:word derive copy forget

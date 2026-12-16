@@ -26,9 +26,83 @@ structure Context extends lexical : FrameInterface where
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
 
+/-- Only initial declarations contribute lexical places to a physical worker. -/
+private def localRows (d : Declaration) : List (List String) := Id.run do
+  let mut rows := []
+  for ln in d.body do
+    let "locals" :: names := ln.words | break
+    rows := names :: rows
+  return rows.reverse
+
+private abbrev SlotTypes := Surface.Frame.RecordShapes × Std.HashMap String String
+
+private def Context.slotTypes (ctx : Context) (p : Procedure) (rows : List (List String)) : SlotTypes := Id.run do
+  let (calls,shapes) := ctx.calls.enter p.name ctx.shapes
+  let formals := p.frame.formals ++ p.frame.entry.flatMap fun f => match f with
+    | .group marker => calls.framePlaces ctx.path marker
+    | _ => []
+  let mut types := p.frame.withTypes fun typeOf =>
+    Std.HashMap.ofList (formals.filterMap fun f => (typeOf f).map fun ty => (f.name,ty))
+  for names in rows do
+    for decl in sharedTypes names do
+      if let [name,ty] := splitFields decl ':' then
+        types := types.insert (if name.endsWith "?" then name.dropRight 1 else name) ty
+  return (shapes,types)
+
+private def SlotTypes.bound : SlotTypes → String → Bool
+  | (shapes,types),word =>
+    if types.contains word then true else
+    let path := word.splitOn "."
+    let (root,tail) := Core.FieldProjection.receiver types.contains (path.headD word) path.tail
+    types[root]?.any fun ty => ((shapes.withSlotType ty).project ty tail).isOk
+
+private def Context.extentPlace (ctx : Context) (p : Procedure) (rows : List (List String)) : String → Bool :=
+  (ctx.slotTypes p rows).bound
+
+private abbrev ExtentIndex := {f // f = Context.extentPlace}
+
+private def sameRows : List (List String) → List (List String) → Bool
+  | x :: xs,y :: ys => withPtrEq x y (fun _ => x == y) (by rintro rfl; exact beq_self_eq_true _) && sameRows xs ys
+  | [],[] => true
+  | _,_ => false
+
+private theorem sameRows_eq (xs ys : List (List String)) : sameRows xs ys = true ↔ xs = ys := by
+  induction xs generalizing ys <;> cases ys <;> simp_all [sameRows,withPtrEq]
+
+/-- Prepare the slot table lazily. After the local rows the reader shares
+    the same header and words. The lookup is exact even for other frames. -/
+private def prepare (ctx : Context) (p : Procedure) (rows : List (List String)) : ExtentIndex :=
+  let idx := Core.deferredIndex fun _ => ctx.slotTypes p rows
+  let find := fun c q rs name =>
+    let known := idx.get.bound name
+    if sameRows rows rs &&
+        withPtrEq ctx c (fun _ => known == c.extentPlace p rows name) (by rintro rfl; exact beq_self_eq_true _) &&
+        withPtrEq p q (fun _ => c.extentPlace p rows name == c.extentPlace q rows name) (by rintro rfl; exact beq_self_eq_true _) then
+      known else c.extentPlace q rs name
+  ⟨find, by
+    funext c q rs name
+    simp only [find,Bool.and_eq_true,withPtrEq,sameRows_eq,beq_iff_eq]
+    split
+    · rename_i h
+      rw [←h.1.1]
+      exact h.1.2.trans h.2
+    · rfl⟩
+
 structure State where
   helpers : Surface.GeneratedHelpers := {}
   blocks : Blocks.State
+  extents : ExtentIndex := ⟨_,rfl⟩
+
+private def State.indexAt (s : State) (ctx : Context) : ExtentIndex := Id.run do
+  if ctx.sites.isEmpty then return s.extents
+  let some d := s.blocks.current | return s.extents
+  let some p := d.procedure | return s.extents
+  if d.body.isEmpty || d.body.back?.any (fun ln => ln.words.head? == some "locals") then
+    return prepare ctx p (localRows d)
+  return s.extents
+
+theorem State.indexAt_eq (s : State) (ctx : Context) : s.indexAt ctx = s.extents :=
+  Subtype.ext ((s.indexAt ctx).property.trans s.extents.property.symm)
 
 def State.append (s : State) (group : Array Declaration) : State :=
   {s with blocks.result.declarations := s.blocks.result.declarations ++ group}
@@ -149,7 +223,7 @@ private def bindType (route : Surface.TypeLookup) (path op : String) (target : B
   let ty ← Headers.memberType route path (w.drop offset) t.line (t.column+offset)
   return {t with text := w.take offset ++ ty}
 
-private def Context.typedOperands (ctx : Context) (row : Rows.Row) (current : Option Declaration)
+private def Context.typedOperands (ctx : Context) (idx : ExtentIndex) (row : Rows.Row) (current : Option Declaration)
     (line : Line) : Except String Line := do
   let calls := ctx.calls
   if current.isNone && line.words.head? != some "bind" then
@@ -169,18 +243,32 @@ private def Context.typedOperands (ctx : Context) (row : Rows.Row) (current : Op
     let (target,later) := Targets.consume targets i
     targets := later
     let t ← route.elim (pure t) (bindType · ctx.path op target i t)
-    let text ← if target then lexicalWorker calls line t else calls.extentAt t
+    let text ← if target then lexicalWorker calls line t else do
+      -- An issued layout can differ from the one visible here. A bound
+      -- place still wins, including in a worker with a grouped input.
+      let issued := calls.extentAt t
+      if issued.toOption != some t.text && calls.placeVisible t && current.any (fun d =>
+          d.procedure.any (fun p => idx.val ctx p (localRows d) t.text)) then
+        pure t.text
+      else issued
     words := words.push {t with text}
   let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args)}
 
 /-- The ordinary reader uses the original words. Check any pending
     counts before a physical annotation loses the site of its operand. -/
-def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Declaration)
+def Context.issuedOperands (ctx : Context) (idx : ExtentIndex) (row : Rows.Row) (current : Option Declaration)
     (line : Line) : Except String Line :=
-  if !ctx.sites.isEmpty then ctx.typedOperands row current line
+  if !ctx.sites.isEmpty then ctx.typedOperands idx row current line
   else if ctx.calls.nominals.counts.isEmpty then .ok line
-  else (ctx.typedOperands row current line).map fun _ => line
+  else (ctx.typedOperands idx row current line).map fun _ => line
+
+def Context.bindOperands (ctx : Context) :=
+  ctx.issuedOperands ⟨_,rfl⟩
+
+theorem Context.issuedOperands_eq (ctx : Context) (idx : ExtentIndex) : ctx.issuedOperands idx = ctx.bindOperands := by
+  rw [show idx = ⟨_,rfl⟩ from Subtype.ext idx.property]
+  rfl
 
 def Context.headerScope (ctx : Context) (r : Rows.Row) (current : Option Declaration) :=
   if ctx.sites.isEmpty || current.isSome then none else ctx.procedures[r.number]?.map Prod.snd
@@ -188,9 +276,10 @@ def Context.headerScope (ctx : Context) (r : Rows.Row) (current : Option Declara
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   let read (view : Rows.Row) (last : Nat) (skip : Rows.Extent) : Step := do
     ctx.requirePlain row.number last
+    let idx := state.indexAt ctx
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file view
-      (ctx.bindOperands view state.blocks.current) (ctx.headerScope view state.blocks.current)
-    return ({state with blocks},skip)
+      (ctx.issuedOperands idx view state.blocks.current) (ctx.headerScope view state.blocks.current)
+    return ({state with blocks, extents := idx},skip)
   match directive ctx.headers ctx.interfaces row state.blocks.current with
   | some .fileGroup =>
     if ctx.sites[row.number-1]?.any (fun site => !site.changes.isEmpty) then

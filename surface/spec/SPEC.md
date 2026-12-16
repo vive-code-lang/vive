@@ -6011,10 +6011,12 @@ A later local cannot change an earlier `set n Packet.extent`.
 If `place offset = row.extent` names a record field, `bytes.write dst
 offset u8 value ?` reads that field even when a byte layout named `row`
 is visible. Other numeric operands use the same rule.
-In a template, each layout name uses the scope of the token that supplied it.
-This applies to every cut of a tuple. If a caller and a family both
-declare `Cell`, their cuts can use one packed partition only when
-the layouts agree.
+In an instantiated family, a declared slot or visible field such as
+`row.extent` keeps its value in an instruction body even if either
+file declares a byte layout named `row`. Each layout name uses the
+scope of the token that supplied it. This applies to every cut of a tuple.
+If a caller and a family both declare `Cell`, their cuts can use one
+packed partition only when the layouts agree.
 [Scoped reads and writes](../../core/tests/integration/source_forms/logical_calls/packed.py)
 
 In `data[start()?,count][i] += delta`, Vive opens the window once,
