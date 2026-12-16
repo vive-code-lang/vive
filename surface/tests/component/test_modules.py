@@ -6272,7 +6272,13 @@ pub fn put(edit dst:mutbytes):word
 
         named = source.replace("syntax label=K)", "syntax label=K, syntax first=[Other], syntax rows=[K,R])")
         named = named.replace("in [Other]", "in first").replace("in [K,R]", "in rows")
-        for original in (source, named):
+        guarded = named.replace("for K in rows\n      expand Give", """for i,K in rows
+      static if i == 0
+        expand next(dst,{K}.tag,513)
+      static else
+        expand Give""")
+        unused = guarded.replace("i == 0", "i == 2").replace("next(dst,{K}.tag", "next(dst,Other.tag")
+        for original in (source, named, guarded, unused):
             swapped = original.replace("A as K, B as R", "B as K, A as R")
             self.assertNotEqual(observe(original, [255, 1, 1, 2]), observe(swapped, [255, 1, 2, 2]))
 

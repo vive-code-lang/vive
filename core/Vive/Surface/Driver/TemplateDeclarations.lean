@@ -145,6 +145,7 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
           active := {root := 0,privateRoots := use.privateRoots}}
   {root := f,call?}
 
+/-- Keep the controls that filter each literal column, in lexical order. -/
 def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
     (allRows := false) : Option (List Nat) := do
   if loops.isEmpty then return []
@@ -155,8 +156,17 @@ def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame
   for _ in [:i] do
     if i == 0 then break
     let g := s.groups[i]!
-    guard g.literalList
     columns := g.site :: columns
+    if g.selector == "static else" then
+      let mut prev := i-1
+      for _ in [:i] do
+        if s.groups[prev]!.parent == g.parent then break
+        prev := s.groups[prev]!.parent
+      let head := s.groups[prev]!
+      guard (Frame.FamilyDirective.control? head.selector.toSubstring == some "if")
+      columns := head.site :: columns
+    else
+      guard (g.literalList || Frame.FamilyDirective.control? g.selector.toSubstring == some "if")
     i := g.parent
   return columns
 
@@ -172,6 +182,11 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
   let mut rows := call.headers
   let mut pad := call.pad
   for j in columns do
+    if Frame.FamilyDirective.control? u.family.body[j]!.toSubstring.trimLeft == some "else" then
+      -- Keep the other arm empty of reads. The statement expander
+      -- pairs the two headers at the same indentation.
+      rows := rows.push ⟨pad ++ "()",default⟩
+      pad := pad.dropRight 2
     rows := rows.push (← expand pad j)
     pad := pad ++ "  "
   for j in lines do rows := rows.push (← expand pad j)
@@ -271,6 +286,10 @@ def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat)
     Except String (Array Frame.RowOrigin × Array Token × CellAlternatives) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
+  -- A condition can distinguish equal cells by their iteration index.
+  let guarded := headers != 0 && rows.any fun r =>
+    Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "if"
+  let headers := if guarded then 0 else headers
   let (ts,choices) := compactCells headers e.sites (Frame.Logical.privateTokens e.sites raw) sameOnly
   let ts ← Frame.Logical.expandStatic {sites := e.sites} file ts
   return (e.sites,Frame.Logical.renderedNames ts,choices)

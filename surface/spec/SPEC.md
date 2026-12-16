@@ -969,9 +969,10 @@ the promise MUST retain the selected declarations in call order,
 even when the caller supplies the receiving fragment. A list
 fixed by an argument or an applied default at any enclosing
 column MUST select the same declarations as the inline list
-with the same bindings. A caller's separate syntax input can
-select a different field and MUST retain its choices in the
-same promise.
+with the same bindings. A closed `static if` and its `static else`
+select the offered fields in the active arm for each row.
+A caller's separate syntax input can select a different field
+and MUST retain its choices in the same promise.
 A private use of the same spelling independent of the binding,
 an unused name, or a field label alone does not select it.
 An annotation matches the quoted or plain spelling of its syntax input.

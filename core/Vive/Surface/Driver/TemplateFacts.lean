@@ -1745,7 +1745,8 @@ private def issuedLayouts? (b : Review) (path : CallPath)
     else if let some (owner,_) := Identifier.qualified arg.text then
       if let some key := lookup owner then keys := key :: keys
       else closed := false
-  guard (!keys.isEmpty)
+  -- If the selectors emitted no operand row, it offers no fields.
+  guard (!keys.isEmpty || !ts.pop.any (fun t => t.toSite.sourceLine == rows.size))
   let replaced := if closed then layouts.contains else keys.contains
   return plainLayouts keys.reverse ++ previous.filter (fun ref => !replaced ref.key)
 
