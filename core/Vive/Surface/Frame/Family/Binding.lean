@@ -343,17 +343,10 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
     let read := fun input => lex.supplied.findSome? fun (line,slots) => do
       let header ← lex.rows[line-1]?
       guard (header.statement? == some owner)
+      guard (!stored || input == formal || !header.caller.contains formal)
       let (name,_) ← slots.find? fun (_,key) => key == input
       -- Leave a competing protected quote available to the written hole.
       guard (input.front == '{' || name.front != '`' || !env.contains (slotKey name))
-      if stored && input != formal then
-        guard (!header.caller.contains formal)
-        -- A name written in a default can select a protected column
-        -- of this invocation. Independent caller inputs keep their slots.
-        if (header.input? input).bind (·.supplier?) == some owner then
-          let exact := slotKey name
-          guard (!(lex.headers.find? (·.1.contains exact)).any fun (_,i) =>
-            lex.rows[i-1]?.bind (·.statement?) == some owner)
       if stored && input.front != '{' && ((Family.unbraced name).front == '`' ||
           input != formal && name.front == '{' && header.caller[input]? == some name) then
         -- Leave an open quote or hole available to later lexical binders.

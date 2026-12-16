@@ -2131,7 +2131,10 @@ pub fragment Read(place dst,syntax {params})
             ('type Front = u{n}', 'T=Right,syntax S=Right',
              '({T},{`Alt`}) in [(Front,Left)]\n    static for (S,{Other}) in [(End,`First`)]',
              '{T}.bit_width', None),
-            ('codes Front = Front={n}', 'T=Right,syntax S=Right',
+            ('codes Front = Front={n} End=33', 'T=Right,syntax S=Right',
+             '({T},{`Alt`}) in [(Front,Left)]\n    static for (S,{Other}) in [(End,`First`)]',
+             '{T}::{T}', None),
+            ('codes Front = Front=33 End={n}', 'T=Right,syntax S=Right',
              '({T},{`Alt`}) in [(Front,Left)]\n    static for (S,{Other}) in [(End,`First`)]',
              '{T}::{S}', None),
         ]:
@@ -2151,7 +2154,7 @@ pub fragment Read(place dst,syntax {params})
                 helper = body.replace('pub fragment Read', 'fragment Nested')
                 nested = helper + 'pub fragment Read(place dst)\n  expand Nested(dst)\n'
                 before = check(definition, nested, app)
-                if term == '{T}::{S}':
+                if term in ('{T}::{S}', '{T}::{T}'):
                     self.assertEqual(before, check(definition + ' Left=22', nested, app))
 
         forwarded = """

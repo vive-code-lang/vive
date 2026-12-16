@@ -5752,8 +5752,10 @@ helper calls. This applies to complete names and to individual
 components of layout and worker member names.
 If a helper binds a bare input `key` to a column, an operand using
 `{key}` MUST select that column before an earlier invocation's
-binding. An exact `{key}` input takes precedence. A name written in
-a default can still select a protected column in that invocation.
+binding. An exact `{key}` input takes precedence. Independent inputs
+with identical defaults MUST retain their own columns. Declaring
+`{outer}` and then `inner` in nested scopes leaves `{inner}` selecting
+the inner column even when both inputs default to the same name.
 The same rules apply to quoted names and contextual keywords.
 A column named through a syntax default that captures a `static`
 input MUST use the input's private name. Its constant remains

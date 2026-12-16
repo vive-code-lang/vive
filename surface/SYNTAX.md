@@ -3062,6 +3062,8 @@ inside a private loop with the same name.
 If a helper binds `key` to its own `Cell`, `data.{key}` reads that
 layout even when the caller selected a different `Cell`. A separate
 `syntax {key}` input keeps its own binding.
+With `syntax outer=right, syntax inner=right`, binding `{outer}` to
+`left` and then `inner` to `third` makes `row.{inner}` select `third`.
 With `static n, syntax key={n}, syntax saved=key`, the input `n`
 has a private name. Inside `static for {key} in [3]`, `saved`
 still reads the constant supplied for `n`.

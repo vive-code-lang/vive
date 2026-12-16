@@ -310,6 +310,23 @@ pub fn caller(n:word):word
             self.source.write_text(program.replace("&row.left", "&row.right"))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
+    def test_equal_defaults_keep_independent_edits_and_loans(self):
+        source = """record Row left right third:word derive copy forget
+fragment Store(place row,syntax outer=right,syntax inner=right)
+  static for {outer} in [left]
+    static for inner in [third]
+      row.{inner} = 7
+pub fn caller():word
+  row := Row(1,2,3)
+  hold := &row.left
+  expand Store(row)
+  return word(hold) *% 10 +% row.third
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (17,))
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("&row.left", "&row.third"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_bare_column_alias_keeps_list_and_braced_defaults_distinct(self):
         source = """record Pair left:word right:word derive copy forget
 fragment Pick(place row, syntax column, syntax alias=column, syntax now=alias, syntax saved=[column], syntax old={column})
