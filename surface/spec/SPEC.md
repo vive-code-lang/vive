@@ -650,6 +650,10 @@ when the list defaults to a single row.
 A list such as `[T_{Side}]` can leave a component for a private
 helper to fill. If only `L` can fill `{Side}`, a typed default using
 the item depends on `T_L`. Editing `T_R` leaves that approval intact.
+When a list item and another column reach a helper on the same row,
+the review MUST keep that pair together through further helper calls.
+This applies when a later helper forms the complete layout name.
+A worker input uses the signature of the declaration that supplied its name.
 A default such as `syntax prior={price}` reads the earlier input
 when the fragment is called. If a row binds `price` to `Fresh`,
 `prior` keeps the original catalog or type. The bare alias

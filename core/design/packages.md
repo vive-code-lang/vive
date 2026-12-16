@@ -5151,6 +5151,12 @@ If `Enter` forwards each item as `key` to a helper that reads
 gives the same result. Changing the default in `Enter` to
 `items=[T]` selects `Book_Fresh`.
 
+A helper can forward a list item and a second column to another
+helper that forms `Fee_{tag}_{lane}`. If the selected pairs are
+`(Fresh,L)` and `(Spare,R)`, review `Fee_Fresh_L` and `Fee_Spare_R`
+in the file that supplies `Fee_`. Editing `Fee_Fresh_R` leaves
+this approval intact.
+
 The first segment can itself be open. Suppose a caller supplies
 `[{Slot}_left]`. The nearest marked column at the read or forwarding
 call supplies `{Slot}`. Suppose that column iterates `[A,key]`, with `key`

@@ -5195,6 +5195,35 @@ pub fragment Choose(place dst)
             self.assertNotEqual(base, request('api', path='lib.vive', source=lib.replace(f'u{used}', 'u64')))
             self.assertEqual(base, request('api', path='lib.vive', source=lib.replace(f'u{unused}', 'u64')))
 
+    def test_a_helper_forwards_the_layout_and_lane_selected_on_each_row(self):
+        provider = """bytefields Fee_Fresh_L 2 tag:u8@0
+bytefields Fee_Spare_R 1 tag:u8@0
+bytefields Fee_Fresh_R 2 tag:u8@0
+fragment Read(place dst, syntax row)
+  dst = dst *% 10 +% {row}.extent
+fragment Forward(place dst, syntax tag, syntax lane)
+  expand Read(dst,Fee_{tag}_{lane})
+pub fragment Enter(place dst, syntax K={T}, syntax names=[{T}])
+  static for (K,side) in [(Fresh,L),(Spare,R)]
+    static for item in names
+      expand Forward(dst,{item},side)
+"""
+        root = """import provider (Enter)
+pub fragment Choose(place dst)
+  dst = 0
+  static for {T} in [Old]
+    expand Enter(dst)
+"""
+        caller = "import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)\n"
+        def review(text, expected):
+            files = {'provider.vive': text, 'lib.vive': root}
+            run = request('run', path='main.vive', files=files, source=caller, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            return request('api', path='lib.vive', files=files, source=root)
+        original = review(provider, 21)
+        self.assertEqual(original, review(provider.replace('Fee_Fresh_R 2', 'Fee_Fresh_R 3'), 21))
+        self.assertNotEqual(original, review(provider.replace('Fee_Fresh_L 2', 'Fee_Fresh_L 1'), 11))
+
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget
 record T_R b:word a:word derive copy forget

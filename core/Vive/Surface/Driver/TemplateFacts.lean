@@ -3814,16 +3814,18 @@ private def issuedOperands (path : CallPath)
     let scope ← scopes.get.at? i
     guard (scope.literalList && scope.dependency.front != '[')
     scope.loops.head?
-  let leaf := !lists.isEmpty && !target.family.body.any (fun row =>
-    Frame.FamilyDirective.invokes row.toSubstring || Frame.FamilyDirective.control row.toSubstring.trimLeft)
-  guard (leaf || loops.any fun l => l.names.any (fun k => (input? inputs.get k).isSome))
+  guard (!lists.isEmpty || loops.any fun l => l.names.any (fun k => (input? inputs.get k).isSome))
   let given := target.operands.filter fun p => !omitted p && !p.input.captured
+  -- A relay consumes its selected list input on this row. Keep any
+  -- other varying operands on the same row when forwarding the call.
+  let columns := if path.multiple && given.any (fun p => rowReads lists (operandText p))
+    then lists ++ loops else lists
   let words := given.filter fun p =>
     let word := operandText p
     let key := Frame.Family.unbraced word
     -- A whole quoted cell can keep its literal catalog name while
     -- supplying a different place. A joined name reads its component.
-    let selected := leaf && lists.any fun l =>
+    let selected := columns.any fun l =>
       if !rowReads [l] word then false else if composed word then true else
       let column? := l.names.findIdx? (· == word) <|> l.names.findIdx? (· == key)
       !column?.any (fun i => l.rows.any (fun row => row[i]!.front == '`'))
@@ -3847,8 +3849,11 @@ private def issuedOperands (path : CallPath)
       let arg ← args.find? (·.key == p.key)
       guard (Identifier.valid arg.text)
       let token := arg.site
-      let who := (Frame.ownerAt? sites token.toSite).elim file (·.file)
-      let value : Fixed := {site := (who,sites[token.toSite.sourceLine-1]!.number),text := arg.text,literal := true}
+      -- Worker signatures are keyed by the supplying declaration.
+      let line := sites[token.toSite.sourceLine-1]!.number
+      let site := (Frame.ownerAt? sites token.toSite).elim (file,line) fun owner =>
+        owner.inputs?.elim (owner.file,line) (·.definition)
+      let value : Fixed := {site,text := arg.text,literal := true}
       return (p.key,value)
     let (repeat_,all) := seen.containsThenInsert slots
     if repeat_ then continue
