@@ -857,6 +857,10 @@ in the file supplying `{Book}`. In a byte splice,
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.
+In a helper with `syntax a`, a private `static for a in [Low]`
+leaves `{a}_Price` bound to the input. A column named `{a}` replaces
+that hole. For `` syntax `a` ``, the protected input in
+`` `a`_Price `` survives a column named `` {`a`} ``.
 Also check `byteSplices` when a helper reads `(piece.text)`.
 If `piece` defaults to a member, the review includes that member’s
 bytes even when its numeric value stays the same. The same rule

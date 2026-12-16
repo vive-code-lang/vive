@@ -1676,6 +1676,20 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     (known : Thunk Captured) (g : Scopes) (outer? : Option Projection)
     (origins : Nat → String → CellSites) : CatalogReads := Id.run do
   if outer?.isNone && !g.groups.any (·.fields?.isSome) then return {}
+  let nameOf := fun (args : Thunk Captured) (word : String) =>
+    if word.contains '`' then slotName args.get word else word
+  -- In a projected helper a private bare column and a supplied
+  -- interpolation can have the same name. Only the exact hole replaces it.
+  let bind := fun (text : String) (env : Keys) =>
+    let env := if outer?.isNone || !text.contains '{' || known.get.isEmpty then env else
+      env.fold (init := env) fun acc col _ =>
+        let exact := marker col
+        let acc := if known.get.contains col then acc.insertIfNew exact exact else acc
+        if col.front != '`' then acc else
+        let hole := marker (Frame.Family.roleKey col)
+        if (input? known.get hole).isSome then
+          acc.insertIfNew hole hole else acc
+    symbolic known text env
   let named := namedRows g
   let fixed := if outer?.isSome then literals known.get else {}
   let supplied := outer?.isSome && known.get.values.any (·.any fun a => a.text.contains ':')
@@ -1701,7 +1715,6 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     let b := before i
     let (column,inputs) := schema?.getD (b,known)
     for word in values do
-      let word := if word.contains '`' then slotName known.get word else word
       let loops := here.elim [] (·.forTerm word)
       if word == "(" || word == ")" then
         inside := word == "("
@@ -1718,12 +1731,14 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
         continue
       let root := fun (s : String) => if s.startsWith ".." then s.drop 2 else s
       let sites := if !named || loops.isEmpty || (root term).front != '{' then {} else origins i (root term)
-      if sites.defaults.isEmpty && sites.cells.isEmpty then
-        if inside then bytes := fromLoops (selectableBytes b f.definitionId fixed) known loops term ++ bytes
-        else out := selectedCodes b f.definitionId known loops term fixed true ++ out
+      if loops.isEmpty then
+        term := nameOf known term
+        if inside then bytes := selectableBytes b f.definitionId fixed known term ++ bytes
+        else out := selectableCodes b f.definitionId fixed true known term ++ out
         continue
-      let (args,terms) := loopRows (symbolic known) known loops term
+      let (args,terms) := loopRows bind known loops term
       for name in terms do
+        let name := nameOf args name
         let homes := sites.read (root name)
         for home in (if homes.isEmpty then [f.definitionId] else homes) do
           let (index,shown) := priceName providers f.definitionId home (root term)

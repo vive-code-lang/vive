@@ -5925,7 +5925,10 @@ fragment Row(syntax `a`,syntax `b`)
     return 256 *% Cell::fee[i] +% Cell::Entry.text[0]
 """
         call = "import lib (Make)\ninstantiate Make(probe)"
-        for body in (direct, via, quoted):
+        shadow = via.replace("  Entry", "  static for a in [Low]\n    Entry")
+        hole = quoted.replace("  Entry", "  static for {`a`} in [Low]\n    Entry")
+        pair = via.replace("syntax a,", "syntax `a`,").replace("  Entry", "  static for (a,`a`) in [(Low,Low)]\n    Entry")
+        for body in (direct, via, quoted, shadow, hole, pair):
             files = {"helper.vive": helper + body, "lib.vive": provider}
             run = request("run", path="app.vive", source=call, files=files, inputs=[0], entry="probe")
             self.assertEqual(run["observation"]["result"], 3 * 256 + ord("P"))
