@@ -1920,8 +1920,11 @@ For an ordinary `syntax part` supplied as `base`, a default
 rows bind `part` over `[first]` then `[lane]`, a heading written
 as `fn({base}):word` in the inner row binds `lane`. A quoted default
 `` fn(`part`):word `` keeps the literal `part` even beside a later
-quoted column. The public fragment’s contract includes the chosen
-role’s settings and the field the worker may edit.
+quoted column. For each selected cell, the public fragment’s
+contract includes the role’s settings and the field the worker
+may edit. If one provider passes a name to another, use the
+settings at the declaration that supplied the name.
+
 If a public syntax input can supply the hole of a different column
 in that scope, the report MUST cover the worker settings of the
 selected cell, including its opened fields and edit permission.

@@ -5793,9 +5793,12 @@ columns over `[first]` and `[lane]`, an inner `fn({base}):word`
 offers `lane`. An input default `fn({part}):word` bound before those
 columns offers `base`. A default `` fn(`part`):word `` reads the
 provider’s literal `part` even when a later row binds `` `part` ``.
-Review that role’s type, edit permission and field even when the
-consumer supplies the worker. Changing the edit target from
-`lane.bb` to `lane.aa` requires a new approval.
+With `[first,lane]` in the inner column, review both roles’ types,
+edit permissions and fields even when the consumer supplies the worker.
+If a provider supplies `lane` to a helper in another module, changing
+that provider’s edit from `lane.bb` to `lane.aa` requires new approval.
+The helper’s unused `lane` can change without affecting approval.
+
 A caller can also pass `{Open}` to a separate syntax input such
 as `` syntax `key` ``. Inside `static for {Open} in [lane]`,
 `` fn({`key`}):word `` then uses `lane` from the file that

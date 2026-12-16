@@ -4140,7 +4140,8 @@ private def RoleSource.role (s : RoleSource) : Fixed :=
 /-- A selected role belongs to the cell that supplied its name, even
     when a caller chooses the worker that eventually reads it. -/
 private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) (loops : List Frame.Family)
-    (key : String) (origins : CellSites) (init : α) (use : α → Captured → Fixed → StateM Reads α) : StateM Reads α := do
+    (key : String) (origins : CellSites) (init : α) (use : α → Captured → Fixed → StateM Reads α)
+    (issued := false) : StateM Reads α := do
   -- A bare cell in [key] keeps its literal name. Only an explicit
   -- hole can select a separately supplied marked column.
   let bare := known.map fun args => args.filter fun _ a => !(a.any (·.workerRole?.isSome))
@@ -4154,6 +4155,9 @@ private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) 
       let picked? := (argument? args.get name).bind (·.workerRole?)
       let role? := picked?.map RoleSource.role
       let role? := role? <|> catalogName site args.get name
+      -- In an issued column an unbound protected cell names a lexical role.
+      let role? := role? <|> if issued && Frame.Family.bracedName name then
+        some {site,text := Source.memberName (Frame.Family.unbraced name)} else none
       if let some role := role? then out ← use out args.get role
   return out
 
@@ -4238,27 +4242,56 @@ private def plainWorkerColumn? (loops : List Frame.Family) (inputs : Captured) :
   guard (Identifier.valid a.text && !inputs.contains a.text)
   return (marker a.text,key)
 
+/-- Keep the line in scope and the column that supplied each selected role. -/
+private abbrev IssuedHeadings := Std.HashMap String (Nat × String)
+
+/-- Bind one row per column to locate each declaration. Review reads all
+    cells of the selected columns without expanding their product. -/
+private def firstWorker (depth : Nat) (tables : Frame.Family.Scope) (file : String)
+    (tokens : Array Token) (pending : Option Frame.RowBinding.Context := none) : Except String (Array Token) := do
+  match depth with
+  | 0 => Frame.Logical.Static.expand pending tables file tokens
+  | n+1 =>
+    let (.family selection,first) ← Frame.Logical.Static.read tables file tokens 0 | throw "expected a column"
+    let body ← Frame.Logical.Static.area tables file tokens 0 first
+    let source := tokens.extract first body.stop
+    let row := {selection with rows := selection.rows.extract 0 1}
+    Frame.RowBinding.foldM pending 0 tokens[0]!.line first source body.shift row tables #[] tokens
+      fun _ _ bound context => firstWorker n tables file (bound.push tokens.back!) (some context)
+
 private def boundWorkerRoles (f : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin)
-    (width : Nat) (ts bound : Array Token) : Option Captured := do
+    (columns : List Nat) (loops : List Frame.Family) (ts input bound : Array Token) : Option IssuedHeadings := do
   let i ← bound.findIdx? (·.text == "fn")
-  let mut chosen : Captured := {}
+  let mut chosen : IssuedHeadings := {}
   for a in (Frame.Logical.workerNames ts 2).roles, t in (Frame.Logical.workerNames bound (i+2)).roles do
     let id := t.toSite
-    if id.sourceLine > width then continue
-    let name := match t.role with
-      | .composed [(0,m)] => if Frame.privateName t.text then m.spelling?.getD t.text else t.text
-      | _ => t.text
-    let file := (Frame.ownerAt? sites id).elim f.file (·.file)
-    let text := Source.memberName name
-    chosen := chosen.insert (selectorName a) (some {site := (file,f.definitionId.2),text})
+    if id.sourceLine > columns.length then continue
+    let j := columns.length-id.sourceLine
+    let some l := loops[j]? | continue
+    let mut index := 0
+    if l.names.size > 1 then
+      let some start := input.findIdx? (·.line == id.sourceLine) | continue
+      let .ok (.family group,_) := Frame.Logical.Static.read {sites} f.file input start | continue
+      let some origin := group.origins 0 | continue
+      let some k := group.names.findIdx? (fun s => (origin s).any (·.sourceColumn == id.sourceColumn)) | continue
+      index := k
+    let some slot := l.names[index]? | continue
+    let line := columns[id.sourceLine-1]!+1
+    chosen := chosen.insert (selectorName a) (line,slot)
   return chosen
 
 /-- Project a supplied heading in just its enclosing declaration rows.
     Omitted syntax enters the lexical scope at its own default. -/
 private def issuedWorkerRoles (o : OperandScope) (h : SuppliedHeading)
-    (inputs : Captured) (ts : Array Token) : Option Captured := do
+    (inputs : Captured) (ts : Array Token) : Option IssuedHeadings := do
   let f := o.family
-  let columns ← Scopes.columnLines? (o.sites.map (·.rows)) o.line o.loops
+  let scopes := o.sites.get.rows
+  let mut i ← scopes.sites[o.line]?
+  let mut columns := []
+  for _ in o.loops do
+    let group := scopes.groups[i]!
+    columns := group.site :: columns
+    i := group.parent
   let bindings := f.parameters.foldl (init := ({} : Keys)) fun m p =>
     m.insert p.key ((inputs[p.key]?.join.map (·.text)).getD p.key)
   let keys := bindings.map fun _ _ => ({declared := false} : Frame.LocalKey)
@@ -4272,8 +4305,11 @@ private def issuedWorkerRoles (o : OperandScope) (h : SuppliedHeading)
   let leaf := {f with body,selectors := ⟨_,rfl⟩,literal := ⟨_,rfl⟩}
   let pad := String.mk (List.replicate (2*rows.size+2) ' ')
   let heading ← (leaf.expandRow 0 term.bindings pad term.keys use.privateRoots (indent := 0)).toOption
-  let (sites,bound) ← (issuedTokens f.file (rows.push heading)).toOption
-  boundWorkerRoles f sites rows.size ts bound
+  let e := Frame.Expansion.pack (rows.push heading)
+  let raw ← (lex f.file e.source 1).toOption
+  let input := Frame.Logical.privateTokens e.sites raw
+  let bound ← (firstWorker rows.size {sites := e.sites} f.file input).toOption
+  boundWorkerRoles f e.sites columns o.loops ts input (Frame.Logical.renderedNames bound)
 
 /-- Review omitted roles where the worker obtained their names.
     A readable literal role shadows any identically named syntax input. -/
@@ -4281,7 +4317,7 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     (ts : Array Token) (bound : Bool) (shape : Option Frame.Logical.Header)
     (sites : Thunk ColumnSites := .pure {}) (line := 0)
     (supplied? : Option (Captured × Bool) := none) (links : Thunk Links := .pure {})
-    (issued : Thunk Captured := .pure {}) : StateM Reads Unit := do
+    (issued : Thunk IssuedHeadings := .pure {}) : StateM Reads Unit := do
   let omitted := fun (t : Token) => Id.run do
     let some i := ts.findIdx? (fun u => u.line == t.line && u.column == t.column) | return none
     return if ts[i+1]?.any (·.text == ":") then none else some (selectorName t)
@@ -4294,7 +4330,8 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
   let boundNames := if cells.isEmpty then known else known.map (·.insertMany cells.toList)
   let plain := loops.map fun ls => plainWorkerColumn? ls known.get
   let select := fun name =>
-    selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) () fun _ _ role => recordRole b role
+    selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) ()
+      (fun _ _ role => recordRole b role) (issued := supplied?.isSome && column name)
   for key in names do
     -- An input may arrive as another column's hole. Project that row
     -- before reading its settings, keeping a closed input on its row.
@@ -4324,8 +4361,10 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
           if key == alias then
             select slot
             continue
-        else if let some role := issued.get[key]?.join then
-          read role
+        else if let some (atLine,slot) := issued.get[key]? then
+          let ls := (sites.get.rows.at? atLine).elim [] (·.loops)
+          selectedRoles b f.definitionId known ls slot (sites.get.select atLine slot) ()
+            (fun _ _ role => recordRole b role) (issued := true)
           continue
         let raw := Frame.Family.unbraced key
         let alias := marker (Source.memberName raw)

@@ -441,9 +441,10 @@ pub fragment Give(place dst, syntax `T`=Base)
         self.assertNotEqual(original, observe(32, 8))
 
     def test_review_keeps_the_edit_issued_to_an_open_worker(self):
-        lib = """pub record Cell work:word derive copy forget
+        records = """pub record Cell work:word derive copy forget
 pub record Holder aa:Cell bb:Cell derive copy forget
-signature edit: base.aa.work:Holder
+"""
+        lib = records + """signature edit: base.aa.work:Holder
 signature edit: part.bb.work:Holder
 signature edit: first.aa.work:Holder
 signature edit: lane.bb.work:Holder
@@ -468,17 +469,23 @@ pub fn run() -> dst:word
   expand Give(dst,Take)
 """
 
+        files = {}
+
         def run(src):
-            return request("run", path="app.vive", source=app, files={"lib.vive": src},
+            return request("run", path="app.vive", source=app, files={**files, "lib.vive": src},
                            entry="run")["observation"]["result"]
 
         def pin(src):
-            return request("api", path="lib.vive", source=src)["fingerprint"]
+            return request("api", path="lib.vive", source=src, files=files)["fingerprint"]
 
         move = {"base.aa": "base.bb", "lane.bb": "lane.aa", "part.bb": "part.aa", "first.aa": "first.bb"}
         for outer, inner, heading, active, dormant, before, after in (
                 ("part", "part in [first,lane]", "fn({base}):word", "lane.bb", "base.aa", 1626, 1834),
+                ("part", "{part} in [first,lane]", "fn({base}):word", "lane.bb", "base.aa", 1626, 1834),
+                ("part", "(other,{part}) in [(first,first),(first,lane)]", "fn({base}):word",
+                 "lane.bb", "base.aa", 1626, 1834),
                 ("{part}", "part in [lane]", "fn({base}):word", "first.aa", "lane.bb", 917, 709),
+                ("part", "`part` in [first,{`part`}]", "fn({`part`}):word", "part.bb", "lane.bb", 1626, 1834),
                 ("{part}", "part in [lane]", "term", "base.aa", "lane.bb", 917, 709),
                 ("part", "`part` in [lane]", "quote", "part.bb", "base.aa", 709, 917)):
             src = lib.replace("OUTER", outer).replace("INNER", inner).replace("HEADING", heading)
@@ -488,6 +495,27 @@ pub fn run() -> dst:word
             self.assertEqual(pin(src), pin(src.replace(dormant, move[dormant])))
             with self.assertRaisesRegex(Diagnostic, "assignment requires an edit"):
                 run(src.replace("edit: " + active, ": " + active))
+
+        picker = records + """signature edit: lane.aa.work:Holder
+
+pub fragment Pick(place dst,syntax job,syntax `role`,syntax supplied)
+  static for {`role`} in [{supplied}]
+    expand job(dst,fn({`role`}):word)
+"""
+        supplier = """pub import picker (Cell,Holder)
+import picker (Pick)
+signature edit: lane.bb.work:Holder
+pub fragment Give(place dst,syntax job,syntax arg)
+  expand Pick(dst,job,{arg},lane)
+"""
+        app = app.replace("Give(dst,Take)", "Give(dst,Take,`role`)")
+        files["picker.vive"] = picker
+        prior = pin(supplier)
+        changed = supplier.replace("lane.bb", "lane.aa")
+        self.assertEqual((run(supplier), run(changed)), (709, 917))
+        self.assertNotEqual(prior, pin(changed))
+        files["picker.vive"] = picker.replace("lane.aa", "lane.bb")
+        self.assertEqual(prior, pin(supplier))
 
     def test_quoted_column_and_earlier_input_supply_distinct_worker_roles(self):
         library = """signature: base:u16 lane:u8
