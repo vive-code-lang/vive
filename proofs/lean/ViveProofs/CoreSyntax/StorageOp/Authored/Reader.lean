@@ -32,21 +32,18 @@ private def LocalState (r : Reader) := Locals r.proc ∧ SlotNames r.locals.toLi
 
 private theorem appended (scope : TypeScope) (okay : LocalState r)
     (h : step scope.resolve records fields r ln = .ok next) : LocalState next := by
-  unfold step at h
-  simp only [pure_bind,bind_pure] at h
-  split at h
-  case' isTrue =>
-    split at h
-    case h_1 =>
-      obtain ⟨e,slots⟩ := declared scope okay.2 h
-      exact ⟨e.symm ▸ okay.1,slots⟩
-    have initial : Locals {r.proc with locals := r.locals.toList} := okay.2
-  case' isFalse => have initial := okay.1
-  all_goals
-    obtain ⟨⟨q,labels⟩,append,final⟩ := bind_ok h
-    cases final
-    refine ⟨?_,okay.2⟩
-    have cmd := Linked.problem_iff.mp append
+  have initial : Locals (Body.atLine r) := by
+    unfold Body.atLine
+    split
+    · exact okay.2
+    · exact okay.1
+  cases Body.step_view h with
+  | declaration _ _ read =>
+    obtain ⟨e,slots⟩ := declared scope okay.2 read
+    exact ⟨e.symm ▸ okay.1,slots⟩
+  | unwind _ _ proc _ locals => exact ⟨proc.symm ▸ initial,locals.symm ▸ okay.2⟩
+  | command _ _ locals cmd =>
+    refine ⟨?_,locals.symm ▸ okay.2⟩
     split at cmd
     · exact line initial cmd
     · obtain ⟨_,_,cmd⟩ := bind_ok cmd

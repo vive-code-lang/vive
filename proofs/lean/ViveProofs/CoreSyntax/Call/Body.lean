@@ -13,8 +13,7 @@ open Vive.Core (Proc Line Result ByteFields)
 open Vive.Frontend.Body (Reader)
 open Physical.Bytes (InputsAt)
 
-def atLine (r : Reader) :=
-  if r.sourceLabels.isEmpty && r.proc.body.isEmpty then {r.proc with locals := r.locals.toList} else r.proc
+export Body (atLine)
 
 def Expanded (fields : List ByteFields) (proc : Proc) (input : Vive.Source.Instruction) (target : String) (args terms : List String) :=
   if fields.isEmpty then input.before args = terms
@@ -29,12 +28,11 @@ theorem Installed.location (ok : Installed proc source op target terms body) (h 
   exact ⟨l,m,gs,ps,syntax_,policy,where_.trans h,ends⟩
 
 private theorem lifted (ws : (statement (row : Line).words).2 = op :: target :: args) (perm : op.startsWith "call.permit[")
-    (read : Vive.Core.problemAt row.location (do
+    (take_ : (do
       let ln ← if (fields : List ByteFields).isEmpty then pure row else
         ByteFields.resolveLine fields (Vive.Core.FieldProjection.recordReceiver p) row
       Vive.Frontend.Body.appendLine resolve records p seen ln) = .ok (q,seen')) :
     Bound fields p row op target args q.body := by
-  have take_ := Linked.problem_iff.mp read
   split at take_
   · rename_i yes
     exact ⟨row.content.before args,by simp [Expanded,yes],line ws perm take_⟩
@@ -47,21 +45,17 @@ private theorem lifted (ws : (statement (row : Line).words).2 = op :: target :: 
 theorem step (ws : (statement (row : Line).words).2 = op :: target :: args) (perm : op.startsWith "call.permit[")
     (ok : Vive.Frontend.Body.step resolve records fields r row = .ok out) :
     Bound fields (atLine r) row op target args out.proc.body := by
-  unfold Vive.Frontend.Body.step at ok
-  simp only [pure_bind,bind_pure] at ok
-  split at ok
-  case' isTrue yes =>
-    split at ok
-    case h_1 tail src =>
-      rw [src,Body.statement_plain (w := "locals") (by decide)] at ws
-      have mode : Direct op := .inr ((Text.startsWith_iff ..).mp perm)
-      exact (mode.different "locals" (by decide) (by decide) (List.cons.inj ws).1.symm).elim
-    simp only [atLine,yes,if_true]
-  case' isFalse no => simp only [atLine,no,Bool.false_eq_true,if_false]
-  all_goals
-    obtain ⟨⟨_,_⟩,append_,rfl_⟩ := Result.bind_ok ok
-    cases rfl_
-    exact lifted ws perm append_
+  have mode : Direct op := .inr ((Text.startsWith_iff ..).mp perm)
+  cases Body.step_view ok with
+  | declaration _ src _ =>
+    rw [src,Body.statement_plain (w := "locals") (by decide)] at ws
+    exact (mode.different "locals" (by decide) (by decide) (List.cons.inj ws).1.symm).elim
+  | unwind _ src _ _ _ =>
+    rw [src,Body.statement_plain (w := "unwind") (by decide)] at ws
+    exact (mode.different "unwind" (by decide) (by decide) (List.cons.inj ws).1.symm).elim
+  | command priorities _ _ hit =>
+    have result := lifted (row := {row with priorities}) ws perm hit
+    exact result
 
 def Received (fields : List ByteFields) (proc : Proc) (source : Line) (op target : String) (args : List String) (out : Line) :=
   ∃ terms, Expanded fields proc source.content target args terms ∧ Attached proc source op target terms out

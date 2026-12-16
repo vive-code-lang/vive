@@ -12,29 +12,36 @@ open Result (bind_ok)
 
 def Plain (words : List String) := Literal words ∧ Unadjusted words
 
+private theorem no_site {ln : Line} (text : ln.content = .text ln.words) (raw : Literal (statement ln.words).2) :
+    ¬Vive.Source.Targets.unwindSite ln.content := by
+  rw [text]
+  simp only [Vive.Source.Targets.unwindSite]
+  generalize (statement ln.words).2 = ws at *
+  split <;> simp [Literal,expansions] at raw
+  simp_all [Vive.Source.Call.direct,Text.isPrefixOf_eq,Vive.Source.Targets.storageHandler,
+    Vive.Source.Targets.storageHandler?,Vive.Source.Targets.handlerVerbs,List.lookup]
+  repeat split <;> simp_all
+
 theorem step (text : ln.content = .text ln.words) (raw : Plain (statement ln.words).2)
     (run : Vive.Frontend.Body.step resolve records fields r ln = .ok next) :
     next.proc.body = r.proc.body.push (Body.command ln) := by
-  unfold Vive.Frontend.Body.step at run
-  simp only [pure_bind,bind_pure] at run
-  split at run
-  case' isTrue =>
-    split at run
-    case h_1 words eq =>
-      rw [eq,Body.statement_plain (w := "locals") (by decide)] at raw
-      simp [Plain,Literal,expansions] at raw
-  all_goals
-    obtain ⟨⟨proc,labels⟩,go,end_⟩ := bind_ok run
-    cases end_
-    have success := Linked.problem_iff.mp go
+  cases Body.step_view run with
+  | declaration _ eq _ =>
+    rw [eq,Body.statement_plain (w := "locals") (by decide)] at raw
+    simp [Plain,Literal,expansions] at raw
+  | unwind _ eq _ _ _ =>
+    rw [eq,Body.statement_plain (w := "unwind") (by decide)] at raw
+    simp [Plain,Literal,expansions] at raw
+  | command priorities site _ success =>
+    have same := site.resolve_right (no_site text raw.1)
+    subst priorities
+    rw [← Body.atLine_body r]
     split at success
-    · have old := append text raw.1 success
-      exact old
+    · exact append text raw.1 success
     · obtain ⟨_,fields,next⟩ := bind_ok success
       rw [layout text raw.2] at fields
       cases fields
-      have old := append text raw.1 next
-      exact old
+      exact append text raw.1 next
 
 private theorem scan (text : ln.content = .text ln.words) (raw : Plain (statement ln.words).2)
     (m : ln ∈ rows) (run : Body.scan resolve records fields r rows = .ok out) : Body.command ln ∈ out.proc.body := by

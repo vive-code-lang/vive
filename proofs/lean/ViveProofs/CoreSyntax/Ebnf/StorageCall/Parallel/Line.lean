@@ -82,11 +82,10 @@ private theorem unedited (no : ¬Needed w.words) (src : Form ln w) :
   exact (CoreSyntax.Physical.Bytes.Resolve.operation (fun d => d.different _ (by decide) (by decide) rfl) cmd edit).read
 
 private theorem lifted (src : Form ln w) (lay : Layout w.words w) (same : Unchanged fields w)
-    (ok : Vive.Core.problemAt ln.location (do
+    (read : (do
       let line ← if (fields : List ByteFields).isEmpty then pure ln else ByteFields.resolveLine fields receiver ln
       appendLine resolve records p seen line) = .ok (q,next_)) (slots : Physical p) :
     Routed w p.body.size q.body := by
-  have read := Linked.problem_iff.mp ok
   split at read
   · exact attach read src lay slots
   · rcases same with rfl|no
@@ -97,19 +96,18 @@ private theorem lifted (src : Form ln w) (lay : Layout w.words w) (same : Unchan
 theorem step (src : Form ln w) (lay : Layout w.words w) (same : Unchanged fields w)
     (ok : Vive.Frontend.Body.step resolve records fields s ln = .ok t) (slots : Physical s.proc) :
     Routed w s.proc.body.size t.proc.body := by
-  unfold Vive.Frontend.Body.step at ok
-  simp only [pure_bind,bind_pure] at ok
-  split at ok
-  case' isTrue =>
-    split at ok
-    case h_1 args eq =>
-      unfold Form at src
-      rw [eq,Body.statement_plain (w:="locals") (by decide)] at src
-      exact ((by decide : "locals" ≠ "parallel") (List.cons.inj src).1).elim
-  all_goals
-    obtain ⟨⟨_,_⟩,hit,eq⟩ := bind_ok ok
-    cases eq
-    have result := lifted (ok:=hit) src lay same slots
-    exact result
+  cases Body.step_view ok with
+  | declaration _ eq _ =>
+    unfold Form at src
+    rw [eq,Body.statement_plain (w := "locals") (by decide)] at src
+    exact ((by decide : "locals" ≠ "parallel") (List.cons.inj src).1).elim
+  | unwind _ eq _ _ _ =>
+    unfold Form at src
+    rw [eq,Body.statement_plain (w := "unwind") (by decide)] at src
+    exact ((by decide : "unwind" ≠ "parallel") (List.cons.inj src).1).elim
+  | command priorities _ _ hit =>
+    have physical : Physical (atLine s) := by unfold atLine; split <;> exact slots
+    rw [← Body.atLine_body s]
+    exact lifted (ln := {ln with priorities}) src lay same hit physical
 
 end ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel
