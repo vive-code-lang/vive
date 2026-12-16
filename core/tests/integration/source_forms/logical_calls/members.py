@@ -446,14 +446,15 @@ pub fn value(take s:Setting):word
         target = self.work / "emitted.vive"
         subprocess.run([SURFACE, "emit-core-export", data, "--entry", "value", "-o", target], check=True)
         for provider in (data, target):
-            fn = self.export(f"""import "{provider.name}" as cfg
+            fn = self.export(f"""import "data.vive" as cfg
+import "{provider.name}" (value)
 record Pair ..cfg.Names:u16 derive forget
 pub fn caller() -> low high zero:word
   pair := Pair(0, cfg.Bit::Set)
   x := cfg.Setting.Low(pair.b)
   y := cfg.Setting.High()
   z:cfg.Setting := ..0
-  return cfg.value(move x)?, cfg.value(move y)?, cfg.value(move z)?
+  return value(move x)?, value(move y)?, value(move z)?
 """, [])
             assert observe(fn) == (10, 26, 5)
         data.write_text(data.read_text().replace("=13", "=65536"))
