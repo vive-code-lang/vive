@@ -3035,10 +3035,27 @@ pub fragment Decode(place dst, place src, syntax {c}=Local)
     assembled = quoted.replace("src.{pick}", "src.Lane{pick}").replace("type ", "type Lane")
     default = assembled.replace("syntax pick)", "syntax {pick}, syntax e=src.Lane{pick}[0])")
     default = default.replace("dst = src.Lane{pick}[0]", "dst = e")
-    for example in (quoted, assembled, default):
+    peers = quoted.replace("syntax {c}=Local", "syntax c=Chosen")
+    peers = peers.replace("for c in [Key]", "for (c,{`c`}) in [(Local,Key)]")
+    for example in (quoted, assembled, default, peers):
         selected = capture(example)
         assert selected == capture(example.replace("u16be", "u32be"))
         assert selected != capture(example.replace("u16le", "u16be"))
+
+    named = """type Left = u16
+type Right = u32
+fragment Width(place dst, syntax pick, n:word=word({pick}.bit_width))
+  dst = n
+fragment Choose(place dst, syntax {`T`})
+  static for (T,{`T`}) in [(Left,Right)]
+    expand Width(dst,{`T`})
+pub fragment Read(place dst)
+  expand Choose(dst,{Beta})
+"""
+    chosen = capture(named)
+    assert chosen == capture(named.replace("u16", "u64"))
+    assert chosen != capture(named.replace("u32", "u64"))
+    assert chosen != capture(named.replace("Width(dst,{`T`})", "Width(dst,T)"))
 
     (work / "impl.vive").write_text("""type Cell = bytes<u16be>
 pub fragment Read(place dst, place src, syntax items)

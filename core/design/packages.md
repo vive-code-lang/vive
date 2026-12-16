@@ -1363,6 +1363,18 @@ alone cannot distinguish them. Rename one column, update its uses and
 review the public fragment’s selected types and constants before
 replacing its `template` pin. An inner loop can still shadow an outer name.
 
+When `(T, {T})` binds `(Left, Right)` this way, forwarding `T` to a
+helper supplies `Left`. Forwarding `{T}` supplies `Right`. If the helper
+reads a type width or a byte lane, check the selected layout under
+`referencedTypes` in the template.
+
+A caller's column can also supply a catalog member through a private
+fragment. For example, ``static for `T` in [member]`` can pass that
+column to `syntax T`. In a later tuple ``(T, `T`)``, forwarding bare
+`T` keeps the caller's member. If `member` is a public syntax input,
+a default like `word(Fees::{key})` can read any entry in `Fees`.
+Inspect those prices in `constants` even when `member` has a default.
+
 Use `lookup action by label` to search a `bytes` column. Each key must
 be nonempty and distinct after decoding escapes. This example uses
 member names for lookup because the first two labels are identical.

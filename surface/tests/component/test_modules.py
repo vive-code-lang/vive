@@ -1632,6 +1632,27 @@ fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
             changed = request('api', path='lib.vive', source=source)
             self.assertNotEqual(report['fingerprint'], changed['fingerprint'])
 
+    def test_a_private_selector_keeps_the_supplied_member_in_review(self):
+        provider = """codes Fees = First=1 Left=2 Right=3 Spare=7
+fragment Give(place dst, syntax key, n:word=word(Fees::{key}))
+  dst = n
+fragment Select(place dst, syntax T)
+  static for (T,`T`) in [(Left,Right)]
+    expand Give(dst,T)
+pub fragment Read(place dst, syntax member)
+  static for `T` in [member]
+    expand Select(dst,`T`)
+"""
+        app = 'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,Spare)'
+        for lib in (provider, provider.replace('syntax member)', 'syntax member=First)')):
+            reviews = []
+            for value in (7, 8):
+                body = lib.replace('Spare=7', f'Spare={value}')
+                run = request('run', path='app.vive', source=app, files={'lib.vive': body}, entry='run')
+                self.assertEqual(run['observation']['result'], value)
+                reviews.append(request('api', path='lib.vive', source=body)['fingerprint'])
+            self.assertNotEqual(*reviews)
+
     def test_a_protected_caller_column_can_supply_a_label_or_suffix(self):
         lib = """type Bytes_Other = u8[4]
 codes Toll_Other = Rate=2
