@@ -35,6 +35,15 @@ fn probe [trap] (raw mode direct:word):word
     return raw
   one, two, send := setup()?
   if direct == 2
+    if mode == 1
+      using one
+      using two
+      close := fn(take chosen:owner)
+        using chosen
+        one[0] = 0
+        stop()
+      close(move send)
+      return raw
     using send
     using two
     using one

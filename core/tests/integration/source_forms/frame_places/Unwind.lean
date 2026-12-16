@@ -20,7 +20,8 @@ def main (sources : List String) : IO Unit := do
             -- Packet declares tail last, so it releases before both fields of pair.
             if direct == 4 then [2, 1, 0]
             else if direct == 3 then [0, 1]
-            else if direct == 2 then [1, 0, 2]
+            -- A captured edit follows the written inputs of the local function.
+            else if direct == 2 then if mode == 1 then [2, 0, 1] else [1, 0, 2]
             else if direct == 1 && raw == 0 then retained ++ [2] else 2 :: retained
           let value := if raw == 0 || direct == 2 || direct == 3 then none else some (if raw == 1 then 1 else 9)
           unless r.ok == value.isSome && r.fault.isSome == value.isNone && r.word == value &&

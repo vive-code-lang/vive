@@ -433,8 +433,10 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
     let drops := groups.flatten
     -- A jump can bring later physical owners into the descending order.
     let resident := fun n => !st.newlyDeclared.contains n && owned n
+    let fixed := if st.uses.outer.isEmpty then ctx.writtenEntry.reverse.takeWhile (· matches .slot _) else []
+    let args := fixed.filterMap fun | .slot f => some f.name | _ => none
     if !drops.isEmpty && (st.pastLabel || groups.any (·.length > 1) ||
-        !drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter resident)) then
+        !drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter resident ++ args.filter owned)) then
       append site (.effect "unwind" drops .next)
   append site cmd
 

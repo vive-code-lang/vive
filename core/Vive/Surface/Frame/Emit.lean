@@ -181,10 +181,16 @@ private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) :
   let owned := fun n =>
     ((st.types[n]?.bind st.calls.storageType?).map Core.Ty.owns).getD true
   let order := st.unwindOrder
+  -- Only individual formals after the last splice have a known position.
+  -- Lexical workers can append captured owners after their declared arguments.
+  let prior := if order.seen > 0 || !order.owners.isEmpty || !st.outer.isEmpty then order.owners else
+    st.signature.entry.foldl (fun xs field => match field with
+      | .slot f => if owned f.name then f.name :: xs else xs
+      | _ => []) []
   let added := st.localSlots.foldl (fun xs (n,_) => if owned n then n :: xs else xs) [] (start := order.seen)
   -- Each append clears newlyDeclared. Only recent slots can be fresh outputs.
   let recent := added.filter fun n => !st.newlyDeclared.contains n
-  let owners := added ++ order.owners
+  let owners := added ++ prior
   -- A jump can first reach a label with later-declared owners already live.
   let matched := !st.pastLabel && order.matched?.any fun (id,outputs) =>
     extendsOrder id (recent ++ outputs) st.closing
@@ -221,7 +227,7 @@ private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) :
         | (none,xs) => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
     else
       let homes := groups.flatMap Prod.snd
-      if !st.pastLabel && homes.isPrefixOf (recent ++ order.owners) then [] else homes
+      if !st.pastLabel && homes.isPrefixOf (recent ++ prior) then [] else homes
   -- Cache a match against prior slots alone, with fresh outputs all above them.
   -- The fallback for an edit can depend on later declarations.
   let matched? := if !opened && priorities.isEmpty && recent.isEmpty then some (st.mark,added) else none

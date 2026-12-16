@@ -1303,7 +1303,10 @@ order. The caller skips slots already passed to the callee. An inner
 refusal handler or a tested call preserves the enclosing registrations.
 A fresh result slot is vacant during its initializer. Along a straight
 path, successive `using` initializers in local declaration order need no
-`unwind` rows for the preceding results. In
+`unwind` rows for the preceding results. The same holds if the procedure
+first registers its last owning inputs in declaration order. A captured edit
+or a later frame splice can introduce another owner, so the reader counts
+only inputs whose position is known. In
 [`backedge`](../tests/integration/source_forms/frame_places/unwind.vive),
 a backward jump reaches a fault with `second` already live. The reader
 keeps `unwind first` at the fault and the call to `stop` because the
