@@ -232,9 +232,11 @@ The binding's `values` module names copyable inline records and variants.
 When a bundle reexports only the function, Rust uses type names from
 the file that declares it. The [lookup caller](../tests/integration/host_text/results.rs)
 can use `Reply` and `Missing` through either entry.
-For nested types hidden by an import, Rust escapes the qualified
-name shown by [`vive signature`](../../surface/BUILDING.md#inspect-a-call)
-in the defining file.
+For a hidden nested type, Rust uses the same qualification rules as
+[`vive signature`](../../surface/BUILDING.md#inspect-a-call) in the
+defining file. If the exporting file binds that name to another type,
+Rust adds `::` before escaping the name, just as it does for host types.
+
 Construct an empty record with `Default::default()`. An array wraps its
 elements in `Array { data: [...] }`.
 Pass a value for `val` or `take`, `&value` for a shared reference and
