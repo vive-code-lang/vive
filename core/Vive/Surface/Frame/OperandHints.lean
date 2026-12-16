@@ -771,15 +771,26 @@ private def sameWidth (lhs rhs : Expr) :=
       | .binary op _ last => negativeAtom last && commonArithmetic op.text
       | _ => false)
 
+/-- A selection can widen a completed arithmetic value. Only adjacent
+    selections or adjacent arithmetic operations share their receiver walk. -/
+@[inline] def infixPrefix (op child : String) :=
+  if extremum op then extremum child else (IntegerOp.parse? child).isSome
+
 private def widthSource : Expr → Expr
   | e@(.binary op a@(.binary ..) b) =>
-    if sameWidth a b && (IntegerOp.parse? op.text).isSome then widthSource a else e
+    if sameWidth a b && arithmeticOperator op.text then widthSource a else e
   | e => e
 
 /-- A shift's count has its own width. Carry a width through a
     literal suffix only while the prefix keeps the same domain. -/
 @[inline] def OperandContext.infixReceiver (width : Option Expr) (op : Token) (lhs rhs : Expr)
-    (left right : m String) (target : m (Option String)) : m (Option String × Option Expr) := do
+    (left right : m String) (target : m (Option String))
+    (expected : Option String := none) : m (Option String × Option Expr) := do
+  -- A float selection supplies its precision to open calls in both operands.
+  if extremum op.text then
+    if let some ty := ((← target) <|> expected).bind h.shapes.floatName? then return (some ty,none)
+    let y ← right
+    if (h.shapes.floatName? y).isSome then return (h.shapes.floatPair? (← left) y,none)
   let source := match width with | some e => e | none => widthSource lhs
   let (other,peer) := if (IntegerOp.shift? op.text).isSome then (lhs,left) else (rhs,right)
   let ty ← h.peerType? source other peer target

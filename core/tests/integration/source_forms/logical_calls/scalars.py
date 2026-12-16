@@ -1,5 +1,7 @@
 """Scalar domains, literals, comparisons and conditional values."""
 import ctypes as c
+import json
+import subprocess
 import unittest
 
 from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
@@ -1202,6 +1204,24 @@ pub fn caller(x:i8) -> total high bits:word
 """, [c.c_int8])
         assert observe(fn, -1) == (WORD(-2).value, 15, WORD(-2).value)
         assert observe(fn, 48) == (WORD(-2).value, 3, WORD(-2).value)
+        self.check_framed()
+
+    def test_wide_extremum(self):
+        words = "n, " * 8192
+        self.source.write_text(f"pub fn caller(x:u8, n:word):word => max(255 +% 1, x, {words}254)\n")
+        for n, expected in [(32, 254), (1024, 1024)]:
+            output = subprocess.check_output([VIVE, "run", self.source, "caller", "11", str(n)])
+            self.assertEqual(json.loads(output), {"status": "ok", "result": expected})
+
+    def test_generic_extremum_float_precision(self):
+        fn = self.export("""fn id<T>(n:T):T => n
+pub fn caller(x:f32) -> low high:word
+  lower:f32 := min(id(1)?, id(2)?, x)
+  upper := max(id(-1)?, id(-2)?, x)
+  return lower.bits, upper.bits
+""", [c.c_uint32], outputs=2)
+        assert observe(fn, 0x40000000) == (0x3f800000, 0x40000000)
+        assert observe(fn, 0xc0000000) == (0xc0000000, 0xbf800000)
         self.check_framed()
 
     def test_extremum_order(self):

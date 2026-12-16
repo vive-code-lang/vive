@@ -493,28 +493,37 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
     let path := ResultPath.mk (fun _ => acquire) bind (hint true)
     {contextualScalar e receive with path? := some path, hint? := some hint}
 
-private def selectNumber (token : Token) (a b : Input) (expected dst : Option String) : Read String := do
+private def selectNumber (token : Token) (a b : Input) (expected dst ready : Option String) : Read String := do
   let ctx ← read
   let target := token.text
-  let args := [a,b]
+  let first := ready.elim a.numberType fun x => do return (← typeOf x).getD "word"
+  let inputs := fun ty (input : Input → Read String) => do
+    let some x := ready | inputValues [a,b] fun _ t => input t
+    let x ← match ctx.source.environment.shapes.integerFit (← typeOf x) (some ty) with
+      | .wider d => promoteInteger a.term.site x ty d
+      | _ => pure x
+    let reads := [← hold a.term (x,false), ← hold b.term (← input b,false)]
+    consumes reads
+    return reads.map (·.saved)
   let receiver := (← dst.mapM typeOf).join <|> expected
-  if let some ty ← (operandContext ctx (← get)).selection? a.term b.term a.numberType b.numberType receiver then
+  let selected := ready.elim a.term fun x => Expr.name (a.term.site.token x)
+  if let some ty ← (operandContext ctx (← get)).selection? selected b.term first b.numberType receiver then
     let s := token.toSite
     let pick := fun x y out => do
       let (op,l,r) ← operands (.binary token a.term b.term) ⟨.lt,target == "min",false⟩ x y
       let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
       alternatives s test (put s (some out) y) (put s (some out) x)
     if (ctx.source.environment.shapes.floatName? ty).isSome then
-      let inputs ← inputValues args fun _ arg => arg.pass ty (some ty)
+      let inputs ← inputs ty fun arg => arg.pass ty (some ty)
       if (← get).scope.ambient then return ← ambient s ty (target ++ "_first") inputs ty dst
       return ← receiveNumber s ty dst expected (pick inputs[0]! inputs[1]!)
     return ← receiveNumber s ty dst expected fun out => do
-      let (x,y) ← a.pair b (some out)
+      let (x,y) ← a.pair b (some out) (ready := ready)
       let x ← if Surface.Frame.immediateNumber a.term && Surface.Frame.immediateNumber b.term then
         put a.term.site (some (← temporary ty)) x else pure x
       let (y,x) ← integerOperands s y x
       pick x y out
-  builtin token.toSite target (← inputValues args) dst
+  builtin token.toSite target (← inputs "word" Input.wordInput) dst
 
 /-- A framed arithmetic stage keeps the readers built from its written
     operands. The preceding stages form its left operand. -/
@@ -537,6 +546,7 @@ private def InfixOp.isXor (s : InfixOp) (dst : Option String) (peer : Option Inp
 private def InfixOp.issue (s : InfixOp) (target : Surface.Frame.InfixReceiver) (ready : Option String) : Read String := do
   match target with
   | .number dst expected =>
+    if Surface.Frame.extremum s.op.text then return ← selectNumber s.op s.left s.right expected dst ready
     let (x,y) ← s.left.pair s.right dst false (Surface.IntegerOp.shift? s.op.text).isSome ready
     calculate s.op x y dst expected
   | .xor out =>
@@ -569,11 +579,11 @@ where
     | .xor _ =>
       if child.op.text != "^" then complete
       else descend false child tail none (.xor (← temporary "bool")) later
-    | .number dst _ =>
+    | .number dst expected =>
       if ← child.isXor none (if s.op.text == "^" then some s.right else none) then return ← complete
       unless contextual do return ← descend false child tail none (.number none none) later
       let (ty,width) ← (operandContext (← read) (← get)).infixReceiver width s.op s.left.term s.right.term
-        s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf)
+        s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf) expected
       descend true child tail width (.number (← ty.mapM (temporary ·)) none) later
 
 private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : Term × List InfixOp :=
@@ -584,7 +594,6 @@ private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp ((comparisonInput lhs).pair (comparisonInput rhs) none true)
-  else if Surface.Frame.extremum t.text then contextualScalar e (selectNumber t lhs.toInput rhs.toInput)
   else contextualScalar e fun expected dst => calculateTerms t lhs rhs dst expected
 
 private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Input)
@@ -679,8 +688,8 @@ private def fold (e : Expr) : Term :=
       let sequence := Expr.foldInfix (m := Id) Surface.Frame.shortCircuitOp t lhs rhs
         (fun arg _ => (fold arg,[])) (fun op _ _ x y => (x.1,(op,y.1) :: x.2))
       {shortCircuit e sequence.1 sequence.2 with hint? := some fun _ => pure "bool"}
-    else if (Surface.IntegerOp.parse? t.text).isSome then
-      (Expr.foldInfix (m := Id) (fun op => (Surface.IntegerOp.parse? op).isSome)
+    else if Surface.Frame.arithmeticOperator t.text then
+      (Expr.foldInfix (m := Id) (Surface.Frame.infixPrefix t.text)
         t lhs rhs (fun arg _ => (fold arg,[])) numberTerm).1
     else
       let a := fold lhs
@@ -866,7 +875,7 @@ private theorem written (e : Expr) : (Forwarded.fold reader hint e).term = e := 
     first | unfold binary | unfold invokeTerm
     dsimp only
     repeat' first | rfl | rw [(extendPath_inputs _).1] | split
-  all_goals simp_all only [Expr.foldInfix,↓reduceIte]; rfl
+  all_goals simp_all only [Expr.foldInfix,↓reduceIte]; first | rfl | split <;> rfl
 
 theorem term_written (e : Expr) : (term e).term = e := written e
 

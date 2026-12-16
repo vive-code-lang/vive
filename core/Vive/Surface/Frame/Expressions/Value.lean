@@ -113,27 +113,35 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   | _ => problem op "unknown unary word operator"
 
 private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
-    (dest expected : Option String) : Compile String := do
-  let args := #[a,b]
+    (dest expected ready : Option String) : Compile String := do
   let s ← get
+  let first := ready.elim (numberType a) fun x => do return (← placeType x).getD "word"
+  let inputs := fun ty (input : Expr → Compile String) => do
+    let some x := ready | eval.operands #[a,b] fun _ e => input e
+    let x ← match s.shapes.integerFit (← placeType x) (some ty) with
+      | .wider d => promoteInteger a.site x ty d
+      | _ => pure x
+    Observe.group do return #[← hold a (x,false), ← hold b (← input b,false)]
   let target := (← dest.mapM placeType).join <|> expected
-  if let some ty ← (operandContext s).selection? a b (numberType a) (numberType b) target then
+  -- A completed selection has a fixed width, even if it began with a literal.
+  let selected := ready.elim a fun x => Expr.name (a.site.token x)
+  if let some ty ← (operandContext s).selection? selected b first (numberType b) target then
     let pick := fun x y out => do
       let (op,l,r) ← predicateOperands (.binary t a b) ⟨.lt,t.text == "min",false⟩ x y
       choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
         (assignSlot t.toSite (some out) y) (assignSlot t.toSite (some out) x)
     if (s.shapes.floatName? ty).isSome then
-      let inputs ← eval.operands args fun _ arg => eval.input arg (some ty) (some ty)
+      let inputs ← inputs ty fun arg => eval.input arg (some ty) (some ty)
       if s.ambientArithmetic then return ← ambient t.toSite ty (t.text ++ "_first") inputs.toList ty dest
       return ← scalarResult t.toSite ty dest expected (pick inputs[0]! inputs[1]!)
     return ← scalarResult t.toSite ty dest expected fun out => do
-      let (x,y) ← eval.pair a b (some out)
+      let (x,y) ← eval.pair a b (some out) (ready := ready)
       let x ← if immediateNumber a && immediateNumber b then assignSlot a.site (some (← freshSlot ty)) x else pure x
       let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
       pick x y out
   if let some ty := (← dest.mapM integerType?).join then
     problem t s!"{t.text} operand does not fit {ty}"
-  let #[x,y] ← eval.operands args | problem t "min and max take two words"
+  let #[x,y] ← inputs "word" eval.wordInput | problem t "min and max take two words"
   let r ← resultPlace dest
   let (yes,no) := if t.text == "min" then (x,y) else (y,x)
   emit t.toSite ["select.lt",r,x,y,yes,no]
@@ -146,7 +154,6 @@ private def booleanXor (op : Token) (lhs rhs : Expr) (dest : Option String)
 
 private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
-  if extremum op.text then return ← eval.selectNumber op lhs rhs dest expected
   if ← booleanXor op lhs rhs dest then
     scalarResult op.toSite "bool" dest expected fun out =>
       discard <| walk false none [] op lhs rhs (.xor out)
@@ -165,6 +172,7 @@ where
       emit op.toSite ["bool-xor",out,x,y]
       return out
     | .number dest expected =>
+      if extremum op.text then return ← eval.selectNumber op lhs rhs dest expected left
       let kind := IntegerOp.parse? op.text
       let shifted := kind.any IntegerOp.shifts
       let (x,y) ← eval.pair lhs rhs dest (shifted := shifted) (ready := left)
@@ -185,13 +193,13 @@ where
       | .xor _ =>
         if child.text != "^" then start else do
           walk false none (next::rest) child a b (.xor (← freshSlot "bool"))
-      | .number dest _ => do
+      | .number dest expected => do
         let peer := if op.text == "^" then some rhs else none
-        if (IntegerOp.parse? child.text).isNone || (← booleanXor child a b none peer) then start
+        if !infixPrefix op.text child.text || (← booleanXor child a b none peer) then start
         else if !contextual then walk false none (next::rest) child a b (.number none none)
         else
           let (ty,width) ← (operandContext (← get)).infixReceiver width op lhs rhs
-            (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType)
+            (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType) expected
           walk true width (next::rest) child a b (.number (← ty.mapM freshSlot) none)
     | _ => start
 
