@@ -200,7 +200,7 @@ def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
       for j in [i+1:ts.size] do
         let u := ts[j]!
         if g.nesting == 0 && (u.text matches "," | ")" | "!" | "->" || headerEnd.contains u.text) then break
-        if ts[j+1]?.any (Direct.separator g ts[j-1]! u) then break
+        if ts[j+1]?.any (fun next => Direct.startsGroup g ts[j-1]! u next true) then break
         g := Direct.consume g ts[j-1]! u
         lender := lender || u.text == "@"
         if lender then

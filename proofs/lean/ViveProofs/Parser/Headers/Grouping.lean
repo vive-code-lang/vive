@@ -15,7 +15,8 @@ def Boundary (st : Context) (prior t next : Token) :=
         (Grammar.Lexical.Name t.unquoted.text (!st.inputs) ∧ next.text ∈ ["(", "[", "."]))))
 
 theorem separator_iff : separator st prior t next ↔ Boundary st prior t next := by
-  simp only [separator,Boundary,← Grammar.Lexical.name_iff,← and_assoc,← Bool.and_eq_true]
+  simp only [separator,Vive.Surface.Frame.Logical.Direct.startsGroup,Bool.false_and,Bool.or_false,
+    Boundary,← Grammar.Lexical.name_iff,← and_assoc,← Bool.and_eq_true]
   cases (st.kind == .bare && st.names) <;> cases st.closed <;> cases Vive.Identifier.valid t.unquoted.text (!st.inputs) <;>
     simp [Vive.Surface.Frame.Logical.startsSelector,Vive.Surface.Frame.Logical.Direct.mode,and_assoc,or_assoc,or_comm,or_left_comm]
 
