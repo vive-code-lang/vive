@@ -1773,10 +1773,12 @@ pub fn run(edit data:mutbytes):word
 
         self.assertEqual(write(source), [[1, 2] + [255] * 6])
         unbound = source.replace("lane in [Narrow]", "other in [Narrow]")
-        with self.assertRaises(Diagnostic):
-            write(unbound.replace("{dot}{dot}", "data,lane"))
-        self.assertEqual(write(unbound.replace("{dot}{dot}", "data,{lane}")),
-                         [[0] * 6 + [2, 1]])
+        quoted = unbound.replace("syntax lane,", "syntax `lane`,")
+        for text, operand in ((unbound, "lane"), (quoted, "{`lane`}")):
+            with self.assertRaises(Diagnostic):
+                write(text.replace("{dot}{dot}", "data," + operand))
+            self.assertEqual(write(text.replace("{dot}{dot}", "data,{lane}")),
+                             [[0] * 6 + [2, 1]])
 
     def test_external_range_exposes_lexical_types_through_bound_roles(self):
         provider = """type Lane = %s
@@ -2212,6 +2214,7 @@ pub fn run() -> dst:word
 
         literal = lib.replace('Relay(dst,S)', 'Relay(dst,`S`)')
         self.assertEqual(observe(literal, cells)[0], 26)
+        self.assertEqual(observe(literal, cells.replace("for {item}", "for item"))[0], 26)
 
         value, review = observe(lib, cells)
         self.assertEqual(value, 6)

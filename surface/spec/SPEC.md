@@ -5581,6 +5581,9 @@ literal name or the braced selection MUST preserve that choice
 even if the receiving helper declares its own column of that name.
 With `` syntax `k` ``, a loop that binds one of `{k}` and
 `` {`k`} `` leaves the other spelling available for the input.
+This applies even if no other column binds the supplied name.
+If the input still contains an unresolved hole, passing the other
+spelling to a helper cannot authorize an edit through the bound column.
 Review of a helper default MUST follow the selected spelling.
 Across separate rows, an explicit override can make the same operand
 select a different column. Template review MUST include helper

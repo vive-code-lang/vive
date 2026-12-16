@@ -449,7 +449,10 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
   | some (.delayed ..) => return m
   | some (.syntaxInput id) => return {m with pending? := some (.via (some id) (source.supplies row))}
   | some (.via id uses) => return {m with pending? := some (.via id (r::uses))}
-  | none => return opened [r]
+  | none =>
+    -- Retain each supplying slot so either a later declaration or
+    -- an exact protected spelling can resolve the open name.
+    return {m with pending? := some (.via none (source.supplies row))}
 
 def TokenOrigin.receivers (source : TokenOrigin) : List ((String × Nat) × String) := Id.run do
   let .bound _ (some e) offset := source | return []

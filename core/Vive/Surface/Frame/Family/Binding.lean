@@ -281,7 +281,9 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     | some (.via id uses) => id <|> do
         let name := Family.unbraced wrapped
         guard ((name.front == '{' || env[wrapped]? == some wrapped) &&
-          !privateName name && lex.headers.any (·.1.contains name))
+          !privateName name && lex.headers.any fun (names,line) =>
+            names.contains name || name.front == '{' && names.contains wrapped &&
+              (lex.rows[line-1]?.bind (·.statement?)).any (fun site => uses.any (·.1 == site)))
         uses.head?.map Prod.fst
     | _ => none
   let some site := actor | return false
@@ -395,6 +397,10 @@ private def Lexical.localPeer? (lex : Lexical) (env : Substitution.Bindings) (t 
   guard (env.contains bare)
   let part := if i == 0 then t else component t i
   guard (lex.free part key i && !lex.free part bare i)
+  -- A supplied alias can spell the same name here. Only a local
+  -- declaration can replace the inaccessible protected column.
+  if let some (_,line) := lex.headers.find? (·.1.contains bare) then
+    guard (((lex.supplied.lookup line).bind (·.lookup bare)).isNone)
   return bare
 
 private def Lexical.selectedKey (lex : Lexical) (env : Substitution.Bindings) (t : Token) (i : Nat)
