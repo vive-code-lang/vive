@@ -4593,6 +4593,9 @@ If you bind the original and its copy in separate loops,
 the helper's defaults keep the column you pass. For example,
 pass `{T}` to `` syntax `S`, syntax T=`S` ``. Bind `` `S` `` to `A` and
 `T` to `B`. Pass `{S}` to read `A` in the helper.
+A private helper can copy a quoted input with `syntax key={x}`.
+If a default reads `word(Book_{key}::Price)`, the public fragment’s
+approval covers the price from the column that `{key}` selects.
 If you declare a separate input named `` {`right`} ``, forwarding
 that spelling keeps its input even inside `` static for `right` in [Y] ``.
 If `` {`T`} `` and `{T}` select different labels, forwarding one to

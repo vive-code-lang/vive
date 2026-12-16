@@ -604,8 +604,10 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
   let slots := closed && word.contains '{'
   -- An exact slot passes its name and scope through every helper.
   -- A quoted literal in a longer name can still use the column.
-  let copied? := if !slots then none else (args[word]?.join).filter fun a =>
-    a.spelling?.any (·.whole?.isSome) || a.text.front == '`' && a.privateColumn?.isSome
+  let copied? := if !slots then none else
+    let input := (args[word]?.join) <|> (argument? args word).filter (·.text.front == '`')
+    input.filter fun a =>
+      a.spelling?.any (·.whole?.isSome) || a.text.front == '`' && a.privateColumn?.isSome
   if let some a := copied? then
     some ({a with spelling? := a.spelling?.map fun h => ({h with exact := true} : Spelling)} : Fixed)
   else
@@ -2428,8 +2430,14 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           -- A later bare column does not replace the named slot.
           let exact := braced && role n != root && n == marker term
           -- A whole input keeps its spelling beside an exact outer hole.
+          -- A written hole can follow a quoted input's earlier
+          -- column without rebinding the quote itself.
+          let copied := name.front == '`' && n.front == '{' &&
+            followedColumn? links loops n == some column
+          if copied && loops.any (·.names.contains name) &&
+              !call?.any (fun c => c.operands.any (fun p => !omitted p && operandText p == n)) then continue
           let operand := if !supplied && outerSlots.contains n && key? == some column &&
-              pattern == term then term else pair.operand
+              pattern == term then term else if copied then n else pair.operand
           fixed := {pair with operand,depth? := if exact then some outer.length else first?} :: fixed
     -- A later column can also read a matching name in its selector.
     let selected := fun n => rowReads [l] n || l.names.any (fun k => role k == role n)

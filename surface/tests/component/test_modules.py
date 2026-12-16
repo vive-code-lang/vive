@@ -1451,28 +1451,32 @@ pub fragment Build(place dst)
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
     def test_review_follows_the_exact_column_named_by_a_quoted_input(self):
-        lib = """codes Book_i = N=5
+        app = "import lib (Bind)\npub fn run() -> dst:word\n  expand Bind(dst)"
+        for inputs, formal, rows, caller, supplied in (
+            ("key", "`T`", "T {T} in [i j]\n    expand Use(dst,{T})", "T", "T"),
+            ("x,syntax key={x}", "{T}", "T in [j]\n    expand Use(dst,`T`)", "{T}", "T"),
+            ("key", "S,syntax `T`=S", "S in [j]\n    static for `T` in [i]\n      expand Use(dst,{T})", "{T}", "{T}"),
+        ):
+            lib = f"""codes Book_i = N=5
 codes Book_j = N=6
 codes Book_First = N=7
-fragment Use(place dst,syntax key,n:word=word(Book_{key}::N))
+fragment Use(place dst,syntax {inputs},n:word=word(Book_{{key}}::N))
   dst = n
-fragment Read(place dst,syntax `T`)
-  static for T {T} in [i j]
-    expand Use(dst,{T})
+fragment Read(place dst,syntax {formal})
+  static for {rows}
 pub fragment Bind(place dst)
-  static for T in [First]
-    expand Read(dst,T)
+  static for {caller} in [First]
+    expand Read(dst,{supplied})
 """
-        app = "import lib (Bind)\npub fn run() -> dst:word\n  expand Bind(dst)"
-        reviews = []
-        for price in (6, 9):
-            source = lib.replace("N=6", f"N={price}")
-            result = request("run", path="app.vive", source=app, files={"lib.vive": source}, entry="run")
-            self.assertEqual(result["observation"]["result"], price)
-            reviews.append(request("api", path="lib.vive", source=source)["fingerprint"])
-        self.assertNotEqual(*reviews)
-        unused = request("api", path="lib.vive", source=lib.replace("N=5", "N=9"))
-        self.assertEqual(reviews[0], unused["fingerprint"])
+            reviews = []
+            for price in (6, 9):
+                source = lib.replace("N=6", f"N={price}")
+                result = request("run", path="app.vive", source=app, files={"lib.vive": source}, entry="run")
+                self.assertEqual(result["observation"]["result"], price)
+                reviews.append(request("api", path="lib.vive", source=source)["fingerprint"])
+            self.assertNotEqual(*reviews)
+            unused = request("api", path="lib.vive", source=lib.replace("N=5", "N=9"))
+            self.assertEqual(reviews[0], unused["fingerprint"])
 
     def test_review_keeps_a_copied_column_beside_an_unused_hole(self):
         provider = """codes Cost_One = N=1
