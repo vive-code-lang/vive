@@ -1331,9 +1331,13 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
   if !fragment && groups.size == 1 && groups[0]!.definitions.isEmpty then return {issued := earlier}
   return {groups,sites,clauses,products?,issued := earlier}
 
-/-- A decoded literal root can coincide with the name of a syntax input. -/
+/-- Restore protection on a literal root. A syntax input may instead
+    supply a different catalog, including one with the same prefix. -/
 def writtenRoot (root key : String) :=
-  if root.front == '`' then root ++ key.drop (Source.labelName root).length else key
+  if root.front != '`' then key else
+  let literal := Source.labelName root
+  if key == literal then root else
+  if key.startsWith (literal ++ ".") then root ++ key.drop literal.length else key
 
 /-- Keep selectors symbolic through stored roles and signatures.
     `Book::key` is literal. `Book::{key}` substitutes the selected key. -/

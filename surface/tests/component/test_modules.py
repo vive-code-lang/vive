@@ -1611,6 +1611,19 @@ pub fragment Build(place dst)
             self.assertEqual(after['aliases']['hue.Lane']['resolved']['kind'], 'u16')
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_review_names_the_catalog_passed_to_a_quoted_input(self):
+        source = """codes A = N=2
+codes pickX = N=5
+fragment Read(place dst,syntax `pick`)
+  dst = word(`pick`::N)
+pub fragment Quote(place dst)
+  static for catalog in [A,pickX]
+    expand Read(dst,{catalog})
+"""
+        entries = request("api", path="lib.vive", source=source)["templates"]["Quote"]["expansions"]
+        self.assertEqual({k: v for e in entries for k, v in e["constants"].items()},
+                         {"A::N": 2, "pickX::N": 5})
+
     def test_review_follows_the_exact_column_named_by_a_quoted_input(self):
         app = "import lib (Bind)\npub fn run() -> dst:word\n  expand Bind(dst)"
         for inputs, formal, rows, caller, supplied in (

@@ -796,6 +796,9 @@ A fixed syntax argument passed to a private helper also selects
 members. Given `` `East` `` for `area`, the review MUST include the
 values of `East::At` for `area::At` and `Fee::East_Lane` for
 `Fee::{area}_Lane`. The same spelling applies in a parameter default.
+When a quoted input selects a different catalog in the same file,
+the key MUST name that catalog. For example, `` `pick`::N `` with
+`pickX` supplied for `` `pick` `` records `pickX::N`.
 If `static for cell in [key]` reads an enclosing column `key`,
 the review MUST use its value for `{cell}_Pos::{member}`. This
 also applies when a helper reads the selected catalog in a default.

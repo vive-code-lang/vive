@@ -803,6 +803,8 @@ names the supplied `Base_Tag` catalog. If the row selects `Cost`,
 a projected member that reads `{Base_Tag}::A` records `Cost::A`
 in the public template, even when another helper writes the member.
 Editing an unused `Base_Tag::A` leaves its approval unchanged.
+If a local helper reads `` `pick`::N `` and receives `A` or `pickX`,
+look for `A::N` or `pickX::N` in its `constants` under `expansions`.
 When a syntax default copies a quoted input, check the nested
 helper's `constants` in `expansions`. If `{key}` selects `j` in
 `word(Book_{key}::N)`, the pin covers `Book_j::N`.
