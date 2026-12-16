@@ -6,6 +6,7 @@ import Vive.Surface.Frame.Family.Output
 import Vive.Surface.Frame.Family.Columns
 import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.VariantCodes
+import Vive.Surface.Frame.Logical.Static.Elements
 import Vive.Source.Headers
 
 namespace Vive.Surface.Frame.CodeProjection
@@ -584,12 +585,33 @@ def splicePieces (scope : Codes) (sites : List ByteOperand) (inside : Bool) :
     let active := token == "(" || (inside && token != ")")
     return piece :: (← splicePieces scope input.2 active rest)
 
+/-- Remove quotes from a component only after the enclosing
+    columns have selected their names and suppliers. -/
+private def selectedPath (path : String) :=
+  if !path.contains '`' then path else
+  ".".intercalate ((path.splitOn ".").map fun part =>
+    (Logical.renderedName (Site.token default part)).text)
+
+def selectedWord (word : String) : String := Id.run do
+  if !word.contains '`' || Core.ByteLiterals.quoted word then return word
+  if word.startsWith ".." then return ".." ++ selectedPath (word.drop 2)
+  let some (offset,book,key) := CodeColumns.operand? word | return word
+  return word.take offset ++ selectedPath book ++ "::" ++ selectedPath key
+
+def selectedPieces (quoted : Bool) (sites : List ByteOperand) (words : List String) :=
+  if !quoted then (sites,words) else
+  let sites := sites.map fun key =>
+    {key with token := selectedWord key.token,family := selectedPath key.family}
+  (sites,words.map selectedWord)
+
 def spliceRow (scope : Codes) (path : String) (row : ExpandedRow) : Except String ExpandedRow := do
-  unless row.text.contains '.' && row.text.contains '(' do return row
+  let quoted := row.text.contains '`'
+  unless quoted || row.text.contains '.' && row.text.contains '(' do return row
   let words := Source.tokens row.text
   let role := FamilyColumns.single row
   let sites := FamilyColumns.pieces row role
-  match splicePieces scope sites false words with
+  let input := selectedPieces quoted sites words
+  match splicePieces scope input.1 false input.2 with
   | .ok pieces =>
     if pieces == words then return row
     return ⟨"  " ++ String.intercalate " " pieces,{number:=row.origin.number,role}⟩

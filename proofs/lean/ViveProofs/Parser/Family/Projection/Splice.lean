@@ -178,13 +178,20 @@ theorem pieces {inside : Bool} (h : splicePieces codes sites inside xs = .ok ys)
       cases h
       exact ⟨x,more,rfl,by simp [test],ih made⟩
 
+/-- Joining a quoted component keeps every operand's supplier in order. -/
+theorem selectedOwners (quoted : Bool) (sites : List ByteOperand) (words : List String) :
+    (selectedPieces quoted sites words).1.map ByteOperand.owner? = sites.map ByteOperand.owner? := by
+  cases quoted <;> simp [selectedPieces, List.map_map, Function.comp_def]
+
 def Rewritten (scope : Codes) (before after_ : ExpandedRow) :=
+  let input := selectedPieces (before.text.contains '`')
+    (FamilyColumns.pieces before (FamilyColumns.single before)) (Vive.Source.tokens before.text)
   after_ = before ∨ ∃ words,
-    Pieces scope (FamilyColumns.pieces before (FamilyColumns.single before)) false (Vive.Source.tokens before.text) words ∧
+    Pieces scope input.1 false input.2 words ∧
     after_ = ⟨"  " ++ String.intercalate " " words,{number:=before.origin.number,role:=Vive.Surface.Frame.FamilyColumns.single before}⟩
 
 theorem rewritten (h : spliceRow scope path row = .ok result) : Rewritten scope row result := by
-  unfold spliceRow at h
+  simp only [spliceRow] at h
   split at h
   · simp only [pure_bind] at h
     split at h <;> try contradiction

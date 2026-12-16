@@ -850,6 +850,10 @@ to `Book=Low::Low`. When two other files supply
 `Low::Low` in one expansion, look for `Book=Low::Low` and
 `Book.1=Low::Low` in `constants`. The suffix distinguishes the
 supplying files within this expansion.
+When a row supplies `` `Low` `` and `` `High` ``,
+`{Book}_Price::Tag_{Kind}` selects `Low_Price::Tag_High`
+in the file supplying `{Book}`. In a byte splice,
+`({Book}_Data::Tag_{Kind}.text)` uses the same supplier.
 Also check `byteSplices` when a helper reads `(piece.text)`.
 If `piece` defaults to a member, the review includes that member’s
 bytes even when its numeric value stays the same. The same rule

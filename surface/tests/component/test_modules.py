@@ -5723,6 +5723,37 @@ fragment Row(syntax fee={Book}::{Kind},syntax piece={Volume}_Code::{Item})
         self.assertEqual(pin(files), pin({**files, "helper.vive": files["helper.vive"].replace('"7"', '"5"')}))
         self.assertNotEqual(pin(files), pin({**files, "lib.vive": fixed.replace('"2"', '"5"')}))
 
+    def test_projected_quoted_components_keep_their_selected_catalogs(self):
+        labels = """codes Low_Price = Tag_High=3
+codes Low_Data columns text:bytes
+  Tag_High "P"
+"""
+        helper = labels.replace("=3", "=7").replace('"P"', '"Q"') + """pub fragment Emit(syntax names,syntax rows)
+  static for names in rows
+"""
+        direct = "    Entry {Book}_Price::Tag_{Kind} ({Book}_Data::Tag_{Kind}.text)\n"
+        via = """    expand Row({Book},{Kind})
+fragment Row(syntax a,syntax b)
+  Entry {a}_Price::Tag_{b} ({a}_Data::Tag_{b}.text)
+"""
+        provider = "import helper (Emit)\n" + labels + """pub family Make(name)
+  static codes Cell columns fee:u8 text:bytes
+    expand Emit((Book,Kind),[(`Low`,`High`)])
+  pub fn {name}(i:word):word
+    return 256 *% Cell::fee[i] +% Cell::Entry.text[0]
+"""
+        call = "import lib (Make)\ninstantiate Make(probe)"
+        for body in (direct, via):
+            files = {"helper.vive": helper + body, "lib.vive": provider}
+            run = request("run", path="app.vive", source=call, files=files, inputs=[0], entry="probe")
+            self.assertEqual(run["observation"]["result"], 3 * 256 + ord("P"))
+            api = dict(path="app.vive", source="pub import lib (Make)")
+            approval = request("api", files=files, **api)["fingerprint"]
+            for path, old in (("lib.vive", "=3"), ("lib.vive", '"P"'), ("helper.vive", "=7"), ("helper.vive", '"Q"')):
+                changed = files[path].replace(old, "=4" if old.startswith("=") else '"X"')
+                pin = request("api", files={**files, path: changed}, **api)["fingerprint"]
+                self.assertEqual(pin != approval, path == "lib.vive")
+
     def test_forwarded_byte_piece_keeps_the_omitted_member(self):
         source = """codes Low columns text:bytes
   High "A"

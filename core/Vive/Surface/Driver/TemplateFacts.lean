@@ -1358,6 +1358,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     of a private family. The fixed rows have already been substituted. -/
 private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substitution.Bindings) (cell : Bool) (args : Thunk Captured)
     (text : String) (operand? : Option (String → Observed) := none) : Observed := Id.run do
+  let text := if cell then Frame.CodeProjection.selectedWord text else text
   if cell then
     if let some (_,book,_) := Frame.CodeColumns.operand? text then
       if b.sibling book book then return []
@@ -1417,10 +1418,10 @@ private def selectableBytes (b : Review) (origin : Origin)
     if b.sibling source catalog then continue
     let some group := books.group? catalog | continue
     let shown := catalogKey origin source ref catalog
-    let fields := choices (bound fixed field) fun _ =>
+    let fields := choices (renderedPattern (bound fixed field)) fun _ =>
       (group.columns.get.val.toOption.getD #[]).filterMap fun c =>
         if c.encoding matches .bytes then some c.field else none
-    let labels := label?.elim #[""] fun label => choices (bound fixed label) fun _ => group.members.map (·.1)
+    let labels := label?.elim #[""] fun label => choices (renderedPattern (bound fixed label)) fun _ => group.members.map (·.1)
     for name in fields do
       for key in labels do
         let pick := fun book =>
