@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.VisitLines.Provider
+import Vive.Core.Reference.Library.Transfer.Borrowed
 
 /-! A concrete closure trampoline forwards the part and
     output to its worker. The worker faults immediately,
@@ -56,9 +57,14 @@ private theorem first (t : Trigger p q) :
 
 private theorem stop_ (t : Trigger p q) :
     advance p policy ⟨t.worker,0,inner v⟩ [saved t] m = .ok (.stop (.fault t.message) m) := by
-  simp only [advance,t.crash,List.foldl_cons,List.foldl_nil]
-  change Except.ok (Next.stop (.fault t.message) (release receiver (release (.byteView v) m))) = _
-  simp [receiver,release]
+  have parent (z : Memory) : releaseSlots (saved t).unwinding.slots z = z := by
+    apply Transfer.retireOrdered
+    simp [saved,receiver,Transfer.Free,release]
+  have worker : releaseSlots (Frame.mk t.worker 0 (inner v)).unwinding.slots m = m := by
+    apply Transfer.retireOrdered
+    simp [inner,Transfer.Free,release]
+  simp only [advance,t.crash,List.foldl_cons,List.foldl_nil,parent,worker]
+  rfl
 
 theorem Trigger.exec (t : Trigger p q) :
     Machine.exec p policy (fuel+2) (frame q (args receiver v)) [] m = .ok (.fault t.message,m) := by

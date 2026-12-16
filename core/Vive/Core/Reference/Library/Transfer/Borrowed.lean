@@ -60,20 +60,29 @@ private theorem retire (xs : List Value) (h : ∀ v ∈ xs, Free v) (m : Memory)
     rw [List.foldl_cons,h x (by simp)]
     exact ih (fun v hv => h v (.tail _ hv))
 
+theorem retireOrdered (f : Machine.Frame) (h : ∀ v, some v ∈ f.slots.toList → Free v) (m : Memory) :
+    releaseSlots f.unwinding.slots m = m := by
+  change Machine.unwindStack [] (releaseSlots f.unwinding.slots m) = m
+  rw [Destruction.unwind_active]
+  apply retire
+  intro v hit
+  simp only [Destruction.unwindValues,List.map_nil,List.flatMap_singleton,List.mem_reverse] at hit
+  obtain ⟨slot,mem,eq⟩ := List.mem_filterMap.mp hit
+  change slot = some v at eq
+  rw [eq] at mem
+  exact h v ((Cleanup.orderedSlots_perm _ _).mem_iff.mp mem)
+
 theorem Borrowed.disposed {r : Provider.Replay.Request p f} (s : Borrowed f.slots) : disposed r [] m = m := by
   have rest_ : Borrowed (retained r).slots := by
     unfold retained
     split
     · exact s
     · exact s.rest
-  rw [Provider.Synchronous.disposed,Destruction.unwind_active]
-  apply retire
-  intro v hit
-  simp only [Destruction.unwindValues,List.map_nil,List.flatMap_singleton,List.mem_reverse] at hit
-  obtain ⟨slot,mem,eq⟩ := List.mem_filterMap.mp hit
-  change slot = some v at eq
+  change releaseSlots (retained r).unwinding.slots m = m
+  apply retireOrdered
+  intro v mem
   obtain ⟨i,found⟩ := List.mem_iff_getElem?.mp mem
-  rw [eq,Array.getElem?_toList] at found
+  rw [Array.getElem?_toList] at found
   exact rest_ _ _ found
 
 end Vive.Core.Reference.Library.Transfer
