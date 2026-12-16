@@ -356,7 +356,8 @@ private def inputAtom? (cursor : Cursor) (origin : Token) (views : Callables.Inp
     (c : Callable) (f : Source.Formal) (ty name : String) : Option CallOperand := do
   if !name.front.isDigit then
     guard (f.mode == .read || f.byValue)
-    guard (name.contains '.' || cursor.fieldNames[name]?.any (·.projected))
+    guard (name.contains '.' || cursor.fieldNames[name]?.any fun path =>
+      path.projected && (views.lookup path.root).any views.calls.reborrows)
     let root :: keys := name.splitOn "." | none
     guard (cursor.hasPlace root && !views.calls.reborrows ty)
     let actual := (views.lookup name).getD ty

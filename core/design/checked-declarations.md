@@ -862,7 +862,7 @@ such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`
 follows the full byte view and the cut in sample units. When the bytes
 come from a record field, it also checks the field and its full extent.
 You can pass an [opened scalar field](../tests/integration/source_forms/logical_calls/windows.py)
-alongside the window. For `layout(..):&Layout`, a read of `limit` in
+from a borrowed record alongside the window. For `layout(..):&Layout`, a read of `limit` in
 `if try invoke fits(src[1..], limit)` is checked as a read of `layout.limit`.
 
 A fixed argument can turn comparisons in a called worker into jumps.
