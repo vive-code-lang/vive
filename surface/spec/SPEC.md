@@ -838,6 +838,10 @@ or numeric member also selects its supplying type. A complete
 A private use of the same spelling independent of the binding,
 an unused name, or a field label alone does not select it.
 An annotation matches the quoted or plain spelling of its syntax input.
+A typed use of a statement column follows the inputs selected by its
+cells, including cells in nested loops and argument or default lists.
+Each such cell keeps its supplying file. A spelling constructed only
+in the private body does not by itself select a type.
 The caller can also receive a list as one argument and unpack it
 later. A literal `..` in that list contributes to `forwarded`.
 For lists passed on by name, `operandLists` gives each list with
