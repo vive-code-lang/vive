@@ -173,7 +173,8 @@ structure Reader where
 
 /-- A named home is a complete drop. Braces keep an
     opened owner's surviving fields in the same host effect scope. -/
-def unwindGroups (slots homes : List String) : Result (List (List Nat)) := do
+def unwindGroups (slots homes : List String) (paths : Array String := #[]) : Result (List (List Nat)) := do
+  let names := if paths.isEmpty then slots else slots ++ paths.toList
   let mut groups := []
   let mut fields : Option (List Nat) := none
   let mut parent : Option Nat := none
@@ -182,7 +183,7 @@ def unwindGroups (slots homes : List String) : Result (List (List Nat)) := do
     match n,fields with
     | "{",none => fields := some []
     | "=",some [i] =>
-      if parent.isSome then throw "expected one original home for an unwind group"
+      if parent.isSome || i >= slots.length then throw "expected one original home for an unwind group"
       parent := some i
       fields := some []
     | "}",some (i::rest) =>
@@ -195,8 +196,8 @@ def unwindGroups (slots homes : List String) : Result (List (List Nat)) := do
     | "{",_ | "}",_ => throw "expected a nonempty group of unwind places"
     | _,openFields =>
       -- Role slots use protected operand keys. Physical headers keep the original label.
-      let i ← nameIndex "unwind place" (SourceSlots.operandName n) slots <|>
-        nameIndex "unwind place" (SourceSlots.operandLabel n) slots
+      let i ← nameIndex "unwind place" (SourceSlots.operandName n) names <|>
+        nameIndex "unwind place" (SourceSlots.operandLabel n) names
       match openFields with
       | some xs => fields := some (i::xs)
       | none => groups := [i] :: groups
@@ -211,6 +212,18 @@ def unwindGroups (slots homes : List String) : Result (List (List Nat)) := do
     if let some group := positions[i]? then tail := group :: tail
     unless parts.contains i do tail := [i] :: tail
   return groups.reverse ++ tail
+
+/-- Number projected places after the declarations until the checker
+    has assigned a physical position to each opened field. -/
+def order (p : Proc) (homes : List String) : Result (Option (Nat × Array String) × List (List Nat)) := do
+  let slots := p.slots.map (·.name)
+  let mut paths := (p.priorityFields?.map Prod.snd).getD #[]
+  for n in homes do
+    let path := SourceSlots.operandName n
+    if (FieldProjection.path? path).isSome && !slots.contains path && !paths.contains path then
+      paths := paths.push path
+  let priorities ← unwindGroups slots homes paths
+  return (if paths.isEmpty then none else some (slots.length,paths), priorities)
 
 def start (p : Proc) : Reader :=
   ⟨p, Std.HashSet.ofList (p.slots.map (·.name)), p.locals.toArray, {}, []⟩
@@ -253,9 +266,8 @@ def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     p := {p with locals := r.locals.toList}
   if let .text ("unwind" :: homes) := ln.content then
     if homes.isEmpty || !r.priorities.isEmpty then throw s!"{ln.location}: expected one unwind list before a call or fault"
-    let slots := p.slots.map (·.name)
-    let priorities ← problemAt ln.location <| unwindGroups slots homes
-    return {r with proc := p, priorities}
+    let (priorityFields?,priorities) ← problemAt ln.location <| order p homes
+    return {r with proc := {p with priorityFields?}, priorities}
   -- Drop the reader’s reference to p.body so appendLine can extend it in place.
   let ⟨_,names,locals,sourceLabels,priorities⟩ := r
   let (next,labels) ← problemAt ln.location do

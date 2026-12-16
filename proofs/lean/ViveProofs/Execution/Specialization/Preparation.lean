@@ -94,10 +94,11 @@ theorem prepared (alias_ : Aliases d) (source : Grounded d) (ok : Elaboration.pr
   unfold Elaboration.prepare Elaboration.prepareWithLabels at ok
   split at ok
   · obtain ⟨_,_,ok⟩ := bind_ok ok
-    obtain ⟨⟨_,_⟩,prep,ok⟩ := bind_ok ok
+    obtain ⟨⟨b,_⟩,prep,ok⟩ := bind_ok ok
+    obtain ⟨places,_,ok⟩ := bind_ok ok
     obtain ⟨_,_,ok⟩ := bind_ok ok
     cases Except.ok.inj ok
-    exact finished (lines alias_ source prep)
+    exact finished (b := {b with toBuilder := places}) (lines alias_ source prep)
   cases ok
   exact source
 

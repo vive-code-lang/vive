@@ -89,6 +89,12 @@ theorem lines (hit : prepareLines p scope methods d names = .ok (b,index)) :
   cases Except.ok.inj run
   exact ready.trans (line (of_mapError ok))
 
+theorem priorityPlaces {b out : PlaceOperands.Builder} (ok : b.priorityPlaces rs d = .ok out) :
+    Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan :=
+  PlaceOperands.Builder.priorityPlaces_preserves ok
+    (fun next => Appends rs d.layoutSite (frame b.slots) (frame next.slots) b.plan next.plan)
+    (.refl _) (fun prior hit => prior.trans (place hit))
+
 theorem prepared (src : Admission.MatchFrame before d) (orig : matchesV.originals d = before.locals)
     (ran : Elaboration.prepare p scope methods d matchesV = .ok built) :
     Appends p.records before.layoutSite (cells before) (cells built.decl) {} built.places := by
@@ -97,9 +103,11 @@ theorem prepared (src : Admission.MatchFrame before d) (orig : matchesV.original
   split at ran
   · simp only [pure_bind] at ran
     obtain ⟨⟨b,starts⟩,input,ran⟩ := bind_ok ran
+    obtain ⟨places,placed,ran⟩ := bind_ok ran
     obtain ⟨_,_,ran⟩ := bind_ok ran
     cases ran
-    have added := lines (d := d) input
+    have added := (lines (d := d) input).trans (priorityPlaces placed)
+    let b := {b with toBuilder := places}
     have origin : d.layoutSite = before.layoutSite := by have h := congrArg Proc.layoutSite src.header; exact h
     have args : d.args = before.args := by have h := congrArg Proc.args src.header; exact h
     rw [scope_cells,origin] at added

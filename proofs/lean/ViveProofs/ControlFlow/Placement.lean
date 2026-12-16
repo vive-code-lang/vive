@@ -184,7 +184,7 @@ theorem assembled (input : Graph code) :
     let frame := ValueInputs.bodyScope d
     have shape := input.edges code[pc] (Array.getElem_mem bound)
     have progressed := emit (plan := plan) (scope := scope) (frame := frame) (slots := frame.slots.toArray)
-      (line := orderedLine plan frame.slots.toArray code[pc] d.body[pc]!) current.built shape
+      (line := orderedLine plan frame.slots.toArray code[pc] d.body[pc]! (fields? := d.priorityFields?)) current.built shape
     exact ⟨progressed.built,fun _ => progressed.closed,current.starts.push progressed.grew⟩
 
 end ViveProofs.ControlFlow.Placement

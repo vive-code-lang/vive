@@ -119,11 +119,18 @@ private def releaseDefaults (plan : Plan) (slots : Array Slot) : List (List Nat)
   return order
 
 def orderedLine (plan : Plan) (slots : Array Slot) (ins : Instr) (line : Line)
-    (defaults : Thunk (List (List Nat)) := Thunk.mk fun _ => releaseDefaults plan slots) : Line :=
+    (defaults : Thunk (List (List Nat)) := Thunk.mk fun _ => releaseDefaults plan slots)
+    (fields? : Option (Nat × Array String) := none) : Line :=
   if ins matches .fault | .step (.call ..) .. then
     let priorities := if line.priorities.isEmpty then defaults.get else
-      let explicit := line.priorities.map fun group => group.flatMap (releaseHomes plan)
-      let requested := line.priorities.flatten
+      let groups : List (List Nat) := match fields? with
+        | none => line.priorities
+        | some (first,paths) => line.priorities.map fun (group : List Nat) => group.filterMap fun i =>
+          if i < first then some i else do
+            let name ← paths[i-first]?
+            slots.findIdx? (·.name == name)
+      let explicit := groups.map fun group => group.flatMap (releaseHomes plan)
+      let requested := groups.flatten
       explicit ++ defaults.get.filter (fun group => !requested.contains group.head!)
     {line with priorities}
   else line
@@ -136,7 +143,7 @@ def assemble (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Ins
   let mut starts := #[]
   for h : pc in [:code.size] do
     starts := starts.push b.ops.size
-    let line := orderedLine plan slots code[pc] d.body[pc]! defaults
+    let line := orderedLine plan slots code[pc] d.body[pc]! defaults d.priorityFields?
     b := b.emit plan scope frame slots code[pc] line
   return (b,starts)
 

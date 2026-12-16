@@ -79,7 +79,7 @@ void observe_drop(uint64_t id) {
 }
 
 int main(void) {
-    const unsigned order[] = {21, 21, 21, 24, 12, 235, 61, 721};
+    const unsigned order[] = {21, 21, 21, 24, 12, 235, 61, 721, 62};
     for (unsigned route = 0; route < sizeof order / sizeof *order; route++) {
         uint64_t out = 73;
         drops = 0;

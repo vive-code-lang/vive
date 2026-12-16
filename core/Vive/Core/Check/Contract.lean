@@ -65,6 +65,8 @@ private theorem prepared_header (done : Elaboration.prepare p scope methods d ma
   split at done
   · simp only [pure_bind] at done
     obtain ⟨⟨b,starts⟩,_,done⟩ := bind_ok done
+    obtain ⟨places,_,done⟩ := bind_ok done
+    let b := {b with toBuilder := places}
     obtain ⟨_,tested,done⟩ := bind_ok done
     cases done
     let out := b.finish d (matches_.originals d) starts

@@ -145,6 +145,9 @@ structure Proc where
   imports : List Vive.Std.Library := []
   capabilities : IR.CapabilityFrame := {}
   cold : Bool := false
+  /-- Before admission, projected priority names follow the declared
+      positions. Field placement binds them to their actual slots. -/
+  priorityFields? : Option (Nat × Array String) := none
   deriving Repr, Inhabited
 
 def Proc.layoutSite (p : Proc) : LayoutSite := ⟨p.origin,p.issuedIn⟩

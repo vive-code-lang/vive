@@ -38,7 +38,7 @@ def slotNames (d : Proc) := (ValueInputs.bodyScope d).slots.toArray
 
 def block (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Instr) (pc : Nat) :=
   fragment plan scope (ValueInputs.bodyScope d) (slotNames d) code[pc]!
-    (orderedLine plan (slotNames d) code[pc]! d.body[pc]!)
+    (orderedLine plan (slotNames d) code[pc]! d.body[pc]! (fields? := d.priorityFields?))
 
 theorem assembled (plan scope d code) :
     Adds (Block.initial plan d (slotNames d)) (assemble plan scope d code).1

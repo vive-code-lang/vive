@@ -3,7 +3,7 @@ import ViveProofs.Diagnostics.Instructions
 import ViveProofs.Text.Prefix
 
 /-! VC-018. Characterize every rejection during operand elaboration
-    by the source PC that failed, or a generated declaration that conflicts
+    by the source PC that failed, an unresolved priority, or a declaration conflict
     after all instructions were processed. -/
 namespace ViveProofs.Diagnostics.Preparation
 open Vive.Core Check.Elaboration
@@ -73,8 +73,11 @@ def Failure (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d :
     (msg : String) :=
   needsPreparation d matches_ ∧
   ((∃ pc line state cause, At p scope methods d matches_.names pc line state cause msg) ∨
-    ∃ b starts cause, prepareLines p scope methods d matches_.names = .ok (b,starts) ∧
-      b.validate p d (b.finish d (matches_.originals d) starts) = .error cause ∧ msg = s!"{d.location}: {cause}")
+    ∃ b starts, prepareLines p scope methods d matches_.names = .ok (b,starts) ∧
+      (b.toBuilder.priorityPlaces p.records d = .error msg ∨
+       ∃ places cause, b.toBuilder.priorityPlaces p.records d = .ok places ∧
+         let ready := {b with toBuilder := places}
+         ready.validate p d (ready.finish d (matches_.originals d) starts) = .error cause ∧ msg = s!"{d.location}: {cause}"))
 
 theorem error_iff : prepare p scope methods d matches_ = .error msg ↔ Failure p scope methods d matches_ msg := by
   simp only [Failure,←lines_error_iff,prepare,prepareWithLabels,Option.elim_none]
@@ -84,8 +87,12 @@ theorem error_iff : prepare p scope methods d matches_ = .error msg ↔ Failure 
     | error e => simp [bind,Except.bind,pure,Except.pure]
     | ok state =>
       obtain ⟨b,starts⟩ := state
-      cases hit : b.validate p d (b.finish d (matches_.originals d) starts) <;>
-        simp [and_assoc,hit,bind,Except.bind,pure,Except.pure,Except.mapError] <;> exact eq_comm
+      cases found : b.toBuilder.priorityPlaces p.records d with
+      | error e => simp [and_assoc,found,bind,Except.bind,pure,Except.pure]
+      | ok places =>
+        let ready := {b with toBuilder := places}
+        cases hit : ready.validate p d (ready.finish d (matches_.originals d) starts) <;>
+          simp [and_assoc,found,ready,hit,bind,Except.bind,pure,Except.pure,Except.mapError] <;> exact eq_comm
   · simp [needed,pure,Except.pure]
 
 end ViveProofs.Diagnostics.Preparation

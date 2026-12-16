@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.PlaceOperands
-import Vive.Core.Result
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.Check.PlaceOperands
 
@@ -19,6 +19,27 @@ theorem Builder.place_preserves {b : Builder} (ok : b.place rs d root path = .ok
     obtain ⟨⟨_,_⟩,opened,done⟩ := Result.bind_ok one
     cases Except.ok.inj done
     exact ih more (step start opened)
+
+theorem Builder.priorityPlaces_preserves {b : Builder} (ok : b.priorityPlaces rs d = .ok out)
+    (p : Builder → Prop) (start : p b)
+    (step : ∀ {prior root fields next i}, p prior → prior.place rs d root fields = .ok (next,i) → p next) :
+    p out := by
+  unfold Builder.priorityPlaces at ok
+  split at ok
+  · apply Result.foldlM_inv ok p start
+    intro name _ state target prior hit
+    dsimp only at hit
+    split at hit
+    · cases hit
+      exact prior
+    split at hit <;> try contradiction
+    obtain ⟨_,_,hit⟩ := Result.bind_ok hit
+    obtain ⟨_,_,hit⟩ := Result.bind_ok hit
+    obtain ⟨⟨_,_⟩,opened,done⟩ := Result.bind_ok hit
+    cases Except.ok.inj done
+    exact step prior opened
+  · cases ok
+    exact start
 
 /-- A field operand can reuse a place, expose its leaves, or add a
     temporary read or loan at the referring line. -/

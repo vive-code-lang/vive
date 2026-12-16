@@ -83,13 +83,14 @@ theorem prepared (start : Labelled d) (ok : prepare p scope methods d names = .o
   · obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     obtain ⟨⟨b,index⟩,mapped,ok⟩ := Result.bind_ok ok
     have points := start_offsets (d := d) mapped
+    obtain ⟨places,_,ok⟩ := Result.bind_ok ok
     obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
     let locs := d.labels.map fun (l,i) => (l,b.initializers.size + index[i]?.getD (b.lines.size+(i-d.body.size)))
     let dest := {d with labels := locs, locals := names.originals d}
-    let out := (PlaceOperands.finish dest b.toBuilder (b.initializers ++ b.lines)).decl
+    let out := (PlaceOperands.finish dest places (b.initializers ++ b.lines)).decl
     change Labelled out
-    obtain ⟨width,labels⟩ := finished dest b.toBuilder (b.initializers ++ b.lines)
+    obtain ⟨width,labels⟩ := finished dest places (b.initializers ++ b.lines)
     change out.body.size = _ at width
     change out.labels = locs at labels
     constructor

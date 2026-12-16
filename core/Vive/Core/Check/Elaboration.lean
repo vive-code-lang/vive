@@ -25,7 +25,7 @@ def byteLiteralOperands (line : Line) : List Nat :=
   views.filter fun i => line.words[i]?.any ByteLiterals.quoted
 
 def needsPreparation (d : Proc) (results : MatchResults) :=
-  results.originals?.isSome || d.body.any (fun l => l.words.head? == some "call" || l.words.head? == some "view.open" ||
+  results.originals?.isSome || d.priorityFields?.isSome || d.body.any (fun l => l.words.head? == some "call" || l.words.head? == some "view.open" ||
     PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty)
 
 /-- Elaborate the operands of one instruction against the declarations
@@ -89,6 +89,8 @@ def Builder.validate (b : Builder) (p : Program) (d : Proc) (out : PlaceOperands
   unless needsPreparation d matchResults do return {decl := d}
   let code := control?.elim d fun keep => {d with labels := d.labels.filter fun label => keep label.1}
   let (b,starts) ← prepareLines p scope methods code matchResults.names
+  let places ← b.toBuilder.priorityPlaces p.records d
+  let b := {b with toBuilder := places}
   let out := b.finish d (matchResults.originals d) starts
   (b.validate p d out).mapError fun why => s!"{d.location}: {why}"
   return ⟨out.decl,b.plan,b.calls,b.initializers.size⟩

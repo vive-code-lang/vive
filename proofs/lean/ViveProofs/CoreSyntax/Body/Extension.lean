@@ -24,7 +24,7 @@ theorem Internal.private_ {name : String} (h : Internal name.toList) : ¬ Header
   exact name_.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) h.space
 
 /-- The header and linked metadata carried across body expansion. -/
-def header (p : Proc) : Proc := {p with locals := [], labels := [], body := #[], tabulate := none}
+def header (p : Proc) : Proc := {p with locals := [], labels := [], body := #[], tabulate := none, priorityFields? := none}
 
 abbrev Address := String × Nat
 

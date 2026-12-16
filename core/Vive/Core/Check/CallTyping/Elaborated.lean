@@ -79,12 +79,15 @@ theorem prepared (hit : prepare p scope methods d matches_ = .ok b) (start : Ori
   simp only [prepare,prepareWithLabels,Option.elim_none,pure_bind] at hit
   split at hit
   · obtain ⟨⟨b,starts⟩,run,hit⟩ := bind_ok hit
+    obtain ⟨places,placed,hit⟩ := bind_ok hit
     obtain ⟨_,_,hit⟩ := bind_ok hit
     cases hit
-    have ok := lines run
+    let ordered := {b with toBuilder := places}
+    have keep : Preserves b ordered := ⟨⟨rfl,(Homes.priorityPlaces placed).pref⟩,rfl⟩
+    have ok := (lines run).move keep
     simp only [Body.callAt] at member
     split at member <;> try contradiction
-    let target := (b.finish d (matches_.originals d) starts).decl
+    let target := (ordered.finish d (matches_.originals d) starts).decl
     change Issued p scope methods target target (Homes.cells target) op
     rw [finish (starts := starts) ok.1 start]
     exact (ok.2 _ _ _ member).align rfl (scope_header d).1 (scope_header d).2

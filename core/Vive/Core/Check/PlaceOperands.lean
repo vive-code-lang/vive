@@ -91,6 +91,16 @@ def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Nat)
     let (state,children) ← state.expose rs d parent
     return (state,children[i]!)
 
+/-- A fault may be the only use of a registered field. Expose it
+    through the same typed, permission-checked partition as a drop. -/
+def Builder.priorityPlaces (b : Builder) (rs : List Record) (d : Proc) : Result Builder := do
+  let some (_,paths) := d.priorityFields? | return b
+  paths.toList.foldlM (init := b) fun state name => do
+    if (state.position? name).isSome then return state
+    let some (root,fields) := FieldProjection.path? name | throw s!"invalid unwind place '{name}'"
+    let (state,_) ← state.place rs d (← state.index root) fields
+    return state
+
 /-- A specialized frame already binds opened fields, including their
     partition operations. Only an unbound path needs elaboration. -/
 private def unboundPath? (declared : DeclaredSlots d) (token : String) : Option (String × List String) := do

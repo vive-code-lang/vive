@@ -111,7 +111,8 @@ inductive StepView (resolve : Vive.Frontend.Header.Resolve) (records : List Reco
   | declaration (words) (src : ln.words = "locals" :: words)
       (ok : declare resolve r ln.location words = .ok t)
   | unwind (words) (src : ln.words = "unwind" :: words)
-      (proc : t.proc = p) (labels : t.sourceLabels = r.sourceLabels) (locals : t.locals = r.locals)
+      (proc : t.proc = {p with priorityFields? := t.proc.priorityFields?})
+      (labels : t.sourceLabels = r.sourceLabels) (locals : t.locals = r.locals)
   | command (priorities) (site : priorities = ln.priorities ∨ Vive.Source.Targets.unwindSite ln.content)
       (locals : t.locals = r.locals) (ok : (do
         let row := {ln with priorities}
@@ -136,7 +137,7 @@ theorem step_view (read : step resolve records fields r ln = .ok next) :
     case h_1 words src =>
       split at read
       · cases read
-      · obtain ⟨_,_,e⟩ := Result.bind_ok read
+      · obtain ⟨⟨_,_⟩,_,e⟩ := Result.bind_ok read
         cases e
         exact .unwind words (by simp [Line.words,src,Vive.Source.Instruction.words]) rfl rfl rfl
     obtain ⟨⟨proc,labels⟩,ok,e⟩ := Result.bind_ok read
@@ -170,7 +171,7 @@ theorem step_emits (read : step resolve records fields r line = .ok next) :
   | unwind words src proc labels _ =>
     apply atLine_emits r
     rw [proc,labels,writtenLabel,src,statement_plain (w := "unwind") (by decide)]
-    exact ⟨.unmarked (.refl _),.nil _⟩
+    exact ⟨.unmarked (.straight rfl List.prefix_rfl rfl),.nil _⟩
   | command priorities _ _ ok =>
     apply atLine_emits r
     split at ok

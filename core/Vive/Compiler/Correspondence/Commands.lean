@@ -223,8 +223,9 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     if starts.contains i then d := {d with labels := (markAt true i,d.body.size) :: d.labels}
     if let some line := lines[i]? then
       if let .text ("unwind" :: names) := line.content then
-        let places := d.slots.map (·.name)
-        priority ← Frontend.Body.unwindGroups places names
+        let (fields?,groups) ← Frontend.Body.order d names
+        d := {d with priorityFields? := fields?}
+        priority := groups
       else
         d ← appendLine s input priority d line
         priority := []

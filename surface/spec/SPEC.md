@@ -4093,6 +4093,13 @@ preserves that order. Each callee settles the values transferred to it
 first. A fault skips `using on fail` handlers. Any owners still live
 after the registered drops undergo [Core fault cleanup](../../core/spec/SPEC.md#disposal-and-fault-cleanup).
 
+A `place` alias can register an owned field separately. In the
+[borrowing example](../../core/tests/integration/foreign_callback/rounding.vive),
+`using first` names `pair.first`. The helper borrows `&pair`, so the
+caller still holds both fields. A fault releases `first` at its inner
+registration, then releases the remaining fields of `pair`. On success
+the caller refills `first` before dropping the whole record.
+
 ```vive
 fn pair(page:word) -> found:word
   using first := claim(page)?

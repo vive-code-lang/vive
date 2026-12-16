@@ -17,7 +17,7 @@ theorem parameter (plan d) :
 /-- The source row with its physical release order after field placement. -/
 def placedLine (plan : Plan) (d : Proc) (ins : Instr) (line : Line) : Line :=
   {line with priorities := if plan.products.isEmpty then line.priorities
-    else (orderedLine plan (slotNames d) ins line).priorities}
+    else (orderedLine plan (slotNames d) ins line (fields? := d.priorityFields?)).priorities}
 
 theorem section_ (plan scope d code pc) :
     ∃ pre post, steps plan scope d code pc = parts (slotNames d) code[pc]! (placedLine plan d code[pc]! d.body[pc]!) pre post ∧ Batch plan pre ∧ Batch plan post := by
@@ -25,7 +25,7 @@ theorem section_ (plan scope d code pc) :
   · simp only [steps,placedLine,skip,if_true]
     exact ⟨[],[],rfl,by simp [Batch],by simp [Batch]⟩
   · have row : placedLine plan d code[pc]! d.body[pc]! =
-        orderedLine plan (slotNames d) code[pc]! d.body[pc]! := by
+        orderedLine plan (slotNames d) code[pc]! d.body[pc]! (fields? := d.priorityFields?) := by
       have replace (line : Line) (active : Bool) (priorities) :
           let ordered := if active then {line with priorities} else line
           {line with priorities := ordered.priorities} = ordered := by

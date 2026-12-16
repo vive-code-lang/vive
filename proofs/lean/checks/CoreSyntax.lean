@@ -505,11 +505,13 @@ run_cmd
   let trapped := "proc trapped in a:owner b:owner ok - err -\n  unwind a b\n  fault\nend\n"
   for valid in ["unwind a b", "unwind { a b }", "unwind { a = b }"] do
     discard <| IO.ofExcept (reference.readDocument (trapped.replace "unwind a b" valid))
-  for malformed in ["unwind", "unwind { }", "unwind { a", "unwind { { a } }", "unwind { a = }", "unwind { = b }"] do
+  for malformed in ["unwind", "unwind { }", "unwind { a", "unwind { { a } }", "unwind { a = }", "unwind { = b }",
+      "unwind pair..right", "unwind { pair.right = a }"] do
     if (reference.readDocument (trapped.replace "unwind a b" malformed)).isOk then
       throwError "invalid unwind order {malformed}"
-  unless decide (CoreSyntax.Ebnf.StorageProc.Row reference.rules ["unwind","b","{","`else`","=","a","}"]) do
-    throwError "missing protected operand in an unwind order"
+  for row in [["unwind","pair.right","pair","one"], ["unwind","b","{","`else`","=","a","}"]] do
+    unless decide (CoreSyntax.Ebnf.StorageProc.Row reference.rules row) do
+      throwError "missing unwind place in {row}"
   let imports := "import b.vive\nimport ../a.vive\nimport detail/step.vive as step\n"
   discard <| IO.ofExcept (reference.readDocument (imports ++ "proc run in - ok - err -\n  return ok\nend\n"))
   discard <| IO.ofExcept (pair.read "group" "pub import b (start, stop)\nimport \"../a.vive\" as a\nimport detail.step as step\nfn run()\n  return\n")

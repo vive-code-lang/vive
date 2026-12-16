@@ -23,9 +23,13 @@ theorem prepared (env : FieldsNamed p.records) (ctx : Context d) (old : Inventor
   split at ok
   · simp only [pure_bind] at ok
     obtain ⟨⟨b,starts⟩,run,ok⟩ := bind_ok ok
+    obtain ⟨places,found,ok⟩ := bind_ok ok
     obtain ⟨_,_,ok⟩ := bind_ok ok
     cases ok
-    exact finish ctx old (lines env (working ctx.slots ctx.bindings) run)
+    have slots := lines env (working ctx.slots ctx.bindings) run
+    have checked := Check.PlaceOperands.Builder.priorityPlaces_preserves found Frame slots
+      (fun prior hit => path env prior hit)
+    exact finish (b := {b with toBuilder := places}) ctx old checked
   · cases ok; exact ctx
 
 end ViveProofs.CoreSyntax.StorageOp.Prepared

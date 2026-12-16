@@ -32,6 +32,8 @@ domain Count = 1..=7
 
 fn narrow [trap] (x:f64):Count => Count(x)?
 
+fn subtract_id [trap](b:&Bundle, n:word):word => n - b.first.id
+
 pub fn drop_fields [trap] (raw route:word):word
   x := f64.from_bits(raw)?
   y := x + 0.0
@@ -65,6 +67,15 @@ pub fn drop_fields [trap] (raw route:word):word
         tag = raw - 1
       right = Token(2)
       return tag
+  if route == 8
+    place first = pair.first
+    first.id = 6
+    using first
+      let n:word
+      if try invoke subtract_id(&pair,raw,n)
+        pair.tag = n
+    first = Token(1)
+    return pair.tag
   if route == 3
     with edit pair as first second tag
       with edit first as id

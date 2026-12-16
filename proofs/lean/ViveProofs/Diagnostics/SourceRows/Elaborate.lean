@@ -51,6 +51,7 @@ private theorem checked (ok : prepare p scope methods d names = .ok built) :
     obtain ⟨⟨b,index⟩,mapped,ok⟩ := Result.bind_ok ok
     obtain ⟨_,found,literals_,table⟩ := lines mapped
     obtain ⟨_,_,ok⟩ := Result.bind_ok ok
+    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
     exact ⟨⟨rfl,normalized _ (All.append.mpr ⟨literals_,found⟩)⟩,table⟩
   · cases Except.ok.inj ok; exact ⟨.refl d,.empty⟩
