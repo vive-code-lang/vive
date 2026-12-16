@@ -3800,7 +3800,7 @@ pub fn caller() -> outer inner picked:word
   static for T in [T]
     expand Inner(inner,`T`)
   picked = 0
-  static for `n` in [3]
+  static for `n` in [n]
     static expand a b c in [static for in]
       expand Pick(picked,a,b,c,`n`)
       expand Pick(picked,a,b,c,`n`,n)
