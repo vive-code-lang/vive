@@ -1153,7 +1153,7 @@ def delayedSymbol (address : String) (key : String) :=
   guard (m.width == t.text.length && names.contains key)
   let header ← origins[p.template[first-1]!.sourceLine-1]?
   guard (header.caller[key]? == some t.text || privateSlot header key (· == t.text))
-  guard ((explicitKey? p.env t).isNone)
+  guard ((explicitKey? p.env t).all p.fallback.contains)
   let active := fun k => p.env.contains k || privateSlot header k (fun slot => overlaps p.env ("{" ++ slot ++ "}"))
   guard (p.env.contains t.text || hasColumn active key)
   return "{" ++ key ++ "}"

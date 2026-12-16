@@ -1192,13 +1192,17 @@ pub fn caller(n:word) -> value original:word
   expand Compute(value,ARG,n)
   original = n
 """
-        for role, key, arg, cell in [("place", "item", "n", "4"), ("syntax", "item", "`n`", "4"),
-                                     ("syntax", "{item}", "n", "3"), ("syntax", "{item}", "{n}", "3")]:
-            with self.subTest(role=role, key=key, arg=arg):
-                source = program.replace("ROLE", role).replace("OUTER", key).replace("CELL", cell)
-                fn = self.export(source.replace("ARG", arg), [WORD])
-                self.assertEqual(observe(fn, 91)[:2], (27, 91))
-                self.check_framed("sourceProgram", "sourceEvaluation")
+        heading = "(item `else`:word) -> result:word"
+        for role, key, arg, cell in [("place", "item", "n", "4"), ("place", "{item}", "n", "3"),
+                                     ("syntax", "item", "`n`", "4"), ("syntax", "{item}", "n", "3"),
+                                     ("syntax", "{item}", "{n}", "3")]:
+            source = program.replace("ROLE", role).replace("OUTER", key).replace("CELL", cell).replace("ARG", arg)
+            inherited = "signature Step" + heading + "\n" + source.replace("head" + heading, "head:Step")
+            for body in (source, inherited):
+                with self.subTest(role=role, key=key, arg=arg, inherited=body == inherited):
+                    fn = self.export(body, [WORD])
+                    self.assertEqual(observe(fn, 91)[:2], (27, 91))
+                    self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_worker_roles_leave_value_matches_and_cleanup_operands_visible(self):
         fn = self.export("""record Box k:word derive copy forget

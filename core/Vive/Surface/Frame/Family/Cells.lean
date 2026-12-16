@@ -234,7 +234,10 @@ def wholeHole? (t : Token) : Option String :=
     else none
   else none
 
-def parameterKey (t : Token) := (wholeHole? t).getD t.placeKey.text
+/-- A column shadowing an inherited role binds the name written in the body. -/
+def parameterKey (t : Token) :=
+  if t.role matches .privateWord _ (some _) then t.text
+  else (wholeHole? t).getD t.placeKey.text
 
 def parameter (joined : Bool) : Parse String := do
   let t ← peek

@@ -5676,6 +5676,9 @@ In an in-memory module the signature can use earlier nominal types.
 Given `signature Args(i:word)`, `fn(..Args):word` in `static for i in [40]`
 reads its argument with `i` and the column with `{i}`. This applies to
 declaration and procedure rows, family inputs and fragment arguments.
+Inside the worker, `static for i in [4]` makes both `i` and `{i}` read 4.
+An explicitly braced outer column keeps its value until another braced
+column shadows it.
 An expression forwarded to another fragment keeps these bindings.
 Braces around a whole syntax input MUST preserve the bare and
 braced operands inside it. For example, substituting `{head}`

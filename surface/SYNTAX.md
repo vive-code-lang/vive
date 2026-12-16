@@ -4243,7 +4243,8 @@ Each call edits the selected place, just like `bump(edit item)?`.
 A column shadows an enclosing local or worker input named `item` until the row
 ends. In `fn(..Both)` with inherited roles `item` and `alt`, a row
 `static for item in [alt]` makes `bump(..)?` edit `alt`. Passing `item`
-to a fragment that forwards it selects the same place.
+to a fragment that forwards it selects the same place. Within that row,
+`{item}` also selects `alt` unless an explicitly braced column is in scope.
 For example, in `fn(item alt:word) => next(static for item in [alt] => next(..)?)?`,
 the inner call forwards `alt` to `next`’s `item` input.
 If `bump` declares `-> output:word`, create `let output:word` in the
