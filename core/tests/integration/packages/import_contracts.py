@@ -255,6 +255,63 @@ pub fn main() -> value:word
     assert invoke(app, "run", "--entry", "main")["result"] == 141
 
 
+def callback_layout_promises(work):
+    source = """bytefields Three_Book 7 tag:u8@0
+bytefields Other 2 tag:u8@0
+pub fragment Give(place dst,syntax write)
+  expand write(dst,Three)
+"""
+    consumer = """pub import shelf (Give)
+bytefields Three_Book 9 tag:u8@0
+fragment Write(place dst,syntax name)
+  dst.u8[{name}_Book.extent] = 71
+pub fragment Store(place dst)
+  expand Give(dst,Write)
+pub fn run(edit data:mutbytes)
+  expand Store(data)
+"""
+    whole = source.replace("dst,Three)", "dst,Three_Book)")
+    default = source.replace("syntax write)", "syntax write,syntax item=Three_Book)").replace(
+        "dst,Three)", "dst,item)")
+    receive = consumer.replace("{name}_Book", "{name}")
+    known = source.replace("syntax write", "syntax write=Write") + """fragment Write(place dst,syntax name)
+  dst.u8[{name}_Book.extent] = 71
+"""
+    cases = {"known": (known, consumer.replace("Give(dst,Write)", "Give(dst)"), "Give"),
+             "prefix": (source, consumer, "Give"), "consumer": (source, consumer, "Store"),
+             "whole": (whole, receive, "Give"), "default": (default, receive, "Give")}
+    for case, (provider, client, entry) in cases.items():
+        folder = work / f"callback-layout-{case}"
+        folder.mkdir()
+        shelf = package(folder, "shelf", provider)
+        shop = package(folder, "shop", client, "shelf")
+        config = shop / "vive.toml"
+        direct = config.read_text().replace("[package]", '[package]\ncontract="api.json"')
+        packed = direct.replace('shelf="../shelf"', 'shelf={artifact="../shelf.vpkg"}')
+        pins = {}
+        # Original, unrelated edit, changed layout, renewal, revert, original approval.
+        edits = [(7, 2, 7), (7, 3, 7), (4, 2, 7), (4, 2, 4), (7, 2, 4), (7, 2, 7)]
+        for stage, (size, spare, approval) in enumerate(edits):
+            body = provider.replace("Book 7", f"Book {size}").replace("Other 2", f"Other {spare}")
+            (shelf / "lib.vive").write_text(body)
+            invoke(shelf, "pack", "-o", folder / "shelf.vpkg")
+            if approval not in pins:
+                contract = invoke(shop, "contract", "--entry", entry)
+                assert contract[entry]["template"]
+                pins[approval] = json.dumps(contract)
+            (shop / "api.json").write_text(pins[approval])
+            output = [0] * 10
+            output[size] = 71
+            refusal = entry + ".template changed" if case != "prefix" and size != approval else None
+            for route, manifest in enumerate((direct, packed)):
+                config.write_text(manifest)
+                for cache in ("warm", f"cold-{stage}-{route}"):
+                    result = invoke(shop, "run", "--entry", "run", "--inputs", "hex:" + "00" * 10,
+                                    cache=cache, error=refusal)
+                    if refusal is None:
+                        assert result["mutableBytes"] == [output]
+
+
 def saved_template_dependencies(work):
     fixture = HERE.parent / "compatibility/1.0/local_rate"
     source = fixture.with_suffix(".vive").read_text()
@@ -3722,4 +3779,4 @@ if __name__ == "__main__":
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         receiver_promises, table_promises, catalog_promises,
-        template_promises, saved_template_dependencies)
+        callback_layout_promises, template_promises, saved_template_dependencies)

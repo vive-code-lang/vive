@@ -5775,6 +5775,34 @@ reads your `Lane_Book` and the helper's `Lane_Extra`. Your own
 over `key in [stem,Edge]` and uses `{key}_{part}`. The pin also
 includes the helper's `Edge_Book` and `Edge_Extra`.
 
+A template approval covers the names the provider selects. Suppose package
+`shelf` declares `bytefields Three_Book 7 tag:u8@0`. Its public
+fragment `Give(place dst,syntax write)` calls `expand write(dst,Three)`.
+Only the consumer knows what `write` does. For example, `shop` can
+[reexport `Give` and select a helper](../tests/integration/packages/import_contracts.py).
+
+```vive
+pub import shelf (Give)
+bytefields Three_Book 9 tag:u8@0
+fragment Write(place dst,syntax name)
+  dst.u8[{name}_Book.extent] = 71
+pub fragment Store(place dst)
+  expand Give(dst,Write)
+```
+
+The first part, `Three`, comes from `shelf`, so the write uses
+byte offset 7 even though `shop` declares size 9. Changing the size
+in `shelf` to 4 moves the write to offset 4. An approval for
+`Give` alone allows that change because `shop` supplied the suffix.
+It does not promise unchanged consumer behavior.
+
+To cover this write, run `./vive package contract shop --entry Store`.
+Check the size under `Store.template.referencedTypes` and save the
+template. Or have `Give` pass `Three_Book` and have `Write` read
+`{name}.extent`. Then approving `Give` covers the layout, including
+when the name is a default or `Give` is reexported. Either approval rejects
+the size change. Review the new offset before renewing the approval.
+
 Suppose `expand Choose(data,{Beta})` passes a layout to `syntax {T}`.
 A loop binding `{Beta}` inside `Choose` leaves that layout in place.
 A loop binding `{T}` there selects its own cell. The pin follows the
