@@ -1101,6 +1101,13 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
     let item := if ty.front == '&' then ty.drop 1 else ty
     (fixedArgument b f.definitionId inputs.get closed item).toList.flatMap (nominalRefs b.providers)
 
+/-- A complete byte selector follows the chosen operand to its issuer.
+    Interpolation assembles the name where the field is written. -/
+private def layoutInputs (inputs : Thunk Captured) : Thunk Captured :=
+  inputs.map fun args => args.map fun _ v => v.map fun a =>
+    a.workerRole?.elim a fun src =>
+      {a with site := src.chosen.1,text := src.chosen.2,spelling? := none}
+
 private def layoutField (b : Review) (site : Origin) (inputs : Thunk Captured) (t : Token) : Token := Id.run do
   let some arg := if t.text.contains '{' then fixedArgument b site inputs.get true t.text
     else some ({site,text := t.text} : Fixed) | return t
@@ -1321,7 +1328,7 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
   let mut out := []
   let start := if !issued.isEmpty && Source.Bodies.logicalHead text.toSubstring.trimLeft then
       (Frame.Logical.Layout.Line.firstIndex? ts (fun _ t => t.text == "=>") 0).getD ts.size else 0
-  let field := Core.deferredIndex fun _ => layoutSelectors f b types ts fun _ => f.definitionId
+  let field := Core.deferredIndex fun _ => layoutSelectors f b (layoutInputs types) ts fun _ => f.definitionId
   for i in [start:ts.size] do
     if i > 0 && (ts[i-1]!.text matches "." | "::") then
       if issued.isEmpty && ts[i-1]!.text == "." then
@@ -5551,6 +5558,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       modify fun r => {r with types := .pure args :: r.types}
 
   unless layoutLines.isEmpty do
+    let known := layoutInputs known
     let workers := layoutScopes f b known outer? (← get).headers
     for j in layoutLines do
       let layouts := suppliedLayouts f {b with layout := workers[j]!} known sites j

@@ -3012,6 +3012,22 @@ fn load<T:integer>(src:bytes, i:T) -> out:Fields<T>@src => src.Packet
         alias_changed = original != capture(prefix.replace("bytes<u16be>", "bytes<u16le>") + body)
         assert (packet_changed, alias_changed) == expected, body
 
+    quoted = """type Key = bytes<u16le>
+type Local = bytes<u16be>
+fragment Take(place dst, place src, syntax pick)
+  dst = src.{pick}[0]
+pub fragment Decode(place dst, place src, syntax {c}=Local)
+  static for c in [Key]
+    expand Take(dst,src,`c`)
+"""
+    assembled = quoted.replace("src.{pick}", "src.Lane{pick}").replace("type ", "type Lane")
+    default = assembled.replace("syntax pick)", "syntax {pick}, syntax e=src.Lane{pick}[0])")
+    default = default.replace("dst = src.Lane{pick}[0]", "dst = e")
+    for example in (quoted, assembled, default):
+        selected = capture(example)
+        assert selected == capture(example.replace("u16be", "u32be"))
+        assert selected != capture(example.replace("u16le", "u16be"))
+
     (work / "impl.vive").write_text("""type Cell = bytes<u16be>
 pub fragment Read(place dst, place src, syntax items)
   static for {T} in items

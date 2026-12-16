@@ -5340,6 +5340,12 @@ with a declared input records the selected one. A table row such
 as `rows[i].Packet` and a generic procedure with a fixed packet
 result also identify the layout.
 
+If a loop column supplies `pick` to another fragment, `src.{pick}[0]`
+uses the byte layout visible where the column obtained its name.
+`src.Lane{pick}[0]` looks up the assembled name in the fragment that
+wrote the field. The template pin follows the selected column even
+when a quoted operand and an earlier default share a name.
+
 A literal field used only in the private body stays
 private. If an earlier [template promise](../tests/integration/packages/import_contracts.py)
 omits a selected layout, inspect `vive package contract DIR --entry Read`
