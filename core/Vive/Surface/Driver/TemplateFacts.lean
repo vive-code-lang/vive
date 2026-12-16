@@ -830,7 +830,8 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
   -- come from different files. Keep the type's scope as we fold sizes.
   let annotation := word.front == ':' && word != ":="
   let ty := if annotation then word.drop 1 else word
-  let value := if key == word then
+  -- A list binds its names and interpolations together in selectedCells.
+  let value := if key == word || word.front == '[' then
     let text := match reads? with
       | none => codeValues b site (.pure args) ty
       | some values => codeValuesAt ty values
@@ -4390,13 +4391,22 @@ private def ColumnSites.projections (sites : ColumnSites) (line : Nat) (names : 
         (columnMatch? (leadingName k) (fun test => loop.names.findIdx? test)).isSome
     else if let some arg := argument? sites.inputs g.dependency then
       supplied := supplied || inline_ && arg.site != sites.home ||
+        arg.text.front == '[' && arg.text.contains '{' && loop.rows.any (·.any Frame.Family.bracedName) ||
         (sites.cells[j]?.bind (·.get)).isSome && (inline_ || loop.rows.any (·.any composed))
   return if supplied then groups.reverse else []
 
-private abbrev BoundRow := List (String × Option Origin)
+/-- A cell already named in its supplier can share its spelling
+    with a hole resolved by the helper. -/
+private structure CellOrigin where
+  home : Origin
+  literal := false
+  deriving BEq, Hashable
+
+private abbrev Suppliers := List (String × CellOrigin)
+private abbrev BoundRow := List (String × Option CellOrigin)
 
 private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
-    (names : List String) : Array (List (String × Origin)) := Id.run do
+    (names : List String) : Array Suppliers := Id.run do
   let mut rows : Array BoundRow := #[names.map fun k => (k,none)]
   for i in groups do
     let g := sites.rows.groups[i]!
@@ -4409,7 +4419,7 @@ private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
       let fields := current.map fun (key,site?) =>
         if site?.isSome then none else
         columnIndex? (leadingName key) loop g.loops.tail
-      let openCell := fun (entry : String × Option Origin) => entry.2.isSome && composed entry.1
+      let openCell := fun (entry : String × Option CellOrigin) => entry.2.isSome && composed entry.1
       if fields.all Option.isNone && !current.any openCell then
         expanded := expanded.push current
         continue
@@ -4419,23 +4429,27 @@ private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
           | none =>
             if openCell entry then (symbolic (.pure sites.inputs) entry.1 env,entry.2) else entry
           | some j =>
-            let site? := arg?.map fun arg =>
+            let site? := arg?.bind fun arg =>
+              let list := arg.text.front == '['
+              if list && Frame.Family.bracedName row[j]! then none else
               let field? := (sites.cells[i]?.bind (·.get)).bind (·[j]?)
-              field?.elim arg.site fun cell => cell.get.varying[r]?.getD cell.get.home
+              let home := field?.elim arg.site fun cell => cell.get.varying[r]?.getD cell.get.home
+              some ({home,literal := if list then !row[j]!.contains '{' else home != sites.home} : CellOrigin)
             (substitute entry.1 env,site?)) fields
         let (found,next) := seen.containsThenInsert values
         seen := next
         unless found do expanded := expanded.push values
     rows := expanded
   return rows.map (List.map fun (name,site?) =>
-    (name,site?.getD ((argument? sites.inputs name).elim sites.home (·.site))))
+    (name,site?.getD {home := (argument? sites.inputs name).elim sites.home (·.site)}))
 
 private def ColumnSites.select (sites : ColumnSites) (line : Nat) (word : String) : CellSites := Id.run do
   let mut cells : Std.HashMap String (List Origin) := {}
   let groups := sites.projections line [word]
   unless groups.isEmpty do
     for row in sites.project groups [word] do
-      for (name,site) in row do
+      for (name,origin) in row do
+        let site := origin.home
         let seen := cells.getD name []
         unless seen.contains site do cells := cells.insert name (site :: seen)
     return {cells}
@@ -4560,8 +4574,6 @@ private def selectedRole? (home : Origin) (inputs : Thunk Keys) (known bound : C
     else selected
   return {literal,chosen,alias := field != raw}
 
-private abbrev Suppliers := List (String × Origin)
-
 /-- Index by the whole selection once per group. Equal words in separate
     rows can have different suppliers. Keep the fields of each row together. -/
 private def ColumnSites.forward (sites : ColumnSites) (line : Nat)
@@ -4580,9 +4592,13 @@ private def ColumnSites.forward (sites : ColumnSites) (line : Nat)
     if let some (group,loop,source) := sites.source? line key then
       groups := groups.insert group (loop,(key,source) :: (groups[group]?).elim [] Prod.snd)
   let mut readers : List (Keys → List Suppliers) := []
-  for (_,loop,fields) in groups do
-    let homes := fun (i : Nat) => fields.map fun (k,s) => (k,s.varying[i]?.getD s.home)
-    let defaults := [fields.map fun (k,s) => (k,s.home)]
+  for (group,loop,fields) in groups do
+    let key := sites.rows.groups[group]!.dependency
+    let list? := (argument? sites.inputs key).filter (·.text.front == '[')
+    let fixed? := list?.map (fun a => !a.text.contains '{')
+    let cell := fun (home : Origin) => ({home,literal := fixed?.getD (home != sites.home)} : CellOrigin)
+    let homes := fun (i : Nat) => fields.map fun (k,s) => (k,cell (s.varying[i]?.getD s.home))
+    let defaults := [fields.map fun (k,s) => (k,cell s.home)]
     if fields.all (·.2.varying.isEmpty) then
       readers := (fun _ => defaults) :: readers
     else
@@ -7065,9 +7081,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   paths.flatMap fun path => choices.map (· ++ path)
                 paths.toArray.filterMap fun homes => do
                   if let some (word,_) := target.row? then
-                    let place? : Option (String × Origin) := columnMatch? (leadingName word)
+                    let place? : Option (String × CellOrigin) := columnMatch? (leadingName word)
                       (fun test => homes.find? (fun k => test k.1))
-                    guard (place?.all (·.2.1 == target.file))
+                    guard (place?.all (·.2.home.1 == target.file))
                   return (batch,values,homes)
             for (batch,values,homes) in issued do
               let (operands,hints) := if columns.isEmpty && members.isEmpty then (batch,[]) else
@@ -7089,10 +7105,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let site? := (homes.find? (·.1 == k)).map Prod.snd
                 -- The supplied cell carries its owner's spelling. An
                 -- open column still has no fixed value at this site.
-                let supplied := (argument? local_ v).isSome && (sites.get.source? line k).any fun (group,_,_) =>
-                  let key := sites.get.rows.groups[group]!.dependency
-                  (argument? sites.get.inputs key).any (fun a => a.text.front == '[' && !a.text.contains '{')
-                let home := site?.getD f.definitionId
+                let supplied := (argument? local_ v).isSome && site?.any (·.literal)
+                let home := site?.elim f.definitionId (·.home)
                 let value := if supplied then issue home {} (.pure {}) v none else issue home local_ bindings v none
                 if chosenOperands.contains k then
                   issued := issued.insert k value

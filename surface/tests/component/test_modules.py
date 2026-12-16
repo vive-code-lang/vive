@@ -3531,6 +3531,36 @@ pub fn probe() -> dst:word
         self.assertNotEqual(old, request('api', path='lib.vive', source=source.replace("2 tag", "9 tag")))
         self.assertEqual(old, request('api', path='lib.vive', source=source.replace("4 tag", "9 tag")))
 
+    def test_a_forwarded_cell_and_a_hole_keep_their_own_suppliers(self):
+        lib = """import helper (Enter)
+bytefields T 2 tag:u8@0
+bytefields Old 4 tag:u8@0
+pub fragment Choose(place dst,syntax offer=T)
+  expand Enter(dst,Old,[offer,{role}])
+"""
+        helper = """bytefields Fresh 6 tag:u8@0
+fragment Get(place dst,syntax q)
+  dst = dst *% 16 +% q.extent
+pub fragment Enter(place dst,syntax T,syntax items)
+  static for {role} in [T]
+    static for item in items
+      expand Get(dst,item)
+"""
+        call = "import lib (Choose)\npub fn probe() -> dst:word\n  dst = 0\n  expand Choose(dst)"
+
+        def review(src, reader):
+            return request('api', path='lib.vive', source=src, files={'helper.vive': reader})
+
+        for reader, last in ((helper, 4), (helper.replace('[T]', '[Fresh]'), 6)):
+            files = {'lib.vive': lib, 'helper.vive': reader}
+            result = request('run', path='app.vive', source=call, files=files, entry='probe')
+            self.assertEqual(result['observation']['result'], 2 * 16 + last)
+            old = review(lib, reader)
+            edits = {2: review(lib.replace('2 tag', '9 tag'), reader),
+                     4: review(lib.replace('4 tag', '9 tag'), reader),
+                     6: review(lib, reader.replace('6 tag', '9 tag'))}
+            self.assertEqual({size for size, view in edits.items() if view != old}, {2, last})
+
     def test_a_supplied_list_cell_can_start_or_end_a_type_name(self):
         reader = """type Rate_Blue = u8
 type Blue_Rate = u8

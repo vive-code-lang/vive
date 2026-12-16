@@ -5136,6 +5136,12 @@ omits `offer`, check `T_Tag` in `Choose`’s file. The input named
 `T` in `Enter` cannot rename that item. A caller supplying `Old`
 selects its own `Old_Tag`.
 
+With `[offer,{role}]`, the first item keeps that same scope.
+If `Enter` binds `{role}` from `[T]`, the second item uses
+the `Old` passed to its `T` input. If it binds `{role}` from
+`[Fresh]` in its own file, check that file’s `Fresh_Tag`.
+Forwarding both items to another helper keeps these selections.
+
 Suppose the caller supplies `[Blue]` and the fragment passes
 `{item}_Rate` from that list to a helper. Check the caller's
 `Blue_Rate` in the template pin. With `Rate_{item}`, the file that
