@@ -218,8 +218,13 @@ private def TemplateDeclarations.IssuedCall.inputRow? (call : IssuedCall)
   return Frame.FamilyFragment.captured site {env with bindings := env.bindings.insert "" "_"} v
 
 private def fieldBody (g : Frame.DeclarationFamily) :=
+  let copied := fun (key text : String) =>
+    let name := Frame.Family.roleKey text
+    (g.parameters.takeWhile (·.key != key)).any fun p =>
+      (p.input matches .text) && Frame.Family.roleKey p.key == name
   g.roles.isEmpty &&
-    g.parameters.all (fun p => p.default?.isNone && (p.input matches .text | .capture .place)) &&
+    g.parameters.all (fun p => (p.input matches .text | .capture .place) &&
+      p.default?.all (fun text => !p.input.captured && copied p.key text)) &&
     g.body.any fun s => s.contains '.' && s.contains '{'
 
 /-- If an input is used only in an issued field, no separate matching
@@ -3780,7 +3785,7 @@ private def reportOperand (row : Json) (field source text : String) :=
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection)
     (selectors? : Option Scopes) (plan? : Option ControlPlan)
-    (enclosing : Captured) (reached : Reads) : Report := Id.run do
+    (enclosing : Captured) (reached : Reads) (fieldOnly : Bool) : Report := Id.run do
   let scope := b.inputs?.getD {}
   -- A type sees the whole invocation. A default sees only earlier arguments.
   let render := renderOperand f supplied
@@ -3801,7 +3806,10 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let spell := fun ty => if literalName f ty then ty else
     render (codeValues b f.definitionId known ty) applied.get.1
   let constrained := args.any fun p => omitted p || constrains (some links) p
-  let uses := if constrained then usedInputs args (some links) else {}
+  -- The issued fields already include the layouts selected by syntax
+  -- copies. Keep the requirements on supplied places.
+  let uses := if !constrained then {} else
+    usedInputs (if fieldOnly then args.filter (fun p => !omitted p) else args) (some links)
   let types := Thunk.mk fun _ => inputBindings f b supplied (.pure links) known true
   let guardReads := fun (p : Operand) =>
     !omitted p && selectors?.any fun g => g.guards.contains (Frame.Family.unbraced p.key)
@@ -6304,7 +6312,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let mut calls := []
         -- A literal column passed straight from the public fragment
         -- to ordinary syntax formals already has exact operand slots.
-        let direct := exactColumns loops && b.callPath?.any (·.steps.isEmpty) &&
+        let direct := exactColumns loops && !written.contains '`' && b.callPath?.any (·.steps.isEmpty) &&
           g.parameters.all fun p => p.default?.isNone && Identifier.valid p.key true
         -- Open alternatives share the same invocation of the closed column.
         let mut fieldChoices? := none
@@ -6574,7 +6582,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let item := match cached? with
                 | some (_,item) => item
                 | none =>
-                  let item := expansion g b operands supplied links project? selectors? child? enclosing next
+                  let item := expansion g b operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome
                   let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
                   {item with row,layouts := plainLayouts roles ++ item.layouts}
               set {next with rowInputs := item.rowInputs ++ previous}

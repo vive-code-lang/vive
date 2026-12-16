@@ -1096,8 +1096,11 @@ the enclosing scope. If a fragment binds its bare syntax input
 caller passed `` {`T`} `` for `field`. When a private helper reads
 this selection, the public template MUST report the selected
 layout or code value even beside a same-spelled quoted column.
-A static binding in the body can
-name the selected type or use a column as part of a longer type name.
+A static binding in the body can name the selected type or supply
+part of a longer name. When a helper uses that name as a byte layout,
+the review MUST include the assembled layout for each selected row.
+A syntax default that copies an earlier input carries that selection
+through to the field. An unused alias with the column’s name stays private.
 For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default
 `word({key}.bit_width)` reads the lexical `T` if the caller

@@ -203,6 +203,10 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
   for i in [:raw.size] do
     if i < from_ then continue
     let t := raw[i]!
+    -- A substituted name can join a literal to a marked local even
+    -- after the invocation consumed the braces around the column.
+    if let .composed marks := t.role then
+      if marks.any (fun (_,m) => m.width != t.text.length) then return (raw,{})
     if t.sourceLine ≤ headers && t.text == "[" && i > 0 && raw[i-1]!.text == "in" then
       let mut stop := i+1
       let mut names := #[]

@@ -5881,6 +5881,21 @@ pub fragment Edit(place data)
   static for T in [Early, Extra]
     expand Write(data,T)
 """
+        joined = """type Etail = bytes<u16be>
+pub fragment Edit(place data)
+  static for tail in [arly, xtra]
+    expand Apply(data,E`tail`)
+"""
+        copied = """type T = bytes<u16be>
+fragment Write(place dst, syntax p, syntax ty=p)
+  dst.{ty}[@0] = 513
+fragment Relay(place dst, syntax {T})
+  static for T in [Late]
+    expand Write(dst,`T`)
+pub fragment Edit(place data)
+  static for T in [Early]
+    expand Relay(data,T)
+"""
         for body, expected, aliases in (
             (quoted, [1, 2, 68, 85], {"Early"}),
             (relayed, [1, 2, 68, 85], {"Early"}),
@@ -5888,6 +5903,8 @@ pub fragment Edit(place data)
             (quoted.replace("[Early]", "[Early, Extra]"), [1, 2, 0, 85], {"Early", "Extra"}),
             (named, [2, 1, 0, 85], {"Early", "Extra", "key"}),
             (inline, [1, 2, 0, 85], {"Early", "Extra"}),
+            (joined, [1, 2, 0, 85], {"Early", "Extra"}),
+            (copied, [0, 0, 2, 1], {"Late"}),
         ):
             module = dict(path="lib.vive", source=prefix + body + probe)
             run = request("run", **module, entry="editCell", inputs=["hex:22334455"])

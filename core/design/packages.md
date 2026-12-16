@@ -5715,6 +5715,12 @@ and byte order in `referencedTypes`. Editing `Late` alone preserves
 the pin. The public template also records fields selected inside
 the receiving helper’s own loop. Before renewing an older pin,
 check imported layouts in the template’s ordered `references`.
+With `static for tail in [arly, xtra]`, passing `` E`tail` `` selects
+`Early` and `Extra` in the file that wrote the prefix `E`.
+Changing either layout requires review. A private `Etail` can still
+change without renewing that pin. A helper with `syntax p, syntax ty=p`
+can use `dst.{ty}` for the same field. Omitting `ty` preserves the
+selected layout and its supplier.
 
 An argument can fill part of a selector. With public `syntax key=left`
 and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`
