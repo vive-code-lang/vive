@@ -654,6 +654,17 @@ pub fn run(n:word):word => adjust(n)?
                              source=unit['core'], inputs=inputs)
             self.assertEqual(result['observation']['result'], 20)
 
+    def test_build_binds_a_service_with_forwarded_channel_grants(self):
+        (self.base / 'port.vive').write_text('import std.channel\n'
+            'pub proc close in tag:word out?:word @tx ok tag out err tag\n'
+            '  set out tag\n  channel.close-tx\n  return ok\nend\n')
+        relay = self.base / 'relay.vive'
+        relay.write_text('pub import "port.vive" (close as finish)\n')
+        binary = self.base / 'close'
+        subprocess.check_output([ROOT / 'vive', 'build', relay, '--entry', 'finish',
+                                 '--inputs', '9', '-o', binary])
+        self.assertEqual(json.loads(subprocess.check_output([binary]))['rows'][0]['word'], 9)
+
     def test_generated_service_keeps_launch_grants(self):
         service = ROOT / 'core/examples/service.vive'
         item, = request('export-group', path=service, entries=['main'], bundle=True, outputDir=self.base)['entries']

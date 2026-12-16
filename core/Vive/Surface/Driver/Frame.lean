@@ -216,10 +216,9 @@ private def Input.rootPath (i : Input) (out : FilePath) :=
   Source.relativeImport (FilePath.mk i.root.file.get!) out
 
 /-- A generated main needs file-local protocol imports for its launch grants. -/
-private def Input.launchImports (i : Input) (out : FilePath) (d : Source.Declaration) (p : Core.Proc) :
+private def launchGrants (d : Source.Declaration) (p : Core.Proc) (declarations : Array Source.Declaration) :
     Array Source.Declaration := Id.run do
-  let dep := fun path => ({header := {d.header with content := ["import",path]}} : Source.Declaration)
-  let mut ds := (selectedProviders i out "main").push {header := {d.header with content := ["import",i.rootPath out,"as","_source"]}}
+  let mut ds := declarations
   let c := p.capabilities
   if c.used then
     let edges := [c.entry,c.yes,c.no]
@@ -228,14 +227,17 @@ private def Input.launchImports (i : Input) (out : FilePath) (d : Source.Declara
         | .channel => edges.any fun g => g.ends.tx || g.ends.rx
         | .publication => edges.any (·.publication.isSome)
         | .transaction => edges.any (·.transaction.isSome)
-      if needed then ds := ds.push (dep lib.name)
+      let words := ["import",lib.name]
+      if needed && !ds.any (·.header.words == words) then
+        ds := ds.push {header := {d.header with content := words}}
   return ds
 
 /-- A launcher can name a scalar domain through its issuer or a public alias.
     The entry file may itself select just the procedure. -/
 private def Input.launch (i : Input) (out : FilePath) (d : Source.Declaration) (p : Core.Proc)
     (main : Source.Declaration) : Except String Export.Product := do
-  let mut ds := i.launchImports out d p
+  let imports := (selectedProviders i out "main").push {header := {d.header with content := ["import",i.rootPath out,"as","_source"]}}
+  let mut ds := launchGrants d p imports
   let mut types : Source.Symbols := {}
   let domains := p.args.filterMap fun s => match s.ty with
     | .integer dom => dom.name?.map (fun key => (key,s.name))
@@ -454,6 +456,7 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
   let launch := if reserved then i.freshWorker "main" else "main"
   let inner := if !reserved && physical.locals.contains "main" then i.freshWorker "_frame_main" else "main"
   let ds := if inner == "main" then physical.root.declarations else rename physical.root.declarations "main" inner
+  let ds := if symbol == name then ds else launchGrants root d ds
   let captured := ds.push ((main (if symbol == "main" then inner else symbol)).renameProcedure launch)
   return (launch,{i.root with declarations := captured}, fun out =>
     if physical.retainSource || symbol != name || reserved then
