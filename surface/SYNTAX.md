@@ -4571,7 +4571,8 @@ If you declare a separate input named `` {`right`} ``, forwarding
 that spelling keeps its input even inside `` static for `right` in [Y] ``.
 If `` {`T`} `` and `{T}` select different labels, forwarding one to
 `syntax b` keeps that label in `Tag::{b}`, including in a syntax
-or value default.
+or value default. If you bind a supplied `T` to `i` and then
+`` {`T`} `` to `j`, pass `T` to keep `i`.
 A default such as `syntax key={arg}` can also copy an open hole.
 If `arg` supplies `{T}`, `word({key}.max)` can read the column
 for `{T}` when its row opens.

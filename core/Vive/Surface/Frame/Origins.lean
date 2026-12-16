@@ -425,11 +425,6 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
   let .bound key (some e) 0 := source | return m
   let some site := row.statement? | return m
   if e.declared || !Family.inBraces key && m.pending?.isNone then return m
-  -- An unresolved hole supplied through a bare input cannot take
-  -- the protected column of that input, including in a default.
-  let opened := fun uses =>
-    let issuer? := if (source.supplies row).any (·.2.front != '{') then some site else none
-    {m with pending? := some (.via issuer? uses)}
   if row.selected key (some e) 0 then
     -- A selection copied without a new spelling retains its original supplier.
     if m.spelling?.isNone then return m
@@ -438,9 +433,12 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
       if let some (.syntaxInput id) := m.pending? then
         let uses := source.supplies row
         if !uses.isEmpty then return {m with pending? := some (.via (some id) uses)}
-      -- A copied hole can still be waiting for a column to open.
+      -- An open operand keeps its earlier suppliers. A bare input
+      -- alone cannot authorize its separately protected column.
       if m.pending?.isNone && (row.argument? key).any (·.front == '{') then
-        return opened []
+        let uses := source.supplies row
+        let issuer? := if uses.any (·.2.front != '{') then some site else none
+        return {m with pending? := some (.via issuer? uses)}
     if m.pending?.isNone && ((e.modules.lookup 0).bind (·.inputs?)).isNone then
       return {m with pending? := some (.via (some site) [])}
     return m

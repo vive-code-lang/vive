@@ -1090,7 +1090,9 @@ the input is supplied by a syntax default.
 This rule also applies to a code label. If two nested columns
 select different labels, interpolating one in a syntax or value
 default MUST preserve its selection without granting access to a
-later column in the receiving fragment.
+later column in the receiving fragment. An operand supplied by an
+earlier column MUST retain that supplier even when its spelling
+matches another column.
 A supplied hole MUST remain open through a syntax
 default that copies it, until its column is available.
 A slot can remain open across several calls. Inside

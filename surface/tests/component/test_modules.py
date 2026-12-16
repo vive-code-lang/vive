@@ -4203,17 +4203,19 @@ pub fn get(x:%s) -> dst:word
 fragment Pair(place dst, syntax a, syntax b, %s)
   dst = word(Tag::{a}) *%% 100 +%% word(Tag::{b}) *%% 10 +%% word(n)
 pub fragment Read(place dst, syntax T)
-  static for {`T`} in [i]
-    static for {T} in [j]
-      expand Pair(dst,{T},{`T`})
+  static for %s in [i]
+    static for %s in [j]
+      expand Pair(dst,%s)
 """
         app = """import lib (Read)
 pub fn run() -> dst:word
   expand Read(dst,{`T`})
 """
         for default in ("n:word=word(Tag::{b})", "syntax n=Tag::{b}"):
-            run = request("run", path="app.vive", source=app, files={"lib.vive": lib % default}, entry="run")
-            self.assertEqual(run["observation"]["result"], 655)
+            for columns in (("{`T`}", "{T}", "{T},{`T`}"), ("T", "{`T`}", "{`T`},T")):
+                provider = lib % (default, *columns)
+                run = request("run", path="app.vive", source=app, files={"lib.vive": provider}, entry="run")
+                self.assertEqual(run["observation"]["result"], 655)
 
     def test_a_forwarded_type_in_a_default_and_body_has_one_binding(self):
         for outer, supply, formal, column, send, inputs, expected in (
