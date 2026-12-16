@@ -155,6 +155,7 @@ def Uses.narrow (tracked : BitMask) (u : Uses) : Uses :=
 
 /-- Bits in the forward projection name individual child–parent links. -/
 private structure Bindings where
+  first : Nat
   edges : List (Nat × BitMask)
   mask : BitMask
   deriving Inhabited
@@ -178,48 +179,66 @@ private def Bindings.project (table : Array Bindings) (u : Uses)
     Bindings.project table u (todo - b) (Bindings.update u table[i]! i issued)
 partial_fixpoint
 
-/-- Extend a demand closed under fixed links by the changing links active
-    at this site. Newly required parents can have their own parents. -/
-private def Bindings.close (table : Array Bindings) (fixed : Analysis.Links)
-    (active varying seen todo : BitMask) : BitMask :=
-  if todo == 0 then seen else
-    let b := Analysis.BitClosure.lowest todo
-    let seed := table[b.log2]!.edges.foldl (init:=seen) fun m (p,link) =>
-      if active &&& link == 0 then m else m ||| bit p
-    let next := Analysis.BitClosure.walk fixed ⟨seed,seed ^^^ seen⟩
-    Bindings.close table fixed active varying next ((todo - b) ||| ((next ^^^ seen) &&& varying))
-partial_fixpoint
-
-/-- For a reassigned child, each read keeps the parents of the reaching
-    bindings. Move just these links out of the fixed dependency graph. -/
-def loanDemand (can : Op → Bool) (code : Array Instr) (info : Array Uses)
-    (parents children : Analysis.Links) : Array Nat := Id.run do
-  if parents.all List.isEmpty then return liveBefore can code info #[] #[]
+/-- Select the possible parent links at each site. Each child uses
+    consecutive bits in the projection, in parent-list order. -/
+def activeBindings (can : Op → Bool) (code : Array Instr) (info : Array Uses)
+    (parents : Analysis.Links) : Option (Nat → Nat → Option BitMask) := Id.run do
+  if parents.all List.isEmpty then return none
   let mut varying := 0
   let mut count := 0
   let mut bindings : Array Bindings := #[]
-  let mut fixed := parents
   -- Only inferred links occur in Uses.parents. Explicit origins stay fixed.
   for u in info do
     for (i,_) in u.parents do
-      let roots := fixed.neighbors i
+      if varying.contains i then continue
+      let roots := parents.neighbors i
       unless !u.read.contains i && roots.any (fun p => !u.parents.contains (i,p)) do continue
       let edges := roots.zipIdx count |>.map fun (j,k) => (j,bit k)
       let bits := BitMask.full edges.length <<< count
       if bindings.isEmpty then bindings := Array.replicate parents.size default
-      bindings := bindings.set! i ⟨edges,bits⟩
+      bindings := bindings.set! i ⟨count,edges,bits⟩
       count := count + edges.length
       varying := varying ||| bit i
-      fixed := fixed.set! i []
-  if bindings.isEmpty then return liveBefore can code info parents children
+  if bindings.isEmpty then return none
   let updates := info.map fun u =>
     let affected : BitMask := varying &&& (u.yes.written ||| u.no.written ||| u.no.live)
     Bindings.project bindings u affected {}
   let mask := BitMask.full count
   let active := (Positions.Projection.mk can mask code updates).walk
     [(0,mask)] (Array.replicate code.size none)
-  return backwardBits code fun pc live =>
-    let seed := transfer can code info fixed children pc live
-    Bindings.close bindings fixed (active[pc]!.getD 0) varying seed (seed &&& varying)
+  return some fun pc i =>
+    if varying.contains i then some ((active[pc]!.getD 0) >>> bindings[i]!.first) else none
+
+def keepLinks (bits : BitMask) : List Nat → List Nat
+  | [] => []
+  | p :: rest =>
+    if bits == 0 then [] else
+      let tail := keepLinks (bits >>> 1) rest
+      if bits.contains 0 then p :: tail else tail
+
+def selectedLinks (mask : Option BitMask) (roots : List Nat) : List Nat :=
+  match mask with
+  | none => roots
+  | some bits => keepLinks bits roots
+
+/-- Select links on demand. A procedure can have many more slots
+    than any one instruction reaches. -/
+def walkBindings (parents : Analysis.Links) (active : Nat → Option BitMask)
+    (s : Analysis.BitClosure.State) : BitMask :=
+  if s.pending == 0 then s.seen else
+    let b := Analysis.BitClosure.lowest s.pending
+    let i := b.log2
+    let roots := selectedLinks (active i) (parents.neighbors i)
+    let next := roots.foldl Analysis.BitClosure.State.discover {s with pending := s.pending - b}
+    walkBindings parents active next
+partial_fixpoint
+
+def loanDemand (can : Op → Bool) (code : Array Instr) (info : Array Uses)
+    (parents children : Analysis.Links) : Array Nat :=
+  match activeBindings can code info parents with
+  | none => liveBefore can code info parents children
+  | some active => backwardBits code fun pc live =>
+    let seed := demands can code[pc]! info[pc]! live
+    walkBindings parents (active pc) ⟨seed,seed⟩
 
 end Vive.Core.Check.LoanLiveness

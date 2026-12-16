@@ -200,7 +200,7 @@ theorem needed (h : Needed a.problem pc i) (size : a.raw.size = a.code.size) : a
   induction h with
   | read hi hit => exact a.read_subset (size.symm ▸ hi) _ hit
   | edge _ _ _ ih => exact ih
-  | parent _ link _ => exact a.target_subset link
+  | parent _ link _ => exact a.target_subset ((a.problem.selected_subset _ _).subset link)
 
 theorem solution (r : Ready a.problem a.width) (pc_ : pc < a.code.size) :
     Subset a.problem.live[pc]! a.tracked := by
