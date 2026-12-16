@@ -236,6 +236,26 @@ pub record Page repr C bounds(start limit):Span saved:Span tag:u8 derive copy fo
     invoke(app, error="Page.type changed")
 
 
+def selected_defaults(work):
+    price = """pub opaque record Price read cost:word secret:word derive copy forget
+pub record Box child(*):Price derive copy forget
+pub fn box():Box => Box(Price(3,9))
+"""
+    charge = "fn charge(cost:word, fee:word=5):word => cost + fee\n"
+    source = price + charge + """pub fn internal():word
+  p := box()?
+  return charge(..p)?
+"""
+    lib = package(work, "prices", source)
+    app = package(work, "bill", "import prices (box, internal)\n" + charge + """pub fn total() -> local remote:word
+  p := box()?
+  return charge(..p)?, internal()?
+""", "prices")
+    for field, expected in [("secret", [8, 8]), ("fee", [8, 12]), ("read fee", [12, 12])]:
+        (lib / "lib.vive").write_text(source.replace("secret", field))
+        assert invoke(app, "run", "--entry", "total")["result"] == expected
+
+
 def type_namespaces(work):
     root = work / "type-namespaces"
     root.mkdir()
@@ -361,4 +381,4 @@ pub fn phase(k:word) -> n:word
 
 
 if __name__ == "__main__":
-    run(declaration_names, case_ordinals, code_types, case_defaults, packed_empty, typed_empty, inferred_type_edits, child_fields, type_namespaces, registered_type_annotations, selected_families)
+    run(declaration_names, case_ordinals, code_types, case_defaults, packed_empty, typed_empty, inferred_type_edits, child_fields, selected_defaults, type_namespaces, registered_type_annotations, selected_families)

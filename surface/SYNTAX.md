@@ -27,9 +27,10 @@ paths through one language, not compiler modes.
    separately from source admission.
 
 For a forwarding edit, write out the selected places first. In
-`request(..packet, limit: limit)?` the override reads the local `limit`;
-other matching fields come from `packet`. Preserve evaluation order:
-an override that edits `packet` can change a later field read. For
+`request(..packet, limit: limit)?` the override reads the local `limit`.
+Other matching fields come from `packet`. If `packet` selects an
+unreadable child field, an optional input keeps its default. An
+override that edits `packet` can change a later field read. For
 packed data distinguish `src.u32be[i]` (cell) from `src.u32be[@i]`
 (byte). Test a nonzero unaligned offset and a short view.
 

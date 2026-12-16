@@ -185,10 +185,12 @@ where
     | [] => .fields src
     | name :: rest => Id.run do
       let selected := shape.bind fun row => row.selectors.byName.get[name]?
-      if let some n := default? then
-        if selected.isNone && (shape.bind RecordShape.visible).any (fun fs => !fs.byName.get.contains name) then
-          return .fill (defaultLiteral gap.site n)
       let base := selected.elim src fun parent => .field src (src.site.token parent)
+      if let some n := default? then
+        -- A selected child can have no readable layout in this file.
+        let owner := if selected.isSome then fields base else shape
+        if (owner.bind RecordShape.visible).elim selected.isSome (fun fs => !fs.byName.get.contains name) then
+          return .fill (defaultLiteral gap.site n)
       let value := Expr.field base (gap.site.token name)
       return if rest.isEmpty then .fields value else project value (fields value) default? rest
   lexical (src : Expr) (rest : List String) : OperandRange := Id.run do

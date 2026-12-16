@@ -2347,8 +2347,14 @@ The range `..source` supplies matching fields of that record,
 including named projections of nested fields. A qualified input
 uses its published path. For an input named `price.base`,
 `charge(..order)?` reads `order.price.base`. An absent field takes
-its declared default or requires an explicit operand. A record range
-does not look up matching locals. For example,
+its declared default or requires an explicit operand. A selected name
+uses its default if the caller cannot read the underlying child field.
+With `child(*):Price`, if only `Price.cost` is
+readable, `charge(..box)?` supplies the cost and keeps the default fee.
+A caller with access to `Price.fee` supplies that field instead.
+[Imported and local callers](../../core/tests/integration/packages/import_types.py)
+
+A record range does not look up matching locals. For example,
 `request(..packet, limit: limit)?` uses the local `limit`
 whether or not `packet` has a field of that name.
 
