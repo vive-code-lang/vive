@@ -6378,7 +6378,10 @@ needs a distinct slot. An omitted argument follows the helper’s default
 in its own scope. A composed catalog name can read separate
 supplied columns, including through an intervening list.
 For `{Book}::{Kind}[i]`, review MUST retain the selected field’s
-result type. A scalar read in the index expression
+result type from each supplying module, including identically named
+fields in a list of mixed origins. Passing the name and field through
+separate inner lists MUST retain their original rows and suppliers.
+A scalar read in the index expression
 MUST retain its own selected value.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through

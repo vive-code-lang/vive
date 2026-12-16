@@ -4718,6 +4718,11 @@ Under a supplied header, `{Book}::{Kind}[i]` selects a column
 by its catalog and field. Renaming a row leaves that indexed read
 intact. For `{Book}::{Kind}[word(Offset::{Book})]`, also
 check the offset selected from `Offset` under `constants`.
+One row can supply the helper’s `Low::High` and another the
+caller’s identically named field. In `columnTypes`, look for
+`Low::High` and `Book=Low::High` when `Book` supplies the second
+catalog. The approval covers both result types. Passing the catalog
+and member through separate inner lists preserves their original rows.
 Indexing a flat table with `Price_{key}[i]` records the type under
 each selectable table name. For iteration over `Price_{key}.rows[i]`,
 check `rowTypes` for an entry such as `Price_A.rows`.

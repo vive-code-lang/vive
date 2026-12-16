@@ -2733,6 +2733,37 @@ pub fn run() -> dst:word
         choices = request("api", path="lib.vive", source=source)["templates"]["Give"]["expansions"]
         self.assertEqual([c["operands"] for c in choices], ["(dst,1)", "(dst,3)"])
 
+    def test_indexed_columns_keep_both_suppliers_of_the_same_field(self):
+        inner = """static codes Low columns High:u8
+  High 3
+pub fragment Quote(place dst,syntax fields,syntax prior,syntax rows=[(prior,High),(Low,High)])
+  static for {fields} in rows
+    dst +%= {Book}::{Kind}[0]
+"""
+        outer = """import inner (Quote)
+static codes Low columns High:u8
+  High 5
+pub fragment Read(place dst,syntax names)
+  expand Quote(dst,names,Low)
+"""
+        app = """import outer (Read)
+pub fn probe() -> value:word
+  acc := 0
+  expand Read(acc,(Book,Kind))
+  return acc
+"""
+        run = request("run", path="app.vive", source=app, entry="probe",
+                      files={"outer.vive": outer, "inner.vive": inner})
+        self.assertEqual(run["observation"]["result"], 8)
+
+        def review(source, helper):
+            return request("api", path="outer.vive", source=source, files={"inner.vive": helper})["fingerprint"]
+
+        pin = review(outer, inner)
+        self.assertNotEqual(pin, review(outer.replace("High:u8", "High:f64"), inner))
+        self.assertNotEqual(pin, review(outer, inner.replace("High:u8", "High:f64")))
+        self.assertEqual(pin, review(outer.replace("High 5", "Other 5"), inner.replace("High 3", "Other 3")))
+
     def test_indexed_selector_keeps_its_type_and_independent_offset(self):
         source = """static codes Low columns High:u8
   High 7

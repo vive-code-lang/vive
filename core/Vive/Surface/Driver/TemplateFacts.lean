@@ -3390,11 +3390,17 @@ private def ColumnSites.select (sites : ColumnSites) (line : Nat) (word : String
   let mut cells : Std.HashMap String (List Origin) := {}
   let groups := sites.projections line [word]
   unless groups.isEmpty do
-    for row in sites.project groups [word] do
-      for (name,origin) in row do
-        let site := origin.home
-        let seen := cells.getD name []
-        unless seen.contains site do cells := cells.insert name (site :: seen)
+    -- Different inner lists may have supplied the catalog and its
+    -- member. Follow both slots before joining their spelling.
+    let parts := if word.front == '{' then (holeNames word).map marker else #[]
+    let joint := parts.size > 1 && parts[0]? == some (leadingName word)
+    let keys := if joint then parts.toList else [word]
+    for row in sites.project groups keys do
+      let some (name,owner) := row.head? | continue
+      let site := owner.home
+      let name := if joint then substitute word (.ofList (keys.zip (row.map Prod.fst))) else name
+      let seen := cells.getD name []
+      unless seen.contains site do cells := cells.insert name (site :: seen)
     return {cells}
   let some (_,loop,source) := sites.source? line word | return {}
   for row in loop.rows, site in source.varying do
@@ -4173,9 +4179,12 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       for (source?,values,fields) in rows do
         if outer?.isNone then
           if let some (home,term) := source? then
-            let (index,shown) := priceName providers f.definitionId home term
+            let root := if term.contains '{' then term else marker (leadingName term)
+            let (index,shown) := priceName providers f.definitionId home root
             providers := index
             reads := shownPrices shown values ++ reads
+            columnTypes := fields.map (fun (r : IndexedRead) => {r with name := shown r.name}) ++ columnTypes
+            continue
           else reads := values ++ reads
         columnTypes := fields ++ columnTypes
   let mut layouts := [available.layouts]
