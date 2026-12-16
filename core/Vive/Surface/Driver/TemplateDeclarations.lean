@@ -334,9 +334,9 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
 
 /-- Resolve a spelling supplied by an open column with the original
     target and row indices. No invocation cache shares that assignment. -/
-def CallPath.reissue (path : CallPath) (root : Invocation) (args : List String)
+def CallPath.reinvoke (path : CallPath) (root : Invocation) (args : List String)
     (ambient? : Option Frame.ExpandedRow := none) :
-    Option IssuedCall := do
+    Option Invocation := do
   let file := path.root.file
   let pad := ambient?.elim "  " fun h => Frame.FamilyFragment.indentation h ++ "  "
   let text := pad ++ "expand " ++ root.use.name ++ "(" ++ String.intercalate "," args ++ ")"
@@ -345,8 +345,12 @@ def CallPath.reissue (path : CallPath) (root : Invocation) (args : List String)
   let use ← (Frame.FamilyFragment.resolve file root.prepared row prev).toOption
   guard (use.family.definitionId == path.root.definitionId)
   let active := Frame.FamilyFragment.Active.enter prev row use
-  let node ← path.issueFrom {use,active,prepared := root.prepared,pad,headers := ambient?.toList.toArray}
-  return node.toIssuedCall
+  path.issueFrom {use,active,prepared := root.prepared,pad,headers := ambient?.toList.toArray}
+
+/-- Project the statement headers alone when no captured value is needed. -/
+def CallPath.reissue (path : CallPath) (root : Invocation) (args : List String)
+    (ambient? : Option Frame.ExpandedRow := none) : Option IssuedCall :=
+  (path.reinvoke root args ambient?).map (·.toIssuedCall)
 
 /-- A different or unresolved target still needs open review. -/
 def CallPath.issue (path : CallPath) (allRows := false) : Option IssuedCall :=
