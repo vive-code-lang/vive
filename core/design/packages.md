@@ -4774,6 +4774,11 @@ caller supplies the whole type as a syntax argument. In
 `Key[Key::Line.cells]`, the same spelling selects a type and a
 catalog. Older draft pins can miss the alias or the count when a
 live input with that name has an initializer.
+A syntax default can supply a type inside a statement. With
+`syntax repr=Local` and `x:repr := 1.0`, check `Local` in
+`referencedTypes`. A conversion such as `{repr}.from_bits(raw)?`
+and an offered `Local.from_bits` operation also depend on `Local`.
+An unused default or a field label alone does not select that type.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in

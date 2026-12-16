@@ -752,6 +752,11 @@ the helper asks for `sizeof<{ty}>()`, check the type `Key` in
 `Key[Key::Line.cells]`, also check `Key::Line.cells` in `constants`.
 Look on the declaring template for a syntax default and on the
 caller expansion for an explicit argument.
+If `syntax repr=Local` supplies the type in `x:repr := 1.0`,
+`{repr}.fraction_bits` or `{repr}.from_bits(raw)?`, inspect
+`Local` in `aliases`. Check the same alias for
+`syntax op=Local.from_bits` used as `op(raw)?` or offered to a
+caller. An unrelated field label or private calculation stays private.
 An unknown `put` can receive two lists in `expand put(tail,(dst,..))`
 and pass either one to another helper. Check `source` for their order.
 `operandLists` shows the roles and reads that came from `tail`.

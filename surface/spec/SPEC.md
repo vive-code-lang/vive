@@ -832,6 +832,11 @@ inside array and applied types such as `Key[Key::Line.cells]` and
 `Box<Box<Key>>`, whether a syntax default or an explicit argument
 supplies the type. The count and the element type retain their
 lexical bindings even if one name selects both a catalog and a type.
+A syntax binding used in a local annotation, layout query, conversion
+or numeric member also selects its supplying type. A complete
+`Local.from_bits` operation offered to a caller selects `Local`.
+A private use of the same spelling independent of the binding,
+an unused name, or a field label alone does not select it.
 The caller can also receive a list as one argument and unpack it
 later. A literal `..` in that list contributes to `forwarded`.
 For lists passed on by name, `operandLists` gives each list with

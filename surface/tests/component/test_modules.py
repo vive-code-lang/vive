@@ -1776,6 +1776,30 @@ pub fragment Read(place dst, `T`:Limits)
             wider = source.replace('Right = u16', 'Right = u32')
             self.assertNotEqual(request('api', path='app.vive', source=wider)['fingerprint'], api['fingerprint'])
 
+    def test_numeric_syntax_defaults_keep_their_suppliers(self):
+        cast = """type Local = f64
+type Box<T> = T
+pub fragment Cast(place dst,syntax ty,syntax op=Box<ty>.from_bits)
+  x := op(0x40400000)?
+  dst = word(x)?
+"""
+        head = """import cast (Cast)
+type Local = f32
+pub fragment Read(place dst,syntax repr=Local)
+"""
+        cases = [('x:{repr} := 1.0\n  dst = x.bits', 1065353216),
+                 ('dst = {repr}.fraction_bits', 23), ('expand Cast(dst,repr)', 3)]
+        for body, want in cases:
+            src = head + '  ' + body + '\n'
+            api = request('api', path='lib.vive', source=src, files={'cast.vive': cast})
+            self.assertIn('Local', api['aliases'])
+            self.assertNotIn('cast.Local', api['aliases'])
+            app = 'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)'
+            value = request('run', path='app.vive', source=app, files={'lib.vive': src, 'cast.vive': cast}, entry='run')
+            self.assertEqual(value['observation']['result'], want)
+        private = head + '  dst = sizeof<Local>()\n'
+        self.assertFalse(request('api', path='lib.vive', source=private, files={'cast.vive': cast}).get('aliases'))
+
     def test_live_input_can_own_a_numeric_member_name(self):
         source = """type Lane = u8
 type Byte = u8
