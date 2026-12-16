@@ -965,6 +965,8 @@ input supplies the column name. If `` syntax `kind` `` receives the
 caller’s `` `Cell` ``, then inside `static for {kind} in [Other]`
 pass `` `kind` `` to use the caller’s layout or `{kind}` to use
 `Other`. The helper’s formal spelling leaves this choice intact.
+A public fragment that supplies this fixed argument records the
+selected layout in its API. Edits to the unused layout stay private.
 A supplied role keeps its earlier selection
 through a helper default. A nested hole in an unfilled default can
 still read a nearer column. An enclosing row

@@ -1943,12 +1943,12 @@ private def namesHelper (call : NestedUse) (name column : String) :=
   let helper := bound (({} : Keys).insert name (Frame.Family.roleKey column)) call.target
   helper == call.target || (choices (Source.labelPath helper) fun _ => #[call.name]).contains call.name
 
-/-- A closed input has already acquired its name. A newly declared
-    column with the same spelling as the value cannot bind that input. -/
+/-- A column binds its written name and any unclaimed hole for that
+    name. A separate, closed input keeps its earlier value. -/
 private def anchoredOperand (known : Captured) (links : Thunk Links) (n column : String) : Bool :=
-  Frame.Family.roleKey n != Frame.Family.roleKey column &&
-  (argument? known n).any (fun a => a.literal && a.spelling?.isNone && a.text.front != '{' &&
-    !(a.text.front == '`' && column == marker a.text)) && !(input? links.get n).any (·.argument)
+  n != column && (n != marker column || known.contains n) &&
+  (argument? known n).any (fun a => a.literal && a.spelling?.isNone && a.text.front != '{') &&
+  !(input? links.get n).any (·.argument)
 
 /-- If a syntax operand names a column, the caller can give it
     the same spelling as another operand or a lexical catalog. -/
@@ -2078,9 +2078,8 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
       let peers := spellings.filterMap fun (input,caller) =>
         if root == input then some caller else if root == caller then some input else none
       let rebound := fun n =>
-        if peers.isEmpty then false else
-        if root == role n then n == column || !l.names.contains n else
-        peers.contains (role n) && !anchoredOperand known links n column
+        if peers.isEmpty || anchoredOperand known links n column then false else
+        if root == role n then n == column || !l.names.contains n else peers.contains (role n)
       if !peers.isEmpty then
         for n in used do
           if n != column && rebound n then

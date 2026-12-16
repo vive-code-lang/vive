@@ -682,9 +682,9 @@ value. Before pinning the public fragment, review the `references`
 and `constants` in its nested `expansions` and their layouts in
 `referencedTypes`. The [name selection examples](../../surface/spec/SPEC.md#expand-declarations-at-compile-time)
 show which file supplies a quoted type.
-If an exact hole selects a column, its layout promise permits
-edits to unrelated private types in both files. This includes
-a hole passed as syntax and filled by the receiving fragment.
+If an exact hole selects a column or a fixed quoted input selects
+the caller’s layout, the promise leaves unused layouts private in
+both files. The receiving fragment can fill a hole passed as syntax.
 While `pick := 3` is in scope, `{pick}` reads 3 in a value
 expression. In `{pick}::Low`, the place’s spelling selects the
 provider’s catalog named `pick`. The template reports that price
