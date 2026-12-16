@@ -5169,6 +5169,9 @@ Suppose a closed fragment binds `K` to `right` and passes `` `K` `` as
 `tag` to a helper with default `word(Fee::{field})` promises
 `Fee::right`. Passing `{tag}` promises `Fee::left`. Compare the
 selected price before renewing an older contract.
+If the fragment accepts `syntax rows=[left]` and binds `K` in
+`rows`, the caller can pass `[right]`. Check both members in the
+promise for the helper receiving bare `tag`.
 If a forwarded name supplies the entire type in `sizeof<{item}>()`,
 look for the type from the file that supplied the name. An intervening
 row can select a second type by rebinding `item`.

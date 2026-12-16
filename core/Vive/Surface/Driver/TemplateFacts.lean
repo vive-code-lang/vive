@@ -3366,6 +3366,11 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     let supplied := (input? known n).isSome
     let syntax? := if f.statements then f.parameters.find? (fun a => !a.input.captured && role a.key == key) else none
     let related := if f.statements then names.filter (fun col => role col == key) else []
+    -- A caller's list can supply the member of a quoted column.
+    -- Its written name can also remain literal in the helper.
+    if nested && n.front == '`' && loops.any (fun l => (l.rows.isEmpty || l.argument?.isSome) &&
+        (l.names.contains key || l.names.contains (marker n))) then
+      unless alternatives.any (·.1 == n) do alternatives := (n,some (f.definitionId,marker n)) :: alternatives
     -- A fixed protected hole keeps its input beside an ordinary column.
     if n.front == '{' && n.contains '`' && related == [marker key] &&
         syntax?.any (fun a => marker a.key == n) &&
@@ -3504,7 +3509,11 @@ private def rowSpelling (f : Frame.DeclarationFamily) (args : List Operand) (kno
   let name := Frame.Family.roleKey raw
   let whole? := members.findSome? fun m => do
     guard (m.key == p.key)
-    let (owner,text) ← (path.find? (·.1 == raw)).elim (some (site,m.text)) Prod.snd
+    let prior? := path.find? (·.1 == raw)
+    let (owner,text) ← prior?.elim (some (site,m.text)) Prod.snd
+    -- Keep a quoted row's open member through further helper calls.
+    if prior?.isSome && Frame.Family.bracedName text && (Frame.Family.unbraced text).front == '`' then
+      return (owner,text)
     -- A selector can forward another input's default. Keep the
     -- original slot open when the row did not select a member.
     let rebound := Frame.Family.roleKey text != name
