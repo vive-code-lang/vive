@@ -241,6 +241,13 @@ pub fn caller(src data:bytes, first:bool):word
   value := if n < 2 then (if n == 0 then b[..] else c) else a
   x := value[0]
   return word(x +% x)
+fn packed(a:bytes, b:view<u8>, c:bytes, n:word):word
+  value := if n < 2 then (if n == 0 then b[..] else c.u16le) else a
+  x := value[0]
+  return word(x +% x)
+fn sliced(a:bytes, b:u8[], c:bytes<u16le>, n:word):word
+  value := if n < 2 then (if n == 0 then b[..] else c[..]) else a
+  return word(value[0])
 type Key<F,T> = T
 fn width<F>(row:Key<F,bytes>, n:F):word => sizeof<F>()
 fn choose(edit a:Key<u16,mutbytes>, edit b:mutview<u8>, edit c:mutview<u8>, n:word):word
@@ -248,14 +255,17 @@ fn choose(edit a:Key<u16,mutbytes>, edit b:mutview<u8>, edit c:mutview<u8>, n:wo
   value := if n < 2 then (if n == 0 then b else c) else a
   value[0] = k
   return word(value[0])
-pub fn caller(n:word) -> read_result write_result:word
+pub fn caller(n:word) -> read_result layout_result slice_result write_result:word
   aux:u8[2] := [128,2]
   first:u8[2] := [255,1]
   other:u8[2] := [193,7]
   r := select("A",edit first[..],other[..],n)?
-  return r, choose(edit aux[..],edit first[..],edit other[..],n)?
-""", [WORD], outputs=2)
-        self.assertEqual([observe(fn, n) for n in range(3)], [(510, 8), (386, 8), (130, 8)])
+  p := packed(aux[..],first[..],other[..],n)?
+  s := sliced(aux[..],first[..],other[..],n)?
+  return r, p, s, choose(edit aux[..],edit first[..],edit other[..],n)?
+""", [WORD], outputs=4)
+        self.assertEqual([observe(fn, n) for n in range(3)],
+                         [(510, 510, 511, 8), (386, 386, 1985, 8), (130, 256, 640, 8)])
         self.check_framed("sourceProgram")
 
     def test_select_octet_row_or_byte_result(self):

@@ -151,11 +151,8 @@ where
       else (whole,cuts)
     | _ => (whole,cuts)
 
-def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
-    (dest expected : Option String) : Compile String := do
-  if let some given := ((← dest.mapM placeType).join <|> expected).bind (← get).calls.storageType? then
-    if given.isByteView && !ty.lendsView given then
-      problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
+def Evaluator.openByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
+    (dest : Option String) : Compile String := do
   let base ← match base with
     | .window parent site first n => pure (.window (← eval.cutSource parent ty.isExclusiveView) site first n)
     | _ => pure ((← eval.rowReceiver? base).getD base)
@@ -188,6 +185,13 @@ def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
       emit e.site ["bytes.window",src,owner,"0",count,"?"]
     emit e.site ["bytes.window",dst,src,"0",count,"?"]
   return dst
+
+def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
+    (dest expected : Option String) : Compile String := do
+  if let some given := ((← dest.mapM placeType).join <|> expected).bind (← get).calls.storageType? then
+    if given.isByteView && !ty.lendsView given then
+      problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
+  eval.openByteView e base ty dest
 
 def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
     (first count : Expr) (dest expected : Option String) : Compile String := do

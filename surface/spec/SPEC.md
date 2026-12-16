@@ -8321,6 +8321,11 @@ A nested `if first then left else left` still supplies a typed
 octet view. The inner choice can also pair a typed view with
 an octet sequence, or read a shared cut of an editable view.
 Combining this view with `right` reads a byte as a `word`.
+A fresh cut or layout selector can also open in the first arm’s
+typed octet view. For example, `if first then left[..] else right.u16le`
+yields a typed octet view. If an enclosing choice pairs this
+view with `right`, its result is raw `bytes`. A first arm
+that cuts an octet slice instead keeps the shared byte layout.
 Two whole writable inputs of kinds `mutview<u8>` and
 `mutbytes` give a fresh `mutbytes` descriptor. The typed arm
 can itself choose between writable views. A shared cut

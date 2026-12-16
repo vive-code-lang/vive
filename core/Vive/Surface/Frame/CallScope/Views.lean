@@ -284,7 +284,8 @@ where
       let some (root,ty) := r | return ← stored e
       return ((s.byteSelection? ty key).bind (ByteSelection.view? false)).map (root,·)
     return r.map fun (_,ty) =>
-      if octetSequence ty || ty == .view true .octet then (e,.view false .octet)
+      if octetSequence ty then (e,.slice .octet)
+      else if ty == .view true .octet then (e,.view false .octet)
       else (e,if ty == .mutbytes then .bytes else ty)
   visit (e : Expr) (path : List Expr) : m (Option (Expr × Core.Ty)) :=
     let finish := fun root => path.foldlM advance root
@@ -294,7 +295,7 @@ where
       if s.byteName key then visit parent (e :: path) else stored e >>= finish
     | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
       let some (_,a) ← visit yes [] | finish none
-      let some (_,b) ← visit no [] | finish none
+      let some (base,b) ← visit no [] | finish none
       let write := a.isExclusiveView && b.isExclusiveView
       if (a.isByteView || b.isByteView) && a.packedFormat? == b.packedFormat? then
         let mixed := a.isByteView != b.isByteView
@@ -303,6 +304,12 @@ where
         let typed := fun t : Core.Ty => t matches .view _ .octet
         if typed a && (typed b || octetSequence b) || typed b && octetSequence a then
           finish (some (e,.view write .octet))
+        else if b.packedFormat?.isSome && (a == .view false .octet || a == .bytes) then
+          -- A cut opens in the chosen layout. A fresh selector can also
+          -- initialize typed octets. A named packed descriptor keeps its layout.
+          let fresh := (no matches .window ..) ||
+            (a != .bytes && (base.members Token.text).2 != (no.members Token.text).2)
+          finish (if fresh then some (e,a) else none)
         else finish none
     | _ => stored e >>= finish
 

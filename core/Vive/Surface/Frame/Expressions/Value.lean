@@ -222,10 +222,20 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     if let some out := dest then
       if context.any shapes.isWord then
         if ← direct out then return out
+    let receive := fun (arg : Expr) (out : String) => do
+      -- Open a selected typed view straight into its raw reborrow.
+      -- The cut still uses its own units and the reserved lender slot.
+      if arg matches .field .. then
+        let calls := (← get).calls
+        if (← placeType out).bind calls.storageType? == some .bytes then
+          if let some (_, .view false .octet) ← calls.byteReceiver? declaredByteType? e then
+            if let some (base,ty) ← byteProjection? arg then
+              return ← eval.openByteView arg base ty (some out)
+      eval.value arg (some out)
     let select := fun result => do
       if dest != some result && (← placeType result).any shapes.isWord then
         if ← direct result then return
-      choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
+      choose t.toSite (eval.branch test) (receive yes result) (receive no result)
     if context.any shapes.isInteger && !contextualInteger e then
       if let some ty ← (operandContext (← get)).selection? yes no (numberType yes) (numberType no) context then
         return ← scalarResult t.toSite ty dest expected select
@@ -252,10 +262,10 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let hints := operandHints (← get) (bindingHint true)
       if let some p ← hints.choiceLenders? prior e result ty resolve parent then
         let arm := fun (arg : Expr) => do
-          let some arm := p.arms.lookup arg.site | eval.value arg (some result)
+          let some arm := p.arms.lookup arg.site | receive arg result
           unless arm.aliases.isEmpty do
             modify fun st => {st with types := st.types.insertMany arm.aliases}
-          discard <| eval.value arg (some arm.target)
+          discard <| receive arg arm.target
           for (src,dst) in arm.relays do emit arg.site ["borrow.place",dst,src]
           return result
         modify fun st => {st with choiceLenders? := some p}
