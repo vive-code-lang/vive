@@ -342,14 +342,16 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
         guard (selected name)
       if stored && input.front != '{' && ((Family.unbraced name).front == '`' ||
           input != formal && name.front == '{' && header.caller[input]? == some name) then
-        -- Leave an open quote or hole available to later lexical binders.
-        -- An alias, a selected argument or this invocation's own
-        -- quoted default can identify the exact bare input.
+        -- A literal binder can fill an open quote or hole. An input
+        -- that issues the same name or its protected form binds its
+        -- own slot and leaves this operand at its earlier address.
         let actual := (header.caller[input]?).getD name
         let row ← lex.rows[t.sourceLine-1]?
         guard (selected actual ||
           ((row.token t.sourceColumn).parameters row).contains (owner,some input) ||
-          input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner)
+          input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner ||
+          lex.supplied.any (fun (i,other) => i > line &&
+            other.any (fun (key,_) => key == name || key == slotKey name)))
       let id := slotId line name
       guard (env.contains (slotKey id))
       return (line,name,id)

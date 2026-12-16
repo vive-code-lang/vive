@@ -1771,6 +1771,25 @@ pub fn run() -> dst:word
         choices = request("api", path="lib.vive", source=source)["templates"]["Give"]["expansions"]
         self.assertEqual([c["operands"] for c in choices], ["(dst,1)", "(dst,3)"])
 
+    def test_two_inputs_from_the_same_column_keep_their_own_edits(self):
+        source = """fragment Write(place x,place y,syntax a,syntax b)
+  static expand a in [x]
+    static expand b in [y]
+      {a}[0] = 71
+pub fn run(edit left:mutbytes,middle:bytes,right:bytes)
+  static for T in [right]
+    expand Write(left,middle,{T},{T})
+"""
+        args = ["hex:11", "hex:22", "hex:44"]
+        for first in ("T", "`T`"):
+            for second in ("b", "{b}"):
+                selected = source.replace("for T", "for " + first).replace("expand b", "expand " + second)
+                run = request("run", path="main.vive", source=selected, entry="run", inputs=args)
+                self.assertEqual(run["observation"]["mutableBytes"], [[71]])
+                other = selected.replace("edit left:mutbytes,middle:bytes", "left:bytes,edit middle:mutbytes")
+                with self.assertRaisesRegex(Diagnostic, "'left': expected mutbytes"):
+                    request("run", path="main.vive", source=other, entry="run", inputs=args)
+
     def test_a_supplied_column_and_its_default_share_a_binding(self):
         source = """fragment Pick(place dst, syntax col, syntax chosen=col)
   static for col in [1]

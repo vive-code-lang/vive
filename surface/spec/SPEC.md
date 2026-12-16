@@ -5806,7 +5806,8 @@ components of layout and worker member names.
 If a helper binds a bare input `key` to a column, an operand using
 `{key}` MUST select that column before an earlier invocation's
 binding. An exact `{key}` input takes precedence. Independent inputs
-with identical defaults MUST retain their own columns. Declaring
+with identical arguments or defaults MUST retain their own columns,
+even when both receive the same hole. Declaring
 `{outer}` and then `inner` in nested scopes leaves `{inner}` selecting
 the inner column even when both inputs default to the same name.
 The same rules apply to quoted names and contextual keywords.
