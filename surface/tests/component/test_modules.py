@@ -283,6 +283,35 @@ pub fragment Relay(syntax mid, place dst)
         ]:
             self.assertNotEqual(observe(action, "mid,Cell", left), observe(action, "Cell,mid", right))
 
+    def test_a_quoted_column_preserves_the_supplied_worker_edit_permission(self):
+        library = """pub fragment Give(place dst,syntax job,syntax kind)
+  expand job(dst,fn({kind}):word)
+"""
+        app = """import lib (Give)
+record Cell value:word derive copy forget
+record Pair a:Cell b:Cell derive copy forget
+signature: T.a.value:Pair
+signature edit: Left.b.value:Pair
+fragment Use(place dst,syntax head)
+  step := {head}
+    value = 9
+    return word(0)
+  pair := Pair(Cell(7),Cell(17))
+  done := step(edit pair)?
+  dst = pair.a.value *% 100 +% pair.b.value +% done
+pub fn run() -> dst:word
+  static for `T` in [Left]
+    expand Give(dst,Use,T)
+"""
+        def run(source):
+            return request("run", path="app.vive", source=source, files={"lib.vive": library},
+                           entry="run")["observation"]["result"]
+
+        with self.assertRaisesRegex(Diagnostic, "assignment requires an edit"):
+            run(app)
+        self.assertEqual(run(app.replace("signature: T", "signature edit: T")), 917)
+        self.assertEqual(run(app.replace("Use,T)", "Use,{T})")), 709)
+
     def test_supplied_heading_distinguishes_a_quoted_piece_from_a_column(self):
         wire = """pub fragment Take(place dst, syntax head)
   step := {head} => word(src -% 1)
