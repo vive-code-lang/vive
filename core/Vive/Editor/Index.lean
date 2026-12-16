@@ -55,6 +55,12 @@ def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : Str
 
 abbrev Symbols := Std.HashMap String Symbol
 abbrev SymbolLookup := String → Option Symbol
+inductive InputOwner where
+  | lexical
+  | caller
+  | fragment (source : String × Nat)
+  deriving BEq
+
 structure InputSites where
   places : Std.HashMap String Location
   caller? : Option Surface.Frame.Substitution.Bindings
@@ -64,8 +70,8 @@ structure InputSites where
   localFields : Nat × Nat → Source.Signature → Std.HashMap String Location
   /-- A statement's invocations share the sites of its explicit parameters. -/
   fragment : Thunk Symbols := .pure {}
-  /-- Public label, placeholder and whether it names a fragment-local place. -/
-  binders : Array (String × String × Bool) := #[]
+  /-- Public label, placeholder and the scope that supplied its name. -/
+  binders : Array (String × String × InputOwner) := #[]
 
 abbrev SuppliedSites := Std.HashMap (String × Nat × String) InputSites
 

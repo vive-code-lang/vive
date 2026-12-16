@@ -373,7 +373,7 @@ pub fn main():word
     ask("workerField", "definition", "selected", 3, 38)
     ask("operandField", "definition", "selected", 3, 54)
     ask("opened", "references", "selected", 3, 16, context={"includeDeclaration": False})
-    open_file("defaulted", """record Row n:word derive copy forget
+    defaulted = """record Row n:word derive copy forget
 fragment Pick(place dst, place `item`, syntax first=`item`, syntax key=`item`)
   f := fn({first}:word):word
     g := fn({key}:word):word => {item}.n +% `item` +% {first}
@@ -384,9 +384,13 @@ pub fn main():word
   dst := 0
   expand Pick(dst, src)
   return dst
-""")
+"""
+    open_file("defaulted", defaulted)
     ask("defaultInput", "references", "defaulted", 3, 13, context={"includeDeclaration": False})
     ask("capturedField", "definition", "defaulted", 3, 39)
+    supplied = defaulted.replace("first=`item`, syntax key=`item`", "key, syntax first=`item`")
+    open_file("supplied", supplied.replace("Pick(dst, src)", "Pick(dst, src, item)"))
+    ask("outerInput", "references", "supplied", 2, 11, context={"includeDeclaration": False})
     source = "fn read(self:word):word => self.value()?"
     open_file("keyword", "fn fn(x:word):word => x\nmethods fn as value\n" + source)
     ask("keyword", "definition", "keyword", 2, source.index("value"))
@@ -415,7 +419,8 @@ pub fn main():word
     assert values["workerField"]["range"]["start"] == at(1, 11)
     assert values["operandField"]["range"]["start"] == at(0, 14)
     assert [r["range"]["start"] for r in values["opened"]] == [at(3, 59)]
-    assert [r["range"]["start"] for r in values["defaultInput"]] == [at(3, 44), at(3, 54)]
+    for key in ("defaultInput", "outerInput"):
+        assert [r["range"]["start"] for r in values[key]] == [at(3, 44), at(3, 54)]
     assert values["capturedField"]["range"]["start"] == at(0, 11)
     assert values[66]["range"]["start"] == at(4, 4), values[66]
     assert "await first" in values[67]["contents"]["value"], values[67]

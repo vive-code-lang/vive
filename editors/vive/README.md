@@ -108,8 +108,9 @@ both `item` and `{key}` then lead to the worker input. `{item}` leads
 to the captured place, even if its declaration quotes the name.
 When the fragment supplies the same name to nested workers through
 different defaults, both placeholders lead to the inner input in its
-body. If the caller supplies the outer name and the fragment supplies
-the inner name, the outer placeholder still leads to the outer input.
+body. When the caller supplies one name and the fragment supplies the
+other, each placeholder leads to its own input in either order. A name
+forwarded through another fragment keeps its original supplier.
 
 In a project file with `import west (value)` and `import east as d`, `d.value` leads to the definition in `east`. The short name `value` leads to the caller’s own manifest module if it declares that name, otherwise to `west`. If a record parameter is also named `d`, the first `d.value` in `d.value(d.value)` selects the imported procedure. The argument selects the parameter’s field. With a packed dependency, hovering over the qualifier shows the module name. There is no source location for the module.
 

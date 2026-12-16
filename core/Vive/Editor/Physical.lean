@@ -367,24 +367,22 @@ private def Index.authored (i : Index) (d : Document) (s : Symbol) (word : Token
 
 /-- A literal input belongs to this worker. A whole placeholder can
     supply a caller's name or carry a name from a fragment. -/
-private def Index.localInput (i : Index) (b : Binding) : Bool :=
+private def Index.inputOwner (i : Index) (b : Binding) : InputOwner :=
   let key := (i.doc.uri, b.scope.start.line+1, b.symbol.worker?.getD "")
   let owner := i.supplied.get[key]?
   let input := owner.bind fun info => info.binders.find? fun role => role.1 == b.symbol.target
-  input.all (·.2.2)
+  (input.map (·.2.2)).getD .lexical
 
-/-- Nested workers share a label in its supplier's scope. A local
-    label cannot shadow an enclosing label supplied by the caller. -/
+/-- Only a nearer input from the same supplier can shadow a placeholder. -/
 private def Index.placeholder? (i : Index) (p : Position) (name : String) : Option Symbol := do
   let here := fun b : Binding => b.symbol.kind == .variable && contains b.scope p
   let source ← (i.locals.getD name []).find? here
   let s := source.symbol
-  let quoted := name.front == '`'
-  if source.scope.start.line == p.line || (!quoted && s.worker?.isNone) then return s
+  if source.scope.start.line == p.line || (name.front != '`' && s.worker?.isNone) then return s
   for b in i.locals.getD s.target [] do
     unless b.symbol.worker?.isSome && here b do continue
     if b.scope.start ≤ source.scope.start then break
-    if quoted || !i.localInput b || i.localInput source then return {b.symbol with name}
+    if i.inputOwner b == i.inputOwner source then return {b.symbol with name}
   return s
 
 /-- Resolve against the worker, but keep the spelling and range of
@@ -416,12 +414,19 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
       guard (start < p && fragment.isSome)
       let root ← d.wordIn? span
       let s ← idx.localKind? .variable (d.start root) root.unquoted.text
-      guard s.placeType?.isSome
+      guard (s.placeType?.isSome || s.worker?.isSome)
       return s
     let here := receiver?.elim idx fun s => idx.bind {s with name := name.takeWhile (· != '.')} span
-    -- A captured record and a worker group can share the full path.
-    let member := if receiver?.isSome && (i.localKind? .variable p name).any (·.worker?.isSome) then
-      here.dotted? (here.visible? p) name true else none
+    -- Follow the selected group's fields or the captured record's type,
+    -- even when an inner worker exposes the same path.
+    let member := receiver?.bind fun receiver => do
+      if receiver.placeType?.isNone then
+        let visible := fun path =>
+          ((i.locals.getD path []).find? fun b =>
+            b.symbol.worker? == receiver.worker? && contains b.scope p).map (·.symbol)
+        return ← i.dotted? visible name false
+      guard ((i.localKind? .variable p name).any (·.worker?.isSome))
+      here.dotted? (here.visible? p) name true
     let some (sym,hit) := (bound <|> member).map (·,span) <|> here.resolveToken? t p | continue
     let some word := d.wordIn? (d.span (t,t)) | continue
     -- A computed spelling can select the supplied worker name while a
@@ -1342,19 +1347,28 @@ private def Index.bindWorker (i : Index) (owner : Symbol) (inside : Range)
       (idx.bind operand operand.range).bind operand inside else idx
   let i := bind operands
   let mut idx := i
-  for (name,placeholder,marked) in info.binders do
+  for (name,placeholder,supplier) in info.binders do
     let key := Surface.Frame.Family.roleKey placeholder
     let some b := (i.locals.getD name []).head? | continue
     if b.symbol.worker? != owner.worker? then continue
     idx := idx.bind {b.symbol with name := placeholder} b.scope
+    -- Bare names still select the fragment's nearest lexical input.
+    let own ← if supplier == .lexical then pure (some b.symbol) else do
+      -- Read the introducing scope, skipping copies of an outer
+      -- binding installed at a later worker's header.
+      let nearest := fun scope => (i.locals.getD name []).find? fun a =>
+        a.symbol.worker?.isSome && a.symbol.kind == .variable &&
+        a.scope.start.line ≤ a.symbol.range.start.line &&
+        contains a.scope owner.range.start && i.inputOwner a == scope
+      let prior := nearest .lexical
+      let bare := prior <|> if supplier matches .fragment _ then nearest .caller else none
+      if let some a := bare then idx := idx.bind a.symbol b.scope
+      pure (prior.map (·.symbol))
     if name == key then continue
     idx := idx.bind {b.symbol with name := key} b.scope
     let some s := info.fragment.get[name]? | continue
-    let inherited := fun key => i.localKind? .variable owner.range.start key
-    if !marked && !(inherited s.name <|> inherited name).any (·.worker?.isSome) then
-      idx := idx.bind s b.scope
-    else if s.name != name then
-      idx := idx.bind {b.symbol with name := s.name} b.scope
+    if own.isNone || s.name != name then
+      idx := idx.bind {(own.getD s) with name := s.name} b.scope
   return idx
 
 private def Index.workerSites (indexed headers : Index) (ordered : List (Core.Proc × Symbol))
@@ -1629,7 +1643,10 @@ def Index.suppliedSites (idx : Index) (units : List Source.Module) (docs : Std.H
           let (places,binders) := readAt d (j+1) x.site.1 env frame (d.inputSites ts true true (some column))
           let binders := binders.map fun (name,placeholder) =>
             let input := origin.fragment.bind (·.keys.find? placeholder)
-            (name,placeholder,(input.bind (·.marks.lookup 0)).any (·.spelling?.isSome))
+            let home := ((input.bind (·.modules.lookup 0)).bind (·.inputs?)).map (·.definition)
+            let supplier : InputOwner := if home == origin.statement? then .lexical else
+              home.elim .caller .fragment
+            (name,placeholder,supplier)
           entries := entries.insert (d.uri,x.site.1,worker file x.slot)
             ⟨places,some env,"",frame.logical,(fun _ _ => {}),typed,binders⟩
         let nested := doc.uri == idx.doc.uri &&
