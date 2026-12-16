@@ -2320,9 +2320,18 @@ private def memberChoices (f : Frame.DeclarationFamily) (b : Review) (args : Cap
     Its numeric selector still belongs to the supplying catalog. -/
 private def emittedNames (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
     (text : String) : Observed := Id.run do
-  let terms := Frame.rowTemplate (codeTokens f.definitionId text).pop
-  let terms := terms.map (Frame.RowBinding.token (literals args.get))
+  let written := Frame.rowTemplate (codeTokens f.definitionId text).pop
+  let names := literals args.get
+  let terms := written.mapIdx fun i t =>
+    let value := Frame.RowBinding.token names t
+    if i != 2 || value.text.front != '{' then value else
+    (argument? args.get t.text).elim value fun a => {value with text := a.text}
   let some (catalog,ordinal) := Frame.StaticWord.nameOf? terms | return []
+  -- Read the ordinal after substitution. The written catalog keeps
+  -- its supplier, including the protection on a whole quoted name.
+  let (_,suffix) := Frame.Logical.signatureAt written 2
+  let key := String.join ((written.extract 2 (3+suffix)).toList.map (·.text))
+  let catalog := {catalog with text := key}
   let some (key,members,_) := memberChoices f b args.get catalog ordinal catalog.toSite | return []
   return members.toList.map fun (name,n) => (#[catalog.toSite.token (key ++ "::" ++ name)],Int.ofNat n)
 
@@ -4554,6 +4563,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       earlier := earlier.insert param.key value
     next := i
     let inputs := Thunk.pure earlier
+    if text.startsWith "nameof" then reads := emittedNames f b inputs text ++ reads
     let issued? := initializerReads? b f.definitionId text
     if let some (values,fields) := issued? then
       reads := values ++ reads
@@ -4656,7 +4666,8 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
     let values := if omitted p then next else owner?.elim available (·.links.get)
     let text := operandText p
     let alias? := input? values text
-    let (direct,observed) := if alias?.isNone && !omitted p && (text.contains ':' || text.contains '.') then
+    let (direct,observed) := if alias?.isNone && !omitted p &&
+        (text.contains ':' || text.contains '.' || text.startsWith "nameof") then
       read text else (false,[])
     let link := alias?.getD <|
       if Identifier.valid text || text.toNat?.isSome then {text} else
@@ -8289,7 +8300,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               fixedArgument b home (syntaxBindings known names text) true text observed
                 fun root => f.statements && f.locals.keys.contains root
           let supply := issue f.definitionId local_ bindings
-          let read := operandCodes b f.definitionId bindings
+          let read := fun text =>
+            let (direct,values) := operandCodes b f.definitionId bindings text
+            if text.startsWith "nameof" then (direct,emittedNames f b bindings text ++ values)
+            else (direct,values)
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
             {origin := f.definitionId,fields,inputs := local_.toList,siblings}
           -- A forwarded syntax operand can name the next helper and also

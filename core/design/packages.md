@@ -784,6 +784,12 @@ The same review applies if you declare `syntax {labels}` or
 With a plain `syntax labels` input, `` nameof(`labels`,1) ``
 can still read a local catalog called `labels`. Check only the
 selected member in that case.
+With `codes Names = Paid=1 Spare=2`, the default
+`static key=nameof(Names,1)` records `Names::Paid` in the template’s
+`constants`. If you supply that expression to a helper, check
+`constants` on the argument in its expansion. Exchanging the numbers
+changes the selection even when both types are already in the review.
+Renumbering `Spare` alone leaves this selection unchanged.
 In a declaration family, check **where you bind the name**.
 For `` family Bill(name,apply,`labels`) ``, suppose the generated
 function reads `nameof({labels},1)`. Inside `static for labels in [Names]`,

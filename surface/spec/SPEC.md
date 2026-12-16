@@ -6193,6 +6193,10 @@ helper, the helper can use the resulting member name as a type
 or catalog. Review MUST follow that selection at the call site.
 For a known catalog, a fixed ordinal narrows the choices. An open
 ordinal also exposes the member values that determine the selection.
+For a template default or supplied static argument that uses
+`nameof`, review MUST retain the member and its number in the
+catalog’s supplying scope. A protected catalog name keeps its
+binding when an earlier input has the same spelling.
 If the caller can supply the catalog itself, the template MUST
 report the complete lexical types and catalogs its members can name.
 This rule also applies inside a generated worker. For a declarative

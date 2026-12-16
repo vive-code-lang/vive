@@ -2213,6 +2213,27 @@ pub fragment Cost(place dst, syntax charge, syntax id=1)
     review = capture(local)
     assert capture(local.replace("Rate = u8", "Rate = u16")) == review
     assert capture(local.replace("Fee=6", "Fee=9")) != review
+    # A selected name can be a default or an argument supplied to a
+    # private helper. Changing which member has that number changes
+    # the choice even when both layouts are already visible.
+    named = """codes Names = Paid=1 Spare=2
+type Paid = u8
+type Spare = u16
+pub fragment Bill(place out,static key=nameof(Names,1))
+  out = sizeof<{key}>()
+"""
+    supplied = named.replace("pub fragment Bill", "fragment Price")
+    supplied += "pub fragment Bill(place out)\n  expand Price(out,nameof(Names,1))\n"
+    for template in (named, supplied):
+        price = capture(template)
+        assert capture(template.replace("Paid=1 Spare=2", "Paid=2 Spare=1")) != price
+        assert capture(template.replace("Spare=2", "Spare=9")) == price
+    protected = "codes labels = Spare=1\n" + named.replace(
+        "static key=nameof(Names", "syntax labels=Names,static key=nameof(`labels`")
+    price = capture(protected)
+    assert capture(protected.replace("Spare=1", "Paid=1")) != price
+    assert capture(protected.replace("Paid=1 Spare=2", "Paid=2 Spare=1")) == price
+
     worker = """codes Names = Paid=1 Spare=2
 type Paid = u8
 type Spare = u16
