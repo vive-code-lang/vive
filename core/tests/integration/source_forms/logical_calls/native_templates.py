@@ -755,6 +755,26 @@ pub fn caller(`read`:word) -> result:word
         self.assertEqual(observe(fn, 7)[0], 41)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_supplied_tuple_keeps_an_independent_field_edit(self):
+        source = """record Row left middle right:word derive copy forget
+fragment Write(place row,syntax prior,syntax names)
+  static for {names} in [(left,middle)]
+    row.{prior} = 71
+    row.{right} = 83
+pub fn caller() -> first second last:word
+  row := Row(3,5,7)
+  hold := &row.middle
+  expand Write(row,right,(right,tail))
+  first = row.left
+  second = row.right
+  last = word(hold)
+"""
+        for program in (source, source.replace("right,(right", "`right`,(`right`")):
+            self.assertEqual(observe(self.export(program, [], outputs=3)), (83, 71, 5))
+            self.check_framed("sourceProgram", "sourceOwnership")
+            self.source.write_text(program.replace("&row.middle", "&row.right"))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_selected_quote_survives_a_competing_protected_name(self):
         source = """record Pair x fresh:word derive copy forget
 fragment Write(place row,syntax field)

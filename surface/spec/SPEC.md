@@ -5854,7 +5854,9 @@ same spelling as the supplied type MUST NOT redirect the input.
 If two inputs independently supply the same layout or field name, a
 bare or protected declaration through one input MUST preserve the
 other input’s binding and defining module even when a later helper
-shadows that name. This applies to quoted column names too.
+shadows that name. Each field of a supplied tuple declares its own
+column and MUST preserve the other inputs’ bindings. This also applies
+to quoted column names.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual

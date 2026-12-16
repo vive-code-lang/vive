@@ -1257,27 +1257,29 @@ private def selectedHole (origins : Array RowOrigin) (names : Array String) (t :
   Family.inBraces t.text && ((ownerAt? origins t.toSite).bind (·.inputs?)).any fun (owner : StatementInputs) =>
     owner.address?.any fun addr => names.contains (delayedSymbol addr (Family.unbraced t.text))
 
-private def Lexical.inputSlot? (lex : Lexical) (arg : Token) (wrapped := true) : Option String := do
+private def Lexical.inputSlot? (lex : Lexical) (arg : Token) : Option String := do
   let row ← lex.rows[arg.sourceLine-1]?
   let .bound key _ 0 := row.token arg.sourceColumn | none
-  guard (!wrapped || key.front == '{')
+  guard (key.front == '{')
   return key
 
-/-- Match a supplied column to the written input that introduced it.
-    Inputs in the selector do not declare columns. -/
+/-- Match each column to the input that declared it. Fields inside a
+    supplied tuple have separate addresses at their operand offsets. -/
 def inputSlots (rows : Array RowOrigin) (ts : Array Token) (i : Nat)
     (names : Array String) (written : Array Token) : List (String × String) := Id.run do
   unless (rows[ts[i]!.sourceLine-1]?).any (·.statement?.isSome) do return []
-  let lex : Lexical := {rows}
   let last := (Family.loopSeparator? ts (i+2) (fun _ => false)).getD (i+3)
   let mut slots := []
   for j in [i+2:last] do
     let source := ts[j]!
-    if let some formal := lex.inputSlot? source false then
-      let t := written[j]!
-      let t := if t.text == "{" then {t with text := "{" ++ written[j+1]!.text ++ "}"} else t
-      let slot := (Family.wholeHole? t).filter names.contains
-      slots := (slot.getD t.placeKey.text,formal) :: slots
+    let some row := rows[source.sourceLine-1]? | continue
+    let .bound input _ offset := row.token source.sourceColumn | continue
+    let t := written[j]!
+    let t := if t.text == "{" then {t with text := "{" ++ written[j+1]!.text ++ "}"} else t
+    let name := ((Family.wholeHole? t).filter names.contains).getD t.placeKey.text
+    if names.contains name then
+      let field := if offset == 0 then input else slotId offset input
+      slots := (name,field) :: slots
   return slots
 
 /-- A declaration can hide the quoted spelling of its input or of the selected name. -/

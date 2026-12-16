@@ -4627,6 +4627,9 @@ binds `key` to `left`. This holds even when the selected name is
 column scope or let the helper supply it as a default.
 With `syntax key=right, syntax peer=right`, the defaults are also
 independent. A helper that reads `{peer}::Fee` reads `right::Fee`.
+Suppose `prior` receives `right` and `names` receives `(right,tail)`.
+Inside `static for {names} in [(left,middle)]`, `row.{prior}` still
+accesses `row.right`. Write `row.{right}` to access `row.left`.
 A default can supply a later declaration too. With
 `syntax key=i, syntax prior=lane_{key}, syntax copy={prior}`,
 `static for copy in [lane_j]` makes `expand Read(dst,copy)`
