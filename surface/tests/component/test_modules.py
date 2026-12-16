@@ -3815,6 +3815,23 @@ pub fragment Quote(place dst)
             self.assertNotEqual(base, review(owner, source.replace(active, "u64")))
             self.assertEqual(base, review(owner, source.replace("N=2", "N=3").replace(dormant, "u64")))
 
+        owner = owner.replace('N=12', 'N=2\ncodes third = N=4')
+        forwarded = reader.split('pub fragment')[0] + """fragment Jump(place dst,syntax tag)
+  dst = dst +% word({tag}::N) *% 10 +% sizeof<Lane_{tag}>()
+pub fragment Read(place dst,syntax key,syntax next={key})
+  dst = (word({next}::N) *% 10 +% sizeof<Lane_{next}>()) *% 100
+  expand Jump(dst,{next})
+"""
+        run = request('run', path='app.vive', source=caller, entry='probe',
+                      files={'lib.vive': owner, 'reader.vive': forwarded})
+        self.assertEqual(run['observation']['result'], 2244)
+        base = review(owner, forwarded)
+        for value in ('N=2', 'N=4'):
+            self.assertNotEqual(base, review(owner.replace(value, 'N=8'), forwarded))
+        for width in ('u16', 'u32'):
+            self.assertNotEqual(base, review(owner, forwarded.replace(width, 'u64')))
+        self.assertEqual(base, review(owner, forwarded.replace('Lane_left = u8', 'Lane_left = u64')))
+
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
         for a, b, operand, args in (("{T}", "T", "{P}", "P,T"), ("`T`", "P", "{T}", "T,T")):

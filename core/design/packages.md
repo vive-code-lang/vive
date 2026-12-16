@@ -6168,7 +6168,10 @@ reads `key::N`, check `first::N` from the file that supplied
 `first` and `Lane_third` from the file that wrote `Lane_`.
 With `syntax next=key`, `Lane_{next}` can still select `Lane_third`.
 With `syntax next={key}`, the same use can select `Lane_first`.
-Check `first::N` in both cases.
+Check `first::N` in both cases. If the helper with `next={key}`
+passes `{next}` to another helper, its receiver can select
+`third::N` and `Lane_third`. Check the selections at **each**
+call, including any reads before the argument was forwarded.
 If no row selects a private code or layout, editing it leaves this
 pin unchanged.
 

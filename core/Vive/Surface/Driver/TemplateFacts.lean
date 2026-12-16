@@ -442,7 +442,15 @@ private def initializerBody (g : Frame.DeclarationFamily) :=
       !(mentions words.get {} row).any fun k =>
         g.parameters.any (fun p => p.key == k && !p.input.captured))
 
+private abbrev ColumnOffer := List String × Option String × Option String
+
+/-- An intervening helper can rebind a quoted operand at another slot. -/
+private structure OperandRelay where
+  names : Keys
+  offers : Array ColumnOffer
+
 private structure Passed where
+  relay? : Option OperandRelay
   pending : List String
   plan? : Option ControlPlan
   target : ReturnScope
@@ -539,7 +547,6 @@ private structure WorkerBindings where
   roles : List Fixed := []
   receiver? : Option Origin := none
 
-private abbrev ColumnOffer := List String × Option String × Option String
 private abbrev OperandIssue := Origin × String × List CallStep × Array ColumnOffer ×
   List (String × String × Bool) × Bool
 private abbrev IssuedCell := String × Option Fixed
@@ -4471,8 +4478,8 @@ private def columnOffers (path : CallPath) (words : List Operand)
 private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Source.FamilyMap)
     (f : Frame.DeclarationFamily) (target : NestedUse) (loops : List Frame.Family)
     (inputs : Thunk Keys) (scopes : Thunk Scopes) (paths : Array ColumnPath)
-    (carried : Std.HashMap String RowOperand) :
-    Option (StateM Reads (Array (Std.HashMap String RowOperand))) := do
+    (carried : Std.HashMap String RowOperand) (inherited? : Option OperandRelay) :
+    Option (Option OperandRelay × StateM Reads (Array (Std.HashMap String RowOperand))) := do
   -- Each header sees the enclosing column. The call sees the last one.
   let subject := b.subject
   let open_ := !path.closed
@@ -4495,8 +4502,10 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   -- All columns of a closed tuple belong to one row, including a
   -- digit or quoted label supplied by an enclosing literal list.
   let paired := computed || !open_ && path.multiple && given.any (fun p => rowReads loops (operandText p))
-  guard (computed || !lists.isEmpty || loops.any fun l =>
-    paired && l.names.size > 1 || l.names.any (fun k => (input? inputs.get k).isSome))
+  let relay := fun (p : Operand) => inherited?.any fun r => (input? r.names (operandText p)).isSome
+  let selected := computed || !lists.isEmpty || loops.any fun l =>
+    paired && l.names.size > 1 || l.names.any (fun k => (input? inputs.get k).isSome)
+  guard (selected || inherited?.isSome)
   let columns := if paired then headers else lists
   let component := fun (p : Operand) =>
     let word := operandText p
@@ -4509,10 +4518,10 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let key := Frame.Family.roleKey word
     let name := if open_ then Frame.Family.unbraced else Frame.Family.roleKey
     let formal := name word
-    Identifier.valid key && !f.parameters.any (fun x => name x.key == formal) &&
+    Identifier.valid key && (relay p || !f.parameters.any (fun x => name x.key == formal)) &&
       (if bound key then open_ else !f.locals.keys.contains key)
   let projections := given.filterMap fun p => do
-    guard p.supplied?.isNone
+    guard (p.supplied?.isNone && (selected || relay p))
     let word := operandText p
     if let some (g,l) := columns.find? (fun (_,l) => rowReads [l] word) then
       if composed word then return (p,none)
@@ -4543,20 +4552,21 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   -- at an explicit hole in the receiver. Keep that role and its marks.
   -- A copied default may keep the whole spelling while its explicit
   -- hole selects a different cell. Read both at the receiver.
+  let follows := fun (p : Operand) => lexical p && (open_ || relay p || (operandText p).contains '`')
   let formals := Thunk.mk fun _ => syntaxKeys target.family
   let projections := target.operands.foldl (init := projections) fun projections p =>
     if !omitted p || p.input.captured then projections else
     let source? := p.default?.bind (input? formals.get)
     match source?.bind (fun k => projections.find? (fun x => x.1.key == k)) with
     | some (src,_) =>
-      if lexical src && (open_ || (operandText src).contains '`') then
+      if follows src then
         projections ++ [({src with key := p.key},none)]
       else projections
     | none => projections
   let projected := projections.map Prod.fst
   let pins := projected.flatMap fun p =>
     let bare := [(p,p.key)]
-    if !(open_ || (operandText p).contains '`') || !lexical p || !Identifier.valid (Source.memberName p.key) then bare else
+    if !follows p || !Identifier.valid (Source.memberName p.key) then bare else
     let slot := marker p.key
     let hole := marker (Source.memberName p.key)
     let keys := ({} : Keys).insert p.key p.key |>.insert slot slot
@@ -4585,13 +4595,21 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     slots.foldl (init := carried) fun values (k,value) =>
       let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
       values.insert k (.supplied ⟨false,value,link⟩)
-  if path.closed then return pure ((← read (← path.issue true) none {}).1.map supply)
+  let forward := fun (offers : Array ColumnOffer) =>
+    if !target.family.body.any (fun row => Frame.FamilyDirective.invokes row.toSubstring) then none else
+    let keys := (projected.filter follows).map (·.key)
+    if keys.isEmpty then none else
+      some ({names := formals.get.filter fun _ k => keys.contains k,offers} : OperandRelay)
+  if path.closed then
+    return (forward #[],pure ((← read (← path.issue true) none {}).1.map supply))
   let offers := columnOffers path words loops bound
+  let offers := if !words.any relay then offers else inherited?.elim offers fun r =>
+    (r.offers.toList ++ offers.toList).eraseDups.toArray
   -- The same issued call can occur under several enclosing selections.
   -- Only its named cells are shared. Other operands belong to this row.
   let cells := projected.map fun p => (p.key,operandText p,lexical p)
   let issue : OperandIssue := (path.root.definitionId,subject,path.steps,offers,cells,explicit)
-  return do
+  return (forward offers,do
     let choices ← match (← get).operandIssues[issue]? with
       | some rows => pure rows
       | none => do
@@ -4606,7 +4624,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
             rows := rows ++ fresh
         modify fun r => {r with operandIssues := r.operandIssues.insert issue rows}
         pure rows
-    return #[carried] ++ choices.map supply
+    return #[carried] ++ choices.map supply)
 where
   suffixPart (word : String) :=
     let name := Source.memberName word
@@ -7788,8 +7806,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           alternatives (outerSlots := inherited) else (#[[]],.pure [],[])
         let declared := local_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
-        let readings ← if !late then pure #[carried] else
-          (callPath?.bind fun path => issuedOperands path b templates f target loops inputs selectors choices_ carried).getD (pure #[carried])
+        let prior? := passed?.bind (·.relay?)
+        let operands? := if !late && prior?.isNone then none else callPath?.bind fun path =>
+          issuedOperands path b templates f target loops inputs selectors choices_ carried prior?
+        let relay? := operands?.bind Prod.fst
+        let readings ← (operands?.map Prod.snd).getD (pure #[carried])
         let count := (← get).tuples.size
         let tuple? := if target.operands.any suppliedTuple then some count else none
         if tuple?.isSome then
@@ -8046,7 +8067,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let selectors? ← if seen then pure none else do
                   set {r with rowInputs := []}
                   let choices? := if direct then some {} else fieldChoices?
-                  follow g ⟨b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,initializerChoices?,choices?⟩ project? _found
+                  follow g ⟨relay?,b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,initializerChoices?,choices?⟩ project? _found
                 -- All bound default rows share this invocation. Report their
                 -- prices once, even if several syntax arguments are offered.
                 let mut priced := false

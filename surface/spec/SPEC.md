@@ -6197,6 +6197,8 @@ for a method or layout assembled in the helper body. A whole catalog
 and a name assembled through the same input MUST each keep their
 selection and supplying declaration. This also applies when the
 helper copies the input or its explicit hole into a syntax default.
+If another receiver rebinds the copied name, review MUST include
+the selections made at each receiver.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.
