@@ -675,7 +675,7 @@ private def selectedInputs (path? : Option CallPath) (actuals : List Actual) :
   return names
 
 private abbrev UseId := Origin × List Actual × List (String × Option Fixed) ×
-  Option Projection × Option String × ReturnScope × List Origin × List (String × Nat × String) × List String
+  Option Projection × Option String × ReturnScope × Option (Origin × List CallStep) × List (String × Nat × String) × List String
 private abbrev Operand := Frame.DeclarationFamily.Operand
 
 private abbrev Observed := List (Array Token × Int)
@@ -4530,7 +4530,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let scopes := if selected then written else scopes
   let loops := if selected then (scopes.at? line).elim loops (·.loops) else loops
   let columns ← Scopes.columnLines? (.pure scopes) line loops true
-    (defaults := path.selected && typed) (conditions := typed) (catalogs := selected)
+    (defaults := path.selected && typed) (conditions := typed || path.closed) (catalogs := selected)
   let lines := (List.range' line (stop-line)).toArray
   let rows ← (call.rows (scopes.inputColumns family line columns) lines).toOption
   let file := path.root.file
@@ -9091,13 +9091,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids
                 -- The same spelling in sibling columns can reach different
                 -- declarations even when the supplied arguments agree.
-                let issuers := callPath?.elim [] (·.issuers)
+                let issuer? := callPath?.bind (·.issuer?)
                 -- A supplied or catalog list leaves its rows open. The
                 -- invocation can still determine fixed tuple inputs.
                 let tuplePath? := if !g.statements || callPath?.isSome then none else
                   (b.tuplePath? <|> b.callPath?).bind fun p => p.enter g.definitionId selectors j []
                 let marked := selectedInputs (callPath? <|> tuplePath?) actuals
-                let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuers,marked,b.pending)
+                let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuer?,marked,b.pending)
                 -- Every closed row supplies the same slots. The first use
                 -- also identifies the remaining inputs and enclosing scope,
                 -- so an equal use would repeat this entire batch.

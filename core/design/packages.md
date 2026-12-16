@@ -852,6 +852,14 @@ forwards `syntax ready=0`, the caller can supply `1`. Check the price
 in that case, even if your own call omits `ready`. A longer list
 can likewise enable a test on a later row index.
 
+Suppose `Rows` passes each `index,item` from a fixed catalog
+to a helper that calls `Read(dst,item)` under `static if {index} == 1`.
+If `Read` takes `syntax key` and defaults `amount` to
+`word(Fee::{key})`, check the second member of each catalog
+passed to `Rows`. Two catalogs with the same members in different
+orders can select both `Fee::small` and `Fee::rows`. Changing either
+price requires a new pin. A one-member catalog never reaches `Read`.
+
 A name in a supplied row keeps its original scope. For example,
 if an imported helper receives `[(prior,Low)]`, the argument
 `prior` and the literal `Low` can name different private catalogs

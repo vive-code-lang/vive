@@ -3806,6 +3806,37 @@ pub fragment Quote(place dst, syntax ready=0, syntax name=`i`)
         # Even a skipped expansion must resolve its receiver's signature.
         self.assertNotEqual(dormant, pin(fixed.replace("n:word=", "n:u8="), 0))
 
+    def test_a_helper_keeps_the_filtered_row_of_each_call(self):
+        source = """codes Labels = small=1 rows=2
+codes Reversed = rows=1 small=2
+codes Short = idle=1
+codes Fee = small=7 rows=5 idle=4
+fragment Read(place dst,syntax key,amount:word=word(Fee::{key}))
+  dst +%= amount
+fragment Second(place dst,syntax index,syntax item)
+  static if {index} == 1
+    expand Read(dst,item)
+fragment Rows(place dst,syntax items,syntax rows=idle)
+  static for index,item in items
+    expand Second(dst,index,item)
+pub fragment Quote(place dst)
+  dst = 0
+  expand Rows(dst,Labels)
+  expand Rows(dst,Reversed)
+  expand Rows(dst,Short)
+"""
+        caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)"
+        run = request("run", source=caller, path="app.vive", files={"lib.vive": source}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 12)
+
+        def pin(provider):
+            return request("api", path="lib.vive", source=provider)["fingerprint"]
+
+        original = pin(source)
+        self.assertNotEqual(original, pin(source.replace("small=7", "small=9")))
+        self.assertNotEqual(original, pin(source.replace("rows=5", "rows=9")))
+        self.assertEqual(original, pin(source.replace("idle=4", "idle=9")))
+
     def test_a_fixed_protected_hole_keeps_its_layout_through_a_helper(self):
         lib = """bytefields Left_Tag 2 id:u8@0
 bytefields Right_Tag 3 id:u8@0

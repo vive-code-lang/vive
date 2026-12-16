@@ -6201,6 +6201,9 @@ MUST NOT widen review of a fixed helper call.
 A guard that no permitted call can enable excludes prices read only
 by its helper’s defaults. Review MUST still record the helper’s
 inputs. An overridden flag or a longer list can enable the call.
+When a later helper branches on a row’s index, review MUST apply
+the test in the order of each supplied catalog, even if two calls
+supply the same members in different orders.
 A marked cell used as a catalog qualifier MUST retain the price
 under its authored name. Using that cell as an indexed place
 MUST preserve its local binding.

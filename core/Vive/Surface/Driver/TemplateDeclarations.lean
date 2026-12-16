@@ -148,12 +148,13 @@ structure CallPath where
   steps : List CallStep := []
   /-- Replay the same lexical steps with a different public assignment. -/
   issueFrom : Invocation → Option Invocation := some
-  issuers : List (String × Nat) := []
+  /-- Calls to the same column can supply differently ordered catalogs. -/
+  issuer? : Option ((String × Nat) × List CallStep) := none
   multiple : Bool := false
 
 def CallPath.closed (path : CallPath) := path.used.isEmpty
 
-def CallPath.selected (path : CallPath) := !path.issuers.isEmpty
+def CallPath.selected (path : CallPath) := path.issuer?.isSome
 
 /-- Use the substitution reader so a quoted literal does not look like
     a template input of the same name. -/
@@ -471,7 +472,9 @@ def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
         inputs := j :: inputs
         needed := mentions keys (needed.erase key) input
     if group == 0 then break
-    site := g.site
+    -- The paired test reads earlier static words before the else arm.
+    site := if g.selector == "static else" && columns.contains g.site then
+      (columns.reverse.find? (· < g.site)).getD g.site else g.site
     group := g.parent
   return inputs.merge columns (· < ·)
 
@@ -596,14 +599,15 @@ private def Invocation.enter (parent : Invocation) (root : Frame.DeclarationFami
 def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
     (loops : List Frame.Family) (arguments := "") : Option CallPath := do
   let tests := line != 0
-  let defaults := path.closed || path.optional
-  let (columns,mixed) ← Scopes.projection? scopes line loops true defaults tests (path? := some path)
+  let catalogs := path.closed
+  let defaults := catalogs || path.optional
+  let (columns,mixed) ← Scopes.projection? scopes line loops true defaults tests catalogs (some path)
   let (words,open_) := if arguments.isEmpty then ([],[]) else scopes.get.arguments path line arguments
   let columns := if words.isEmpty then columns else (words ++ columns).eraseDups.mergeSort (· <= ·)
   let multiple := path.multiple || loops.any (·.rows.size > 1)
-  let site := path.steps.head?.elim path.root.definitionId (·.target)
-  let issuers := if columns.isEmpty && open_.isEmpty then path.issuers else (site.1,site.2+line) :: path.issuers
   let step := {target,line,columns : CallStep}
+  let steps := step :: path.steps
+  let issuer? := if columns.isEmpty && open_.isEmpty then path.issuer? else some (path.root.definitionId,steps)
   let root := path.root
   let next := fun (guarded : Bool) (cols : List Nat) (p : Invocation) =>
     (p.forward open_).enter root {step with columns := cols} scopes true guarded
@@ -618,9 +622,9 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
   let prior := path.issueFrom
   let issueFrom := fun first => do
     let p ← prior first
-    let cols ← Scopes.columnLines? scopes line loops true defaults tests
+    let cols ← Scopes.columnLines? scopes line loops true defaults tests catalogs
     p.enter root {step with columns := cols} scopes false
-  return {path with steps := step :: path.steps,issuers,multiple,call?,marked?,guarded?,issueFrom}
+  return {path with steps,issuer?,multiple,call?,marked?,guarded?,issueFrom}
 
 /-- Resolve a spelling supplied by an open column with the original
     target and row indices. No invocation cache shares that assignment. -/
