@@ -5105,8 +5105,13 @@ An unused default or a field label alone does not select that type.
 Quoted and plain syntax inputs remain distinct in a local annotation.
 If a statement loop uses a column as a type, follow the supplying
 input through each row. A caller-supplied list or a list default
-retains each cell’s original file and spelling. With `syntax rows=[left]`,
-a fixed row can pass `{rows}` to a helper that forwards it as `{cells}`.
+retains each cell’s original file and spelling. Suppose `Rows` receives
+the literal name `first` in a list or code catalog. Its own default
+`syntax first=third` cannot rename that cell. If it passes the cell to
+`Read` as `key`, check `Fee::first` and `Lane_first` for the defaults
+`word(Fee::{key})` and `sizeof<Lane_{key}>()`.
+With `syntax rows=[left]`, a fixed row can pass `{rows}` to a helper
+that forwards it as `{cells}`.
 A caller can still pass `[right]`. If the next loop selects a fee
 from that list, check both member prices. For a bare input
 `T` beside a `{T}` column, `[T]` supplies the input and `[{T}]`

@@ -3108,10 +3108,20 @@ pub fragment Quote(place dst)
         def review(owner, provider):
             return request('api', path='lib.vive', source=owner, files={'reader.vive': provider})['fingerprint']
 
+        supplied = """import reader as h
+codes Labels = first=1
+fragment Rows(place dst,syntax cells,syntax first=third)
+  static for key in {cells}
+    expand h.Read(dst,key)
+pub fragment Quote(place dst)
+  expand Rows(dst,[first])
+"""
+        named = supplied.replace("[first]", "Labels")
         body = reader.split('pub fragment')[0] + """pub fragment Read(place dst,syntax key)
   dst = word(Fee::{key}) +% sizeof<Lane_{key}>()
 """
         cases = ((lib, reader, 2, 4, 4), (quoted, reader, 4, 3, 8), (multiple, reader, 4, 2, 12),
+                 (supplied, reader, 2, 4, 4), (named, reader, 2, 4, 4),
                  (component, body, 4, 2, 8), (protected, body, 4, 2, 8),
                  (protected, body.replace('syntax key', 'syntax `key`'), 4, 2, 8))
         for owner, provider, selected, dormant, value in cases:
