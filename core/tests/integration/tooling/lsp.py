@@ -232,13 +232,16 @@ def session(work):
               "  Header.tag = n\n  bytes.write raw Header.tag tag ?\n  bytes.read(x, raw, Header.tag)?\n" + wire_call +
               "record Outer row:Local derive copy forget\n"
               "fn count(Header:Outer):word => Header.row.extent\n"
-              "fn size(row:word):word => row +% Header.row.extent\n")
+              "fn size(row:word):word => row +% Header.row.extent\n"
+              "signature Length extent:word\n"
+              "fn countFields(..Header:Length):word => Header.extent\n")
     ask("wire-name", "references", "named_wire", 1, 11, context={"includeDeclaration": False})
     ask("wire-tag", "references", "named_wire", 1, 20, context={"includeDeclaration": False})
     ask("record-tag", "references", "named_wire", 2, 13, context={"includeDeclaration": False})
     ask("wire-call", "definition", "named_wire", 9, wire_call.rindex("tag"))
     ask("nested-field", "definition", "named_wire", 11, 44)
     ask("imported-size", "definition", "named_wire", 12, 42)
+    ask("group-extent", "definition", "named_wire", 14, 47)
     open_file("boxes", "pub record `my-box`<T> data:T\n")
     props = ("import boxes (`my-box` as Box)\nvariant Flag = Idle | Active\n"
              "fn size(input:bytes, box:&Box<buffer<u8>>, state:&Flag): word\n")
@@ -502,6 +505,7 @@ pub fn main():word
     assert values["wire-call"]["uri"] == doc("wire_methods")["uri"]
     assert values["nested-field"]["range"]["start"] == at(2, 22)
     assert values["imported-size"]["uri"] == doc("wire_methods")["uri"]
+    assert values["group-extent"]["range"]["start"] == at(14, 17)
     assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
     assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
     assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]

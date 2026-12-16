@@ -157,6 +157,8 @@ references even when they have the same names.
 In `Header.row.extent`, navigation follows each field of a visible
 record path. If the path names an imported byte layout, select `row`
 to find its declaration. The layout's `extent` is built in.
+When the entire path is a grouped input, navigation selects its binding
+in the procedure header.
 
 In `data.u16le.LE32[0]`, **Go to Definition** on `LE32` follows
 the layout alias. The built-in `u16le` has no declaration. Completion

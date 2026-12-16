@@ -294,8 +294,12 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
         let (layout,start) := i.doc.nameAt owner
         if let some s := i.hiddenTypes[layout]? <|> i.globals[layout]? then
           if i.calls.byteLayouts.contains s.typeName then
-            let names := fun n => (i.localKind? .variable pos n).filter (live n)
-            if selector == "extent" && (i.lookup? names (layout ++ ".extent")).isSome then continue
+            if selector == "extent" then
+              let names := fun n => (i.localKind? .variable pos n).filter (live (n.takeWhile (· != '.')))
+              if let some place := i.lookup? names (layout ++ ".extent") then
+                if place.kind == .variable then
+                  sites := sites.push ⟨{place with name := layout},⟨start,i.doc.stop owner⟩⟩
+                continue
             sites := sites.push ⟨{s with name := layout},⟨start,i.doc.stop member⟩⟩
             if let some f := i.fields[s.typeName]?.bind (·[selector]?) then
               sites := sites.push ⟨{f with name := layout ++ "." ++ selector},i.doc.span (member,member)⟩
