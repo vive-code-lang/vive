@@ -111,6 +111,6 @@ theorem authored (rules : SystemRules g) (forms : Supplies g instructions) (edge
     (statement : Vive.Source.statement ws = (mark,line.words)) (valid : ∀ n, mark = some n → Header.Name n) :
     Ordinary.BodyRow g ws := by
   rw [Ordinary.BodyRow,statement]
-  exact ⟨valid,.inr (Written.ofTokens (rules.admitted forms edges c names_ edge targets cut src checked))⟩
+  exact .inl ⟨valid,.inr (Written.ofTokens (rules.admitted forms edges c names_ edge targets cut src checked))⟩
 
 end ViveProofs.CoreSyntax.Ebnf.SystemRules

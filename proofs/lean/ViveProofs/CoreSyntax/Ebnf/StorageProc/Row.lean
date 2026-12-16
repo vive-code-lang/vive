@@ -9,14 +9,16 @@ open Vive.Source (statement)
 open scoped CoreSyntax.StorageOp
 
 def Row (g : Grammar.Rules) (ws : List String) :=
-  (∀ n ∈ (statement ws).1.toList, Header.Name n) ∧ ((statement ws).2 = [] ∨ Operation g (statement ws).2)
+  (∀ n ∈ (statement ws).1.toList, Header.Name n) ∧ ((statement ws).2 = [] ∨ Operation g (statement ws).2) ∨
+    Ordinary.UnwindRow ws
 
 instance : Decidable (Row g ws) := by unfold Row; infer_instance
 
 theorem Link.row (s : Link g) (h : Row g ws) : Written g (.ref "storage-line") (printed ws) := by
-  have valid : ∀ n, (statement ws).1 = some n → Header.Name n := fun n m => h.1 n (by simp [m])
-  have next := h.2.imp_right (fun op_ => s.op op_)
-  exact Written.ref (s.forms "storage-line" StorageProc.row (by simp [shapes]))
-    (Ordinary.labeled valid next)
+  refine Written.ref (s.forms "storage-line" StorageProc.row (by simp [shapes])) ?_
+  rcases h with h | order
+  · have valid : ∀ n, (statement ws).1 = some n → Header.Name n := fun n m => h.1 n (by simp [m])
+    exact (Ordinary.labeled valid (h.2.imp_right (fun op_ => s.op op_))).left
+  · exact (Ordinary.unwindRow (s.forms "unwind-row" Ordinary.unwind (by simp [shapes])) order).right
 
 end ViveProofs.CoreSyntax.Ebnf.StorageProc

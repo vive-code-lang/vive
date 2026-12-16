@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Protocol.Form
 import ViveProofs.CoreSyntax.Ebnf.StorageOp.Catalog
-import ViveProofs.CoreSyntax.Ebnf.MethodRules
+import ViveProofs.CoreSyntax.Ebnf.Ordinary.Rules
 
 /-! A typed procedure has a physical header, leading declarations,
     labeled statements, and one closing row. -/
@@ -36,7 +36,7 @@ abbrev syntax_ := alt copy (alt save (alt restore (alt view (alt channel layout)
 end Request
 
 abbrev instruction := alt (ref "instruction") (alt (ref "storage-call") primitive)
-abbrev row := Rule.optional label ⋅ Rule.optional op ⋅ nl
+abbrev row := Ordinary.lineWith op
 
 abbrev visible := Rule.optional (literal "pub" ⋅ Rule.optional (literal "policy"))
 abbrev first := literal "proc" ⋅ ref "storage-header"
@@ -54,7 +54,8 @@ abbrev block := head_ ⋅ ref "storage-body" ⋅ close
 
 def shapes : Rules := [("storage-proc-header",header),("storage-instruction",instruction),
   ("storage-request",Request.syntax_),("storage-bank-operand",Request.operand),
-  ("storage-directive",directive),("storage-line",row),("storage-body",body),("storage-proc",block)]
+  ("storage-directive",directive),("storage-line",row),("unwind-row",Ordinary.unwind),
+  ("storage-body",body),("storage-proc",block)]
 
 abbrev Forms := Grammar.Retains shapes
 

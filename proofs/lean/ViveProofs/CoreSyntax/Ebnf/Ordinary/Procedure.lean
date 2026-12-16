@@ -17,9 +17,12 @@ open Header (Name)
 def Admissible (s : Signature) :=
   (∀ f ∈ s.entry, Allowed f) ∧ (∀ w ∈ s.ok.fields, ResultWord w) ∧ ∀ w ∈ s.err.fields, ResultWord w
 
+abbrev UnwindRow (ws : List String) :=
+  ws.head? = some "unwind" ∧ ws.tail ≠ [] ∧ ∀ n ∈ ws.tail, CoreSyntax.StorageOp.OperandName n
+
 def BodyRow (g : Rules) (ws : List String) :=
   let (mark,body) := statement ws
-  (∀ n, mark = some n → Name n) ∧ (body = [] ∨ Written g (ref "instruction") body)
+  (∀ n, mark = some n → Name n) ∧ (body = [] ∨ Written g (ref "instruction") body) ∨ UnwindRow ws
 
 private def labelWords (mark : Option String) := (mark.map (· ++ ":")).toList
 
@@ -47,8 +50,27 @@ theorem labeled (valid : ∀ n, (statement ws).1 = some n → Name n)
     rw [full (Body.statement_iff.mp h),List.append_assoc]
     exact name_.seq (command.seq Written.nl)
 
-theorem Syntax.row (s : Syntax g) (src : BodyRow g ws) : Written g (ref "line") (ws ++ ["\n"]) :=
-  .ref s.rules.line (labeled src.1 src.2)
+theorem unwindRow (found : g.lookup "unwind-row" = some unwind) (h : UnwindRow ws) :
+    Written g (ref "unwind-row") (ws ++ ["\n"]) := by
+  obtain ⟨head,more,names⟩ := h
+  cases ws with
+  | nil => simp at head
+  | cons cmd tail =>
+    cases head
+    cases tail with
+    | nil => exact (more rfl).elim
+    | cons first rest =>
+      obtain ⟨key,keys⟩ := List.forall_mem_cons.mp names
+      have operand n (valid : CoreSyntax.StorageOp.OperandName n) : Written g (token "OPERAND-NAME") [n] :=
+        .ofTokens (operandName_iff.mpr ⟨n,rfl,valid⟩)
+      exact .ref found ((Written.lit "unwind").seq ((operand _ key).seq
+        ((Written.many fun n mem => operand n (keys n mem)).seq Written.nl)))
+
+theorem Syntax.row (s : Syntax g) (src : BodyRow g ws) : Written g (ref "line") (ws ++ ["\n"]) := by
+  refine .ref s.rules.line ?_
+  rcases src with row | order
+  · exact (labeled row.1 row.2).left
+  · exact (unwindRow s.rules.unwind order).right
 
 theorem Syntax.body (s : Syntax g) (lines : ∀ ws ∈ rows, BodyRow g ws) : Written g block (FrameRules.block rows) := by
   have all : ∀ ws ∈ rows.map FrameRules.printed, Written g (ref "line") ws := by

@@ -112,7 +112,8 @@ procedure = ( raw-header | ROLE-HEADER, "=", "core", [ "(", NAME, ")" ] ), NL, {
 raw-header = [ "pub", [ "policy" ] ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
              ( "in", signature-list | "(", { typed-slot-group }, ")" ),
              "ok", exit-list, "err", exit-list, [ "!{spawn}" | "!{}" ] ;
-line = [ NAME, ":" ], [ instruction ], NL ;
+line = [ NAME, ":" ], [ instruction ], NL | unwind-row ;
+unwind-row = "unwind", OPERAND-NAME, { OPERAND-NAME }, NL ;
 instruction = primitive, [ edges ]
             | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" ) | "fault"
             | ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ), NAME, [ cut ], [ edges ]
@@ -2350,7 +2351,7 @@ storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signatur
 storage-proc-header = [ "pub", [ "policy" ] ], "proc", storage-header ;
 storage-proc = storage-proc-header, storage-body, "end", NL ;
 storage-body = { storage-directive }, { storage-line } ;
-storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
+storage-line = [ NAME, ":" ], [ storage-instruction ], NL | unwind-row ;
 storage-instruction = instruction | storage-call | ( storage-value | storage-request ), [ edges ] ;
 storage-request = "copy", place, storage-bank-operand, place, storage-bank-operand, storage-bank-operand
                 | "save", place, storage-bank-operand

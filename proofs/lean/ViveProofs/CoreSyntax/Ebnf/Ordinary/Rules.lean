@@ -28,7 +28,9 @@ def inherited := literal "=" ⋅ many (ref "exit-item")
 def results := ref "exit-item" ⋅ many (ref "exit-item")
 def exits := literal "-" ∥ inherited ∥ results
 def label := name ⋅ literal ":"
-def line := Rule.optional label ⋅ Rule.optional (ref "instruction") ⋅ token "NL"
+def unwind := literal "unwind" ⋅ token "OPERAND-NAME" ⋅ many (token "OPERAND-NAME") ⋅ token "NL"
+def lineWith (op : Rule) := Rule.optional label ⋅ Rule.optional op ⋅ token "NL" ∥ ref "unwind-row"
+def line := lineWith (ref "instruction")
 def block := token "NL" ⋅ many (ref "line") ⋅ literal "end" ⋅ token "NL"
 def prefixName := name ⋅ Rule.optional (literal "?")
 def typedName := name ⋅ Rule.optional (literal "?") ⋅ literal ":" ⋅ token "TYPE" ⋅ Rule.optional (literal ",")
@@ -51,6 +53,7 @@ structure OrdinaryRules (g : Rules) : Prop where
   exitItem : g.lookup "exit-item" = some Ordinary.exitItem
   exits : g.lookup "exit-list" = some Ordinary.exits
   line : g.lookup "line" = some Ordinary.line
+  unwind : g.lookup "unwind-row" = some Ordinary.unwind
   slotGroup : g.lookup "typed-slot-group" = some Ordinary.slotGroup
   rawHeader : g.lookup "raw-header" = some Ordinary.rawHeader
   procedure : g.lookup "procedure" = some Ordinary.procedure
@@ -62,10 +65,11 @@ instance : Decidable (OrdinaryRules g) := decidable_of_iff
     g.lookup "exit-item" = some Ordinary.exitItem ∧
     g.lookup "exit-list" = some Ordinary.exits ∧
     g.lookup "line" = some Ordinary.line ∧
+    g.lookup "unwind-row" = some Ordinary.unwind ∧
     g.lookup "typed-slot-group" = some Ordinary.slotGroup ∧
     g.lookup "raw-header" = some Ordinary.rawHeader ∧
     g.lookup "procedure" = some Ordinary.procedure)
-  ⟨fun ⟨a,b,c,d,e,f,g,h,i⟩ => ⟨a,b,c,d,e,f,g,h,i⟩,
-    fun h => ⟨h.formal,h.entryItem,h.signature,h.exitItem,h.exits,h.line,h.slotGroup,h.rawHeader,h.procedure⟩⟩
+  ⟨fun ⟨a,b,c,d,e,f,u,g,h,i⟩ => ⟨a,b,c,d,e,f,u,g,h,i⟩,
+    fun h => ⟨h.formal,h.entryItem,h.signature,h.exitItem,h.exits,h.line,h.unwind,h.slotGroup,h.rawHeader,h.procedure⟩⟩
 
 end ViveProofs.CoreSyntax.Ebnf

@@ -48,7 +48,7 @@ theorem writtenRow (r : Reference md) (w : Linked.AuthoredWorker ms v m d p)
     (site : File.Interval file hd rows d) (all : Rows rows) (commands : Commands r.rules rows)
     (ln : Row) (mem : ln ∈ rows) : Written r.rules (.ref "storage-line") (Ebnf.StorageProc.printed (written ln)) := by
   open Ebnf.StorageProc in
-  refine Written.ref (r.procedures "storage-line" row (by simp [shapes])) ?_
+  refine Written.ref (r.procedures "storage-line" row (by simp [shapes])) (Written.left ?_)
   by_cases empty : written ln = []
   · rw [empty]
     exact Ebnf.Ordinary.labeled (by simp [statement]) (.inl rfl)

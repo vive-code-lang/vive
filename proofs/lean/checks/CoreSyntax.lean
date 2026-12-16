@@ -501,6 +501,12 @@ run_cmd
   let reference := pair.storage
   unless decide (CoreSyntax.Ebnf.StorageProc.Directive reference.rules ["locals","`else`","x:word"]) do
     throwError "missing quoted local slot in a role body"
+  let trapped := "proc trapped in a:owner b:owner ok - err -\n  unwind a b\n  fault\nend\n"
+  discard <| IO.ofExcept (reference.readDocument trapped)
+  if (reference.readDocument (trapped.replace "unwind a b" "unwind")).isOk then
+    throwError "empty unwind order"
+  unless decide (CoreSyntax.Ebnf.StorageProc.Row reference.rules ["unwind","`else`","b"]) do
+    throwError "missing protected operand in an unwind order"
   let imports := "import b.vive\nimport ../a.vive\nimport detail/step.vive as step\n"
   discard <| IO.ofExcept (reference.readDocument (imports ++ "proc run in - ok - err -\n  return ok\nend\n"))
   discard <| IO.ofExcept (pair.read "group" "pub import b (start, stop)\nimport \"../a.vive\" as a\nimport detail.step as step\nfn run()\n  return\n")
