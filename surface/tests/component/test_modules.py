@@ -3688,10 +3688,10 @@ pub fragment Get(place dst)
 pub fn run() -> dst:word
   expand Get(dst)
 """
-        for name, earlier, uses, bits in [
-            ('item', '', {'Old_Rate'}, 64),
-            ('`item`', '', {'lib.Fresh_Rate'}, 8),
-            ('item', ',syntax {item}=Old', {'lib.Old', 'lib.Fresh_Rate'}, 8),
+        for name, earlier, suffix, bits in [
+            ('item', '', 'Old_Rate', 64),
+            ('`item`', '', 'lib.Fresh_Rate', 8),
+            ('item', ',syntax {item}=Old', 'lib.Fresh_Rate', 8),
         ]:
             header = f'pub fragment Read(place dst,syntax rows{earlier})\n'
             rows = [f'{name} in [Fresh]', f'{{{name}}} in rows']
@@ -3699,9 +3699,20 @@ pub fn run() -> dst:word
                 body = f'  static for {outer}\n    static for {inner}\n      expand Width(dst,{name},{{item}},`item`)'
                 files = {'lib.vive': provider + header + body}
                 view = request('api', path='app.vive', source=client, files=files)
-                self.assertEqual(set(view['aliases']), {'lib.Fresh', 'Old'} | uses)
+                self.assertEqual(set(view['aliases']), {'lib.Fresh', 'Old', suffix})
                 result = request('run', path='app.vive', source=client, files=files, entry='run')
                 self.assertEqual(result['observation']['result'], 81600 + bits)
+                if earlier:
+                    lib = files['lib.vive']
+                    for source, imported, expected in [
+                        (client.replace('Old = u16', 'Old = u32'), lib, 83208),
+                        (client, lib.replace('Old = u64', 'Old = u32'), 81608),
+                    ]:
+                        edit = dict(path='app.vive', source=source, files={'lib.vive': imported})
+                        result = request('run', entry='run', **edit)
+                        self.assertEqual(result['observation']['result'], expected)
+                        api = request('api', **edit)
+                        self.assertEqual(api['fingerprint'] != view['fingerprint'], expected != 81608)
 
     def test_forwarded_column_keeps_the_other_type_argument_quoted(self):
         model = """type T = u16
