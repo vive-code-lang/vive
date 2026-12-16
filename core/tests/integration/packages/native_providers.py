@@ -48,23 +48,27 @@ def ambient_calls(work):
 def callback_edits(work):
     release = """opaque record Quiet dispose c release_quiet data:word
 opaque record Loud dispose clobbers_fp c release_loud data:word
-pub fn spend(n:word)
+fn value(n:word):word => n
+pub fn spend(n:word) !{spawn}
+  guard n < 100
   item := Quiet(n)
   using item
 """
     lib = package(work, "items", release)
     client = package(work, "buyer", """import items (spend)
 opaque record Cursor pos:word derive copy forget
-fn use(p:Cursor, n:word)
+fn use(p:Cursor, n:word) !{spawn}
   spend(n)?
-extern c noescape ambient fn visit(p:Cursor, n:word) = run_scope via use
+extern c noescape ambient fn visit(p:Cursor, n:word) !{spawn} = run_scope via use
 """, "items")
     with (client / "vive.toml").open("a") as f:
         f.write('[native]\ntrust=["items@1/lib.vive","buyer@1/lib.vive"]\n')
-    for call in ("Loud(n)", "Quiet((f64(n) + f64(n)).bits)"):
+    for edit in (release.replace("Quiet(n)", "Loud(n)"),
+                 release.replace("Quiet(n)", "Quiet((f64(n) + f64(n)).bits)"),
+                 release + "  invoke parallel value(n, a) | value(n, b) ?\n"):
         (lib / "lib.vive").write_text(release)
         invoke(client, work / "cache", "check")
-        (lib / "lib.vive").write_text(release.replace("Quiet(n)", call))
+        (lib / "lib.vive").write_text(edit)
         invoke(client, work / "cache", "check", error="floating-point controls")
 
 

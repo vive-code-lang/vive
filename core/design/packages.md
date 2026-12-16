@@ -1591,6 +1591,8 @@ Changing either fact in an imported worker makes `vive package check`
 recheck its callers. For example, an [ambient callback](../tests/integration/packages/native_providers.py)
 can no longer call a worker that starts releasing storage marked
 `clobbers_fp` or starts doing arithmetic that needs default controls.
+The same check applies if the worker starts a parallel region, even if
+its header already required `spawn`.
 
 When a worker only has the second property, a strict caller selects a
 protected version at link time. The versions share the same frame and
