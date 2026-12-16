@@ -501,6 +501,25 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
         assert not raw(*args) and (a.value, b.value, d.value) == (255, 255, 255)
         assert typed(*args) and (a.value, b.value, d.value) == (255, 254, 255)
 
+    def test_fragment_column_preserves_an_earlier_writable_default(self):
+        fn = self.export("""fragment Apply(place typed, place raw, syntax key, syntax held={key})
+  static for {held} in [typed]
+    {held}[0] = {held}[0] +% {held}[0]
+    held[0] = held[0] +% held[0]
+fragment Relay(place typed, place raw, syntax mid)
+  static for {mid} in [raw]
+    expand Apply(typed,raw,{mid})
+fragment Send(place typed, place raw)
+  static for T in [typed]
+    expand Relay(typed,raw,T)
+pub fn caller(edit typed:mutview<u8>, edit raw:mutbytes)
+  expand Send(typed,raw)
+""", [BYTE, c.c_size_t] * 2, outputs=0)
+        for byte, ok, expected in [(2, True, 4), (128, False, 128)]:
+            typed, raw = c.c_uint8(255), c.c_uint8(byte)
+            done = fn(c.byref(typed), 1, c.byref(raw), 1)
+            self.assertEqual((done, typed.value, raw.value), (ok, 254, expected))
+
     def test_literal_lends_to_a_nested_window_choice(self):
         source = """fn tail(data:bytes<u16be>) -> part:bytes@data => data.bytes[1..]
 pub fn caller(src:bytes, first:bool):word
