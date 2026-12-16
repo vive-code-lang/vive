@@ -922,11 +922,12 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
     let item := if ty.front == '&' then ty.drop 1 else ty
     (fixedArgument b f.definitionId inputs.get closed item).toList.flatMap (nominalRefs b.providers)
 
-/-- Follow the type of each layout query in source order. A forwarded
+/-- Follow the types of layouts and conversions in source order. A forwarded
     expression and its type operands can come from different files. -/
 private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List Frame.Family)
-    (known : Thunk Captured) (text : String) (expressions : Links) (static_ := false) : List String := Id.run do
-  unless text.contains '.' || (text.contains '<' && text.contains '(') || !expressions.isEmpty do return []
+    (known : Thunk Captured) (text : String) (expressions : Links)
+    (static_ := false) (caller := false) : List String := Id.run do
+  unless caller || text.contains '.' || text.contains '(' || !expressions.isEmpty do return []
   unless b.hasTypes.get do return []
   let site := f.definitionId
   let live := fun (p : Frame.TemplateFormal) =>
@@ -978,9 +979,10 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
     Frame.RowBinding.typeShape args (Frame.Dimension.uses args)
   let spelling := fun first stop => String.join ((ts.extract first stop).toList.map (·.text))
   let property := fun (j : Nat) => ts[j]?.any fun t =>
-    if ts[j+1]?.any (·.text == "(") then false else
     let name := Source.labelName (if t.text.contains '{' then selector t.text else t.text)
-    if name.contains '{' then !(choices name fun _ =>
+    if ts[j+1]?.any (·.text == "(") then
+      if name.contains '{' then !(choices name fun _ => #["from_bits"]).isEmpty else name == "from_bits"
+    else if name.contains '{' then !(choices name fun _ =>
       #["min","max","extent","inf","nan","bits","bit_width","bit_mask","msb_mask","is_signed",
         "fraction_bits","exponent_bits","exponent_bias"]).isEmpty
     else (NumericMember.named? name).isSome
@@ -993,27 +995,41 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
       let name := Source.labelName key
       if known.get.contains name && liveName name then return []
     return inputTypes f b known true owner known.get.contains
+  -- A caller can receive a whole type or a row of types. An application
+  -- that the expression reader recognizes already owns its type arguments.
+  let flat := caller && ts[0]?.all (·.text != "(")
+  let mut through := 0
   let mut out := []
   for i in [:ts.size] do
     if i > 0 && (ts[i-1]!.text matches "." | "::") then continue
-    if !expressions.isEmpty then
-      if let some a := input? expressions ts[i]!.text then out := a.layouts :: out
-    unless ts[i+1]?.any (fun t => t.text matches "." | "<") do continue
+    let linked := if expressions.isEmpty then none else input? expressions ts[i]!.text
+    if let some a := linked then out := a.layouts :: out
+    let operand := caller && linked.isNone && through ≤ i && (i == 0 ||
+      (ts[i-1]!.text matches "(" | "," | "[" | "<" | "&") || flat && ts[i-1]!.endColumn < ts[i]!.column)
+    unless operand || ts[i+1]?.any (fun t => t.text matches "." | "<" | "(") do continue
     let (_,extra) := Frame.Logical.signatureAt ts i
     let pos := i+extra+1
     for j in [i+2:pos:2] do
-      if property j then out := member i (j-1) :: out
+      if property j then
+        let call := ts[j+1]?.any (·.text == "(")
+        out := (if call then refs (spelling i (j-1)) else member i (j-1)) :: out
     let some next := ts[pos]? | continue
-    unless next.text == "<" do continue
     let root := ts[pos-1]!
-    let stop? := Parser.applicationEnd ts pos root next <|> Parser.applicationEnd shape.get pos root next
-    let some stop := stop? | continue
+    let stop? := if next.text != "<" then none else
+      Parser.applicationEnd ts pos root next <|> Parser.applicationEnd shape.get pos root next
+    let some stop := stop? |
+      let direct := operand && ((next.text matches ")" | "," | "]" | ">" | "<" | "[" | "<eof>") ||
+        flat && root.endColumn < next.column)
+      if direct || next.text == "(" then
+        unless Core.reservedTypeName root.text do out := refs (spelling i pos) :: out
+      continue
+    through := max through stop
     if ts[stop]!.text == "." then
       if property (stop+1) then out := refs (spelling i stop) :: out
-    else if extra == 0 && ts[stop+1]?.any (·.text == ")") then
-      unless query root.text do continue
+    else if extra == 0 && ts[stop+1]?.any (·.text == ")") && query root.text then
       let .ok [ty] := Core.TypeExpr.applicationArgs (spelling pos stop) "" | continue
       out := refs ty :: out
+    else out := refs (spelling i stop) :: out
   return out.reverse.flatten
 
 /-- Expressions with different arithmetic can share scalar code reads.
@@ -1785,13 +1801,14 @@ private def suppliedRows (names : Keys) (loop : Frame.Family) :=
 /-- Resolve code and layout reads from the same rows that supply a
     helper's operands, a static word or a branch condition. -/
 private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : Captured) (links : Thunk Links)
-    (inputs : Thunk Keys) (loops : List Frame.Family) (procedural : Bool) (source : String) (static_ := false) : CatalogReads :=
+    (inputs : Thunk Keys) (loops : List Frame.Family) (procedural : Bool) (source : String)
+    (static_ := false) (caller := false) : CatalogReads :=
   let values := layoutLinks links.get
   let qualified := source.contains ':' || source.contains '.'
-  if !qualified && !source.contains '<' && values.isEmpty then {} else
+  if !qualified && values.isEmpty && !((caller || source.contains '(') && b.hasTypes.get) then {} else
   let read := fun (scope : Thunk Captured) (terms : Array String) =>
     let direct := if qualified then terms.toList.flatMap (operandReads b f.definitionId scope) else []
-    let layouts := terms.toList.flatMap fun word => layoutTypes b f loops scope word values static_
+    let layouts := terms.toList.flatMap fun word => layoutTypes b f loops scope word values static_ caller
     ({direct,layouts} : CatalogReads)
   let scope := Thunk.pure known
   if loops.isEmpty then read scope #[source] else if !procedural then
@@ -3381,10 +3398,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             r.expansions.insertIdx! pos row}
         return reads?.elim calls fun names => {site := j,inputs := names,row? := if nested then some row else none} :: calls
       if let some call := caller? then
-        let read := expressionReads f b local_ links inputs loops procedural
+        let read := fun text => expressionReads f b local_ links inputs loops procedural text (caller := true)
         let mut item : CatalogReads := {}
         if procedural && !loops.isEmpty then
-          let term := readTerms call.source (some call.operands)
+          let term := if b.hasTypes.get then call.source else readTerms call.source (some call.operands)
           let (value,next) := (readOnce selectors.get.sites[j]! term read).run callerRows
           callerRows := next
           item := value
@@ -3490,7 +3507,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 delivered := frames
                 if seen then continue
               let (supplied,links,actuals) := callInputs (if g.assembly then lexical.get else links.get)
-                operands supply read (layoutTypes b f loops (.pure local_)) spelled
+                operands supply read (fun text values =>
+                  layoutTypes b f loops (.pure local_) text values (caller := true)) spelled
               -- Each sequence has the helper's declared arity.
               let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids
               let use := (g.definitionId,actuals,project?,name?,scope_)

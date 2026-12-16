@@ -512,8 +512,9 @@ inputs are in scope. In `x:&T, syntax T=Item`, the review follows
 `Item` as the referent of `x`.
 
 An applied default or a required operand also contributes the declared
-types read by `sizeof`, `alignof`, `all_bits_valid` and numeric properties
-such as `T.bit_width`. The template or expansion lists these names in
+types used in `sizeof`, `alignof` and `all_bits_valid`, numeric properties
+such as `T.bit_width`, conversions such as `T(x)` and `T.from_bits(x)`, and
+explicit type arguments in calls. The template or expansion lists them in
 `references`. Required operands come first, then applied defaults
 in parameter order. Numeric properties in static
 selectors and bindings that affect input requirements follow them.
@@ -521,11 +522,12 @@ A syntax parameter can select a layout call or numeric property
 even when its default names something else. A fixed operand or
 the literal parts of a composed name narrow that choice.
 Forwarding an operand preserves the scope of its types. A caller-selected
-helper can constrain any of its operands. An explicit value skips the
-default for that input.
+helper can constrain any of its operands. Its entry also records lexical
+types passed as syntax, including row elements. An explicit value skips
+the default for that input.
 
 If a live input shares its name with a lexical type, `references`
-records the type when a layout query or numeric property uses it.
+records the type when a layout query, conversion or numeric property uses it.
 This includes type arguments and names formed by substitution.
 A field read on the live value or place does not add that type.
 A numeric property in a static selector or binding reads the type
@@ -751,8 +753,11 @@ change which type `T.bit_width` reads. The review keeps each row’s
 columns separate even when their written names repeat. For example,
 put `static for (T,{T}) in [(Middle,Right)]` inside
 `static for {T} in [Left]`. The default selects `Left` for
-`{T}.bit_width`. Passing `{T}` selects `Right`. A hole in a
-longer type name can likewise refer to a different column.
+`{T}.bit_width`. Passing `{T}` selects `Right`. Passing bare `word`
+makes the first inner column bind `word` to `Middle`. In a further
+`static for ty in [{T}]`, the conversion in `word(ty.bit_width)` then
+produces a `Middle`. A hole in a longer type name can likewise refer
+to a different column.
 For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default
 `word({key}.bit_width)` reads the lexical `T` if the caller

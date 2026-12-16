@@ -679,8 +679,11 @@ still reads the file’s `T`. Inside `static for {T} in Names`,
 With `syntax op=ops.sizeof`, a caller can still pass `sizeof`
 for `op<Lane>()?`. Look for `Lane` in the inventory. A helper
 receiving `ops.{name}` calls a function in `ops`. The module
-prefix excludes the intrinsic. With `Lane.bit_{part}`, the
-caller can supply `width` directly or in a row collection.
+prefix excludes the intrinsic. Check the type argument in the
+inventory even for a qualified call. A function selected by
+`ops.{name}` can use that type’s size or require a specific
+width. With `Lane.bit_{part}`, the caller can supply `width`
+directly or in a row collection.
 Check `references` on the template or expansion for the declared
 types behind these queries. Swapping the imports for `L` and `R` in
 `sizeof<L>() + 3*sizeof<R>()` changes their order.
@@ -693,7 +696,12 @@ for `T.bit_width` alone. A caller’s own protected column can make
 the argument select `Right`. The [imported examples](tests/component/test_modules.py)
 also show a repeated slot and a hole inside a longer type name.
 Look for both the literal and the selected type if you pass a bare
-name into a helper that uses it in a hole.
+name into a helper that uses it in a hole. For `expand put(dst,Key)`
+with a caller-selected `put`, check `Key` in `aliases`. The caller
+can ask for its size. With `expand put(dst,(Key(1)))`, changing
+`Key` from `u8` to `u32` can invalidate a caller that requires `u8`.
+The same review covers `Key.from_bits(1)` and an explicit type
+argument such as `get<Key>(1)?`.
 If the helper reads `{book}::{item}`, either input can keep its
 lexical name while the other selects a column. Check `constants`
 for those prices too.

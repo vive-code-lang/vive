@@ -927,7 +927,8 @@ pub fragment Build(place dst)
         self.assertNotIn('Lane', overridden.get('aliases', {}))
 
     def test_caller_can_choose_an_intrinsic_even_with_a_qualified_default(self):
-        fields = dict(path='app.vive', files={'ops.vive': 'pub fn sizeof<V>():word => 17'})
+        ops = 'pub fn sizeof<V>():word => 17\npub fn inspect<V>():word => sizeof<V>()'
+        fields = dict(path='app.vive', files={'ops.vive': ops})
         source = """import ops
 type Lane = u8
 type Hidden = u8
@@ -940,9 +941,13 @@ pub fragment Read(place dst,syntax names,syntax op=ops.sizeof,syntax name=sizeof
     expand Size(dst,op,part,ops.{name})
 """
         api = request('api', source=source, **fields)
-        self.assertEqual(set(api['aliases']), {'Lane', 'Number'})
+        self.assertEqual(set(api['aliases']), {'Lane', 'Number', 'Hidden'})
         for args, result in [('dst,[width]', 50), ('dst,[width],sizeof', 34)]:
             client = source + f'pub fn run() -> dst:word\n  expand Read({args})'
+            self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], result)
+        call = 'pub fn run() -> dst:word\n  expand Read(dst,[width],sizeof,inspect)'
+        for kind, result in [('u8', 18), ('u32', 21)]:
+            client = source.replace('Hidden = u8', 'Hidden = ' + kind) + call
             self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], result)
 
     def test_default_distinguishes_rebound_imports_in_the_same_inventory(self):
@@ -960,6 +965,42 @@ pub fragment Size(place dst, n:word=(sizeof<L>() + 3*sizeof<R>()))
             self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], result)
         self.assertEqual(reports[0]['aliases'], reports[1]['aliases'])
         self.assertNotEqual(reports[0]['fingerprint'], reports[1]['fingerprint'])
+
+    def test_caller_selected_helper_can_require_a_forwarded_type(self):
+        provider = """type Key = u8
+type Lane<T> = T
+fn get<T>(x:T):T => x
+pub fragment Give(place dst,syntax put,Key:word,syntax bits=from_bits)
+  expand put%s
+"""
+        app = """import lib (Give)
+fragment Store(place dst,v:u8)
+  dst = word(v)
+fragment Size(place dst,syntax ty)
+  dst = sizeof<{ty}>()
+pub fn run() -> dst:word
+  expand Give(dst,%s,7)
+"""
+        def run(target, source):
+            return request('run', path='app.vive', source=app % target, files={'lib.vive': source},
+                           entry='run')['observation']['result']
+
+        for target, operand in [
+            ('Store', '(dst,(Key(1)))'), ('Store', '(dst,(Lane<Key>.{bits}(1)))'),
+            ('Store', '(dst,(get<Key>(1)?))'), ('Size', ' dst Key'), ('Size', '(dst,Lane<Key>)'),
+        ]:
+            with self.subTest(operand=operand):
+                before = provider % operand
+                after = before.replace('Key = u8', 'Key = u32')
+                self.assertEqual(run(target, before), 1)
+                if target == 'Size':
+                    self.assertEqual(run(target, after), 4)
+                else:
+                    with self.assertRaisesRegex(Diagnostic, 'expect(ed|s) u8'):
+                        run(target, after)
+                for source, kind in [(before, 'u8'), (after, 'u32')]:
+                    api = request('api', path='lib.vive', source=source)
+                    self.assertEqual(api['aliases']['Key']['resolved']['kind'], kind)
 
     def test_review_follows_a_caller_matching_another_column(self):
         lib = """type First = u8
@@ -990,13 +1031,17 @@ pub fragment Read(place dst,syntax put,syntax T=First)
         app = """import lib (Read)
 fragment Assign(place dst,v:word)
   dst = v
+fn measure<U>(x:U):word => sizeof<U>()
+fragment Size(place dst,syntax v)
+  dst = measure(v)?
 pub fn run() -> dst:word
 """
         default = '  expand Read(dst,Assign)'
         loop = '  static for `T` in [Left]\n    expand Read(dst,Assign,%s)'
         for body, aliases, calls in [
             (rows, {'Left', 'Middle', 'Right'}, [(default, 8), (loop % '`T`', 16), (loop % '{`T`}', 32)]),
-            (repeated, {'Left', 'Right'}, [(default, 8), ('  expand Read(dst,Assign,{T})', 32)]),
+            (repeated, {'Left', 'Middle', 'Right'},
+             [(default, 8), ('  expand Read(dst,Assign,{T})', 32), ('  expand Read(dst,Size,word)', 2)]),
             (nested, {'Middle', 'Right', 'LeftBits', 'RightBits'},
              [(default, 24), ('  expand Read(dst,Assign,`T`)', 48)]),
         ]:
