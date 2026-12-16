@@ -1958,14 +1958,19 @@ pub fragment Read(place dst)
   expand Quote(dst,Original,(Original,Other))
 """
         app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
-        for source in (lib, lib.replace("(Original,Other)", "(`Original`,Other)")):
-            original = request("api", path="lib.vive", source=source)["fingerprint"]
+        dynamic = lib.replace("Read(place dst)", "Read(place dst,syntax stem=Orig)")
+        dynamic = dynamic.replace("(Original,Other)", "({stem}inal,Other)")
+        for source in (lib, dynamic, lib.replace("(Original,Other)", "(`Original`,Other)")):
+            original = request("api", path="lib.vive", source=source)
+            calls = original["templates"]["Read"]["expansions"][0]["selections"][0]["expansions"]
+            prices = [[p.get("constants") for p in call["inputs"][1:]] for call in calls]
+            self.assertIn([{"Original::Fee": 11}, {"Pick::Fee": 17}], prices)
             for fee, want in ((11, 2117), (17, 1121), (29, 1117)):
                 edited = source.replace(f"Fee={fee}", "Fee=21")
                 run = request("run", path="app.vive", source=app, files={"lib.vive": edited}, entry="run")
                 self.assertEqual(run["observation"]["result"], want)
                 review = request("api", path="lib.vive", source=edited)
-                self.assertEqual(review["fingerprint"] == original, fee == 29)
+                self.assertEqual(review["fingerprint"] == original["fingerprint"], fee == 29)
 
     def test_inputs_given_the_same_name_keep_their_own_edits(self):
         arms = ("a in [x]", "{b} in [y]")

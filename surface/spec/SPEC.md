@@ -5927,7 +5927,9 @@ shadows that name. Each field of a supplied tuple declares its own
 column and MUST preserve the other inputs’ bindings. This also applies
 to quoted column names. When a known tuple supplies the column names,
 template review MUST use those names to report the cells selected by
-typed helper arguments.
+typed helper arguments. If the caller can supply part of a column
+name, a matching choice MUST keep the other arguments’ independent
+values in the same row.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual

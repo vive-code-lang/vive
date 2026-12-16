@@ -283,8 +283,9 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
   let head := fun tokens =>
     (Pass.finish (Frame.Family.binders true (written := true) <* expect "in") {path,tokens}).toOption.map Prod.fst
   -- Composed binders are checked after substitution. Keep their written keys.
-  let b ← head fields <|> head (fields.map fun t => if t.text.contains '{' then
+  let read := fun fields => head fields <|> head (fields.map fun t => if t.text.contains '{' then
     {t with text := "_",role := .privateWord t.text} else t)
+  let b ← read fields
   -- A single syntax input can supply the whole tuple. Its fields
   -- determine how many cells to read from each row.
   let tuple? : Option Frame.Family.Binders := do
@@ -293,7 +294,7 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
     guard (bound key || bound (Frame.Family.unbraced key))
     let value ← (operand key).filter (·.front == '(')
     let ts ← (lex path value 1).toOption
-    let names ← head ((Frame.rowTemplate ts).pop.push {mark with text := "in"})
+    let names ← read ((Frame.rowTemplate ts).pop.push {mark with text := "in"})
     return {names with index? := b.index?}
   let b := tuple?.getD b
   let tokens := original

@@ -4861,6 +4861,8 @@ If a syntax input supplies `(Book,Other)` as the loop’s columns,
 look for both names in the selector. With the row `(Pick,Spare)`,
 a typed argument `{Book}::Fee` reports `Pick::Fee`. An independent
 input that supplied `Book` still reports `Book::Fee`.
+The same pair appears when the first name is `B{suffix}` and
+the caller can supply `ook`.
 Both `static for` and `static expand` show rows that constrain a call.
 The review reads a bracketed list across line breaks as one selector
 and keeps its row order. If an outer row supplies the keywords of

@@ -2347,16 +2347,17 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
             !supplied && n.front != '{' && (n.front != '`' || (links.get[key]?).any (·.text.front == '{')) then
             outer.reverse.findIdx? (·.names.contains column) else none
         let open_ := varies key || varies name || alias && !direct && !(pattern == term && first?.isSome)
-        if open_ || key?.isNone && composed column && pattern.contains '{' &&
-            (choices pattern fun _ => #[term]).contains term then
-          active := true
+        let mayVary := open_ || key?.isNone && composed column && pattern.contains '{' &&
+          (choices pattern fun _ => #[term]).contains term
+        if !mayVary && !direct && pattern != term then continue
+        if !mayVary && f.statements && supplied && loops.any (·.names.contains n) then continue
+        if !open_ && f.statements && anchoredOperand known links n column &&
+            (key?.isNone || followedColumn? links loops n != some column) then continue
+        active := true
+        if mayVary then
           if first?.isSome then varying := addColumn varying {pair with depth? := first?}
           varying := addColumn varying pair (if varies name then marker name else term)
-        else if direct || pattern == term then
-          if f.statements && supplied && loops.any (·.names.contains n) then continue
-          if f.statements && anchoredOperand known links n column &&
-              (key?.isNone || followedColumn? links loops n != some column) then continue
-          active := true
+        else
           -- A later bare column does not replace the named slot.
           let exact := braced && role n != root && n == marker term
           fixed := {pair with depth? := if exact then some outer.length else first?} :: fixed
