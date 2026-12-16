@@ -1468,6 +1468,13 @@ describe rows starting at 12, 6 and 0. Even requesting the last row
 requires a parent of at least 16 bytes.
 [Selected offset and bounds proof](../Vive/Core/RowWindows.lean)
 
+A statement fragment used in an instruction body MUST receive each
+caller place it names, including destinations. In
+`call first {src}[{start},1] {dst} ?`, the view, start and destination
+can come from separate syntax inputs. An omitted default that names
+`off` cannot read the caller's `off`.
+[Window operands](../tests/integration/source_forms/logical_calls/packed.py)
+
 A call can narrow a view with `view[offset,count]`, as in `call decode input[pos,n] output[0,n] written else refused`. The bounds are unsigned 64-bit literals or live word registers. For `view<T>` and `mutview<T>`, both bounds count elements of the same type. Raw and packed Core byte descriptors count bytes. A nonempty typed window starts `offset * sizeof(T)` bytes after its parent’s address. The count remains in elements. This works for records with padding and restricted fields.
 
 Each window requires `offset <= parent.len` and `count <= parent.len - offset`. The caller checks every window against the original descriptors before transferring any arguments. Failure takes the ordinary refusal edge with no callee effects. An empty window keeps the parent’s address, even at the end of the view or on a null-backed empty parent. The callee can narrow its window again. Either ordinary return restores the complete parent descriptor and retains completed writes.

@@ -77,6 +77,25 @@ pub fn caller(data:mutbytes):word
         self.source.write_text(self.source.read_text().replace("tag - 3", "u16be - 7"))
         self.assert_rejected([VIVE, "check", self.source], "fragment needs an input for 'u16be'")
 
+    def test_fragment_supplies_byte_offset_and_destination(self):
+        text = """fn first(view:bytes):word = core(result)
+  bytes.read result view 0 u8 ?
+  return ok
+end
+fragment Pick syntax dst syntax src syntax start=off
+  call first {src}[{start},1] {dst} ?
+pub fn caller(buf:bytes, off:word):word = core(result)
+  expand Pick result buf off
+  return ok
+end
+"""
+        fn = self.export(text, [BYTE, c.c_size_t, WORD], outputs=1)
+        assert observe(fn, (c.c_uint8 * 2)(11, 13), 2, 1) == (13,)
+        for hidden, source in (("off", text.replace("buf off", "buf")),
+                               ("result", text.replace("{dst}", "result"))):
+            self.source.write_text(source)
+            self.assert_rejected([VIVE, "check", self.source], f"fragment needs an input for '{hidden}'")
+
     def test_range_queries_capture_the_cut_and_share_mutable_bytes(self):
         fn = self.export("""fn choose(edit i:word):u8
   i +%= 1

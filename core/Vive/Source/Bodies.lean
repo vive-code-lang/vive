@@ -223,6 +223,22 @@ private def bindType (route : Surface.TypeLookup) (path op : String) (target : B
   let ty ← Headers.memberType route path (w.drop offset) t.line (t.column+offset)
   return {t with text := w.take offset ++ ty}
 
+/-- The base and each coordinate of a window can have different suppliers. -/
+private def Context.requireInput (ctx : Context) (bound : String → Bool) (word : String)
+    (line column : Nat) : Except String Unit := do
+  let check := fun (part : String) pos => do
+    if part.front.isDigit then return
+    let site := Surface.Site.atPosition line pos
+    let some root := ctx.calls.freeInput? (site.token part) | return
+    let (slot,_) := Core.FieldProjection.receiver bound root (part.splitOn ".").tail
+    if hasMarker part '%' || bound slot || (slot != part && bound part) then
+      Surface.failAt ctx.path site "S_NAME" s!"fragment needs an input for '{root}'. Pass a syntax argument to expand."
+  let some (base,coords) := Surface.Frame.windowParts? word | check word column
+  let mut pos := column
+  for part in base :: coords do
+    check part pos
+    pos := pos + part.length + 1
+
 private def Context.typedOperands (ctx : Context) (idx : ExtentIndex) (row : Rows.Row) (current : Option Declaration)
     (line : Line) : Except String Line := do
   let calls := ctx.calls
@@ -231,17 +247,28 @@ private def Context.typedOperands (ctx : Context) (idx : ExtentIndex) (row : Row
     return (← ctx.headerWorker row {header}).header
   if current.any (·.procedure.isNone) then return line
   let (label,op :: args) := statement line.words | return line
-  let mut targets := Targets.indices (op :: args)
+  let targets := Targets.indices (op :: args)
   let typed := op == "locals" || op == "field" || (LayoutQuery.fromOp? op).isSome || !targets.isEmpty
-  unless typed || Surface.Frame.Callables.byteAccess op || args.any Core.ByteFields.isExtent do return line
+  let fragment := ctx.sites[row.number-1]?.any (·.statement?.isSome)
+  let rewrite := typed || Surface.Frame.Callables.byteAccess op || args.any Core.ByteFields.isExtent
+  unless fragment || rewrite do return line
+  let places :=
+    if !fragment || ["locals","return","jump","branch"].contains op then 0
+    else if op == "match" || op == "case" then args.length
+    else (args.takeWhile Call.argument).length
+  let bound := fun w => current.any fun d => d.procedure.any fun p => idx.val ctx p (localRows d) w
   let name := ((current.bind (·.procedure)).map (·.name)).getD ""
   let route := if typed then calls.localTypes? name else none
   let head := if label.isSome then 2 else 1
-  let tokens := Headers.wordTokens row line.words (row.slice.contains '\n')
-  let mut words := #[]
-  for t in tokens.toList.drop head, i in [1:args.length+1] do
+  let (_,words) ← Rows.foldWords row line.words (row.slice.contains '\n')
+      (targets,#[]) fun (targets,words) n l col word => do
+    if n < head then return (targets,words)
+    let i := n+1-head
     let (target,later) := Targets.consume targets i
-    targets := later
+    if i ≤ places && !target && !Core.ByteFields.isExtent word && operandRole (op :: args) i == .place then
+      ctx.requireInput bound word l col
+    unless rewrite do return (later,words)
+    let t := (Surface.Site.atPosition l col).token word
     let t ← route.elim (pure t) (bindType · ctx.path op target i t)
     let text ←
       if target then lexicalWorker calls line t
@@ -251,11 +278,9 @@ private def Context.typedOperands (ctx : Context) (idx : ExtentIndex) (row : Row
       else if !calls.placeVisible t then calls.extentAt t true
       else
         let issued := calls.extentAt t
-        if issued.toOption != some t.text && current.any (fun d =>
-            d.procedure.any (fun p => idx.val ctx p (localRows d) t.text)) then
-          pure t.text
-        else issued
-    words := words.push {t with text}
+        if issued.toOption != some t.text && bound t.text then pure t.text else issued
+    return (later,words.push {t with text})
+  unless rewrite do return line
   let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args)}
 
