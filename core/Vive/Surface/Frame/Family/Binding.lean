@@ -430,7 +430,7 @@ private def catalogSuffix (env : Substitution.Bindings) (ts : Array Token) (i gr
     match ts[i].text with
     | "::" => true
     | "." =>
-      let projection := (value.front == '(' || value.contains ':') && ts[i+1]?.any fun t =>
+      let projection := (value.back == ')' || value.contains ':') && ts[i+1]?.any fun t =>
         let member := if privateName t.text || t.text.contains '{' then token env t else t
         member.unquoted.text matches "mask" | "bits"
       (!projection && !Core.ByteLiterals.quoted value && !value.contains '[') ||

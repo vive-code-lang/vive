@@ -3107,6 +3107,9 @@ table keeps the spelling of every cell. Even if a fragment has a
 parameter named `split`, the first cell above still supplies `split`.
 To substitute a parameter or a local static binding, write an inline
 list such as `static for value in [item.x, T.max]`.
+When a row binds `T` to `u8`, `static bits := T.bit_width` gives the
+word 8. Use `bits` as one operand in `invoke next bits raised ?` or
+`select.eq answer n bits raised bits`.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to

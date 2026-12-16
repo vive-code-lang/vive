@@ -7,6 +7,22 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_static_integer_in_bare_operands(self):
+        fn = self.export("""fn next(width:word):word => width +% 1
+static for label T in [byte u8, half u16]
+  static bits := T.bit_width
+  fn {label}_width(n:word) -> answer:word
+    let raised:word
+    invoke next bits raised ?
+    select.eq answer n bits raised bits
+pub fn caller(n:word) -> first second:word
+  first = byte_width(n)?
+  second = half_width(n)?
+""", [WORD])
+        self.assertEqual(observe(fn, 8)[:2], (9, 16))
+        self.assertEqual(observe(fn, 16)[:2], (8, 17))
+        self.check_framed("sourceProgram")
+
     def test_selected_worker_keyword_preserves_both_fragment_scopes(self):
         (self.work / "provider.vive").write_text("""type T = u8
 record Info repr C bit_width:word derive copy forget

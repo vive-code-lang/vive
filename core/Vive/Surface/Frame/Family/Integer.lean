@@ -8,10 +8,14 @@ namespace Vive.Surface.Frame
 def StaticWord.integer? (name : String) : Option Core.IntRep :=
   if name == "word" then some ⟨false,.u64⟩ else Core.IntRep.ofName? name
 
+/-- A built-in integer literal is one operand even without outer parentheses.
+    Keep nominal integers grouped so the reader can distinguish them from calls. -/
 def integerSpelling (ty : Option String) (n : Int) : String :=
   let digits := toString n
   match ty with
-  | some name => "(" ++ name ++ "(" ++ digits ++ "))"
+  | some name =>
+    let atom := name ++ "(" ++ digits ++ ")"
+    if (StaticWord.integer? name).isSome then atom else "(" ++ atom ++ ")"
   | none => if n < 0 then "(" ++ digits ++ ")" else digits
 
 /-- A sign or closing parenthesis distinguishes a supplied integer from

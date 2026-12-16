@@ -124,7 +124,8 @@ theorem integerSpelling (name : Option String) (n : Int) (valid : ∀ k ∈ name
   cases name
   case some k =>
     have typed := valid k rfl
-    repeat' first | apply Single.append | exact typed | exact digits | decide
+    dsimp only
+    split <;> repeat' first | apply Single.append | exact typed | exact digits | decide
   case none =>
     dsimp only
     split <;> repeat' first | exact digits | apply Single.append | decide
