@@ -148,10 +148,12 @@ pub family Make name Amount=35
   pub fn name(n:Width):word => Amount + word(n)
 host H_A item:word
 host H_B item:word
+type Lane_A = u8
+type Lane_B = u16
 type Hint = word
-pub family Inspect(Name,tag=A,items=[(H_{tag},Hint)])
-  static for (T,unused) in items
-    pub fn Name(h:T):word => h.item
+pub family Inspect(Name,tag=A,items=[(H_{tag},Lane_{tag}[2],Hint)])
+  static for (T,U,unused) in items
+    pub fn Name(h:T, lanes:U):word => h.item +% word(lanes[0])
 """
     provider = package(work, "fees", source)
     lib = package(work, "invoice", "pub import fees (SetFee as Set, Make, Bind, Layout, Send, Inspect)\n", "fees")
@@ -175,7 +177,7 @@ pub fn main() -> value:word
     (lib / "api.json").write_text(json.dumps(promise))
     manifest = lib / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
-    assert invoke(app, "run", "--entry", "read", "--inputs", '{"item":17}')["result"] == 17
+    assert invoke(app, "run", "--entry", "read", "--inputs", '[{"item":17},[3,4]]')["result"] == 20
     assert invoke(app, "run", "--entry", "main")["result"] == 42
     body = provider / "lib.vive"
     body.write_text(source.replace("limit:word=3", "limit:word=5"))
@@ -186,6 +188,7 @@ pub fn main() -> value:word
                             ("dst = n", "dst = n\n  if n == 0 return n", "Set"),
                             ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
                             ("H_B item:word", "H_B item:word flag:bool", "Inspect"),
+                            ("Lane_B = u16", "Lane_B = u32", "Inspect"),
                             ("Wire n:word", "Wire n:word m:word", "Layout"),
                             ("ready n data", "ready n", "Layout"),
                             ("edit worker:Self", "edit state:Self", "Bind")]:

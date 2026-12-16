@@ -5170,7 +5170,8 @@ Pin `template` under an exported fragment or declaration family name to preserve
 For `family Inspect(Name,tag=A,items=[H_{tag}])`, check the symbolic
 row in `selections`. If the loop uses the item as a parameter type,
 `referencedTypes` includes the shapes a caller can select by changing
-`tag`. A private type named only in an unused column can still change.
+`tag`. For a cell such as `Lane_{tag}[2]`, inspect the element types
+`Lane_A` and `Lane_B`. An unused column does not pin those types.
 
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from

@@ -2951,7 +2951,9 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review)
     else if loops.isEmpty then read (.pure known) (n,false)
     else
       let (args,cells) := loopRows (bind false) (.pure known) loops (n,false) (bind true)
-      cells.toList.flatMap (read args)
+      cells.toList.flatMap fun (ty,input) =>
+        if !compoundType ty then read args (ty,input) else
+        (typeRoots [ty]).flatMap fun root => read args (root,input)
   return frames ++ found ++ normal inherited
 
 private def readSignatures (f : Frame.DeclarationFamily) (scope : Source.InputTemplates)

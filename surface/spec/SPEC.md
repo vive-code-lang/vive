@@ -579,7 +579,8 @@ even if a live input has the same name.
 A list default keeps an earlier replaceable input symbolic. For example,
 with `tag=A,items=[H_{tag}]`, a loop that uses the item as a generated
 parameter type can select `H_B` when the caller passes `B`. The template
-reports the selectable types. An unused column adds no type dependency.
+reports the selectable types, including element types when a column
+supplies a whole array. An unused column adds no type dependency.
 In `bindings` and `selections`, the report keeps an applied type
 such as `Alias<Lane>` together and spaces comparison operators.
 The review binds each written type argument before removing quotes.
