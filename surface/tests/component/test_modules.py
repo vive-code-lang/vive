@@ -1951,18 +1951,19 @@ pub fragment Give(place dst)
 
     def test_a_rebound_name_keeps_its_type_scope_and_the_helpers_catalog(self):
         cells = """type Right = u8[64]
-codes Fees = Right=2
+codes Fees = Right=2 S=17
 fragment Apply(place dst,syntax key,n:word=word(Fees::{key}),m:word=sizeof<{key}>())
   dst = n +% m
 pub fragment Relay(place dst,syntax item)
-  static for item in [Pick]
+  static for {item} in [Pick]
     expand Apply(dst,item)
 """
         lib = """import cells (Relay)
 type Right = u8[4]
+type S = u8[9]
 pub fragment Read(place dst,syntax S=Second)
   static for S in [Right]
-    expand Relay(dst,`S`)
+    expand Relay(dst,S)
 """
         call = """import lib (Read)
 pub fn run() -> dst:word
@@ -1975,6 +1976,9 @@ pub fn run() -> dst:word
             report = request('api', path='lib.vive', source=source, files=files)
             run = request('run', path='app.vive', source=call, entry='run', files={**files, 'lib.vive': source})
             return run['observation']['result'], report['fingerprint']
+
+        literal = lib.replace('Relay(dst,S)', 'Relay(dst,`S`)')
+        self.assertEqual(observe(literal, cells.replace('for {item}', 'for item'))[0], 26)
 
         value, review = observe(lib, cells)
         self.assertEqual(value, 6)
