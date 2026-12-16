@@ -1644,6 +1644,10 @@ In [`shared_first`](../tests/integration/tooling/forward.vive), the
 first operand borrows `&b[j].first`. The reader checks that a later
 edit of `b[j].second` uses the same saved index, even though the
 intervening operand edits `a[i].first`.
+In [`selected_operand`](../tests/integration/objects/storage.vive), a
+nested call takes the read-only index `i`. The caller saves the row
+index before evaluating the column or the next argument. `sourceFramed`
+checks that the saved index survives until the row opens.
 
 In [`copy`](../tests/integration/tooling/forward.vive),
 `joined(src.first, src.second)?` passes a reference to a copy of the

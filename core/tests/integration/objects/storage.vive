@@ -98,6 +98,14 @@ pub fn selected_write(i:word):word
   fill_next(edit items, i)?
   return items[1]
 
+fn paired_column(i:word):word => i ^ 1
+
+pub fn selected_operand(i:word):word
+  items:word[2][2] := ..0
+  set_value(edit items[i][paired_column(i)?], 17)?
+  set_value(edit items[i][0], paired_column(i)?)?
+  return items[i][1] + items[i][0]
+
 fn shift_next(edit items:word[2], val j:word)
   cursor := next_index(edit j)?
   item := j + 1

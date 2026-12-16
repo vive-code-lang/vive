@@ -323,11 +323,13 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let held ← hold arg.term slot
   finish held.saved trace (some held) grant.isSome
 
-def saveIndex (site : Surface.Site) (src : String) : Read String := do
-  if (← read).source.body.logical.readOnly.contains src then return src
+private def pinIndex (pin : Bool) (site : Surface.Site) (src : String) : Read String := do
+  if !pin && (← read).source.body.logical.readOnly.contains src then return src
   let dst ← temporary
   effect site "set" [dst,src]
   return dst
+
+def saveIndex (site : Surface.Site) (src : String) : Read String := pinIndex false site src
 
 private def Selected.linked (p : Selected) (site : Surface.Site) (indices : Array (Read String)) (elem : Core.Ty)
     (row : Surface.Frame.Sibling.Row) (held : Surface.Frame.Sibling.Rows) (edit : Bool) (dst hint : Option String) :
@@ -517,7 +519,7 @@ def Input.resident? (x : Input) (others : List Expr := []) (opened : Option Stri
 /-- Reuse a saved index only for the same store within the same parent.
     An unrelated branch of the path gets its own evaluation and snapshot. -/
 private def captureRows (scope : PlaceScope) (previous : Array Surface.Frame.ResidentRow)
-    (f : Source.Formal) (arg : Input) (path : PlacePath) (owner : String) (saved : Windows.Saved) :
+    (f : Source.Formal) (arg : Input) (path : PlacePath) (owner : String) (saved : Windows.Saved) (pin : Bool) :
     Read (Array Surface.Frame.ResidentRow × Array String × Windows.Saved) := do
   request owner .edit
   let reads := arg.window?.elim arg.indexReads (·.indexReads)
@@ -545,7 +547,7 @@ private def captureRows (scope : PlaceScope) (previous : Array Surface.Frame.Res
       let some action := reads[depth]? | throw "missing resident coordinate"
       let place ← action
       let start := (← get).program.commands.size
-      let index ← saveIndex pos.site place
+      let index ← pinIndex pin pos.site place
       held := {held with reads := held.reads.push {place,saved := index,start}}
       rows := rows.push {parent?,store,ty,coordinate,index,elem}
       parent? := some (rows.size - 1)
@@ -699,7 +701,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           let path := selection.parent
           let owner ← name path.receiver
           let first ← checkpoint arg.term.site
-          let (rows,indices,next) ← captureRows scope residents f arg path owner held
+          let pin := pending > 0 || cuts?.isSome || Surface.Frame.mayEdit arg.term
+          let (rows,indices,next) ← captureRows scope residents f arg path owner held pin
           let mut held := next
           let mut grant? := none
           if let some w := arg.window? then

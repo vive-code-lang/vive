@@ -30,6 +30,7 @@ STORAGE_CASES = {
     'mark_sheet': [(1, 10), (2, None)],
     'resident_fields': [(0, 9, 3), (0, 0, 2), (1, 7, 0)],
     'selected_write': [(0, 2), (1, None)],
+    'selected_operand': [(0, 18), (1, 0), (2, None)],
     'selected_shift': [(0, 2), (1, None)],
     'selected': [(1, 28), (2, None)],
     'advance': [(8, 9), (7, 24)],

@@ -105,7 +105,7 @@ def saveIndex (site : Site) (src : String) : Compile String := do
   captureWord site src
 
 private def ResidentRow.select (previous : Array ResidentRow) (eval : Expr → Compile String)
-    (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String) : Compile (Array ResidentRow × Nat) := do
+    (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String) (pin : Bool) : Compile (Array ResidentRow × Nat) := do
   let (base,steps) := ResidentRow.path arg
   discard <| callInputPlace? t c f arg.site base mode
   let place ← resolvePlace t base
@@ -129,7 +129,8 @@ private def ResidentRow.select (previous : Array ResidentRow) (eval : Expr → C
         | none => pure ((← fieldType? base).getD "")
         | some i => liftM <| (← get).shapes.project rs[i]!.elem path
       let some elem := (← get).calls.residentType? ty | problem t "expected editable indexed storage"
-      let saved ← saveIndex index.site (← eval index)
+      let value ← eval index
+      let saved ← if pin then captureWord index.site value else saveIndex index.site value
       rs := rs.push {parent?,store,ty,coordinate := coord,index := saved,elem}
       parent? := some (rs.size - 1)
     path := fields
@@ -237,7 +238,9 @@ private def Residents.add (inputs : Residents) (eval : Expr → Compile String)
     (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String)
     (later : Bool) (saved : WindowCaptures) (projection? : Option (Expr × Core.Ty)) : Compile (Residents × WindowCaptures) := do
   let root := residentRoot arg
-  let (rows,i) ← ResidentRow.select inputs.rows eval t c f ((projection?.map Prod.fst).getD root) mode
+  -- A call in the path, cut or later operands can pass even a read-only index.
+  let pin := later || mayEdit arg
+  let (rows,i) ← ResidentRow.select inputs.rows eval t c f ((projection?.map Prod.fst).getD root) mode pin
   let saved := if mayEdit root then {} else saved
   let packed ← if let some (_,layout) := projection? then do
     let source := Core.Ty.bytesOf (mode == "edit") layout.packedFormat?
