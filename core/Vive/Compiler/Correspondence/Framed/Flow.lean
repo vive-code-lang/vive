@@ -110,6 +110,8 @@ private def collect : List Row → Core.Result Tail
   | row :: rest => do
     let after ← collect rest
     match row with
+    -- A splice separates copies of a static invocation without issuing a command.
+    | .splice _ => return after
     | .statement words _ => after.insert (statement words)
     | .block header _ body _ => form header (← (← collect body).complete) after
 

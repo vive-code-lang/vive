@@ -10,7 +10,7 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Token)
 
 abbrev Mark (text : String) := {t : Token // t.text = text}
-abbrev Part := {t : Token // t.text ≠ "<indent>" ∧ t.text ≠ "<dedent>" ∧ t.text ≠ ";"}
+abbrev Part := {t : Token // t.text ≠ "<indent>" ∧ t.text ≠ "<dedent>" ∧ t.text ≠ ";" ∧ t.text ≠ "<splice>"}
 abbrev Phrase := List Part
 
 def Phrase.tokens (xs : Phrase) : List Token := xs.map Subtype.val
@@ -18,11 +18,13 @@ def Phrase.tokens (xs : Phrase) : List Token := xs.map Subtype.val
 inductive Row where
   | statement (words : Phrase) (stop : Mark ";")
   | block (head : Phrase) (start : Mark "<indent>") (body : List Row) (stop : Mark "<dedent>")
+  | splice (site : Mark "<splice>")
 
 mutual
   def Row.tokens : Row → List Token
     | .statement words stop => words.tokens ++ [stop.val]
     | .block head start body stop => head.tokens ++ [start.val] ++ spell body ++ [stop.val]
+    | .splice site => [site.val]
 
   def spell : List Row → List Token
     | [] => []
@@ -62,7 +64,11 @@ private def Scan.push (s : Scan) (t : Token) : Option Scan :=
     | _, _ => none
   else if last : t.text = ";" then
     some {s with current := {rows := .statement c.words.reverse ⟨t, last⟩ :: c.rows}}
-  else some {s with current := {c with words := ⟨t, h, h', last⟩ :: c.words}}
+  else if cut : t.text = "<splice>" then
+    match c.words with
+    | [] => some {s with current := {rows := .splice ⟨t, cut⟩ :: c.rows}}
+    | _ => none
+  else some {s with current := {c with words := ⟨t, h, h', last, cut⟩ :: c.words}}
 
 private theorem Scan.consumes {s : Scan} (h : s.push token = some t) : t.tokens = s.tokens ++ [token] := by
   simp only [Scan.push] at h
@@ -76,6 +82,10 @@ private theorem Scan.consumes {s : Scan} (h : s.push token = some t) : t.tokens 
   split at h
   · cases h
     simp [Scan.tokens, Current.tokens, spell_append, spell, Row.tokens, Phrase.tokens, List.append_assoc]
+  split at h
+  · split at h <;> try contradiction
+    cases h
+    simp_all [Scan.tokens, Current.tokens, spell_append, spell, Row.tokens, Phrase.tokens, List.append_assoc]
   · cases h
     simp [Scan.tokens, Current.tokens, Phrase.tokens, List.append_assoc]
 
@@ -116,7 +126,7 @@ private theorem scan_phrase (words : Phrase) (s : Scan) :
   | nil => rfl
   | cons w ws ih =>
     change (s.push w.val >>= (Phrase.tokens ws).foldlM Scan.push) = _
-    simp [Scan.push,w.property.1,w.property.2.1,w.property.2.2,ih,List.append_assoc]
+    simp [Scan.push,w.property,ih,List.append_assoc]
 
 private theorem scan_rows (rows past : List Row) (parents : Enclosing) :
     (spell rows).foldlM Scan.push ⟨{rows := past},parents⟩ = some ⟨{rows := rows.reverse ++ past},parents⟩ := by
@@ -124,6 +134,8 @@ private theorem scan_rows (rows past : List Row) (parents : Enclosing) :
   | [] => rfl
   | .statement words stop :: rest =>
     simp [spell,Row.tokens,scan_phrase,Scan.push,stop.property,scan_rows rest,List.append_assoc]
+  | .splice site :: rest =>
+    simp [spell,Row.tokens,Scan.push,site.property,scan_rows rest,List.append_assoc]
   | .block words start body stop :: rest =>
     simp [spell,Row.tokens,scan_phrase,Scan.push,start.property,stop.property,
       scan_rows body,scan_rows rest,List.append_assoc]
