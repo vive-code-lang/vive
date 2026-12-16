@@ -1431,6 +1431,11 @@ MUST keep its value and supplier even if the same set of names
 is selected. An unused public input MUST NOT prevent review of a
 fixed selection. A literal prefix followed by a computed suffix
 selects the literal name even when an input has the same spelling.
+A default that copies an earlier static input MUST select the same
+word at every use of that copy. If one row supplies a literal and
+another forwards a replaceable word, the literal stays fixed in its
+own row. Review MUST keep each resulting catalog and member from
+the file that supplied it, including codes used to compute the name.
 Continuing a grouped operand, selector or static binding on
 another line MUST preserve these requirements.
 If a protected input supplies a bare column name, an earlier quoted

@@ -6841,6 +6841,84 @@ pub fragment Enter(place dst)
         self.assertNotEqual(selected, review(direct.replace('N=2', 'N=4'), 14))
         self.assertEqual(selected, review(direct.replace('N=3', 'N=4'), 12))
 
+    def test_static_captures_select_the_members_read_by_later_defaults(self):
+        lib = """codes F_1_1 = Buy=5
+codes F_1_2 = Buy=6
+codes F_2_2 = Buy=7
+codes F_2_1 = Buy=8
+fragment Read(place dst, static {a}=1, static {b}={a}, fee:word=word(F_{a}_{b}::Buy))
+  dst = dst *% 10 +% fee
+pub fragment Quote(place dst, static gate=1)
+  dst = 0
+  static for pos in [2]
+    expand Read(dst)
+"""
+
+        def pin(body):
+            return request("api", path="lib.vive", source=body)["fingerprint"]
+
+        def check(body, results, prices):
+            for arg, expected in zip(("", ",2"), results):
+                app = f"import lib (Quote)\npub fn main() -> out:word\n  expand Quote(out{arg})\n"
+                run = request("run", path="app.vive", source=app, files={"lib.vive": body}, entry="main")
+                self.assertEqual(run["observation"]["result"], expected)
+            before = pin(body)
+            for price in (5, 6, 7, 8):
+                changed = pin(body.replace(f"Buy={price}", "Buy=9"))
+                self.assertEqual(changed != before, price in prices)
+
+        for actual, results in (("", [5]), (",pos", [7]), (",gate", [5, 7]),
+                                (",gate,gate", [5, 7]), (",gate,pos", [6, 7])):
+            with self.subTest(actual=actual):
+                check(lib.replace("Read(dst)", f"Read(dst{actual})"), results, results)
+        mixed = lib.replace("pos in [2]", "(tag,pos) in [(1,0x1),(2,gate)]")
+        check(mixed.replace("Read(dst)", "Read(dst,tag,pos)"), [58, 57], [5, 7, 8])
+
+    def test_an_imported_default_keeps_each_possible_catalog_of_the_issuer(self):
+        leaf = "pub fragment Read(place dst, syntax book, fee:word=word({book}::Buy))\n  dst = fee\n"
+        lib = """import leaf (Read)
+codes F_1 = Buy=5
+codes F_2 = Buy=7
+fragment Relay(place dst, static idx, syntax book=F_{idx})
+  expand Read(dst,book)
+pub fragment Quote(place dst, static n=1)
+  expand Relay(dst,n)
+"""
+        def pin(body):
+            return request("api", path="lib.vive", source=body, files={"leaf.vive": leaf})["fingerprint"]
+
+        for n, price in ((1, 5), (2, 7)):
+            app = f"import lib (Quote)\npub fn main() -> out:word\n  expand Quote(out,{n})\n"
+            files = {"lib.vive": lib, "leaf.vive": leaf}
+            run = request("run", path="app.vive", source=app, files=files, entry="main")
+            self.assertEqual(run["observation"]["result"], price)
+            self.assertNotEqual(pin(lib), pin(lib.replace(f"Buy={price}", "Buy=9")))
+
+    def test_computing_a_default_name_reads_the_supplied_catalog(self):
+        leaf = """codes Step = By=2
+codes F_2 = Buy=7
+codes F_3 = Buy=8
+pub fragment Read(place dst, static idx, syntax rate, n:word=word(F_{(idx+{rate}::By)}::Buy))
+  dst = n
+"""
+        lib = """import leaf (Read)
+codes Step = By=1
+pub fragment Quote(place dst, static gate=1)
+  expand Read(dst,gate,Step)
+"""
+        app = "import lib (Quote)\npub fn main() -> out:word\n  expand Quote(out)\n"
+
+        def pin(provider, helper, value):
+            files = {"leaf.vive": helper}
+            run = request("run", source=app, path="app.vive", entry="main",
+                          files=files | {"lib.vive": provider})
+            self.assertEqual(run["observation"]["result"], value)
+            return request("api", path="lib.vive", source=provider, files=files)["fingerprint"]
+
+        before = pin(lib, leaf, 7)
+        self.assertNotEqual(before, pin(lib.replace("By=1", "By=2"), leaf, 8))
+        self.assertEqual(before, pin(lib, leaf.replace("By=2", "By=1"), 7))
+
     def test_a_layout_suffix_uses_the_supplied_integer_or_syntax_spelling(self):
         provider = """bytefields Price_Tea_1 1 tag:u8@0
 bytefields Price_Milk_2 2 tag:u8@0
@@ -6865,6 +6943,10 @@ pub fragment Choose(place dst)
             saved = review(text, result)
             self.assertNotEqual(saved, review(text.replace(active, active[:-1] + '3'), 13))
             self.assertEqual(saved, review(text.replace(idle, idle[:-1] + '3'), result))
+
+        partial = provider.replace("Choose(place dst)", "Choose(place dst, static gate=2)")
+        partial = partial.replace("(Milk,0x2)", "(Milk,gate)")
+        self.assertNotEqual(review(partial, 12), review(partial.replace("Milk_2 2", "Milk_2 3"), 13))
 
         forwarded = """bytefields Price_Tea_1 1 tag:u8@0
 bytefields Price_Tea_2 2 tag:u8@0

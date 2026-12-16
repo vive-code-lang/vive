@@ -183,6 +183,49 @@ private def ReturnScope.use (s : ReturnScope) (row : Json) :=
   let row := if s.loop then row.setObjVal! "in_loop" (.bool true) else row
   if s.worker?.isSome then row.setObjVal! "in_worker" (.bool true) else row
 
+/-- An issued static word can still depend on a public input. Keep
+    one open slot for each such symbol and its captured copies. -/
+private def residualWords (path : CallPath) (call : IssuedCall)
+    (sites : Array Frame.RowOrigin) : Frame.Substitution.Bindings := Id.run do
+  let u := call.use
+  let mut names : Frame.Substitution.Bindings := {}
+  for v in u.values do
+    if !(v.binding matches .constant) || !path.supplied v.formal then continue
+    let target := Frame.privateSymbol u.bindings[v.formal]!
+    let source := match v.supplied?, call.site? with
+      | some (text,role), _ =>
+        if role.marks.any (fun (i,m) => i == 0 && m.width == text.length) then Frame.privateSymbol text else target
+      | none, some site =>
+        let text := ((site.text.toSubstring.drop v.start).take (v.stop-v.start)).toString
+        if (site.origin.privateMark? (v.start+1) text).isSome then Frame.privateSymbol text else target
+      | none, none => target
+    let slot := names.getD source (marker (toString names.size))
+    names := (names.insert source slot).insert target slot
+  let collect := fun (words : Frame.Substitution.Bindings) (inputs : Frame.Substitution.Bindings)
+      (keys : Frame.LocalKeys) =>
+    keys.fold (init := words) fun words key role =>
+      role.marks.foldl (init := words) fun words (offset,mark) =>
+        if !((role.parameters.lookup offset).getD []).any (suppliedOperand path.root) then words else
+        let addr := ((inputs.getD key "").drop offset).take mark.width
+        if !addr.startsWith Frame.privateStem then words else
+          words.insertIfNew (Frame.privateSymbol addr) (marker (toString words.size))
+  names := collect names u.bindings u.keys
+  for row in sites do
+    if let some scope := row.fragment then names := collect names row.caller scope.keys
+  return names
+
+private def residualToken (names : Thunk Frame.Substitution.Bindings) (t : Token) : Token :=
+  if !t.text.contains '#' then t else
+  -- A selected catalog can retain a private symbol inside an ordinary token.
+  let write := fun (part : String) => names.get.fold (init := part) fun s key slot => s.replace key slot
+  if let .composed marks := t.role then
+    Frame.RowBinding.compose t marks write fun _ _ part =>
+      let word := write part
+      (word,word == part)
+  else
+    let text := write t.text
+    if text == t.text then t else {t with text,role := .ordinary}
+
 private abbrev IssuedFields := Std.HashMap (Nat × Nat) (List MemberName)
 
 /-- Each field keeps the lexical dot on the helper's row and the
@@ -382,7 +425,9 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
     for k in expected, t in actual do
       unless selected k.text do continue
       let word := Source.labelPath t.text
-      unless (word.splitOn ".").all (Identifier.valid · true) do continue
+      -- A fixed prefix can select several layouts through a residual word.
+      let residual := !annotation && word.front != '{' && word.contains '{'
+      unless residual || (word.splitOn ".").all (Identifier.valid · true) do continue
       let site := suppliedOrigin f.file sites t
       found := found.record k.text {site,text := t.text,refs? := some [(site.1,word)]}
     return found
@@ -412,10 +457,10 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
       pos := pos+1
   return if pos == ts.size then found else known
 
-/-- Keep only the annotated or defaulted bindings. A static input
-    contributes its expression before evaluation. A syntax default
+/-- Keep only the annotated or defaulted bindings. A fixed static
+    input already has a binding in the call headers. A syntax default
     already has a marked expression even though it emits no binding. -/
-private def initializerRows (invoked : Invocation) (call : IssuedCall) (site : Frame.ExpandedRow) :
+private def initializerRows (call : IssuedCall) (site : Frame.ExpandedRow) :
     Array Frame.ExpandedRow × Array (Option String × Option String) := Id.run do
   let u := call.use
   let env := Frame.FamilyFragment.captureInputs u
@@ -428,15 +473,6 @@ private def initializerRows (invoked : Invocation) (call : IssuedCall) (site : F
           then none else some ty.val
       | _ => none
     let d? := (u.omitted.find? (·.captureIndex? == some i)).map (·.source)
-    -- Later operands see the computed constant. Keep its default as a separate read.
-    if invoked.constant v then
-      let reads := fun text => (mentions (placeholders u.family).get {} text).contains (Frame.Family.unbraced v.formal)
-      if u.omitted.any (fun p => p.key != v.formal && reads p.source) ||
-          u.values.any (fun field => match field.binding with
-            | .value (some ty) => reads ty.val
-            | _ => false) then
-        rows := rows.push (Frame.FamilyFragment.captured site env v)
-        operands := operands.push (none,none)
     if ty?.isNone && d?.isNone then continue
     let v := if v.binding matches .constant then {v with binding := .value none} else v
     rows := rows.push (Frame.FamilyFragment.captured site env v)
@@ -447,6 +483,12 @@ private def initializerRows (invoked : Invocation) (call : IssuedCall) (site : F
     rows := rows.push row
     operands := operands.push (none,some p.source)
   return (rows,operands)
+
+/-- A caller can replace syntax or supply another list. Static words
+    already retain their slots in the issued selector. -/
+private def openSyntax (path : CallPath) :=
+  path.optional || !path.closed && path.root.parameters.any fun p =>
+    !p.input.captured && path.used.contains p.key
 
 private structure IssuedDefaults where
   types : TypeOperands := {}
@@ -459,21 +501,43 @@ private structure IssuedDefaults where
 private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPath) : Option IssuedDefaults := do
   let file := path.root.file
   let invoked ← path.call?.get
-  let call := {invoked.toIssuedCall with headers := invoked.inputHeaders?.getD invoked.headers}
-  let (rows,operands) := initializerRows invoked call (← call.site?)
+  let site ← invoked.site?
+  let call := invoked.withConstants path.root
+  -- One row can supply a literal where another supplies an open word.
+  -- Issue the expression with its own columns before reading its uses.
+  let cells := if !path.multiple then #[] else
+    call.use.values.filter fun v => (v.binding matches .constant) && path.supplied v.formal
+  let bindings := cells.map fun v =>
+    Frame.FamilyFragment.captured site (Frame.FamilyFragment.captureInputs call.use) {v with binding := .value none}
+  let (rows,operands) := initializerRows {call with headers := call.headers ++ bindings} site
   let headers := if path.multiple then call.headers.size else 0
-  let (sites,ts,_) ← (issuedCells file rows headers true (some (codes file))).toOption
-  let offset := call.headers.size + 1
+  let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some (codes file))).toOption
+  let words := Thunk.mk fun _ => residualWords path call sites
+  let first := call.headers.size + 1
+  let offset := first + cells.size
+  let mut bound := words
   let mut defaults : Std.HashMap String (List (Array Token)) := {}
   let mut found := {}
   let mut start := 0
   for j in [:ts.size] do
     let line := ts[j]!.line
-    if line < offset || ts[j]!.text == "<eof>" then continue
+    if line < first || ts[j]!.text == "<eof>" then continue
     if j == 0 || ts[j-1]!.line != line then start := j
     if ts[j+1]?.any (fun t => t.line == line && t.text != "<eof>") then continue
     let group := ts.extract start (j+1)
     let some split := group.findIdx? (·.text == ":=") | continue
+    if h : line-first < cells.size then
+      let k := Frame.privateSymbol call.use.bindings[cells[line-first].formal]!
+      let actual := group.extract (split+1) group.size
+      let open_ := actual.any fun t =>
+        let col := t.toSite.sourceColumn
+        let row := sites[t.toSite.sourceLine-1]!
+        ((row.token col).operandUses row col).any (suppliedOperand path.root)
+      let value? := if open_ then none else
+        let terms := actual.map (residualToken bound)
+        (Frame.StaticWord.initializer {codes := .pure (.ok (codes file))} file terms group[split]!.toSite).toOption
+      bound := .pure (bound.get.insert k (value?.getD words.get[k]!))
+      continue
     let (ty?,d?) := operands[line-offset]!
     if let some ty := ty? then
       if let some colon := group.findIdx? (·.text == ":") then
@@ -483,12 +547,24 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
       -- A catalog reads the authored name of a marked cell. An
       -- indexed place with that name still uses its private slot.
       let actual := actual.mapIdx fun i t =>
+        let t := residualToken bound t
         if t.role matches .ordinary then t else
           let root := t.operandName
           if (Frame.CodeLabel.written? root.text actual (i+1) 2).isSome then root else t
       found := initializerPairs call.use.family sites found d actual
       if actual.any (fun t => t.text == "::" || t.text == "[") then
         defaults := defaults.insert d (actual :: defaults.getD d [])
+  -- Computing a name consumes its arithmetic operands. Preserve
+  -- their token sites so a forwarded catalog keeps its supplier.
+  for i in [:raw.size] do
+    unless Frame.Logical.CodeScope.Formula.opener raw i do continue
+    let line := raw[i]!.line
+    if line < offset then continue
+    let some d := operands[line-offset]!.2 | continue
+    let stop := Frame.Logical.Calls.through raw.size (fun j => raw[j]!.text != "}") (i+1)
+    let amount := raw.extract (i+1) stop
+    if amount.any (fun t => t.text == "::" || t.text == "[") then
+      defaults := defaults.insert d (amount.map (residualToken words) :: defaults.getD d [])
   let types := if path.multiple then found.map fun _ values => values.reverse else found
   return {types,defaults,sites := if defaults.isEmpty then #[] else sites}
 
@@ -1346,7 +1422,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
           if origin.1 == home then catalog else
           let expanded := ts.size != expected.size
           let written := if expanded then family else expected[i]!.text
-          if expanded || b.callPath?.any (fun p => !p.closed || p.multiple) then
+          if expanded || family.contains '{' || b.callPath?.any (fun p => !p.closed || p.multiple) then
             -- A middle helper and its caller can supply different
             -- declarations with the same name at the same selector.
             let owner? := b.callPath?.bind fun p =>
@@ -4623,7 +4699,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     if let some (values,fields) := issued? then
       reads := values ++ reads
       columnTypes := fields ++ columnTypes
-    if issued?.isNone || b.callPath?.any (!·.closed) then
+    if issued?.isNone || b.callPath?.any openSyntax then
       reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
       -- A syntax member can supply the dot and the stored field together.
       if indexed || (text.contains '[' && hasSelector text) ||

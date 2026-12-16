@@ -1611,6 +1611,17 @@ check the helper’s `Price_Left` table.
 
 If a list supplies `(Left,Bid)` and `(Right,Ask)` to a default,
 review those two pairs. Neither row asks for `Left::Ask`.
+
+For `static {a}, static {b}={a}`, leaving out the second word
+makes `F_{a}_{b}::Buy` read a name with two equal suffixes.
+If a list supplies `[(1,0x1),(2,gate)]` and callers can replace
+`gate`, review `F_1_1::Buy` and each available `F_2_{gate}::Buy`.
+Changing `F_1_2::Buy` leaves this pin alone.
+
+If the default computes `F_{(idx+{rate}::By)}::Buy` and you
+pass `Step` as `rate`, check your `Step::By` as well as each
+selected `Buy` in the helper’s file. An imported helper can
+also read several of your catalogs through a single syntax input.
 If two callers supply different catalogs both named `X`, the review
 can list `{key}=X::N` and `{key}[1]=X::N`. The first comes from
 the public fragment. The bracketed number counts calls back from
