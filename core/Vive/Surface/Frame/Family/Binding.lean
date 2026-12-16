@@ -154,35 +154,23 @@ def Lexical.before (lex : Lexical) (t : Token) (key : String) :=
   (lex.headers.find? (·.1.contains key)).any fun (_,line) =>
     lex.precedes t (lex.rows[line-1]?.bind (·.statement?)) && !lex.namesColumn t line key
 
-/-- A quoted column can also fill an open, unquoted hole. -/
-private def quoteFallback (t : Token) (i : Nat) (key : String) :=
-  key.front == '`' && ((t.text.drop i).dropWhile (· == '{')).front != '`'
-
 /-- A supplied column cannot reinterpret an independent operand
     merely because the two inputs contain the same word. -/
 def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool := Id.run do
   if lex.supplied.isEmpty then return false
   let some (_,line) := lex.headers.find? (·.1.contains key) | return false
   let some formal := (lex.supplied.lookup line).bind (·.lookup key) | return false
-  let some header := lex.rows[line-1]? | return false
-  let some owner := header.statement? | return false
+  let some owner := lex.rows[line-1]?.bind (·.statement?) | return false
   let trail := Id.run do
     if let .composed marks := t.role then
       if let some (.via _ uses) := (marks.lookup i).bind (·.pending?) then
         if uses.any (·.1 == owner) then return uses
     let some row := lex.rows[t.sourceLine-1]? | return []
-    -- An unmarked default can request a column in its own definition.
-    if !(t.role matches .composed _) &&
-        ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any (·.definition == owner) then return []
     return (row.token t.sourceColumn).supplies row
-  let some input := trail.lookup owner | return false
-  if key.front == '{' then
-    if input.isEmpty || Family.roleKey input == Family.roleKey formal then return false
-    -- A name authored by this fragment can still select its own protected column.
-    let slot := if header.caller.contains input then input else Family.unbraced input
-    return (header.input? slot).bind (·.supplier?) != some owner
+  -- A generated default operand can precede its named supplier.
+  let some (_,input) := trail.find? (fun (site,slot) => site == owner && !slot.isEmpty) | return false
+  if key.front == '{' then return Family.roleKey input != Family.roleKey formal
   if formal.front == '{' then return !trail.contains (owner,formal)
-  if input.isEmpty || quoteFallback t i key then return false
   return !trail.any (fun (site,slot) => site == owner && Family.unbraced slot == formal)
 
 def Lexical.free (lex : Lexical) (t : Token) (key : String) (i : Nat := 0) :=
@@ -1220,11 +1208,25 @@ def inputSlots (rows : Array RowOrigin) (ts : Array Token) (i : Nat)
       slots := (slot.getD t.placeKey.text,formal) :: slots
   return slots
 
+/-- A declaration can hide the quoted spelling of its input or of the selected name. -/
+private def quotedAlias? (row : Option RowOrigin) (names : Array String) (formal : String) (key := formal) : Option String := do
+  let raw ← row.bind (fun r => r.caller[formal]?)
+  guard (raw.front == '`' && !names.contains raw)
+  let role := Family.roleKey raw
+  guard (role == formal || role == key)
+  return raw
+
 /-- Save the choice a new binder would hide. An explicit use of the
     formal that supplies this binder still reads the new row. -/
 private def Context.hidden (p : Context) (i : Nat) (names : Array String)
     (inputs : List (String × String)) : List (String × PriorColumn) :=
-  let statement := p.lexical.rows[p.template[i]!.sourceLine-1]?.any (·.statement?.isSome)
+  let header := p.lexical.rows[p.template[i]!.sourceLine-1]?
+  let statement := header.any (·.statement?.isSome)
+  let quotes := if inputs.isEmpty then [] else names.foldl (init := []) fun acc key => Id.run do
+    let some formal := inputs.lookup key | return acc
+    let some raw := quotedAlias? header names formal key | return acc
+    return (raw,formal) :: acc
+  let names := quotes.foldl (fun names col => names.push col.1) names
   -- A binder may hide a different spelling of its role. Save each
   -- physical key once, with its original site and brace distinction.
   let keys := if !statement then names else
@@ -1237,7 +1239,7 @@ private def Context.hidden (p : Context) (i : Nat) (names : Array String)
     unless (p.env[key]?).any (· != key) do return kept
     let some (_,line) := p.lexical.headers.find? (·.1.contains key) | return kept
     let own := names.contains name
-    let formal := if own then inputs.lookup name else none
+    let formal := if own then inputs.lookup name <|> quotes.lookup name else none
     let parameterOnly := !own || !(name.front == '{' || privateName name || formal.isSome)
     if parameterOnly && !statement then return kept
     let kind := if key.front == '{' then "C" else "B"
@@ -1302,7 +1304,6 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
           !receiver.any (fun row => row.caller.contains input))
       if p.reused.any (fun (_,col) => col.formal?.any declares) then return out
     let some ⟨line,symbol,formal?,parameterOnly⟩ := p.reused.lookup key | return out
-    if !earlier && quoteFallback t i key && formal?.any (·.front != '{') then return out
     if earlier && recipient.any (fun site => formal?.any (lex.namesInput arg site)) then
       return (i,{width,spelling? := some (slotId header.sourceLine key)}) :: out
     if parameterOnly && !earlier then return out
@@ -1522,10 +1523,8 @@ def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowS
   let aliases := slots.flatMap fun (key,formal) => Id.run do
     unless env.contains key do return []
     let issued := [(slotKey (slotId line key),key)]
-    let some raw := lex.rows[line-1]?.bind (fun r => r.caller[formal]?) | return issued
-    if raw.front == '`' && Family.roleKey raw == formal && !names.contains raw then
-      return (raw,key) :: issued
-    return issued
+    let some raw := quotedAlias? lex.rows[line-1]? names formal | return issued
+    return (raw,key) :: issued
   let bound := aliases.foldl (fun acc (id,key) => acc.insert id env[key]!) env
   let cells := sites.map fun read k => read ((aliases.lookup k).getD k)
   return (bound,cells)

@@ -4198,15 +4198,17 @@ pub fn run(edit left:mutbytes,middle:bytes,right:bytes)
   static expand own in [x]
     peer[0] = own[0] +% own[0]
 pub fn run(left:bytes, edit right:mutbytes)
-  expand Update(left,right,right)
 """
-        run = request("run", path="main.vive", source=source, entry="run",
-                      inputs=["hex:11", "hex:44"])
-        self.assertEqual(run["observation"]["mutableBytes"], [[34]])
-        denied = source.replace("left:bytes, edit right:mutbytes", "edit left:mutbytes, right:bytes")
-        with self.assertRaisesRegex(Diagnostic, "'right': expected mutbytes"):
-            request("run", path="main.vive", source=denied, entry="run",
-                    inputs=["hex:11", "hex:44"])
+        inputs = ["hex:11", "hex:44"]
+        for call in ("  expand Update(left,right,right)",
+                     "  static for `own` in [right]\n    expand Update(left,`own`,{own})",
+                     "  static for `right` in [right]\n    expand Update(left,`right`,{right})"):
+            program = source + call
+            run = request("run", path="main.vive", source=program, entry="run", inputs=inputs)
+            self.assertEqual(run["observation"]["mutableBytes"], [[34]])
+            denied = program.replace("left:bytes, edit right:mutbytes", "edit left:mutbytes, right:bytes")
+            with self.assertRaisesRegex(Diagnostic, "'right': expected mutbytes"):
+                request("run", path="main.vive", source=denied, entry="run", inputs=inputs)
 
     def test_two_rebound_inputs_keep_their_own_places_beside_a_quoted_peer(self):
         source = """fragment Sum(syntax dst,syntax a,syntax b)

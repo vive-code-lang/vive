@@ -304,7 +304,10 @@ pub fn caller(n:word):word
 """
         selected = source.replace("expand Store(row,right,right)",
                                   "static for `T` in [right]\n    expand Store(row,{`T`},{`T`})")
-        for program in (source, selected):
+        catalog = source.replace("codes Bonus = left=1 right=5",
+                                 "codes left = Bonus=1\ncodes right = Bonus=5")
+        catalog = catalog.replace("word(Bonus::{pick})", "{pick}::Bonus")
+        for program in (source, selected, catalog):
             self.assertEqual(observe(self.export(program, [WORD]), 7)[0], 85)
             self.check_framed("sourceProgram", "sourceOwnership")
             self.source.write_text(program.replace("&row.left", "&row.right"))
@@ -3829,7 +3832,7 @@ pub fn caller():word
         self.assert_rejected([VIVE, "check", self.source], "must derive")
 
     def test_forwarded_holes_in_nested_defaults(self):
-        fn = self.export("""codes First = Fee=3
+        independent = """codes First = Fee=3
 codes Second = Fee=7
 codes Third = Fee=11
 fragment Read(place dst,syntax book,n:word=book::Fee)
@@ -3846,9 +3849,11 @@ fragment Select(place a,place b,place c,syntax T=First,syntax U=First,syntax `tr
     c +%= `true`::Fee
 pub fn caller() -> a b c:word
   expand Select(a,b,c)
-""", [])
-        self.assertEqual(observe(fn), (7, 11, 14))
-        self.check_framed("sourceProgram")
+"""
+        bound = independent.replace("Read(a,U)", "Read(a,T)").replace("Read(b,{U})", "Read(b,{T})")
+        for program, expected in ((independent, (3, 3, 14)), (bound, (7, 11, 14))):
+            self.assertEqual(observe(self.export(program, [])), expected)
+            self.check_framed("sourceProgram")
 
     def test_qualified_members_keep_their_row_through_calls(self):
         fn = self.export("""codes K = x=3 y=7 z=11
@@ -4106,10 +4111,10 @@ pub fn caller() -> outer inner picked:word
   static for T in [T]
     expand Inner(inner,`T`)
   picked = 0
-  static for `n` in [n]
-    static expand a b c in [static for in]
+  static expand a b c in [static for in]
+    static for `n` in [n]
       expand Pick(picked,a,b,c,`n`)
-      expand Pick(picked,a,b,c,`n`,{n})
+    expand Pick(picked,a,b,c,`n`,{n})
   quoted := 0
   static for other in [1]
     expand Quoted(quoted,`T`)

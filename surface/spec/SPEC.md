@@ -921,6 +921,11 @@ An independent operand with the same spelling keeps its own selection
 and access requirements, even when both a bare and a protected
 column name the other input. The two columns retain their respective
 roles when that input selects a column in the caller.
+A hole filled by a quoted column at
+the caller retains that selection, including in a helper’s default
+and when the selected word is the column’s own name. Two defaults
+that supply the same literal independently also retain their own
+bindings.
 A whole bare name in a syntax default aliases the bare input, even
 through a chain of defaults. A protected column leaves that bare
 input unchanged. A braced selection or a name inside a list retains
