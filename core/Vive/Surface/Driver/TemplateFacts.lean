@@ -2365,7 +2365,8 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         let supplied := syntax_.contains name
         if !supplied && key?.isNone && !composed column then continue
         let overlap := key?.isSome && varies key && n.front == '{' &&
-          (role key == role n || !supplied && outer.any (·.names.contains n))
+          (role key == role n || !supplied && outer.any (·.names.contains n) &&
+            call?.all (fun c => c.operands.any (fun p => ((operandText p).splitOn n).length > 1)))
         if !supplied && !overlap && (f.locals.keys.contains name || known.contains name ||
             loops.any (·.names.contains name)) then continue
         -- An open input can supply another column's hole. Preserve the
@@ -2386,7 +2387,11 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
             varying := addColumn varying {column,operand := n}
           continue
         let exact := key?.isNone && (f.statements || Frame.Family.bracedName column) && root == role n
-        let pair : ColumnMatch := {column,operand := if braced || exact || overlap then n else name}
+        -- Two public spellings can select an earlier binding of a repeated
+        -- column. Keep the issuing row with each possible match.
+        let depth? := if f.statements && supplied && column.front != '{' && varies key && varies name then
+          some outer.length else none
+        let pair : ColumnMatch := {column,depth?,operand := if braced || exact || overlap then n else name}
         if key?.isNone && named column && varies name && !call?.all (namesHelper · name column) then continue
         -- An exact hole in the call reads the named column. A hole
         -- added to review another spelling can still read its lexical name.

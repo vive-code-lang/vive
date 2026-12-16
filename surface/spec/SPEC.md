@@ -1162,6 +1162,8 @@ default that copies it, until its column is available.
 When an override names that column or matches an enclosing
 hole, the public promise MUST include the member or layout
 selected by the override as well as the default selection.
+A supplied hole can keep its earlier binding when an inner
+row reuses the same bare name.
 A slot can remain open across several calls. Inside
 `static for {T} in [X]`, an applied `sizeof<{T}>()` default
 with no input binding `{T}` reads the caller’s `X` even if

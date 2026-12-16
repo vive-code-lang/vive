@@ -3564,8 +3564,16 @@ pub fragment Quote(place out,syntax left=pear,syntax right=First)
     static for {col} in [Second]
       expand Price(out,{apple})
 """
-        cases = ((marked, "{col}"), (other, "{col}"),
-                 (peer, "apple,{apple}"), (outer, "apple"))
+        repeated = """fragment Choose(place dst, syntax col, syntax name)
+  static for col in [First]
+    static for col in [Second]
+      static for col in [First]
+        expand Price(dst,name)
+pub fragment Quote(place out,syntax left=pear,syntax right=First)
+  expand Choose(out,left,right)
+"""
+        cases = ((marked, "{col}"), (other, "{col}"), (peer, "apple,{apple}"),
+                 (outer, "apple"), (repeated, "`First`,{First}"))
         for body, override in cases:
             source = text + body
             for arg, value in (("n", 7), (f"n,{override}", 8)):

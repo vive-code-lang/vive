@@ -4946,6 +4946,8 @@ If a caller supplies `apple` for `a` and `{apple}` for `b`,
 reads `b`. It can also replace an enclosing `{apple}` column.
 Check `Right::Width` in the template's `expansions` alongside
 the width selected by the default call.
+With nested `static for a` rows over `[Right]` and then `[Left]`,
+supplying `Left,{Left}` can still select the earlier `Right` through `b`.
 
 Another column can supply the member in
 `b::{tag}`. If the caller supplies `op` in `expand op(dst,b::{tag})`,
