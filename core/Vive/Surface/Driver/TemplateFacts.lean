@@ -4286,8 +4286,22 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
   let projections := if holes.isEmpty then projections else projections ++ holes.map fun p => (p,none)
   -- A name supplied through a whole quote can select a different cell
   -- at an explicit hole in the receiver. Keep that role and its marks.
-  let explicit := words.all fun p =>
-    if !(open_ || (operandText p).contains '`') || !lexical p || !Identifier.valid (Source.memberName p.key) then false else
+  -- A copied default may keep the whole spelling while its explicit
+  -- hole selects a different cell. Read both at the receiver.
+  let formals := Thunk.mk fun _ => syntaxKeys target.family
+  let projections := target.operands.foldl (init := projections) fun projections p =>
+    if !omitted p || p.input.captured then projections else
+    let source? := p.default?.bind (input? formals.get)
+    match source?.bind (fun k => projections.find? (fun x => x.1.key == k)) with
+    | some (src,_) =>
+      if lexical src && (open_ || (operandText src).contains '`') then
+        projections ++ [({src with key := p.key},none)]
+      else projections
+    | none => projections
+  let projected := projections.map Prod.fst
+  let pins := projected.flatMap fun p =>
+    let bare := [(p,p.key)]
+    if !(open_ || (operandText p).contains '`') || !lexical p || !Identifier.valid (Source.memberName p.key) then bare else
     let slot := marker p.key
     let hole := marker (Source.memberName p.key)
     let keys := ({} : Keys).insert p.key p.key |>.insert slot slot
@@ -4296,20 +4310,22 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
     let used := target.family.body.foldl (mentions keys) {}
     let used := target.family.parameters.foldl (init := used) fun acc q =>
       q.default?.elim acc (mentions keys acc)
-    used.contains slot && !used.contains p.key
+    if !used.contains slot || target.family.parameters.any (·.key == slot) then bare else
+    if used.contains p.key then [(p,p.key),({p with key := slot},slot)] else [(p,slot)]
+  let explicit := pins.length != words.length || pins.any fun (p,k) => p.key != k
   let Seen := Std.HashSet (List IssuedCell)
   let read : IssuedCall → Option String → Seen → Option (IssuedSlots × Seen) := fun call symbol? prior => do
     let site ← call.site?
     let u := call.use
     let (site,params) ← if !explicit then pure (site,u.family.parameters) else do
-      let params := u.family.parameters.filter (fun p => words.any (·.key == p.key))
-      let row := "expand " ++ u.name ++ "(" ++ String.intercalate "," (params.toList.map (fun p => marker p.key)) ++ ")"
+      let params := pins.toArray.map (fun (p,_) => p.toTemplateFormal)
+      let row := "expand " ++ u.name ++ "(" ++ String.intercalate "," (pins.map Prod.snd) ++ ")"
       let origin : Frame.RowOrigin :=
         {file := some u.family.file,number := u.family.firstLine,statement? := u.family.statement?,
          caller := u.bindings,privateRoots := u.privateRoots,fragment := Frame.LocalRow.authored? row u.keys}
       let site ← (Frame.expandLine u.family.file origin row 0 u.bindings call.pad).toOption
       pure (site,params)
-    collect call site params projections holes lexical component symbol? prior
+    collect call site params projections holes lexical component (pins.length != projected.length) symbol? prior
   let supply := fun (slots : List IssuedCell) =>
     slots.foldl (init := carried) fun values (k,value) =>
       let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
@@ -4318,7 +4334,7 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
   let offers := columnOffers path words loops bound
   -- The same issued call can occur under several enclosing selections.
   -- Only its named cells are shared. Other operands belong to this row.
-  let cells := words.map fun p => (p.key,operandText p,lexical p)
+  let cells := projected.map fun p => (p.key,operandText p,lexical p)
   let issue : OperandIssue := (path.root.definitionId,subject,path.steps,offers,cells,explicit)
   return do
     let choices ← match (← get).operandIssues[issue]? with
@@ -4339,7 +4355,7 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
 where
   collect (call : IssuedCall) (site : Frame.ExpandedRow)
       (params : Array Frame.TemplateFormal) (projections : List (Operand × Option Nat))
-      (holes : List Operand) (lexical component : Operand → Bool)
+      (holes : List Operand) (lexical component : Operand → Bool) (mixed : Bool)
       (symbol? : Option String) (prior : Std.HashSet (List IssuedCell)) := do
     let file := path.root.file
     let (sites,tokens) ← (issuedTokens file (call.headers.push site)).toOption
@@ -4370,14 +4386,23 @@ where
         guard (hole || !holes.any (·.key == p.key) &&
           (Identifier.valid key || quoted?.isSome && Identifier.valid (Source.memberName key)))
         -- Worker signatures are keyed by the supplying declaration.
-        let site := (Frame.ownerAt? sites token.toSite).elim (file,row.number) fun owner =>
-          owner.inputs?.elim (owner.file,row.number) (·.definition)
+        let issued := fun (v : Operand) =>
+          let line := sites[v.site.toSite.sourceLine-1]!.number
+          (Frame.ownerAt? sites v.site.toSite).elim (file,line) fun owner =>
+            owner.inputs?.elim (owner.file,line) (·.definition)
+        let site := issued arg
+        let alternate := marker p.key
+        let part? := if !mixed || projections.any (fun entry => entry.1.key == alternate) then none else
+          args.find? (·.key == alternate)
         -- A quote can name its literal catalog whole and supply the
         -- selected column inside a composed name.
         let value : Fixed := if component p then
             {site := f.definitionId,text := operandText p,literal := true,
              spelling? := some {whole? := some (site,arg.text),exact := true}}
           else {site,text := key,literal := !hole}
+        let value := part?.elim value fun part =>
+          if arg.text.front != '`' then value else
+          {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text), exact := true}}
         return (p.key,some value)
       let (repeat_,all) := seen.containsThenInsert slots
       if repeat_ then continue

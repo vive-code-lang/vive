@@ -3536,6 +3536,21 @@ pub fragment Quote(place dst)
             self.assertEqual(base, review(owner, provider.replace(f"={dormant}", "=9")))
             self.assertNotEqual(base, review(owner, provider.replace("u16" if selected == 2 else "u32", "u64")))
 
+        owner = protected.replace("fragment Choose", "codes first = N=12\nfragment Choose")
+        provider = "codes first = N=2\n" + body.replace("Fee::{key}", "key::N")
+        copy = provider.replace("syntax key)", "syntax key,syntax next=key)")
+        copy = copy.replace("Lane_{key}", "Lane_{next}")
+        cases = ((provider, 16, 'u32', 'u16'), (copy, 16, 'u32', 'u16'),
+                 (copy.replace("next=key", "next={key}"), 14, 'u16', 'u32'))
+        for source, value, active, dormant in cases:
+            run = request('run', path='app.vive', source=caller, entry='probe',
+                          files={'lib.vive': owner, 'reader.vive': source})
+            self.assertEqual(run['observation']['result'], value)
+            base = review(owner, source)
+            self.assertNotEqual(base, review(owner.replace("N=12", "N=13"), source))
+            self.assertNotEqual(base, review(owner, source.replace(active, "u64")))
+            self.assertEqual(base, review(owner, source.replace("N=2", "N=3").replace(dormant, "u64")))
+
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
         for a, b, operand, args in (("{T}", "T", "{P}", "P,T"), ("`T`", "P", "{T}", "T,T")):

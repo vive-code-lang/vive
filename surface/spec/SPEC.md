@@ -6138,7 +6138,10 @@ to a helper can read the selected cell. The helper’s reviewed
 defaults MUST use the same name and issuing file as the expanded
 call in each row. If a helper reads a quoted name through an
 explicit hole, review MUST follow the hole’s selected cell, including
-for a method or layout assembled in the helper body.
+for a method or layout assembled in the helper body. A whole catalog
+and a name assembled through the same input MUST each keep their
+selection and supplying declaration. This also applies when the
+helper copies the input or its explicit hole into a syntax default.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

@@ -6053,8 +6053,14 @@ For a call with fixed inputs, inspect `constants` and `references`
 in the helper’s expansion. If the argument is quoted, check how
 the helper uses it. A whole `` `first` `` can remain protected while
 `Lane_{key}` selects `Lane_third` in the enclosing row. Look up
-that type in the template’s `referencedTypes`. If no row selects a
-private code or layout, editing it leaves this pin unchanged.
+that type in the template’s `referencedTypes`. If the same helper
+reads `key::N`, check `first::N` from the file that supplied
+`first` and `Lane_third` from the file that wrote `Lane_`.
+With `syntax next=key`, `Lane_{next}` can still select `Lane_third`.
+With `syntax next={key}`, the same use can select `Lane_first`.
+Check `first::N` in both cases.
+If no row selects a private code or layout, editing it leaves this
+pin unchanged.
 
 When a caller can supply the column name, review the helper’s expansion
 for the cells each argument can select. For example, a call through
