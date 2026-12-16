@@ -3442,31 +3442,6 @@ private def ComparisonSites.admits (sites : ComparisonSites) (p : Operand) :=
   !p.input.captured || p.supplied?.isSome || !sites.joined.any fun (start,stop) =>
     start < p.begin_.pos && p.begin_.pos < stop && stop ≤ p.last.pos
 
-/-- Once the remaining choices are all in the tail, a prefix matters
-    through its arity and the inputs the helper reads. -/
-private def comparisonPrefixes (helper : Frame.DeclarationFamily) (sites : ComparisonSites)
-    (layouts : Array (Cursor × Nat)) (spread : Bool) (stop : Nat) := Id.run do
-  let refs := Thunk.mk fun _ =>
-    let keys := Frame.Substitution.environment helper.names helper.names
-    let used := helper.body.foldl (mentions keys) {}
-    helper.parameters.foldl (init := used) fun used p =>
-      let used := p.default?.elim used (mentions keys used)
-      if let .capture (.value (some ty)) := p.input then mentions keys used ty.val else used
-  let mut seen : Std.HashSet (Nat × List (Nat × Nat)) := {}
-  let mut out := #[]
-  for (s,n) in layouts do
-    let params := if spread then helper.parameters else helper.parameters.extract 0 n
-    if let .ok (args,_) := Pass.finish (Frame.DeclarationFamily.operands params) s then
-      if args.any (fun p => p.last.pos ≤ stop && !sites.admits p) then continue
-      let spans := args.map fun p =>
-        if p.input.captured || p.supplied?.isSome || refs.get.contains p.key then (p.begin_.pos,p.last.pos)
-        else (0,0)
-      let (present,next) := seen.containsThenInsert (n,spans)
-      if present then continue
-      seen := next
-    out := out.push (s,n)
-  return out
-
 private def comparisonView (s : Cursor) (sites : Array Nat) :=
   let tokens := sites.foldl (fun ts i => ts.modify i fun t => {t with text := "<="}) s.tokens
   {s with tokens}
@@ -3503,27 +3478,56 @@ private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
   let gains := groups.map fun sites =>
     if choices.nested then maximum else count (comparisonView cursor sites) - base
   let mut remaining := gains.foldl (· + ·) 0
-  let mut layouts := #[(cursor,base)]
   -- A range can read unnamed inputs through a default as well as the body.
   let forwards := fun (s : String) => (s.splitOn "..").length > 1 &&
     (lex helper.file s helper.firstLine).toOption.all fun ts => ts.any (·.text == "..")
   let shared := !choices.nested && (!spread || independent) && !helper.assembly &&
     !helper.body.any forwards && !params.any (fun p => p.default?.any forwards)
+  let refs := Thunk.mk fun _ =>
+    let keys := Frame.Substitution.environment helper.names helper.names
+    let used := helper.body.foldl (mentions keys) {}
+    helper.parameters.foldl (init := used) fun used p =>
+      let used := p.default?.elim used (mentions keys used)
+      if let .capture (.value (some ty)) := p.input then mentions keys used ty.val else used
+  -- An unchanged layout survives many decisions. Read its spans once.
+  let project := fun (s : Cursor) n =>
+    let fields := if spread then params else params.extract 0 n
+    (Pass.finish (Frame.DeclarationFamily.operands fields) s).toOption.map fun (args,_) =>
+      let invalid := args.filterMap fun p => if choices.admits p then none else some p.last.pos
+      let spans := args.map fun p =>
+        if p.input.captured || p.supplied?.isSome || refs.get.contains p.key then (p.begin_.pos,p.last.pos)
+        else (0,0)
+      (invalid,spans)
+  let layout := fun s n => (s,n,if shared then Thunk.mk fun _ => project s n else Thunk.pure none)
+  let mut layouts := #[layout cursor base]
   let mut through := 0
   for sites in groups, gain in gains, i in [:groups.size] do
     if gain == 0 then continue
     remaining := remaining-gain
     let mut next := #[]
-    for (s,n) in layouts do
-      if n+remaining ≥ minimum then next := next.push (s,n)
+    for item in layouts do
+      let (s,n,_) := item
+      if n+remaining ≥ minimum then next := next.push item
       let split := comparisonView s sites
       let size := if choices.nested then count split else n+gain
-      if size ≤ maximum && size+remaining ≥ minimum then next := next.push (split,size)
+      if size ≤ maximum && size+remaining ≥ minimum then next := next.push (layout split size)
     through := max through sites[sites.size-1]!
     let stop := if spread then 0 else groups[i+1]?.elim cursor.tokens.size (·[0]!)
-    layouts := if shared && next.size > 1 && (spread || through < stop) then
-      comparisonPrefixes helper choices next spread stop else next
-  return layouts.toList.filterMap fun (s,n) => if n == base then none else accept s
+    unless shared && next.size > 1 && (spread || through < stop) do
+      layouts := next
+      continue
+    -- Once later choices are in the tail, only arity and read inputs matter.
+    layouts := #[]
+    let mut seen : Std.HashSet (Nat × List (Nat × Nat)) := {}
+    for item in next do
+      let (_,n,spans?) := item
+      if let some (invalid,spans) := spans?.get then
+        if invalid.any (· ≤ stop) then continue
+        let (present,keys) := seen.containsThenInsert (n,spans)
+        if present then continue
+        seen := keys
+      layouts := layouts.push item
+  return layouts.toList.filterMap fun (s,n,_) => if n == base then none else accept s
 
 /-- Calls share spellings that can delimit an application or supply a range. -/
 private structure HelperInputs where
