@@ -5475,9 +5475,12 @@ uses the byte layout visible where the column obtained its name.
 The supplied name also starts the field in `src.{pick}_lane[0]`, so
 the same file supplies that layout. A literal prefix in
 `src.Lane{pick}[0]` makes the field writer's file supply the layout.
-These rules apply to reads and writes. The template pin follows the
-selected column even when a quoted operand and an earlier default
-share a name.
+These rules apply to reads and writes. Suppose a helper receives
+`{pick}_lane` as `key` and declares `static for {key} in [Chosen]`.
+In that loop `src.{key}[0]` uses the width and byte order of `Chosen`.
+A separate input holding the earlier `{pick}_lane` retains that layout.
+The template pin follows the selected column even when a quoted
+operand and an earlier default share a name.
 
 An argument can fill part of a selector. With public `syntax key=left`
 and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`

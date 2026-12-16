@@ -3465,6 +3465,25 @@ pub fn caller() -> dst:word
             self.assertEqual(observe(self.export(program, []))[0], 75)
             self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_a_whole_selected_layout_keeps_its_width(self):
+        fn = self.export("""type First = bytes<u64be>
+type First_Tag = bytes<u32be>
+type Chosen = bytes<u16le>
+fragment Write(place dst, syntax key, syntax earlier)
+  static for {key} in [Chosen]
+    dst.{earlier}[@4] = 513
+    dst.{key}[@0] = 513
+fragment Ask(place dst, syntax book)
+  static for {book} in [First]
+    expand Write(dst, {book}_Tag, {book}_Tag)
+pub fn caller(edit dst:mutbytes):word
+  expand Ask(dst, First)
+  return 7
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 8)(*range(8))
+        self.assertEqual(observe(fn, data, len(data)), (7,))
+        self.assertEqual(list(data), [1, 2, 2, 3, 0, 0, 2, 1])
+
     def test_supplied_column_does_not_capture_a_nested_header(self):
         source = """fragment Read(place dst, syntax K=u32)
   static for K in [u8]

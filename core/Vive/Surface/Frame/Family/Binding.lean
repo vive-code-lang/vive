@@ -1646,8 +1646,12 @@ private def Compounds.parts? (names : Compounds) (lex : Lexical) (t : Token) : O
 def Lexical.selectedInput (lex : Lexical) (env : Substitution.Bindings) : Token → Token :=
   let names := lex.compounds env
   if names.isEmpty then lex.selectedWord env else fun t =>
-    let t := if let some marks := names.parts? lex t then {t with role := .composed marks} else t
-    lex.selectedWord env t
+    match names.parts? lex t with
+    | none => lex.selectedWord env t
+    | some marks =>
+      let t := {t with role := .composed marks}
+      -- The selected whole operand owns its leading component too.
+      if (marks.lookup 0).any (·.width == t.text.length) then t else lex.selectedWord env t
 
 def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
   let index := pendingNames lex env ts

@@ -132,10 +132,14 @@ private theorem addressed (env lex t) : Located t (Template.addressed env lex t)
     dsimp only
     split
     · exact word t
-    · refine Located.trans ?_ (word _)
+    · dsimp only
       split
-      · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-      · exact .refl
+      · exact word t
+      · rename_i marks _
+        have issued : Located t {t with role := .composed marks} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+        split
+        · exact issued
+        · exact issued.trans (word _)
 
 private theorem chosen (env ts lex i t) : Located t (Template.renamed env ts lex i t) := by
   dsimp only [Template.renamed]
