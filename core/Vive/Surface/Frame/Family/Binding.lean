@@ -278,10 +278,24 @@ private def Lexical.protectedKey? (lex : Lexical) (env : Substitution.Bindings)
   guard (input.front == '{')
   return key
 
+/-- A delayed hole still names a particular input of a particular
+    invocation. Recover that use when the nested binder opens. -/
+private def Lexical.openUse? (lex : Lexical) (wrapped addr key : String) : Option MarkScope := do
+  guard (wrapped.startsWith "{{")
+  let (_,line) ← lex.headers.find? (·.1.contains wrapped)
+  let header ← lex.rows[line-1]?
+  let plan ← header.privateRoots.selected?
+  guard (plan.address == addr)
+  let site ← header.statement?
+  return .via none [(site,"{" ++ key ++ "}")]
+
 private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     (mark : LocalMark) (wrapped : String) : Bool := Id.run do
   if mark.spelling?.any privateName then return false
-  let actor := match mark.pending? with
+  let pending? := match mark.pending? with
+    | some (.delayed addr key) => lex.openUse? wrapped addr key
+    | other => other
+  let actor := match pending? with
     | some (.syntaxInput id) => some id
     | some (.via id uses) => id <|> do
         let name := Family.unbraced wrapped
@@ -305,11 +319,12 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
   let some header := lex.rows[line-1]? | return available
   let sameScope := !quoted || available && (lex.headers.find? (·.1.contains name)).any fun (_,bound) =>
     header.statement? == (lex.rows[bound-1]?.bind (·.statement?))
-  if let some (.via _ uses) := mark.pending? then
+  if let some (.via _ uses) := pending? then
     let some input := (lex.supplied.lookup line).bind (·.lookup selected) | return sameScope
     if let some (_,key) := uses.find? (fun u => header.statement? == some u.1) then
       if input == key || input == Family.unbraced key then return false
-      if quoted && input.front == '{' && key.front != '{' then return true
+      if input.front == '{' && key.front != '{' &&
+          (quoted || name.front == '{' && key.front == '`') then return true
       if input.front == '{' && key.front == '{' && Family.roleKey input == Family.roleKey key then
         -- A quoted input supplies both spellings. Only the one written
         -- in this header names the selected column.

@@ -5433,7 +5433,10 @@ If a selected header binds a role that was still open, forwarding
 that hole through a helper MUST preserve the original binding site.
 When the open input is itself braced, a nested column named through
 the input MUST preserve the distinction between that column and
-the first declaration that filled the input.
+the first declaration that filled the input. For `` syntax `key` ``,
+only the braced spelling written in the nested header selects its
+column. The other braced spelling and bare `` `key` `` MUST retain
+the first binding.
 An exact protected input such as ``syntax {`key`}`` leaves an
 unfilled `{key}` open to the selected bare column.
 A helper default that receives an unbound bare name MUST prefer

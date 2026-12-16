@@ -4623,7 +4623,9 @@ that supplied `decoy`.
 If you pass an unbound `{Left}`, a loop `static for {Left} in [Right]`
 fills it. Inside a nested `static for {col} in [decoy]`,
 `` {`col`}.tag `` still selects `Right.tag`. Use `{col}.tag` for
-`decoy.tag`.
+`decoy.tag`. If the nested loop declares `` {`col`} `` instead,
+`{col}.tag` selects `Right.tag`. In either loop the bare
+`` `col`.tag `` selects `Right.tag`, even through a helper.
 If you pass `key::Fee` as `syntax amount`, reading `{amount}`
 keeps the same bare `key`. Pass `{key}::Fee` to use the other column.
 A fragment can write `f {Op} Prefix Head:Whole => item` with
