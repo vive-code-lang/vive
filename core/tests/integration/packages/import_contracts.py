@@ -254,6 +254,30 @@ pub fn result():word => standard()?
                 else:
                     assert invoke(client, "run", "--entry", "result")["result"] == expected
 
+    base = """table Price_A u8 offsets Ends u8
+  2 3
+pub fragment Rate(place out, syntax quote, syntax key=A)
+  expand quote(out,Price_{key})
+"""
+    prices = package(work, "prices", base)
+    payer = package(work, "payer", """import prices (Rate)
+fragment Sum(place out, syntax t)
+  sum := 0
+  for v in t.rows[0]
+    sum +%= v
+  out = sum
+pub fn fee() -> n:word
+  expand Rate(n,Sum)
+""", "prices")
+    (prices / "api.json").write_text(json.dumps(invoke(prices, "contract", "--entry", "Rate")))
+    config = prices / "vive.toml"
+    config.write_text(config.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    body = prices / "lib.vive"
+    body.write_text(base + "table Price_B u8 offsets Stops u8\n  7 8\n")
+    assert invoke(payer, "run", "--entry", "fee")["result"] == 5
+    body.write_text(base.replace(" offsets Ends u8", ""))
+    invoke(payer, error="Rate.template changed")
+
 
 def integer_bounds(work):
     source = """pub fn step<T:integer>(x:T):T => x + 1

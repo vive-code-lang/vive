@@ -8,7 +8,7 @@ namespace ViveProofs.Packages.Contracts.Template
 open Lean Vive.Compiler.Package Frame
 
 def extensible (key : String) :=
-  ["constants","columnTypes","referencedTypes","referencedFrames","references"].contains key
+  ["constants","columnTypes","rowTypes","referencedTypes","referencedFrames","references"].contains key
 
 def scope (key : String) := ["selections","expansions","inputs"].contains key
 

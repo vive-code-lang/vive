@@ -183,7 +183,7 @@ def checkOwners (old current : Json) (message : String) : Result _root_.Unit := 
 namespace Template
 
 def dependencyMap (key : String) :=
-  ["constants","columnTypes","referencedTypes","referencedFrames"].contains key
+  ["constants","columnTypes","rowTypes","referencedTypes","referencedFrames"].contains key
 
 def additional (key : String) := dependencyMap key || key == "references"
 

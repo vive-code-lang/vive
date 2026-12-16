@@ -9388,7 +9388,7 @@ For a static table this pin MUST preserve
 its column and row counts. Cell values are outside this promise.
 
 Within a pinned template and its selection, expansion and input rows,
-`constants`, `columnTypes`, `referencedTypes` and `referencedFrames`
+`constants`, `columnTypes`, `rowTypes`, `referencedTypes` and `referencedFrames`
 may gain names. Every saved name MUST retain its complete value in
 the same row. Removing new names from `references` MUST recover
 the saved list in order, including repetitions. The rest of the

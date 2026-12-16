@@ -5263,7 +5263,10 @@ A default such as `syntax intro=fn(part):word` keeps its literal
 role even if a later selector binds `part` where you pass `intro`.
 
 Within a template or its selection, expansion and input rows, `constants`,
-`columnTypes`, `referencedTypes` and `referencedFrames` can gain names.
+`columnTypes`, `rowTypes`, `referencedTypes` and `referencedFrames` can gain names.
+For example, a helper receiving `Price_{key}` can gain
+`Price_B.rows` when you add another table with offsets. Removing
+the offsets from a pinned `Price_A.rows` still breaks the pin.
 Each saved name must keep its entire value in the same row. The ordered
 `references` list can add new names if the saved names still occur in the
 same order, with the same repetitions. All other fields must match.
