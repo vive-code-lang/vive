@@ -5392,6 +5392,11 @@ depend on a private implementation selected at an unreachable call. If
 the implementation or binding changes, Vive can recheck the caller even
 when its source and the imported declaration are unchanged.
 
+An imported fragment can call a private function with an omitted
+argument. If the function’s default changes, Vive rechecks the caller
+against the new default in the defining file. A same-named function in
+another file keeps its own defaults.
+
 An edit can take time even when every procedure appears under `reused`.
 The [source loader](../Vive/Compiler/Package/Sources.lean) reads the changed
 package and resolves its [imported calls and templates](../Vive/Compiler/Package/Scope.lean).

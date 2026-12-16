@@ -43,7 +43,8 @@ def declaration_label(image, key, value):
 
 def caller_signature(signature, frames):
     s = dict(signature)
-    frame = frames.get(s["name"], {})
+    key = (s["origin"], s["sourceName"]) if s["isPrivate"] else s["name"]
+    frame = frames.get(key, {})
     if logical := frame.get("logical"):
         # Shared signatures already carry the public roles and defaults.
         s.setdefault("logicalCall", logical)
@@ -69,9 +70,9 @@ def contract_index(image):
                 field_defaults[declaration_name(words[i + 1])] = defaults
             proc = d.get("procedure")
             if proc:
-                if words[0] != "private":
-                    name = declaration_name(proc["name"])
-                    frames[name] = proc["frame"]
+                name = declaration_name(proc["name"])
+                key = (module["file"], name) if words[0] == "private" else name
+                frames[key] = proc["frame"]
             elif words[0] == "record" and "(" in words:
                 # The checked layout keeps only stored fields. Clients also
                 # observe the selections in the canonical source header.

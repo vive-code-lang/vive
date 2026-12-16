@@ -290,6 +290,28 @@ def reexport_scope(work):
         assert invoke(root, *args, cache=cache)["result"] == 19
 
 
+def private_call_defaults(work):
+    source = """fn amount(n:word=7):word => n
+pub fragment Give(place dst, syntax take=amount)
+  dst = take()?
+"""
+    worker = package(work, "price", source) / "lib.vive"
+    client = package(work, "client", """import price (Give)
+fn amount(n:word=19):word => n
+pub fn test():word
+  dst := 0
+  expand Give(dst)
+  return dst
+""", "price")
+    args = ("run", "--entry", "test")
+    assert invoke(client, *args)["result"] == 7
+    worker.write_text(source.replace("=7", "=8"))
+    for cache in ("cache", "cold"):
+        assert invoke(client, *args, cache=cache)["result"] == 8
+    worker.write_text(source.replace("=7", ""))
+    invoke(client, error="amount expects 1 inputs")
+
+
 def interface_reexports(work):
     """A type brings its methods. A fragment keeps its private expansion scope."""
     provider = package(work, "steps", """pub record Box n:word derive copy forget
@@ -2755,7 +2777,7 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
-    run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports,
+    run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
         forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
