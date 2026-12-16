@@ -628,6 +628,8 @@ With `syntax copy=tag` and a fixed `tag=A`, a loop `static for tag in [B]`
 selects `Read_B` at `f:Read_{copy}`. An annotation supplied earlier as
 `syntax method=:Read_{copy}` still selects `Read_A`. A byte write through
 `src.Lane_{copy}` in that row selects `Lane_B`. Check it in `aliases`.
+With `static for {tag} in rows` and a public `rows` input, the caller
+can select `Lane_B` through `src.Lane_{tag}` even with `tag=A`.
 [Closure examples](tests/component/test_context_formats.py)
 In `static for Args in [Blue]`, a worker using `..Args` gets the
 inputs of `Blue`. A private signature called `Args` contributes

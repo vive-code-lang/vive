@@ -859,6 +859,10 @@ interface name, type arguments or byte layout selector follows the
 nearest rebound input. An exported input still offers caller overrides.
 When both `key` and `{key}` are columns,
 `{key}` reads the protected column in either declaration order.
+If callers supply that column in a list, its selections remain open
+even when the helper fixes the bare input. When a fixed quoted input
+offers both ``{`key`}`` and `{key}`, rebinding the quoted name keeps
+the earlier value of the plain hole.
 Copying a protected name or assembling an annotation in a default
 keeps the earlier value. The method’s roles and declarations
 referenced by interface type arguments contribute to the fingerprint.

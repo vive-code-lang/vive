@@ -1686,6 +1686,43 @@ pub fn run() -> dst:word
                 edited = request("api", path="main.vive", source=text.replace(f"N={n}", "N=7"))
                 self.assertEqual(edited["fingerprint"] != before, n == active)
 
+    def test_public_rows_preserve_distinct_worker_and_byte_selections(self):
+        owner = """type Small_A = u8
+type Small_B = u16
+type Lane_A = bytes<u16be>
+type Lane_B = bytes<u16le>
+interface Pick<T>
+  fn get(self:&Self,x:T):T
+fragment Put(place dst, place buf, syntax tag, syntax rows) local f
+  static for {tag} in rows
+    using f:Pick<Small_{tag}> := fn => x -% 1
+    buf.Lane_{tag}[@0] = 513
+    dst = word(f.get(0)?)
+pub fragment Build(place dst, place buf, syntax names)
+  expand Put(dst,buf,A,names)
+"""
+        client = """import owner (Build)
+pub fn run(edit buf:mutbytes) -> dst:word
+  expand Build(dst,buf,[B])
+"""
+
+        def observe(source, result, data):
+            fields = dict(path="entry.vive", files={"owner.vive": source})
+            call = request("run", source=client, entry="run", inputs=["hex:ffff"], **fields)["observation"]
+            self.assertEqual((call["result"], call["mutableBytes"]), (result, [data]))
+            return request("api", source="pub import owner (Build)", **fields)["fingerprint"]
+
+        quoted = owner.replace("syntax tag", "syntax `tag`").replace("for {tag}", "for tag")
+        marked = owner.replace("syntax tag", "syntax {`tag`}").replace("for {tag}", "for `tag`")
+        for source in (owner, quoted, marked):
+            pin = observe(source, 65535, [1, 2])
+            self.assertNotEqual(pin, observe(source.replace("Small_B = u16", "Small_B = u8"), 255, [1, 2]))
+            self.assertNotEqual(pin, observe(source.replace("u16le", "u16be"), 65535, [2, 1]))
+
+        fixed = quoted.replace("for tag", "for `tag`")
+        changed = fixed.replace("Small_B = u16", "Small_B = u8").replace("u16le", "u16be")
+        self.assertEqual(observe(fixed, 255, [2, 1]), observe(changed, 255, [2, 1]))
+
     def test_review_follows_a_bare_default_into_a_byte_selector(self):
         source = """type Old = bytes<u16be>
 type Fresh = bytes<u16le>

@@ -639,8 +639,16 @@ private def codeValues (b : Review) (site : Origin) (args : Thunk Captured) (wor
   if !word.contains ':' then word else
   codeValuesAt word (codeReads b site args (codeTokens site word))
 
-private def literals (args : Captured) : Frame.Substitution.Bindings :=
-  args.filterMap fun _ arg => (arg.filter (·.literal)).map (·.text)
+/-- An open column keeps its hole beside a fixed bare or quoted input. -/
+private def operandBindings (args : Captured) (keep : Fixed → Bool) : Frame.Substitution.Bindings :=
+  args.filterMap fun k arg =>
+    match arg with
+    | some a => if keep a then some a.text else none
+    -- A quoted key is the last lookup. Mapping it to a quoted hole
+    -- would redirect an open plain hole on the next substitution.
+    | none => if k.front == '`' then none else some (marker k)
+
+private def literals (args : Captured) := operandBindings args (·.literal)
 
 private def bound (fixed : Frame.Substitution.Bindings) (text : String) :=
   if fixed.isEmpty || !text.contains '{' then text else Frame.Substitution.text text fixed
@@ -1558,9 +1566,9 @@ private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) 
     | some key => {t with text,role := .signatureType key}
     | none => {t with text}
   unless arg.text.contains '{' do return (token arg.text,[])
-  let field := token (bound (inputs.get.filterMap fun _ v => v.map (·.text)) arg.text)
+  let field := token (bound (operandBindings inputs.get fun _ => true) arg.text)
   unless vary do return (field,[])
-  let parts := inputs.get.filterMap fun _ v => (v.filter fun a => a.literal || a.text.contains '{').map (·.text)
+  let parts := operandBindings inputs.get fun a => a.literal || a.text.contains '{'
   let pattern := Source.labelName (bound parts arg.text)
   unless pattern.contains '{' && !Frame.Family.bracedName pattern do return (field,[])
   let names := choices (renderedPattern pattern) fun _ =>
@@ -2471,7 +2479,13 @@ private def selectedRows (known : Captured) (loops : List Frame.Family)
   -- A caller can replace a default collection. Preserve the authored
   -- spelling for any column still open in that branch.
   let pending := slots?.elim ({} : Keys) fun (_,_,names) => names.filter fun slot _ => scope.get.contains slot
-  let supplied := pending.fold (init := scope.get) fun env k name => (env.erase k).insert name none
+  let supplied := pending.fold (init := scope.get) fun env k name =>
+    let env := (env.erase k).insert name none
+    if name.front != '`' then env else
+    let hole := marker (Frame.Family.roleKey name)
+    -- The quoted column also offered a plain hole before the open row.
+    if env.contains hole || !(slots?.any fun (words,_,_) => words[hole]? == some hole) then env else
+    (argument? known hole).elim env fun a => env.insert hole (some a)
   let holes := Thunk.mk fun _ => pending.map fun _ k =>
     let hole := marker k
     if !known.contains hole then hole else
