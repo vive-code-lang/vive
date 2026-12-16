@@ -6893,7 +6893,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let mut issued : Captured := {}
               for k in captures, v in values.drop holes.length do
                 let site? := (homes.find? (·.1 == k)).map Prod.snd
-                let value := issue (site?.getD f.definitionId) local_ bindings v none
+                -- The supplied cell carries its owner's spelling. An
+                -- open column still has no fixed value at this site.
+                let supplied := (argument? local_ v).isSome && (sites.get.source? line k).any fun (group,_,_) =>
+                  let key := sites.get.rows.groups[group]!.dependency
+                  (argument? sites.get.inputs key).any (fun a => a.text.front == '[' && !a.text.contains '{')
+                let home := site?.getD f.definitionId
+                let value := if supplied then issue home {} (.pure {}) v none else issue home local_ bindings v none
                 if chosenOperands.contains k then
                   issued := issued.insert k value
                   continue

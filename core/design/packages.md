@@ -5110,6 +5110,14 @@ With `syntax rows=[B_right,{stem}_{Side}]` and caller-supplied `stem=A`,
 check the fragment's `B_right` and the caller's `A_left`. Putting either
 item in a new list such as `[{item}]` preserves its supplying file.
 
+Suppose `Choose` declares `syntax offer=T` and calls
+`expand Enter(dst,Old,[offer])`. The private helper takes
+`syntax T, syntax items` and forwards an item from `items` as
+`key` to a helper that reads `{key}_Tag.extent`. When the caller
+omits `offer`, check `T_Tag` in `Choose`’s file. The input named
+`T` in `Enter` cannot rename that item. A caller supplying `Old`
+selects its own `Old_Tag`.
+
 Suppose the caller supplies `[Blue]` and the fragment passes
 `{item}_Rate` from that list to a helper. Check the caller's
 `Blue_Rate` in the template pin. With `Rate_{item}`, the file that

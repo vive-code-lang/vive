@@ -3331,6 +3331,29 @@ pub fragment Give(place dst,syntax K=Key)
             result = request('run', path='app.vive', source=app, files={**files, 'wire.vive': wire}, entry='main')
             self.assertEqual(result['observation']['result'], bits)
 
+    def test_an_overridable_list_cell_keeps_the_default_layout_owner(self):
+        source = """bytefields T_Tag 2 tag:u8@0
+bytefields Old_Tag 4 tag:u8@0
+fragment Read(place dst,syntax key)
+  dst = {key}_Tag.extent
+fragment Enter(place dst,syntax T,syntax items)
+  static for item in items
+    expand Read(dst,item)
+pub fragment Choose(place dst,syntax offer=T)
+  expand Enter(dst,Old,[offer])
+"""
+        call = """import lib (Choose)
+bytefields Old_Tag 7 tag:u8@0
+pub fn probe() -> dst:word
+  expand Choose(dst)
+"""
+        for caller, expected in ((call, 2), (call.replace("Choose(dst)", "Choose(dst,Old)"), 7)):
+            result = request('run', path='app.vive', source=caller, files={'lib.vive': source}, entry='probe')
+            self.assertEqual(result['observation']['result'], expected)
+        old = request('api', path='lib.vive', source=source)
+        self.assertNotEqual(old, request('api', path='lib.vive', source=source.replace("2 tag", "9 tag")))
+        self.assertEqual(old, request('api', path='lib.vive', source=source.replace("4 tag", "9 tag")))
+
     def test_a_supplied_list_cell_can_start_or_end_a_type_name(self):
         reader = """type Rate_Blue = u8
 type Blue_Rate = u8
