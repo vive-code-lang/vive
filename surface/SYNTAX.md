@@ -4646,6 +4646,8 @@ In `word(Fee::{key})`, pass `Item.rank` for `syntax key` to read
 the stored column `Fee::Item.rank` in the fragment’s catalog.
 Passing `Item` alone reads its numeric code.
 For a floating-point column, look for the type in `columnTypes`.
+If `pub family Make name key` emits the same read, use
+`instantiate Make(read, Item.rank)` to select that column.
 Pass `` Item.`mask` `` to read a stored column named `mask`.
 Pass `Item.mask` to read the member’s bit mask.
 Passing an open hole to `syntax key` and reading `{key}` again

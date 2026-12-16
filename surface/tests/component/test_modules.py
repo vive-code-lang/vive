@@ -5972,6 +5972,20 @@ pub fn main() -> n:word
         self.assertEqual(review(11, "Item"), review(13, "Item"))
         self.assertNotEqual(review(11, "choice", "f32"), review(11, "choice", "f64"))
 
+    def test_a_declaration_family_reviews_a_qualified_member(self):
+        def review(price):
+            lib = f"""codes Fee columns rank:word
+  Item {price}
+pub family Make name key
+  pub fn name():word => word(Fee::{{key}})
+"""
+            main = "import lib (Make)\ninstantiate Make(read,Item.rank)\npub fn main():word => read()?\n"
+            result = request("run", path="main.vive", files={"lib.vive": lib}, source=main, entry="main")
+            self.assertEqual(result["observation"]["result"], price)
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        self.assertNotEqual(review(11), review(13))
+
     def test_a_fixed_member_keeps_the_stored_column_spelling(self):
         def review(value, field):
             src = f"""codes Fee columns mask:word

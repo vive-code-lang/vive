@@ -884,6 +884,7 @@ A public syntax input in `Fee::{key}` can supply a column along
 with the member. Review MUST include selectable unsigned cells
 such as `Fee::Item.rank` even if the default supplies just `Item`.
 For a selectable floating-point cell, `columnTypes` MUST include its type.
+The same review applies to a worker emitted by a declaration family.
 A fixed argument or a row supplying `` Item.`mask` `` MUST select the
 stored column. With `Item.mask`, only the built-in bit mask applies.
 Passing a public `static` input to a helper MUST leave its selectable

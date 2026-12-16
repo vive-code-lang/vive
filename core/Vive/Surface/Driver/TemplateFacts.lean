@@ -812,6 +812,7 @@ private structure LayoutScope where
   deriving Inhabited
 
 private structure Review extends Source.HeaderBindings where
+  parameters : Array Frame.TemplateFormal
   pending : List String := []
   tuplePath? : Option CallPath := none
   callPath : Thunk (Option CallPath) := .pure none
@@ -839,9 +840,8 @@ private abbrev Review.callPath? (b : Review) := b.callPath.get
 private def Review.syntaxInput (b : Review) (slot : String) :=
   if !Frame.Family.bracedName slot then false else
   let link := input? b.supplied slot
-  let public? := b.callPath?.map fun path => path.root.parameters.any fun p =>
+  link.all (·.kind == .caller) && b.parameters.any fun p =>
     !p.input.captured && (marker p.key == slot || link.any fun a => marker p.key == marker a.text)
-  link.all (·.kind == .caller) && public?.getD link.isSome
 
 private def Review.issuedBooks (b : Review) (file : String) : Frame.Codes :=
   {b.books file with declaration? := fun owner => some (b.names owner)}
@@ -9097,7 +9097,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
       if display?.isNone then row := row.setObjVal! "name" (toJson symbol)
       if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)
       let bindings : Review :=
-        {plan? := schema.plan?,subject := name,display := spell,hasTypes,hasCatalogs,toHeaderBindings := (files.readerInputs?.map (·.bindings file)).get!,
+        {parameters := f.parameters,plan? := schema.plan?,subject := name,display := spell,hasTypes,hasCatalogs,toHeaderBindings := (files.readerInputs?.map (·.bindings file)).get!,
          shapes := scope.shapes,headers,tables := fun owner => (files.frameImports.getD owner {}).calls.tables,
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
