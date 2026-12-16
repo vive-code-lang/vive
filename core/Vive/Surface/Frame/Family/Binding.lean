@@ -334,8 +334,12 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
       guard (header.statement? == some owner)
       guard (!stored || input == formal || !header.caller.contains formal)
       let (name,_) ← slots.find? fun (_,key) => key == input
-      -- Leave a competing protected quote available to the written hole.
-      guard (input.front == '{' || name.front != '`' || !env.contains (slotKey name))
+      let selected := fun key => lex.headers.any (fun (keys,i) => i < line && keys.contains key)
+      -- Only an unbound quote that the caller wrote can fall back to
+      -- its protected spelling. A column can supply the same text.
+      if input.front != '{' && name.front == '`' && header.caller[input]? == some name &&
+          env.contains (slotKey name) then
+        guard (selected name)
       if stored && input.front != '{' && ((Family.unbraced name).front == '`' ||
           input != formal && name.front == '{' && header.caller[input]? == some name) then
         -- Leave an open quote or hole available to later lexical binders.
@@ -343,7 +347,7 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
         -- quoted default can identify the exact bare input.
         let actual := (header.caller[input]?).getD name
         let row ← lex.rows[t.sourceLine-1]?
-        guard (lex.headers.any (fun (keys,i) => i < line && keys.contains actual) ||
+        guard (selected actual ||
           ((row.token t.sourceColumn).parameters row).contains (owner,some input) ||
           input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner)
       let id := slotId line name

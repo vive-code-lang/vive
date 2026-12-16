@@ -617,6 +617,25 @@ pub fn caller(`read`:word) -> result:word
         self.assertEqual(observe(fn, 7)[0], 41)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_selected_quote_survives_a_competing_protected_name(self):
+        source = """record Pair x fresh:word derive copy forget
+fragment Write(place row,syntax field)
+  static for field in [fresh]
+    row.{field} = 9
+pub fn caller():word
+  row := Pair(1,2)
+  hold := &row.x
+  static for key in [`x`]
+    static for {`x`} in [x]
+      expand Write(row,key)
+  return word(hold) *% 10 +% row.fresh
+"""
+        for program in (source, source.replace("key", "`x`")):
+            self.assertEqual(observe(self.export(program, [], outputs=1)), (19,))
+            self.check_framed("sourceProgram", "sourceOwnership")
+            self.source.write_text(program.replace("&row.x", "&row.fresh"))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_rebound_name_and_its_alias_edit_the_same_field(self):
         source = """record Row left right:word derive copy forget
 fragment Apply(place row,syntax key,syntax held=key)

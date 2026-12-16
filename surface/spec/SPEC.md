@@ -5784,7 +5784,9 @@ the caller has its own `` `Cell` `` column. If the fragment binds
 If the issuer binds private `i` and `{i}` and supplies `` `i` ``
 without a quoted column, `{key}` MUST use the `{i}` fallback in
 both a member and a joined name. An explicitly bound quoted column
-keeps its own selection.
+keeps its own selection. If a column supplies a quoted name and a
+helper rebinds that input, a protected column with the same spelling
+MUST NOT redirect the helper's selection.
 A private column selected explicitly in a name MUST agree with
 the same selection in a member, even if a nested declaration
 takes the private column's spelling from a syntax input.

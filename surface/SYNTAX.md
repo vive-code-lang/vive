@@ -3083,6 +3083,8 @@ through a helper that binds that name. In a byte view such as
 `src.{Layout}`, the selected layout still determines which bytes a
 write changes when a helper forwards the view with `..`.
 If `{key}` selects `` `Left` ``, `{key}_Tag` names `Left_Tag`.
+If you pass `key` to a helper that rebinds its input, a separate
+`` {`Left`} `` column cannot redirect the helper's field selection.
 Write `` {`key`}_Tag `` to use the protected input when `{key}`
 selects a nearer column.
 A static list `[Lane_{key}]` makes one selection. To select `Lane_`
