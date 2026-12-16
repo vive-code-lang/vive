@@ -3652,6 +3652,27 @@ pub fn run() -> dst:word
             self.assertNotEqual(original, review(provider.replace("N=7", "N=8")))
             self.assertEqual(original, review("codes Book_north_west_dark_blue_light_blue = N=9\n" + provider))
 
+    def test_a_joined_quote_supplies_the_same_price_piece_at_a_helper(self):
+        lib = """codes Fee_i_i = N=1
+codes Fee_j_j = N=2
+codes Fee_i_j = N=4
+fragment Charge(place dst,syntax name,price:word=word({name}::N))
+  dst = price
+pub fragment Read(place dst,syntax `T`=i)
+  expand Charge(dst,Fee_`T`_`T`)
+"""
+
+        def review(owner):
+            return request("api", path="lib.vive", source=owner)["fingerprint"]
+
+        base = review(lib)
+        for arg, price in (("", 1), (",j", 2)):
+            app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst{arg})"
+            got = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+            self.assertEqual(got["observation"]["result"], price)
+            self.assertNotEqual(base, review(lib.replace(f"N={price}", "N=3")))
+        self.assertEqual(base, review(lib.replace("N=4", "N=3")))
+
     def test_repeated_input_stays_one_choice_through_a_helper(self):
         lib = """type Cost_Left_Left = u8
 type Cost_Left_Right = u16

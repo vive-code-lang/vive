@@ -856,10 +856,34 @@ private def slotPrefix (inputs : Std.HashMap String α) (name : String) :=
   let head := name.takeWhile (· != '{')
   if inputs.contains head then marker head ++ name.drop head.length else name
 
+/-- Whole quoted terms retain their role. Within a joined name
+    the binder can use a different spelling for each component. -/
+private def mapJoinedNames (text : String) (read : String → String → String)
+    (rest : String → String) : String := Id.run do
+  let ts := (codeTokens ("",1) text).map fun t =>
+    if t.text.front == '`' then {t with role := .composed []} else t
+  let mut start := 1
+  let mut out := ""
+  for i in [:ts.size] do
+    let head := ts[i]!.column
+    if head < start || !Frame.Template.starts ts i then continue
+    let (next,name) := Frame.Template.gather ts i "" (read ts[i]!.text)
+    if next == i+1 then continue
+    out := out ++ rest ((text.drop (start-1)).take (head-start)) ++ name
+    start := ts[next-1]!.endColumn
+  return out ++ rest (text.drop (start-1))
+
+private def slotName (inputs : Captured) (name : String) :=
+  let name := if inputs.isEmpty || !name.contains '`' then name else
+    let piece := fun first k =>
+      if first != k && k.front == '`' && inputs.contains k then marker k else k
+    mapJoinedNames name piece id
+  slotPrefix inputs name
+
 /-- A leading syntax slot supplies the name's scope as well as its
     text. A literal prefix such as `Tint_` keeps the lexical scope. -/
 private def catalogName (site : Origin) (inputs : Captured) (name : String) : Option Fixed := do
-  let name := slotPrefix inputs name
+  let name := slotName inputs name
   if name.front != '{' then
     let arg ← fixedName site inputs name
     return {arg with text := Source.labelPath arg.text}
@@ -1024,7 +1048,7 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
       if original.size == tokens.size then word else
         Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)
     else word
-  let word := slotPrefix args word
+  let word := slotName args word
   let slots := closed && word.contains '{'
   -- An exact slot passes its name and scope through every helper.
   -- A quoted literal in a longer name can still use the column.
@@ -2771,18 +2795,7 @@ private def readPieces (known : Captured) (supplied : Links) (loops : List Frame
       let root := marker (Frame.Family.roleKey k)
       let input := if known.contains (marker k) then marker k else if known.contains root then root else ""
       ((privatePiece? names input k).bind (env[·]?)).getD (substitute k env)
-    let ts := (codeTokens ("",1) text).map fun t =>
-      if t.text.front == '`' then {t with role := .composed []} else t
-    let mut start := 1
-    let mut out := ""
-    for i in [:ts.size] do
-      let head := ts[i]!.column
-      if head < start || !Frame.Template.starts ts i then continue
-      let (next,name) := Frame.Template.gather ts i "" (read ts[i]!.text)
-      if next == i+1 then continue
-      out := out ++ substitute ((text.drop (start-1)).take (head-start)) env ++ name
-      start := ts[next-1]!.endColumn
-    return out ++ substitute (text.drop (start-1)) env
+    return mapJoinedNames text read (substitute · env)
 
 /-- A selector and its operands must come from the same declaration row. -/
 private def selectedRows (known : Captured) (loops : List Frame.Family)

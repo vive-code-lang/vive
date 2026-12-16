@@ -4421,6 +4421,10 @@ An explicit `{Assign}` also selects that input. For example, with
 `` syntax `else` `` bound to `right`, `join({else}: 7)?` supplies `right`.
 The [label and default example](../core/tests/integration/source_forms/logical_calls/native_templates.py)
 also passes a private place through this spelling.
+With `` syntax `T`=i ``, pass `` Fee_`T`_`T` `` to a helper that
+reads a price from the named catalog. Omitting the input selects
+`Fee_i_i`. Supplying `j` selects `Fee_j_j`. An edit to `Fee_i_j`
+leaves the review unchanged.
 
 In a fragment with `static for T in [Next]`, a nested
 `` static for U in [`T`] `` keeps the literal catalog `T` for
