@@ -8308,6 +8308,10 @@ For `type Data<F> = bytes`, `a:u8[4]` and `b:Data<f32>`,
 `if first then a[..] else b` has type `bytes`. Reversing the
 arms keeps `Data<f32>`. Binding the choice before a generic
 call gives the same type as passing it directly.
+For `type Raw<F> = view<u8>`, a choice between the places
+`left:Raw<u32>` and `right:bytes` also has type `bytes`.
+If the first arm returns `Raw<u32>` from a procedure, that
+result requires its exact view type. The choice keeps `Raw<u32>`.
 [Window choices](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 In a frame, `data[first..stop]` excludes `stop` and has length

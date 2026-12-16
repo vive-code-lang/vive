@@ -539,6 +539,22 @@ pub fn caller(first:bool) -> whole cut field mixed:word
             assert observe(fn, flag) == (left + 0x3fa00000, fresh, fresh, fresh)
         self.check_framed("sourceProgram")
 
+    def test_byte_choice_uses_the_shared_descriptor(self):
+        fn = self.export("""type Raw<F> = view<u8>
+fn keep<F>(x:Raw<F>) -> v:Raw<F>@x
+  return x
+fn score<F:integer>(x:Raw<F>, n:F):word => F.bit_width +% x[0]
+pub fn caller(first:bool) -> held inline exact:word
+  a:Raw<u32> := "A"
+  b:bytes := "B"
+  v := if first then a else b
+  direct := score(if first then a else b,0)?
+  return score(v,0)?, direct, score(if first then keep(a)? else b,0)?
+""", [c.c_bool])
+        for first, byte in [(True, 65), (False, 66)]:
+            assert observe(fn, first) == (byte + 64, byte + 64, byte + 32)
+        self.check_framed("sourceProgram")
+
     def test_reference_choices_pair_lenders_without_reordering_arguments(self):
         fn = self.export("""record Box x:word derive copy forget
 fn left(a:&word, b:&Box, p:bool):&word@a|b => if p then &a else &b.x

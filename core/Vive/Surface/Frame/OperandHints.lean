@@ -514,6 +514,9 @@ private def OperandContext.projectedType? (expected t : Option String) : Option 
   guard (supplied != peer && h.calls.inlineResult supplied peer)
   return ty
 
+private def Callables.heldSpelling (calls : Callables) (x : String) (ty : Core.Ty) :=
+  if calls.storageType? x == some ty then unanchored x else calls.windowSpelling x ty none
+
 /-- The arms can supply independent fields just like two inputs
     sharing a parameter. Query the other arm in the same family. -/
 private def OperandContext.writtenChoice (a b : Expr)
@@ -527,10 +530,15 @@ private def OperandContext.writtenChoice (a b : Expr)
     untyped operands before a receiving slot supplies their defaults. -/
 private def OperandContext.inspect (h : OperandContext m) (expected : Option String) : Expr → m OperandType
   | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x | .propagate _ x => h.inspect expected x
-  | .call t@{text := "if word", ..} xs@⟨[_,x,y]⟩ =>
-    h.writtenCall t xs expected <|
-      h.writtenChoice x y (fun ctx => h.inspect (ctx <|> expected) x)
+  | e@(.call t@{text := "if word", ..} xs@⟨[_,x,y]⟩) =>
+    h.writtenCall t xs expected <| do
+      let item ← h.writtenChoice x y (fun ctx => h.inspect (ctx <|> expected) x)
         (fun ctx => h.inspect (ctx <|> expected) y)
+      let some first := item.spelling? | return item
+      unless (h.calls.storageType? first).any Callables.byteStorage do return item
+      let declared := fun p => (h.declared p).bind h.calls.storageType?
+      let some ty := h.calls.heldDescriptor? (m := Id) declared e | return item
+      return {item with spelling? := some (h.calls.heldSpelling first ty)}
   | .literal .. => pure ⟨none,.digits⟩
   | .boolean .. => pure (fixedType "bool")
   | e@(.name t) => pure ⟨h.declared e,if t.isDecimal then .floating else .typed⟩
@@ -810,9 +818,7 @@ def needsNumberSlot : Expr → Bool
 def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Option Core.Ty) : m String := do
   if let some ty := held then
     if h.calls.aliases.isEmpty then return ty.spelling
-    let x ← left
-    if h.calls.storageType? x == some ty then return unanchored x
-    return h.calls.windowSpelling x ty none
+    return h.calls.heldSpelling (← left) ty
   -- An individual arm can need an erased argument from its peer.
   -- Match the two before asking either for an ordinary type.
   let candidate := fun (e peer : Expr) =>
