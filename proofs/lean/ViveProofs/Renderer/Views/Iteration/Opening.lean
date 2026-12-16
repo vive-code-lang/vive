@@ -16,17 +16,40 @@ variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes po
 open C.Views.Iteration (Memo Opening)
 variable {o : Opening}
 
-include typed cur in
-private theorem initial (declared : Declared f.worker.vars ms ls) (available : ∀ m ∈ ms, ViewC.Group.Preheader.Term f pc false m.initial) :
-    ms.mapM (fun x => C.Views.value (C.Views.lookup f.worker.vars cs) x.initial) = some (fields ls s 0) := by
-  induction declared with
+open C.Views.Iteration (bindName)
+variable {names : Homes} {env : C.Scalar.Lookup}
+
+private theorem Supplied.bind (h : Supplied names env entry 0 key) (v : ViewC.Iteration.Field) (name : String) :
+    Supplied (bindName names name v.lane?) (bindName env name (some (C.Views.integerCell (evaluated entry 0 v)))) entry 0 key := by
+  intro x found
+  by_cases eq : key = .outer (.name name)
+  · simp only [bindName,eq,↓reduceIte] at found
+    cases v <;> cases found
+    simp [Workers.WordVal,Eval,C.Scalar.Expr.eval,bindName,eq,C.Views.integerCell,evaluated]
+  · simp only [bindName,eq,↓reduceIte] at found
+    simpa [Workers.WordVal,Eval,C.Scalar.Expr.eval,bindName,eq] using h x found
+
+private theorem initialized (declared : Declarations names ms ls)
+    (ok : ∀ k ∈ inputs ms, Supplied names env s 0 k) :
+    C.Views.Iteration.values env ms = some (fields ls s 0) := by
+  induction declared generalizing env with
   | nil => rfl
-  | next h step t ih =>
-    have val := calculated typed cur first h (available _ (.head _))
+  | next term step _ ih =>
+    obtain ⟨head,rest⟩ := List.forall_mem_append.mp ok
+    have val := evaluate term head
+    have tail := ih (fun k mem => (rest k mem).bind _ _)
     have eq := (progresses (s:=s) (i:=0) step).1
-    have tail := ih (List.forall_mem_cons.mp available).2
-    rw [List.mapM_cons,integer val,tail]
-    simp [fields,eq]
+    simp [C.Views.Iteration.values,integer val,tail,fields,←eq]
+
+include typed cur in
+private theorem initial (declared : Declared f.worker.vars ms ls)
+    (available : ∀ key ∈ ViewC.Iteration.operands f.worker.vars ms, ViewC.Group.Preheader.Term f pc false (.load key)) :
+    C.Views.Iteration.values (C.Views.lookup f.worker.vars cs) ms = some (fields ls s 0) := by
+  apply initialized declared
+  intro key member x hit
+  obtain ⟨_,at_,_⟩ := Option.bind_eq_some.mp hit
+  have term := available key (List.mem_filter.mpr ⟨member,by simp [at_]⟩)
+  exact supplied typed cur first term x hit
 
 include typed cur in
 theorem open_ (ready : ViewC.Iteration.Ready f pc o) (fetch : f.worker.fetch loc = some (.opening o))

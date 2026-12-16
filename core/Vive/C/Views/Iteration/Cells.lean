@@ -29,9 +29,18 @@ def steps (xs : List Memo) := 1 :: 0 :: xs.map Memo.step
 def put (vars : Vars) (s : Slots) (xs : List UInt64) :=
   s.extract 0 vars.length ++ (xs.map (fun x => some (.word x))).toArray
 
+def bindName (get : Scalar.Object → α) (name : String) (x : α) :=
+  fun p => if p = .outer (.name name) then x else get p
+
+/-- A private initializer can read any preceding word in this scope. -/
+def values (get : Lookup) : List Memo → Option (List UInt64)
+  | [] => some []
+  | m::ms => do
+    let x ← value get m.initial
+    return x :: (← values (bindName get m.name (some (integerCell x))) ms)
+
 def initial (vars : Vars) (s : Slots) (count : UInt64) (xs : List Memo) : Option Slots := do
-  let values ← xs.mapM fun x => value (lookup vars s) x.initial
-  return put vars s (0::count::values)
+  return put vars s (0::count::(← values (lookup vars s) xs))
 
 def Opening.pick (o : Opening) (vars : Vars) (s : Slots) : Option (String × Slots) := do
   let some n ← o.gate.toGuard.eval Preheader.standard (lookup vars s) | return (o.gate.no,s)

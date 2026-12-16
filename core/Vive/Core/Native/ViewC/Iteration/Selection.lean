@@ -17,10 +17,14 @@ abbrev Selected (f : Member p texts) (loc : String) (pc : Nat) (r : Region f.pro
 abbrev withinFrame (f : Member p texts) (l : String) :=
   ∀ x ∈ (f.motion.plan.need l).cells, C.Views.Motion.address f.worker.vars x < f.worker.vars.length
 
+def inputs (ms : List Memo) := ms.flatMap fun m => C.Scalar.Scoped.references m.initial
+
+def operands (vars : C.Views.Vars) (ms : List Memo) := (inputs ms).filter fun p => (home vars p).isSome
+
 abbrev Ready (f : Member p texts) (pc : Nat) (op : Opening) :=
   withinFrame f op.gate.yes ∧ withinFrame f op.gate.no ∧ f.wordSuffix ∧ Group.Preheader.Ready f pc op.gate.toGuard ∧
     (∀ var ∈ f.worker.vars, var.name ∉ C.Views.Iteration.names op.locals) ∧
-    (∀ m ∈ op.locals, Group.Preheader.Term f pc false m.initial) ∧ ∃ lanes, Declared f.worker.vars op.locals lanes
+    (∀ k ∈ operands f.worker.vars op.locals, Group.Preheader.Term f pc false (.load k)) ∧ ∃ lanes, Declared f.worker.vars op.locals lanes
 
 def ready? (f : Member p texts) (pc : Nat) (op : Opening) : Option (PLift (Ready f pc op)) := do
   if outside : ¬(withinFrame f op.gate.yes ∧ withinFrame f op.gate.no) then none else
@@ -28,7 +32,7 @@ def ready? (f : Member p texts) (pc : Nat) (op : Opening) : Option (PLift (Ready
     let lanes ← declared? f.worker.vars op.locals
     have q := Decidable.byContradiction outside
     let gate ← Group.Preheader.ready? f pc op.gate.toGuard
-    let locals ← Certification.all (fun m : Memo => Group.Preheader.term? f pc false m.initial) op.locals
+    let locals ← Certification.all (fun k => Group.Preheader.term? f pc false (.load k)) (operands f.worker.vars op.locals)
     return ⟨q.1,q.2,ok.1,gate.down,ok.2,locals.down,lanes.val,lanes.property⟩
   none
 

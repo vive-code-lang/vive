@@ -142,6 +142,7 @@ pub fn reread_slice(xs:word[], i:word):word
         ('48 -% p *% 2', '-%= 1', 'at'),
         ('p -% 0x8000000000000000', '+%= 2', 'at'),
         ('p *% 0xffffffffffffffff', '+%= 2', 'at'),
+        ('first *% 0x8000000000000001', '+%= 2', 'at'),
     ):
         probe.write_text(f"""pub fn reverse(edit data:mutbytes, first second count:word):word
   p, q, sum := first, second, 0

@@ -730,6 +730,14 @@ A [cached word](../../proofs/lean/ViveProofs/Renderer/Motion/Affine.lean)
 can supply a later index through an exact copy. The reader stops
 propagating that copy at a write to either cell, a join or a new lap.
 
+An invariant index such as `first *% 0x8000000000000001` can be
+cached before the first lap. A second initializer can read that word
+to compute the byte offset of `data.u16be[at]`. The
+[preheader proof](../../proofs/lean/ViveProofs/Renderer/Views/Iteration/Opening.lean)
+follows declaration order. It checks the original operands and carries
+each affine word's value at initialization into later declarations.
+A word's per-lap increment takes effect only after the lap.
+
 The [borrowed word](../tests/integration/checked_optimizer/accesses.vive)
 in `borrowed_call` keeps its C pointer width and target in the
 [view proof](../../proofs/lean/checks/ViewServices.lean). For a

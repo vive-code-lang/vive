@@ -34,14 +34,14 @@ def Field.wrapped : Field → Field
 
 inductive Reads (f : Member p texts) (pc : Nat) (loc : String) (i : Position) (e : Expr) : Prop where
   | make (scope : Selected f loc pc r) (term : Group.Preheader.Term f pc false e)
-      (calculated : Calculates f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e form)
+      (calculated : Calculates (homes f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·)) e form)
       (stored : (r.lanes[i.cell]?.bind i.progress).map Field.wrapped = some form.wrapped)
 
 private def reads? (f : Member p texts) (pc : Nat) (loc : String) (i : Position) (e : Expr) : Option (PLift (Reads f pc loc i e)) := do
   let term ← Group.Preheader.term? f pc false e
   f.ordinals.get.findSome? fun r => do
     if area : Selected f loc pc r then
-      let v ← calculate? f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e
+      let v ← calculate? (homes f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·)) e
       if ok : (r.lanes[i.cell]?.bind i.progress).map Field.wrapped = some v.val.wrapped then return ⟨.make area term.down v.property ok⟩
     none
 
@@ -63,7 +63,7 @@ private def source : Block → Option (Expr × Site)
 
 inductive Scaled (f : Member p texts) (pc : Nat) (loc : String) (e : Expr) (k : UInt64) : Prop where
   | fits (area : Selected f loc pc r) (term : Group.Preheader.Term f pc false e)
-      (index : Computes f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e lane)
+      (index : Computes (homes f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·)) e lane)
       (active : (r.audit.rows.getD pc {}).active || r.spec.trip.postTest)
       (span : r.spec.windows.any (fun w => w.boundsOffset (lane.scale k.toNat))) (pos : 0 < k.toNat)
 
@@ -74,7 +74,7 @@ private def scaled? (f : Member p texts) (pc : Nat) (loc : String) (i : Nat) (k 
   f.ordinals.get.findSome? fun r => do
     let row := r.audit.rows.getD pc {}
     if h : Selected f loc pc r ∧ (row.active || r.spec.trip.postTest) ∧ 0 < k.toNat then
-      let lane ← compute? f.worker.vars (row.fields.lookup ·) e
+      let lane ← compute? (homes f.worker.vars (row.fields.lookup ·)) e
       if fits : r.spec.windows.any (fun w => w.boundsOffset (lane.val.scale k.toNat)) then
         return ⟨e,.fits h.1 term.down lane.property h.2.1 fits h.2.2⟩
     none

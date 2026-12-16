@@ -75,10 +75,10 @@ theorem accumulated {x y : Native.ViewC.Iteration.Field} (fixed : x.fixed)
       UInt64.add_mul,UInt64.one_mul,←UInt64.add_assoc,ih]
     exact (progresses h).2
 
-theorem length (h : Declared vars xs ys) : xs.length = ys.length := by
+theorem length (h : Declarations ctx xs ys) : xs.length = ys.length := by
   induction h <;> simp_all
 
-private theorem updates (h : Declared vars xs ys) :
+private theorem updates (h : Declarations ctx xs ys) :
     (fields ys s i).zipWith (· + ·) (xs.map C.Views.Iteration.Memo.step) = fields ys s (i+1) := by
   induction h with
   | nil => rfl
