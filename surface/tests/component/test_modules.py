@@ -7279,6 +7279,23 @@ pub fn probe() -> dst:word
         run = request("run", path="app.vive", source=client, files={"issuer.vive": issuer}, entry="probe")
         self.assertEqual(run["observation"]["result"], 56)
 
+    def test_offered_names_distinguish_marked_inputs_and_columns(self):
+        source = """signature: Rank_Page:u16 Rank_Edge:u8
+fn Tally_Page(x:word=6):word
+  return x
+pub fragment Rank(place dst,syntax F,syntax {part}=Page)
+  static for part in [Edge]
+    expand F(dst,Rank_{part})
+pub fragment Tally(place dst,syntax F,syntax part=Page)
+  static for {part} in [Unused]
+    static for suffix in [part]
+      expand F(dst,Tally_{suffix})
+"""
+        view = request("api", path="issuer.vive", source=source)["templates"]
+        self.assertEqual(view["Rank"]["roles"]["named"]["Rank_Page"]["type"], "u16")
+        worker, = view["Tally"]["offeredWorkers"]
+        self.assertEqual((worker["name"], worker["parameters"][0]["default"]), ("Tally_Page", "6"))
+
     def test_a_caller_selected_helper_receives_completed_quoted_names(self):
         issuer = """bytefields Cover_Page 7 tag:u8@0
 bytefields Edge_Page 8 tag:u8@0

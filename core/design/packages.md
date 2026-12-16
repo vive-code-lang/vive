@@ -6021,6 +6021,13 @@ its `A_left` layout. If the operand names a worker, look for its
 heading in `offeredWorkers`. A worker input can also use the
 completed name to select a type from `signature:`.
 
+A loop can bind `{part}` from `[Unused]` while a nested loop
+binds `suffix` from `[part]`. With `syntax part=Page`, a provider
+offering `Tally_{suffix}` includes `Tally_Page` in `offeredWorkers`.
+With `syntax {part}=Page` and a bare column `part`, look for
+`Rank_Page` in `roles.named` if the provider offers `Rank_{part}`
+and declares that worker input in `signature:`.
+
 Suppose `syntax post=Page,syntax pre=Cover` are inputs. Loops over
 `title in [pre]` and `part in [post]` give `{title}_{part}` the
 default name `Cover_Page`. Pass `Fold` for `post` to select

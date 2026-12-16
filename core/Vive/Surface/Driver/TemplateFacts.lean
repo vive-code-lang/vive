@@ -5271,13 +5271,18 @@ private def RoleSource.role (s : RoleSource) : Fixed :=
     when a caller chooses the worker that eventually reads it. -/
 private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) (loops : List Frame.Family)
     (key : String) (origins : CellSites) (init : α) (use : α → Captured → Fixed → StateM Reads α)
-    (issued := false) : StateM Reads α := do
+    (issued := false) (slots : Thunk (Option ColumnScope) := .pure none) : StateM Reads α := do
   -- A bare cell in [key] keeps its literal name. Only an explicit
   -- hole can select a separately supplied marked column.
   let bare := known.map fun args => args.filter fun _ a => !(a.any (·.workerRole?.isSome))
   let (args,selected) := match columnRoles? b home known loops key origins with
     | some names => (known,names)
-    | none => loopRows (symbolicColumns bare loops) known loops key
+    | none =>
+      match slots.get with
+      | none => loopRows (symbolicColumns bare loops) known loops key
+      | some index =>
+        let (scope,names) := selectedRows bare.get loops (some index) none [key] (·.headD key)
+        (.pure (known.get.insertMany scope.toList),names)
   let mut out := init
   for name in selected do
     let homes := origins.read name
@@ -6704,12 +6709,15 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     headingTypes owner b (Thunk.mk fun _ => markers inputs) inputs none (fun _ => false) ⟨text,.pure text⟩ name types
   modify fun r => {r with signatures := r.signatures ++ uses.getD #[], types := refs :: r.types}
 
+private def OperandScope.roleSlots (o : OperandScope) :=
+  Thunk.mk fun _ => (statementRows o.family o.local_ o.loops).map fun read => read [] []
+
 private def operandRoles (b : Review) (site : Origin) (o? : Option OperandScope) (args : Captured)
     (key : String) (use : Captured → Fixed → StateM Reads Unit) : StateM Reads Unit := do
   if let some o := o? then
     let key := offeredKey o.loops key
     if o.procedural && rowReads o.loops key then
-      return ← selectedRoles b site (.pure o.local_) o.loops key (o.sites.get.select o.line key) () fun _ => use
+      return ← selectedRoles (slots := o.roleSlots) b site (.pure o.local_) o.loops key (o.sites.get.select o.line key) () fun _ => use
   if let some role := catalogName site args key then use args role
 
 private def namedOperand (b : Review) (role : Fixed) : StateM Reads Unit := do
@@ -6770,8 +6778,9 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
       recordRole b role
       collectionRoles b args role
   -- The same selected cell can supply a worker input and a declaration.
+  let slots := o.roleSlots
   let select := fun (targets : Array Fixed) (key : String) (input target : Bool) =>
-    selectedRoles b f.definitionId (.pure o.local_) o.loops key (o.sites.get.select o.line key) targets fun acc args role => do
+    selectedRoles (slots := slots) b f.definitionId (.pure o.local_) o.loops key (o.sites.get.select o.line key) targets fun acc args role => do
       if input then receive args key role
       return if target then acc.push role else acc
   let inScope := o.procedural && !o.loops.isEmpty

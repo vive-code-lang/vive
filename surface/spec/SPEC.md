@@ -609,7 +609,10 @@ The review of a type or layout in a forwarded list joins the letters of
 a quoted component to the adjacent parts of the same cell.
 When a provider sends a completed operand to a caller-selected
 helper, the review MUST join quoted components the same way for
-lexical types, catalogs, workers and named worker inputs. If a
+lexical types, catalogs, workers and named worker inputs. Braces or
+backticks can distinguish an input from a column of the same
+name. In an operand or a cell of a later row, the review MUST
+preserve the binding used to form the completed name. If a
 single-row loop takes a component from a syntax input, the review
 MUST retain the default and override choices still available in its
 scope. This applies through known helpers and through later rows
