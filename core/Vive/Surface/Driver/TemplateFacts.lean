@@ -5826,6 +5826,16 @@ private def captureColumns (sites : Thunk ColumnSites) (inputs : Thunk Keys) (li
     if typed && text.contains '{' || foreign.get && Vive.Text.hasPair text ':' then some text else none
   if terms.isEmpty then return ([],false)
   let fields := (loops.flatMap (·.names.toList)).eraseDups
+  -- A local scalar column projects directly into an explicit value
+  -- when no syntax argument or other spelling can claim that cell.
+  if let [loop] := loops then
+    if let [field] := fields then
+      if !foreign.get && b.callPath?.any (·.closed) && target.operands.all (·.input.captured) then
+        let names := Std.HashSet.ofList (inputs.get.keys.map Frame.Family.roleKey)
+        if Identifier.valid field && !names.contains field && !loop.rows.isEmpty &&
+            terms.all (fun t => !t.contains '`' && holeNames t == #[field]) &&
+            loop.rows.all (fun row => row.all fun cell =>
+              Identifier.valid cell && cell != field && !names.contains cell) then return ([],false)
   let keys := operandAliases fields inputs
   let headings := terms.filterMap fun t => do
     let head ← (argument? known t).bind (·.worker?)
