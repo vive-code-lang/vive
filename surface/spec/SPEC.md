@@ -1096,7 +1096,11 @@ A closed column supplied to a field keeps its issuing file through
 nested calls. If `static for {key} in [Early]` encloses
 `static for key in [Late]` and no input binds `key`, passing
 `` `key` `` as `ty` selects `Early` for `dst.{ty}[@0]`.
-A public template MUST record the selected byte layout.
+With an outer list of `[Early, Extra, key]`, the writes use those
+three layouts in order. The last cell names the layout `key` in
+the file that supplied it. A public template MUST record each
+selected byte layout, including selections inside the receiving
+helper's own loop. Imported layouts appear in selection order.
 A supplied role keeps its earlier selection
 through a helper default. A nested hole in an unfilled default can
 still read a nearer column. An enclosing row

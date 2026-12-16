@@ -154,18 +154,19 @@ private def ReturnScope.use (s : ReturnScope) (row : Json) :=
   let row := if s.loop then row.setObjVal! "in_loop" (.bool true) else row
   if s.worker?.isSome then row.setObjVal! "in_worker" (.bool true) else row
 
-private abbrev IssuedFields := Std.HashMap (Nat × Nat) MemberName
+private abbrev IssuedFields := Std.HashMap (Nat × Nat) (List MemberName)
 
 /-- Each field keeps the lexical dot on the helper's row and the
     declaration selected by the caller at the issuing column. -/
 private def issuedFields? (path : CallPath) (name : String) (templates : Thunk Source.FamilyMap)
-    (lines : Array Nat) : Option IssuedFields := do
-  guard path.selected
+    (lines : Array Nat) (compact := false) (columns : List Nat := []) : Option IssuedFields := do
+  guard (path.selected || !columns.isEmpty)
   let file := path.root.file
   let defs := templates.get
-  let call ← path.issue name {direct := defs.getD file {},definitions := defs}
-  let rows ← (call.rows [] lines).toOption
-  let (sites,ts) ← (issuedTokens file rows).toOption
+  let call ← path.issue name {direct := defs.getD file {},definitions := defs} true
+  let rows ← (call.rows columns lines).toOption
+  let headers := if compact && path.multiple then call.headers.size + columns.length else 0
+  let (sites,ts,cells) ← (issuedCells file rows headers).toOption
   let mut fields := ({} : IssuedFields)
   for i in [1:ts.size] do
     let dot := ts[i-1]!
@@ -173,19 +174,23 @@ private def issuedFields? (path : CallPath) (name : String) (templates : Thunk S
     let src := sites[dot.toSite.sourceLine-1]!
     unless src.statement? == call.use.family.statement? do continue
     let value := ts[i]!
-    let who := (Frame.ownerAt? sites value.toSite).elim file (·.file)
-    let cell := sites[value.toSite.sourceLine-1]!
-    fields := fields.insert (src.number,src.column dot.toSite.sourceColumn) ((who,cell.number),value.text)
+    let slot := (src.number,src.column dot.toSite.sourceColumn)
+    let pos := (value.toSite.sourceLine,value.toSite.sourceColumn)
+    let names := (cells.getD pos [value]).map fun t =>
+      let who := (Frame.ownerAt? sites t.toSite).elim file (·.file)
+      ((who,sites[t.toSite.sourceLine-1]!.number),t.operandName.text)
+    fields := fields.insert slot (if path.multiple then names.reverseAux (fields.getD slot []) else names)
   return fields
+
+private def fieldBody (g : Frame.DeclarationFamily) :=
+  g.roles.isEmpty &&
+    g.parameters.all (fun p => p.default?.isNone && (p.input matches .text | .capture .place)) &&
+    g.body.any fun s => s.contains '.' && s.contains '{'
 
 /-- If an input is used only in an issued field, no separate matching
     column or spelling search is needed for it. -/
 private def exclusiveFields? (path : CallPath) (name : String) (g : Frame.DeclarationFamily)
     (templates : Thunk Source.FamilyMap) : Option IssuedFields := do
-  guard path.selected
-  guard (g.roles.isEmpty && g.parameters.all fun p =>
-    p.default?.isNone && (p.input matches .text | .capture .place))
-  guard (g.body.any fun s => s.contains '.' && s.contains '{')
   let names := g.parameters.filterMap fun p => if p.input.captured then none else some (Frame.Family.roleKey p.key)
   let mut lines := #[]
   let mut slots := []
@@ -201,7 +206,7 @@ private def exclusiveFields? (path : CallPath) (name : String) (g : Frame.Declar
         slots := (g.firstLine+j,ts[i-1]!.column) :: slots
       else guard (!names.contains (Frame.Family.roleKey text))
   guard (!slots.isEmpty)
-  let fields ← issuedFields? path name templates lines
+  let fields ← issuedFields? path name templates lines true
   guard (slots.all fields.contains)
   return fields
 
@@ -297,6 +302,7 @@ private structure OperandScope where
   sites : Thunk ColumnSites
 
 private structure Reads extends Generated where
+  fieldCalls : Std.HashMap (List CallStep) IssuedFields := {}
   openNames : List (Origin × String) := []
   offers : List Selection := []
   tuples : Array OperandScope := #[]
@@ -3995,16 +4001,21 @@ private def layoutSlot (b : Review) (text : String) := text.contains '{' && text
 /-- A supplied field can select a layout from another file. Keep each
     receiver with its row and leave literal private body fields alone. -/
 private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured) (links : Thunk Links)
-    (choices : Thunk IssuedFields) (sites : Thunk ColumnSites) (line : Nat) : List String := Id.run do
+    (choices : Thunk IssuedFields) (sites : Thunk ColumnSites) (line : Nat)
+    (nested : List Frame.Family → Bool → Option IssuedFields) : List String := Id.run do
   let ts := Frame.rowTemplate (codeTokens f.definitionId f.body[line]!)
   let slots := (List.range ts.size).filter fun i => i > 0 && ts[i-1]!.text == "." && ts[i]!.text.contains '{'
   if slots.isEmpty then return []
   let loops := (sites.get.rows.at? line).elim [] (·.loops)
-  if loops.isEmpty then
+  let choices := if loops.isEmpty then choices else Core.deferredIndex fun _ =>
+    let compact := slots.all fun i => Frame.Family.bracedName ts[i]!.text
+    (nested loops compact).getD {}
+  let chosen := fun (i : Nat) => choices.get[(f.firstLine+line,ts[i-1]!.column)]?
+  if loops.isEmpty || slots.all (fun i => (chosen i).isSome) then
     let selected := fun (i : Nat) => do
       guard (slots.contains i)
-      let (site,text) ← choices.get[(f.firstLine+line,ts[i-1]!.column)]?
-      return [(layoutFields b site args ts[i]! false (some {site,text})).1]
+      let names ← chosen i
+      return names.reverse.eraseDups.map fun (site,text) => (layoutFields b site args ts[i]! false (some {site,text})).1
     let field := layoutSelectors f b args ts (fun _ => f.definitionId) selected
     return slots.flatMap fun i => field[i]!
   let ts := slots.foldl (init := ts) fun ts i =>
@@ -5970,7 +5981,19 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let callPath? := if !procedural || !g.statements then none else
           b.callPath?.bind fun p => CallPath.enter p g.definitionId selectors j loops
         let mut calls := []
-        let fieldChoices? := callPath?.bind fun path => exclusiveFields? path b.subject g templates
+        -- A literal column passed straight from the public fragment
+        -- to ordinary syntax formals already has exact operand slots.
+        let direct := exactColumns loops && b.callPath?.any (·.steps.isEmpty) &&
+          g.parameters.all fun p => p.default?.isNone && Identifier.valid p.key true
+        -- Open alternatives share the same invocation of the closed column.
+        let mut fieldChoices? := none
+        if let some path := callPath? then
+          if path.selected && !direct && fieldBody g then
+            fieldChoices? := (← get).fieldCalls[path.steps]?
+            if fieldChoices?.isNone then
+              if let some fields := exclusiveFields? path b.subject g templates then
+                modify fun r => {r with fieldCalls := r.fieldCalls.insert path.steps fields}
+                fieldChoices? := some fields
         let exact := fieldChoices?.isSome || loops.isEmpty || (!interpolated && exactColumns loops &&
           !target.operands.any (fun p => p.supplied?.isSome && !omitted p))
         let slots? := if exact || g.assembly || target.row?.isSome then none else
@@ -6187,7 +6210,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let previous := r.rowInputs
               let selectors? ← if seen then pure none else do
                 set {r with rowInputs := []}
-                follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,fieldChoices?⟩ project? _found
+                let choices? := if direct then some {} else fieldChoices?
+                follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,choices?⟩ project? _found
               let next ← get
               let item := match cached? with
                 | some (_,item) => item
@@ -6363,7 +6387,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let known := layoutInputs known
     let workers := layoutScopes f b known outer? (← get).headers
     for j in layoutLines do
-      let layouts := suppliedLayouts f {b with layout := workers[j]!} known links choices sites j
+      let layouts := suppliedLayouts f {b with layout := workers[j]!} known links choices sites j fun loops compact => do
+        let path ← b.callPath?
+        let columns ← Scopes.columnLines? selectors j loops true
+        let multiple := path.multiple || loops.any (·.rows.size > 1)
+        issuedFields? {path with multiple} b.subject templates #[j] compact columns
       unless layouts.isEmpty do modify fun r => {r with layouts := layouts.reverseAux r.layouts}
   let selected := if guards.isEmpty then selected else selectors.get
   let scopes := selected.guarded guards (passed?.isNone && !(← get).expansions.isEmpty) plan?

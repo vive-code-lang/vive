@@ -5412,15 +5412,29 @@ pub fragment Edit(place data)
     static for key in [Late]
       expand Apply(data,`key`)
 """
+        named = "type key = bytes<u16be>\n" + quoted.replace("[Early]", "[Early, Extra, key]")
+        inline = """fragment Write(place dst, syntax T)
+  static for `T` in [Late]
+    dst.{T}[@0] = 513
+pub fragment Edit(place data)
+  static for T in [Early, Extra]
+    expand Write(data,T)
+"""
         for body, expected, aliases in (
             (quoted, [1, 2, 68, 85], {"Early"}),
             (relayed, [1, 2, 68, 85], {"Early"}),
             (quoted + sibling, [1, 2, 0, 85], {"Early", "Extra"}),
+            (quoted.replace("[Early]", "[Early, Extra]"), [1, 2, 0, 85], {"Early", "Extra"}),
+            (named, [2, 1, 0, 85], {"Early", "Extra", "key"}),
+            (inline, [1, 2, 0, 85], {"Early", "Extra"}),
         ):
             module = dict(path="lib.vive", source=prefix + body + probe)
             run = request("run", **module, entry="editCell", inputs=["hex:22334455"])
             self.assertEqual(run["observation"]["mutableBytes"], [expected])
             self.assertEqual(set(request("api", **module)["aliases"]), aliases)
+        app = "import lib (Edit)\npub fragment Outer(place data)\n  expand Edit(data)\n"
+        view = request("api", path="app.vive", source=app, files={"lib.vive": prefix + named})
+        self.assertEqual(view["templates"]["Outer"]["references"], ["lib.Early", "lib.Extra", "lib.key"])
 
     def test_quoted_layout_keeps_its_selection_through_a_helper(self):
         app = """import lib (Read)

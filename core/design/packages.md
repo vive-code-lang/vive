@@ -5638,10 +5638,13 @@ The template pin follows the column that supplied the field name
 through each helper. For example, nest `static for key in [Late]`
 inside `static for {key} in [Early]`. Pass `` `key` `` to a helper's
 `syntax ty` for `dst.{ty}[@0] = 513`. With no input named `key`,
-the write uses `Early`. Review its width and byte order in
-`referencedTypes`. Editing `Late` alone preserves the pin. If an older
-pin recorded a different layout, review the selected one before
-replacing the pin.
+the write uses `Early`. Changing the outer list to
+`[Early, Extra, key]` selects all three layouts, including the type
+named `key` in the file that supplied the cell. Review each width
+and byte order in `referencedTypes`. Editing `Late` alone preserves
+the pin. The public template also records fields selected inside
+the receiving helper’s own loop. Before renewing an older pin,
+check imported layouts in the template’s ordered `references`.
 
 An argument can fill part of a selector. With public `syntax key=left`
 and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`

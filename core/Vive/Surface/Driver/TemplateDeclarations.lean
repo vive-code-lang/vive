@@ -79,17 +79,20 @@ structure CallStep where
   target : String × Nat
   line : Nat
   columns : List Nat
+  deriving BEq, Hashable
 
 structure CallPath where
   root : Frame.DeclarationFamily
   steps : List CallStep := []
   issuers : List (String × Nat) := []
+  multiple : Bool := false
 
 def CallPath.selected (path : CallPath) := !path.issuers.isEmpty
 
-def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family) : Option (List Nat) := do
+def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
+    (allRows := false) : Option (List Nat) := do
   if loops.isEmpty then return []
-  guard (loops.all fun l => l.argument?.isNone && l.rows.size == 1)
+  guard (loops.all fun l => l.argument?.isNone && (l.rows.size == 1 || (allRows && l.rows.size > 1)))
   let s := scopes.get
   let mut i := s.sites[line]?.getD 0
   let mut columns := []
@@ -103,10 +106,11 @@ def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame
 
 def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
     (loops : List Frame.Family) : Option CallPath := do
-  let columns ← Scopes.columnLines? scopes line loops
+  let columns ← Scopes.columnLines? scopes line loops true
+  let multiple := path.multiple || loops.any (·.rows.size > 1)
   let site := path.steps.head?.elim path.root.definitionId (·.target)
   let issuers := if columns.isEmpty then path.issuers else (site.1,site.2+line) :: path.issuers
-  return {path with steps := {target,line,columns} :: path.steps,issuers}
+  return {path with steps := {target,line,columns} :: path.steps,issuers,multiple}
 
 structure IssuedCall where
   use : Frame.DeclarationFamily.Use
@@ -133,7 +137,9 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
 
 /-- Resolve the exact lexical invocations, including their earlier
     defaults. A different or unresolved target still needs open review. -/
-def CallPath.issue (path : CallPath) (name : String) (fs : Frame.TemplateScope) : Option IssuedCall := do
+def CallPath.issue (path : CallPath) (name : String) (fs : Frame.TemplateScope)
+    (allRows := false) : Option IssuedCall := do
+  guard (allRows || !path.multiple)
   let f := path.root
   let values := f.parameters.filterMap fun p =>
     if let .capture binding := p.input then
@@ -151,12 +157,74 @@ def CallPath.issue (path : CallPath) (name : String) (fs : Frame.TemplateScope) 
     call := ⟨use,some r,rows.pop,Frame.FamilyFragment.indentation r⟩
   return call
 
-/-- Bind the projected columns exactly as in a statement body. -/
-def issuedTokens (file : String) (rows : Array Frame.ExpandedRow) : Except String (Array Frame.RowOrigin × Array Token) := do
+abbrev CellAlternatives := Std.HashMap (Nat × Nat) (List Token)
+
+/-- Plain literal keys fresh on this call path differ only in the
+    selected cell. Bind one of them and retain the other suppliers.
+    Keys shared with a binder or another list must be bound separately. -/
+private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : Array Token) :
+    Array Token × CellAlternatives := Id.run do
+  if headers == 0 then return (raw,{})
+  let mut owner : Std.HashMap String Nat := {}
+  let mut lists := #[]
+  let mut from_ := 0
+  for row in sites do
+    for (k,v) in row.caller do
+      if v.contains '{' && !Frame.Family.bracedName v then return (raw,{})
+      owner := (owner.insert (Frame.Family.roleKey k) 0).insert (Frame.Family.roleKey v) 0
+    if let some frag := row.fragment then
+      for k in frag.keys.keys do owner := owner.insert (Frame.Family.roleKey k) 0
+  for i in [:raw.size] do
+    if i < from_ then continue
+    let t := raw[i]!
+    if t.sourceLine ≤ headers && t.text == "[" && i > 0 && raw[i-1]!.text == "in" then
+      let mut stop := i+1
+      let mut names := #[]
+      for j in [i+1:raw.size] do
+        let a := raw[j]!
+        if j == stop then
+          unless Vive.Identifier.valid (Frame.Family.roleKey a.operandName.text) true || Vive.Identifier.privateName a.text do break
+          names := names.push a
+          stop := j+2
+        else if a.text != "," then break
+      if names.size > 1 && raw[stop-1]?.any (·.text == "]") then
+        lists := lists.push (i,names)
+        from_ := stop
+        for n in names do
+          let key := Frame.Family.roleKey n.operandName.text
+          let plain := n.role matches .ordinary
+          if plain && key == n.text && !key.startsWith Frame.privateStem then
+            owner := owner.insert key (if owner.getD key i == i then i else 0)
+          else owner := (owner.insert key 0).insert n.text 0
+        continue
+    owner := owner.insert (Frame.Family.roleKey t.operandName.text) 0
+  let mut keep := #[]
+  let mut first := 0
+  let mut choices : CellAlternatives := {}
+  for (i,names) in lists do
+    let mut start := 0
+    for j in [:names.size+1] do
+      if names[j]?.any (fun n => owner.getD n.text 0 == i) then continue
+      if j > start+1 then
+        let t := names[start]!
+        choices := choices.insert (t.sourceLine,t.sourceColumn) (names.extract start j).toList
+        keep := keep ++ raw.extract first (i+2*start+2)
+        first := i+2*j
+      start := j+1
+  return (if first == 0 then raw else keep ++ raw.extract first raw.size,choices)
+
+def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) :
+    Except String (Array Frame.RowOrigin × Array Token × CellAlternatives) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
-  let ts ← Frame.Logical.expandStatic {sites := e.sites} file (Frame.Logical.privateTokens e.sites raw)
-  return (e.sites,Frame.Logical.renderedNames ts)
+  let (ts,choices) := compactCells headers e.sites (Frame.Logical.privateTokens e.sites raw)
+  let ts ← Frame.Logical.expandStatic {sites := e.sites} file ts
+  return (e.sites,Frame.Logical.renderedNames ts,choices)
+
+/-- Bind all the projected columns exactly as in a statement body. -/
+def issuedTokens (file : String) (rows : Array Frame.ExpandedRow) : Except String (Array Frame.RowOrigin × Array Token) := do
+  let (sites,ts,_) ← issuedCells file rows 0
+  return (sites,ts)
 
 def Scopes.declarations (g : Scopes) (f : Frame.DeclarationFamily) :=
   g.products?.elim f fun body => {f with body,literal := ⟨_,rfl⟩,selectors := ⟨_,rfl⟩}
