@@ -674,6 +674,11 @@ also uses a supplied loop keyword and a private place named `pick`.
 Each shadows the protected input only inside its own block. After
 a private place named `catalog` leaves scope, `expand use(..)` can
 again supply the input declared as `syntax {catalog}`.
+While `pick := 3` is in scope, `{pick}` reads 3 in a value
+expression. In `{pick}::Low`, the place’s spelling selects the
+provider’s catalog named `pick`. The template reports that price
+in `constants`. If the same selector occurs before the declaration
+and again inside its scope, check the prices of both selected catalogs.
 In `static for op in [read callback]`, the two calls to `op(x)`
 use the template's `read` and the supplied `callback` respectively.
 The first part of a generated name determines its scope. For

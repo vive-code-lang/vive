@@ -1761,6 +1761,23 @@ pub fragment Quote(place out, syntax take, syntax book=Prices)
     live = catalog.replace("syntax book=Prices", "Prices:word=23").replace("out, book", "out, Prices")
     call, = capture(live)["templates"]["Quote"]["expansions"]
     assert call["constants"]["Prices::Low.fee"] == 11
+    protected_price = """codes pick = Low=5
+codes Fees = Low=6
+pub fragment Cost(place out, syntax take, syntax `pick`=Fees)
+  static for i in [1]
+    pick := 3
+    out +%= {pick}
+"""
+    for use_price in ("    out +%= {pick}::Low\n", "    expand take(out,{pick})\n"):
+        active = protected_price + use_price
+        review = capture(active)["templates"]
+        assert capture(active.replace("Low=5", "Low=4"))["templates"] != review
+        assert capture(active.replace("Low=6", "Low=4"))["templates"] == review
+        # Identical terms on either side of the declaration select different catalogs.
+        both = active.replace("    pick :=", use_price + "    pick :=")
+        review = capture(both)["templates"]
+        for edit in ("Low=5", "Low=6"):
+            assert review != capture(both.replace(edit, "Low=4"))["templates"]
     two = """table X u8 offsets XEnd u8
   4 8
 table Y u16 offsets YEnd u8

@@ -5172,6 +5172,10 @@ a protected or braced input and to a binder introduced by a supplied
 command. A forwarding range after that block MUST still see the
 enclosing input. A loop column stays bound through the body even
 when its list selector closes on a separate line.
+With a live private place `pick`, `{pick}::Low` uses the lexical
+catalog named `pick`. The template review MUST include the selected
+price. A helper operand `{pick}` keeps the same spelling for catalog
+and layout queries while value reads use the place.
 [Package template scopes](../../core/design/packages.md#publish-source-templates)
 
 A family argument, fragment syntax input or static binder can supply a

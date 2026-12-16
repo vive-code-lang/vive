@@ -2043,6 +2043,27 @@ private def workerPlaces (f : Frame.DeclarationFamily) (scopes : Scopes) (margin
     stack := (level,names.insertMany added) :: stack.dropWhile (·.1 == level)
   return places
 
+/-- A private place shadowing a protected input supplies its literal
+spelling to a layout or catalog selector. An actual static column or
+word supplies its value instead. Only an interpolated name is affected. -/
+private def placeShadows? (f : Frame.DeclarationFamily) : Option (Nat → Captured → Captured) := do
+  guard (!f.locals.spans.isEmpty && f.parameters.any (·.key.front == '`'))
+  let bindings := f.locals.spans.filterMap fun (name,spans) => do
+    guard (f.parameters.any (·.key == "`" ++ name ++ "`"))
+    let spans := spans.filter fun span =>
+      let row := f.body[span.1]!
+      if !Frame.FamilyDirective.starts row.toSubstring.trimLeft "static" then true else
+        let ts := Frame.rowTemplate (codeTokens f.definitionId row)
+        -- A generated suffix leaves the literal prefix as a private role.
+        Frame.FamilyDirective.operation ts 0 == "let" && ts[1]!.text != name
+    guard (!spans.isEmpty)
+    return (marker name,name,spans)
+  guard (!bindings.isEmpty)
+  return fun i args => bindings.foldl (init := args) fun values (hole,name,spans) =>
+    if spans.any (fun (first,stop) => first < i && i < stop) then
+      values.insertIfNew hole (some {site := f.definitionId,text := name})
+    else values
+
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
     (decls? : Option Reads := none) (outer? : Option Projection := none) : CatalogReads := Id.run do
@@ -2059,6 +2080,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
   let hasSelector := hasSelector f (indexedInputs b f scope) scope
+  let shadows? := placeShadows? f
   if f.body.any hasSelector then
     let scopes := (decls?.map (·.scopes)).getD {}
     let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
@@ -2066,7 +2088,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let margins := workerMargins f scopes
     let places := Core.deferredIndex fun _ => workerPlaces f scopes margins
     let supplied := Core.deferredIndex fun _ => scope.get.values.any (·.isSome)
-    let stable := f.statements && (scopes.catalogs f.body.size true).isEmpty
+    let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
     let mut seen : Std.HashSet (Nat × String) := {}
     for text in f.body, i in [:f.body.size] do
       let site := scopes.at? i
@@ -2081,6 +2103,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         let (known,terms) := seen.containsThenInsert (scopes.sites[i]?.getD 0,text)
         seen := terms
         if known then continue
+      let scope := shadows?.elim scope fun shadow => scope.map (shadow i)
       let view := b.withSiblings scope fun name =>
         (scopes.earlier? i name).any (·.catalog) || (decls?.bind (·.localCodes?)).any (fun issued => issued i name)
       let tableSibling := fun root name =>
@@ -2103,7 +2126,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let selectors := scopedSelectors f b scope.get (placeholders f) outer?
       for (site,text) in plan.reads do
         let group := decls?.bind (·.scopes.at? site) <|> selectors.get.at? site
-        let seen := expressionReads f b scope.get links inputs (group.elim [] (·.loops)) true (readTerms text)
+        let local_ := shadows?.elim scope.get fun shadow => shadow site scope.get
+        let seen := expressionReads f b local_ links inputs (group.elim [] (·.loops)) true (readTerms text)
         reads := seen.direct ++ reads
         layouts := seen.layouts :: layouts
   -- Reuse the resolved bindings. A default sees only earlier inputs.
@@ -3586,6 +3610,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       scope.signature? (some a.site) {name with text := a.text}}
   let defaults := {roles.enter with groups := scope.reader,issuer? := some (issuer none)}
   let mut regions : Array Region := #[{inputs := {values := local_},env := {defaults,arithmetic := f.arithmetic}}]
+  let shadows? := placeShadows? f
   let mut callerRows : ExpressionRows := {}
   let mut iterations := f.locals.selected?.isSome
   let mut unread : Std.TreeSet Nat := {}
@@ -3604,7 +3629,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       guards := {site := j,inputs := [f.body[j]!]} :: guards
     let region := regions[k]!
     let env := region.env
-    let local_ := region.inputs.values
+    let local_ := shadows?.elim region.inputs.values fun shadow => shadow j region.inputs.values
     let group := selected.groups[k]?
     let fields? := group.bind (·.fields?)
     if fields?.isSome && !Frame.FamilyDirective.starts f.body[j]!.toSubstring.trimLeft "expand" then continue
@@ -3824,7 +3849,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let operands? := if call.suppliedRoot then some call.operands else none
         let read := fun text => expressionReads f b local_ links inputs loops procedural text (operands? := operands?)
         let mut item : CatalogReads := {}
-        if procedural && !loops.isEmpty && owner?.isNone then
+        if procedural && !loops.isEmpty && owner?.isNone && shadows?.isNone then
           let term := readTerms call.source (some call.operands) b.hasTypes.get
           let (value,next) := (readOnce selectors.get.sites[j]! term read call.suppliedRoot).run callerRows
           callerRows := next
