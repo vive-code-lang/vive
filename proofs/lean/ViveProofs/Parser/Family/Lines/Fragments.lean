@@ -170,7 +170,9 @@ theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Prepared fs) 
   apply (assigned scope vals line).append
   apply Invocation.groupRows
   split
-  · exact body
+  · intro row hit
+    obtain ⟨original,mem,rfl⟩ := List.mem_map.mp hit
+    exact body original mem
   · exact projectInputs_single body
 
 def PendingRows (xs : List Pending) := ∀ p ∈ xs, Single p.1.text

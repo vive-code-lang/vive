@@ -18,15 +18,19 @@ def Hop.ordinal (x : Hop) := x.index - (initializers x.use x.caller).length
 
 def Hop.slot (x : Hop) := x.child.origin.number - x.use.family.firstLine
 
-def Issued (hop : Hop) :=
+def issuedRow (a : Active) (r : ExpandedRow) :=
+  {r with origin := {r.origin with boundary := .fragment a.root a.parents}}
+
+def Issued (a : Active) (hop : Hop) :=
   (initializers hop.use hop.caller)[hop.index]? = some hop.child ∨
     (initializers hop.use hop.caller)[hop.index]? = none ∧ hop.slot < hop.use.family.body.size ∧
-    ∃ raw edits, Assigned hop.use (indentation hop.caller) hop.ordinal hop.slot raw ∧ Adapted raw hop.child edits
+    ∃ raw edits, Assigned hop.use (indentation hop.caller) hop.ordinal hop.slot raw ∧
+      Adapted (issuedRow a raw) hop.child edits
 
 structure Edge (path : String) (fs : Context) (active : Active) (hop : Hop) : Prop where
   invoked : Invokes hop.caller
   use : Call path fs hop.caller active hop.use
-  row : Issued hop
+  row : Issued (active.enter hop.caller hop.use) hop
 
 inductive Chain (path : String) (fs : Context) :
     Active → ExpandedRow → List Hop → ExpandedRow → Prop
@@ -59,11 +63,12 @@ private theorem enter {j : Nat} (mode : a.statements = true) (ready : Ready path
     have live := Nat.le_of_not_gt before
     rw [List.getElem?_append_right live] at at_
     obtain ⟨raw,edits,pos,change,_⟩ := (adapted_rows _ _).member at_
-    simp only [Active.enter,mode,↓reduceIte] at pos
-    obtain ⟨slot,lt,row⟩ := kids.member pos
+    simp only [Active.enter,mode,↓reduceIte,issuedRows,List.getElem?_map,Option.map_eq_some'] at pos
+    obtain ⟨original,hit,rfl⟩ := pos
+    obtain ⟨slot,lt,row⟩ := kids.member hit
     refine ⟨List.getElem?_eq_none live,?_⟩
     simp only [Hop.slot,Hop.ordinal,change.origin.2.1,row.origin.2,Nat.add_sub_cancel_left]
-    exact ⟨lt,raw,edits,row,change⟩
+    exact ⟨lt,original,edits,row,change⟩
 
 theorem SelectedRows.statements (h : SelectedRows path fs a p hs r) (mode : a.statements = true) :
     Chain path fs a p hs r := by

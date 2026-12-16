@@ -53,6 +53,12 @@ theorem Assigned.located (h : Assigned u pad j slot r) (source : Origin path tex
     simp only [rowSite,if_pos asm_,schedule,Except.toOption,Option.bind,hit,Option.elim]
     exact selected row source
 
+/-- Issuing a row preserves its source text and every column mapping. -/
+theorem locatedIn (h : Output.Located src text site_ row) (a : Active) :
+    Output.Located src text site_ (issuedRow a row) := by
+  obtain ⟨raw,ps,hit,width,line,file,m⟩ := h
+  exact ⟨raw,ps,hit,width,line,file,m.fragment,m.source,m.output,m.column⟩
+
 def Hop.issuing (x : Hop) : Vive.Surface.Frame.RowOrigin :=
   match (initializers x.use x.caller)[x.index]? with
   | some r => r.origin
@@ -96,7 +102,7 @@ theorem Edge.authored {files : Files} (loaded : Scope.Imports files path deps) (
   refine ⟨chosen,kind,source,retained,⟨key,origin⟩,?_⟩
   rcases edge.row with hit | ⟨_,live,raw,edits,row,change⟩
   · exact .inl hit
-  · exact .inr ⟨live,raw,edits,row.located origin live,change⟩
+  · exact .inr ⟨live,_,edits,locatedIn (row.located origin live) _,change⟩
 
 theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g) :
     let d := x.use.family

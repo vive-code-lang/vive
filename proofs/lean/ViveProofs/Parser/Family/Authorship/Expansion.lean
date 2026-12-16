@@ -76,7 +76,8 @@ private theorem successors (h : Chain path fs active first hops r) (defs : Scope
         rw [←eq]
         exact ⟨base,_,src,.argument trail _ v⟩
       · obtain ⟨src,at_,_,origin⟩ := defs _ _ edge.use.resolved.1
-        exact ⟨raw,_,provider (path:=path) origin at_ live (row.located origin live),.group .same change⟩
+        have located := Fragment.locatedIn (row.located origin live) (a.enter x.caller x.use)
+        exact ⟨_,_,provider (path:=path) origin at_ live located,.group .same change⟩
     obtain ⟨more,done⟩ := ih child
     exact ⟨List.forall_mem_cons.mpr ⟨⟨initial,child⟩,more⟩,done⟩
 

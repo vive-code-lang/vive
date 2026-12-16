@@ -50,6 +50,10 @@ For a nested fragment, [`Forest.chain`](ViveProofs/Parser/Family/Fragment/Chain.
 identifies the exact child row at each call. A projected catalog can
 rewrite input keys before selecting that row. For a statement root,
 `SelectedRows.statements` gives the chain back to the authored rows.
+Each edge uses `Issued active hop` with the invocation entered at that
+call. A body row carries the invocation’s root and enclosing calls
+through grouping. `locatedIn` proves that adding this scope preserves
+the source text and every column mapping.
 `Series.chain` supplies this result directly for a procedure body.
 
 For a list of C statements, [`join_fold`](ViveProofs/Renderer/Statement.lean)
