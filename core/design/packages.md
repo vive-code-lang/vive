@@ -1463,6 +1463,13 @@ If `member` is a public input, forwarding it to a helper with
 default `word(Fees::{key})` can read any entry in `Fees`.
 Inspect those prices in `constants` even when `member` has a default.
 
+With `static for key in [Left,Right]` and a nested
+`static for cell in [key]`, an offset such as
+`word({cell}_Pos::{member})` can read from both `Left_Pos` and
+`Right_Pos`. If callers choose `member`, review their selectable
+offsets in `constants` before updating a saved contract. The same
+rule applies when the catalog name goes to a helper.
+
 Use `lookup action by label` to search a `bytes` column. Each key must
 be nonempty and distinct after decoding escapes. This example uses
 member names for lookup because the first two labels are identical.

@@ -4443,6 +4443,30 @@ pub fragment Relay(place dst,syntax put,syntax arg,syntax tail)
                           files={"wire.vive": relay})
             self.assertEqual(run["observation"]["result"], expected)
 
+    def test_nested_list_selects_the_private_offsets_that_reach_a_write(self):
+        wire = """codes Left_Pos = At=0 Last=1
+codes Right_Pos = At=2 Last=3
+codes key_Pos = At=4 Last=5
+fragment Store(place data,syntax position,syntax field,n:word=word({position}::{field}))
+  data.u16le[@n] = 513
+pub fragment Put(place data,syntax member=At)
+  static for key in [Left,`Right`]
+    static for cell in [key]
+      data.u16le[@word({cell}_Pos::{member})] = 513
+"""
+        source = "import wire (Put)\npub fn probe(edit data:mutbytes)\n  expand Put(data,Last)\n"
+        forwarding = wire.replace("data.u16le[@word({cell}_Pos::{member})] = 513",
+                                  "expand Store(data,{cell}_Pos,{member})")
+        for body in (wire, forwarding):
+            pin = request("api", path="wire.vive", source=body)["fingerprint"]
+            for old, status, after in [(3, "err", [0, 1, 2, 0, 0]), (5, "ok", [0, 1, 2, 1, 2])]:
+                changed = body.replace(f"Last={old}", "Last=6")
+                run = request("run", path="app.vive", source=source, files={"wire.vive": changed},
+                              entry="probe", inputs=["hex:0000000000"])["observation"]
+                self.assertEqual((run["status"], run["mutableBytes"]), (status, [after]))
+                review = request("api", path="wire.vive", source=changed)
+                self.assertEqual(review["fingerprint"] != pin, old == 3)
+
     def test_a_forwarded_catalog_name_keeps_its_selected_offset(self):
         source = """codes Tag_key = N=0
 codes Tag_Left = N=1

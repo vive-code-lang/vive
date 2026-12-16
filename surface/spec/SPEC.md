@@ -741,6 +741,9 @@ parameter defaults, input types, readable worker headings, static
 declaration selectors, initializers and generated code columns.
 When caller syntax selects private members in a statement or a
 generated worker, `constants` also records the selectable reads.
+If `static for cell in [key]` reads an enclosing column `key`,
+the review MUST use its value for `{cell}_Pos::{member}`. This
+also applies when a helper reads the selected catalog in a default.
 For an indexed selection such as `Rates::{field}[i]`, the optional
 `columnTypes` object maps each selectable qualified field name
 to the type of the indexed value. It also gives the types of byte

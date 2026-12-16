@@ -1955,6 +1955,10 @@ private def pairedSlots (loops : List Frame.Family) (read? : Option ColumnReader
 private def selectedRows (known : Captured) (loops : List Frame.Family)
     (slots? : Option ColumnScope) (row? : Option (String × String)) (values : List String)
     (emit : List String → α) : Captured × Array α :=
+  -- A nested list can supply part of a name. Bind its cells before
+  -- inserting that part, even when no two columns share a spelling.
+  let slots? := slots? <|>
+    if loops.tail.isEmpty || !values.any composed then none else some (indexColumns loops {} id id)
   let (values,loops) := slots?.elim (values,loops) fun (words,indexed,_) =>
     (values.map (substitute · words),indexed)
   let bind := fun (row : Option String × List String) env =>
@@ -2867,7 +2871,14 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let mut reads := available.direct ++ catalog.direct
   let mut columnTypes := available.columnTypes ++ (decls?.elim [] (·.rowInputs)).filter (·.traversal?.any (·.site == f.definitionId))
   let select := fun use view (args : Thunk Captured) text =>
-    openSelections view f.definitionId (literals args.get) args (Frame.rowTemplate (codeTokens f.definitionId text)) use
+    let ts := codeTokens f.definitionId text
+    -- The substituted text still quotes supplied pieces. Rejoin them
+    -- before resolving a catalog. Whole quoted names stay protected.
+    let terms := if !text.contains '`' then Frame.rowTemplate ts else
+      let marked := ts.map fun t =>
+        if t.text.front == '`' then {t with role := .composed []} else t
+      (Frame.rowTemplate marked).map Frame.Logical.renderedName
+    openSelections view f.definitionId (literals args.get) args terms use
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
   let hasSelector := hasSelector f (indexedInputs b f scope) scope
@@ -2954,7 +2965,18 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       -- left after row substitution can open a body selection.
       let choose := fun args (word : String) =>
         if supplied.get || word.contains '{' then [select (.body supplied.get) view args word] else []
-      for (values,fields) in fromLoops choose scope loops text do
+      let rows := if loops.tail.isEmpty then fromLoops choose scope loops text else
+        let slots? := statementRows f scope.get loops
+        let read := fun slots? =>
+          let (args,terms) := selectedRows scope.get loops slots? none [text] String.join
+          terms.toList.flatMap (choose (.pure args))
+        match slots? with
+        | none => read none
+        | some slots =>
+          let (paths,_,earlier) := matchingColumns f scope.get links inputs loops
+            (.mk fun _ => operandGroups text true) (·.map (·.toList.map Frame.Family.roleKey)) none
+          paths.toList.flatMap fun pairs => read (some (slots pairs earlier))
+      for (values,fields) in rows do
         if outer?.isNone then reads := values ++ reads
         columnTypes := fields ++ columnTypes
   let mut layouts := [available.layouts]
