@@ -102,8 +102,13 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
     if op == "slice.open" && w.entire then
       return ← childSlice site (← w.receiver).name elem.spelling (some (← result dst ty))
   let stride := kind.packedFormat?.elim 1 (·.layout.bytes)
-  if Surface.Frame.Callables.wholeCut w.parent w.start w.count source (requested.getD kind) stride then
-    if w.parent matches .field .. then return ← projection w.parent (some (← result dst ty))
+  -- A complete group path names an independent input slot.
+  let groups := (← read).source.body.logical.inputGroups
+  let member? := if groups.members.isEmpty then none else
+    (components w.parent).bind fun path => groups.members[".".intercalate path]?
+  let parent := member?.elim w.parent fun slot => .name (w.parent.site.token slot)
+  if Surface.Frame.Callables.wholeCut parent w.start w.count source (requested.getD kind) stride then
+    if parent matches .field .. then return ← projection parent (some (← result dst ty))
     let src := (← w.receiver).name
     let out ← result dst ty
     effect site "borrow.place" [out,src]

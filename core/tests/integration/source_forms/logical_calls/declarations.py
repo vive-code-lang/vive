@@ -142,6 +142,20 @@ fn relay(x y:u8[]) => tail<u8>(x, y)?
 """)
         assert self.signature("relay")["success"][0]["type"] == "bytes@y"
 
+    def test_local_function_selects_whole_grouped_slices(self):
+        fn = self.export("""signature Parts a b:word[]
+pub fn caller(first:bool):word
+  pick := fn(..rows:Parts):word
+    part := if first then rows.a[..] else rows.b[..]
+    return part[0]
+  left:word[2] := [11,13]
+  right:word[2] := [29,31]
+  return pick(left[..], right[..])?
+""", [c.c_bool], outputs=1)
+        self.check_framed()
+        assert observe(fn, True) == (11,)
+        assert observe(fn, False) == (29,)
+
     def test_splice_after_wide_input_group(self):
         names = [f"x{i}" for i in range(32768)]
         self.source.write_text(f"signature Tail item:word\npub fn caller({' '.join(names)}:word, ..tail:Tail):word => tail.item\n")

@@ -1334,6 +1334,9 @@ the fragment's module defines `type Small = u8`. The function passes its
 `..Small:Meta` to the fragment as `syntax source`. Inside the fragment,
 `Small.max` is 255, `source.max` reads the input named `max` and
 `source.inner.bits.bits[0]` extracts the low bit of the input named `bits`.
+If `rows.a` and `rows.b` name slice inputs, the reader checks
+[`if first then rows.a[..] else rows.b[..]`](../tests/integration/source_forms/logical_calls/declarations.py)
+as a loan of the selected input’s entire slice.
 
 With `n:word`, `high := !(n <= 7)` can write the result of `7 < n`
 directly to a Boolean slot. The [predicate proof](../Vive/Compiler/Correspondence/Predicates.lean)
