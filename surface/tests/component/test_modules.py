@@ -2241,6 +2241,8 @@ pub fn run(edit data:mutbytes):word
             ("`name`", "{name}", "name", "item", "`role`", "`role`", False),
             ("role", "role", "{role}", "item", "{`role`}", "`role`", True),
             ("role", "role", "{`role`}", "item", "`role`", "{`role`}", True),
+            ("role", "`role`", "role", "item", "`role`", "{`role`}", False),
+            ("{`role`}", "{`role`}", "`role`", "item", "`role`", "{role}", True),
             ("role", "role", "role", "{item}", "{`role`}", "{`role`}", True),
         ):
             lib = f"""type Left = bytes<u16le>
@@ -2257,11 +2259,13 @@ fragment Send(place dst,syntax item)
 pub fragment Store(place dst)
   expand Send(dst,{actual})
 """
-            for name in ("other", "role", "{role}", "`role`", "{`role`}"):
+            for names in ((), ("role",), ("{role}",), ("`role`",), ("{`role`}",), ("role", "{role}")):
+                rows = [f"static for {name} in [First]" for name in names] + ["expand Store(dst)"]
+                call = "\n".join("  " * depth + row for depth, row in enumerate(rows, 1))
                 app = f"""import lib (Store)
+type First = bytes<u16be>
 pub fn run(edit dst:mutbytes):word
-  static for {name} in [First]
-    expand Store(dst)
+{call}
   return 0
 """
                 def write(n):

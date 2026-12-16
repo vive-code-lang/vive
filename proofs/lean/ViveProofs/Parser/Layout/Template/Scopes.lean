@@ -320,9 +320,10 @@ theorem helper_hole (scope : Lexical) (t : Token)
   intro bare
   let quote := "`" ++ bare ++ "`"
   have view : scope.columns env t =
-      if bare != key && env.contains bare && !scope.free t bare ||
-          (explicitKey? env t).any (· != key) ||
-          env.contains quote && !scope.free t quote then env.erase key else {} := by
+      if bare != key && env.contains bare && !scope.free t bare then env.erase key
+      else if (explicitKey? env t).any (· != key) ||
+          env.contains quote && !scope.free t quote then (env.erase key).erase bare
+      else {} := by
     have public_ : ('{' == Vive.Identifier.privatePrefix.front) = false := by decide
     simp [Lexical.columns,active,hole,column_,start,present,denied,quote,bare,public_]
   rw [view]
@@ -331,11 +332,10 @@ theorem helper_hole (scope : Lexical) (t : Token)
     intro distinct _
     simp [Std.HashMap.getElem?_erase,Ne.symm distinct]
   · rename_i missing
-    refine ⟨by simp,?_⟩
-    intro distinct local_
-    have absent : env[bare]? = none := by
-      simp [distinct,local_,Std.HashMap.contains_eq_isSome_getElem?] at missing ⊢
-      exact missing.1.1
-    simp [absent]
+    have absent (distinct : bare ≠ key) (local_ : scope.free t bare = false) :
+        env[bare]? = none := by
+      simpa [distinct,local_,Std.HashMap.contains_eq_isSome_getElem?] using missing
+    split <;> refine ⟨by simp [Std.HashMap.getElem?_erase],?_⟩ <;>
+      intro distinct local_ <;> simp [absent distinct local_]
 
 end ViveProofs.Parser.Layout.Template

@@ -5805,7 +5805,9 @@ solely because the names match. If the caller passes no input from
 that column, its bare or protected name MUST NOT hide a selection
 in the fragment, including one supplied through a private helper. A braced
 alias of a quoted input retains the supplier of that input even if
-the fragment declares a local with the same bare name.
+the fragment declares a local with the same bare name. If nested
+caller rows declare both `x` and `{x}`, neither can supply a private
+name by matching its spelling.
 With `` syntax `slot` `` and `static for {slot} in [a]`,
 forwarding the caller’s `{label}` through a syntax default MUST
 leave `` {`slot`} `` on the caller’s selection, even if `label`

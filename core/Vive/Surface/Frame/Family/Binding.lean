@@ -457,7 +457,8 @@ private def choice (lex : Lexical) (env : Substitution.Bindings) (t : Token) (i 
     unless env.contains label && env.contains wrapped do return requested
     let some (_,line) := lex.headers.find? (fun (h : Array String × Nat) => h.1.contains label) | return requested
     let slot := lex.rows[line-1]?.bind (fun row => row.caller[label]?)
-    return if slot.map privateSymbol == some key then wrapped else requested
+    return if slot.map privateSymbol == some key &&
+      !lex.unsupplied (if i == 0 then t else component t i) wrapped then wrapped else requested
 
 /-- A component can read its own column beside a protected name from
     another scope. A self-binding still masks the enclosing column. -/
@@ -696,9 +697,10 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
       else
         let bare := Family.unbraced chosen
         let quote := "`" ++ bare ++ "`"
-        if bare != chosen && env.contains bare && !lex.free part bare ||
-            (explicitKey? env part).any (· != chosen) ||
-            env.contains quote && !lex.free part quote then env.erase chosen else {}
+        if bare != chosen && env.contains bare && !lex.free part bare then env.erase chosen
+        else if (explicitKey? env part).any (· != chosen) ||
+            env.contains quote && !lex.free part quote then (env.erase chosen).erase bare
+        else {}
     if Family.bracedName t.text then select env 0 t.text
     else if t.text.contains '{' then
       let marks := match t.role with | .composed parts => parts | _ => []
@@ -1316,7 +1318,8 @@ def delayedSymbol (address : String) (key : String) :=
   -- Its private address survives until the protected slot itself opens.
   if let some input := (inputs.lookup key).filter (· != key) then
     if (header.fragment.bind (·.keys[key]?)).any (·.declared) then
-      guard (p.env.contains (slotKey key) || staticHeader p.template id (first+i))
+      let outer := slotKey key
+      guard (p.env.contains outer && !p.lexical.unsupplied t outer || staticHeader p.template id (first+i))
     else
       -- A second input can issue the first input's name as a
       -- column. It cannot reopen that input's hole.
