@@ -346,6 +346,10 @@ private def slotId (line : Nat) (key : String) :=
 
 private def slotKey (id : String) := "{" ++ id ++ "}"
 
+private def callerColumn (row : RowOrigin) (key name : String) :=
+  if name.startsWith privateStem && (row.fragment.bind (·.keys[key]?)).any (fun r => !r.marks.isEmpty)
+  then privateSymbol name else name
+
 /-- An operand names its most recent active declaration. Each use
     keeps the declaring invocation and the slot it wrote. -/
 @[inline] private def Lexical.addressSite? (lex : Lexical) (env : Substitution.Bindings)
@@ -378,7 +382,7 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
           input != formal && name.front == '{' && header.caller[input]? == some name) then
         let actual := (header.caller[input]?).getD name
         let row ← lex.rows[t.sourceLine-1]?
-        unless selected actual ||
+        unless selected (callerColumn header input actual) ||
             ((row.token t.sourceColumn).parameters row).contains (owner,some input) ||
             input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner ||
             shared name do
@@ -1607,8 +1611,7 @@ def delayed? (header : RowOrigin) (outer : Substitution.Bindings) : Option Subst
     match header.caller[key]? with
     | none => (outer[delayedSymbol select.address key]?).elim env bind
     | some name =>
-      let private_ := name.startsWith privateStem && (scope.keys.find? key).any (fun r => !r.marks.isEmpty)
-      let name := if private_ then privateSymbol name else name
+      let name := callerColumn header key name
       let supplied : Option String := do
         let input ← scope.keys[key]?
         let site ← input.modules.lookup 0

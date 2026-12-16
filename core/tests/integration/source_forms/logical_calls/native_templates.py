@@ -461,11 +461,12 @@ pub fn caller() -> result:word
         self.check_framed("sourceProgram")
 
     def test_a_bare_alias_can_bind_a_hole_filled_by_the_caller(self):
-        source = """codes Fee = left=8 right=16 middle=42
+        write = """codes Fee = left=8 right=16 middle=42
 record Pair left right middle:word derive copy forget
 fragment Write(place row, syntax field, n:word=word(Fee::{field}))
   row.{field} = n
-fragment Select(place row, syntax key, syntax via=key)
+"""
+        source = write + """fragment Select(place row, syntax key, syntax via=key)
   static for via in [left]
     static for {`R`} in [middle]
       expand Write(row,{via})
@@ -476,6 +477,18 @@ pub fn caller():word
     expand Select(pair,{`R`})
   return word(hold) +% pair.left
 """
+        forwarded = write + """fragment Select(place row, syntax via)
+  static for via in [left]
+    expand Write(row,via)
+fragment Pass(place row)
+  static for R in [`right`]
+    expand Select(row,R)
+pub fn caller():word
+  pair := Pair(3,5,7)
+  hold := &pair.right
+  expand Pass(pair)
+  return word(hold) +% pair.left
+"""
         plain = source.replace("`R`", "R")
         middle = source.replace("&pair.right", "&pair.left").replace("+% pair.left", "+% pair.middle")
         same = middle.replace("via", "R")
@@ -484,6 +497,8 @@ pub fn caller():word
                 (source, "right", "left", 13),
                 (plain, "right", "left", 13),
                 (plain.replace("syntax key, syntax via=key", "syntax via"), "right", "left", 13),
+                (forwarded, "right", "left", 13),
+                (forwarded.replace("Select(row,R)", "Select(row,{R})"), "right", "left", 13),
                 (same, "left", "middle", 45),
                 (same.replace("Write(row,{R})", "Write(row,R)"), "left", "middle", 45),
                 (protected.replace("Write(row,{via})", "Write(row,via)"), "left", "middle", 45)):

@@ -3055,6 +3055,10 @@ The alias can name a column itself. If the caller passed `{R}` from
 `static for R in [right]`, then inside `static for alias in [left]`,
 passing `{alias}` to a helper selects `left`. An inner `{R}` column
 leaves that selection intact. To change it, bind `{alias}`.
+The caller can also be a fragment with `` static for R in [`right`] ``.
+If it passes `R` or `{R}` for `syntax via`, then
+`static for via in [left]` binds `via` to `left`. Passing `via`
+to the helper selects `left` in both `row.{field}` and `Fee::{field}`.
 If the caller passes `` {`R`} `` from `` static for `R` in [right] ``
 and the alias is named `R`, a later `` static for {`R`} in [middle] ``
 can fill that same hole. Passing bare `R` to the helper selects
