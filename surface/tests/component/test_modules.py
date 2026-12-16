@@ -20,33 +20,41 @@ class Modules(unittest.TestCase):
         provider = """signature: lane:u8 spare:u8
 pub fragment Use(place dst, syntax next, syntax item=lane)
   expand next(dst,item)
+pub fragment SendHead(place dst, syntax next, syntax intro=fn(lane):word)
+  static for lane in [spare]
+    expand next(dst,intro)
 pub fragment Head(place dst, syntax intro=fn(lane):word)
   step := intro => word(lane +% 1)
   dst = step(255)?
 """
-        caller = """import widths (Use, Head)
+        caller = """import widths (Use, Head, SendHead)
 signature: lane:u16
 fragment Next(place dst, syntax name)
   step := fn({name}):word => word({name} +% 1)
+  dst = step(255)?
+fragment Receive(place dst, syntax header)
+  step := {header} => word(lane +% 1)
   dst = step(255)?
 pub fn probe(lane:word):word
   x := 0
   y := 0
   z := 0
+  w := 0
   expand Use(x,Next)
   expand Use(y,Next,lane)
   expand Head(z)
-  return x * 4 + y + z * 2 + lane
+  expand SendHead(w,Receive)
+  return x * 4 + y + z * 2 + lane + w
 """
         reports = []
         for source, expected in [(provider, 261), (provider.replace('spare:u8', 'spare:u16'), 261),
-                                 (provider.replace('lane:u8', 'lane:u16'), 1797)]:
+                                 (provider.replace('lane:u8', 'lane:u16'), 2053)]:
             result = request('run', path='main.vive', files={'widths.vive': source}, source=caller,
                              entry='probe', inputs=[5])
             self.assertEqual(result['observation']['result'], expected)
             reports.append(request('api', path='widths.vive', source=source)['templates'])
         self.assertEqual(reports[0], reports[1])
-        for name in ('Use', 'Head'):
+        for name in ('Use', 'Head', 'SendHead'):
             self.assertNotEqual(reports[0][name], reports[2][name])
 
     def test_worker_role_selected_from_a_collection_keeps_its_origin(self):

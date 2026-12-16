@@ -5237,6 +5237,8 @@ keeps the same settings.
 If the binder is `{part}`, a helper receiving `part` can use the
 literal name or wrap it in braces to select the column. The report
 includes the settings of both choices.
+A default such as `syntax intro=fn(part):word` keeps its literal
+role even if a later selector binds `part` where you pass `intro`.
 
 Within a template or its selection, expansion and input rows, `constants`,
 `columnTypes`, `referencedTypes` and `referencedFrames` can gain names.

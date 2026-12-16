@@ -3551,8 +3551,8 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
   let rows := if o.dispatch.isEmpty then #[o.early] else
     (workerRows b f.definitionId (.pure o.early) o.route.get o.dispatch).map Prod.fst
   unless assembly do
-    let use := fun (args : Captured) (role : Fixed) => do
-      if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role (some o)
+    let use := fun (operand? : Option OperandScope) (args : Captured) (role : Fixed) => do
+      if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role operand?
       else
         recordRole b role
         collectionRoles b args role
@@ -3563,8 +3563,10 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
         if key.front == '[' then
           collectionRoles b args {site := f.definitionId,text := key} (some o)
         else if key.contains '(' || key.contains ':' then
-          if let some role := fixedArgument b f.definitionId args false key then use args role
+          if let some role := fixedArgument b f.definitionId args false key then use (some o) args role
         else
+          -- A complete heading in a default predates this selector.
+          let use := use none
           operandRoles f.definitionId (some o) args key use
           -- A caller can wrap a whole operand in a worker input hole.
           if o.procedural && key.front != '{' && !o.loops.isEmpty then

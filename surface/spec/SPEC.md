@@ -1603,7 +1603,8 @@ such as `lane_{tag}` uses the settings in the file that supplied
 `lane_`. The report follows the names a caller can select with `tag`.
 When a fragment passes a selected column to a caller's helper, the
 report retains each cell's settings for a worker role supplied by
-name, in a list or in a heading.
+name, in a list or in a heading. A complete heading supplied by an
+earlier default keeps the role bindings of that default.
 See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.
