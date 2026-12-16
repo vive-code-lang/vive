@@ -317,22 +317,31 @@ private theorem shifted_marks (xs acc : LocalMarks) (n : Nat) :
 private def pieceSite (r : RowOrigin) (col n : Nat) (p : Nat × LocalMark) :=
   if p.1 == 0 then none else (r.owner? (col+p.1)).map (n+p.1,·)
 
+private def pieceScopes (r : RowOrigin) (col n : Nat) (p : Nat × LocalMark) :=
+  let ids := (r.token (col+p.1)).parameters r
+  if p.1 == 0 || ids.isEmpty then none else some (n+p.1,ids)
+
 private theorem shifted_holes (parts : LocalMarks) (r : RowOrigin) (col n : Nat) (key : LocalKey) :
     (parts.foldl (init:=key) fun k (x : Nat × LocalMark) =>
       {k with holes := (n+x.1,x.2)::k.holes,
+              parameters :=
+                let scopes := if x.1 == 0 then [] else (r.token (col+x.1)).parameters r
+                if scopes.isEmpty then k.parameters else (n+x.1,scopes)::k.parameters
               modules := if x.1 == 0 then k.modules else
                 match r.owner? (col+x.1) with
                 | none => k.modules
                 | some site => (n+x.1,site) :: k.modules}) =
     {key with holes := (parts.map fun (i,m) => (n+i,m)).reverse ++ key.holes,
-              modules := (parts.filterMap (pieceSite r col n)).reverse ++ key.modules} := by
+              modules := (parts.filterMap (pieceSite r col n)).reverse ++ key.modules,
+              parameters := (parts.filterMap (pieceScopes r col n)).reverse ++ key.parameters} := by
   induction parts generalizing key with
   | nil => simp
   | cons p ps ih =>
     rcases p with ⟨i,m⟩
     rw [List.foldl_cons,ih]
     by_cases first : i = 0 <;> cases h : r.owner? (col+i) <;>
-      simp [pieceSite,List.filterMap_cons,first,h]
+      cases q : (r.token (col+i)).parameters r <;>
+        simp [pieceSite,pieceScopes,List.filterMap_cons,first,h,q]
 
 /-- A default’s substituted operand retains every preceding scope
     and records the body that follows the declaration. -/
@@ -348,8 +357,9 @@ theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.S
     let next := DeclarationFamily.tokenOrigin path key r t n
     next.marks = ((r.privateMarks t.column t.text).map fun (i,m) => (n+i,m)).reverse ++ key.marks ∧
     next.holes = (parts.map fun (i,m) => (n+i,m)).reverse ++ key.holes ∧
-    next.parameters = (let scopes := (r.token t.column).parameters r
-      if scopes.isEmpty then key.parameters else (n,scopes)::key.parameters) ∧
+    next.parameters = (parts.filterMap (pieceScopes r t.column n)).reverse ++
+      (let scopes := (r.token t.column).parameters r
+       if scopes.isEmpty then key.parameters else (n,scopes)::key.parameters) ∧
     next.modules = ((if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column).toList.map
       (n,·)) ++ ((parts.filterMap (pieceSite r t.column n)).reverse ++ key.modules) := by
   unfold DeclarationFamily.tokenOrigin

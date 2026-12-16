@@ -27,7 +27,9 @@ def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Toke
     let modules := if i == 0 then k.modules else match row.owner? (token.column+i) with
       | none => k.modules
       | some site => (offset+i,site) :: k.modules
-    {k with holes := (offset+i,m)::k.holes, modules}
+    let scopes := if i == 0 then [] else (row.token (token.column+i)).parameters row
+    let parameters := if scopes.isEmpty then k.parameters else (offset+i,scopes)::k.parameters
+    {k with holes := (offset+i,m)::k.holes,modules,parameters}
   let site? := source.owner? (if token.text == ".." then row.rangeSite? path else row.literal?)
   if let some site := site? then
     return {key with modules := (offset,site) :: key.modules}
@@ -327,17 +329,19 @@ def visibleRole (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal)
 /-- A range supplies a whole operand. Its selected parts cross the same
     body as an explicitly written argument. -/
 def rangeKey (origin : Option RowOrigin) (roles : LocalKey) (text : String) (s : Cursor) : LocalKey := Id.run do
-  if text.front != '[' && roles.holes.isEmpty then return roles
+  let selector := text.front == '['
+  if !selector && roles.holes.isEmpty && !text.contains '{' then return roles
   let some site := origin.bind (·.statement?) | return roles
   let prior := Std.HashMap.ofList roles.parameters
   let scopes := fun i => site :: prior.getD i []
   let mut parameters := prior
-  if text.front == '[' then
-    for t in s.tokens[1:s.pos] do
+  let first := if selectedPart none 0 text then 0 else 1
+  for t in s.tokens[first:s.pos] do
+    if selector || t.text == "{" then
       let i := t.column-1
       parameters := parameters.insert i (scopes i)
   for (i,m) in roles.holes do
-    if selectedPart (some m) i (fun _ => some text) then
+    if selectedPart (some m) i text then
       parameters := parameters.insert i (scopes i)
   return {roles with parameters := parameters.toList}
 

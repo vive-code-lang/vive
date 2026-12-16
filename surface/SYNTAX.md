@@ -3054,8 +3054,10 @@ the fragment leaves that item unchanged. If `Visit` requires `dst` and
 `rows`, both `expand Visit(dst,rows)` and `expand Visit(..)` let it
 [iterate the original list](../core/tests/integration/source_forms/logical_calls/native_templates.py),
 even when the caller supplies `rows` explicitly.
-Passing `Fees::{key}` likewise keeps the caller's selection of `key`
-if a loop in the helper binds that name.
+Passing `Fees::X{key}` keeps the caller's selection of `key`
+through a helper that binds that name. In a byte view such as
+`src.{Layout}`, the selected layout still determines which bytes a
+write changes when a helper forwards the view with `..`.
 
 If nested loops bind both `item` and `` `item` ``, `..` uses the bare `item` for
 a role called `item`. Write `` `item` `` to select the quoted column.

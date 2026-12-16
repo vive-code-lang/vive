@@ -3247,20 +3247,42 @@ pub fn caller() -> a b c d:word
                 self.check_framed("sourceProgram")
 
     def test_a_body_tuple_cannot_replace_prior_operand_components(self):
-        fn = self.export("""codes Fees = left=41 right=42
+        fn = self.export("""codes Fees = left=41 right=42 Xleft=11 Xright=13
 fragment Add(place dst,syntax price)
   dst = dst +% word({price})
-fragment Write(place dst,syntax {Which},syntax price,y:word,syntax rows=[{y}])
+fragment Write(place dst,syntax {Which},syntax price,y:word,syntax rows=[{y}],syntax extra=Fees::X{Which})
   static for {Which} y in [left 3]
     static for value in rows
       dst = word({price}) +% value
       expand Add(..)
+      expand Add(dst,extra)
 fragment Wrap(place dst,syntax path)
   expand Write(dst,path,Fees::{path},9)
 pub fn caller() -> dst:word
   expand Wrap(dst,right)
 """, [], outputs=1)
-        self.assertEqual(observe(fn), (93,))
+        self.assertEqual(observe(fn), (106,))
+        self.check_framed("sourceProgram")
+
+    def test_forwarding_a_byte_view_keeps_the_supplied_layout(self):
+        fn = self.export("""type Short_BE = bytes<u16be>
+type Wide_BE = bytes<u24be>
+type Short_LE = bytes<u16le>
+type Wide_LE = bytes<u24le>
+fragment Set(place dst,syntax saved)
+  static for {Order} in [BE]
+    saved[@0] = 42
+    dst = saved.stride
+fragment Relay(place dst,syntax saved)
+  static for ({Width},{Order}) in [(Wide,LE)]
+    expand Set(..)
+pub fn caller(edit src:mutbytes) -> out:word
+  static for Width in [Short]
+    expand Relay(out,src.{Width}_{Order})
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 3)(1, 2, 3)
+        self.assertEqual(observe(fn, data, len(data)), (2,))
+        self.assertEqual(list(data), [42, 0, 3])
         self.check_framed("sourceProgram")
 
     def test_a_shadowed_column_cannot_change_a_default_lender(self):

@@ -324,16 +324,18 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
 
 /-- Selector cells and interpolations in a larger operand have already
     been supplied. A whole syntax name can still be a binder. -/
-@[inline] def selectedPart (mark : Option LocalMark) (i : Nat) (text : Unit → Option String) :=
-  let mark := mark.filter (·.pending?.isSome)
-  (i > 0 || mark.isSome) && (text ()).any fun arg =>
-    arg.front == '[' || mark.any (fun m => i > 0 || m.width < arg.length)
+@[inline] def selectedPart (mark : Option LocalMark) (i : Nat) (arg : String) :=
+  if i == 0 then
+    arg.front == '{' && !Family.bracedName arg ||
+      mark.any (fun m => m.pending?.isSome && m.width < arg.length)
+  else arg.front == '[' || mark.any (·.pending?.isSome) || (arg.toSubstring.drop i).front == '{'
 
 def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) : List (String × Nat) :=
   if let .bound name entry i := source then
     let inherited := ((entry.bind fun k => k.parameters.lookup i)).getD []
-    let selected := row.role matches .parameter || selectedPart (entry.bind (·.holes.lookup i)) i fun _ =>
-      row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)
+    let selected := row.role matches .parameter ||
+      (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any
+        (selectedPart (entry.bind (·.holes.lookup i)) i)
     if selected then row.statement?.elim inherited (· :: inherited) else inherited
   else []
 

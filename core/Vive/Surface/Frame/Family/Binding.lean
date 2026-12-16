@@ -1063,15 +1063,19 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
   let recipient := (lex.rows[header.sourceLine-1]?).bind (·.statement?)
   let marks := match t.role with | .composed ms => ms | _ => []
   let earlier := lex.precedes t recipient
-  let carry := fun (out : LocalMarks) i width key => Id.run do
+  let carry := fun (out : LocalMarks) i width key (unfilled : Bool) => Id.run do
+    let arg := if i == 0 then t else component t i
+    let earlier := if i == 0 then earlier else lex.precedes arg recipient
+    -- A written hole requests the first available column. Once bound,
+    -- its mark names that cell through any subsequent shadowing.
+    let key := if earlier && unfilled then cellKey p.env key else key
     let some ⟨line,symbol,formal?,parameterOnly⟩ := p.reused.lookup key | return out
     if parameterOnly && !earlier then return out
     let kept := (i,{width,spelling? := some symbol}) :: out
     -- A private input may have been declared in this same statement.
     if earlier && privateName key then return kept
     let issuer := (lex.rows[line-1]?).bind (·.statement?)
-    let arg := if i == 0 then t else component t i
-    if lex.precedes arg issuer then return out
+    if !unfilled && lex.precedes arg issuer then return out
     let here := (lex.rows[arg.sourceLine-1]?).bind (·.statement?)
     if let some use := (lex.inputSlot? arg).filter (fun _ => !earlier) then
       if here == recipient && formal? == some use then return out
@@ -1087,12 +1091,12 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
   let marked := marks.foldl (init := []) fun out (i,m) =>
     let key := (t.text.drop i).take m.width
     let slot := if key.front == '{' && !m.spelling?.any privateName then key else cellKey p.env (choice lex p.env m key)
-    carry out i m.width slot
+    carry out i m.width slot false
   let input := if earlier && !assembled t then
-      carry [] 0 t.text.length (cellKey p.env (firstKey p.env t lex))
+      carry [] 0 t.text.length (cellKey p.env (firstKey p.env t lex)) false
     else []
   let picked := if !input.isEmpty then input else foldHoles t (fun out i key =>
-    if (marks.lookup i).isSome then out else carry out i key.length key) marked
+    if (marks.lookup i).isSome then out else carry out i key.length key true) marked
   guard (!picked.isEmpty)
   let remaining := marks.filter (fun (i,_) => (picked.lookup i).isNone)
   return {t with role := .composed ((picked ++ remaining).mergeSort fun a b => a.1 ≤ b.1)}

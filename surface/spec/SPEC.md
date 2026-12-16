@@ -591,7 +591,9 @@ that forwards a required list by name. For example, given
 `static for T in [u16]` in the fragment leaves that choice intact.
 The item still selects `u8` if a second helper binds `B` again.
 The same rule applies to an input substituted into a larger operand
-such as `Fees::{key}`. An unfilled hole can still request a column.
+such as `Fees::X{key}`. A byte view `src.{Layout}` retains the
+selected layout and byte order through explicit and named forwarding.
+An unfilled hole can still request a column.
 In `bindings` and `selections`, the report keeps an applied type
 such as `Alias<Lane>` together and spaces comparison operators.
 The review binds each written type argument before removing quotes.
