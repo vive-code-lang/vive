@@ -3477,7 +3477,7 @@ family Worker name
     acc := 0
     static for `Left` in [Right]
       expand Read(acc, xs)
-      expand Read(acc, xs, Left)
+      expand Read(acc, xs, {Left})
     return acc
 instantiate Worker test
 pub fn caller() -> lexical selected worker:word
@@ -4004,7 +4004,7 @@ pub fn caller() -> outer inner picked:word
   static for `n` in [n]
     static expand a b c in [static for in]
       expand Pick(picked,a,b,c,`n`)
-      expand Pick(picked,a,b,c,`n`,n)
+      expand Pick(picked,a,b,c,`n`,{n})
   quoted := 0
   static for other in [1]
     expand Quoted(quoted,`T`)

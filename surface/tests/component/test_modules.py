@@ -4039,16 +4039,24 @@ pub fragment Store(place src,syntax `kind`=Cell)
         app = """import lib (Read)
 type Cell = bytes<u16le>
 type Other = bytes<u32be>
-pub fn probe(src:bytes) -> dst:word
-  static for {`Cell`} in [Other]
+pub fn probe(edit src:mutbytes) -> dst:word
+  static for COL in [Other]
     expand Read(dst,src,ARG)
 """
         for formal in ("ty", "{ty}"):
-            lib = f"pub fragment Read(place dst, place src, syntax {formal})\n  dst = src.{{ty}}[0]\n"
-            for arg, value in [("`Cell`", 0x0503), ("{`Cell`}", 0x03050709)]:
-                run = request("run", path="app.vive", source=app.replace("ARG", arg),
+            lib = f"""pub fragment Read(place dst, place src, syntax {formal})
+  prior := src.{{ty}}[0]
+  src.{{ty}}[@0] = 513
+  dst = prior
+"""
+            for col, arg, narrow in [
+                ("{`Cell`}", "`Cell`", True), ("{`Cell`}", "{`Cell`}", False),
+                ("`Cell`", "Cell", True), ("`Cell`", "{Cell}", False),
+            ]:
+                run = request("run", path="app.vive", source=app.replace("COL", col).replace("ARG", arg),
                               files={"lib.vive": lib}, entry="probe", inputs=["hex:03050709"])
-                self.assertEqual(run["observation"]["result"], value)
+                self.assertEqual(run["observation"]["result"], 0x0503 if narrow else 0x03050709)
+                self.assertEqual(run["observation"]["mutableBytes"], [[1, 2, 7, 9] if narrow else [0, 0, 2, 1]])
 
     def test_quoted_column_leaves_the_braced_column_and_bare_name_in_scope(self):
         source = """codes Book_first = Fee=1

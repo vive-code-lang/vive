@@ -268,18 +268,6 @@ private def loopWord? (t value : Token) (holes : LocalMarks) : Option String := 
   guard (word matches "static" | "for" | "expand" | "in")
   return word
 
-/-- A column declared through a braced input keeps its protected spelling,
-    even when the caller supplied a quoted name. Leave other fallbacks open. -/
-private def Lexical.protectedKey? (lex : Lexical) (env : Substitution.Bindings)
-    (request : String) : Option String := do
-  if env.contains request then return request
-  let key := cellKey env request
-  guard (key.front == '`')
-  let (_,line) ← lex.headers.find? (·.1.contains key)
-  let input ← (lex.supplied.lookup line).bind (·.lookup key)
-  guard (input.front == '{')
-  return key
-
 /-- A delayed hole still names a particular input of a particular
     invocation. Recover that use when the nested binder opens. -/
 private def Lexical.openUse? (lex : Lexical) (wrapped addr key : String) : Option MarkScope := do
@@ -306,16 +294,18 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
         uses.head?.map Prod.fst
     | _ => none
   let some site := actor | return false
-  let some address := lex.protectedKey? env wrapped | return false
+  let address := cellKey env wrapped
+  if address != wrapped && address.front != '`' then return false
   let some value := env[address]? | return false
   let name := Family.unbraced wrapped
   let quoted := name.front == '`'
   let available := !quoted || env.contains name
-  if !available then
-    -- Only a supplied binder can give its unwrapped quote this column.
-    let owner? := lex.headers.find? (·.1.contains address)
-    if (owner?.bind fun (_,line) => (lex.supplied.lookup line).bind (·.lookup address)).isNone then
-      return true
+  if address != wrapped || !available then
+    -- A helper's hole cannot turn a bare operand into a quoted column
+    -- or a quote into a protected column. Keep an explicitly issued slot.
+    let some (_,owner) := lex.headers.find? (·.1.contains address) | return true
+    let some input := (lex.supplied.lookup owner).bind (·.lookup address) | return true
+    if address != wrapped && input.front != '{' then return true
   let selected := if value == wrapped then name else address
   let some (_,line) := lex.headers.find? (·.1.contains selected) | return available
   let some header := lex.rows[line-1]? | return available

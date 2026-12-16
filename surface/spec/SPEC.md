@@ -957,8 +957,10 @@ supplied for that input, including a quoted operand that refers to a
 lexical type while a bare column of the same name is in scope.
 With `type Cell = bytes<u16le>` and `` static for {`Cell`} in [Other] ``,
 pass `` `Cell` `` to keep the two-byte layout, or `` {`Cell`} ``
-to select `Other`. Use the explicit hole when an older draft relied
-on the receiving helper to select that column. The same choice applies when a syntax
+to select `Other`. With a quoted `` static for `Cell` in [Other] ``
+column, pass bare `Cell` for the two-byte layout or `{Cell}`
+for `Other`. Use an explicit hole when an older draft relied on
+the receiving helper to select a column. The same choice applies when a syntax
 input supplies the column name. If `` syntax `kind` `` receives the
 caller’s `` `Cell` ``, then inside `static for {kind} in [Other]`
 pass `` `kind` `` to use the caller’s layout or `{kind}` to use
