@@ -33,14 +33,14 @@ def viewStride? (rs : List Record) : Ty → Option (Result Nat)
   | _ => none
 
 /-- An unbound dotted place selects fields through its nearest exposed
-    record home. Descriptor queries keep their own separate operands. -/
+    record or opened field. A declared descriptor uses separate operands. -/
 def OperandScope.projection (d : OperandScope) (name : String) (keys : List String) : String × List String :=
   if Identifier.privateName name && keys.contains "`else`" then (name,keys.map SourceSlots.operandLabel) else
   if !FieldProjection.candidate name || d.contains name then (name,keys) else
   match FieldProjection.path? name (privateRoot := false) with
   | some (root,path) =>
     let (base,fields) := FieldProjection.receiver d.contains root path
-    if (d.index base).toOption.any (fun i => FieldProjection.acceptsReceiver (d.slot i).ty) then
+    if (d.find? base).any (fun s => FieldProjection.acceptsReceiver s.ty || s.placeHome.isSome) then
       (base,fields ++ keys)
     else (name,keys)
   | none => (name,keys)

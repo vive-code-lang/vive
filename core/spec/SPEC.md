@@ -1041,6 +1041,8 @@ With `values:slice<word>` and an array field `packet.samples:array<word,3>`,
 field loan has no bounds refusal.
 For a buffer field, `set n row.items.len` reads the live element count
 and `read.place limit row.items capacity` reads its capacity.
+`read.place limit row.items.capacity` gives the same result, even
+after `buffer.len n row.items` opens the field.
 `set n row.side.tag` reads a visible variant's active constructor index.
 These queries need no earlier read or edit of the field. A nominal record's
 fields named `len`, `capacity` and `tag` keep their declared meanings.

@@ -520,9 +520,14 @@ pub fn caller(count:word):word
   using row := Bundle(move items,Named(3,17))
   return dimensions(row)?
 """
-        fn = self.export(source, [WORD])
-        self.check_framed("sourceOwnership")
-        assert [observe(fn, n)[0] for n in (0, 2, 4)] == [420, 2420, 4420]
+        opened = (source.replace("read row:", "edit row:")
+                        .replace("dimensions(row)?", "dimensions(edit row)?")
+                        .replace("set n row.items.len", "buffer.len n row.items")
+                        .replace("row.items capacity", "row.items.capacity"))
+        for text in (source, opened):
+            fn = self.export(text, [WORD])
+            self.check_framed("sourceOwnership")
+            assert [observe(fn, n)[0] for n in (0, 2, 4)] == [420, 2420, 4420]
 
         self.source.write_text(source.replace("read.place limit row.items capacity",
                                               "read.place row.names.len row.items capacity\n  set limit 4"))
