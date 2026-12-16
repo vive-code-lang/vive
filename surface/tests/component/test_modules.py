@@ -6126,6 +6126,50 @@ fragment Row(syntax fee={Book}::{Kind},syntax piece={Volume}_Code::{Item})
         self.assertEqual(pin(files), pin({**files, "helper.vive": files["helper.vive"].replace('"7"', '"5"')}))
         self.assertNotEqual(pin(files), pin({**files, "lib.vive": fixed.replace('"2"', '"5"')}))
 
+    def test_a_projected_guard_retains_the_column_and_lexical_suppliers(self):
+        helper = """codes Gate_Switch columns cost:u8
+  On 0
+codes Bias = Mark=0
+pub fragment Visit(syntax names,syntax rows)
+  static for names in rows
+    static if {Book}_Switch :: {Kind} . cost == Bias::Mark
+      Pick 7
+    static else
+      Pick 8
+"""
+        lib = """import helper (Visit)
+codes Gate_Switch columns cost:u8
+  On 1
+codes Bias = Mark=1
+pub family Make(name)
+  static codes Choices columns price:u8
+    expand Visit((Book,Kind),[(`Gate`,On)])
+  pub fn {name}(i:word):word
+    return Choices::price[i]
+"""
+        def inspect(files):
+            pin = request("api", path="app.vive", source="pub import lib (Make)", files=files)
+            run = request("run", path="app.vive", source="import lib (Make)\ninstantiate Make(probe)",
+                          files=files, entry="probe", inputs=[0])
+            return pin["fingerprint"], run["observation"]["result"]
+
+        call = """expand Select({Book}_Switch::{Kind}.cost,Bias::Mark)
+fragment Select(syntax amount,syntax threshold)
+    static if amount == threshold"""
+        indirect = helper.replace("static if {Book}_Switch :: {Kind} . cost == Bias::Mark", call)
+        for source in (helper, indirect):
+            files = {"lib.vive": lib, "helper.vive": source}
+            before, value = inspect(files)
+            self.assertEqual(value, 8)
+            for path, old, new, active in (
+                ("lib.vive", "On 1", "On 0", True),
+                ("helper.vive", "On 0", "On 1", False),
+                ("lib.vive", "Mark=1", "Mark=0", False),
+                ("helper.vive", "Mark=0", "Mark=1", True),
+            ):
+                pin, value = inspect({**files, path: files[path].replace(old, new)})
+                self.assertEqual((pin != before, value), (active, 7 if active else 8))
+
     def test_projected_quoted_components_keep_their_selected_catalogs(self):
         labels = """codes Low_Price = Tag_High=3
 codes Low_Data columns text:bytes

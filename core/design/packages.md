@@ -860,6 +860,12 @@ When a row supplies `` `Low` `` and `` `High` ``,
 `{Book}_Price::Tag_{Kind}` selects `Low_Price::Tag_High`
 in the file supplying `{Book}`. In a byte splice,
 `({Book}_Data::Tag_{Kind}.text)` uses the same supplier.
+In `static if {Book}_Price::Tag_{Kind} == Bias::Mark`, the first
+price comes from the supplied column. The helper's own file supplies
+`Bias::Mark`. Changing either selected value requires a new approval,
+even when the helper declares its own copy of the first price.
+The same holds when another fragment receives both operands as
+syntax inputs and compares them in its own guard.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.

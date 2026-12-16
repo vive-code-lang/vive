@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Binding
+import Vive.Surface.Frame.Logical.Static.Elements
 
 /-! Evaluate static directives shared by declaration templates, generated
     tables and assembly fragments in their enclosing row environment. -/
@@ -31,7 +31,7 @@ def expressionParts (t : Token) : Array Token :=
 /-- A condition or initializer occupies the rest of the physical row. -/
 def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
   let fields := tokens.extract start (tokens.size-1)
-  let bound := fields.mapIdx (bindToken sources env fields)
+  let bound := fields.mapIdx fun i t => Logical.renderedName (bindToken sources env fields i t)
   if bound.any expressionGroup then bound.flatMap expressionParts else bound
 
 /-- Keep a substituted minus sign with its numeral. Typed literals already form one cell. -/

@@ -1810,6 +1810,26 @@ private def namedRows (g : Scopes) :=
   (g.sourceRows?.getD g.groups).any fun row =>
     !row.dependency.isEmpty && row.dependency.front != '['
 
+private def projectedGuard (text : String) (supplied := false) :=
+  (supplied || text.contains ':') && Frame.FamilyDirective.control? text.toSubstring.trimLeft == some "if"
+
+/-- A condition can qualify the family and select a field across
+    whitespace. Retain each complete operand's written supplier. -/
+private def guardOperands (site : Origin) (text : String) : List String := Id.run do
+  let ts := (Frame.rowTemplate (codeTokens site text)).pop
+  let mut out := []
+  let mut stop := 2
+  for i in [2:ts.size] do
+    if i < stop then continue
+    let name := ts[i]!.text
+    stop := i+1
+    if let some label := Frame.CodeLabel.written? name ts stop 2 then
+      stop := stop + label.extra
+      if ts[stop]?.any (·.text == ".") then stop := stop + 2
+      out := String.join ((ts.extract i stop).toList.map (·.text)) :: out
+    else out := name :: out
+  return out.reverse
+
 /-- Shorthand uses the enclosing schema. A qualified member takes the
     scope of its leading component, including a supplied column. -/
 private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Substitution.Bindings)
@@ -1853,8 +1873,9 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     let here := g.at? i
     let some schemas := outer?.map (·.fields) <|> here.bind (·.fields?) | continue
     let text := f.body[i]!
-    if projectedDirective text.toSubstring.trimLeft then continue
-    let values := Source.tokens text
+    let test := projectedDirective text.toSubstring.trimLeft
+    if test && !projectedGuard text supplied then continue
+    let values := if test then guardOperands f.definitionId text else Source.tokens text
     if values.isEmpty then continue
     let loops := here.elim [] (·.loops)
     let b := before i
@@ -1862,7 +1883,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     for word in values do
       let loops := here.elim [] (·.forTerm word)
       if word == "(" || word == ")" then
-        inside := word == "("
+        inside := !test && word == "("
         continue
       let mut term := word
       if inside then
@@ -1894,6 +1915,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
           else
             let prices := selectableCodes b home fixed true args name
             out := (if home.1 == f.file then prices else shownPrices shown prices) ++ out
+    if test then continue
     let keys := here.elim ids.get (·.bindings)
     let values := if fixed.isEmpty then values else values.map fun v => Frame.Substitution.text v fixed
     for fields in schemas do
@@ -2558,7 +2580,11 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
       if inRow g loops text then
         readOnce site (readTerms text) (statement (g.body?.elim b before) loops)
       else pure {direct := collect loops text,layouts := numeric loops text}
-    let (control,next) := (observe g.parent selector).run cache
+    -- A projected guard uses the same supplied columns as the row it selects.
+    let (control,next) :=
+      if (outer?.isSome || g.fields?.isSome) && projectedGuard selector then
+        ({layouts := numeric parent.loops selector : CatalogReads},cache)
+      else (observe g.parent selector).run cache
     let (terms,after) := (g.definitions.toList.mapM fun (d : String × String) => observe i d.2).run next
     cache := after
     let reads := control.layouts ++ terms.flatMap (·.layouts)
