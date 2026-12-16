@@ -1547,6 +1547,22 @@ pub fn run(edit data:mutbytes):word
 
         self.assertNotEqual(store("u16le", [1, 2]), store("u16be", [2, 1]))
 
+    def test_a_range_can_rebind_the_bare_input_copied_by_a_default(self):
+        source = """type Old = bytes<u64be>
+type Fresh = bytes<u16le>
+fragment Write(place data,syntax lane)
+  data.{lane}[0] = 513
+fragment Store(place data,syntax base,syntax lane=base)
+  static for lane in [Fresh]
+    expand Write(..)
+pub fn run(edit data:mutbytes):word
+  expand Store(data,Old)
+  return 0
+"""
+        run = request("run", path="main.vive", source=source, entry="run",
+                      inputs=["hex:ffffffffffffffff"])
+        self.assertEqual(run["observation"]["mutableBytes"], [[1, 2] + [255] * 6])
+
     def test_external_range_exposes_lexical_types_through_bound_roles(self):
         provider = """type Lane = %s
 type Other = u64

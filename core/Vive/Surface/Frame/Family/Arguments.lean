@@ -289,7 +289,11 @@ def binding (origin : Option RowOrigin) (gap : Operand) (formal : String) : Stri
   -- A range passes the input through this body just like an explicit hole.
   let role := if role.declared || supplied.isNone then role else
     origin.elim role fun row =>
-      let mark := row.holeAt? text.toSubstring fun _ => .bound key entry 0
+      let source := TokenOrigin.bound key entry 0
+      let scopes := source.uses row
+      let role := if scopes.isEmpty then role else
+        {role with parameters := (0,scopes) :: role.parameters.filter (·.1 != 0)}
+      let mark := row.holeAt? text.toSubstring fun _ => source
       mark.elim role fun m => {role with holes := (0,m) :: role.holes.filter (·.1 != 0)}
   let modules := if role.declared || supplied.isNone then
       ((origin.bind (·.literal?)).map (0,·)).toList

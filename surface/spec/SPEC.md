@@ -967,6 +967,8 @@ The same rule applies to `..`. If a caller supplies `Cell` for both
 can select the local module's `Cell` for the second input. Inside the row,
 `expand Write(..)` supplies the caller's `Cell` to a helper requiring
 `syntax first`, just as passing `{first}` explicitly does.
+With `syntax base,syntax lane=base`, a `static for lane in [Fresh]`
+row supplies `Fresh` if the helper requests `syntax lane` through `..`.
 Suppose a fragment binds `static for T in [X]` and passes
 `` `T` `` to `syntax {T}` in another module. That module passes
 `{T}` to its own helper as `key`. Inside `static for {Other} in [Y]`,
