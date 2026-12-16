@@ -833,6 +833,8 @@ the catalog stays lexical. A bare prefix after `::` stays literal.
 Review also includes a code value used to compute the suffix.
 With a fixed prefix and an open amount, each selectable suffix is
 the decimal spelling of an unsigned word without leading zeros.
+Passing a public `static` input to a helper MUST leave its selectable
+values open, including when the helper reads it in a default.
 If `static for cell in [key]` reads an enclosing column `key`,
 the review MUST use its value for `{cell}_Pos::{member}`. This
 also applies when a helper reads the selected catalog in a default.

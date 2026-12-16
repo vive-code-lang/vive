@@ -1532,6 +1532,9 @@ different price when a caller overrides `amount`. Check the selected
 prices in `constants`. With a default of `2` and an override of `3`,
 they include `Price::Fee3` and `Price::Fee4`. `Price::Fee04` is a
 different spelling that this calculation cannot produce.
+A public `static amount=3` can also receive `4`. When a helper gets
+`1` and `{amount}` as its two static inputs, review both reachable
+prices even if the helper uses those inputs only in an omitted default.
 
 Suppose a private caller supplies `` `Left` `` to `` syntax `col` ``,
 binds `` {`col`} `` to `Right` and passes `` `col` `` to an imported helper as

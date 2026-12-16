@@ -5310,6 +5310,21 @@ pub fragment Read(place dst, syntax i=2)
         self.assertEqual(original, observe(padded=24))
         self.assertEqual(original, observe(shadow=28))
 
+    def test_a_forwarded_static_input_keeps_an_omitted_price_open(self):
+        def observe(price):
+            lib = f"codes Prices1 = slot3=11 slot4={price}\n"
+            lib += """fragment Step(place dst, static shelf=1, static k=3, n:word=word(Prices{shelf}::slot{k}))
+  dst = n
+pub fragment Read(place dst, static amount=3)
+  expand Step(dst,1,{amount})
+"""
+            main = "import lib (Read)\npub fn main() -> result:word\n  expand Read(result,4)\n"
+            result = request("run", path="main.vive", source=main, files={"lib.vive": lib}, entry="main")
+            self.assertEqual(result["observation"]["result"], price)
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        self.assertNotEqual(observe(13), observe(14))
+
     def test_a_projected_column_prices_its_resolved_name(self):
         price = """codes Base_Tag = A=2
 codes Cost = A=2

@@ -169,7 +169,7 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
   -- Defaults can forward earlier inputs. Walk those dependencies only
   -- when the body consumes the receiving slot.
   let keys : Frame.Substitution.Bindings := f.parameters.foldl (init := {}) fun m p =>
-    if p.input.captured then m else
+    if p.input.captured && !(p.input matches .capture .constant) then m else
       let n := Frame.Family.roleKey p.key
       ((m.insert p.key p.key).insert n p.key).insert ("`" ++ n ++ "`") p.key
   let used := if keys.isEmpty then {} else f.body.foldl (mentions keys) {}
