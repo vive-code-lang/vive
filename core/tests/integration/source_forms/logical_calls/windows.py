@@ -6,6 +6,13 @@ from caller import BYTE, CORE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Windows(Caller):
+    def test_grouped_export_preserves_loan_text_in_byte_literals(self):
+        text = """signature Row at:word
+pub fn caller(..window:Row):word => "X@#`local_window`at|Y"[window.at]
+"""
+        fn = self.export(self.saved(text), [WORD], outputs=1)
+        assert observe(fn, 2) == (ord("#"),)
+
     def test_core_export_keeps_grouped_window_bounds(self):
         text = """signature Input data:bytes at count:word
 fn first(x:bytes):word => x[0]
