@@ -18,7 +18,7 @@
 +        let ref := (rs.size,residentKind ((← get).calls.storageType? ty),index.site.line,index.site.column)
 +        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "resident_index",Lean.toJson site,Lean.toJson (t.migrationRows,ref)]).compress)
        rs := rs.push {parent?,store,ty,coordinate := coord,index := saved,elem}
-@@ -189,2 +201,77 @@
+@@ -189,2 +201,78 @@
    | _ => (a,"")
 +
 +private abbrev WrittenCall := Array Expr ⊕ List FrameActual
@@ -46,7 +46,8 @@
 +private def Residents.reportSelection (inputs : Residents) (t : Token) (c : Callable)
 +    (places : Std.HashMap String String) (tested : Bool)
 +    (actuals : (Array Expr × Array Expr) ⊕ (List FrameActual × List FrameActual)) : Compile Unit := do
-+  if inputs.rows.isEmpty || (!tested && c.retainsOnRefusal) then return
++  let propagate := !tested && c.retainsOnRefusal
++  if inputs.rows.isEmpty || (propagate && (actuals matches .inl ..)) then return
 +  let state ← get
 +  let labels := inputLabels state.signature.logical
 +  let written := fun (name : String) (owner : Bool) => Id.run do
@@ -62,11 +63,11 @@
 +    let i := row.coordinate.getD ""
 +    let plain := i.toNat?.isSome || (← placeType i).bind state.calls.storageType? == some .word
 +    let index := if plain then written i false else ""
-+    let kind := residentKind (state.calls.storageType? row.ty) i.toNat?
++    let kind := if propagate then "propagate" else residentKind (state.calls.storageType? row.ty) i.toNat?
 +    let store := if row.parent?.isSome then row.store else written row.store true
 +    checks := checks.push (row.parent?,#[kind,store,index])
 +  -- Keep even an in-bounds expansion. It can edit a different operand.
-+  let active := !inputs.windows.suffixes.isEmpty || checks.any (·.2[0]! != "valid")
++  let active := !propagate && (!inputs.windows.suffixes.isEmpty || checks.any (·.2[0]! != "valid"))
 +  let site := (state.cursor.path,t.line,t.column)
 +  let behavior := fun (f : Source.Formal) (e : Expr) =>
 +    let (arg,mode) := inputOperand e
@@ -96,15 +97,15 @@
 +  let event := Lean.Json.arr #[Lean.Json.str "resident_order",Lean.toJson site,Lean.toJson (t.migrationRows,payload)]
 +  dbg_trace ("VIVE491 " ++ event.compress)
  
-@@ -360,2 +447,3 @@
+@@ -360,2 +448,3 @@
    let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
 +  residents.reportSelection t callee places test?.isSome (.inl (call.args,args))
    let mut names := places
-@@ -459,2 +547,3 @@
+@@ -459,2 +548,3 @@
    let mut args ← syntaxP (scopedCallOperands (← get).operand)
 +  let written := args
    let mut callee? := none
-@@ -541,2 +630,3 @@
+@@ -541,2 +631,3 @@
    let bound ← places.mapM resolveArgument
 +  residents.reportSelection target c names ((← peek).text != "?") (.inr (written,args))
    return .editor (← residents.operation target c bound)

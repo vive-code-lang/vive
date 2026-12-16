@@ -47,8 +47,26 @@ private fn remember(edit cell:word, left right:word)
 private fn reverse(edit cell:word, right:word, left:word=9)
   cell = left + right
 
+private fn spread(edit rows:mutview<word>, i:word, edit k:word)
+  if try rows[i].remember(k, reset(edit k)?)
+    guard rows[i] == 8
+    rows[i] = 0
+  else
+    guard i >= rows.len
+  guard k == 0
+  k = 7
+  invoke remember(edit rows[i], k, reset(edit k)?)?
+  guard rows[i] == 1
+  rows[i] = 0
+
 fn run(i accept:word):word
   let dense:word[2] = ..0
+  k := 7
+  if try spread(edit dense[..], i, edit k)
+    guard i < 2
+  else
+    guard i >= 2
+  guard k == 0
   let tally:Pair = ..0
   static for key expected in [right 8, left 1]
     tally.left = 7

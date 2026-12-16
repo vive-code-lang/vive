@@ -558,12 +558,10 @@ def _resident_inputs(src, event, args, names, sites, saved, events, syntax):
                 checks.append(f"try slots.borrow({child}, {store}, {index})")
             else:
                 checks.append(f"try slots.has({store}, {index})")
-        elif kind == "dense":
+        elif kind in ("dense", "view"):
             checks.append(f"{index} < {store}.len")
         elif kind == "cell":
             checks.append(f"{index} == 0")
-        elif kind != "valid":
-            raise ValueError("check the selected view element before testing this call")
         parents.append(child)
     return steps, moves, checks
 
