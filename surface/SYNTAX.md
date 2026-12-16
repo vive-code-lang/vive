@@ -4438,7 +4438,8 @@ If you pass bare `key` to a helper taking `syntax {label}`,
 `f({label}: Book::{label})?` passes `Book::read` to that input.
 With a second column `static for {key} in [saved]`, pass
 `{key}` to use `saved`. Bare `key` still supplies `read`.
-The same selection gives `Tag_read` in `Tag_{label}`. In
+The same selection gives `Tag_read` in `Tag_{label}`, including when
+you pass the name to another helper with `expand Pick(dst,Tag_{label})`. In
 `{label}{suffix}`, each hole supplies its own text and `{label}`
 determines which module owns the name.
 Suppose you pass `{key}` as `syntax label` while `{key}` is 16.

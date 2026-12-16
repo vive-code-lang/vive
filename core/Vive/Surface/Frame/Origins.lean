@@ -396,8 +396,9 @@ def LocalRow.copiesInput (origin : LocalRow) (row : RowOrigin) :=
   let key := Family.unbraced hole
   let input := origin.holeInput? row.caller hole
   let name ← Family.explicit? row.caller (input.getD (if row.caller.contains hole then hole else key))
+  -- A whole-name mark over a literal prefix would hide the input's interior marks.
   guard (if text == "{".toSubstring then Family.bracedName name else
-    text.take name.length == name.toSubstring &&
+    entry.elim true (·.holes.isEmpty) && text.take name.length == name.toSubstring &&
       (Family.inputName name || (row.privateRoots.selected?.isSome && name.front.isDigit)))
   let pending? := input.bind fun k => origin.argumentScope row k name
   let spelling? := if pending?.isSome && origin.copiesInput row then none else input.map fun _ => key

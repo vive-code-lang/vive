@@ -3132,6 +3132,22 @@ pub fragment Relay(place dst,syntax put,syntax arg,syntax tail)
                           files={"wire.vive": relay})
             self.assertEqual(run["observation"]["result"], expected)
 
+    def test_a_forwarded_catalog_name_keeps_its_selected_offset(self):
+        source = """codes Tag_key = N=0
+codes Tag_Left = N=1
+fragment Put(place out,syntax slot)
+  out[word({slot}::N)] = 9
+fragment Send(place dst,syntax a)
+  expand Put(dst,Tag_{a})
+pub fn probe(edit buf:mutbytes)
+  static for key in [Left]
+    expand Send(buf,key)
+"""
+        for data, status, after in [('hex:0102', 'ok', [1, 9]), ('hex:01', 'err', [1])]:
+            run = request('run', path='app.vive', source=source, entry='probe', inputs=[data])
+            result = run['observation']
+            self.assertEqual((result['status'], result['mutableBytes']), (status, [after]))
+
     def test_nested_columns_preserve_the_callers_output_place(self):
         source = """codes Book_first = Fee=3
 codes Book_second = Fee=5
