@@ -445,7 +445,11 @@ def columnAliases (sites : Array RowOrigin) (env : Substitution.Bindings) (heade
       continue
     let source := Family.unbraced name
     let suffix := label.drop mark.width
-    let value := if name.front == '{' && source.startsWith privateStem then
+    let value := if name.contains '{' && !Family.bracedName name then
+        let arg := row.fragment.bind (·.keys[privateSymbol (label.take mark.width)]?)
+        FamilyFragment.columnName {t with text := name} (arg.getD {}).marks fun part =>
+          (Substitution.interpolation env (part ++ suffix)).getD ("{" ++ part ++ "}")
+      else if name.front == '{' && source.startsWith privateStem then
         (Substitution.interpolation env (source ++ suffix)).getD name
       else bindName env name
     roles := roles.insert key value

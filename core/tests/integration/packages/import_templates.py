@@ -905,6 +905,20 @@ fragment Row(syntax x,syntax y,syntax pair)
     First x::A {y}::A {Catalog}::A
 """)
     assert invoke(app, *args) == {"status": "ok", "result": 23, "mutableBytes": [[71, 187, 83, 97]]}
+    assembled = """codes Base = A=0
+codes Base_Tag = A=1
+codes Index = A=3
+pub fragment Pair(syntax a,syntax b)
+  static for {a} in [Base]
+    expand Row({a}_Tag,{b},Tail)
+fragment Row(syntax key,syntax y,syntax other)
+  static for ({key},{other}) in [(Index,Base)]
+    First key::A {y}::A {Base_Tag}::A
+"""
+    rows.write_text(assembled)
+    assert invoke(app, *args) == expected
+    rows.write_text(assembled.replace(",Tail)", ",Base_Tag)"))
+    invoke(app, error="duplicate family parameter")
     # Both occurrences on the inner header must keep their private
     # marks even when the two line numbers have different widths.
     rows.write_text(repeated.replace("    static for", "\n" * 10 + "    static for"))

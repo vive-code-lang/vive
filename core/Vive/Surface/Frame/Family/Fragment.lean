@@ -294,10 +294,35 @@ def projectRow (row : ExpandedRow) (outer inner : List ColumnSlot)
             "{" ++ s.name ++ "}"
           else s.name
         let mark := {width := s.symbol.length, spelling? := if s.literal then none else some source : LocalMark}
+        -- Keep the input's component sites under a key the source cannot
+        -- write. The new private mark identifies the whole column.
+        keys := if edit.start+1 < separator && !s.literal && s.name.contains '{' && !Family.bracedName s.name then
+            keys.insert (privateSymbol s.symbol) (entry.getD {})
+          else keys
         keys := keys.insert role {entry.getD {} with marks := [(wrap.toNat,mark)]}
     copy := copy.replace edit.removed value
     start := edit.start + edit.inserted
   return {text := copy.text ++ row.text.drop start, origin := {copy.origin with fragment := some {src with keys}}}
+
+/-- Consume each complete marked interpolation once. Unfilled and
+    literal components keep their spelling for the identifier reader. -/
+def columnName (t : Token) (marks : LocalMarks) (select : String → String) :=
+  let ordered := marks.mergeSort (fun a b => a.1 < b.1)
+  let holes := ordered.map fun (i,m) => (i-1,{m with width := m.width+2})
+  (RowBinding.compose t holes id fun _ _ text =>
+    (if Family.inBraces text then select (Family.unbraced text) else text, false)).text
+
+/-- The spelling of a whole supplied column can depend on a selection
+    that has not run yet. Only marked components can defer that name. -/
+private def loopInput (path : String) (sites : Array RowOrigin) (ts : Array Token) :=
+  match FamilyDirective.loopInput path ts with
+  | .ok r => Except.ok r
+  | .error _ => FamilyDirective.loopInput path (ts.map fun (t : Token) => Id.run do
+    unless t.text.contains '{' && !Family.bracedName t.text do return t
+    let some row := sites[t.sourceLine-1]? | return t
+    let .bound _ (some arg) 0 := row.token t.sourceColumn | return t
+    unless Identifier.valid (columnName t arg.marks (fun _ => "X")) true do return t
+    return {t with text := Identifier.privatePrefix ++ t.text})
 
 /-- A projected catalog reads source after the fragment calls expand.
     Assign each supplied binder before a helper receives the same text
@@ -320,7 +345,7 @@ def projectInputs (u : Use) (rows : List ExpandedRow) (active : Active) : List E
       scope := scope.dropWhile (·.indent >= margin)
       if FamilyDirective.control? row.text.toSubstring.trimLeft == some "for" then
         let .ok (ts,stop) := StaticBlock.header u.family.file lines i | out := out.push row; continue
-        let .ok (b,c) := FamilyDirective.loopInput u.family.file (rowTemplate ts) | out := out.push row; continue
+        let .ok (b,c) := loopInput u.family.file sites (rowTemplate ts) | out := out.push row; continue
         let sep := c.tokens[c.pos-1]!
         let mut inner := scope
         for (name,key) in RowBinding.inputSlots sites c.tokens 0 b.names c.tokens do
@@ -328,6 +353,7 @@ def projectInputs (u : Use) (rows : List ExpandedRow) (active : Active) : List E
           unless b.names.contains name do continue
           let literal := privateKeys.contains key
           if name == "_" then continue
+          let name := if privateName name then name.drop Identifier.privatePrefix.length else name
           -- The header and its selector can read different roles at the
           -- same source key. Both occurrences share a mark and its width.
           let brace := if key.front == '{' then "H" else "N"
