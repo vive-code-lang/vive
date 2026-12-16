@@ -186,7 +186,14 @@ private structure TypeSelection where
   key : String
   selector? : Option String := none
 
-private abbrev CellSites := String → List Origin
+/-- Materialize the suppliers once, before looking up individual names. -/
+private structure CellSites where
+  defaults : List Origin := []
+  cells : Std.HashMap String (List Origin) := {}
+
+private def CellSites.read (sites : CellSites) (name : String) :=
+  if sites.cells.isEmpty then sites.defaults else (sites.cells.getD name sites.defaults).reverse
+
 private structure CellSource where
   home : Origin
   varying : Array Origin := #[]
@@ -2976,11 +2983,14 @@ private def recordRole (b : Review) (role : Fixed) : StateM Reads Unit := do
   let name := Source.labelName role.text
   let some entry := b.roles.get[role.site]? | return
   let .ok source := entry.get | return
+  let unknown := !source.named.contains name
+  let open_ := name.contains '{'
+  if unknown && !open_ && source.defaultType.isNone then return
   let possible := choices name fun _ => source.named.keys.toArray
   let saved := (← get).workerRoles.getD role.site {}
   let named := possible.foldl (init := saved.named) fun acc n =>
     (source.named[n]?).elim acc (acc.insert n)
-  let fallback := name.contains '{' || (!source.named.contains name && Identifier.valid name true)
+  let fallback := open_ || (unknown && Identifier.valid name true)
   let defaultType := if fallback then source.defaultType else saved.defaultType
   unless named.isEmpty && defaultType.isNone do
     let value := {source with named,defaultType}
@@ -3025,14 +3035,13 @@ private def ColumnSites.source? (sites : ColumnSites) (line : Nat) (word : Strin
   return none
 
 private def ColumnSites.select (sites : ColumnSites) (line : Nat) (word : String) : CellSites := Id.run do
-  let some (_,loop,source) := sites.source? line word | return fun (_ : String) => []
-  if source.varying.isEmpty then return fun (_ : String) => [source.home]
+  let some (_,loop,source) := sites.source? line word | return {}
   let mut cells : Std.HashMap String (List Origin) := {}
   for row in loop.rows, site in source.varying do
     let name := symbolic (.pure sites.inputs) word (Frame.Substitution.environment loop.names row)
     let seen := cells.getD name []
     unless seen.contains site do cells := cells.insert name (site :: seen)
-  return fun name => (cells.getD name [source.home]).reverse
+  return {defaults := [source.home],cells}
 
 private def operandAliases (fields : List String) : Keys :=
   let keys := Std.HashMap.ofList (fields.map fun k => (k,k))
@@ -3132,16 +3141,42 @@ private def offeredKey (loops : List Frame.Family) (key : String) :=
   let bare := Source.memberName key
   if loops.any (·.names.contains bare) then bare else key
 
+/-- A whole identifier selects a cell directly. With one lexical supplier
+    and no catalogs or fallback role, a bare unbound name can only read
+    a corresponding worker, named setting or type. -/
+private def columnRoles? (b : Review) (home : Origin) (known : Thunk Captured)
+    (loops : List Frame.Family) (key : String) (origins : CellSites) : Option (Array String) := do
+  let [loop] := loops | none
+  guard (loop.argument?.isNone && !loop.rows.isEmpty && key != "_" && Identifier.valid key)
+  let i ← loop.names.findIdx? (· == key)
+  let site := origins.defaults.headD home
+  let lexical := b.names site.1
+  let roles := ((b.roles.get[site]?).bind (·.get.toOption)).getD {}
+  let closed := origins.cells.isEmpty && lexical.codes.isEmpty &&
+    lexical.tables.isEmpty && roles.defaultType.isNone
+  let mut seen : Std.HashSet String := {}
+  let mut selected := #[]
+  for row in loop.rows do
+    let item := row[i]?.getD key
+    if closed && !roles.named.contains item && !lexical.procedures.contains item &&
+        !lexical.nominals.contains item && !known.get.contains item && Identifier.valid item then continue
+    let (found,next) := seen.containsThenInsert item
+    seen := next
+    unless found do selected := selected.push item
+  return selected
+
 /-- A selected role belongs to the cell that supplied its name, even
     when a caller chooses the worker that eventually reads it. -/
-private def selectedRoles (home : Origin) (known : Thunk Captured) (loops : List Frame.Family)
+private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) (loops : List Frame.Family)
     (key : String) (origins : CellSites) (use : Captured → Fixed → StateM Reads Unit) : StateM Reads Unit := do
   -- A bare cell in [key] keeps its literal name. Only an explicit
   -- hole can select a separately supplied marked column.
   let bare := known.map fun args => args.filter fun _ a => !(a.any (·.workerRole?.isSome))
-  let (args,selected) := loopRows (symbolic bare) known loops key
+  let (args,selected) := match columnRoles? b home known loops key origins with
+    | some names => (known,names)
+    | none => loopRows (symbolic bare) known loops key
   for name in selected do
-    let homes := origins name
+    let homes := origins.read name
     for site in (if homes.isEmpty then [home] else homes) do
       let picked? := (argument? args.get name).bind (·.workerRole?)
       let role? := picked?.map fun origin =>
@@ -3195,7 +3230,7 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
   for key in names do
     let key := if offered then offeredKey loops.get key else key
     if key.contains '{' || offered && rowReads loops.get key then
-      selectedRoles f.definitionId known loops.get key (sites.get.select line key) fun _ role => recordRole b role
+      selectedRoles b f.definitionId known loops.get key (sites.get.select line key) fun _ role => recordRole b role
     else
       let role? := if bound && shape.isSome then some {site := f.definitionId,text := key}
         else fixedSelection f known.get key
@@ -3808,7 +3843,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let bound := rowReads selectors key
   -- A leading column supplies the target’s scope. A literal prefix
   -- before a column still belongs to this helper.
-  let origins := if assembly && bound then columnSources.get.select line key else fun _ => []
+  let origins := if assembly && bound then columnSources.get.select line key else {}
   let known := Thunk.pure args
   let (scope,rows) := if bound then loopRows (symbolic known) known selectors key else (known,#[key])
   let choices := openAngles bindings.values columns
@@ -3871,7 +3906,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     (c,index,choices written c,range? <|> origin?)
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
     let scope := enclosing?.elim scope fun pair => .pure pair.1
-    (templateChoices f (matchingFragments templates (origins text)) scope text).flatMap fun item =>
+    (templateChoices f (matchingFragments templates (origins.read text)) scope text).flatMap fun item =>
       let read := fun (origin? : Option Frame.RowOrigin) (authored : Bool) (c : Cursor) => do
         let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) c).toOption
         let operands := if authored then operands else operands.map recover
@@ -4002,12 +4037,12 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     headingTypes owner b (Thunk.mk fun _ => markers inputs) inputs none (fun _ => false) ⟨text,.pure text⟩ name types
   modify fun r => {r with signatures := r.signatures ++ uses.getD #[], types := refs :: r.types}
 
-private def operandRoles (site : Origin) (o? : Option OperandScope) (args : Captured)
+private def operandRoles (b : Review) (site : Origin) (o? : Option OperandScope) (args : Captured)
     (key : String) (use : Captured → Fixed → StateM Reads Unit) : StateM Reads Unit := do
   if let some o := o? then
     let key := offeredKey o.loops key
     if o.procedural && rowReads o.loops key then
-      return ← selectedRoles site (.pure o.local_) o.loops key (o.sites.get.select o.line key) use
+      return ← selectedRoles b site (.pure o.local_) o.loops key (o.sites.get.select o.line key) use
   if let some role := catalogName site args key then use args role
 
 private def namedOperand (b : Review) (role : Fixed) : StateM Reads Unit := do
@@ -4017,8 +4052,9 @@ private def namedOperand (b : Review) (role : Fixed) : StateM Reads Unit := do
   let name := Source.labelPath role.text
   if scope.codes.contains name || scope.tables.contains name || scope.nominals.contains name then
     modify fun r => {r with alternateNames := (site,name) :: r.alternateNames}
-  let key := Source.labelPath (Source.Targets.name role.text)
   let procedures := scope.procedures
+  if procedures.isEmpty then return
+  let key := Source.labelPath (Source.Targets.name role.text)
   let candidates := choices key fun _ => procedures.keys.toArray
   for k in candidates.qsort (· < ·) do
     if procedures.contains k then modify fun r => {r with workers := r.workers.push (site.1,k)}
@@ -4035,7 +4071,7 @@ private def collectionRoles (b : Review) (args : Captured) (value : Fixed) (oper
     let .ok (rows,_) := Pass.finish (Frame.Family.tableLine Frame.DeclarationFamily.textual) {path := site.1,tokens} | return
     for (_,row) in rows do
       for key in row do
-        operandRoles site operand? args key fun _ role => use role
+        operandRoles b site operand? args key fun _ role => use role
   else
     if (b.names site.1).procedures.isEmpty then
       let some defaults := b.roles.get[site]? | return
@@ -4074,7 +4110,7 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
         else
           -- A complete heading in a default predates this selector.
           let use := use none
-          operandRoles f.definitionId (some o) args key use
+          operandRoles b f.definitionId (some o) args key use
           -- A caller can wrap a whole operand in a worker input hole.
           if o.procedural && key.front != '{' && !o.loops.isEmpty then
             let bare := offeredKey o.loops key
@@ -4082,16 +4118,16 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
             if o.loops.any (·.names.contains bare) then
               if let some role := catalogName f.definitionId args key then use args role
             let marked := marker bare
-            if o.loops.any (·.names.contains marked) then operandRoles f.definitionId (some o) args marked use
+            if o.loops.any (·.names.contains marked) then operandRoles b f.definitionId (some o) args marked use
   for args in workers do
     for name in names do
       let stem := Source.Targets.name name
       if o.procedural && !o.loops.isEmpty then
         let key := offeredKey o.loops stem
         let use := fun _ role => namedOperand b role
-        if rowReads o.loops key then operandRoles f.definitionId (some o) args key use
+        if rowReads o.loops key then operandRoles b f.definitionId (some o) args key use
         let marked := marker key
-        if o.loops.any (·.names.contains marked) then operandRoles f.definitionId (some o) args marked use
+        if o.loops.any (·.names.contains marked) then operandRoles b f.definitionId (some o) args marked use
         if o.loops.any (·.names.contains stem) || stem.contains '{' && rowReads o.loops stem then continue
       if let some origin := (argument? args stem).bind (·.workerRole?) then
         let literal : Fixed := {site := origin.literal.1,text := origin.literal.2}
