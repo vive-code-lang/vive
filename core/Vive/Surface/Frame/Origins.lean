@@ -406,7 +406,7 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
   let r := (site,key)
   match m.pending? with
   | some (.delayed ..) => return m
-  | some (.syntaxInput id) => return {m with pending? := some (.via (some id) [r])}
+  | some (.syntaxInput id) => return {m with pending? := some (.via (some id) (source.supplies row))}
   | some (.via id uses) => return {m with pending? := some (.via id (r::uses))}
   | none => return {m with pending? := some (.via none [r])}
 

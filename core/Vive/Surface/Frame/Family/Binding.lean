@@ -297,6 +297,7 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     let some input := (lex.supplied.lookup line).bind (·.lookup selected) | return sameScope
     if let some (_,key) := uses.find? (fun u => header.statement? == some u.1) then
       if input == key || input == Family.unbraced key then return false
+      if quoted && input.front == '{' && key.front != '{' then return true
       if input.front == '{' && key.front == '{' && Family.roleKey input == Family.roleKey key then
         -- A quoted input supplies both spellings. Only the one written
         -- in this header names the selected column.

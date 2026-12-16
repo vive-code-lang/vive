@@ -949,8 +949,11 @@ lexical type while a bare column of the same name is in scope.
 With `type Cell = bytes<u16le>` and `` static for {`Cell`} in [Other] ``,
 pass `` `Cell` `` to keep the two-byte layout, or `` {`Cell`} ``
 to select `Other`. Use the explicit hole when an older draft relied
-on the receiving helper to select that column. A column whose name
-comes from a syntax input keeps its supplied binding.
+on the receiving helper to select that column. The same choice applies when a syntax
+input supplies the column name. If `` syntax `kind` `` receives the
+caller’s `` `Cell` ``, then inside `static for {kind} in [Other]`
+pass `` `kind` `` to use the caller’s layout or `{kind}` to use
+`Other`. The helper’s formal spelling leaves this choice intact.
 A supplied role keeps its earlier selection
 through a helper default. A nested hole in an unfilled default can
 still read a nearer column. An enclosing row

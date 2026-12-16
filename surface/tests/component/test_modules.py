@@ -3931,6 +3931,28 @@ pub fn run():word
             run = request("run", path="app.vive", source=app, files={"lib.vive": read}, entry="run")
             self.assertEqual(run["observation"]["result"], 32_16_32_64_16)
 
+    def test_a_supplied_quote_and_its_protected_column_edit_separate_layouts(self):
+        app = """import lib (Store)
+type Cell = bytes<u16le>
+pub fn editCell(edit src:mutbytes):word
+  expand Store(src,`Cell`)
+  return 0
+"""
+        library = """type Cell = bytes<u24be>
+type Other = bytes<u32be>
+fragment Apply(place src,syntax FORMAL)
+  src.{ty}[@0] = 513
+pub fragment Store(place src,syntax `kind`=Cell)
+  static for {kind} in [Other]
+    expand Apply(src,ARG)
+"""
+        for formal in ("ty", "{ty}"):
+            for arg, expected in [("`kind`", [1, 2, 68, 85]), ("{kind}", [0, 0, 2, 1])]:
+                body = library.replace("FORMAL", formal).replace("ARG", arg)
+                run = request("run", path="app.vive", source=app, files={"lib.vive": body},
+                              entry="editCell", inputs=["hex:22334455"])
+                self.assertEqual(run["observation"]["mutableBytes"], [expected])
+
     def test_quoted_layout_keeps_its_selection_through_a_helper(self):
         app = """import lib (Read)
 type Cell = bytes<u16le>
