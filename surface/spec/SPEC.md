@@ -5391,6 +5391,13 @@ names the worker input. A call forwarding `i` with `..` uses the
 same binding as the bare operand for `place i`. If the caller
 supplies `i` and the fragment declares `` place `i` ``, forwarding
 uses that place by its public label.
+
+When a fragment passes its `place i` to a helper’s `syntax {key}`,
+`row.{key}` selects member `i`. This holds in expressions, in
+`place cell = row.{key}` and in grouped lenders such as `@row.{key}`.
+If the caller passed `out` for `i`, a write to `i` updates `out`
+and the selector still reads `row.i`.
+
 Each written lender in a worker signature uses the operand’s binding.
 For `fn({key}:&Row)`, `@{key}` names the worker input, `@{i}`
 names the capture and `@i` follows bare `i`. A result borrowing

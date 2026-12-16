@@ -582,6 +582,24 @@ pub fn caller(item:u8) -> first second third:word
         self.assertEqual(observe(fn), (17, 18))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_forwarded_place_label_selects_the_named_field(self):
+        fn = self.export("""record Bid dst out:word derive copy forget
+fragment Price(place dst, place row, syntax {key})
+  place cost = row.{key}
+  add dst row.{key} cost
+  dst += row.{key} + (row).{key}
+fragment Quote(place dst, place row)
+  expand Price(dst, row, dst)
+pub fn caller(n:word) -> total kept:word
+  dst := 71
+  out := word(0)
+  bid := Bid(n,9)
+  expand Quote(out,bid)
+  return out,dst
+""", [WORD], outputs=2)
+        self.assertEqual(observe(fn, 7), (28, 71))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_forward_fields_of_a_captured_private_record(self):
         fn = self.export("""record Limits lo hi:word derive copy forget
 fn width(lo hi:word):word => hi - lo

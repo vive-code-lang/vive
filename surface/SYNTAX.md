@@ -305,7 +305,10 @@ to right before the instruction. For a byte layout named `Header`,
 `Header.extent` gives its size in bytes. Name the destinations, stores
 and layout selectors. In a fragment, `read.place(out, row, tag)`
 selects the field named `tag`, even if a place input is also named
-`tag`. Put backticks around a hyphenated place name in a value input.
+`tag`. If a fragment passes `tag` to a helper’s `syntax {key}`,
+`row.{key}` selects `row.tag` even when the caller named the place
+`out`.
+Put backticks around a hyphenated place name in a value input.
 
 Write `array.fill(cells, 11)` or `buffer.repeat(rows, n, Pair(7, 9))?`
 to fill storage with copies. Its element type determines how to read
