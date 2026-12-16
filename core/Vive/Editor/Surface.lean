@@ -3,6 +3,7 @@ import Vive.Editor.Index
 import Vive.Surface.CoreRejection
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Frame.Arguments.Groups
+import Vive.Surface.Frame.Closure.Scope
 import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Frame.Logical.Inputs
@@ -33,6 +34,49 @@ private def presentSignature (s : Surface.Driver.SignatureInfo) : Presentation :
 
 def Symbol.signature (s : Symbol) (info : Thunk Surface.Driver.SignatureInfo) : Symbol :=
   {s with presentation := presentSignature info.get}
+
+/-- A captured group retains its enclosing `Logical.Parameter.slotName`.
+    A shadowed slot also carries the enclosing worker's identity. -/
+private def capturedPlace (slot : String) :=
+  if !Identifier.privateName slot then slot else
+    let path := slot.drop Identifier.privatePrefix.length
+    let name := if path.contains '`' && !path.contains '#' then slot else Surface.Frame.Closure.workerLabel slot
+    if !Identifier.privateName name then name else
+      let member := name.drop Identifier.privatePrefix.length
+      if member.contains '`' then member.replace "`" "." else name
+
+def shownWorker (c : Surface.Frame.Callable) :=
+  if !c.lexical then c else
+    let inputs := Surface.Frame.inputLabels c.frame.logical
+    {c with frame := c.frame.relabel fun slot => if inputs.contains slot then slot else capturedPlace slot}
+
+/-- A worker input and a captured lender can have the same public label.
+    Explain the two roles without changing the spelling of the call. -/
+def Symbol.lenderNote? (s : Symbol) : Option String := do
+  let fn ← s.lexical?
+  let paths ← fn.frame.logical.bind (·.inputPaths?)
+  let shared := paths.filterMap fun
+    | (slot,[label]) =>
+      if slot == label || !fn.inputs.any (·.name == slot) then none else some (capturedPlace label)
+    | _ => none
+  guard (!shared.isEmpty)
+  let labels := Surface.Frame.inputLabels fn.frame.logical
+  let label := fun n => SourceSlots.operandLabel (capturedPlace (labels.getD n n))
+  let quote := fun n => "'" ++ Surface.spellPlace (label n) ++ "'"
+  let lender := fun n =>
+    if !shared.contains (label n) then quote n
+    else (if labels.contains n then "input " else "captured place ") ++ quote n
+  let notes := fn.frame.withTypes fun ty => fn.frame.formals.filterMap fun f => do
+    let spelling ← ty f
+    let .ok (_,some origins) := Frontend.Header.annotation f.name spelling | none
+    guard (origins.roots.any (shared.contains ∘ label))
+    let views := match origins with
+      | .product a b => lender a ++ " and " ++ lender b ++ ", in that order"
+      | _ => " or ".intercalate (origins.roots.map lender)
+    let result := if f.name == SourceSlots.anonymousResult then "The result" else quote f.name
+    return result ++ " uses " ++ views ++ "."
+  guard (!notes.isEmpty)
+  return "\n".intercalate notes
 
 @[inline] def startsName (key : String) :=
   let c := key.front
@@ -159,7 +203,7 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
     let physical := site.explicit
     if physical then
       let name := if !generated then site.name else if c.lexical then s.name else callee.key
-      let info := Surface.Driver.frameSignatureInfo calls name c i.typeNames
+      let info := Surface.Driver.frameSignatureInfo calls name (shownWorker c) i.typeNames
       s := s.signature (.pure {info with kind := "physical"})
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then
@@ -167,6 +211,7 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
       active := (sites.bind (·.parameter? checked p site (fields.drop skip) c.frame.logical physical)).getD active + skip
   let params := s.parameters.map fun item => Json.mkObj [("label",toJson item)]
   let sig := Json.mkObj [("label",toJson s.detail),("parameters",toJson params)]
+  let sig := s.lenderNote?.elim sig fun note => sig.setObjVal! "documentation" (toJson note)
   return Json.mkObj [("signatures",toJson #[sig]),("activeSignature",toJson 0),
     ("activeParameter",toJson (min active (params.size-1)))]
 

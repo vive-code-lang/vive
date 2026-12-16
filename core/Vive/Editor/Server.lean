@@ -120,7 +120,7 @@ def Server.query (s : Server) (method : String) (params : Json) : Except String 
     let context ← params.getObjVal? "context"
     return s.references target (← context.getObjValAs? Bool "includeDeclaration")
   | _ => return Json.mkObj [("range",toJson range),("contents",Json.mkObj [
-      ("kind","plaintext"),("value",toJson target.detail)])]
+      ("kind","plaintext"),("value",toJson (target.detail ++ target.lenderNote?.elim "" ("\n" ++ ·)))])]
 
 def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDocumentIdentifier × OpenFile) := do
   let arg ← IO.ofExcept (params.getObjValAs? Lean.Lsp.VersionedTextDocumentIdentifier "textDocument")

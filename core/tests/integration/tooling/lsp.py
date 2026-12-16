@@ -357,6 +357,26 @@ pub fn main(i3:word,other:word):word
     ask("outer", "references", "capture", 5, 10, context={"includeDeclaration": False})
     ask("inner", "references", "capture", 4, 13, context={"includeDeclaration": False})
     ask("outerField", "references", "capture", 2, 23, context={"includeDeclaration": False})
+    open_file("lenders", """opaque record Side anchored bytes size:word
+opaque record Pair paired left right left right:Side
+signature Data(blob:bytes)
+fragment Bind(place loan, syntax g, syntax outer, syntax name=loan) local p a b x y
+  g := fn(..{outer}:Data):word
+    task := fn(..{name}:Data) -> current:Pair@{name}.blob&{outer}.blob
+      return Pair(Side({name}.blob.len), Side({outer}.blob.len))
+    invoke task(loan.blob: {loan}, current: p)?
+    unpack p a b
+    unpack a x
+    unpack b y
+    return x +% y
+pub fn caller():word
+  src := "ABC"
+  loan := "D"
+  expand Bind(src, saved, loan)
+  return saved(loan)?
+""")
+    ask("loanOrder", "signatureHelp", "lenders", 7, 17)
+    ask("loanHover", "hover", "lenders", 7, 12)
     open_file("selected", """record Sample n:word derive copy forget
 record Row n:word derive copy forget
 fragment Pick(place out, place i, syntax key, syntax n=2)
@@ -414,6 +434,11 @@ pub fn main():word
     assert [r["range"]["start"] for r in values["outer"]] == [at(5, 10)]
     assert [r["range"]["start"] for r in values["inner"]] == [at(3, 50), at(3, 56), at(4, 13)]
     assert [r["range"]["start"] for r in values["outerField"]] == [at(4, 36)]
+    sig = values["loanOrder"]["signatures"][0]
+    assert "Pair@loan.blob&loan.blob" in sig["label"]
+    note = sig["documentation"]
+    assert "input 'loan.blob' and captured place 'loan.blob'" in note
+    assert note in values["loanHover"]["contents"]["value"]
     assert [r["range"]["start"] for r in values["worker"]] == [at(3, 32), at(4, 10)]
     assert [r["range"]["start"] for r in values["operand"]] == [at(3, 43), at(3, 50)]
     assert values["workerField"]["range"]["start"] == at(1, 11)

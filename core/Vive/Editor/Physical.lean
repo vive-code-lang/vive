@@ -185,7 +185,7 @@ private def Index.scopedSlots (idx : Index) (p : Core.Proc) (ts : Array Token)
         let c : Surface.Frame.Callable := {
           modulePath := some idx.doc.path, origin := ⟨keyword.1,.text [],some idx.doc.path,keyword.2⟩,
           lexical := true, typeParams := [],frame}
-        let s := idx.doc.frameSymbol name (t,last) x.slot (Surface.Driver.frameSignatureInfo calls name c types)
+        let s := idx.doc.frameSymbol name (t,last) x.slot (Surface.Driver.frameSignatureInfo calls name (shownWorker c) types)
         let formalSites := inputs.elim s.formalSites fun info => Thunk.mk fun _ =>
           (info.localFields keyword frame).fold (init := s.formalSites.get) fun m key loc => m.insert key (loc,true)
         let id := if fragment?.isSome then p.name else x.slot
