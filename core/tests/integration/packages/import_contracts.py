@@ -2621,6 +2621,27 @@ pub asm fragment Give(put, tag=A, items=[(Emit_{tag},1)])
 """
     old = capture(offered)["templates"]
     assert capture(offered.replace("price=7", "price"))["templates"] != old
+    # Two identical spellings can name different private emitters.
+    wire = work / "emitter.vive"
+    relay = """asm fragment Emit_B(price=97)
+  movq ${price}, %[width]
+asm fragment Apply(items)
+  static for (key,other) in items
+    expand key
+pub asm fragment Relay(first, items=[(first,Emit_B)])
+  expand Apply(items)
+"""
+    wire.write_text(relay)
+    local = """import "emitter.vive" (Relay)
+asm fragment Emit_B(price=7)
+  movq ${price}, %[width]
+pub asm fragment Give
+  expand Relay(Emit_B)
+"""
+    old = capture(local)["templates"]
+    assert capture(local.replace("price=7", "price"))["templates"] != old
+    wire.write_text(relay.replace("price=97", "price"))
+    assert capture(local)["templates"] == old
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"

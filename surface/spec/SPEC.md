@@ -564,8 +564,8 @@ indices into that same list. Repeated uses can share an index.
 Fragment lookup precedes procedure-local statement selection.
 An assembly loop can select a name from a supplied list before dispatch.
 Its review includes lexical fragments in list elements and tuple fields.
-A name built in the list retains its written scope and the choices of
-earlier inputs, including those the caller can override.
+A selected cell retains the scope that supplied its leading name and
+all choices of earlier inputs, including those the caller can override.
 The provider's review covers complete names available in its scope.
 If only a caller builds a new type, catalog or fragment name by appending
 text to an operand, the provider may be unable to name that dependency.

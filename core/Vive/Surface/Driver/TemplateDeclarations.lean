@@ -185,7 +185,7 @@ private structure WrittenLoop where
   input : String
   selector : String
 
-private def literalRows (arity : Nat) (c : Cursor) :=
+def literalRows (arity : Nat) (c : Cursor) :=
   (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
 
 private def writtenLoop (path : String) (original : Array Token) (bound : String → Bool) : Option WrittenLoop := do

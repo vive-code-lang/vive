@@ -4582,6 +4582,9 @@ An assembly helper can select a fragment from a list such as `[Local]`
 or a column in `[(Emit_{tag},1)]` before expanding it. If the provider
 declares `Emit_A` and `Emit_B`, a caller can choose either even when
 the list is a default and `tag` defaults to `A`.
+If you pass `Emit_B` as `first` to an imported helper with the default
+`items=[(first,Emit_B)]`, the `first` cell names your emitter. The
+second names the helper’s emitter. Review follows the selected cell.
 If `quote` defaults to the provider's private `Local` fragment, look
 for `Local` and its defaults in `offeredFragments` on the public
 template. The numbers in `fragmentOperands` index this list from zero.
