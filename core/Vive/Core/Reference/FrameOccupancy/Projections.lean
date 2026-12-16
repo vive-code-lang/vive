@@ -22,6 +22,8 @@ def resident (storage : Value) (i : Nat) : Option Value :=
 inductive Projection : Value → Value → Prop where
   | place (read : readPlace #[some parent] 0 path = .ok v) : Projection parent (.reference v)
   | cell (read : resident parent index = some v) : Projection parent (.reference v)
+  | kept (cursor : parent.referent = .compact cap c) (last : c.kept.back? = some v) :
+      Projection parent (.reference v)
   | slice {s : Slots} {src dst : Nat} (input : s[src]! = some parent)
       (opened : runOp policy s memory (.openSlice dst src first count) = .ok out)
       (success : out.ok = true) (value : out.slots[dst]! = some (.slice xs lo hi)) :

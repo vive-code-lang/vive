@@ -111,7 +111,12 @@ theorem compact_sound (seen : Matches rs args a s)
     · rename_i last selected
       cases next
       have held : last ∈ c.contents := List.mem_append_left _ (Array.mem_toList.mpr (Array.mem_of_getElem? selected))
-      exact ⟨seen.put _ (Fact.stored (.reference (items _ held))),fun _ => preserved fun key =>
+      obtain ⟨parent,live,cursor⟩ := Result.bind_ok read
+      split at cursor <;> cases cursor
+      rename_i state
+      have loan := Fact.project (source_slot live ▸ seen.slot _) (.kept state selected)
+        (.reference (items _ held))
+      exact ⟨seen.put _ loan,fun _ => preserved fun key =>
         key.replace (by simp [omitted key (seen.slot _) ok])⟩
     · cases next; exact .no seen
 

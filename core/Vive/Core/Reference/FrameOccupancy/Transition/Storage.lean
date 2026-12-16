@@ -133,7 +133,7 @@ def compact (rs : List Record) (row : Facts) : Op → Option Edges
     none
   | .compactLast d i => do
     let some t := row[i]!.cursor? | none
-    if disposable rs row[d]! then return ⟨row.set! d (.data (.reference t)),some row⟩
+    if disposable rs row[d]! then return ⟨row.set! d (row[i]!.borrow (.reference t)),some row⟩
     none
   | _ => none
 

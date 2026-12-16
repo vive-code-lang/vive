@@ -478,6 +478,8 @@ proc recent(read row:Pending, n?:word) ok = n err =
   ref.word n item
   return ok
 end
+fn kept(cursor:&compact<word>) -> item:&word@cursor
+  return compact.last(cursor)?
 fn prepare(start:word) -> cur:compact<word>
   let data:buffer<word>
   buffer.init data 3 ?
@@ -490,8 +492,7 @@ pub fn caller(start:word):word
   cur := prepare(start)?
   using row := Pending(move cur)
   if try invoke recent(row, direct)
-    cursor := &row.items
-    shared := compact.last(cursor)?
+    shared := kept(&row.items)?
     let n:word
     ref.word n shared
     return n +% direct
