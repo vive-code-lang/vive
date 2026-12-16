@@ -20,11 +20,16 @@ fragment Inspect(dst,key) local recall
       recall := fn(..Roles):word
         expand Both(..)
       dst = dst *% 3 +% recall(7,5)?
+fragment CheckInputs(first,amount=97)
+  guard first == 23 && amount == 19
+fragment CheckOuter
+  expand CheckInputs(count,..)
 fn main():word
   amount := 19
   count := 23
   total := 0
   static for cell in [amount]
+    expand CheckOuter
     total +%= pass(static for amount in [3] => {cell})?
   expand Sum total
   expand Sum(total,5,count)

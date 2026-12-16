@@ -72,3 +72,11 @@
 +  return u.invoked path row
  
  def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
+@@ -121,5 +157,5 @@
+ def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements := true) :=
+-  let origin := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
+-  readLine (call fs statements origin) path r.text r.origin.number
++  -- Even without a binding or private name, indentation can move the operands.
++  readLine (call fs statements (some r.origin)) path r.text r.origin.number
+
+ /-- Root positions are physical ordinals after declarations expand.
