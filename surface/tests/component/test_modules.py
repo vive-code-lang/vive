@@ -3887,6 +3887,21 @@ pub fragment Store(place src,syntax key,syntax live=key)
                               entry="editCell", inputs=["hex:2233445566778899"])
                 self.assertEqual(run["observation"]["mutableBytes"], [[1, 2, 68, 85, 102, 119, 136, 153]])
 
+    def test_an_unmarked_peer_keeps_its_own_write_access(self):
+        source = """fragment Update(place x, syntax own, syntax peer)
+  static expand own in [x]
+    peer[0] = own[0] +% own[0]
+pub fn run(left:bytes, edit right:mutbytes)
+  expand Update(left,right,right)
+"""
+        run = request("run", path="main.vive", source=source, entry="run",
+                      inputs=["hex:11", "hex:44"])
+        self.assertEqual(run["observation"]["mutableBytes"], [[34]])
+        denied = source.replace("left:bytes, edit right:mutbytes", "edit left:mutbytes, right:bytes")
+        with self.assertRaisesRegex(Diagnostic, "'right': expected mutbytes"):
+            request("run", path="main.vive", source=denied, entry="run",
+                    inputs=["hex:11", "hex:44"])
+
     def test_equal_layout_inputs_keep_distinct_write_targets(self):
         app = """import lib (Store)
 type Cell = bytes<u16le>
