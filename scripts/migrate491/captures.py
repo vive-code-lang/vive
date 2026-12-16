@@ -2410,7 +2410,7 @@ def _linked_names(files, declared, casts):
     """Keep a worker distinct from other declarations selected in the same caller."""
     selected, renamed, targets = {}, {}, defaultdict(dict)
     callers = [src for src in files.values()
-               if src.imports or src.libraries or src.dependency_routes or src.frame_issuers or
+               if src.imports or src.libraries or src.dependency_routes or src.frame_issuers or src.bindings["selected"] or
                src.private_types & (declared[src] | src.package_workers.keys())]
     @cache
     def reserved(src):
@@ -2528,6 +2528,9 @@ def _linked_names(files, declared, casts):
         syntax = src.bindings["syntax"]
         types = {name: target for (k, target), name in opened.items() if k == "types"}
         workers = {(s["name"], s["declaration"]["file"]) for s in src.signatures if s["scope"] == "imported"}
+        for (kind, _), name in opened.items():
+            if kind == "calls" and name in types and (site := syntax.get(name)):
+                rename_type(src, name, local.get(name, syntax_file(site)), types[name], site)
         root_workers = src.package_workers.keys()
         for name in sorted((root_workers | src.local_inputs) & syntax.keys()):
             site = syntax[name]

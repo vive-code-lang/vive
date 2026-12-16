@@ -1,8 +1,9 @@
 imports wildcard_workers
 calls A: step
 calls B: *
+types B: *
 
 namespace B
-private fn seed():word => 2
+private fn seed():word => sizeof<step>() + 1
 namespace
 fn main():word => step(seed()?)?
