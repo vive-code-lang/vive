@@ -139,6 +139,17 @@ fn grouped(..lot:Lot):word = core(result)
   return ok
 end
 pub fn discount(seed:word):word => grouped(Bid(seed,3))?
+record Listing bid:Bid derive copy forget
+fn quote(..stock:Offer, edit other:Listing):word = core(result)
+  locals stock:Listing
+  dup stock other
+  set other.bid.price 1
+  read.place result stock bid price
+  return ok
+end
+pub fn quoted(x:word):word
+  other := Listing(Bid(x,0))
+  return quote(Bid(11,0),edit other)?
 record Bin items:array<word,2> derive copy forget
 signature Inventory edit bin:Bin
 fn restock(edit value:word)
@@ -161,9 +172,10 @@ pub fn initialize(seed:word):word
   invoke consume(..0, seed + 1, total)?
   return n +% total
 """)
-    run_cases(path, invoice=[(0, 84), (6, 26)], discount=[(9, 6)],
+    run_cases(path, invoice=[(0, 84), (6, 26)], discount=[(9, 6)], quoted=[(19, 19)],
               inventory=[(0, 6), (1, 7), (2, None)], initialize=[(2, 9), (2**64 - 1, 99)])
     check_framed(path, "discount")
+    check_framed(path, "quoted")
     check_framed(path, "inventory")
     check_framed(path, "invoice")
     check_framed(path, "initialize")

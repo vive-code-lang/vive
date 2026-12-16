@@ -254,7 +254,8 @@ def finish (d : Proc) (b : Builder) (lines : Array Line) : Expansion := Id.run d
     let op :: name :: root :: fields := l.words | return l
     unless op == "read.place" || op == "borrow.place" do return l
     let (path,edge) := Continuation.split fields
-    let (base,tail) := FieldProjection.home b.positions.val.contains root path
+    let opened := fun key => (b.position? key).any fun i => b.slots[i]!.placeHome.isSome
+    let (base,tail) := FieldProjection.home opened root path
     return {l with content := op :: name :: base :: (tail ++ edge)}
   let added := (b.slots.extract d.slots.length b.slots.size).toList
   return ⟨{d with locals := d.locals ++ added, body := normalized}, added⟩
