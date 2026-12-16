@@ -585,6 +585,20 @@ pub fn caller(n:word):word
             fn = self.export(source, [WORD], outputs=1)
             assert observe(fn, 23) == (24,)
 
+    def test_generic_extent_binds_before_specialization(self):
+        fn = self.export("""bytefields row 8 tag:u8@0
+record Size extent:word derive copy forget
+fn width<T>(row:T):word = core(result)
+  set result row.extent
+  return ok
+end
+pub fn caller(n:word):word
+  row := Size(n)
+  return width(row)? +% row.extent
+""", [WORD], outputs=1)
+        assert observe(fn, 67) == (75,)
+        self.check_framed("sourceProgram")
+
     def test_wire_selector_and_payload_in_nested_scope(self):
         fn = self.export("""bytefields Header 8 tag:u8@1
 pub fn caller(edit data:mutbytes, n:word) -> size value sample:word

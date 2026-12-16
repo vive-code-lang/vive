@@ -171,10 +171,10 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
       appendCall s d {raw with effectLimit := some limit} args
     else return emit d raw
 
-private def appendLine (s : Source) (input : Checked) (extents : FieldProjection.ExtentIndex)
+private def appendLine (s : Source) (input : Checked) (bound : String → Bool)
     (priorities : List (List Nat)) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
   let line := Frontend.locatedLine d.origin line
-  let line ← ByteFields.resolveLine s.byteFields (extents.val input.records d) line
+  let line ← ByteFields.resolveLine s.byteFields bound line
   let (label,words) := Vive.Source.statement line.words
   let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
   appendStatement s input d line.location words priorities
@@ -191,19 +191,18 @@ private def controlLabel (name : String) :=
 private def commands (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (o : Surface.Frame.Observed)
     (matchGuards : Std.HashMap Nat (Array Vive.Source.Line)) : Result Proc := do
-  let ports ← s.ports
+  let ports ← (s.specialize []).ports
   let args := ports.map fun a => ({name := a.name,ty := a.ty,live := a.entry,origins := a.roots,brand := a.brand} : Slot)
   -- The body readers already resolved local types, including private
   -- names returned by imports. Only type parameters still need substitution.
   let scope ← s.typeScope
-  let sub := s.params.zip s.inst
   let locals ← (Vive.Source.sharedTypes locals.toList).mapM fun x => do
     let [n,t] := Vive.Source.splitFields x ':' | throw s!"untyped local '{x}'"
     let slot ← Frontend.Header.slotType scope.resolve s.params origin (if n.endsWith "?" then n.dropRight 1 else n) t false
-    return {slot with location := none,ty := slot.ty.subst sub}
+    return {slot with location := none}
   let names := fun (test : Port → Bool) => (ports.filter test).map (·.name)
   let d : Proc := {
-    name,origin,location := origin,params := s.params.drop s.inst.length,args,locals,yes := names (·.yes),no := names (·.no)
+    name,origin,location := origin,params := s.params,args,locals,yes := names (·.yes),no := names (·.no)
     imports := s.imports,capabilities := ← Frontend.parseCapabilities s.imports s.signature
     deadlockFree := s.deadlockFree
     labels := [],body := #[],valueInputs := names (·.value),requiredReadOnly := s.signature.requiredReadOnly}
@@ -215,12 +214,16 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
   let starts := Std.HashSet.ofArray (o.calculations.map (·.start) ++
     o.reads.map (·.start) ++ o.reads.map (·.stop) ++ o.predicates.map (·.site))
   let stops := Std.HashSet.ofArray (o.calculations.map (·.stop))
-  let mut extents := FieldProjection.extentIndex d
-  let mut d := {d with issuedIn := expanded.issuedIn origin}
+  -- Byte layout names bind in the written frame. A type argument can
+  -- introduce a record field of the same name only after this choice.
+  let d := {d with issuedIn := expanded.issuedIn origin}
+  let bound := (FieldProjection.extentIndex d).val input.records d
+  let mut d := if s.inst.isEmpty then d else
+    {(Selection.decl d ⟨name,s.inst⟩ name) with params := s.params.drop s.inst.length}
   let mut priority := []
   for i in [:lines.size+1] do
     if stops.contains i then d := {d with labels := (markAt false i,d.body.size) :: d.labels}
-    if let some guards := matchGuards[i]? then d ← guards.foldlM (appendLine s input extents []) d
+    if let some guards := matchGuards[i]? then d ← guards.foldlM (appendLine s input bound []) d
     if starts.contains i then d := {d with labels := (markAt true i,d.body.size) :: d.labels}
     if let some line := lines[i]? then
       if let .text ("unwind" :: names) := line.content then
@@ -228,9 +231,7 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
         d := {d with priorityFields? := fields?}
         priority := groups
       else
-        let locals := d.locals
-        d ← appendLine s input extents priority d line
-        extents := extents.afterLine locals d
+        d ← appendLine s input bound priority d line
         priority := []
   return ← ValueInputs.expand d
 

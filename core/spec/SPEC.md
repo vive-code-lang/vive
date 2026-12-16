@@ -1510,6 +1510,8 @@ A `bytefields` declaration names an unsigned 64-bit extent in bytes and one or m
 
 A bound place such as `g.extent` or `g.item.extent` keeps its value even if an import adds a byte layout with the same name. This applies to saved procedures and to ordinary inputs, outputs and byte offsets. In `bytes.read value data g.field u16be ?`, `g.field` is the offset. In `bytes.read value data g.field ?`, it selects a named byte field.
 
+Core and proof coverage resolve a value operand ending in `.extent` using the types declared before specialization. If `row:T` exposes no field and `row` names a byte layout, `row.extent` keeps the layout’s size even when the caller supplies a record with an `extent` field.
+
 The layout name must be distinct from type names declared in the same scope. Omit `pub` to keep the layout local. After `import "wire.vive" (Header as Packet)`, use `Packet.kind` or `wire.Header.kind`. The same rule applies to `extent`. Use `pub import` to re-export the selected name. Two providers can define different layouts named `Header`. Each procedure uses the names in its own file.
 
 In a [fragment or family](../tests/integration/source_forms/logical_calls/packed.py), a literal layout name belongs to the template's defining file. A supplied layout name belongs to the file that supplied it. For `bytes.write dst Header.kind {layout}.extent ?`, the template selects the field and the argument selects the size written there.
