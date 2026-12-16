@@ -2260,13 +2260,16 @@ private def rowReads (loops : List Frame.Family) (text : String) :=
     loop.names.contains text || !Identifier.valid text &&
       !(mentions (Frame.Substitution.environment loop.names loop.names) {} text).isEmpty
 
+private def NestedUse.readInputs (call : NestedUse) :=
+  let f := call.family
+  let keys := Frame.Substitution.environment f.names f.names
+  f.body.foldl (mentions keys) (usedInputs call.operands)
+
 /-- Apply a single row directly. Across a collection, an unused parameter
     can keep its symbolic spelling in every invocation. -/
 private def bindRows (call : NestedUse) (loops : List Frame.Family) :=
   let f := call.family
-  let used := Thunk.mk fun _ =>
-    let keys := Frame.Substitution.environment f.names f.names
-    f.body.foldl (mentions keys) (usedInputs call.operands)
+  let used := Thunk.mk fun _ => call.readInputs
   call.row?.isSome || loops.all (·.rows.size == 1) || call.operands.any fun p =>
     !omitted p && rowReads loops (operandText p) && (f.assembly ||
       f.body.any (fun s => Frame.FamilyDirective.invokes s.toSubstring) || used.get.contains p.key)
@@ -4225,8 +4228,12 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
       let column? := l.names.findIdx? (· == word) <|> l.names.findIdx? (· == key)
       !column?.any (fun i => l.rows.any (fun row => row[i]!.front == '`'))
     p.supplied?.isNone && (selected || component p || lexical p)
-  -- Never pair a projected cell with another row's inferred operand.
-  guard (!words.isEmpty && (!path.multiple || words.length == given.length))
+  -- Keep every consumed input on the same projected row. An unused
+  -- input can stay symbolic even if its hole remains unresolved.
+  guard (!words.isEmpty)
+  if path.multiple && words.length != given.length then
+    let needed := words.foldl (init := target.readInputs) fun keys p => keys.erase p.key
+    guard (!given.any fun p => needed.contains p.key)
   -- Each inherited hole already projects its independent cell.
   -- Reissuing the same selectors adds no other readings.
   guard (!open_ || !(words.all fun p => paths.any fun ms =>

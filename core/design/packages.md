@@ -5234,7 +5234,9 @@ A helper can forward a list item and a second column to another
 helper that forms `Fee_{tag}_{lane}`. If the selected pairs are
 `(Fresh,L)` and `(Spare,R)`, review `Fee_Fresh_L` and `Fee_Spare_R`
 in the file that supplies `Fee_`. Editing `Fee_Fresh_R` leaves
-this approval intact.
+this approval intact. An unused syntax input can receive an
+unfilled hole like `` {`side`} ``. The approval still records
+both selected pairs.
 
 Suppose the second column is `side` and the caller passes
 `` `side` `` for `lane`. A helper can read the literal layout
