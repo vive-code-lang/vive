@@ -4572,6 +4572,8 @@ on the call or the input that forwarded the value.
 
 In `expand deliver(dst,quote)`, the caller's helper can expand `quote`.
 It can also unpack the pair passed by `expand deliver((dst,quote))`.
+An assembly helper can select a fragment from a list such as `[Local]`
+or a column in `[(Local,1)]` before expanding it.
 If `quote` defaults to the provider's private `Local` fragment, look
 for `Local` and its defaults in `offeredFragments` on the public
 template. The numbers in `fragmentOperands` index this list from zero.

@@ -560,6 +560,8 @@ lexical name with its inputs, defaults and dependencies. On the template
 and on each listed fragment, `fragmentOperands` records zero-based
 indices into that same list. Repeated uses can share an index.
 Fragment lookup precedes procedure-local statement selection.
+An assembly loop can select a name from a supplied list before dispatch.
+Its review includes lexical fragments in list elements and tuple fields.
 The provider's review covers complete names available in its scope.
 If only a caller builds a new type, catalog or fragment name by appending
 text to an operand, the provider may be unable to name that dependency.

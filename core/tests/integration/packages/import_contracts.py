@@ -2448,6 +2448,14 @@ pub asm fragment Make a=A b=A
     old = capture(instructions)["templates"]
     assert capture(instructions.replace("expand Via a", "expand Via b"))["templates"] != old
     assert capture(instructions.replace("movq", "mov"))["templates"] == old
+    # A caller's assembly loop can dispatch the first field of each row.
+    offered = """asm fragment Leaf(price=7)
+  movq ${price}, %[width]
+pub asm fragment Give(put, items=[(Leaf,1)])
+  expand put(items)
+"""
+    old = capture(offered)["templates"]
+    assert capture(offered.replace("price=7", "price"))["templates"] != old
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"

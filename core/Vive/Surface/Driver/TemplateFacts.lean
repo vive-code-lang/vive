@@ -2539,9 +2539,9 @@ private def templateChoices (f : Frame.DeclarationFamily)
   return choose a.site key
 
 /-- A caller can dispatch an operand or unpack a parenthesized
-    argument list. Skip names within scalar expressions and types. -/
+    argument list. Assembly can also select from a list before dispatch. -/
 private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : Cursor)
-    (possible : String → Bool := fun _ => true) : List String := Id.run do
+    (possible : String → Bool := fun _ => true) (assembly := false) : List String := Id.run do
   let mut names := []
   let mut next := c.pos
   let mut depth := 0
@@ -2549,14 +2549,15 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
     if i < next then continue
     let root := c.tokens[i]!.text
     if root == "," then continue
-    if root == ")" then
+    if root == ")" || assembly && root == "]" then
       if depth == 0 then break
       depth := depth-1
       continue
-    let stop := if root != "(" && (c.tokens[i+1]!.text matches "," | ")" | "<eof>") then i+1 else
+    let group := root == "(" || assembly && root == "["
+    let stop := if !group && (c.tokens[i+1]!.text matches "," | ")" | "<eof>") then i+1 else
       Frame.DeclarationFamily.endAt (!paren && depth == 0) {c with pos := i}
     if stop == i then break
-    if root == "(" && c.tokens[stop-1]!.text == ")" then
+    if group && Frame.DeclarationFamily.partner? root == some c.tokens[stop-1]!.text then
       depth := depth+1
       continue
     next := stop
@@ -2570,14 +2571,14 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
     names := (if captured then raw else key) :: names
   return names.reverse
 
-private def fragmentChoices (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (operand : Bool) :=
+private def fragmentChoices (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (operand assembly : Bool) :=
   let lookup := fun (site : Origin) name => ((templates.getD site.1 {})[name]?).filter (·.statements)
   let names := fun file => (templates.getD file {}).keys.toArray
   let matchName := matchingTemplates names lookup
   templateChoices f fun site key =>
-    if !operand || key.front != '(' then matchName site key else
+    if !operand || !(key.front == '(' || assembly && key.front == '[') then matchName site key else
     let tokens := Frame.rowTemplate (codeTokens site key)
-    let keys := fragmentOperands f true {path := site.1,tokens,pos := 1}
+    let keys := fragmentOperands f true {path := site.1,tokens,pos := 1} (assembly := assembly)
     keys.flatMap fun item => matchName site (Source.labelPath item)
 
 private def signatureChoices (f : Frame.DeclarationFamily) (scope : Source.InputTemplates) :=
@@ -2995,7 +2996,8 @@ private def suppliedAngles (parts : Keys) (cursor : Cursor) :
 /-- Review the caller's choice and read each known helper's own parameters. -/
 private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (b : Review)
     (given : HelperInputs) (links : Thunk Links) (target? : Option Token)
-    (loops selectors : List Frame.Family) (tuples : Array OperandScope) (line : Nat) (allNames : Unit → List String) :
+    (loops selectors : List Frame.Family) (tuples : Array OperandScope) (line : Nat)
+    (allNames : Unit → List String) (assembly := false) :
     Parse (Option OperandScope × Option CallerUse × List NestedUse) := do
   let args := given.values
   expect "expand"
@@ -3076,7 +3078,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
       -- A comparison can expose a whole name between commas. Splitting
       -- every open application keeps those names without enumerating arities.
       let view := if angles then sites.get.groups.foldl comparisonView cursor else cursor
-      fragmentOperands issuer paren {view with pos := operands.pos} possible ++ slots
+      fragmentOperands issuer paren {view with pos := operands.pos} possible assembly ++ slots
     return {suppliedRoot,row,names,source,fragments,operands := cursor}
   let supplied := Thunk.mk fun _ => (suppliedAngles bindings.angles.get cursor).map fun (source,index) =>
     let c := shape source
@@ -3085,7 +3087,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     (c,index,choices written c)
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
     let scope := enclosing?.elim scope fun pair => .pure pair.1
-    (fragmentChoices templates f false scope text).flatMap fun item =>
+    (fragmentChoices templates f false assembly scope text).flatMap fun item =>
       let read := fun (authored : Bool) (c : Cursor) => do
         let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) c).toOption
         let operands := if authored then operands else operands.map recover
@@ -3815,16 +3817,17 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let branch := branches || group.any (·.body?.isSome)
       -- A declaration or assembly selector runs before fragment dispatch.
       -- A procedure binds its statement columns after choosing helpers.
-      let procedural := outer?.isNone && fields?.isNone && !f.assembly &&
-        !site.any (·.assembly) && (f.statements || site.any (·.body?.isSome))
+      let assembly := f.assembly || site.any (·.assembly)
+      let procedural := outer?.isNone && fields?.isNone && !assembly && (f.statements || site.any (·.body?.isSome))
       if procedural then previous := written
       let dispatch := if !procedural || loops.isEmpty then loops else if f.statements then [] else
         ((site.bind (·.body?)).bind selectors.get.at?).elim [] (·.loops)
       let scope := if procedural && f.statements && interpolated then lexicalTargets.get else earlyInputs.getD region.inputs
       let keys := scope.values
       let route := early?.elim links fun pair => .pure pair.2
-      let parser := nestedUses templates.get f b scope route target? loops dispatch (← get).tuples j fun _ =>
-        if branch then (selectors.get.at? j).elim [] (·.bindings.keys) else []
+      let parser := nestedUses templates.get f b scope route target? loops dispatch (← get).tuples j
+        (assembly := assembly) fun _ =>
+          if branch then (selectors.get.at? j).elim [] (·.bindings.keys) else []
       let .ok ((owner?,caller?,targets),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
       let ⟨f,line,keys,route,local_,links,inputs,loops,dispatch,procedural⟩ :=
         owner?.getD ⟨f,j,keys,route,local_,links,inputs,loops,dispatch,procedural⟩
@@ -3844,7 +3847,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let rows := if dispatch.isEmpty then #[keys] else
             (workerRows b f.definitionId (.pure keys) route.get dispatch).map Prod.fst
           let offers := rows.toList.flatMap fun args =>
-            call.fragments.flatMap (fragmentChoices templates.get f true (.pure args))
+            call.fragments.flatMap (fragmentChoices templates.get f true assembly (.pure args))
           unless offers.isEmpty do modify fun r => {r with offers := offers.reverse ++ r.offers}
         let operands? := if call.suppliedRoot then some call.operands else none
         let read := fun text => expressionReads f b local_ links inputs loops procedural text (operands? := operands?)
