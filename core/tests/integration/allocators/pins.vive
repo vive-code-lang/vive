@@ -16,6 +16,21 @@ fn claim(page:word) -> pin:PagePin
   retain(page)?
   return PagePin(page)
 
+fn advance_pin [trap](x:word):word => x + 1
+
+pub fn opened_pin [trap](x direct:word):word
+  using first := claim(0)?
+  using pair := Pair(claim(0)?,claim(1)?)
+  page := 1
+  replace := fn()
+    page = 0
+  with edit pair.right as page
+    first.page = 1
+    replace()?
+    if direct == 1
+      return x + 1
+    return advance_pin(x)?
+
 pub fn claim_pair(page:word)
   static expand name in Pair(..)
     using on fail {name} := claim(page)?

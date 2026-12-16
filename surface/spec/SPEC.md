@@ -3966,6 +3966,13 @@ owners in reverse order. Named moves take effect at the final pack. [Worked exam
 
 `with edit record` opens typed record fields as places. A direct import supplies the fields of public records and variants. Private records and resources can be opened in their defining module. A previously declared local type alias supplies the underlying fields with its type arguments substituted. Normal completion and refusal reassemble the record from its current fields.
 
+An opened record or variant keeps its place in the `using` order on a
+fault. The caller releases its remaining owned fields in reverse declaration
+order. A record with `dispose c` or `dispose via` stays live during
+`with edit`. Its disposer receives the edited words even if a helper
+faults. The [page pin example](../../core/tests/integration/allocators/pins.vive)
+exchanges page numbers before the fault.
+
 An optional `as` pattern binds the fields in declaration order. In `with edit tree as ..`, the block uses the declared field names. A name before or after `..` binds that position explicitly. For example, `as resident ..` gives the first field the local name `resident` and uses the declared names for the rest. The same pattern applies to `with move`.
 
 `set row(total: count, step)` assigns the selected members of a writable

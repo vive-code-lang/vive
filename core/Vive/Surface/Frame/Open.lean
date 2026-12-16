@@ -44,6 +44,12 @@ private def openingPattern : Compile Pattern := do
   while (← peek).text != "<indent>" do labels := labels.push (← syntaxP patternLabel)
   return ⟨none, some labels.toList⟩
 
+private def hasDisposer (s : State) (ty : String) : Bool := Id.run do
+  let some (.named n _) := s.calls.storageType? ty | return false
+  let some (d :: _) := s.calls.typeOrigins[n]? | return false
+  let (_,_, "record" :: _ :: fields) := Source.recordModifiers d.words | return false
+  return (Source.recordMembers fields).disposer.isSome
+
 private def openFields (site : Token) (root : String) (p : Pattern) (consume : Bool) : Compile Unit := do
   let some ty ← placeType root | problem site "expected a typed place"
   if (← get).calls.reborrows ty then problem site "a shared reference cannot be opened for edit or move"
@@ -52,6 +58,23 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
   let bindings ← match p.labels with
     | none => pure (fields.map fun _ => none)
     | some pattern => do pure ((← fieldLabels site pattern fields).map some)
+  if !consume && hasDisposer (← get) ty then
+    for ((field,t),binding) in fields.zip bindings do
+      let some label := binding | continue
+      let path : Surface.NamedPlace := {root, fields := [site.toSite.token field], ty := t}
+      (← get).checkLocal label (some path)
+      if let some old ← visiblePlace? label.text then
+        if (← get).types.contains old then
+          emit site.toSite ["clear",old]
+          -- An opening uses the existing destination even for earlier
+          -- lexical workers that closed over its physical slot.
+          modify fun st => {st with localCalls := st.localCalls.map fun _ fn =>
+            {fn with actuals := fn.actuals.map fun (n,mode) =>
+              (if n == old then path.spelling else n,mode)}}
+      modify fun st =>
+        let st := st.bindPlace label.text path
+        {st with scope := st.scope.insert label.text,scopeNames := st.scopedName label root (some t)}
+    return
   let mut parts := #[]
   for ((field,t),binding) in fields.zip bindings do
     let n ← match binding with

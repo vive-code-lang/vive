@@ -171,10 +171,14 @@ private def State.unwind (st : State) (ins : Source.Instruction) : List String :
   -- the caller. Only the physical call identifies transferred slots.
   let owned := fun n =>
     ((st.types[n]?.bind st.calls.storageType?).map Core.Ty.owns).getD true
-  let homes := st.closing.filterMap fun c =>
+  let homes := st.closing.foldr (init := []) fun c homes =>
     match c.words with
-    | ["drop",n] => if owned n then some n else none
-    | _ => none
+    | ["drop",n] => if owned n then n :: homes else homes
+    | "pack" :: n :: fields | "inject" :: n :: _ :: fields =>
+      -- The aggregate is vacant while open. Its current fields retain
+      -- its registration and settle in reverse declaration order.
+      homes.flatMap fun root => if root == n then fields.reverse.filter owned else [root]
+    | _ => homes
   let mut pending := homes
   for i in [:st.localSlots.size] do
     let next :: rest := pending | return []

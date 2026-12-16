@@ -377,7 +377,7 @@ pub fn measure(dx dy:word): word
 
 Parameters, results and selections outrank wildcards. With `edit p(..):Point, q(x):Point`, `y = x` means `p.y = q.x`.
 
-`with edit item as ..` opens disjoint fields. Both exits retain edits. `place cell = rows[i]` saves i and tracks that position without a loan. Copies preserve snapshots.
+`with edit item as ..` opens fields. Edits survive refusal. Faults dispose live owners. `place cell = rows[i]` tracks that index without borrowing. Copies are snapshots.
 
 ### Borrow a field of an unknown type
 

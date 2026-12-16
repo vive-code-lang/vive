@@ -131,6 +131,13 @@ int main(void) {
     assert(vive_inspect_table(0, &value) && value == 0 && !refs[1]);
 
     /* Only the first page allows two simultaneous pins. */
+    for (unsigned direct = 0; direct < 2; ++direct) {
+        uint64_t out = 73;
+        assert(!vive_opened_pin(UINT64_MAX, direct, &out) && out == 73);
+        assert(!refs[0] && !refs[1] && last == 1);
+        assert(vive_opened_pin(0, direct, &out) && out == 1);
+        assert(!refs[0] && !refs[1] && last == 1);
+    }
     assert(vive_claim_pair(0) && !refs[0]);
     assert(!vive_claim_pair(1) && !refs[1]);
     assert(vive_pair_of(0, 1) && !refs[0] && !refs[1] && last == 0);
