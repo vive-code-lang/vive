@@ -7,7 +7,7 @@ import Lean.Data.Json
 namespace Vive.Compiler
 open Lean
 
-/-- Additional edges and spellings needed to infer arguments that storage omits. -/
+/-- Reachable type applications that influence argument inference. -/
 structure WrittenTypes where
   edges : Source.Reachable.Imports
   facts : Std.HashMap String (String × Json) := {}
@@ -27,22 +27,23 @@ private def writtenFields (r : Core.Declarations.Nominal) (shape : Surface.Frame
 def writtenTypes (declared : List Core.Declarations.Nominal) (calls : Surface.Frame.Callables)
     (shapes : Thunk Surface.Frame.RecordShapes) (name : String → String := id) : WrittenTypes := Id.run do
   let mut edges := Core.Declarations.typeEdges declared
-  let some scope := calls.aliasScope | return {edges}
-  if scope.erasing.get.isEmpty then return {edges}
+  let scope := calls.typeScope
+  let applied := scope.foldAliases (fun names key (ps,_) => if ps.isEmpty then names else key :: names) []
+  if applied.isEmpty then return {edges}
   let raw := ({} : Core.TypeScope).resolve
   let links := calls.aliases.filterMap fun line => do
     let ["type",lhs,"=",rhs] := line.words | none
     let key := Source.Targets.name lhs
-    let (params,_) ← calls.typeScope.alias? key
+    let (params,_) ← scope.alias? key
     let ty ← (raw params rhs).toOption
     return (key,ty,Core.Declarations.typeReferences [ty])
   -- A name with no parameters can still refer to an applied alias.
   let mut users : Source.Reachable.Imports := {}
   for (key,_,refs) in links do
     for n in refs do users := users.insert n (key :: users.getD n [])
-  let relevant := Source.Reachable.visit users {} scope.erasing.get.toList
+  let relevant := Source.Reachable.visit users {} applied
   let exposed := fun (refs : List String) =>
-    refs ++ Core.Declarations.typeReferences (refs.filterMap fun n => (calls.typeScope.alias? n).map Prod.snd)
+    refs ++ Core.Declarations.typeReferences (refs.filterMap fun n => (scope.alias? n).map Prod.snd)
   let spell := Core.Ty.spell {nominal := name}
   let mut facts := {}
   for (key,ty,refs) in links do

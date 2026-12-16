@@ -17,6 +17,7 @@ pub signature Quantity(..Defaults)
 pub record Price amount:word=35 derive copy forget
 type Tag<I> = word
 pub host Ticket code:Tag<u8>
+type Id<I> = I
 pub variant Choice = Empty | Item row:Price derive copy forget
 pub opaque record Receipt secret:word=1 derive copy forget
 pub fn price():Price => Price(35)
@@ -42,6 +43,7 @@ pub fn main():word
     for before, after, key in [("Coins = u16", "Coins = u8", "Coins"),
                                ("amount:word=35", "amount:word=34", "Row"),
                                ("code:Tag<u8>", "code:Tag<u16>", "Ticket"),
+                               ("Coins = u16", "Coins = Id<u16>", "Coins"),
                                ("Empty | Item row:Price", "Item row:Price | Empty", "Choice"),
                                ("amount:word=35", "amount:word=35 fee:word=9", "Row")]:
         body.write_text(source.replace(before, after))

@@ -3158,8 +3158,9 @@ the same physical file.
 
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its parameters, defaults, reported selections, block control, caller exits and referenced layouts. A pinned `type` MUST preserve the exported type, including resolved aliases, visible field names and order, constructor defaults, case payloads and reachable layouts. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
-A reviewed type includes the written arguments of its readable fields and
-reachable aliases when a caller can infer arguments absent from storage.
+A reviewed type includes parameterized alias applications in readable
+fields and reachable aliases. Inference can depend on the application
+even when it expands to the same storage type.
 
 Within a pinned template and its selection, expansion and input rows,
 `constants`, `columnTypes`, `referencedTypes` and `referencedFrames`
