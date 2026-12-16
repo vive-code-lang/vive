@@ -5315,6 +5315,11 @@ which fields the default selects. For example, a grouped input
 If `cells(src)?` returns `bytes<P>`, the default
 `((if ready then cells(src)? else src).key[0])` also selects `P`'s
 `key` when the second arm lends raw bytes.
+If a worker stores that result in `saved`, a default such as
+`saved.key[0]` selects the packet. The review follows local
+declarations, fixed result tuples and `place` aliases. If an inner
+branch binds `saved` to raw bytes, `key` can select a layout alias
+there. Using the default in both scopes records both selections.
 A literal field used only in the private body stays
 private. If an earlier [template promise](../tests/integration/packages/import_contracts.py)
 omits a selected layout, inspect `vive package contract DIR --entry Read`

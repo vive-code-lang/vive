@@ -305,6 +305,12 @@ private def fixedName (site : Origin) (args : Captured) (text : String) : Option
     else Frame.Substitution.text text known
   some {site,text,refs? := some refs}
 
+private structure LayoutScope where
+  site? : Option Nat := none
+  worker? : Option Heading := none
+  names : Std.TreeMap String String := {}
+  deriving Inhabited
+
 private structure Review extends Source.HeaderBindings where
   tables : String → Frame.TableScope
   plan? : Option ControlPlan := none
@@ -316,7 +322,7 @@ private structure Review extends Source.HeaderBindings where
   shapes : Frame.RecordShapes
   headers : Thunk Source.Headers.Products
   subject : String
-  worker? : Option Frame.Logical.Header := none
+  layout : LayoutScope := {}
   hasTypes : Thunk Bool
   supplied : Links := {}
 
@@ -1102,51 +1108,58 @@ private def layoutField (b : Review) (site : Origin) (inputs : Thunk Captured) (
   let some key := (b.providers arg.site.1).nominal? name | return {t with text}
   return {t with text,role := .signatureType key}
 
+-- A first-arm producer can supply the layout for an untyped place in
+-- the other arm. Keep every projection and cut of that layout.
+private def layoutArm (e : Vive.Surface.Expr) (path : List (Vive.Surface.Expr → Vive.Surface.Expr)) : Vive.Surface.Expr :=
+  match e with
+  | .call {text := "if word", ..} ⟨[_,yes,_]⟩ => layoutArm yes path
+  | .window src t a n => layoutArm src ((.window · t a n) :: path)
+  | .field src key => layoutArm src ((.field · key) :: path)
+  | _ => path.foldl (fun x apply_ => apply_ x) e
+
+private def layoutResults? (calls : Frame.Callables) (file : String) (e : Vive.Surface.Expr) :
+    Option (List (Option String)) := do
+  let .call t _ := (match e with | .propagate _ x => x | x => x) | none
+  let name ← (calls.definitions.getD file {}).procedures[t.text]?
+  let c ← calls.find? (Source.Targets.bound name)
+  guard c.typeParams.isEmpty
+  return c.successResults.map (·.type)
+
+private def layoutType? (f : Frame.DeclarationFamily) (b : Review) (e : Vive.Surface.Expr) (choice : Bool) :
+    Option Core.Ty := do
+  let calls := b.headers.get.calls
+  let declared := fun (e : Vive.Surface.Expr) => do
+    let base := match e with
+      | .propagate _ x => x
+      | x => x
+    if let some [some ty] := layoutResults? calls f.file base then return ← calls.storageType? ty
+    let (.name t,keys) := base.members Token.text | none
+    let param? := b.layout.worker?.bind fun h => (h.shape.inputs.find? (·.name == t.text)).map (·.ty)
+    let captured? := (f.parameters.find? (·.key == t.text)).bind fun p =>
+      match p.input with
+      | .capture (.value (some ty)) => some ty.val
+      | _ => none
+    let some ty := b.layout.names.get? t.text <|> param? <|> captured? | return Core.Ty.bytes
+    let root := (b.providers f.file).resolve ty
+    let name ← if keys.isEmpty then some root else (b.shapes.project root keys).toOption
+    calls.storageType? name
+  let view := fun x => (Id.run (calls.byteReceiver? (fun y => pure (declared y)) x)).map Prod.snd
+  view e <|> (if choice then view (layoutArm e []) else none) <|> declared e
+
 /-- Read a possible field collision in the same layout as the caller.
     A declared packet retains its fields through cuts. -/
 private def layoutOwner? (f : Frame.DeclarationFamily) (b : Review) (ts : Array Token) (stop : Nat) :
     Option Core.Ty := do
   let some first := Frame.Logical.Calls.receiverStart? ts stop | return .bytes
   let tokens := (ts.extract first stop).push {ts[stop]! with text := "<eof>"}
-  let groups := (b.worker?.map (·.inputGroups)).getD {}
+  let groups := (b.layout.worker?.map (·.shape.inputGroups)).getD {}
   let tokens := (Frame.Logical.InputGroup.bind f.file groups tokens).toOption.getD tokens
   let .ok (e,_) := Pass.finish (Vive.Surface.expression 1 <* expect "<eof>") {path := f.file,tokens}
     | return .bytes
-  let calls := b.headers.get.calls
   if !groups.widths.isEmpty then
     if let (.name t,keys) := e.members Token.text then
       guard (!groups.widths.contains (".".intercalate (t.text :: keys)))
-  let declared := fun (e : Vive.Surface.Expr) => do
-    let base := match e with
-      | .propagate _ x => x
-      | x => x
-    if let .call t _ := base then
-      let name ← (calls.definitions.getD f.file {}).procedures[t.text]?
-      let c ← calls.find? (Source.Targets.bound name)
-      let [out] := c.successResults | none
-      guard c.typeParams.isEmpty
-      return ← calls.storageType? (← out.type)
-    let (.name t,keys) := base.members Token.text | none
-    let param? := b.worker?.bind fun h => (h.inputs.find? (·.name == t.text)).map (·.ty)
-    let captured? := (f.parameters.find? (·.key == t.text)).bind fun p =>
-      match p.input with
-      | .capture (.value (some ty)) => some ty.val
-      | _ => none
-    let some ty := param? <|> captured? | return Core.Ty.bytes
-    let root := (b.providers f.file).resolve ty
-    let name ← if keys.isEmpty then some root else (b.shapes.project root keys).toOption
-    calls.storageType? name
-  let view := fun x => (Id.run (calls.byteReceiver? (fun y => pure (declared y)) x)).map Prod.snd
-  view e <|> (if tokens.any (·.text == "if") then view (layoutArm e []) else none) <|> declared e <|> some .bytes
-where
-  -- A first-arm producer can supply the layout for an untyped place in
-  -- the other arm. Keep every projection and cut of that layout.
-  layoutArm (e : Vive.Surface.Expr) (path : List (Vive.Surface.Expr → Vive.Surface.Expr)) : Vive.Surface.Expr :=
-    match e with
-    | .call {text := "if word", ..} ⟨[_,yes,_]⟩ => layoutArm yes path
-    | .window src t a n => layoutArm src ((.window · t a n) :: path)
-    | .field src key => layoutArm src ((.field · key) :: path)
-    | _ => path.foldl (fun x apply_ => apply_ x) e
+  layoutType? f b e (tokens.any (·.text == "if")) <|> some .bytes
 
 /-- Carry the selected view into the next selector. Parsing every prefix
     of a long typed selector chain would be quadratic. -/
@@ -1154,7 +1167,7 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
     (home : Nat → Origin) : Array (Option String) := Id.run do
   let fields := Core.deferredIndex fun _ => ts.mapIdx fun i t => layoutField b (home i) types t
   let calls := b.headers.get.calls
-  let typed := b.worker?.isSome || f.parameters.any (·.input matches .capture (.value (some _)))
+  let typed := !b.layout.names.isEmpty || b.layout.worker?.isSome || f.parameters.any (·.input matches .capture (.value (some _)))
   let mut at_ := 0
   let mut next := Core.Ty.bytes
   let mut result := Array.replicate ts.size (none : Option String)
@@ -2490,15 +2503,77 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
         selected := selected.take rank ++ ({names := #[key],rows := choices} : Frame.Family) :: outer
     return (env,selected,tags,openNames)
 
-/-- The declared inputs of an emitted worker are in scope in its expression
-    and indented body, even inside a static selection. -/
-private def layoutWorkers (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
-    (outer? : Option Projection) (headers : Array Heading) : Thunk (Nat → Option Heading) :=
-  Core.deferredIndex fun _ =>
-    if f.statements || headers.isEmpty then fun _ => none else
-    let scopes := (scopedSelectors f b args.get (placeholders f) outer? (workerBodies := true)).get
-    let sites := Std.HashMap.ofList (headers.toList.map fun h => (h.site,h))
-    fun j => sites[((scopes.at? j).bind (·.body?)).getD j]?
+/-- Bind a local's layout before a later default selects a field of it. -/
+private def layoutLocals (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
+    (row : String) (site : Nat) : LayoutScope := Id.run do
+  let starts := Frame.FamilyDirective.starts row.toSubstring.trimLeft
+  unless starts "let" || starts "place" || (row.contains ':' && row.contains '=') do return b.layout
+  let tokens := (Frame.rowTemplate (codeTokens f.definitionId row)).map (layoutField b f.definitionId args)
+  let groups := (b.layout.worker?.map (·.shape.inputGroups)).getD {}
+  let tokens := (Frame.Logical.InputGroup.bind f.file groups tokens).toOption.getD tokens
+  let calls := b.headers.get.calls
+  let choice := tokens.any (·.text == "if")
+  let infer := fun e => (layoutType? f b e choice).map Core.Ty.spelling
+  let bind := fun (s : LayoutScope) (key : Token) (ty : Option String) =>
+    ty.elim s fun t => {s with site? := some site,names := s.names.insert key.text t}
+  let mut ctx := b.layout
+  let mut cursor : Cursor := {path := f.file,tokens}
+  if starts "place" then
+    let .ok (p,_) := Pass.finish (Frame.Logical.placeBinding Frame.valueExpression) {cursor with pos := 1}
+      | return ctx
+    let some ty := infer (.name p.target) | return ctx
+    let types := ({} : Std.HashMap String String).insert p.target.text ty
+    -- Only the element type is needed. These coordinates are never read.
+    let indices := p.items.map fun _ => PlaceIndex.literal 0
+    let .ok fields := p.resolve calls b.shapes types {} p.path indices | return ctx
+    return fields.foldl (fun s (key,v) => bind s key v.ty) ctx
+  let compact := !starts "let"
+  if compact && (Frame.Logical.viewInitializer? tokens 0).isNone then
+    if let .ok ((keys,true),c) := Pass.finish Frame.tupleHead cursor then
+      cursor := c
+      for key in keys do
+        let .ok (e,next) := Pass.finish Frame.resultOperand cursor | break
+        if keys.size > 1 then
+          if let some outputs := layoutResults? calls f.file e then
+            if outputs.length == keys.size then
+              return (keys.toList.zip outputs).foldl (fun s (k,ty) => bind s k ty) ctx
+        ctx := bind ctx key (infer e)
+        cursor := {next with pos := next.pos + if tokens[next.pos]?.any (·.text == ",") then 1 else 0}
+      return ctx
+  if !compact then cursor := {cursor with pos := 1}
+  for _ in [:tokens.size] do
+    let .ok (group,c) := Pass.finish (Frame.localGroup compact) cursor | break
+    let ty := group.ty? <|> group.initial?.bind infer
+    for key in group.first :: group.rest do ctx := bind ctx key ty
+    if compact then break
+    let .ok (true,next) := Pass.finish Frame.DeclarationFamily.moreLocals c | break
+    cursor := next
+  return ctx
+
+/-- Workers have separate local places. A static selection inherits the
+    places visible on entering its enclosing scope. -/
+private def layoutScopes (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
+    (outer? : Option Projection) (headers : Array Heading) : Array LayoutScope := Id.run do
+  let scopes := (scopedSelectors f b args.get (placeholders f) outer? (workerBodies := true)).get
+  let sites := Std.HashMap.ofList (headers.toList.map fun h => (h.site,h))
+  let root := fun j => (sites[j]?).elim ({} : LayoutScope) fun w => {site? := some w.site,worker? := some w}
+  if scopes.sites.isEmpty then return f.body.mapIdx fun j _ => root j
+  let mut active : Std.HashMap Nat (List (Nat × LayoutScope)) := {}
+  let mut inputs := Array.mkEmpty f.body.size
+  for row in f.body, j in [:f.body.size] do
+    let k := scopes.sites[j]!
+    let g := scopes.groups[k]!
+    let initial := if f.statements then {} else root (g.body?.getD j)
+    let inherited := if scopes.groups[g.parent]!.body? == g.body? then active[g.parent]? else none
+    let text := row.toSubstring.trimLeft
+    let margin := text.startPos.byteIdx
+    let stack := ((active[k]? <|> inherited).getD []).dropWhile (·.1 > margin)
+    let ctx := (stack.head?.map Prod.snd).getD initial
+    inputs := inputs.push ctx
+    if g.body?.isSome && !text.isEmpty then
+      let next := layoutLocals f {b with layout := ctx} args row j
+      active := active.insert k ((margin,next) :: stack.dropWhile (·.1 == margin))
+  return inputs
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
@@ -2511,14 +2586,14 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     declarationCodes f b scope outer? r fun view loops word =>
       expressionReads f view scope.get links inputs loops true word (static_ := true)
   let workers := Core.deferredIndex fun _ => Id.run do
-    let mut uses : Std.HashMap String (List Heading) := {}
+    let mut uses : Std.HashMap String (List LayoutScope) := {}
     let some r := decls? | return uses
-    let worker := layoutWorkers f b scope outer? r.headers
+    let worker := layoutScopes f b scope outer? r.headers
     for text in f.body, j in [:f.body.size] do
-      let some h := worker.get j | continue
+      let h := worker[j]!
       for key in mentions inputs.get {} text do
         let prev := uses.getD key []
-        unless prev.head?.any (·.site == h.site) do uses := uses.insert key (h :: prev)
+        unless prev.head?.any (·.site? == h.site?) do uses := uses.insert key (h :: prev)
     return uses
   let types := operandReads b f.definitionId (lexicalInputs f [] scope).1
   -- A caller's catalog can spell any complete lexical name. Keep
@@ -2656,10 +2731,27 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     if indexed || (text.contains '[' && hasSelector text) ||
         (text.contains '.' && Vive.Text.hasPair text ':') then
       columnTypes := (select .input b inputs text).2 ++ columnTypes
-    let contexts := if !f.statements && text.contains '.' then workers.get.getD p.key [] else []
+    let contexts := if !f.statements && text.contains '.' && b.hasTypes.get then workers.get.getD p.key [] else []
     if contexts.isEmpty then layouts := layoutTypes b f [] inputs text {} :: layouts
-    else for h in contexts do
-      layouts := layoutTypes {b with worker? := some h.shape} f [] inputs text {} :: layouts
+    else
+      -- Review a default once per worker and visible set of receiver
+      -- types. Adding an unrelated local must leave the promise alone.
+      let owners := Core.deferredIndex fun _ =>
+        let ts := Frame.rowTemplate (codeTokens f.definitionId text)
+        let names := ts.map fun t => (layoutField b f.definitionId inputs t).text
+        (Std.HashSet.ofList names.toList).toList
+      let mut seen : Std.HashSet (Option Nat × List (String × String)) := {}
+      let mut selected : Std.HashSet (Option Nat × List String) := {}
+      for h in contexts do
+        let local_ := if h.names.isEmpty then [] else
+          owners.get.filterMap fun k => (h.names.get? k).map (k,·)
+        let key := (h.worker?.map (·.site),local_)
+        if seen.contains key then continue
+        seen := seen.insert key
+        let refs := layoutTypes {b with layout := h} f [] inputs text {}
+        unless selected.contains (key.1,refs) do
+          selected := selected.insert (key.1,refs)
+          layouts := refs :: layouts
   let explicit := layouts.reverse.flatten ++ catalog.layouts
   -- Private statements can reuse an operand without changing the interface.
   let newTypes := (reached.eraseDups.filter (!explicit.contains ·)).mergeSort (· ≤ ·)
@@ -3348,17 +3440,15 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
   if loops.isEmpty then
     let field := layoutSelectors f b args ts fun _ => f.definitionId
     return slots.filterMap fun i => field[i]!
-  let column : Token → CellSites := fun t =>
-    if !t.text.contains '{' then fun _ => [] else
-    let read := sites.get.select line (t.text.dropWhile (· != '{'))
-    if t.text.front == '{' then read else
-    fun name => if (read name).isEmpty then [] else [f.definitionId]
-  let suppliers := ts.map column
+  let suppliers := ts.map fun t =>
+    if t.text.contains '{' then sites.get.select line (t.text.dropWhile (· != '{')) else {}
   let columns := Thunk.mk fun _ => loops.tail.foldl openColumns args.get
   let (known,rows) := loopRows (fun (xs : Array String) env => xs.map (symbolic columns · env)) args loops (ts.map Token.text)
   return rows.toList.flatMap fun row =>
     let tokens := ts.mapIdx fun i t => {t with text := row[i]!}
-    let homes := suppliers.mapIdx fun i read => read row[i]!
+    let homes := suppliers.mapIdx fun i from_ =>
+      let origins := from_.read row[i]!
+      if ts[i]!.text.front == '{' || origins.isEmpty then origins else [f.definitionId]
     let home := fun i => homes[i]!.headD f.definitionId
     let first := layoutSelectors f b known tokens home
     slots.flatMap fun i =>
@@ -5394,10 +5484,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       modify fun r => {r with types := .pure args :: r.types}
 
   unless layoutLines.isEmpty do
-    let workers := layoutWorkers f b known outer? (← get).headers
+    let workers := layoutScopes f b known outer? (← get).headers
     for j in layoutLines do
-      let worker? := (workers.get j).map (·.shape)
-      let layouts := suppliedLayouts f {b with worker?} known sites j
+      let layouts := suppliedLayouts f {b with layout := workers[j]!} known sites j
       unless layouts.isEmpty do modify fun r => {r with layouts := layouts ++ r.layouts}
   let selected := if guards.isEmpty then selected else selectors.get
   let scopes := selected.guarded guards (passed?.isNone && !(← get).expansions.isEmpty) plan?

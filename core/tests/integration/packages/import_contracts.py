@@ -2946,7 +2946,29 @@ pub family Get(Name, {K}=key, e=row.data.key[0])
     # The first arm fixes the layout even when the chosen arm lends raw bytes.
     choice = shadows.partition("signature Input")[0].replace(
         "cells(src)?[1..].key[0]", "((if src.len < 2 then cells(src)? else src)[1..].key[0])")
-    for example in (shadows, choice):
+    types = shadows.partition("pub fragment")[0]
+    local_packet = types + """fn pair(src:bytes) -> body:bytes<Packet>@src, n:word
+  return src.Packet, 0
+pub fragment Read(place dst, place src, syntax {T}=key)
+  body, n := pair(src)?
+  place saved = body
+  dst = saved.{T}[n]
+"""
+    worker_packet = types + """pub family Get(Name, e=saved.key[0])
+  pub fn Name(src:bytes):word
+    saved:bytes<Packet> := src[..]
+    x := e
+    return e +% x
+"""
+    assert capture(worker_packet) == capture(worker_packet.replace("x := e", "x := e\n    key := src[..]"))
+    shadowed = worker_packet.replace("    x := e", """    if src.len < 5
+      saved:bytes := src[..]
+      return e
+    x := e""")
+    both = capture(shadowed)
+    assert both != capture(shadowed.replace("key:u16be", "key:u16le"))
+    assert both != capture(shadowed.replace("type key = bytes<u24be>", "type key = bytes<u24le>"))
+    for example in (shadows, choice, local_packet, worker_packet):
         pinned = capture(example)
         assert pinned == capture(example.replace("u24be", "u32le"))
         assert pinned["referencedTypes"] != capture(example.replace("key:u16be", "key:u16le"))["referencedTypes"]
