@@ -4349,6 +4349,8 @@ You can supply group names, opened fields and the resident in an indexed edit.
 In `fn(..{key}:Data)`, `{key}.value` selects the group member,
 `{read}.value` selects the captured field and `read.value` follows
 bare `read` even when both fields have the same type.
+In `static for key in [read]`, a worker input declared with `{key}`
+uses that cell. `{read}` still selects the captured place.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

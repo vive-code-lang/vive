@@ -1827,6 +1827,24 @@ pub fn caller() -> own supplied:word
         self.assertEqual(observe(fn), (112323, 111123))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_selected_worker_labels_keep_list_cells_separate_from_captures(self):
+        source = """record Job value:word derive copy forget
+signature Data(value:word)
+fragment Bind(place dst, place read, place tail, syntax names=[read tail])
+  static for a b in names
+    worker := fn({a}:Job, ..{b}:Data):word
+      return {read}.value *% 1000 +% {tail}.value *% 100 +% {a}.value *% 10 +% {b}.value
+    dst = worker(Job(3), 4)?
+pub fn caller() -> result:word
+  first := Job(1)
+  last := Job(2)
+  expand Bind(result, first, last)
+"""
+        for rows in ("names", "[{read} {tail}]"):
+            fn = self.export(source.replace("in names", f"in {rows}"), [], outputs=1)
+            self.assertEqual(observe(fn), (1234,))
+            self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_fragment_workers_forward_their_bound_input_groups(self):
         fn = self.export("""record Row value:word derive copy forget
 signature S value:word

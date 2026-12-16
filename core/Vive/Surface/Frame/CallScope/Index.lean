@@ -229,9 +229,12 @@ def workerAlias? (s : Callables) (t : Token) : Option String := do
   guard ((t.role matches .privateWord _ none) ||
     ((t.role matches .composed _) && (t.privateSpelling? t.text).isSome))
   let row ← s.bodySites[t.sourceLine-1]?
-  let .bound name (some input) 0 := row.token t.sourceColumn | none
-  guard (!input.declared)
-  return "{" ++ Family.unbraced name ++ "}"
+  let .bound name (some input) offset := row.token t.sourceColumn | none
+  if offset == 0 && !input.declared then return "{" ++ Family.unbraced name ++ "}"
+  -- A selected list cell supplies the binder, even when it contains
+  -- a private place. The cell and a direct read of that place differ.
+  guard (t.sourceLine != t.line)
+  return s!"@{t.sourceLine}:{t.sourceColumn}"
 
 /-- Keep the grammatical spelling until a reader selects a place. -/
 def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) : Token := Id.run do
@@ -246,7 +249,7 @@ def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) 
   -- sees the original alias even after the lowerer entered both workers.
   let slot := if alias?.isSome then (s.workerBinding? issuer source.unquoted.text).getD slot else slot
   -- A contextual keyword keeps its spelling even in an explicit place hole.
-  if t.role matches .privateWord _ none then
+  if alias?.isNone && (t.role matches .privateWord _ none) then
     if let some row := s.bodySites[t.sourceLine-1]? then
       if let .bound name (some input) 0 := row.token t.sourceColumn then
         if input.declared && name.front == '{' then return t
