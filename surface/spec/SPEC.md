@@ -8980,6 +8980,10 @@ The worker’s `referencedTypes` includes the aliases and argument types
 needed to interpret those slots. A pinned `frame` MUST also detect
 the first such application in a previously plain slot.
 
+For a public frame layout, a pinned `type` MUST preserve slot types
+and order, exposed labels and each named state’s live slot positions.
+Private field names are outside this promise.
+
 A public type’s `methods` maps each available receiver label to its
 worker’s promises, including for a reexport or a transparent alias.
 A pinned `methods` MUST preserve every saved label and its selected

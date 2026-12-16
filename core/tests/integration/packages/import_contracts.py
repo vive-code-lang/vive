@@ -830,6 +830,22 @@ pub fn main():word => extent(m.pick()?,0)?
         assert invoke(app, "run", "--entry", "main")["result"] == size
 
 
+def frame_promises(work):
+    source = """type Width = u8
+pub frame State n:word hidden:Width
+  expose n
+  state ready n hidden
+"""
+    client = "import frames (State)\npub proc tick(%State.ready)\n  n +%= 1\n"
+    verify, pin = loan_clients(work, "frames", "State", client)
+    verify(source)
+    offer = invoke(work / "frames", "contract", "--entry", "State")["State"]
+    pin(offer)
+    verify(source.replace("hidden", "scratch").replace("ready n scratch", "ready scratch n"))
+    for before, after in [("  expose n\n", ""), ("ready", "busy"), ("u8", "u16")]:
+        verify(source.replace(before, after), "State.type changed")
+
+
 def dormant_binding(work):
     provider = """method keep<T>(x:T) ok = err =
 proc exact(x:word) ok = err =
@@ -2996,7 +3012,7 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, private_call_defaults, interface_reexports,
-        forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
+        frame_promises, forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         export_promises, exposed_frame, review_shapes, nominal_promises, opaque_type_permissions, referenced_promises, applied_workers,

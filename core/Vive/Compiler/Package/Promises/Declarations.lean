@@ -50,6 +50,23 @@ private def referencedTypes (scope : Thunk TypeScope) (edges : Thunk Source.Reac
   let facts := (own.elim used used.erase).toList.filterMap fun name => (shape name).map (name,·)
   if facts.isEmpty then [] else [("referencedTypes",Json.mkObj facts)]
 
+/-- A public layout reveals its states and exposed labels. Private fields
+    keep their positions and types without publishing their names. -/
+private def frameRows (exports : List Surface.Package.ExportedName) (frames : List Source.Declaration)
+    (refs : List String → Option String → List (String × Json)) : Result (List (String × String × Json)) := do
+  if exports.isEmpty then return []
+  let labels := Thunk.mk fun _ => Analysis.groupRows exports fun e => (e.symbol,e.name)
+  let mut rows := []
+  for d in frames do
+    let "frame" :: key :: _ := d.words | continue
+    let some names := labels.get[key]? | continue
+    let parsed ← Frontend.Layouts.schema (d.header.file.getD "") {} d
+    for f in parsed.rev do
+      let roots := Surface.Driver.typeRoots (f.fields.filterMap (·.type))
+      let shape := (frameLayout f).mergeObj (Json.mkObj (refs roots none))
+      rows := names.map (fun name => (name,"type",shape)) ++ rows
+  return rows
+
 private def includeTypes (frames : FrameNames) (refs : List String → Option String → List (String × Json)) :
     Json → List String → Json := fun row types =>
   let roots := Surface.Driver.typeRoots types
@@ -128,8 +145,9 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
     let inputs := workers.flatMap fun w =>
       if !wanted w.name then [] else
         (params w (saved pinned? w.name)).map fun (k,v) => (w.name,k,v)
-    let types := exports.flatMap fun e =>
-      if !wanted e.name then [] else
+    let visible := exports.filter fun e => wanted e.name
+    let inputs := inputs ++ (← frameRows visible frames refs)
+    let types := visible.flatMap fun e =>
       let row := (shape e.symbol).toList.map fun self =>
         (e.name,"type",self.mergeObj (Json.mkObj (refs [e.symbol] (some e.symbol))))
       let offered := e.source.exports.inherent.getD e.symbol {}

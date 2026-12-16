@@ -5087,6 +5087,13 @@ as `Small` with `type Small = Key<u8>`, pin `referencedTypes` too
 to preserve the private alias target. Review existing worker pins
 that use parameterized aliases and save the new offers.
 
+For a public `frame State`, use `vive package contract . --entry State`
+and pin `type`. Its `slots` show types in storage order. Its `exposed`
+map gives each readable label’s slot number, and `states` lists the live
+slot numbers in each named state. Changing a state or withdrawing
+`expose n` can break a caller using `%State.ready` or `n`.
+Private field names may change. The pin includes reachable slot types.
+
 An exported type also brings its public receiver methods. For example,
 `pub import keys (Box as Item)` lets a caller use `item.read()?` when
 `keys` publishes `Box_read`. Run `vive package contract . --entry Item`.
