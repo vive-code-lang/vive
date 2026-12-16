@@ -9,7 +9,7 @@ open Scalar (Tokens)
 
 abbrev Extent := Scalar.TokenReader Region
 abbrev Reject := Tokens → Option Tokens
-abbrev Cache := List (String × Region)
+abbrev Cache := Std.HashMap String Region
 
 structure Reader where
   bytes : Extent
@@ -20,59 +20,64 @@ def helpers := ["VV_IF_INVALID","vv_byte_range_valid","vv_byte_ranges_overlap","
   "vv_element_range_valid","vv_element_range_open"]
 
 private def Reader.valid (r : Reader) (name : String) (cached : Bool) (ts : Tokens) :
-    Option (List Nat × Region × Tokens) := do
+    Option (Option Nat × Region × Tokens) := do
   if name == (if cached then "vv_addr_range_open" else "vv_byte_range_valid") then
     let (v,tail) ← r.bytes ts
-    return ([],v,tail)
+    return (none,v,tail)
   guard (name == (if cached then "vv_element_range_open" else "vv_element_range_valid"))
   let (v,tail) ← r.elements ts
   let .view i _ := v | none
-  return ([i],v,tail)
+  return (some i,v,tail)
 
-private def atom (r : Reader) (cache : Cache) : Tokens → Option (List Nat × Test × Tokens)
+private structure Checks where
+  geometry : List Nat := []
+  tests : List Test := []
+
+private def Checks.record (s : Checks) (test : Test) (element : Option Nat := none) : Checks :=
+  ⟨element.elim s.geometry (· :: s.geometry),test :: s.tests⟩
+
+private def atom (r : Reader) (cache : Cache) (s : Checks) : Tokens → Option (Checks × Tokens)
   | .symbol "!" :: .name op :: .symbol "(" :: ts => do
-    let (ids,v,.symbol ")" :: tail) ← r.valid op false ts | none
-    return (ids,⟨.valid v,false⟩,tail)
+    let (i,v,.symbol ")" :: tail) ← r.valid op false ts | none
+    return (s.record ⟨.valid v,false⟩ i,tail)
   | .name "vv_byte_ranges_overlap" :: .symbol "(" :: ts => do
     let ((a,b),tail) ← inline <| Scalar.TokenReader.argumentPair r.bytes ts
-    return ([],⟨.apart a b,false⟩,tail)
+    return (s.record ⟨.apart a b,false⟩,tail)
   | .name "vv_addr_ranges_overlap" :: .symbol "(" :: .name i :: .symbol "," :: .name j :: .symbol ")" :: tail => do
-    return ([],⟨.apart (← cache.lookup i) (← cache.lookup j),true⟩,tail)
+    return (s.record ⟨.apart (← cache[i]?) (← cache[j]?),true⟩,tail)
   | _ => none
 
-private def disjunction (r : Reader) (cache : Cache) : Fuel → Tokens → Option (List Nat × List Test × Tokens)
-  | .done,_ => none
-  | .more k,ts => do
-    let (ids,one,tail) ← atom r cache ts
+private def disjunction (r : Reader) (cache : Cache) : Fuel → Checks → Tokens → Option (Checks × Tokens)
+  | .done,_,_ => none
+  | .more k,s,ts => do
+    let (s,tail) ← atom r cache s ts
     match tail with
-    | .symbol ")" :: tail => return (ids,[one],tail)
-    | .symbol "||" :: tail =>
-      let (more,tests,tail) ← disjunction r cache (k ()) tail
-      return (ids ++ more,one::tests,tail)
+    | .symbol ")" :: tail => return (s,tail)
+    | .symbol "||" :: tail => disjunction r cache (k ()) s tail
     | _ => none
 
-private def next (r : Reader) (cache : Cache) : Tokens → Option (Cache × List Nat × List Test × Tokens)
+private def next (r : Reader) (cache : Cache) (s : Checks) : Tokens → Option (Option (String × Region) × Checks × Tokens)
   | .name "vv_addr_range" :: .name id :: .symbol ";" :: .name check :: .symbol "(" :: .symbol "!" ::
     .name op :: .symbol "(" :: .symbol "&" :: .name dest :: .symbol "," :: ts => do
     guard (check == "if" || check == "VV_IF_INVALID")
-    guard (Scalar.Lexer.identifier id && id == dest && (cache.lookup id).isNone)
-    let (ids,v,.symbol ")" :: .symbol ")" :: tail) ← r.valid op true ts | none
-    return ((id,v)::cache,ids,[⟨.valid v,true⟩],← r.reject tail)
+    guard (Scalar.Lexer.identifier id && id == dest && !cache.contains id)
+    let (i,v,.symbol ")" :: .symbol ")" :: tail) ← r.valid op true ts | none
+    return (some (id,v),s.record ⟨.valid v,true⟩ i,← r.reject tail)
   | .name "if" :: .symbol "(" :: ts
   | .name "VV_IF_INVALID" :: .symbol "(" :: ts => do
-    let (ids,tests,tail) ← disjunction r cache (.length ts) ts
-    return (cache,ids,tests,← r.reject tail)
+    let (s,tail) ← disjunction r cache (.length ts) s ts
+    return (none,s,← r.reject tail)
   | _ => none
 
-private def sequence (r : Reader) : Fuel → Cache → Tokens → List String × List Nat × List Test × Tokens
-  | .done,cache,ts => (cache.map Prod.fst,[],[],ts)
-  | .more k,cache,ts => match next r cache ts with
-    | none => (cache.map Prod.fst,[],[],ts)
-    | some (cs,ids,tests,rest) =>
-      let (names,geometry,more,tail) := sequence r (k ()) cs rest
-      (names,ids ++ geometry,tests ++ more,tail)
-
-def Reader.parse (r : Reader) (ts : Tokens) := sequence r (.length ts) [] ts
+/-- Commit a guard and expose its cached endpoint only after reading the refusal. -/
+def Reader.parse (r : Reader) (ts : Tokens) := go (.length ts) {} [] {} ts
+where
+  go (fuel : Fuel) (cache : Cache) (names : List String) (s : Checks) (ts : Tokens) :
+      List String × List Nat × List Test × Tokens :=
+    match fuel,next r cache s ts with
+    | .more k,some (some (id,v),more,tail) => go (k ()) (cache.insert id v) (id::names) more tail
+    | .more k,some (none,more,tail) => go (k ()) cache names more tail
+    | _,_ => (names,s.geometry.reverse,s.tests.reverse,ts)
 
 /-- An interface without typed inputs only admits the byte helpers. -/
 def parse (e : Extent) (reject : Reject) (ts : Tokens) : List String × List Test × Tokens :=

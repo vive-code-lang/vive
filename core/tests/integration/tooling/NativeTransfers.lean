@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Public.Parser
 import Vive.C.Scalar.Adapter.Parser
 import Vive.C.Storage.Parser.Expression
 import Vive.C.Views.Foreign.Handler
@@ -70,6 +71,17 @@ private def wideSignature (words : String) : Bool :=
 
 -- Exercise the interpreter as well as the larger compiled transfer below.
 #guard wideSignature (String.join ((List.range 8192).map fun i => s!"uint64_t x{i}, "))
+
+#guard
+  let atoms := List.replicate 8192 "!vv_byte_range_valid(p,n)"
+  let rows := String.join (atoms.map fun a => "if (" ++ a ++ ") return false;")
+  let final := String.intercalate " || " (atoms ++ ["vv_byte_ranges_overlap(p,n,dst,sizeof *dst)"])
+  let text := "bool entry(const uint8_t *p, size_t n, uint64_t *dst) {" ++ rows ++
+    "if (" ++ final ++ ") return false; vv_bytes a = {p,n}; uint64_t stage;" ++
+    "if (!worker(a,&stage)) return false; *dst = stage; return true; }"
+  (C.Objects.Public.Parser.parse [] text).any fun w =>
+    w.tests == List.replicate (2 * atoms.length) ⟨.valid (.view 0 false),false⟩ ++
+      [⟨.apart (.view 0 false) (.view 1 true),false⟩]
 
 #guard
   let call := "f((type_row){.x = value,}" ++ String.join (List.replicate 8192 ", value") ++ ")"
