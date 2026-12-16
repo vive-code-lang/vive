@@ -9310,11 +9310,34 @@ pub fragment Edit(place dst, syntax gate=0, syntax tail=arly)
       static if {count} == 1
         dst.E{tail}[@0] = 513
 """
-        for selected in (owner, owner.replace("static if {count} == 1", "static for slot in ..{count}")):
+        forwarded = """type Extra = bytes<u16be>
+fragment Write(place dst, syntax key)
+  dst.E{key}[@0] = 513
+fragment Middle(place dst, syntax gate, syntax tail)
+  static for gate in [0]
+    static if gate == 1
+      expand Write(dst,{tail})
+pub fragment Edit(place dst, syntax alias=0, syntax tail=arly)
+  expand Middle(dst,{alias},{tail})
+"""
+        direct = forwarded.split("pub fragment Edit")[0].replace("fragment Middle", "pub fragment Edit")
+        buyer = """import limits (Edit)
+fragment Relay(place dst, syntax selected)
+  expand Edit(dst,{selected},xtra)
+pub fn probe(edit raw:mutbytes):word
+  static for {`other`} in [1]
+    expand Relay(raw,`other`)
+  return 0
+"""
+        counted = owner.replace("static if {count} == 1", "static for slot in ..{count}")
+        for selected, caller in (
+            (owner, app), (counted, app), (forwarded, app), (direct, buyer),
+            (forwarded.replace("alias", "gate"), app.replace("gate", "other")),
+        ):
             pins = []
             for body, pair in [(selected, [2, 1]), (selected.replace("u16be", "u16le"), [1, 2])]:
                 pins.append(request("api", path="limits.vive", source=body)["fingerprint"])
-                run = request("run", path="app.vive", source=app, files={"limits.vive": body},
+                run = request("run", path="app.vive", source=caller, files={"limits.vive": body},
                               entry="probe", inputs=["hex:2233"])
                 self.assertEqual(run["observation"]["mutableBytes"], [pair])
             self.assertNotEqual(*pins)

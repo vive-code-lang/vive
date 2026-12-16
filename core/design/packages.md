@@ -6253,6 +6253,13 @@ pass `` `gate` `` from `` static for {`gate`} in [1] ``.
 Then `static if {gate} == 1` selects the arm. With
 `static for count in [{gate}]`, a nested
 `static for slot in ..{count}` runs once.
+If the public input is named `alias` and the fragment passes
+`{alias}` as a helper’s `gate`, even `static if gate == 1`
+inside that helper’s `static for gate in [0]` can select a write.
+The public fragment can also take `syntax gate=0` and pass `{gate}`.
+A caller can pass `` `other` `` from `` static for {`other`} in [1] ``
+to select that write. This also works when the caller defines the
+forwarding fragment and the imported fragment contains the guard.
 
 The parameter and column can have different names. If `Edit` takes
 `syntax name=i` and uses `` F_{`U`} `` inside `static for U in [i,j]`,

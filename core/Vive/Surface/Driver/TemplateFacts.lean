@@ -4067,21 +4067,31 @@ where
 /-- A closed arm contributes no reads. A known selected arm expands
     into its parent's block, where its places stay visible. -/
 private def workerMargins (f : Frame.DeclarationFamily) (scopes : Scopes)
-    (inputs : Thunk Links := .pure {}) : Array (Option Nat) := Id.run do
+    (inputs : Thunk Links := .pure {}) (entry := false) : Array (Option Nat) := Id.run do
+  let includeName := fun (keys : Keys) n (bare : Bool) =>
+    let name := Frame.Family.roleKey n
+    let quoted := "`" ++ name ++ "`"
+    let keys := (keys.insert (marker name) name).insert (marker quoted) name
+    if bare then (keys.insert name name).insert quoted name else keys
   let openNames := Core.deferredIndex fun _ =>
-    f.parameters.filterMap fun p =>
-      if !p.input.captured && inputs.get[p.key]?.any (·.argument) then some (Frame.Family.roleKey p.key) else none
+    f.parameters.foldl (init := ({} : Keys)) fun keys p =>
+      match inputs.get[p.key]? with
+      | some link =>
+        if p.input.captured || !link.argument then keys else
+        -- A buyer can forward a protected column through a hole
+        -- before entry, just as an intermediate helper can.
+        let keys := includeName keys p.key false
+        if entry || link.interpolation == .supplied then keys.insert p.key p.key else keys
+      | none => keys
   let varies := fun (loops : List Frame.Family) (text : String) => Id.run do
-    if !text.contains '{' || openNames.get.isEmpty then return false
-    let reads := fun (keys : Array String) value =>
-      (holeNames value).any (fun k => keys.contains (Frame.Family.roleKey k))
     let mut keys := openNames.get
+    if keys.isEmpty then return false
     for l in loops.reverse do
       if l.rows.size == 1 then
         let earlier := keys
         for n in l.names, word in l.rows[0]! do
-          if reads earlier word then keys := keys.push (Frame.Family.roleKey n)
-    return reads keys text
+          if !(mentions earlier {} word).isEmpty then keys := includeName keys n true
+    return !(mentions keys {} text).isEmpty
   let mut margins := #[]
   let mut previous : Std.HashMap Nat (Option Bool) := {}
   for g in scopes.groups do
@@ -8300,7 +8310,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       (scopedSelectors {f with statements := false} b local_ identity outer?).get else selectors.get
   let sites : Thunk ColumnSites := Core.deferredIndex fun _ =>
     let columns := columnSources f.definitionId headerRows.get known.get links owners
-    {columns with margins := Thunk.mk fun _ => workerMargins f columns.rows links}
+    {columns with margins := Thunk.mk fun _ => workerMargins f columns.rows links passed?.isNone}
   let headerLoops := fun j => if j == 0 then [] else (headerRows.get.at? j).elim [] (·.loops)
   let mut nests : List (Nat × ReturnScope) := []
   let mut guards := []
