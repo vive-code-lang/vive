@@ -48,11 +48,9 @@ private def inspectSite (e : Emitter) : Instr → Result (List Formal)
     else throw s!"{e.proc.decl.name}: invalid argument positions for '{n}'"
   | _ => .ok []
 
-private def inspectFrame (e : Emitter) : Result (List Formal) :=
-  e.proc.code.toList.flatMapM (inspectSite e)
-
-private def inspectWorkers (l : Lowering) : Result (List Formal) :=
-  l.workerFrames.flatMapM fun w => inspectFrame (l.emitter w)
+private def inspectWorkers (l : Lowering) : Result (List Formal) := do
+  let rows ← l.workerFrames.mapM fun w => w.proc.code.toList.mapM (inspectSite (l.emitter w))
+  return rows.flatten.flatten
 
 structure Certificate (l : Lowering) where
   seeds : List Formal
@@ -93,8 +91,9 @@ private theorem resolved (got : lookupProc p n = .ok q) : p.findProc? n = some q
 theorem Certificate.call (c : Certificate l) (frame : f ∈ l.workerFrames) {pc : Nat}
     (site : f.proc.code[pc]? = some (.step (.call name ts xs ws) y z)) :
     ∃ q plan, Call c (l.emitter f) name xs ws q plan := by
-  obtain ⟨_,frameOk,present⟩ := Result.flatMapM_keeps c.workers frame
-  obtain ⟨_,callOk,inside⟩ := Result.flatMapM_keeps frameOk
+  obtain ⟨_,workers,seeds⟩ := Result.bind_ok c.workers
+  obtain ⟨_,present,frameOk⟩ := Result.mapM_keeps workers frame
+  obtain ⟨_,inside,callOk⟩ := Result.mapM_keeps frameOk
     (Array.mem_toList.mpr (Array.mem_of_getElem? site))
   obtain ⟨q,target,check⟩ := Result.bind_ok callOk
   obtain ⟨plan,lowered,required⟩ := Result.bind_ok check
@@ -103,8 +102,8 @@ theorem Certificate.call (c : Certificate l) (frame : f ∈ l.workerFrames) {pc 
     refine ⟨q,plan,rfl,rfl,resolved target,layout.1,layout.2,lowered,?_⟩
     intro j member
     apply c.retention.seed
-    apply present
-    apply inside
+    rw [←Except.ok.inj seeds]
+    refine List.mem_flatten.mpr ⟨_,List.mem_flatten.mpr ⟨_,present,inside⟩,?_⟩
     rw [←Except.ok.inj required]
     exact List.mem_map.mpr ⟨j,member,rfl⟩
   · contradiction
