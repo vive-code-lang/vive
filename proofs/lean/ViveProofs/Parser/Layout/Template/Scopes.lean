@@ -244,7 +244,7 @@ theorem earlier_operand (scope : Lexical) (t : Token)
       ((∃ s, t.role = .spelling s) ∨ (∃ s w, t.role = .privateWord s w)) ∧
         firstKey (envAt scope env ts i) t scope = key ∨
       ∃ m, t.role = .composed [(0,m)] ∧ m.width = t.text.length ∧ t.text.contains '{' = false ∧
-        cellKey (envAt scope env ts i) (firstKey (envAt scope env ts i) t) = key) :
+        cellKey (envAt scope env ts i) (firstKey (envAt scope env ts i) t scope) = key) :
     resolvedCopy scope sites env ts i t = t := by
   have active : scope.headers.isEmpty = false := by
     cases hs : scope.headers <;> simp_all
@@ -267,7 +267,7 @@ theorem helper_literal (scope : Lexical) (t : Token)
     (header : scope.rows[line-1]? = some row) (foreign : receives row s.definition = false)
     (name : (t.role = .ordinary ∧ t.text.contains '{' = false ∧ t.text = key) ∨
       ∃ m, t.role = .composed [(0,m)] ∧ m.width = t.text.length ∧ t.text.contains '{' = false ∧ Frame.privateName t.text = false ∧
-        cellKey (envAt scope env ts i) (firstKey (envAt scope env ts i) t) = key) :
+        cellKey (envAt scope env ts i) (firstKey (envAt scope env ts i) t scope) = key) :
     resolvedCopy scope sites env ts i t = t := by
   have guard_ := lexical_header scope t supplier first header
   simp [foreign] at guard_

@@ -5752,6 +5752,11 @@ A fragment taking `syntax key` MUST preserve that distinction when
 its defaults or body read `{key}`. Passing `i` keeps the bare binding.
 Passing `{i}` selects the wrapped column. The fragment can still
 declare a separate `{key}` column inside its own scope.
+When the caller supplies a column name, an independent operand
+passed by the fragment MUST keep its own scope. A literal `` `Cell` `` keeps its
+lexical layout inside `` static for {`Cell`} in [Wide] `` even when
+the caller has its own `` `Cell` `` column. If the fragment binds
+`` `Cell` `` itself, that column supplies the layout.
 If the issuer binds private `i` and `{i}` and supplies `` `i` ``
 without a quoted column, `{key}` MUST use the `{i}` fallback in
 both a member and a joined name. An explicitly bound quoted column

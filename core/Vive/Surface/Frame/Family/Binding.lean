@@ -304,7 +304,8 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
   let sameScope := !quoted || available && (lex.headers.find? (·.1.contains name)).any fun (_,bound) =>
     header.statement? == (lex.rows[bound-1]?.bind (·.statement?))
   if let some (.via _ uses) := pending? then
-    let some input := (lex.supplied.lookup line).bind (·.lookup selected) | return sameScope
+    let some input := (lex.supplied.lookup line).bind (·.lookup selected)
+      | return sameScope || header.statement? != some site
     if let some (_,key) := uses.find? (fun u => header.statement? == some u.1) then
       if input == key || input == Family.unbraced key then return false
       if input.front == '{' && key.front != '{' &&
@@ -597,7 +598,7 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
   | .ordinary => !t.text.contains '{' && lex.free t t.text
   | .spelling _ | .privateWord .. => lex.before t (firstKey env t lex)
   | .composed [(0,m)] => m.width == t.text.length && !t.text.contains '{' &&
-      let key := cellKey env (firstKey env t)
+      let key := cellKey env (firstKey env t lex)
       if privateName t.text then lex.before t key else lex.free t key
   | _ => false
 

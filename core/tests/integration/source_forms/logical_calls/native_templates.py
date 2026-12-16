@@ -3733,6 +3733,30 @@ pub fn caller() -> dst:word
         self.assertEqual(observe(fn), (106,))
         self.check_framed("sourceProgram")
 
+    def test_a_callers_quote_does_not_change_the_issuers_layout(self):
+        pair = "(Cell,`Cell`) in [(Small,Wide)]"
+        for slot, binder, operand, caller, written in (
+            ("Cell", "{`Cell`} in [Wide]", "`Cell`", "`Cell`", [1, 2]),
+            ("Cell", pair, "`Cell`", "{`Cell`}", [0] * 6 + [2, 1]),
+            ("`Cell`", pair, "Cell", "{Cell}", [1, 2, 0, 0]),
+        ):
+            fn = self.export(f"""type Cell = bytes<u16le>
+type Small = bytes<u32le>
+type Wide = bytes<u64be>
+fragment Write(place data,syntax layout)
+  data.{{layout}}[0] = 513
+fragment Store(place data,syntax {slot})
+  static for {binder}
+    expand Write(data,{operand})
+pub fn caller(edit data:mutbytes):word
+  static for {caller} in [Other]
+    expand Store(data,{caller})
+  return 0
+""", [BYTE, c.c_size_t], outputs=1)
+            data = (c.c_uint8 * 8)(*range(8))
+            self.assertEqual(observe(fn, data, len(data)), (0,))
+            self.assertEqual(list(data), written + list(range(len(written), 8)))
+
     def test_relay_keeps_a_literal_layout_and_its_quoted_column_distinct(self):
         fn = self.export("""type Cell = bytes<u32be>
 type Narrow = bytes<u16le>

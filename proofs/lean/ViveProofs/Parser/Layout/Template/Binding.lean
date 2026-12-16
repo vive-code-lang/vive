@@ -217,7 +217,8 @@ def Accessible (scope : Frame.RowBinding.Lexical) (env : Frame.Substitution.Bind
   t.text.contains '{' ∨ (if Frame.privateName t.text then scope.before t key else scope.free t key) = false
 
 private theorem supplied (role : t.role = .composed holes)
-    (visible : Accessible sources env t) :
+    (visible : Accessible sources env t)
+    (agree : Frame.RowBinding.firstKey env t sources = Frame.RowBinding.firstKey env t) :
     sources.literal env ts i t = false := by
   simp [Frame.RowBinding.Lexical.literal,Frame.RowBinding.literal,Token.isDelimiter,role]
   split <;> rcases visible with here | here <;> simp_all
@@ -243,18 +244,25 @@ private theorem whole_key (role : t.role = .composed holes)
 private theorem whole_visible (role : t.role = .composed holes)
     (visible : Accessible scope env t)
     (plain : Frame.RowBinding.explicitKey? env t = none) (key : env[t.text]? = some value) :
-    scope.excludes t 0 t.text t.text = false := by
-  apply usable scope visible _ key
+    scope.excludes t 0 t.text t.text = false ∧
+    Frame.RowBinding.firstKey env t scope = t.text ∧
+    Frame.RowBinding.firstKey env t = t.text := by
+  have first : Frame.RowBinding.firstKey env t = t.text := by
+    apply whole_key (value:=value) role plain
+    simp [Frame.RowBinding.Lexical.binding?,Frame.RowBinding.Lexical.excludes,key]
+  have ok := usable scope visible first key
+  refine ⟨ok, ?_, first⟩
   apply whole_key (value:=value) role plain
-  simp [Frame.RowBinding.Lexical.binding?,Frame.RowBinding.Lexical.excludes,key]
+  simp [Frame.RowBinding.Lexical.binding?,key,ok]
 
 /-- A binding for the whole generated name replaces its remaining private parts. -/
 theorem completed_name (role : t.role = .composed holes)
     (visible : Accessible sources (envAt sources env ts i) t)
     (plain : Frame.RowBinding.explicitKey? (envAt sources env ts i) t = none) (key : (envAt sources env ts i)[t.text]? = some value) :
     (locatedCopy sources sites env ts i t).text = value := by
-  have ok := whole_visible role visible plain key
-  have match_ : sources.literal (envAt sources env ts i) ts i t = false := supplied role visible
+  obtain ⟨ok, whole, first⟩ := whole_visible role visible plain key
+  have match_ : sources.literal (envAt sources env ts i) ts i t = false :=
+    supplied role visible (whole.trans first.symm)
   simp [locatedCopy,match_,Id.run,Frame.RowBinding.selected,role,copy,Frame.RowBinding.requestedKey?,plain,key,Frame.RowBinding.Lexical.binding?,ok,Option.filter,keeps]
 
 /-- The complete inner key also supplies the source site of its selected cell. -/
@@ -267,11 +275,9 @@ theorem completed_site (sites : Frame.RowSites) (role : t.role = .composed holes
     got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn := by
   have found : (envAt sources env ts i).contains t.text := by simp [Std.HashMap.contains_eq_isSome_getElem?,key]
   have filled : sites.isNone = false := by cases sites <;> simp_all [Frame.RowSites.get?]
-  have ok := whole_visible role visible plain key
-  have whole : Frame.RowBinding.firstKey (envAt sources env ts i) t sources = t.text := by
-    apply whole_key (value:=value) role plain
-    simp [Frame.RowBinding.Lexical.binding?,key,ok]
-  have match_ : sources.literal (envAt sources env ts i) ts i t = false := supplied role visible
+  obtain ⟨ok, whole, first⟩ := whole_visible role visible plain key
+  have match_ : sources.literal (envAt sources env ts i) ts i t = false :=
+    supplied role visible (whole.trans first.symm)
   simp [locatedCopy,match_,Frame.RowBinding.selected,role,copy,Frame.RowBinding.requestedKey?,plain,key,Frame.RowBinding.Lexical.binding?,ok,Option.filter,Frame.RowBinding.locate,Frame.RowBinding.cellKey,
     whole,filled,name,bare,at_,Token.atCell,Id.run]
 
@@ -287,15 +293,19 @@ theorem explicit_hole (role : t.role = .composed holes)
     cases key : Frame.RowBinding.explicitKey? (envAt sources env ts i) t <;>
       simp [key,Option.filter] at explicit
     split at explicit <;> simp_all
-  have first : Frame.RowBinding.firstKey (envAt sources env ts i) t = hole := by
+  obtain ⟨first, whole⟩ : Frame.RowBinding.firstKey (envAt sources env ts i) t = hole ∧
+      Frame.RowBinding.firstKey (envAt sources env ts i) t sources = hole := by
     have raw := written
     unfold Frame.RowBinding.explicitKey? Frame.Family.wholeHole? at raw
     split at raw
     · rename_i m eq
-      simp [Frame.RowBinding.firstKey,eq,Frame.RowBinding.requestedKey?,written]
+      constructor
+      · simp [Frame.RowBinding.firstKey,eq,Frame.RowBinding.requestedKey?,written]
+      · simp [Frame.RowBinding.firstKey,eq,explicit]
     · simp at raw
   have ok := usable sources visible first bind
-  have match_ : sources.literal (envAt sources env ts i) ts i t = false := supplied role visible
+  have match_ : sources.literal (envAt sources env ts i) ts i t = false :=
+    supplied role visible (whole.trans first.symm)
   simp [locatedCopy,match_,Id.run,Frame.RowBinding.selected,role,copy,
     explicit,written,bind,Frame.RowBinding.Lexical.binding?,ok,Option.filter,different,Ne.symm different,keeps]
 
