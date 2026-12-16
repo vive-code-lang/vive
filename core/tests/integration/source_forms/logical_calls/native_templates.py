@@ -3321,6 +3321,28 @@ pub fn caller() -> result fixed second bare:word
         self.assertEqual(observe(self.export(source, [], outputs=4)), (102, 402, 102, 402))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_relaying_a_rebound_name_keeps_the_live_field_and_price(self):
+        source = """record Row cost_today:word cost_mid_day:word derive copy forget
+codes Bonus = cost_today=11 cost_mid_day=27
+fragment Set(place row, syntax cell, price:word=word(Bonus::{cell}))
+  row.{cell} = price
+fragment Relay(place row, syntax cell)
+  expand Set(row,{cell})
+fragment Make(place row, syntax name)
+  static for {name} in [today]
+    expand Relay(row,cost_{name})
+pub fn caller():word
+  row := Row(6,5)
+  hold := &row.cost_mid_day
+  static for time in [day]
+    expand Make(row,mid_{time})
+  return word(hold) +% row.cost_today *% 100 +% row.cost_mid_day
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 1110)
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("&row.cost_mid_day", "&row.cost_today"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_a_literal_prefix_belongs_to_the_issued_name(self):
         source = """codes Book_Head_Left_Fresh = Price=11
 codes Book_Head_Left_Head_Left = Price=27
