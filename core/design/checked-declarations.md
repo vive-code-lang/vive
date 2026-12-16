@@ -907,6 +907,13 @@ You can pass an [opened scalar field](../tests/integration/source_forms/logical_
 from a borrowed record alongside the window. For `layout(..):&Layout`, a read of `limit` in
 `if try invoke fits(src[1..], limit)` is checked as a read of `layout.limit`.
 
+A whole-input call can renew immutable field loans before the next
+[window choice](../tests/integration/source_forms/logical_calls/windows.py).
+Control flow enters that setup at the call’s continuation. The source
+reader locates arithmetic, comparisons, membership tests and field
+reads after the generated loans. It checks that the word operands of
+arithmetic and comparisons survive the setup.
+
 A fixed argument can turn comparisons in a called worker into jumps.
 For `renderedViews`, a jump replacing a reachable comparison must
 take the same branch. When the worker's own bounds leave the branch

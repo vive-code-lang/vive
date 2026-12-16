@@ -114,6 +114,27 @@ pub fn caller(first i:word):word
         assert observe(fn, 0, 5)[0] == 99
         self.check_framed("sourceProgram")
 
+    def test_captured_operands_follow_renewed_field_loans(self):
+        fn = self.export("""record Pair else right:word[2] derive copy forget
+fn peek(view pair:Pair):word => pair.right[0]
+pub fn caller(i side:word):word
+  pair := Pair([11,13],[19,21])
+  pick := fn():word
+    x := peek(pair)?
+    guard i in [0,2]
+    y := peek(pair)?
+    guard pair.else[0] == 11
+    z := peek(pair)?
+    rows := if (i +% side) == 2 then pair.else[..] else pair.right[0,1]
+    return rows[0] +% x +% y +% z
+  on fail return 99
+  return pick()?
+""", [WORD, WORD])
+        assert observe(fn, 0, 2)[0] == 68
+        assert observe(fn, 2, 1)[0] == 76
+        assert observe(fn, 1, 5)[0] == 99
+        self.check_framed("sourceProgram", "sourceSafety")
+
     def test_forwarded_window_skips_a_vacant_result(self):
         fn = self.export("""proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word) err(=)
   part[0] +%= key

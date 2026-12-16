@@ -272,31 +272,37 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
       ← pc (markAt true r.start),← pc (markAt true r.stop)⟩
     -- Distinct source markers can resolve to the same instruction.
     return if u.start == u.stop && u.place == u.saved then none else some u
+  let binary (site : Nat) (x y : String) (uses : List ReadUse) : Result (Nat × Arg × Arg × List ReadUse) := do
+    let first ← pc (markAt true site)
+    let pos := operationStart d first
+    let left ← operands.word x
+    let right ← operands.word y
+    -- Check that both registers survive any intervening field bindings.
+    let mut uses := uses
+    if first < pos then
+      for arg in [left,right] do
+        if let .reg i := arg then uses := ⟨i,i,first,pos⟩ :: uses
+    return (pos,left,right,uses)
   let mut predicates : Array Predicate := #[]
   for t in o.predicates do
-    let first ← pc (markAt true t.site)
-    let pos := testSite d first
+    let (pos,left,right,held) ← binary t.site t.left t.right reads
+    reads := held
     let (alternatives,destination) ← match t.alternatives with
       | .branch accept reject => do
         let yes ← accept.elim (pure (pos+1)) pc
         let no ← reject.elim (propagated.elim (throw "missing guard refusal") pure) pc
         pure (.result (.next yes) (.next no),none)
       | .select dst l r => do pure (.result (.word (← operands.word l)) (.word (← operands.word r)),some (← operands.index dst))
-    let left ← operands.word t.left
-    let right ← operands.word t.right
-    -- The read checker verifies that both registers survive field setup.
-    if first < pos then
-      for arg in [left,right] do
-        if let .reg i := arg then reads := ⟨i,i,first,pos⟩ :: reads
     predicates := predicates.push ⟨t.operator,t.negate,left,right,pos,alternatives,destination⟩
-  let calculations ← o.calculations.toList.mapM fun u => do
-    let some start := labels[markAt true u.start]? | throw "missing start of source operator"
-    let some stop := labels[markAt false u.stop]? | throw "missing end of source operator"
+  let mut calculations : Array WordUse := #[]
+  for u in o.calculations do
+    let (start,left,right,held) ← binary u.start u.left u.right reads
+    reads := held
+    let stop ← pc (markAt false u.stop)
     let refusal := u.refusal.elim propagated fun label => labels[label]?
-    return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
-      ← operands.word u.result,start,stop,refusal⟩ : WordUse)
+    calculations := calculations.push ⟨u.operator,u.wrapping,left,right,← operands.word u.result,start,stop,refusal⟩
   let d := {d with labels := d.labels.filter fun (label,_) => !isExpression label}
-  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates := predicates.toList,counts := o.counts.toList,literals}
+  return {frame := d,forms,products := prepared.places,scope,calculations := calculations.toList,reads,predicates := predicates.toList,counts := o.counts.toList,literals}
 
 def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (o : Surface.Frame.Observed)

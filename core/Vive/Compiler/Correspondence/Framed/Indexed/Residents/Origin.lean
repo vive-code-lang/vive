@@ -30,14 +30,14 @@ inductive Origin (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (first 
       Origin x p q first dst
   | direct (named : Capture.operand p.script x.receiver = .ok (.reg src)) : Origin x p q first src
   | field (place : x.receiver.splitOn "." = key :: fields) (named : Capture.operand p.script key = .ok (.reg root))
-      (start : Capture.lookup p.script x.first = .ok entry) (layout : PointsTo p root fields src path)
+      (start : Capture.operationAt p.script x.first = .ok entry) (layout : PointsTo p root fields src path)
       (step : Held p q entry first dst src (.member path)) : Origin x p q first dst
 
 def origin (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) (first : Nat) :
     Result {k // Origin x p q first k} :=
   match place : x.receiver.splitOn "." with
   | key::name::rest =>
-    match slot : Capture.operand p.script key, start : Capture.lookup p.script x.first with
+    match slot : Capture.operand p.script key, start : Capture.operationAt p.script x.first with
     | .ok (.reg root),.ok entry =>
       match p.read entry with
       | some (.step (.borrow dst src path) ..) => do

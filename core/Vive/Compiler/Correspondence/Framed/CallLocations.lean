@@ -14,6 +14,9 @@ def lookup (s : Frame.Script) (key : String) : Result Nat :=
   | some pc => .ok pc
   | none => .error s!"missing result marker '{key}'"
 
+def operationAt (s : Frame.Script) (key : String) : Result Nat :=
+  (lookup s key).map (Frame.operationStart s.frame)
+
 @[irreducible] def operand (s : Frame.Script) (n : String) : Result Arg := do
   if let some value ← wordLiteral? n then return .lit value
   return .reg (← s.operands.get.val.index n)

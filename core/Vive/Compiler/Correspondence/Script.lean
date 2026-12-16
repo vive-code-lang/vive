@@ -86,8 +86,9 @@ inductive Statement where
   | effect (op : Op) (edge : Check.Continuation)
   deriving Inhabited
 
-/-- Field setup is part of the atom, before the comparison itself. -/
-def testSite (d : Proc) (first : Nat) : Nat := Id.run do
+/-- Control enters any renewed field loans at the label. The authored
+    instruction that uses the operands begins after those loans. -/
+def operationStart (d : Proc) (first : Nat) : Nat := Id.run do
   let mut pos := first
   for line in d.body[pos:] do
     unless line.words.head? == some "borrow.place" && line.words[1]?.any FieldProjection.isActual do break

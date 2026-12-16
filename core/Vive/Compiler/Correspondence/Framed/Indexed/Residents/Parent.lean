@@ -19,7 +19,7 @@ inductive Parent (x : Query) (p : Frame.Order.Program) (policy : RunPolicy) (ora
   | direct (home : Capture.operand p.script x.receiver = .ok (.reg src)) (read : liveAt v.slots src = .ok item) :
       Parent x p policy oracle worker v (material item)
   | member (place : x.receiver.splitOn "." = key::fields) (home : Capture.operand p.script key = .ok (.reg src))
-      (begin_ : Capture.lookup p.script x.first = .ok i) (seen : old.here p policy oracle worker i)
+      (begin_ : Capture.operationAt p.script x.first = .ok i) (seen : old.here p policy oracle worker i)
       (before : Visit.Before p.graph policy oracle old v)
       (field : FieldLoan.InRecord p old.slots src fields val ∨ FieldLoan.Follows p old.slots src fields val) :
       Parent x p policy oracle worker v val

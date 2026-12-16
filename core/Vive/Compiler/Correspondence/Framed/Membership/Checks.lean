@@ -29,7 +29,7 @@ structure Reading (site : Site) (script : Frame.Script) where
   original : written site.scope site.token style = some pattern
   value : Capture.operand script site.subject = .ok subject
   endpoints : site.style.resolve script = .ok style
-  at_ : Capture.lookup script site.first = .ok first
+  at_ : Capture.operationAt script site.first = .ok first
   hit : Capture.lookup script site.yes = .ok yes
   miss : Capture.lookup script site.no = .ok no
 
@@ -39,7 +39,7 @@ def Site.read (site : Site) (script : Frame.Script) : Result (Reading site scrip
   | none => throw "membership syntax"
   | some pat =>
     let x ← Result.attach (Capture.operand script site.subject)
-    let at_ ← Result.attach (Capture.lookup script site.first)
+    let at_ ← Result.attach (Capture.operationAt script site.first)
     let yes ← Result.attach (Capture.lookup script site.yes)
     let no ← Result.attach (Capture.lookup script site.no)
     return ⟨x.val,style.val,pat,at_.val,yes.val,no.val,parse,x.property,style.property,at_.property,yes.property,no.property⟩
