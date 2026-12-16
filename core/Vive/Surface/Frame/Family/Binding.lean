@@ -1271,8 +1271,13 @@ def delayedSymbol (address : String) (key : String) :=
   let header ← origins[p.template[first-1]!.sourceLine-1]?
   -- A supplied operand can have the spelling of a private column.
   -- Its private address survives until the protected slot itself opens.
-  if (inputs.lookup key).any (· != key) && (header.fragment.bind (·.keys[key]?)).any (·.declared) then
-    guard (p.env.contains (slotKey key) || staticHeader p.template id (first+i))
+  if let some input := (inputs.lookup key).filter (· != key) then
+    if (header.fragment.bind (·.keys[key]?)).any (·.declared) then
+      guard (p.env.contains (slotKey key) || staticHeader p.template id (first+i))
+    else
+      -- A second input can issue the first input's name as a
+      -- column. It cannot reopen that input's hole.
+      guard (Family.roleKey input == Family.roleKey key)
   guard (header.caller[key]? == some t.text || privateSlot header key (· == t.text))
   if let some peer := inputs.lookup key then
     guard (peer == key || header.caller[peer]? != some t.text)

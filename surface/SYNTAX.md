@@ -4670,6 +4670,10 @@ passes the caller’s choice of `right` as `peer` even if `Store`
 binds `key` to `left`. This holds even when the selected name is
 `key` itself. To pass an open `{key}`, write it outside the caller’s
 column scope or let the helper supply it as a default.
+If you pass `peer,key` for `syntax key, syntax peer`, `{peer}` still
+supplies `key` after the fragment binds columns through `{key}` and
+`key`. Forwarding `{peer}` as `name` selects both `Fee::key` in
+`Fee::{name}` and `Lane_key` in `Lane_{name}`.
 With `syntax key=right, syntax peer=right`, the defaults are also
 independent. A helper that reads `{peer}::Fee` reads `right::Fee`.
 Suppose `prior` receives `right` and `names` receives `(right,tail)`.

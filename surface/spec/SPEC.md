@@ -5846,6 +5846,9 @@ Inside the worker, `static for i in [4]` makes both `i` and `{i}` read 4.
 An explicitly braced outer column keeps its value until another braced
 column shadows it.
 A whole hole and the same hole in a joined name MUST agree.
+When one syntax input supplies the name of another input as a
+column, that column MUST preserve the other input’s independent
+argument, including an explicit hole forwarded to a helper.
 A supplied column spelling a private declaration’s name does
 not replace that declaration’s address. An explicitly braced
 column still takes precedence over a bare private declaration.

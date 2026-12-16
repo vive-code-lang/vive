@@ -2513,6 +2513,27 @@ pub fragment Quote(place dst)
             self.assertNotEqual(base, promise(lib.replace(f'N={selected}', 'N=9')))
             self.assertEqual(base, promise(lib.replace(f'N={unused}', 'N=9')))
 
+    def test_independent_inputs_keep_their_own_member_and_layout(self):
+        caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
+        for a, b, operand, args in (("{T}", "T", "{P}", "P,T"), ("`T`", "P", "{T}", "T,T")):
+            lib = f"""codes Fee = T=3 Left=5 Right=7
+type Lane_T = u16
+fragment Read(place dst,syntax key,n:word=word(Fee::{{key}}),w:word=sizeof<Lane_{{key}}>())
+  dst = n +% w
+fragment Choose(place dst,syntax T,syntax P)
+  static for {a} in [Left]
+    static for {b} in [Right]
+      expand Read(dst,{operand})
+pub fragment Quote(place dst)
+  expand Choose(dst,{args})
+"""
+            base = request('api', path='lib.vive', source=lib)['fingerprint']
+            for owner, value in ((lib, 5), (lib.replace('T=3', 'T=13'), 15),
+                                 (lib.replace('Left=5 Right=7', 'Left=15 Right=17'), 5)):
+                run = request('run', path='app.vive', source=caller, files={'lib.vive': owner}, entry='probe')
+                self.assertEqual(run['observation']['result'], value)
+                self.assertEqual(request('api', path='lib.vive', source=owner)['fingerprint'] == base, value == 5)
+
     def test_protected_syntax_keeps_its_column_in_composed_defaults(self):
         source = """codes i_Fee = Amount=7
 codes j_Fee = Amount=9
