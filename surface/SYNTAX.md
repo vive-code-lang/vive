@@ -4624,6 +4624,10 @@ If `` {`T`} `` and `{T}` select different labels, forwarding one to
 `syntax b` keeps that label in `Tag::{b}`, including in a syntax
 or value default. If you bind a supplied `T` to `i` and then
 `` {`T`} `` to `j`, pass `T` to keep `i`.
+Pass `right` to `syntax stem`. In `word(stem{(1+2)}::Fee)`,
+the helper reads `right3::Fee` in the module that supplied `right`.
+In `word(Fee::{stem}{(1+2)})`, it reads its own `Fee::right3`.
+After `Fee::`, bare `stem{(1+2)}` reads `Fee::stem3`.
 Passing an open hole to `syntax key` and reading `{key}` again
 keeps the supplier of the whole name.
 For example, bind `` `T` `` to `i` and pass bare `T` to an input

@@ -824,6 +824,12 @@ values of `East::At` for `area::At` and `Fee::East_Lane` for
 When a quoted input selects a different catalog in the same file,
 the key MUST name that catalog. For example, `` `pick`::N `` with
 `pickX` supplied for `` `pick` `` records `pickX::N`.
+For `stem{(1+2)}::Fee`, review MUST resolve `stem` in the supplying
+module and append the decimal suffix `3`. For `Fee::{stem}{(1+2)}`,
+the catalog stays lexical. A bare prefix after `::` stays literal.
+Review also includes a code value used to compute the suffix.
+With a fixed prefix and an open amount, each selectable suffix is
+the decimal spelling of an unsigned word without leading zeros.
 If `static for cell in [key]` reads an enclosing column `key`,
 the review MUST use its value for `{cell}_Pos::{member}`. This
 also applies when a helper reads the selected catalog in a default.

@@ -1527,6 +1527,12 @@ Suppose ``syntax {`col`}=pear`` has nested rows binding `col` to
 `Book_lime::Buy`. If the default instead reads `word({book}::Buy)`,
 it selects `col::Buy`.
 
+A default such as `word(Price::Fee{(amount+1)})` can read a
+different price when a caller overrides `amount`. Check the selected
+prices in `constants`. With a default of `2` and an override of `3`,
+they include `Price::Fee3` and `Price::Fee4`. `Price::Fee04` is a
+different spelling that this calculation cannot produce.
+
 Suppose a private caller supplies `` `Left` `` to `` syntax `col` ``,
 binds `` {`col`} `` to `Right` and passes `` `col` `` to an imported helper as
 `book`. In that helper’s default, `word({book}_Book::Buy)` reads

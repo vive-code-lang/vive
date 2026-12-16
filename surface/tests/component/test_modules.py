@@ -5249,6 +5249,46 @@ pub family Make(name,lhs,rhs)
                 self.assertEqual(results, expected)
                 self.assertNotEqual(changed, pin)
 
+    def test_a_computed_catalog_keeps_the_module_supplying_its_prefix(self):
+        def observe(stem, price, spare):
+            files = {
+                "step.vive": f"codes right3 = Fee={spare}\n"
+                             f"pub fragment Step(place dst, syntax {stem}, syntax i, n:word=word({stem}{{(i+1)}}::Fee))\n"
+                             "  dst = n\n",
+                "lib.vive": f"import step (Step)\ncodes right3 = Fee={price}\n"
+                            "pub fragment Read(place dst, syntax index=2)\n  expand Step(dst,right,index)\n",
+            }
+            pin = request("api", path="lib.vive", files=files)["fingerprint"]
+            source = "import lib (Read)\npub fn main() -> result:word\n  expand Read(result)\n"
+            result = request("run", path="main.vive", files=files, source=source, entry="main")
+            self.assertEqual(result["observation"]["result"], price)
+            return pin
+
+        for stem in ("stem", "`stem`"):
+            original = observe(stem, 11, 23)
+            self.assertNotEqual(original, observe(stem, 12, 23))
+            self.assertEqual(original, observe(stem, 11, 24))
+
+    def test_an_open_computed_member_prices_decimal_spellings(self):
+        def observe(price=11, offset=1, padded=23, shadow=27):
+            provider = f"""codes Offset = Base={offset}
+codes Price = Fee3=7 Fee4={price} Fee5=19 Fee04={padded} Spare4={shadow}
+""" + """fragment Step(place dst, syntax Fee, syntax amount)
+  dst = word(Price::Fee{({amount}+Offset::Base)})
+pub fragment Read(place dst, syntax i=2)
+  expand Step(dst,Spare,i)
+"""
+            source = "import lib (Read)\npub fn main() -> result:word\n  expand Read(result,3)\n"
+            result = request("run", path="main.vive", source=source, files={"lib.vive": provider}, entry="main")
+            self.assertEqual(result["observation"]["result"], price if offset == 1 else 19)
+            return request("api", path="lib.vive", source=provider)["fingerprint"]
+
+        original = observe()
+        self.assertNotEqual(original, observe(price=12))
+        self.assertNotEqual(original, observe(offset=2))
+        self.assertEqual(original, observe(padded=24))
+        self.assertEqual(original, observe(shadow=28))
+
     def test_a_projected_column_prices_its_resolved_name(self):
         price = """codes Base_Tag = A=2
 codes Cost = A=2

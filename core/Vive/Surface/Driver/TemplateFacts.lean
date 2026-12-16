@@ -761,6 +761,10 @@ private def assembled? (hint? : Option Spelling) (value rest : String) : Option 
 /-- A leading syntax slot supplies the name's scope as well as its
     text. A literal prefix such as `Tint_` keeps the lexical scope. -/
 private def catalogName (site : Origin) (inputs : Captured) (name : String) : Option Fixed := do
+  let name := if name.front != '{' && name.back == '}' then
+      let head := name.takeWhile (· != '{')
+      if inputs.contains head then "{" ++ head ++ "}" ++ name.drop head.length else name
+    else name
   if name.front != '{' then
     let arg ← fixedName site inputs name
     return {arg with text := Source.labelPath arg.text}
@@ -861,6 +865,30 @@ private def indexedWord (path : String) (ref : Fixed) (parts : Thunk Keys) : Mem
   let (site,text) := ref.column?.elim (ref.site,ref.text) fun (site,word) =>
     (site,word ++ path.drop (leadingName path).length)
   (site,columnName site (if text.contains '{' then bound parts.get text else text))
+
+/-- Rejoin quoted pieces after row substitution. A whole quoted
+    name keeps its protection. -/
+private def rejoinedTokens (text : String) (ts : Array Token) :=
+  if !text.contains '`' then Frame.rowTemplate ts else
+  let marked := ts.map fun t => if t.text.front == '`' then {t with role := .composed []} else t
+  (Frame.rowTemplate marked).map Frame.Logical.renderedName
+
+/-- A computed suffix determines the decimal spelling. The leading
+    input still determines which module supplies the selected name. -/
+private def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (input : String → Bool)
+    (ts : Array Token) : Array Token :=
+  let resolved := ts.map (Frame.RowBinding.token keys)
+  computedSuffixes ts fun i stop => do
+    let head := ts[i-1]!.text
+    guard (head.contains '{' || Identifier.valid head || input head)
+    let tail := match Frame.Logical.CodeScope.Formula.splice codes resolved i with
+      | .ok (.join digits _) => digits
+      | _ =>
+        let terms := (ts.extract (i+1) stop).toList.map fun t => Frame.Family.unbraced t.text
+        "{(" ++ String.join terms ++ ")}"
+    let root := !(i > 1 && [".","::"].contains ts[i-2]!.text)
+    let part := if root && input head && !head.contains '{' then "{" ++ head ++ "}" else head
+    return part ++ tail
 
 /-- Each type root in a supplied array or application keeps its own
     scope even if a later helper refers to the whole type by name. -/
@@ -1029,10 +1057,16 @@ private def rowHeads (args : Captured) (ts : Array Token) : Array (Nat × Nat) :
 
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
     (ts : Array Token) (use : SelectorUse) : Observed × List IndexedRead := Id.run do
+  let computed := Frame.Logical.CodeScope.Formula.present ts
+  let raw := if computed && (use matches .body _) then codeReads b origin args ts else []
+  let ts := if computed then computedNames (b.books origin.1) fixed args.get.contains ts else ts
   let suffixes := use matches .offer true
   let input := use matches .input | .initializer .. | .offer _
   let caller := !(use matches .operand _)
-  let mut out := []
+  -- A computed suffix can consume a private code as well as select one.
+  let mut out := raw.filter fun (term,_) =>
+    let first := term[0]!
+    !ts.any fun t => t.line == first.line && t.column == first.column
   let mut columns := []
   let parts := args.map (nameParts · fixed)
   let named := !(use matches .body false | .operand _)
@@ -1040,7 +1074,10 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
   let heads := Thunk.mk fun _ => rowHeads args.get ts
   let traversal := fun (i : Nat) => suffixes || heads.get.contains (ts[i]!.line,ts[i]!.column)
   let rowName := fun suffix => (selectedForm? args.get suffix #["rows"] (fun _ => false)).isSome
-  let member := fun (name : String) => if name.contains '{' then renderedPattern (bound parts.get name) else name
+  let member := fun (name : String) =>
+    if !name.contains '{' then name else
+    let head := name.takeWhile (· != '{')
+    renderedPattern (head ++ bound parts.get (name.drop head.length))
   for i in [:ts.size] do
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
     let root := ts[i]!.text
@@ -1094,7 +1131,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     if suffixes && !(bare || cell || label?.isNone && !label.isEmpty) then continue
     let supplied := alias?.isSome || input || named && row?.isSome || caller &&
       (argument? args.get (leadingName family)).isSome
-    unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do continue
+    unless supplied || computed || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do continue
     let codes := b.books target.site.1
     let keys := if target.text.contains '{' then parts.get else fixed
     let key := if bare then "{member}" else Source.labelName (member label)
@@ -1193,7 +1230,7 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
   let tokens := if cell then #[(Site.atPosition origin.2 1).token text] else codeTokens origin text
   let out := if qualified then codeReads b origin args tokens else []
   unless dynamic || cell && out.isEmpty do return out
-  let ts := Frame.rowTemplate (if cell then codeTokens origin text else tokens)
+  let ts := rejoinedTokens text (if cell then codeTokens origin text else tokens)
   return (openSelections b origin fixed args ts (.operand operand?)).1 ++ out
 
 private def localRoot (args : Captured) (root : String) :=
@@ -1841,13 +1878,6 @@ private def inputLayouts (b : Review) (path? : Option CallPath)
   let selected? := (path?.filter (·.selected)).bind fun path =>
     issuedLayouts? b path previous fun call => (call.inputRow? key).map call.headers.push
   selected?.getD previous
-
-/-- Rejoin quoted pieces after row substitution. A whole quoted
-    name keeps its protection. -/
-private def rejoinedTokens (text : String) (ts : Array Token) :=
-  if !text.contains '`' then Frame.rowTemplate ts else
-  let marked := ts.map fun t => if t.text.front == '`' then {t with role := .composed []} else t
-  (Frame.rowTemplate marked).map Frame.Logical.renderedName
 
 /-- Follow the types of layouts and conversions in source order. A forwarded
     expression and its type operands can come from different files. -/

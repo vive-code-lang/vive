@@ -558,11 +558,22 @@ private def matchPieces (parts : List (String × String)) (name : String)
 /-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
 def choices (key : String) (names : Unit → Array String) : Array String :=
   if !key.contains '{' then #[key] else
+  -- An unresolved amount can contain holes. It contributes one decimal suffix.
+  let key := if key.endsWith ")}" then
+      let tail := (key.splitOn "{(").getLast!
+      if tail == key then key else key.dropRight tail.length ++ ")}"
+    else key
   let left := key.takeWhile (· != '{')
   let parts := key.splitOn "}"
   let right := parts.getLast!
   let candidates := if left.isEmpty && right.isEmpty then names () else
     (names ()).filter fun n => n.startsWith left && n.endsWith right
+  let candidates := if key.endsWith ")}" then
+    candidates.filter fun n =>
+      if parts.length > 2 then n.back.isDigit else
+      let digits := n.drop left.length
+      digits.toNat?.any fun k => k < UInt64.size && digits == toString k
+    else candidates
   if parts.length ≤ 2 then candidates else
   let slot := (parts.head!.drop left.length).push '}'
   let literal := key.replace slot ""
