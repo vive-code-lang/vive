@@ -173,9 +173,12 @@ def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool 
   if formal.front == '{' then return !trail.contains (owner,formal)
   return !trail.any (fun (site,slot) => site == owner && Family.unbraced slot == formal)
 
-def Lexical.free (lex : Lexical) (t : Token) (key : String) (i : Nat := 0) :=
-  lex.sibling t i key || lex.before t key || ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
+def Lexical.foreign (lex : Lexical) (t : Token) (key : String) :=
+  ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
     !visible lex.rows lex.headers provider.definition key
+
+def Lexical.free (lex : Lexical) (t : Token) (key : String) (i : Nat := 0) :=
+  lex.sibling t i key || lex.before t key || lex.foreign t key
 
 @[inline] private def hasColumn (has : String → Bool) (key : String) :=
   let name := Family.roleKey key
@@ -994,6 +997,32 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
   if text == t.text then return t
   return {t with text,role := .composed [(0,{width := text.length,spelling? := some text})]}
 
+/-- A worker can hide a column named by a default. Only a whole hole
+    for that worker role can follow the default back to its earlier input. -/
+def Lexical.workerColumn (lex : Lexical) (live : List Scope) (env : Substitution.Bindings)
+    (ts : Array Token) (i : Nat) (t : Token) (role : TokenRole) (bound : Token) : Token := Id.run do
+  let .composed [(0,m)] := role | return bound
+  let s::_ := live | return bound
+  unless i ≥ s.body && s.workerTypes?.any (!·.contains i) &&
+      s.outer.contains t.text && !s.inner.contains t.text do return bound
+  let requested := cellKey env (firstKey env t)
+  if lex.before t requested || lex.foreign t requested || lexicalOperand env ts i t.text then return bound
+  let some (.via id uses) := m.pending? | return bound
+  let some (_,line) := lex.headers.find? (·.1.contains t.text) | return bound
+  let some formal := (lex.supplied.lookup line).bind (·.lookup t.text) | return bound
+  let some header := lex.rows[line-1]? | return bound
+  let some site := header.statement? | return bound
+  let some input := uses.lookup site | return bound
+  unless m.width == t.text.length && Family.unbraced input == t.text do return bound
+  let key := header.fragment.bind (·.keys[formal]?)
+  let slots := (key.bind (·.parameters.lookup 0)).getD []
+  unless slots.any (fun
+    | (owner,.selected (some slot)) => site == owner && Family.unbraced slot == t.text
+    | _ => false) do return bound
+  let parts := [(0,{m with pending? := some (.via id ((site,formal)::uses))})]
+  let issued := {t with role := .composed parts}
+  return resolveCell env ts i (selected lex lex.cells env ts i issued (composed env issued parts lex))
+
 /-- Bind in source order and retain the scope of each nested selection. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     (stack : List Scope) (out : Array Token) (sites : RowSites := none) (lex : Lexical := {})
@@ -1011,6 +1040,7 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     let place := if plain then t else selected lex sites view ts i t value
     let bound := if plain then t else resolveCell view ts i place
     let emitted := lex.declaration live view ts i t place.role bound
+    let emitted := lex.workerColumn live view ts i t place.role emitted
     walk ts outer (i+1) next (out.push emitted) sites lex (remember scopes ts.size i emitted stack env)
   else (out,scopes)
 termination_by ts.size-i

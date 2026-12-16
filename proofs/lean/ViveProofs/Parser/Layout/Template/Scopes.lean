@@ -207,7 +207,7 @@ theorem lexical_header (scope : Lexical) (t : Token)
     scope.free t key =
       (scope.sibling t 0 key || scope.precedes t row.statement? && !scope.namesColumn t line key ||
         !receives row s.definition) := by
-  simp only [Lexical.free,Lexical.before,first]
+  simp only [Lexical.free,Lexical.foreign,Lexical.before,first]
   simp [supplier,header,visible_header scope first header]
 
 /-- A use of the very input that supplies the nearest column can
@@ -229,10 +229,15 @@ theorem earlier_input (scope : Lexical) (t : Token) {id : String × Nat}
     (read : (id,slot) ∈ (r.token t.sourceColumn).parameters r)
     (distinct : scope.namesColumn t line key = false) :
     scope.free t key = true := by
-  simp only [Lexical.free,Lexical.before,first]
+  simp only [Lexical.free,Lexical.foreign,Lexical.before,first]
   have found : ((r.token t.sourceColumn).parameters r).any (fun arg => arg.1 == id) = true :=
     List.any_eq_true.mpr ⟨(id,slot),read,by simp⟩
   simp [Lexical.precedes,header,site,input,found,distinct]
+
+private theorem frozen_worker (scope : Lexical)
+    (stay : scope.before t (cellKey env (firstKey env t)) || scope.foreign t (cellKey env (firstKey env t))) :
+    scope.workerColumn live env ts i t (.composed [(0,m)]) bound = bound := by
+  cases live <;> simp [Lexical.workerColumn,Id.run,stay]
 
 /-- A selected operand keeps the entire token and its site when the
     later column belongs to a different input. -/
@@ -252,12 +257,19 @@ theorem earlier_operand (scope : Lexical) (t : Token)
     simp only [Lexical.before,first]
     simp [header,earlier,distinct]
   have free : scope.free t key := by simp [Lexical.free,before]
-  apply if_pos
-  rcases name with ⟨role,bare,rfl⟩ | ⟨⟨s,role⟩ | ⟨s,w,role⟩,rfl⟩ | ⟨m,role,width,bare,rfl⟩
-  · simp [Lexical.literal,active,role,bare,free]
-  · simp [Lexical.literal,active,role,before]
-  · simp [Lexical.literal,active,role,before]
-  · simp [Lexical.literal,active,role,width,bare,before,free]
+  have literal : scope.literal (envAt scope env ts i) ts i t := by
+    rcases name with ⟨role,bare,rfl⟩ | ⟨⟨s,role⟩ | ⟨s,w,role⟩,rfl⟩ | ⟨m,role,width,bare,rfl⟩
+    · simp [Lexical.literal,active,role,bare,free]
+    · simp [Lexical.literal,active,role,before]
+    · simp [Lexical.literal,active,role,before]
+    · simp [Lexical.literal,active,role,width,bare,before,free]
+  simp only [resolvedCopy,locatedCopy,literal,↓reduceIte]
+  rcases name with ⟨role,_,_⟩ | ⟨⟨_,role⟩ | ⟨_,_,role⟩,_⟩ | ⟨m,role,_,_,addr⟩
+  · rw [role]; rfl
+  · rw [role]; rfl
+  · rw [role]; rfl
+  · rw [role]; apply frozen_worker
+    simp [addr,before]
 
 /-- Neither a literal nor a whole supplied syntax name can acquire a
     cell or its site from another fragment's ambient row. -/
@@ -277,7 +289,13 @@ theorem helper_literal (scope : Lexical) (t : Token)
     rcases name with ⟨role,bare,rfl⟩ | ⟨m,role,width,noHole,bare,rfl⟩
     · simp [Lexical.literal,active,role,bare,guard_]
     · simp [Lexical.literal,active,role,bare,noHole,width,guard_]
-  exact if_pos literal
+  have outside : scope.foreign t key := by
+    simp [Lexical.foreign,supplier,visible_header scope first header,foreign]
+  simp only [resolvedCopy,locatedCopy,literal,↓reduceIte]
+  rcases name with ⟨role,_,_⟩ | ⟨m,role,_,_,_,addr⟩
+  · rw [role]; rfl
+  · rw [role]; apply frozen_worker
+    simp [addr,outside]
 
 /-- A hole cannot select a foreign column without an input from that
     invocation. Other spellings can still have a local binding. -/

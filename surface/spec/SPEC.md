@@ -5707,6 +5707,12 @@ retain any binding supplied by an enclosing worker. A selection inside
 that worker can shadow its input. `expand Read({i})` explicitly passes
 the surrounding template input. A block supplied by a caller in the
 loop keeps the caller's column.
+If the worker hides a static column named through a default such as
+`syntax column={left}`, the whole value hole `{left}` MUST select that
+column when `left` names the worker role. The default may pass through
+earlier aliases of the same input. An independently supplied column,
+even with the same spelling, MUST leave the earlier input separate.
+Type operands keep their supplier.
 If a cell selects the contract, each copy inherits the roles of that
 contract in its lexical module. The worker's input slots keep their
 identity when a copy creates fresh private locals. An inherited label uses

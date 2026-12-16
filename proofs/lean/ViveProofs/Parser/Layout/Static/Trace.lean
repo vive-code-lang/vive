@@ -177,8 +177,20 @@ private theorem declaration (lex : Frame.RowBinding.Lexical) (seen : Located t b
   simp only [Frame.RowBinding.Lexical.declaration,Id.run]
   repeat' first | exact seen | exact Located.refl | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩ | split
 
+private theorem worker (lex : Frame.RowBinding.Lexical) (seen : Located t bound) :
+    Located t (lex.workerColumn live env tokens i t role bound) := by
+  have issue (parts : Frame.LocalMarks) :
+      let supplied := {t with role := .composed parts}
+      Located t (Frame.RowBinding.resolveCell env tokens i (Frame.RowBinding.selected lex lex.cells env tokens i
+        supplied (Frame.RowBinding.composed env supplied parts lex))) := by
+    have mark : Located t {t with role := .composed parts} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+    exact resolved _ _ _ (selected _ _ _ _ mark (mark.trans (composed ..)))
+  simp only [Frame.RowBinding.Lexical.workerColumn,Id.run]
+  repeat' first | exact seen | apply issue | split
+
 private theorem copy (src sites env tokens i t) : Located t (Template.resolvedCopy src sites env tokens i t) := by
   unfold Template.resolvedCopy
+  apply worker
   split
   · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
   apply declaration

@@ -137,16 +137,20 @@ open Frame.RowBinding in
     lex.declaration live b ts i t (.catalog name cell keys) bound = bound := by
   cases live <;> simp [Lexical.declaration,Id.run]
 
+open Frame.RowBinding in
+@[simp] private theorem worker_catalog (lex : Lexical) :
+    lex.workerColumn live b ts i t (.catalog name cell keys) bound = bound := rfl
+
 /-- A nested cell may select a different place than its declaration spelling. -/
 def resolvedCopy (sources : Frame.RowBinding.Lexical) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings)
     (ts : Array Token) (i : Nat) (t : Token) :=
-  if Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i t then t
-  else
-    let stack := scopes sources env ts i
-    let live := if stack.isEmpty then [] else Frame.RowBinding.active ts i t stack
-    let b := envAt sources env ts i
-    let place := locatedCopy sources sites env ts i t
-    sources.declaration live b ts i t place.role (Frame.RowBinding.resolveCell b ts i place)
+  let stack := scopes sources env ts i
+  let live := if stack.isEmpty then [] else Frame.RowBinding.active ts i t stack
+  let b := envAt sources env ts i
+  let place := locatedCopy sources sites env ts i t
+  let bound := if sources.literal b ts i t then t
+    else sources.declaration live b ts i t place.role (Frame.RowBinding.resolveCell b ts i place)
+  sources.workerColumn live b ts i t place.role bound
 
 /-- A forwarded name is protected according to its supplying invocation. -/
 theorem protected_supplier (t : Token) (sources : Array Frame.RowOrigin)
@@ -159,7 +163,7 @@ theorem protected_supplier (t : Token) (sources : Array Frame.RowOrigin)
 theorem forwarded_catalog (role : (locatedCopy sources sites env ts i t).role = .catalog place cell keys)
     (lexical : Frame.RowBinding.lexicalOperand (envAt sources env ts i) ts i place) :
     resolvedCopy sources sites env ts i t = locatedCopy sources sites env ts i t := by
-  unfold resolvedCopy
+  simp only [resolvedCopy,role,worker_catalog]
   split
   · rename_i h
     simp [locatedCopy,h]
@@ -439,8 +443,9 @@ theorem emitted_eq (live : i < (ts : Array Token).size) :
     let stack := scopes sources env ts i
     let active := if stack.isEmpty then [] else Frame.RowBinding.active ts i ts[i] stack
     let place := if plain then ts[i] else Frame.RowBinding.selected sources sites b ts i ts[i] value
-    sources.declaration active b ts i ts[i] place.role
-      (if plain then ts[i] else Frame.RowBinding.resolveCell b ts i place) = resolvedCopy sources sites env ts i ts[i] := by
+    let result := sources.declaration active b ts i ts[i] place.role
+      (if plain then ts[i] else Frame.RowBinding.resolveCell b ts i place)
+    sources.workerColumn active b ts i ts[i] place.role result = resolvedCopy sources sites env ts i ts[i] := by
   dsimp only
   rw [show sources.columns (bindingsAt sources env ts i) ts[i] = envAt sources env ts i by
     simp [envAt,live]]

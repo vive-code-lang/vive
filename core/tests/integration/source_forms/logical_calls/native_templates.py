@@ -1213,6 +1213,28 @@ pub fn caller() -> out:word
         self.assertEqual(observe(fn)[0], 14)
         self.check_framed("sourceProgram")
 
+    def test_worker_value_follows_the_column_default_but_keeps_the_input_type(self):
+        (self.work / "provider.vive").write_text("""type left = u8
+type right = u32
+record Pair left right:word derive copy forget
+signature Fields(row(left right):Pair)
+pub fragment Read(place dst, syntax left, syntax first={left}, syntax column={first})
+  static for column in [right]
+    worker := fn(..Fields):word => left * 100 + {left} * 10 + sizeof<{left}>()
+    dst = worker(Pair(7,5))?
+""")
+        fn = self.export("""import provider (Read)
+type left = u16
+pub fn caller() -> inherited independent:word
+  left := 6
+  saved := 0
+  expand Read(saved,left)
+  expand Read(independent,left,left)
+  inherited = saved
+""", [])
+        self.assertEqual(observe(fn)[:2], (752, 762))
+        self.check_framed("sourceProgram")
+
     def test_worker_roles_shadow_bare_template_inputs(self):
         fn = self.export("""signature Data src:bytes
 fn fn(k:word):word => k
