@@ -907,6 +907,12 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
   let row ← lex.rows[t.sourceLine-1]?
   let .bound key (some arg) 0 := row.token t.sourceColumn | none
   guard (!arg.declared)
+  -- A syntax default can carry a declared input's private name.
+  -- Binding that name leaves the constant available to expressions.
+  if privateName prior then
+    let captured := row.fragment.any fun f => f.keys.fold (init:=false) fun found name input =>
+      found || input.declared && (row.caller[name]?).map privateSymbol == some prior
+    guard (!captured)
   let recipient ← row.statement?
   let site? := match t.role with
     | .composed [(0,m)] => if m.width == t.text.length then lex.addressSite? scope.outer m t else none

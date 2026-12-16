@@ -197,6 +197,18 @@ pub fn caller():word
         self.assertEqual(observe(self.export(exposed, []))[0], 7)
         self.check_framed("sourceProgram")
 
+    def test_syntax_default_can_name_a_captured_constant(self):
+        fn = self.export("""fragment Read(place dst,syntax value)
+  dst = {value}
+fragment Take(place dst,static n,syntax key={n},syntax saved=key)
+  static for {key} in [3]
+    expand Read(dst,saved)
+pub fn caller() -> result:word
+  expand Take(result,9)
+""", [], outputs=1)
+        self.assertEqual(observe(fn), (9,))
+        self.check_framed("sourceProgram")
+
     def test_bare_column_alias_keeps_list_and_braced_defaults_distinct(self):
         source = """record Pair left:word right:word derive copy forget
 fragment Pick(place row, syntax column, syntax alias=column, syntax now=alias, syntax saved=[column], syntax old={column})

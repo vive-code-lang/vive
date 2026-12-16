@@ -5679,6 +5679,9 @@ When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual
 components of layout and worker member names.
+A column named through a syntax default that captures a `static`
+input MUST use the input's private name. Its constant remains
+available through a bare alias of the protected column.
 If `i` is a fragment input, forwarding bare `i` MUST preserve the
 value or place supplied by the caller, even if the caller also has a
 local named `i`.

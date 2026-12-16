@@ -3059,6 +3059,9 @@ The bare alias still reads the supplied value. If the caller and
 the fragment both define `Cell`, a column selecting the fragment's
 `Cell` keeps that layout when passed through a bare alias, even
 inside a private loop with the same name.
+With `static n, syntax key={n}, syntax saved=key`, the input `n`
+has a private name. Inside `static for {key} in [3]`, `saved`
+still reads the constant supplied for `n`.
 Later defaults such as `n:u8={book}::Width` follow the scope of
 `book`, even if the helper comes from another file. With
 `syntax T=u32, syntax rows=[{T}]`, passing `u8` for `T`
