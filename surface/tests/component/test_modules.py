@@ -4034,6 +4034,24 @@ pub fn run(left:bytes, edit right:mutbytes)
             request("run", path="main.vive", source=denied, entry="run",
                     inputs=["hex:11", "hex:44"])
 
+    def test_two_rebound_inputs_keep_their_own_places_beside_a_quoted_peer(self):
+        source = """fragment Sum(syntax dst,syntax a,syntax b)
+  dst[0] = a[0] +% b[0]
+fragment Work(place left,place middle,syntax one,syntax two,syntax peer)
+  static for one in [left]
+    static for two in [middle]
+      expand Sum(two,one,peer)
+pub fn run(left:bytes, edit middle:mutbytes, right:bytes)
+  static for `T` in [right]
+    expand Work(left,middle,`T`,`T`,`T`)
+"""
+        inputs = ["hex:11", "hex:22", "hex:44"]
+        run = request("run", path="main.vive", source=source, entry="run", inputs=inputs)
+        self.assertEqual(run["observation"]["mutableBytes"], [[85]])
+        denied = source.replace("edit middle:mutbytes, right:bytes", "middle:bytes, edit right:mutbytes")
+        with self.assertRaisesRegex(Diagnostic, "'middle': expected mutbytes"):
+            request("run", path="main.vive", source=denied, entry="run", inputs=inputs)
+
     def test_equal_layout_inputs_keep_distinct_write_targets(self):
         app = """import lib (Store)
 type Cell = bytes<u16le>
