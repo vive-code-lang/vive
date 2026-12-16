@@ -888,6 +888,17 @@ fragment Row(syntax x,syntax y,syntax z,syntax q)
     assert invoke(app, *args) == expected
     rows.write_text(resolved.replace(",Tail)", ",Catalog)"))
     invoke(app, error="duplicate family parameter")
+    # The same selection supplies one tuple slot and an earlier operand.
+    rows.write_text("""codes Catalog = A=0
+codes Index = A=3
+pub fragment Pair(syntax a,syntax b)
+  static for a in [Catalog]
+    expand Row(a,{b},(a,Tail))
+fragment Row(syntax x,syntax y,syntax pair)
+  static for pair in [(Index,Catalog)]
+    First x::A {y}::A {Catalog}::A
+""")
+    assert invoke(app, *args) == {"status": "ok", "result": 23, "mutableBytes": [[71, 187, 83, 97]]}
     # Both occurrences on the inner header must keep their private
     # marks even when the two line numbers have different widths.
     rows.write_text(repeated.replace("    static for", "\n" * 10 + "    static for"))

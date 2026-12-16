@@ -446,7 +446,7 @@ def columnAliases (sites : Array RowOrigin) (env : Substitution.Bindings) (heade
     let source := Family.unbraced name
     let suffix := label.drop mark.width
     let value := if name.front == '{' && source.startsWith privateStem then
-        env.getD ("{" ++ source ++ suffix ++ "}") name
+        (Substitution.interpolation env (source ++ suffix)).getD name
       else bindName env name
     roles := roles.insert key value
     let alias := "{" ++ Family.unbraced value ++ "}"
