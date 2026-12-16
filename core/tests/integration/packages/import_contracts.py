@@ -1987,6 +1987,58 @@ fragment Read(place dst,x:word[key::Width],syntax key)
     static for item in [{book}]
       expand Read(dst,x,item)
 """
+    # A private column and an explicit slot can share letters across
+    # modules. The two files' T layouts are independent promises.
+    slots = work / "slots.vive"
+    inner = """type T = u32
+type Y = u8
+fragment Assign(place dst,syntax key,syntax n=sizeof<{key}>())
+  dst = n
+pub fragment Inner(place dst,syntax %s)
+  static for %s in [Y]
+    expand Assign(dst,%s)
+"""
+    outer = """import slots (Inner)
+type T = u64
+type X = u16
+pub fragment Decide(place dst)
+  static for %s in [X]
+    expand Inner(dst,%s)
+"""
+    for caller, supplied, formal, column, forwarded, layout in (
+        ("T", "`T`", "{T}", "{T}", "`T`", "u32"),
+        ("T", "`T`", "{T}", "{T}", "{T}", "u64"),
+        ("{T}", "T", "{`T`}", "Q", "{T}", "u16"),
+        ("{`T`}", "`T`", "T", "{`T`}", "T", "u8"),
+        ("R", "T", "Q", "{`T`}", "Q", "u64"),
+    ):
+        provider = inner % (formal, column, forwarded)
+        client = outer % (caller, supplied)
+        slots.write_text(provider)
+        old = capture(client)["referencedTypes"]
+        slots.write_text(provider.replace(layout, "array<u8,9>"))
+        assert capture(client.replace(layout, "array<u8,9>"))["referencedTypes"] != old
+    # A differently named input can bind the same catalog name.
+    catalog = inner.replace("sizeof<{key}>()", "word({key}::Fee)")
+    catalog = catalog.replace("type T = u32", "codes T = Fee=4").replace("type Y = u8", "codes Y = Fee=1")
+    client = (outer % ("T", "`T`")).replace("type T = u64", "codes T = Fee=3")
+    client = client.replace("type X = u16", "codes X = Fee=2")
+    slots.write_text(catalog % ("{Q}", "{Q}", "`T`"))
+    old = capture(client)["templates"]
+    slots.write_text(slots.read_text().replace("Fee=4", "Fee=8"))
+    assert capture(client)["templates"] != old
+    slots.write_text(catalog % ("{T}", "T", "{T}"))
+    assert capture(client.replace("Fee=3", "Fee=8"))["templates"] != capture(client)["templates"]
+    # Neither intervening call names the selected column.
+    slots.write_text("""fragment Measure(place dst,syntax n=sizeof<{T}>())
+  dst = n
+pub fragment Inner(place dst)
+  expand Measure(dst)
+""")
+    client = (outer % ("{T}", "T")).replace("Inner(dst,T)", "Inner(dst)")
+    old = capture(client)
+    assert capture(client.replace("u16", "u32"))["referencedTypes"] != old["referencedTypes"]
+    assert capture(client + "type Spare = u16\n") == old
     # A required role can come from a protected parameter even when
     # explicit interpolation reads a replaceable collection.
     forwarded = """pub fragment Choose(place dst,x,syntax `key`=Left,syntax rows=[Right])

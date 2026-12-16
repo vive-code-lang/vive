@@ -3189,6 +3189,10 @@ A package can set `contract = "api.json"` under `[package]` to pin selected publ
 A reviewed type includes parameterized alias applications in readable
 fields and reachable aliases. Inference can depend on the application
 even when it expands to the same storage type.
+A pinned template MUST retain layouts and catalog members read by
+applied defaults through enclosing private columns. When a supplied
+name and a column share a spelling, review each read in its own
+module, including slots that remain open across helper calls.
 A worker’s `frame.logical.slotTypes` preserves applications of
 parameterized aliases in its inputs and results, including indirect uses.
 The worker’s `referencedTypes` includes the aliases and argument types

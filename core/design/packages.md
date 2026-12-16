@@ -674,6 +674,12 @@ also uses a supplied loop keyword and a private place named `pick`.
 Each shadows the protected input only inside its own block. After
 a private place named `catalog` leaves scope, `expand use(..)` can
 again supply the input declared as `syntax {catalog}`.
+When a helper binds the same name as a private column in the calling
+fragment, its defaults can read types and code members from either
+module. Before pinning the public fragment, review the `references`
+and `constants` in its nested `expansions` and their layouts in
+`referencedTypes`. The [name selection examples](../../surface/spec/SPEC.md#expand-declarations-at-compile-time)
+show which file supplies a quoted type.
 While `pick := 3` is in scope, `{pick}` reads 3 in a value
 expression. In `{pick}::Low`, the place’s spelling selects the
 provider’s catalog named `pick`. The template reports that price
