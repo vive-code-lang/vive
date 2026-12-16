@@ -949,7 +949,10 @@ inside the captured expression. An angle supplied by a known
 syntax argument or default can also change which operand or default
 fills an input. The review uses both readings of other open angles
 in that call. Separate inputs with the same default can receive
-different overrides. When the caller selects the helper, a comparison
+different overrides. A helper can forward an earlier input through
+`..` in its body or a syntax default. Two readings with the same
+argument count can supply that input from different positions.
+When the caller selects the helper, a comparison
 can expose a complete lexical fragment name as a separate argument.
 The review includes that fragment in `offeredFragments`. Each argument
 list keeps its original input choices and lexical scope, even when

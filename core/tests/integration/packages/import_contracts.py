@@ -2218,7 +2218,16 @@ fragment Pass(syntax op,syntax request)
 fragment Wrap(syntax op,syntax nested)
   expand op(0,nested)
 """
-    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered, relayed):
+    # Two equal-arity readings put Fee in b or c. The default range needs c.
+    forwarded = """codes Fee = Base=7 Spare=9
+fragment Read(place dst,syntax c,price:word=word({c}::Base))
+  dst = price
+fragment Bill(place dst,syntax a,syntax b,syntax c,syntax d,syntax gap=..)
+  expand Read(gap)
+pub fragment Use(place dst,syntax n,syntax m)
+  expand Bill(dst,n<6,4>(3),Fee,m<6,4>(3))
+"""
+    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered, relayed, forwarded):
         old = capture(current)
         assert capture(current.replace("Base=7", "Base=8")) != old
         assert capture(current.replace("Spare=9", "Spare=10")) == old

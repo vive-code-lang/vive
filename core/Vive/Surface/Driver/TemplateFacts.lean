@@ -3156,8 +3156,11 @@ private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
     if choices.nested then maximum else count (comparisonView cursor sites) - base
   let mut remaining := gains.foldl (· + ·) 0
   let mut layouts := #[(cursor,base)]
+  -- A range can read unnamed inputs through a default as well as the body.
+  let forwards := fun (s : String) => (s.splitOn "..").length > 1 &&
+    (lex helper.file s helper.firstLine).toOption.all fun ts => ts.any (·.text == "..")
   let shared := !choices.nested && (!spread || independent) && !helper.assembly &&
-    !helper.body.any (fun s => (s.splitOn "..").length > 1)
+    !helper.body.any forwards && !params.any (fun p => p.default?.any forwards)
   let mut through := 0
   for sites in groups, gain in gains, i in [:groups.size] do
     if gain == 0 then continue
