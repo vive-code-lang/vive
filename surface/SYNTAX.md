@@ -4568,6 +4568,10 @@ their ranges match.
 Inside `` static for {`Cell`} in [Wide] ``, pass `` {`Cell`} ``
 to select that layout. A literal `` `Cell` `` still reads the
 helper’s own type even if the caller has a quoted column.
+When a helper binds a private `` `T` `` column, both
+`` Width::{`T`} `` and `` Cell_{`T`} `` keep its label beside
+a separate input with the same spelling. An open `` {`T`} ``
+column takes precedence in both expressions.
 For example, an outer `` static for {`T`} in [X] `` passes `` `T` ``
 to `syntax S`. Inside `static for S in [Y]`, pass `S` to a second
 helper’s `syntax key`. There `key.max` reads `Y` and `{key}.max`

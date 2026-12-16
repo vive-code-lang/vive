@@ -286,13 +286,13 @@ private theorem carried (ok : Frame.RowBinding.Context.carried? c h t scopes = s
 
 theorem Sourced.part (src : Sourced roots pending ts) (bound : first < last → last < ts.size) :
     let source := ts.extract first last
-    Traced roots ((pending.map (·.enter i names inputs)).elim source fun c => c.body first source names origins).toList := by
+    Traced roots ((pending.map (·.enter i names inputs)).elim source fun c => c.body first source names origins inputs).toList := by
   intro chunk
   have part := src.written.trans (slice bound)
   cases pending with
   | none => exact part
   | some c =>
-    change Traced roots ((c.enter i names inputs).body first chunk names origins).toList
+    change Traced roots ((c.enter i names inputs).body first chunk names origins inputs).toList
     obtain ⟨size,prior⟩ := src.template c rfl
     simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy]
     dsimp only

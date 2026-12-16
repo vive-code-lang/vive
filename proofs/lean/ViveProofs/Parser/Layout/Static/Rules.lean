@@ -74,7 +74,7 @@ def pattern (pending : Outer) (ts : Array Token) (i : Nat) (levels : List Level)
    f,ts[i+1]!.text != "for",scope,first,pending.map (·.enter i f.names inputs),inputs⟩
 
 def Pattern.raw (p : Pattern) :=
-  p.parent.elim p.source fun enclosing => enclosing.body p.first p.source p.selection.names p.scope.sites
+  p.parent.elim p.source fun enclosing => enclosing.body p.first p.source p.selection.names p.scope.sites p.inputs
 
 /-- The number of operands already emitted is the source index. -/
 theorem indexed_copy (xs : Array α) (read : Nat → α → β) :

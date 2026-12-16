@@ -5803,6 +5803,10 @@ declaration and procedure rows, family inputs and fragment arguments.
 Inside the worker, `static for i in [4]` makes both `i` and `{i}` read 4.
 An explicitly braced outer column keeps its value until another braced
 column shadows it.
+A whole hole and the same hole in a joined name MUST agree.
+A supplied column spelling a private declaration’s name does
+not replace that declaration’s address. An explicitly braced
+column still takes precedence over a bare private declaration.
 An expression forwarded to another fragment keeps these bindings.
 Braces around a whole syntax input MUST preserve the bare and
 braced operands inside it. For example, substituting `{head}`

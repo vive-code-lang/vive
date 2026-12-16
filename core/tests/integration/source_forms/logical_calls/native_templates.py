@@ -4092,6 +4092,26 @@ pub fn caller() -> dst:word
         self.assertEqual(observe(fn), (106,))
         self.check_framed("sourceProgram")
 
+    def test_a_private_column_keeps_the_same_label_in_a_joined_layout(self):
+        source = """codes Width = first=2 second=4 third=8
+type Cell_first = bytes<u16be>
+type Cell_second = bytes<u32be>
+type Cell_third = bytes<u64be>
+fragment Store(place data,place dst,syntax T)
+  static for `T` in [second]
+    static for T in [third]
+      data.Cell_{`T`}[0] = 513
+      dst = word(Width::{`T`})
+pub fn caller(edit data:mutbytes) -> dst:word
+  static for OUTER in [first]
+    expand Store(data,dst,`T`)
+"""
+        for outer, written in (("{T}", [0, 0, 2, 1]), ("{`T`}", [2, 1])):
+            fn = self.export(source.replace("OUTER", outer), [BYTE, c.c_size_t], outputs=1)
+            data = (c.c_uint8 * 8)(*range(8))
+            self.assertEqual(observe(fn, data, len(data)), (len(written),))
+            self.assertEqual(list(data), written + list(range(len(written), 8)))
+
     def test_a_callers_quote_does_not_change_the_issuers_layout(self):
         pair = "(Cell,`Cell`) in [(Small,Wide)]"
         for slot, binder, operand, caller, written in (

@@ -1250,12 +1250,16 @@ def delayedSymbol (address : String) (key : String) :=
 
 /-- A worker keeps its own bare input name in the selector. Match an
     explicit hole only against that invocation's address. -/
-@[inline] def Context.innerHole? (p : Context) (first : Nat) (names : Array String)
-    (origins : Array RowOrigin) (t : Token) : Option String := do
+@[inline] def Context.innerHole? (p : Context) (first i : Nat) (names : Array String)
+    (origins : Array RowOrigin) (inputs : List (String × String)) (t : Token) : Option String := do
   let .composed [(0,m)] := t.role | none
   let key ← m.spelling?
   guard (m.width == t.text.length && names.contains key)
   let header ← origins[p.template[first-1]!.sourceLine-1]?
+  -- A supplied operand can have the spelling of a private column.
+  -- Its private address survives until the protected slot itself opens.
+  if (inputs.lookup key).any (· != key) && (header.fragment.bind (·.keys[key]?)).any (·.declared) then
+    guard (p.env.contains (slotKey key) || staticHeader p.template id (first+i))
   guard (header.caller[key]? == some t.text || privateSlot header key (· == t.text))
   guard ((explicitKey? p.env t).all p.fallback.contains)
   let active := fun k => p.env.contains k || privateSlot header k (fun slot => overlaps p.env ("{" ++ slot ++ "}"))
@@ -1483,13 +1487,14 @@ private def Context.completedInput? (p : Context) (recipient : Option (String ×
 /-- Keep an explicitly selected outer value when a worker shadows its
     column, and any completed name bound here. Read the other operands
     with all active columns visible. -/
-def Context.body (p : Context) (first : Nat) (written : Array Token) (names : Array String) (origins : Array RowOrigin) :=
+def Context.body (p : Context) (first : Nat) (written : Array Token) (names : Array String)
+    (origins : Array RowOrigin) (inputs : List (String × String)) :=
   let held := p.reserved first written.size
   let recipient := origins[p.template[first-1]!.sourceLine-1]?.bind (·.statement?)
   let read := fun i (supplied : Token) =>
     let source := p.template[first+i]!
     if let some kept := p.carried? p.template[first-1]! source (held[i]?.getD []) then kept
-    else if let some key := p.innerHole? first names origins source then
+    else if let some key := p.innerHole? first i names origins inputs source then
       {source with text := key, role := .ordinary}
     else if let some (text,mark) := p.completedInput? recipient names source supplied then
       {source with text,role := mark.elim .ordinary (fun m => .composed [(0,m)])}
@@ -1839,7 +1844,7 @@ def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
     (visit : Array Token → Nat → Array Token → Context → Except String (Array Token)) :=
   let inputs := inputSlots tables.sites (outer.elim heading (·.template)) i f.names heading
   let parent := outer.map (·.enter i f.names inputs)
-  let raw := parent.elim source fun p => p.body first source f.names tables.sites
+  let raw := parent.elim source fun p => p.body first source f.names tables.sites inputs
   let template := dedent (rowTemplate raw) removed
   let lex := lexical parent tables f.names line inputs
   let step := fun acc index row =>
