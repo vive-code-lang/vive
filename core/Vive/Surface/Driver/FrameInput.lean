@@ -76,16 +76,17 @@ private def publicView (files : Source.Files) (root : Source.Module) (deps : Lis
         declarations := declarations.push (d.renameProcedure (n ++ p.name.drop key.length))
   return {root with declarations}
 
-/-- A re-export can publish a row table without its companion offsets.
-    Iteration can call that worker even when no import names it. -/
-private def hiddenOffsets (files : Source.Files) (file : String) : Std.HashSet String := Id.run do
-  let tables := (files.names.getD file {}).tables
+/-- An import can hide a table behind a procedure or omit row offsets.
+    An indexed read may call these workers without a printable call name. -/
+private def hiddenTables (files : Source.Files) (file : String) : Std.HashSet String := Id.run do
+  let names := files.names.getD file {}
   let workers := (files.frameImports.getD file {}).calls.tables.workers
   let mut hidden := {}
-  for (_,id) in tables do
+  for (label,id) in names.tables do
+    if names.procedures.contains label then hidden := hidden.insert id
     if let some (.rows key) := workers[id]? then hidden := hidden.insert key
   if hidden.isEmpty then return hidden
-  for (_,key) in tables do hidden := hidden.erase key
+  for (label,id) in names.tables do hidden := hidden.erase (names.procedures.getD label id)
   return hidden
 
 /-- Imported expansions keep their lexical scope. Inferred places
@@ -97,16 +98,16 @@ private def needsScope (files : Source.Files) (root : Source.Module) (factories 
   let names : Thunk Frame.TypeNames := Thunk.mk fun _ =>
     Source.preferredNames (files.names.getD file {}).nominals
   let hidden := fun (ty : String) => ty.contains '#' && (names.get.resolve ty).contains '#'
-  let offsets := hiddenOffsets files file
+  let tables := hiddenTables files file
   -- An alias can conceal the product that grants `..0` or one of its type arguments.
   let inaccessible := fun (l : Source.Line) =>
     (Source.Targets.selected l.words id).any fun app =>
       let name := Source.Targets.name app
-      offsets.contains name || factories[name]?.any fun ty =>
+      tables.contains name || factories[name]?.any fun ty =>
         hidden (Source.Targets.withName app name ty)
   captured || root.declarations.any fun d =>
     !d.callSites.isEmpty ||
-    ((!offsets.isEmpty || !factories.isEmpty) && d.body.any inaccessible) ||
+    ((!tables.isEmpty || !factories.isEmpty) && d.body.any inaccessible) ||
     d.procedure.any (fun p =>
       -- Raw headers cannot publish protected labels or rename fields owned by a frame.
       (p.frame.logical.isNone && !(Frontend.Layouts.protectedRoles d.sourceSlots).isEmpty) ||
