@@ -6196,6 +6196,30 @@ pub fn run():word
             run = request("run", path="app.vive", source=app, files={"lib.vive": read}, entry="run")
             self.assertEqual(run["observation"]["result"], 32_16_32_64_16)
 
+    def test_a_supplied_protected_name_keeps_its_field_and_both_defaults(self):
+        lib = """codes item_Cost = Fee=12
+type item_Lane = u16
+fragment Store(place dst,syntax key,x:word=word({key}_Cost::Fee),y:word={key}_Lane.bit_width)
+  dst.{key} = x *% 100 +% y
+pub fragment Select(place dst,syntax rows,syntax {`item`}=item)
+  static for {item} in rows
+    static for `item` in [Fresh]
+      expand Store(dst,OPERAND)
+"""
+        app = """import lib (Select)
+codes Old_Cost = Fee=21
+type Old_Lane = u64
+record Pair item:word Old:word derive copy forget
+pub fn run():word
+  dst := Pair(0,0)
+  expand Select(dst,[Old])
+  return dst.item +% dst.Old *% 10000
+"""
+        for operand, expected in [("{`item`}", 1216), ("{item}", 2164 * 10000)]:
+            files = {"lib.vive": lib.replace("OPERAND", operand)}
+            result = request("run", path="app.vive", source=app, files=files, entry="run")
+            self.assertEqual(result["observation"]["result"], expected)
+
     def test_a_repeated_quoted_column_keeps_its_form_in_the_inner_scope(self):
         source = """type Cell = bytes<u16le>
 type Middle = bytes<u24be>

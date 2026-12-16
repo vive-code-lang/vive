@@ -1230,6 +1230,11 @@ If a protected input supplies a bare column name, an earlier quoted
 column MUST leave the whole hole open for that binding. A field
 write and an interpolation of that input in a catalog name MUST
 use the same column.
+With `` syntax {`item`}=item `` and separate columns `{item}` and
+`` `item` ``, forwarding `` {`item`} `` passes the protected input's
+literal name `item`. In the receiving helper, `dst.{key}`, a
+`{key}_Cost::Fee` default and a `{key}_Lane.bit_width` default
+MUST keep that name. Forwarding `{item}` selects the braced column.
 A supplied hole MUST remain open through a syntax
 default that copies it, until its column is available.
 When an override names that column or matches an enclosing

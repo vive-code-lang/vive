@@ -496,7 +496,8 @@ def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : Str
         m.spelling?.isNone &&
           (entry.any (·.declared) || !origin.keys.contains hole) &&
           (Family.bracedName name || row.quotedInput hole ||
-            row.role.isParameter && !origin.copiesInput row)
+            row.role.isParameter && !origin.copiesInput row &&
+              !(source.supplies row).any (fun (_,key) => key.startsWith "{`" && Family.roleKey key == name))
       else
         -- A relay supplies the same literal as a direct call. Keep the
         -- mark if it identifies a parameter read here or an earlier slot.
