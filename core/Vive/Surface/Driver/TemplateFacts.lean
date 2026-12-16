@@ -2152,10 +2152,11 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         f.parameters.find? (fun p => !p.input.captured && role p.key == root) else none
       -- A marked caller can reach the protected hole through the bare
       -- spelling when another row binds the quoted name itself.
-      if !loops.tail.isEmpty && shared.contains root && column.startsWith "{`" then
+      if !outer.isEmpty && shared.contains root && column.contains '`' then
         let bare := marker root
         let quoted := Frame.Family.unbraced column
-        if varies quoted && loops.any (·.names.contains quoted) &&
+        let other := if column == quoted then marker quoted else quoted
+        if varies quoted && outer.any (·.names.contains other) &&
             call?.any (fun c => (words.take c.operands.length).any (·.contains bare)) then
           varying := addColumn varying {column,operand := bare,depth? := some outer.length}
       -- A forwarded input can give a braced column a bare name.

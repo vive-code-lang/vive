@@ -2957,14 +2957,17 @@ pub fragment Quote(place out, syntax `col`=First)
     static for {`col`} in [Second]
       expand Price(out,{col})
 """
-        for arg, value in (("n", 7), ("n, {col}", 8)):
-            client = f"import lib (Quote)\npub fn main() -> n:word\n  expand Quote({arg})\n"
-            run = request("run", source=client, path="app.vive", files={"lib.vive": text}, entry="main")
-            self.assertEqual(run["observation"]["result"], value)
-        pin = request("api", path="lib.vive", source=text)["fingerprint"]
-        for price in (7, 8, 9):
-            changed = request("api", path="lib.vive", source=text.replace(f"Buy={price}", "Buy=19"))
-            self.assertEqual(changed["fingerprint"] != pin, price != 9)
+        other = text.replace("for `col` in [First]", "for {`col`} in [First]")
+        other = other.replace("for {`col`} in [Second]", "for `col` in [Second]")
+        for source in (text, other):
+            for arg, value in (("n", 7), ("n, {col}", 8)):
+                client = f"import lib (Quote)\npub fn main() -> n:word\n  expand Quote({arg})\n"
+                run = request("run", source=client, path="app.vive", files={"lib.vive": source}, entry="main")
+                self.assertEqual(run["observation"]["result"], value)
+            pin = request("api", path="lib.vive", source=source)["fingerprint"]
+            for price in (7, 8, 9):
+                changed = request("api", path="lib.vive", source=source.replace(f"Buy={price}", "Buy=19"))
+                self.assertEqual(changed["fingerprint"] != pin, price != 9)
 
     def test_review_joins_a_quoted_component_with_an_open_catalog_slot(self):
         text = """codes Book_apple_b_b = Buy=7

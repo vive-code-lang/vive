@@ -1422,6 +1422,7 @@ outer row select `First` and the inner row select `Second`. A helper
 taking `{col}` reads `First` by default and reads `Second` if the
 caller supplies `{col}`. If the helper defaults to `word({book}::Buy)`,
 review `Buy` from both catalogs before replacing the template pin.
+Swapping the two column spellings keeps the marked selection on the inner row.
 
 A caller's column can also supply a catalog member through a private
 fragment. For example, ``static for `T` in [member]`` can pass that

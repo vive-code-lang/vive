@@ -5552,7 +5552,9 @@ With `` syntax `k` ``, a loop that binds one of `{k}` and
 Review of a helper default MUST follow the selected spelling.
 Across separate rows, an explicit override can make the same operand
 select a different column. Template review MUST include helper
-defaults reachable through both selections.
+defaults reachable through both selections. With nested `` `k` ``
+and `` {`k`} `` columns in either order, passing `{k}` to the
+quoted input can select the inner cell through operand `{k}`.
 For example, pass `apple` to `syntax col` and bind `col` to
 `First`, then to `Second` in a nested row. Forwarding `apple`
 supplies `First`. Forwarding `{apple}` supplies `Second`.
