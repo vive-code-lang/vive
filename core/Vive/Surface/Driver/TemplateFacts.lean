@@ -4517,7 +4517,10 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let word := if open_ then offeredSlot p else operandText p
     let key := Frame.Family.roleKey word
     let name := if open_ then Frame.Family.unbraced else Frame.Family.roleKey
-    let formal := name word
+    -- A public hole can name a quoted input. In a nested call the
+    -- supplied spelling can also select the caller's private column.
+    let publicHole := open_ && word.front == '{' && f.definitionId == path.root.definitionId
+    let formal := name (if publicHole then (input? inputs.get word).getD word else word)
     Identifier.valid key && (relay p || !f.parameters.any (fun x => name x.key == formal)) &&
       (if bound key then open_ else !f.locals.keys.contains key)
   let projections := given.filterMap fun p => do

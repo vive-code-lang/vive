@@ -5040,7 +5040,8 @@ With a public input `` syntax `col`=Price `` and one loop
 `static for {col} in [Sale]`, pass `{col}` for the selected `Sale`
 or `` {`col`} `` for the input. A helper default that reads the
 input's `Fee` pins `Price::Fee`. Binding `` {`col`} `` instead
-leaves `{col}` available for the input.
+leaves `{col}` available for the input. If the helper reads only that
+input, editing the fragment’s private `Sale::Fee` leaves the approval intact.
 
 For example, supply `New` for `` syntax `item` ``. If
 `` static for {`item`} in rows `` selects the caller’s `Old`, an inner

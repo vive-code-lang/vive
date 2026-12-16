@@ -4318,6 +4318,16 @@ fragment Charge(place dst,syntax a,syntax b=Rate_New,x:word=word({a}::Fee),y:wor
     static for {item} in [Fresh]
       expand Charge(dst,name)
 """),
+            ('Old', '  expand Bill(dst,price)', """pub fragment Read(place dst,syntax list,syntax {`price`}=New)
+  static for {`price`} in [Fresh]
+    static for {`price`} in list
+      expand Charge(dst,{price}_Tag)
+"""),
+            ('Old_Tag', '  expand Bill(dst,`name`)', """pub fragment Read(place dst,syntax list,syntax `price`=New)
+  static for `price` in [Fresh]
+    static for `price` in list
+      expand Charge(dst,{price})
+"""),
         ]
         for cell, call, read in cases:
             client = f'import app (Bill)\npub fn run() -> dst:word\n{call}\n'
