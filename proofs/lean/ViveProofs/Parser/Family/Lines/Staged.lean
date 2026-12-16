@@ -130,6 +130,28 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
           rw [Composed.row_values]
           exact selectedColumns _ (good row.1 (List.fst_mem_of_mem_zipIdx mem)) valid
 
+theorem Environment.visible (h : Environment env) (s : Vive.Surface.Frame.FragmentLocals) (i : Nat) :
+    Environment (s.visible i env) := by
+  unfold Vive.Surface.Frame.FragmentLocals.visible
+  rw [←Array.foldl_toList]
+  generalize s.spans.toList = xs
+  induction xs generalizing env with
+  | nil => exact h
+  | cons x xs ih =>
+    rw [List.foldl_cons]
+    apply ih
+    obtain ⟨k,intervals⟩ := x
+    dsimp only
+    split
+    · exact h
+    split
+    · exact h.erase k
+    split
+    · exact h
+    cases hit : env["`" ++ k ++ "`"]? with
+    | none => exact h
+    | some v => exact h.insert _ (h _ _ hit)
+
 theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.family.body.toList)
     (bindings : Environment u.bindings) (available : Projection.Available u.books) (padding_ : Single pad) : OutputRows out := by
   unfold Fragment.Provided at copy
@@ -143,7 +165,10 @@ theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.fam
     split at emits
     · exact substitutedLiteral emits (template_.at_ _) padding_ valid
     · exact substituted emits (template_.at_ _) padding_ valid.scoped_
-  · exact instance_ copy template_ bindings padding_
+  · intro r mem
+    obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp mem
+    obtain ⟨_,src⟩ := copy.member hit
+    exact substituted src (template_.at_ _) padding_ (bindings.visible _ _).scoped_
 
 theorem leafRows (emits : Staged.Output (Vive.Surface.Frame.FamilyAssembly.leafUse path lines i stop codes first indent env) "" out)
     (input : Written lines.toList) (scope : Environment env.values) (books : Projection.Books codes) : OutputRows out := by

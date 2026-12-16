@@ -109,6 +109,14 @@ pub fragment Pair(place dst, syntax callback, syntax each=for, syntax sep=in)
     static for index in [0 1]
       static part := u8(index)
       expand Add(dst, {op}_{part})
+codes pick = Low=5
+codes Fees = Low=6
+pub fragment Cost(place dst, syntax use, syntax `pick`=Fees)
+  dst = {pick}::Low
+  static for i in [1]
+    static pick := {pick}::Low + 5
+    dst +%= {pick}
+  expand use(dst, {pick})
 type Lane = u8
 type `byte-lane` = Lane
 type Id<P> = P
@@ -140,6 +148,8 @@ fragment Increment(place dst)
   dst = step(dst)?
 fn step(n:word) -> answer:word
   return n +% 10
+fragment Charge(place dst, syntax catalog)
+  dst +%= catalog::Low
 instantiate counter.Steps(Increment)
 fn read_0():word => 31
 fn read_1():word => 32
@@ -152,6 +162,8 @@ pub fn main() -> result:word
   sum := 0
   expand counter.Pair(sum, read)
   guard sum == 86
+  expand counter.Cost(sum, Charge)
+  guard sum == 23
   left:u8[1] := ..0
   right:Lane[1] := ..0
   left[0] = 7

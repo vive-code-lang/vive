@@ -21,7 +21,8 @@ open Collection (Origin site)
 /-- Select the lexical keys and worker roles of the issuing row. -/
 def rowSite (u : Use) (j slot : Nat) :=
   let selected := if u.family.assembly then (Staged.selection u).toOption.bind (·[j]?) else none
-  let scope := selected.elim (u.keys,some u.bindings) Staged.emittedScope
+  let call := u.atLine slot
+  let scope := selected.elim (call.keys,some call.bindings) Staged.emittedScope
   site u.family slot scope.1 scope.2
 
 theorem Assigned.fragment (h : Assigned u pad j slot r) :
@@ -47,7 +48,7 @@ private theorem selected {p : Vive.Surface.Frame.FamilyAssembly.Pick u}
 theorem Assigned.located (h : Assigned u pad j slot r) (source : Origin path text key u.family) (live : slot < u.family.body.size) :
     Output.Located text u.family.body[slot] (rowSite u j slot) r := by
   cases h with
-  | direct plain row => rw [rowSite,if_neg plain]; exact row.located source live
+  | direct plain row => rw [rowSite,if_neg plain]; exact Output.NamedRow.located (use := u.atLine j) row source live
   | chosen asm_ schedule hit row =>
     simp only [rowSite,if_pos asm_,schedule,Except.toOption,Option.bind,hit,Option.elim]
     exact selected row source

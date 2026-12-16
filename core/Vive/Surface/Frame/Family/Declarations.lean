@@ -75,6 +75,19 @@ structure FragmentLocals where
   keys : Array String := #[]
   workers : WorkerSites := #[]
   selected? : Option FragmentHeads := none
+  spans : Array (String × List (Nat × Nat)) := #[]
+
+/-- Keep only the private static roles bound on this physical body row. -/
+def FragmentLocals.visible (s : FragmentLocals) (j : Nat) (env : Std.HashMap String α) :=
+  s.spans.foldl (init := env) fun visible (key, intervals) =>
+    if intervals.any (fun (first,stop) => first < j && j < stop) then visible
+    else if !intervals.any (·.1 == j) then visible.erase key
+    else
+      -- The binder needs its fresh slot. Its initializer can still
+      -- interpolate the preceding protected input.
+      let hole := "{" ++ key ++ "}"
+      if visible.contains hole then visible else
+        visible["`" ++ key ++ "`"]?.elim visible (visible.insert hole)
 
 structure DeclarationFamily where
   parameters : Array TemplateFormal

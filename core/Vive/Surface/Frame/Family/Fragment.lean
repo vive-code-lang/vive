@@ -9,6 +9,10 @@ import Vive.Surface.Frame.Family.Assembly
     pending row remembers the names on its own enclosing path. -/
 namespace Vive.Surface.Frame.DeclarationFamily
 
+/-- The declaration and its nested expansions share the same lexical inputs. -/
+def Use.atLine (u : Use) (i : Nat) :=
+  {u with bindings := u.family.locals.visible i u.bindings, keys := u.family.locals.visible i u.keys}
+
 def Use.privateKeys (u : Use) :=
   let locals := u.family.locals
   let names := locals.selected?.elim locals.keys fun heads =>
@@ -79,7 +83,8 @@ def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (acti
 def prepend (use : Use) (pad : String) : Nat → List ExpandedRow → Except String (List ExpandedRow)
   | 0, stack => .ok stack
   | k+1, stack => do
-    let row ← use.family.expandRow k use.bindings pad use.keys use.privateRoots
+    let call := use.atLine k
+    let row ← use.family.expandRow k call.bindings pad call.keys use.privateRoots
     prepend use pad k (row::stack)
 
 /-- Syntax parameters and static counts can occur inside an annotation.

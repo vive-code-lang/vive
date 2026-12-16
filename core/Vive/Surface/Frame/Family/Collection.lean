@@ -185,6 +185,43 @@ def select (heads : FragmentHeads) (env : Substitution.Bindings) :=
   let found := heads.rows.flatMap (readHead heads.reserved env)
   heads.written ++ (infer heads.reserved found.toList).toArray
 
+/-- Only inferred static columns and words expire at a dedent. A
+literal place or an explicit local has one slot for the whole call.
+Walk backwards to find the next enclosing or sibling row. -/
+private def lifetimes (reserved : Std.HashMap String Bool) (size : Nat)
+    (entries : Array (Array Token × Array String)) : Array (String × List (Nat × Nat)) := Id.run do
+  if !entries.any (fun (ts,keys) => !keys.isEmpty && ts[0]?.any (·.text == "static")) then return #[]
+  let mut next : List (Nat × Nat) := []
+  let mut ranges : Std.HashMap String (List (Nat × Nat)) := {}
+  let mut fixed := reserved
+  for (ts,keys) in entries.reverse do
+    let first := ts[0]!
+    if first.text == "<eof>" then continue
+    let i := first.line-1
+    let sibling := next.dropWhile (·.1 > first.column)
+    let parent := sibling.dropWhile (·.1 == first.column)
+    next := (first.column,i) :: parent
+    if keys.isEmpty then continue
+    let kind := if first.text == "static" then FamilyDirective.operation ts 0 else ""
+    if kind matches "let" | "for" | "expand" then
+      let stop := ((if kind == "let" then parent else sibling).head?.map Prod.snd).getD size
+      -- A wrapped column may use the fresh slot of a later bare
+      -- column. An input already supplying the hole takes priority.
+      let wrapped := if !keys.contains "_" then #[] else
+        let names := if kind == "let" then #[((rowTemplate ts)[1]!).text] else
+          let c : Cursor := {path := "", tokens := ts, pos := 2}
+          ((Pass.finish (Family.binders true <* Surface.expect "in") c).toOption.map (·.1.names)).getD #[]
+        names.filterMap fun key =>
+          let bare := Family.unbraced key
+          if bare == key || reserved.contains key || (Family.explicit? reserved bare).isSome then none else some bare
+      for k in keys ++ wrapped do
+        if k != "_" && !fixed.contains k then ranges := ranges.insert k ((i,stop)::ranges.getD k [])
+    else
+      for k in keys do
+        fixed := fixed.insert k false
+        ranges := ranges.erase k
+  return ranges.toArray
+
 /-- A formal can supply a name to the caller. Other literal
     roots of declarations in a statement fragment belong to this invocation. -/
 def resolve (statements assembly : Bool) (params : Array TemplateFormal) (rows : Array String)
@@ -219,7 +256,8 @@ def resolve (statements assembly : Bool) (params : Array TemplateFormal) (rows :
     let keys := keys ++ (infer reserved (plan.flatMap (·.names)).toList).toArray
     let roles := Std.HashSet.ofArray <| (params.map fun f => Family.roleKey f.key) ++
       keys.filterMap (fun key => if key.front == '`' then some (Family.roleKey key) else none)
-    {keys, selected?, workers := if roles.isEmpty && keys.isEmpty then #[] else WorkerSites.collect roles.contains inputs rows lines (some commands)}
+    let spans := if keys.isEmpty then #[] else lifetimes reserved rows.size entries
+    {keys, selected?, spans, workers := if roles.isEmpty && keys.isEmpty then #[] else WorkerSites.collect roles.contains inputs rows lines (some commands)}
 
 end FragmentLocals
 

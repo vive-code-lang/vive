@@ -664,6 +664,13 @@ fragment Increment(place dst)
 After `import counter`, `expand counter.Update(total)` uses the
 private increment. `expand counter.Update(total, Increment)` selects
 the caller's own `Increment`, even through another expansion.
+A source or packed fragment preserves the scope of each private static
+word and column. With a protected input `` syntax `pick`=Fees ``, an
+inner `static pick := {pick}::Low + 5` reads the selected catalog.
+Inside that block `{pick}` supplies the computed word. After the block
+`expand use(dst, {pick})` passes the catalog to the helper again.
+The [source and archive example](../tests/integration/packages/import_templates.py)
+exercises all three reads.
 In `static for op in [read callback]`, the two calls to `op(x)`
 use the template's `read` and the supplied `callback` respectively.
 The first part of a generated name determines its scope. For

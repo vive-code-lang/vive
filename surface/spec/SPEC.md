@@ -5120,6 +5120,13 @@ after `->` in an indexed edit. Parentheses
 can continue a declaration on another physical line. Both branches of an inline
 conditional contribute their declarations. The rule excludes `_`,
 parameters and explicit locals in either spelling.
+An inferred private static word or column MUST preserve an enclosing
+input before its declaration and after its block. Given
+`` syntax `pick`=Fees ``, an inner `static pick := {pick}::Low + 5`
+reads the catalog in its initializer. In subsequent rows of that
+block `{pick}` reads the private word. After a dedent out of the block,
+`{pick}` selects the protected input again, including in a nested
+expansion. [Package template scopes](../../core/design/packages.md#publish-source-templates)
 
 A family argument, fragment syntax input or static binder can supply a
 declaration name before its type. With `key` bound to `score`,

@@ -13,15 +13,17 @@ open Vive.Surface.Frame
 open Vive.Core.Result (bind_ok)
 
 namespace Fragment
-open Output (Each Instance NamedRow named_row)
+open Output (Each NamedRow named_row)
 
 def under (active : Active) (rows : List ExpandedRow) : List FamilyFragment.Pending := rows.map (·,active)
 
-private theorem named {u : Use} : u.family.expandRow i u.bindings pad u.keys u.privateRoots = .ok row ↔ NamedRow u pad none i row := named_row _ _
+def Plain (u : Use) (pad : String) (i : Nat) := NamedRow (u.atLine i) pad none i
+
+private theorem named {u : Use} : u.family.expandRow i (u.atLine i).bindings pad (u.atLine i).keys u.privateRoots = .ok row ↔ Plain u pad i row := named_row (use := u.atLine i) _ _
 
 theorem prepend_iff :
     prepend u pad n stack = .ok pending ↔
-      ∃ rows, Each (NamedRow u pad none) 0 n rows ∧ pending = rows ++ stack := by
+      ∃ rows, Each (Plain u pad) 0 n rows ∧ pending = rows ++ stack := by
   induction n generalizing stack with
   | zero =>
     constructor
@@ -41,14 +43,15 @@ theorem prepend_iff :
       exact ih.mpr ⟨pre,typed,by simpa [under] using eq⟩
 
 def Issue (u : Use) (pad : String) (j : Nat) (msg : String) :=
+  let u := u.atLine j
   let d := u.family
   Assembly.Outcome d.file (Collection.callSite d j u.keys u.bindings u.privateRoots) d.body[j]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j u.bindings) pad (.error msg)
 
-theorem issue_iff {u : Use} : u.family.expandRow i u.bindings pad u.keys u.privateRoots = .error msg ↔ Issue u pad i msg :=
+theorem issue_iff {u : Use} : u.family.expandRow i (u.atLine i).bindings pad (u.atLine i).keys u.privateRoots = .error msg ↔ Issue u pad i msg :=
   Assembly.expandLine_iff
 
 def Failed (u : Use) (pad : String) (n : Nat) (msg : String) :=
-  ∃ j, j < n ∧ Issue u pad j msg ∧ ∀ k, j < k → k < n → ∃ x, NamedRow u pad none k x
+  ∃ j, j < n ∧ Issue u pad j msg ∧ ∀ k, j < k → k < n → ∃ x, Plain u pad k x
 
 theorem failed_iff : prepend u pad n stack = .error msg ↔ Failed u pad n msg := by
   induction n generalizing stack with
@@ -57,7 +60,7 @@ theorem failed_iff : prepend u pad n stack = .error msg ↔ Failed u pad n msg :
     rw [prepend]
     constructor
     · intro bad
-      cases read : u.family.expandRow n u.bindings pad u.keys u.privateRoots with
+      cases read : u.family.expandRow n (u.atLine n).bindings pad (u.atLine n).keys u.privateRoots with
       | error e =>
         rw [read] at bad; cases bad
         exact ⟨n,by omega,issue_iff.mp read,by intros; omega⟩
@@ -78,7 +81,7 @@ theorem failed_iff : prepend u pad n stack = .error msg ↔ Failed u pad n msg :
 
 
 def Provided (u : Use) (pad : String) (rows : List ExpandedRow) :=
-  if u.family.assembly then Staged.Output u pad rows else Output.Instance u pad none rows
+  if u.family.assembly then Staged.Output u pad rows else Each (Plain u pad) 0 u.family.body.size rows
 
 def ProvisionFailed (u : Use) (pad msg : String) :=
   if u.family.assembly then Staged.Rejection u pad msg else Failed u pad u.family.body.size msg
@@ -87,12 +90,12 @@ theorem Provided.unique (a : Provided u pad rs) (b : Provided u pad ss) : rs = s
   unfold Provided at a b
   split at a <;> simp_all only [if_pos,if_neg]
   · exact Except.ok.inj ((Staged.render_iff.mpr a).symm.trans (Staged.render_iff.mpr b))
-  · exact a.unique b (Output.Reader.unique Output.named_row)
+  · exact a.unique b (fun i => Output.Reader.unique (Output.named_row (use := u.atLine i)) i)
 
 /-- The output index locates its row in the expansion, and the slot
     locates the authored row inside the provider. -/
 inductive Assigned (u : Use) (pad : String) (index : Nat) : Nat → ExpandedRow → Prop
-  | direct (plain : ¬u.family.assembly) (row : NamedRow u pad none index r) : Assigned u pad index index r
+  | direct (plain : ¬u.family.assembly) (row : Plain u pad index r) : Assigned u pad index index r
   | chosen {pick : FamilyAssembly.Pick u} (asm_ : u.family.assembly) (schedule : Staged.selection u = .ok picks)
       (chosen : picks[index]? = some pick) (row : Staged.Emits pick pad (.ok r)) :
       Assigned u pad index pick.slot.val r
@@ -100,7 +103,7 @@ inductive Assigned (u : Use) (pad : String) (index : Nat) : Nat → ExpandedRow 
 theorem Assigned.origin (h : Assigned u pad j slot r) :
     r.origin.file = some u.family.file ∧ r.origin.number = u.family.firstLine+slot := by
   cases h with
-  | direct _ row => exact row.origin
+  | direct _ row => exact Output.NamedRow.origin (use := u.atLine j) row
   | chosen _ _ _ row => exact row.origin
 
 theorem Provided.member {j : Nat} (h : Provided u pad kids) (at_ : kids[j]? = some r) :
@@ -125,7 +128,7 @@ private theorem provided_iff {u : Use} :
   unfold Provided
   split
   · exact Staged.render_iff
-  · simp [prepend_iff,Instance]
+  · simp [prepend_iff]
 
 theorem suppliedRows_iff : inserted u site active stack = .ok pending ↔
     ∃ kids, SuppliedRows u site kids ∧ pending = under active kids ++ stack := by
