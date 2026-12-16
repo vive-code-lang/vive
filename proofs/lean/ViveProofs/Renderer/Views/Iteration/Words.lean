@@ -35,15 +35,9 @@ def frame (memos : List Native.ViewC.Iteration.Field) (start : Slots) (lap : Nat
 
 private theorem increased (x : Lane) (step : UInt64) (eq : x.step = step.toInt64.toInt) :
     projected x s i + step = projected x s (i+1) := by
-  have delta : Same step.toNat x.step := by
-    unfold Same
-    rw [eq]
-    change (step.toBitVec.toNat : Int) % 2^64 = step.toBitVec.toInt % 2^64
-    unfold BitVec.toInt
-    split <;> omega
   apply equal
-  rw [←Ordinal.next,Lane.next,Ordinal.plus,Ordinal.constant,Int.one_mul]
-  exact (congruent (number x s i)).add delta
+  rw [←Ordinal.next,Lane.next,Ordinal.plus,Ordinal.constant,Int.one_mul,eq]
+  exact (congruent (number x s i)).add (Same.signed step)
 
 private theorem stable {field : Native.ViewC.Iteration.Field} (h : field.fixed) : evaluated s i field = evaluated s j field := by
   induction field with

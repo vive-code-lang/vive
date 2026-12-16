@@ -52,10 +52,18 @@ inductive Change where
   | sub (a b : Arg)
   | scale (a : Arg) (factor : UInt64)
 
+/-- Interpret a literal as a displacement in wrapping arithmetic.
+    When subtracting, normalize its negation first. At 2^63 both
+    directions have the same signed displacement. -/
+@[inline] def addend (f : Frame) (a : Arg) (subtract := false) : Option Lane :=
+  match a with
+  | .lit k => some (.constant (if subtract then -(-k).toInt64.toInt else k.toInt64.toInt))
+  | _ => read f a
+
 def Change.apply (f : Frame) : Change → Option Lane
   | .assign a => read f a
-  | .add a b => do return (← read f a).add (← read f b)
-  | .sub a b => do return (← read f a).add (← read f b) (-1)
+  | .add a b => do return (← addend f a).add (← addend f b)
+  | .sub a b => do return (← addend f a).add (← addend f b true) (-1)
   | .scale a n => do return (← read f a).scale n.toNat
 
 def power (k : UInt64) := (2 ^ (k.toNat % 64) : Nat).toUInt64

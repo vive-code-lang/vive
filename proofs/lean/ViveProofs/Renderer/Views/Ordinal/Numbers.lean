@@ -35,6 +35,11 @@ theorem shift (x k : UInt64) : x <<< (k % 64) = power k * x := by
 
 namespace Same
 
+theorem signed (w : UInt64) : Same w.toNat w.toInt64.toInt := by
+  change (w.toBitVec.toNat : Int) % 2^64 = w.toBitVec.toInt % 2^64
+  unfold BitVec.toInt
+  split <;> omega
+
 theorem exact_ (eq : Same (x.toNat : Int) a) (lo : 0 ≤ a) (hi : a < 2^64) : (x : UInt64).toNat = a.toNat := by
   have := UInt64.toNat_lt x
   unfold Same at eq
@@ -83,5 +88,16 @@ theorem Describes.read (f : Describes row start lap s) (query : Native.ViewC.Ord
     rfl
   | reg j =>
     simpa [values,Range.seen get] using f.at_ (show row.lookup (.word j) = some x from query)
+
+theorem Describes.addend (f : Describes row start lap s) (query : Native.ViewC.Ordinal.addend row a subtract = some x)
+    (get : readArg s a = .ok val) : Same val.toNat (number x start lap) := by
+  cases a with
+  | reg i => exact f.read (a := .reg i) query get
+  | lit w =>
+    cases query; cases get
+    rw [constant]
+    cases subtract
+    · exact Same.signed _
+    · simpa using (show Same (0:UInt64).toNat 0 from rfl).sub (Same.signed (-val))
 
 end ViveProofs.Renderer.Views.Ordinal

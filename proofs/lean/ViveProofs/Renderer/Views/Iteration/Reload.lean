@@ -38,6 +38,15 @@ private theorem indexed {at_ : ViewC.Iteration.Position} {i : Nat} {get : C.Scal
     have sum := (eval_binary .add base times).trans (Words.add _ _)
     simpa [nz,accumulated fixed step] using sum
 
+private theorem wrapped (v : ViewC.Iteration.Field) :
+    evaluated entry i v.wrapped = evaluated entry i v := by
+  cases v with
+  | binary => rfl
+  | affine x =>
+    simp only [ViewC.Iteration.Field.wrapped,evaluated,projected,Renderer.Views.Ordinal.number,residue,Int64.toInt_ofInt]
+    have same : x.step.bmod Int64.size % (2^64) = x.step % (2^64) := Int.bmod_emod
+    rw [Int.add_emod,Int.mul_emod,same,←Int.mul_emod,←Int.add_emod]
+
 include typed cur in
 theorem reload (read : ViewC.Iteration.Reads f pc loc z e) :
     C.Views.value (C.Views.lookup f.worker.vars cs) z.expression = C.Views.value (C.Views.lookup f.worker.vars cs) e := by
@@ -52,6 +61,7 @@ theorem reload (read : ViewC.Iteration.Reads f pc loc z e) :
     have q : (frame r.lanes entry i k)[z.cell+2]? = some (evaluated entry i memo) := by
       simp [frame,fields,home]
     have cell := indexed step (loaded (slot _ _ q)) (loaded (slot 0 i.toUInt64 rfl))
+    rw [wrapped] at cell
     exact (integer cell).trans (integer val).symm
 
 include typed cur in

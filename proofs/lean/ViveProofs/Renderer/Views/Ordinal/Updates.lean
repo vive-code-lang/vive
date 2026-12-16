@@ -28,12 +28,12 @@ theorem Produced.evaluates (g : Produced s expr val) (f : Describes row start la
     obtain ⟨a,left,more⟩ := Option.bind_eq_some.mp computed
     obtain ⟨b,right,done⟩ := Option.bind_eq_some.mp more
     cases done
-    simpa using (f.read left u).add (f.read right v)
+    simpa using (f.addend left u).add (f.addend right v)
   | sub u v =>
     obtain ⟨a,left,more⟩ := Option.bind_eq_some.mp computed
     obtain ⟨b,right,done⟩ := Option.bind_eq_some.mp more
     cases done
-    simpa [Int.sub_eq_add_neg] using (f.read left u).sub (f.read right v)
+    simpa [Int.sub_eq_add_neg] using (f.addend left u).sub (f.addend right v)
 
 private theorem produced (raw : runOp policy s m op = .ok out) (choose : update op = some (i,expr)) (small : i < s.size) :
     ∃ v : UInt64, values out.slots (.word i) = v.toNat ∧ Produced s expr v := by

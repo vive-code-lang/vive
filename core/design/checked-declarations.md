@@ -717,7 +717,11 @@ at the first address. The speed profile can cache `p *% 2` or
 `48 -% p *% 2`. In the second case, moving `p` back one moves the
 address forward two bytes. The [iteration proof](../../proofs/lean/ViveProofs/Renderer/Views/Iteration/Words.lean)
 relates its unsigned C increment to the signed change per lap, modulo
-2⁶⁴.
+2⁶⁴. A displacement such as `+% 0xfffffffffffffffe` moves back two
+bytes. For subtraction the reader negates the literal modulo 2⁶⁴
+before interpreting the change. It compares the scaled stride modulo
+2⁶⁴ at each cached read. The access guard still bounds the mathematical
+address, and word comparisons remain unsigned.
 
 The [borrowed word](../tests/integration/checked_optimizer/accesses.vive)
 in `borrowed_call` keeps its C pointer width and target in the
