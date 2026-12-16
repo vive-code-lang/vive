@@ -2242,6 +2242,7 @@ pieces remain open. A delimiter in the name may be part of a supplied
 piece. Review MUST retain each name with a consistent assignment.
 Passing the joined name to a helper MUST preserve the quoted
 input’s selection in a catalog read or a value default.
+When that input leads the name, its supplier owns the lookup.
 See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.

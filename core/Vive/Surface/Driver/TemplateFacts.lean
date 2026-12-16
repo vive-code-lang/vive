@@ -875,8 +875,8 @@ private def mapJoinedNames (text : String) (read : String → String → String)
 
 private def slotName (inputs : Captured) (name : String) :=
   let name := if inputs.isEmpty || !name.contains '`' then name else
-    let piece := fun first k =>
-      if first != k && k.front == '`' && inputs.contains k then marker k else k
+    let piece := fun _ k =>
+      if k.front == '`' && inputs.contains k then marker k else k
     mapJoinedNames name piece id
   slotPrefix inputs name
 

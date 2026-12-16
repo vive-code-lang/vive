@@ -3682,6 +3682,24 @@ pub fn run() -> dst:word
             self.assertNotEqual(original, review(provider.replace("N=7", "N=8")))
             self.assertEqual(original, review("codes Book_north_west_dark_blue_light_blue = N=9\n" + provider))
 
+    def test_a_leading_quote_keeps_the_module_that_supplies_the_price(self):
+        lib = """codes i_i_Fee = N=1
+codes j_j_Fee = N=2
+fragment Charge(place dst,syntax name,price:word=word({name}::N))
+  dst = price
+pub fragment Read(place dst,syntax `T`=i)
+  expand Charge(dst,`T`_`T`_Fee)
+"""
+        app = "import lib (Read)\ncodes i_i_Fee = N=6\npub fn run() -> dst:word\n"
+        for arg, price in (("", 1), (",i", 6)):
+            got = request("run", path="app.vive", source=app + f"  expand Read(dst{arg})",
+                          files={"lib.vive": lib}, entry="run")
+            self.assertEqual(got["observation"]["result"], price)
+        base = request("api", path="lib.vive", source=lib)["fingerprint"]
+        for n in (1, 2):
+            edited = request("api", path="lib.vive", source=lib.replace(f"N={n}", "N=3"))
+            self.assertEqual(edited["fingerprint"] != base, n == 1)
+
     def test_a_joined_quote_supplies_the_same_price_piece_at_a_helper(self):
         lib = """codes Fee_i_i = N=1
 codes Fee_j_j = N=2

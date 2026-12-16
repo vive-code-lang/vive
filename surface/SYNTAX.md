@@ -4425,6 +4425,8 @@ With `` syntax `T`=i ``, pass `` Fee_`T`_`T` `` to a helper that
 reads a price from the named catalog. Omitting the input selects
 `Fee_i_i`. Supplying `j` selects `Fee_j_j`. An edit to `Fee_i_j`
 leaves the review unchanged.
+If the input leads the name, as in `` `T`_`T`_Fee ``, the default
+selects the provider’s `i_i_Fee`. Passing `i` selects the caller’s.
 
 In a fragment with `static for T in [Next]`, a nested
 `` static for U in [`T`] `` keeps the literal catalog `T` for
