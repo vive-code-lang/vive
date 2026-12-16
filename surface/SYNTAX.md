@@ -3290,6 +3290,10 @@ a declaration of `` {`target`} `` binds `{First}`. Selecting
 `{K}` in `[First]` and passing `{K}` gives the same binding.
 Inside that row, `` {`target`} `` and `{First}` read the selected
 value. Bare `First` keeps its earlier meaning.
+If `syntax {Name}` receives `` `Cell` ``, then inside
+`static for {Name} in [Narrow]`, pass `Cell` for the original
+layout or `{Cell}` for `Narrow`. A helper that declares its own
+`{Cell}` still writes through the layout you passed.
 For example, if you pass `out` to `place dst` and nest loops over
 `{dst}` and `` `dst` ``, `expand Write(dst,{dst})` passes `out` and
 the value of the braced column. A caller local named `dst` stays untouched.

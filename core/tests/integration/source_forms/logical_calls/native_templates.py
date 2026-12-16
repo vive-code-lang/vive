@@ -3417,6 +3417,25 @@ pub fn caller() -> dst:word
         self.assertEqual(observe(fn), (106,))
         self.check_framed("sourceProgram")
 
+    def test_relay_keeps_a_literal_layout_and_its_quoted_column_distinct(self):
+        fn = self.export("""type Cell = bytes<u32be>
+type Narrow = bytes<u16le>
+type Other = bytes<u32le>
+fragment Write(place data,syntax layout,i:word)
+  static for {Cell} in [Other]
+    data.{layout}[@i] = 513
+fragment Choose(place data,syntax {Name})
+  static for {Name} in [Narrow]
+    expand Write(data,Cell,0)
+    expand Write(data,{Cell},4)
+pub fn caller(edit src:mutbytes):word
+  expand Choose(src,`Cell`)
+  return 7
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 8)(*range(8))
+        self.assertEqual(observe(fn, data, len(data)), (7,))
+        self.assertEqual(list(data), [0, 0, 2, 1, 1, 2, 6, 7])
+
     def test_forwarding_a_byte_view_keeps_the_supplied_layout(self):
         fn = self.export("""type Short_BE = bytes<u16be>
 type Wide_BE = bytes<u24be>
