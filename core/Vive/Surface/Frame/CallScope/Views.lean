@@ -271,24 +271,30 @@ def byteProperty (s : Callables) (key? : Option Token) (field : String) :=
 /-- Selectors preserve the extent. Each cut becomes the receiver of
     the following selector, with bounds in the preceding layout's units.
     The client supplies lexical types. No coordinates are evaluated here. -/
-def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty)) :
-    Expr → m (Option (Expr × Core.Ty))
-  | e@(.window parent ..) => do
-    return (← s.byteReceiver? declared parent).map fun (_,ty) =>
-      (e, if octetSequence ty then .view false .octet else ty)
-  | e@(.call {text := "if word", ..} ⟨[_,yes,no]⟩) => do
-    let some (_,a) ← s.byteReceiver? declared yes | return none
-    let some (_,b) ← s.byteReceiver? declared no | return none
-    if (a.isByteView || b.isByteView) && a.packedFormat? == b.packedFormat? then
-      return some (e,Core.Ty.bytesOf false a.packedFormat?)
-    return none
-  | e@(.field parent key) => do
-    if s.byteName key then
-      if let some (root,ty) ← s.byteReceiver? declared parent then
-        let role := s.byteSelection? ty key
-        return (role.bind (ByteSelection.view? false)).map (root,·)
+def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (e : Expr) : m (Option (Expr × Core.Ty)) :=
+  visit e []
+where
+  stored (e : Expr) : m (Option (Expr × Core.Ty)) := do
     return ((← declared e).filter byteStorage).map (e,·)
-  | e => do return ((← declared e).filter byteStorage).map (e,·)
+  advance (r : Option (Expr × Core.Ty)) (e : Expr) : m (Option (Expr × Core.Ty)) := do
+    if let .field _ key := e then
+      let some (root,ty) := r | return ← stored e
+      return ((s.byteSelection? ty key).bind (ByteSelection.view? false)).map (root,·)
+    return r.map fun (_,ty) => (e, if octetSequence ty then .view false .octet else ty)
+  visit (e : Expr) (path : List Expr) : m (Option (Expr × Core.Ty)) :=
+    let finish := fun root => path.foldlM advance root
+    match e with
+    | .window parent .. => visit parent (e :: path)
+    | .field parent key =>
+      if s.byteName key then visit parent (e :: path) else stored e >>= finish
+    | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
+      let some (_,a) ← visit yes [] | finish none
+      let some (_,b) ← visit no [] | finish none
+      if (a.isByteView || b.isByteView) && a.packedFormat? == b.packedFormat? then
+        finish (some (e,Core.Ty.bytesOf false a.packedFormat?))
+      else finish none
+    | _ => stored e >>= finish
 
 /-- A whole cut of a named byte view has its parent's complete field
     count. A prefix of a named view or fixed byte array has the checked
