@@ -864,6 +864,9 @@ When a caller supplies that value as syntax, the issued call MUST
 retain it even if another input is open or a column passes the
 whole code selection to the calculation. Earlier uses of every
 selectable layout do not remove this dependency.
+Two catalogs can spell a code selection identically. When a column
+supplies one and the helper reads the other in the same suffix,
+the call’s `constants` MUST retain both prices.
 With a fixed prefix and an open amount, each selectable suffix is
 the decimal spelling of an unsigned word without leading zeros.
 Passing a public `static` input to a helper MUST leave its selectable

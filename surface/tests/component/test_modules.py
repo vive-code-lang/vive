@@ -2065,6 +2065,36 @@ pub fn probe(edit buf:mutbytes) -> dst:word
         self.assertEqual(pin, observe(selected, supplied.replace("u16", "u8"), 255, [2, 1]))
         self.assertEqual(pin, observe(selected.replace("Tag=1", "Tag=2"), supplied, 255, [2, 1]))
 
+    def test_a_column_and_a_literal_can_read_different_prices_with_the_same_name(self):
+        step = """codes Offset = Tag=1
+interface Pick<T>
+  fn get(self:&Self,x:T):T
+pub fragment Read(place dst, syntax Prefix, syntax count) local f
+  static for n in [count]
+    using f:Pick<Prefix{(n+Offset::Tag)}> := fn => x -% 1
+    dst = word(f.get(0)?)
+"""
+        owner = """import step (Read)
+codes Offset = Tag=2 Spare=7
+type Count2 = u8
+type Count3 = u16
+pub fragment Build(place dst)
+  expand Read(dst,Count,1)
+  expand Read(dst,Count,2)
+  expand Read(dst,Count,Offset::Tag)
+"""
+        client = "import owner (Build)\npub fn probe():word\n  dst:word := 0\n  expand Build(dst)\n  return dst\n"
+
+        def observe(source, expected):
+            files = {"step.vive": step, "owner.vive": source}
+            result = request("run", path="main.vive", files=files, source=client, entry="probe", inputs=[])
+            self.assertEqual(result["observation"]["result"], expected)
+            return request("api", path="owner.vive", files=files)["fingerprint"]
+
+        pin = observe(owner, 65535)
+        self.assertEqual(pin, observe(owner.replace("Spare=7", "Spare=8"), 65535))
+        self.assertNotEqual(pin, observe(owner.replace("Tag=2", "Tag=1"), 255))
+
     def test_a_code_amount_still_matters_after_both_formats_are_selected(self):
         source = """codes Amount = Tag=1 Spare=5
 type Wire2 = bytes<u16le>

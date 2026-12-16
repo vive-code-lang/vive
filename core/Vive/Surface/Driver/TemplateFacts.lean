@@ -4134,12 +4134,13 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     for i in [:raw.size] do
       unless Frame.Logical.CodeScope.Formula.opener raw i do continue
       let stop := Frame.Logical.Calls.through raw.size (fun j => raw[j]!.text != "}") (i+1)
-      let amount := raw.extract (i+1) stop
+      -- A column can deliver a label in one token. Retain its site
+      -- so the same reader distinguishes equally spelled catalogs.
+      let amount := (raw.extract (i+1) stop).flatMap fun t =>
+        if t.text != "::" && Vive.Text.hasPair t.text ':' then
+          (codeTokens family.definitionId t.text).pop.map fun part => t.toSite.token part.text
+        else #[t]
       prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
-      -- A column can deliver the entire label in a single token.
-      for t in amount do
-        if Vive.Text.hasPair t.text ':' then
-          prices := codeReads b (suppliedOrigin family.file sites t) (.pure {}) #[t] ++ prices
   return (prices,fields,names)
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)

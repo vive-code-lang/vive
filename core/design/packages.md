@@ -1559,6 +1559,9 @@ If `expand Write(dst,Amount::Tag)` supplies `n` in
 `expansions`. An earlier write might use `Wire2` and another
 might use `Wire3`. Changing the tag from 1 to 2 still changes
 which format writes last.
+Suppose a column carries your `Offset::Tag` into the helper’s
+`n+Offset::Tag`. In this call’s `constants`, `Offset::Tag` is
+the helper’s value and `Offset=Offset::Tag` is yours.
 A public `static amount=3` can also receive `4`. When a helper gets
 `1` and `{amount}` as its two static inputs, review both reachable
 prices even if the helper uses those inputs only in an omitted default.
