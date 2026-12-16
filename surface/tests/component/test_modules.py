@@ -3994,6 +3994,20 @@ pub fragment Read(place dst,syntax key,syntax next={key})
             self.assertNotEqual(base, review(owner, forwarded.replace(width, 'u64')))
         self.assertEqual(base, review(owner, forwarded.replace('Lane_left = u8', 'Lane_left = u64')))
 
+        owner = owner.replace('Quote(place dst)', 'Quote(place dst,syntax first=third)')
+        copied = reader.split('pub fragment')[0] + """fragment Jump(place dst,syntax key,syntax leaf=key)
+  dst = word({key}::N) *% 10 +% sizeof<Lane_{leaf}>()
+pub fragment Read(place dst,syntax key)
+  expand Jump(..)
+"""
+        for source in (copied, copied.replace('Jump(..)', 'Jump(dst,key)')):
+            run = request('run', path='app.vive', source=caller, entry='probe',
+                          files={'lib.vive': owner, 'reader.vive': source})
+            self.assertEqual(run['observation']['result'], 44)
+            base = review(owner, source)
+            self.assertNotEqual(base, review(owner.replace('N=4', 'N=8'), source))
+            self.assertNotEqual(base, review(owner, source.replace('u32', 'u64')))
+
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
         for a, b, operand, args in (("{T}", "T", "{P}", "P,T"), ("`T`", "P", "{T}", "T,T")):

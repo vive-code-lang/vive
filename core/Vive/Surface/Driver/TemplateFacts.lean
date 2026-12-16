@@ -4734,7 +4734,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     Identifier.valid key && (relay p || !f.parameters.any (fun x => name x.key == formal)) &&
       (if bound key then open_ else !f.locals.keys.contains key)
   let projections := given.filterMap fun p => do
-    guard (p.supplied?.isNone && (selected || relay p))
+    guard (relay p || selected && p.supplied?.isNone)
     let word := operandText p
     if let some (g,l) := columns.find? (fun (_,l) => rowReads [l] word) then
       if composed word then return (p,none)
@@ -4787,7 +4787,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       keys.insert hole slot else keys
     let used := target.family.body.foldl (mentions keys) {}
     let used := target.family.parameters.foldl (init := used) fun acc q =>
-      q.default?.elim acc (mentions keys acc)
+      if projected.any (·.key == q.key) then acc else q.default?.elim acc (mentions keys acc)
     if !used.contains slot || target.family.parameters.any (·.key == slot) then bare else
     if used.contains p.key then [(p,p.key),({p with key := slot},slot)] else [(p,slot)]
   let explicit := pins.length != words.length || pins.any fun (p,k) => p.key != k

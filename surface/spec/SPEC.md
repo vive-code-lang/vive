@@ -6259,7 +6259,9 @@ and a name assembled through the same input MUST each keep their
 selection and supplying declaration. This also applies when the
 helper copies the input or its explicit hole into a syntax default.
 If another receiver rebinds the copied name, review MUST include
-the selections made at each receiver.
+the selections made at each receiver, including inputs supplied by
+`..`. Review MUST distinguish an explicit use of an input from a
+separate default that copies it.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.
