@@ -60,6 +60,21 @@ pub fn caller(src:bytes, layout(..):&Layout):word
 """)
         self.check_framed("sourceEvaluation")
 
+    def test_whole_field_choice_lends_the_selected_extent(self):
+        fn = self.export("""record Packet left:word[2] right:word[3] derive copy forget
+pub fn caller(first:bool, i:word):word
+  packet := Packet([11,13],[17,19,23])
+  held := owner.new(1)?
+  rows:word[] := if first then packet.left[..] else packet.right[..]
+  drop held
+  on fail return 99
+  return rows[i]
+""", [c.c_bool, WORD])
+        assert observe(fn, True, 1)[0] == 13
+        assert observe(fn, True, 2)[0] == 99
+        assert observe(fn, False, 2)[0] == 23
+        self.check_framed("sourceProgram")
+
     def test_forwarded_window_skips_a_vacant_result(self):
         fn = self.export("""proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word) err(=)
   part[0] +%= key

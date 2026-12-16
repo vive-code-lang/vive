@@ -16,10 +16,14 @@ private theorem irrelevant (h : Paths ln) (d : Proc) : Check.PlaceOperands.relev
   unfold Paths at h
   generalize ln.words = ws at *
   split
-  case h_1 dst rest | h_2 dst rest =>
+  case h_1 dst src =>
+    change (((FieldProjection.path? dst).bind _).isSome ||
+      (((FieldProjection.path? src).bind _).isSome && _)) = false
+    rw [h dst (by simp),h src (by simp)]; rfl
+  case h_2 dst rest | h_3 dst rest _ =>
     change ((FieldProjection.path? dst).bind _).isSome = false
     rw [h dst (by simp)]; rfl
-  case h_4 =>
+  case h_5 =>
     rw [List.any_eq_false]
     intro arg mem
     change ¬(((FieldProjection.path? arg).bind _).any _) = true

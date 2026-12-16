@@ -7958,6 +7958,9 @@ can refuse before the callee runs.
 
 A visible field of a named record can lend any of these ranges.
 For example, `packet.flags` and `packet.flags[..]` lend the same array.
+A [choice between whole field windows](../../core/tests/integration/source_forms/logical_calls/windows.py)
+such as `if first then packet.left[..] else packet.right[..]` borrows
+the selected array at its own length. The two lengths can differ.
 The [packet readers](examples/observations.vive) use `packet:Packet`
 to pass the flags to a helper and `&Packet` to return the field on
 either exit. An explicit `&packet.flags` borrows the array before

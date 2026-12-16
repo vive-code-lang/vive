@@ -290,8 +290,12 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
   let nested := property && place.fields.length > 1
   let source := fun (_ : Unit) =>
     st.types[place.root]?.bind (fun parent => (st.shapes.project parent place.fields).toOption)
-  if st.calls.wholeField (← dest.bindM placeType) source then
-    return ← assignSlot field.toSite dest (← place.borrow field none)
+  if let some dst := dest then
+    if st.calls.wholeField (← placeType dst) source then
+      unless st.choiceLenders?.any (·.result == dst) do
+        return ← assignSlot field.toSite dest (← place.borrow field none)
+      emit field.toSite ["borrow.place",dst,place.path]
+      return dst
   let ty := if dest.isSome && !nested then none else source ()
   let r ← match dest with
     | some name => pure name

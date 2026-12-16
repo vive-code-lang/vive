@@ -421,7 +421,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
 private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : Site) (test : Term)
     (yes no : Input) (out : String) (kind : Option String) : Read String := do
   let calls := (← read).calls
-  let some ty := kind.filter calls.reborrows | conditional site test yes no out
+  let some ty := kind.filter calls.selectsLender | conditional site test yes no out
   let prior := (← get).choiceLenders?
   let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
   modify fun st => {st with lenderTypes? := some []}

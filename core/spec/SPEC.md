@@ -1036,6 +1036,10 @@ Core spells projected reads and borrows as `read.place` and `borrow.place`. Both
 
 The source place can include the field path, as in `read.place p.serial other.serial`. Keep a field named `else` inside the path, for example `borrow.place view page.else`. A separate `else` introduces a continuation.
 
+With `values:slice<word>` and an array field `packet.samples:array<word,3>`,
+`borrow.place values packet.samples` lends all three elements. A whole
+field loan has no bounds refusal.
+
 A named input group can supply the record. If `lot.offer.bid` is an input,
 `set price lot.offer.bid.price` reads its `price` field and
 `read.place result lot.offer.bid.else` reads its `else` field.

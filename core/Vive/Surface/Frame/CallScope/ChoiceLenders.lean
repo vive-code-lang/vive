@@ -81,6 +81,9 @@ private def slotOrder (calls : Callables) (types kinds : List String) : Option (
     order := pair.2 :: order
   return order.reverse
 
+def Callables.selectsLender (s : Callables) (ty : String) : Bool :=
+  s.reborrows ty || (ty != "word" && (s.storageType? ty).any fun t => (t matches .slice _) || t.readsOctets)
+
 /-- Reserve shared slots for loans that can back the selected result.
     A shorter arm lends through remaining slots of the result type. -/
 def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option ChoiceLenders)
@@ -88,6 +91,8 @@ def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option Choice
     (fresh : String → m String) :
     m (Option ChoiceLenders) := do
   if prior.any (·.result == out) then return prior
+  -- A selected window lends its field directly, with no intermediate reference.
+  unless h.calls.reborrows ty do return some ⟨out,[],[],[]⟩
   -- The enclosing call inspected nested arms at this result type to reserve parent slots.
   let known := prior.elim [] (·.nested)
   let inspect := (choiceArms e []).mapM fun arm => do

@@ -238,7 +238,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       else freshSlot (← initialType (← bindingType e) e)
     let kind ← if dest.isSome then pure context else placeType result
     let calls := (← get).calls
-    if let some ty := kind.filter calls.reborrows then
+    if let some ty := kind.filter calls.selectsLender then
       let prior := (← get).choiceLenders?
       let resolve := fun arm => do
         let some c ← expressionCall? arm | return none

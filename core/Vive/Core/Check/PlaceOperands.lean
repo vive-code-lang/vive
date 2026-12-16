@@ -110,8 +110,9 @@ private def unboundPath? (declared : DeclaredSlots d) (token : String) : Option 
   guard (!(declared.val token).isSome)
   return FieldProjection.receiver (fun n => (declared.val n).isSome) root fields
 
-/-- A read-only sequence operand keeps its original storage as the lender. -/
-private def sequenceInput (s : Slot) := s.live && (s.ty.byteCarrier matches .bytes | .view false _ | .slice _)
+private def sharedSequence (s : Slot) := s.ty.byteCarrier matches .bytes | .view false _ | .slice _
+
+private def sequenceInput (s : Slot) := s.live && sharedSequence s
 
 private def readsSequence (site : Line) (token : String) (formal : Option Slot) (ty : Ty) : Bool :=
   match formal with
@@ -123,7 +124,7 @@ private def readsSequence (site : Line) (token : String) (formal : Option Slot) 
     | "slots.has" :: source :: _ => source == token && (ty matches .slots _)
     | op :: _ :: source :: _ => source == token && match ty with
       | .slots _ => ["slots.len","slots.capacity","slots.mask","slots.find","slots.borrow"].contains op
-      | .array .. | .buf _ | .compact _ => ["slice.open","view.open","array.get"].contains op
+      | .array .. | .buf _ | .compact _ => ["slice.open","view.open","array.get","borrow.place"].contains op
       | _ => false
     | _ => false
 
@@ -163,7 +164,7 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   if usePlace && (b.position? token).isSome then return (b,token)
   -- Unpacking a read-only input would write its slot. Lend the resident field.
   if usePlace && canOpen records d.layoutSite ty fields &&
-      !(formal.any sequenceInput && d.requiredReadOnly.contains root) then
+      !((formal.any sequenceInput || site.words.head? == some "borrow.place") && d.requiredReadOnly.contains root) then
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields
@@ -184,6 +185,9 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   fieldActual records d site b token formal byValue declared
 
 def relevant (d : Proc) (line : Line) (declared : DeclaredSlots d := .direct d) : Bool := match line.words with
+  | ["borrow.place",dst,src] =>
+    (unboundPath? declared dst).isSome ||
+      ((unboundPath? declared src).isSome && (declared.val dst).any sharedSequence)
   | "read.place" :: dst :: _ | "borrow.place" :: dst :: _ => (unboundPath? declared dst).isSome
   | "end loans" :: _ => false
   | _ :: args => args.any fun a => (unboundPath? declared a).any fun (root,_) =>
@@ -204,12 +208,12 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
       if let some (root,fields) := unboundPath? declared arg then
         return (b,{line with content := FieldProjection.words dst root fields (op == "ref.local")})
   let cmd :: args := line.words | return (b,line)
-  -- The source already names its root and fields separately. Open only
-  -- the destination, whose dotted name becomes the new field slot.
+  -- An explicit field projection opens only its destination. A whole
+  -- sequence loan with a dotted source follows the operand route below.
   if cmd == "read.place" || cmd == "borrow.place" then
-    let some (root,fields) := unboundPath? declared args.head! | return (b,line)
-    let (state,_) ← b.place records d (← b.index root) fields
-    return (state,line)
+    if let some (root,fields) := unboundPath? declared args.head! then
+      let (state,_) ← b.place records d (← b.index root) fields
+      return (state,line)
   let (b,names) ← args.zipIdx.foldlM (resolveArg records d line cmd declared) (b,[])
   return (b,{line with content := cmd :: names.reverse})
 
