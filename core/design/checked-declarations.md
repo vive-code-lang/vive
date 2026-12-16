@@ -1210,8 +1210,18 @@ rows. The translation from field defaults to those rows is trusted.
 The [fixed-source census](../../benchmarks/results/2026-12-03-proof-census/README.md) reports which certificates the compiler constructs for local entries, package members and clients with an explicit Core provider. It gives the first unmet premise for each unsuccessful query.
 
 The [source proof](../Vive/Compiler/Correspondence/Whole.lean) starts
-after lexical expansion and name resolution. In the
-[parity example](../tests/integration/compatibility/1.0/parity.vive),
+after lexical expansion and name resolution. The
+[framed reader](../Vive/Compiler/Correspondence/FrameReader.lean) and
+[Surface lowering](../Vive/Surface/Frame/Statements.lean) both call
+`Surface.Frame.elaborate`. See `assumptions` under `sourceFramed` and
+`sourceProgram` in the coverage report. These proofs do not independently
+establish which static binding a forwarded name should select. For example,
+if expansion selects an eight-byte layout where the author supplied a
+two-byte layout, both writes may be in bounds. `nativeBounds` and
+`nativeTransfers` can hold for the eight-byte write. Test the resulting
+bytes, including the tail, against the intended layout.
+
+In the [parity example](../tests/integration/compatibility/1.0/parity.vive),
 `odd` can pass the private `Digit` returned by `digit` back to `even`
 without importing the type name. Coverage keeps the defining module’s
 type for that local. Generated locals can also share a trailing type,
