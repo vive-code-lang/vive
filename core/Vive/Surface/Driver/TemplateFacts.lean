@@ -440,7 +440,7 @@ private def initializerRows (call : IssuedCall) (site : Frame.ExpandedRow) :
     let d? := (u.omitted.find? (·.captureIndex? == some i)).map (·.source)
     -- Later operands see the computed constant. Keep its default as a separate read.
     if v.binding matches .constant then
-      let reads := fun text => (mentions (placeholders u.family).get {} text).contains v.formal
+      let reads := fun text => (mentions (placeholders u.family).get {} text).contains (Frame.Family.unbraced v.formal)
       if u.omitted.any (fun p => p.key != v.formal && reads p.source) ||
           u.values.any (fun field => match field.binding with
             | .value (some ty) => reads ty.val

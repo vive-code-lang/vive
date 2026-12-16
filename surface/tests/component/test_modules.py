@@ -6456,6 +6456,31 @@ pub fragment Enter(place dst)
         self.assertNotEqual(selected, review(direct.replace('N=2', 'N=4'), 14))
         self.assertEqual(selected, review(direct.replace('N=3', 'N=4'), 12))
 
+    def test_a_layout_suffix_uses_the_supplied_integer_or_syntax_spelling(self):
+        provider = """bytefields Price_Tea_1 1 tag:u8@0
+bytefields Price_Milk_2 2 tag:u8@0
+bytefields Price_Milk_0x2 4 tag:u8@0
+fragment Read(place dst, syntax kind, static {n}, fee:word=Price_{kind}_{n}.extent)
+  dst = dst *% 10 +% fee
+pub fragment Choose(place dst)
+  dst = 0
+  static for (k,size) in [(Tea,1),(Milk,0x2)]
+    expand Read(dst,k,size)
+"""
+        caller = "import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)\n"
+        def review(text, expected):
+            run = request('run', path='app.vive', source=caller, files={'lib.vive': text}, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            return request('api', path='lib.vive', source=text)
+        for formal in ('static n', 'static {n}', 'syntax n'):
+            text = provider.replace('static {n}', formal)
+            active, idle, result = ('Milk_2 2', 'Milk_0x2 4', 12)
+            if formal == 'syntax n':
+                active, idle, result = idle, active, 14
+            saved = review(text, result)
+            self.assertNotEqual(saved, review(text.replace(active, active[:-1] + '3'), 13))
+            self.assertEqual(saved, review(text.replace(idle, idle[:-1] + '3'), result))
+
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget
 record T_R b:word a:word derive copy forget
