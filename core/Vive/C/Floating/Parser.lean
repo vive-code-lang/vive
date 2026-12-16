@@ -57,13 +57,15 @@ def operator : String → Option Scalar.Binary
   | _ => none
 
 /-- An evaluation barrier preserves the value and type of its operand. -/
-private def issued (read : Tokens → Option (α × Tokens)) : Tokens → Option (α × Tokens)
-  | .name "VV_IEEE_EVAL" :: .symbol "(" :: ts | .name "VV_IEEE_TRAPPING" :: .symbol "(" :: ts => do
-    let (x, .symbol ")" :: rest) ← read ts | none
-    return (x,rest)
-  | ts => read ts
+private def issued (read : Tokens → Option (α × Tokens)) (ts : Tokens) (integer := false) : Option (α × Tokens) := do
+  if let .name name :: .symbol "(" :: body := ts then
+    if name == "VV_IEEE_EVAL" || name == "VV_IEEE_TRAPPING" ||
+        (integer && name == "VV_IEEE_INTEGER_OPERAND") then
+      let (x, .symbol ")" :: rest) ← read body | none
+      return (x,rest)
+  read ts
 
-private def input := issued (Scalar.Parser.expression {})
+private def input (ts : Tokens) (integer := false) := issued (Scalar.Parser.expression {}) ts integer
 
 private def load : Tokens → Option (Precision × Expr × Tokens)
   | .name name :: .symbol "(" :: ts => do
@@ -87,7 +89,7 @@ private def calculation (p : Precision) (ts : Tokens) : Option (Calculation × T
   if let .symbol "(" :: .name ty :: .symbol ")" :: rest := ts then
     guard (castType ty = some p)
     if let some (q, x, tail) := load rest then return (.convert q x, tail)
-    let (x, tail) ← input rest
+    let (x, tail) ← input rest true
     guard (castOperand x)
     return (.ofInt x, tail)
   if let .name name :: .symbol "(" :: rest := ts then

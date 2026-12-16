@@ -122,8 +122,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let expression := match instr with
       | .sqrt p src => squareRoot p (orderedValue (e.place src)) (e.domainRoots.get.contains pc)
       | _ =>
-        let input := if instr matches .ofInt .. then C.word e.place else e.arg
-        scalarExpression e.place input instr (fun src => e.layout.tag e.slots[src]!.ty.referent) e.labels orderedValue
+        let (input,issue) := if instr matches .ofInt .. then
+          (C.word e.place,orderedInteger) else (e.arg,orderedValue)
+        scalarExpression e.place input instr (fun src => e.layout.tag e.slots[src]!.ty.referent) e.labels issue
     let rhs := if instr.arithmetic then checkedResult e.admittedFP expression else expression
     let assign := r i ++ " = " ++ rhs ++ ";"
     if let .octetOfWord x := instr then return edges.guarded (a x ++ " <= UINT8_MAX") assign

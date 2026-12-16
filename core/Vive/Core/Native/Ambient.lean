@@ -107,7 +107,7 @@ def ambientBody (admitted : Bool) (op : AmbientOp) (symbol prototype : String) (
       [s!"  *a1 = {checkedResult (admitted || op.driverInline) expr word};", "  return true;", "#else", "  (void)a0; (void)a1; return false;", "#endif", "}"])
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p =>
     let arg := nativeWordOperand kinds[0]! (raw 0)
-    return emit [] (p.cBits (p.cCast s!"VV_IEEE_INTEGER_OPERAND({arg})"))
+    return emit [] (p.cBits (p.cCast (orderedInteger arg)))
   | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))
   | .binary p fn => return emit [] (scalarExpression operand id (.binary p fn 0 1))
   | .compare p fn => return emit [] s!"({p.cLoad x} {fn.symbol} {p.cLoad (operand 1)})"
