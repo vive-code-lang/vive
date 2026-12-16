@@ -2374,6 +2374,20 @@ pub fragment Read(place T,syntax Names=[Small],n:word=sizeof<T>())
         result = request('run', path='app.vive', source=client, files={'lib.vive': source}, entry='run')
         self.assertEqual(result['observation']['result'], 17)
 
+    def test_rebinding_a_joined_place_keeps_the_saved_source(self):
+        source = """fragment Copy(place dst, syntax key, syntax prior={key})
+  static for key in [dst]
+    key[0] = prior[0]
+pub fn run(edit Place_A:mutbytes, edit target:mutbytes)
+  static for {Head} in [Place]
+    expand Copy(target,{Head}_A)
+"""
+        args = dict(path='copy.vive', entry='run', inputs=['hex:aa', 'hex:bbcc'])
+        result = request('run', source=source, **args)
+        self.assertEqual(result['observation']['mutableBytes'], [[170], [170, 204]])
+        with self.assertRaisesRegex(Diagnostic, 'expected mutbytes'):
+            request('run', source=source.replace('edit target:mutbytes', 'target:bytes'), **args)
+
     def test_literal_type_alias_stays_distinct_from_a_syntax_input(self):
         view = 'pub import hue (Item as T, Build)'
         client = view + '\npub fn run() -> dst:word\n  expand Build(dst,u16)'
