@@ -73,11 +73,7 @@ def Term.borrow (input : Term) (marker : Surface.Site) (dst : Option String) : R
 private def Input.selectedPlace (read? : Option (Expr → Input)) (ref : Expr) (mode : String) : Input :=
   let term := if mode.isEmpty then ref else .unary (ref.site.token mode) ref
   match components ref with
-  | some fields =>
-    {term, sequence? := some (namedSequence fields),
-     eval := fun out => do
-       if let .name n := ref then return ← put ref.site out (← name n.text)
-       projection ref out}
+  | some fields => {term, sequence? := some (namedSequence fields), eval := (placeTerm ref).eval}
   | none =>
     match read? with
     | some read => read term

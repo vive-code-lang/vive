@@ -239,8 +239,9 @@ pub fn caller():word
 pub host Root child:Cell
 type Borrowed = Root
 pub record Row value:word derive copy forget
-fn add(a b:word):word => a +% b
-pub fn caller(h:Borrowed, r:Row):word => add(h.child.value, r.value)?
+fn add(value b:word):word => value +% b
+pub fn caller(h:Borrowed, r:Row) -> direct forwarded:word
+  return add(h.child.value, r.value)?, add(..h.child, b:r.value)?
 """)
         self.check_framed("sourceProgram")
 
