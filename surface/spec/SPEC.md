@@ -8318,7 +8318,13 @@ call gives the same type as passing it directly.
 For `type Raw<F> = view<u8>`, a choice between the places
 `left:Raw<u32>` and `right:bytes` also has type `bytes`.
 A nested `if first then left else left` still supplies a typed
-octet view. Its choice with `right` reads a byte as a `word`.
+octet view. The inner choice can also pair a typed view with
+an octet sequence, or read a shared cut of an editable view.
+Combining this view with `right` reads a byte as a `word`.
+Two whole writable inputs of kinds `mutview<u8>` and
+`mutbytes` give a fresh `mutbytes` descriptor. The typed arm
+can itself choose between writable views. A shared cut
+cannot supply write permission.
 If the first arm returns `Raw<u32>` from a procedure, that
 result requires its exact view type. The choice keeps `Raw<u32>`.
 [Window choices](../../core/tests/integration/source_forms/logical_calls/windows.py)

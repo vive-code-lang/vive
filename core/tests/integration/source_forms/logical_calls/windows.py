@@ -236,6 +236,28 @@ pub fn caller(src data:bytes, first:bool):word
         self.source.write_text(source.replace("@src|data", "@data"))
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'data'")
 
+    def test_nested_octet_grants(self):
+        fn = self.export("""fn select(a:bytes, edit b:mutview<u8>, c:u8[], n:word):word
+  value := if n < 2 then (if n == 0 then b[..] else c) else a
+  x := value[0]
+  return word(x +% x)
+type Key<F,T> = T
+fn width<F>(row:Key<F,bytes>, n:F):word => sizeof<F>()
+fn choose(edit a:Key<u16,mutbytes>, edit b:mutview<u8>, edit c:mutview<u8>, n:word):word
+  k := width(if n == 0 then a else b,1)?
+  value := if n < 2 then (if n == 0 then b else c) else a
+  value[0] = k
+  return word(value[0])
+pub fn caller(n:word) -> read_result write_result:word
+  aux:u8[2] := [128,2]
+  first:u8[2] := [255,1]
+  other:u8[2] := [193,7]
+  r := select("A",edit first[..],other[..],n)?
+  return r, choose(edit aux[..],edit first[..],edit other[..],n)?
+""", [WORD], outputs=2)
+        self.assertEqual([observe(fn, n) for n in range(3)], [(510, 8), (386, 8), (130, 8)])
+        self.check_framed("sourceProgram")
+
     def test_select_octet_row_or_byte_result(self):
         row = c.c_uint8 * 2
         fn = self.export("""fn tail(data:bytes) -> part:bytes@data => data[1..]

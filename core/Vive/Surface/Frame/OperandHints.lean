@@ -515,7 +515,8 @@ private def OperandContext.projectedType? (expected t : Option String) : Option 
   return ty
 
 private def Callables.heldSpelling (calls : Callables) (x : String) (ty : Core.Ty) :=
-  if calls.storageType? x == some ty then unanchored x else calls.windowSpelling x ty none
+  -- A mixed writable choice constructs a fresh raw descriptor.
+  if ty != .mutbytes && calls.storageType? x == some ty then unanchored x else calls.windowSpelling x ty none
 
 /-- The arms can supply independent fields just like two inputs
     sharing a parameter. Query the other arm in the same family. -/

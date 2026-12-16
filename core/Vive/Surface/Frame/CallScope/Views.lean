@@ -283,7 +283,9 @@ where
     if let .field _ key := e then
       let some (root,ty) := r | return ← stored e
       return ((s.byteSelection? ty key).bind (ByteSelection.view? false)).map (root,·)
-    return r.map fun (_,ty) => (e, if octetSequence ty then .view false .octet else ty)
+    return r.map fun (_,ty) =>
+      if octetSequence ty || ty == .view true .octet then (e,.view false .octet)
+      else (e,if ty == .mutbytes then .bytes else ty)
   visit (e : Expr) (path : List Expr) : m (Option (Expr × Core.Ty)) :=
     let finish := fun root => path.foldlM advance root
     match e with
@@ -293,10 +295,15 @@ where
     | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
       let some (_,a) ← visit yes [] | finish none
       let some (_,b) ← visit no [] | finish none
+      let write := a.isExclusiveView && b.isExclusiveView
       if (a.isByteView || b.isByteView) && a.packedFormat? == b.packedFormat? then
-        finish (some (e,Core.Ty.bytesOf false a.packedFormat?))
-      else if a == .view false .octet && b == a then finish (some (e,a))
-      else finish none
+        let mixed := a.isByteView != b.isByteView
+        finish (some (e,Core.Ty.bytesOf (mixed && write) a.packedFormat?))
+      else
+        let typed := fun t : Core.Ty => t matches .view _ .octet
+        if typed a && (typed b || octetSequence b) || typed b && octetSequence a then
+          finish (some (e,.view write .octet))
+        else finish none
     | _ => stored e >>= finish
 
 /-- A whole cut of a named byte view has its parent's complete field
@@ -373,7 +380,7 @@ def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option
     (e : Expr) : m (Option Core.Ty) := do
   unless (indexedSource? e).isSome || (e matches .call {text := "if word", ..} _) do return none
   if let some (_,ty) ← s.byteReceiver? declared e then
-    if ty.byteCarrier == .bytes then return some ty
+    if ty.byteCarrier == .bytes || ty == .mutbytes && (e matches .call ..) then return some ty
   windowChoice? declared e
 
 def byteFieldType? (s : Callables) (ty : String) (key : Token) : Option String := do
