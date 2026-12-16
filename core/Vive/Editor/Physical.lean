@@ -204,12 +204,21 @@ private def Index.scopedSlots (idx : Index) (p : Core.Proc) (ts : Array Token)
     if let some c := sym.lexical? then
       let names := Surface.Frame.inputLabels c.frame.logical
       let body : Range := ⟨idx.doc.stop t,idx.doc.start start⟩
+      let mut grouped := ""
       for field in c.frame.formals do
         let name := Surface.Frame.inputLabel names field.name
         let s := {idx.formalLabel sym name field with callee? := none}
         let some loc := s.location | continue
         let scope := if (idx.localKind? .interface loc.range.start name).isSome then
           {body with start := loc.range.end} else body
+        -- A qualified group has no slot of its own. Bind its root
+        -- so a fragment placeholder can name the whole input.
+        if fragment?.isSome && name.contains '.' then
+          let root := name.takeWhile (· != '.')
+          if grouped != root then
+            grouped := root
+            let group := {s with name := root, target := root, presentation := .pure {detail := root}}
+            out := out.push ⟨group,scope⟩
         let ty := field.type.bind fun key => calls.storageType? key
         out := out.push ⟨ty.elim s s.withPlace,scope⟩
     -- The initializer still sees the outer binding. Only the name
@@ -410,7 +419,10 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
       guard s.placeType?.isSome
       return s
     let here := receiver?.elim idx fun s => idx.bind {s with name := name.takeWhile (· != '.')} span
-    let some (sym,hit) := bound.map (·,span) <|> here.resolveToken? t p | continue
+    -- A captured record and a worker group can share the full path.
+    let member := if receiver?.isSome && (i.localKind? .variable p name).any (·.worker?.isSome) then
+      here.dotted? (here.visible? p) name true else none
+    let some (sym,hit) := (bound <|> member).map (·,span) <|> here.resolveToken? t p | continue
     let some word := d.wordIn? (d.span (t,t)) | continue
     -- A computed spelling can select the supplied worker name while a
     -- bare use of that spelling still reads the fragment's operand.
@@ -422,7 +434,7 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
     let hit := if checked.any (·.receiver) then d.span (t,t) else hit
     let catalog := sym.kind matches .enumMember | .property | .constant
     let quoted := receiver?.any (·.name.front == '`')
-    idx := idx.authored d sym word hit (if checked.isSome || catalog || quoted then "" else name)
+    idx := idx.authored d sym word hit (if member.isSome || checked.isSome || catalog || quoted then "" else name)
   return idx
 
 private structure FrameSource where

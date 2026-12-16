@@ -906,6 +906,15 @@ fn read(Rank:word):Rank
   r = Rank(Rank)
   return r
 record Entry value:Rank derive copy forget
+record Job value:word derive copy forget
+signature Input(value:word)
+fragment Read(place dst, place item, syntax key=item)
+  worker := fn(..{key}:Input):word
+    return {item}.value +% item.value +% {key}.value
+  dst = worker(23)?
+pub fn grouped() -> result:word
+  job := Job(11)
+  expand Read(result,job,item)
 """
     (project / "rank.vive").write_text(rank)
     rows = rank.splitlines()
@@ -919,8 +928,17 @@ record Entry value:Rank derive copy forget
         ask(7, "definition", "rank", 12, rows[12].index("Rank")),
         ask(8, "definition", "rank", 8, rows[8].index("kept")),
         ask(9, "definition", "rank", 10, rows[10].index("kept")),
-        message("shutdown", id=10), message("exit"),
+        ask(10, "references", "rank", 16, rows[16].index("value"), context={"includeDeclaration": True}),
+        ask(11, "definition", "rank", 20, rows[20].index("item.value") + len("item.")),
+        ask(12, "definition", "rank", 20, rows[20].index("key")),
+        ask(13, "definition", "rank", 20, rows[20].rindex("value")),
+        message("shutdown", id=14), message("exit"),
     ]):
+        # The caller supplied a group name that also names a captured record.
+        assert values[12] == values[13] == location("rank", 19, rows[19], "{key}")
+        assert values[11] == location("rank", 16, rows[16], "value")
+        assert values[10] == [values[11], *(location("rank", 20, rows[20], path)
+                                            for path in ("{item}.value", "item.value"))]
         assert values[9]["range"]["start"] == at(9, 2), values[9]
         assert values[8]["range"]["start"] == at(7, 4), values[8]
         assert values[7] == values[5] == values[4] == values[2], values

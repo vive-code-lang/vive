@@ -97,6 +97,11 @@ leads to the worker input. If the header opens the field with
 both open `v3`, a generated `v{K}` with `K=3` appears only in the
 nearest opening’s references.
 
+For a qualified input such as `fn(..{key}:Step)`, both parts of
+`{key}.n` lead to `{key}` in the header. If the caller supplies
+`item` as the name, `item.n` still leads to the captured place
+and its record field.
+
 If the fragment declares `place item, syntax key=item` and the caller
 omits `key`, the fragment supplies the name. Inside the worker,
 both `item` and `{key}` then lead to the worker input. `{item}` leads
