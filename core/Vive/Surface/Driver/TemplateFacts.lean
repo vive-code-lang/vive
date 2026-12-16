@@ -4272,13 +4272,16 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
   -- Keep every consumed input on the same projected row. An unused
   -- input can stay symbolic even if its hole remains unresolved.
   guard (!words.isEmpty)
-  if path.multiple && words.length != given.length then
-    let needed := words.foldl (init := target.readInputs) fun keys p => keys.erase p.key
-    guard (!given.any fun p => needed.contains p.key)
   -- Each inherited hole already projects its independent cell.
   -- Reissuing the same selectors adds no other readings.
   guard (!open_ || words.any (fun p => (operandText p).startsWith "{`") || !(words.all fun p => paths.any fun ms =>
     ms.any fun m => m.keepsHole && marker m.operand == operandText p))
+  let holes : List Operand := if !path.multiple || words.length == given.length then [] else
+    let needed := words.foldl (init := target.readInputs) fun keys p => keys.erase p.key
+    given.filter (fun p => needed.contains p.key)
+  guard (holes.all fun p => p.supplied?.isNone && Frame.Family.bracedName (operandText p))
+  let words := if holes.isEmpty then words else words ++ holes
+  let projections := if holes.isEmpty then projections else projections ++ holes.map fun p => (p,none)
   -- A name supplied through a whole quote can select a different cell
   -- at an explicit hole in the receiver. Keep that role and its marks.
   let explicit := words.all fun p =>
@@ -4304,7 +4307,7 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
          caller := u.bindings,privateRoots := u.privateRoots,fragment := Frame.LocalRow.authored? row u.keys}
       let site ← (Frame.expandLine u.family.file origin row 0 u.bindings call.pad).toOption
       pure (site,params)
-    collect call site params projections lexical component symbol? prior
+    collect call site params projections holes lexical component symbol? prior
   let supply := fun (slots : List IssuedCell) =>
     slots.foldl (init := carried) fun values (k,value) =>
       let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
@@ -4334,8 +4337,8 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
 where
   collect (call : IssuedCall) (site : Frame.ExpandedRow)
       (params : Array Frame.TemplateFormal) (projections : List (Operand × Option Nat))
-      (lexical component : Operand → Bool) (symbol? : Option String)
-      (prior : Std.HashSet (List IssuedCell)) := do
+      (holes : List Operand) (lexical component : Operand → Bool)
+      (symbol? : Option String) (prior : Std.HashSet (List IssuedCell)) := do
     let file := path.root.file
     let (sites,tokens) ← (issuedTokens file (call.headers.push site)).toOption
     let mut rows := #[]
@@ -4354,7 +4357,11 @@ where
         -- A whole quote supplied by another column can name a
         -- different catalog. Leave its receiver both interpretations.
         if let some j := quoted? then guard (row.file == some f.file && row.number == f.firstLine+j)
-        guard (Identifier.valid key || quoted?.isSome && Identifier.valid (Source.memberName key))
+        -- Keep an unfilled hole with its own row and supplier when
+        -- another helper or a static branch may leave it unused.
+        let hole := holes.any (·.key == p.key)
+        guard (if hole then arg.text == operandText p && (arg.site.role matches .ordinary)
+          else Identifier.valid key || quoted?.isSome && Identifier.valid (Source.memberName key))
         -- Worker signatures are keyed by the supplying declaration.
         let site := (Frame.ownerAt? sites token.toSite).elim (file,row.number) fun owner =>
           owner.inputs?.elim (owner.file,row.number) (·.definition)
@@ -4363,7 +4370,7 @@ where
         let value : Fixed := if component p then
             {site := f.definitionId,text := operandText p,literal := true,
              spelling? := some {whole? := some (site,arg.text),exact := true}}
-          else {site,text := key,literal := true}
+          else {site,text := key,literal := !hole}
         return (p.key,some value)
       let (repeat_,all) := seen.containsThenInsert slots
       if repeat_ then continue

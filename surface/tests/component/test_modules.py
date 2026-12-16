@@ -5746,9 +5746,12 @@ pub fragment Choose(place dst)
 
         idle = provider.replace('syntax tag,', 'syntax extra, syntax tag,')
         idle = idle.replace('Forward(dst,{item}', 'Forward(dst,{`side`},{item}')
-        selected = review(idle, 21)
-        self.assertNotEqual(selected, review(idle.replace('Fee_Fresh_L 2', 'Fee_Fresh_L 1'), 11))
-        self.assertEqual(selected, review(idle.replace('Fee_Fresh_R 2', 'Fee_Fresh_R 3'), 21))
+        relay = idle.replace('syntax row)', 'syntax row, syntax ignored)')
+        relay = relay.replace('Read(dst,Fee_{tag}_{lane})', 'Read(dst,Fee_{tag}_{lane},extra)')
+        for source in [idle, relay]:
+            selected = review(source, 21)
+            self.assertNotEqual(selected, review(source.replace('Fee_Fresh_L 2', 'Fee_Fresh_L 1'), 11))
+            self.assertEqual(selected, review(source.replace('Fee_Fresh_R 2', 'Fee_Fresh_R 3'), 21))
 
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget
