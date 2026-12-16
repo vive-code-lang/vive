@@ -10,6 +10,16 @@ fragment AddSelected(dst, key)
         n +%= key
       return n
     dst +%= readKey(n)?
+signature Primary(amount count:word)
+signature Alternate(other count:word)
+fragment Both(amount)
+  return amount +% read(..)?
+fragment Inspect(dst,key) local recall
+  static for Roles in [Primary Alternate]
+    static for key in [count]
+      recall := fn(..Roles):word
+        expand Both(..)
+      dst = dst *% 3 +% recall(7,5)?
 fn main():word
   amount := 19
   count := 23
@@ -28,6 +38,10 @@ fn main():word
   expand Count(score,i,steps,current)
   expand Count(score,count,i)
   guard steps == 23 && score == 11342
+  seen := 0
+  expand Inspect(seen,amount)
+  expand Inspect(seen,count)
+  guard seen == 620
   saved := 9
   n := 5
   expand AddSelected(total, amount)

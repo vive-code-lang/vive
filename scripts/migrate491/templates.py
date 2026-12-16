@@ -72,7 +72,8 @@ def rewrite(src):
 def _actuals(caller, row, qualified):
     tokens = {t.column: t for t in row}
     supplied, defaults = {}, {}
-    enclosing = caller.renamed_formals.get(caller.template_lines.get(row[0].line), {})
+    line = row[0].line
+    enclosing = caller.worker_roles.forwarded.get(line, {}) | caller.renamed_formals.get(caller.template_lines.get(line), {})
     instances = (args for line, args in caller.trace("template_actuals") if line == row[0].line)
     for key, (col, value) in chain.from_iterable(instances):
         if col is None:

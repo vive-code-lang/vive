@@ -3220,11 +3220,44 @@ def _column_workers(src, owner, exposed, protect):
     return labels
 
 
+def _inherited_columns(src, owner, exposed, protected):
+    """Give each selected contract the same scope as its forwarded places."""
+    contracts = defaultdict(set)
+    workers = defaultdict(set)
+    active = set()
+    for pos, (site, (name, (role, label))) in src.trace("worker_open"):
+        home = owner.get(f"{src.path}:{src.position(pos)[0]}")
+        if home in exposed and role == label and name != role:
+            contracts[home, pos].add(name)
+            if role in protected:
+                workers[tuple(site)].add(role)
+                active.add((home, pos))
+    if not active:
+        return {}
+    # Another signature at this site can omit the role and use the caller.
+    for home, pos in active:
+        home.share(contracts[home, pos])
+    selected = {line: set().union(*(workers[w] for w in sites if w in workers))
+                for line, sites in src.worker_roles.grants.items()}
+    # A template argument still reads the selected column inside the worker.
+    for line, args in src.trace("template_actuals"):
+        if names := selected.get(line):
+            for key, (col, _) in args:
+                if col is None:
+                    continue
+                t = src.token_at(src.offset(line, col))
+                if t.text in names:
+                    src.replace(t.start, t.end, "{" + t.text + "}")
+                elif t.text == ".." and key in names:
+                    src.worker_roles.forwarded[line][key] = "{" + key + "}"
+    return {f"{src.path}:{line}": names for line, names in selected.items() if names}
+
+
 def _column_inputs(files, owner, row_names, row_inputs, ranges):
     """Keep the selected column and the forwarded place visible to nested workers."""
-    local_rows, protected = defaultdict(set), {}
+    local_rows, protected, inherited = defaultdict(set), {}, {}
     if not ranges:
-        return local_rows, protected
+        return local_rows, protected, inherited
     used = all_spellings(files.values()) | set(row_names.values()) | set(row_inputs.values())
     exposed = set()
 
@@ -3262,15 +3295,17 @@ def _column_inputs(files, owner, row_names, row_inputs, ranges):
 
     for src in files.values():
         worker_labels = _column_workers(src, owner, exposed, protect)
+        inherited.update(_inherited_columns(src, owner, exposed, protected))
         cells = set(src.trace("worker_cell"))
         for at, (head, (keys, term)) in src.trace("range_columns"):
             if term == "..":
                 continue
-            home = owner.get(f"{src.path}:{src.position(at)[0]}")
+            site = f"{src.path}:{src.position(at)[0]}"
+            home = owner.get(site)
             declaring = owner.get(f"{head[0]}:{head[1]}")
             if home in exposed:
                 if (protected.get(term) in home.inputs and (at, term) in cells
-                        and src.token_at(at).text == term):
+                        and term not in inherited.get(site, ()) and src.token_at(at).text == term):
                     src.input_patterns.add(at)
                 names = {key.strip("{}") for key in keys if term in (key, "{" + key + "}")}
                 if home is declaring:
@@ -3287,7 +3322,7 @@ def _column_inputs(files, owner, row_names, row_inputs, ranges):
                 if declaring and bindings:
                     local_rows[declaring].update(bindings)
                     declaring.syntax.update(worker_labels[at])
-    return local_rows, protected
+    return local_rows, protected, inherited
 
 
 def rewrite(files, sdk=()):
@@ -3573,7 +3608,7 @@ def rewrite(files, sdk=()):
 
     _selected_places(files, owner)
 
-    local_rows, protected = _column_inputs(files, owner, row_names, row_inputs, ranges)
+    local_rows, protected, inherited = _column_inputs(files, owner, row_names, row_inputs, ranges)
     for src in files.values():
         for selector in src.column_inputs:
             token = src.tokens[selector["selector"]]
@@ -3730,6 +3765,10 @@ def rewrite(files, sdk=()):
         for key in local_rows[fragment]:
             if fragment.fallbacks.get(key) == (key, {}):
                 del fragment.fallbacks[key]
+            if key in fragment.inputs and (uses := {site for site in fragment.callers
+                                                     if key in inherited.get(site, ())}):
+                fragment.member(key, key, {site: "{" + key + "}" if site in uses else key
+                                           for site in fragment.callers})
         for site in fragment.callers:
             for key, name in places(fragment, site):
                 fragment.member(key, name, {site: quote_place(name)})
