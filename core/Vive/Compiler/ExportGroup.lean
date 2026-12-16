@@ -73,6 +73,21 @@ structure HostNames where
   label : String → String
   resolve : String → String
 
+/-- A saved re-export retains the projecting file's scope. Forwarding is
+    ordered from providers to callers. Workers from one origin share the
+    intermediate scopes common to their public routes. -/
+private def hostRoutes (files : Source.Files) (root : String) : Std.HashMap String (List String) := Id.run do
+  let mut paths : Std.HashMap (String × String) (String × List String) := {}
+  let mut routes : Std.HashMap String (List String) := {}
+  for (file,s) in files.importPlan.forwarding do
+    unless (files.names[file]?).any (fun names => names.procedures.contains s.local_) do continue
+    let (origin,parents) := paths.getD (s.source,s.name) (s.source,[])
+    if file == root then
+      routes := routes.alter origin fun old => some <| old.elim parents fun other =>
+        ((parents.zip other).takeWhile (fun (a,b) => a == b)).map Prod.fst
+    else paths := paths.insert (file,s.local_) (origin,file::parents)
+  return routes
+
 def hostNames (files : Source.Files) (c : Option HostView.C.Binding := none)
     (rust : Option Core.Native.BorrowedABI.Projection := none) : Analysis.NameIndex HostNames :=
   let members := Core.deferredIndex fun _ =>
@@ -85,23 +100,29 @@ def hostNames (files : Source.Files) (c : Option HostView.C.Binding := none)
   let facade := files.names.getD root {}
   let names := facade.nominals
   let publicNames := Core.deferredIndex fun _ => rustLabels names
+  let routes := Core.deferredIndex fun _ => hostRoutes files root
   byOrigin files fun origin =>
+    let parents := if origin == root then [] else
+      (routes.get.getD origin []).map fun file =>
+        let scope := files.names.getD file {}
+        (scope,Core.deferredIndex fun _ => rustLabels scope.nominals)
     let local_ := declared origin
     -- A private facade declaration matters to an imported worker only if
     -- the projection explicitly distinguishes the pair with ::name.
-    let rootKey? name := do
-      let key ← names[name]?
-      guard (origin == root || !facade.own.nominals.contains name ||
-        facade.published.nominals.contains name || projected ("::" ++ name))
+    let outerKey? (scope : Source.FileNames) name := do
+      let key ← scope.nominals[name]?
+      guard (origin == root || !scope.own.nominals.contains name ||
+        scope.published.nominals.contains name || projected ("::" ++ name))
       return key
+    let rootKey? name := outerKey? facade name <|> parents.findSome? (fun p => outerKey? p.1 name)
     let preferred := if origin == root then publicNames else Core.deferredIndex fun _ => rustLabels local_
     let hidden := Core.deferredIndex fun _ => files.hiddenTypeNames origin
     let label key :=
       if let some name := publicNames.get[key]? then name else
-      let name := match preferred.get[key]? with
+      let name := match parents.findSome? (fun p => p.2.get[key]?) <|> preferred.get[key]? with
         | some name => name
         | none => hidden.get.getD key key
-      if (rootKey? name).isSome then "::" ++ name else name
+      if (rootKey? name).any (· != key) then "::" ++ name else name
     -- Only a mapping outside both lexical scopes needs the reverse index.
     let nested := Core.deferredIndex fun _ => hidden.get.fold (init := ({} : Source.Symbols))
       fun table key _ => table.insert (label key) key

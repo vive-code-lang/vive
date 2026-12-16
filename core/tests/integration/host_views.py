@@ -138,8 +138,11 @@ def check_nested_projection(native, out, compile_c):
     members = d / "members"
     members.write_text("R.child item\n::m.X.value a\nm.X.value b\n")
     run = subprocess.run
+    saved = d / "saved.vive"
+    run([native.with_name("surfaceCompiler"), "emit-core-export", facade, "--entry", "inspect",
+         "--export-name", "renamed", "-o", saved], check=True)
     run([native, "bind-rust", "--host", "super::App", "--members", members,
-         facade, d, "inspect", "vive_nested"], check=True)
+         saved, d, "renamed", "vive_nested"], check=True)
     (d / "caller.rs").write_text(
         "mod vive_nested; struct App; struct A { a: u64 } struct B { b: u64 } struct R { item: A }\n"
         "impl vive_nested::Host for App { type R = R; type ViveEsc_58_58_109_46_88 = A;"
@@ -161,6 +164,8 @@ def check_nested_projection(native, out, compile_c):
     mapping.write_text(mapping.read_text().replace("type R ", "type ::R ").replace("R.child", "::R.child")
                        + "type R struct B\nR.tag b\n")
     run([native, "export-many", facade, d, "inspect", "vive_mapped", "tag", "vive_tag", "--c-host", mapping], check=True)
+    run([native, "export-many", saved, d, "renamed", "vive_saved", "--c-host", mapping], check=True)
+    run([*compile_c, "-I", d, "-c", d / "vive_saved.c", "-o", d / "saved.o"], check=True)
 
 
 def check_projection(native, out, compile_c):

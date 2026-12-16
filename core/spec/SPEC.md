@@ -4020,8 +4020,10 @@ makes `Detail.ready` and `member_fields.Payload.ready` name the same field.
 Rust's generated trait uses the unqualified type name when available.
 If several aliases qualify, it uses the first in lexical order.
 For a reexport, the exporting file's imported and public names take
-precedence. Both adapters then consult the file that declares the
-procedure. If the exporting file declares a private `Row`, `Row` still
+precedence. Both adapters follow the intermediate public reexports
+toward the file that declares the procedure. Workers from one file
+share the intermediate scopes common to their public routes.
+If the exporting file declares a private `Row`, `Row` still
 selects the imported procedure's type. A projection can use `::Row` for
 that type, reserving `Row` for the exporting file's private type.
 Nested types outside both scopes use their declared

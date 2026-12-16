@@ -117,7 +117,8 @@ imports `Payload as Detail` from `member_fields`. Both C and Rust
 projections can use `Detail.ready` or `member_fields.Payload.ready`.
 The Rust trait calls the associated type `Detail`.
 If a module reexports just `inspect`, both projection files can still
-use the names from the module that declares `inspect`. The exporting
+use the names from the module that declares `inspect`. A [saved reexport](../tests/integration/host_views.py)
+also retains the original exporting module’s mapping names. The exporting
 module's imported and public names take precedence. If it adds a private
 `host Row`, you can still use `Row` from the module that declares
 `inspect`. If a local procedure takes the private type, a shared C
