@@ -188,7 +188,7 @@ private def describe (c : PublicCall graph name)
     ["Vive.C.Preprocessor.Projection.body","Vive.Compiler.Rendered.Views.Profile.linked","Vive.Compiler.Rendered.Views.Profile.origin"]
   match c.boundary with
   | .snapshot a =>
-    let boundary := ["supplied","linked","defined","source_to_c","c_to_source"].map
+    let boundary := ["supplied","linked","defined","source_to_c","c_to_source","source_iff"].map
       ("ViveProofs.Renderer.Views.Snapshots." ++ ·)
     let report := proved (snapshotTests ++ boundary ++ selected ++
         ViewCopies.names copies ++ rules)

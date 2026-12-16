@@ -140,6 +140,34 @@ def Effect (s : Adapter) (old : Option Cell) (obs : Renderer.Optimization.Observ
     if ok then ∃ xs, raw[s.inputs.length]? = some (some (.record (xs.map fieldValue))) ∧ out = some ⟨xs,1⟩
     else out = old
 
+private theorem fieldsEq (xs : List C.Views.Field) : ∀ ys, xs.map fieldValue = ys.map fieldValue → xs = ys := by
+  induction xs using C.Views.Field.rec_1
+    (motive_1 := fun x => ∀ y, fieldValue x = fieldValue y → x = y)
+  case word _ y h => cases y <;> simp_all [fieldValue]
+  case fields xs ih y h =>
+    cases y with
+    | word _ => simp [fieldValue] at h
+    | fields ys => exact congrArg C.Views.Field.fields (ih ys (by simpa [fieldValue] using h))
+  case nil => intro ys; cases ys <;> simp
+  case cons _ _ ih ihs =>
+    rintro (_|⟨y,ys⟩) h
+    · contradiction
+    · rw [ih _ (List.cons.inj h).1, ihs _ (List.cons.inj h).2]
+
+/-- An observation determines the exact status and active fields. -/
+theorem Effect.unique (a : Effect s old obs b out) (a' : Effect s old obs b' out') :
+    b = b' ∧ out = out' := by
+  obtain ⟨_,seen,stored⟩ := a
+  obtain ⟨_,got,placed⟩ := a'
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (seen.symm.trans got))
+  refine ⟨rfl,?_⟩
+  cases b
+  · exact stored.trans placed.symm
+  · obtain ⟨xs,left,rfl⟩ := stored
+    obtain ⟨ys,right,rfl⟩ := placed
+    have eq := Reference.Value.record.inj (Option.some.inj (Option.some.inj (left.symm.trans right)))
+    rw [fieldsEq _ _ eq]
+
 private theorem observed (body : WorkerReceipt g q vars true c (some (true,raw)) m)
     (form : Signature g.records q.decl a) :
     ∃ xs, raw[a.inputs.length]? = some (some (.record (xs.map fieldValue))) ∧
@@ -221,6 +249,20 @@ theorem c_to_source (policy : RunPolicy)
   obtain ⟨_,stop,effect⟩ := released (old := old) (heap := final.regions) body e.worker
   cases stop.symm.trans run_
   exact ⟨obs,final,src,rfl,effect,changes⟩
+
+/-- A matching completion determines the modeled C reply and byte heap. -/
+theorem source_iff (policy : RunPolicy) :
+    (∃ fuel, call product helpers size fuel h old m.regions = .returned b out heap) ↔
+      ∃ obs final, Completed source e.body.original policy (h.logical 1) m obs final ∧ heap = final.regions ∧
+        Effect e.adapter old obs b out ∧
+        Interleaving.Confined (footprint e.body.image.definition.worker.params (h.actuals 1)) m final := by
+  constructor
+  · rintro ⟨_,ran⟩
+    exact c_to_source e length rt ok args policy ran
+  · rintro ⟨_,_,done,rfl,effect,_⟩
+    obtain ⟨fuel,_,_,ran,other,_⟩ := source_to_c (old := old) e length rt ok args done
+    obtain ⟨rfl,rfl⟩ := effect.unique other
+    exact ⟨fuel,ran⟩
 
 theorem defined : call product helpers size fuel h old m.regions ≠ .undefined := by
   let policy : RunPolicy := {}
