@@ -2294,18 +2294,19 @@ pub fragment Decide(place dst)
         assert capture(client + "type Spare = u64\n") == old
         slots.write_text(provider.replace(layout, "array<u8,9>"))
         assert capture(client.replace(layout, "array<u8,9>"))["referencedTypes"] != old["referencedTypes"]
-    # Relaying a selected hole through a helper must leave the displaced
+    # Relaying a selected column through a helper must leave the displaced
     # layout private even when every fragment calls the argument "key".
-    relay = (inner % ("key", "{key}", "{key}")).replace("expand Assign", "expand Relay")
-    relay += "fragment Relay(place dst,syntax key)\n  expand Assign(dst,{key})\n"
-    client = outer % ("R", "T")
-    slots.write_text(relay)
-    before = capture(client)
-    observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
-    assert json.loads(observed)["result"] == 1
-    assert capture(client.replace("u64", "u32")) == before
-    slots.write_text(relay.replace("u8", "u16"))
-    assert capture(client)["referencedTypes"] != before["referencedTypes"]
+    for column, operand in (("{key}", "{key}"), ("key", "{key}"), ("key", "key")):
+        relay = (inner % ("key", column, operand)).replace("expand Assign", "expand Relay")
+        relay += "fragment Relay(place dst,syntax key)\n  expand Assign(dst,{key})\n"
+        client = outer % ("R", "T")
+        slots.write_text(relay)
+        before = capture(client)
+        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
+        assert json.loads(observed)["result"] == 1
+        assert capture(client.replace("u64", "u32")) == before
+        slots.write_text(relay.replace("u8", "u16"))
+        assert capture(client)["referencedTypes"] != before["referencedTypes"]
     # An exact hole can be spelled differently from the formal it
     # selects. Unknown private names in that file are still unreachable.
     for caller, key, hole in (("R", "T", "{`T`}"), ("{`T`}", "Q", "{T}")):

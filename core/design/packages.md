@@ -709,8 +709,10 @@ helper can make other types selectable.
 
 The receiving fragment can fill a hole passed as syntax.
 If it selects a new column and passes that exact hole through a
-helper, the earlier layout stays private. Check the selected layout
-before renewing an older pin that included both.
+helper, the earlier layout stays private. With a fixed `syntax key`
+and a sole `static for key in [Now]`, passing `key` or `{key}`
+selects `Now`. Check the selected layout before renewing an older
+pin that included both.
 If `` syntax `key` `` is fixed to `Left` and `{key}` selects `Right`,
 passing `` {`key`} `` to a helper as `part` keeps `Left`. A default
 that reads `{part}_Tag.extent` records `Left_Tag`. Edits to
