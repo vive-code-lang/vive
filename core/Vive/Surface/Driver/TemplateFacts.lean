@@ -324,6 +324,7 @@ private structure Review extends Source.HeaderBindings where
   subject : String
   layout : LayoutScope := {}
   hasTypes : Thunk Bool
+  hasCatalogs : Thunk Bool
   supplied : Links := {}
 
 private def codeTokens (site : Origin) (s : String) :=
@@ -2159,8 +2160,8 @@ private def loopScopes (scopes : Scopes) (site : Nat) : List TemplateDeclaration
 
 /-- A supplied collection can contain the same spelling from several
     files. Interpret its written cells in the scope that supplied them. -/
-private def projectedOperands (owner : OperandScope) (tuples : Array OperandScope) : OperandScope := Id.run do
-  if owner.loops.isEmpty || tuples.isEmpty then return owner
+private def projectedOperands (b : Review) (owner : OperandScope) (tuples : Array OperandScope) : OperandScope := Id.run do
+  if owner.loops.isEmpty || tuples.isEmpty || !(b.hasTypes.get || b.hasCatalogs.get) then return owner
   let groups := owner.sites.get.rows
   let mut rows := owner.loops.toArray
   let mut inputs := owner.local_
@@ -3288,6 +3289,12 @@ private def operandAliases (fields : List String) : Keys :=
     let plain := Frame.Family.roleKey k
     names.insert name (if keys.contains plain then plain else k)
 
+/-- A simple cell with no binding or declaration cannot supply a separate role. -/
+private def mayNameRole (lexical : Source.FileExports) (roles : Frame.PlaceTypes) (known : Captured) (item : String) :=
+  roles.defaultType.isSome || roles.named.contains item || lexical.procedures.contains item ||
+    lexical.nominals.contains item || lexical.codes.contains item || lexical.tables.contains item ||
+    known.contains item || !Identifier.valid item
+
 /-- A row can supply the name inside an operand, heading or list.
     When the selected helper also comes from the row, keep its selector. -/
 private def captureColumns (sites : Thunk ColumnSites) (line : Nat) (home : Origin)
@@ -3308,6 +3315,11 @@ private def captureColumns (sites : Thunk ColumnSites) (line : Nat) (home : Orig
   let lexical := b.names home.1
   if b.roles.get.isEmpty && lexical.procedures.isEmpty && lexical.codes.isEmpty &&
      lexical.tables.isEmpty && lexical.nominals.isEmpty then return ([],false)
+  if let [loop] := loops then
+    if loop.argument?.isNone && !loop.rows.isEmpty &&
+        terms.all (fun t => t.front == '{' && (input? keys t).isSome) then
+      let roles := ((b.roles.get[home]?).bind (·.get.toOption)).getD {}
+      unless loop.rows.any (·.any (mayNameRole lexical roles sites.get.inputs)) do return ([],false)
   let aliases := keys.filter (· != ·)
   let marked := target.operands.any (fun p => !omitted p && !p.input.captured && p.key.front == '{')
   if !marked && !terms.any (fun t => !(mentions aliases {} t).isEmpty) then
@@ -3388,9 +3400,7 @@ private def offeredKey (loops : List Frame.Family) (key : String) :=
   let bare := Source.memberName key
   if loops.any (·.names.contains bare) then bare else key
 
-/-- A whole identifier selects a cell directly. With one lexical supplier
-    and no catalogs or fallback role, a bare unbound name can only read
-    a corresponding worker, named setting or type. -/
+/-- A whole identifier selects a cell directly in a fixed row. -/
 private def columnRoles? (b : Review) (home : Origin) (known : Thunk Captured)
     (loops : List Frame.Family) (key : String) (origins : CellSites) : Option (Array String) := do
   let [loop] := loops | none
@@ -3399,14 +3409,12 @@ private def columnRoles? (b : Review) (home : Origin) (known : Thunk Captured)
   let site := origins.defaults.headD home
   let lexical := b.names site.1
   let roles := ((b.roles.get[site]?).bind (·.get.toOption)).getD {}
-  let closed := origins.cells.isEmpty && lexical.codes.isEmpty &&
-    lexical.tables.isEmpty && roles.defaultType.isNone
+  let available := mayNameRole lexical roles known.get
   let mut seen : Std.HashSet String := {}
   let mut selected := #[]
   for row in loop.rows do
     let item := row[i]?.getD key
-    if closed && !roles.named.contains item && !lexical.procedures.contains item &&
-        !lexical.nominals.contains item && !known.get.contains item && Identifier.valid item then continue
+    if origins.cells.isEmpty && !available item then continue
     let (found,next) := seen.containsThenInsert item
     seen := next
     unless found do selected := selected.push item
@@ -4060,7 +4068,7 @@ private def retainedLists (b : Review) (tuples : Array OperandScope) (caller : O
     let owner := if !range then owner else owner.inRows caller.family caller.loops caller.dispatch caller.sites
     -- Lists from different sites can carry the same name at different prices.
     let (row,source) := forwardedOperands (Json.mkObj [("operands",.str key.2)]) key.2 slots
-    let view := projectedOperands owner tuples
+    let view := projectedOperands b owner tuples
     let reads := expressionReads owner.family b view.local_ owner.links owner.inputs view.loops
       owner.procedural source (operands? := some c)
     let row? := if slots.isEmpty && reads.layouts.isEmpty && reads.direct.isEmpty && reads.columnTypes.isEmpty
@@ -5112,7 +5120,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let operands? := if call.suppliedRoot then some call.operands else none
         let tuples := (← get).tuples
         let read := fun text =>
-          let view := projectedOperands operands tuples
+          let view := projectedOperands b operands tuples
           expressionReads f b view.local_ links inputs view.loops procedural text (operands? := operands?)
         let mut item : CatalogReads := {}
         if procedural && !loops.isEmpty && owner?.isNone && shadows?.isNone && !dynamic then
@@ -5537,6 +5545,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
   let display : Thunk Frame.TypeNames := .pure (display?.getD {})
   let spell := display?.elim id (·.resolve)
   let hasTypes := declaredTypes files
+  let hasCatalogs := Core.deferredIndex fun _ => files.names.values.any fun n => !n.codes.isEmpty || !n.tables.isEmpty
   let mut facts : Std.HashMap String TemplateFact := {}
   let mut allTypes := []
   for ⟨file,templates,wanted⟩ in paths do
@@ -5566,7 +5575,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
       if display?.isNone then row := row.setObjVal! "name" (toJson symbol)
       if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)
       let bindings : Review :=
-        {plan? := schema.plan?,subject := name,display := spell,hasTypes,toHeaderBindings := (files.readerInputs?.map (·.bindings file)).get!,
+        {plan? := schema.plan?,subject := name,display := spell,hasTypes,hasCatalogs,toHeaderBindings := (files.readerInputs?.map (·.bindings file)).get!,
          shapes := scope.shapes,headers,tables := fun owner => (files.frameImports.getD owner {}).calls.tables,
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
