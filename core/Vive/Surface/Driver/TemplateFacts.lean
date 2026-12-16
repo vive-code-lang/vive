@@ -308,6 +308,9 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
   let expected := initializerNames text (Frame.rowTemplate raw.pop)
   let selected := fun (key : String) =>
     key.contains '{' || f.parameters.any (fun p => p.key == key && !p.input.captured)
+  -- A type uses the authored spelling even when a captured place on
+  -- this row has a fresh identity with the same spelling.
+  let actual := actual.map (·.operandName)
   let mut found := known
   if expected.size == actual.size then
     for k in expected, t in actual do

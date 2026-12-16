@@ -1311,6 +1311,10 @@ If the caller binds `` static for {`T`} in [X] `` and passes
 `X` to a default `sizeof<key>()` or an annotation `n:key`.
 With `[X T]`, the calls read `X` and the caller's `T` in that
 order. The public promise MUST include both layouts.
+In `Decide(place dst)`, `static for k in [dst,Peer]` can pass
+`k` to a helper’s `syntax x`. A default `sizeof<{x}>()` reads
+the types `dst` and `Peer`. Both appear in the promise even
+though the captured place also has the name `dst`.
 The caller can itself supply `` {`T`} `` to `syntax Q`.
 If the helper binds `` static for {`T`} in [Y] `` and forwards
 `Q`, the default reads `Y`. The unfilled hole in the caller

@@ -740,6 +740,9 @@ selects `Now` for a plain type argument. If the caller binds
 `` static for {`T`} in [Earlier] `` and supplies `` `T` ``, both
 spellings keep `Earlier`. Check the selected layout before renewing
 an older pin that omitted it or included both choices.
+Also check any type with the same name as a captured place. If a
+static column supplies that type to a helper’s annotation or
+`sizeof` expression, the template approval includes it.
 If `` syntax `key` `` is fixed to `Left` and `{key}` selects `Right`,
 passing `` {`key`} `` to a helper as `part` keeps `Left`. A default
 that reads `{part}_Tag.extent` records `Left_Tag`. Edits to

@@ -2408,6 +2408,23 @@ pub fragment Inner(place dst,syntax name,static k)
         assert capture(client.replace("u64", "u32")) == before
         slots.write_text(provider.replace("u8", "u64"))
         assert capture(client) == before
+
+    # A column can read the type whose name also denotes the destination.
+    captured = """type dst = array<u8,3>
+type Peer = array<u8,7>
+type Spare = array<u8,5>
+fragment Charge(place out,syntax x,v:word=sizeof<{x}>())
+  out = out *% 10 +% v
+pub fragment Decide(place dst)
+  dst = 0
+  static for k in [dst,Peer]
+    expand Charge(dst,k)
+"""
+    before = capture(captured)
+    observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
+    assert json.loads(observed)["result"] == 37
+    assert capture(captured.replace("u8,5", "u8,6")) == before
+    assert capture(captured.replace("u8,3", "u8,4"))["referencedTypes"] != before["referencedTypes"]
     # Relaying a selected column through a helper must leave the displaced
     # layout private even when every fragment calls the argument "key".
     for column, operand in (("{key}", "{key}"), ("key", "{key}"), ("key", "key")):
