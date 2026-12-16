@@ -4638,6 +4638,12 @@ both `T` and `{T}` can select another price inside a caller column.
 When the caller supplies several cells, the helper can use them
 together to complete an available private catalog name. Using a cell
 twice repeats its spelling, even if one operand adds a prefix.
+For example, `Read(dst,data,T,T)` passes the same column twice.
+If the selected cell is `k`, a helper can read the price `Book_k_k::N`
+and the byte layout `F_k_k`. Both edits require fresh approval.
+A protected column such as `` {`item`} `` can coexist with a
+quoted input. Review also follows `Rate_{item}` when the helper
+selects that input and passes the name to another helper.
 If you declare a separate input named `` {`right`} ``, forwarding
 that spelling keeps its input even inside `` static for `right` in [Y] ``.
 If `` {`T`} `` and `{T}` select different labels, forwarding one to

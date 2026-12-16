@@ -2102,6 +2102,9 @@ private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) 
     return {site,text := name.text}
   let some arg := issued? <|> member? <|> if t.text.contains '{' then fixedArgument b site inputs.get true t.text
     else some ({site,text := t.text} : Fixed) | return (t,[])
+  -- A leading unfilled slot belongs to the instantiation. Its
+  -- completed layout cannot be looked up in the helper's file.
+  if arg.emitted then return (t,[])
   let token := fun text =>
     let text := renderedPattern text
     match (b.providers arg.site.1).nominal? (Source.labelName text) with
@@ -5050,7 +5053,13 @@ private def jointInputs (f : Frame.DeclarationFamily) (keys : Keys)
   let groups := paths.map fun pairs =>
     pairs.filterMap fun m => (root m.column).map fun k => (k,m.operand)
   let holes := binders.flatMap fun k => marked.map fun n => [(k,n)]
-  let mut choices := groups.filter (!·.tail.isEmpty)
+  -- A column can receive the exact quote written for its input.
+  let own := cols.filterMap fun column => do
+    let k ← root column
+    let quote := "`" ++ Frame.Family.roleKey column ++ "`"
+    guard (requested.contains quote || requested.contains (marker quote))
+    return (k,quote)
+  let mut choices := (groups.push own).filter (!·.tail.isEmpty)
   -- An independent input can take an explicit column's name or
   -- repeat a name that a default also copied in this invocation.
   for pairs in groups ++ holes.toArray do
@@ -5214,7 +5223,17 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   -- digit or quoted label supplied by an enclosing literal list.
   let paired := computed || !open_ && path.multiple && given.any (fun p => rowReads loops (operandText p))
   let relay := fun (p : Operand) => inherited?.any fun r => (input? r.names (operandText p)).isSome
-  let selected := computed || !lists.isEmpty || loops.any fun l =>
+  -- An input and a column can use different roles of the same
+  -- name. Reissue the caller's choices to find which cell wins.
+  let peers := if !open_ then [] else f.parameters.toList.filterMap fun p =>
+    let key := Frame.Family.roleKey p.key
+    if p.input.captured || !bound key then none else
+    let sees := fun k => loops.any (·.names.contains k)
+    if sees p.key || sees key && !sees (marker key) ||
+        given.any (fun a =>
+          let n := operandText a
+          composed n && (holeNames n).any (fun k => Frame.Family.roleKey k == key)) then some key else none
+  let selected := computed || !peers.isEmpty || !lists.isEmpty || loops.any fun l =>
     paired && l.names.size > 1 || l.names.any (fun k => (input? inputs.get k).isSome)
   guard (selected || inherited?.isSome)
   let columns := if paired then headers else lists
@@ -5228,10 +5247,13 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let key := Frame.Family.roleKey word
     let name := if open_ then Frame.Family.unbraced else Frame.Family.roleKey
     let formal := name word
-    Identifier.valid key && (again || !f.parameters.any (fun x => name x.key == formal)) &&
+    Identifier.valid key && (again || peers.contains key || !f.parameters.any (fun x => name x.key == formal)) &&
       (if bound key then open_ else !f.locals.keys.contains key)
   let lexical := fun p => lexicalName (relay p) (if open_ then offeredSlot p else operandText p)
   let pieces := fun s => if composed s then (holeNames s).toList.map marker else [s]
+  let joined := fun word =>
+    let names := pieces word
+    names.any (bound ∘ Frame.Family.roleKey) && names.all (lexicalName false)
   let projections := given.filterMap fun p => do
     guard (relay p || selected && p.supplied?.isNone)
     let word := operandText p
@@ -5244,7 +5266,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       if !quoted then return (p,none)
       if path.multiple then return (p,some g.site)
     guard (component p || lexical p ||
-      open_ && composed word && rowReads loops word && (pieces word).all (lexicalName false) || paired &&
+      open_ && composed word && joined word || paired &&
       (bound (Frame.Family.roleKey word) || suffixPart word || (Frame.primitiveCell? word).isSome || formula word))
     return (p,none)
   let words := projections.map Prod.fst
@@ -5258,7 +5280,12 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     ms.any fun m => m.keepsHole && marker m.operand == k))
   let holes : List Operand := if !path.multiple || words.length == given.length then [] else
     let needed := words.foldl (init := target.readInputs) fun keys p => keys.erase p.key
-    given.filter (fun p => needed.contains p.key)
+    given.filter fun p =>
+      let n := operandText p
+      -- A separate public input can vary independently of this row.
+      let independent := open_ && !bound (Frame.Family.roleKey n) && !rowReads loops n &&
+        (input? links.get n).any (·.argument)
+      needed.contains p.key && !independent
   guard (holes.all fun p => p.supplied?.isNone && Frame.Family.bracedName (operandText p))
   let words := if holes.isEmpty then words else words ++ holes
   let projections := if holes.isEmpty then projections else projections ++ holes.map fun p => (p,none)
@@ -5332,7 +5359,10 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       !a.argument && Identifier.valid a.text
     if loops.isEmpty && given.all chosen then
       return (forward parent.offers,pure #[carried])
-  let requested := requested ++ holes.map operandText
+  let quotes := requested.filterMap fun k =>
+    let name := Frame.Family.roleKey k
+    if peers.contains name then some (marker ("`" ++ name ++ "`")) else none
+  let requested := (requested ++ quotes ++ holes.map operandText).eraseDups
   let offers := columnOffers path requested links paths loops bound inputs
   let offers := if !words.any relay then offers else inherited?.elim offers fun r =>
     (r.offers.toList ++ offers.toList).eraseDups.toArray
@@ -5431,7 +5461,8 @@ where
         let value : Fixed := if component p then
             {site := f.definitionId,text := operandText p,literal := true,
              spelling? := some {whole? := some (site,arg.text),exact := true}}
-          else {site,text := key,emitted := pattern && key.front == '{',literal := !hole}
+          else {site,text := key,emitted := pattern && key.front == '{' ||
+              !path.closed && (Frame.ownerAt? sites arg.site.toSite).isNone,literal := !hole}
         let value := part?.elim value fun part =>
           if arg.text.front != '`' || pattern && renderedPattern part.text == key then value else
           {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text)}}

@@ -1437,6 +1437,11 @@ a name assembled by the provider, keep its fixed pieces and review
 the available names those cells can complete together. A repeated
 cell MUST keep its identity across operands, including inside a longer
 name. A leading caller cell keeps the caller’s catalog scope.
+A helper body MUST preserve the supplying cell in catalog reads
+and byte layouts. Separate inputs with equal defaults can vary
+independently.
+When an input and a protected column share a name, a composed
+operand MUST retain the cell selected by the binder.
 This rule also applies to a code label. If two nested columns
 select different labels, interpolating one in a syntax or value
 default MUST preserve its selection without granting access to a

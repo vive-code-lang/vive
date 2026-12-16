@@ -2010,6 +2010,72 @@ pub fragment Read(place dst,syntax x,syntax y)
             self.assertEqual(observed["observation"]["result"], price)
             self.assertNotEqual(base, review(lib.replace(f"N={price}", "N=9")))
 
+    def test_a_helper_can_select_the_input_beside_its_protected_column(self):
+        lib = """codes Rate_item = N=17
+codes Rate_New = N=15
+codes Rate_Fresh = N=16
+fragment Get(place dst,syntax key,n:word=word({key}::N))
+  dst = n
+fragment Enter(place dst,syntax `item`=New)
+  static for {`item`} in [Fresh]
+    expand Get(dst,Rate_{item})
+pub fragment Quote(place dst,syntax target=New)
+  expand Enter(dst,{target})
+"""
+        app = "import lib (Quote)\npub fn run() -> dst:word\n  static for item in [target]\n"
+        grant = request("api", path="lib.vive", source=lib)["fingerprint"]
+        for arg, price in (("", 15), (",Fresh", 16), (",`item`", 17)):
+            src = app + f"    expand Quote(dst{arg})"
+            got = request("run", path="app.vive", source=src, entry="run", files={"lib.vive": lib})
+            self.assertEqual(got["observation"]["result"], price)
+            edited = request("api", path="lib.vive", source=lib.replace(f"N={price}", "N=78"))
+            self.assertNotEqual(grant, edited["fingerprint"])
+
+    def test_two_operands_from_one_column_review_one_price_and_layout(self):
+        reader = """codes Book_i_i = N=1
+codes Book_j_j = N=2
+codes Book_k_k = N=3
+codes Quiet = N=4
+type F_i_i = bytes<u8>
+type F_j_j = bytes<u8>
+type F_k_k = bytes<u16be>
+type Idle = bytes<u16be>
+pub fragment Read(place dst,place data,syntax a,syntax b)
+  raw:bytes := data[..]
+  dst = word(Book_{a}_{b}::N) +% raw.F_{a}_{b}[0]
+"""
+        owner = """import reader (Read)
+pub fragment Use(place dst,place data,syntax T=i)
+  static for T in [i,j]
+    expand Read(dst,data,T,T)
+"""
+        app = """import lib (Use)
+pub fn run():word
+  dst := 0
+  data:u8[2] := [1,2]
+  static for {`T`} in [k]
+    expand Use(dst,data,`T`)
+  return dst
+"""
+
+        def observe(supplier):
+            files = {"reader.vive": supplier, "lib.vive": owner}
+            seen = request("run", path="app.vive", source=app, files=files, entry="run")
+            api = request("api", path="lib.vive", source=owner, files={"reader.vive": supplier})
+            return seen["observation"]["result"], api["fingerprint"]
+
+        value, grant = observe(reader)
+        self.assertEqual(value, 261)
+        unused = reader.replace("N=4", "N=8").replace("Idle = bytes<u16be>", "Idle = bytes<u8>")
+        self.assertEqual(observe(unused), (value, grant))
+        for term, change, result in (
+            ("N=3", "N=8", 266),
+            ("F_k_k = bytes<u16be>", "F_k_k = bytes<u16le>", 516),
+        ):
+            got, price = observe(reader.replace(term, change))
+            self.assertEqual(got, result)
+            self.assertNotEqual(price, grant)
+
     def test_reissued_caller_column_repeats_the_same_catalog_piece(self):
         lib = """codes Book_n_Q_n = N=7
 codes Book_w_Q_w = N=8
