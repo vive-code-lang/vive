@@ -77,7 +77,7 @@ def infer (reg : Registry) (w : Worker) : Fragment → Option Context
 
 private def residentContext (table : Declarations.Table) (w : Worker) (dst src : Place)
     (range : StorageRange) : Option Context := do
-  let var := binding table.objects w
+  let var := resolvePlace table.form? w
   guard ((← var dst).ty == "vv_slice")
   let (indirect,name) ← match var src with
     | some v => some (false,v.ty)

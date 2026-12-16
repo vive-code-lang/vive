@@ -21,18 +21,52 @@ def unguarded (row : String) : Option Fixed := do
   let (.array elem n,name) ← Parser.form (← Scalar.Lexer.tokenize row) | none
   return ⟨name,elem,n⟩
 
+/-- A private record declares the types of its named members without
+    making any claim about their offsets, size or alignment. -/
+def privateRecord? (rows : List String) : Option (String × Form) := do
+  let start ← rows.head?
+  guard (start.startsWith "typedef struct " && start.endsWith "{")
+  let lines := rows.take (rows.findIdx (·.startsWith "}") + 1)
+  let (form@(.record ..),name) ← Parser.form (← Scalar.Lexer.tokenize (String.intercalate "\n" lines)) | none
+  return (name,form)
+
 /-- Private fixed arrays also have a wrapper with a declared element
     type and count. An array.fill assigns these elements by value. -/
 structure Table where
   objects : Registry
   fixed : List Fixed
   refs : Thunk Machine.References
+  records : Thunk (List (String × Form))
 
 def prepare (headers : List String) : Table :=
   let starts := openings headers
   let objects := starts.filterMap declaration?
   let private_ := starts.filterMap (fun rows => rows.head?.bind unguarded)
-  ⟨objects,objects.filterMap fixed ++ private_,⟨fun _ => Machine.references headers⟩⟩
+  ⟨objects,objects.filterMap fixed ++ private_,⟨fun _ => Machine.references headers⟩,
+    ⟨fun _ => starts.filterMap privateRecord?⟩⟩
+
+def Table.form? (table : Table) (name : String) : Option Form :=
+  if let some d := lookup table.objects name then some d.form
+  else (table.records.get.find? (·.1 == name)).map Prod.snd
+
+theorem form_source (h : (prepare headers).form? name = some form) :
+    (∃ d ∈ registry headers, d.name = name ∧ d.form = form) ∨
+    (∃ text ∈ headers, ∃ before rows, text.splitOn "\n" = before ++ rows ∧
+      before.foldl (fun n s => level s n) 0 = 0 ∧ privateRecord? rows = some (name,form)) := by
+  unfold Table.form? at h
+  split at h
+  · rename_i d hit
+    have same := List.find?_some hit
+    exact .inl ⟨d,List.mem_of_find?_eq_some hit,beq_iff_eq.mp same,Option.some.inj h⟩
+  · obtain ⟨⟨key,f⟩,found,rfl⟩ := Option.map_eq_some'.mp h
+    have same := List.find?_some found
+    have eq : key = name := beq_iff_eq.mp same
+    subst key
+    have member : (name,f) ∈ (openings headers).filterMap privateRecord? := List.mem_of_find?_eq_some found
+    obtain ⟨rows,src,hit⟩ := List.mem_filterMap.mp member
+    obtain ⟨text,at_,pos⟩ := List.mem_flatMap.mp src
+    obtain ⟨before,lines,top⟩ := topLevel_source pos
+    exact .inr ⟨text,at_,before,rows,lines,top,hit⟩
 
 def Table.array (table : Table) (name : String) := table.fixed.find? (·.name == name)
 

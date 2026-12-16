@@ -18,10 +18,10 @@ private def summary (l : Native.Lowering) (external_ profiles : Bool) : Value :=
   let unit := if profiles then ["Vive.C.Preprocessor.Projection.selected","Vive.Compiler.Rendered.Objects.Configured.step"]
     else if external_ then ["ViveProofs.Renderer.Objects.source","ViveProofs.Renderer.Objects.exported","Vive.Compiler.Rendered.Objects.readArtifact","Vive.Compiler.Rendered.Objects.Issued.exec"]
     else [base ++ "verify",base ++ "Issued.exec"]
-  let body := proved ("ViveProofs.Renderer.Objects.asserted" :: unit ++ names.map (base ++ ·))
+  let body := proved ("ViveProofs.Renderer.Objects.asserted" :: "Vive.C.Objects.Declarations.form_source" :: unit ++ names.map (base ++ ·))
     [if profiles then "Every reachable Core object operation has a certified statement at its PC label in both C optimization profiles"
      else "Every reachable object operation in the prepared ordinary workers has a certified C statement at its PC label in the emitted unit",
-     "The C reader recovers its execution context from the actual typedefs, active C layout assertions and worker variables. Each C member selects its declared ordinal and byte offset",
+     "The C reader recovers its execution context from the actual typedefs, active C layout assertions and worker variables. Each projected object member selects its declared ordinal and byte offset. Operand paths follow the declared field types and retain const qualification",
      "Evaluating that labeled statement gives the reference status, continuation, destination value and complete allocation table. Refusal publishes nothing",
      "Projection checks the enclosing value. A byte child spans the selected unrestricted member without padding. Reading a typed child selects the named field, and a representable write replaces it in the enclosing value. Sibling reads are preserved and disjoint stores commute",
      "Stores preserve destination padding. Empty windows retain the parent pointer. Array fill publishes the same repeated value"]

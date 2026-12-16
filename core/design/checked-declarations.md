@@ -2938,6 +2938,13 @@ An empty temporary descriptor keeps its parent address. At the
 [foreign boundary](../tests/integration/object_providers/README.md),
 the adapter passes null for that empty range. `providerABI` remains conditional.
 
+For a whole slice of an inline array such as `row.payload.items`,
+`renderedObjects` follows the [declared member types](../Vive/C/Objects/Tables.lean)
+through private C records and checks the array’s declared extent.
+The record typedef supplies the type of each named field. Byte offsets
+for object projections still require C layout assertions.
+[Whole-field example](../tests/integration/source_forms/logical_calls/windows.py)
+
 An interface call can have the same window proof. Try
 `./vive coverage core/tests/integration/packages/queue/lib.vive forward_rows`.
 The proof assumes that the frame’s readable descriptors and integer

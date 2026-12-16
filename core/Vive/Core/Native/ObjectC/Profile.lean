@@ -5,7 +5,7 @@ import Vive.C.Objects.Tables
 
 namespace Vive.Core.Native.ObjectC
 namespace ABI
-open C.Objects (Worker Storage Lvalue binding)
+open C.Objects (Worker Storage Lvalue resolvePlace)
 open C.Objects.Declarations (Registry Table)
 open Reference.ObjectCodec (Declaration)
 open ScalarC (homes)
@@ -83,8 +83,8 @@ def Need.accepts (n : Need) (v : Lvalue) :=
     | some name => v.ty == name
     | none => (Storage.named v.ty).isSome
 
-def Need.ready (n : Need) (e : Emitter) (w : Worker) (reg : Registry) :=
-  (((homes e).place n.slot).bind (binding reg w)).any n.accepts
+def Need.ready (n : Need) (e : Emitter) (w : Worker) (table : Table) :=
+  (((homes e).place n.slot).bind (resolvePlace table.form? w)).any n.accepts
 
 def FixedArray (table : Table) (e : Emitter) (dst src n : Nat) :=
   let name := e.layout.ctype ((types e).ty dst)
@@ -117,27 +117,27 @@ def specification (table : Table) (e : Emitter) : (op : Op) → Option (Spec tab
 structure Profile (table : Table) (w : Worker) (e : Emitter) (op : Op) where
   aliases : Nominal table.objects e op
   description : Spec table e op
-  variables : (needed e op).all (fun n => n.ready e w table.objects)
+  variables : (needed e op).all (fun n => n.ready e w table)
 
 def profile (table : Table) (w : Worker) (e : Emitter) (op : Op) : Option (Profile table w e op) := do
   if aliases : Nominal table.objects e op then
-    if ok : (needed e op).all (fun n => n.ready e w table.objects) then return ⟨aliases,← specification table e op,ok⟩
+    if ok : (needed e op).all (fun n => n.ready e w table) then return ⟨aliases,← specification table e op,ok⟩
     else none
   else none
 
 theorem Profile.variable (p : Profile table w e op) (use_ : n ∈ needed e op) :
-    ∃ loc v, (homes e).place n.slot = some loc ∧ binding table.objects w loc = some v ∧ n.accepts v := by
+    ∃ loc v, (homes e).place n.slot = some loc ∧ resolvePlace table.form? w loc = some v ∧ n.accepts v := by
   have h := List.all_eq_true.mp p.variables n use_
   unfold Need.ready at h
   cases slot : (homes e).place n.slot <;> simp only [slot,Option.bind] at h
   · contradiction
   rename_i pos
-  cases b : binding table.objects w pos <;> simp only [b,Option.any] at h
+  cases b : resolvePlace table.form? w pos <;> simp only [b,Option.any] at h
   · contradiction
   exact ⟨_,_,rfl,b,h⟩
 
 theorem Profile.typed (p : Profile table w e op) (use_ : ABI.typed e i write ∈ needed e op) :
-    ∃ loc v, (homes e).place i = some loc ∧ binding table.objects w loc = some v ∧
+    ∃ loc v, (homes e).place i = some loc ∧ resolvePlace table.form? w loc = some v ∧
       v.ty = e.layout.ctype ((types e).ty i) ∧ (write → v.constant = false) := by
   obtain ⟨l,v,found,type_,ok⟩ := p.variable use_
   refine ⟨l,v,found,type_,?_⟩

@@ -14,19 +14,22 @@ structure Lvalue where
 /-- Resolve the declaration of a C lvalue. Direct and indirect
     formals must use the declared pointer form. A member inherits
     const qualification from its enclosing object. -/
-def binding (reg : Registry) (w : Worker) : Place → Option Lvalue
+def resolvePlace (form? : String → Option Declarations.Form) (w : Worker) : Place → Option Lvalue
   | .field p name => do
-    let base ← binding reg w p
-    let .record _ fs := (← Declarations.lookup reg base.ty).form | none
+    let base ← resolvePlace form? w p
+    let .record _ fs ← form? base.ty | none
     let f ← fs.find? (·.name == name)
     return ⟨f.type_,base.constant⟩
   | p => (Variable.lookup? w.vars p).map fun v => ⟨v.ty,v.constant⟩
 
+def binding (reg : Registry) (w : Worker) :=
+  resolvePlace (fun name => (Declarations.lookup reg name).map (·.form)) w
+
 /-- A resolved top-level lvalue is present in the parsed declaration
     order and has the recorded type and qualification. -/
-theorem declared (h : binding reg w p = some ty) (root : ¬(p matches .field ..)) :
+theorem declared (h : resolvePlace form? w p = some ty) (root : ¬(p matches .field ..)) :
     ∃ v ∈ w.vars, v.place = p ∧ v.ty = ty.ty ∧ v.constant = ty.constant := by
-  unfold binding at h
+  unfold resolvePlace at h
   split at h <;> try contradiction
   obtain ⟨v,hit,rfl⟩ := Option.map_eq_some'.mp h
   unfold Variable.lookup? Place.whole? at hit

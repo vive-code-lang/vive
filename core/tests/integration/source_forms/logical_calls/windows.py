@@ -73,7 +73,7 @@ pub fn caller(first:bool, i:word):word
         assert observe(fn, True, 1)[0] == 13
         assert observe(fn, True, 2)[0] == 99
         assert observe(fn, False, 2)[0] == 23
-        self.check_framed("sourceProgram")
+        self.check_framed("sourceProgram", "renderedObjects")
 
     def test_captured_field_choice_checks_only_the_selected_bounds(self):
         fn = self.export("""record Pair else right:word[2] derive copy forget
