@@ -190,36 +190,39 @@ sibling row. An inferred place can shadow a protected input in its
 own block. Explicit locals always keep their invocation-wide slots. -/
 private def lifetimes (reserved : Std.HashMap String Bool) (size : Nat)
     (entries : Array (Array Token × Array String)) : Array (String × List (Nat × Nat)) := Id.run do
-  if !entries.any (fun (ts,keys) => !keys.isEmpty && ts[0]?.any (·.text == "static")) &&
-      !reserved.keys.any (fun name => name.front == '`') then return #[]
+  let inputs := reserved.fold (init := []) fun names key _ =>
+    if key.front == '`' || key.front == '{' then Family.roleKey key :: names else names
+  if inputs.isEmpty && !entries.any (fun (ts,keys) => !keys.isEmpty && ts[0]?.any (·.text == "static")) then return #[]
   let mut next : List (Nat × Nat) := []
   let mut ranges : Std.HashMap String (List (Nat × Nat)) := {}
   let mut fixed := reserved
+  let mut depth := 0
   for (ts,keys) in entries.reverse do
+    depth := ts.foldr (fun token n => if token.text == "]" then n+1 else if token.text == "[" then n-1 else n) depth
     let first := ts[0]!
-    if first.text == "<eof>" then continue
+    if depth > 0 || first.text == "<eof>" then continue
     let i := first.line-1
     let sibling := next.dropWhile (·.1 > first.column)
     let parent := sibling.dropWhile (·.1 == first.column)
     next := (first.column,i) :: parent
-    if keys.isEmpty then continue
-    let kind := if first.text == "static" then FamilyDirective.operation (rowTemplate ts) 0 else ""
+    let ts := if first.text == "static" then rowTemplate ts else ts
+    let kind := if first.text == "static" then FamilyDirective.operation ts 0 else ""
     if kind matches "let" | "for" | "expand" then
       let stop := ((if kind == "let" then parent else sibling).head?.map Prod.snd).getD size
-      -- A wrapped column may use the fresh slot of a later bare
-      -- column. An input already supplying the hole takes priority.
-      let wrapped := if !keys.contains "_" then #[] else
-        let names := if kind == "let" then #[((rowTemplate ts)[1]!).text] else
-          let c : Cursor := {path := "", tokens := ts, pos := 2}
-          ((Pass.finish (Family.binders true <* Surface.expect "in") c).toOption.map (·.1.names)).getD #[]
-        names.filterMap fun key =>
-          let bare := Family.unbraced key
-          if bare == key || reserved.contains key || (Family.explicit? reserved bare).isSome then none else some bare
+      -- Wrapped columns and a tuple with both spellings can use a
+      -- fresh slot inferred elsewhere. Read the written binder words
+      -- before the full tuple is checked under argument substitution.
+      let wrapped := if !keys.isEmpty && !keys.contains "_" then #[] else
+        let raw := if kind == "let" then ts.extract 1 2 else
+          ts.extract 2 ((Family.loopSeparator? ts 2 (·.text == "in")).getD 2)
+        raw.filterMap fun t =>
+          let bare := Family.unbraced t.text
+          if !privateKey bare || keys.contains bare || (Family.explicit? reserved bare).isSome then none else some bare
       for k in keys ++ wrapped do
         if k != "_" && !fixed.contains k then ranges := ranges.insert k ((i,stop)::ranges.getD k [])
     else
       for k in keys do
-        if !fixed.contains k && reserved.contains ("`" ++ k ++ "`") then
+        if !fixed.contains k && inputs.contains (Family.roleKey k) then
           let stop := (parent.head?.map Prod.snd).getD size
           ranges := ranges.insert k ((i,stop)::ranges.getD k [])
         else
@@ -234,7 +237,7 @@ def atCall (f : DeclarationFamily) (env : Substitution.Bindings) : FragmentLocal
   match f.locals.selected? with
   | none => f.locals
   | some heads =>
-    if !f.parameters.any (fun p => p.key.front == '`' && env.contains (Source.memberName p.key)) then f.locals else
+    if !f.parameters.any (fun p => (p.key.front == '`' || p.key.front == '{') && env.contains (Family.roleKey p.key)) then f.locals else
       let entries := (logicalRows f.body).map fun ts =>
         (selectedHeads env (rowTemplate ts),targets heads.reserved ts (some env))
       {f.locals with spans := lifetimes heads.reserved f.body.size entries}

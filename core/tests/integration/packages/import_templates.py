@@ -122,6 +122,11 @@ pub fragment Cost(place dst, syntax use, syntax `pick`=Fees, syntax mode=for)
     pick := 10
     dst +%= pick
   expand use(dst, {pick})
+pub fragment AddCost(place dst, syntax use, syntax {catalog}=Fees)
+  if dst != 0
+    catalog := 2
+    dst +%= catalog
+  expand use(..)
 type Lane = u8
 type `byte-lane` = Lane
 type Id<P> = P
@@ -169,6 +174,8 @@ pub fn main() -> result:word
   guard sum == 86
   expand counter.Cost(sum, Charge)
   guard sum == 35
+  expand counter.AddCost(sum, Charge)
+  guard sum == 43
   left:u8[1] := ..0
   right:Lane[1] := ..0
   left[0] = 7

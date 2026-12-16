@@ -671,7 +671,9 @@ Inside that block `{pick}` supplies the computed word. After the block
 `expand use(dst, {pick})` passes the catalog to the helper again.
 The [source and archive example](../tests/integration/packages/import_templates.py)
 also uses a supplied loop keyword and a private place named `pick`.
-Each shadows the protected input only inside its own block.
+Each shadows the protected input only inside its own block. After
+a private place named `catalog` leaves scope, `expand use(..)` can
+again supply the input declared as `syntax {catalog}`.
 In `static for op in [read callback]`, the two calls to `op(x)`
 use the template's `read` and the supplied `callback` respectively.
 The first part of a generated name determines its scope. For

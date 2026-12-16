@@ -5145,7 +5145,10 @@ reads the catalog in its initializer. In subsequent rows of that
 block `{pick}` reads the private word. After a dedent out of the block,
 `{pick}` selects the protected input again, including in a nested
 expansion. This rule also applies to an inferred place that shadows
-a protected spelling and to a binder introduced by a supplied command.
+a protected or braced input and to a binder introduced by a supplied
+command. A forwarding range after that block MUST still see the
+enclosing input. A loop column stays bound through the body even
+when its list selector closes on a separate line.
 [Package template scopes](../../core/design/packages.md#publish-source-templates)
 
 A family argument, fragment syntax input or static binder can supply a
