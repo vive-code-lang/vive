@@ -1689,14 +1689,16 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     if word.contains '`' then slotName args.get word else word
   -- In a projected helper a private bare column and a supplied
   -- interpolation can have the same name. Only the exact hole replaces it.
-  let bind := fun (text : String) (env : Keys) =>
-    let env := if outer?.isNone || !text.contains '{' || known.get.isEmpty then env else
+  let bind := fun (loops : List Frame.Family) (text : String) (env : Keys) =>
+    let env := if outer?.isNone || !text.contains '{' then env else
       env.fold (init := env) fun acc col _ =>
         let exact := marker col
         let acc := if known.get.contains col then acc.insertIfNew exact exact else acc
         if col.front != '`' then acc else
-        let hole := marker (Frame.Family.roleKey col)
-        if (input? known.get hole).isSome then
+        let key := Frame.Family.roleKey col
+        let hole := marker key
+        if (input? known.get hole).isSome || !env.contains key &&
+            loops.any (fun l => l.names.contains key || l.names.contains hole) then
           acc.insertIfNew hole hole else acc
     symbolic known text env
   let named := namedRows g
@@ -1745,7 +1747,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
         if inside then bytes := selectableBytes b f.definitionId fixed known term ++ bytes
         else out := selectableCodes b f.definitionId fixed true known term ++ out
         continue
-      let (args,terms) := loopRows bind known loops term
+      let (args,terms) := loopRows (bind loops) known loops term
       for name in terms do
         let name := nameOf args name
         let homes := sites.read (root name)
