@@ -191,9 +191,12 @@ def session(work):
         ask(n, "completion", file, 2, len("  return item."))
     shutil.copy(HERE.parents[2] / "std/byte_layouts.vive", work)
     result = "  return octets.LE32.u16le.LE32[0] ^ raw.Packet.LE32[0] ^ raw.Packet.samples.bytes.LE32[0]"
+    grouped = "  return row.raw[0..].LE32[0] ^ row.wire[0..].samples[0]"
     open_file("cells", "import wire (samples, Packet)\nimport byte_layouts (LE32)\n"
               "fn read(raw:mutbytes, octets:view<u8>) -> x:word\n"
-              "  guard raw.samples[0] == 5\n" + result + "\n")
+              "  guard raw.samples[0] == 5\n" + result + "\n"
+              "signature Inputs(raw:bytes, wire:bytes<Packet>)\n"
+              "fn grouped(..row:Inputs):word\n" + grouped + "\n")
     ask(33, "hover", "cells", 3, len("  guard raw."))
     ask(34, "definition", "cells", 4, len("  return octets."))
     ask(35, "completion", "cells", 4, len("  return octets.LE"))
@@ -201,6 +204,8 @@ def session(work):
     ask("packet-layout", "definition", "cells", 4, result.index("LE32", result.index("Packet")))
     ask("packet-stream", "definition", "cells", 4, result.index("samples"))
     ask("layout-payload", "definition", "cells", 4, result.rindex("LE32"))
+    ask("group-layout", "definition", "cells", 7, grouped.index("LE32"))
+    ask("group-stream", "definition", "cells", 7, grouped.index("samples"))
     open_file("formats", "pub fn u16le(n:word):word => n\npub fn u24(n:word):word => n\n"
               "pub fn BE(n:word):word => n\n")
     selections = ">):word => src.u16le[0] ^ data.u16le[0] ^ data.u24(1)[0] ^ data.u24(2)?"
@@ -476,6 +481,8 @@ pub fn main():word
     assert "octets.LE32.u16le.LE32" in [s["label"] for s in values["layout-chain"]]
     assert values["layout-payload"] == values["packet-layout"] == values[34]
     assert values["packet-stream"]["range"]["start"] == at(0, len("pub packed Packet "))
+    assert values["group-layout"] == values[34]
+    assert values["group-stream"] == values["packet-stream"]
     assert [r["range"]["start"] for r in values["layout-uses"]] == [at(3, len("fn read(src:"))]
     assert not values["order"], values["order"]
     assert values["layout-call"]["uri"] == doc("formats")["uri"]

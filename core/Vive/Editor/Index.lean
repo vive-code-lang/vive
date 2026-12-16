@@ -476,9 +476,13 @@ private def Index.declared? (i : Index) (doc : Document) (names : SymbolLookup) 
     guard (s.kind == .variable)
     s.placeType? <|> i.calls.storageType? s.typeName
   | .propagate _ e => i.declared? doc names e
-  | .field base field => do
-    let ty ← i.declared? doc names base
-    let s ← i.typedField? ty field.text
+  | e@(.field base field) => do
+    if let some ty := i.declared? doc names base then
+      if let some s := i.typedField? ty field.text then return ← s.placeType?
+    -- Group members are places indexed by their full source path.
+    let (.name root,keys) := e.members Token.text | none
+    let s ← names (".".intercalate (root.text :: keys))
+    guard (s.kind == .variable)
     s.placeType?
   | .index base .. => do
     let ty := (← i.declared? doc names base).referent

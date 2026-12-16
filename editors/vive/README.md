@@ -140,6 +140,10 @@ A mutable child offers `len`. In `fn choose(edit left right:mutslice<word>) -> c
 
 After `import std.byte_layouts (LE32)`, type `raw.LE` on a byte view to complete `raw.LE32`. Hover shows the byte order and stride. **Go to Definition** selects the [template that declares the layout](../../core/std/byte_layouts.vive).
 
+A cut of a grouped input preserves its layout. For example,
+**Go to Definition** on `samples` in `row.wire[1..].samples[0]`
+opens the declared field of the packet carried by `row.wire`.
+
 Fixed layouts and storage properties have no source declaration. In
 `write raw[0] u16le(u16le)`, the first `u16le` specifies the byte order
 and width. **Find References** on a word parameter called `u16le`
