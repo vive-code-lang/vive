@@ -59,7 +59,7 @@ theorem step (c : Certificate p root r) (mem : q ∈ p.procs) (value : Aligned (
     | fault =>
       simp only [Synchronized,advance,Machine.advance,hit]
       refine .ok (.stop ?_)
-      change Outcome _ (_,clean ks (releaseSlots s m)) (_,clean ls (releaseSlots v m))
+      simp only [Machine.Frame.unwinding]
       rw [value.releaseSlots,stack.clean]
       exact .fault
     | ret _ => exact leave hit before stack

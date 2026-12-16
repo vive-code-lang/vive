@@ -34,32 +34,31 @@ inductive After (p : Checked) (t : Table) (root : String) : Next → Next → Pr
       (more : Stack p t root q.decl.name ks ls) :
       After p t root (.next ⟨q,pc,s⟩ ks m) (.next ⟨q,pc,v⟩ ls m)
 
-private def releaseOne (cell : Option Value) (m : Memory) := cell.elim m (fun v => release v m)
-def releaseSlots (s : Slots) := s.foldr releaseOne
-def clean (ks : List Continuation) (m : Memory) := ks.foldl (fun m k => releaseSlots k.caller.slots m) m
-
-private theorem released {a b} (h : CellBits mask a b) : releaseOne a = releaseOne b := by
+private theorem released {a b} (h : CellBits mask a b) : releaseSlot a = releaseSlot b := by
   funext m
   cases h with
   | none => rfl
   | some r => exact r.release m
 
-private theorem cleaners (h : Aligned d s v) : s.map releaseOne = v.map releaseOne := by
+private theorem cleaners (h : Aligned d s v) : s.map releaseSlot = v.map releaseSlot := by
   apply Array.ext (by simp [h.size])
   intro j hs hv
   have a := h.cell j
   simp only [Array.size_map] at hs hv
   simpa [hs,hv] using released a
 
-theorem Aligned.releaseSlots (h : Aligned d s v) (m : Memory) : releaseSlots s m = releaseSlots v m := by
-  have eq := congrArg (fun xs : Array (Memory → Memory) => xs.foldr (fun f acc => f acc) m) (cleaners h)
-  simpa only [BitDemand.releaseSlots,Array.foldr_map] using eq
+theorem Aligned.releaseSlots (h : Aligned d s v) (m : Memory) (order : List Nat) :
+    releaseSlots (Cleanup.orderedSlots order s) m = releaseSlots (Cleanup.orderedSlots order v) m := by
+  have eq := congrArg (fun xs : Array (Memory → Memory) => xs.foldr (fun f acc => f acc) m)
+    (Cleanup.orderedSlots_map_eq order (cleaners h))
+  simpa only [Reference.releaseSlots,Array.foldr_map] using eq
 
-theorem Stack.clean {root : String} (stack : Stack p t root name ks ls) (m : Memory) : clean ks m = clean ls m := by
+theorem Stack.clean {root : String} (stack : Stack p t root name ks ls) (m : Memory) :
+    Machine.unwindStack ks m = Machine.unwindStack ls m := by
   induction stack generalizing m with
   | root => rfl
   | push _ s _ _ ih =>
-    simp only [BitDemand.clean,List.foldl_cons,s.releaseSlots]
+    simp only [Machine.unwindStack,List.foldl_cons,Continuation.unwinding,Frame.unwinding,s.releaseSlots]
     exact ih _
 
 theorem resume {t : Table} (rest : Aligned (held t name y n) s v) (reply : Aligned (post t child ok) a b)
