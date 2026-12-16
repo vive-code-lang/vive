@@ -16,8 +16,25 @@ private theorem slice (h : Single src) (first width : Nat) (positions : SourcePo
   rw [take_eq]
   exact fun hit => h.drop first (List.mem_of_mem_take hit)
 
-private theorem projectRow_single (h : Single row.text) (left : Symbols outer) (right : Symbols inner) :
-    Single (projectRow row outer inner sep).text := by
+private theorem component (key) : Single (Vive.Identifier.component key) :=
+  fun h => (by unfold Wire.Component.NameChar; decide : ¬Wire.Component.NameChar '\n') (Wire.Component.alphabet h)
+
+private theorem tuple_single (stem : Single root) (value : Single text) (entry : LocalKey) :
+    Single (tupleSlots root text entry).1 := by
+  simp only [tupleSlots,List.forIn_eq_foldlM,Id.run,pure_bind,bind,pure,Functor.map,←List.foldl_eq_foldlM]
+  refine Single.append ?_ (value.drop _)
+  apply List.foldlRecOn (motive := fun v : ForInStep (MProd _ (MProd _ String)) => Single v.value.snd.snd)
+  · exact (by decide : Single "")
+  intro v clean pair _
+  cases v with
+  | done => exact clean
+  | yield v =>
+    dsimp only
+    exact (clean.append (slice value _ _ _)).append
+      ((stem.append (by decide : Single "_")).append (number _))
+
+private theorem projectRow_single (h : Single row.text) (left : Symbols outer) (right : Symbols inner)
+    (stem : Single root) : Single (projectRow row outer inner sep root).text := by
   simp only [projectRow,List.forIn_eq_foldlM,Id.run,pure_bind]
   split <;> try exact h
   split <;> try exact h
@@ -33,6 +50,9 @@ private theorem projectRow_single (h : Single row.text) (left : Symbols outer) (
     have original := prefix_.append (slice h edit.start edit.inserted (SourcePositions.build row.text))
     dsimp only
     split <;> try exact original
+    split
+    · exact prefix_.append (tuple_single ((stem.append (by decide : Single "T")).append (component _))
+        (slice h _ _ _) _)
     split <;> try exact original
     rename_i slot found
     have roles : Symbols (if edit.start+1 < sep then inner else outer) := by split <;> assumption
@@ -59,25 +79,26 @@ private theorem emitted (h : Single row.text) (left : Symbols outer) (right : Sy
     Single (if inner.isEmpty then row else projectRow row outer inner sep).text := by
   split
   · exact h
-  · exact projectRow_single h left right
+  · exact projectRow_single h left right (by decide : Single "")
 
 private theorem Symbols.cons (known : Symbols slots) (value : Single slot.symbol) : Symbols (slot :: slots) :=
   List.forall_mem_cons.mpr ⟨value,known⟩
 
-private theorem symbol (addr : List Nat) (braced quoted : Bool) (key : String) :
-    Single (privateStem ++ "P_" ++ String.intercalate "_" (addr.map toString) ++ "_" ++
-      (if braced then "H" else "N") ++ (if quoted then "Q" else "S") ++ Vive.Identifier.component key) := by
-  have ns : Written (addr.map toString) := by
+private theorem prefixName (address : List Nat) :
+    Single (privateStem ++ "P_" ++ String.intercalate "_" (address.map toString) ++ "_") := by
+  have ns : Written (address.map toString) := by
     intro _ mem
     obtain ⟨j,_,rfl⟩ := List.mem_map.mp mem
     exact number j
-  have stem := ((by decide : Single (privateStem ++ "P_")).append (ns.join (by decide : Single "_"))).append
-    (by decide : Single "_")
-  refine ((stem.append ?_).append ?_).append ?_
+  exact ((by decide : Single (privateStem ++ "P_")).append
+    (ns.join (by decide : Single "_"))).append (by decide : Single "_")
+
+private theorem symbol (addr : List Nat) (braced quoted : Bool) (key : String) :
+    Single (privateStem ++ "P_" ++ String.intercalate "_" (addr.map toString) ++ "_" ++
+      (if braced then "H" else "N") ++ (if quoted then "Q" else "S") ++ Vive.Identifier.component key) := by
+  refine (((prefixName addr).append ?_).append ?_).append (component key)
   · split <;> decide
   · split <;> decide
-  · have absent : ¬Wire.Component.NameChar '\n' := by unfold Wire.Component.NameChar; decide
-    exact fun h => absent (Wire.Component.alphabet h)
 
 private abbrev State := MProd Nat (MProd (Array ExpandedRow) (List ColumnSlot))
 
@@ -128,7 +149,7 @@ theorem projectInputs_single (h : OutputRows rows) : OutputRows (projectInputs u
               intro out saved j _
               cases out with
               | done => exact saved
-              | yield out => exact push saved (emitted (source h j) prior inner)
+              | yield out => exact push saved (projectRow_single (source h j) prior inner (prefixName _))
           · exact ⟨push prev.1 one,prior⟩
         · exact ⟨push prev.1 one,prior⟩
       · exact ⟨push prev.1 (emitted one prior prior),prior⟩

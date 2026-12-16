@@ -251,7 +251,7 @@ private def ColumnSlot.selects (s : ColumnSlot) (role value : String) :=
 
 /-- A syntax input can contain an entire tuple. Rename its marked
     columns on the header only. Other operands still use the originals. -/
-private def tupleSlots (stem value : String) (entry : LocalKey) : String × LocalKey := Id.run do
+def tupleSlots (stem value : String) (entry : LocalKey) : String × LocalKey := Id.run do
   let mut text := ""
   let mut marks := []
   let mut start := 0
