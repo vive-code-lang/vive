@@ -932,7 +932,7 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
     (lex.headers.find? (·.1.contains prior)).map (fun (_,line) => (line,t.text,value?))
   if (lex.rows[line-1]?.bind (·.statement?)) == some recipient then
     if name == Family.parameterKey t then return (t.text,false)
-    return (name,name.front != '{')
+    return (Family.unbraced name,name.front != '{')
   if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
     return (t.text,false)
   -- A bare T keeps its lexical role beside the caller's quoted `T`.

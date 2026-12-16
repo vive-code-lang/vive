@@ -94,9 +94,12 @@ pub fn caller() -> answer:word
   static for {choice} in [peer]
     expand Select(answer,{choice},i,j)
 """
-        self.assertEqual(observe(self.export(source, [], outputs=1)), (23,))
-        self.source.write_text(source.replace("@{b}", "@{a}"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
+        for sender in ("choice", "peer"):
+            with self.subTest(sender=sender):
+                caller = source.replace("choice", sender)
+                self.assertEqual(observe(self.export(caller, [], outputs=1)), (23,))
+                self.source.write_text(caller.replace("@{b}", "@{a}"))
+                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
 
     def test_repeated_braced_index_keeps_the_inner_place(self):
         fn = self.export("""fragment Edit(place dst, place left, place right)
