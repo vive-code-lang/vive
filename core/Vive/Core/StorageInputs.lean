@@ -69,13 +69,14 @@ def directWrites (g : Targets) (op : Op) :=
     both effects, including overrides and calls through unmarked inputs. -/
 private def retainedMember (ctx : Forwarding p) (shared : Arenas) (name : String) (i : Nat) := Id.run do
   let some q := ctx.find? name | return false
-  if q.decl.args[i]!.ty.isScalar then return ScalarInputs.preserves p q i ctx
+  if ScalarInputs.scalarType q.decl q.decl.args[i]!.ty then return ScalarInputs.preserves p q i ctx
   return (forwardingPlan p (name,i) ctx).all fun (n,j) =>
     (ctx.find? n).any fun worker =>
       let d := worker.decl
       let s := d.args[j]!
       let targets := deferredIndex fun _ => (d.slots.toArray,shared)
-      s.live && s.ty.isLoan && !s.ty.isExclusiveView && !exclusive d s &&
+      let read := s.ty.isLoan || (s.ty.owns && (d.requiredReadOnly.contains j || d.valueInputs.contains s.name))
+      s.live && read && !s.ty.isExclusiveView && !exclusive d s &&
         !d.isMethod && d.nativeLeaf.isNone && worker.code.all fun
         | .step (.call ..) .. => true
         | .step (.bank bank) .. => ScalarInputs.bankKeeps d bank j

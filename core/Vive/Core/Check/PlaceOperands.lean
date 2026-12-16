@@ -150,16 +150,17 @@ def Builder.borrow (b : Builder) (site : Line) (token : String) (ty : Ty) : Buil
   let line : Line := {location := site.location, content := ["ref.local",temp,token]}
   ({b.push loan with before := b.before.push line},temp)
 
-/-- A stored loan keeps its original anchored home. Other shared
-    operands take snapshots or borrow the field directly. -/
+/-- Stored loans and noncopyable fields need their anchored homes.
+    Other shared operands take snapshots or borrow the field directly. -/
 private def canOpen (records : List Record) (origin : LayoutSite)
     (root : Slot) (shared : Bool) (fields : List String) :=
   (!shared || root.origins.isSome) && !(root.ty matches .ref _) &&
     (fields.foldlM (m := Option) (init := root.ty) fun t f => do
-    let .named n args := t | none
-    let r ← records.find? (·.name == n)
-    guard (r.canOpenAt origin && r.cases.isEmpty)
-    return (← r.fieldType? args f).2).any fun t => !shared || t.isLoan
+      let .named n args := t | none
+      let r ← records.find? (·.name == n)
+      guard (r.canOpenAt origin && r.cases.isEmpty)
+      return (← r.fieldType? args f).2).any fun t =>
+        !shared || t.isLoan || (t.owns && (t.useParams records .duplicate).isNone)
 
 /-- Clearing a place or changing its auxiliary stack needs its original slot. -/
 private def needsHome (site : Line) (token : String) := match site.words with

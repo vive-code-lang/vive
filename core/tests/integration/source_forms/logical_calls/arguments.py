@@ -359,27 +359,29 @@ pub fn caller(n:word):word
         self.assert_rejected([VIVE, "check", self.source], "duplicate slot")
 
     def test_stored_window_keeps_its_origin_and_bank(self):
-        source = """opaque record Row anchored bytes at:word data:bytes
-proc look(read v:bytes, offset:word, n?:word) ok = n err =
+        source = """record Tag value:word derive forget
+opaque record Row anchored bytes at:word data:bytes tag:Tag
+proc look(read v:bytes, offset:word, read tag:Tag, n?:word) ok = n err =
   bytes.read n v offset u16be ?
+  add n n tag.value
   return ok
 end
 proc pick(src:bytes, read row:Row@src, n?:word) ok = n err =
   locals size:word
   bytes.len size row.data
-  call look row.data row.at n ?
+  call look row.data row.at row.tag n ?
   add n n size
   return ok
 end
 pub fn caller(i:word):word
   src := b"abcd"
-  row:Row@src := Row(i,src[1..])
+  row:Row@src := Row(i,src[1..],Tag(9))
   using row
   on fail return 99
   return pick(src,row)?
 """
         fn = self.export(source, [WORD], outputs=1)
-        assert [observe(fn, i)[0] for i in range(3)] == [0x6263 + 3, 0x6364 + 3, 99]
+        assert [observe(fn, i)[0] for i in range(3)] == [0x6263 + 12, 0x6364 + 12, 99]
         self.check_framed("sourceProgram", "sourceOwnership")
         self.source.write_text(source.replace("bytes.read n v offset u16be ?", "save v 7\n  restore n v ?"))
         self.assert_rejected([VIVE, "check", self.source], "edit row")
