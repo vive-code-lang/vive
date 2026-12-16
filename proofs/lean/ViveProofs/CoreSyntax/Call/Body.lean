@@ -17,7 +17,7 @@ export Body (atLine)
 
 def Expanded (fields : List ByteFields) (proc : Proc) (input : Vive.Source.Instruction) (target : String) (args terms : List String) :=
   if fields.isEmpty then input.before args = terms
-  else InputsAt fields (Vive.Core.FieldProjection.recordReceiver proc) input target args terms
+  else InputsAt fields (Vive.Core.FieldProjection.extentReceiver proc) input target args terms
 
 def Bound (fields : List ByteFields) (proc : Proc) (row : Line) (op target : String) (args : List String) (body : Array Line) :=
   ∃ terms, Expanded fields proc row.content target args terms ∧ Installed proc row op target terms body
@@ -30,7 +30,7 @@ theorem Installed.location (ok : Installed proc source op target terms body) (h 
 private theorem lifted (ws : (statement (row : Line).words).2 = op :: target :: args) (perm : op.startsWith "call.permit[")
     (take_ : (do
       let ln ← if (fields : List ByteFields).isEmpty then pure row else
-        ByteFields.resolveLine fields (Vive.Core.FieldProjection.recordReceiver p) row
+        ByteFields.resolveLine fields (Vive.Core.FieldProjection.extentReceiver p) row
       Vive.Frontend.Body.appendLine resolve records p seen ln) = .ok (q,seen')) :
     Bound fields p row op target args q.body := by
   split at take_

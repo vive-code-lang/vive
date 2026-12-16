@@ -482,6 +482,31 @@ pub fn caller(data:mutbytes, n:word):word
         assert list(data) == [9, 8]
         self.check_framed()
 
+    def test_group_extent_after_export(self):
+        text = """bytefields g 8 field:u8@0
+signature Count extent:word
+record Data extent:word derive copy forget
+signature Input field extent:word item:Data
+fn echo(..g:Count):word
+  return g.extent
+fn worker(..g:Input, edit data:mutbytes):word
+  data.u16be[@g.field] = 513
+  value := data.u16be[@g.extent]
+  a := echo(g.extent)?
+  return value +% a +% g.extent +% g.item.extent
+pub fn caller(edit data:mutbytes, i j:word):word
+  info := Data(i)
+  total := worker(i,j,info,edit data)?
+  return total +% g.extent
+"""
+        for source in (text, self.saved(text)):
+            fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD], outputs=1)
+            data = (c.c_uint8 * 3)(0, 0, 0)
+            assert observe(fn, data, 3, 1, 1) == (524,)
+            assert list(data) == [0, 2, 1]
+            result = WORD(999)
+            assert not fn(data, 3, 0, 2, c.byref(result))
+            assert result.value == 999 and list(data) == [2, 1, 1]
     def test_wire_selector_and_payload_in_nested_scope(self):
         fn = self.export("""bytefields Header 8 tag:u8@1
 pub fn caller(edit data:mutbytes, n:word) -> size value sample:word

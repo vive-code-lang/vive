@@ -11,16 +11,16 @@ open Header (bind_iff)
 
 def actual (arg : String) := arg != "?" && arg != "else" && arg != "->"
 
-def CallInputs (ls : List ByteFields) (record : String → Bool) (args out : List String) :=
+def CallInputs (ls : List ByteFields) (record : String → ByteFields.Receiver) (args out : List String) :=
   match args with
   | [] => [] = out
   | f :: ws => ∃ xs, Each (Extent ls record) (ws.takeWhile actual) xs ∧ f :: (xs ++ ws.dropWhile actual) = out
 
-def Adjust (ls : List ByteFields) (record : String → Bool) (cmd : String) (args out : List String) :=
+def Adjust (ls : List ByteFields) (record : String → ByteFields.Receiver) (cmd : String) (args out : List String) :=
   if Vive.Source.Call.direct cmd then CallInputs ls record args out else
     match cmd,args with
     | "set", [dst,src] => ∃ x, Extent ls record src x ∧ [dst,x] = out
-    | _,_ => Each (Extent ls (fun _ => false)) args out
+    | _,_ => Each (Extent ls (fun n => match record n with | .slot => .slot | _ => .layout)) args out
 
 theorem extents_iff {xs : List String} :
     xs.mapM (ByteFields.extentWord ls record) = .ok ys ↔ Each (Extent ls record) xs ys := by
@@ -32,7 +32,7 @@ theorem adjust_iff : ByteFields.extentArgs ls record cmd args = .ok out ↔ Adju
   dsimp only
   split
   · cases args <;> simp [CallInputs,span_eq,bind_iff,extents_iff,actual,pure,Except.pure] <;> rfl
-  · split <;> simp_all [bind_iff,extent_iff,extents_iff,pure,Except.pure]
+  · split <;> simp_all [bind_iff,extent_iff,extents_iff,pure,Except.pure] <;> rfl
 
 def Needed (args : List String) := ∃ arg ∈ args, Ending arg
 

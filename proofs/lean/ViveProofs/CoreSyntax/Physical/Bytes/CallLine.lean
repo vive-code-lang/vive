@@ -43,7 +43,7 @@ private theorem ordinary (cmd : Direct op) (words : (statement (ln : Line).words
 
 def unmarked (args : List String) := args.takeWhile operandWord
 
-def InputsAt (ls : List ByteFields) (recv : String → Bool) (i : Vive.Source.Instruction)
+def InputsAt (ls : List ByteFields) (recv : String → ByteFields.Receiver) (i : Vive.Source.Instruction)
     (target : String) (args words : List String) :=
   match i with
   | .supplied c => ∃ xs, Types.Each (Extent ls recv) c.args xs ∧ words = Vive.Source.Call.given xs

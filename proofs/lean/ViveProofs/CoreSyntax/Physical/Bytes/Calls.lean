@@ -78,19 +78,19 @@ theorem direct_site (d : Direct op) (ok : ByteFields.operands? ls record op (f :
   exact ⟨y,by simpa [List.getElem?_append_left (List.getElem?_eq_some_iff.mp index).1] using index,rel⟩
 
 theorem direct_record (d : Direct op) (ok : ByteFields.operands? ls record op (f :: args) = .ok out)
-    (m : (args.takeWhile actual)[i]? = some x) (owner : Owner x key) (seen : record key = true) :
+    (m : (args.takeWhile actual)[i]? = some x) (owner : Owner x key) (seen : record key = .record) :
     Missing ls key ∧ (out.getD (f::args))[i+1]? = some x := by
   obtain ⟨y,pos,kind⟩ := direct_site d ok m
   cases kind with
   | plain no => exact (no ⟨key,owner⟩).elim
   | member own _ absent => exact ⟨owner.unique own ▸ absent,pos⟩
-  | literal own no _ =>
+  | slot own no | literal own no _ =>
     rw [owner.unique own] at seen
     rw [seen] at no
     contradiction
 
 theorem direct_clash {i : Nat} (d : Direct op) (m : (args.takeWhile actual)[i]? = some x)
-    (owner : Owner x key) (seen : record key = true) (named : Layout ls key layout) :
+    (owner : Owner x key) (seen : record key = .record) (named : Layout ls key layout) :
     ByteFields.operands? ls record op (f :: args) ≠ .ok out :=
   fun ok => (direct_record d ok m owner seen).1 layout named.mem named.1
 

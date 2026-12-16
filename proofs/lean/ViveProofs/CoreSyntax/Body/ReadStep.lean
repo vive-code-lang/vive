@@ -117,7 +117,7 @@ inductive StepView (resolve : Vive.Frontend.Header.Resolve) (records : List Reco
       (locals : t.locals = r.locals) (ok : (do
         let row := {ln with priorities}
         let line ← if fields.isEmpty then pure row else
-          ByteFields.resolveLine fields (FieldProjection.recordReceiver p) row
+          ByteFields.resolveLine fields (FieldProjection.extentReceiver p) row
         appendLine resolve records p r.sourceLabels line) = .ok (t.proc,t.sourceLabels))
 
 theorem step_view (read : step resolve records fields r ln = .ok next) :

@@ -8,7 +8,7 @@ namespace ViveProofs.CoreSyntax.Physical.Bytes
 open Vive.Core (ByteFields)
 open Header (bind_iff)
 
-def Operands (ls : List ByteFields) (record : String → Bool) (cmd : String) (args : List String) (out : Option (List String)) :=
+def Operands (ls : List ByteFields) (record : String → ByteFields.Receiver) (cmd : String) (args : List String) (out : Option (List String)) :=
   (¬Needed args ∧ Access ls cmd args out) ∨
     (Needed args ∧ ∃ next fields, Adjust ls record cmd args next ∧ Access ls cmd next fields ∧ some (fields.getD next) = out)
 
@@ -23,20 +23,20 @@ theorem operands_iff : ByteFields.operands? ls record cmd args = .ok out ↔ Ope
 @[simp] theorem needed_cons : Needed (w::ws) ↔ Ending w ∨ Needed ws := by simp [Needed]
 
 theorem Collection.read_operands (h : Collection rows ls) (m : l ∈ ls) (member : f ∈ l.fields)
-    (plain : ¬Needed (dst::view::tail)) :
+    (plain : ¬Needed (dst::view::tail)) (edges : tail.head?.any actual = false) :
     Operands ls rec_ "bytes.read" (dst::view::(l.name ++ "." ++ f.name)::tail)
       (some (dst::view::(atOffset f ++ tail))) := by
   have notExtent := h.field_plain m member
-  exact .inl ⟨by simpa [notExtent] using plain,(h.address m member).read_access⟩
+  exact .inl ⟨by simpa [notExtent] using plain,(h.address m member).read_access edges⟩
 
 theorem Collection.write_operands (h : Collection rows ls) (m : l ∈ ls) (member : f ∈ l.fields)
-    (plain : ¬Needed (view::tail)) :
+    (plain : ¬Needed (view::tail)) (edges : tail.tail.head?.any actual = false) :
     Operands ls rec_ "bytes.write" (view::(l.name ++ "." ++ f.name)::tail)
       (some (view::(atOffset f ++ tail))) := by
   have notExtent := h.field_plain m member
-  exact .inl ⟨by simpa [notExtent] using plain,(h.address m member).write_access⟩
+  exact .inl ⟨by simpa [notExtent] using plain,(h.address m member).write_access edges⟩
 
-theorem Collection.set_extent (h : Collection rows ls) (m : l ∈ ls) (known : receiver l.name = false) :
+theorem Collection.set_extent (h : Collection rows ls) (m : l ∈ ls) (known : receiver l.name = .layout) :
     Operands ls receiver "set" [dst,l.name ++ ".extent"] (some [dst,toString l.extent]) :=
   .inr ⟨⟨_,by simp,(h.owner m).1⟩,_,none,⟨_,h.extent m known,rfl⟩,rfl,rfl⟩
 

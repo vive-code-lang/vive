@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.ByteFields
 import Vive.Core.IR.FieldLookup
 import Vive.Core.IR.Operation
 import Vive.SourceSlots.Names
@@ -78,7 +78,13 @@ theorem declaredSlot?_eq (d : Proc) (name : String) :
   rw [declaredSlot?,Proc.slots,List.find?_append]
   cases d.args.find? (fun s => s.name == name) <;> rfl
 
-def recordReceiver (p : Proc) (name : String) : Bool :=
-  (declaredSlot? p (name.takeWhile (· != '.'))).any fun slot => acceptsReceiver slot.ty
+/-- A grouped formal can occupy the entire dotted operand. Otherwise
+    the suffix after the declared receiver selects fields of its value. -/
+def extentReceiver (p : Proc) (name : String) : ByteFields.Receiver :=
+  let token := name ++ ".extent"
+  if (declaredSlot? p token).isSome then .slot else
+  let path := token.splitOn "."
+  let (base,_) := receiver (fun n => (declaredSlot? p n).isSome) (path.headD name) path.tail
+  if (declaredSlot? p base).any (fun slot => acceptsReceiver slot.ty) then .record else .layout
 
 end Vive.Core.FieldProjection

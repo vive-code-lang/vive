@@ -279,7 +279,7 @@ def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)
       unless Source.Targets.unwindSite ln.content do throw "unwind must immediately precede a call or fault"
       pure {ln with priorities}
     let line ← if fields.isEmpty then pure ln else
-      ByteFields.resolveLine fields (FieldProjection.recordReceiver p) ln
+      ByteFields.resolveLine fields (FieldProjection.extentReceiver p) ln
     appendLine resolve records p sourceLabels line
   return ⟨next,names,locals,labels,[]⟩
 
