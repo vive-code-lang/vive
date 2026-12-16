@@ -1463,8 +1463,8 @@ private def typeWords (site : Origin) (inputs : TypeOperands) (name : String)
   -- Resolve private columns by their row slots. Keep the supplied
   -- markers intact until the first part determines the scope.
   let paired? : Option (List Fixed) := columns?.bind fun (words,rows,early,groups) => do
+    guard (parts.values.any Option.isNone || rows.any (fun l => l.argument?.isSome || l.rows.size > 1))
     let rows := rows.filter (·.argument?.isNone)
-    guard (parts.values.any Option.isNone || rows.any (·.rows.size > 1))
     let args : Captured := early.filterMap fun _ xs => if let [a] := xs then some (some a) else none
     let names := (loopRows (symbolic (.pure args)) (.pure {}) rows (bound words name)).2
     let mut paired := []
@@ -3531,9 +3531,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           -- A required or replaceable list can supply a cell without a
           -- sample row. Every copy of the column shares its open slot.
           if rows.isEmpty && l.argument?.isSome && source?.all (!·.literal) then
-            let site := f.definitionId
-            let spelling? := some ({whole? := some (site,key)} : Spelling)
-            bindings := bindings.insert key [{site,text := key,emitted := true,refs? := some [],spelling?}]
+            bindings := bindings.insert key [{site := f.definitionId,text := key,emitted := true,refs? := some []}]
             continue
           let values := rows.mapIdx fun i row =>
             let cell := row[j]!

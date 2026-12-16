@@ -5841,8 +5841,9 @@ that name leaves the unrelated type out of the pin.
 If callers supply `syntax choices`, a loop over `(left,right) in choices`
 can read `Lane_{left}_{right}.bit_width` even without a default row.
 Review the matching `Lane_` types in the file that wrote the prefix.
-The same choices are available with `syntax choices=[]`. Suppose a
-private helper defaults `prior=left` and its only read in that loop is
+The same choices are available with `syntax choices=[]` or
+`syntax choices=[(A,N)]`. Suppose a private helper defaults
+`prior=left` and its only read in that loop is
 `Lane_{left}_{prior}.bit_width`. If the call omits `prior`, both parts
 come from `left`. The review includes `Lane_B_B` and skips `Lane_B_A`.
 
