@@ -167,6 +167,18 @@ pub fn caller(src data:bytes, first:bool):word
         self.source.write_text(source.replace("@src|data", "@data"))
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'data'")
 
+    def test_select_octet_row_or_byte_result(self):
+        row = c.c_uint8 * 2
+        fn = self.export("""fn tail(data:bytes) -> part:bytes@data => data[1..]
+pub fn caller(rows:u8[2][], i:word, first:bool):word
+  chosen := if first then rows[i][..] else tail(rows[0][..])?
+  return chosen[0]
+""", [c.POINTER(row), c.c_size_t, WORD, c.c_bool], outputs=1)
+        data = (row * 2)(row(3, 5), row(7, 11))
+        assert observe(fn, data, 2, 1, True) == (7,)
+        assert observe(fn, data, 2, 9, False) == (5,)
+        self.check_framed("byteAuthority")
+
     def test_packed_results_use_the_callers_cut_units(self):
         fn = self.export("""fn transfer(a:bytes<u24be>, edit b:mutbytes<u16le>, done:word) -> part:mutbytes<u16le>@b ! original:bytes<u24be>@a
   on fail fail a

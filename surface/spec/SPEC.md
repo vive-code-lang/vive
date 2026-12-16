@@ -2025,6 +2025,12 @@ the choice retains a reference, the first arm supplies the referent's
 type spelling. A generic value input that reads this reference keeps
 the referent's arguments.
 
+The same rule applies to a choice between shared windows. Given
+`type Tag<F> = word`, `left:Tag<f32>[2]` and `right:Tag<f32>[2]`,
+`if first then left[..] else right[..]` borrows the selected array
+with element type `Tag<f32>`. A generic read of an element can infer `F = f32`.
+[Window choice example](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 For `a:Key<P,T>` and `b:T`, compare the two arguments for `T`.
 Given `type Flag<I> = bool`, inputs `Key<f64,bool>` and `Flag<f32>`
 supply `P = f64` and `T = Flag<f32>`. A match for `P` survives
@@ -8273,6 +8279,8 @@ When an arm calls a procedure, its returned view borrows from the
 actual inputs. For `tail(data:bytes) -> part:bytes@data`, the choice
 `if first then tail(tail(src)?)? else data` can borrow from `src`
 or `data`. Returning this choice requires both possible lenders.
+If one arm cuts a slice of octets and the other returns a shared
+byte view, the choice uses the byte view’s layout in either order.
 [Window choices](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 In a frame, `data[first..stop]` excludes `stop` and has length

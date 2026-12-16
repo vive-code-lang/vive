@@ -4,6 +4,7 @@ import Vive.Core.TypeGrowth.Variables
 import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.ConstructorShape
 
 /-! Operand types before evaluation, shared by calls and constructors. -/
@@ -102,6 +103,7 @@ private def OperandContext.scalarChoice (a b : Expr) (x y : String) : String := 
   let sx := h.shapes.scalar? x
   let sy := h.shapes.scalar? y
   if sx.isNone && sy.isNone then
+    if h.calls.storageType? x == some (.slice .octet) && (h.calls.storageType? y).any Core.Ty.readsOctets then return y
     if h.calls.parameters.contains x && h.calls.storageType? y == some (.var x) then return y
     return x
   let application := fun storage =>
@@ -799,7 +801,11 @@ def needsNumberSlot : Expr → Bool
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => !(bindingArm a b matches .name _)
   | _ => false
 
-def OperandContext.choiceType (a b : Expr) (left right : m String) : m String := do
+def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Option Core.Ty) : m String := do
+  if let some ty := held then
+    if !h.calls.aliases.isEmpty && (ty matches .slice _ | .view ..) then
+      return h.calls.windowSpelling (← left) ty none
+    return ty.spelling
   -- An individual arm can need an erased argument from its peer.
   -- Match the two before asking either for an ordinary type.
   let candidate := fun (e peer : Expr) =>

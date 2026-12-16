@@ -508,6 +508,19 @@ pub fn caller(pick:bool, index:word):word
             self.source.write_text(source.replace("  b :=", f"  {place} = 7\n  b :="))
             self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_window_choice_keeps_the_first_element_type(self):
+        fn = self.export("""type Tag<F> = word
+fn bits<F:float>(tag:Tag<F>, n:F):word => tag +% n.bits
+pub fn caller(first:bool):word
+  left:Tag<f32>[2] := [11,13]
+  right:Tag<f32>[2] := [29,31]
+  a := if first then left[..] else right[..]
+  return bits(a[0],1.25)?
+""", [c.c_bool])
+        assert observe(fn, True)[0] == 11 + 0x3fa00000
+        assert observe(fn, False)[0] == 29 + 0x3fa00000
+        self.check_framed("sourceProgram")
+
     def test_reference_choices_pair_lenders_without_reordering_arguments(self):
         fn = self.export("""record Box x:word derive copy forget
 fn left(a:&word, b:&Box, p:bool):&word@a|b => if p then &a else &b.x

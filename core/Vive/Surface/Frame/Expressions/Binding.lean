@@ -225,10 +225,9 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if projecting then modify fun s : State =>
         {s with producers := s.producers.insert (t.line,t.column,.ordinary) ⟨t,args,⟨some ty,.typed⟩,fields⟩}
       return ty
-    if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      return ← save (← (operandContext (← get)).choiceType a b (bindingHint true a) (bindingHint true b)) none
+      return ← save (← (operandContext (← get)).choiceType a b (bindingHint true a) (bindingHint true b) (← heldDescriptor? e)) none
     if t.intrinsic "static" then return "f64"
     let target ← callAt t
     let resolved := {t with text := target}

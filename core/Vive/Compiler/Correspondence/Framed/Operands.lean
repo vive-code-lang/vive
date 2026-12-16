@@ -188,10 +188,9 @@ def typeFor : Expr → Read String
   | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
   | e@(.call t ⟨args⟩) => do
     if Surface.Frame.predicateSyntax e then return "bool"
-    if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let [_,a,b] := args | throw "expected a ternary conditional"
-      return ← (operandContext (← read) (← get)).choiceType a b (typeFor a) (typeFor b)
+      return ← (operandContext (← read) (← get)).choiceType a b (typeFor a) (typeFor b) (← heldDescriptor? e)
     let ctx ← read
     if t.intrinsic "static" then return "f64"
     let target ← liftM (ctx.targetAt t)
