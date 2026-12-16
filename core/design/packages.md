@@ -5285,6 +5285,9 @@ same name. An untyped receiver can select the layout if the caller
 supplies bytes. In a declaration family, each worker's inputs determine
 which fields the default selects. For example, a grouped input
 `row.data:bytes<P>` uses `P` to resolve `row.data.{T}`.
+If `cells(src)?` returns `bytes<P>`, the default
+`((if ready then cells(src)? else src).key[0])` also selects `P`'s
+`key` when the second arm lends raw bytes.
 A literal field used only in the private body stays
 private. If an earlier [template promise](../tests/integration/packages/import_contracts.py)
 omits a selected layout, inspect `vive package contract DIR --entry Read`

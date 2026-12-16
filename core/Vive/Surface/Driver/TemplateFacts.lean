@@ -1123,8 +1123,17 @@ private def layoutOwner? (f : Frame.DeclarationFamily) (b : Review) (ts : Array 
     let root := (b.providers f.file).resolve ty
     let name ← if keys.isEmpty then some root else (b.shapes.project root keys).toOption
     calls.storageType? name
-  let view := Id.run (calls.byteReceiver? (fun e => pure (declared e)) e)
-  view.map Prod.snd <|> declared e <|> some .bytes
+  let view := fun x => (Id.run (calls.byteReceiver? (fun y => pure (declared y)) x)).map Prod.snd
+  view e <|> (if tokens.any (·.text == "if") then view (layoutArm e []) else none) <|> declared e <|> some .bytes
+where
+  -- A first-arm producer can supply the layout for an untyped place in
+  -- the other arm. Keep every projection and cut of that layout.
+  layoutArm (e : Vive.Surface.Expr) (path : List (Vive.Surface.Expr → Vive.Surface.Expr)) : Vive.Surface.Expr :=
+    match e with
+    | .call {text := "if word", ..} ⟨[_,yes,_]⟩ => layoutArm yes path
+    | .window src t a n => layoutArm src ((.window · t a n) :: path)
+    | .field src key => layoutArm src ((.field · key) :: path)
+    | _ => path.foldl (fun x apply_ => apply_ x) e
 
 /-- Carry the selected view into the next selector. Parsing every prefix
     of a long typed selector chain would be quadratic. -/

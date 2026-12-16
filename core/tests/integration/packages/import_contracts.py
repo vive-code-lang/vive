@@ -2883,9 +2883,13 @@ pub family Get(Name, {K}=key, e=row.data.key[0])
   pub fn Name(..row:Input):word
     return row.data[1..].{K}[0] ^ e
 """
-    pinned = capture(shadows)
-    assert pinned == capture(shadows.replace("u24be", "u32le"))
-    assert pinned["referencedTypes"] != capture(shadows.replace("key:u16be", "key:u16le"))["referencedTypes"]
+    # The first arm fixes the layout even when the chosen arm lends raw bytes.
+    choice = shadows.partition("signature Input")[0].replace(
+        "cells(src)?[1..].key[0]", "((if src.len < 2 then cells(src)? else src)[1..].key[0])")
+    for example in (shadows, choice):
+        pinned = capture(example)
+        assert pinned == capture(example.replace("u24be", "u32le"))
+        assert pinned["referencedTypes"] != capture(example.replace("key:u16be", "key:u16le"))["referencedTypes"]
 
     (work / "impl.vive").write_text("""type Cell = bytes<u16be>
 pub fragment Read(place dst, place src, syntax items)
