@@ -295,6 +295,7 @@ where
       let some (_,b) ← visit no [] | finish none
       if (a.isByteView || b.isByteView) && a.packedFormat? == b.packedFormat? then
         finish (some (e,Core.Ty.bytesOf false a.packedFormat?))
+      else if a == .view false .octet && b == a then finish (some (e,a))
       else finish none
     | _ => stored e >>= finish
 

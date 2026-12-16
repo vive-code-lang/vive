@@ -544,15 +544,18 @@ pub fn caller(first:bool) -> whole cut field mixed:word
 fn keep<F>(x:Raw<F>) -> v:Raw<F>@x
   return x
 fn score<F:integer>(x:Raw<F>, n:F):word => F.bit_width +% x[0]
-pub fn caller(first:bool) -> held inline exact:word
+pub fn caller(first:bool) -> held inline exact total:word
   a:Raw<u32> := "A"
   b:bytes := "B"
   v := if first then a else b
+  nested := if first then (if first then a else a) else b
+  x := nested[0]
+  sum := x + x + x + x
   direct := score(if first then a else b,0)?
-  return score(v,0)?, direct, score(if first then keep(a)? else b,0)?
-""", [c.c_bool])
+  return score(v,0)?, direct, score(if first then keep(a)? else b,0)?, word(sum)
+""", [c.c_bool], outputs=4)
         for first, byte in [(True, 65), (False, 66)]:
-            assert observe(fn, first) == (byte + 64, byte + 64, byte + 32)
+            assert observe(fn, first) == (byte + 64, byte + 64, byte + 32, byte * 4)
         self.check_framed("sourceProgram")
 
     def test_reference_choices_pair_lenders_without_reordering_arguments(self):
