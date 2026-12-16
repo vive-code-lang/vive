@@ -1154,6 +1154,7 @@ def inputSlots (rows : Array RowOrigin) (ts : Array Token) (i : Nat)
     let source := ts[j]!
     if let some formal := lex.inputSlot? source false then
       let t := written[j]!
+      let t := if t.text == "{" then {t with text := "{" ++ written[j+1]!.text ++ "}"} else t
       let slot := (Family.wholeHole? t).filter names.contains
       slots := (slot.getD t.text,formal) :: slots
   return slots

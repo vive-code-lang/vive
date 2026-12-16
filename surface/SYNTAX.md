@@ -3051,7 +3051,8 @@ for `key`. Inside `static expand {via} in [left]`, `row.{via}` selects
 `row.left` and `row.{saved}` selects `row.right`. Those selections
 survive [a call to another fragment](../core/tests/integration/source_forms/logical_calls/native_templates.py).
 A whole bare default such as `syntax alias=column` follows that input.
-Inside `static for column in [3]`, `alias` reads 3. Defaults of
+Inside `static for column in [3]`, `alias` reads 3 even if the caller
+supplied an open hole such as `{M}` for `column`. Defaults of
 `{column}` and `[column]` keep the earlier selection. Inside
 `static for {column} in [3]`, use `{column}` to read 3.
 The bare alias still reads the supplied value. If the caller and

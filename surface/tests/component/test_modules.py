@@ -1605,6 +1605,19 @@ pub fn run() -> dst:word
         choices = request("api", path="lib.vive", source=source)["templates"]["Give"]["expansions"]
         self.assertEqual([c["operands"] for c in choices], ["(dst,1)", "(dst,3)"])
 
+    def test_a_supplied_column_and_its_default_share_a_binding(self):
+        source = """fragment Pick(place dst, syntax col, syntax chosen=col)
+  static for col in [1]
+    static for {M} in [2]
+      dst = col *% 100 +% chosen *% 10 +% {col}
+pub fn probe() -> plain wrapped:word
+  expand Pick(plain,{M})
+  static for spare in [7]
+    expand Pick(wrapped,{M})
+"""
+        run = request("run", path="app.vive", entry="probe", source=source)
+        self.assertEqual(run["observation"]["result"], [112, 112])
+
     def test_review_follows_a_caller_matching_another_column(self):
         lib = """type First = u8
 type Left = u8
