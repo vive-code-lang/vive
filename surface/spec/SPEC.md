@@ -642,6 +642,17 @@ when a fragment indexes it for iteration.
 When a flat table and an offset row share a name, a numeric
 endpoint uses the flat table. A zipped row source uses the
 offsets. Each map keeps its own type under the shared name.
+An expansion whose target comes from the caller reports the
+types of table names and indexed expressions offered to that
+target. A name such as `T.rows` can supply both roles because
+the caller can choose how to use it.
+A whole lexical catalog also offers its named columns and rows.
+For a code family the expansion reports the scalar member values,
+integer column values and count that the caller can select.
+A live place or value keeps its lexical spelling for explicit
+`::` selectors. It still owns its ordinary scalar and field reads.
+A literal target prefix such as `Read_{key}` keeps lookup in
+the defining file. Its matching helpers supply their own requirements.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 contracts used in generated headers or closures, in order of use.

@@ -4349,6 +4349,12 @@ for iteration over `list[0]`. If an import also supplies a flat
 table called `T.rows`, check `columnTypes` for its scalar type.
 Removing the offsets breaks the `rowTypes` promise even when the
 flat table supplies the same type.
+If the caller chooses `take` in `expand take(out, list)`,
+look for both types in that expansion. The caller's fragment
+can supply the index and use `list[0]` in either role.
+If you pass the whole `Prices` catalog to `take`, the caller can
+choose a named column. For a code family, also check `constants`
+for choices such as `Prices::Low.fee` and `Prices::*.len`.
 A draft pin can show one row for two nested helpers if their reports
 were identical. When only one helper indexes the column, the reports
 now differ. Compare both expansion rows before updating that pin.

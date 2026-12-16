@@ -1682,6 +1682,28 @@ pub fragment Quote(place out, syntax i=0)
     both = 'import "rates.vive" as T\n' + rows.replace("sum := 0", "sum := list[0]")
     mixed = capture(both)["templates"]["Total"]
     assert mixed["rowTypes"] == mixed["columnTypes"] == {"T.rows": "word"}
+    caller = both[:both.index("pub fragment")] + """pub fragment Total(place out, syntax take, syntax list=T.rows)
+  expand take(out, list)
+"""
+    offered, = capture(caller)["templates"]["Total"]["expansions"]
+    assert offered["rowTypes"] == offered["columnTypes"] == {"T.rows": "word"}
+    chosen = caller.replace("expand take(out, list)", "static for item in [T[0]]\n    expand take(out, item)")
+    select, = capture(chosen)["templates"]["Total"]["selections"]
+    assert select["expansions"][0]["columnTypes"] == {"T": "word"}
+    catalog = """codes Prices columns fee:u16
+  Low 11
+pub fragment Quote(place out, syntax take, syntax book=Prices)
+  expand take(out, book)
+"""
+    call, = capture(catalog)["templates"]["Quote"]["expansions"]
+    assert call["constants"]["Prices::Low.fee"] == 11
+    assert call["columnTypes"] == {"Prices::fee": "word"}
+    member = catalog.replace("book=Prices)", "book=Prices::Low)")
+    call, = capture(member)["templates"]["Quote"]["expansions"]
+    assert call["constants"]["Prices::Low.fee"] == 11
+    live = catalog.replace("syntax book=Prices", "Prices:word=23").replace("out, book", "out, Prices")
+    call, = capture(live)["templates"]["Quote"]["expansions"]
+    assert call["constants"]["Prices::Low.fee"] == 11
     two = """table X u8 offsets XEnd u8
   4 8
 table Y u16 offsets YEnd u8
