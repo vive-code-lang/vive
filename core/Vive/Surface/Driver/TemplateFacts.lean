@@ -3198,11 +3198,12 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     if forwarded then components := p.key :: components
     else if let some a := syntax? then
       let varies := fun k => (links.get[k]?).any (·.argument)
-      -- Another public input can give the explicit column a different name.
+      -- Another input can change which bare name the column shadows.
+      -- The exact hole reads the selected cell even then.
       if varies a.key && (callerComponent loops related a.key n ||
           !supplied && !related.isEmpty && loops.dropLast.any (fun l =>
             l.rows.any (fun row => row.any (fun cell => role cell == key))) ||
-          a.key.front != '{' && related.contains (marker a.key) &&
+          a.key.front != '{' && n != marker a.key && related.contains (marker a.key) &&
           f.parameters.any (fun q => !q.input.captured && q.key != a.key && varies q.key)) then
         components := p.key :: components
     let rebound := forwarded || selected?.isSome

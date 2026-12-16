@@ -2058,6 +2058,26 @@ pub fragment Read(place dst, syntax member)
                 reviews.append(request('api', path='lib.vive', source=body)['fingerprint'])
             self.assertNotEqual(*reviews)
 
+    def test_relaying_a_selected_type_leaves_the_dormant_alias_private(self):
+        lib = """type Cost_Now = u16
+type Cost_Then = u8
+fragment Read(place dst, syntax kind, limit:word=word({kind}.max))
+  dst = limit
+fragment Relay(place dst, syntax label)
+  expand Read(dst,Cost_{label})
+pub fragment Choose(place dst, syntax name, syntax prior={name})
+  static for {name} in [Now]
+    expand Relay(dst,{name})
+"""
+        def review(source):
+            return request("api", path="lib.vive", source=source)["fingerprint"]
+
+        closed = review(lib)
+        self.assertEqual(closed, review(lib.replace("u8", "u32")))
+        self.assertNotEqual(closed, review(lib.replace("u16", "u32")))
+        saved = lib.replace("Relay(dst,{name})", "Relay(dst,prior)")
+        self.assertNotEqual(review(saved), review(saved.replace("u8", "u32")))
+
     def test_a_protected_caller_column_can_supply_a_label_or_suffix(self):
         lib = """type Bytes_Other = u8[4]
 codes Toll_Other = Rate=2

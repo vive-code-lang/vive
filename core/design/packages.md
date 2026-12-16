@@ -695,7 +695,13 @@ Suppose a helper receives `First` for `` syntax `T` `` and binds
 Check that entry before approving a new contract.
 If an exact hole selects a column or a fixed quoted input selects
 the caller’s layout, the promise leaves unused layouts private in
-both files. The receiving fragment can fill a hole passed as syntax.
+both files. Suppose `static for {name} in [Now]` passes `{name}`
+as `label` to a helper that uses `Cost_{label}` as an input type.
+The template promises `Cost_Now`. An independent `syntax prior`
+does not add `Cost_Then` to the promise. Passing `prior` to that
+helper can make other types selectable.
+
+The receiving fragment can fill a hole passed as syntax.
 While `pick := 3` is in scope, `{pick}` reads 3 in a value
 expression. In `{pick}::Low`, the place’s spelling selects the
 provider’s catalog named `pick`. The template reports that price
