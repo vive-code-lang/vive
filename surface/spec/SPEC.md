@@ -1928,7 +1928,10 @@ Arithmetic keeps the first written application whose storage matches
 the result. With `b:Label<f32>` and `c:Label<f64>`, both `a +% b`
 and `b +% c` carry `Label<f32>`. Reversing the operands to `c +% b`
 selects `Label<f64>`. The same rule applies inside generic procedures and
-when a call borrows the result.
+when a call borrows the result. Static integer arithmetic and choices
+follow the same rule. Both `static k := word(1) +% Label<f32>(2)`
+and `static n := if true then word(1) else Label<f32>(2)` carry
+`Label<f32>`. Their values are 3 and 1.
 Only the data operand of a shift contributes. Predicates produce `bool`.
 
 Specializing one input can fix the storage of another. Given

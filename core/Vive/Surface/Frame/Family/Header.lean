@@ -81,6 +81,7 @@ structure Scope where
   typeAt? : StaticWord.TypeAt := fun _ name _ => some name
   wrapping : Bool := false
   workerRoles : Array Token → List (String × String) := fun _ => []
+  aliases : Option AliasScope := none
 
 def Scope.tracksSites (s : Scope) := s.bindings?.isSome || !s.sites.isEmpty
 
@@ -199,7 +200,7 @@ def Scope.atSite (s : Scope) (site : Site) :=
 
 def Scope.constants (s : Scope) : StaticWord.Scope :=
   {codes := .pure (.ok s.codes), shapes := {indirect := some s.record?},
-   lexical? := some s.typeAt?, wrapping := s.wrapping}
+   lexical? := some s.typeAt?, wrapping := s.wrapping, aliases := s.aliases}
 
 /-- A caller may supply the whole field selector as one syntax argument. -/
 def openedName? (value : String) : Option String := do

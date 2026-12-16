@@ -810,7 +810,8 @@ their input types.
 A procedure body keeps a formal's applied spelling even when it
 denotes a numeric type parameter. A numeric conversion keeps the
 arguments of its selected alias. Arithmetic, including `sqrt` and
-`fma`, keeps the first application with the result's storage. A call
+`fma`, keeps the first application with the result's storage. Static
+integer arithmetic and choices retain the same spelling. A call
 can borrow a temporary with that type. When Surface lends a computed
 scalar, its matching type arguments specialize the call before the
 receiver widens the result.

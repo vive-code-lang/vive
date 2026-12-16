@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Types
+import Vive.Surface.Frame.AliasScope
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.CodeNames.Mask
 import Vive.Surface.Frame.Conditions
@@ -31,6 +32,7 @@ structure Scope where
   shapes : RecordShapes := {}
   lexical? : Option TypeAt := none
   wrapping : Bool := false
+  aliases : Option AliasScope := none
 
 def Scope.operator? (scope : Scope) (op : Token) : Option IntegerOp :=
   let parsed := IntegerOp.parse? op.text
@@ -91,6 +93,7 @@ structure Integer where
   name : String
   ty : Core.Ty
   domain : Core.IntDomain
+  applied : Bool := false
 
 structure Conversion where
   target : Integer
@@ -99,18 +102,18 @@ structure Conversion where
 def Scope.conversion? (scope : Scope) (op : Token) : Option Conversion := do
   let selected := op.role matches .integer _
   if selected then
-    if op.text == "word" then return ⟨⟨"word",.word,.word⟩,false⟩
+    if op.text == "word" then return ⟨⟨"word",.word,.word,false⟩,false⟩
   else if let some (name,ty) := scope.shapes.bitConstructor? op then
-    return ⟨⟨name,ty,← ty.intDomain?⟩,true⟩
+    return ⟨⟨name,ty,← ty.intDomain?,AliasScope.hasArguments scope.aliases name⟩,true⟩
   let name ← if selected then some op.text else scope.atToken? op op.text .conversion
   let ty ← scope.shapes.scalar? name
-  return ⟨⟨name,ty,← ty.intDomain?⟩,false⟩
+  return ⟨⟨name,ty,← ty.intDomain?,AliasScope.hasArguments scope.aliases name⟩,false⟩
 
 def typeName (r : Core.IntRep) := if r == ⟨false,.u64⟩ then "word" else r.spelling
 
 def Integer.full (r : Core.IntRep) : Integer :=
   let d := Core.IntDomain.full r
-  ⟨typeName r, if d == .word then .word else .ofIntDomain d,d⟩
+  ⟨typeName r, if d == .word then .word else .ofIntDomain d,d,false⟩
 
 /-- Keep the full bounds of the two literal carriers as constants. -/
 def Integer.default (signed : Bool) : Integer :=
@@ -137,9 +140,10 @@ def Hint.join : Hint → Hint → Hint
   | .boolean, .fixed t | .fixed t, .boolean =>
     if scalarFit .boolean t.ty false matches .wider .. then .fixed t else .conflict "bool" t.name
   | left@(.fixed a), right@(.fixed b) =>
-    if scalarFit b.ty a.ty false matches .identity | .wider .. then left
-    else if scalarFit a.ty b.ty false matches .wider .. then right
-    else .conflict a.name b.name
+    match scalarFit b.ty a.ty false with
+    | .identity => if b.applied && !a.applied then right else left
+    | .wider _ => left
+    | .checked => if scalarFit a.ty b.ty false matches .wider .. then right else .conflict a.name b.name
   | h@(.invalid ..), _ | _, h@(.invalid ..) => h
 
 def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=

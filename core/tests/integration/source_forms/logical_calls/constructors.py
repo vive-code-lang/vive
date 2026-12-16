@@ -879,6 +879,21 @@ pub fn caller() -> copied cut edited:word
         assert observe(fn) == (0, 0, 0)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_static_integer_peers_keep_the_first_applied_type(self):
+        fn = self.export("""type Tag<I> = u8
+type Plain = u8
+type Half = Tag<u16>
+fn extent<I>(x:Tag<I>, n:I):word => sizeof<I>()
+pub fn caller() -> direct frozen branch first value:word
+  static sum := Plain(250) +% Half(7)
+  static selected := if true then Plain(2) else Half(4)
+  static prior := Tag<u8>(1) +% Half(2)
+  n := extent(Plain(250) +% Half(7), 0)?
+  return n, extent(sum,0)?, extent(selected,0)?, extent(prior,0)?, sum
+""", [], outputs=5)
+        assert observe(fn) == (2, 2, 2, 1, 1)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_borrowed_computed_input_fixes_the_result_before_promotion(self):
         fn = self.export("""type Tag<I> = word
 fn id<T>(x:T):T => x
