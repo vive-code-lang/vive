@@ -2335,7 +2335,11 @@ pub fragment Quote(place dst)
         def promise(text):
             return request('api', path='lib.vive', source=text)['fingerprint']
 
+        alias = source.replace('syntax items', 'syntax K=T,syntax items')
         for lib, selected, unused in [
+            (alias.replace('for T in', 'for K in'), 2, 3),
+            (alias.replace('for T in', 'for {K} in'), 3, 2),
+            (alias.replace('K=T', '{K}=T').replace('for T in', 'for {K} in'), 2, 3),
             (source, 2, 3),
             (source.replace('for T in', 'for {T} in'), 3, 2),
             (source.replace('in items', 'in [{T}]'), 3, 2),

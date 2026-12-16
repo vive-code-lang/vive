@@ -2366,7 +2366,9 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         else
           -- A later bare column does not replace the named slot.
           let exact := braced && role n != root && n == marker term
-          fixed := {pair with depth? := if exact then some outer.length else first?} :: fixed
+          -- A whole input issues its own spelling, including any protection.
+          let operand := if !supplied && key? == some column && pattern == term then term else pair.operand
+          fixed := {pair with operand,depth? := if exact then some outer.length else first?} :: fixed
     -- A later column can also read a matching name in its selector.
     let selected := fun n => rowReads [l] n || l.names.any (fun k => role k == role n)
     if !outer.isEmpty && (active || used.any selected) then

@@ -5006,7 +5006,10 @@ For a default `syntax items=[{T}]`, suppose the caller binds
 `{T}` to `Old` and the helper binds `T` to `Fresh`. An applied
 default that reads the item as a catalog selects `Old`. If the
 helper binds `{T}` to `Fresh`, it selects `Fresh`. Writing `[{T}]`
-directly inside the bare `T` loop also selects `Fresh`. Check the
+directly inside the bare `T` loop also selects `Fresh`. Given
+`syntax K=T`, the helper binds bare `T` with `static for K` and
+marked `{T}` with `static for {K}`. With `syntax {K}=T`,
+`static for {K}` uses the whole input and binds bare `T`. Check the
 selected catalog before replacing an earlier template pin.
 
 A literal type used only in a private statement row stays private.

@@ -925,7 +925,9 @@ name in the list, forwarding the list MUST keep that selection.
 At a read or a call that forwards an open segment, the nearest
 matching column supplies its value. An enclosing `{T}` column fills
 an open `{T}` in a list default even inside a bare `T` loop. A nearer
-`{T}` column takes precedence. The first segment determines
+`{T}` column takes precedence. If a whole syntax input names the
+column, use its supplied spelling, including any braces.
+The first segment determines
 where the name resolves, for each operand supplied alone or in a list.
 A spelling constructed only in the private body does not by itself
 select a type.
