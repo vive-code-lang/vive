@@ -21,7 +21,7 @@ private theorem no_fault (h : ByteFields.operands? layouts recv "fault" args = .
     | cons =>
       have no := Call.not_direct "fault" (by decide) (by decide)
       simp only [ByteFields.extentArgs,if_neg no,pure_bind] at ok
-      rw [List.zipIdx_cons,List.mapM_cons] at ok
+      rw [List.mapM_cons] at ok
       obtain ⟨_,_,ok⟩ := Result.bind_ok ok
       obtain ⟨_,_,ok⟩ := Result.bind_ok ok
       cases ok
@@ -117,7 +117,7 @@ inductive StepView (resolve : Vive.Frontend.Header.Resolve) (records : List Reco
       (locals : t.locals = r.locals) (ok : (do
         let row := {ln with priorities}
         let line ← if fields.isEmpty then pure row else
-          ByteFields.resolveLine fields (FieldProjection.extentReceiver p) row
+          ByteFields.resolveLine fields (FieldProjection.extentReceiver records p) row
         appendLine resolve records p r.sourceLabels line) = .ok (t.proc,t.sourceLabels))
 
 theorem step_view (read : step resolve records fields r ln = .ok next) :

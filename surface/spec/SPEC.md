@@ -5937,6 +5937,9 @@ the field selector unchanged. `value` names the place visible at the write.
 A grouped input called `Packet.kind` also leaves the selector unchanged.
 To use that input as a byte offset, supply a layout as in
 `bytes.write dst Packet.kind u16be value ?`.
+An exact place named `Packet.extent`, including a record field,
+keeps its value in arithmetic and byte offsets when an import adds
+a layout of the same name. Use a different import alias for the layout.
 A later local cannot change an earlier `set n Packet.extent`.
 If `place offset = row.extent` names a record field, `bytes.write dst
 offset u8 value ?` reads that field even when a byte layout named `row`

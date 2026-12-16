@@ -29,7 +29,7 @@ structure PolicySite {ms : List Module} {v : Vocabulary} {m : Module} {d : Decla
     ((locatedBody w.input.path w.declaration).toList.take i) = .ok previous
   scope : Body.header (atLine previous) = Body.header p
   words : List String
-  resolved : Expanded (v.byteFields w.input) (atLine previous) revised.content target terms words
+  resolved : Expanded v.records (v.byteFields w.input) (atLine previous) revised.content target terms words
   slots : List Input
   copies : Groups words slots
   policy : List Vive.Core.Effects.Permit

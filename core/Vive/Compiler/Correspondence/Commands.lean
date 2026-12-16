@@ -174,7 +174,7 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
 private def appendLine (s : Source) (input : Checked) (priorities : List (List Nat))
     (d : Proc) (line : Vive.Source.Line) : Result Proc := do
   let line := Frontend.locatedLine d.origin line
-  let line ← ByteFields.resolveLine s.byteFields (FieldProjection.extentReceiver d) line
+  let line ← ByteFields.resolveLine s.byteFields (FieldProjection.extentReceiver input.records d) line
   let (label,words) := Vive.Source.statement line.words
   let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
   appendStatement s input d line.location words priorities

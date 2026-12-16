@@ -24,7 +24,7 @@ def applyEdit (ln : Line) (labels : List String) (cmd : String) : Option (List S
   | none => ln
   | some args => updated ln labels cmd args
 
-inductive Regular (ls : List ByteFields) (rec_ : String → ByteFields.Receiver) (ln : Line) : Line → Prop
+inductive Regular (ls : List ByteFields) (rec_ : String → Bool) (ln : Line) : Line → Prop
   | empty (words : ln.words = []) : Regular ls rec_ ln ln
   | mark (words : ln.words = [name]) (label : Label name) : Regular ls rec_ ln ln
   | operation (site : Position ln.words labels cmd args) (body : Operands ls rec_ cmd args out) :
@@ -83,9 +83,9 @@ theorem Regular.metadata (h : Regular ls rec_ ln result) : {result with content 
 theorem Position.statement (p : Position ws labels cmd args) : (Vive.Source.statement ws).2 = cmd :: args := by
   cases p <;> simp_all [Vive.Source.statement,label_iff]
 
-def Resolve (ls : List ByteFields) (record : String → ByteFields.Receiver) (ln out : Line) :=
+def Resolve (ls : List ByteFields) (record : String → Bool) (ln out : Line) :=
   match ln.content with
-  | .supplied c => ∃ xs, CallTerms ls record c.args xs ∧ out = {ln with content := .supplied {c with args := xs}}
+  | .supplied c => ∃ xs, Types.Each (Extent ls record) c.args xs ∧ out = {ln with content := .supplied {c with args := xs}}
   | _ => Regular ls record ln out
 
 theorem resolve_iff : ByteFields.resolveLine ls rec_ ln = .ok out ↔ Resolve ls rec_ ln out := by
@@ -94,7 +94,7 @@ theorem resolve_iff : ByteFields.resolveLine ls rec_ ln = .ok out ↔ Resolve ls
   | supplied c =>
     dsimp only
     rw [Header.bind_iff]
-    simp only [terms_iff,pure,Except.pure,Except.ok.injEq]
+    simp only [extents_iff,pure,Except.pure,Except.ok.injEq]
     simp [eq_comm]
   | _ => exact regular_iff
 
@@ -130,7 +130,7 @@ theorem write_field (h : declarations ms = .ok out) (src : Source ms l) (field :
   (Resolve.operation (fun h => h.different _ (by decide) (by decide) rfl) site ((collection h).write_operands ((member_iff h).mpr src) field plain edges)).read
 
 theorem set_extent (h : declarations ms = .ok out) (src : Source ms l)
-    (site : Position (ln : Line).words labels "set" [dst,l.name ++ ".extent"]) (plain : rec_ l.name = .layout) :
+    (site : Position (ln : Line).words labels "set" [dst,l.name ++ ".extent"]) (plain : rec_ l.name = false) :
     ByteFields.resolveLine out.byteLayouts rec_ ln = .ok (updated ln labels "set" [dst,toString l.extent]) :=
   (Resolve.operation (fun h => h.different _ (by decide) (by decide) rfl) site ((collection h).set_extent ((member_iff h).mpr src) plain)).read
 

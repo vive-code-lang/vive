@@ -43,10 +43,10 @@ private theorem ordinary (cmd : Direct op) (words : (statement (ln : Line).words
 
 def unmarked (args : List String) := args.takeWhile operandWord
 
-def InputsAt (ls : List ByteFields) (recv : String → ByteFields.Receiver) (i : Vive.Source.Instruction)
+def InputsAt (ls : List ByteFields) (recv : String → Bool) (i : Vive.Source.Instruction)
     (target : String) (args words : List String) :=
   match i with
-  | .supplied c => ∃ xs, CallTerms ls recv c.args xs ∧ words = Vive.Source.Call.given xs
+  | .supplied c => ∃ xs, Types.Each (Extent ls recv) c.args xs ∧ words = Vive.Source.Call.given xs
   | _ => ∃ xs, CallInputs ls recv (target :: args) (target :: xs) ∧ words = unmarked xs
 
 private theorem Regular.before (r : Regular ls recv ln out) (h : ln.content.before ws = unmarked ws) :

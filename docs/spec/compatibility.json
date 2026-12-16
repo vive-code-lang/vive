@@ -1408,13 +1408,14 @@
       "id": "scalar-field-extent-clash",
       "path": "core/spec/examples/scalar-field-extent-clash.vive",
       "profile": "storage",
-      "kind": "negative",
-      "check": "check",
-      "diagnostic": "'Header.extent' is ambiguous",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 37,
       "contracts": [
         "VC-007"
       ],
-      "note": "A scalar read refuses a name shared by a local record and a named byte layout. Importing an unrelated layout preserves the local field read."
+      "note": "A bound record field keeps its value when the file declares a layout of the same name."
     },
     {
       "id": "owning-floating-admission",

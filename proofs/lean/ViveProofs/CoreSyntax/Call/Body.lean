@@ -15,12 +15,12 @@ open Physical.Bytes (InputsAt)
 
 export Body (atLine)
 
-def Expanded (fields : List ByteFields) (proc : Proc) (input : Vive.Source.Instruction) (target : String) (args terms : List String) :=
+def Expanded (records : List Vive.Core.Record) (fields : List ByteFields) (proc : Proc) (input : Vive.Source.Instruction) (target : String) (args terms : List String) :=
   if fields.isEmpty then input.before args = terms
-  else InputsAt fields (Vive.Core.FieldProjection.extentReceiver proc) input target args terms
+  else InputsAt fields (Vive.Core.FieldProjection.extentReceiver records proc) input target args terms
 
-def Bound (fields : List ByteFields) (proc : Proc) (row : Line) (op target : String) (args : List String) (body : Array Line) :=
-  ∃ terms, Expanded fields proc row.content target args terms ∧ Installed proc row op target terms body
+def Bound (records : List Vive.Core.Record) (fields : List ByteFields) (proc : Proc) (row : Line) (op target : String) (args : List String) (body : Array Line) :=
+  ∃ terms, Expanded records fields proc row.content target args terms ∧ Installed proc row op target terms body
 
 theorem Installed.location (ok : Installed proc source op target terms body) (h : source.location = (raw : Line).location) :
     Installed proc raw op target terms body := by
@@ -30,9 +30,9 @@ theorem Installed.location (ok : Installed proc source op target terms body) (h 
 private theorem lifted (ws : (statement (row : Line).words).2 = op :: target :: args) (perm : op.startsWith "call.permit[")
     (take_ : (do
       let ln ← if (fields : List ByteFields).isEmpty then pure row else
-        ByteFields.resolveLine fields (Vive.Core.FieldProjection.extentReceiver p) row
+        ByteFields.resolveLine fields (Vive.Core.FieldProjection.extentReceiver records p) row
       Vive.Frontend.Body.appendLine resolve records p seen ln) = .ok (q,seen')) :
-    Bound fields p row op target args q.body := by
+    Bound records fields p row op target args q.body := by
   split at take_
   · rename_i yes
     exact ⟨row.content.before args,by simp [Expanded,yes],line ws perm take_⟩
@@ -44,7 +44,7 @@ private theorem lifted (ws : (statement (row : Line).words).2 = op :: target :: 
 
 theorem step (ws : (statement (row : Line).words).2 = op :: target :: args) (perm : op.startsWith "call.permit[")
     (ok : Vive.Frontend.Body.step resolve records fields r row = .ok out) :
-    Bound fields (atLine r) row op target args out.proc.body := by
+    Bound records fields (atLine r) row op target args out.proc.body := by
   have mode : Direct op := .inr ((Text.startsWith_iff ..).mp perm)
   cases Body.step_view ok with
   | declaration _ src _ =>
@@ -57,11 +57,11 @@ theorem step (ws : (statement (row : Line).words).2 = op :: target :: args) (per
     have result := lifted (row := {row with priorities}) ws perm hit
     exact result
 
-def Received (fields : List ByteFields) (proc : Proc) (source : Line) (op target : String) (args : List String) (out : Line) :=
-  ∃ terms, Expanded fields proc source.content target args terms ∧ Attached proc source op target terms out
+def Received (records : List Vive.Core.Record) (fields : List ByteFields) (proc : Proc) (source : Line) (op target : String) (args : List String) (out : Line) :=
+  ∃ terms, Expanded records fields proc source.content target args terms ∧ Attached proc source op target terms out
 
-theorem Bound.received (h : Bound fields proc source op target args body) :
-    ∃ out, Placement proc.body.size body out ∧ Received fields proc source op target args out := by
+theorem Bound.received (h : Bound records fields proc source op target args body) :
+    ∃ out, Placement proc.body.size body out ∧ Received records fields proc source op target args out := by
   obtain ⟨ws,term,out,loc,hit⟩ := h
   exact ⟨out,loc,ws,term,hit⟩
 
@@ -71,7 +71,7 @@ theorem read_at {i : Nat} (position : (body : Array Line)[i]? = some row)
     ∃ r pc dest, Body.scan resolve records fields (Vive.Frontend.Body.start p) (body.toList.take i) = .ok r ∧
       Body.header (atLine r) = Body.header p ∧
       Body.Assigned resolve records fields (Vive.Frontend.Body.start p) body.toList i pc dest ∧
-      worker.body[pc]? = some dest ∧ Received fields (atLine r) row op target args dest := by
+      worker.body[pc]? = some dest ∧ Received records fields (atLine r) row op target args dest := by
   obtain ⟨out,h,_,_,rfl⟩ := Body.read_parts.mp ok
   have index : body.toList[i]? = some row := by simpa using position
   have parts : body.toList = body.toList.take i ++ row :: body.toList.drop (i+1) := by

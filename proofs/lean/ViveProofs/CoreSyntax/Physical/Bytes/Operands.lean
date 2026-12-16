@@ -8,7 +8,7 @@ namespace ViveProofs.CoreSyntax.Physical.Bytes
 open Vive.Core (ByteFields)
 open Header (bind_iff)
 
-def Operands (ls : List ByteFields) (record : String → ByteFields.Receiver) (cmd : String) (args : List String) (out : Option (List String)) :=
+def Operands (ls : List ByteFields) (record : String → Bool) (cmd : String) (args : List String) (out : Option (List String)) :=
   (¬Needed args ∧ Access ls cmd args out) ∨
     (Needed args ∧ ∃ next fields, Adjust ls record cmd args next ∧ Access ls cmd next fields ∧ some (fields.getD next) = out)
 
@@ -36,7 +36,7 @@ theorem Collection.write_operands (h : Collection rows ls) (m : l ∈ ls) (membe
   have notExtent := h.field_plain m member
   exact .inl ⟨by simpa [notExtent] using plain,(h.address m member).write_access edges⟩
 
-theorem Collection.set_extent (h : Collection rows ls) (m : l ∈ ls) (known : receiver l.name = .layout) :
+theorem Collection.set_extent (h : Collection rows ls) (m : l ∈ ls) (known : receiver l.name = false) :
     Operands ls receiver "set" [dst,l.name ++ ".extent"] (some [dst,toString l.extent]) :=
   .inr ⟨⟨_,by simp,(h.owner m).1⟩,_,none,⟨_,h.extent m known,rfl⟩,rfl,rfl⟩
 

@@ -95,7 +95,8 @@ private def expressionRow? (op : String) (cursor : Cursor) (forms : List Source.
     let pos := (← get).pos
     return (pos,← Callables.primitiveOperand op Parser.argument)
   let .ok args rest := (Surface.take *> Parser.arguments read) cursor | none
-  let roles ← Source.StorageOp.roles? forms args.size
+  let form ← forms.find? fun f => f.args.length == args.size || (f.extra.isSome && f.args.length < args.size)
+  let roles := form.args ++ form.extra.elim [] (List.replicate (args.size-form.args.length))
   return (args,roles,rest)
 
 /-- Read each value with the expression grammar. Other places and

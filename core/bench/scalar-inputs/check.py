@@ -174,19 +174,12 @@ end
     rejected = invoke("export", path, "external", "vive_test")
     assert rejected.returncode == 1 and "record 'Pair' is private to its module" in rejected.stderr, rejected.stderr
 
-    path.write_text(SOURCE.read_text().replace("item_extent", "PacketLayout"))
-    rejected = invoke("export", path, "layout_and_local", "vive_test")
-    assert rejected.returncode == 1 and "'PacketLayout.extent' is ambiguous" in rejected.stderr, rejected.stderr
-
-    sample = SOURCE.read_text().replace("set total item_extent.extent", "set total seed")
-    for opcode in ("call.isolated", "call.permit[]"):
-        call = sample.replace("call accumulate item_extent.extent", opcode + " accumulate item_extent.extent")
-        path.write_text(call)
-        result = invoke("reference", path, "layout_and_local", "47")
-        assert json.loads(result.stdout) == dict(status="ok", result=102), result.stderr
-        path.write_text(call.replace("item_extent", "PacketLayout"))
-        rejected = invoke("export", path, "layout_and_local", "vive_test")
-        assert rejected.returncode == 1 and "'PacketLayout.extent' is ambiguous" in rejected.stderr, rejected.stderr
+    for opcode in ("call", "call.isolated", "call.permit[]"):
+        call = SOURCE.read_text().replace("call accumulate item_extent.extent", opcode + " accumulate item_extent.extent")
+        for name, expected in (("item_extent", 102), ("PacketLayout", 141)):
+            path.write_text(call.replace("item_extent", name))
+            result = invoke("reference", path, "layout_and_local", "47")
+            assert json.loads(result.stdout) == dict(status="ok", result=expected), result.stderr
 
     for written in ("a", "b"):
         for edge in ("ok", "err"):

@@ -5,3 +5,7 @@ proc extent_clash in Header:ref<ExtentValue> out?:word ok = out err =
   set out Header.extent
   return ok
 end
+
+pub fn main():word
+  using row := ExtentValue(37)
+  return extent_clash(&row)?

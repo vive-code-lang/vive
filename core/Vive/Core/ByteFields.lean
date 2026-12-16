@@ -1,6 +1,5 @@
 import Vive.SourceSlots.Names
 import Vive.Source.Call
-import Vive.Source.StorageOps
 import Vive.Core.IR.ByteFields
 import Vive.Core.ByteLayout
 import Vive.Core.IR.Declarations
@@ -69,49 +68,24 @@ def field? (layouts : List ByteFields) (token : String) : Result (Option ByteFie
 def isExtent (token : String) : Bool :=
   token.utf8ByteSize > 7 && token.endsWith ".extent"
 
-inductive Receiver where
-  | slot | record | layout
-
-/-- A numeric position still prefers a visible layout to a projected field. -/
-def operandReceiver (layouts : List ByteFields) (receiver : String → Receiver) (name : String) : Receiver :=
-  match receiver name with
-  | .record => if layouts.any (·.name == name) then .layout else .slot
-  | kind => kind
-
-def extentWord (layouts : List ByteFields) (receiver : String → Receiver) (token : String) : Result String := do
+/-- Bound places keep their identity even when an import adds a byte layout. -/
+def extentWord (layouts : List ByteFields) (bound : String → Bool) (token : String) : Result String := do
   if isExtent token then
     if let some (name,"extent") := Identifier.qualified token then
-      match receiver name with
-      | .slot => return token
-      | .record =>
-        if layouts.any (·.name == name) then
-          throw s!"'{token}' is ambiguous between a record field and a byte-layout extent. Rename the local record or use ref.field"
-        return token
-      | .layout => return toString (← named layouts name).extent
+      if bound name then return token
+      return toString (← named layouts name).extent
   return token
 
-def extentOperand (layouts : List ByteFields) (receiver : String → Receiver)
-    (roles : Array Vive.Source.StorageOp.Role) (item : String × Nat) : Result String :=
-  if roles[item.2]? matches some .place | some .view then .ok item.1
-  else extentWord layouts (operandReceiver layouts receiver) item.1
-
-/-- Only call inputs denote values. After the writeback marker the
-    same spelling designates a place in the caller. -/
-def callExtents (layouts : List ByteFields) (receiver : String → Receiver) (args : List String) : Result (List String) :=
-  (args.zip ("" :: args)).mapM fun (arg,previous) =>
-    if previous == "=>" then .ok arg else extentWord layouts receiver arg
-
-def extentArgs (layouts : List ByteFields) (receiver : String → Receiver)
+def extentArgs (layouts : List ByteFields) (bound : String → Bool)
     (command : String) (args : List String) : Result (List String) := do
+  let resolve := extentWord layouts bound
   if Vive.Source.Call.direct command then
     let callee :: rest := args | return []
     let (actuals, edges) := rest.span Vive.Source.Call.argument
-    return callee :: ((← callExtents layouts receiver actuals) ++ edges)
+    return callee :: ((← actuals.mapM resolve) ++ edges)
   match command, args with
-  | "set", [dst, src] => pure [dst, ← extentWord layouts receiver src]
-  | _, _ =>
-    let roles := Vive.Source.StorageOp.operandRoles command (args.takeWhile Vive.Source.Call.argument).length
-    args.zipIdx.mapM (extentOperand layouts receiver roles)
+  | "set", [dst, src] => pure [dst, ← resolve src]
+  | _, _ => args.mapM resolve
 
 /-- The fourth operand distinguishes a typed offset from a named field. -/
 def fieldArgs? (layouts : List ByteFields) (command : String) (args : List String) :
@@ -125,29 +99,29 @@ def fieldArgs? (layouts : List ByteFields) (command : String) (args : List Strin
     return (← field? layouts token).map fun f => [view, toString f.offset, f.layout.spelling] ++ tail
   | _, _ => return none
 
-def operands? (layouts : List ByteFields) (receiver : String → Receiver)
+def operands? (layouts : List ByteFields) (bound : String → Bool)
     (command : String) (args : List String) : Result (Option (List String)) := do
   if args.any isExtent then
-    let args ← extentArgs layouts receiver command args
+    let args ← extentArgs layouts bound command args
     return some ((← fieldArgs? layouts command args).getD args)
   fieldArgs? layouts command args
 
 /-- Expand only the two byte-field positions and qualified extent literals. -/
-def resolveText (layouts : List ByteFields) (receiver : String → Receiver) (line : Line) : Result Line := do
+def resolveText (layouts : List ByteFields) (bound : String → Bool) (line : Line) : Result Line := do
   let first :: rest := line.words | return line
   if first.endsWith ":" then
     let command :: args := rest | return line
-    let some expanded ← operands? layouts receiver command args | return line
+    let some expanded ← operands? layouts bound command args | return line
     return { line with content := first :: command :: expanded }
-  let some expanded ← operands? layouts receiver first rest | return line
+  let some expanded ← operands? layouts bound first rest | return line
   return { line with content := first :: expanded }
 
-def resolveLine (layouts : List ByteFields) (receiver : String → Receiver) (line : Line) : Result Line :=
+def resolveLine (layouts : List ByteFields) (bound : String → Bool) (line : Line) : Result Line :=
   match line.content with
   | .supplied c => do
-    let args ← callExtents layouts receiver c.args
+    let args ← c.args.mapM (extentWord layouts bound)
     return {line with content := .supplied {c with args}}
-  | _ => resolveText layouts receiver line
+  | _ => resolveText layouts bound line
 
 end ByteFields
 end Vive.Core
