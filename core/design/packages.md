@@ -869,6 +869,8 @@ that hole. For `` syntax `a` ``, the protected input in
 `` `a`_Price `` survives a column named `` {`a`} ``.
 With `` syntax {`b`} ``, a nested column `` `b` `` leaves
 `Tag_{b}` reading an enclosing `b` or `{b}` column.
+In a catalog declaration, `static for {Book} in [Low]` around
+`static for Book in [High]` selects `Low::Buy` for `{Book}::Buy`.
 Also check `byteSplices` when a helper reads `(piece.text)`.
 If `piece` defaults to a member, the review includes that member’s
 bytes even when its numeric value stays the same. The same rule

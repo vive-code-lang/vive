@@ -6165,6 +6165,24 @@ pub family Make(name)
                 pin = request("api", files={**files, path: edit}, **api)["fingerprint"]
                 self.assertEqual(pin != before, old in ("=7", '"A"'))
 
+    def test_catalog_hole_prefers_an_explicit_enclosing_column(self):
+        source = """codes Low = Buy=3
+codes High = Buy=7
+pub family Make(name)
+  static codes Fees columns fee:u8
+    static for {Book} in [Low]
+      static for Book in [High]
+        Entry {Book}::Buy
+  pub fn {name}(i:word):word
+    return word(Fees::fee[i])
+"""
+        app = "import lib (Make)\ninstantiate Make(probe)"
+        run = request("run", path="app.vive", source=app, files={"lib.vive": source}, entry="probe", inputs=[0])
+        self.assertEqual(run["observation"]["result"], 3)
+        pin = lambda s: request("api", path="lib.vive", source=s)["fingerprint"]
+        self.assertNotEqual(pin(source), pin(source.replace("=3", "=4")))
+        self.assertEqual(pin(source), pin(source.replace("=7", "=4")))
+
     def test_forwarded_byte_piece_keeps_the_omitted_member(self):
         source = """codes Low columns text:bytes
   High "A"

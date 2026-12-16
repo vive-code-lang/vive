@@ -1776,14 +1776,16 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
   -- In a projected helper a private bare column and a supplied
   -- interpolation can have the same name. Only the exact hole replaces it.
   let bind := fun (loops : List Frame.Family) (text : String) (env : Keys) =>
-    let env := if outer?.isNone || !text.contains '{' then env else
+    let env := if !text.contains '{' || outer?.isNone && loops.tail.isEmpty then env else
       env.fold (init := env) fun acc col _ =>
         let exact := marker col
-        let acc := if known.get.contains col then acc.insertIfNew exact exact else acc
+        let captured := if outer?.isSome then known.get.contains col else
+          loops.any (fun l => l.names.contains exact)
+        let acc := if captured then acc.insertIfNew exact exact else acc
         if col.front != '`' then acc else
         let key := Frame.Family.roleKey col
         let hole := marker key
-        if (input? known.get hole).isSome || !env.contains key &&
+        if outer?.isSome && (input? known.get hole).isSome || !env.contains key &&
             loops.any (fun l => l.names.contains key || l.names.contains hole) then
           acc.insertIfNew hole hole else acc
     symbolic known text env
