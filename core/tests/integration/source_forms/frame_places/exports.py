@@ -109,12 +109,19 @@ def packed_words(work):
 
 def emitted_unwind(work):
     fixtures = SOURCE.with_suffix('')
-    source, flat = fixtures / 'unwind.vive', work / 'flat.vive'
-    subprocess.run([BIN / 'surfaceCompiler', 'emit-core-export', source, '--entry', 'run', '-o', flat], check=True)
+    source, projected = fixtures / 'unwind.vive', work / 'projected.vive'
+    before, after = source.read_text().split('one, two, send := setup()?')
+    projected.write_text('record Holder data:owner tag:word\n' + before +
+                         'one, data, send := setup()?\n  two := Holder(move data, 0)\n  two.tag = mode' + after)
+    paths = []
+    for path in (source, projected):
+        flat = work / (path.stem + '-flat.vive')
+        subprocess.run([BIN / 'surfaceCompiler', 'emit-core-export', path, '--entry', 'run', '-o', flat], check=True)
+        paths.extend((path, flat))
     reference = subprocess.check_output(['lake', 'env', 'lean', '--run', fixtures / 'Unwind.lean',
-                                         source, flat], cwd=CORE, text=True)
+                                         *paths], cwd=CORE, text=True)
     native = ''
-    for path in (source, flat):
+    for path in paths:
         with (work / 'generated.c').open('w') as out:
             subprocess.run([BIN / 'nativeC', 'export', path, 'run', 'vive_run'], check=True, stdout=out)
         subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-I', CORE / 'runtime',

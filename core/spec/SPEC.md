@@ -2737,7 +2737,9 @@ When a callee faults, it settles the owners transferred to it. The suspended
 callers then unwind from nearest to oldest. An `unwind first second` row
 immediately before a call or `fault` gives the named places priority, in
 the written order. Only live owners retained by that frame participate. Remaining
-owners keep their checked destruction order. The row adds no instruction
+owners keep their checked destruction order. When a field operation partitions
+a record, its retained fields occupy the record’s position in reverse
+declaration order. The row adds no instruction
 and leaves both ordinary continuations unchanged.
 
 `drop` requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. An opaque host value gains its disposer only through the matching host grant. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers.

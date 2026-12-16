@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.PlaceOperands.Plan
+import Vive.Core.Cleanup.Order
 import Vive.Core.IR.ExitMasks
 import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
@@ -102,14 +103,37 @@ def Block.emit (b : Block) (plan : Plan) (scope : ProcedureScope) (frame : Proc)
   let arms := fun (ok : Bool) => ts.flatMap fun t => if (if ok then t.yes else t.no) then parts plan t.parent false else []
   b.span slots ins line ops arms
 
+/-- Live children of a partition occupy their parent's position in
+    the fault order, in the order of an ordinary whole-record drop. -/
+private def releaseHomes (plan : Plan) (slots : Array Slot) (i : Nat) : List Nat :=
+  match _found : plan.product? i with
+  | none => [i]
+  | some p => i :: p.fields.attach.reverse.flatMap fun child =>
+      if slots[child.val]!.ty.owns then releaseHomes plan slots child.val else []
+termination_by plan.remaining i
+decreasing_by exact Plan.child_lt _found child.property
+
+private def releaseDefaults (plan : Plan) (slots : Array Slot) : List Nat := Id.run do
+  unless slots.any (fun s => s.placeHome.isSome && s.ty.owns) do return []
+  let mut order := []
+  for h : i in [:slots.size] do
+    if slots[i].placeHome.isNone && slots[i].ty.owns then
+      order := releaseHomes plan slots i ++ order
+  return order
+
 def assemble (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Instr) : Block × Array Nat := Id.run do
   let frame := ValueInputs.bodyScope d
   let slots := frame.slots.toArray
   let mut b := Block.initial plan d slots
+  let defaults := Thunk.mk fun _ => releaseDefaults plan slots
   let mut starts := #[]
   for h : pc in [:code.size] do
     starts := starts.push b.ops.size
-    b := b.emit plan scope frame slots code[pc] d.body[pc]!
+    let mut line := d.body[pc]!
+    if (code[pc] matches .fault | .step (.call ..) ..) && !defaults.get.isEmpty then
+      let priorities := Cleanup.prioritize (line.priorities.flatMap (releaseHomes plan slots)) defaults.get
+      line := {line with priorities}
+    b := b.emit plan scope frame slots code[pc] line
   return (b,starts)
 
 def patch (starts : Array Nat) (ops : Array Instr) (link : Link) : Array Instr :=
