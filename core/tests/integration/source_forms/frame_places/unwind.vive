@@ -17,6 +17,12 @@ fn consume [trap] (take src:owner, read:&owner, x:word):Count
 
 fn probe [trap] (raw mode direct:word):word
   one, two, send := setup()?
+  if direct == 2
+    using send
+    using two
+    using one
+    drop two
+    fault()
   if mode == 0
     using one
     using two
