@@ -1382,6 +1382,14 @@ price in `constants` even if the public default selects `Book_apple`.
 Review prices reachable through overrides before updating an explicit
 template pin.
 
+Two nested rows may use `{col}` and ``{`col`}``. Under
+``syntax `col`=First``, these rows can give an operand `{col}` different
+catalogs depending on the caller's spelling. For example, let the
+outer row select `First` and the inner row select `Second`. A helper
+taking `{col}` reads `First` by default and reads `Second` if the
+caller supplies `{col}`. If the helper defaults to `word({book}::Buy)`,
+review `Buy` from both catalogs before replacing the template pin.
+
 A caller's column can also supply a catalog member through a private
 fragment. For example, ``static for `T` in [member]`` can pass that
 column to `syntax T`. In a later tuple ``(T, `T`)``, forwarding bare

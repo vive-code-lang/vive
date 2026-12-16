@@ -5444,6 +5444,9 @@ even if the receiving helper declares its own column of that name.
 With `` syntax `k` ``, a loop that binds one of `{k}` and
 `` {`k`} `` leaves the other spelling available for the input.
 Review of a helper default MUST follow the selected spelling.
+Across separate rows, an explicit override can make the same operand
+select a different column. Template review MUST include helper
+defaults reachable through both selections.
 A public input can supply a column name through a private fragment.
 If `{name}` supplies `apple` to `syntax col`, a subsequent
 `static for {col} in [pear]` can make the bare operand `apple`

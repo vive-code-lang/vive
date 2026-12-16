@@ -2609,6 +2609,26 @@ pub fragment Quote(place out, syntax {name}=another)
                 changed = request("api", path="lib.vive", source=lib.replace(f"Buy={price}", "Buy=9"))
                 self.assertEqual(changed["fingerprint"] != pin, price == 6)
 
+    def test_a_marked_override_can_choose_the_other_column(self):
+        text = """codes First = Buy=7
+codes Second = Buy=8
+codes Spare = Buy=9
+fragment Price(place out, syntax book, n:word=word({book}::Buy))
+  out = n
+pub fragment Quote(place out, syntax `col`=First)
+  static for {col} in [First]
+    static for {`col`} in [Second]
+      expand Price(out,{col})
+"""
+        for arg, value in (("n", 7), ("n, {col}", 8)):
+            client = f"import lib (Quote)\npub fn main() -> n:word\n  expand Quote({arg})\n"
+            run = request("run", source=client, path="app.vive", files={"lib.vive": text}, entry="main")
+            self.assertEqual(run["observation"]["result"], value)
+        pin = request("api", path="lib.vive", source=text)["fingerprint"]
+        for price in (7, 8, 9):
+            changed = request("api", path="lib.vive", source=text.replace(f"Buy={price}", "Buy=19"))
+            self.assertEqual(changed["fingerprint"] != pin, price != 9)
+
     def test_forwarded_column_keeps_its_catalog(self):
         reader = """codes Rates columns fee:f32
   fee 11

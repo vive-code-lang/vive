@@ -2092,6 +2092,16 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
       -- Its forwarded spelling may then select either cell.
       let group? := if f.statements && hasPeer l column root then
         f.parameters.find? (fun p => !p.input.captured && role p.key == root) else none
+      -- A marked override can give the quoted column the name of
+      -- the bare hole in the call. Keep the row that owns the slot.
+      if !loops.tail.isEmpty && shared.contains root && column.startsWith "{`" then
+        let bare := marker root
+        let quoted := Frame.Family.unbraced column
+        if call?.any (fun c => (words.take c.operands.length).any (·.contains bare)) then
+          let later := loops.take (loops.length - outer.length - 1)
+          if varies root && later.any (·.names.contains bare) ||
+              varies quoted && (outer.any (·.names.contains bare) || later.any (·.names.contains quoted)) then
+            varying := addColumn varying {column,operand := bare,depth? := some outer.length}
       -- A forwarded input can give a braced column a bare name.
       if call?.isSome && key?.any (fun k => k.front != '{' &&
           (column.front != '{' || !l.names.contains k) &&
