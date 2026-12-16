@@ -5667,6 +5667,11 @@ to them, and typed octet views. An indexed packed integer read returns a word. N
 indexing still returns the declared element type. A packed write requires an
 editable array, buffer or view. With no explicit window, an assignment
 evaluates its index and right side before borrowing the destination for writing.
+Converting a cell index to a byte offset is part of evaluating the index.
+Overflow there refuses before the right side runs. Once the offset fits a
+word, a simple assignment evaluates the right side even if the store
+subsequently refuses because the field is short. A compound assignment
+reads the field first, so a short field skips the right side.
 
 In `data[first,count].u16be[@i]`, the caller first checks the entire
 `count`-byte window. Only if it fits does the caller evaluate `i` and

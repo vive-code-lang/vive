@@ -885,7 +885,7 @@ pub fn caller(edit rows:Row[2], edit i:word, lo stop:word):word
         self.check_framed()
 
     def test_ordered_window_update(self):
-        fn = self.export("""fn step(edit n:word, value:word):word
+        source = """fn step(edit n:word, value:word):word
   n += 1
   return value
 pub fn caller(edit data:mutbytes, start i first:word) -> accepted order result:word
@@ -893,12 +893,19 @@ pub fn caller(edit data:mutbytes, start i first:word) -> accepted order result:w
   on fail return 0, order, 0
   data[start..].u16(order)[step(edit order, i)?] += step(edit order, 1)?
   return 1, order, data[start..].u16(first)[i]
-""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+"""
+        args = [BYTE, c.c_size_t, WORD, WORD, WORD]
+        fn = self.export(source, args)
         data = (c.c_uint8 * 6)(0, 1, 2, 0x12, 0x34, 5)
         assert observe(fn, data, 6, 7, 1, 0) == (0, 0, 0)
         assert observe(fn, data, 6, 1, 2, 0) == (0, 1, 0)
         assert observe(fn, data, 6, 1, 1, 0) == (1, 2, 0x3413)
         assert observe(fn, data, 6, 1, 1, 1) == (1, 3, 0x1335)
+        assert bytes(data) == bytes([0, 1, 2, 0x13, 0x35, 5])
+        self.check_framed()
+        store = self.export(source.replace("] += step", "] = step"), args)
+        assert observe(store, data, 6, 1, 2, 0) == (0, 2, 0)
+        assert observe(store, data, 6, 1, 1 << 63, 0) == (0, 1, 0)
         assert bytes(data) == bytes([0, 1, 2, 0x13, 0x35, 5])
         self.check_framed()
 
