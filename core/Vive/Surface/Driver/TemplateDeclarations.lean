@@ -569,16 +569,10 @@ def choices (key : String) (names : Unit → Array String) : Array String :=
   let candidates := if left.isEmpty && right.isEmpty then names () else
     (names ()).filter fun n => n.startsWith left && n.endsWith right
   let candidates := if key.endsWith ")}" then
-    -- A separator fixes the boundary even after an open stem. In _03,
-    -- a literal _0 leaves 3 for the arithmetic suffix.
-    let last := (parts.dropLast.getLast!).takeWhile (· != '{')
-    let fixedDigits := (last.toSubstring.takeRightWhile (·.isDigit)).toString.length
     candidates.filter fun n =>
-      if parts.length > 2 && fixedDigits == last.length then n.back.isDigit else
-      let digits := if parts.length ≤ 2 then n.drop left.length else
-        (n.toSubstring.takeRightWhile (·.isDigit)).toString.drop fixedDigits
-      (n.dropRight digits.length).endsWith last &&
-        digits.toNat?.any fun k => k < UInt64.size && digits == toString k
+      if parts.length > 2 then n.back.isDigit else
+      let digits := n.drop left.length
+      digits.toNat?.any fun k => k < UInt64.size && digits == toString k
     else candidates
   if parts.length ≤ 2 then candidates else
   let slot := (parts.head!.drop left.length).push '}'
