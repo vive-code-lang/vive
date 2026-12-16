@@ -8990,6 +8990,13 @@ A pinned `methods` MUST preserve every saved label and its selected
 worker promises. An additional method is permitted. Pinning only
 `type` leaves the method promises unselected.
 
+A pinned `codes` MUST preserve the ordered member names and integer
+values of a code family and the names and types of its attribute columns.
+Attribute values can change. For `bytefields`, `type` MUST preserve the
+extent, field names, offsets and byte formats. For a `packed` declaration
+reachable through the pin, `packet` records each field’s format and
+any fixed offset.
+
 A pinned `table` MUST preserve the selected numeric table’s element type
 and any offsets table and offset type. Scalar names and `Table::column`
 labels select separate promises. Cell values are outside this promise.

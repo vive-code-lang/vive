@@ -9,10 +9,6 @@ import Vive.Surface.Driver.FrameSignature
 namespace Vive.Surface.Driver.FrameRequest
 open Lean
 
-private def packet (fields : Core.PackedFields) : Json := json <| fields.toList.map fun (name,f) =>
-  let info := json [("layout",toJson f.format.spelling)]
-  (name,f.offset.elim info fun n => info.setObjVal! "offsetBytes" (integerJson n))
-
 private def aliasInfo (name : String → String) (key : String) (params : List String) (ty : Core.Ty) :
     String × Json := Id.run do
   match ty with
@@ -79,7 +75,7 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
   let indexed := Std.HashMap.ofList (records ++ layouts)
   let info? := fun key => do
     if let some (kind,row) := indexed[key]? then return (kind,row.get)
-    if let some p := calls.packets[key]? then return ("packets",packet p)
+    if let some p := calls.packets[key]? then return ("packets",Compiler.packetFields p)
     let (params,ty) ← scope.alias? key
     return aliasInfo preferred key params ty
   -- A whole signature can close over a private type before it has any workers.

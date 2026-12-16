@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Driver.CallJson
+import Vive.Compiler.FrameFacts
 import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.TemplateFacts
 
@@ -32,13 +32,6 @@ private def tables (i : Input) (published : Source.Symbols) : Json := Id.run do
       for name in labels.spellings symbol ++ fields do rows := (name,info) :: rows
   return json rows
 
-private def codeFamily (g : Frame.CodeGroup) : Json :=
-  let members := g.members.map fun (name,value) =>
-    json [("name",.str name),("value",integerJson value)]
-  let info := json [("members",.arr members)]
-  let columns := g.attributes.bind fun a => Frame.CodeColumns.schema? a.declaration
-  columns.elim info (fun fields => info.setObjVal! "columns" (toJson fields))
-
 def exportedData (i : Input) (types : Frame.TypeNames) (qualified : Frame.TypeBindings) : Except String (List (String × Json) × List String) := do
   let file := i.root.file.get!
   let names := i.files.exports.getD file {}
@@ -53,7 +46,7 @@ def exportedData (i : Input) (types : Frame.TypeNames) (qualified : Frame.TypeBi
       -- A variant already publishes its readable alternatives as a nominal.
       guard (!names.nominals.contains label)
       let group ← catalog.group? label <|> catalog.provider? symbol
-      return (label,codeFamily group)
+      return (label,Compiler.codeFamily group)
     unless codes.isEmpty do result := ("codes",json codes) :: result
   if names.templates.isEmpty then return (result,[])
   let (forms,roots) ← templateFacts i.files names.templates (some types) qualified

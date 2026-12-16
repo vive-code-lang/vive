@@ -106,6 +106,21 @@ private def tableRows (labels : Source.LabelIndex) (frames : List Source.Declara
       names.map fun name => (name,"table",row)
     | _ => []
 
+/-- Code members are constants. Attribute columns expose their types. -/
+private def codeRows (labels : Source.LabelIndex) (frames : List Source.Declaration)
+    (wanted : String → Bool) : Result (List (String × String × Json)) := do
+  if labels.isEmpty then return []
+  let mut rows := []
+  for d in frames do
+    let "codes" :: key :: _ := d.header.words | continue
+    let names := (labels.getD key []).filter wanted
+    if names.isEmpty then continue
+    let columns := Surface.Frame.CodeColumns.schema? d
+    let group ← Surface.Frame.CodeGroup.read d columns.isSome
+    let row := codeFamily group columns
+    for name in names do rows := (name,"codes",row) :: rows
+  return rows
+
 /-- Admission and inspection use the same retained definitions, even at a reexport. -/
 def published (identity : String) (modules : List Surface.Package.Interface) (units : List Unit)
     (templates : Surface.Package.Templates) (bindings : Surface.Package.TemplateBindings)
@@ -129,7 +144,13 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
     let files ← if selected.isEmpty then pure {} else reviewInputs units templates bindings
     let scope := Thunk.mk fun _ => calls.typeScope
     let index := Thunk.mk fun _ => nominalIndex records frames
-    let shape := fun key => (lookupShape index scope key).map (written.get.addTo key)
+    let shape := fun key => do
+      if let some info := lookupShape index scope key then
+        let row := written.get.addTo key info
+        return (calls.packets[key]?).elim row fun fields => row.setObjVal! "packet" (packetFields fields)
+      let d ← calls.byteLayouts[key]?
+      let layout ← (ByteFields.parse d.words).toOption
+      return Declarations.asJson Surface.Driver.integerJson (JsonOutput.encode layout)
     let edges := Thunk.mk fun _ => written.get.edges
     let refs := referencedTypes scope edges shape
     let exports := Surface.Package.exportedNames identity modules (·.nominals)
@@ -161,7 +182,8 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
         return (label,facts.mergeObj (Json.mkObj (params w claim?)))
       (e.name,"methods",Json.mkObj methods) :: row
     let tables := tableRows (dataLabels identity modules (·.tables)) frames wanted
-    let types := inputs ++ types ++ tables
+    let codes ← codeRows (dataLabels identity modules (·.codes)) frames wanted
+    let types := inputs ++ types ++ tables ++ codes
     if selected.isEmpty then return types
     let (shapes,_) ← Surface.Driver.templateFacts files (.ofList (selected.map fun e => (e.1,e.1)))
       (close := includeTypes {layouts := files.publicCalls.frames} refs)

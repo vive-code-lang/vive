@@ -5102,6 +5102,18 @@ and referenced types. Saving only `Item.type` leaves those promises open.
 A replacement can add methods, require less or provide more guarantees.
 The bridge does not need to export `Box_read` as a standalone name.
 
+Pin `codes` to keep a family’s member names, integer assignments and
+attribute column types. With `pub codes Kind = First Second`, exchanging
+the two names changes `Kind::First` from 0 to 1. A saved `Kind.codes`
+rejects that edit. Attribute values can change.
+
+For `pub bytefields Header 4 tag:u8@0`, `Header.type` keeps the four-byte
+extent and the offset and format of `tag`. A packed byte type lists its
+field formats and fixed offsets under `packet`. If a private `packed P`
+is exposed as `pub type Words = bytes<P>`, pin `Words.type` to cover the
+layout of `P` in `referencedTypes`. This catches an endianness change to
+a field selected by `xs.key[0]`.
+
 For a public numeric table, pin `table` under the scalar name or
 each column you read. For example, after `pub import prices (Amounts as Totals)`,
 `vive package contract . --entry 'Totals::rate'` describes the

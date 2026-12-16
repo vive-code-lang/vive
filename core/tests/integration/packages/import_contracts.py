@@ -756,6 +756,35 @@ def loan_clients(work, name, member, client, *, native=False):
     return verify, pin
 
 
+def catalog_promises(work):
+    source = """pub codes Kind columns weight:word
+  First 3
+  Second 5
+pub bytefields Header 4 tag:u8@0
+packed P key:u16le
+pub type Words = bytes<P>
+"""
+    data = package(work, "book", source)
+    bridge = package(work, "labels", "pub import book (Kind as Code, Header as Packet, Words)\n", "book")
+    client = package(work, "reader", """import labels (Code, Packet, Words)
+pub fn key(xs:Words):word => word(xs.key[0])
+pub fn caller():word => Code::First +% Packet.extent +% Code::First.weight
+""", "labels")
+    promise = invoke(bridge, "contract")
+    (bridge / "api.json").write_text(json.dumps(promise))
+    manifest = bridge / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    body = data / "lib.vive"
+    body.write_text(source.replace("First 3", "First 9"))
+    assert invoke(client, "run", "--entry", "caller")["result"] == 13
+    body.write_text(source.replace("First 3\n  Second 5", "Second 5\n  First 3"))
+    invoke(client, error="Code.codes changed")
+    body.write_text(source.replace("u8@0", "u8@1"))
+    invoke(client, error="Packet.type changed")
+    body.write_text(source.replace("u16le", "u16be"))
+    invoke(client, error="Words.type changed")
+
+
 def table_promises(work):
     source = """pub table Amounts
   columns rate:u16
@@ -3016,5 +3045,5 @@ if __name__ == "__main__":
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         export_promises, exposed_frame, review_shapes, nominal_promises, opaque_type_permissions, referenced_promises, applied_workers,
-        receiver_promises, table_promises,
+        receiver_promises, table_promises, catalog_promises,
         template_promises, saved_template_dependencies)

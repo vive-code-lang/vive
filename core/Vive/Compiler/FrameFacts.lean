@@ -3,7 +3,7 @@ import Vive.Core.Declarations.Names
 import Vive.Core.Requirements.Predicate
 import Vive.Core.TypeLayout
 import Vive.Source.Module.Files
-import Lean.Data.Json
+import Vive.Surface.Driver.CallJson
 
 namespace Vive.Compiler
 open Lean
@@ -143,5 +143,16 @@ def nominalPermissions (records : List Core.Record) (r : Core.Record) : Json :=
     return (prop.name,toJson (r.params.filter needed.contains))
   let layout := (Core.TypeLayout.parameters? records r).map fun params => ("layout",toJson params)
   Json.mkObj (layout.toList ++ uses)
+
+def packetFields (fields : Core.PackedFields) : Json := Json.mkObj <| fields.toList.map fun (name,f) =>
+  let info := Json.mkObj [("layout",toJson f.format.spelling)]
+  (name,f.offset.elim info fun n => info.setObjVal! "offsetBytes" (Surface.Driver.integerJson n))
+
+def codeFamily (g : Surface.Frame.CodeGroup)
+    (columns := g.attributes.bind fun a => Surface.Frame.CodeColumns.schema? a.declaration) : Json :=
+  let members := g.members.map fun (name,value) =>
+    Json.mkObj [("name",.str name),("value",Surface.Driver.integerJson value)]
+  let info := Json.mkObj [("members",.arr members)]
+  columns.elim info (fun fields => info.setObjVal! "columns" (toJson fields))
 
 end Vive.Compiler
