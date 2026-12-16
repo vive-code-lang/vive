@@ -209,7 +209,7 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
 
 def measurePath? (path : List String) : Option (List String × String) := do
   let attr :: fields@(_ :: _) := path.reverse | none
-  guard (attr == "len" || attr == "capacity")
+  guard (attr == "len" || attr == "capacity" || attr == "tag")
   return (fields.reverse,attr)
 
 def relevant (d : Proc) (line : Line) (declared : DeclaredSlots d := .direct d) : Bool := match line.words with
@@ -271,7 +271,7 @@ def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) : Builder 
 def windowParent (dst : Ty) : Ty :=
   if dst.isByteView then .view dst.isExclusiveView .octet else dst
 
-/-- Read a storage measure through the same field address as a direct
+/-- Read a size or variant tag through the same field address as a direct
     storage operation. Nominal members retain their declared meaning. -/
 def Builder.storageReader? (b : Builder) (rs : List Record) (d : Proc)
     (src : String) (path : List String) : Option (String × List String × Ty × String) := do
@@ -280,7 +280,9 @@ def Builder.storageReader? (b : Builder) (rs : List Record) (d : Proc)
   let (keys,attr) ← measurePath? path
   let ty := (← scope.find? root).ty
   let (_,member) ← (FieldProjection.resolve rs d.layoutSite ty keys).toOption
-  guard (storageMeasure? (.ref member) attr).isSome
+  let address := Ty.ref member
+  guard ((storageMeasure? address attr).isSome ||
+    (attr == "tag" && (address.tagAccess? (findDecl? rs Record.name) d.origin).isSome))
   return (root,keys,member,attr)
 
 def operation (records : List Record) (d : Proc) (site : Line) (initial : Builder)

@@ -470,6 +470,32 @@ pub fn caller(n:word):word
         self.source.write_text(source.replace("return last[0]", "using next := compact.next(cur)?\n    return last[0]"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_variant_field_tag_requires_visible_cases(self):
+        provider = self.source.with_name("provider.vive")
+        model = """pub variant Side = Empty | Item key:owner
+pub fn make(key:word):Side
+  if key == 0 return Side.Empty()
+  ticket := owner.from(key)?
+  return Side.Item(move ticket)
+"""
+        provider.write_text(model)
+        fn = self.export("""import provider (Side,make)
+record Bundle side:Side
+proc pick(read row:Bundle,n?:word) ok = n err =
+  set n row.side.tag
+  return ok
+end
+pub fn caller(x:word):word
+  side := make(x)?
+  using row := Bundle(move side)
+  return pick(row)?
+""", [WORD])
+        self.check_framed("sourceOwnership")
+        assert [observe(fn, n)[0] for n in (0, 3)] == [0, 1]
+
+        provider.write_text(model.replace("pub variant", "pub opaque variant"))
+        self.assert_rejected([VIVE, "check", self.source], "before projecting its payload")
+
     def test_storage_queries_and_nominal_fields(self):
         source = """record Named len capacity:word derive copy forget
 record Bundle items:buffer<word> names:Named
