@@ -100,16 +100,25 @@ end
         text = """variant Result = Hit value:word | Miss derive forget
 fragment Pick syntax dst syntax payload=secret
   return {dst} Hit {payload}
-pub fn caller(i:word):Result = core(out)
+fn else(i:word):Result = core(out)
   locals Hit secret:word
   set secret i
   expand Pick out secret
 end
+fragment Get syntax dst syntax src=`n`
+  match call else {src} with Hit {dst} -> yes | Miss -> no
+pub fn caller(n:word):word = core(result)
+  expand Get result n
+  yes: return ok
+  no: return err
+end
 """
-        self.source.write_text(text)
+        fn = self.export(text, [WORD], outputs=1)
+        assert observe(fn, 27) == (27,)
         self.check_proofs("sourceProgram")
-        self.source.write_text(text.replace("Pick out secret", "Pick out"))
-        self.assert_rejected([VIVE, "check", self.source], "fragment needs an input for 'secret'")
+        for prefix, name in (("Pick out", "secret"), ("Get result", "n")):
+            self.source.write_text(text.replace(f"{prefix} {name}", prefix))
+            self.assert_rejected([VIVE, "check", self.source], f"fragment needs an input for '{name}'")
 
     def test_tabulated_fragment_requires_a_local_input(self):
         text = """fragment Copy syntax out syntax from=n

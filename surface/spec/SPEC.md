@@ -2405,9 +2405,11 @@ An explicit frame call can forward a contiguous run of same-named places. In `in
 
 In an instruction body, a statement fragment MUST receive each named
 caller place as a syntax input, including vacant slots with inferred
-types and locals declared after `tabulate`. In `return {dst} Hit {src}`, the case name `Hit` stays
-literal. Supply the destination and the payload. This rule applies
-to each place in a call window, even if the target is named `else`.
+types and locals declared after `tabulate`. In `return {dst} Hit {src}`,
+the case name `Hit` stays literal. Supply the destination and payload.
+In `match call else arg with …`, the worker is named `else`. Supply
+the input `arg` even when its name is quoted.
+This rule also applies to each place in a call window.
 Passing `buf` alone does not give a fragment access to the caller's
 `off` in `{src}[off,1]`. A default is written in the fragment's
 scope and obeys the same rule.

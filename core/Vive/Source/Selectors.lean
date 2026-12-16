@@ -20,7 +20,7 @@ private def armRole (words : List String) (i : Nat) : OperandRole := Id.run do
     let arms := 3 + (words.drop 3).idxOf "with"
     if i == 1 || i == arms || i == arms+1 then return .selector
     if i < arms then
-      if before == some "else" then return .label
+      if i > 3 && before == some "else" then return .label
       if words[i]? == some "else" then return .selector
   return .place
 

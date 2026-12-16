@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Syntax.Variants
 import Vive.Source.NumericTables
 import Vive.Source.Bodies.Dispatch
 import Vive.Source.Blocks
@@ -285,7 +286,8 @@ private def Context.typedOperands (ctx : Context) (idx : ExtentIndex) (row : Row
     let i := n+1-head
     let (target,later) := Targets.consume targets i
     if places i && !target && !Core.ByteFields.isExtent word && operandRole (op :: args) i == .place then
-      ctx.requireInput bound word l col
+      let place := if op == "match" then Core.Syntax.Variants.matchSlot word else word
+      ctx.requireInput bound place l col
     unless rewrite do return (later,words)
     let t := (Surface.Site.atPosition l col).token word
     let t ← route.elim (pure t) (bindType · ctx.path op target i t)
