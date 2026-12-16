@@ -444,6 +444,12 @@ pub fragment Give(place dst,syntax apply,syntax key=base)
 """, "{`base`}"),
             ("independent index input", indexed, "2"),
             ("independent singleton index", indexed.replace("[part,part]", "[part]"), "2"),
+            ("caller names the ordinal", roles + """\
+pub fragment Give(place dst,syntax apply,syntax idx=2,syntax key=base,syntax head=fn({key}):word)
+  static for idx,key in [spare,part]
+    static if idx == 1
+      expand apply(dst,head)
+""", "idx,{key}"),
             ("tuple peer in default", roles + """\
 pub fragment Give(place dst,syntax apply,syntax outer=base,syntax `inner`=base,syntax head=fn({inner}):word)
   static for (outer,inner) in [(part,spare)]

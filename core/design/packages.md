@@ -6147,7 +6147,11 @@ selected arm. Settings used only in the other arm stay private.
 For `static for idx,key in [first,lane]`, a heading offered under
 `static if idx == 1` uses only the second row. If you declare a
 separate `syntax {idx}`, then `static if {idx} == 1` tests that
-input. A heading default can name another column in the tuple
+input. Even with a numeric default such as `syntax idx=2`, the
+caller can supply the name `idx` and a second input `{key}`.
+A default `fn({key}):word` offered at `idx == 1` then reads
+`lane`. Review its settings.
+A heading default can name another column in the tuple
 or an enclosing loop. If `syntax outer` receives
 `outer` and `` syntax `inner` `` receives `{outer}`, the default
 `fn({inner}):word` reads `first` in `(outer,inner) in [(first,lane)]`.

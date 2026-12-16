@@ -2091,6 +2091,9 @@ MUST remain private.
 If a row ordinal alone determines the arm, only its selected rows
 contribute worker settings. A separate syntax input such as
 `{idx}` keeps its own binding beside a bare ordinal `idx`.
+Even if a public syntax input defaults to a number, the report
+MUST include any worker settings a caller can select by supplying
+the ordinal’s name.
 When a heading default receives a hole for another column in
 the tuple or an enclosing row, the review MUST include that
 column’s settings.

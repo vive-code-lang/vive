@@ -5193,6 +5193,12 @@ private def offeredWorkerRoles (arms : WorkerArms) (o : OperandScope) (h : Suppl
     (inputs : Captured) (ts : Array Token) (key : String) : Option (List (Nat × String)) := Id.run do
   let name := Frame.Family.roleKey key
   if !Identifier.valid name then return none
+  -- A caller may give an earlier ordinal a name even when its
+  -- default is a number. Bind those open columns by their formals.
+  let inputs := inputs.filter fun k value =>
+    !(value.any (fun a => !Frame.Family.inputName (Frame.Family.unbraced a.text)) &&
+      (o.links.get[k]?).any (·.kind == .caller) &&
+      o.loops.any (fun l => l.names.any (fun n => Frame.Family.roleKey n == Frame.Family.roleKey k)))
   let count := o.loops.foldl (fun n l => n+l.names.size) 0
   let mut issued := false
   let mut chosen := []
