@@ -69,19 +69,24 @@ def offer (m : Member) (logical : Option Json) : Json :=
     ("bankWrites",toJson m.abi.byteBankWrites),("trust",toJson m.abi.grants)]
   (effects m).elim row (row.setObjVal! "effects")
 
-/-- Shared declarations and edits may name aliases from an external scope.
-    A whole package can restrict these facts to applications that affect inference. -/
-def slotTypes (frame : Source.Signature) (keep : String → Bool := fun _ => true) :
-    List (String × Core.Ty) :=
+structure SlotType where
+  spelling : String
+  names : List String
+
+/-- Both the written application and its dependencies matter to a caller. -/
+def slotType? (keep : String → Bool) (s : String) : Option SlotType := do
+  let ty ← (({} : Core.TypeScope).resolve [] (Surface.Frame.unanchored s)).toOption
+  let names := Core.Declarations.typeReferences [ty]
+  guard (names.any keep)
+  return ⟨ty.spell {},names⟩
+
+def slotTypes (frame : Source.Signature) (read : String → Option SlotType := slotType? fun _ => true) :=
   frame.withTypes fun typeOf =>
-    frame.formals.filterMap fun f => do
-      let ty ← (({} : Core.TypeScope).resolve [] (Surface.Frame.unanchored (← typeOf f))).toOption
-      guard ((Core.Declarations.typeReferences [ty]).any keep)
-      return (f.name,ty)
+    frame.formals.filterMap fun f => ((typeOf f).bind read).map (f.name,·)
 
 /-- The implementation may rename its physical slots. Callers use the labels
     and permissions of the published declaration, even for an unwritten edit. -/
-def sourceShape (frame : Source.Signature) (types : List (String × Core.Ty) := slotTypes frame) : Json :=
+def sourceShape (frame : Source.Signature) (types : List (String × SlotType) := slotTypes frame) : Json :=
   let call := frame.logical.elim (Json.mkObj []) toJson
   let roles := frame.entry.filterMap fun
     | .slot f => some (f.name,f.mode)
@@ -89,9 +94,9 @@ def sourceShape (frame : Source.Signature) (types : List (String × Core.Ty) := 
     | .capability _ => none
   let call := call.setObjVal! "formals" (toJson roles)
   if types.isEmpty then call else
-    call.setObjVal! "slotTypes" (Json.mkObj (types.map fun (k,t) => (k,toJson (t.spell {}))))
+    call.setObjVal! "slotTypes" (Json.mkObj (types.map fun (k,t) => (k,toJson t.spelling)))
 
-abbrev SlotTypes := Std.HashMap String (List (String × Core.Ty))
+abbrev SlotTypes := Std.HashMap String (List (String × SlotType))
 
 def shapes (frames : List Source.Declaration) (slots : SlotTypes) : Std.HashMap String Json :=
   .ofList (frames.filterMap fun d => d.procedure.map fun proc =>

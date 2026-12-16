@@ -202,7 +202,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let published := Std.HashSet.ofList visible.nominals.values
   let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
   let (layouts,slots) := layouts.section exposed roots
-  let arguments := Declarations.typeReferences (apps.values.flatMap (·.map Prod.snd))
+  let arguments := apps.values.flatten.flatMap (·.2.names)
   let roots := published.toList ++ roots ++ Surface.Driver.typeRoots slots ++ arguments
   let reachable := api.reachableTypes roots scope written.edges
   let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable selections (.ofList entries)

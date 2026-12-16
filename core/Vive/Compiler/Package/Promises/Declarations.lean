@@ -58,12 +58,16 @@ private def includeTypes (frames : FrameNames) (refs : List String → Option St
   let frames := layouts.map fun (_,v) => ("referencedFrames",v)
   row.mergeObj (Json.mkObj (frames ++ refs (roots ++ Surface.Driver.typeRoots slots) none))
 
+/-- Resolve each annotation once across the selected signatures. -/
 def slotIndex (written : WrittenTypes) (frames : List Source.Declaration) : SlotTypes :=
-  if written.relevant.isEmpty then {} else .ofList (frames.filterMap fun d => do
-    let p ← d.procedure
-    let types := slotTypes p.frame written.relevant.contains
-    guard (!types.isEmpty)
-    return (Source.Targets.name p.name,types))
+  if written.relevant.isEmpty then {} else
+  let procs := frames.filterMap (·.procedure)
+  let raw := Std.HashSet.ofList (procs.flatMap fun p => p.frame.withTypes fun get => p.frame.formals.filterMap get)
+  let types := Std.HashMap.ofList (raw.toList.filterMap fun s => (slotType? written.relevant.contains s).map (s,·))
+  if types.isEmpty then {} else .ofList (procs.filterMap fun p => do
+    let slots := slotTypes p.frame fun s => types[s]?
+    guard (!slots.isEmpty)
+    return (Source.Targets.name p.name,slots))
 
 /-- Admission and inspection use the same retained definitions, even at a reexport. -/
 def published (identity : String) (modules : List Surface.Package.Interface) (units : List Unit)
@@ -99,8 +103,8 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       let saved := pinned?.bind fun p => ((p.getObjVal? w.name).bind (·.getObjVal? "referencedTypes")).toOption
       let roots := (Declarations.typeReferences (w.worker.signature.args.map (·.ty))).filter fun n =>
         !named.contains n || saved.any fun s => (s.getObjVal? n).isOk
-      let args := (slots.getD w.worker.signature.name []).map Prod.snd
-      (refs (Declarations.typeReferences args ++ roots) none).map fun (k,v) => (w.name,k,v)
+      let args := (slots.getD w.worker.signature.name []).flatMap (·.2.names)
+      (refs (args ++ roots) none).map fun (k,v) => (w.name,k,v)
     let types := exports.filterMap fun e => do
       guard (wanted e.name)
       let self ← shape e.symbol
