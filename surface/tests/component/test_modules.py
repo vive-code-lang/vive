@@ -3884,6 +3884,20 @@ pub fn main():word
         self.assertEqual(result('part,{part}2'), 128)
         self.assertEqual(result('row.left,row.left2'), 122)
 
+    def test_joining_syntax_inputs_keeps_independent_places(self):
+        source = """fragment Read(place dst,syntax first,syntax last,n:word={first}{last})
+  dst = n
+bytefields right2 9 tag:u8@0
+record View extent:word derive copy forget
+pub fn main() -> answer:word
+  held := 71
+  right2 := View(23)
+  expand Read(answer,%s)
+"""
+        for inputs, want in [('held+%right,2.extent+%held', 151), ('right2,.extent+%held', 94)]:
+            run = request('run', path='app.vive', source=source % inputs, entry='main')
+            self.assertEqual(run['observation']['result'], want)
+
     def test_a_partial_place_keeps_nominal_scope_and_worker_bindings(self):
         lib = """bytefields right2 7 tag:u8@0
 pub fragment Read(place dst,syntax name,n:word={name}2.extent)

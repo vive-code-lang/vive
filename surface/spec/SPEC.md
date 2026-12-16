@@ -5308,6 +5308,9 @@ private binding. This includes the root of an opened product or
 an element edit. An input for `row.left` permits further projections
 of `row.left`. Appending `2` cannot select the caller's `row.left2`.
 Give the fragment the whole name, or pass `row` and select `.left2`.
+Adjacent inputs change only the names that meet at the join. For
+`{a}{b}`, the inputs `row,.left2` keep `row` whole. The inputs
+`held+%row.left,2` keep `held` whole and cannot select `row.left2`.
 The same rule applies to aliases, indices, worker captures and `..`.
 The first component of a generated name can still select a type or
 other declaration in the caller's module. A local function requires

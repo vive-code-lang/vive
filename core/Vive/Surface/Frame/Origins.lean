@@ -356,20 +356,47 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
 @[inline] private def RowOrigin.argument? (row : RowOrigin) (name : String) :=
   row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)
 
+/-- Dots and subscripts continue a path. A separating operator or
+    closing delimiter ends it before the fragment's suffix. -/
+private def reachesSuffix (s : String) (pos : Nat) (depth := 0) : Except String Bool :=
+  if live : pos < s.utf8ByteSize then
+    Lexer.scanStep s "" pos 1 1 live fun i _ _ word =>
+      match word.getD "" with
+      | "(" | "[" | "{" => reachesSuffix s i.val (depth+1)
+      | ")" | "]" | "}" => if depth == 0 then .ok false else reachesSuffix s i.val (depth-1)
+      | w =>
+        if depth == 0 && (Parser.power w > 0 || w == "," || w == ".." || w == "..=") then .ok false
+        else reachesSuffix s i.val depth
+  else .ok true
+termination_by s.utf8ByteSize - pos
+decreasing_by all_goals have := i.property; omega
+
 /-- A suffix can extend the last component of a supplied path. Check
     the authored boundary before quotes or static selections split it. -/
 private def TokenOrigin.extended? (source : TokenOrigin) (row : RowOrigin) (column : Nat) :
     Option (String × Nat) := do
-  let .bound key .. := source | none
+  let .bound key _ offset := source | none
   let owner ← row.statement?
   guard (!key.isEmpty)
   let fragment ← row.fragment
   let start := row.column column - 1
-  let joined := fun (i : Nat) (brace : Char) =>
+  let joins := fun (c brace : Char) => c == brace || c == '`' || Template.nameChar c
+  let written := fun (i : Nat) (brace : Char) =>
     let rest := fragment.positions.suffix i
-    let c := rest.front
-    !rest.isEmpty && (c == brace || c == '`' || c == '_' || c.isAlphanum)
-  guard (joined (start+key.length) '{' || start > 0 && joined (start-1) '}')
+    !rest.isEmpty && joins rest.front brace
+  let before := offset == 0 && start > 0 && written (start-1) '}'
+  let after := written (start+key.length) '{'
+  guard (before || after)
+  let some arg := row.argument? key | return owner
+  -- Adjacent markers can supply a dot, subscript or operator between names.
+  let neighbor := fun (col : Nat) (brace : Char) =>
+    match row.token col with
+    | .bound k _ i => (row.argument? k).all fun text => joins (text.toSubstring.drop i).front brace
+    | _ => true
+  if before && joins arg.front '{' && neighbor (column-1) '}' then return owner
+  guard (after && joins arg.back '}' && neighbor (column+arg.length-offset) '{')
+  let tail := arg.toSubstring.drop offset
+  guard (tail.all Template.nameChar || !(reachesSuffix arg tail.startPos.byteIdx matches .ok false))
   return owner
 
 def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKey) (i : Nat) :=
