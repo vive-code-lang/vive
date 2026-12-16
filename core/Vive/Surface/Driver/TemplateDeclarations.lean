@@ -687,12 +687,13 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
   if headers == 0 then return (raw,{})
   if sameOnly then
     if let some tuples := compactTuples? headers sites raw then return (tuples,{})
+  let mut sameOnly := sameOnly
   let mut owner : Std.HashMap String Nat := {}
   let mut lists := #[]
   let mut from_ := 0
   for row in sites do
     for (k,v) in row.caller do
-      if !sameOnly && v.contains '{' && !Frame.Family.bracedName v then return (raw,{})
+      if !sameOnly && v.contains '{' && !Frame.Family.bracedName v then sameOnly := true
       owner := (owner.insert (Frame.Family.roleKey k) 0).insert (Frame.Family.roleKey v) 0
     if let some frag := row.fragment then
       for k in frag.keys.keys do owner := owner.insert (Frame.Family.roleKey k) 0
@@ -702,16 +703,19 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
     -- A substituted name can join a literal to a marked local even
     -- after the invocation consumed the braces around the column.
     if let .composed marks := t.role then
-      if !sameOnly && marks.any (fun (_,m) => m.width != t.text.length) then return (raw,{})
+      if !sameOnly && marks.any (fun (_,m) => m.width != t.text.length) then sameOnly := true
     -- A forwarded quote can keep adjacent pieces in separate tokens.
     -- Alternatives for the cell alone do not name the joined layout.
     if !sameOnly && Frame.Template.starts raw i &&
-        Frame.Template.follows raw (Frame.Template.piece raw i "" id).1 then return (raw,{})
+        Frame.Template.follows raw (Frame.Template.piece raw i "" id).1 then sameOnly := true
     -- Even identical cells can select different names through the
     -- leading ordinal in `static for i,key in ...`.
     if t.sourceLine ≤ headers && t.text == "[" && i ≥ 3 && raw[i-1]!.text == "in" &&
-        (raw[i-3]!.text == "for" || raw[i-3]!.text == "expand") then
-      let stride := if sameOnly && !raw[i+2]?.any (·.text == ",") then 1 else 2
+        ((raw[i-3]!.text matches "for" | "expand") ||
+          i ≥ 5 && (raw[i-5]!.text matches "for" | "expand") &&
+            Frame.Template.hole raw (i-4)) then
+      let bare := raw[i-3]!.text matches "for" | "expand"
+      let stride := if (sameOnly || !bare) && !raw[i+2]?.any (·.text == ",") then 1 else 2
       let mut stop := i+1
       let mut names := #[]
       for j in [i+1:raw.size] do
@@ -723,7 +727,7 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
         else if a.text != "," then break
       let close := stop+1-stride
       if names.size > 1 && raw[close]?.any (·.text == "]") then
-        lists := lists.push (i,stride,names)
+        lists := lists.push (i,stride,bare,names)
         from_ := close+1
         for n in names do
           let key := Frame.Family.roleKey n.operandName.text
@@ -736,11 +740,11 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
   let mut keep := #[]
   let mut first := 0
   let mut choices : CellAlternatives := {}
-  for (i,stride,names) in lists do
+  for (i,stride,bare,names) in lists do
     -- An initializer records distinct words in first-use order. Removing
     -- another occurrence of the same fresh literal in the same scope
     -- preserves that order even when two columns form one name.
-    if sameOnly then
+    if sameOnly || !bare then
       let mut seen : Std.HashMap String Site := {}
       for j in [:names.size] do
         let t := names[j]!
@@ -834,11 +838,11 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
     Except String (Array Frame.RowOrigin × Array Token × CellAlternatives × Array Token) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
-  -- A condition can distinguish equal cells by their iteration index.
+  -- Under a guard only the same fresh literal can share a row.
+  -- compactCells preserves indexed columns even for equal cells.
   let guarded := headers != 0 && rows.any fun r =>
     Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "if"
-  let headers := if guarded then 0 else headers
-  let (ts,choices) := compactCells headers e.sites (Frame.Logical.privateTokens e.sites raw) sameOnly
+  let (ts,choices) := compactCells headers e.sites (Frame.Logical.privateTokens e.sites raw) (sameOnly || guarded)
   let codes := books?.elim {} fun scope => Frame.CodeProjection.fragmentScope scope e
   let varies? := guarded?.map fun root (t : Token) =>
     let site := t.toSite

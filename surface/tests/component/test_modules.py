@@ -777,6 +777,15 @@ fragment Pass(place dst,syntax job,syntax next)
         files["picker.vive"] = guarded.replace("other.bb", "other.aa").replace("lane.aa", "lane.bb")
         self.assertEqual(prior, pin(fixed.replace("lane.bb", "lane.aa")))
 
+        repeated = guarded.replace("[{supplied},lane]", "[{supplied},lane,lane]")
+        repeated = repeated.replace("{name} in [other]", "{name} in [extra,extra]")
+        files["picker.vive"] = repeated
+        prior = pin(fixed)
+        self.assertEqual(run(fixed), 1834)
+        files["picker.vive"] = repeated.replace("lane.aa", "lane.bb")
+        self.assertEqual(run(fixed), 1418)
+        self.assertNotEqual(prior, pin(fixed))
+
         suffix = relay.replace("fn({slot})", "fn({slot}_post)")
         files["picker.vive"] = suffix.replace("lane.aa", "lane_post.aa").replace("other.bb", "other_post.bb")
         chosen = fixed.replace("lane.bb", "lane_post.bb")
