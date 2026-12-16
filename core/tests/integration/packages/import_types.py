@@ -1,4 +1,5 @@
 """Resolve imported types, family members and constructors after edits."""
+import json
 import subprocess
 
 from check import run
@@ -187,7 +188,7 @@ pub fn value(x:&Outer):word => x.item.code
 
 def child_fields(work):
     decl = """pub record Span repr C start limit:word derive copy forget
-pub record Page repr C bounds(start limit):Span tag:u8 derive copy forget
+pub record Page repr C bounds(start limit):Span saved:Span tag:u8 derive copy forget
 """
     lib = package(work, "viewshape", decl)
     app = package(work, "extent", "import viewshape (Page)\npub fn width(page:Page):word => page.limit - page.start\n", lib.name)
@@ -201,6 +202,15 @@ pub record Page repr C bounds(start limit):Span tag:u8 derive copy forget
     invoke(app)
     (lib / "lib.vive").write_text(all_fields.replace("start limit:word", "start stop:word"))
     invoke(app, error="has no field 'limit'")
+
+    # Moving a public projection preserves names and layout but redirects page.limit.
+    (lib / "lib.vive").write_text(decl)
+    promise = invoke(lib, "contract", "--entry", "Page")
+    (lib / "api.json").write_text(json.dumps(promise))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    (lib / "lib.vive").write_text(decl.replace("bounds(start limit):Span saved", "bounds(start):Span saved(limit)"))
+    invoke(app, error="Page.type changed")
 
 
 def type_namespaces(work):
