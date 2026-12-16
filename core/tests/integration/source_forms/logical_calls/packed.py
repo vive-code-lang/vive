@@ -809,7 +809,10 @@ pub fn caller(data:bytes) -> count width value:word
 """, [BYTE, c.c_size_t])
         assert observe(fn, (c.c_uint8 * 9)(1, 2, 3, 4), 9) == (2, 4, 1027)
         self.check_framed()
-        self.source.write_text(self.source.read_text().replace("data.u16le[1]", "data.len[1]"))
+        text = self.source.read_text()
+        self.source.write_text(text.replace("guard items[..].stride == 1", "items[..].stride[0] = 1"))
+        self.assert_rejected([VIVE, "check", self.source], "'stride' is a storage property")
+        self.source.write_text(text.replace("data.u16le[1]", "data.len[1]"))
         self.assert_rejected([VIVE, "check", self.source], "'len' is a storage property", "distinct byte layout name")
 
     def test_scalar_octets(self):

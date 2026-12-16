@@ -237,6 +237,11 @@ pub fn caller(src data:bytes, first:bool):word
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'data'")
 
     def test_nested_octet_grants(self):
+        self.source.write_text("""pub fn caller(edit a:mutview<u8>, edit b:mutview<u8>, t:bool)
+  row := if t then (if t then a else b)[..] else b
+  row[0] = 9
+""")
+        self.assert_rejected([VIVE, "check", self.source], "requires a mutable typed view")
         fn = self.export("""fn select(a:bytes, edit b:mutview<u8>, c:u8[], n:word):word
   value := if n < 2 then (if n == 0 then b[..] else c) else a
   x := value[0]
@@ -246,7 +251,7 @@ fn packed(a:bytes, b:view<u8>, c:bytes, n:word):word
   x := value[0]
   return word(x +% x)
 fn sliced(a:bytes, b:u8[], c:bytes<u16le>, n:word):word
-  value := if n < 2 then (if n == 0 then b[..] else c[..]) else a
+  value := if n < 2 then (if n == 0 then b[..][..] else c[..]) else a
   return word(value[0])
 type Key<F,T> = T
 fn width<F>(row:Key<F,bytes>, n:F):word => sizeof<F>()

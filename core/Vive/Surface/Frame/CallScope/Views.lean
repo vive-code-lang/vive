@@ -284,6 +284,32 @@ def byteName (s : Callables) (key : Token) :=
 def byteProperty (s : Callables) (key? : Option Token) (field : String) :=
   field == "stride" || key?.any s.byteName
 
+private def sharedElement? (ty : Core.Ty) := ty.sliceElement? <|> Core.ExclusiveSlices.element? ty
+
+private def indexedSource? : Expr → Option Expr
+  | .field src _ => indexedSource? src
+  | .index src .. => indexedSource? src <|> some src
+  | _ => none
+
+private def windowChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty)) :
+    Expr → m (Option Core.Ty)
+  | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
+    let some ty ← windowChoice? declared yes | return none
+    return if (← windowChoice? declared no) == some ty then some ty else none
+  | .window place .. => do
+    let some ty ← declared place |
+      -- Cutting an octet slice again keeps it a slice. A computed
+      -- writable view cannot pass its permissions through a shared cut.
+      return (← windowChoice? declared place).filter (· == .slice .octet)
+    if ty matches .owner | .ref .owner | .span then return some .span
+    if let .view _ elem := ty then return some (.view false elem)
+    if let .array _ elem := ty then
+      if let some src := indexedSource? place then
+        if (← declared src) matches some (.view ..) then return some (.view false elem)
+    return (sharedElement? ty).map Core.Ty.slice
+  | e@(.name _) => do return (← declared e).filter (fun ty => ty matches .slice .. | .view .. | .span)
+  | _ => pure none
+
 /-- Selectors preserve the extent. Each cut becomes the receiver of
     the following selector, with bounds in the preceding layout's units.
     The client supplies lexical types. No coordinates are evaluated here. -/
@@ -298,8 +324,7 @@ where
       let some (root,ty) := r | return ← stored e
       return ((s.byteSelection? ty key).bind (ByteSelection.view? false)).map (root,·)
     return r.map fun (_,ty) =>
-      if octetSequence ty then (e,.slice .octet)
-      else if ty == .view true .octet then (e,.view false .octet)
+      if octetSequence ty || ty == .view true .octet then (e,.view false .octet)
       else (e,if ty == .mutbytes then .bytes else ty)
   visit (e : Expr) (path : List Expr) : m (Option (Expr × Core.Ty)) :=
     let finish := fun root => path.foldlM advance root
@@ -323,7 +348,9 @@ where
           -- initialize typed octets. A named packed descriptor keeps its layout.
           let fresh := (no matches .window ..) ||
             (a != .bytes && (base.members Token.text).2 != (no.members Token.text).2)
-          finish (if fresh then some (e,a) else none)
+          if !fresh then finish none
+          else if (← windowChoice? declared yes) == some (.slice .octet) then finish none
+          else finish (some (e,a))
         else finish none
     | _ => stored e >>= finish
 
@@ -371,29 +398,6 @@ where
     | .window parent .. | .field parent .. => evaluated parent
     | .propagate .. | .call .. | .awaitTask .. => true
     | _ => false
-
-private def sharedElement? (ty : Core.Ty) := ty.sliceElement? <|> Core.ExclusiveSlices.element? ty
-
-private def indexedSource? : Expr → Option Expr
-  | .field src _ => indexedSource? src
-  | .index src .. => indexedSource? src <|> some src
-  | _ => none
-
-private def windowChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty)) :
-    Expr → m (Option Core.Ty)
-  | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
-    let some ty ← windowChoice? declared yes | return none
-    return if (← windowChoice? declared no) == some ty then some ty else none
-  | .window place .. => do
-    let some ty ← declared place | return none
-    if ty matches .owner | .ref .owner | .span then return some .span
-    if let .view _ elem := ty then return some (.view false elem)
-    if let .array _ elem := ty then
-      if let some src := indexedSource? place then
-        if (← declared src) matches some (.view ..) then return some (.view false elem)
-    return (sharedElement? ty).map Core.Ty.slice
-  | e@(.name _) => do return (← declared e).filter (fun ty => ty matches .slice .. | .view .. | .span)
-  | _ => pure none
 
 /-- Hold a selected descriptor so its coordinates run once and subsequent
     bounds use its layout. Here we inspect only the place types. -/

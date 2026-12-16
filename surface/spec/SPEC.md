@@ -5856,8 +5856,10 @@ take precedence over a layout alias with the same spelling. For example,
 `src.len` counts elements even when `len` names a packed type. For
 `type len = bytes<u16be>` and plain `src:bytes`, `src.len[i]` is an
 error. Give the layout a distinct name or bind `row:len := src[..]`
-and read `row[i]`. A
-`capacity` alias can select cells of a byte view. On a buffer,
+and read `row[i]`. On an octet buffer, `items[..].stride` is 1.
+An indexed write to this property is an error even if `stride`
+names a packed layout. A `capacity` alias can select cells of a
+byte view. On a buffer,
 `items.capacity` counts how many elements the buffer can hold. In
 `bytes<u16le>` and `src.u16le[i]`, `u16le` always selects the fixed
 little-endian layout. Use a distinct alias to select a different layout.
@@ -8330,7 +8332,7 @@ A fresh cut or layout selector can also open in the first arm’s
 typed octet view. For example, `if first then left[..] else right.u16le`
 yields a typed octet view. If an enclosing choice pairs this
 view with `right`, its result is raw `bytes`. A first arm
-that cuts an octet slice instead keeps the shared byte layout.
+that takes one or more cuts of an octet slice keeps the shared byte layout.
 Two whole writable inputs of kinds `mutview<u8>` and
 `mutbytes` give a fresh `mutbytes` descriptor. The typed arm
 can itself choose between writable views. A shared cut
