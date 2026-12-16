@@ -2238,15 +2238,19 @@ private def issuedLayouts? (b : Review) (path : CallPath)
     (previous : List TypeSelection) (mixed : Bool) (rows? : IssuedCall → Option (Array Frame.ExpandedRow)) : Option (List TypeSelection) := do
   let file := path.root.file
   let invoked ← (path.guarded?.getD path.call?).get
-  let rows ← rows? (invoked.withConstants path.root)
+  let guarded := mixed || path.guarded?.isSome
+  let rows ← rows? (if guarded then invoked.guardedCall else invoked.withConstants path.root)
   let inputs := path.root.parameters.filterMap fun p =>
     if p.input.captured then none else some (Frame.Family.roleKey p.key)
   let openName := fun (sites : Array Frame.RowOrigin) (t : Token) =>
     inputs.contains (Frame.Family.roleKey t.text) &&
       (Frame.ownerAt? sites t.toSite).all fun o => o.inputs?.all (·.definition == path.root.definitionId)
-  for row in rows.pop do
-    guard (!(← (lex file row.text 1).toOption).any (openName #[row.origin]))
-  let guarded? := if mixed || path.guarded?.isSome then some path.root else none
+  let guarded? := if guarded then some path.root else none
+  -- A required syntax slot can be the mixed column's selector.
+  -- Its arm is open. Follow the field the statement binder emits.
+  if guarded?.isNone then
+    for row in rows.pop do
+      guard (!(← (lex file row.text 1).toOption).any (openName #[row.origin]))
   let (sites,ts,_,_) ← (issuedSpelling file rows 0 true (guarded? := guarded?)).toOption
   let layouts := b.headers.get.calls.byteLayouts
   let mut start := 0

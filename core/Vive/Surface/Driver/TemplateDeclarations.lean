@@ -305,6 +305,21 @@ def Invocation.withConstants (c : Invocation) (root : Frame.DeclarationFamily) :
 
 def Invocation.inputCall (c : Invocation) := c.capturedCall none
 
+/-- Bind a helper's static words in the column that supplied them.
+    The expression retains the caller's roles. Reads of its result
+    must see this row's value instead of the union of all row roles. -/
+def Invocation.guardedCall (c : Invocation) : IssuedCall := Id.run do
+  let call := {c.toIssuedCall with headers := c.inputHeaders?.getD c.headers}
+  let some site := c.site? | return call
+  let values := c.use.values.filter (fun v => v.binding matches .constant)
+  if values.isEmpty then return call
+  let assignments := values.map (Frame.FamilyFragment.captured site (Frame.FamilyFragment.captureInputs c.use))
+  let keys := values.foldl (init := c.use.keys) fun keys v =>
+    let slot := keys.getD v.formal {}
+    keys.insert v.formal {slot with parameters := []}
+  let use := {c.use with keys}
+  return {call with headers := call.headers ++ assignments,use,scopes := Thunk.mk fun _ => use.rows}
+
 private abbrev WordInputs := List (String × List String)
 
 /-- Read a test or argument at its lexical site. A column shadows an
@@ -348,7 +363,7 @@ private def Scopes.testLines (s : Scopes) (path : CallPath) (test : Scope) (arms
   let (inputs,words) := s.readAt path test.site test.parent (path.inputs test.site test.bindings {} test.selector)
   if !inputs.any path.supplied then (arms,words.map Prod.fst,[])
   else
-    let mixed := !words.isEmpty && test.loops.any (·.rows.size > 1)
+    let mixed := path.multiple || !words.isEmpty && test.loops.any (·.rows.size > 1)
     ([],[],if mixed then words.map Prod.fst ++ arms else [])
 
 /-- Keep a fixed word with its prerequisite rows. An open word
@@ -503,8 +518,9 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
   return rows
 
 private def Invocation.enter (parent : Invocation) (root : Frame.DeclarationFamily)
-    (step : CallStep) (scopes : Thunk Scopes) (symbolic : Bool) : Option Invocation := do
-  let rows ← (parent.toIssuedCall.rows step.columns #[step.line]).toOption
+    (step : CallStep) (scopes : Thunk Scopes) (symbolic : Bool) (guarded := false) : Option Invocation := do
+  let call := if guarded then parent.guardedCall else parent.toIssuedCall
+  let rows ← (call.rows step.columns #[step.line]).toOption
   let r := rows.back!
   let use ← (Frame.FamilyFragment.resolve root.file parent.prepared r parent.active).toOption
   guard (use.family.definitionId == step.target)
@@ -513,11 +529,11 @@ private def Invocation.enter (parent : Invocation) (root : Frame.DeclarationFami
   let range := use.values.any fun v => v.start != v.stop && v.supplied?.isSome
   let prior := if step.line == 0 || (symbolic && !range) then step.columns else
     (scopes.get.inputColumns parent.use.family step.line step.columns use.values).eraseDups
-  let inputs := if symbolic then parent.withConstants root else parent.inputCall
+  let inputs := if guarded then call else if symbolic then parent.withConstants root else parent.inputCall
   let headers := rows.pop
   let inputHeaders? := if prior != step.columns then (inputs.rows prior #[]).toOption
-    else if inputs.headers.size != parent.headers.size then
-      some (inputs.headers ++ rows.extract parent.headers.size (rows.size-1))
+    else if inputs.headers.size != call.headers.size then
+      some (inputs.headers ++ rows.extract call.headers.size (rows.size-1))
     -- A selected static word still supplies its lexical reads when
     -- the operand and statement projections share the same rows.
     else if parent.inputHeaders?.isSome || step.columns.any (fun j =>
@@ -544,12 +560,16 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
   let issuers := if columns.isEmpty && open_.isEmpty then path.issuers else (site.1,site.2+line) :: path.issuers
   let step := {target,line,columns : CallStep}
   let root := path.root
-  let next := fun (cols : List Nat) (p : Invocation) =>
-    (p.forward open_).enter root {step with columns := cols} scopes true
-  let call? := path.call?.map (·.bind (next columns))
-  let marked? := path.marked?.map fun node => node.map (·.bind (next columns))
-  let guarded? := if mixed.isEmpty then path.guarded?.map fun node => node.map (·.bind (next columns))
-    else some ((path.guarded?.getD path.call?).map (·.bind (next ((mixed ++ columns).eraseDups.mergeSort (· <= ·)))))
+  let next := fun (guarded : Bool) (cols : List Nat) (p : Invocation) =>
+    (p.forward open_).enter root {step with columns := cols} scopes true guarded
+  let call? := path.call?.map (·.bind (next false columns))
+  let marked? := path.marked?.map fun node => node.map (·.bind (next false columns))
+  let guarded? := if mixed.isEmpty && path.guarded?.isNone then
+      -- A later helper can test a forwarded column. Keep its first assignment.
+      if multiple && !open_.isEmpty then some call? else none
+    else
+      let cols := if mixed.isEmpty then columns else (mixed ++ columns).eraseDups.mergeSort (· <= ·)
+      some ((path.guarded?.getD path.call?).map (·.bind (next true cols)))
   let prior := path.issueFrom
   let issueFrom := fun first => do
     let p ← prior first

@@ -8751,11 +8751,22 @@ pub fragment Send(place data, syntax call, static flag)
         pairs = pairs.replace("syntax call)", "syntax call, static flag)").replace("Pick(data,call)", "Pick(data,call,flag)")
         pairs = pairs.replace("for K in rows", "for (enabled,K) in [(ready,K),(0,R)]")
         pairs = pairs.replace("      expand Give", "      static selected := enabled\n      static if selected == 1\n        expand Give")
-        little = review(pairs, override, wire, [255, 1, 2, 255])
-        big = review(pairs, override, changed, [255, 2, 1, 255])
-        dormant = review(pairs, override, wire.replace("u16le@2", "u16be@2"), [255, 1, 2, 255])
-        self.assertNotEqual(little["fingerprint"], big["fingerprint"])
-        self.assertEqual(little["fingerprint"], dormant["fingerprint"])
+        syntax = pairs.replace("static ready", "syntax ready").replace("static flag", "syntax flag")
+        relay = syntax.replace("fragment Pick", """\
+fragment Select(place dst, syntax next, static active, syntax key)
+  static if active == 1
+    expand Give(dst,next,{key}.tag)
+fragment Route(place dst, syntax next, static gate, syntax label)
+  expand Select(dst,next,gate,{label})
+fragment Pick""")
+        relay = relay.replace("static selected := enabled\n      static if selected == 1\n        expand Give(dst,next,{K}.tag)",
+                              "expand Route(dst,next,enabled,{K})")
+        for provider in (pairs, syntax, relay):
+            little = review(provider, override, wire, [255, 1, 2, 255])
+            big = review(provider, override, changed, [255, 2, 1, 255])
+            dormant = review(provider, override, wire.replace("u16le@2", "u16be@2"), [255, 1, 2, 255])
+            self.assertNotEqual(little["fingerprint"], big["fingerprint"])
+            self.assertEqual(little["fingerprint"], dormant["fingerprint"])
         for original in (source, named, guarded, unused):
             swapped = original.replace("A as K, B as R", "B as K, A as R")
             self.assertNotEqual(observe(original, [255, 1, 1, 2]), observe(swapped, [255, 1, 2, 2]))

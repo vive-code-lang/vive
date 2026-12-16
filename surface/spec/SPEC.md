@@ -1102,7 +1102,8 @@ A caller can independently select an arm by supplying a different
 control input. The template’s approval MUST include the reachable
 provider fields of that arm, including when earlier static words or
 helper parameters convey the control value. A fixed condition
-on another row still selects only its enabled arm.
+on another row still selects only its enabled arm, including when
+a receiving helper tests the value bound on that row.
 A caller's separate syntax input can select a different field
 and MUST retain its choices in the same promise.
 A private use of the same spelling independent of the binding,
