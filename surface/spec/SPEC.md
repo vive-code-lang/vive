@@ -597,6 +597,8 @@ Passing the selection through another helper’s list or argument
 group preserves the supplier of each name and its row. An inner
 list may reorder or repeat the selected fields. Each row keeps its
 own target and operands even when two suppliers use the same names.
+For a byte read or write, the review records the layouts selected
+where each row obtained the field's leading name.
 The provider's review covers complete names available in its scope.
 When a literal binder and its selected value can both reach the caller,
 the review includes each available type, catalog and indexed column.

@@ -4000,6 +4000,29 @@ pub fn run() -> dst:word
                 run = request("run", path="main.vive", source=text, entry="run")
                 self.assertEqual(run["observation"]["result"], original)
 
+    def test_byte_layout_review_keeps_both_suppliers_of_a_leading_slot(self):
+        user = """import issuer (Store)
+type A_left = bytes<u16le>
+type A_right = bytes<u32be>
+pub fragment Set(place data,syntax side=left)
+  expand Store(data,NAME,A)
+"""
+        issuer = """type A_left = bytes<u32le>
+type A_right = bytes<u16be>
+type B_left = bytes<u32be>
+pub fragment Store(place data,syntax name,syntax other)
+  static for ({Slot},pos) in [(A,0),(other,4)]
+    WRITE
+"""
+        for name, write in [
+            ("{Slot}_{side}", "data.{name}[pos] = 513"),
+            ("[{Slot}_{side}]", "static for field in name\n      data.{field}[pos] = 513"),
+        ]:
+            api = request("api", source=user.replace("NAME", name), path="user.vive",
+                          files={"issuer.vive": issuer.replace("WRITE", write)})
+            self.assertEqual(set(api["aliases"]), {"A_left", "A_right",
+                                                   "issuer.A_left", "issuer.A_right"})
+
     def test_same_spelling_keeps_the_selected_layout_of_a_live_alias(self):
         app = """import lib (Store)
 type Cell = bytes<u64be>

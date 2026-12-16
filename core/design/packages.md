@@ -5458,6 +5458,13 @@ For a write to `data.Lane{item}[0]` inside `static for item in items`,
 the same supplied list can select the writer's `LaneA_left` and
 `LaneA_right`. The fixed `A_` in the list excludes `LaneB_left`.
 
+You can also pass `{Slot}_{side}` or `[{Slot}_{side}]` before binding
+`{Slot}`. Suppose an imported fragment then binds `{Slot}` in
+`[A,other]` and uses the name to read or write bytes. If you passed
+`A` for `other` and `side` is `left`, the first row selects the
+fragment's `A_left` and the second selects yours. The pin tracks both
+layouts, including the choices for `side` in each file.
+
 Suppose `expand Choose(data,{Beta})` passes a layout to `syntax {T}`.
 A loop binding `{Beta}` inside `Choose` leaves that layout in place.
 A loop binding `{T}` there selects its own cell. The pin follows the

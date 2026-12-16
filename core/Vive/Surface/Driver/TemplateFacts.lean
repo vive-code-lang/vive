@@ -1129,11 +1129,28 @@ private def layoutInputs (inputs : Thunk Captured) : Thunk Captured :=
     a.workerRole?.elim a fun src =>
       {a with site := src.chosen.1,text := src.chosen.2,spelling? := none}
 
+private def slotValue (site : Origin) (known : Captured) (word : String) :=
+  (argument? known word).getD {site,text := word,literal := true}
+
+/-- A leading slot supplies the whole name's origin. Resolve it once
+    for each row of the nearest loop that binds it. -/
+private def selectedSlot? (site : Origin) (known : Captured) (loops : List Frame.Family)
+    (parts : Captured) (text : String) : Option (List Fixed) := do
+  guard (text.front == '{')
+  let key := leadingName text
+  loops.findSome? fun l => do
+    let j ← l.names.findIdx? (· == key)
+    guard (!l.rows.isEmpty)
+    let words := (l.rows.map (·[j]!)).toList.eraseDups
+    return words.filterMap fun word =>
+      let a := slotValue site known word
+      composedName site (parts.insert key (some a)) text
+
 /-- A layout chain can have an argument inside a field name. Keep the
     selected token for receiver parsing and vary only its open parts. -/
 private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) (t : Token)
-    (vary : Bool) : Token × List Token := Id.run do
-  let some arg := if t.text.contains '{' then fixedArgument b site inputs.get true t.text
+    (vary : Bool) (issued? : Option Fixed := none) : Token × List Token := Id.run do
+  let some arg := issued? <|> if t.text.contains '{' then fixedArgument b site inputs.get true t.text
     else some ({site,text := t.text} : Fixed) | return (t,[])
   let token := fun text => match (b.providers arg.site.1).nominal? (Source.labelName text) with
     | some key => {t with text,role := .signatureType key}
@@ -1246,7 +1263,8 @@ private def layoutOwners (f : Frame.DeclarationFamily) (b : Review) (ts : Array 
 /-- Carry the selected view into the next selector. Parsing every prefix
     of a long typed selector chain would be quadratic. -/
 private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : Thunk Captured) (ts : Array Token)
-    (home : Nat → Origin) : Array (List String) := Id.run do
+    (home : Nat → Origin) (selected : Nat → Option (List Token) := fun _ => none) :
+    Array (List String) := Id.run do
   let fields := Core.deferredIndex fun _ => ts.mapIdx fun i t => layoutField b (home i) types t
   let calls := b.headers.get.calls
   let typed := !b.layout.names.isEmpty || b.layout.worker?.isSome || f.parameters.any (·.input matches .capture (.value (some _)))
@@ -1258,8 +1276,13 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
     let receiver := Thunk.mk fun _ => layoutOwners f b fields.get (i-1)
     let mut views := []
     let mut refs := []
-    let (first,more) := layoutFields b (home i) types ts[i]! true
-    for t in first :: more do
+    let offered? := if home i == f.definitionId then selected i else none
+    let variants := match offered? with
+      | some names => names
+      | none =>
+        let (first,more) := layoutFields b (home i) types ts[i]! true
+        first :: more
+    for t in variants do
       let t := {t with text := Source.labelName t.text}
       let intrinsic := t.text == "bytes" || (Core.PackedFormat.scalar? t.text).isSome
       let packet := calls.packetKeys.contains t.text
@@ -2275,9 +2298,6 @@ private def argumentLinks (f : Frame.DeclarationFamily) : Links :=
 private def OperandScope.acquires (o : OperandScope) (text key : String) :=
   key.front == '{' && (input? o.early key).isNone && (text.splitOn key).length > 1
 
-private def slotValue (site : Origin) (known : Captured) (word : String) :=
-  (argument? known word).getD {site,text := word,literal := true}
-
 /-- The same written collection supplies roles and type operands. -/
 private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array OperandScope)
     (i : Nat) (text : String) (reader : Origin) (known : Captured) (forwarded := false)
@@ -2797,17 +2817,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         indexColumns loops (scope.get.map fun key _ => key) id id
       let read := fun (env : Std.HashMap String (List String)) (term : String) =>
         (typeRoots [(bitsOwner? term).getD term] env.contains).flatMap fun name => (input? env name).getD []
-      -- A direct read can reach several declarations with the same
-      -- spelling when the leading column alternates between suppliers.
       let selected := fun (parts : Captured) (text : String) =>
-        if text.front != '{' then none else
-        let key := leadingName text
-        loops.findSome? fun l => do
-          let j ← l.names.findIdx? (· == key)
-          guard (!l.rows.isEmpty)
-          return l.rows.toList.flatMap fun row =>
-            let a := slotValue f.definitionId scope.get row[j]!
-            (composedName f.definitionId (parts.insert key (some a)) text).toList.flatMap (suppliedTypeRefs b)
+        (selectedSlot? f.definitionId scope.get loops parts text).map (·.flatMap (suppliedTypeRefs b))
       let mut bindings := issued.get.filterMap fun key refs =>
         (argument? scope.get key).map fun a => (selected {} a.text).getD refs
       for l in regions.reverse, group in groups.reverse do
@@ -3745,16 +3756,31 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
       let slots := (keys,indexed.map cells,names)
       let (scope,rows) := selectedRows args.get loops (some slots) none words.toList List.toArray
       (Thunk.pure scope,rows)
+  -- Index an open name once. Several rows can use the same field
+  -- with different offsets or receivers.
+  let offered := Core.deferredIndex fun _ => Id.run do
+    let mut fields : Std.HashMap (Nat × String) (List Token) := {}
+    for i in slots do
+      for text in (Std.HashSet.ofArray (rows.map (·[i]!))).toArray do
+        unless text.front == '{' do continue
+        let name := (catalogName f.definitionId args.get text).elim text (·.text)
+        let some names := selectedSlot? f.definitionId args.get loops {} name | continue
+        let fields' := names.flatMap fun (a : Fixed) =>
+          let (first,more) := layoutFields b a.site known ts[i]! true (some a)
+          first :: more
+        fields := fields.insert (i,text) fields'
+    return fields
   return rows.toList.flatMap fun row =>
     let tokens := ts.mapIdx fun i t => {t with text := row[i]!}
     let homes := suppliers.mapIdx fun i from_ =>
       let origins := from_.read row[i]!
       if ts[i]!.text.front == '{' || origins.isEmpty then origins else [f.definitionId]
     let home := fun i => homes[i]!.headD f.definitionId
-    let first := layoutSelectors f b known tokens home
+    let selected := fun (i : Nat) => if row[i]!.front == '{' then offered.get[(i,row[i]!)]? else none
+    let first := layoutSelectors f b known tokens home selected
     slots.flatMap fun i =>
       first[i]! ++ homes[i]!.tail.flatMap fun site =>
-        (layoutSelectors f b known tokens (fun j => if j == i then site else home j))[i]!
+        (layoutSelectors f b known tokens (fun j => if j == i then site else home j) selected)[i]!
 
 /-- Review omitted roles where the worker obtained their names.
     A readable literal role shadows any identically named syntax input. -/
