@@ -743,6 +743,10 @@ an older pin that omitted it or included both choices.
 Also check any type with the same name as a captured place. If a
 static column supplies that type to a helper’s annotation or
 `sizeof` expression, the template approval includes it.
+For a direct call with fresh literal keys such as
+`static for k in [Spare,Peer,Spare]`, each distinct expansion
+of a helper reading `sizeof<{x}>()` lists its own type. The
+approval covers both types and execution still makes three calls.
 If `` syntax `key` `` is fixed to `Left` and `{key}` selects `Right`,
 passing `` {`key`} `` to a helper as `part` keeps `Left`. A default
 that reads `{part}_Tag.extent` records `Left_Tag`. Edits to

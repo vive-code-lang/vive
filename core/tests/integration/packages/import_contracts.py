@@ -2425,6 +2425,13 @@ pub fragment Decide(place dst)
     assert json.loads(observed)["result"] == 37
     assert capture(captured.replace("u8,5", "u8,6")) == before
     assert capture(captured.replace("u8,3", "u8,4"))["referencedTypes"] != before["referencedTypes"]
+    rows = capture(captured.replace("[dst,Peer]", "[Spare,Peer,Spare]"))
+    selection, = rows["templates"]["Decide"]["selections"]
+    types = rows["referencedTypes"]
+    assert [[types[k]["resolved"]["count"] for k in step["references"]]
+            for step in selection["expansions"]] == [[5], [7]]
+    observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
+    assert json.loads(observed)["result"] == 575
     # Relaying a selected column through a helper must leave the displaced
     # layout private even when every fragment calls the argument "key".
     for column, operand in (("{key}", "{key}"), ("key", "{key}"), ("key", "key")):

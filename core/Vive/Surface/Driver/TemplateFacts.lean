@@ -2356,6 +2356,24 @@ private def exactColumns : List Frame.Family → Bool
   | [l] => !l.names.any (fun n => n.front == '{')
   | _ => false
 
+/-- A fresh literal cell supplies one complete input. Each expansion
+    lists the layouts of its own invocation. A name that can bind
+    again needs the full projection. -/
+private def NestedUse.literalInitializers (call : NestedUse) (caller : Frame.DeclarationFamily)
+    (column : Frame.Family) :=
+  let g := call.family
+  initializerBody g &&
+    (column.rows.all fun cells => cells.all fun name =>
+      Identifier.valid name && !g.names.contains name &&
+        !caller.names.contains name && !column.names.contains name) &&
+    call.operands.all fun p =>
+      Identifier.valid p.key true &&
+      if !p.input.captured then !omitted p && column.names.contains (operandText p)
+      else match p.input with
+        | .capture (.value (some ty)) => omitted p && ty.val == "word" &&
+            !p.text.contains '`' && (p.text.endsWith ".extent" || p.text.startsWith "sizeof<")
+        | _ => !omitted p
+
 /-- A braced input leaves its unbraced column private. In an
     interpolated name, a quoted piece can read that column. -/
 private def privatePiece? (names : List String) (input n : String) : Option String := do
@@ -7086,13 +7104,19 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let callPath? := if !procedural || !g.statements then none else
           b.callPath?.bind fun p => CallPath.enter p g.definitionId selectors j loops
         let mut calls := []
+        -- A literal column passed straight from the public fragment
+        -- to ordinary syntax formals already has exact operand slots.
+        let straight := exactColumns loops && !written.contains '`' && b.callPath?.any (·.steps.isEmpty)
+        let direct := straight && g.parameters.all fun p => p.default?.isNone && Identifier.valid p.key true
         let headings? := callPath?.filter fun path =>
           (path.closed || (path.selected && path.optional)) &&
           (g.parameters.any fun p => (p.input matches .capture (.value (some _))) || p.default?.isSome) &&
-          g.parameters.any fun p =>
+          (g.parameters.any fun p =>
             (path.selected && !p.input.captured) || p.default?.any (·.contains '{') || match p.input with
               | .capture (.value (some ty)) => ty.val.contains '{'
-              | _ => false
+              | _ => false) &&
+          !(straight && path.steps.head?.any (·.columns.length == 1) &&
+            loops.any (target.literalInitializers f))
         let initializerChoices? ← match headings? with
           | none => pure none
           | some path => do
@@ -7103,10 +7127,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 (issuedInitializers? books path).getD {}
               modify fun r => {r with initializers := r.initializers.insert key choices}
               pure (some choices)
-        -- A literal column passed straight from the public fragment
-        -- to ordinary syntax formals already has exact operand slots.
-        let direct := exactColumns loops && !written.contains '`' && b.callPath?.any (·.steps.isEmpty) &&
-          g.parameters.all fun p => p.default?.isNone && Identifier.valid p.key true
         -- Open alternatives share the same invocation of the closed column.
         let mut fieldChoices? := none
         if let some path := callPath? then
