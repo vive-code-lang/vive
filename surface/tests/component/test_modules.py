@@ -1185,24 +1185,30 @@ fragment Via(syntax put,syntax tail)
     def test_fragment_defaults_can_supply_a_marker_or_a_live_name(self):
         lib = """type Box<T> = T
 type Key = u16
+codes Key columns cells:u8
+  Line 3
 fragment Width(place dst,syntax Key,n:word=sizeof<{Key}>())
   dst = n
 pub fragment Give(place dst,syntax put=Width,Key:word=23,syntax gap=..)
   expand put(dst,gap)
 """
-        nested = 'Box<Box<Key>>'
+        nested = 'Box<Box<Key>>[Key::Line.cells]'
         for word, arg in (('..', 'gap'), ('Key', 'gap'), ('{Key}', 'gap'), (nested, 'gap'), ('..', nested)):
             source = lib.replace('gap=..', 'gap=' + word).replace('put(dst,gap)', f'put(dst,{arg})')
             api = request('api', path='lib.vive', source=source)
-            calls = api['templates']['Give']['expansions']
-            ty = nested if nested in (word, arg) else 'Key'
+            report = api['templates']['Give']
+            calls = report['expansions']
+            indexed = nested in (word, arg)
+            ty = 'Box<Box<Key>>[3]' if indexed else 'Key'
             self.assertIn(f'sizeof<{ty}>()', [c['inputs'][2].get('default') for c in calls if 'defaults' in c])
-            self.assertEqual(set(api['aliases']), {'Box', 'Key'} if ty == nested else {'Key'})
-            if ty == nested:
+            self.assertEqual(set(api['aliases']), {'Box', 'Key'} if indexed else {'Key'})
+            if indexed:
                 caller = next(c for c in calls if c['target'] == 'put')
                 self.assertIn('Key', caller['references'])
+                self.assertEqual((caller if arg == nested else report)['constants'], {'Key::Line.cells': 3})
             source += 'pub fn run() -> dst:word\n  expand Give(dst)'
-            self.assertEqual(request('run', path='lib.vive', source=source, entry='run')['observation']['result'], 2)
+            result = request('run', path='lib.vive', source=source, entry='run')['observation']['result']
+            self.assertEqual(result, 6 if indexed else 2)
 
     def test_generated_fragment_range_uses_early_syntax_bindings(self):
         provider = """type Key = u8

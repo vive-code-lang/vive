@@ -719,7 +719,10 @@ The same scope applies to `syntax gap=..` in `expand put(dst,gap)`.
 A preceding `Key:word=23` can also supply `syntax ty=Key`. When
 the helper asks for `sizeof<{ty}>()`, check the type `Key` in
 `aliases`. For `syntax ty=Box<Box<Key>>` or an explicit argument
-`Box<Box<Key>>`, check both `Box` and `Key`.
+`Box<Box<Key>>`, check both `Box` and `Key`. For
+`Key[Key::Line.cells]`, also check `Key::Line.cells` in `constants`.
+Look on the declaring template for a syntax default and on the
+caller expansion for an explicit argument.
 An unknown `put` can receive two lists in `expand put(tail,(dst,..))`
 and pass either one to another helper. Check `source` for their order.
 `operandLists` shows the roles and reads that came from `tail`.

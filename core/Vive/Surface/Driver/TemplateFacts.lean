@@ -524,15 +524,14 @@ private def lexicalInputs (f : Frame.DeclarationFamily) (loops : List Frame.Fami
 
 /-- An operand or a syntax default can use a live name anywhere
     within a type. A bare unrelated name needs no substitutions. -/
-private def syntaxBindings (f : Frame.DeclarationFamily) (loops : List Frame.Family) (known : Captured) :=
-  let names := (lexicalInputs f loops (.pure known)).1
-  fun text => if known.isEmpty || Identifier.valid text true && !known.contains text then known else names.get
+private def syntaxBindings (known : Captured) (names : Thunk Captured) (text : String) :=
+  if known.isEmpty || Identifier.valid text true && !known.contains text then known else names.get
 
 private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
     (passed : Captured) (closed := false) : Captured :=
   f.parameters.foldl (init := {}) fun earlier p =>
     let value := passed[p.key]?.getD <| p.default?.bind fun text =>
-      let args := if p.input.captured then earlier else syntaxBindings f [] earlier text
+      let args := if p.input.captured then earlier else syntaxBindings earlier (lexicalInputs f [] (.pure earlier)).1 text
       fixedArgument b f.definitionId args closed text
     earlier.insert p.key value
 
@@ -1951,13 +1950,13 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
     return false
   if !indexed && !qualified && values.isEmpty && !((caller || source.contains '(') && b.hasTypes.get) then {} else
   let read := fun (scope : Thunk Captured) (terms : Array String) =>
-    let direct := if qualified then terms.toList.flatMap (operandReads b f.definitionId scope) else []
+    let (lexical,live) := lexicalInputs f loops scope
+    let direct := if qualified then terms.toList.flatMap (operandReads b f.definitionId lexical) else []
     let layouts := terms.toList.flatMap fun word => layoutTypes b f loops scope word values static_ caller
     let offered := if !indexed then [] else terms.toList.map fun word =>
       -- A caller-selected fragment can use the same name as a
       -- scalar and as an offset row, even if it supplies the index.
       let ts := Frame.rowTemplate (codeTokens f.definitionId word)
-      let (lexical,live) := lexicalInputs f loops scope
       let view := {b with place := fun root catalog => live root || b.place root catalog}
       let select := openSelections view f.definitionId (literals lexical.get) lexical ts
       let (cells,rows) := select (.offer true)
@@ -2153,7 +2152,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let catalog := decls?.elim {} fun r =>
     declarationCodes f b scope outer? r fun view loops word =>
       expressionReads f view scope.get links inputs loops true word (static_ := true)
-  let types := operandReads b f.definitionId scope
+  let types := operandReads b f.definitionId (lexicalInputs f [] scope).1
   let mut reads := catalog.direct
   let mut columnTypes := (decls?.elim [] (·.rowInputs)).filter (·.traversal?.any (·.site == f.definitionId))
   let select := fun use view (args : Thunk Captured) text =>
@@ -2228,7 +2227,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       earlier := earlier.insert param.key value
     next := i
     let inputs := Thunk.pure earlier
-    reads := operandReads b f.definitionId inputs text ++ reads
+    reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
     -- Only an index or a field can add a type to the scalar reads above.
     if indexed || (text.contains '[' && hasSelector text) ||
         (text.contains '.' && Vive.Text.hasPair text ':') then
@@ -4210,11 +4209,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           -- Read all remaining open slots in the enclosing call's file.
           let local_ := inherited.fold (init := local_) fun args k value =>
             if (input? args k).isSome then args else args.insert k value
-          let bindings := syntaxBindings f loops local_
+          let bindings := (lexicalInputs f loops (.pure local_)).1
           let supply := if g.assembly || outer?.isSome || fields?.isSome then fun text _ =>
             rowArgument b f.definitionId local_ siblings text else fun text observed =>
-            fixedArgument b f.definitionId (bindings text) true text observed
-          let read := operandCodes b f.definitionId (.pure local_)
+            fixedArgument b f.definitionId (syntaxBindings local_ bindings text) true text observed
+          let read := operandCodes b f.definitionId bindings
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
             {origin := f.definitionId,fields,inputs := local_.toList,siblings}
           -- A forwarded syntax operand can name the next helper and also

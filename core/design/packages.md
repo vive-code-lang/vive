@@ -4706,8 +4706,10 @@ With `syntax gap=..`, check which inputs precede `gap` and the
 defaults applied by `expand put(dst,gap)`. For example, an earlier
 `Key:word=23` can supply the name `Key` in `sizeof<{Key}>()`.
 The same lexical name applies in `Box<Box<Key>>`, even if the
-caller supplies the whole type as a syntax argument. Older draft pins
-can miss the inner alias or mistake its initializer for the type name.
+caller supplies the whole type as a syntax argument. In
+`Key[Key::Line.cells]`, the same spelling selects a type and a
+catalog. Older draft pins can miss the alias or the count when a
+live input with that name has an initializer.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in

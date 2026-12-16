@@ -790,8 +790,10 @@ At `expand put(dst,gap)` with `syntax gap=..`, a known target
 can receive a range or an explicit replacement for `gap`.
 A syntax default naming an earlier value or place can use its
 lexical name in a type or catalog selector. The name also survives
-inside array and applied types such as `Key[2]` and `Box<Box<Key>>`,
-whether a syntax default or an explicit argument supplies the type.
+inside array and applied types such as `Key[Key::Line.cells]` and
+`Box<Box<Key>>`, whether a syntax default or an explicit argument
+supplies the type. The count and the element type retain their
+lexical bindings even if one name selects both a catalog and a type.
 The caller can also receive a list as one argument and unpack it
 later. A literal `..` in that list contributes to `forwarded`.
 For lists passed on by name, `operandLists` gives each list with
