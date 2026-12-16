@@ -1640,6 +1640,12 @@ def _nested_types(files, loops, bindings):
         _stage_columns(src, line, aliases)
 
 
+def _member_owner(value):
+    """A bare row name can be the operand of a later member read."""
+    root = _selection_root(value)
+    return root if root != value else None
+
+
 def _row_selections(files, scopes, rows):
     """Recover the source cells of selected catalogs and types independently."""
     tables = {(src, pos, site, name)
@@ -1769,8 +1775,9 @@ def _row_selections(files, scopes, rows):
             if not table and (site[0], name) in hidden:
                 continue  # A code read has its own issuer even if the table needs an alias.
             paths = src.type_rows.get((pos, site, name), ())
+            root = _selection_root if table else _member_owner
             if (table or any(paths)) and (uses := dict.fromkeys(
-                    supplied(src, pos, site, name, env, paths, _selection_root))):
+                    supplied(src, pos, site, name, env, paths, root))):
                 for (home, offset), at in uses:
                     home._traces.setdefault("syntax_read", []).append((offset, (at, name)))
                     reads[home, offset].add(name)

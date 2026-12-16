@@ -56,9 +56,12 @@ signature Named(x:word) -> sum:word
 fragment ReadRow dst n rows
   static for C T units in rows
     expand PairCell dst n C T units
-fragment PairRows dst n more=[Named Wide]
+fragment PairRows dst n more=[Named Wide] G=Long K=Short
   static for C T charge unit in [Short Narrow Cost::min Narrow::base, Long Wide Cost::max Narrow::high]
     expand ReadRow dst charge [C T unit]
     expand PairCell dst charge C T unit
   static for C T in more
     expand PairCell dst n C T
+  static for G in [Cost]
+    static for K in [{G}]
+      dst +%= word({K}::min)
