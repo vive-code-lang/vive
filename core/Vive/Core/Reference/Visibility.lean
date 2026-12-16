@@ -134,7 +134,7 @@ theorem primitive (h : exposed m op) :
   all_goals dsimp only [exposed,Operation.foldOperands,Operation.traverse] at h
   all_goals simp [Option.mapM] at h
   all_goals dsimp only [runOp,projectWindow,newOwner,destinationOp,inline,objectOp,hostOp,HostView.Operation.destination]
-  all_goals try simp only [Option.mapM,readByteView,length,readIndexed,readWords,readBuffer,readCompact,readSlice,
+  all_goals try simp only [Option.mapM,readByteView,length,readIndexed,readWords,readBuffer,readCompact,readSharedCompact,readSlice,
     variantAt,readPlace,readRoot,readInteger,lendElements,returnElements,hostResult,equalViewValues,arena,live,word,reg,fields,words,window,h]
   case' host.table => rw [fields h.2.2]
   case' pack | inject => rw [fields h.2]

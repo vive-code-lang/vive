@@ -82,7 +82,8 @@ theorem Target.exact {item : Value} (t : Target) (old : liveAt slots t.holder=.o
   all_goals
     first | obtain ⟨v,get,rfl⟩ := word data | have get : liveAt slots d=.ok item := data
   all_goals
-    simp only [op,runOp,readIndexed,readBuffer,readCompact,Core.Compaction.close,old,position,get,Edit.perform,Edit.shared,effect,output,bind,Except.bind,pure,Except.pure]
+    simp only [op,runOp,readIndexed,readBuffer,readCompact,readSharedCompact,Value.referent,
+      Core.Compaction.close,old,position,get,Edit.perform,Edit.shared,effect,output,bind,Except.bind,pure,Except.pure]
     split <;> first | rfl | (simp_all [return_,keep] <;> split <;> simp_all)
 end Mutation
 
