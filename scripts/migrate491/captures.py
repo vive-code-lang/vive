@@ -310,6 +310,50 @@ def _share_place_prefix(src, fragment, pos, expanded, name, parents=()):
 
 def _owners(files, owner, words, rows, fragments):
     locals_, labels, assignments, scoped = (defaultdict(dict) for _ in range(4))
+    actuals = {f"{src.path}:{line}": dict(terms) for src in files.values()
+               for line, terms in src.trace("template_actuals")}
+
+    def supplied_label(src, pos, head, name, fragment):
+        """Follow the part that supplies a label's scope back to its argument."""
+        word = token[0] if (token := NAME.match(src.text, pos)) else ""
+        for (file, line), args in src.invocations.get(head, ()):
+            site = f"{file}:{line}"
+            if not fragment or site not in fragment.callers:
+                break
+            env = dict(args)
+            role, selected = expand_name(word, env)
+            if role not in env:
+                prefix, marker, _ = word.partition("{")
+                if prefix and marker:
+                    return fragment, prefix
+                break
+            if selected != env[role]:
+                name = env[role]
+            terms = actuals[site]
+            omitted = {key for key, (col, _) in terms.items() if col is None}
+            key, token = fragment.default_origin(role, omitted)
+            src = files[Path(file)]
+            if key:
+                col, _ = terms[key]
+                term = NAME.match(src.text, src.offset(line, col)) if col else None
+                word = term[0] if term else key
+            else:
+                if token.text != name:
+                    break
+                fragment.member(role, name, {site: name})
+                word = name
+            fragment = owner.get(site)
+            if not fragment or name in fragment.bound:
+                continue
+            row = any(start.line < line <= stop.line and word in names
+                      for start, stop, names in src.static_scopes.values())
+            if word == name or row:
+                if row and word == name:
+                    fragment.share({name})
+                else:
+                    fragment.scratch.add(name)
+                return fragment, name
+
     for src in files.values():
         selected = {(line, name): choice for (line, _), (name, choice) in src.trace("row_names")}
 
@@ -385,13 +429,15 @@ def _owners(files, owner, words, rows, fragments):
                     home.scratch.add(name)
         for pos, worker in src.trace("worker"):
             binding(pos, worker.name)
-        for event, index in (("frame_local", locals_), ("frame_label", labels)):
-            for pos, (path, (proc, name)) in src.trace(event):
-                key = src.locate(path), proc.partition("<")[0]
-                site = f"{src.path}:{src.position(pos)[0]}"
-                index[key][name] = owner.get(site)
-                if event == "frame_local":
-                    binding(pos, name)
+        for pos, (path, (proc, name)) in src.trace("frame_local"):
+            key = src.locate(path), proc.partition("<")[0]
+            locals_[key][name] = owner.get(f"{src.path}:{src.position(pos)[0]}")
+            binding(pos, name)
+        for pos, (head, (path, (proc, name))) in src.trace("frame_label"):
+            key = src.locate(path), proc.partition("<")[0]
+            home = owner.get(f"{src.path}:{src.position(pos)[0]}")
+            parent, root = supplied_label(src, pos, head, name, home) or (home, name)
+            labels[key][name] = home, parent, root
         for pos, slot in src.trace("assignments"):
             site = _write_site(src, slot)
             frame = slot.get("external_frame")
@@ -441,13 +487,13 @@ def _observe_slots(op, used, fragment, written, slots, labels):
             else:
                 home.scratch.add(name)
     for name in _targets(op["words"]):
-        target = labels.get(name)
-        if fragment is target:
+        target, supplier, root = labels.get(name, (None, None, name))
+        if fragment is target or (fragment is supplier and root == name):
             continue
         if fragment and name in written:
             fragment.share({name})
-        if target and name in target.labels:
-            target.share({name})
+        if supplier and (supplier is not target or root != name or name in supplier.labels):
+            supplier.share({root})
     return outer
 
 

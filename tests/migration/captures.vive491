@@ -19,7 +19,21 @@ fragment Outer
   expand Advance total
   expand Save(.., 3)
 
+fragment Count dst again=up
+  again:
+  dst +%= 1
+  if dst < 2
+    goto again
+fragment Twice dst
+  expand Count dst
+  expand Count dst down
+
 fn main():word
+  visits := 0
+  expand Twice visits
+  if visits < 4
+    goto down
+  guard visits == 4
   dst:u8[2] := ..0
   n := 8
   step := 4

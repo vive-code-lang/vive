@@ -622,7 +622,7 @@ class Draft(Source):
                                       "row_collection", "all_fields", "cell_integer",
                                       "builtins", "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
                                       "implicit_input", "case_owner", "worker_access", "receiver_defaults", "resident_order",
-                                      "worker_place", "type_place"):
+                                      "worker_place", "type_place", "frame_label"):
                     payload = (filename, line), payload
                 if name == "resident_order":
                     _, (_, order) = payload
