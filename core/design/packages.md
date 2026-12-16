@@ -5927,9 +5927,11 @@ A private fragment can receive a column name as a syntax input.
 When the fragment calls a helper with a literal name such as
 `first`, an earlier column can make `first` select another cell.
 For a call with fixed inputs, inspect `constants` and `references`
-in the helper’s expansion. Look up each type in the template’s
-`referencedTypes`. An edit to a code or layout that no row
-selected leaves this pin unchanged.
+in the helper’s expansion. If the argument is quoted, check how
+the helper uses it. A whole `` `first` `` can remain protected while
+`Lane_{key}` selects `Lane_third` in the enclosing row. Look up
+that type in the template’s `referencedTypes`. If no row selects a
+private code or layout, editing it leaves this pin unchanged.
 
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from

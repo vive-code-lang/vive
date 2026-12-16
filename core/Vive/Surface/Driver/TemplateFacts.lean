@@ -3820,6 +3820,11 @@ private def issuedOperands (path : CallPath)
   -- other varying operands on the same row when forwarding the call.
   let columns := if path.multiple && given.any (fun p => rowReads lists (operandText p))
     then lists ++ loops else lists
+  let lexical := fun (p : Operand) =>
+    let key := Frame.Family.roleKey (operandText p)
+    Identifier.valid key &&
+      !(f.parameters.any (fun x => Frame.Family.roleKey x.key == key) || f.locals.keys.contains key ||
+        loops.any (fun l => l.names.any (fun k => Frame.Family.roleKey k == key)))
   let words := given.filter fun p =>
     let word := operandText p
     let key := Frame.Family.unbraced word
@@ -3829,14 +3834,34 @@ private def issuedOperands (path : CallPath)
       if !rowReads [l] word then false else if composed word then true else
       let column? := l.names.findIdx? (· == word) <|> l.names.findIdx? (· == key)
       !column?.any (fun i => l.rows.any (fun row => row[i]!.front == '`'))
-    p.supplied?.isNone && (selected || Identifier.valid key &&
-      !(f.parameters.any (fun x => Frame.Family.roleKey x.key == key) || f.locals.keys.contains key ||
-        loops.any (fun l => l.names.any (fun k => Frame.Family.roleKey k == key))))
+    p.supplied?.isNone && (selected || lexical p)
   -- Never pair a projected cell with another row's inferred operand.
   guard (!words.isEmpty && (!path.multiple || words.length == given.length))
   let file := path.root.file
   let call ← path.issue true
   let site ← call.site?
+  let u := call.use
+  -- A name supplied through a whole quote can select a different cell
+  -- at an explicit hole in the receiver. Keep that role and its marks.
+  let explicit := words.all fun p =>
+    if !(operandText p).contains '`' || !lexical p || !Identifier.valid (Source.memberName p.key) then false else
+    let slot := marker p.key
+    let hole := marker (Source.memberName p.key)
+    let keys := ({} : Keys).insert p.key p.key |>.insert slot slot
+    let keys := if hole != slot && input? (syntaxKeys u.family) hole == some p.key then
+      keys.insert hole slot else keys
+    let used := u.family.body.foldl (mentions keys) {}
+    let used := u.family.parameters.foldl (init := used) fun acc q =>
+      q.default?.elim acc (mentions keys acc)
+    used.contains slot && !used.contains p.key
+  let (site,params) ← if !explicit then pure (site,u.family.parameters) else do
+    let params := u.family.parameters.filter (fun p => words.any (·.key == p.key))
+    let row := "expand " ++ u.name ++ "(" ++ String.intercalate "," (params.toList.map (fun p => marker p.key)) ++ ")"
+    let origin : Frame.RowOrigin :=
+      {file := some u.family.file,number := u.family.firstLine,statement? := u.family.statement?,
+       caller := u.bindings,privateRoots := u.privateRoots,fragment := Frame.LocalRow.authored? row u.keys}
+    let site ← (Frame.expandLine u.family.file origin row 0 u.bindings call.pad).toOption
+    pure (site,params)
   let (sites,tokens) ← (issuedTokens file (call.headers.push site)).toOption
   let mut rows := #[]
   let mut seen : Std.HashSet (List (String × Fixed)) := {}
@@ -3844,16 +3869,17 @@ private def issuedOperands (path : CallPath)
     unless tokens[i-1]!.text == "expand" do continue
     let (name,cursor) ← (Pass.finish reference {path := file,tokens,pos := i}).toOption
     guard (name.text == call.use.name)
-    let (args,_) ← (Pass.finish (Frame.DeclarationFamily.operands call.use.family.parameters) cursor).toOption
+    let (args,_) ← (Pass.finish (Frame.DeclarationFamily.operands params) cursor).toOption
     let slots ← words.mapM fun p => do
       let arg ← args.find? (·.key == p.key)
-      guard (Identifier.valid arg.text)
+      let key := if arg.text.front == '`' && lexical p then Source.memberName arg.text else arg.text
+      guard (Identifier.valid key)
       let token := arg.site
       -- Worker signatures are keyed by the supplying declaration.
       let line := sites[token.toSite.sourceLine-1]!.number
       let site := (Frame.ownerAt? sites token.toSite).elim (file,line) fun owner =>
         owner.inputs?.elim (owner.file,line) (·.definition)
-      let value : Fixed := {site,text := arg.text,literal := true}
+      let value : Fixed := {site,text := key,literal := true}
       return (p.key,value)
     let (repeat_,all) := seen.containsThenInsert slots
     if repeat_ then continue

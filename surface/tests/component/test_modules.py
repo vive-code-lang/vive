@@ -3068,18 +3068,26 @@ pub fragment Quote(place dst)
         quoted = lib.replace("for {P}", "for P").replace("for {X}", "for X")
         quoted = quoted.replace("Choose(dst,{X},X)", "Choose(dst,`X`,X)")
         multiple = quoted.replace("[third]", "[third,left]")
+        component = quoted.replace("[first]", "[`first`]").replace("Read(dst,first)", "Read(dst,`first`)")
+        protected = component.replace("for P", "for {P}").replace("for T", "for {T}")
 
         def review(owner, provider):
             return request('api', path='lib.vive', source=owner, files={'reader.vive': provider})['fingerprint']
 
-        for owner, selected, dormant, value in ((lib, 2, 4, 4), (quoted, 4, 3, 8), (multiple, 4, 2, 12)):
-            files = {'lib.vive': owner, 'reader.vive': reader}
+        body = reader.split('pub fragment')[0] + """pub fragment Read(place dst,syntax key)
+  dst = word(Fee::{key}) +% sizeof<Lane_{key}>()
+"""
+        cases = ((lib, reader, 2, 4, 4), (quoted, reader, 4, 3, 8), (multiple, reader, 4, 2, 12),
+                 (component, body, 4, 2, 8), (protected, body, 4, 2, 8),
+                 (protected, body.replace('syntax key', 'syntax `key`'), 4, 2, 8))
+        for owner, provider, selected, dormant, value in cases:
+            files = {'lib.vive': owner, 'reader.vive': provider}
             run = request('run', path='app.vive', source=caller, files=files, entry='probe')
             self.assertEqual(run['observation']['result'], value)
-            base = review(owner, reader)
-            self.assertNotEqual(base, review(owner, reader.replace(f"={selected}", "=9")))
-            self.assertEqual(base, review(owner, reader.replace(f"={dormant}", "=9")))
-            self.assertNotEqual(base, review(owner, reader.replace("u16" if selected == 2 else "u32", "u64")))
+            base = review(owner, provider)
+            self.assertNotEqual(base, review(owner, provider.replace(f"={selected}", "=9")))
+            self.assertEqual(base, review(owner, provider.replace(f"={dormant}", "=9")))
+            self.assertNotEqual(base, review(owner, provider.replace("u16" if selected == 2 else "u32", "u64")))
 
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"

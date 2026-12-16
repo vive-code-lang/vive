@@ -6046,7 +6046,9 @@ A whole hole and the same hole in a joined name MUST agree.
 When a closed fragment supplies a column name, a literal operand
 to a helper can read the selected cell. The helper’s reviewed
 defaults MUST use the same name and issuing file as the expanded
-call in each row.
+call in each row. If a helper reads a quoted name through an
+explicit hole, review MUST follow the hole’s selected cell, including
+for a method or layout assembled in the helper body.
 When one syntax input supplies the name of another input as a
 column, that column MUST preserve the other input’s independent
 argument, including an explicit hole forwarded to a helper.
