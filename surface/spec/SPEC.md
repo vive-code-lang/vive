@@ -5415,7 +5415,9 @@ MUST keep its private root when a row supplies its suffix.
 A column in the receiving fragment MUST leave a nested braced
 binder intact until its selector runs. If the caller supplied a bare,
 braced or quoted column, the declaration uses the name selected
-by that column before comparing it with sibling names. A
+by that column before comparing it with sibling names. If the
+fragment declares the supplied column again in a nested header,
+the declaration MUST use the same name. A
 braced declaration keeps its braces, including when an exact
 protected input supplies the selected name. References to
 the binder by its authored or resolved braced name MUST read

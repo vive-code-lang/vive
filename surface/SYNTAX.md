@@ -4567,6 +4567,9 @@ with input `` syntax `col` ``, an outer `static for col in [old]`
 leaves both names in a nested `` (col,`col`) `` header intact.
 Passing `other` gives that header two names. Passing `col` repeats
 one name and is an error.
+Suppose `{T}` and `{U}` both receive columns that select `u8`.
+Even inside `static for {T} in [u64]`, the header `({T},{U})`
+would declare `u8` twice. Supply distinct names for those columns.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

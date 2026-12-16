@@ -329,7 +329,7 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
 /-- An operand names its most recent active declaration. Each use
     keeps the declaring invocation and the slot it wrote. -/
 @[inline] private def Lexical.addressSite? (lex : Lexical) (env : Substitution.Bindings)
-    (m : LocalMark) (t : Token) (stored := false) : Option (Nat × String) := do
+    (m : LocalMark) (t : Token) (stored := false) : Option (Nat × String × String) := do
   let some (.via issuer uses) := m.pending? | none
   uses.findSome? fun (owner,formal) =>
     let read := fun input => lex.supplied.findSome? fun (line,slots) => do
@@ -342,7 +342,7 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
         guard (((row.token t.sourceColumn).parameters row).contains (owner,some input))
       let id := slotId line name
       guard (env.contains (slotKey id))
-      return (line,id)
+      return (line,name,id)
     read formal <|> do
       -- Leave a new protected binder in this statement free to mask
       -- its bare name. A helper may already have received that name.
@@ -352,7 +352,7 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
 
 private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)
     (m : LocalMark) (t : Token) (stored := false) : Option String :=
-  (lex.addressSite? env m t stored).map Prod.snd
+  (lex.addressSite? env m t stored).map (·.2.2)
 
 private def choice (lex : Lexical) (env : Substitution.Bindings) (mark : LocalMark) (key : String) :=
   let requested := markedKey mark key
@@ -928,9 +928,11 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
   let site? := match t.role with
     | .composed [(0,m)] => if m.width == t.text.length then lex.addressSite? scope.outer m t else none
     | _ => none
-  let (line,selected?) ← site?.map (fun (line,id) => (line,scope.outer[slotKey id]?)) <|>
-    (lex.headers.find? (·.1.contains prior)).map (fun (_,line) => (line,value?))
-  if (lex.rows[line-1]?.bind (·.statement?)) == some recipient then return (t.text,false)
+  let (line,name,selected?) ← site?.map (fun (line,name,id) => (line,name,scope.outer[slotKey id]?)) <|>
+    (lex.headers.find? (·.1.contains prior)).map (fun (_,line) => (line,t.text,value?))
+  if (lex.rows[line-1]?.bind (·.statement?)) == some recipient then
+    if name == Family.parameterKey t then return (t.text,false)
+    return (name,name.front != '{')
   if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
     return (t.text,false)
   -- A bare T keeps its lexical role beside the caller's quoted `T`.
