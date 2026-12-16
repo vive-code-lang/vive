@@ -246,8 +246,10 @@ structure ColumnSlot where
   literal : Bool
 
 private def ColumnSlot.selects (s : ColumnSlot) (role value : String) :=
-  role == s.role || (Family.unbraced role == s.role ||
-    s.literal && Family.roleKey role == Family.roleKey s.role) && Family.unbraced value == s.name
+  let same := Family.unbraced role == s.role
+  -- An inferred column shadows its protected input for this block.
+  role == s.role || s.literal && same ||
+    Family.unbraced value == s.name && (same || s.literal && Family.roleKey role == Family.roleKey s.role)
 
 /-- A syntax input can contain an entire tuple. Rename its marked
     columns on the header only. Other operands still use the originals. -/

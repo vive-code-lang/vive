@@ -731,6 +731,9 @@ distinct after the enclosing loop selects its row. This also applies
 when one syntax input supplies the whole tuple. For example,
 `expand Row(a, (a, Tail))` passes the earlier `a` as the first input.
 Binding the pair in `Row` leaves that input unchanged.
+With `syntax {a}` and `syntax earlier={a}`, a private
+`static for a in [Index]` makes `{a}` select `Index` in the loop body.
+`earlier` keeps the original input. After the loop, `{a}` does too.
 A generated procedure can read a sibling code family or table from its
 own `instantiate` even if the provider has a declaration of the same name.
 Inside `static for kind in [codes]`, the heading `{kind} Keys = x`

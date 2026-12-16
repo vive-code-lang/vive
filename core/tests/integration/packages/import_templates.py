@@ -888,6 +888,12 @@ fragment Row(syntax x,syntax y,syntax z,syntax q)
     assert invoke(app, *args) == expected
     rows.write_text(resolved.replace(",Tail)", ",Catalog)"))
     invoke(app, error="duplicate family parameter")
+    rows.write_text("""codes Index = A=3
+pub fragment Pair(syntax {a},syntax b,syntax earlier={a})
+  static for a in [Index]
+    First earlier::A {b}::A {a}::A
+""")
+    assert invoke(app, *args) == expected
     # The same selection supplies one tuple slot and an earlier operand.
     rows.write_text("""codes Catalog = A=0
 codes Index = A=3
