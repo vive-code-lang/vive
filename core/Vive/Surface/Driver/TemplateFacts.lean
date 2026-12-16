@@ -235,7 +235,7 @@ private def suppliedPath? (args : Captured) (root name : String) :=
     {site := a.site,text,siblings := a.siblings,spelling? := a.spelling?.filter (·.caller)}
 
 private def compoundType (text : String) :=
-  text.front != '[' && (text.front == '&' || text.contains '[' || text.contains '<')
+  text.front == '&' || text.contains '[' || text.contains '<'
 
 private def boundTypes (args : Captured) (text : String) (lookup : String → Option Fixed) :=
   (typeRoots [text] args.contains).flatMap fun n =>
