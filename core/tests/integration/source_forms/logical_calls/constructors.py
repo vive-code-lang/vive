@@ -731,6 +731,25 @@ pub fn caller(flag:bool, n:u16) -> marked narrow wide:word
         assert observe(fn, False, 65535) == (255, 0, 0)
         self.check_framed("sourceProgram")
 
+    def test_an_exclusive_subrange_fixes_the_worker_input_width(self):
+        fn = self.export("""fn next<I:integer>(edit child:mutslice<I>, n:I):I
+  child[0] = n
+  return n +% 1
+type Tail<I> = mutslice<I>
+fn relay<I:integer>(edit child:Tail<I>, n:I):I
+  return next(edit child[..], n)?
+fn tail(edit child:mutslice<u16>, n:u8):u16
+  return relay(edit child[1,1], n)?
+pub fn caller() -> answer first second:word
+  using xs := buffer.init<u16>(2)?
+  buffer.put(xs, u16(7))?
+  buffer.put(xs, u16(8))?
+  y := tail(edit xs[..], 255)?
+  return y, xs[0], xs[1]
+""", [])
+        assert observe(fn) == (256, 7, 255)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_a_field_or_loan_fixes_the_width_of_a_narrower_input(self):
         fn = self.export("""type Tag<A> = word
 type Same<I> = I

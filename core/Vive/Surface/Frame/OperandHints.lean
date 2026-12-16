@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ExclusiveSlices.Children
 import Vive.Core.TypeGrowth.Variables
 import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.CallScope.Arguments
@@ -1051,7 +1052,12 @@ def OperandHints.nestedHints
     if let some ty := hints[f.name]? <|> h.declared (h.term x) then known := known.push (f,ty)
     else if (h.term x matches .window .. | .unary {text := "edit", ..} (.window ..)) &&
         f.type.any (appliedParameter c.typeParams) then
-      known := known.push (f, ← h.ordinary x)
+      -- An editable subrange of an exclusive slice grants another
+      -- child to the callee. It cannot open a standalone mutable view.
+      let child := if let .unary _ (.window parent ..) := h.term x then
+        (h.declared parent).filter fun ty => ((h.calls.storageType? ty).bind Core.ExclusiveSlices.element?).isSome
+        else none
+      known := known.push (f, ← child.elim (h.ordinary x) pure)
     else if structured && (computed || !c.needsContext f (h.term x)) &&
         f.type.any (needsTypeArgument pending) then
       -- Match written inputs in declaration order before applying defaults.
