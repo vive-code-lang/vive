@@ -3195,6 +3195,8 @@ A pinned template MUST retain layouts and catalog members read by
 applied defaults through enclosing private columns. When a supplied
 name and a column share a spelling, review each read in its own
 module, including slots that remain open across helper calls.
+When a hole can only read one column, an unrelated private layout
+in the same module MUST remain outside that selection’s contract.
 A worker’s `frame.logical.slotTypes` preserves applications of
 parameterized aliases in its inputs and results, including indirect uses.
 The worker’s `referencedTypes` includes the aliases and argument types

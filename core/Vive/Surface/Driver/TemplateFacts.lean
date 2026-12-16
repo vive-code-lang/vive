@@ -1805,13 +1805,19 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         let exact := key?.isNone && (f.statements || Frame.Family.bracedName column) && root == role n
         let pair : ColumnMatch := {column,operand := if braced || exact || overlap then n else name}
         if key?.isNone && named column && varies name && !call?.all (namesHelper · name column) then continue
-        let open_ := varies key || varies name || rebound n
+        -- An exact hole in the call reads the named column. A hole
+        -- added to review another spelling can still read its lexical name.
+        let alias := rebound n
+        let direct := alias && Frame.Family.bracedName n && !supplied && role pattern == role n &&
+          !(argument? known key).any (·.privateColumn? == some n) &&
+          call?.any (fun c => c.operands.any (fun p => !omitted p && operandText p == n))
+        let open_ := varies key || varies name || alias && !direct
         let term := if supplied then value name else Frame.Family.unbraced name
         if open_ || key?.isNone && composed column && pattern.contains '{' &&
             (choices pattern fun _ => #[term]).contains term then
           active := true
           varying := addColumn varying pair (if varies name then marker name else term)
-        else if pattern == term then
+        else if direct || pattern == term then
           active := true
           fixed := pair :: fixed
     -- A later column can also read a matching name in its selector.

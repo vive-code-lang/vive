@@ -872,6 +872,10 @@ A slot can remain open across several calls. Inside
 `static for {T} in [X]`, an applied `sizeof<{T}>()` default
 with no input binding `{T}` reads the caller’s `X` even if
 the intervening calls never name the column.
+Supply `` `T` `` for a helper’s `syntax T` and
+let that helper bind `static for T in [Y]`. With no competing
+caller slot, forwarding `` {`T`} `` selects `Y`. Editing
+an unrelated private type leaves that layout promise intact.
 If an earlier input supplied the suffix of a name whose prefix
 is still open, an unrelated row leaves the suffix intact. A
 later row can bind the complete name.

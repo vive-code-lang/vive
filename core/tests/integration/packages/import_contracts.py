@@ -2039,6 +2039,15 @@ pub fragment Decide(place dst)
         old = capture(client)["referencedTypes"]
         slots.write_text(provider.replace(layout, "array<u8,9>"))
         assert capture(client.replace(layout, "array<u8,9>"))["referencedTypes"] != old
+    # An exact hole can be spelled differently from the formal it
+    # selects. Unknown private names in that file are still unreachable.
+    for caller, key, hole in (("R", "T", "{`T`}"), ("{`T`}", "Q", "{T}")):
+        client = outer % (caller, "`T`")
+        provider = (inner % (key, key, hole)) + "type Spare = u16\n"
+        slots.write_text(provider)
+        old = capture(client)
+        slots.write_text(provider.replace("Spare = u16", "Spare = u64"))
+        assert capture(client) == old
     # A differently named input can bind the same catalog name.
     catalog = inner.replace("sizeof<{key}>()", "word({key}::Fee)")
     catalog = catalog.replace("type T = u32", "codes T = Fee=4").replace("type Y = u8", "codes Y = Fee=1")
