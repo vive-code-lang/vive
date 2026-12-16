@@ -499,7 +499,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         if i == 1 && name != names.get! callee.inputs.head!.name then
           problem t "both mutable windows must come from the same buffer or child"
         children := children.push ⟨lo,n,ChildLimit.select count endpoint (i < lastCut)⟩
-      else windows := windows.insert f.name ⟨lo,n,a⟩
+      else
+        windows := windows.insert f.name ⟨lo,n,a⟩
+        let s ← get
+        reads := reads.add s.calls s.shapes callee f s.types name i none (window := true)
       continue
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let prior ← get

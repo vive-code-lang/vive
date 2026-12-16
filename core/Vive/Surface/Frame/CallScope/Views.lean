@@ -665,10 +665,10 @@ structure InputReads where
     Core can share view descriptors. -/
 def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) (c : Callable) (f : Source.Formal)
     (types : Std.HashMap String String) (src : String) (pos : Nat)
-    (target? : Option String) : InputReads := Id.run do
+    (target? : Option String) (window := false) : InputReads := Id.run do
   let formal := (target?.bind (types[·]?)).getD (f.type.getD "word")
   if formal == "word" then return reads
-  let reads := if reads.positions.isNone && types[src]? != some formal then
+  let reads := if !window && reads.positions.isNone && types[src]? != some formal then
       {reads with positions := some (s.resultLenders c (positionsOnly := true))}
     else reads
   let deferRead := fun (r : InputReads) ty op =>
@@ -696,6 +696,8 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
         return {reads with first := reads.first.insert src (pos,f),
                            pending := reads.pending.push ⟨i,prior.name,name,"dup",none⟩}
     return deferRead reads name "dup"
+  if window then
+    return if c.mode f == .read && (actual? () matches some (.array ..)) then repeated () else reads
   -- Positions and selected references can retain an implicit loan.
   -- Form its descriptor from the captured operand at call entry.
   if target?.isSome || reads.positions.any (·.contains f.name) then

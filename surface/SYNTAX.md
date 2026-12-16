@@ -3551,7 +3551,9 @@ calls. For example, `sizeof<u8[4]>()` returns 4, and
 After `methods first`, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
 If a helper takes two shared slices, `choose(row.items,row.items)?`
-lends the same array twice. Finish using either returned slice
+lends the same array twice. If the first input takes an array value,
+`choose(row.items,row.items[start..])?` copies the value and lends
+the suffix. Finish using a returned slice
 before editing `row.items`. To lend the old contents while editing
 the row, bind `saved := row.items` first and lend `saved`.
 Array counts can use parentheses and members of an imported code family.

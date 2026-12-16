@@ -89,9 +89,10 @@ pub fn caller():word
   row.items[0] = 88
   return saved +% row.items[0]
 """
-        fn = self.export(source, [], outputs=1)
-        assert observe(fn) == (99,)
-        self.check_framed("sourceProgram")
+        cut = source.replace("(row.items,row.items,row.items)", "(row.items,row.items[..],row.items[1..])")
+        for text, expected in ((source, 99), (cut, 100)):
+            assert observe(self.export(text, [], outputs=1)) == (expected,)
+            self.check_framed("sourceProgram")
         self.source.write_text(source.replace("return saved", "return selected[0]"))
         self.assert_rejected([VIVE, "check", self.source], "live read")
 
