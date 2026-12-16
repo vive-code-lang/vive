@@ -1205,6 +1205,8 @@ three reads MUST follow the input passed to the receiving fragment.
 For a closed call through private fragments, the public template
 MUST record the selected default even when the call interpolates
 a quoted input or a syntax default copies its column.
+If a quoted alias and its hole select different rows, the template
+MUST record the default selected by the spelling written at the call.
 This rule also applies to a code label. If two nested columns
 select different labels, interpolating one in a syntax or value
 default MUST preserve its selection without granting access to a

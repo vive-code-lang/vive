@@ -1545,6 +1545,9 @@ pub fragment Build(place dst)
             ("key", "`T`", "T {T} in [i j]\n    expand Use(dst,{T})", "T", "T"),
             ("x,syntax key={x}", "{T}", "T in [j]\n    expand Use(dst,`T`)", "{T}", "T"),
             ("key", "S,syntax `T`=S", "S in [j]\n    static for `T` in [i]\n      expand Use(dst,{T})", "{T}", "{T}"),
+            ("key", "S,syntax `R`=R,syntax `T`=`R`", "`R` in [j]\n    expand Use(dst,{T})", "T", "T"),
+            ("key", "S,syntax `R`={`S`},syntax T={`R`}",
+             "`R` in [j]\n    static for {S} in [First]\n      static for T in [i]\n        expand Use(dst,`R`)", "T", "T"),
         ):
             lib = f"""codes Book_i = N=5
 codes Book_j = N=6

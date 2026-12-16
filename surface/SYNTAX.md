@@ -4604,6 +4604,8 @@ pass `{T}` to `` syntax `S`, syntax T=`S` ``. Bind `` `S` `` to `A` and
 A private helper can copy a quoted input with `syntax key={x}`.
 If a default reads `word(Book_{key}::Price)`, the public fragment’s
 approval covers the price from the column that `{key}` selects.
+With `` syntax `R`=R, syntax `T`=`R` ``, bind
+`` `R` `` to `j` and pass `{T}` to the helper. Review `Book_j::Price`.
 If you declare a separate input named `` {`right`} ``, forwarding
 that spelling keeps its input even inside `` static for `right` in [Y] ``.
 If `` {`T`} `` and `{T}` select different labels, forwarding one to

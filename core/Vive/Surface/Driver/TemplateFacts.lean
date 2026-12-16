@@ -2625,7 +2625,11 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         let first? := if f.statements && column == key && key?.isSome && key.front != '`' &&
             !supplied && n.front != '{' && (n.front != '`' || (links.get[key]?).any (·.text.front == '{')) then
             outer.reverse.findIdx? (·.names.contains column) else none
+        -- A written hole can follow a quoted input's earlier
+        -- column without rebinding the quote itself.
+        let quotedHole := name.front == '`' && n.front == '{'
         if f.statements && !braced && key? == some column && input.any (·.applied) &&
+            (!quotedHole || n == marker name) &&
             followedColumn? links loops name == some column then
           active := true
           fixed := pair :: fixed
@@ -2645,12 +2649,10 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           -- A later bare column does not replace the named slot.
           let exact := braced && role n != root && n == marker term
           -- A whole input keeps its spelling beside an exact outer hole.
-          -- A written hole can follow a quoted input's earlier
-          -- column without rebinding the quote itself.
-          let copied := name.front == '`' && n.front == '{' &&
-            followedColumn? links loops n == some column
-          if copied && loops.any (·.names.contains name) &&
+          -- A marker added for review cannot rebind an active column.
+          if pair.operand != n && loops.any (·.names.contains pair.operand) &&
               !call?.any (fun c => c.operands.any (fun p => !omitted p && operandText p == n)) then continue
+          let copied := quotedHole && followedColumn? links loops n == some column
           let operand := if !supplied && outerSlots.contains n && key? == some column &&
               pattern == term then term else if copied then n else pair.operand
           fixed := {pair with operand,depth? := if exact then some outer.length else first?} :: fixed
