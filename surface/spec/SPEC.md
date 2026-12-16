@@ -869,6 +869,9 @@ supplies one and the helper reads the other in the same suffix,
 the call’s `constants` MUST retain both prices.
 With a fixed prefix and an open amount, each selectable suffix is
 the decimal spelling of an unsigned word without leading zeros.
+A public syntax input in `Fee::{key}` can supply a column along
+with the member. Review MUST include selectable unsigned cells
+such as `Fee::Item.rank` even if the default supplies just `Item`.
 Passing a public `static` input to a helper MUST leave its selectable
 values open, including when the helper reads it in a default.
 If `static for cell in [key]` reads an enclosing column `key`,

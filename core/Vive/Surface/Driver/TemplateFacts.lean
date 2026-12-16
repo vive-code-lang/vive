@@ -741,6 +741,15 @@ private structure Review extends Source.HeaderBindings where
 
 private abbrev Review.callPath? (b : Review) := b.callPath.get
 
+/-- A public syntax input can supply a member together with a column.
+    Fixed names and captured words have no such alternative. -/
+private def Review.syntaxInput (b : Review) (slot : String) :=
+  if !Frame.Family.bracedName slot then false else
+  let link := input? b.supplied slot
+  let public? := b.callPath?.map fun path => path.root.parameters.any fun p =>
+    !p.input.captured && (marker p.key == slot || link.any fun a => marker p.key == marker a.text)
+  link.all (·.kind == .caller) && public?.getD link.isSome
+
 private def Review.issuedBooks (b : Review) (file : String) : Frame.Codes :=
   {b.books file with declaration? := fun owner => some (b.names owner)}
 
@@ -1326,6 +1335,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
       if label?.isNone && !bare then visible.tables.keys.toArray else if !indexed then codes else
         let products := visible.nominals.keys.filter fun n => !visible.codes.contains n
         codes ++ visible.tables.keys.toArray ++ products.toArray
+    let openKey := label?.isSome && b.syntaxInput key
     for catalog in catalogNames b keys target sources do
       let hidden := (bare || label?.isSome) && b.sibling root catalog
       if hidden && !indexed then continue
@@ -1367,11 +1377,15 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
         out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
       if key == "*" then continue
       let members := choices key fun _ => group.members.map (·.1)
-      let fields := choices attr fun _ =>
+      let declared := fun _ : Unit =>
         let columns := group.columns.get.val.toOption.getD #[]
-        #["mask"] ++ columns.filterMap fun c =>
+        columns.filterMap fun c =>
           if caller || (c.encoding matches .unsigned _) then some (if c.field == "mask" then "`mask`" else c.field)
           else none
+      let fields := choices attr fun _ => #["mask"] ++ declared ()
+      let fields := if openKey then
+          fields ++ (#[""] ++ declared ()).filter (!fields.contains ·)
+        else fields
       for col in (if bare then fields.push "" else fields) do
         let read? := if col.isEmpty then some Frame.CodeRead.ordinal else Frame.CodeRead.suffix? codes catalog col
         let some read := read? | continue

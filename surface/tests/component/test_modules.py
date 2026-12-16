@@ -5751,6 +5751,28 @@ pub fragment Read(place dst, syntax i=2)
         self.assertEqual(original, observe(padded=24))
         self.assertEqual(original, observe(shadow=28))
 
+    def test_a_whole_member_input_can_select_a_stored_column(self):
+        def review(price, argument):
+            lib = f"""codes Fee columns rank:word
+  Item {price}
+fragment Step(place dst, syntax key, n:word=word(Fee::{{key}}))
+  dst = n
+pub fragment Read(place dst, syntax choice=Item)
+  expand Step(dst,{argument})
+"""
+            app = """import lib (Read)
+codes Fee columns rank:word
+  Item 71
+pub fn main() -> n:word
+  expand Read(n,Item.rank)
+"""
+            result = request("run", path="main.vive", files={"lib.vive": lib}, source=app, entry="main")
+            self.assertEqual(result["observation"]["result"], price if argument == "choice" else 0)
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        self.assertNotEqual(review(11, "choice"), review(13, "choice"))
+        self.assertEqual(review(11, "Item"), review(13, "Item"))
+
     def test_a_forwarded_static_input_keeps_an_omitted_price_open(self):
         def observe(price):
             lib = f"codes Prices1 = slot3=11 slot4={price}\n"

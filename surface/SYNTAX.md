@@ -4639,6 +4639,9 @@ In `word(Fee::{stem}{(1+2)})`, it reads its own `Fee::right3`.
 After `Fee::`, bare `stem{(1+2)}` reads `Fee::stem3`.
 With `i=3`, a default `syntax key=stem{i}` keeps the supplier of
 `right3`. Another default can read `word({key}::Fee)`.
+In `word(Fee::{key})`, pass `Item.rank` for `syntax key` to read
+the stored column `Fee::Item.rank` in the fragment’s catalog.
+Passing `Item` alone reads its numeric code.
 Passing an open hole to `syntax key` and reading `{key}` again
 keeps the supplier of the whole name.
 For example, bind `` `T` `` to `i` and pass bare `T` to an input
