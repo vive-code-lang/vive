@@ -589,7 +589,9 @@ Its review includes lexical fragments in list elements and tuple fields.
 A selected cell retains the scope that supplied its leading name and
 all choices of earlier inputs, including those the caller can override.
 Passing the selection through another helper’s list or argument
-group preserves the supplier of each name and its row.
+group preserves the supplier of each name and its row. An inner
+list may reorder or repeat the selected fields. Each row keeps its
+own target and operands even when two suppliers use the same names.
 The provider's review covers complete names available in its scope.
 When a literal binder and its selected value can both reach the caller,
 the review includes each available type, catalog and indexed column.

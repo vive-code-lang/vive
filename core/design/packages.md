@@ -4644,7 +4644,10 @@ If you pass `Emit_B` as `first` to an imported helper with the default
 `items=[(first,Emit_B)]`, the `first` cell names your emitter. The
 second names the helper’s emitter. If the helper selects the first
 field as `key` and calls `expand Render([key])`, the next helper
-still sees your emitter.
+still sees your emitter. An inner list such as `[(job,key),(Local,key)]`
+also preserves each pair. Even if `job` is an imported fragment spelled
+`Local`, the second row names the helper's own `Local`. Each dispatcher
+is reviewed with the operand from its row.
 If `quote` defaults to the provider's private `Local` fragment, look
 for `Local` and its defaults in `offeredFragments` on the public
 template. The numbers in `fragmentOperands` index this list from zero.

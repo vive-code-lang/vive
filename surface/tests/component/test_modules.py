@@ -127,6 +127,31 @@ pub fn probe() -> dst:word
         self.assertNotEqual(report(provider, helper.replace('u16', 'u32')), old)
         self.assertEqual(report(provider, helper.replace('u64', 'u8')), old)
 
+    def test_inline_rows_keep_the_dispatcher_and_operand_together(self):
+        issuer = """import shop (Relay)
+asm fragment Fee(price=7)
+  movq ${price}, %[width]
+asm fragment Bill(item)
+  expand item
+pub asm fragment Send
+  expand Relay(Bill,Fee)
+"""
+        shop = """asm fragment Fee(price=9)
+  movq ${price}, %[width]
+asm fragment Bill(item)
+  nop
+pub asm fragment Relay(job,entry,rows=[(job,entry),(Bill,Fee)])
+  static for (left,right) in rows
+    static for (action,price) in [(left,right),(Bill,right)]
+      expand action(price)
+"""
+        def promise(a, b):
+            return request('api', path='lib.vive', source=a, files={'shop.vive': b})['fingerprint']
+
+        base = promise(issuer, shop)
+        self.assertNotEqual(base, promise(issuer.replace('price=7', 'price=8'), shop))
+        self.assertEqual(base, promise(issuer, shop.replace('price=9', 'price=10')))
+
     def test_literal_and_selected_catalogs_survive_a_list_relay(self):
         provider = """codes Sale = Fee=7
 codes bill = Fee=11

@@ -199,6 +199,7 @@ private structure CellSource where
   varying : Array Origin := #[]
 
 private structure ColumnSites where
+  home : Origin := ("",0)
   rows : Scopes := {}
   inputs : Captured := {}
   cells : Array (Thunk (Option (Array (Thunk CellSource)))) := #[]
@@ -3034,9 +3035,76 @@ private def ColumnSites.source? (sites : ColumnSites) (line : Nat) (word : Strin
     column := group.dependency
   return none
 
+/-- A list written inside a loop can reorder or repeat fields from the
+    same supplied row. Keep the suppliers together through these lists. -/
+private def ColumnSites.projections (sites : ColumnSites) (line : Nat) (names : List String) :
+    List Nat := Id.run do
+  if sites.inputs.isEmpty || (sites.rows.at? line).all (fun g => g.loops.tail.isEmpty) then return []
+  let mut i := sites.rows.sites[line]?.getD 0
+  let mut groups := []
+  let mut inline_ := false
+  let mut supplied := false
+  for _ in [:i] do
+    if i == 0 then break
+    let j := i
+    let g := sites.rows.groups[j]!
+    i := g.parent
+    if g.dependency.isEmpty then continue
+    let some loop := g.loops.head? | continue
+    groups := j :: groups
+    if g.dependency.front == '[' then
+      inline_ := inline_ || names.any fun k =>
+        (columnMatch? (leadingName k) (fun test => loop.names.findIdx? test)).isSome
+    else if inline_ then
+      if let some arg := argument? sites.inputs g.dependency then
+        supplied := supplied || arg.site != sites.home || (sites.cells[j]?.bind (·.get)).isSome
+  return if supplied then groups.reverse else []
+
+private abbrev BoundRow := List (String × Option Origin)
+
+private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
+    (names : List String) : Array (List (String × Origin)) := Id.run do
+  let mut rows : Array BoundRow := #[names.map fun k => (k,none)]
+  for i in groups do
+    let g := sites.rows.groups[i]!
+    let some loop := g.loops.head? | continue
+    if loop.rows.isEmpty then continue
+    let arg? := argument? sites.inputs g.dependency
+    let mut expanded := #[]
+    let mut seen : Std.HashSet BoundRow := {}
+    for current in rows do
+      let fields := current.map fun (key,site?) =>
+        if site?.isSome then none else
+        columnMatch? (leadingName key) (fun test => loop.names.findIdx? test)
+      if fields.all Option.isNone then
+        expanded := expanded.push current
+        continue
+      for row in loop.rows, r in [:loop.rows.size] do
+        let env := Frame.Substitution.environment loop.names row
+        let values := current.zipWith (fun entry j? => match j? with
+          | none => entry
+          | some j =>
+            let site? := arg?.map fun arg =>
+              let field? := (sites.cells[i]?.bind (·.get)).bind (·[j]?)
+              field?.elim arg.site fun cell => cell.get.varying[r]?.getD cell.get.home
+            (substitute entry.1 env,site?)) fields
+        let (found,next) := seen.containsThenInsert values
+        seen := next
+        unless found do expanded := expanded.push values
+    rows := expanded
+  return rows.map (List.map fun (name,site?) =>
+    (name,site?.getD ((argument? sites.inputs name).elim sites.home (·.site))))
+
 private def ColumnSites.select (sites : ColumnSites) (line : Nat) (word : String) : CellSites := Id.run do
-  let some (_,loop,source) := sites.source? line word | return {}
   let mut cells : Std.HashMap String (List Origin) := {}
+  let groups := sites.projections line [word]
+  unless groups.isEmpty do
+    for row in sites.project groups [word] do
+      for (name,site) in row do
+        let seen := cells.getD name []
+        unless seen.contains site do cells := cells.insert name (site :: seen)
+    return {cells}
+  let some (_,loop,source) := sites.source? line word | return {}
   for row in loop.rows, site in source.varying do
     let name := symbolic (.pure sites.inputs) word (Frame.Substitution.environment loop.names row)
     let seen := cells.getD name []
@@ -3066,6 +3134,7 @@ private def captureColumns (sites : Thunk ColumnSites) (line : Nat) (home : Orig
   if used.isEmpty then return ([],false)
   let used := target.row?.elim used fun pair => mentions keys used pair.1
   let fields := fields.filter used.contains
+  unless (sites.get.projections line fields).isEmpty do return (fields,true)
   if fields.any (fun k => (sites.get.source? line k).any fun (_,_,s) =>
       s.home != home || !s.varying.isEmpty) then return (fields,true)
   let lexical := b.names home.1
@@ -3114,6 +3183,15 @@ private abbrev Suppliers := List (String × Origin)
     rows can have different suppliers. Keep the fields of each row together. -/
 private def ColumnSites.forward (sites : ColumnSites) (line : Nat)
     (names : List String) : List (Keys → List Suppliers) := Id.run do
+  let projected := sites.projections line names
+  unless projected.isEmpty do
+    let mut table : Std.HashMap (List String) (List Suppliers) := {}
+    for row in sites.project projected names do
+      let key := row.map Prod.fst
+      let path := names.zip (row.map Prod.snd)
+      let paths := table.getD key []
+      unless paths.contains path do table := table.insert key (path :: paths)
+    return [fun env => (table.getD (names.map (substitute · env)) [[]]).reverse]
   let mut groups : Std.HashMap Nat (Frame.Family × List (String × CellSource)) := {}
   for key in names do
     if let some (group,loop,source) := sites.source? line key then
@@ -4515,7 +4593,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let sites : Thunk ColumnSites := Core.deferredIndex fun _ =>
     let rows := headerRows.get
     let cells := rows.groups.map fun g => Core.deferredIndex fun _ => suppliedSites? g links owners
-    {rows,inputs := known.get,cells}
+    {home := f.definitionId,rows,inputs := known.get,cells}
   let headerLoops := fun j => if j == 0 then [] else (headerRows.get.at? j).elim [] (·.loops)
   let mut nests : List (Nat × ReturnScope) := []
   let mut guards := []
