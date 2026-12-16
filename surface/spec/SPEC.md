@@ -625,6 +625,10 @@ The item still selects `u8` if a second helper binds `B` again.
 The same rule applies to an input substituted into a larger operand
 such as `Fees::X{key}`. A byte view `src.{Layout}` retains the
 selected layout and byte order through explicit and named forwarding.
+A quoted component contributes the name inside its backticks after
+selection. If `` {`key`} `` selects `` `Left` ``,
+`` {`key`}_Tag.tag `` uses `Left_Tag.tag` at the supplying site.
+A separate column named `Left` cannot capture that component.
 A default that copies a whole input or list item preserves the
 supplied spelling. Writing `[{T}]` in the default cannot turn
 a supplied lexical name into a request for a braced column.

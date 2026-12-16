@@ -302,10 +302,34 @@ termination_by ts.size-i
 def suppliedIntegers (sites : Array RowOrigin) (ts : Array Token) :=
   if sites.isEmpty then ts else collectIntegers sites ts 0 false #[]
 
+private def quotedName (t : Token) :=
+  Template.suppliedQuote t ||
+    (t.role matches .composed _ | .ordinary) && (Template.nameChar t.text.front || t.text.front == '`') &&
+      t.text.contains '`'
+
+/-- Once every static header has selected its input, a quoted component
+    contributes its letters to a longer name. A whole quote still names
+    the protected input. Move retained marks with their components. -/
+def renderedName (t : Token) : Token :=
+  if !quotedName t then t else
+    let letters := fun (s : String) => s.replace "`" ""
+    let name := letters t.text
+    if name == Source.memberName t.text || !Identifier.valid name true then t else
+      if let .composed marks := t.role then
+        RowBinding.compose t marks letters fun _ _ value => (letters value,true)
+      else {t with text := name}
+
+def renderedNames (ts : Array Token) :=
+  if ts.any quotedName then
+    match ts.back? with
+    | none => ts
+    | some marker => ((rowTemplate ts.pop).map renderedName).push marker
+  else ts
+
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (h : Header := default)
     (available := InputGroup.available tables.sites) : Except String (Array Token) := do
   let expanded ← expandStatic tables path (placeCalls (suppliedIntegers tables.sites tokens))
-  let ts := SetList.delimit expanded
+  let ts := SetList.delimit (renderedNames expanded)
   let qualified ← qualifyOperands path tables.codes h.inputGroups available (selectPaths ts)
   normalizeBody path (← Layout.read path qualified tables.codes)
 

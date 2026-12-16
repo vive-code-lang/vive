@@ -42,6 +42,28 @@ pub fn caller(edit src:mutbytes):word
             assert not fn(data, 1, c.byref(WORD())) and list(data) == [5, 11]
             assert observe(fn, data, 2) == (77,) and list(data) == [5, 77]
 
+    def test_quoted_pieces_join_after_selecting_the_code_and_field(self):
+        source = """codes Left_Code = N=2
+bytefields Left_Tag 4 tag:u8@0
+bytefields Right_Tag 4 tag:u8@1
+fragment Label(place data, syntax key)
+  data.u16le[@word({key}_Code::N)] = 513
+fragment Write(place data, syntax `key`, syntax tail)
+  static for {key} in [Right]
+    bytes.write data {`key`}_{tail}.tag 77 ?
+pub fn caller(edit src:mutbytes):word
+  expand Label(src,`Left`)
+  static for (Left,suffix) in [(Right,`Tag`)]
+    expand Write(src,`Left`,{suffix})
+  return 77
+"""
+        fn = self.export(source, [BYTE, c.c_size_t], outputs=1)
+        self.check_framed("sourceProgram", "sourceOwnership")
+        data = (c.c_uint8 * 4)(5, 11, 17, 19)
+        assert observe(fn, data, 4) == (77,) and list(data) == [77, 11, 1, 2]
+        self.source.write_text(source.replace("Left_Tag 4 tag", "Left_Tag 4 other"))
+        self.assert_rejected([VIVE, "check", self.source], "unknown byte field 'Left_Tag.tag'")
+
     def test_indexed_alias_of_default_worker_group(self):
         fn = self.export("""signature Data take value:owner
 fragment Bind(place i, syntax f, syntax key=grp)
