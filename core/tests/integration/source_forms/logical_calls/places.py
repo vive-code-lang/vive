@@ -1443,6 +1443,22 @@ pub fn caller(i:word) -> lo hi original:word
         assert observe(fn, 1) == (10, 22, 1)
         self.check_framed("sourceProgram")
 
+    def test_rebound_quoted_selection_respects_the_live_field(self):
+        source = """record Row left right:word derive copy forget
+fragment Update(place row, syntax field)
+  static for field in [right]
+    row.{field} = 7
+pub fn caller():word
+  row := Row(1, 2)
+  hold := &row.left
+  static for {`T`} in [left]
+    expand Update(row, {`T`})
+  return word(hold) *% 10 +% row.right
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (17,))
+        self.source.write_text(source.replace("hold := &row.left", "hold := &row.right"))
+        self.assert_rejected([VIVE, "check", self.source], "live read")
+
     def test_quoted_column_cells_and_selectors(self):
         fn = self.export("""record Row view:word derive copy forget
 pub fn caller(k:word):word

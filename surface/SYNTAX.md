@@ -4496,6 +4496,12 @@ you pass the name to another helper with `expand Pick(dst,Tag_{label})`. If
 applies to `expand Pick(dst,{prefix}_{label})` with `syntax prefix=Tag`. In
 `{label}{suffix}`, each hole supplies its own text and `{label}`
 determines which module owns the name.
+
+A caller can bind `` {`T`} `` to `left` and pass `` {`T`} ``
+for `syntax field`. Inside the fragment’s `static for field in [right]`,
+`row.{field} = 7` edits `row.right`. A live read of `row.right`
+prevents that edit, as in the [field loan example](../core/tests/integration/source_forms/logical_calls/places.py).
+
 Suppose you pass `{key}` as `syntax label` while `{key}` is 16.
 A helper that binds its own `{key}` to 8 builds `Pair16_8` with
 `Pair{label}_{key}`. If you pass an unbound `{key}`, the helper

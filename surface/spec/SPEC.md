@@ -935,8 +935,10 @@ substitution. With `syntax {T}`, giving the name `Other` to
 `Other` to `Right`. Giving it `T` makes the names coincide and
 expansion rejects that header.
 A nested row can shadow an enclosing binding. Its selector uses
-the enclosing scope. A static binding in the body can name the
-selected type or use a column as part of a longer type name.
+the enclosing scope. If a fragment binds its bare syntax input
+`field` as a column, `{field}` reads the new selection even if the
+caller passed `` {`T`} `` for `field`. A static binding in the body can
+name the selected type or use a column as part of a longer type name.
 For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default
 `word({key}.bit_width)` reads the lexical `T` if the caller

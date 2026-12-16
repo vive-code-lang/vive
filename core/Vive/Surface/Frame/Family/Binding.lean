@@ -1234,7 +1234,8 @@ private def Context.reserved (p : Context) (first size : Nat) : Array (List Scop
 def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Option Token := do
   guard (!p.reused.isEmpty)
   let lex := p.lexical
-  let recipient := (lex.rows[header.sourceLine-1]?).bind (·.statement?)
+  let receiver := lex.rows[header.sourceLine-1]?
+  let recipient := receiver.bind (·.statement?)
   let marks := match t.role with | .composed ms => ms | _ => []
   let earlier := lex.precedes t recipient
   let carry := fun (out : LocalMarks) i width key (unfilled : Bool) => Id.run do
@@ -1257,8 +1258,10 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
         if row.statement? == some site then
           if let .bound slot _ 0 := source then (site,slot) :: prior else prior
         else prior
-      let declared := p.reused.findSome? fun (_,col) => col.formal?.filter (fun f => uses.contains (site,f))
-      if declared.isSome then return out
+      let declares := fun formal => uses.any fun (owner,input) => owner == site &&
+        (input == formal || input.front == '{' && Family.unbraced input == formal &&
+          !receiver.any (fun row => row.caller.contains input))
+      if p.reused.any (fun (_,col) => col.formal?.any declares) then return out
     let some ⟨line,symbol,formal?,parameterOnly⟩ := p.reused.lookup key | return out
     if earlier && recipient.any (fun site => formal?.any (lex.namesInput arg site)) then
       return (i,{width,spelling? := some (slotId header.sourceLine key)}) :: out
