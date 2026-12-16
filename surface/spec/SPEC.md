@@ -866,6 +866,9 @@ argument keeps its plain, quoted or braced spelling. A list default
 selects earlier inputs at the declaration, before any statement column
 can reuse their names. If a marked column fills an open part of a
 name in the list, forwarding the list MUST keep that selection.
+If the first segment is open, the supplier of its first binding
+determines where the name resolves, for each row and for each
+operand supplied alone or in a list.
 A spelling constructed only in the private body does not by itself
 select a type.
 An operation or catalog selector offered through a list keeps the

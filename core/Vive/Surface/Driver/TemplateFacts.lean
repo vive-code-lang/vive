@@ -1104,7 +1104,7 @@ private def syntaxTypes (f : Frame.DeclarationFamily) (b : Review) (scope : Thun
     if p.input.captured then continue
     let some a := argument? scope.get p.key | continue
     let refs := suppliedTypeRefs b a
-    if !refs.isEmpty || a.text.front == '[' then issued := issued.insert p.key refs
+    if !refs.isEmpty || (a.text.front matches '[' | '{') then issued := issued.insert p.key refs
   return issued
 
 private def readsType (issued : Thunk (Std.HashMap String (List String))) (text : String) :=
@@ -1379,7 +1379,10 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
         let word := spelling i pos
         if direct then
           if let some a := (argument? known.get word).bind numericReceiver? then out := nominalRefs b.providers a :: out
-        unless Core.reservedTypeName root.text do out := refs word :: out
+        -- An unfilled leading segment still has no declaration site.
+        let openHead := direct && word.front == '{' && leadingName word != word &&
+          (input? known.get (leadingName word)).isNone
+        unless openHead || Core.reservedTypeName root.text do out := refs word :: out
       continue
     through := max through stop
     if ts[stop]!.text == "." then
@@ -2231,12 +2234,29 @@ private def syntaxKeys (f : Frame.DeclarationFamily) : Keys :=
 private def argumentLinks (f : Frame.DeclarationFamily) : Links :=
   .ofList (f.parameters.toList.map fun p => (p.key,{text := p.key,kind := publicSupply p.input}))
 
+/-- Only the first row to supply an unbound segment owns it. -/
+private def OperandScope.acquires (o : OperandScope) (text key : String) :=
+  key.front == '{' && (input? o.early key).isNone && (text.splitOn key).length > 1
+
+private def slotValue (site : Origin) (known : Captured) (word : String) :=
+  (argument? known word).getD {site,text := word,literal := true}
+
 /-- The same written collection supplies roles and type operands. -/
 private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array OperandScope)
-    (i : Nat) (text : String) (reader? : Option String := none) : Option (OperandScope × Array (Array String) × Nat) := do
+    (i : Nat) (text : String) (reader : Origin) (known : Captured) (forwarded := false)
+    : Option (OperandScope × Array (Array String) × Nat) := do
   let o ← tuples[i]?
+  guard (text.front == '[')
   let home := o.family.definitionId
-  guard (text.front == '[' && (reader?.any (· != home.1) || o.early.values.any fun a => a.any (·.site != home)))
+  let mut o := o
+  if text.contains '{' then
+    for loop in group.loops.tail.reverse do
+      for key in loop.names, j in [:loop.names.size] do
+        unless o.acquires text key do continue
+        let a := if loop.rows.size == 1 then slotValue reader known loop.rows[0]![j]!
+          else {site := reader,text := key}
+        o := {o with early := o.early.insert key (some a)}
+  guard (forwarded && reader.1 != home.1 || o.early.values.any fun a => a.any (·.site != home))
   let loop ← group.loops.head?
   let values ← group.rows?
   let width := (← values[0]?).size
@@ -2265,7 +2285,7 @@ private def projectedOperands (b : Review) (owner : OperandScope) (tuples : Arra
   let mut inputs := owner.local_
   for g in loopScopes groups (groups.sites[owner.line]?.getD 0), j in [:rows.size] do
     let some (i,text) := (input? owner.links.get g.dependency).bind Link.tuple? | continue
-    let some (o,cells,ordinal) := mixedCells? g tuples i text (some owner.family.file) | continue
+    let some (o,cells,ordinal) := mixedCells? g tuples i text owner.family.definitionId owner.local_ true | continue
     let mut spellings : Keys := {}
     if o.family.definitionId != owner.family.definitionId then
       -- Name a forwarded operand by its first position in the list.
@@ -2273,7 +2293,8 @@ private def projectedOperands (b : Review) (owner : OperandScope) (tuples : Arra
       for row in cells, r in [:cells.size] do
         for cell in row, c in [:row.size] do
           if spellings.contains cell then continue
-          let some a := fixedName o.family.definitionId o.early cell | continue
+          let some a := (if composed cell then composedName o.family.definitionId o.early cell else none) <|>
+            fixedName o.family.definitionId o.early cell | continue
           let label := s!"`{Frame.Family.roleKey g.dependency}.{r}.{c}`"
           inputs := inputs.insert label (some a)
           spellings := spellings.insert cell label
@@ -2739,13 +2760,25 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         indexColumns loops (scope.get.map fun key _ => key) id id
       let read := fun (env : Std.HashMap String (List String)) (term : String) =>
         (typeRoots [(bitsOwner? term).getD term] env.contains).flatMap fun name => (input? env name).getD []
-      let mut bindings := issued.get.filter fun key _ => (argument? scope.get key).isSome
+      -- A direct read can reach several declarations with the same
+      -- spelling when the leading column alternates between suppliers.
+      let selected := fun (parts : Captured) (text : String) =>
+        if text.front != '{' then none else
+        let key := leadingName text
+        loops.reverse.findSome? fun l => do
+          let j ← l.names.findIdx? (· == key)
+          guard (!l.rows.isEmpty)
+          return l.rows.toList.flatMap fun row =>
+            let a := slotValue f.definitionId scope.get row[j]!
+            (composedName f.definitionId (parts.insert key (some a)) text).toList.flatMap (suppliedTypeRefs b)
+      let mut bindings := issued.get.filterMap fun key refs =>
+        (argument? scope.get key).map fun a => (selected {} a.text).getD refs
       for l in regions.reverse, group in groups.reverse do
         let prior := bindings
         let source? := l.argument?.bind (argument? scope.get)
         let mixed? := source?.bind fun _ => do
           let (i,text) ← (input? owners.get.1.get group.dependency).bind Link.tuple?
-          mixedCells? group owners.get.2 i text
+          mixedCells? group owners.get.2 i text f.definitionId scope.get
         let rows := if source?.isSome then (group.loops.headD l).rows else l.rows
         for key in l.names, j in [:l.names.size] do
           let refs := rows.mapIdx fun i row =>
@@ -2753,7 +2786,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             if let some (o,cells,ordinal) := mixed? then
               if j < ordinal then [] else
               let text := cells[i]![j-ordinal]!
-              (fixedArgument b o.family.definitionId o.early true text).toList.flatMap (suppliedTypeRefs b)
+              let key := leadingName text
+              let each? := if (argument? o.early key).any (fun a => !a.literal && a.text == key)
+                then selected o.early text else none
+              each?.getD ((fixedArgument b o.family.definitionId o.early true text).toList.flatMap (suppliedTypeRefs b))
             else if let some arg := source? then suppliedTypeRefs b {site := arg.site,text := cell}
             else read prior cell
           bindings := bindings.insert key refs.toList.flatten.eraseDups
@@ -3327,12 +3363,27 @@ private def recordRole (b : Review) (role : Fixed) : StateM Reads Unit := do
     let value := {source with named,defaultType}
     modify fun r => {r with workerRoles := r.workerRoles.insert role.site value}
 
+/-- Carry a newly filled part with its list when another row can shadow it. -/
+private def retainParts (slots : Captured) (links : Links) (owners : Array OperandScope)
+    : Links × Array OperandScope := Id.run do
+  let mut out := links
+  let mut updated := owners
+  for (key,link) in links do
+    let some (i,text) := link.tuple? | continue
+    if text.front != '[' || !text.contains '{' then continue
+    let some owner := owners[i]? | continue
+    let parts := slots.toList.filter fun (k,v) => v.any (·.literal) && owner.acquires text k
+    if parts.isEmpty then continue
+    out := out.insert key {link with tuple? := some (updated.size,text)}
+    updated := updated.push {owner with early := owner.early.insertMany parts}
+  return (out,updated)
+
 /-- Keep the supplier of each written cell, even when two cells
     become the same word after substitution. -/
 private def suppliedSites? (group : TemplateDeclarations.Scope) (links : Thunk Links)
-    (tuples : Array OperandScope) : Option (Array (Thunk CellSource)) := do
+    (tuples : Array OperandScope) (reader : Origin) (known : Captured) : Option (Array (Thunk CellSource)) := do
   let (i,text) ← (input? links.get group.dependency).bind Link.tuple?
-  let (o,source,ordinal) ← mixedCells? group tuples i text
+  let (o,source,ordinal) ← mixedCells? group tuples i text reader known
   let home := o.family.definitionId
   let loop ← group.loops.head?
   return loop.names.mapIdx fun j _ => Core.deferredIndex fun _ =>
@@ -5086,7 +5137,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let owners := (← get).tuples
   let sites : Thunk ColumnSites := Core.deferredIndex fun _ =>
     let rows := headerRows.get
-    let cells := rows.groups.map fun g => Core.deferredIndex fun _ => suppliedSites? g links owners
+    let cells := rows.groups.map fun g => Core.deferredIndex fun _ => suppliedSites? g links owners f.definitionId known.get
     {home := f.definitionId,rows,inputs := known.get,cells}
   let headerLoops := fun j => if j == 0 then [] else (headerRows.get.at? j).elim [] (·.loops)
   let mut nests : List (Nat × ReturnScope) := []
@@ -5487,7 +5538,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           if nested || slots.isEmpty then slots else
           let open_ : Keys := .ofList ((slots.filter (fun k => (input? names.get k).isNone)).map fun k => (k,k))
           let used := target.operands.foldl (init := ({} : Std.HashSet String)) fun seen p =>
-            if omitted p then mentions open_ seen p.text else seen
+            if omitted p then mentions open_ seen p.text else
+            let text := ((argument? declared (operandText p)).map (·.text)).getD ""
+            if text.front == '[' || text.front == '{' && composed text then mentions open_ seen text else seen
           slots.filter used.contains
         let (captures,retain) := captureColumns sites inputs line f.definitionId target loops b declared
         let forward := Core.deferredIndex fun _ => sites.get.forward line captures
@@ -5612,12 +5665,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   modify fun r => {r with tuples := r.tuples.push owner}
               let slots := if !g.statements then {} else
                 (holes.zip values).foldl (init := inherited) fun slots (k,v) => slots.insert k (supply v none)
-              -- Bind a list's remaining holes on the way out of this row.
+              -- A marked column can fill a list or supply a name's leading segment.
               let fixed := Thunk.mk fun _ => literals slots
               let apply := if slots.isEmpty then apply else fun text values =>
                 (apply text values).map fun a =>
                   if a.text.front == '[' && a.text.contains '{' then
-                    {a with text := Frame.Substitution.text a.text fixed.get} else a
+                    {a with text := Frame.Substitution.text a.text fixed.get}
+                  else if a.text.front == '{' && composed a.text then
+                    (composedName a.site slots a.text).getD a
+                  else a
               let (supplied,links,actuals) := callInputs available_
                 args apply read (fun input text values =>
                   -- An unfilled syntax hole first acquires a layout
@@ -5626,6 +5682,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                       (input? local_ text).isNone then [] else
                   layoutTypes b f loops (.pure current) text values (caller := true))
                 spelled tuple? privateSlots roles target.marker? (sources := carried)
+              let mut links := links
+              if !slots.isEmpty then
+                let (next,owners) := retainParts slots links (← get).tuples
+                links := next
+                modify fun r => {r with tuples := owners}
               let enclosing := slots.filter fun k _ => (input? names.get k).isNone
               -- Each sequence has the helper's declared arity.
               let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids

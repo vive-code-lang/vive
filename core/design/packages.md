@@ -4867,6 +4867,11 @@ column reuses the input or type name. For `[{stem}_{Side}]`, if
 `stem` is `A` and a marked column fills `{Side}` with `left`,
 the helper reads `A_left` even inside its own `Side` loop. In a
 closed call, changing only `A_right` leaves this selection intact.
+
+The first segment can itself be open. Suppose a caller supplies
+`[{Slot}_left]`. A helper fills `{Slot}` in `[A,key]`, with `key`
+supplied as `A` by the caller. The two `A_left` names come from
+different files. If both types are used, the contract records both.
 A literal type used only in a private statement row stays private.
 When a loop offers a conversion or catalog field to a caller, follow
 each cell back to its supplier. For a forwarded list, a constant like
