@@ -5858,6 +5858,13 @@ A quoted piece can also name a type. With `` syntax `T`=Base ``,
 If callers can supply the piece, review the other matching names too.
 In `` Price_`T`_`T` ``, both occurrences select the same piece.
 
+If `` expand Pay(dst,`East`) `` passes a name to `syntax area`, a
+helper can use `area::At` as the byte offset and `Fee::{area}_Lane`
+as the value to store. Review `East::At` and `Fee::East_Lane` in
+the expansion’s `constants`. A pin that omitted either read can
+allow that edit. Run `./vive package contract DIR --entry Use`
+for the public fragment `Use` and save the selected values.
+
 Within a template or its selection, expansion and input rows, `constants`,
 `columnTypes`, `rowTypes`, `referencedTypes` and `referencedFrames` can gain names.
 For example, a helper receiving `Price_{key}` can gain

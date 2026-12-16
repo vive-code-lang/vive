@@ -812,7 +812,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
   let heads := Thunk.mk fun _ => rowHeads args.get ts
   let traversal := fun (i : Nat) => suffixes || heads.get.contains (ts[i]!.line,ts[i]!.column)
   let rowName := fun suffix => (selectedForm? args.get suffix #["rows"] (fun _ => false)).isSome
-  let member := fun (name : String) => if name.contains '{' then bound parts.get name else name
+  let member := fun (name : String) => if name.contains '{' then renderedPattern (bound parts.get name) else name
   for i in [:ts.size] do
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
     let root := ts[i]!.text
@@ -859,7 +859,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     let cell := suffix && label?.isSome && field.isEmpty
     if suffixes && !(bare || cell || label?.isNone && !label.isEmpty) then continue
     let supplied := alias?.isSome || input || named && row?.isSome || caller &&
-      (argument? args.get (leadingName family)).any fun a => !a.literal || indexed && label?.isNone
+      (argument? args.get (leadingName family)).isSome
     unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do continue
     let codes := b.books target.site.1
     let keys := if target.text.contains '{' then parts.get else fixed
@@ -872,7 +872,6 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
       let unassigned := fun text => (holeNames text).any fun name =>
         missing name || (input? b.supplied (marker name)).any fun a => (holeNames a.text).any missing
       if unassigned key || unassigned attr || unassigned (bound keys target.text) then continue
-    if caller && !supplied && !((bound keys target.text).contains '{' || key.contains '{' || attr.contains '{') then continue
     if indexed && !caller then continue
     let sources (visible : Source.FileExports) :=
       let codes := visible.codes.keys.toArray

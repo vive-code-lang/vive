@@ -773,6 +773,10 @@ parameter defaults, input types, readable worker headings, static
 declaration selectors, initializers and generated code columns.
 When caller syntax selects private members in a statement or a
 generated worker, `constants` also records the selectable reads.
+A fixed syntax argument passed to a private helper also selects
+members. Given `` `East` `` for `area`, the review MUST include the
+values of `East::At` for `area::At` and `Fee::East_Lane` for
+`Fee::{area}_Lane`. The same spelling applies in a parameter default.
 If `static for cell in [key]` reads an enclosing column `key`,
 the review MUST use its value for `{cell}_Pos::{member}`. This
 also applies when a helper reads the selected catalog in a default.

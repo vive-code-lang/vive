@@ -169,6 +169,31 @@ pub asm fragment Relay(job,entry,rows=[(job,entry),(Bill,Fee)])
         self.assertNotEqual(base, promise(issuer.replace('price=7', 'price=8'), shop))
         self.assertEqual(base, promise(issuer, shop.replace('price=9', 'price=10')))
 
+    def test_fixed_helper_argument_keeps_selected_catalog_and_member(self):
+        issuer = """codes East = At=1 Spare=4
+codes Fee = East_Lane=7 Other=8
+fragment Pay(place dst,syntax area)
+  dst.u8[word(area::At)] = word(Fee::{area}_Lane)
+pub fragment Use(place dst)
+  expand Pay(dst,`East`)
+"""
+        client = """import "issuer.vive" (Use)
+codes East = At=0
+codes Fee = East_Lane=3
+pub fn run(edit dst:mutbytes)
+  expand Use(dst)
+"""
+        def observe(src, expected):
+            result = request("run", source=client, path="main.vive", files={"issuer.vive": src},
+                             entry="run", inputs=["hex:0000"])
+            self.assertEqual(result["observation"]["mutableBytes"], [expected])
+            return request("api", source=src, path="issuer.vive")["templates"]["Use"]
+
+        pin = observe(issuer, [0, 7])
+        self.assertNotEqual(pin, observe(issuer.replace("At=1", "At=0"), [7, 0]))
+        self.assertNotEqual(pin, observe(issuer.replace("Lane=7", "Lane=2"), [0, 2]))
+        self.assertEqual(pin, observe(issuer.replace("Spare=4", "Spare=5"), [0, 7]))
+
     def test_literal_and_selected_catalogs_survive_a_list_relay(self):
         provider = """codes Sale = Fee=7
 codes bill = Fee=11
