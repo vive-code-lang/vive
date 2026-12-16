@@ -65,9 +65,13 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
   let preferred := fun key => types.bindings.getD key key
   let encode := Core.Declarations.asJson integerJson
   let shapes := (i.files.frameImports.getD i.root.file.get! {}).shapes
-  let records := declared.map fun r =>
-    let render := Thunk.mk fun _ => constructorInfo shapes calls r (encode (Core.Declarations.nominalJsonAs preferred r))
-    (r.name,("nominals",render))
+  let records := declared.zipWith (fun r raw =>
+    let render := Thunk.mk fun _ =>
+      let row := constructorInfo shapes calls r (encode (Core.Declarations.nominalJsonAs preferred r))
+      let order := if !r.constructible then [] else
+        raw.fields.filterMap fun f => if f.isOrderField then some f.name else none
+      if order.isEmpty then row else row.setObjVal! "order" (toJson order)
+    (r.name,("nominals",render))) i.checked.records
   let layouts := i.declarations.byteLayouts.map fun l =>
     (l.name,("byteLayouts",Thunk.mk fun _ => encode (JsonOutput.encode l)))
   let indexed := Std.HashMap.ofList (records ++ layouts)

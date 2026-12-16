@@ -267,6 +267,29 @@ pub fn pay():word
             fingerprints.add(api['fingerprint'])
         self.assertEqual(len(fingerprints), 4)
 
+    def test_comparison_projection_changes_imported_order(self):
+        client = """pub import jobs (Job)
+pub fn rank():word
+  x := Job(7, 9)
+  y := Job(9, 7)
+  a := &x
+  b := &y
+  let result:word
+  ref.cmp result a b
+  return result
+"""
+        provider = 'pub record Job rank:word ticket:word derive copy forget'
+        seen = set()
+        for field, expected in [('rank', 0), ('ticket', 2)]:
+            body = provider.replace(field + ':', 'order ' + field + ':')
+            query = dict(path='entry.vive', source=client, files={'jobs.vive': body})
+            self.assertEqual(request('run', entry='rank', **query)['observation']['result'], expected)
+            api = request('api', **query)
+            job, = api['nominals']
+            self.assertEqual(job['order'], [field])
+            seen.add(api['fingerprint'])
+        self.assertEqual(len(seen), 2)
+
     def test_selected_alias_includes_accessible_packet_projections(self):
         wire = """packed P key:u16le item:u8[9007199254740993]
 pub type Words = bytes<P>

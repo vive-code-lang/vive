@@ -449,6 +449,9 @@ For `bounds(*):Span` the pair is `["*","bounds"]`. Ordinary field
 permissions still apply.
 The API fingerprint includes this path because it also determines what
 `charge(..page)?` supplies for `limit`.
+For a constructible type with [fields marked `order`](../../core/spec/SPEC.md#keys-and-ordering),
+`order` lists their names in the order used by `ref.cmp`. These names
+also contribute to the fingerprint.
 `payloadNames` lists the names of each readable case's
 arguments in the same order. On a constructible type, `fieldDefaults`
 gives omitted integer values as exact decimal strings. Its keys are
