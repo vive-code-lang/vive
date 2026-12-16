@@ -6483,6 +6483,14 @@ or list, review MUST use the statement’s bound name and original
 catalog supplier. A receiver input with the same spelling as the
 selected member MUST NOT replace it. Unrelated literal reads on that
 statement stay private.
+
+For a typed value in a selected row, review MUST distinguish a
+quoted cell used as a whole member from the same cell used inside
+a longer name. A caller may supply an unclaimed hole in an
+enclosing row. Other cells MUST keep their selected values.
+An omitted tuple MUST preserve the protection of a field selected
+by an earlier input. Calls that render the same letters with
+different field selections MUST remain distinct during review.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual

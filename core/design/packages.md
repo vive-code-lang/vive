@@ -885,6 +885,15 @@ name unchanged. In the helper expansion, check `Fee::rows` for
 its own catalog and `Fee=Fee::rows` for the supplied one. Changing
 either selected member requires a new approval.
 
+An omitted tuple also keeps earlier selections. With
+``syntax `name`=Original, syntax fields=({name},Other)``, the first
+column is protected. Inside a helper that binds `{fields}` to
+`[(Pick,Spare)]`, `Original::Fee` still reads the lexical catalog
+`Original`. If the default instead uses ``(`name`,Other)``, the bare
+column supplies `Pick`. A provider that makes both calls reviews
+both prices, even if the helper receives the same letters.
+A fixed argument such as `{Name}` can itself name a column.
+Reading that argument as a catalog selects the column’s price.
 An adjacent list such as `[Then prior]` can supply two scalar
 rows or one pair. Suppose `syntax {x}` receives `Now` and
 `syntax prior` receives `Then`. Inside `static for {x} in [Then prior]`,
@@ -5140,6 +5149,16 @@ helper’s `place` input requires a writable location. The review
 shows `a` as the `argument` with that requirement. Switching to `b`
 can invalidate a caller that supplied a literal for `b`. The same
 rule covers a helper’s `static` input, which needs a constant word.
+A typed argument can use two spellings of one field.
+Suppose a fragment with `syntax {name}=Original`
+binds a private `name` to `Selected` and passes
+``[(name,`name`)]`` to a helper. For a row `(book,member)`,
+the typed argument `word(Bid_{book}::{member})` reads
+`Bid_Selected::Selected`. Reversing the two cells reads
+`Bid_name::Selected`. The quoted spelling contributes its letters
+inside the catalog name and selects the private column as a whole
+member. If the first cell is an unclaimed ``{`name`}``, an enclosing
+caller can supply it. The second cell keeps its selected value.
 For an input type such as `stem{(idx)}`, follow the name after the
 suffix is computed. Passing `Right` and `(1+2)` selects `Right3` where
 `Right` came from. The helper’s private `Right3` can change without

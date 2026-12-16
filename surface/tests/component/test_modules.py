@@ -3224,6 +3224,78 @@ pub fragment Read(place dst)
                 after = request("api", path="lib.vive", source=edited)
                 self.assertEqual(after["fingerprint"] != before["fingerprint"], fee == active)
 
+    def test_typed_catalog_member_and_prefix_read_distinct_roles(self):
+        lib = """codes Bid_name = name=3 Selected=5
+codes Bid_Selected = name=7 Selected=11
+fragment Price(place dst, n:word)
+  dst = n
+fragment Rows(place dst, syntax xs, static enabled=true)
+  static if enabled
+    static for (book,member) in {xs}
+      expand Price(dst,word(Bid_{book}::{member}))
+pub fragment Read(place dst, syntax {name}=Original)
+  static for name in [Selected]
+    expand Rows(dst,[(name,`name`)])
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
+        ambient = """import lib (Read)
+fragment Call(place dst)
+  static for {`name`} in [%s]
+    expand Read(dst,name)
+pub fn run() -> dst:word
+  expand Call(dst)
+"""
+        for fields, calls in (("name,`name`", {11: app}), ("`name`,name", {5: app}),
+                              ("{`name`},`name`", {5: ambient % "name", 11: ambient % "Selected"})):
+            source = lib.replace("name,`name`", fields)
+            for chosen, client in calls.items():
+                result = request("run", path="app.vive", source=client, files={"lib.vive": source}, entry="run")
+                self.assertEqual(result["observation"]["result"], chosen)
+            api = request("api", path="lib.vive", source=source)
+            rows = api["templates"]["Read"]["selections"][0]["expansions"][0]
+            loop = rows["selections"][0]["selections"][0]
+            price = loop["expansions"][0]["inputs"][1]["constants"]
+            self.assertEqual(set(price.values()), set(calls), fields)
+            for fee in calls:
+                edited = source.replace(f"={fee}", "=13")
+                after = request("api", path="lib.vive", source=edited)["fingerprint"]
+                self.assertNotEqual(api["fingerprint"], after, (fields, fee))
+
+    def test_default_tuple_fields_keep_earlier_selections_through_a_call(self):
+        lib = """codes Original = Fee=11
+codes Pick = Fee=13
+fragment Price(place dst, n:word)
+  dst = dst *% 100 +% n
+fragment Iter(place dst, syntax fields)
+  static for {fields} in [(Pick,Spare)]
+    expand Price(dst,Original::Fee)
+fragment Quote(place dst, syntax `name`=Original, syntax fields=({name},Other))
+  expand Iter(dst,fields)
+fragment Both(place dst, syntax name)
+  expand Quote(dst,{name})
+  expand Quote(dst,name)
+pub fragment Read(place dst, syntax rows=[Once])
+  static for _ in rows
+    expand Quote(dst)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  dst = 0\n  expand Read(dst)"
+        bare = lib.replace("({name},", "(`name`,")
+        both = bare.replace("expand Quote(dst)", "expand Both(dst,Original)")
+        default = both.replace("Both(place dst, syntax name)", "Both(place dst, syntax stem, syntax `name`={stem})")
+        default = default.replace("Quote(dst,name)", "Quote(dst,`name`)")
+        held = lib.replace("syntax fields)", "syntax Original, syntax fields=(Original,Other))")
+        held = held.replace("expand Quote(dst)", "expand Iter(dst,{Name})")
+        for source, original, updates in ((lib, 11, (17, 11)), (bare, 13, (13, 17)),
+                                          (both, 1113, (1713, 1117)), (held, 13, (13, 17)),
+                                          (default, 1113, (1713, 1117))):
+            before = request("api", path="lib.vive", source=source)["fingerprint"]
+            for fee, expected in zip((11, 13), updates):
+                edited = source.replace(f"Fee={fee}", "Fee=17")
+                run = request("run", path="app.vive", source=app, files={"lib.vive": edited}, entry="run")
+                self.assertEqual(run["observation"]["result"], expected)
+                after = request("api", path="lib.vive", source=edited)["fingerprint"]
+                self.assertEqual(before != after, expected != original)
+
     def test_supplied_tuple_prices_the_selected_and_independent_catalogs(self):
         lib = """codes Original = Fee=11
 codes Pick = Fee=17

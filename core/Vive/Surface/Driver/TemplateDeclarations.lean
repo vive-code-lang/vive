@@ -605,6 +605,57 @@ def guardInputs (inputs : Frame.Substitution.Bindings) (test : String) : Frame.S
     let env := if key.front == '{' then env else env.insert (marker key) value
     if key.front == '`' then env.insert (marker (Frame.Family.roleKey key)) value else env
 
+/-- A protected input that is never substituted leaves the same
+    letters in the header available as a private column. -/
+def CallPath.fixedSyntax (path : CallPath) :=
+  if path.closed then true else
+  let keys := path.used.toList
+  if !keys.all Frame.Family.bracedName then false else
+  let bound : Frame.Substitution.Bindings := .ofList (keys.map fun k => (k,k))
+  path.root.body.all (fun s => (mentions bound {} s).isEmpty)
+
+def ambientCell (slot : String) :=
+  Identifier.appendComponent (Frame.privateStem ++ "open_") (Frame.Family.roleKey slot)
+
+/-- An unresolved caller column has a private, length-delimited name.
+    Mark its origin before the binder joins it to another name. -/
+def ambientHeader (line : Nat) (labels slots : List String) : Frame.ExpandedRow :=
+  let cells := slots.map ambientCell
+  let tuple := fun (items : List String) => if let [name] := items then name else
+    "(" ++ ",".intercalate items ++ ")"
+  let text := "  static for " ++ tuple labels ++ " in [" ++ tuple cells ++ "]"
+  let keys := cells.map fun k => (k,{marks := [(0,{width := k.length})] : Frame.LocalKey})
+  let origin : Frame.RowOrigin := {number := line,fragment := some {source := text,keys := .ofList keys}}
+  Frame.Substitution.instantiate origin text 0 (.ofList (cells.map fun key => (key,key)))
+
+/-- An unclaimed hole in a supplied list can come from the caller's
+    enclosing column. Bind that column symbolically to keep the
+    selected values of its other cells. -/
+def CallPath.ambient? (path : CallPath) (subject : String)
+    (headers : Array Frame.ExpandedRow) : Option (IssuedCall × List String) := do
+  let params := path.root.parameters.toList.filter fun p => !p.input.captured
+  guard (!params.isEmpty)
+  let free := (headers.flatMap fun h => holeNames h.text).toList.eraseDups.filter fun name =>
+    Frame.Family.inputName name && !(Frame.Family.roleKey name).startsWith Frame.privateStem &&
+      !path.used.contains (marker name)
+  guard (!free.isEmpty)
+  let labels := free.map marker
+  let slots := free.map (marker ∘ Frame.Family.roleKey)
+  let header := ambientHeader path.root.firstLine labels slots
+  let inputs := (params.map (·.key)).zip (free.map Frame.Family.roleKey)
+  let args := path.root.parameters.toList.map fun p =>
+    (inputs.lookup p.key).getD (Frame.Family.roleKey p.key)
+  let call ← path.call?.get
+  let root ← (CallPath.start path.root subject (.pure call.prepared.families.definitions)).call?.get
+  let node ← path.reinvoke root args (some header)
+  return (node.inputCall,slots)
+
+/-- Restore the symbolic names after the binder consumes its literal cells. -/
+def ambientToken (slots : List String) (t : Token) :=
+  if slots.isEmpty then t else
+  let text := slots.foldl (fun s n => s.replace (Frame.privateSymbol (ambientCell n)) n) t.text
+  {t with text}
+
 def Scope.column? (s : Scope) (name : String) : Option (List String) :=
   s.loops.findSome? fun loop => do
     let i ← loop.names.findIdx? (fun key => Frame.Family.unbraced key == name)
@@ -954,10 +1005,7 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
     let first := g.loops.foldl (fun n l => n + l.names.size) 0
     let names := row.names.mapIdx fun i key =>
       if key == "_" || index? == some key then key else
-      let bare := Frame.Family.roleKey key
-      let claimed := c.tupleOnly && !fields[i]!.2 &&
-        (c.parameter (marker bare) || c.parameter (marker ("`" ++ bare ++ "`")))
-      let name := if key.contains '{' || claimed then key else marker key
+      let name := if key.contains '{' || c.tupleOnly && !fields[i]!.2 then key else marker key
       if key.contains '.' || c.parameter name then marker (toString (first+i)) else name
     {names,rows := row.rows,argument? := row.argument?}
   let fixed := Core.deferredIndex fun _ =>
@@ -968,7 +1016,11 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
     let keys := holes ++ exact
     let mut picks := #[]
     for key in loop.names, (text,open_) in fields do
-      if varying != open_ || key == "_" || !open_ && text == key then continue
+      if varying != open_ || key == "_" then continue
+      -- A bare field also supplies an unclaimed hole in a value
+      -- default. Keep a protected input's separate spelling.
+      if !open_ && text == key &&
+          (!c.tupleOnly || c.parameter (marker ("`" ++ Frame.Family.roleKey key ++ "`"))) then continue
       let names := if open_ then choices (if text.contains '{' then text else marker text) (fun _ => keys)
         else #[text]
       for name in names do

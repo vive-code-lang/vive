@@ -521,6 +521,7 @@ private structure Passed where
   dispatch? : Option (Captured × Links)
   /-- Explicit columns in the caller's row survive an intervening call. -/
   slots : Captured
+  tuplePath? : Option CallPath := none
   callPath? : Option CallPath
   initializerChoices? : Option (Thunk IssuedDefaults)
   fieldChoices? : Option IssuedFields
@@ -534,9 +535,24 @@ private structure Actual where
 private inductive RowOperand where
   | column (key : String)
   | supplied (value : Actual)
+  | capture (source : String) (reads : Constants)
+
+/-- Repeated calls can copy an earlier default or select a whole
+    input with the same letters. Use the binder's marks for reuse. -/
+private def selectedInputs (path? : Option CallPath) (actuals : List Actual) :
+    List (String × Nat × String) := Id.run do
+  unless actuals.any (fun a => a.operand.interpolation != .pending && a.syntax?.isSome) do return []
+  let some call := path?.bind (·.issue true) | return []
+  let mut names := []
+  for p in call.use.family.parameters do
+    if p.input.captured then continue
+    let some key := call.use.keys[p.key]? | continue
+    for (i,m) in key.holes do
+      if let some spelling := m.spelling? then names := (p.key,i,spelling) :: names
+  return names
 
 private abbrev UseId := Origin × List Actual × List (String × Option Fixed) ×
-  Option Projection × Option String × ReturnScope × List Origin × List String
+  Option Projection × Option String × ReturnScope × List Origin × List (String × Nat × String) × List String
 private abbrev Operand := Frame.DeclarationFamily.Operand
 
 private abbrev Observed := List (Array Token × Int)
@@ -711,6 +727,7 @@ private structure LayoutScope where
 
 private structure Review extends Source.HeaderBindings where
   pending : List String := []
+  tuplePath? : Option CallPath := none
   callPath : Thunk (Option CallPath) := .pure none
   initializerChoices? : Option (Thunk IssuedDefaults) := none
   priced := false
@@ -1590,7 +1607,25 @@ private def columnResolver (known : Captured) (links : Links) (outer? : Option P
   let catalog : String → Option Collection := fun key => do
     let arg ← catalogName f.definitionId local_ key
     guard (!arg.siblings.contains arg.text)
-    return ⟨scope arg.site.1,arg.text,argument key⟩
+    -- The invocation has already selected its defaults. A whole
+    -- marked field retains protection when a helper forwards the tuple.
+    let tuple? : Option String := do
+      guard (f.statements && arg.text.front == '(')
+      let supplied := input? (links?.elim b.supplied Thunk.get) key
+      guard (!supplied.any Link.argument)
+      -- A literal tuple with no earlier syntax or column is already fixed.
+      if let some (i,text) := supplied.bind Link.tuple? then
+        if let some home := tuples[i]? then
+          guard (text.contains '{' || !home.loops.isEmpty || home.family.parameters.any (!·.input.captured))
+      let call ← (b.callPath? <|> b.tuplePath?).bind (·.issue true)
+      let value ← input? call.use.bindings key
+      guard (call.use.family.definitionId == f.definitionId && value.front == '(')
+      let roles ← input? call.use.keys key
+      return (Frame.RowBinding.compose (Site.token default value) roles.holes.reverse id fun i m part =>
+        let left := value.toSubstring.drop (i-1)
+        let whole := !Frame.Template.nameChar left.front && !Frame.Template.nameChar (left.drop (1+m.width)).front
+        (if whole && m.spelling?.isSome then marker part else part,false)).text
+    return ⟨scope arg.site.1,tuple?.getD arg.text,argument key⟩
   let catalogs : (Bool → Array String) → Catalogs := fun siblings loops input product => Id.run do
     let fixed := if project?.isSome then literals local_ else {}
     let (known,keys) := loopRows (symbolic (.pure local_)) (.pure local_) loops input
@@ -3247,7 +3282,8 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           Frame.Family.bracedName n && role pattern == role n &&
             !(argument? known key).any (·.privateColumn? == some n))
         let direct := slot &&
-          call?.any (fun c => c.operands.any (fun p => !omitted p && operandText p == n))
+          (f.statements && supplied && key?.isNone && !varies name ||
+           call?.any fun c => c.operands.any fun p => !omitted p && operandText p == n)
         -- Rebinding a column keeps its original supplied name
         -- attached to the first cell. Its hole reads the new cell.
         let first? := if f.statements && column == key && key?.isSome && key.front != '`' &&
@@ -4666,7 +4702,8 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
     let values := if omitted p then next else owner?.elim available (·.links.get)
     let text := operandText p
     let alias? := input? values text
-    let (direct,observed) := if alias?.isNone && !omitted p &&
+    let (direct,observed) := if !(source? matches some (.capture ..)) &&
+        alias?.isNone && !omitted p &&
         (text.contains ':' || text.contains '.' || text.startsWith "nameof") then
       read text else (false,[])
     let link := alias?.getD <|
@@ -4688,7 +4725,13 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
       else if alias?.isSome && Frame.Family.bracedName text && !values.contains text then .supplied
       else .pending
     let link := {link with follows?,applied := follows?.isSome,interpolation}
-    let link := if let some (.column k) := source? then {link with column? := some k} else link
+    let link := match source? with
+      | some (.column k) => {link with column? := some k}
+      | some (.capture source reads) =>
+        -- The issued prices belong to the written expression, even
+        -- when symbolic alternatives give it different spellings.
+        {link with reads,text := if p.input matches .capture (.value _) then source else link.text}
+      | _ => link
     let given := !omitted p && !p.input.captured
     let values? := if direct && !p.text.isEmpty then some observed else none
     -- A default marker may be overridden by a single operand. Its
@@ -4711,6 +4754,39 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
         syntax_.insert p.key value?
       else syntax_
     (syntax_,next.insert p.key link,⟨p.supplied?.isSome,value,link⟩ :: actuals)
+
+/-- Each typed actual in a closed call has already been bound at its
+    own site. Reuse the emitted row before projecting syntax operands. -/
+private def capturedPrices (b : Review) (path? : Option CallPath) (target : NestedUse)
+    (carried : Std.HashMap String RowOperand) : Std.HashMap String RowOperand := Id.run do
+  let some path := path? | return carried
+  unless path.selected do return carried
+  let args := target.operands.filter fun p =>
+    p.input.captured && !omitted p && Vive.Text.hasPair (operandText p) ':'
+  if args.isEmpty then return carried
+  unless path.fixedSyntax do return carried
+  let some call := path.call?.get | return carried
+  let issued := call.inputCall
+  let ambient := Thunk.mk fun _ => path.ambient? b.subject issued.headers
+  let file := path.root.file
+  let books := b.issuedBooks file
+  let read := fun (key : String) (c : IssuedCall) (slots : List String) => do
+    let v ← c.use.values.find? (·.formal == key)
+    let site ← c.site?
+    let row := Frame.FamilyFragment.captured site (Frame.FamilyFragment.captureInputs c.use) v
+    let (sites,ts,_) ← (issuedCells file (c.headers.push row) c.headers.size true (some books)).toOption
+    let ts := ts.filter (·.line > c.headers.size)
+    if !ts.any (·.text != "<eof>") then return []
+    let actual := ts.map fun t => ambientToken slots t.operandName
+    let (reads,_) := openSelections {b with callPath := .pure path?} target.family.definitionId
+      {} (.pure {}) actual (.initializer sites #[])
+    guard (!reads.isEmpty)
+    return constants reads
+  let mut prices := carried
+  for p in args do
+    let reads? := read p.key issued [] <|> ambient.get.bind fun (c,slots) => read p.key c slots
+    if let some reads := reads? then prices := prices.insert p.key (.capture (operandText p) reads)
+  return prices
 
 /-- The caller's private column can name one slot of a tuple while
     supplying the value of the input that names another. -/
@@ -8222,6 +8298,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           alternatives (outerSlots := inherited) else (#[[]],.pure [],[])
         let declared := local_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
+        let carried := capturedPrices b callPath? target carried
         let prior? := passed?.bind (·.relay?)
         let operands? := if !late && prior?.isNone then none else callPath?.bind fun path =>
           issuedOperands path b templates f target loops inputs selectors choices_ carried prior?
@@ -8484,7 +8561,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 -- The same spelling in sibling columns can reach different
                 -- declarations even when the supplied arguments agree.
                 let issuers := callPath?.elim [] (·.issuers)
-                let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuers,b.pending)
+                -- A supplied or catalog list leaves its rows open. The
+                -- invocation can still determine fixed tuple inputs.
+                let tuplePath? := if !g.statements || callPath?.isSome then none else
+                  (b.tuplePath? <|> b.callPath?).bind fun p => p.enter g.definitionId selectors j []
+                let marked := selectedInputs (callPath? <|> tuplePath?) actuals
+                let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuers,marked,b.pending)
                 -- Every closed row supplies the same slots. The first use
                 -- also identifies the remaining inputs and enclosing scope,
                 -- so an equal use would repeat this entire batch.
@@ -8504,7 +8586,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let selectors? ← if seen then pure none else do
                   set {r with rowInputs := []}
                   let choices? := if direct then some {} else fieldChoices?
-                  follow g ⟨relay?,b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,initializerChoices?,choices?⟩ project? _found
+                  follow g ⟨relay?,b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,tuplePath?,callPath?,initializerChoices?,choices?⟩ project? _found
                 -- All bound default rows share this invocation. Report their
                 -- prices once, even if several syntax arguments are offered.
                 let mut priced := false
@@ -8739,7 +8821,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Review)
     let own := if (reviewedSettings g).isEmpty then roles else
       ((b.roles.get[g.definitionId]?).bind (·.get.toOption)).getD roles
     ReviewScan.call fun _ =>
-      headerReads g {b with callPath := .pure supplied.callPath?, initializerChoices? := supplied.initializerChoices?} own (needed || g.file != f.file) templates
+      headerReads g {b with tuplePath? := supplied.tuplePath?, callPath := .pure supplied.callPath?, initializerChoices? := supplied.initializerChoices?} own (needed || g.file != f.file) templates
         (.pure (available.get.erase g.definitionId)) (some supplied) project?
 termination_by available.get.size
 decreasing_by exact fewerFamilies _found
