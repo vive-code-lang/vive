@@ -1050,7 +1050,10 @@ An annotation `n:{key}` MUST select the same type as `{key}` in
 In that case `n:key` and `word(key.max)` can select a different type.
 For a forwarded input, the same spelling in the helper’s body MUST
 keep the selection and module of the default until another column
-binds that input. A supplied hole MUST remain open through a syntax
+binds that input. A separately declared braced input takes
+precedence over the unbraced alias in both reads, including when
+the input is supplied by a syntax default.
+A supplied hole MUST remain open through a syntax
 default that copies it, until its column is available.
 A slot can remain open across several calls. Inside
 `static for {T} in [X]`, an applied `sizeof<{T}>()` default

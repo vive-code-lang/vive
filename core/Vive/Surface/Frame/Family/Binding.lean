@@ -332,7 +332,7 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
     let read := fun input => lex.supplied.findSome? fun (line,slots) => do
       let header ← lex.rows[line-1]?
       guard (header.statement? == some owner)
-      guard (!stored || input == formal || !header.caller.contains formal)
+      guard (input == formal || !header.caller.contains formal)
       let (name,_) ← slots.find? fun (_,key) => key == input
       let selected := fun key => lex.headers.any (fun (keys,i) => i < line && keys.contains key)
       -- Only an unbound quote that the caller wrote can fall back to
@@ -357,8 +357,12 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
       return (line,name,id)
     read formal <|> do
       -- Try this invocation's bare input before following an older supply.
-      guard (formal.front == '{' && (stored || issuer.isSome &&
-        (issuer != some owner || lex.rows[t.sourceLine-1]?.bind (·.statement?) != some owner)))
+      guard (formal.front == '{' && (stored || issuer.isSome))
+      if !stored && issuer == some owner then
+        -- An initializer is printed at the call site. Its first
+        -- parameter selection still identifies the consuming helper.
+        guard ((lex.rows[t.sourceLine-1]?).all fun row =>
+          row.statement? != some owner || ((row.token t.sourceColumn).parameters row).head?.any (·.1 != owner))
       read (Family.unbraced formal)
 
 private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)

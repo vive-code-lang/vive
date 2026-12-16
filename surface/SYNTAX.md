@@ -4556,6 +4556,10 @@ For example, an outer `` static for {`T`} in [X] `` passes `` `T` ``
 to `syntax S`. Inside `static for S in [Y]`, pass `S` to a second
 helper’s `syntax key`. There `key.max` reads `Y` and `{key}.max`
 reads `X`. Each keeps that choice until you bind the input again.
+With `syntax right=T`, forward `{right}` inside
+`static for right in [Y]` to select `Y` in both reads.
+If you declare a separate input named `` {`right`} ``, forwarding
+that spelling keeps its input even inside `` static for `right` in [Y] ``.
 A default such as `syntax key={arg}` can also copy an open hole.
 If `arg` supplies `{T}`, `word({key}.max)` can read the column
 for `{T}` when its row opens.
