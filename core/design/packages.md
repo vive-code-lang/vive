@@ -4836,6 +4836,15 @@ uses `syntax gap=..` to pass `c` to another helper, check that
 helper’s defaults and `constants`. Older draft pins can miss a read
 of `Fee::Base` even though both calls have the same argument count.
 
+A caller can supply each dot separately. Suppose `Bill` declares
+`syntax dot=.` after `c` and calls `expand Relay(dst,Local,dot)`.
+If `Relay(place dst,syntax c,syntax first,syntax last=.)` calls
+`expand Read({first}{last})`, the first dot comes from `Bill`.
+Check `Read` for the price of `Bill`’s `c`. Reversing the dots
+would make `Read` use `Local`. A helper chosen by the caller
+can repeat a single dot, as in `{first}{first}`. Check the
+`forwarded` names before refreshing an older pin.
+
 In `expand op(dst,n<6,Worker,4>(3))`, supplying `4` for `n`
 lets the caller’s helper `op` receive `Worker` as a separate
 argument. The same choice can reach `op` through a list. For example,

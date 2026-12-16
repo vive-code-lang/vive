@@ -2399,7 +2399,25 @@ fragment Bill(place dst,syntax a,syntax b,syntax c,syntax d,syntax gap=..)
 pub fragment Use(place dst,syntax n,syntax m)
   expand Bill(dst,n<6,4>(3),Fee,m<6,4>(3))
 """
-    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered, relayed, forwarded):
+    # Repeating the dot forwards c, which the loop rebinds. The new
+    # loop name spare was not visible when the dot was written.
+    dot = """codes Fee = Base=7
+codes Far = Base=17
+codes Local = Base=27
+pub fragment Use(place dst,syntax op,syntax c=Local,syntax pair=(.))
+  static for (c,spare) in [(Fee,Far)]
+    expand op pair
+"""
+    saved = capture(dot)
+    assert capture(dot.replace("Base=7", "Base=8")) != saved
+    assert capture(dot.replace("Base=17", "Base=18")) == saved
+    # The first dot belongs to Bill. Read gets c from Bill even inside Relay.
+    assembled = "codes Local = Base=17\n" + forwarded.replace(
+        "fragment Bill(", """fragment Relay(place dst,syntax c,syntax first,syntax last=.)
+  expand Read({first}{last})
+fragment Bill(""").replace("gap=..", "dot=.").replace("Read(gap)", "Relay(dst,Local,dot)")
+    assert capture(assembled.replace("Base=17", "Base=18")) == capture(assembled)
+    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered, relayed, forwarded, assembled):
         old = capture(current)
         assert capture(current.replace("Base=7", "Base=8")) != old
         assert capture(current.replace("Spare=9", "Spare=10")) == old

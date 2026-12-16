@@ -377,6 +377,18 @@ private def fixedList (args : Captured) (key : String) : Bool :=
 private def argument? (args : Captured) (key : String) :=
   (input? args key).join.filter (!·.emitted)
 
+/-- The first component of an assembled marker supplies its caller scope. -/
+private def rangeKey? (args : Captured) (text : String) : Option String := do
+  guard (!args.isEmpty && text != ".." && (text.back == '.' || text.back == '}' || text.front == '{'))
+  let stop := if text.front == '{' then text.next (Frame.Substitution.holeEnd text 0)
+    else (Frame.Substitution.step text {} 0 .bare).stop
+  guard (stop.byteIdx < text.utf8ByteSize)
+  let first := text.extract 0 stop
+  guard (first == "." || (argument? args first).any (·.text == "."))
+  let dots := args.filterMap fun _ a => (a.filter (·.text == ".")).map (·.text)
+  guard (Frame.Substitution.text text dots == "..")
+  return first
+
 private def nameParts (args : Captured) (fixed : Keys) :=
   args.fold (init := fixed) fun names k value =>
     (value.bind (·.spelling?)).elim names fun hint =>
@@ -576,7 +588,8 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
   f.parameters.foldl (init := {}) fun earlier p =>
     let value := passed[p.key]?.getD <| p.default?.bind fun text =>
       let args := if p.input.captured then earlier else syntaxBindings earlier (lexicalInputs f [] (.pure earlier)).1 text
-      fixedArgument b f.definitionId args closed text
+      if !p.input.captured && (rangeKey? args text).isSome then some {site := f.definitionId,text := ".."}
+      else fixedArgument b f.definitionId args closed text
     earlier.insert p.key value
 
 private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
@@ -1538,6 +1551,8 @@ private structure NestedUse extends Selection where
   operands : List Operand
   row? : Option (String × String)
   enclosing? : Option (Captured × Links)
+  /-- Only inputs filled by the marker use this earlier caller. -/
+  marker? : Option OperandScope := none
 
 private def rowReads (loops : List Frame.Family) (text : String) :=
   loops.any fun loop =>
@@ -2626,14 +2641,14 @@ private def suppliedList? (link : Link) :=
   link.tuple?.filter fun (_,text) => text.front == '(' || text == ".."
 
 private def suppliedTuple (p : Operand) :=
-  !p.input.captured && !omitted p && groupedOperand p.text
+  !p.input.captured && !omitted p && (groupedOperand p.text || p.text == ".")
 
 /-- A list written in a default sees only the preceding inputs. -/
 private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured)
     (links : Thunk Links) (selected? : Option Captured := none) : StateM Reads (Thunk Links) := do
   let default? := fun (p : Frame.TemplateFormal) =>
     p.default?.filter fun text => !p.input.captured &&
-      (text == ".." || groupedOperand text) && !passed.contains p.key
+      (text == "." || text == ".." || groupedOperand text || (rangeKey? known text).isSome) && !passed.contains p.key
   unless f.parameters.any (fun p => (default? p).isSome) do return links
   let mut earlier : Captured := {}
   let mut names : Links := {}
@@ -2645,8 +2660,11 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
       let inputs := Thunk.mk fun _ => syntaxKeys family
       let local_ := selected?.elim earlier fun args => earlier.map fun key _ => args[key]!
       let owner : OperandScope := ⟨family,0,earlier,route,local_,route,inputs,[],[],f.statements,.pure {}⟩
-      link := {link with tuple? := some ((← get).tuples.size,text)}
-      modify fun r => {r with tuples := r.tuples.push owner}
+      let part? := rangeKey? earlier text
+      let prior? := (part?.bind (input? names)).bind Link.tuple?
+      let home := prior?.elim (← get).tuples.size Prod.fst
+      link := {link with tuple? := some (home,if part?.isSome then ".." else text)}
+      if prior?.isNone then modify fun r => {r with tuples := r.tuples.push owner}
     else if !p.input.captured && !passed.contains p.key then
       if let some ref := (p.default?.bind (input? names)).bind (·.tuple?) then
         link := {link with tuple? := some ref}
@@ -2659,14 +2677,16 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
 private def callInputs (available : Links) (args : List Operand) (supply : String → Option Observed → Option Fixed)
     (read : String → Bool × Observed) (queries : Frame.TemplateInput → String → Links → List String)
     (spelled : Operand → Option Spelling := fun _ => none) (tuple? : Option Nat := none)
-    (privateSlots : Keys := {}) (roles : Operand → Option RoleSource := fun _ => none) :
+    (privateSlots : Keys := {}) (roles : Operand → Option RoleSource := fun _ => none)
+    (marker? : Option OperandScope := none) :
     Captured × Links × List Actual :=
   -- A caller can pass a projection or a parenthesized expression.
   let parameters := Thunk.mk fun _ => publicLinks available
   let supplied := Thunk.mk fun _ => linkBindings available
   let expressions := Thunk.mk fun _ => layoutLinks available
   args.foldl (init := ({},{},[])) fun (syntax_,next,actuals) p =>
-    let values := if omitted p then next else available
+    let owner? := if p.supplied?.isSome then marker? else none
+    let values := if omitted p then next else owner?.elim available (·.links.get)
     let text := operandText p
     let alias? := input? values text
     let (direct,observed) := if alias?.isNone && !omitted p && (text.contains ':' || text.contains '.') then
@@ -2686,10 +2706,12 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
     let values? := if direct && !p.text.isEmpty then some observed else none
     -- A default marker may be overridden by a single operand. Its
     -- default spelling is meaningful only as a range.
-    let value := if !given || link.tuple?.any (·.2 == "..") then none else (supply p.text values?).map fun a =>
-      let a := privateSlots[p.key]?.elim a fun k => {a with privateColumn? := some k}
-      let a := (spelled p).elim a fun hint => {a with spelling? := some hint}
-      (roles p).elim a fun choice => {a with workerRole? := some choice}
+    let value := if !given || link.tuple?.any (·.2 == "..") then none
+      else if let some owner := owner? then argument? owner.local_ text
+      else (supply p.text values?).map fun a =>
+        let a := privateSlots[p.key]?.elim a fun k => {a with privateColumn? := some k}
+        let a := (spelled p).elim a fun hint => {a with spelling? := some hint}
+        (roles p).elim a fun choice => {a with workerRole? := some choice}
     let syntax_ := if given then syntax_.insert p.key value else syntax_
     (syntax_,next.insert p.key link,⟨p.supplied?.isSome,value,link⟩ :: actuals)
 
@@ -3378,7 +3400,12 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
       depth := depth+1
       continue
     next := stop
-    if root == ".." && stop == i+1 then
+    if !args.isEmpty && (root.contains '{' || root == "." || c.tokens[i+1]!.text == "." || root.front == '`') then
+      let text := Frame.DeclarationFamily.tokenText {c with pos := i} stop
+      if let some key := rangeKey? args text then
+        if key == "." then spread := true else names := key :: names
+        continue
+    if (root == "." || root == "..") && stop == i+1 then
       spread := true
       continue
     if !assembly && root == "[" && c.tokens[stop-1]!.text == "]" then
@@ -3758,21 +3785,24 @@ private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
   -- A range can read unnamed inputs through a default as well as the body.
   let forwards := fun (s : String) => (s.splitOn "..").length > 1 &&
     (lex helper.file s helper.firstLine).toOption.all fun ts => ts.any (·.text == "..")
-  let shared := !choices.nested && (!spread || independent) && !helper.assembly &&
-    !helper.body.any forwards && !params.any (fun p => p.default?.any forwards)
   let refs := Thunk.mk fun _ =>
     let keys := Frame.Substitution.environment helper.names helper.names
     let used := helper.body.foldl (mentions keys) {}
     helper.parameters.foldl (init := used) fun used p =>
       let used := p.default?.elim used (mentions keys used)
       if let .capture (.value (some ty)) := p.input then mentions keys used ty.val else used
+  let shared := !choices.nested && (!spread || independent) && !helper.assembly &&
+    !helper.body.any forwards && !params.any (fun p =>
+      p.default?.any fun s => forwards s || s == "." && refs.get.contains p.key)
+  let dotted := cursor.tokens.any (·.text == ".") cursor.pos
   -- An unchanged layout survives many decisions. Read its spans once.
   let project := fun (s : Cursor) n =>
     let fields := if spread then params else params.extract 0 n
     (Pass.finish (Frame.DeclarationFamily.operands fields) s).toOption.map fun (args,_) =>
       let invalid := args.filterMap fun p => if choices.admits p then none else some p.last.pos
+      let parts := dotted && args.any fun p => p.text == "." && refs.get.contains p.key
       let spans := args.map fun p =>
-        if p.input.captured || p.supplied?.isSome || refs.get.contains p.key then (p.begin_.pos,p.last.pos)
+        if parts || p.input.captured || p.supplied?.isSome || refs.get.contains p.key then (p.begin_.pos,p.last.pos)
         else (0,0)
       (invalid,spans)
   let layout := fun s n => (s,n,if shared then Thunk.mk fun _ => project s n else Thunk.pure none)
@@ -3811,7 +3841,7 @@ private structure HelperInputs where
   values : Captured := {}
   delimiters : Thunk Keys := Thunk.mk fun _ =>
     values.filterMap fun _ v => v.bind fun a =>
-      if a.text == ".." || a.text.contains '<' || a.text.contains '>' then some a.text else none
+      if a.text == "." || a.text == ".." || a.text.contains '<' || a.text.contains '>' then some a.text else none
 
 /-- A syntax input can delimit an application or stand for a range.
     Read known spellings, keeping each part at the original operand. -/
@@ -3824,7 +3854,12 @@ private def suppliedTokens (parts : Keys) (cursor : Cursor) :
   for i in [cursor.pos:cursor.tokens.size] do
     let t := cursor.tokens[i]!
     let text := substitute t.text parts
-    if text == t.text then
+    if text == "." && tokens.back?.any (fun (p : Token) => p.text == ".") &&
+        Frame.Template.adjacent cursor.tokens (i-1) &&
+        Frame.Substitution.text (cursor.tokens[i-1]!.text ++ t.text) parts == ".." then
+      tokens := tokens.modify (tokens.size-1) fun p => {p with text := ".."}
+      substituted := true
+    else if text == t.text then
       tokens := tokens.push t
       index := index.push i
     else
@@ -3863,29 +3898,38 @@ private structure ListOffer where
   row? : Option Json
   layouts : List String
 
-private abbrev ListOffers := Std.HashMap (Bool × List (Nat × String)) (List ListOffer)
+/-- A default sees earlier inputs. A later statement row in the same
+    fragment can still bind a name that the default forwards. -/
+private def OperandScope.inRows (o : OperandScope) (f : Frame.DeclarationFamily)
+    (loops dispatch : List Frame.Family) (sites : Thunk ColumnSites) :=
+  if loops.isEmpty || o.family.definitionId != f.definitionId then o
+  else {o with loops,dispatch,sites}
+
+private abbrev ListOffers := Std.HashMap (Bool × Nat × List (Nat × String)) (List ListOffer)
 
 /-- A relay can wrap an earlier list among other operands. Visit each
     written list once with its own input spellings and declaration scope. -/
-private def retainedLists (b : Review) (tuples : Array OperandScope) (route : Thunk Links) (names : List String) (assembly : Bool) :
+private def retainedLists (b : Review) (tuples : Array OperandScope) (caller : OperandScope)
+    (names : List String) (assembly : Bool) (site : Nat) :
     StateM ListOffers (List ListOffer) := do
   if tuples.isEmpty then return []
   let lists := fun (links : Thunk Links) (names : List String) =>
     names.filterMap fun name => (input? links.get name).bind Link.tuple?
-  let roots := lists route names
+  let roots := lists caller.route names
   if roots.isEmpty then return []
-  let key := (assembly,roots)
+  let key := (assembly,site,roots)
   if let some found := (← get)[key]? then return found
   let inspect := fun key => (listOperand? tuples key).map fun (owner,c) =>
     let view := if !c.tokens.any (·.text == "<") then c else
       let sites := openAngles owner.early owner.loops c (applicationShape c)
       sites.get.groups.foldl comparisonView c
-    let (words,range) := if key.2 == ".." then ([],true)
+    let (words,range) := if key.2 == "." || key.2 == ".." then ([],true)
       else if !assembly && key.2.front == '[' then ([key.2],false)
       else fragmentOperands owner.family true {view with pos := 1} (assembly := assembly) (args := owner.early)
     let slots := if !range then [] else
       let visible := owner.family.locals.visible owner.line (inputKeys owner.family owner.early)
       rangeSlots visible.keys owner.loops
+    let owner := if !range then owner else owner.inRows caller.family caller.loops caller.dispatch caller.sites
     -- Lists from different sites can carry the same name at different prices.
     let (row,source) := forwardedOperands (Json.mkObj [("operands",.str key.2)]) key.2 slots
     let reads := expressionReads owner.family b owner.local_ owner.links owner.inputs owner.loops
@@ -3916,13 +3960,13 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     ((input? links.get cursor.tokens[cursor.pos]!.text).bind suppliedList?).bind (listOperand? tuples)
   let original := cursor
   let cursor := copied?.elim cursor Prod.snd
-  let owner? := copied?.map Prod.fst
+  let owner? := copied?.map fun (owner,_) => owner.inRows f loops selectors columnSources
   let issuer := owner?.elim f (·.family)
   let bindings := owner?.elim given fun o => {values := o.early}
   let columns := owner?.elim loops (·.loops)
+  let visible := Thunk.mk fun _ => issuer.locals.visible (owner?.elim line (·.line)) (inputKeys issuer bindings.values)
   let origin? : Option Frame.RowOrigin := if cursor.tokens.any (·.text == "..") cursor.pos then
-    let caller := issuer.locals.visible (owner?.elim line (·.line)) (inputKeys issuer bindings.values)
-    some {number := 0,caller}
+    some {number := 0,caller := visible.get}
   else none
   -- During expansion the type reader sees completed names. Give it
   -- that shape to delimit commas in an application, then recover
@@ -3981,7 +4025,8 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     let range := spread || origin?.isSome &&
       (Frame.DeclarationFamily.suffix paren operands operands.tokens.size).contains true
     let names := if range then allNames () else [key,written]
-    let slots := if !range || !suppliedRoot then [] else rangeSlots (origin?.elim [] (·.caller.keys)) columns
+    let slots := if !range || !suppliedRoot then [] else
+      rangeSlots visible.get.keys (copied?.elim columns (·.1.loops))
     let (row,source) := forwardedOperands row source slots
     let fragments := if anchored then [] else words ++ slots
     return {suppliedRoot,row,names,source,fragments,operands := cursor}
@@ -3990,15 +4035,18 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     -- Equal defaults can come from independently overridable inputs.
     let written := {source with tokens := index.map (cursor.tokens[·]!)}
     -- A marker from a default can supply only preceding bindings.
-    let range? : Option Frame.RowOrigin := if tuples.isEmpty then none else do
+    let range? : Option (Frame.RowOrigin × Option OperandScope) := if tuples.isEmpty then none else do
       let i ← c.tokens.findIdx? (·.text == "..")
       let route := owner?.elim links (·.route)
-      let key := written.tokens[i]!.text
+      let text := written.tokens[i]!.text
+      if text == "." then return ({number := 0,caller := visible.get},none)
+      let key := (rangeKey? bindings.values text).getD text
       let (n,_) ← (input? route.get key).bind Link.tuple?
       let owner ← tuples[n]?
       let f := owner.family
-      return {number := 0,file := some f.file,statement? := some f.definitionId,caller := inputKeys f owner.early}
-    (c,index,choices written c,range? <|> origin?)
+      return ({number := 0,file := some f.file,statement? := some f.definitionId,caller := inputKeys f owner.early},
+        if f.definitionId == issuer.definitionId then none else some owner)
+    (c,index,choices written c,range?.map Prod.fst <|> origin?,range?.bind Prod.snd)
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
     let scope := enclosing?.elim scope fun pair => .pure pair.1
     (templateChoices f (matchingFragments templates (origins.read text)) scope text).flatMap fun item =>
@@ -4017,7 +4065,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
       let calls := call?.toList ++ if angles then alternatives origin? shaped call? sites false else []
       match supplied.get with
       | none => calls
-      | some (c,index,options,origin?) =>
+      | some (c,index,options,origin?,marker?) =>
         -- Supplying one opener can leave an independent comparison open.
         -- Read both forms before mapping their inputs to the written call.
         let base? := read origin? true c
@@ -4030,7 +4078,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
             let last := {cursor with pos := index[p.last.pos-1]!+1}
             recover {p with begin_,last}
           guard (!calls.any fun prev => prev.operands.map span == operands.map span)
-          return {use with operands}
+          return {use with operands,marker?}
   if !selectors.isEmpty && selectors.length < loops.length then
     let workers := workerRows b f.definitionId known links.get selectors
     return (owner?,caller?,workers.toList.flatMap fun pair => read key none (some pair))
@@ -4917,7 +4965,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             r.expansions.insertIdx! pos row}
         return reads?.elim calls fun names => {site := j,inputs := names,row? := if nested then some row else none} :: calls
       if let some call := caller? then
-        let (lists,next) := (retainedLists b (← get).tuples route call.fragments assembly).run listOffers
+        let site := if loops.isEmpty then 0 else selectors.get.sites[j]!+1
+        let (lists,next) := (retainedLists b (← get).tuples operands call.fragments assembly site).run listOffers
         listOffers := next
         unless call.fragments.isEmpty do
           -- A forwarded list belongs to its author. Reading its completed
@@ -5051,7 +5100,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let text := Frame.Family.roleKey column
               known.insert operand (some {site := f.definitionId,text,literal := true,spelling? := some {caller := true}})
             let (args,inputs,ids) := callInputs route.get target.operands
-              (fixedArgument b f.definitionId keys true · ·) (fun _ => (false,[])) (fun _ _ _ => []) (tuple? := tuple?)
+              (fixedArgument b f.definitionId keys true · ·) (fun _ => (false,[])) (fun _ _ _ => []) (tuple? := tuple?) (marker? := target.marker?)
             some ((fixedInputs g b args true,inputs),ids)
           else none
           let spellings := if both && !pairs.isEmpty then
@@ -5122,7 +5171,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   -- when the receiving declaration uses it as a type.
                   if g.statements && !input.captured && Frame.Family.bracedName text &&
                       (input? local_ text).isNone then [] else
-                  layoutTypes b f loops (.pure local_) text values (caller := true)) spelled tuple? privateSlots roles
+                  layoutTypes b f loops (.pure local_) text values (caller := true)) spelled tuple? privateSlots roles target.marker?
               let slots := if !g.statements then {} else
                 (holes.zip values).foldl (init := inherited) fun slots (k,v) => slots.insert k (supply v none)
               let enclosing := slots.filter fun k _ => (input? names.get k).isNone
