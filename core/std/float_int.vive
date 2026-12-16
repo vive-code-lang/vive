@@ -161,10 +161,8 @@ pub fragment SaturateIntegerBits bits width signed direction place value syntax 
   fixed := ((mag & carrier(normal - 1)) | carrier(normal)) << (top - fraction)
   shift := (carrier(bias + top) -% exponent) & carrier(capacity - 1)
   mask := (carrier(1) << shift) - 1
-  adjustment := (mask >> 1) + ((fixed >> shift) & 1)
   expand OutwardDirection neg away
-  if direction != IntegerRounding::NearestEven
-    adjustment = if direction == away then mask else 0
+  adjustment := if direction == IntegerRounding::NearestEven then (mask >> 1) + ((fixed >> shift) & 1) else if direction == away then mask else 0
   rounded := (fixed +% adjustment) >> shift
   # The low exponent threshold is 0.5 for rounding and 1 for truncation.
   if exponent < bias - 1 + truncating
