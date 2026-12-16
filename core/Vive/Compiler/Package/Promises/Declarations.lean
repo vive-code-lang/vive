@@ -10,13 +10,6 @@ import Vive.Compiler.FrameFacts
 namespace Vive.Compiler.Package.Promises
 open Core Lean
 
-def dataName? (d : Source.Declaration) : Option String := do
-  let words := (Source.recordModifiers d.header.words).2.2
-  let words := if words.head? == some "static" then words.tail else words
-  let kind :: name :: _ := words | none
-  guard (kind != "import" && kind != "frame")
-  return Source.Targets.name name
-
 /-- The record a caller can construct or inspect, including source defaults. -/
 def nominalShape (records : List Record) (r : Record) (h : Option Source.Declaration) : Json :=
   let n := Declarations.nominal records none r
@@ -33,7 +26,7 @@ def nominalShape (records : List Record) (r : Record) (h : Option Source.Declara
 
 private def nominalIndex (records : List Record) (frames : List Source.Declaration) :=
   let headers := Std.HashMap.ofList (frames.filterMap fun d =>
-    if d.procedure.isSome then none else (dataName? d).map (·,d))
+    if d.procedure.isSome then none else (Surface.Frame.TypeNames.declared? d).map (·,d))
   Analysis.toMap records fun r => (r.name,Thunk.mk fun _ => nominalShape records r headers[r.name]?)
 
 /-- Pass the lazy indexes into the lookup so each captured name shares the same scope. -/

@@ -766,7 +766,8 @@ def loan_clients(work, name, member, client, *, native=False):
 
 
 def catalog_promises(work):
-    source = """pub codes Kind columns weight:word
+    source = """pub record Kind fee:word=17 derive copy forget
+pub codes Kind columns weight:word
   First 3
   Second 5
 pub bytefields Header 4 tag:u8@0
@@ -777,7 +778,9 @@ pub type Words = bytes<P>
     bridge = package(work, "labels", "pub import book (Kind as Code, Header as Packet, Words)\n", "book")
     client = package(work, "reader", """import labels (Code, Packet, Words)
 pub fn key(xs:Words):word => word(xs.key[0])
-pub fn caller():word => Code::First +% Packet.extent +% Code::First.weight
+pub fn caller():word
+  row := Code()
+  return row.fee +% Code::First +% Packet.extent +% Code::First.weight
 """, "labels")
     promise = invoke(bridge, "contract")
     (bridge / "api.json").write_text(json.dumps(promise))
@@ -785,7 +788,9 @@ pub fn caller():word => Code::First +% Packet.extent +% Code::First.weight
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = data / "lib.vive"
     body.write_text(source.replace("First 3", "First 9"))
-    assert invoke(client, "run", "--entry", "caller")["result"] == 13
+    assert invoke(client, "run", "--entry", "caller")["result"] == 30
+    body.write_text(source.replace("fee:word=17", "fee:word=27"))
+    invoke(client, error="Code.type changed")
     body.write_text(source.replace("First 3\n  Second 5", "Second 5\n  First 3"))
     invoke(client, error="Code.codes changed")
     body.write_text(source.replace("u8@0", "u8@1"))
@@ -1290,6 +1295,10 @@ pub fragment Copy(v, place dest)
 
     old = capture(source)
     assert capture("fn helper(x:word):word\n  return x +% 17\n" + source) == old
+    data = "pub codes Schema = Fee=7\npub static table Schema\n  Low 2\n"
+    combined = capture(source + data)
+    assert combined == capture(data + source)
+    assert combined["types"] == old["types"]
     changed = capture(source.replace("word=1", "word=3").replace("word=0", "word=2")
                       .replace("@left", "@right").replace("&left.value", "&right.value") + "  ..body\n")
     before, after = (r["procedures"]["choose"]["frame"] for r in (old, changed))

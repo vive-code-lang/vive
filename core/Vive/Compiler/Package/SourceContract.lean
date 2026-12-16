@@ -148,12 +148,22 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let layouts ← namedFrames files u.headers visible.nominals
   let mut frames : Std.HashMap String Source.Declaration := {}
   let mut declarations : Std.HashMap String Source.Declaration := {}
+  let mut catalogs : Std.HashMap String Source.Declaration := {}
+  let mut tableHeaders : Std.HashMap String Source.Declaration := {}
   for file in u.headers do
     for d in file.declarations do
       if let some p := d.procedure then
         frames := frames.insert (Source.Targets.name p.name) (layouts.display (file.file.getD "") d)
-      else if let some key := Promises.dataName? d then
-        declarations := declarations.insert key d
+      else
+        match (Source.recordModifiers d.header.words).2.2 with
+        | "codes" :: key :: _ => catalogs := catalogs.insert key d
+        | "table" :: key :: _ | "static" :: "table" :: key :: _ =>
+          tableHeaders := tableHeaders.insert key d
+        | kind :: name :: _ =>
+          if let some key := Surface.Frame.TypeNames.declaredName? kind name then
+            declarations := declarations.insert key d
+            if kind == "variant" then catalogs := catalogs.insert key d
+        | _ => pure ()
   let inputs := childFrames u.slices u.members
   let procs := Analysis.toMap u.members fun m =>
     let d := m.signature
@@ -186,12 +196,12 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     return Json.mkObj <| s.entries.map fun (key,name) =>
       (key,view.member view.members[name]! frames[symbol]? (some s.source))
   let records := Analysis.toMap u.records fun r => (r.name,r)
-  let declaration := fun symbol => declarations[symbol]?.map fun d =>
+  let declaration := fun (headers : Std.HashMap String Source.Declaration) symbol => headers[symbol]?.map fun d =>
     Json.mkObj [("header",toJson d.words),("type",toJson d.tableType?),("rows",toJson (d.body.map (·.words)))]
   let typeContract := fun symbol =>
     match records[symbol]? with
     | some r => some (written.addTo symbol (view.nominal r declarations[symbol]?))
-    | none => (declaration symbol).map fun schema =>
+    | none => (declaration declarations symbol).map fun schema =>
       (scope.alias? symbol).elim schema fun (_,ty) =>
         schema.setObjVal! "resolved" (toJson (Declarations.typeJson ty))
   let procedures := ids.filterMap fun key => do
@@ -221,7 +231,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     guard (!published.contains symbol)
     return (symbol,← typeContract symbol)
   let table := fun symbol =>
-    let schema := declaration symbol
+    let schema := declaration tableHeaders symbol
     match view.members[symbol]?.bind cells with
     | none => schema
     | some data => some ((schema.getD (Json.mkObj [])).setObjVal! "cells" (toJson data))
@@ -232,7 +242,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
       (labels.columnNames symbol).foldl (fun acc name => acc.insert name symbol) out
   let selected := Std.HashSet.ofList visible.tables.values
   let companions := selected.toList.filterMap fun symbol => do
-    let d ← declarations[symbol]?
+    let d ← tableHeaders[symbol]?
     let ["table",_,_,"offsets",index,_] := d.tableHeader | none
     guard (!selected.contains index)
     return (index,← table index)
@@ -243,7 +253,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     ("types",rows visible.nominals typeContract),("referencedTypes",Json.mkObj referenced),
     ("methods",methods),("templates",templates),
     ("referencedBindings",Json.mkObj bindings),
-    ("codes",rows visible.codes declaration),("tables",rows tables table),
+    ("codes",rows visible.codes (declaration catalogs)),("tables",rows tables table),
     ("referencedTables",Json.mkObj companions),
     ("protocols",Json.mkObj (visible.protocols.toList.map fun (n,siblings) => (n,toJson siblings)))]
 

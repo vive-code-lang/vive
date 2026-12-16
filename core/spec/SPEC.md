@@ -3211,7 +3211,9 @@ worker promises. An additional method is permitted. Pinning only
 
 A pinned `codes` MUST preserve the ordered member names and integer
 values of a code family and the names and types of its attribute columns.
-Attribute values can change. For `bytefields`, `type` MUST preserve the
+Attribute values can change. When a type, code family and table share a
+name, the pin lists their promises independently of declaration order.
+For `bytefields`, `type` MUST preserve the
 extent, field names, offsets and byte formats. For a `packed` declaration
 reachable through the pin, `packet` records each field’s format and
 any fixed offset.
