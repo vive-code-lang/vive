@@ -1119,21 +1119,34 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
     let item := if ty.front == '&' then ty.drop 1 else ty
     (fixedArgument b f.definitionId inputs.get closed item).toList.flatMap (nominalRefs b.providers)
 
-/-- A complete byte selector follows the chosen operand to its issuer.
-    Interpolation assembles the name where the field is written. -/
+/-- A byte selector beginning with a supplied name follows its issuer.
+    A literal prefix keeps the field writer's scope. -/
 private def layoutInputs (inputs : Thunk Captured) : Thunk Captured :=
   inputs.map fun args => args.map fun _ v => v.map fun a =>
     a.workerRole?.elim a fun src =>
       {a with site := src.chosen.1,text := src.chosen.2,spelling? := none}
 
-private def layoutField (b : Review) (site : Origin) (inputs : Thunk Captured) (t : Token) : Token := Id.run do
+/-- A layout chain can have an argument inside a field name. Keep the
+    selected token for receiver parsing and vary only its open parts. -/
+private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) (t : Token)
+    (vary : Bool) : Token × List Token := Id.run do
   let some arg := if t.text.contains '{' then fixedArgument b site inputs.get true t.text
-    else some ({site,text := t.text} : Fixed) | return t
-  let text := if arg.text.contains '{' then
-    bound (inputs.get.filterMap fun _ v => v.map (·.text)) arg.text else arg.text
-  let name := Source.labelName text
-  let some key := (b.providers arg.site.1).nominal? name | return {t with text}
-  return {t with text,role := .signatureType key}
+    else some ({site,text := t.text} : Fixed) | return (t,[])
+  let token := fun text => match (b.providers arg.site.1).nominal? (Source.labelName text) with
+    | some key => {t with text,role := .signatureType key}
+    | none => {t with text}
+  unless arg.text.contains '{' do return (token arg.text,[])
+  let field := token (bound (inputs.get.filterMap fun _ v => v.map (·.text)) arg.text)
+  unless vary do return (field,[])
+  let parts := inputs.get.filterMap fun _ v => (v.filter fun a => a.literal || a.text.contains '{').map (·.text)
+  let pattern := Source.labelName (bound parts arg.text)
+  unless pattern.contains '{' && !Frame.Family.bracedName pattern do return (field,[])
+  let names := choices pattern fun _ =>
+    (b.names arg.site.1).nominals.keys.toArray ++ b.headers.get.calls.packetKeys.toArray
+  return (field,(names.toList.filter (· != field.text)).map token)
+
+private def layoutField (b : Review) (site : Origin) (inputs : Thunk Captured) (t : Token) :=
+  (layoutFields b site inputs t false).1
 
 private def layoutResults? (calls : Frame.Callables) (file : String) (e : Vive.Surface.Expr) :
     Option (List (Option String)) := do
@@ -1239,24 +1252,26 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
   let mut result := Array.replicate ts.size ([] : List String)
   for i in [1:ts.size] do
     unless ts[i-1]!.text == "." && !ts[i+1]?.any (·.text == "(") do continue
-    let t := layoutField b (home i) types ts[i]!
-    let t := {t with text := Source.labelName t.text}
-    let intrinsic := t.text == "bytes" || (Core.PackedFormat.scalar? t.text).isSome
-    let packet := calls.packetKeys.contains t.text
-    unless t.fieldOrigin.2.isSome || packet || intrinsic do continue
-    let owners := if i == at_ then next else if typed || packet then
-      layoutOwners f b fields.get (i-1) else [.bytes]
+    let receiver := Thunk.mk fun _ => layoutOwners f b fields.get (i-1)
     let mut views := []
     let mut refs := []
-    for ty in owners do
-      let some selection := calls.byteSelection? ty t | continue
-      if let some view := selection.view? false then views := view :: views
-      if intrinsic then continue
-      if let some (.packet id) := ty.packedFormat? then
-        if (calls.packets[id.val]?).any (·.contains t.text) then
-          refs := id.val :: refs
-          continue
-      if let some id := t.fieldOrigin.2 then refs := id :: refs
+    let (first,more) := layoutFields b (home i) types ts[i]! true
+    for t in first :: more do
+      let t := {t with text := Source.labelName t.text}
+      let intrinsic := t.text == "bytes" || (Core.PackedFormat.scalar? t.text).isSome
+      let packet := calls.packetKeys.contains t.text
+      unless t.fieldOrigin.2.isSome || packet || intrinsic do continue
+      let owners := if i == at_ then next else if typed || packet then
+        receiver.get else [.bytes]
+      for ty in owners do
+        let some selection := calls.byteSelection? ty t | continue
+        if let some view := selection.view? false then views := view :: views
+        if intrinsic then continue
+        if let some (.packet id) := ty.packedFormat? then
+          if (calls.packets[id.val]?).any (·.contains t.text) then
+            refs := id.val :: refs
+            continue
+        if let some id := t.fieldOrigin.2 then refs := id :: refs
     result := result.set! i refs.reverse.eraseDups
     if !views.isEmpty then
       at_ := i+2
@@ -2134,6 +2149,8 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
               call?.all (namesHelper · key column) then
             varying := addColumn varying {column,operand := n}
           continue
+        -- A whole list can vary its cells without naming this column.
+        if f.statements && (input? links.get name).any (·.text.front == '[') then continue
         let supplied := syntax_.contains name
         if !supplied && key?.isNone && !composed column then continue
         let overlap := key?.isSome && varies key && n.front == '{' && role key == role n
@@ -3673,7 +3690,7 @@ private def layoutSlot (b : Review) (text : String) := text.contains '{' && text
 
 /-- A supplied field can select a layout from another file. Keep each
     receiver with its row and leave literal private body fields alone. -/
-private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
+private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured) (links : Thunk Links)
     (sites : Thunk ColumnSites) (line : Nat) : List String := Id.run do
   let ts := Frame.rowTemplate (codeTokens f.definitionId f.body[line]!)
   let slots := (List.range ts.size).filter fun i => i > 0 && ts[i-1]!.text == "." && ts[i]!.text.contains '{'
@@ -3685,7 +3702,19 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
   let suppliers := ts.map fun t =>
     if t.text.contains '{' then sites.get.select line (t.text.dropWhile (· != '{')) else {}
   let columns := Thunk.mk fun _ => loops.tail.foldl openColumns args.get
-  let (known,rows) := loopRows (fun (xs : Array String) env => xs.map (symbolic columns · env)) args loops (ts.map Token.text)
+  -- An argument inside a supplied list can vary without replacing the
+  -- whole collection. Index its columns before resolving the open names.
+  let cells := fun (l : Frame.Family) =>
+    if (l.argument?.bind (input? links.get)).any (·.text.front == '[') then
+      {l with argument? := none} else l
+  let words := ts.map Token.text
+  let (known,rows) := match pairedSlots loops none [] [] with
+    | none =>
+      loopRows (fun (xs : Array String) env => xs.map (symbolic columns · env)) args (loops.map cells) words
+    | some (keys,indexed,names) =>
+      let slots := (keys,indexed.map cells,names)
+      let (scope,rows) := selectedRows args.get loops (some slots) none words.toList List.toArray
+      (Thunk.pure scope,rows)
   return rows.toList.flatMap fun row =>
     let tokens := ts.mapIdx fun i t => {t with text := row[i]!}
     let homes := suppliers.mapIdx fun i from_ =>
@@ -5876,7 +5905,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let known := layoutInputs known
     let workers := layoutScopes f b known outer? (← get).headers
     for j in layoutLines do
-      let layouts := suppliedLayouts f {b with layout := workers[j]!} known sites j
+      let layouts := suppliedLayouts f {b with layout := workers[j]!} known links sites j
       unless layouts.isEmpty do modify fun r => {r with layouts := layouts ++ r.layouts}
   let selected := if guards.isEmpty then selected else selectors.get
   let scopes := selected.guarded guards (passed?.isNone && !(← get).expansions.isEmpty) plan?

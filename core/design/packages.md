@@ -5412,9 +5412,12 @@ result also identify the layout.
 
 If a loop column supplies `pick` to another fragment, `src.{pick}[0]`
 uses the byte layout visible where the column obtained its name.
-`src.Lane{pick}[0]` looks up the assembled name in the fragment that
-wrote the field. The template pin follows the selected column even
-when a quoted operand and an earlier default share a name.
+The supplied name also starts the field in `src.{pick}_lane[0]`, so
+the same file supplies that layout. A literal prefix in
+`src.Lane{pick}[0]` makes the field writer's file supply the layout.
+These rules apply to reads and writes. The template pin follows the
+selected column even when a quoted operand and an earlier default
+share a name.
 
 An argument can fill part of a selector. With public `syntax key=left`
 and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`
@@ -5426,6 +5429,9 @@ If you pass `[A_{side}]` to an imported fragment, the list keeps
 the choices for `side` from your call. Even if a helper binds its
 own `side` before reading the list, the pin tracks your `A_left`
 and `A_right`. Changing a helper's private `A_left` has no effect.
+For a write to `data.Lane{item}[0]` inside `static for item in items`,
+the same supplied list can select the writer's `LaneA_left` and
+`LaneA_right`. The fixed `A_` in the list excludes `LaneB_left`.
 
 Suppose `expand Choose(data,{Beta})` passes a layout to `syntax {T}`.
 A loop binding `{Beta}` inside `Choose` leaves that layout in place.

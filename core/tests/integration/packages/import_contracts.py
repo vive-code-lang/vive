@@ -3135,6 +3135,30 @@ pub fragment Quote(place out, syntax side=left)
     (work / "impl.vive").write_text(reader.replace("Pick=7", "Pick=19"))
     assert capture(forwarded) == contract
 
+    lanes = """type A_left = bytes<u24le>
+type LaneA_left = bytes<u16be>
+type LaneA_right = bytes<u32le>
+type LaneB_left = bytes<u64be>
+fragment Write(place data, syntax items)
+  static for side in [right]
+    static for item in items
+      data.{item}[0] = 513
+      data.Lane{item}[1] = 515
+pub fragment Store(place data, syntax side, syntax bag)
+  static for side in [right]
+    expand Write(data,{bag})
+"""
+    writes = """import "impl.vive" (Store)
+type A_left = bytes<u16le>
+type A_right = bytes<u32be>
+pub fragment Set(place data, syntax key=left)
+  expand Store(data,key,[A_{key}])
+"""
+    (work / "impl.vive").write_text(lanes)
+    layouts = capture(writes)["referencedTypes"].values()
+    assert {t["resolved"]["kind"] for t in layouts} == {
+        "bytes<u16le>", "bytes<u32be>", "bytes<u16be>", "bytes<u32le>"}
+
     (work / "impl.vive").write_text("""type Cell = bytes<u16be>
 pub fragment Read(place dst, place src, syntax items)
   static for {T} in items
