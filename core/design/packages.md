@@ -4964,6 +4964,10 @@ For the row `(A,B)`, the caller can name its columns
 `fee:u8={Book}::{Item}` can require `A::B` or `B::A`.
 With no other source for either name, changes to `A::A` and `B::B`
 leave this requirement intact.
+If two inputs read `Price::{First}` and `Price::{Second}`
+from columns of that same row, each can select `Price::A` or
+`Price::B`. An unrelated member such as `Price::C` stays out
+of the review unless another input can select it.
 Both `static for` and `static expand` show rows that constrain a call.
 The review reads a bracketed list across line breaks as one selector
 and keeps its row order. If an outer row supplies the keywords of

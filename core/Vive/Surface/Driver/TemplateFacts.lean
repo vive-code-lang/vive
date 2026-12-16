@@ -103,7 +103,6 @@ private structure Fixed extends Binding where
 
 private abbrev Captured := Std.HashMap String (Option Fixed)
 private structure Projection where
-  pending : List String := []
   origin : Origin
   fields : List (List String)
   inputs : List (String × Option Fixed)
@@ -247,6 +246,7 @@ private def exclusiveFields? (path : CallPath) (name : String) (g : Frame.Declar
   return fields
 
 private structure Passed where
+  pending : List String
   plan? : Option ControlPlan
   target : ReturnScope
   arguments : Captured
@@ -268,7 +268,7 @@ private inductive RowOperand where
   | supplied (value : Actual)
 
 private abbrev UseId := Origin × List Actual × List (String × Option Fixed) ×
-  Option Projection × Option String × ReturnScope × List Origin
+  Option Projection × Option String × ReturnScope × List Origin × List String
 private abbrev Operand := Frame.DeclarationFamily.Operand
 
 private abbrev Observed := List (Array Token × Int)
@@ -3832,7 +3832,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   if selectors?.isNone && !constrained && outer?.isNone && received.isEmpty &&
       plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector f (indexedInputs b f known) known) &&
       !f.body.any (readsType issued) then return {row := report inputs,rowInputs := remote}
-  let view := {b with supplied := links,plan?,pending := outer?.elim [] (·.pending)}
+  let view := {b with supplied := links,plan?}
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f view known.get outer?
   let owners := Core.deferredIndex fun _ =>
@@ -5845,7 +5845,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         modify fun r => {r with clauses := r.clauses.insert f.definitionId scopes?}
       return scopes?
   let scope := b.inputs?.getD {}
-  let b := passed?.elim b fun args => {b with supplied := args.links,pending := outer?.elim [] (·.pending)}
+  let b := passed?.elim b fun args => {b with supplied := args.links,pending := args.pending}
   let passed := passed?.elim {} (·.arguments)
   let links : Thunk Links := match passed? with
     | some args => .pure args.links
@@ -6289,6 +6289,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let row := scope_.use (item.report row b.display)
         guards ← record row (if branch then some call.names else none) (← get).expansions.size guards
       let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) (group? : Option (Array String)) (pending : List String) : HeaderScan (List GuardCall) := do
+        let b := if pending.isEmpty then b else {b with pending := pending ++ b.pending}
         let g := target.family
         let enclosing? := target.enclosing?
         let local_ := enclosing?.elim local_ (·.1)
@@ -6415,8 +6416,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let read := operandCodes b f.definitionId bindings
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
             {origin := f.definitionId,fields,inputs := local_.toList,siblings}
-          let project? := if pending.isEmpty then project? else
-            project?.map fun p => {p with pending := pending ++ p.pending}
           -- A forwarded syntax operand can name the next helper and also
           -- supply a width in that helper. Each use sees its own phase.
           let before? := if nested then
@@ -6557,7 +6556,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               -- The same spelling in sibling columns can reach different
               -- declarations even when the supplied arguments agree.
               let issuers := callPath?.elim [] (·.issuers)
-              let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuers)
+              let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuers,b.pending)
               let r ← get
               let cached? := r.reports[use]?
               let seen := cached?.any (·.1 == b.subject)
@@ -6570,7 +6569,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let selectors? ← if seen then pure none else do
                 set {r with rowInputs := []}
                 let choices? := if direct then some {} else fieldChoices?
-                follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,choices?⟩ project? _found
+                follow g ⟨b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,choices?⟩ project? _found
               let next ← get
               let item := match cached? with
                 | some (_,item) => item

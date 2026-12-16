@@ -2216,6 +2216,24 @@ pub fn run() -> dst:word
         choices = request("api", path="lib.vive", source=source)["templates"]["Give"]["expansions"]
         self.assertEqual([c["operands"] for c in choices], ["(dst,1)", "(dst,3)"])
 
+    def test_two_selected_default_members_keep_unrelated_prices_private(self):
+        source = """codes Price = Pick=17 Spare=29 Other=31
+fragment Cost(place dst,x:u8=Price::{First},y:u8=Price::{Second})
+  dst = 100 *% word(x) +% word(y)
+fragment Quote(place dst,syntax names)
+  static for {names} in [(Pick,Spare)]
+    expand Cost(dst)
+pub fragment Read(place dst,syntax columns)
+  expand Quote(dst,columns)
+"""
+        main = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,(Second,First))"
+        run = request("run", path="app.vive", source=main, files={"lib.vive": source}, entry="run")
+        self.assertEqual(run["observation"]["result"], 2917)
+        before = request("api", path="lib.vive", source=source)
+        for price in (17, 29, 31):
+            after = request("api", path="lib.vive", source=source.replace(f"={price}", "=256"))
+            self.assertEqual(before == after, price == 31)
+
     def test_tuple_inputs_supply_joint_prices_to_a_default(self):
         lib = """codes A = A=31 B=17
 codes B = A=29 B=32
