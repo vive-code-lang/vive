@@ -651,7 +651,7 @@ A helper taking `syntax {pick}` reads the same selected column in
 `Fee::{pick}`, `src.Lane_{tag}_{pick}` and `src.{pick}_Tail`. Each hole
 in a layout name keeps its own selection, even when a protected input
 keeps its original spelling. A leading hole leaves the suffix intact,
-including another supplied input in `src.{pick}_{tag}`.
+including a second input in `src.{pick}_{tag}` or `src.{pick}{tag}`.
 A quoted component contributes the name inside its backticks after
 selection. If `` {`key`} `` selects `` `Left` ``,
 `` {`key`}_Tag.tag `` uses `Left_Tag.tag` at the supplying site.

@@ -70,9 +70,10 @@ def suppliedQuote (t : Token) :=
 
 def selection (ts : Array Token) (i : Nat) := hole ts i || suppliedQuote ts[i]!
 
-/-- A later selection can join an already assembled piece. -/
+/-- Adjacent pieces include private spellings passed by another template. -/
 @[inline] def namePart (accepts : String → Bool) (t : Token) :=
-  accepts t.text || (t.role matches .composed _) && accepts (t.text.replace Identifier.privatePrefix "") ||
+  accepts t.text ||
+    (t.role matches .composed _ | .spelling _) && accepts (t.text.replace Identifier.privatePrefix "") ||
     (nameChar t.text.front || t.text.front == '{') && t.text.length > 1 && t.text.contains '{'
 
 def starts (ts : Array Token) (i : Nat) :=
