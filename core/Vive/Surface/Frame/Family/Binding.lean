@@ -541,8 +541,7 @@ def typedCounts (ts : Array Token) (indented : Bool) (header := 0) (kind := Logi
     layouts.any (fun (a,b) => a ≤ c.owner && c.owner < b)
   if counts.all direct then counts else
   let roles := argumentSites (typeShape ts counts) header indented
-  counts.filter fun c => direct c ||
-    (header == 0 || ts[c.first]!.line == ts[c.stop]!.line) && roles[c.owner]?.getD false
+  counts.filter fun c => direct c || roles[c.owner]?.getD false
 
 /-- The row may supply both the loop keyword and the separator. -/
 private def selectorStart (env : Substitution.Bindings) (ts : Array Token) (j : Nat) :=

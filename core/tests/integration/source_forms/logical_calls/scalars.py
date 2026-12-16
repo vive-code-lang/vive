@@ -1449,6 +1449,10 @@ instantiate Build()
         self.check_framed()
 
     def test_inline_array_counts_preserve_continuation(self):
+        fn = self.export("""pub fn caller():word => sizeof<u8[(2 +
+  1)]>()
+""", [], outputs=1)
+        assert observe(fn) == (3,)
         fn = self.export("""pub fn caller() -> a b c:word => sizeof<array<u8,(2 +
   1)>>(), sizeof<u8[(1 +
   1)]>(), sizeof<array<u8,((u8(1)))>>()

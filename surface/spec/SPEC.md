@@ -2061,8 +2061,8 @@ Use these annotations in aliases, signatures, locals, fields and
 explicit type arguments. Core calls the three types `ref<T>`,
 `array<T,n>` and `slice<T>`. For example, `sizeof<u8[4]>()` returns 4.
 Counts in `T[n]` and `array<T,n>` use the same arithmetic in calls, aliases
-and fields. This includes calls inside indented bodies and parenthesized
-counts split across lines. A typed integer literal can supply the whole
+and fields. A parenthesized count in a type argument can span lines in
+an indented or `=>` body. A typed integer literal can supply the whole
 count, with or without parentheses. If a family sets `width` to `u8(3)`,
 `array<u8,width>` has three elements. The count
 must be positive and fit the declared integer type.
