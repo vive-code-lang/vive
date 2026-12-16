@@ -7,6 +7,22 @@ from caller import BYTE, Caller, SURFACE, VIVE, WORD, observe
 
 
 class Places(Caller):
+    def test_indexed_group_owner_and_captured_record_field(self):
+        fn = self.export("""record Box value:owner
+signature Data take value:owner
+pub fn caller(i:word):word
+  using box := Box(owner.from(3)?)
+  worker := fn(..g:Data):word
+    using g.value
+    g.value[0] = box.value[0]? +% g.value[0]?
+    return g.value[i]?
+  own := owner.from(7)?
+  return worker(move own)?
+""", [WORD], outputs=1)
+        self.check_framed()
+        assert observe(fn, 0) == (10,)
+        assert not fn(1, c.byref(WORD()))
+
     def test_borrowed_scalar_shares_the_edited_row_selection(self):
         source = """methods paint
 pub record Row repr C a b:word derive copy forget

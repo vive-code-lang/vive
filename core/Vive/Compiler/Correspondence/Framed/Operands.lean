@@ -360,7 +360,10 @@ def withPackedPlace (base : Expr) (editing : Bool)
 
 def ownerField (base : Expr) : Read Bool := do
   let some path@(_ :: _ :: _) := components base | return false
-  return ((← nameType (".".intercalate path)).bind (← read).calls.storageType?) matches some .owner
+  let key := ".".intercalate path
+  let st ← get
+  if st.types.contains (st.scope.names.place key) then return false
+  return ((← nameType key).bind (← read).calls.storageType?) matches some .owner
 
 def carrier (root : String) : Read String := do
   let some kind := (← typeOf root).bind (← read).calls.wordView?
