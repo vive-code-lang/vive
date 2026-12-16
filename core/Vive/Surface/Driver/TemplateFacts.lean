@@ -487,8 +487,11 @@ private structure OperandScope where
   procedural : Bool
   sites : Thunk ColumnSites
 
+private abbrev WorkerBindings := Std.HashMap String (List Fixed)
+
 private structure Reads extends Generated where
   fieldCalls : Std.HashMap (List CallStep) IssuedFields := {}
+  workerCalls : Std.HashMap (List CallStep × String × List (Option String)) WorkerBindings := {}
   openNames : List (Origin × String) := []
   offers : List Selection := []
   tuples : Array OperandScope := #[]
@@ -4841,6 +4844,11 @@ private def offeredWorkerRoles (o : OperandScope) (h : SuppliedHeading)
           if chosen.length == count then return some chosen
   return if issued then some chosen else none
 
+private def workerRoleKey? (ts : Array Token) (t : Token) : Option String := do
+  let i ← ts.findIdx? (fun u => u.line == t.line && u.column == t.column)
+  guard (!(ts[i+1]?.any (·.text == ":")))
+  return selectorName t
+
 /-- Review omitted roles where the worker obtained their names.
     A readable literal role shadows any identically named syntax input. -/
 private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : Thunk Captured)
@@ -4848,10 +4856,9 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     (sites : Thunk ColumnSites := .pure {}) (line := 0)
     (supplied? : Option (Captured × Bool) := none) (links : Thunk Links := .pure {})
     (issued : Thunk IssuedHeadings := .pure {})
-    (offers : String → Option (List (Nat × String)) := fun _ => none) : StateM Reads Unit := do
-  let omitted := fun (t : Token) => Id.run do
-    let some i := ts.findIdx? (fun u => u.line == t.line && u.column == t.column) | return none
-    return if ts[i+1]?.any (·.text == ":") then none else some (selectorName t)
+    (offers : String → Option (List (Nat × String)) := fun _ => none)
+    (selected : WorkerBindings := {}) : StateM Reads Unit := do
+  let omitted := workerRoleKey? ts
   let read := fun (a : Fixed) => recordRole b (if supplied?.isSome then a.workerRole?.elim a RoleSource.role else a)
   let names := shape.elim ((Frame.Logical.workerNames ts 2).roles.filterMap omitted) fun h =>
     (h.inputs ++ h.outputs).filterMap (·.typeRole?)
@@ -4868,6 +4875,9 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     selectedRoles b f.definitionId known ls slot (sites.get.select atLine slot) ()
       (fun _ _ role => recordRole b role) (issued := true)
   for key in names do
+    if let some roles := selected[key]? then
+      for role in roles do recordRole b role
+      continue
     -- An input may arrive as another column's hole. Project that row
     -- before reading its settings, keeping a closed input on its row.
     if supplied?.isSome && !loops.get.isEmpty then
@@ -5818,37 +5828,81 @@ private def projectedGroups (b : Review) (templates : Thunk Source.FamilyMap)
       groups := (groups.filter fun smaller => !smaller.all needs.contains).push needs
   return groups
 
-/-- A selected role can come from another declaration even when its
-    cell and the heading both appear in the helper's module. -/
-private def relayedRoles? (b : Review)
-    (h : SuppliedHeading) (ts : Array Token) (target : String) (o : OperandScope) : Option Captured := do
-  let path ← b.callPath?
-  guard (path.selected && o.procedural && o.loops.isEmpty && o.family.definitionId == h.site)
-  -- The consumer chooses this worker. An additional open input may
-  -- supply a column, so its possible bindings still need open review.
-  guard (path.root.parameters.all fun p => p.input.captured || p.key == target || marker p.key == target)
-  let file := path.root.file
-  let call ← path.issue false
-  let use := call.use
-  guard (use.family.definitionId == h.site)
-  let heading ← workerHeading? use o.line (h.defaultKey?.getD h.text) call.pad
-  let (sites,bound) ← (issuedTokens file (call.headers.push heading)).toOption
-  let i ← bound.findIdx? (·.text == "fn")
-  let names := (Frame.Logical.workerNames ts 2).roles
-  let values := (Frame.Logical.workerNames bound (i+2)).roles
-  return .ofList <| (names.zip values).filterMap fun (a,t) =>
-    let key := selectorName a
-    let caller := (input? o.links.get key).any (·.kind == .caller)
-    if !Frame.Family.bracedName key || caller then none else
-    ((Frame.ownerAt? sites t.toSite).bind (·.inputs?)).map fun origin =>
-      let role : Fixed := {site := origin.definition,text := Frame.Family.roleKey t.text}
-      (key,some role)
+private structure WorkerOffer where
+  scope : OperandScope
+  target : String
+  word : String
+
+/-- Supplied headings can contain a synthetic worker name before
+    the parameter list. Only the final issued row has an EOF token. -/
+private def headingRoles (ts : Array Token) : List Token :=
+  let first := if ts[2]?.any (·.text == "(") then 3 else 2
+  (Frame.Logical.workerNames ts first).roles.reverse
+
+/-- Bind the heading with the selecting call's columns. Distinct
+    suppliers can issue the same role name in different rows. -/
+private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
+    (keys : List (Option String)) : Option WorkerBindings := do
+  let call ← path.issue true
+  let headers ← if step.columns.isEmpty then some call.headers else (call.rows step.columns #[]).toOption
+  let pad := call.pad ++ String.mk (List.replicate (2*step.columns.length) ' ')
+  let heading ← workerHeading? call.use step.line word pad
+  let compact := if path.multiple || !step.columns.isEmpty then headers.size else 0
+  let (sites,bound,choices) ← (issuedCells path.root.file (headers.push heading) compact).toOption
+  let mut selected : WorkerBindings := {}
+  let mut stop := 0
+  for i in [:bound.size] do
+    if i < stop || bound[i]!.text != "fn" then continue
+    stop := i+1
+    for j in [stop:bound.size] do
+      if bound[j]!.text == "<dedent>" then break
+      stop := j+1
+    let values := headingRoles (bound.extract i stop)
+    for key? in keys, value in values do
+      let some key := key? | continue
+      for t in choices.getD (value.sourceLine,value.sourceColumn) [value] do
+        let some origin := (Frame.ownerAt? sites t.toSite).bind (·.inputs?) | continue
+        let role : Fixed := {site := origin.definition,text := Frame.Family.roleKey t.text}
+        selected := selected.insert key (role :: selected.getD key [])
+  -- A false static arm leaves only indentation and empty rows.
+  -- Its operands are closed, with no role to review.
+  if stop == 0 && bound.all (fun t => t.text matches "<indent>" | "<dedent>" | "<eof>" | "(" | ")") then
+    for key in keys.filterMap id do selected := selected.insert key []
+  return selected
+
+/-- Open alternatives can share the projection of a closed call. An
+    additional consumer input can supply a column and needs open review. -/
+private def relayedRoles (b : Review) (h : SuppliedHeading) (inputs : Captured) (ts : Array Token)
+    (offer? : Option WorkerOffer) : StateM Reads WorkerBindings := do
+  let some offer := offer? | return {}
+  let some path := b.callPath? | return {}
+  let o := offer.scope
+  unless path.selected && o.procedural && path.steps.head?.any (·.target == o.family.definitionId) do return {}
+  let target := offer.target
+  let closed := fun (p : Frame.TemplateFormal) => p.input.captured || p.key == target || marker p.key == target
+  unless path.root.parameters.all closed do
+    -- An unused public input cannot change the selection. Check it
+    -- with the same substitution reader that identifies lexical inputs.
+    let names := (privateWords path.root).2
+    let used := path.root.body.foldl (mentions names) {}
+    unless path.root.parameters.all (fun p => closed p || !used.contains (Frame.Family.roleKey p.key)) do return {}
+  let keys := (headingRoles ts).map fun t =>
+    (workerRoleKey? ts t).filter fun key =>
+      (Frame.Family.bracedName key || inputs.contains key) && !(input? o.links.get key).any (·.kind == .caller)
+  unless keys.any (·.isSome) do return {}
+  let word := if o.family.definitionId == h.site then h.defaultKey?.getD h.text else offer.word
+  let some columns := Scopes.columnLines? (o.sites.map (·.rows)) o.line o.loops true | return {}
+  let step : CallStep := ⟨o.family.definitionId,o.line,columns⟩
+  let key := (step :: path.steps,word,keys)
+  if let some saved := (← get).workerCalls[key]? then return saved
+  let some picked := workerBindings? path step word keys | return {}
+  modify fun r => {r with workerCalls := r.workerCalls.insert key picked}
+  return picked
 
 /-- A syntax default or nested call may supply an entire local heading.
     Its private types and signatures belong to the issuing file. -/
 private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
-    (scope : Source.InputTemplates) (arg : Fixed) (operand? : Option OperandScope := none)
-    (target := "") : StateM Reads Unit := do
+    (scope : Source.InputTemplates) (arg : Fixed) (offer? : Option WorkerOffer := none) : StateM Reads Unit := do
   let some head := arg.worker? | return
   let (site,text,earlier) := (head.site,head.text,head.earlier)
   let some owner := (templates.get.getD site.1 {}).values.find? (·.definitionId == site) | return
@@ -5858,8 +5912,8 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     if owner.parameters.any (fun p => p.input.captured && p.key == k) then none else
     some (k,v.map fun t => {toBinding := t})
   let cells : Captured := .ofList <| head.cells.map fun (k,v) => (k,v.map fun t => {toBinding := t})
-  let cells := (operand?.bind (relayedRoles? b head ts target)).elim cells (fun cs => cells.insertMany cs.toList)
-  let operand? := operand?.filter (fun o => o.procedural && !o.loops.isEmpty && o.family.definitionId == site)
+  let selected ← relayedRoles b head inputs ts offer?
+  let operand? := (offer?.map (·.scope)).filter (fun o => o.procedural && !o.loops.isEmpty && o.family.definitionId == site)
   let inputs := if head.defaulted then inputs else inputs.fold (init := inputs) fun acc k value =>
     if k.front == '`' && (cells.contains k || operand?.any (fun o => o.loops.any (·.names.contains k))) then
       acc.insertIfNew (marker (Source.memberName k)) value
@@ -5902,7 +5956,7 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   workerSettings owner b (.pure earlier) heading false none
     (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line))
     (some (cells,head.defaulted)) (operand?.elim (.pure {}) (·.links)) issued
-    (operand?.elim (fun _ => none) (fun o => offeredWorkerRoles o head prior ts))
+    (operand?.elim (fun _ => none) (fun o => offeredWorkerRoles o head prior ts)) selected
   let (text,inputs) := if head.defaulted || cells.isEmpty then (text,inputs) else
     -- Keep a bare annotation and a hole distinct even in a heading with both.
     let (env,marks) := inputs.fold (init := (inputs,({} : Keys))) fun (env,marks) k v =>
@@ -5973,15 +6027,15 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
   let rows := if o.dispatch.isEmpty then #[o.early] else
     (workerRows b f.definitionId (.pure o.early) o.route.get o.dispatch).map Prod.fst
   let workers := if o.procedural && o.dispatch.isEmpty then #[o.local_] else rows
-  let receive := fun (args : Captured) (role : Fixed) => do
-    if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role (some o) target
+  let receive := fun (args : Captured) (word : String) (role : Fixed) => do
+    if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role (some ⟨o,target,word⟩)
     else
       recordRole b role
       collectionRoles b args role
   -- The same selected cell can supply a worker input and a declaration.
   let select := fun (targets : Array Fixed) (key : String) (input target : Bool) =>
     selectedRoles b f.definitionId (.pure o.local_) o.loops key (o.sites.get.select o.line key) targets fun acc args role => do
-      if input then receive args role
+      if input then receive args key role
       return if target then acc.push role else acc
   let inScope := o.procedural && !o.loops.isEmpty
   let mut targets := #[]
@@ -5991,7 +6045,7 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
       let simple := !assembly && name.front != '[' && !name.contains '(' && !name.contains ':'
       unless assembly || simple do
         if name.front == '[' then collectionRoles b args {site := f.definitionId,text := name} (some o)
-        else if let some role := fixedArgument b f.definitionId args false name then receive args role
+        else if let some role := fixedArgument b f.definitionId args false name then receive args name role
       -- A specialization such as f<T> supplies the whole input and names f.
       for raw in (if simple && name != stem then [name,stem] else [stem]) do
         let key := if inScope then offeredKey o.loops raw else raw
@@ -6001,7 +6055,7 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
         if picks then targets ← select targets key input (raw == stem)
         -- An operand can keep its literal name or select a separate hole.
         if input && (!picks || wrapped && o.loops.any (·.names.contains key)) then
-          if let some role := catalogName f.definitionId args raw then receive args role
+          if let some role := catalogName f.definitionId args raw then receive args raw role
         if inScope && raw == name then
           let marked := marker key
           if marked != key && o.loops.any (·.names.contains marked) then targets ← select targets marked wrapped (raw == stem)

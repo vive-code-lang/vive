@@ -5972,7 +5972,12 @@ The same rule applies if that helper passes its selection to a
 private relay as `slot` and the relay offers `fn({slot}):word`
 to the consumer. When the provider fixes every input leading to
 `slot`, the helper’s unused `lane` can change without affecting
-approval.
+approval. This holds when the relay supplies the heading by default
+or passes it through another helper. With `[{supplied},lane]`, where
+`supplied` brings in the first module’s `lane` and the second cell
+names the helper’s own `lane`, review both declarations. If a
+static condition selects one row, review the declaration for that
+row. An unused public input does not change the selection.
 
 A caller can also pass `{Open}` to a separate syntax input such
 as `` syntax `key` ``. Inside `static for {Open} in [lane]`,

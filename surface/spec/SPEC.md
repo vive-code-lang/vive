@@ -2011,7 +2011,9 @@ contract includes the role’s settings and the field the worker
 may edit. If one provider passes a name to another, use the
 settings at the declaration that supplied the name. A private
 chain with a fixed selection exposes that role to a caller-supplied
-worker. Other role declarations unused by the chain remain private.
+worker. A forwarded heading default retains that binding. Distinct
+cells that supply the same spelling from different declarations each
+contribute their settings. Unused role declarations remain private.
 
 If a public syntax input can supply the hole of a different column
 in that scope, the report MUST cover the worker settings of the

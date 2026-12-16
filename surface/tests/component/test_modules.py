@@ -584,7 +584,16 @@ pub fragment Pick(place dst,syntax job,syntax name,syntax supplied)
 """
         fixed = supplier.replace(",syntax arg", "").replace("{arg}", "`role`")
         offered = app.replace("Give(dst,Take)", "Give(dst,Take,`role`)")
-        for src, helper, caller in ((supplier, picker, offered), (fixed, relay, app)):
+        default = relay.replace("syntax slot)", "syntax slot,syntax term=fn({slot}):word)")
+        default = default.replace("expand job(dst,fn({slot}):word)", "expand job(dst,term)")
+        forwarded = default.replace("  expand job(dst,term)", """  expand Pass(dst,job,term)
+fragment Pass(place dst,syntax job,syntax next)
+  expand job(dst,next)""")
+        unused = fixed.replace("syntax job)", "syntax job,syntax ignored)")
+        bare = relay.replace("fn({slot})", "fn(slot)")
+        for src, helper, caller in ((supplier, picker, offered), (fixed, relay, app),
+                                    (fixed, bare, app), (fixed, default, app), (fixed, forwarded, app),
+                                    (unused, forwarded, offered)):
             files["picker.vive"] = helper
             prior = pin(src)
             changed = src.replace("lane.bb", "lane.aa")
@@ -592,6 +601,24 @@ pub fragment Pick(place dst,syntax job,syntax name,syntax supplied)
             self.assertNotEqual(prior, pin(changed))
             files["picker.vive"] = helper.replace("lane.aa", "lane.bb").replace("other.bb", "other.aa")
             self.assertEqual(prior, pin(src))
+
+        two = forwarded.replace("[{supplied}]", "[{supplied},lane]")
+        two = two.replace("  expand job(dst,next)", "  static for slot in [other]\n    expand job(dst,next)")
+        files["picker.vive"] = two
+        prior = pin(fixed)
+        self.assertEqual(run(fixed), 1626)
+        self.assertNotEqual(prior, pin(fixed.replace("lane.bb", "lane.aa")))
+        files["picker.vive"] = two.replace("lane.aa", "lane.bb")
+        self.assertEqual(run(fixed), 1418)
+        self.assertNotEqual(prior, pin(fixed))
+
+        guarded = two.replace("for name in", "for i,name in")
+        guarded = guarded.replace("      expand Relay", "      static if i == 2\n        expand Relay")
+        files["picker.vive"] = guarded
+        self.assertEqual(run(fixed), 0)
+        prior = pin(fixed)
+        files["picker.vive"] = guarded.replace("other.bb", "other.aa").replace("lane.aa", "lane.bb")
+        self.assertEqual(prior, pin(fixed.replace("lane.bb", "lane.aa")))
 
     def test_quoted_column_and_earlier_input_supply_distinct_worker_roles(self):
         library = """signature: base:u16 lane:u8
