@@ -43,14 +43,17 @@ def words (dst root : String) (fields : List String) (borrow := false) : List St
      else if Identifier.privateName root then root :: fields.map SourceSlots.operandName
      else [String.intercalate "." path])
 
-/-- Group components qualify one declared input. Only the suffix
-    beyond that input selects fields of its value. -/
+/-- A qualified input can share its first component with an output or a
+    generated local. Use the longest declared prefix of a field path. -/
 @[specialize] def receiver (known : String → Bool) (root : String) (fields : List String) :=
-  if fields.tail.isEmpty then (root,fields) else seek root fields
+  seek root fields (root,fields)
 where
-  seek (name : String) : List String → String × List String
-    | f :: rest => if known name then (name,f :: rest) else seek (name ++ "." ++ f) rest
-    | [] => (root,fields)
+  seek (name : String) (path : List String) (best : String × List String) : String × List String :=
+    match path with
+    | f :: rest@(_ :: _) =>
+      let next := name ++ "." ++ f
+      seek next rest (if known next then (next,rest) else best)
+    | _ => best
 
 /-- A partition may already have exposed several prefixes as frame slots. -/
 @[specialize] def home (contains : String → Bool) (root : String) : List String → String × List String

@@ -1037,7 +1037,9 @@ The source place can include the field path, as in `read.place p.serial other.se
 A named input group can supply the record. If `lot.offer.bid` is an input,
 `set price lot.offer.bid.price` reads its `price` field and
 `read.place result lot.offer.bid.else` reads its `else` field.
-A projected borrow uses the same input and field boundary.
+A projected borrow uses the same input and field boundary. The longest
+declared prefix supplies the record even if a separate output or local
+is named `lot`.
 
 A call through a shared record reference can copy an aggregate field
 into a temporary input when the field type permits copying and forgetting.

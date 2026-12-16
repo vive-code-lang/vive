@@ -132,10 +132,10 @@ record Bid price else:word derive copy forget
 signature Offer bid:Bid
 signature Lot(..offer:Offer)
 fn grouped(..lot:Lot):word = core(result)
-  locals price:word
-  set price lot.offer.bid.price
+  locals lot:word
+  set lot lot.offer.bid.price
   read.place result lot.offer.bid.else
-  sub result price result
+  sub result lot result
   return ok
 end
 pub fn discount(seed:word):word => grouped(Bid(seed,3))?

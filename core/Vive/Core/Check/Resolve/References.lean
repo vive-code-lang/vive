@@ -39,8 +39,7 @@ def OperandScope.projection (d : OperandScope) (name : String) (keys : List Stri
   if !FieldProjection.candidate name || d.contains name then (name,keys) else
   match FieldProjection.path? name (privateRoot := false) with
   | some (root,path) =>
-    let (root,path) := FieldProjection.receiver d.contains root path
-    let (base,fields) := FieldProjection.home d.contains root path
+    let (base,fields) := FieldProjection.receiver d.contains root path
     if (d.index base).toOption.any (fun i => FieldProjection.acceptsReceiver (d.slot i).ty) then
       (base,fields ++ keys)
     else (name,keys)

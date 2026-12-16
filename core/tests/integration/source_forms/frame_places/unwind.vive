@@ -28,11 +28,11 @@ proc opened(%Packet, val raw:word, val mode:word)
 
 signature Cell take item:Pair
 signature Row(..slot:Cell)
-fn grouped(..a:Row, take tail:owner, raw:word):word
-  using a.slot.item
+fn grouped(..result:Row, take tail:owner, raw:word):word
+  using result.slot.item
   using tail
   if raw == 0
-    place first = a.slot.item.left
+    place first = result.slot.item.left
     using first
     fault()
   guard raw < 8
