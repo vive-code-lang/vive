@@ -5647,6 +5647,9 @@ supplied the cell. A helper can receive the same selection through
 a bare, quoted or braced input. Changing which field `lane` opens
 or whether the worker may edit it requires a new template approval.
 A fixed hole leaves unrelated roles private.
+For example, with `syntax {key}` and `static for key in [lane]`,
+the quoted column in `` fn(`key`_Tag):word `` supplies the first
+part of `lane_Tag`. Review that whole role in the supplying file.
 In `syntax part=prior, syntax intro=fn({part}):word`, the default
 binds `prior` before the loop begins. Passing `intro` inside the
 loop keeps that binding. Annotations also retain their scope. With

@@ -4841,6 +4841,14 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
           (i > 0 && !gap && part ts[i-1]! || Frame.Template.adjacent ts i && part ts[i+1]!)
         if !joined then (i+1,out ++ t.text,slots,env) else
         let key := Source.memberName t.text
+        -- A joined quote with its own column keeps that slot. The
+        -- bare input can still supply a separate part of this heading.
+        let loops := if head.defaulted || prior.contains t.text then [] else operand?.elim [] (·.loops)
+        let column := offeredKey loops t.text
+        if (column == t.text || !prior.contains key) && loops.any (·.names.contains column) then
+          let slot := marker column
+          (i+1,out ++ slot,slots.insert t.text slot,env)
+        else
         let supplier? := prior[t.text]? <|> inputs[t.text]? <|> inputs[key]?
         match supplier? with
         | none => (i+1,out ++ t.text,slots,env)

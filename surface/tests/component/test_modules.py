@@ -320,13 +320,14 @@ pub fn run() -> result:word
         suffix = relay.replace("syntax `key`", "syntax {key}").replace("for {name}", "for key")
         suffix = suffix.replace("fn({role})", "fn({role}_Tag)").replace("part.right", "part_Tag.right")
         joined = provider.replace("fn({`key`})", "fn(role_`key`)").replace(" part.right", " role_part.right")
+        quote = suffix.replace("Relay(dst,apply,`key`)", "apply(dst,fn(`key`_Tag):word)")
         fixed = provider.replace("pub fragment Give(", "fragment Inner(").replace("{name}", "{Open}") + """
 pub fragment Give(place dst, syntax apply, syntax ignored)
   expand Inner(dst,apply,{Open})
 """
         forms = {
             "direct": provider, "relay": relay, "bare": bare, "marked": marked,
-            "joined": joined, "peer": peer, "suffix": suffix, "fixed": fixed,
+            "joined": joined, "peer": peer, "suffix": suffix, "quote": quote, "fixed": fixed,
         }
         for form, readonly in forms.items():
             with self.subTest(form=form):

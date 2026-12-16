@@ -1833,6 +1833,8 @@ in that scope, the report MUST cover the worker settings of the
 selected cell, including its opened fields and edit permission.
 A helper forwarding the selection MUST keep its supplier.
 A fixed hole narrows this selection to its column.
+When a joined quote selects a column, the worker role MUST keep
+the selected cell’s supplier and the rest of the name.
 A heading supplied by a default before the loop keeps its earlier
 input binding through the loop and nested calls.
 Explicit annotations also keep separate bindings for a bare
