@@ -1837,24 +1837,34 @@ record Pair<A,B> x:A y:B derive copy forget
         writer = """pub fragment Put(syntax dst)
   static for {key} in [second]
     dst[0] = 7
+fragment CopyByte(syntax src, syntax dst)
+  dst[0] = src[0]
+pub fragment Transfer(place row, syntax key, syntax prior=row.{key})
+  static for {key} in [second]
+    expand CopyByte(prior,row.{key})
 """
-        app = """import lib (Put)
+        app = """import lib (Put, Transfer)
 record Pair first second:u8[2] derive copy forget
 fragment Fill(place row)
   static for {key} in [first]
-    expand Put(row.{key})
+    expand %s
 pub fn run():word
   pair := Pair([1,2],[3,4])
   kept:bytes := pair.%s[..]
   expand Fill(pair)
-  return word(pair.first[0]) * 10 + word(kept[0])
+  return word(pair.%s[0]) * 10 + word(kept[0])
 """
-        def run(field):
-            return request('run', path='app.vive', source=app % field, files={'lib.vive': writer}, entry='run')
+        def run(call, target, loan):
+            source = app % (call, loan, target)
+            return request('run', path='app.vive', source=source, files={'lib.vive': writer}, entry='run')
 
-        self.assertEqual(run('second')['observation']['result'], 73)
-        with self.assertRaisesRegex(Diagnostic, 'live read span'):
-            run('first')
+        for call, target, other, expected in [
+            ('Put(row.{key})', 'first', 'second', 73),
+            ('Transfer(row,{key})', 'second', 'first', 11),
+        ]:
+            self.assertEqual(run(call, target, other)['observation']['result'], expected)
+            with self.assertRaisesRegex(Diagnostic, 'live read span'):
+                run(call, target, target)
 
     def test_caller_row_can_change_a_type_suffix_beside_a_live_place(self):
         source = """type T = u8
