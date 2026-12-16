@@ -1795,6 +1795,23 @@ fragment Select(syntax dst, syntax key)
             self.assertEqual(set(aliases), {'widths.A' if first == 'K_R' else 'widths.B'})
         self.assertEqual(reports[0], reports[1])
 
+    def test_a_required_row_and_its_copy_select_the_same_component(self):
+        source = """type Lane_A_A = u8
+type Lane_B_B = u32
+type Lane_B_A = u16
+fragment Each(place dst, syntax rows, syntax tag, syntax prior=tag)
+  static for (tag,_) in rows
+    dst = Lane_{tag}_{prior}.bit_width
+pub fragment Width(place dst, syntax choices)
+  expand Each(dst,choices,A)
+pub fn run() -> dst:word
+  expand Width(dst,[(B,N)])
+"""
+        for default in ['', '=[]']:
+            fields = dict(path='app.vive', source=source.replace('syntax choices', 'syntax choices' + default))
+            self.assertEqual(request('run', entry='run', **fields)['observation']['result'], 32)
+            self.assertEqual(set(request('api', **fields).get('aliases', {})), {'Lane_A_A', 'Lane_B_B'})
+
     def test_default_and_byte_selectors_keep_their_imported_names(self):
         files = {'types.vive': """pub type Big = bytes<u16be>
 pub type Little = bytes<u16le>

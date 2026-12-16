@@ -5831,6 +5831,14 @@ You need no type named `Lane`. The pin follows the completed name for properties
 such as `bit_width` and `extent`. Reading a field of a local record with
 that name leaves the unrelated type out of the pin.
 
+If callers supply `syntax choices`, a loop over `(left,right) in choices`
+can read `Lane_{left}_{right}.bit_width` even without a default row.
+Review the matching `Lane_` types in the file that wrote the prefix.
+The same choices are available with `syntax choices=[]`. Suppose a
+private helper defaults `prior=left` and its only read in that loop is
+`Lane_{left}_{prior}.bit_width`. If the call omits `prior`, both parts
+come from `left`. The review includes `Lane_B_B` and skips `Lane_B_A`.
+
 If the helper makes `[(item,Book),(Lane,Extra)]` and your `item`
 is `Lane`, `{stem}_{part}.bit_width` in a loop over `(stem,part)`
 reads your `Lane_Book` and the helper's `Lane_Extra`. Your own

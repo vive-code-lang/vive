@@ -637,6 +637,9 @@ with `tag=A,items=[H_{tag}]`, a loop that uses the item as a generated
 parameter type can select `H_B` when the caller passes `B`. The template
 reports the selectable types, including element types when a column
 supplies a whole array. An unused column adds no type dependency.
+A caller can supply rows even when the list has no default or defaults
+to `[]`. For a property such as `Lane_{left}_{right}.bit_width`, the
+review MUST include the lexical types that those columns can select.
 A list such as `[T_{Side}]` can leave a component for a private
 helper to fill. If only `L` can fill `{Side}`, a typed default using
 the item depends on `T_L`. Editing `T_R` leaves that approval intact.

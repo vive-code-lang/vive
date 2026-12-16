@@ -3476,7 +3476,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let visible := fun (scope : Thunk Captured) (index : Nat) => Id.run do
       let groups := loopScopes scopes index
       let loops := groups.filterMap fun g => g.loops.head?.map fun l =>
-        if (argument? scope.get g.dependency).any (fun a => a.text.front == '[') then
+        if (argument? scope.get g.dependency).any (fun a => a.text.front == '[') ||
+            l.rows.isEmpty && (input? inputs.get g.dependency).isSome then
           {l with argument? := some g.dependency} else l
       let copies := followedColumns links loops
       let (words,regions,_) := if let some columns := statementRows f scope.get loops then columns copies [] else
@@ -3504,6 +3505,13 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           mixedCells? group owners.get.2 i text f.definitionId scope.get
         let rows := if source?.isSome then (group.loops.headD l).rows else l.rows
         for key in l.names, j in [:l.names.size] do
+          -- A required or replaceable list can supply a cell without a
+          -- sample row. Every copy of the column shares its open slot.
+          if rows.isEmpty && l.argument?.isSome && source?.all (!·.literal) then
+            let site := f.definitionId
+            let spelling? := some ({whole? := some (site,key)} : Spelling)
+            bindings := bindings.insert key [{site,text := key,emitted := true,refs? := some [],spelling?}]
+            continue
           let values := rows.mapIdx fun i row =>
             let cell := row[j]!
             if let some (o,cells,ordinal) := mixed? then
