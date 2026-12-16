@@ -82,6 +82,15 @@ private def writeHeader (name : Option String) (d : Declaration) (text : String)
   let text := writeWords name args text ++ ") "
   return writeWords name tail.tail text
 
+/-- A mapped root has an authored spelling. Restore the compact path
+    when a field would otherwise be read as a continuation. -/
+private def mappedFields (words : List String) : List String := Id.run do
+  if let op :: dst :: root :: fields := words then
+    if (op == "read.place" || op == "borrow.place") &&
+        fields.any (fun key => (SourceSlots.operandLabel? key).isSome) then
+      return Core.FieldProjection.words dst root (fields.map SourceSlots.operandLabel) (op == "borrow.place")
+  return words
+
 /-- A private worker can interleave named captures and anonymous
     results. Its physical header takes plain names in slot order. -/
 private def physicalWorker (d : Declaration) : Declaration := Id.run do
@@ -111,7 +120,7 @@ private def physicalWorker (d : Declaration) : Declaration := Id.run do
       match byName[w]? with
       | some name => if Source.operandRole words i == .place then name else w
       | none => operand w
-    {ln with content := .text ((label.map (· ++ ":")).toList ++ words)}}
+    {ln with content := .text ((label.map (· ++ ":")).toList ++ mappedFields words)}}
 
 /-- A window keeps both scalar bounds in the operand token. Its base
     can be a byte literal containing brackets or other punctuation. -/
@@ -143,12 +152,7 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
     else out := out.row (writeHeader name d)
     let labels := if role?.isNone then {} else Source.inputNames (d.procedure.bind (·.frame.logical)) SourceSlots.operandName
     for ln in d.body do
-      let words := if labels.isEmpty then ln.words else Id.run do
-        let words := ln.words.map (inputOperand labels)
-        if let op :: dst :: root :: fields := words then
-          if (op == "read.place" || op == "borrow.place") && fields.contains "`else`" then
-            return Core.FieldProjection.words dst root (fields.map SourceSlots.operandLabel) (op == "borrow.place")
-        return words
+      let words := if labels.isEmpty then ln.words else mappedFields (ln.words.map (inputOperand labels))
       let (mark,op) := Source.statement words
       let site := if op.isEmpty || op.head? == some "locals" then none
         else some (Site.atPosition ln.number ln.column)

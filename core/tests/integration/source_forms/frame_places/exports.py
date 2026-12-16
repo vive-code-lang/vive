@@ -30,11 +30,12 @@ pub fn adjusted(val x:word) -> err:word
   r := borrow(&x)?
   dup value r
   return next(value)?
-signature Pos v vx:word
+record Point else:word derive copy forget
+signature Pos v:Point vx:word
 pub fn grouped(input0_:word):word
   worker := fn(..n:Pos, ..m:Pos):word
-    return n.v *% m.vx +% m.v -% n.vx +% input0_
-  return worker(8,2,16,7)?
+    return n.v.else *% m.vx +% m.v.else -% n.vx +% input0_
+  return worker(Point(8),2,Point(16),7)?
 """)
     row = subprocess.check_output([BIN/'surfaceCompiler', 'signature', source, '--entry', 'borrow<word>'])
     assert json.loads(row)['signatures'][0]['success'][0]['type'] == '&word@src'
