@@ -8349,7 +8349,14 @@ view with `right`, its result is raw `bytes`. A first arm
 that takes one or more cuts of an octet slice keeps the shared byte layout.
 Two whole writable inputs of kinds `mutview<u8>` and
 `mutbytes` give a fresh `mutbytes` descriptor. The typed arm
-can itself choose between writable views. A shared cut
+can itself choose between writable views.
+A writable first arm can give a fresh cut of a computed
+view its destination. For editable `dst:mutbytes` and
+`b c:mutview<u8>`, the choice
+`if first then dst else (if next then b else c)[..]`
+keeps the type of `dst`, including its alias arguments.
+A write through the result updates only the selected input.
+Putting that cut first opens it shared. A shared cut
 cannot supply write permission.
 If the first arm returns `Raw<u32>` from a procedure, that
 result requires its exact view type. The choice keeps `Raw<u32>`.

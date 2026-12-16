@@ -269,6 +269,23 @@ pub fn caller(src data:bytes, first:bool):word
         self.source.write_text(source.replace("@src|data", "@data"))
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'data'")
 
+    def test_writable_first_arm_lends_to_a_computed_cut(self):
+        fn = self.export("""type Key<F,T> = T
+fn width<F>(row:Key<F,bytes>, n:F):word => sizeof<F>()
+pub fn caller(edit a:Key<u16,mutbytes>, edit b:mutview<u8>, edit c:mutview<u8>, n:word) -> direct bound:word
+  u := width(if n == 0 then a else (if n == 1 then b else c)[..],1)?
+  value := if n == 0 then a else (if n == 1 then b else c)[..]
+  v := width(value,1)?
+  value[0] = 9
+  return u, v
+""", [BYTE, c.c_size_t] * 3 + [WORD], outputs=2)
+        for i in range(3):
+            cells = [(c.c_uint8 * 1)(0) for _ in range(3)]
+            a, b, d = cells
+            self.assertEqual(observe(fn, a, 1, b, 1, d, 1, i), (2, 2))
+            self.assertEqual([row[0] for row in cells], [9 if j == i else 0 for j in range(3)])
+        self.check_framed("sourceProgram")
+
     def test_nested_octet_grants(self):
         self.source.write_text("""pub fn caller(edit a:mutview<u8>, edit b:mutview<u8>, t:bool)
   row := if t then (if t then a else b)[..] else b

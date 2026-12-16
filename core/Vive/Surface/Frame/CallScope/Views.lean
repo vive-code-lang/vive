@@ -335,6 +335,13 @@ where
     | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
       let some (_,a) ← visit yes [] | finish none
       let some (base,b) ← visit no [] | finish none
+      -- A cut of a computed writable view opens in the first arm's
+      -- destination. Keep its declared type, including alias arguments.
+      if a == .mutbytes && b == .view false .octet && (no matches .window ..) then
+        let src := Expressions.wireSource no
+        if src matches .call .. then
+          if (← windowChoice? declared src) == some (.view true .octet) then
+            return ← finish none
       let write := a.isExclusiveView && b.isExclusiveView
       if (a.isByteView || b.isByteView) && a.packedFormat? == b.packedFormat? then
         let mixed := a.isByteView != b.isByteView
