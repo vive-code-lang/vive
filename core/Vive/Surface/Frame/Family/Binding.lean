@@ -164,7 +164,8 @@ def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool 
   if lex.supplied.isEmpty then return false
   let some (_,line) := lex.headers.find? (·.1.contains key) | return false
   let some formal := (lex.supplied.lookup line).bind (·.lookup key) | return false
-  let some owner := lex.rows[line-1]?.bind (·.statement?) | return false
+  let some header := lex.rows[line-1]? | return false
+  let some owner := header.statement? | return false
   let trail := Id.run do
     if let .composed marks := t.role then
       if let some (.via _ uses) := (marks.lookup i).bind (·.pending?) then
@@ -176,7 +177,10 @@ def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool 
     return (row.token t.sourceColumn).supplies row
   let some input := trail.lookup owner | return false
   if key.front == '{' then
-    return !input.isEmpty && Family.roleKey input != Family.roleKey formal
+    if input.isEmpty || Family.roleKey input == Family.roleKey formal then return false
+    -- A name authored by this fragment can still select its own protected column.
+    let slot := if header.caller.contains input then input else Family.unbraced input
+    return (header.input? slot).bind (·.supplier?) != some owner
   if formal.front == '{' then return !trail.contains (owner,formal)
   if input.isEmpty || quoteFallback t i key then return false
   return !trail.any (fun (site,slot) => site == owner && Family.unbraced slot == formal)
