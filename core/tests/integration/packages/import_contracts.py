@@ -1730,9 +1730,10 @@ pub fragment Quote(place out, syntax i=0)
 pub fragment Quote(place out, syntax take, syntax book=Prices)
   expand take(out, book)
 """
-    call, = capture(catalog)["templates"]["Quote"]["expansions"]
-    assert call["constants"]["Prices::Low.fee"] == 11
-    assert call["columnTypes"] == {"Prices::fee": "word"}
+    for offer in (catalog, catalog.replace("out, book)", "out, ..)")):
+        call, = capture(offer)["templates"]["Quote"]["expansions"]
+        assert call["constants"]["Prices::Low.fee"] == 11
+        assert call["columnTypes"] == {"Prices::fee": "word"}
     member = catalog.replace("book=Prices)", "book=Prices::Low)")
     call, = capture(member)["templates"]["Quote"]["expansions"]
     assert call["constants"]["Prices::Low.fee"] == 11
