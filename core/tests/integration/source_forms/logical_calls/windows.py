@@ -1045,6 +1045,59 @@ pub fn caller(edit rows:mutview<Row>, i mode:word):word
         self.source.write_text(source.replace("mutbytes<u16be>", "mutbytes<u16le>"))
         self.assert_rejected([VIVE, "check", self.source], "expected mutbytes<u16le>, found mutbytes<u16be>")
 
+    def test_nested_packed_fields_share_the_array_across_an_index_edit(self):
+        fn = self.export("""pub record Row repr C left:u8[3] right:u8[3] tail:u8[3] derive copy forget
+pub record Group repr C rows:Row[2] derive copy forget
+fn next(edit i:word, edit j:word):word
+  i = 1
+  j = 1
+  return 1
+fn store(a:bytes<u16be>, n:word, edit b:mutbytes<u16be>, edit tail:mutbytes<u16be>):word
+  b[0] = a[0]
+  tail.bytes[2] = 57
+  return n +% b.bytes.len +% tail.bytes.len
+pub fn caller(edit groups:mutview<Group>, edit i:word, edit j:word):word
+  return store(groups[i].rows[j].left.u16be[..], next(edit i, edit j)?,
+               edit groups[i].rows[j].right.u16be[..], edit groups[i].rows[j].tail.u16be)?
+""", [BYTE, c.c_size_t, OUT, OUT])
+        data = (c.c_uint8 * 36)(5, 6)
+        expect = bytearray(data)
+        expect[3:5] = expect[:2]  # groups[0].rows[0].right
+        expect[17] = 57  # groups[0].rows[1].tail[2]
+        i, j = WORD(0), WORD(0)
+        assert observe(fn, data, 2, c.byref(i), c.byref(j))[0] == 6
+        assert i.value == j.value == 1
+        assert bytes(data) == expect
+        self.check_framed("sourceOwnership")
+
+    def test_workers_lend_whole_packed_fields_of_a_nested_array(self):
+        header = """pub record Row repr C a:u8[3] b:u8[3] derive copy forget
+pub record Group repr C rows:Row[2] derive copy forget
+fn next(edit i:word):word
+  i = 1
+  return 5
+fn mark(edit dst:mutbytes<u16be>, n:word):word
+  dst.bytes[2] = n
+  return dst.len
+pub fn caller(edit groups:mutview<Group>, edit i:word):word !{spawn}
+"""
+        left = "edit groups[0].rows[i].a.u16be, next(edit i)?"
+        right = "edit groups[0].rows[i].b.u16be, 8"
+        for body in [f"""  invoke parallel mark({left}, x) | mark({right}, y)?
+  return x +% y
+""", f"""  scope
+    x := spawn mark({left})?
+    y := foreground mark({right})?
+    return (await x) +% y
+"""]:
+            fn = self.export(header + body, [BYTE, c.c_size_t, OUT])
+            data, i = (c.c_uint8 * 12)(), WORD(0)
+            assert observe(fn, data, 1, c.byref(i))[0] == 2 and i.value == 1
+            expect = bytearray(12)
+            expect[2], expect[11] = 5, 8
+            assert bytes(data) == expect
+            self.check_framed("dispatchEntry", "workerSeparation")
+
     def test_partition_indexed_octets_across_an_edit(self):
         source = """pub record Row repr C data:u8[5] derive copy forget
 fn advance(edit i:word):word

@@ -69,6 +69,12 @@ def NamedInput.opening? (i : NamedInput) (s : Frame.Script) : Option Nat := do
 def CallOutputs.enterAt (xs : CallOutputs) (s : Frame.Script) (inv : Invocation) : Result Nat :=
   xs.first?.elim (.ok (inv.pc+1)) (Capture.lookup s)
 
+def NamedInput.openedLoan? (arg : NamedInput) (s : Frame.Script) (stop : Nat) : Option Frame.ReadUse := do
+  let start ← arg.opening? s
+  let .effect op _ ← s.forms[start]? | none
+  let dst ← openedSlot? op
+  return ⟨dst,dst,start,stop⟩
+
 def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List Frame.ReadUse) := do
   let mut loans := []
   for site in calls do
@@ -103,9 +109,7 @@ def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List
         let .reg slot ← Capture.operand s src.place | throw "missing returned grant"
         let produced ← Invocation.between s src.first src.last
         loans := ⟨slot,slot,produced.pc,call.pc⟩ :: loans
-      if let some start := arg.opening? s then
-        if let some (.effect op _) := s.forms[start]? then
-          if let some dst := openedSlot? op then loans := ⟨dst,dst,start,call.pc⟩ :: loans
+      if let some loan := arg.openedLoan? s call.pc then loans := loan :: loans
       let some read := arg.read? | continue
       -- A computed view is held from its ready marker through the call.
       unless read.lent?.isSome || (read.access matches some (.loan,_)) || read.first == arg.ready do continue

@@ -344,7 +344,7 @@ abbrev WorkerCaptures := Surface.Frame.WorkerWindows (String × String) NamedInp
 
 private def parameter (scope : PlaceScope)
     (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker complete : Bool)
-    (changes : Thunk (Core.Result InputEdits)) (terms : List Expr) (i : Nat)
+    (changes : Thunk (Core.Result InputEdits)) (terms : Array Expr) (i : Nat)
     (saved : Windows.Saved) (field? : Option (Surface.Frame.WorkerField NamedInput))
     (views : Array (Surface.Frame.WorkerField NamedInput)) :
     Read (NamedInput × Windows.Saved × Bool) := do
@@ -374,38 +374,36 @@ private def parameter (scope : PlaceScope)
     if worker && projected then
       modify fun s => {s with program.workerProjections := s.program.workerProjections.push ⟨scope,arg.term,input⟩}
     return (input,state,false)
-  if let some w := arg.window? then
-    let edit := arg.term matches .unary {text := "edit", ..} _
-    let mut saved := if mayWrite w.parent then {saved with slots := {}} else saved
-    let mut w := w
-    let mut projection? := none
-    let mut projected := false
-    let array? ← arrayField? w.parent
-    let typed? ← if array?.isSome then pure none else byteProjection? w.parent
-    if array?.isSome || typed?.isSome then
+  let edit := arg.term matches .unary {text := "edit", ..} _
+  let mut window? := arg.window?
+  let root := window?.elim e (·.parent)
+  let typed? ← byteProjection? root
+  let array? ← if window?.isSome || typed?.isSome then
+    arrayField? ((typed?.map Prod.fst).getD root)
+    else pure none
+  let projected := array?.isSome
+  let mut saved := if (window?.isSome || projected) && mayWrite root then {saved with slots := {}} else saved
+  let mut projection? := none
+  if projected || (window?.isSome && typed?.isSome) then
+    let writable := edit || field?.isSome
+    let view ← if let some prior := field?.bind (·.view?) then do
+      projection? := some prior.opening
+      pure prior.actual
+    else if let some (p,elem) := array? then do
+      let dst? ← typed?.mapM fun (_,layout) => temporary (Core.Ty.bytesOf writable layout.packedFormat?).spelling
       let pin := later || mayWrite e
-      let link? := Surface.Frame.WorkerField.row? scope.names.place views e terms.toArray saved.rows worker field?.isSome pin
-      let array? ← if typed?.isSome then do
-          let field? ← typed?.bindM fun pair => arrayField? pair.1
-          pure (field? <|> array?)
-        else pure array?
-      projected := array?.isSome
-      let writable := edit || field?.isSome
-      let view ← if let some prior := field?.bind (·.view?) then do
-        projection? := some prior.opening
-        pure prior.actual
-      else if let some (p,elem) := array? then do
-        let dst? ← typed?.mapM fun (_,layout) => temporary (Core.Ty.bytesOf writable layout.packedFormat?).spelling
-        if let some link := link? then
-          let link ← if link.pin && !mayWrite e && !link.grouped then pure (link.after (← liftM changes.get) i) else pure link
-          let (v,rows) ← p.linked e.site w.indexReads elem link saved.rows writable dst? f.type
-          saved := {saved with rows}
-          pure v
-        else p.lend e.site w.indexReads elem writable dst? f.type
-      else w.acquire (if writable then some arg.term.site else none)
-      if typed?.isNone && w.entire then return ← issued view {indices := [],projection?} saved projected
-      w := w.fromSlot view
-    w ← if let some (.window _ site lo count) := selected then
+      let indices := window?.elim arg.indexReads (·.indexReads)
+      if let some link := Surface.Frame.WorkerField.row? scope.names.place views e terms saved.rows worker field?.isSome pin then
+        let link ← if link.pin && !mayWrite e && !link.grouped then pure (link.after (← liftM changes.get) i) else pure link
+        let (v,rows) ← p.linked e.site indices elem link saved.rows writable dst? f.type
+        saved := {saved with rows}
+        pure v
+      else p.lend e.site indices elem writable dst? f.type
+    else window?.elim (arg.eval none) fun w => w.acquire (if writable then some arg.term.site else none)
+    if window?.all (fun w => typed?.isNone && w.entire) then return ← issued view {indices := [],projection?} saved projected
+    window? := window?.map (·.fromSlot view)
+  if let some w := window? then
+    let w ← if let some (.window _ site lo count) := selected then
       let whole := {w with start := lo,readStart := pure "0",count}
       let keep := {w with acquire := fun _ => whole.open site false none}
       keep.prepared none
@@ -420,7 +418,7 @@ private def parameter (scope : PlaceScope)
   let next := {saved with slots}
   if let some place := addressWindow? e then
     return ← issued (← borrow e.site place none) {indices := []} next
-  if let some (owner,_) ← byteProjection? e then
+  if let some (owner,_) := typed? then
     -- A projection after a cut computes a local descriptor. Follow
     -- that value from the completed opening to this argument slot.
     if owner matches .window .. then
@@ -672,15 +670,16 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let edits := fun (x : Input) => ctx.editsInput x.term
     let buffers := scope.inputViews ctx
     let authored := args.map Input.term
+    let terms := authored.toArray
     let original := bufferArguments buffers fields authored
     let grants := if complete then {} else
-      InputEdits.editSlots scope.names.place authored.toArray ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
+      InputEdits.editSlots scope.names.place terms ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
     let st ← get
     let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
     let shared := cuts?.getD {}
-    let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place authored.toArray byteProjection?
-    let scan := cuts?.isNone && (authored matches _ :: _ :: _)
+    let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place terms byteProjection?
+    let scan := cuts?.isNone && terms.size > 1
     let start : InputState :=
       ⟨args.countP edits,scan,shared.fields,{slots := shared.cuts,rows},#[],{},#[],{since := st.lastClose}⟩
     let step (state : InputState) (item : Source.Formal × Input) (e : Expr) : Read InputState := do
@@ -711,15 +710,15 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           let item : NamedInput := ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,grant?⟩
           return ⟨pending,scan,views,held,actual.push item,reads,rows,owed⟩
       let slot := fun key => (actual.find? (·.formal == key)).map (·.actual)
-      let (f,hint) := c.signature.inputStorage f hints slot scope.names.place (authored[·]?)
+      let (f,hint) := c.signature.inputStorage f hints slot scope.names.place (terms[·]?)
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome) ||
         InputEdits.savedRead grants scope.names.place ctx.calls f arg.term
-      if scan && arg.window?.isSome then
-        views := Surface.Frame.WorkerField.edits scope.names.place authored.toArray
+      if scan && (arg.window?.isSome || (arg.actual matches .field .. | .unary _ (.field ..))) then
+        views := Surface.Frame.WorkerField.edits scope.names.place terms
         scan := false
-      let field ← Surface.Frame.WorkerField.index? scope.names.place views arg.term
+      let field ← Surface.Frame.WorkerField.index? scope.names.place views arg.actual
         (arg.window?.bindM fun w => byteProjection? w.parent) byteProjection?
-      let (v,next,saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes authored actual.size held
+      let (v,next,saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes terms actual.size held
         (field.bind (views[·]?)) views
       if let some j := field then views := views.modify j (·.remember scope.names.place v next.rows)
       let computed := Surface.Frame.computedInput arg.term

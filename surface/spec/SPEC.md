@@ -7724,6 +7724,17 @@ A `place` alias can name the parent or a cut in a call or `invoke`.
 If another operand edits the cut, the caller keeps the earlier window’s
 length and checks it against the later cut.
 
+When lending byte views of sibling fields in a nested array, an edit
+makes the call select the shared array once. In the
+[nested call](../../core/tests/integration/source_forms/logical_calls/windows.py),
+cuts of `groups[i].rows[j].left.u16be` and `groups[i].rows[j].right.u16be`
+use the first `j` because the call edits the second cut. A third operand,
+`edit groups[i].rows[j].tail.u16be`, reads `j` at that argument and
+lends all three bytes of `tail`. Adding `[..]` makes it a third cut on
+the selected row and lends only the two bytes of the complete cell.
+All three use the original `groups[i].rows` even if an argument changes `i`.
+[Workers](#s-task-002) can also share this array.
+
 A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
 length counts elements. Two disjoint byte inputs may each lend a

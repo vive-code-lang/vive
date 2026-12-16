@@ -68,7 +68,8 @@ private def selects (place : String → String) (target : Expr) : Expr → Bool
 
 structure Sibling.Row where
   parents : List (Expr × Expr)
-  leaf : Expr
+  /-- Cuts may share the saved leaf. A bare projection reads its own subscript. -/
+  leaf? : Option Expr
   edits : List Expr
   pin : Bool
   grouped : Bool
@@ -109,7 +110,7 @@ private def prior (place : String → String) (e : Expr) (xs : List (Expr × Str
       saved := if written key then {next with arrays := (array,slot)::next.arrays} else next
       parent? := some slot
   let j := row.parents.length
-  let (pos,next) ← sub saved row.leaf j
+  let (pos,next) ← if let some key := row.leaf? then sub saved key j else pure (← index j,saved)
   return (← open_ j parent? pos write,next)
 
 /-- The first operand to select a writable array field opens its parent.
@@ -123,9 +124,9 @@ structure WorkerField (α : Type) where
 def WorkerField.edits (place : String → String) (args : Array Expr) : Array (WorkerField α) :=
   let value := fun arg => (namedArgument? arg).elim arg Prod.snd
   args.filterMap fun arg => do
-    let .unary {text := "edit", ..} window@(.window parent ..) := value arg | none
-    guard (parent matches .field .. | .index ..)
-    let grouped := args.size > 1 && args.any fun a =>
+    let .unary {text := "edit", ..} window := value arg | none
+    guard (residentRoot window matches .field .. | .index ..)
+    let grouped := (window matches .window ..) && args.size > 1 && args.any fun a =>
       let peer := plain (value a)
       siblingWindows place window peer && !sameWindowParent place window peer
     return {window,grouped}
@@ -152,17 +153,18 @@ def WorkerField.remember (f : WorkerField α) (place : String → String) (view 
 def WorkerField.row? (place : String → String) (fields : Array (WorkerField α)) (arg : Expr) (args : Array Expr)
     (held : Sibling.Rows) (worker shares pin : Bool) : Option Sibling.Row := do
   guard (!fields.isEmpty)
-  let w@(.window src ..) := plain arg | none
-  let leaf := (fieldPath src).1
+  let w := plain arg
+  let leaf := (fieldPath (residentRoot w)).1
   let .index p .. := leaf | none
   let parents := ancestors p p
   let grouped := worker && shares && fields.any (fun f => f.grouped && siblingWindows place w f.window)
-  let together := (pin || !held.indices.isEmpty || !parents.isEmpty) &&
+  let together := (w matches .window ..) && (pin || !held.indices.isEmpty || !parents.isEmpty) &&
     args.any (fun a => (plain a matches .window ..) && editsResident place w true a) &&
     args.any (fun a => (plain a matches .window ..) && !sameWindowParent place w (plain a) && sharesResident place w (plain a) true)
   let edits := fields.toList.map fun f => residentRoot f.window
-  guard (grouped || together || (worker && parents.any (fun (_,array) => edits.any (selects place array))))
-  return {parents,leaf,edits,grouped,pin := grouped || (pin && together)}
+  guard (grouped || together || parents.any (fun (_,array) => edits.any (selects place array)))
+  let leaf? := if w matches .window .. then some leaf else none
+  return {parents,leaf?,edits,grouped,pin := grouped || (pin && together)}
 
 structure WorkerWindows (α β : Type) where
   cuts : Std.HashMap (String × Nat) α := {}

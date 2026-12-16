@@ -20,7 +20,9 @@ def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name
   let script ← Frame.scriptFrom s input name origin locals (p.lines origin)
     {calculations := p.calculations,reads := p.reads,predicates := p.predicates,counts} {} scope
   let children := (s.slice?.bind (·.original?)).elim [] (fun d => (Core.ExclusiveSlices.children d).map (·.name))
-  return {script with loans := ← outstanding script p.calls, children}
+  let workers := p.workerProjections.toList.filterMap fun w =>
+    (script.labels.val.lookup w.input.ready).bind (w.input.openedLoan? script)
+  return {script with loans := workers ++ (← outstanding script p.calls), children}
 
 def shapeOf (l : CountLoop) : CountLoop := {l with tables := none}
 

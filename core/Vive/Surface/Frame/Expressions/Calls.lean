@@ -413,47 +413,46 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       editors := some edits
       exchange := edits.any (sharesResident place arg · true)
     let whole := !cut && typed?.isSome
-    let mut indexed := row && (!whole || exchange)
-    let mut selected := none
+    let selected ← if row && (cut || whole) && !exchange then
+      indexedPath? ((typed?.map Prod.fst).getD source)
+      else pure none
+    let array? ← selected.bindM IndexedPath.arrayWindow?
     let mut opened? := none
-    if let some (.window parent site first count) := range then
-      if (row || typed?.isSome) && !exchange then
-        let edits := mayEdit arg
+    if array?.isSome || (!row && cut && typed?.isSome) then
+      let site := arg.site
+      let edits := mayEdit arg
+      if scan then
+        views := WorkerField.edits place args
+        scan := false
+      let shared? ← if whole then pure none else WorkerField.index? place views arg (pure typed?) byteProjection?
+      discard <| callInputPlace? t callee f site (array?.elim arg (·.path.base)) mode
+      let write := mode == "edit" || shared?.isSome
+      let prior := (shared?.bind (views[·]?)).bind WorkerField.view?
+      let view ← if let some src := prior then pure src
+      else if let some w := array? then do
+        let dst? ← typed?.mapM fun (_,layout) => freshSlot (Core.Ty.bytesOf write layout.packedFormat?).spelling
         let pin := i < lastCut || edits
-        if scan then
-          views := WorkerField.edits place args
-          scan := false
-        let shared? ← WorkerField.index? place views arg (pure typed?) byteProjection?
-        let link? := WorkerField.row? place views arg args rows captures?.isSome shared?.isSome pin
-        if indexed then
-          selected ← indexedPath? ((typed?.map Prod.fst).getD parent)
-        let array? ← selected.bindM IndexedPath.arrayWindow?
-        if array?.isSome || (typed?.isSome && !indexed) then
-          let owner := array?.elim (if row then (ResidentRow.path parent).1 else arg) (·.path.base)
-          discard <| callInputPlace? t callee f site owner mode
-          let write := mode == "edit" || shared?.isSome
-          let prior := (shared?.bind (views[·]?)).bind WorkerField.view?
-          let view ← if let some src := prior then pure src
-          else if let some w := array? then do
-            let dst? ← typed?.mapM fun (_,layout) => freshSlot (Core.Ty.bytesOf write layout.packedFormat?).spelling
-            if let some link := link? then
-              let link ← if link.pin && !edits && !link.grouped then do
-                  let xs ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
-                  changes := some xs
-                  pure (link.after xs i)
-                else pure link
-              let (v,held) ← w.linked site eval.coordinateInput link rows write dst? f.type
-              rows := held
-              pure v
-            else w.openView site eval.coordinateInput write dst? f.type
-          else eval.valuePlace (if write then .unary (a.site.token "edit") parent else parent)
-          if let some j := shared? then views := views.modify j (·.remember place view rows)
-          if typed?.isNone && Callables.entireWindow first count then
-            if edits then saved := {}
-            names := names.insert f.name view
-            continue
-          opened? := some view
-          indexed := false
+        if let some link := WorkerField.row? place views arg args rows captures?.isSome shared?.isSome pin then
+          let link ← if link.pin && !edits && !link.grouped then do
+              let xs ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
+              changes := some xs
+              pure (link.after xs i)
+            else pure link
+          let (v,held) ← w.linked site eval.coordinateInput link rows write dst? f.type
+          rows := held
+          pure v
+        else w.openView site eval.coordinateInput write dst? f.type
+      else eval.valuePlace (if write then .unary (a.site.token "edit") source else source)
+      if let some j := shared? then views := views.modify j (·.remember place view rows)
+      let entire := match arg with
+        | .window _ _ first count => typed?.isNone && Callables.entireWindow first count
+        | _ => true
+      if entire then
+        if edits then saved := {}
+        names := names.insert f.name view
+        continue
+      opened? := some view
+    let indexed := row && (!whole || exchange) && opened?.isNone
     let shared := mode == "&" && f.type.any (← get).calls.reborrows
     let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
       peers.get.any (editsResident place arg shared)
@@ -1023,7 +1022,7 @@ private def WorkerJob.fields (job : WorkerJob) (place : String → String) : Arr
   let mut windows := #[]
   for a in job.args, field in layout.callee.frame.entry do
     let .slot f := field | continue
-    if f.live && (a.value matches .resident (.window ..)) then
+    if f.live && (a.value matches .resident ..) then
       windows := windows.push (layout.callee.frameInput job.target.toSite f a)
   return WorkerField.edits place windows
 

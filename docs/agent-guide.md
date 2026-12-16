@@ -393,9 +393,9 @@ pub fn second(x y:word): word
   return right_of(&p)?
 ```
 
-`&T` grants shared access. Lending stored `destinations<T>` requires `edit` even in generic helpers. Borrowers can claim and fill slots. `&B@pair` borrows from the caller’s pair even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `saved := r` copies scalar values. Generic value inputs, fields and array elements infer T. `second` reads a word. `dup value r` requires copyable T.
+`&T` shares access. Borrow stored `destinations<T>` with `edit` even in generic helpers to claim and fill slots. `&B@pair` borrows from the caller’s pair even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `saved := r` copies scalars. Generic value inputs, fields and array elements infer T. `dup value r` requires copyable T.
 
-End loans before moving, dropping, reallocating or editing the parent. `fill(edit rows[i].x[..], edit rows[j].y[..])?` checks both rows. Disjoint field edits and packed cuts select shared rows once. `edit r:&T` retains its lender.
+End loans before moving, dropping, reallocating or editing the parent. `fill(edit rows[i].x[..], edit rows[j].y[..])?` checks both rows. Disjoint edits and packed cuts share rows. With byte loans alone, uncut packed siblings read their own index and keep trailing bytes. `edit r:&T` retains its lender.
 
 ### Sum types
 

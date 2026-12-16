@@ -1858,6 +1858,12 @@ projection and [proves](../Vive/Compiler/Correspondence/Framed/Grants/Received.l
 that intervening window calls restore its descriptor before the next grant.
 For separate fields of a typed row, the reader reconstructs the common
 array projections and any subscripts captured before an intervening edit.
+In Lean, `Surface.Frame.Sibling.Row.leaf?` replaces `leaf`. A cut stores
+its indexed row here. An uncut packed field uses `none` and reads its
+own last subscript. For a worker, the [reader](../Vive/Compiler/Correspondence/Framed/Script.lean)
+keeps each projected descriptor live from its opening until the argument
+is ready. [`WorkerProjection.Valid`](../Vive/Compiler/Correspondence/Framed/Publications.lean)
+relates that slot to the field selected by the operand.
 The [window tests](../tests/integration/source_forms/logical_calls/windows.py)
 also check permissions and separation when the windows span both workers.
 
