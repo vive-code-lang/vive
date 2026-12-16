@@ -5400,6 +5400,12 @@ uses the byte layout visible where the column obtained its name.
 wrote the field. The template pin follows the selected column even
 when a quoted operand and an earlier default share a name.
 
+An argument can fill part of a selector. With public `syntax key=left`
+and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`
+can select `A_left` by default or `A_right` when the caller supplies
+`right`. A template pin for a helper that reads the domain maximum
+tracks both bounds. Editing `B_right` leaves that pin unchanged.
+
 Suppose `expand Choose(data,{Beta})` passes a layout to `syntax {T}`.
 A loop binding `{Beta}` inside `Choose` leaves that layout in place.
 A loop binding `{T}` there selects its own cell. The pin follows the

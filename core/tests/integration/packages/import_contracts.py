@@ -3090,6 +3090,20 @@ pub fragment Put(place data)
             edited = capture(example.replace(layout, "u32be"))
             assert (contract != edited) == (layout == selected)
 
+    labels = """domain A_left = 1..=11
+domain A_right = 1..=13
+domain B_right = 1..=17
+fragment Limit(place dst, syntax k, value:word=word({k}.max))
+  dst = value
+pub fragment Quote(place out, syntax key=left)
+  static for (stem,side) in [(A,key)]
+    expand Limit(out,{stem}_{side})
+"""
+    contract = capture(labels)
+    for number in (11, 13, 17):
+        edited = capture(labels.replace(f"1..={number}", "1..=19"))
+        assert (edited != contract) == (number != 17)
+
     (work / "impl.vive").write_text("""type Cell = bytes<u16be>
 pub fragment Read(place dst, place src, syntax items)
   static for {T} in items

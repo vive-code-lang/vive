@@ -1854,7 +1854,9 @@ private def selectedRows (known : Captured) (loops : List Frame.Family)
   let (values,loops) := slots?.elim (values,loops) fun (words,indexed,_) =>
     (values.map (substitute · words),indexed)
   let bind := fun (row : Option String × List String) env =>
-    (row.1.map (symbolic (.pure known) · env),row.2.map (substitute · env))
+    let argument := fun text => if composed text && !env.contains text then
+      symbolic (.pure known) text env else substitute text env
+    (row.1.map (symbolic (.pure known) · env),row.2.map argument)
   let live := slots?.isNone || !loops.any (·.rows.size > 1) || values.any (rowReads loops)
   let (scope,rows) := loopRows bind (.pure known) (if live then loops else []) (row?.map (·.1),values)
   -- A caller can replace a default collection. Preserve the authored
