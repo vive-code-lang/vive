@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Names
 import Vive.Core.Requirements.Predicate
+import Vive.Core.TypeLayout
 import Vive.Source.Module.Files
 import Lean.Data.Json
 
@@ -137,8 +138,10 @@ def nominalPermissions (records : List Core.Record) (r : Core.Record) : Json :=
   let ty := Core.Ty.named r.name (r.params.map .var)
   let props : List Core.Requirements.Property :=
     [.duplicate, .forget, .dispose, .mobile, .sharedElement, .key, .order]
-  Json.mkObj <| props.filterMap fun prop => do
+  let uses := props.filterMap fun prop => do
     let needed ← prop.parameters (r :: records) ty
     return (prop.name,toJson (r.params.filter needed.contains))
+  let layout := (Core.TypeLayout.parameters? records r).map fun params => ("layout",toJson params)
+  Json.mkObj (layout.toList ++ uses)
 
 end Vive.Compiler

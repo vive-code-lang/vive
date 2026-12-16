@@ -25,7 +25,9 @@ private abbrev Memo := Std.HashMap Ty Layout
 private def geometry (records : List Record) (t : Ty) (done : Memo) : Result (Layout × Memo) := do
   if t.isScalar then return ((ObjectShape.scalar t).layout, done)
   match t with
-  | .var _ => return ((ObjectShape.scalar .octet).layout, done)
+  | .var _ =>
+    let l := (ObjectShape.scalar .octet).layout
+    return (l,done.insert t l)
   | .ref _ => return (descriptor 1, done)
   | .span | .bytes | .mutbytes | .packedBytes .. | .slice _ | .view .. => return (descriptor 2, done)
   | .buf _ => return (descriptor 3, done)
@@ -48,6 +50,14 @@ private def geometry (records : List Record) (t : Ty) (done : Memo) : Result (La
     return (l,memo.insert t l)
   | _ => throw s!"'{t.spelling}' has no supported inline layout"
 partial_fixpoint
+
+/-- A layout query sees only the parameters stored inline. A buffer or
+    reference contributes its descriptor without visiting the referent. -/
+def parameters? (records : List Record) (r : Record) : Option (List String) := do
+  guard (inlineProduct r)
+  let ty := Ty.named r.name (r.params.map .var)
+  let (_,layouts) ← (geometry (r :: records) ty {}).toOption
+  return r.params.filter fun p => layouts.contains (.var p)
 
 /-- A nominal interval has no declared bit width, regardless of its storage. -/
 def encodingWidth? : Ty → Option Nat

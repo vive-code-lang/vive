@@ -359,7 +359,8 @@ values that the caller can omit. For a record, `selections` pairs each
 selected name or `*` with the child that stores the fields. A type's
 `order` lists its marked comparison fields. If you cannot construct the
 type, see `permissions` for operations such as `ord` and `copy` and the
-type parameters they constrain. Opaque fields
+type parameters they constrain. Its `layout` entry covers `sizeof` and
+`alignof`. Opaque fields
 and internal task tickets stay hidden. For a transparent type used in a
 signature, `aliases` gives its parameters and resolved type. For fields
 with a parameterized alias, see `fieldTypes` on the record or variant and

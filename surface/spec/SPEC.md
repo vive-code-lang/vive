@@ -459,14 +459,22 @@ field names for a record and `Case.field` for a variant. A sealed
 variant can expose its cases while `constructible` is false.
 
 For a type the caller cannot construct, `permissions` reports which of
-`copy`, `forget`, `dispose`, `mobile`, `sharedElement`, `key` and `ord`
-the type supports. Each entry lists the type parameters that need the
+`copy`, `forget`, `dispose`, `mobile`, `sharedElement`, `key`, `ord` and
+`layout` the type supports. Each entry lists the type parameters that need the
 same permission, in declaration order. An empty list grants the permission
 for every substitution. A missing entry means it is unavailable.
 For example, `pub resource Job<K,V> order rank:K payload:V` reports
 `{"ord":["K"]}`. Comparing two borrowed jobs requires `K:ord` and
 places no requirement on `V`. The fingerprint includes these permissions.
 Private field names and inaccessible constructor defaults stay hidden.
+
+`layout` covers the inline representation used by `sizeof` and
+`alignof`. Only parameters whose storage contributes to that layout
+need an inline representation. For `pub opaque record Bill<T> tag:u8
+data:buffer<T>`, the buffer contributes a fixed descriptor, so the
+entry is `"layout":[]`. Changing `tag` to type `T` requires `"layout":["T"]`.
+The fingerprint records this requirement. The actual size and alignment
+can change with the private storage. Each query result must fit in a word.
 
 The `aliases` object gives the type parameters (`params`) and the
 `resolved` Core type for each reachable transparent alias.

@@ -940,7 +940,9 @@ names `page.bounds.limit`. For `record Job order rank:word ticket:word`,
 `order` contains only `rank`. Changing `ticket` leaves the shared
 comparison unchanged. For a type you cannot construct, an entry
 such as `"ord":["K"]` in `permissions` means the type supports
-borrowed comparison when the argument for `K` does. Look in
+borrowed comparison when the argument for `K` does. The `layout` entry
+lists the parameters that need an inline representation for `sizeof`
+and `alignof`. Private storage can change the measured values. Look in
 `aliases` for the resolved target of a `type` declaration and in
 `packets` for named projections of a packed byte view. These details
 affect the fingerprint. If a field named `key` has type `Tag<u8>`

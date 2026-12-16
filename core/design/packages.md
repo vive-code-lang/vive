@@ -5062,6 +5062,13 @@ whenever `K` supports ordering. Moving the comparison to `data` changes
 this promise because it would require `V` to support ordering.
 Renaming `rank` keeps it.
 
+The `layout` entry records whether clients can use `sizeof` and `alignof`.
+For `pub opaque record Bill<T> tag:u8 data:buffer<T>`, `sizeof<Bill<owner>>()`
+returns 32. Changing `tag` to `T` loses support for this query because
+`owner` has no inline layout. A saved `Bill.type` rejects the change.
+A private edit that keeps the same layout requirements can change the
+measured size or alignment.
+
 Suppose `charge` defaults `fee` to 7 and `row` supplies only `amount`. Adding `fee:word=9` to `Row` makes `charge(..row)` select 9. Pinning `Row.type` catches that addition. Pinning `charge.frame` alone preserves the callee's default but leaves the caller's fields free to change.
 
 With `pub type Key<I> = word`, changing `pub fn pick():Key<u8> => 1`
