@@ -1640,7 +1640,7 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
   let mut result := Array.replicate ts.size ([] : List TypeSelection)
   for i in [1:ts.size] do
     unless ts[i-1]!.text == "." && !ts[i+1]?.any (·.text == "(") do continue
-    let receiver := Thunk.mk fun _ => layoutOwners f b fields.get (i-1)
+    let receiver := Core.deferredIndex fun _ => layoutOwners f b fields.get (i-1)
     let mut views := []
     let mut refs : List TypeSelection := []
     let offered? := if home i == f.definitionId then selected i else none
@@ -7246,7 +7246,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
       let root := (files.readerInputs?.map (·.layouts)).getD {}
       let shapes := {scope.shapes with direct := root.direct.insertMany scope.shapes.direct}
       {shapes,calls := scope.calls}
-    let owned := Thunk.mk fun _ => Std.HashSet.ofList names.own.nominals.values
+    let owned := Core.deferredIndex fun _ => Std.HashSet.ofList names.own.nominals.values
     let mut pending := Std.HashSet.ofList names.nominals.values
     let mut reports := {}
     let mut tuples := #[]
