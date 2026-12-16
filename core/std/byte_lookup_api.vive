@@ -37,9 +37,7 @@ pub family ByteLookups Packed byte_translate translate_row_blocks
     if rows == 1 || (pitch == count && rows <= dst.len / size)
       lookup_row(src[0,rows * count], table, width, dst[0,rows * size])?
       return
-    offset := 0
     for row in ..rows
       let lane:bytes
       bytes.window lane src 0 count pitch rows row ?
-      lookup_row(lane, table, width, dst[offset,size])?
-      offset += size
+      lookup_row(lane, table, width, dst[row * size,size])?
