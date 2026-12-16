@@ -1988,7 +1988,7 @@ In an expression call to a procedure that accepts `p:&Row`, passing a
 copyable `box.row` lends a snapshot taken at that operand. Passing
 `&box.row` lends the original field, so a later operand cannot edit
 its parent while the loan is live. In a physical `invoke` frame,
-a bare path in a reference position names the original storage.
+the bare record path `box.row` in a reference position names the original storage.
 [Field loans and snapshots](../../core/tests/integration/checked_optimizer/snapshots.vive)
 
 When a later argument can edit an earlier input of type `T`, saving
@@ -3368,7 +3368,8 @@ Core checks its possible lenders when the loan escapes.
 With local words `x` and `y`,
 `r := if flag then hold(&x)? else hold(&y)?` also keeps a reference.
 Only the reached arm runs. An explicit `&` operand or borrowed method
-receiver opens the loan there, including any bounds check. A bare scalar
+receiver opens the loan there, including any bounds check, unless it
+shares the selection of an indexed resident for editing. A bare scalar
 argument lends its evaluated value at call entry. If a later argument
 edits that scalar, the call uses its saved value. A bare record or
 array name passed to a shared reference input lends its storage at
@@ -3573,8 +3574,19 @@ Both have two complete cells.
 [Both forms and their exits](../../core/tests/integration/object_views/access.vive)
 
 In a call that edits the row snapshot, the caller saves the index at
-its first use and opens the row after evaluating the arguments. Reading
-a bound can require access to the row sooner. For example, in
+its first use and opens the row after evaluating the arguments.
+For a shared input of type `&word`, compare these calls.
+
+- `paint(rows[i].a, bump(edit i)?, edit rows[i].b)?` reads `a`
+  immediately, so a bad index skips `bump`. The edit uses the new `i`.
+- `paint(&rows[i].a, bump(edit i)?, edit rows[i].b)?` selects one
+  row for both fields. It runs `bump` before checking the saved index.
+  The receiver in `rows[i].a.paint(bump(edit i)?, edit rows[i].b)?`
+  shares that selection too.
+
+The [same distinction](../../core/tests/integration/source_forms/logical_calls/places.py)
+between a scalar value and an explicit loan applies in `invoke`.
+Reading a bound can require access to the row sooner. For example, in
 `if try invoke paint(edit rows[i].data.u16be[..], bump(edit i)?, edit rows[i].score, out)`
 the omitted endpoint reads the length of the selected field. An invalid
 `i` skips `bump`. With `[0,2]`, both coordinates are literals, so

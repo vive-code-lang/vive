@@ -7,6 +7,38 @@ from caller import BYTE, Caller, SURFACE, VIVE, WORD, observe
 
 
 class Places(Caller):
+    def test_borrowed_scalar_shares_the_edited_row_selection(self):
+        source = """methods paint
+pub record Row repr C a b:word derive copy forget
+fn bump(edit i:word):word
+  i +%= 1
+  return i
+fn paint(input:&word, n:word, edit output:word)
+  output = input +% n
+pub fn caller(edit rows:mutview<Row>, edit i:word):word
+  on fail return 99
+  CALL?
+  return 1
+"""
+        for call, shared in (
+            ("paint(rows[i].a, bump(edit i)?, edit rows[i].b)", False),
+            ("invoke paint(rows[i].a, bump(edit i)?, rows[i].b)", False),
+            ("paint(&rows[i].a, bump(edit i)?, edit rows[i].b)", True),
+            ("invoke paint(&rows[i].a, bump(edit i)?, rows[i].b)", True),
+            ("rows[i].a.paint(bump(edit i)?, edit rows[i].b)", True),
+        ):
+            with self.subTest(call=call):
+                fn = self.export(source.replace("CALL", call),
+                                 [c.POINTER(WORD), c.c_size_t, c.POINTER(WORD)], outputs=1)
+                rows, i = (WORD * 4)(7, 0, 9, 0), WORD(2)
+                assert observe(fn, rows, 2, c.byref(i)) == (99,)
+                assert i.value == (3 if shared else 2)
+                assert list(rows) == [7, 0, 9, 0]
+                i.value = 0
+                assert observe(fn, rows, 2, c.byref(i)) == (1,)
+                assert i.value == 1
+                assert list(rows) == ([7, 8, 9, 0] if shared else [7, 0, 9, 8])
+
     def test_selected_child_of_a_cell_resident(self):
         fn = self.export("""methods increment
 places: word
