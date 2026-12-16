@@ -64,10 +64,11 @@ theorem selected_iff (picked : (resolve true false ps rows written).selected? = 
     let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
     let reserved := declared ps (written.getD #[])
     let commands := commandNames reserved ((logicalRows rows).map (fun ts => (ts,targets reserved ts)))
+    let words := Vive.Surface.Frame.FragmentLocals.commandInputs heads env
     k ∈ Vive.Surface.Frame.FragmentLocals.select heads env ↔
       k ∈ written.getD #[] ∨
       (∃ row ∈ logicalRows rows, k ∈ targets reserved row
-        (if suppliedHead reserved commands row (targets reserved row) then some env else none)) ∧ privateKey k ∧ k ≠ "_" ∧ k ∉ names := by
+        (if suppliedHead reserved commands row (targets reserved row) then some words else none)) ∧ privateKey k ∧ k ≠ "_" ∧ k ∉ names := by
   unfold resolve at picked
   simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at picked
   split at picked

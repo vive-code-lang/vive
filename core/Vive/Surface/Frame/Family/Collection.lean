@@ -46,23 +46,42 @@ private def selectedHeads (env : Substitution.Bindings) (ts : Array Token) := Id
   let start := Logical.Calls.inlineStart ts 0 (ts.size-1)
   let some first := ts[start]? | return ts
   let some second := ts[start+1]? | return ts
+  if second.text matches "=" | ":=" | ":" | "<eof>" then return ts
+  -- Until projection selects a column, its word is either open or
+  -- represented by the fragment's private slot.
+  let pending := fun key => (env[key]?).any fun name =>
+    name == key || name.startsWith privateStem || privateName name
+  let possible := fun (t : Token) (word : String) =>
+    pending t.text || (t.text.contains '{' && word.startsWith (t.text.takeWhile (· != '{')) &&
+      (t.text.splitOn "{").tail.any fun p => pending (p.takeWhile (· != '}')))
   let op := bindName env first.text
-  unless bindingCommands.contains op do return ts
-  let mut ts := ts.modify start fun t => {t with text := op}
-  let mut pos := start+1
-  if op == "static" then
-    let kind := bindName env second.text
-    if ts[start+2]?.any (·.text == ":=") then return ts
-    unless ["for","expand","bytes"].contains kind do return ts
-    ts := ts.modify pos fun t => {t with text := kind}
-    if kind == "bytes" then
-      if ts[pos+2]?.any (fun t => bindName env t.text == "as") then
-        return ts.modify (pos+2) fun t => {t with text := "as"}
-      return ts
-    pos := pos+1
-  else if op != "for" then return ts
-  let some i := Family.loopSeparator? ts pos (fun t => bindName env t.text == "in") | return ts
-  return ts.modify i fun t => {t with text := "in"}
+  let known := bindingCommands.contains op
+  unless known || possible first "static" do return ts
+  let set := fun (row : Array Token) i text => row.modify i fun t => {t with text}
+  let row := if known then set ts start op else ts
+  if known && op != "static" then
+    if op != "for" then return row
+    let sep := Family.loopSeparator? ts (start+1) (fun t => bindName env t.text == "in")
+    return sep.elim row fun i => set row i "in"
+  if ts[start+2]?.any (·.text == ":=") then return row
+  let kind := bindName env second.text
+  if known && kind == "bytes" then
+    let row := set row (start+1) kind
+    if ts[start+3]?.any (fun t => bindName env t.text == "as") then return set row (start+3) "as"
+    return row
+  let loop := kind matches "for" | "expand"
+  unless loop || possible second "for" || possible second "expand" do return row
+  let sep := Family.loopSeparator? ts (start+2) fun t => bindName env t.text == "in" || possible t "in"
+  let some i := sep | return if loop && known then set row (start+1) kind else row
+  -- If the binder would rename a piece of the directive itself or
+  -- a supplied spelling, wait until the command has been selected.
+  unless known && loop && bindName env ts[i]!.text == "in" do
+    let parts := [first,second,ts[i]!]
+    for t in ts.extract (start+2) i do
+      if parts.any (fun p => p.text.startsWith (t.text ++ "{")) then return ts
+      let name := Family.roleKey t.text
+      if env["{" ++ name ++ "}"]? == some ("`" ++ name ++ "`") then return ts
+  return set (set (set ts start "static") (start+1) (if loop then kind else "for")) i "in"
 
 /-- Inspect the binding heads of a logical row. Calls and projections
     have no implicit declarations here. The ordinary reader checks the
@@ -114,14 +133,19 @@ def declared (params : Array TemplateFormal) (locals : Array String) : Std.HashM
   Std.HashMap.ofList (params.toList.map (fun p => (p.key,!p.input.captured)) ++
     locals.toList.map fun key => (Family.unbraced key,false))
 
-def targets (names : Std.HashMap String Bool) (tokens : Array Token)
-    (env? : Option Substitution.Bindings := none) : Array String :=
+@[inline] private def headTargets (names : Std.HashMap String Bool) (tokens : Array Token)
+    (env? : Option Substitution.Bindings) : Array Token × Array String :=
   let ts := rowTemplate tokens
   let ts := env?.elim ts fun env => selectedHeads env ts
-  (bindingHeads ts (ts.size != tokens.size)).map fun key =>
+  let keys := (bindingHeads ts (ts.size != tokens.size)).map fun key =>
     let name := Source.memberName key
     if key.front == '`' && (ts[0]?.any (·.text == "static") || names.contains key || names.getD name false) then key
     else DeclarationFamily.placeKey name
+  (ts, keys)
+
+def targets (names : Std.HashMap String Bool) (tokens : Array Token)
+    (env? : Option Substitution.Bindings := none) :=
+  (headTargets names tokens env?).2
 
 def privateKey (key : String) :=
   Identifier.valid (Source.memberName key) true
@@ -181,8 +205,13 @@ def prepareHead (reserved commands : Std.HashMap String Bool) (row : Array Token
 def readHead (reserved : Std.HashMap String Bool) (env : Substitution.Bindings) (head : FragmentHead) :=
   head.tokens?.elim head.names (fun ts => targets reserved ts (some env))
 
+/-- Identity entries distinguish pending column words from literals.
+    Keep the actual argument when it is already available. -/
+def commandInputs (heads : FragmentHeads) (env : Substitution.Bindings) :=
+  heads.commands.foldl (fun m name => if m.contains name then m else m.insert name name) env
+
 def select (heads : FragmentHeads) (env : Substitution.Bindings) :=
-  let found := heads.rows.flatMap (readHead heads.reserved env)
+  let found := heads.rows.flatMap (readHead heads.reserved (commandInputs heads env))
   heads.written ++ (infer heads.reserved found.toList).toArray
 
 /-- Walk backwards to find each static binding’s next enclosing or
@@ -253,8 +282,8 @@ def atCall (f : DeclarationFamily) (env : Substitution.Bindings) : FragmentLocal
   | none => f.locals
   | some heads =>
     if !f.parameters.any (fun p => (p.key.front == '`' || p.key.front == '{') && env.contains (Family.roleKey p.key)) then f.locals else
-      let entries := (logicalRows f.body).map fun ts =>
-        (selectedHeads env (rowTemplate ts),targets heads.reserved ts (some env))
+      let env := commandInputs heads env
+      let entries := (logicalRows f.body).map fun ts => headTargets heads.reserved ts (some env)
       {f.locals with spans := lifetimes heads.reserved f.body.size entries}
 
 /-- A formal can supply a name to the caller. Other literal
@@ -291,7 +320,13 @@ def resolve (statements assembly : Bool) (params : Array TemplateFormal) (rows :
     let keys := keys ++ (infer reserved (plan.flatMap (·.names)).toList).toArray
     let roles := Std.HashSet.ofArray <| (params.map fun f => Family.roleKey f.key) ++
       keys.filterMap (fun key => if key.front == '`' then some (Family.roleKey key) else none)
-    let spans := if keys.isEmpty then #[] else lifetimes reserved rows.size entries
+    let spans := match selected? with
+      | none => if keys.isEmpty then #[] else lifetimes reserved rows.size entries
+      | some heads =>
+        let env := commandInputs heads {}
+        let scopes := entries.mapIdx fun i row =>
+          (plan[i]?.bind (·.tokens?)).elim row fun ts => headTargets reserved ts (some env)
+        lifetimes reserved rows.size scopes
     {keys, selected?, spans, workers := if roles.isEmpty && keys.isEmpty then #[] else WorkerSites.collect roles.contains inputs rows lines (some commands)}
 
 end FragmentLocals

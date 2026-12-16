@@ -5236,7 +5236,9 @@ such a name to another fragment preserves that boundary.
 Supplied or composed command words MUST give literal bindings the
 same scope as the corresponding written command. This includes
 `static`, the loop keyword and `in`, even when an enclosing column
-supplies one or more of these words. The same rule applies to range
+supplies one or more of these words. Distinct column spellings MUST
+remain in scope through the same rows as in a literal `static for`.
+The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.
 If a selected header binds a role that was still open, forwarding

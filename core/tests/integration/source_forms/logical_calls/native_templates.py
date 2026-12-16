@@ -73,6 +73,20 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
+    def test_selected_loop_keeps_bare_and_braced_columns_distinct(self):
+        fn = self.export("""fragment Pick(place dst, syntax {left}, syntax {right})
+  dst = {left} *% 100 +% {right}
+fragment Select(place dst)
+  static for op tail sep in [static or in]
+    op f{tail} {col} sep [11]
+      static for col in [17]
+        expand Pick(dst,{col},col)
+pub fn caller() -> result:word
+  expand Select(result)
+""", [], outputs=1)
+        self.assertEqual(observe(fn), (1117,))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_supplied_loop_keywords_preserve_binder_scope(self):
         source = """fragment Pick(syntax step=for, syntax lead=i, syntax cell={n})
   static step n {lead}n [7]
