@@ -4501,6 +4501,9 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
     names := names.insert p.key link
   return .pure names
 
+private def integerDigits? (text : String) :=
+  ((number.value? text).map Int.ofNat <|> Frame.primitiveCell? text).map toString
+
 /-- An explicit operand hides the helper's parameter name. A range
     supplying a required operand uses the name as a caller lookup. -/
 private def callInputs (available : Links) (args : List Operand) (supply : String → Option Observed → Option Fixed)
@@ -4561,7 +4564,9 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
     -- Keep a caller's choice open even when it supplies no fixed value.
     let syntax_ := if given then syntax_.insert p.key value
       else if !omitted p && p.input matches .capture .constant then
-        syntax_.insert p.key (if link.argument then none else supply text values?)
+        let value? := if link.argument then none else (supply text values?).map fun a =>
+          (integerDigits? a.text).elim a fun digits => {a with text := digits}
+        syntax_.insert p.key value?
       else syntax_
     (syntax_,next.insert p.key link,⟨p.supplied?.isSome,value,link⟩ :: actuals)
 
@@ -4840,13 +4845,15 @@ where
     let books? := if computed then some (b.issuedBooks file) else none
     let (sites,tokens,_) ← (issuedCells file (cols.push site) 0 true books?).toOption
     let mut rows := #[]
+    let static := path.closed && params.any (fun p => p.input matches .capture .constant)
+    let mut symbolic : Std.HashSet String := {}
     let mut seen := prior
     for i in [1:tokens.size] do
       unless tokens[i-1]!.text == "expand" do continue
       let (name,cursor) ← (Pass.finish reference {path := file,tokens,pos := i}).toOption
       guard (name.text == call.use.name)
       let (args,_) ← (Pass.finish (Frame.DeclarationFamily.operands params) cursor).toOption
-      let slots ← projections.mapM fun (p,quoted?) => do
+      let mut slots ← projections.mapM fun (p,quoted?) => do
         let arg ← args.find? (·.key == p.key)
         if symbol? == some arg.text then return (p.key,none)
         -- Syntax digits keep their spelling. Grouped or computed
@@ -4888,12 +4895,22 @@ where
           if arg.text.front != '`' then value else
           {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text), exact := true}}
         return (p.key,some value)
+      if static then
+        for p in args do
+          unless (p.input matches .capture .constant) && !omitted p do continue
+          let some text := integerDigits? (operandText p)
+            | symbolic := symbolic.insert p.key; continue
+          slots := (p.key,some {site := f.definitionId,text,literal := true}) :: slots
       let (repeat_,all) := seen.containsThenInsert slots
       if repeat_ then continue
       seen := all
       rows := rows.push slots
     -- A closed branch can omit the invocation in every row.
     guard (!rows.isEmpty || path.closed && !tokens.pop.any (fun t => t.toSite.sourceLine == sites.size))
+    -- A number and its syntax operand are tied to the same row.
+    -- Leave mixed columns to the caller's lexical operand reader.
+    rows := if symbolic.isEmpty then rows else
+      rows.map fun slots => slots.filter fun (k,_) => !symbolic.contains k
     return (rows,seen)
 
 /-- A protected column in the caller can fill a hole in a lexical

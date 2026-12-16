@@ -5366,7 +5366,8 @@ and `Fee_Spare_R::N`.
 If the first pair is `(Fresh,0x1)`, review `Fee_Fresh_0x1`.
 A syntax cell keeps its spelling in a name, including quoted letters
 and leading digits. With `static lane` or `static {lane}`, the
-same integer selects `Fee_Fresh_1`. Passing `{(0x1+1)}` for `lane` selects
+same integer selects `Fee_Fresh_1`. A later helper receiving the
+static integer as syntax still sees `1`. Passing `{(0x1+1)}` for `lane` selects
 `Fee_Fresh_2` on that row. The expression uses the catalogs visible
 where it was written.
 

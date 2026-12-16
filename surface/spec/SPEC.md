@@ -6097,7 +6097,8 @@ to a single-column table such as `Price_{book}[0]`.
 For a fixed list of catalog and member pairs, review MUST retain
 which two names each row supplied together. When one syntax cell
 starts with a digit, keep its spelling when forming the name.
-A static integer input contributes its decimal value on that row.
+A static integer input contributes its decimal value on that row,
+including when another helper receives it as syntax.
 For an arithmetic expression, use the decimal digits computed in
 the expression’s scope.
 Prices from distinct suppliers of the same written catalog name

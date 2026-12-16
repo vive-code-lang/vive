@@ -6573,6 +6573,28 @@ pub fragment Choose(place dst)
             self.assertNotEqual(saved, review(text.replace(active, active[:-1] + '3'), 13))
             self.assertEqual(saved, review(text.replace(idle, idle[:-1] + '3'), result))
 
+        forwarded = """bytefields Price_Tea_1 1 tag:u8@0
+bytefields Price_Tea_2 2 tag:u8@0
+bytefields Price_Milk_2 2 tag:u8@0
+bytefields Price_Milk_1 1 tag:u8@0
+bytefields Price_Milk_02 4 tag:u8@0
+fragment Read(place dst, syntax kind, syntax lane)
+  dst = dst *% 10 +% Price_{kind}_{lane}.extent
+fragment Forward(place dst, syntax kind, static n)
+  expand Read(dst,kind,n)
+pub fragment Choose(place dst)
+  dst = 0
+"""
+        single = "  expand Forward(dst,Milk,02)\n"
+        pairs = "  static for (k,n) in [(Tea,1),(Milk,02)]\n    expand Forward(dst,k,n)\n"
+        column = "  static for n in [1,02]\n    expand Forward(dst,Milk,n)\n"
+        for use, result in ((single, 2), (column, 12), (pairs, 12)):
+            text = forwarded + use
+            saved = review(text, result)
+            self.assertNotEqual(saved, review(text.replace('Milk_2 2', 'Milk_2 3'), result + 1))
+            self.assertEqual(saved, review(text.replace('Milk_02 4', 'Milk_02 3'), result))
+            self.assertEqual(saved, review(text.replace('Tea_2 2', 'Tea_2 3'), result))
+
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget
 record T_R b:word a:word derive copy forget
