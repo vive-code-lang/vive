@@ -30,12 +30,15 @@ def HeaderPart.declaredType? (part : HeaderPart) (name : String) : Option String
   | .results known | .suffix known => known[name]?.map Parameter.ty
   | _ => none
 
+def parameterModifier (lead next : Token) (template := false) :=
+  ["edit","take","val","view","read"].contains lead.text &&
+    (Identifier.valid (symbolText next.operandName) true || template && next.text.contains '{')
+
 def parameterMode : HeaderPart → Parse String
   | .places | .roles | .results _ | .suffix _ => pure ""
   | .inputs => do
     let lead ← Surface.peek
-    let next := symbolText (← Surface.peekAt 1).operandName
-    if ["edit","take","val","view","read"].contains lead.text && Identifier.valid next true then
+    if parameterModifier lead (← Surface.peekAt 1) then
       if lead.text == "read" then
         Surface.syntaxError lead "use 'view' for read-only access or `read` to name the input"
       return (← Surface.take).text
@@ -186,8 +189,7 @@ def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
     if t.text == "->" then inputs := false
     if t.text == ".." then inherits := true
     if inputs && (i == first || prev == "(" || prev == ",") then
-      if let .ok mode _ := parameterMode .inputs {path := "",tokens:=ts,pos:=i} then
-        unless mode.isEmpty do continue
+      if ts[i+1]?.any (fun u => parameterModifier t u true) then continue
     if (prev == ".." && !ts[i+1]?.any (·.text == ":")) || prev == "=" then
       annotations := i :: annotations
     else if t.text == ":" then

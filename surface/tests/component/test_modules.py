@@ -687,7 +687,9 @@ pub fn run() -> dst:word
         keyed = """pub fragment Give(place dst,syntax job,syntax `suffix`)
   expand job(dst,fn(pre_`suffix`):word)
 """
+        tagged = heading.replace("fn(", "fn(val tag_{slot}:u8,")
         for offer, reader in ((heading, receiver), (heading.replace("pre_{slot}", "pre_q"), direct),
+                              (tagged, receiver.replace("f(edit owner)", "f(0,edit owner)")),
                               (keyed, receiver.replace("Give(dst,Take)", "Give(dst,Take,{slot})"))):
             changed = reader.replace("pre_q.bb", "pre_q.aa")
             files["picker.vive"] = records + offer

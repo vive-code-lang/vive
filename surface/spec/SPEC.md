@@ -2070,7 +2070,8 @@ cells that supply the same spelling from different declarations each
 contribute their settings. When the heading's supplier declares
 neither the selected role nor a default type, a receiving worker's
 declaration of that role applies. Importing this worker MUST preserve
-its selected settings. Unused role declarations remain private.
+its selected settings. A mode before a template name belongs to
+that input. Unused role declarations remain private.
 
 If a public syntax input can supply the hole of a different column
 in that scope, the report MUST cover the worker settings of the

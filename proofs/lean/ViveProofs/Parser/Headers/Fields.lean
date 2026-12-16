@@ -38,7 +38,8 @@ theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
   cases part with
   | places | roles | results | suffix => simp [parameterMode,mode,eq_comm]
   | inputs =>
-    simp [parameterMode,mode,reads_ite,Vive.Surface.Frame.symbolText,name_iff,hasMode,and_assoc,exists_and_left]
+    simp [parameterMode,Vive.Surface.Frame.Logical.parameterModifier,mode,reads_ite,
+      Vive.Surface.Frame.symbolText,name_iff,hasMode,and_assoc,exists_and_left]
     simp only [eq_comm,and_comm,and_assoc,and_left_comm]
 
 theorem mode.span (h : mode part s m t) : Span s t := by

@@ -6115,6 +6115,9 @@ supplies the role. Review the receiver's public fragment to pin
 same edit even if it declares its own `pre_q`. If the supplier
 declares `pre_q`, its settings take precedence.
 
+In `fn(val tag_{slot}:u8,pre_{slot}):word`, the first input has a
+written type. Review the second input’s `pre_q` role.
+
 A caller can also pass `{Open}` to a separate syntax input such
 as `` syntax `key` ``. Inside `static for {Open} in [lane]`,
 `` fn({`key`}):word `` then uses `lane` from the file that
