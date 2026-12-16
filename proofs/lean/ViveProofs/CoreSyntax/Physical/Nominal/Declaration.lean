@@ -159,18 +159,23 @@ theorem selectedChild (products : RecordSource.ProductIndex records)
 private theorem wildcard_names (site : Vive.Core.LayoutSite) (value : Record) :
     RecordSource.wildcardNames site value = (value.fields.map Field.name).filter (value.canReadFieldAt site) := by
   unfold RecordSource.wildcardNames
+  dsimp only
   split
   · rename_i open_
     symm
     apply List.filter_eq_self.mpr
-    intro key _
-    change (value.canOpenAt site || _) = true
-    simp [open_]
+    intro key member
+    change (value.canOpenAt site || (!value.isHostOwned && value.readableFields.contains key)) = true
+    simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at open_ ⊢
+    rcases open_ with open_ | ⟨host,read⟩
+    · exact Or.inl open_
+    · exact Or.inr ⟨host,by simpa [read] using member⟩
   · rename_i closed
     apply List.filter_congr
     intro key _
     change _ = (value.canOpenAt site || _)
-    simp [closed,Std.HashSet.contains_ofList]
+    have h : value.canOpenAt site ≠ true := fun full => closed (by simp [full])
+    simp [h,Std.HashSet.contains_ofList]
 
 /-- Each wildcard contributes its direct child's readable stored fields, in order. -/
 def StoredNames (records : List Record) (parent : Record) (key : String × String) (names : List String) :=

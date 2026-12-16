@@ -231,7 +231,7 @@ def childFields (products : ProductIndex records) (selected : List (String × Re
 
 def wildcardNames (site : LayoutSite) (row : Record) : List String :=
   let names := row.fields.map (·.name)
-  if row.canOpenAt site then names else
+  if row.canOpenAt site || (!row.isHostOwned && row.readableFields == names) then names else
     let granted := Std.HashSet.ofList row.readableFields
     names.filter fun key => !row.isHostOwned && granted.contains key
 
