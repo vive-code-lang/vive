@@ -30,8 +30,10 @@ def Context.path (ctx : Context) := ctx.file.getD "<source>"
 private def localRows (d : Declaration) : List (List String) := Id.run do
   let mut rows := []
   for ln in d.body do
-    let "locals" :: names := ln.words | break
-    rows := names :: rows
+    match ln.words with
+    | "locals" :: names => rows := names :: rows
+    | "tabulate" :: _ => continue
+    | _ => break
   return rows.reverse
 
 private abbrev SlotTypes := Surface.Frame.RecordShapes × Std.HashMap String String

@@ -5405,7 +5405,9 @@ A procedure can request precomputed results with
 `u8`, `u16`, `u32`, `u64` or `word`.
 The decimal count ranges from 1 through 65,536. An explicit width
 requires a nongeneric initializer with one live word argument retained
-on both exits.
+on both exits. Place `locals` before or after `tabulate`. In either
+order a fragment MUST receive each local it uses as an input.
+[Tabulated example](../tests/integration/source_forms/logical_calls/packed.py)
 
 The inferred form `tabulate count` uses the declared type of a fresh
 success result. Its nongeneric initializer has one live integer input

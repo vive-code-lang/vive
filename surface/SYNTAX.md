@@ -2675,6 +2675,8 @@ Use a plain list of codes if you only need the member spellings.
 
 If each ordinal has a computed value, write the procedure for one
 ordinal and put `tabulate Task::*.len` before its first instruction.
+In an instruction body, `locals` can come before or after `tabulate`.
+Pass any locals a fragment uses as inputs to `expand`.
 The [point example](../core/design/packages.md#tabulate-an-indexed-value)
 returns a record and generates its lookup table at build time.
 

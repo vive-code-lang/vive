@@ -96,6 +96,22 @@ end
             self.source.write_text(source)
             self.assert_rejected([VIVE, "check", self.source], f"fragment needs an input for '{hidden}'")
 
+    def test_tabulated_fragment_requires_a_local_input(self):
+        text = """fragment Copy syntax out syntax from=n
+  set {out} {from}
+pub fn caller(i:word):word = core(result)
+  tabulate 4
+  locals n:word
+  add n i 8
+  expand Copy result n
+  return ok
+end
+"""
+        fn = self.export(text, [WORD], outputs=1)
+        assert observe(fn, 2) == (10,)
+        self.source.write_text(text.replace("Copy result n", "Copy result"))
+        self.assert_rejected([VIVE, "check", self.source], "fragment needs an input for 'n'")
+
     def test_range_queries_capture_the_cut_and_share_mutable_bytes(self):
         fn = self.export("""fn choose(edit i:word):u8
   i +%= 1

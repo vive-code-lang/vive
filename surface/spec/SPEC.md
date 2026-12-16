@@ -2395,7 +2395,8 @@ captured position. [Example with both exits](../../core/tests/integration/source
 An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A storage group such as `%State` occupies one position in this range, including in a signature imported from a source or packed package. Core expands its fields in declaration order, just as for `invoke send(%State)?`. An empty argument list supplies no caller places, including on either arm of `invoke parallel`.
 
 In an instruction body, a statement fragment MUST receive the caller's
-places as syntax inputs. This applies to reads, writes and each place
+places as syntax inputs, including locals declared after `tabulate`.
+This applies to reads, writes and each place
 in a call window. Passing `buf` alone does not give a fragment access
 to the caller's `off` in `{src}[off,1]`. A default is written in the
 fragment's scope and obeys the same rule.
