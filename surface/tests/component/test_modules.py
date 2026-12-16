@@ -588,6 +588,27 @@ pub fragment Give(place dst, syntax `T`=Base)
         self.assertEqual(original, observe(16, 32))
         self.assertNotEqual(original, observe(32, 8))
 
+    def test_issued_field_opening_keeps_its_type_before_a_typed_input(self):
+        provider = """pub record Box<T> size:T derive copy forget
+signature: owner:Box<u16>
+pub fragment Give(place dst,syntax job,syntax term=fn(owner(size) tag:u8):word)
+  expand job(dst,term)
+"""
+        client = """import lib (Box,Give)
+fragment Take(place dst,syntax head)
+  f := {head} => word(size -% 1)
+  dst = f(Box(0),0)?
+pub fn run() -> dst:word
+  expand Give(dst,Take)
+"""
+        grants = []
+        for width in (16, 32):
+            source = provider.replace("Box<u16>", f"Box<u{width}>")
+            run = request("run", path="app.vive", source=client, files={"lib.vive": source}, entry="run")
+            self.assertEqual(run["observation"]["result"], 2**width - 1)
+            grants.append(request("api", path="lib.vive", source=source)["fingerprint"])
+        self.assertNotEqual(*grants)
+
     def test_review_keeps_the_edit_issued_to_an_open_worker(self):
         records = """pub record Cell work:word derive copy forget
 pub record Holder aa:Cell bb:Cell derive copy forget

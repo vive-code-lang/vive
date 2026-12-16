@@ -2158,8 +2158,9 @@ contribute their settings. When the heading's supplier declares
 neither the selected role nor a default type, a receiving worker's
 declaration of that role applies. Importing this worker MUST preserve
 its selected settings. A mode before a template name belongs to
-that input. Omitting the comma after a typed input keeps the next
-role separate. Review follows the inputs of the selected heading
+that input. Omitting the comma after a typed input or a
+parenthesized opening keeps the next role separate. Review
+follows the inputs of the selected heading
 even when a column supplies a mode. If a public input supplies
 part of a heading, other inputs MUST keep the settings selected
 by their own columns. A protected hole in an issued

@@ -217,7 +217,14 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
       if ts[i+1]?.any startsSelector then
         if let .ok binding end_ := selection t none placeIndex {path := "",tokens:=ts,pos:=i+1} then
           stop := end_.pos
-          if defaults then continue
+          if defaults then
+            -- A parenthesized opening can finish this group before
+            -- a later input supplies its own written type.
+            if stop+1 < ts.size then
+              let last := ts[stop-1]!
+              let g : Direct.Group := {closed := last.text matches ")" | "]"}
+              if Direct.startsGroup g last ts[stop]! ts[stop+1]! true then groups := names
+            continue
           match binding.names with
           | .alias alias => names := alias :: names
           | .fields fields _ =>

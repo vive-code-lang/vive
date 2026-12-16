@@ -6315,6 +6315,10 @@ from a public syntax input, the approval follows `pre_q` for
 `fn({mode} tag_{slot},pre_{slot}):word`. The unknown mode leaves
 `slot` fixed at `q`. A declaration of `pre_r` stays private.
 
+In `fn(owner(size) tag:u8):word`, the opening of `size` completes
+the first group. The second input alone has type `u8`. Review
+the declared type of `owner`.
+
 An ordinary `syntax slot` can leave the protected hole in
 `` fn(pre_{`slot`}):word `` open. A caller’s
 `` static for `slot` in [lane] `` then selects the supplier’s
