@@ -334,6 +334,13 @@ private theorem shifted_holes (parts : LocalMarks) (r : RowOrigin) (col n : Nat)
     by_cases first : i = 0 <;> cases h : r.owner? (col+i) <;>
       simp [pieceSite,List.filterMap_cons,first,h]
 
+/-- A default’s substituted operand retains every preceding scope
+    and records the body that follows the declaration. -/
+theorem default_scope {row : RowOrigin} {id : String × Nat} (site : row.statement? = some id)
+    (parameter : row.role = .parameter) (read : row.token column = .bound key entry i) :
+    (row.token column).parameters row = id :: ((entry.bind fun k => k.parameters.lookup i).getD []) := by
+  simp [read,TokenOrigin.parameters,parameter,site]
+
 /-- The first part supplies the token's module. Each private root,
     supplied piece and interior module retains its relative column. -/
 theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.Surface.Token) (n : Nat) :
@@ -341,6 +348,8 @@ theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.S
     let next := DeclarationFamily.tokenOrigin path key r t n
     next.marks = ((r.privateMarks t.column t.text).map fun (i,m) => (n+i,m)).reverse ++ key.marks ∧
     next.holes = (parts.map fun (i,m) => (n+i,m)).reverse ++ key.holes ∧
+    next.parameters = (let scopes := (r.token t.column).parameters r
+      if scopes.isEmpty then key.parameters else (n,scopes)::key.parameters) ∧
     next.modules = ((if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column).toList.map
       (n,·)) ++ ((parts.filterMap (pieceSite r t.column n)).reverse ++ key.modules) := by
   unfold DeclarationFamily.tokenOrigin
@@ -351,7 +360,7 @@ theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.S
   rw [site,shifted_marks]
   erw [shifted_holes _ r t.column n]
   cases (r.token t.column).workers r t.column <;>
-    cases (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) <;> exact ⟨rfl,rfl,rfl⟩
+    cases (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) <;> exact ⟨rfl,rfl,rfl,rfl⟩
 
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
@@ -432,7 +441,7 @@ theorem index_scope (start : ModuleSite) (p : Vive.Surface.SourcePart) (input : 
 theorem forwarded_private (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
     (plain : label.role = .ordinary) (worker : calls.workerInput inputs.definition label.text = false)
     (key : inputs.find? (DeclarationFamily.placeKey label.text) =
-      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],slot,suppliers,holes,[]⟩)
+      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],slot,suppliers,holes,[],parameters⟩)
     (owner : ((suppliers 0).bind (·.inputs?)).map (·.definition) = none) :
     (calls.inputRole? inputs label).map (·.place.text) = some (privateSymbol raw) := by
   have place := (private_label {label with text := raw, role := .forwarded} name).1

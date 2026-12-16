@@ -190,16 +190,32 @@ private theorem any_key (f : Frame.LocalRow) (p : Frame.LocalKey → Bool) :
 
 /-- For a name with a supplying fragment, only the innermost header
     selecting that name decides whether it belongs to this row. -/
+theorem visible_header (scope : Lexical) {id : String × Nat}
+    (first : scope.headers.find? (·.1.contains key) = some (names,line))
+    (header : scope.rows[line-1]? = some row) :
+    visible scope.rows scope.headers id key = receives row id := by
+  unfold visible receives
+  simp only [first,header,Id.run]
+  by_cases own : row.statement? = some id
+  · simp [own]
+  · simp [own,any_key]
+
 theorem lexical_header (scope : Lexical) (t : Token)
     (supplier : (Frame.ownerAt? scope.rows t.toSite).bind (·.inputs?) = some s)
     (first : scope.headers.find? (·.1.contains key) = some (names,line))
     (header : scope.rows[line-1]? = some row) :
-    scope.free t key = !receives row s.definition := by
-  unfold Lexical.free visible receives
-  simp only [supplier,first,header,Id.run]
-  by_cases own : row.statement? = some s.definition
-  · simp [own]
-  · simp [own,any_key]
+    scope.free t key = (scope.precedes t row.statement? || !receives row s.definition) := by
+  simp only [Lexical.free,Lexical.before,first]
+  simp [supplier,header,visible_header scope first header]
+
+theorem earlier_input (scope : Lexical) (t : Token) {id : String × Nat}
+    (first : scope.headers.find? (·.1.contains key) = some (names,line))
+    (header : scope.rows[line-1]? = some row)
+    (site : row.statement? = some id) (input : scope.rows[t.sourceLine-1]? = some r)
+    (read : id ∈ (r.token t.sourceColumn).parameters r) :
+    scope.free t key = true := by
+  simp only [Lexical.free,Lexical.before,first]
+  simp [Lexical.precedes,header,site,input,read]
 
 /-- Neither a literal nor a whole supplied syntax name can acquire a
     cell or its site from another fragment's ambient row. -/
@@ -212,7 +228,7 @@ theorem helper_literal (scope : Lexical) (t : Token)
         cellKey (envAt scope env ts i) (firstKey (envAt scope env ts i) t) = key) :
     resolvedCopy scope sites env ts i t = t := by
   have guard_ := lexical_header scope t supplier first header
-  rw [foreign] at guard_
+  simp [foreign] at guard_
   have active : scope.headers.isEmpty = false := by
     cases h : scope.headers <;> simp_all
   have literal : scope.literal (envAt scope env ts i) ts i t := by
@@ -233,8 +249,7 @@ theorem helper_hole (scope : Lexical) (t : Token)
     let bare := Frame.Family.unbraced key
     (scope.columns env t)[key]? = none ∧
       (bare ≠ key → scope.free t bare = false → (scope.columns env t)[bare]? = env[bare]?) := by
-  have hidden := lexical_header scope t supplier first header
-  simp [Lexical.free,supplier,foreign] at hidden
+  have hidden := (visible_header scope first header).trans foreign
   have active : scope.headers.isEmpty = false := by
     cases h : scope.headers <;> simp_all
   have denied : scope.unsupplied t key := by

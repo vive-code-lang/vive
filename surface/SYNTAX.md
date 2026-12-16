@@ -3044,8 +3044,15 @@ give it a `syntax T` input. Passing `prefix` alone leaves
 A default such as `syntax key={T}` requests that column for
 `key`. Use `{prefix}_{key}` to read it.
 Later defaults such as `n:u8={book}::Width` follow the scope of
-`book`, even if the helper comes from another file. If nested loops
-bind both `item` and `` `item` ``, `..` uses the bare `item` for
+`book`, even if the helper comes from another file. With
+`syntax T=u32, syntax rows=[{T}]`, passing `u8` for `T`
+puts `u8` in `rows`. A later `static for T in [u16]` in
+the fragment leaves that item unchanged, even if another helper
+[iterates the list](../core/tests/integration/source_forms/logical_calls/native_templates.py).
+Passing `Fees::{key}` likewise keeps the caller's selection of `key`
+if a loop in the helper binds that name.
+
+If nested loops bind both `item` and `` `item` ``, `..` uses the bare `item` for
 a role called `item`. Write `` `item` `` to select the quoted column.
 
 Suppose your file declares `type T = u32` and a fragment binds

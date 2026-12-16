@@ -195,14 +195,14 @@ theorem protected_declaration (role : t.role = .spelling name) (quoted : Frame.R
     Token.receiverKey,Token.operandName,Token.privateSpelling?,Id.run]
 
 def Accessible (scope : Frame.RowBinding.Lexical) (env : Frame.Substitution.Bindings) (t : Token) :=
-  t.text.contains '{' ∨ Frame.privateName t.text ∨
-    scope.free t (Frame.RowBinding.cellKey env (Frame.RowBinding.firstKey env t)) = false
+  let key := Frame.RowBinding.cellKey env (Frame.RowBinding.firstKey env t)
+  t.text.contains '{' ∨ (if Frame.privateName t.text then scope.before t key else scope.free t key) = false
 
 private theorem supplied (role : t.role = .composed holes)
     (visible : Accessible sources env t) :
     sources.literal env ts i t = false := by
   simp [Frame.RowBinding.Lexical.literal,Frame.RowBinding.literal,Token.isDelimiter,role]
-  split <;> rcases visible with here | here | here <;> simp_all
+  split <;> rcases visible with here | here <;> simp_all
 
 private theorem usable (scope : Frame.RowBinding.Lexical)
     (visible : Accessible scope env t) (first : Frame.RowBinding.firstKey env t = label)
@@ -210,7 +210,9 @@ private theorem usable (scope : Frame.RowBinding.Lexical)
   have found : env.contains label := by simp [Std.HashMap.contains_eq_isSome_getElem?,key]
   unfold Accessible at visible
   simp only [first,Frame.RowBinding.cellKey,found,Bool.not_true,Bool.and_false,Bool.false_eq_true,↓reduceIte] at visible
-  rcases visible with here | here | here <;> simp [Frame.RowBinding.Lexical.excludes,here]
+  rcases visible with hole | value
+  · simp [Frame.RowBinding.Lexical.excludes,hole]
+  · by_cases hidden : Frame.privateName t.text <;> simp_all [Frame.RowBinding.Lexical.excludes]
 
 private theorem whole_key (role : t.role = .composed holes)
     (plain : Frame.RowBinding.explicitKey? env t = none)

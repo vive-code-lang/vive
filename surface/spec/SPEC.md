@@ -582,6 +582,14 @@ with `tag=A,items=[H_{tag}]`, a loop that uses the item as a generated
 parameter type can select `H_B` when the caller passes `B`. The template
 reports the selectable types, including element types when a column
 supplies a whole array. An unused column adds no type dependency.
+A statement fragment's body cannot rebind an argument read by a
+later default. A selector list supplied whole or by default keeps
+its cells' original scopes through nested calls. For example, given
+`syntax T=A, syntax rows=[{T}]`, passing `B` in a caller's
+`static for B in [u8]` selects `u8` for the item. A
+`static for T in [u16]` in the fragment leaves that choice intact.
+The same rule applies to an input substituted into a larger operand
+such as `Fees::{key}`. An unfilled hole can still request a column.
 In `bindings` and `selections`, the report keeps an applied type
 such as `Alias<Lane>` together and spaces comparison operators.
 The review binds each written type argument before removing quotes.

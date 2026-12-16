@@ -11,6 +11,10 @@ def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (
     (statement? : Option (String × Nat) := none) :=
   let scope := {source:=src,keys : LocalRow}
   let row := Substitution.scan src env 0 0 ⟨"",{number := 0,fragment := statement?.map fun _ => scope}⟩
+  -- A body-local key cannot supply the origin of an earlier input,
+  -- even when a wrapped name would otherwise match both.
+  let scope := if row.origin.changes.isEmpty then scope else
+    {scope with keys := keys.filter fun key _ => env.contains key}
   let origin := {row.origin with file := some file, statement?, caller := env, fragment := some scope, role := .parameter}
   let ts := (lex "" row.text 0).toOption.getD #[]
   let roles := ts.foldl (fun k t => tokenOrigin file k origin t (t.column-1)) {}

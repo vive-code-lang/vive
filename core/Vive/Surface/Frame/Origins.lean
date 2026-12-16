@@ -40,6 +40,7 @@ structure SuppliedInput (roles : Type) where
   owner? : Nat → Option (ModuleOrigin roles)
   holes : LocalMarks
   workers : List WorkerSource := []
+  parameters : List (Nat × List (String × Nat)) := []
 
 structure InputBindings (roles : Type) where
   definition : String × Nat
@@ -80,13 +81,16 @@ structure LocalKey where
       token starts refer to the instantiating module. -/
   modules : List (Nat × ModuleSite) := []
   workers : List (Nat × List WorkerSource) := []
+  /-- The bodies entered after selecting this operand. -/
+  parameters : List (Nat × List (String × Nat)) := []
 
 private def within (start width : Nat) (items : List (Nat × α)) :=
   items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
 
 def LocalKey.slice (key : LocalKey) (start width : Nat) : LocalKey :=
   {marks := within start width key.marks, holes := within start width key.holes
-   modules := within start width key.modules, workers := within start width key.workers}
+   modules := within start width key.modules, workers := within start width key.workers,
+   parameters := within start width key.parameters}
 
 abbrev LocalKeys := Std.HashMap String LocalKey
 abbrev Substitution.Bindings := Std.HashMap String String
@@ -316,7 +320,19 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
       | some file => [(0,({file,instance? := o.instance?} : ModuleSite))]
       | none => []
     else role.modules
-  return ⟨text,role.marks.reverse,key,modules.lookup,role.holes,role.wholeWorkers text⟩
+  return ⟨text,role.marks.reverse,key,modules.lookup,role.holes,role.wholeWorkers text,role.parameters⟩
+
+def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) : List (String × Nat) :=
+  if let .bound name entry i := source then
+    let inherited := ((entry.bind fun k => k.parameters.lookup i)).getD []
+    -- Selector cells and interpolations in a larger operand have
+    -- already been supplied. A whole syntax name can still be a binder.
+    let mark := (entry.bind (·.holes.lookup i)).filter (·.pending?.isSome)
+    let selected := row.role matches .parameter || (i > 0 || mark.isSome) &&
+      (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any fun arg =>
+        arg.front == '[' || mark.any (fun m => i > 0 || m.width < arg.length)
+    if selected then row.statement?.elim inherited (· :: inherited) else inherited
+  else []
 
 def TokenOrigin.workers (source : TokenOrigin) (row : RowOrigin) (column : Nat) : List WorkerSource := Id.run do
   let .bound key carrier offset := source | return []

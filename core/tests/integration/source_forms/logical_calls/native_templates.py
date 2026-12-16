@@ -3211,6 +3211,50 @@ pub fn caller() -> plain repeated supplied:word
         self.assertEqual(observe(fn), (7, 14, 22))
         self.check_framed("sourceProgram")
 
+    def test_a_list_keeps_its_supplier_under_a_rebound_column(self):
+        fn = self.export("""type Local = u32
+fragment Visit(place dst,syntax rows)
+  static for ty in rows
+    dst = ty.bit_width
+fragment Work(place dst,syntax T=Local,syntax rows=[{T}])
+  static for T in [u16]
+    expand Visit(dst,rows)
+pub fn caller() -> a b c:word
+  expand Work(a)
+  static for Local in [u8]
+    expand Work(b,Local)
+  expand Work(c,Local,[Local])
+""", [])
+        self.assertEqual(observe(fn), (32, 8, 32))
+        self.check_framed("sourceProgram")
+
+    def test_a_body_tuple_cannot_replace_prior_operand_components(self):
+        fn = self.export("""codes Fees = left=41 right=42
+fragment Write(place dst,syntax {Which},syntax price,y:word,syntax rows=[{y}])
+  static for {Which} y in [left 3]
+    static for value in rows
+      dst = word({price}) +% value
+fragment Wrap(place dst,syntax path)
+  expand Write(dst,path,Fees::{path},9)
+pub fn caller() -> dst:word
+  expand Wrap(dst,right)
+""", [], outputs=1)
+        self.assertEqual(observe(fn), (51,))
+        self.check_framed("sourceProgram")
+
+    def test_a_shadowed_column_cannot_change_a_default_lender(self):
+        self.source.write_text("""signature Pair first:&owner second:&owner
+fragment Borrow(syntax F=first,syntax rows=[F])
+  static for F in [second]
+    static for source in rows
+      readOne := fn(..g:Pair):&owner@g.second
+        return &g.{source}
+pub fn caller():word
+  expand Borrow()
+  return 0
+""")
+        self.assert_rejected([VIVE, "check", self.source], "must derive")
+
     def test_forwarded_holes_in_nested_defaults(self):
         fn = self.export("""codes First = Fee=3
 codes Second = Fee=7

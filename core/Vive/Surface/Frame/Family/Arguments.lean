@@ -16,6 +16,8 @@ def moreParameters (fragment : Bool) : Parse Bool := do
 
 def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let source := row.token token.column
+  let scopes := source.parameters row
+  let key := {key with parameters := if scopes.isEmpty then key.parameters else (offset,scopes)::key.parameters}
   let refs := source.workers row token.column
   let key := if refs.isEmpty then key else {key with workers := (offset,refs) :: key.workers}
   let marks := row.marksAt token.column token.text fun _ => source.mark? row
@@ -272,7 +274,7 @@ def binding (origin : Option RowOrigin) (gap : Operand) (formal : String) : Stri
       let some arg := found | return (spelling,{modules := (owner?.map (0,·)).toList})
       let modules := (List.range arg.text.length).filterMap fun i => (arg.owner? i).map (i,·)
       let workers := if arg.workers.isEmpty then [] else [(0,arg.workers)]
-      return (arg.text,{marks := arg.marks.reverse,holes := arg.holes,modules,workers})
+      return (arg.text,{marks := arg.marks.reverse,holes := arg.holes,modules,workers,parameters := arg.parameters})
   let supplied := origin.bind fun row => supplied? (fun k => row.caller[k]?.map (k,·)) formal
   let (key,text) := supplied.getD (formal,spelling)
   let entry := (origin.bind (·.fragment)).bind (·.keys[key]?)
