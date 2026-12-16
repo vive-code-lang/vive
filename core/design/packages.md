@@ -690,6 +690,17 @@ expression. In `{pick}::Low`, the place’s spelling selects the
 provider’s catalog named `pick`. The template reports that price
 in `constants`. If the same selector occurs before the declaration
 and again inside its scope, check the prices of both selected catalogs.
+With `codes Names = Paid=1 Spare=2` and `codes Paid = Fee=6`,
+`static book := nameof(Names,1)` and `expand use(out,book)`
+let a caller's helper read `Paid::Fee`. Check the price in the
+call's `constants`. If the helper can use `Paid` as a type,
+look for it in `references`. With a public ordinal input in
+place of `1`, either name can reach the helper. The template's
+`constants` also show which number selects each member.
+If `syntax labels` supplies the catalog in `nameof(labels,1)`,
+the caller can make that member spell a name in your file. Check
+the available types and catalog reads on the template itself.
+Review changed dependencies before replacing a draft pin.
 In `static for op in [read callback]`, the two calls to `op(x)`
 use the template's `read` and the supplied `callback` respectively.
 The first part of a generated name determines its scope. For

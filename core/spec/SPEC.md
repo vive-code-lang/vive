@@ -3257,6 +3257,11 @@ A pinned template MUST retain layouts and catalog members read by
 applied defaults through enclosing private columns. When a supplied
 name and a column share a spelling, review each read in its own
 module, including slots that remain open across helper calls.
+When a private static word supplies a name to such an operand,
+review MUST include the declarations it can select and the member
+values of an open `nameof` selection.
+A caller-supplied catalog can name a type or catalog in the
+provider's file. Review these dependencies on the template.
 When a hole can only read one column, an unrelated private layout
 in either the supplying or receiving module MUST remain outside
 that selection’s contract.

@@ -5382,6 +5382,13 @@ With a live private place `pick`, `{pick}::Low` uses the lexical
 catalog named `pick`. The template review MUST include the selected
 price. A helper operand `{pick}` keeps the same spelling for catalog
 and layout queries while value reads use the place.
+If a static word supplies `nameof(Names,id)` to a caller's
+helper, the helper can use the resulting member name as a type
+or catalog. Review MUST follow that selection at the call site.
+For a known catalog, a fixed ordinal narrows the choices. An open
+ordinal also exposes the member values that determine the selection.
+If the caller can supply the catalog itself, the template MUST
+report the complete lexical types and catalogs its members can name.
 [Package template scopes](../../core/design/packages.md#publish-source-templates)
 
 A family argument, fragment syntax input or static binder can supply a

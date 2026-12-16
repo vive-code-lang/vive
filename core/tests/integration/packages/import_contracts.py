@@ -1954,6 +1954,33 @@ pub fragment Cost(place out, syntax take, syntax `pick`=Fees)
         review = capture(both)["templates"]
         for edit in ("Low=5", "Low=6"):
             assert review != capture(both.replace(edit, "Low=4"))["templates"]
+    names = """codes Names = Paid=1 Spare=2
+codes Paid = Fee=6
+codes Spare = Fee=7
+codes spot = Fee=5
+pub fragment Cost(place dst, syntax charge, syntax id=1)
+  spot := 1
+  expand charge(dst,{spot})
+  static for outer in [2]
+    static book := nameof(Names,id)
+    expand charge(dst,book)
+"""
+    review = capture(names)["templates"]
+    for edit in ("Fee=5", "Fee=6", "Fee=7"):
+        assert capture(names.replace(edit, "Fee=4"))["templates"] != review
+    assert capture(names.replace("Paid=1 Spare=2", "Paid=2 Spare=1"))["templates"] != review
+    fixed = names.replace("Names,id", "Names,1")
+    assert capture(fixed.replace("Fee=7", "Fee=4")) == capture(fixed + "type Ambient = u8\n") == capture(fixed)
+    applied = names.replace("static book", "static {book}").replace("charge(dst,book)", "CostOf(dst)")
+    applied += "fragment CostOf(place dst, price:word={book}::Fee)\n  dst +%= price\n"
+    assert capture(applied) != capture(applied.replace("Fee=6", "Fee=4"))
+    private = applied.replace("{book}::Fee", "3")
+    assert capture(private) == capture(private.replace("Paid=1 Spare=2", "Paid=2 Spare=1"))
+    external = names.replace("id=1", "labels").replace("Names,id", "labels,1")
+    external += "type Rate = u8\n"
+    review = capture(external)
+    assert capture(external.replace("Rate = u8", "Rate = u16")) != review
+    assert capture(external.replace("Fee=6", "Fee=9")) != review
     two = """table X u8 offsets XEnd u8
   4 8
 table Y u16 offsets YEnd u8
