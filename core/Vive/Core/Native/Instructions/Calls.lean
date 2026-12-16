@@ -20,7 +20,7 @@ structure FaultPlan where
 abbrev FaultPlans := List FaultPlan
 
 def Emitter.faultPlan (e : Emitter) (pc : Nat) (slots : List Nat) : FaultPlan :=
-  let scopes := if e.fpEnvironment && e.effectfulDrops.isSome then
+  let scopes := if (slots matches _::_::_) && e.fpEnvironment && e.effectfulDrops.isSome then
       -- An earlier singleton can own a field also named by a later
       -- registration. First occurrence wins for both order and scope.
       let groups := e.proc.priorityGroupsAt pc
