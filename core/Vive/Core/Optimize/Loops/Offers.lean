@@ -20,8 +20,9 @@ private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
   for v in variants do
     let bulk := v.bulk.isSome
     setup := setup + {arithmetic := v.fit.size * 2, branches := guardPrice v}
-    -- One check rarely pays for duplicating the call and its writes.
-    if !bulk && guardSavings v == 1 && v.motion.items.isEmpty &&
+    -- Fitting a separate cursor over a known trip count can also expose
+    -- the bounds of inlined accesses that advance alongside it.
+    if (trips.isNone || v.fit.separate.isEmpty) && !bulk && guardSavings v == 1 && v.motion.items.isEmpty &&
         regionWork.get.calls != 0 && (regionWork.get.stores != 0 || effects.get.footprint.writes != 0) then continue
     let scalar : Work := {branches := guardSavings v, arithmetic := v.motion.items.size +
       (if v.trip.step.natAbs == 1 then 0 else 1)}

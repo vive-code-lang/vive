@@ -55,6 +55,14 @@ def main():
             status, exact = report(binary, source, "caller", worker, "c")
             assert status == 0 and {p["plan"]["instance"] for p in exact["profiles"]} == {worker}
 
+        # A fixed run can fit an output cursor across calls to a pixel reader.
+        strip = Path(tmp) / "strip.vive"
+        strip.write_text("fn channel(src:bytes, i:word):word => (src.u24be[@3*i] / (i + 1)) & 255\n"
+                         "pub fn strip(src:bytes, edit dst:mutbytes, start:word)\n"
+                         "  pos := start\n  for i in ..16\n"
+                         "    dst[pos] = channel(src, i)?\n    pos = pos +% 1\n")
+        assert selected(binary, strip, "strip")
+
         # The backedge reads the predecessor returned on either reply.
         fold = Path(tmp) / "fold.vive"
         for refused, step in (("fail", -1), ("index = 0\n    fail", None)):
