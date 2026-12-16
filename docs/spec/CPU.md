@@ -81,7 +81,20 @@ reports. Inspect `failed` for client exits and `error` for missing or
 inconsistent evidence. Check the workflow conclusion separately: a report
 does not attest to the checkout contents or replace the wheel smoke tests.
 
-A target run qualifies its recorded cases and toolchain. For a formal claim, identify the particular theorem, modeled operations and assumptions. Native code generation, foreign providers and the OS each have their own trust boundary. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)
+A target run qualifies its recorded cases and toolchain. For a formal claim,
+read the theorem, modeled operations and assumptions in the
+[coverage report](../../core/design/checked-declarations.md#check-proof-coverage).
+Native code generation, foreign providers and the OS each have their own
+trust boundary.
+
+`sourceProgram` and `sourceFramed` trust Surface to expand fragments and
+resolve names in their defining scopes. `nativeBounds` and `nativeTransfers`
+check the resulting descriptors and transfers. For example, a two-byte
+write and an eight-byte write can both fit the same buffer. If expansion
+selects the wrong imported layout, all four claims can be proved even
+though the write changes six bytes the program must preserve. The 1.x
+contract still requires the correct layout. Check the resulting bytes
+against the source program's expected edit, including the untouched tail.
 
 ### Replay unchanged 1.x source
 
