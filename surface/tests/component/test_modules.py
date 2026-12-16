@@ -7746,6 +7746,14 @@ pub fragment Choose(place dst)
             self.assertEqual(saved, review(text.replace('Milk_02 4', 'Milk_02 3'), result))
             self.assertEqual(saved, review(text.replace('Tea_2 2', 'Tea_2 3'), result))
 
+        quoted = "bytefields n 5 tag:u8@0\nbytefields Price_Milk_n 4 tag:u8@0\n" + forwarded + pairs
+        quoted = quoted.replace('Read(dst,kind,n)', 'Read(dst,kind,`n`)')
+        quoted = quoted.replace('10 +% Price_', '100 +% lane.extent *% 10 +% Price_')
+        saved = review(quoted, 5152)
+        self.assertNotEqual(saved, review(quoted.replace('n 5', 'n 3'), 3132))
+        self.assertNotEqual(saved, review(quoted.replace('Milk_2 2', 'Milk_2 3'), 5153))
+        self.assertEqual(saved, review(quoted.replace('Milk_n 4', 'Milk_n 3'), 5152))
+
     def test_a_type_annotation_uses_the_value_of_a_static_suffix(self):
         lib = """type Fee_Fresh_1 = u8
 type Fee_Fresh_01 = u8

@@ -6223,6 +6223,9 @@ A static integer input contributes its decimal value on that row,
 including when another helper receives it as syntax.
 The same rule MUST apply to a later parameter’s type annotation.
 For a static input, both `01` and `0x1` contribute `1`.
+When a helper forwards a bare static input in quotes, its whole name
+can also select a literal layout. Review MUST retain that layout and
+each layout reached by using the integer in a longer name.
 For an arithmetic expression, use the decimal digits computed in
 the expression’s scope.
 When another helper iterates a syntax list supplied with a fixed

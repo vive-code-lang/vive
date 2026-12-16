@@ -5599,6 +5599,10 @@ Suppose the second column is `side` and the caller passes
 `` `side` `` for `lane`. A helper can read the literal layout
 `side` with `{lane}.extent` and still read `Fee_Fresh_L` and
 `Fee_Spare_R` with `Fee_{tag}_{lane}.extent`. Review all three.
+The same distinction applies when a helper forwards a bare static input
+in quotes. For `static n` bound to `0x2`, passing `` `n` `` for `lane`
+lets `lane.extent` read layout `n` while `Fee_{tag}_{lane}.extent`
+uses the suffix `2`. Follow both reads on each row.
 
 Now pass `` [`side`] `` as `labels` and `Fee_{tag}` as `row`. A
 helper with `static for v in labels` that reads `{row}_{v}.extent`

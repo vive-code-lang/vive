@@ -5115,7 +5115,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       -- at the receiving loop. Keep that spelling and supplier.
       let typeRow := selected && f.statements &&
         (computed || guarded || assembled && (!scopes.words.isEmpty || view.callPath?.any fun p =>
-          if loops.isEmpty then !p.multiple && !p.steps.isEmpty else p.selected))
+          if loops.isEmpty then !p.steps.isEmpty else p.selected))
       -- A closed invocation emits the same terminal names for every
       -- operand that projects these exact headers. Resolve its full list once.
       let slot? := if shared?.isNone || computed || !typeRow then none else
