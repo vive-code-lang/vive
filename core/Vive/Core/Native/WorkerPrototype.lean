@@ -253,6 +253,17 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     let straight := frame.loops.offers.isEmpty && frame.loops.info.regions.isEmpty
     if paths.contains name && (straight || calls matches [_]) then
       for call in calls do paths := paths.insert call.name
+    -- Project a private result directly in the host, including in size
+    -- builds. Keeping either call boundary can materialize unused fields.
+    if !program && straight && isEntry name then
+      if let [c] := calls then
+        if let some (leaf,_,[]) := edges[c.name]? then
+          let projected := leaf.proc.decl.isPrivate && unique c.name && leaf.loops.offers.isEmpty &&
+            (leaf.proc.decl.args.zip c.args).any fun (s,i) =>
+              !s.live && aggregate s.ty && frame.proc.code.any fun
+                | .step (.scalar _ (.project src _)) .. => src == i
+                | _ => false
+          if projected then chosen := (chosen.insert name .resident).insert c.name .resident
     let sole := unique name
     let selecting := selectors.contains name
     unless selecting || expose.contains name do
@@ -293,7 +304,9 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
     else inlineRoot.bind fun root =>
       if isEntry name then
         if root.policy != .program && e.proc.decl.nativeLeaf.isNone &&
-            (!clones || (!e.banked && !e.frames.privateBanks.contains name)) then some root.policy else none
+            (!clones || (!e.banked && !e.frames.privateBanks.contains name)) then
+          some (if children[name]? == some .resident then .resident else root.policy)
+        else none
       else children[name]?.filter fun child => clones || !child.requestsClones
     let signature := e.prototype (outlined := CallPlacement.relocation e.proc) (policy := inlineEntry)
     -- A loop worker outside the inlined chain can survive as a baseline-only

@@ -5378,6 +5378,11 @@ produces a value, only callers with no fresh outputs can extend it. For
 example, [map membership](../../surface/tests/stdlib/hashmap/table.vive)
 uses the lookup to update a caller's count.
 
+For a library export that calls a private producer once and reads fields
+of its fresh result, both speed and size builds can inline the [producer
+and its caller](../../surface/tests/records/modules/alpha.vive). This lets
+the C compiler omit unused fields even in deeply nested records.
+
 For an unchanged package graph, the driver can reuse admission without
 loading each declaration and its imported contracts. It compares the ordered
 package inputs, current source files and aliases, and each package's saved

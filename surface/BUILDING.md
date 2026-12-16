@@ -319,7 +319,8 @@ a private worker at the end of a single-use call chain that returns a fresh
 record, variant or array. It can also inline [aggregate adapters and
 indexed lookups](../core/design/packages.md#what-the-compiler-reuses).
 This lets the C compiler construct results in place and read fields
-directly from borrowed storage.
+directly from borrowed storage. If an export reads fields from its sole
+private callee's fresh result, a size build can inline both workers too.
 Only the public entry points are visible outside `libvive.so`. The [saved-word example](../core/tests/integration/linked_calls/banks.vive) restores a word saved by a nested call. Its [C caller](tests/build/library-group/saved.c) links against the bundle alone.
 
 On Linux, the linker retains the system math library (`libm`) when a generated operation needs it. The [floating-point caller](tests/build/library-group/math.c) combines [fused multiply-add and square root](../core/tests/integration/typed_lanes/maps.vive) through `libvive.so`.
