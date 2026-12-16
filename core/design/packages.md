@@ -1245,6 +1245,9 @@ Selecting `A_B as values` exposes a numeric column `A_B.x` as `values::x[i]`.
 If you imported a module as `values`, `values.x[i]` reads its scalar
 table `x`. The source contract uses `values::x` for the column and
 `values.x` for the scalar. A different table `A` can declare a column `B_x` in the same module.
+For a literal `Offsets::at[i]` in an imported fragment, a table or code
+family visible there as `Offsets` must declare `at`. A caller’s private
+`codes Offsets` cannot supply a missing column.
 For a Reference client that reads `values::x[i]`, pack its provider with
 `--body A_B.x`. For a named module such as `prices`, use
 `--body prices.A_B.x`. The [catalog client](../tests/integration/packages/interop_codes.py)

@@ -218,8 +218,9 @@ def Codes.expand (codes : Codes) (result : Array Token) (token : Token)
     | .column col =>
       match readCell with
       | none =>
-        let name := token.toSite.token
-        return result ++ #[col.token token.toSite,name "[",ordinal,name "]"]
+        -- A deferred read resolves the written family where it was selected.
+        let site := token.toSite
+        return result ++ #[(ColumnName.mk name col.field).token site,site.token "[",ordinal,site.token "]"]
       | some atRow =>
         match atRow group col.qualified value with
         | .ok digits => return result.push {token with text := digits}

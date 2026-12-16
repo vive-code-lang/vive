@@ -112,7 +112,7 @@ def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
         | .ordinal | .count => .ok [token t i]
         | .column table =>
           match reader with
-          | none => .ok [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
+          | none => .ok [(Vive.Surface.ColumnName.mk family table.field).token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
           | some get =>
             match get group table.qualified i with
             | .error e => failAt path t.toSite "S_SYNTAX" e

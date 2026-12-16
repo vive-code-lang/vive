@@ -50,7 +50,7 @@ def TableRead.valueType (item : TableRead) : String :=
 
 /-- A code column carries its provider identity through a same-named local place. -/
 def Codes.indexedTable? (codes : Codes) (root : Token) (field : String) : Except String (Option TableRead) := do
-  let some group := codes.groupAt? root <|> codes.provider? root.text | return none
+  let some group := codes.groupAt? root | return none
   let kinds ← group.columns.get.kinds.get.val
   let some kind := kinds[field]? | throw s!"unknown column '{field}' in code family '{root.text}'"
   return some {target := {root with text := (ColumnName.mk group.family field).qualified},kind}

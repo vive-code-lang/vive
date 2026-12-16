@@ -34,10 +34,10 @@ def property? (codes : Codes) (f key : String) (tail : List Token) : Option Code
   if tail[0]?.any (·.text == ".") && !tail[2]?.any (·.text == "(") && Vive.Identifier.valid key true
   then tail[1]?.bind fun t => CodeRead.suffix? codes f t.text else none
 
-def values (t : Token) (i : Nat) : CodeRead → List Token
+def values (family : String) (t : Token) (i : Nat) : CodeRead → List Token
   | .ordinal | .count => [token t i]
   | .mask => [token t (1 <<< i)]
-  | .column table => [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
+  | .column table => [(ColumnName.mk family table.field).token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
 
 private theorem written {family sep item : Token} (plain : CodeLabel.joined? family.operandName.text (cs.atSite family.toSite) = none)
     (member : labelName item.text ≠ "*") (scalar : tail[0]?.any (·.text == "[") = false)
@@ -60,7 +60,7 @@ private theorem member_name (h : Has raw key i) : key ≠ "*" ∧ key ≠ "[" :=
 
 theorem fragment_tag {read : CodeRead} (scope : group? cs f = some g) (rows : Group g keys)
     (hit : Has keys key i) (fits : read = CodeRead.mask → i < 64) :
-    fragment cs path pre t f key read = .ok (values t i read) := by
+    fragment cs path pre t f key read = .ok (values f t i read) := by
   have value := rows.member_iff.mpr hit
   cases read <;> simp_all [fragment,member_name hit,values]
 
@@ -71,7 +71,7 @@ theorem substitute {family sep item : Token} (name : Grammar.Lexical.Name family
     (selector : sep.text = "::") (member : Has keys (labelName item.text) i)
     (scalar : tail[0]?.any (·.text == "[") = false)
     (mode : property? (cs.atSite family.toSite) family.operandName.text (labelName item.text) tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
-    (rest : Rewrite cs path (values family i (prop.getD .ordinal)) (if prop.isSome then tail.drop 2 else tail) result) :
+    (rest : Rewrite cs path (values family.operandName.text family i (prop.getD .ordinal)) (if prop.isSome then tail.drop 2 else tail) result) :
     (cs.resolve path (family::sep::item::tail).toArray).map Array.toList = result := by
   apply (resolve_iff ..).mpr
   have ref := written (cs := cs) (tail := tail) (item := item) (unjoinedLabel name) (member_name member).1 scalar (literalLabel name) selector
@@ -155,13 +155,18 @@ private theorem from_field (a : CodeGroup.Attributes) (rows : List (CodeColumns.
 /-- An explicit code column uses the worker and kind of its lexical
     declaration. A byte column reads that exact schema position. -/
 theorem indexed_provider {cs : Codes} {root : Token} {field : String} {read : TableRead}
-    (scope : (cs.groupAt? root <|> cs.provider? root.text) = some group)
     (selected : cs.indexedTable? root field = .ok (some read)) :
+    ∃ group, cs.groupAt? root = some group ∧
     read.target.text = (ColumnName.mk group.family field).qualified ∧
     ∃ attrs cols, group.attributes = some attrs ∧ CodeGroup.columnIndex group.attributes = .ok cols ∧
       ∃ j, ∃ h : j < cols.size, cols[j].field = field ∧
         cols[j].numericKind?.getD (.bytes (ByteColumn.read attrs cols[j] j)) = read.kind := by
   unfold Codes.indexedTable? at selected
+  obtain ⟨group,scope⟩ : ∃ g, cs.groupAt? root = some g := by
+    cases h : cs.groupAt? root with
+    | none => simp [h,pure,Except.pure] at selected
+    | some g => exact ⟨g,rfl⟩
+  refine ⟨group,scope,?_⟩
   simp only [scope,pure,Except.pure,bind,Except.bind] at selected
   cases kinds : group.columns.get.kinds.get.val with
   | error msg => simp [kinds] at selected

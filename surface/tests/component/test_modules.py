@@ -2390,6 +2390,26 @@ pub family Build(name, tag=Red)
             with self.assertRaisesRegex(Diagnostic, 'unknown column'):
                 request('run', source=source.replace('q.Numbers', 'q::Numbers'), **args)
 
+    def test_a_missing_private_column_cannot_select_a_callers_codes(self):
+        source = """import writer (Write)
+codes Offsets columns at:u8
+  First 1
+pub fn editBytes(edit dst:mutbytes):word
+  expand Write(dst)
+  return 7
+"""
+        provider = """table Offsets
+  columns at:u8
+  0
+pub fragment Write(place dst)
+  dst.u8[@Offsets::at[0]] = 71
+"""
+        args = dict(path='root.vive', source=source, entry='editBytes', inputs=['hex:aabb'])
+        result = request('run', files={'writer.vive': provider}, **args)
+        self.assertEqual(result['observation']['mutableBytes'], [[71, 187]])
+        with self.assertRaisesRegex(Diagnostic, "unknown column 'Offsets::at'"):
+            request('run', files={'writer.vive': provider.replace('at:u8', 'fee:u8')}, **args)
+
     def test_selected_code_dimensions_keep_the_book_and_label_in_one_row(self):
         source = """codes Left = First=1 Second=9 label=7
 codes Right = First=3 Second=2
