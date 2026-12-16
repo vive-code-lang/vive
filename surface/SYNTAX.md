@@ -4593,6 +4593,10 @@ of the name. If you pass `first` to `syntax k`, `Fee::{k}` reads
 `Fee::first`, `Lane_{k}` names `Lane_first`, and `row.{k}`
 selects the field `row.first`. A value expression
 such as `word(k)` reads the fragment’s local `first`.
+Suppose you pass a protected column’s `Right` to `syntax name`.
+Inside `static for name in [Fresh]`, `{name}_Tag` names
+`Fresh_Tag`. A helper reading that layout’s extent uses
+`Fresh_Tag.extent`, and the public review includes `Fresh_Tag`.
 If an inner loop gets its column name from a syntax input, a
 private `{col}` still selects its own column. Passing that
 selection to a helper gives `Tag::{key}` and `Book_{key}` the

@@ -2113,6 +2113,42 @@ fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
             changed = request('api', path='lib.vive', source=source)
             self.assertNotEqual(report['fingerprint'], changed['fingerprint'])
 
+    def test_a_joined_layout_follows_a_newly_bound_input(self):
+        lib = """bytefields Right_Tag 2 item:u8@0
+bytefields Fresh_Tag 3 item:u8@0
+fragment Put(place dst, syntax label, n:word={label}.extent)
+  dst[n] = 77
+fragment Read(place dst, syntax name)
+  static for name in [Fresh]
+    expand Put(dst,{name}_Tag)
+fragment Relay(place dst, syntax {key})
+  static for {key} in [Right]
+    expand Read(dst,{key})
+pub fragment Pick(place dst)
+  expand Relay(dst,Left)
+"""
+        caller = """import lib (Pick)
+pub fn probe(edit dst:mutbytes)
+  expand Pick(dst)
+"""
+
+        def run(source, data):
+            result = request("run", path="app.vive", source=caller, files={"lib.vive": source},
+                             entry="probe", inputs=["hex:" + data])["observation"]
+            return result["status"], result["mutableBytes"][0]
+
+        def pin(source):
+            return request("api", path="lib.vive", source=source)["fingerprint"]
+
+        self.assertEqual(run(lib, "112233"), ("err", [17, 34, 51]))
+        self.assertEqual(run(lib, "11223344"), ("ok", [17, 34, 51, 77]))
+        fresh = lib.replace("Fresh_Tag 3", "Fresh_Tag 1")
+        self.assertEqual(run(fresh, "112233"), ("ok", [17, 77, 51]))
+        self.assertNotEqual(pin(lib), pin(fresh))
+        other = lib.replace("Right_Tag 2", "Right_Tag 1")
+        self.assertEqual(run(other, "11223344"), ("ok", [17, 34, 51, 77]))
+        self.assertEqual(pin(lib), pin(other))
+
     def test_the_leading_column_supplies_the_file_for_a_joined_layout(self):
         writer = """type Peer_Outer = bytes<u16le>
 type Outer_Peer = bytes<u64le>

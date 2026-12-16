@@ -1621,12 +1621,13 @@ def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowS
   return (bound,cells)
 
 private def Lexical.priorInput? (lex : Lexical) (env : Substitution.Bindings)
-    (t : Token) (width : Nat) : Option LocalMark := do
+    (t : Token) (width : Nat) (after := 0) : Option LocalMark := do
   let row ← lex.rows[t.sourceLine-1]?
   let source := row.token t.sourceColumn
   let uses := source.supplies row
   let m : LocalMark := {width,pending? := some (.via none uses)}
-  let id ← lex.address? env m t true
+  let (line,_,id) ← lex.addressSite? env m t true
+  guard (after < line)
   return {m with spelling? := some id}
 
 /-- A supplied input can name a new column even after its original
@@ -1645,8 +1646,12 @@ private def Lexical.inputMarks (lex : Lexical) (env : Substitution.Bindings)
   let marks := if let .composed marks := t.role then
     marks.map fun (i,m) =>
       let part := if i == 0 then t else component t i
-      let id? := lex.address? env m part <|>
-        if m.width == t.text.length then none else (lex.priorInput? env part m.width).bind (·.spelling?)
+      -- Either the component or its source input can name a new
+      -- column. Retain the later declaration and its exact slot.
+      let slot := lex.addressSite? env m part
+      let later := if m.width == t.text.length then none else
+        lex.priorInput? env part m.width (slot.elim 0 (·.1))
+      let id? := later.bind (·.spelling?) <|> slot.map (·.2.2)
       (i,id?.elim m (fun id => {m with spelling? := some id}))
   else []
   -- A protected syntax input can leave a hole unchanged inside a
