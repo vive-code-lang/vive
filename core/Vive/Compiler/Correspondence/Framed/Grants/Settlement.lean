@@ -34,7 +34,10 @@ theorem Bound.settled (x : Bound plan inv p q term_ input)
     (ret : q.code[last]? = some (.ret status)) :
     Settled x kind policy initial slots log (if tag then yes else no) t (log++[sample]) events := by
   have here : x.descriptor ∈ args := applied.2.2.1 ▸ List.mem_of_getElem? x.position
-  have path_ := x.supply.owner
+  obtain path_ | ⟨_,_,_,eq,_⟩ := x.supply.owner
+  case inr =>
+    rw [eq] at encoding
+    contradiction
   generalize method_eq : x.supply.method = method at encoding path_
   cases path_ with
   | same | bridge => contradiction

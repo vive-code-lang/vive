@@ -107,7 +107,11 @@ theorem Bound.presented (x : Bound plan inv p q e input) (applied : inv.Applied 
   obtain ⟨_,_,_,_,use_⟩ := x.actual
   have here := List.mem_of_getElem? use_
   rw [←applied.2.2.1] at call
-  refine ⟨x.supply.owner.image size visit call here,x.supply.cut.image size visit call here,?_,?_⟩
+  refine ⟨?_,x.supply.cut.image size visit call here,?_,?_⟩
+  · rcases x.supply.owner with full | ⟨_,_,_,eq,checked⟩
+    · exact full.image size visit call here
+    rw [eq]
+    exact ((checked.issued size visit reached).image size checked.1).contains
   · intro bounds eq
     have ok := x.request
     rw [eq] at ok

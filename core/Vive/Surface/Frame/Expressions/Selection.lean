@@ -292,7 +292,7 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
     st.types[place.root]?.bind (fun parent => (st.shapes.project parent place.fields).toOption)
   if let some dst := dest then
     if st.calls.wholeField (← placeType dst) source then
-      unless st.choiceLenders?.any (·.result == dst) do
+      unless st.choiceLenders?.any (·.receives dst) do
         return ← assignSlot field.toSite dest (← place.borrow field none)
       emit field.toSite ["borrow.place",dst,place.path]
       return dst

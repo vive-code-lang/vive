@@ -612,11 +612,12 @@ def issueArguments (site : Surface.Site) (slots : List (Source.Formal × String)
       let slots ← loans.mapM (temporary ·)
       effect site "call" (target :: args ++ slots) .propagate
       return slots
-    let single (f : Source.Formal) (src lo n : String) := do
+    let single (f : Source.Formal) (src : String) (w : Surface.Frame.Sibling.Window) := do
       let parent := (← typeOf src).getD (f.type.getD "")
       let some (op,ty) := calls.argumentWindow? parent f | throw "missing window carrier"
-      let dst ← temporary ty
-      effect site op [dst,src,lo,n] .propagate
+      let target := (← get).choiceLenders?.bind (·.slots.lookup (.view w.term.site f.name))
+      let dst ← target.elim (temporary ty) pure
+      effect site op [dst,src,w.start,w.count] .propagate
       return dst
     calls.lend slots window? mode (← get).scope.names.place typeOf issue single
 
@@ -806,7 +807,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         mark site other
         effect site "le" [d,a] .propagate
         mark site pass
-    let separate := separate || !residents.isEmpty
+    let separate := separate || !residents.isEmpty || (← get).choiceLenders?.any fun p =>
+      (actual.toList.zip original).any fun (a,e) => a.grant?.isSome && (p.slots.lookup (.view e.site a.formal)).isSome
     if separate || (cuts?.isNone && actual.size ≥ 2 && original.any Surface.Frame.Sibling.namedCut) then
       actual ← lend site fields actual residents original.toArray separate
     consumes held.reads.toList

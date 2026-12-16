@@ -183,6 +183,25 @@ pub fn caller(edit src:mutview<u8>) -> old count next:word
         assert (a.value, b.value, d.value) == (51, 52, 53)
         self.check_framed("renderedViews")
 
+    def test_local_slices_share_the_selected_call_lenders(self):
+        source = """fn stay(s:word[]) -> part:word[]@s => s[..]
+pub fn caller(first:bool, i:word):word
+  a := [3,4,5]
+  b := [7,8]
+  chosen := if first then stay(stay(a[i..])?[1..])? else stay(b[..])?
+  x := chosen[0]
+  b[0] = 9
+  return x +% b[0]
+"""
+        fn = self.export(source, [c.c_bool, WORD], outputs=1)
+        assert observe(fn, True, 0) == (13,)
+        assert observe(fn, False, 9) == (16,)
+        out = WORD(19)
+        assert not fn(True, 2, c.byref(out)) and out.value == 19
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("  x := chosen[0]", "  b[0] = 1\n  x := chosen[0]"))
+        self.assert_rejected([VIVE, "check", self.source], "live read")
+
     def test_window_choice_maps_nested_calls_to_the_actual_lenders(self):
         source = """fn tail(data:bytes) -> part:bytes@data => data[1..]
 fn select(src data:bytes, first:bool) -> result:bytes@src|data

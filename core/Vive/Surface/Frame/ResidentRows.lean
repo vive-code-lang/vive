@@ -148,7 +148,7 @@ private def ResidentFrame.lend (frame : ResidentFrame) (c : Callable) (calls : C
     let windows := (members.map (·.2.2)).toArray
     let stage := calls.lend (members.map (·.2.1)) (fun i _ => windows[i]?)
       (if child?.isSome then .grant else .call) place (fun name => pure (shapes.placeType? types name)) issue
-      (fun f src a n => do return (← issue [f.type.get!] [s!"{src}[{a},{n}]"]).head!)
+      (fun f src w => do return (← issue [f.type.get!] [w.actual src]).head!)
       (some fun w stop => modify fun (s : ResidentFrame) => {s with limits := s.limits.push (w.start,w.count,stop)})
     stage.run frame
   let mut args := frame.arguments.toArray

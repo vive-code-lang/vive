@@ -299,7 +299,8 @@ private def selectFrom (slot src : Expr) (keys : List Token := []) : Expr :=
 /-- A literal byte argument needs a descriptor when later selectors
     refer to its extent or address. Reuse any existing result place. -/
 def Evaluator.valuePlace (eval : Evaluator) (e : Expr) : Compile String := do
-  let value ← eval.value e
+  let target := (← get).choiceLenders?.bind (·.slots.lookup (.held e))
+  let value ← eval.value e target
   if Core.ByteLiterals.quoted value then return ← assignSlot e.site (some (← freshSlot "bytes")) value
   return value
 
@@ -315,7 +316,8 @@ def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Exp
       if (← encodingType? key (← bindingHint true producer)).isSome then return e
   let slot ← match ← expressionCall? producer with
     | some call => do
-      let #[result] ← eval.callResults call (some #[.temporary]) | problem call.target "expected one result in this position"
+      let target := (← get).choiceLenders?.bind (·.slots.lookup (.held producer))
+      let #[result] ← eval.callResults call (some #[target.elim .temporary .place]) | problem call.target "expected one result in this position"
       pure result
     | none =>
       if (producer matches .window ..) && (writing || (e matches .unary {text := "edit", ..} _)) then

@@ -299,11 +299,12 @@ def lendArguments (t : Token) (slots : List (Source.Formal × String))
     let slots ← loans.mapM freshSlot
     emitCall t.toSite target (args ++ slots) .propagate
     return slots
-  let single (f : Source.Formal) (src lo n : String) := do
+  let single (f : Source.Formal) (src : String) (w : Sibling.Window) := do
     let parent := (← placeType src).getD (f.type.getD "")
     let some (op,ty) := calls.argumentWindow? parent f | problem t s!"cannot open '{src}' for {f.name}"
-    let dst ← freshSlot ty
-    emit t.toSite [op,dst,src,lo,n,"?"]
+    let target := (← get).choiceLenders?.bind (·.slots.lookup (.view w.term.site f.name))
+    let dst ← target.elim (freshSlot ty) pure
+    emit t.toSite [op,dst,src,w.start,w.count,"?"]
     return dst
   calls.lend slots window? mode (← get).path placeType issue single
 
@@ -573,7 +574,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     residents := {residents with child? := some grant}
   -- Open caller windows here. Resident labels denote places in the
   -- editor and can coincide with unrelated names in the caller.
-  let separate := separate || !residents.rows.isEmpty
+  let separate := separate || !residents.rows.isEmpty || (← get).choiceLenders?.any fun p =>
+    windows.toList.any fun (f,w) => (p.slots.lookup (.view w.term.site f)).isSome
   if (separate && !windows.isEmpty) || (captures?.isNone && windows.size ≥ 2 &&
         (windows.size > 2 || !windows.values.any (·.start == "0")) && args.any Sibling.namedCut) then
     let fields := if residents.rows.isEmpty then callee.inputs else

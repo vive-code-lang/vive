@@ -340,7 +340,7 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
     (slots : List (Source.Formal × String)) (window? : Nat → Source.Formal → Option Sibling.Window)
     (mode : WindowEntry) (place : String → String) (typeOf : String → m (Option String))
     (issue : List String → List String → m (List String))
-    (single : Source.Formal → String → String → String → m String)
+    (single : Source.Formal → String → Sibling.Window → m String)
     (check? : Option (Sibling.Window → String → m Unit) := none) : m (Array String) := do
   let mut places := (slots.map Prod.snd).toArray
   let pending := slots.zipIdx.filterMap fun ((f,src),i) =>
@@ -361,7 +361,7 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
         if let some children ← Sibling.grant calls group src ty place mode issue check? then
           for v in group, dst in children do places := places.set! v.position dst
     if mode != .call && places[i]! == src then
-      places := places.set! i (← single f src w.start w.count)
+      places := places.set! i (← single f src w)
   return places
 
 abbrev Extents := Std.HashMap String Sibling.Window

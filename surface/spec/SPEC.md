@@ -8295,6 +8295,10 @@ When an arm calls a procedure, its returned view borrows from the
 actual inputs. For `tail(data:bytes) -> part:bytes@data`, the choice
 `if first then tail(tail(src)?)? else data` can borrow from `src`
 or `data`. Returning this choice requires both possible lenders.
+A shared slice can also stay in the caller. For local word arrays and
+`stay(s:word[]) -> part:word[]@s`, the choice
+`if first then stay(a[i..])? else stay(b[..])?` checks `i` only on the
+first arm. Both arrays stay borrowed until the slice's last use.
 If one arm cuts a slice of octets and the other returns a shared
 byte view, the choice uses the byte view’s layout in either order.
 For `type Data<F> = bytes`, `a:u8[4]` and `b:Data<f32>`,

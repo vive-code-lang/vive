@@ -375,7 +375,8 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     return ⟨".".intercalate (place::keys),[]⟩
   let acquire : Option Site → Read String := fun edit => do
     let value ← receiveWindow root edit.isSome
-    let some at_ := edit | return ← valuePlace value.term.site (← value.eval none)
+    let target := (← get).choiceLenders?.bind (·.slots.lookup (.held value.term))
+    let some at_ := edit | return ← valuePlace value.term.site (← value.eval target)
     let mark := at_.token "edit"
     (unaryTerm (.unary mark value.term) mark value.term value).eval none
   let window : WindowRead := ⟨base,parent,i,first.coordinateInput,n,count.coordinateInput,acquire,
@@ -425,7 +426,7 @@ private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : S
   let prior := (← get).choiceLenders?
   let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
   modify fun st => {st with lenderTypes? := some []}
-  let plan ← hints.choiceLenders? prior e out (Surface.Frame.unanchored ty) lenderCall? (temporary ·)
+  let plan ← hints.choiceLenders? prior e out ty lenderCall? (temporary ·)
   modify fun st => {st with lenderTypes? := none}
   let some p := plan | conditional site test yes no out
   let arm := fun (arg : Input) => do
@@ -473,7 +474,8 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
     let receive := application t args checked
     let acquire := do
       if let some callee ← callee? t (args.head?.map (·.term)) then
-        let [out] ← callee.apply (← callee.writtenInputs args) (some [.temporary]) | throw "expected one call result"
+        let target := (← get).choiceLenders?.bind (·.slots.lookup (.held e))
+        let [out] ← callee.apply (← callee.writtenInputs args) (some [target.elim .temporary .place]) | throw "expected one call result"
         return some out
       return some (← valuePlace e.site (← receive none none))
     let hint := callHint e t inputs

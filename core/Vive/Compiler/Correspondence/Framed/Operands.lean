@@ -293,7 +293,7 @@ private def namedField (base : Expr) (f : Surface.Token) (target : Option String
   let ty := (← get).types[root]?.bind (fun parent => (shapes.project parent fields).toOption)
   if let some dst := target then
     if (← read).calls.wholeField (← typeOf dst) (fun _ => ty) then
-      unless (← get).choiceLenders?.any (·.result == dst) do
+      unless (← get).choiceLenders?.any (·.receives dst) do
         return ← put site target (← borrow site e none)
       effect site "borrow.place" [dst,String.intercalate "." (root :: fields)]
       return dst

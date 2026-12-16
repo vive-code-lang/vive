@@ -26,6 +26,12 @@ private partial def loanInputs (h : OperandHints m Expr)
       modify (((arm,result),xs) :: ·)
       return longer best xs) []
     return row.reverse.zipIdx.foldl (fun xs ((_,kind),i) => (.parent term.site i,kind) :: xs) acc
+  let slices : Callables.InputViews := {calls := h.calls}
+  if let .window src .. := term then
+    unless src matches .call .. | .propagate .. | .window .. do return acc
+    let kind := unanchored (← h.ordinary src)
+    unless slices.slice kind do return acc
+    return (.held src,kind) :: (← loanInputs h resolve src kind acc)
   let some (c,actuals) ← resolve term | return acc
   let calls := h.calls
   let mut widths := none
@@ -47,7 +53,13 @@ private partial def loanInputs (h : OperandHints m Expr)
       continue
     let kind := unanchored (← h.ordinary arg)
     let produced := arg matches .propagate .. | .call ..
-    if calls.reborrows kind then
+    let slice := slices.slice result && f.type.any slices.slice
+    if slice && !produced && (repeated || (arg matches .window ..) || !slices.slice kind) then
+      let ty := if c.typeParams.isEmpty then f.type.getD kind else if slices.slice kind then kind
+        else ((calls.window? kind false).map Prod.snd).getD result
+      if arg matches .window .. then grants ← loanInputs h resolve arg ty grants
+      grants := (.view arg.site f.name,ty) :: grants
+    else if slice || calls.reborrows kind then
       if repeated then
         grants := (.view arg.site f.name,kind) :: grants
         continue
@@ -91,8 +103,11 @@ def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option Choice
     (fresh : String → m String) :
     m (Option ChoiceLenders) := do
   if prior.any (·.result == out) then return prior
-  -- A selected window lends its field directly, with no intermediate reference.
-  unless h.calls.reborrows ty do return some ⟨out,[],[],[]⟩
+  -- A named slice keeps its incoming lenders. Other slices need
+  -- shared parent slots for the cuts and calls that supply them.
+  let slice := !ty.contains '@' && ({calls := h.calls} : Callables.InputViews).slice ty
+  unless h.calls.reborrows ty || slice do return some ⟨out,[],[],[]⟩
+  let ty := unanchored ty
   -- The enclosing call inspected nested arms at this result type to reserve parent slots.
   let known := prior.elim [] (·.nested)
   let inspect := (choiceArms e []).mapM fun arm => do
@@ -100,7 +115,7 @@ def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option Choice
     return (arm.site,xs.reverse)
   let (arms,nested) ← inspect.run known
   let row := arms.foldl (fun best (_,xs) => longer best xs) []
-  if row.isEmpty then return none
+  if row.isEmpty then return if slice then some ⟨out,[],[],nested⟩ else none
   let calls := h.calls
   let types := row.map Prod.snd
   let rows := arms.map fun (_,xs) => xs.map Prod.snd ++ List.replicate (types.length - xs.length) ty

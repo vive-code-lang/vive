@@ -163,6 +163,7 @@ inductive LenderSlot where
   | input (site : Site) (formal : String)
   | view (site : Site) (formal : String)
   | parent (site : Site) (index : Nat)
+  | receiver (site : Site)
   deriving BEq
 
 abbrev LenderRow := List (LenderSlot × String)
@@ -173,6 +174,13 @@ structure ChoiceLenders where
   slots : LenderRow
   arms : List (Site × LoanArm)
   nested : List ((Expr × String) × LenderRow)
+
+def LenderSlot.held : Expr → LenderSlot
+  | .propagate _ src => .receiver src.site
+  | e => .receiver e.site
+
+def ChoiceLenders.receives (p : ChoiceLenders) (dst : String) :=
+  p.result == dst || p.slots.any (·.2 == dst)
 
 structure UnwindOrder where
   seen : Nat := 0

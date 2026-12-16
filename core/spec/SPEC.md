@@ -1074,6 +1074,8 @@ The joined child keeps that slot live, and the parent covers both `x` and `y`.
 A bare scalar, record, array or repeated shared argument can fill its parent slot
 at call entry. An earlier scalar read may lend a saved value. A nested
 call acquires the parents of a loan before the loan itself.
+A conditional slice can use shared parent slots for a local array's
+range, the result of a call and a further cut of that result.
 Each arm uses corresponding slots of the same storage type, even when
 the calls take their inputs in different orders. An arm with fewer
 parents can reborrow through each unused slot of the result type.

@@ -133,6 +133,15 @@ theorem Valid.issued {pc : Nat} (h : r.Valid g q operand) (width : start.size = 
   obtain ⟨_,seen,_,ready⟩ := follows (operand:=operand) width run
   exact ready (h.2.accepts seen call use_)
 
+/-- A shared slot may carry different slices at different calls. -/
+abbrev Selected (r : Route) (g : Checked) (q : CheckedProc) (uses : Nat → Prop) :=
+  r.target < q.decl.slots.length ∧ ∀ pc state, (r.flow g q r.target).Seen g q pc state → uses pc → state.2 = true
+
+theorem Selected.issued (h : r.Selected g q uses) (width : start.size = q.decl.slots.length)
+    (run : Actual g q policy start pc s log) (use_ : uses pc) : r.Issued g q policy start s log := by
+  obtain ⟨_,seen,_,ready⟩ := follows (operand:=r.target) width run
+  exact ready (h.2 pc _ seen use_)
+
 end Route
 end Vive.Compiler.Correspondence.Framed.Grants
 
