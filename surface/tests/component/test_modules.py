@@ -3069,6 +3069,34 @@ pub fn run(edit dst:mutbytes)
             after = review(source.replace(f"={n}", "=2"))
             self.assertEqual(after != pin, n in (0, 1, 7, 8))
 
+    def test_a_catalog_column_keeps_both_member_suppliers_in_a_body(self):
+        source = """import reader (Read)
+codes Labels = rows=1
+codes Fee = left=7 rows=9
+pub fragment Quote(place dst)
+  expand Read(dst,Fee,Labels)
+"""
+        reader = """codes Labels = left=2
+codes Fee = left=1 rows=3
+codes Base = decimal=10
+pub fragment Read(place dst,syntax book,syntax keys,syntax rows=left)
+  static for item in keys
+    dst = word(Fee::{item}) *% word(Base::decimal) +% word({book}::{item})
+"""
+        app = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)"
+        result = request("run", source=app, path="app.vive", entry="probe",
+                         files={"lib.vive": source, "reader.vive": reader})
+        self.assertEqual(result["observation"]["result"], 39)
+
+        def review(src, helper):
+            return request("api", source=src, path="lib.vive", files={"reader.vive": helper})["fingerprint"]
+
+        old = review(source, reader)
+        self.assertNotEqual(old, review(source.replace("rows=9", "rows=8"), reader))
+        self.assertNotEqual(old, review(source, reader.replace("rows=3", "rows=4")))
+        self.assertEqual(old, review(source.replace("left=7", "left=8"), reader.replace("left=1", "left=4")))
+        self.assertEqual(old, review(source, reader.replace("decimal=10", "decimal=12")))
+
     def test_selected_catalog_comes_from_the_module_supplying_the_row(self):
         inner = """codes A = B=1
 codes B = A=2

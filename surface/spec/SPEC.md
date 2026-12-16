@@ -6473,6 +6473,11 @@ fields in a list of mixed origins. Passing the name and field through
 separate inner lists MUST retain their original rows and suppliers.
 A scalar read in the index expression
 MUST retain its own selected value.
+When a known invocation selects a member through a supplied catalog
+or list, review MUST use the statement’s bound name and original
+catalog supplier. A receiver input with the same spelling as the
+selected member MUST NOT replace it. Unrelated literal reads on that
+statement stay private.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual

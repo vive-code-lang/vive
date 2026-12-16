@@ -1218,7 +1218,7 @@ private def rowHeads (args : Captured) (ts : Array Token) : Array (Nat × Nat) :
     (base.members id).1.bareName?.map fun t => (t.line,t.column)
 
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
-    (ts : Array Token) (use : SelectorUse) : Observed × List IndexedRead := Id.run do
+    (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool) := none) : Observed × List IndexedRead := Id.run do
   let computed := Frame.Logical.CodeScope.Formula.present ts
   let raw := if computed && (use matches .body _) then codeReads b origin args ts else []
   let ts := if computed then computedNames (operandBooks b origin args.get ts) fixed args.get.contains ts else ts
@@ -1258,6 +1258,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     unless label?.isSome || caller && indexed do
       if let .operand (some read) := use then out := read root ++ out
       continue
+    if hidden?.any (fun hide => hide ts[i]!) then continue
     let path := writtenRoot root name
     let row? := if label?.isSome then none else (Identifier.qualified path).filter fun (_,suffix) =>
       rowName suffix && traversal i
@@ -4114,6 +4115,29 @@ private def statementTypes (f : Frame.DeclarationFamily) (text : String)
     else if t.text != "\n" then row := row.push t
   return known
 
+/-- A selected statement can also read an unrelated private literal.
+    Keep the literal private only when the read still comes from that
+    position, without a substitution or an earlier column supplying it. -/
+private def literalBody? (file : String) (sites : Array Frame.RowOrigin)
+    (headers : Nat) (text : String) : Option (Token → Bool) := Id.run do
+  let ts := rejoinedTokens text (codeTokens (file,headers+1) text)
+  let written := computedSuffixes ts fun i stop =>
+    some (String.join ((ts.extract (i-1) (stop+1)).toList.map (·.text)))
+  let mut plain : Std.HashSet (Nat × Nat) := {}
+  for i in [:written.size] do
+    if i > 0 && [".","::"].contains written[i-1]!.text then continue
+    let (name,label?,last) := selectorAt written i
+    let field := if written[last]?.any (·.text == ".") then written[last+1]!.text else ""
+    if (label?.isSome || indexedAt written i last) &&
+        !name.contains '{' && !label?.any (·.contains '{') && !field.contains '{' then
+      plain := plain.insert (written[i]!.line,written[i]!.column)
+  if plain.isEmpty then return none
+  return some fun (t : Token) =>
+    let pos := t.toSite
+    pos.sourceLine > headers && sites[pos.sourceLine-1]?.any fun row =>
+      (row.token pos.sourceColumn matches .literal) &&
+        plain.contains (pos.sourceLine,row.column pos.sourceColumn)
+
 /-- Read open scalar members in the statement the lexical binder issued.
     A caller can still rename a column if a header contains an input. -/
 private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : CallPath)
@@ -4200,7 +4224,7 @@ private def projectArms (node : Invocation) (rows : Array Frame.ExpandedRow)
 /-- Bind a computed body selector with its invocation's static operands.
     The header sites keep a forwarded label in its original file. -/
 private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
-    (loops : List Frame.Family) (scalar typed : Bool) :
+    (loops : List Frame.Family) (scalar typed : Bool) (inputs : Thunk Captured := .pure {}) :
     Option (Observed × List IndexedRead × Option TypeOperands × Bool) := do
   let path ← b.callPath?
   let openRow := !path.closed && (path.selected || !loops.isEmpty)
@@ -4209,9 +4233,16 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let call := invoked.inputCall
   let family := call.use.family
   let (stop,source) := Frame.FamilyBody.group family.body line true
-  guard (typed || openRow || call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
+  let written := {scopes with groups := scopes.sourceRows?.getD scopes.groups}
+  let selected := path.closed && scalar && (path.selected ||
+    (loopScopes written (written.sites[line]?.getD 0)).any (fun (g : TemplateDeclarations.Scope) =>
+      g.aliases?.isSome || (argument? inputs.get g.dependency).isSome) ||
+    (holeNames source).any fun key => (argument? inputs.get (marker key)).isSome)
+  guard (typed || selected || openRow || call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
     Frame.Logical.CodeScope.Formula.present (codeTokens family.definitionId source))
-  let columns ← Scopes.columnLines? (.pure scopes) line loops true (conditions := typed)
+  let scopes := if selected then written else scopes
+  let loops := if selected then (scopes.at? line).elim loops (·.loops) else loops
+  let columns ← Scopes.columnLines? (.pure scopes) line loops true (conditions := typed) (catalogs := selected)
   let lines := (List.range' line (stop-line)).toArray
   let rows ← (call.rows (scopes.inputColumns family line columns) lines).toOption
   let file := path.root.file
@@ -4223,11 +4254,12 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   unless scalar do return ([],[],names,false)
   guard (!path.closed || !ts.any fun t => t.line > headers && t.text.contains '{')
   let use := SelectorUse.initializer sites #[]
+  let literal? := literalBody? family.file sites headers ("\n".intercalate (family.body.extract line stop).toList)
   let selected? := if !openRow then none else
     issuedMembers? b family path line stop headers rows sites ts (loops.any (·.rows.size > 1))
   let (values,fields) := match selected? with
     | some (values,_) => (values,[])
-    | none => openSelections b family.definitionId {} (.pure {}) ts use
+    | none => openSelections b family.definitionId {} (.pure {}) ts use literal?
   -- Each computed name replaces its arithmetic operands. Review the
   -- reached words in their original scopes before that replacement.
   let mut prices := values
@@ -4401,7 +4433,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let assembled := selected && grouped.contains '{'
       let typeRow := selected && f.statements &&
         (computed || guarded || assembled && (!scopes.words.isEmpty || loops.isEmpty && view.callPath?.any (fun p => !p.multiple && !p.steps.isEmpty)))
-      let statement? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow else none
+      let statement? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow scope else none
       let names? := statement?.elim (some ({} : TypeOperands)) fun (_,_,names,_) => names
       if let some names := names? then
         let (args,typed,columns?) := active?.getD (scope,{},none)

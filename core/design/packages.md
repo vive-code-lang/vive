@@ -869,6 +869,16 @@ applies if a later argument or default uses `piece.text`.
 If the helper also declares `syntax Book=Cost`, its input already
 owns `{Book}`. Passing `(Book,Kind)` as the tuple leaves that
 input bound to `Cost` when the caller omits it.
+
+Suppose `Quote` passes `Fee` and `Labels` as `book` and `keys`
+to a helper in another file. Its `static for item in keys` selects
+members from `Quote`’s `Labels`. If that catalog contains `rows`, then
+`word(Fee::{item}) *% 10 +% word({book}::{item})` reads `Fee::rows`
+in each file. A helper input `syntax rows=left` leaves that member
+name unchanged. In the helper expansion, check `Fee::rows` for
+its own catalog and `Fee=Fee::rows` for the supplied one. Changing
+either selected member requires a new approval.
+
 An adjacent list such as `[Then prior]` can supply two scalar
 rows or one pair. Suppose `syntax {x}` receives `Now` and
 `syntax prior` receives `Then`. Inside `static for {x} in [Then prior]`,

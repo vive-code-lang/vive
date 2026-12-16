@@ -205,9 +205,11 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
 
 /-- Keep the controls that filter each literal column, in lexical order. -/
 def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
-    (allRows := false) (defaults := false) (conditions := false) : Option (List Nat) := do
+    (allRows := false) (defaults := false) (conditions := false) (catalogs := false) :
+    Option (List Nat) := do
   if loops.isEmpty && !conditions then return []
-  guard (loops.all fun l => (defaults || l.argument?.isNone) && (l.rows.size == 1 || (allRows && l.rows.size > 1)))
+  guard (loops.all fun l => (defaults || catalogs || l.argument?.isNone) &&
+    (l.rows.size == 1 || (allRows && l.rows.size > 1)))
   let s := scopes.get
   let mut i := s.sites[line]?.getD 0
   let mut columns := []
@@ -224,7 +226,8 @@ def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame
       guard (Frame.FamilyDirective.control? head.selector.toSubstring == some "if")
       columns := head.site :: columns
     else
-      guard (g.literalList || Frame.FamilyDirective.control? g.selector.toSubstring == some "if")
+      guard (g.literalList || catalogs && g.rows?.isSome ||
+        Frame.FamilyDirective.control? g.selector.toSubstring == some "if")
     i := g.parent
   return columns
 
