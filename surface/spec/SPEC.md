@@ -5928,6 +5928,9 @@ A grouped input called `Packet.kind` also leaves the selector unchanged.
 To use that input as a byte offset, supply a layout as in
 `bytes.write dst Packet.kind u16be value ?`.
 A later local cannot change an earlier `set n Packet.extent`.
+If `place offset = row.extent` names a record field, `bytes.write dst
+offset u8 value ?` reads that field even when a byte layout named `row`
+is visible. Other numeric operands use the same rule.
 In a template, each layout name uses the scope of the token that supplied it.
 This applies to every cut of a tuple. If a caller and a family both
 declare `Cell`, their cuts can use one packed partition only when

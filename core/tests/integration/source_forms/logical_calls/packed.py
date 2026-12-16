@@ -482,6 +482,21 @@ pub fn caller(data:mutbytes, n:word):word
         assert list(data) == [9, 8]
         self.check_framed()
 
+    def test_named_place_keeps_the_records_byte_offset(self):
+        text = """bytefields row 2 kind:u8@0
+record Cursor extent:word derive copy forget
+pub fn caller(edit data:mutbytes, i:word):word
+  row := Cursor(i)
+  place offset = row.extent
+  bytes.write data offset u8 7 ?
+  return offset
+"""
+        for source in (text, self.saved(text)):
+            fn = self.export(source, [BYTE, c.c_size_t, WORD], outputs=1)
+            data = (c.c_uint8 * 3)()
+            assert observe(fn, data, 3, 1) == (1,)
+            assert list(data) == [0, 7, 0]
+
     def test_group_extent_after_export(self):
         text = """bytefields g 8 field:u8@0
 signature Count extent:word

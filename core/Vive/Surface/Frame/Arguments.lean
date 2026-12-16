@@ -73,6 +73,8 @@ private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (item : Fin
     let key := t.receiverKey.unquoted.text
     if booleanWord t.text then return true
     if !path.isEmpty && (key == "extent" || scalarProperty key) then return true
+    if path.isEmpty && !cursor.fieldNames.isEmpty &&
+        (cursor.fieldNames[key]?).any (fun a => a.fields.getLast?.any (fun f => f.text == "extent")) then return true
     path := if path.isEmpty then key else path ++ "." ++ key
     let next := (cursor.tokenAt i).text
     if next == "." then continue
