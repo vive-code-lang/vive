@@ -46,7 +46,7 @@ decreasing_by exact Nat.sub_lt_sub_left h (endAt s pos h).property
 def origins : List Token → List Site → List Token
   | t :: key :: rest, site :: sites =>
     if t.text == "[" then
-      t :: {key with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn} :: origins rest sites
+      t :: {key with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn, part := site.part} :: origins rest sites
     else t :: origins (key :: rest) (site :: sites)
   | ts, _ => ts
 

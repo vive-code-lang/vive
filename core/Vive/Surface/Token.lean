@@ -30,6 +30,8 @@ inductive SourcePart where
   | grouped (offset : Nat)
   | caller
   | argument (parent : SourcePart) (key : String) (offset : Nat)
+  /-- A fragment assembled this root. Its first component still chooses nominal scope. -/
+  | assembled (file : String) (line : Nat)
   deriving Inhabited, Repr, DecidableEq
 
 structure Site where

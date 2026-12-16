@@ -106,6 +106,8 @@ def savePlaceIndex (position : Expr) : Compile PlaceIndex := do
 
 def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit := do
   let s ← get
+  if let some why := s.missingInput? b.target then
+    syntaxP <| Surface.parseError b.target "S_NAME" why
   let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames
   let base := s.path (selectedPath symbols b.path)
   let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices with

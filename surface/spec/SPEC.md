@@ -5288,7 +5288,12 @@ spellings in distinct modules can denote different templates.
 
 A statement fragment names each place it uses through an input or a
 private binding. This includes the root of an opened product or
-an element edit. A namespace or local function in the caller cannot
+an element edit. An input for `row.left` permits further projections
+of `row.left`. Appending `2` cannot select the caller's `row.left2`.
+Give the fragment the whole name, or pass `row` and select `.left2`.
+The same rule applies to aliases, indices, worker captures and `..`.
+The first component of a generated name can still select a type or
+other declaration in the caller's module. A namespace or local function in the caller cannot
 redirect a literal call in the fragment. A bare forwarding range selects from
 those bindings, even on a later line inside parentheses. This includes
 required `syntax` inputs. For example, if `put` takes `syntax Key`,

@@ -38,6 +38,7 @@ structure WorkerSource where
 inductive OperandUse where
   | selected (slot? : Option String)
   | supplied (slot : String)
+  | assembly
   deriving DecidableEq
 
 structure SuppliedInput (roles : Type) where
@@ -72,10 +73,6 @@ abbrev StatementInput := SuppliedInput RoleScope
 def RoleScope.find? : RoleScope → String → Option StatementInput
   | .statement inputs => inputs.find?
   | .declaration find? => find?
-
-/-- An unlisted start belongs to the instantiating module. -/
-def SuppliedInput.part (arg : StatementInput) (parent : SourcePart) (offset : Nat) : SourcePart :=
-  if (arg.owner? offset).isSome then .argument parent arg.key offset else .caller
 
 def SuppliedInput.supplier? (arg : StatementInput) :=
   ((arg.owner? 0).bind (·.inputs?)).map (·.definition)
@@ -358,6 +355,20 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
 @[inline] private def RowOrigin.argument? (row : RowOrigin) (name : String) :=
   row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)
 
+/-- A suffix can extend the last component of a supplied path. Check
+    the authored boundary before quotes or static selections split it. -/
+private def TokenOrigin.extended? (source : TokenOrigin) (row : RowOrigin) (column : Nat) :
+    Option (String × Nat) := do
+  let .bound key .. := source | none
+  let owner ← row.statement?
+  guard (!key.isEmpty)
+  let fragment ← row.fragment
+  let rest := fragment.positions.suffix (row.column column - 1 + key.length)
+  guard (!rest.isEmpty)
+  let next := rest.front
+  guard (next == '{' || next == '`' || next == '_' || next.isAlphanum)
+  return owner
+
 def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKey) (i : Nat) :=
   row.role.isParameter ||
     (row.argument? name).any fun arg =>
@@ -379,6 +390,13 @@ def TokenOrigin.uses (source : TokenOrigin) (row : RowOrigin) :
     return (site,.selected key?)::(if row.role.isParameter then inherited else issued)
   return issued
 
+/-- Carry the fragment that extended a name through defaults and relays. -/
+def TokenOrigin.operandUses (source : TokenOrigin) (row : RowOrigin) (column : Nat) :=
+  let scopes := source.uses row
+  match source.extended? row column with
+  | some issuer => (issuer,OperandUse.assembly) :: scopes
+  | none => scopes
+
 def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) :=
   (source.uses row).filterMap fun
     | (site,.selected key?) => some (site,key?)
@@ -389,6 +407,7 @@ def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) :=
 def TokenOrigin.supplies (source : TokenOrigin) (row : RowOrigin) :=
   (source.uses row).foldr (init:=[]) fun (site,use) acc =>
     match use with
+    | .assembly => acc
     | .supplied key => (site,key) :: acc
     | .selected key? => match key?.filter (·.front != '{') with
       | some key => (site,key) :: acc
@@ -661,6 +680,29 @@ def argumentOwner? (initial : ModuleSite) : SourcePart → Option ModuleSite
   | .caller => none
   | .argument .. => argumentOwner? (← row.rangeOwner? "" site.sourceColumn) site.part
   | _ => row.owner? site.sourceColumn
+
+private def assembledBy? (uses : List ((String × Nat) × OperandUse)) :=
+  (uses.find? fun p => p.2 matches .assembly).map Prod.fst
+
+def SuppliedInput.assembly? (arg : StatementInput) (offset : Nat) :=
+  (arg.parameters.lookup offset).bind assembledBy?
+
+/-- An unlisted start belongs to the instantiating module. -/
+def SuppliedInput.part (arg : StatementInput) (parent : SourcePart) (offset : Nat) : SourcePart :=
+  if (arg.owner? offset).isSome || (arg.assembly? offset).isSome then .argument parent arg.key offset else .caller
+
+def assemblyAt? (sites : Array RowOrigin) (site : Site) : Option (String × Nat) := do
+  if let .assembled file line := site.part then return (file,line)
+  let row ← sites[site.sourceLine-1]?
+  if let .argument parent key offset := site.part then
+    let start ← row.rangeOwner? "" site.sourceColumn
+    let owner ← argumentOwner? start parent
+    let input ← (← owner.roles?).find? key
+    return ← input.assembly? offset
+  guard (row.fragment.isSome && !(site.part matches .caller))
+  let source := row.token site.sourceColumn
+  let .bound _ entry i := source | none
+  (entry.bind (·.parameters.lookup i)).bind assembledBy? <|> source.extended? row site.sourceColumn
 
 def sameScope (sites : Array RowOrigin) (a b : Site) : Bool :=
   let key := fun (site : Site) =>

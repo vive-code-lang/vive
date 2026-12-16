@@ -5632,6 +5632,12 @@ a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
 `static name := value`. An assembly fragment takes a block only when it selects its `..body`, at most once.
 
+Pass the whole name of an existing place. If `Store` writes a `place dst`,
+`expand Store(right2)` updates the caller's `right2`. A caller with
+`static for stem in [right]` can write `expand Store({stem}2)`.
+Passing `right` alone to a fragment that adds `2` gives it no access to
+`right2`. Selecting the name from a list or forwarding it preserves this rule.
+
 Private bindings include `:=` declarations, typed groups such as
 `a b:T := value`, all groups in a `let`, initialized `using` names,
 `place name = root` aliases, loop binders and `static name := value`.

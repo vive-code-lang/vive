@@ -264,13 +264,16 @@ def workerTokens (s : Callables) (places : Std.HashSet String) (tokens : Array T
   if s.workerFormals.isEmpty then tokens else tokens.mapIdx fun i t =>
     if i > 0 && [".","::"].contains tokens[i-1]!.text then t else s.workerToken t places
 
-/-- A literal in a statement fragment cannot name an unrelated caller place. -/
+/-- A fragment can bind a worker formal even if its label is assembled.
+    Access to an existing caller place requires a complete name. -/
 def freeInput? (s : Callables) (t : Token) : Option String := do
-  guard (!privateName t.text && !(t.role matches .forwarded))
+  guard (!privateName t.text && (!(t.role matches .forwarded) || t.part matches .assembled ..))
   let site := if let .rowPlace _ cell := t.role then cell else t.toSite
-  let inputs ← s.fragment? site
+  let owner ← (s.fragment? site).map (·.definition) <|> do
+    let issuer ← assemblyAt? s.bodySites site
+    return (s.bodySites[t.line-1]?.bind (·.statement?)).getD issuer
   let root := t.text.takeWhile (· != '.')
-  guard (s.workerSlot? inputs.definition root != some root)
+  guard (s.workerSlot? owner root != some root)
   return root
 
 def placeVisible (s : Callables) (t : Token) := (s.freeInput? t).isNone

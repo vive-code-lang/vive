@@ -376,6 +376,15 @@ theorem annotation_input (name : String) (inputs : FamilyFragment.Inputs)
       Bool.eq_iff_iff.mpr (by simp)
     simp [List.lookup,shift,ih]
 
+/-- Extending a name preserves the order and content of all selected and supplied roles. -/
+theorem operand_roles (source : TokenOrigin) (r : RowOrigin) (col : Nat) :
+    let roles := fun (xs : List ((String × Nat) × OperandUse)) =>
+      xs.filter fun x => !(x.2 matches .assembly)
+    roles (source.operandUses r col) = roles (source.uses r) := by
+  unfold TokenOrigin.operandUses
+  dsimp only
+  split <;> rfl
+
 /-- The first part supplies the token's module. Each private root,
     supplied piece and interior module retains its relative column. -/
 theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.Surface.Token) (n : Nat) :
@@ -384,7 +393,7 @@ theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.S
     next.marks = ((r.privateMarks t.column t.text).map fun (i,m) => (n+i,m)).reverse ++ key.marks ∧
     next.holes = (parts.map fun (i,m) => (n+i,m)).reverse ++ key.holes ∧
     next.parameters = (parts.filterMap (pieceScopes r t.column n)).reverse ++
-      (let scopes := (r.token t.column).uses r
+      (let scopes := (r.token t.column).operandUses r t.column
        let extra := (r.inputOffsets (r.token t.column) t.column t.text.length).filterMap fun i =>
          if (parts.lookup i).isSome then none else
          let earlier := (r.token (t.column+i)).uses r
@@ -467,8 +476,8 @@ theorem index_scope (start : ModuleSite) (p : Vive.Surface.SourcePart) (input : 
     (has : argumentOwner? start p = some owner) (roles : owner.roles? = some scope)
     (selected : scope.find? input.key = some input) (i : Nat) :
     argumentOwner? start (input.part p i) = input.owner? i := by
-  cases at_ : input.owner? i <;>
-    simp [SuppliedInput.part,at_,argumentOwner?,has,roles,selected]
+  cases at_ : input.owner? i <;> cases joined : input.assembly? i <;>
+    simp [SuppliedInput.part,at_,joined,argumentOwner?,has,roles,selected]
 
 @[simp] theorem marked_input_place (t : Vive.Surface.Token) (marks holes : LocalMarks) :
     (Logical.markedInput t marks holes).placeKey.text = (Logical.markedName t marks).placeKey.text := by

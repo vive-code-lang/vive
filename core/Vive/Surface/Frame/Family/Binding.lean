@@ -739,7 +739,12 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token)
     | .spelling name => .composed [(0,⟨t.text.length,some name,none⟩)]
     | .catalog place cell => .catalog place cell (origin.indices?.getD [])
     | .ordinary => origin.indices?.elim t.role TokenRole.indexed
-  return {t.atCell origin.toSite with role}
+  let result := {t.atCell origin.toSite with role}
+  if leading && name != t.text then
+    let owner? := assemblyAt? lex.rows source.toSite <|>
+      ((ownerAt? lex.rows source.toSite).bind (·.inputs?)).map (·.definition)
+    if let some owner := owner? then return {result with part := .assembled owner.1 owner.2}
+  return result
 
 /-- A qualifier may be grouped with any of its fields. -/
 private def catalogSuffix (env : Substitution.Bindings) (ts : Array Token) (i groups : Nat) (value : String) : Bool :=
@@ -1856,6 +1861,7 @@ private def Compounds.parts? (names : Compounds) (lex : Lexical) (t : Token) : O
     let origin := if i == 0 then source else row.token (component t i).sourceColumn
     (origin.uses row).findSome? fun (owner,used) => do
       let key ← match used with
+        | .assembly => none
         | .supplied key => some key
         | .selected key? => key?.filter (·.front != '{')
       let use := (owner,key)

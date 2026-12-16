@@ -3771,6 +3771,73 @@ record Pair<A,B> x:A y:B derive copy forget
             view = request('api', path='model.vive', source=types + text)
             self.assertEqual(set(view['aliases']), reached)
 
+    def test_a_fragment_needs_the_whole_caller_place(self):
+        lib = """fragment Store(place slot)
+  slot = 99
+pub fragment Offer(syntax stem,syntax key={stem}2)
+  static for where in [key]
+    expand Store(where)
+"""
+        app = """import lib (Offer)
+record Pair left left2:word derive copy forget
+pub fn main():word
+  right2 := 23
+  row := Pair(11,29)
+  static for part in [right]
+    expand Offer(%s)
+  return right2 +% row.left2
+"""
+        def result(actual):
+            run = request('run', path='app.vive', source=app.replace('%s', actual),
+                          files={'lib.vive': lib}, entry='main')
+            return run['observation']['result']
+
+        for actual, root in [('right', 'right2'), ('part', 'right2'), ('row.left', 'row')]:
+            with self.subTest(actual=actual), self.assertRaisesRegex(Diagnostic, f"needs an input for '{root}'"):
+                result(actual)
+        self.assertEqual(result('part,{part}2'), 128)
+        self.assertEqual(result('row.left,row.left2'), 122)
+
+    def test_a_partial_place_keeps_nominal_scope_and_worker_bindings(self):
+        lib = """bytefields right2 7 tag:u8@0
+pub fragment Read(place dst,syntax name,n:word={name}2.extent)
+  static for key in [{name}2]
+    task := fn({key}:word) -> result:word
+      return key
+    dst = task(n)?
+"""
+        app = """import lib (Read)
+bytefields right2 9 tag:u8@0
+record Cursor extent:word derive copy forget
+pub fn main() -> answer:word
+  right2 := Cursor(23)
+  expand Read(answer,right)
+"""
+        run = request('run', path='app.vive', source=app, files={'lib.vive': lib}, entry='main')
+        self.assertEqual(run['observation']['result'], 9)
+
+    def test_forwarding_checks_the_name_and_index_of_a_place(self):
+        lib = """fn read(key:word):word => key
+pub fragment Select(place dst,place items,syntax stem,syntax key=%s)
+  dst = read(..)?
+"""
+        app = """import lib (Select)
+pub fn main() -> answer:word
+  right2 := 1
+  data:word[2] := [7,11]
+  static for prefix in [right]
+    expand Select(answer,data,prefix%s)
+"""
+        for default, actual, want, why in [
+            ('{stem}2', 'right2', 1, "no visible place 'key'"),
+            ('items[{stem}2]', 'data[right2]', 11, "needs an input for 'right2'"),
+        ]:
+            args = dict(path='app.vive', files={'lib.vive': lib % default}, entry='main')
+            with self.assertRaisesRegex(Diagnostic, why):
+                request('run', source=app % '', **args)
+            run = request('run', source=app % (',' + actual), **args)
+            self.assertEqual(run['observation']['result'], want)
+
     def test_an_imported_write_respects_the_selected_field_loan(self):
         writer = """pub fragment Put(syntax dst)
   static for {key} in [second]

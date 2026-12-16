@@ -16,7 +16,7 @@ def moreParameters (fragment : Bool) : Parse Bool := do
 
 def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let source := row.token token.column
-  let scopes := source.uses row
+  let scopes := source.operandUses row token.column
   let key := {key with parameters := if scopes.isEmpty then key.parameters else (offset,scopes)::key.parameters}
   let refs := source.workers row token.column
   let key := if refs.isEmpty then key else {key with workers := (offset,refs) :: key.workers}
