@@ -35,7 +35,7 @@ def fieldArgs (s : Callables) (op : String) (args : List Token) : Except String 
       if !privateName t.text || Source.operandRole row (i+1) != .selector then t else
         -- A byte field can follow a private layout name in the joined operand.
         let t := match t.role with
-          | .spelling key => {t with role := .qualified t.toSite (some key)}
+          | .spelling key | .groupInput key => {t with role := .qualified t.toSite (some key)}
           | _ => t
         t.callee.operandName.unquoted
   let words := args.map Token.text

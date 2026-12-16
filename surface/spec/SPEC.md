@@ -2647,6 +2647,10 @@ names the field. A layout written in a fragment resolves in the
 fragment's scope. A supplied layout resolves in the argument's
 scope. Field and layout selectors retain their names even when a
 fragment input, a private local or a caller place has the same name.
+For example, if both an imported layout and a grouped record input are
+named `stock.bid`, `bytes.write data stock.bid.byte 77 ?` selects the
+layout field. `bytes.read answer data stock.bid.byte u8 ?` reads at
+the offset held in the record field.
 In `bytes.read(out, data, offset, u16be)?`, a fragment must receive
 the caller’s `offset`. It need not receive a place named `u16be`.
 A local place can shadow the layout in a value expression. [Layout names](../../core/tests/integration/source_forms/logical_calls/packed.py)

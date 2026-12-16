@@ -213,9 +213,10 @@ def named (t : Token) (root : String) : Token :=
   let text := if t.text == root then root else "`" ++ root ++ "`"
   {t with text, role := .groupInput root}
 
-/-- A whole-place mark cannot replace the selected member. -/
+/-- Preserve a supplied receiver mark. Ordinary and whole-place tokens
+    need the grouped member path for layout selectors. -/
 private def keepsReceiver (t : Token) :=
-  !Identifier.privateName t.text && !(t.role matches .privateWord ..)
+  !Identifier.privateName t.text && !(t.role matches .ordinary | .privateWord ..)
 
 /-- The last body token is the parser's end marker. -/
 def write (path : String) (available : Token → Bool) (scopes : Nat → Source.InputGroups) (ts : Array Token) (i : Nat)

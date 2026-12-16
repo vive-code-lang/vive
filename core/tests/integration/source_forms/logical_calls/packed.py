@@ -497,6 +497,26 @@ pub fn caller(edit data:mutbytes, i:word):word
             assert observe(fn, data, 3, 1) == (1,)
             assert list(data) == [0, 7, 0]
 
+    def test_imported_byte_selector_shares_a_grouped_record_path(self):
+        (self.work / "wire.vive").write_text("pub bytefields bid 3 byte:u8@2\n")
+        text = """import wire as stock
+record Bid byte:word derive copy forget
+signature Offer edit bid:Bid
+fn write(..stock:Offer, edit data:mutbytes):word
+  let answer:word
+  bytes.write data stock.bid.byte 77 ?
+  bytes.read answer data stock.bid.byte u8 ?
+  return answer
+pub fn caller(edit data:mutbytes, i:word):word
+  bid := Bid(i)
+  return write(edit bid, edit data)?
+"""
+        for source in (text, self.saved(text)):
+            fn = self.export(source, [BYTE, c.c_size_t, WORD], outputs=1)
+            data = (c.c_uint8 * 3)(11, 13, 17)
+            assert observe(fn, data, 3, 1) == (13,)
+            assert list(data) == [11, 13, 77]
+
     def test_group_extent_after_export(self):
         text = """bytefields g 8 field:u8@0
 signature Count extent:word
