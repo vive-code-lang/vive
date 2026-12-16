@@ -734,6 +734,10 @@ If `` syntax `key` `` is fixed to `Left` and `{key}` selects `Right`,
 passing `` {`key`} `` to a helper as `part` keeps `Left`. A default
 that reads `{part}_Tag.extent` records `Left_Tag`. Edits to
 `Right_Tag` stay private.
+When a helper binds `{col}` to `j`, the bare input `col` can still
+supply the caller's suffix. If `expand Read(dst,col)` passes it as
+`book`, a default reading `Book_{book}::Buy` uses catalogs in
+`Read`'s file. A caller supplying `col` can select `Book_col::Buy`.
 The caller can also give a column the name of an unfilled hole.
 Suppose a public fragment takes `` syntax `key`=Left ``, binds
 `{key}` to `Right` and passes `` {`key`} `` through a helper.

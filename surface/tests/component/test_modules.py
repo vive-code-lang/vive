@@ -2137,6 +2137,33 @@ pub fragment Quote(place dst)
                     changed = request("api", path="lib.vive", source=source.replace("First=8", "First=7"))
                     self.assertEqual(api == changed, active != "First")
 
+    def test_a_bare_public_operand_can_supply_a_private_catalog_suffix(self):
+        helper = """codes Book_i = Buy=21
+codes Book_j = Buy=22
+codes Book_col = Buy=23
+pub fragment Read(place dst,syntax book,n:word=word(Book_{book}::Buy))
+  dst = n
+"""
+        provider = """import helper (Read)
+codes Book_col = Buy=13
+fragment Make(place dst,syntax col)
+  static for {col} in [j]
+    expand Read(dst,col)
+pub fragment Pick(place dst,syntax tree=`i`)
+  expand Make(dst,tree)
+"""
+        app = "import lib (Pick)\npub fn probe() -> n:word\n  expand Pick(n,col)\n"
+
+        def observe(lib, source, expected):
+            files = {"helper.vive": source, "lib.vive": lib}
+            out = request("run", path="app.vive", source=app, files=files, entry="probe")
+            self.assertEqual(out["observation"]["result"], expected)
+            return request("api", path="lib.vive", source=lib, files={"helper.vive": source})
+
+        old = observe(provider, helper, 23)
+        self.assertNotEqual(old, observe(provider, helper.replace("Buy=23", "Buy=99"), 99))
+        self.assertEqual(old, observe(provider.replace("Buy=13", "Buy=99"), helper, 23))
+
     def test_an_open_column_can_supply_a_helpers_unclaimed_hole(self):
         lib = """bytefields Right_Tag 2 id:u8@0
 bytefields Spare_Tag 5 id:u8@0

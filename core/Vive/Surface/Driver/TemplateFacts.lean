@@ -3307,7 +3307,9 @@ private def callerComponent (loops : List Frame.Family) (related : List String) 
   -- The caller may supply a protected column before this input
   -- resolves to a separate slot in the helper's row.
   if (slot || term == input) && loops.any (fun l => l.names.contains term && hasPeer l term key) then true
-  else if !related.contains input then slot && marker input == term && !related.contains term
+  else if !related.contains input then
+    term == input && related.contains (marker input) ||
+      slot && marker input == term && !related.contains term
   else if input.front == '{' then
     term != input && (if related.contains term then related.any (·.front != '{') else slot)
   else
