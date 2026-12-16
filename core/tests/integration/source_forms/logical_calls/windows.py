@@ -96,6 +96,22 @@ pub fn caller():word
         self.source.write_text(source.replace("return saved", "return selected[0]"))
         self.assert_rejected([VIVE, "check", self.source], "live read")
 
+    def test_array_value_preserves_a_prebound_loan_on_both_exits(self):
+        fn = self.export("""fn change(val scratch:word[2], i:word):word
+  scratch[0] = 77
+  guard i == 0
+  return scratch[0]
+pub fn caller(i:word):word
+  src:word[2] := [11,17]
+  held := src[..]
+  let value:word
+  if try invoke change(src,i,value)
+    return value *% 100 +% held[0]
+  return held[0]
+""", [WORD], outputs=1)
+        assert [observe(fn, i)[0] for i in (0, 1)] == [7711, 11]
+        self.check_framed("sourceProgram", "sourceOwnership")
+
     def test_whole_field_choice_lends_the_selected_extent(self):
         fn = self.export("""record Packet left:word[2] right:word[3] derive copy forget
 pub fn caller(first:bool, i:word):word

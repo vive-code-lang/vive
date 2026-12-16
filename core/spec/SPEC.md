@@ -1403,6 +1403,12 @@ It may leave the caller only through a declared origin.
 [Returned slice loans](../tests/integration/source_forms/logical_calls/windows.py) ·
 [Shared slice windows](../tests/integration/object_providers/provider.vive)
 
+A fixed array with a live shared loan can supply a declared read or
+`val` array input. The receiver must retain the input on both ordinary
+exits. The retained input goes through the read-only storage check even
+when the body edits the private `val` copy. A live mutable window still
+prevents access to its parent array.
+
 Distinct fields of an editable record can lend their arrays in the same
 call. The ordinary exclusivity and window checks still apply. An edit
 requires the actual array and cannot use a copy of a shared field.

@@ -42,6 +42,9 @@ theorem Formal.lent_scalar (actual : Formal g f q args i s)
   have ok := (actual.2.1 own).resolve_left held
   simp only [ScalarInputs.readsLent,slot_ordinal,Bool.and_eq_true,Bool.or_eq_true,List.contains_iff_mem] at ok
   obtain ⟨⟨⟨⟨t,live⟩,yes⟩,no⟩,role⟩ := ok
+  have t : ScalarInputs.scalarType g.caller (g.ty i) := t.resolve_right (by
+    intro array
+    cases ty : s.ty <;> rw [ty] at scalar array <;> contradiction)
   refine ⟨t,live,yes,no,?_⟩
   let k := (q.args.map (·.name)).idxOf s.name
   have slot := formal_index boundary.1 member

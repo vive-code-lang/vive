@@ -3562,6 +3562,8 @@ lends the same array twice. If the first input takes an array value,
 the suffix. Finish using a returned slice
 before editing `row.items`. To lend the old contents while editing
 the row, bind `saved := row.items` first and lend `saved`.
+With `held := items[..]`, you can still pass `items` to a reader or to
+a helper that edits a private `val` copy. Neither changes `held`.
 Array counts can use parentheses and members of an imported code family.
 For example, `sizeof<u8[(Width::*.len + 1) * 2]>()` returns 6 when `Width`
 has two members.

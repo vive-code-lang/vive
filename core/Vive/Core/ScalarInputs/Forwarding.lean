@@ -33,17 +33,18 @@ def scalarType (d : Proc) : Ty → Bool
   | .var n => (d.bounds.any fun (k,x) => (k matches .integer | .floating) && x == n) && d.params.contains n
   | ty => ty.isScalar
 
-/-- A scalar value binding edits its private copy. Check the retained
+/-- Scalar and fixed-array value bindings edit their private copies. Check the retained
     input with the same preservation rule as an ordinary read. -/
 def readPositions (d : Proc) : List Nat :=
   if d.valueInputs.isEmpty then d.requiredReadOnly else
   Analysis.withMembers d.args.length d.valueInputs fun copied =>
     d.requiredReadOnly ++ Analysis.Indexed.filterMap d.args fun i s =>
-      if s.ty.isScalar && copied s.name then some i else none
+      if (s.ty.isScalar || (s.ty matches .array ..)) && copied s.name then some i else none
 
-/-- A loan permits a declared read or a private copy of scalar storage. -/
+/-- A lent scalar or fixed array needs a retained input with a checked read role. -/
 def readsLent (caller d : Proc) (ty : Ty) (s : Slot) : Bool :=
-  scalarType caller ty && s.live && d.liveOnExit true s && d.liveOnExit false s &&
+  (scalarType caller ty || (s.ty matches .array ..)) &&
+    s.live && d.liveOnExit true s && d.liveOnExit false s &&
     (d.valueInputs.contains s.name || d.requiredReadOnly.contains (d.args.findIdx (·.name == s.name)))
 
 /-- A bare type parameter can accept a scalar under a read promise.

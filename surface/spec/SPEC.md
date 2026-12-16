@@ -8371,6 +8371,9 @@ Each borrows the original storage. If an input also takes the array
 as a copyable value, the value gets the copy regardless of argument
 order. A loan returned from any of the shared inputs keeps the
 original array borrowed.
+An existing shared loan can stay live across a call that reads the
+fixed array or takes it as a `val` input. A live exclusive loan still
+prevents a read of the array.
 
 Selecting `rows[i].samples` can hold a reference to `rows` while
 later arguments run. To edit the parent and lend the old contents,

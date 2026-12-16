@@ -150,7 +150,7 @@ private def exitWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :=
   funext g d args ok
   exact (preparedWrites g d args ok).property.symm
 
-/-- A lent scalar needs a retained input with a checked read permission. -/
+/-- A lent scalar or fixed array needs a retained input with a checked read permission. -/
 abbrev FormalAccess (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) :=
   s.ty.isBorrowed = false → Available f i
     (if args.head? = some i then ChildLoans.callWindows? g.caller q args else none) ∨
