@@ -8332,6 +8332,12 @@ input such as `T[]` borrows `row.samples` even when the call infers
 the slice opens. A returned slice keeps the field borrowed through its
 last use. [Loan and snapshot example](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
+When several shared slice or view inputs use the same whole array,
+each borrows the original storage. If an input also takes the array
+as a copyable value, the value gets the copy regardless of argument
+order. A loan returned from any of the shared inputs keeps the
+original array borrowed.
+
 Selecting `rows[i].samples` can hold a reference to `rows` while
 later arguments run. To edit the parent and lend the old contents,
 first bind `saved := rows[i].samples` and lend `saved`.

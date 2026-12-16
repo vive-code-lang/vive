@@ -3529,6 +3529,10 @@ calls. For example, `sizeof<u8[4]>()` returns 4, and
 `keep<u8[4]>(row)?` passes a four-byte row to a generic procedure.
 After `methods first`, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
+If a helper takes two shared slices, `choose(row.items,row.items)?`
+lends the same array twice. Finish using either returned slice
+before editing `row.items`. To lend the old contents while editing
+the row, bind `saved := row.items` first and lend `saved`.
 Array counts can use parentheses and members of an imported code family.
 For example, `sizeof<u8[(Width::*.len + 1) * 2]>()` returns 6 when `Width`
 has two members.

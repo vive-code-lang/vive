@@ -656,7 +656,7 @@ structure PendingInput where
   target? : Option String
 
 structure InputReads where
-  first : Std.HashMap String Source.Formal := {}
+  first : Std.HashMap String (Nat × Source.Formal) := {}
   pending : Array PendingInput := #[]
   positions : Option (List String) := none
 
@@ -674,11 +674,33 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
   let deferRead := fun (r : InputReads) ty op =>
     let slot := if op == "borrow.place" then target? else none
     {r with pending := r.pending.push ⟨pos,f.name,ty,op,slot⟩}
+  let actual? (_ : Unit) := (shapes.placeType? types src).bind s.storageType?
+  let repeated (_ : Unit) : InputReads := Id.run do
+    if formal == "bytes" && !(actual? () matches some (.array ..)) then return reads
+    let some (i,prior) := reads.first[src]? | return {reads with first := reads.first.insert src (pos,f)}
+    let read := fun x => c.mode x matches .read | .value
+    unless read prior && read f do return reads
+    let some name := shapes.placeType? types src | return reads
+    let some ty := s.storageType? name | return reads
+    if (ty matches .ref _ | .slice _) && c.mode prior == .read && c.mode f == .read then
+      return deferRead reads (unanchored name) "borrow.place"
+    unless (ty matches .named .. | .array .. | .var _) && (s.snapshotParams? shapes ty).isSome do return reads
+    if ty matches .array .. then
+      let lends (x : Source.Formal) :=
+        (x.type.bind fun t => (s.typeScope.resolve c.typeParams (unanchored t)).toOption).any
+          (fun t => t.isWindow || (t matches .slice _))
+      -- Each shared descriptor borrows the original array. If a value
+      -- precedes the first descriptor, give that value the copy.
+      if lends f then
+        if lends prior then return reads
+        return {reads with first := reads.first.insert src (pos,f),
+                           pending := reads.pending.push ⟨i,prior.name,name,"dup",none⟩}
+    return deferRead reads name "dup"
   -- Positions and selected references can retain an implicit loan.
   -- Form its descriptor from the captured operand at call entry.
   if target?.isSome || reads.positions.any (·.contains f.name) then
     let literal := src.front.isDigit
-    let actual := if literal then some Core.Ty.word else (shapes.placeType? types src).bind s.storageType?
+    let actual := if literal then some Core.Ty.word else actual? ()
     if let some ty := actual then
       let view? := match s.storageType? formal, ty with
         | some (.ref _), .ref _ => none
@@ -686,18 +708,10 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
         | some (.slice _), _ => (sharedElement? ty).map Core.Ty.slice
         | target, _ => target.filter Core.Ty.readsOctets
       if let some view := view?.filter (· != ty) then
-        let slots := if literal then deferRead reads "word" "set" else reads
+        let slots := if literal then deferRead reads "word" "set"
+          else if ty matches .array .. then repeated () else reads
         return deferRead slots (s.spelling view) "borrow.place"
-  if formal == "bytes" then return reads
-  let some prior := reads.first[src]? | return {reads with first := reads.first.insert src f}
-  let read := fun x => c.mode x matches .read | .value
-  unless read prior && read f do return reads
-  let some name := shapes.placeType? types src | return reads
-  let some ty := s.storageType? name | return reads
-  if (ty matches .ref _ | .slice _) && c.mode prior == .read && c.mode f == .read then
-    return deferRead reads (unanchored name) "borrow.place"
-  unless (ty matches .named .. | .array .. | .var _) && (s.snapshotParams? shapes ty).isSome do return reads
-  return deferRead reads name "dup"
+  return repeated ()
 
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=

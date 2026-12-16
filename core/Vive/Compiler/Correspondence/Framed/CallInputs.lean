@@ -743,7 +743,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           discard <| keepInput arg.term.site ["drop",v.actual] retained
       let s ← get
       let target := s.choiceLenders?.bind (·.slots.lookup (.view arg.term.site f.name))
-      if v.grant?.isNone || (target.isSome && arg.window?.isNone) then
+      if v.grant?.isNone || (arg.window?.isNone && (target.isSome || arg.sequence?.isSome)) then
         reads := reads.add ctx.calls scope.shapes c.signature f s.types v.actual actual.size target
       unless st.uses.outer.isEmpty do request v.actual (c.signature.captureMode f)
       return ⟨pending,scan,views,next,actual.push v,reads,residents,owed⟩

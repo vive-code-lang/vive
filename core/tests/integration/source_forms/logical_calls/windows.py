@@ -79,6 +79,22 @@ pub fn caller() -> current saved:word
         self.source.write_text(source.replace("  return selected", "  row.items[0] = 2\n  return selected"))
         self.assert_rejected([VIVE, "check", self.source], "live read")
 
+    def test_repeated_slice_inputs_lend_the_original_array(self):
+        source = """record Row items:word[2] derive copy forget
+fn last<T>(prior:T[2], left right:T[]) -> part:T[]@right => right
+pub fn caller():word
+  row := Row([11,12])
+  selected := last(row.items,row.items,row.items)?
+  saved := selected[0]
+  row.items[0] = 88
+  return saved +% row.items[0]
+"""
+        fn = self.export(source, [], outputs=1)
+        assert observe(fn) == (99,)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("return saved", "return selected[0]"))
+        self.assert_rejected([VIVE, "check", self.source], "live read")
+
     def test_whole_field_choice_lends_the_selected_extent(self):
         fn = self.export("""record Packet left:word[2] right:word[3] derive copy forget
 pub fn caller(first:bool, i:word):word
