@@ -2249,7 +2249,7 @@ pub fn caller(seed:word):word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"])
 
     def test_forwarded_selector_edits_the_rebound_field(self):
-        fn = self.export("""record Row i j k:word derive copy forget
+        source = """record Row i j k:word derive copy forget
 fragment Write(place row, syntax key)
   row.{key} = 9
 fragment Pick(place row, syntax item)
@@ -2264,9 +2264,11 @@ pub fn caller() -> first second third:word
   first = dst.i
   second = dst.j
   third = dst.k
-""", [])
-        self.assertEqual(observe(fn), (1, 9, 3))
-        self.check_framed("sourceProgram", "sourceEvaluation")
+"""
+        direct = source.replace("expand Write(row,item)", "row.{item} = 9")
+        for program in (source, direct):
+            self.assertEqual(observe(self.export(program, [])), (1, 9, 3))
+            self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_only_rebinding_the_default_changes_the_worker_lender(self):
         source = """record Cell value:word derive copy forget
