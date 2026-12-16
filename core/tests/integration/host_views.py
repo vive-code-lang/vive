@@ -164,7 +164,9 @@ def check_nested_projection(native, out, compile_c):
     mapping.write_text(mapping.read_text().replace("type R ", "type ::R ").replace("R.child", "::R.child")
                        + "type R struct B\nR.tag b\n")
     run([native, "export-many", facade, d, "inspect", "vive_mapped", "tag", "vive_tag", "--c-host", mapping], check=True)
-    run([native, "export-many", saved, d, "renamed", "vive_saved", "--c-host", mapping], check=True)
+    bundle = d / "bundle.vive"
+    bundle.write_text('pub import "saved.vive" (renamed)\npub import "facade.vive" (inspect)\n')
+    run([native, "export-many", bundle, d, "renamed", "vive_saved", "--c-host", mapping], check=True)
     run([*compile_c, "-I", d, "-c", d / "vive_saved.c", "-o", d / "saved.o"], check=True)
 
 

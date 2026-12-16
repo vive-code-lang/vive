@@ -83,8 +83,7 @@ private def hostRoutes (files : Source.Files) (root : String) : Std.HashMap Stri
     unless (files.names[file]?).any (fun names => names.procedures.contains s.local_) do continue
     let (origin,parents) := paths.getD (s.source,s.name) (s.source,[])
     if file == root then
-      routes := routes.alter origin fun old => some <| old.elim parents fun other =>
-        ((parents.zip other).takeWhile (fun (a,b) => a == b)).map Prod.fst
+      routes := routes.alter origin fun old => some <| old.elim parents (·.filter parents.contains)
     else paths := paths.insert (file,s.local_) (origin,file::parents)
   return routes
 
