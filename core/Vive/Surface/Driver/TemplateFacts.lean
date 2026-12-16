@@ -5389,18 +5389,40 @@ private def selectorSlots (f : Frame.DeclarationFamily) (args : Thunk Captured)
     pairedSlots g.loops (statementRows f args.get g.loops) (followedColumns links g.loops) []
   rows.map fun scope i => scope.sites[i]?.bind fun k => slots.get[k]?.bind Thunk.get
 
+/-- Issue all field rows with the same column headers together. Each
+    resulting dot stays indexed by its original line and column. -/
+private def layoutCalls (b : Review) (selectors rows : Thunk Scopes)
+    (lines : Array Nat) : Thunk (Nat → Bool → Option IssuedFields) :=
+  let groups := Core.deferredIndex fun _ =>
+    let scopes := rows.get
+    let blocks := lines.foldl (init := ({} : Std.HashMap Nat (List Nat))) fun blocks line =>
+      let i := scopes.sites[line]?.getD 0
+      blocks.insert i (line :: blocks.getD i [])
+    blocks.map fun i lines =>
+      let issue := fun compact => Core.deferredIndex fun _ => do
+        let path ← b.callPath?
+        let loops := scopes.groups[i]!.loops
+        let columns ← Scopes.columnLines? selectors lines.head! loops true
+        let multiple := path.multiple || loops.any (·.rows.size > 1)
+        issuedFields? b.issuedBooks {path with multiple} lines.reverse.toArray compact columns
+      (issue false,issue true)
+  rows.map fun scope j compact => do
+    let i ← scope.sites[j]?
+    let (full,alternatives) ← groups.get[i]?
+    (if compact then alternatives else full).get
+
 /-- A supplied field can select a layout from another file. Keep each
     receiver with its row and leave literal private body fields alone. -/
 private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured) (links : Thunk Links)
     (choices : Thunk IssuedFields) (sites : Thunk ColumnSites) (selection : Thunk (Nat → Option ColumnScope))
-    (line : Nat) (nested : List Frame.Family → Bool → Option IssuedFields) : List TypeSelection := Id.run do
+    (line : Nat) (nested : Thunk (Nat → Bool → Option IssuedFields)) : List TypeSelection := Id.run do
   let text := f.body[line]!
   let ts := initializerNames text (Frame.rowTemplate (codeTokens f.definitionId text))
   let slots := (List.range ts.size).filter fun i => i > 0 && ts[i-1]!.text == "." && ts[i]!.text.contains '{'
   if slots.isEmpty then return []
   let loops := (sites.get.rows.at? line).elim [] (·.loops)
   let projected? := if loops.isEmpty then none else
-    nested loops (slots.all fun i => Frame.Family.bracedName ts[i]!.text)
+    nested.get line (slots.all fun i => Frame.Family.bracedName ts[i]!.text)
   -- A successful empty projection has no live row under its guards.
   if projected?.any (·.isEmpty) then return []
   let choices := if loops.isEmpty then choices else .pure (projected?.getD {})
@@ -8226,12 +8248,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let known := layoutInputs known links
     let selection := selectorSlots f known copies headerRows
     let workers := layoutScopes f b known outer? (← get).headers
+    let nested := layoutCalls b selectors headerRows layoutLines
     for j in layoutLines do
-      let layouts := suppliedLayouts f {b with layout := workers[j]!} known links choices sites selection j fun loops compact => do
-        let path ← b.callPath?
-        let columns ← Scopes.columnLines? selectors j loops true
-        let multiple := path.multiple || loops.any (·.rows.size > 1)
-        issuedFields? b.issuedBooks {path with multiple} #[j] compact columns
+      let layouts := suppliedLayouts f {b with layout := workers[j]!} known links choices sites selection j nested
       unless layouts.isEmpty do modify fun r => {r with layouts := layouts.reverseAux r.layouts}
   let selected := if guards.isEmpty then selected else selectors.get
   let scopes := selected.guarded guards (passed?.isNone && !(← get).expansions.isEmpty) plan?

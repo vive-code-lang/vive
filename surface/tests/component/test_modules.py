@@ -2033,7 +2033,7 @@ pub fn run(edit src:mutbytes):word
   return 0
 """
         def observe(text, data):
-            call = request("run", path="main.vive", source=text, entry="run", inputs=["hex:ffff"])
+            call = request("run", path="main.vive", source=text, entry="run", inputs=["hex:" + "ff" * len(data)])
             self.assertEqual(call["observation"]["mutableBytes"], [data])
             return request("api", path="main.vive", source=text)["fingerprint"]
 
@@ -2054,6 +2054,12 @@ pub fn run(edit src:mutbytes):word
         pin = observe(dual, [2, 1])
         self.assertNotEqual(pin, observe(dual.replace("u16be", "u16le"), [1, 2]))
         self.assertEqual(pin, observe(dual.replace("u16le", "u16be"), [2, 1]))
+
+        pair = joined.replace("prior=saved)", "prior=saved, syntax old=Lane_{mode})")
+        pair = pair.replace("[Fresh]", "[Fresh,Fresh]").replace(" = 513", " = 513\n    src.{old}[@2] = 513")
+        pin = observe(pair, [1, 2, 2, 1])
+        self.assertNotEqual(pin, observe(pair.replace("u16be", "u16le"), [1, 2, 1, 2]))
+        self.assertNotEqual(pin, observe(pair.replace("u16le", "u16be"), [2, 1, 2, 1]))
 
     def test_layout_defaults_keep_the_scope_of_forwarded_types(self):
         files = {'reads.vive': """type Lane = u32
