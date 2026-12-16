@@ -63,6 +63,38 @@ Retain every known subtotal.
 For the limits observed with earlier configurations, see the
 [November 2026 probes](#provider-probes-in-november-2026).
 
+### Local inference without cross-request reuse
+
+For each model, capture non-roster requests independently at the runner
+and the sampler. Disable persistent cache reuse and speculative decoding.
+Capture the actual templated prompt IDs and all committed sampled IDs in
+order, including hidden reasoning and stop tokens when sampled. Do not
+re-tokenize displayed text. For interruption, cancel after at least one
+token, then wait for the sampler's terminal accounting record. A client
+disconnect or a one-token output limit does not establish cancellation
+coverage. If the final count is unavailable, retain the observed prefix
+and mark the stream unsettled. Do not enter a zero or discard the attempt.
+
+Keep both JSON files private: token IDs can reveal source text. Run
+`python3 -m surface.authoring.acceptance.local_pairs PRIVATE_DIR --output NEW_REPORT`
+from the repository root. The [reader](local_pairs.py) expects:
+
+- `runner.json` and `meter.json` with `role` equal to the file stem,
+  `persistent_cache` and `speculative` false, and a `pins` object with
+  lowercase SHA-256 digests for `weights`, `tokenizer`, `template`,
+  `backend` and `settings`. Include decoding and runtime options in settings.
+- `cases` keyed by `generation`, `repeat`, `repair` and `interruption`.
+  Repeat the same prompt in a fresh request. Repair must change the prompt.
+  Each capture records the common unique `request_sha256`, `prompt_ids`
+  and `sampled_ids` integer lists, Boolean `settled`, and runner process
+  `exit` (nonzero only for interruption).
+
+Exit 0 requires exact agreement and final counts. Exit 2 indicates invalid
+inputs or incomplete evidence. When a comparison is incomplete, the report
+keeps both observed counts and withholds usage for that case. Review capture
+independence and sampler settlement separately. Agreement alone cannot prove
+either, qualify a model, or establish an authoring result.
+
 ### What the scalar guidance receipts establish
 
 In the [length-matched scalar study](../../tests/editing/typed-draft/README.md#length-matched-scalar-comparison-registration-not-a-model-result),

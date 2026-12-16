@@ -1,0 +1,87 @@
+"""Exercise current Surface binding rules on an installed compiler, without draft conversion."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+
+TOP_LEVEL = '''static for ({columns}) in [(1, 2)]
+  pub fn main():word => x
+'''
+TUPLE = '''pub fn main():word
+  n := 0
+  static for ({columns}) in [(1, 2)]
+    n += x
+  return n
+'''
+NESTED = '''pub fn main():word
+  n := 0
+  static for (x, _) in [(1, 9)]
+    n += x
+    static for (x, _, _) in [(2, 4, 8)]
+      n = n * 10 + x
+    n = n * 10 + x
+  return n
+'''
+WIRE = '''type Cell = bytes<u16be>
+pub fragment Read place src syntax layout place result
+  result = src.{layout}[@1]
+'''
+RELAY = '''import "wire.vive" (Read)
+type Cell = bytes<u16le>
+pub fragment Forward place src syntax layout place result
+  expand Read src layout result
+'''
+CLIENT = '''import "relay.vive" (Forward)
+type Cell = bytes<u32be>
+pub fn main(data:bytes):word
+  result := 0
+  expand Forward data Cell result
+  return result
+'''
+
+
+def check(vive, work):
+    source = work / 'client.vive'
+    observations = {}
+
+    def probe(name, arguments, expected):
+        data = json.loads(subprocess.check_output([vive, 'opt', 'probe', source, 'main', '--', *arguments]))
+        want = {'status': 'err' if expected is None else 'ok', 'result': expected}
+        observations[name] = {'expected': want, 'reference': data['reference'], 'native': data['native'],
+                              'passed': data['match'] is True and data['reference'] == data['native'] == want}
+
+    for scope, template in [('module', TOP_LEVEL), ('body', TUPLE)]:
+        for columns in ('x, x', 'x, {x}', 'x, `x`'):
+            source.write_text(template.format(columns=columns))
+            run = subprocess.run([vive, 'check', source], capture_output=True, text=True)
+            observations[f'{scope}:{columns}'] = dict(
+                exit=run.returncode, diagnostic=run.stderr.replace(str(source), source.name),
+                passed=run.returncode == 1 and 'duplicate' in run.stderr.lower())
+        source.write_text(template.format(columns='x, y'))
+        probe(scope + ':distinct', [], 1)
+    source.write_text('static for (_, _, x) in [(1, 2, 3)]\n  pub fn main():word => x\n')
+    probe('module:discards', [], 3)
+    source.write_text(NESTED)
+    probe('nested-shadow-and-discards', [], 121)
+    (work / 'wire.vive').write_text(WIRE)
+    (work / 'relay.vive').write_text(RELAY)
+    source.write_text(CLIENT)
+    # Distinguish all three issuers and a mistaken cell index at the same time.
+    probe('caller-layout', ['hex:990102030405060708'], 0x01020304)
+    probe('short-caller-layout', ['hex:99010203'], None)
+    source.write_text(CLIENT.replace('u32be', 'u32le'))
+    probe('changed-caller-layout', ['hex:990102030405060708'], 0x04030201)
+    return observations
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--vive', default='vive')
+    args = parser.parse_args()
+    with TemporaryDirectory() as directory:
+        results = check(args.vive, Path(directory))
+    print(json.dumps(dict(version=subprocess.check_output([args.vive, '--version'], text=True).strip(),
+                          results=results), indent=2))
+    raise SystemExit(int(not all(row['passed'] for row in results.values())))
