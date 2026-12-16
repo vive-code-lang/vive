@@ -931,6 +931,8 @@ In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It u
 
 Choose one of the named `Int32Map` operations directly or use the selectors above. `IntegerRounding` provides `NearestEven`, `TowardZero`, `Upward` and `Downward`. The checked conversions preserve subnormals and floating status.
 
+With loop lowering disabled, the [C export report](../design/checked-declarations.md#check-proof-coverage) marks `renderedExport` as `proved` for both checked conversions. Run `./dev coverage core/std/int32_rows.vive convert_int32_inplace --without loop-lowering` or use `convert_int32_rows` to see the claims and assumptions for that scalar worker.
+
 When defining a row provider, forward the kernel's workers with
 `instantiate Int32Layout(ambient_integer, true, [int32], ..)`. The
 [native module](native/int32_rows.vive) supplies the vector shapes, signed and

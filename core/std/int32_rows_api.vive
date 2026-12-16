@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.byte_layouts (LECells)
+import std.byte_layouts (LECell)
 import std.strided_range (PackedCells, PackedLines, PackedTraversal)
 import std.float_int (EncodeIntegerF32, IntegerRounding, OutwardDirection, SaturatingInteger)
 import std.signed_arithmetic (i64_magnitude, word_sign_extend)
@@ -53,34 +53,51 @@ pub fragment Int32Load place load policy
     static if read != 0
       if policy == key then load = 1
 
+# Integer stores use the same traversal under every rounding mode.
+static for key, _ read fp source_signed in Int32Rules
+  static if fp == 0 && read == 0
+    fn clamp_int32_{key} dst src size count offset step
+      let at bits:word
+      static signed := key & 1
+      expand LECell size cell n mask
+        expand PackedCells cell 4 ..
+          bits = if src.len != 0 then src.u32le[@at] else dst.u32le[@at]
+          static if n != 4 || source_signed != signed
+            static if source_signed != 0
+              bits = word_sign_extend(bits 32)?
+            bits = clamp_integer_bits(bits, source_signed, 8 * n, signed)? & mask
+      fail
+
 # Only the ambient layout uses the conversion and exception-mask workers.
 pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigned integer_promote ambient_integer_from_f32_bits ambient_integer_from_f64_bits int32_masked
-  static for key, _ read fp clamp in Int32Rules
-    fn int32_{name}_{key} dst src size count offset step direction
-      let at width raw bits result:word
-      static is_signed := key % 2 == 1
-      signed := word(is_signed)
-      static for cell n mask in LECells
-        if size == n
-          width = 8 * n
-          static if read != 0
-            expand PackedCells u32le n ..
-              raw = src.{cell}[@at]
-              static if is_signed
-                raw = word_sign_extend(raw, width)?
-              static if fp != 0
-                static if !ambient
-                  raw = integer_to_f32_bits(..)?
-                static else
-                  static if is_signed
-                    raw = (wide_signed(raw)?).bits
+  static for key, _ read fp _ in Int32Rules
+    static if ambient || fp != 64
+      fn int32_{name}_{key} dst src size count offset step direction
+        static if fp == 0 && read == 0
+          clamp_int32_{key}(..)?
+        static else
+          let at width raw bits result:word
+          static is_signed := key % 2 == 1
+          signed := word(is_signed)
+          expand LECell size cell n mask
+            width = 8 * n
+            static if read != 0
+              expand PackedCells u32le n ..
+                raw = src.{cell}[@at]
+                static if is_signed
+                  raw = word_sign_extend(raw, width)?
+                static if fp != 0
+                  static if !ambient
+                    raw = integer_to_f32_bits(..)?
                   static else
-                    raw = (wide_unsigned(raw)?).bits
-              bits = raw.low
-          static else
-            expand PackedCells cell 4 ..
-              raw = if src.len != 0 then src.u32le[@at] else dst.u32le[@at]
-              static if fp != 0
+                    static if is_signed
+                      raw = (wide_signed(raw)?).bits
+                    static else
+                      raw = (wide_unsigned(raw)?).bits
+                bits = raw.low
+            static else
+              expand PackedCells cell 4 ..
+                raw = if src.len != 0 then src.u32le[@at] else dst.u32le[@at]
                 static if !ambient
                   result = integer_from_f32_bits(raw, ..)?
                 static else
@@ -89,12 +106,8 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
                     result = ambient_integer_from_f64_bits(wide.bits, ..)?
                   static else
                     result = ambient_integer_from_f32_bits(raw, ..)?
-              static else
-                static if clamp != 0
-                  raw = word_sign_extend(raw 32)?
-                result = clamp_integer_bits(raw clamp, ..)?
-              bits = result & mask
-      fail
+                bits = result & mask
+          fail
 
   fn int32_{name}_layout dst src rows count pitch step width policy direction inplace
     let advance columns first length load needed offset origin span total:word
@@ -127,10 +140,12 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
                   if size == n && early == nearby
                     delta = advance *% lanes
                     if try invoke {provider}_{key}_{n}_{nearby}_native(.., count: columns) return
+        # With explicit rounding, promotion to binary64 is exact.
+        static fallback := if !ambient && fp == 64 then Int32Map::saturate_f32_to_unsigned | (key & 1) else key
         if inplace != 0
           guard read == 0
-          return int32_{name}_{key}(..)?
-        expand PackedLines int32_{name}_{key} ..
+          return int32_{name}_{fallback}(..)?
+        expand PackedLines int32_{name}_{fallback} ..
         return
     fail
 
@@ -173,4 +188,4 @@ pub family Int32Rows Providers int32_integer_layout
   pub fn convert_int32_inplace dst width policy direction
     let count:word
     expand Int32Pack ..
-    int32_convert(dst, "", 1 count 0 4, .., 1)?
+    int32_convert(dst, dst[..0], 1 count 0 4, .., 1)?

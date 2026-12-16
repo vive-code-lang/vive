@@ -71,6 +71,12 @@ def check(work):
             assert rows(wide, len(wide), ints, len(ints), 1, 36, 0, 4, 64, 8, direction)
             assert wide.raw == struct.pack('<3Q', 0, 7, (1 << 31)-1) * 12
 
+            # Changing the signedness of 0x80000000 clamps it to an endpoint.
+            for policy, low in ((6, 0x80000000), (7, 0x7fffffff), (8, 0), (9, 0x80000000)):
+                buf = C.create_string_buffer(ints, len(ints))
+                assert pack(buf, len(buf), 32, policy, direction)
+                assert buf.raw == struct.pack('<3I', low, 7, 0x7fffffff) * 12
+
         if variant != 'checked':
             alias = lib.vive_native_int32_load_inplace
             alias.argtypes, alias.restype = view + [word]*4, C.c_bool
