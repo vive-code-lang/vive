@@ -4999,6 +4999,15 @@ or `` {`col`} `` for the input. A helper default that reads the
 input's `Fee` pins `Price::Fee`. Binding `` {`col`} `` instead
 leaves `{col}` available for the input.
 
+For example, supply `New` for `` syntax `item` ``. If
+`` static for {`item`} in rows `` selects the caller’s `Old`, an inner
+`` static for `item` in [Fresh] `` still leaves `` {`item`}_Tag ``
+available for `Old_Tag` and `{item}` for `New`. A caller can also
+pass a name through its own column, as in `static for pick in [New]`
+followed by `expand Bill(dst,pick)`. That selection can read a catalog
+from a different file than `expand Bill(dst,New)`. Review the suppliers
+of the selected constants before renewing an approval that omitted them.
+
 Suppose `col` is a public input with default `i`. Passing `col` to the
 helper still selects `i` by default. If the caller supplies `j`,
 `{key}_Fee` names the caller's `j_Fee` and `Cell_{key}` names the

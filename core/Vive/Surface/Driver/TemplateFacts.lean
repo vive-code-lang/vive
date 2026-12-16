@@ -4214,6 +4214,10 @@ private def rowOperands (known : Captured) (links : Thunk Links)
       sources := sources.insert p.key (.supplied ⟨p.supplied?.isSome,argument? known n,a⟩)
   return sources
 
+private def offeredSlot (p : Operand) :=
+  let word := operandText p
+  if word.front == '{' then leadingName word else word
+
 /-- Replay spellings that can bind a private column. An earlier
     public name can also choose a later, omitted syntax default. -/
 private def columnOffers (path : CallPath) (words : List Operand)
@@ -4224,8 +4228,10 @@ private def columnOffers (path : CallPath) (words : List Operand)
     let key := Frame.Family.roleKey p.key
     ((m.insert p.key p.key).insert key p.key).insert ("`" ++ key ++ "`") p.key
   let used := path.used
-  let slots := words.flatMap fun p =>
-    let x := Frame.Family.roleKey (operandText p)
+  let marked := loops.any fun l => l.names.any fun k => k.front == '{' || k.front == '`'
+  let terms := words.map offeredSlot
+  let slots := terms.flatMap fun word =>
+    let x := Frame.Family.roleKey word
     let q := "`" ++ x ++ "`"
     if bound x then [x,marker x,q,marker q] else
     -- A literal cell can give another column the spelling of its
@@ -4234,11 +4240,12 @@ private def columnOffers (path : CallPath) (words : List Operand)
       if !l.rows.any (fun row => Frame.Family.roleKey row[i]! == x) then [] else
       let name := Frame.Family.roleKey k
       [marker name,marker ("`" ++ name ++ "`")]
-    operandText p :: x :: aliases
+    -- A protected name can keep an earlier binding of the same hole.
+    word :: x :: (if marked && word.front == '{' then q :: aliases else aliases)
   -- An enclosing quoted column can make a marked argument select
   -- an earlier protected cell when it carries a later column’s name.
   let mut headers := #[]
-  if words.any (fun p => !bound (Frame.Family.roleKey (operandText p))) then
+  if terms.any (fun word => !bound (Frame.Family.roleKey word)) then
     for (l,i) in loops.zipIdx do
       for k in l.names do
         if k.front != '{' then continue
@@ -4248,6 +4255,9 @@ private def columnOffers (path : CallPath) (words : List Operand)
         let quote := "`" ++ Frame.Family.roleKey k ++ "`"
         let header := "  static for " ++ quote ++ " in [" ++ String.intercalate "," cells ++ "]"
         headers := headers.push (marker quote,header)
+  let literals := terms.eraseDups.filter fun word =>
+    let name := Source.memberName word
+    Identifier.valid name && !bound name
   let mut offers := #[]
   for p in syntax_ do
     if !used.contains p.key then continue
@@ -4264,6 +4274,12 @@ private def columnOffers (path : CallPath) (words : List Operand)
     let args := fun term => actuals.map fun q => if p.key == q.key then term else q.key
     for term in slots.eraseDups do offers := offers.push (args term,none,none)
     for (role,header) in headers do offers := offers.push (args role,some header,none)
+    -- A name carried by a caller's own column can select a different
+    -- cell from that same name written directly at the call.
+    if !literals.isEmpty then
+      let key := marker (Frame.Family.roleKey p.key)
+      let header := "  static for " ++ key ++ " in [" ++ String.intercalate "," literals ++ "]"
+      offers := offers.push (args key,some header,none)
     -- If the caller’s cell survives both calls, leave that input
     -- open. A protected inner column can still supply a fixed name.
     let cell := "`" ++ marker (Frame.Family.roleKey p.key) ++ "`"
@@ -4308,8 +4324,11 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
       loops.any (fun l => l.names.contains name) &&
       !loops.any (fun l => l.names.contains word || l.names.contains (marker word))
   let lexical := fun (p : Operand) =>
-    let key := Frame.Family.roleKey (operandText p)
-    Identifier.valid key && !f.parameters.any (fun x => Frame.Family.roleKey x.key == key) &&
+    let word := if open_ then offeredSlot p else operandText p
+    let key := Frame.Family.roleKey word
+    let name := if open_ then Frame.Family.unbraced else Frame.Family.roleKey
+    let formal := name word
+    Identifier.valid key && !f.parameters.any (fun x => name x.key == formal) &&
       (if bound key then open_ else !f.locals.keys.contains key)
   let projections := given.filterMap fun p => do
     guard p.supplied?.isNone
@@ -7636,6 +7655,17 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   issued := issued.insert k value
                   continue
                 bound := bound.insert k value
+                -- A quoted public input can also supply the unquoted
+                -- hole. Installing the quote must keep that input.
+                if retain && k.front == '`' && (links.get[k]?).any (·.argument) then
+                  let name := role k
+                  let hole := marker name
+                  if input? inputs.get hole == some k &&
+                      !loops.any (fun l => l.names.contains hole || l.names.contains name) then
+                    let prior? := (declared[k]?.join).map fun a =>
+                      {a with spelling? := some {a.spelling?.getD {} with component := true}}
+                    bound := bound.insertIfNew hole prior?
+                    available_ := available_.insertIfNew hole links.get[k]!
                 if retain then available_ := available_.insert k {text := v}
               let keys := if retain then bound.toList else []
               let current := local_.insertMany keys

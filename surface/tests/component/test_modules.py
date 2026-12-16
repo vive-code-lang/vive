@@ -4070,6 +4070,48 @@ pub fn run() -> dst:word
                 run = request('run', path='lib.vive', source=sender, files=files, entry='run')
                 self.assertEqual(run['observation']['result'], bits)
 
+    def test_a_public_name_can_select_an_earlier_protected_column(self):
+        charge = """codes Old_Tag = Fee=11
+codes Rate_item = Fee=13
+fragment Charge(place dst,syntax a,syntax b=Rate_New,x:word=word({a}::Fee),y:word=word({b}::Fee))
+  dst = x *% 100 +% y
+"""
+        cases = [
+            ('Old', '  expand Bill(dst,New)', """pub fragment Read(place dst,syntax list,syntax `item`)
+  static for {`item`} in list
+    static for `item` in [Fresh]
+      expand Charge(dst,{`item`}_Tag,Rate_{item})
+"""),
+            ('Old', '  expand Bill(dst,`New`)', """pub fragment Read(place dst,syntax list,syntax {item})
+  static for {item} in list
+    static for {item} in [Fresh]
+      expand Charge(dst,{New}_Tag)
+"""),
+            ('Old_Tag', '  static for pick in [name]\n    expand Bill(dst,pick)', """pub fragment Read(place dst,syntax list,syntax `item`)
+  static for `item` in list
+    static for {item} in [Fresh]
+      expand Charge(dst,name)
+"""),
+        ]
+        for cell, call, read in cases:
+            client = f'import app (Bill)\npub fn run() -> dst:word\n{call}\n'
+            def review(fee, rate):
+                app = f"""import lib (Read)
+codes Old_Tag = Fee={fee}
+pub fragment Bill(place dst,syntax name=item)
+  expand Read(dst,[{cell}],{{name}})
+"""
+                lib = f'codes Rate_New = Fee={rate}\n' + charge + read
+                files = {'app.vive': app, 'lib.vive': lib}
+                result = request('run', path='main.vive', source=client, files=files, entry='run')
+                self.assertEqual(result['observation']['result'], fee * 100 + rate)
+                return request('api', path='app.vive', source=app, files={'lib.vive': lib})['fingerprint']
+
+            with self.subTest(call=call):
+                original = review(21, 12)
+                self.assertNotEqual(original, review(31, 12))
+                self.assertNotEqual(original, review(21, 14))
+
     def test_an_open_leading_segment_can_select_two_files_in_one_loop(self):
         provider = """type A_left = u8
 type B_left = u32
