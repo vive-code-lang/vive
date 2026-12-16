@@ -28,7 +28,7 @@ def Completed (p : Checked) (q : CheckedProc) (policy : RunPolicy) (args : Slots
     (result : Observation) (final : Memory) :=
   ∃ fuel out, exec p policy fuel (frame q args) [] m = .ok (out,final) ∧ observed q.decl.args.length out = result
 
-private theorem completed_iff (found : p.findProc? root = some q) :
+theorem completed_iff (found : p.findProc? root = some q) :
     Completed p q policy args m result final ↔ Outcome p root policy Provider.closed args m () result final () := by
   constructor
   · rintro ⟨fuel,out,ran,seen⟩

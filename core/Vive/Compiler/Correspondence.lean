@@ -22,8 +22,10 @@ namespace Vive.Compiler.Correspondence
 open Core
 open JsonOutput (Value object encode)
 
+private def theoremNames (names : List String) := names.map ("Vive.Compiler.Correspondence." ++ ·)
+
 private def proved (names claims assumptions : List String) :=
-  ProofReport.proved (names.map ("Vive.Compiler.Correspondence." ++ ·)) claims assumptions
+  ProofReport.proved (theoremNames names) claims assumptions
 
 private def unsupported (d : Proc) (reason : String) :=
   ProofReport.unsupportedAt d.name (some d) none reason
@@ -252,10 +254,11 @@ private def whole {v : Selection.Validation src linked graph named root}
       if m.actual.decl.nativeLeaf.isSome then foreign := foreign.push m.chosen.decl.sourceName
       else if (Selection.instanceOf named m.proc.decl.name).isNone then generated := generated + 1
       else core := core.push m.chosen.decl.sourceName
-  let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed","Whole.Certificate.physical",
+  let names := theoremNames ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed","Whole.Certificate.physical",
       "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Expansion.word",
       "Frame.Order.History.callOutcome","Frame.Order.Reply.worker",
       "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Homes.same_call"]
+  let claims := ProofReport.proved (names ++ ["ViveProofs.Exports.Hosted.retained_closed"])
     ["Retained Surface bodies, labelled instructions and byte maps are interpreted together, including recursive and generic instances. Retained literal tables have a checked lookup rule",
      "Each remaining worker has an admitted Core definition, a generated adapter or key recipe, or a declared provider",
      "Every recorded call identifies a refused window preflight or the prepared arguments and restored parents. Local replies have a callee history ending at the declared return",
