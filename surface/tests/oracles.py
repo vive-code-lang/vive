@@ -13,7 +13,7 @@ def ok(value):
 TRAP = {'status': 'trap'}
 
 
-def input_refusal(entry, inputs):
+def input_refusal(entry, inputs, *, qualifier=''):
     """Distinguish invalid typed inputs from checked failures inside a worker."""
     name, lo, hi = {
         'sum_to': ('Count', 0, 20),
@@ -23,7 +23,7 @@ def input_refusal(entry, inputs):
         'lower_bound': ('Positive', 10, 20),
     }.get(entry, ('Tiny', 0, 10))
     if any(x < lo or x > hi for x in inputs):
-        return f'outside {name} ({lo}..={hi})'
+        return f'outside {qualifier}{name} ({lo}..={hi})'
 
 
 def expected(entry, inputs):

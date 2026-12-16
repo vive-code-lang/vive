@@ -123,7 +123,8 @@ def main():
         references = []
         for case in cases:
             entry, values = case['entry'], case['inputs']
-            refusal = input_refusal(entry, values)
+            # Exports with input domains import the declaring file as _source.
+            refusal = input_refusal(entry, values, qualifier='_source.')
             reply = run('reference-' + case['id'], [native, 'reference',
                 out / (entry + '.vive'), entry, *map(json.dumps, values)], refusal)
             if refusal:
