@@ -293,15 +293,17 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
           (if i.doc.isCallee member then i.doc.orderedIndex member else builtinByteMember ty selector)) then
         builtins := builtins.insert (i.doc.start member)
         continue
-      let length := i.codes.names.contains name && i.extentReceiver (i.codes.offset member) name
-      if (target.kind == .function || length || i.calls.frames.contains target.typeName) && !i.doc.isCallee member then
-        let some ty := ty? | continue
-        if let some field := i.fields[recordName ty]?.bind (·[selector]?) then
-          let field := i.memberView (some ty) field
+      unless i.doc.isCallee member do
+        if let some field := ty?.bind (i.typedField? · selector) then
           sites := sites.push ⟨{field with name},i.doc.span (member,member)⟩
-        else if (Surface.EncodingPart.ofName? selector).isSome || Surface.Frame.descriptorField selector || selector == "stride" then
-          builtins := builtins.insert (i.doc.start member)
-      else sites := sites.push ⟨alias,i.doc.span (owner,owner)⟩
+          continue
+        let length := i.codes.names.contains name && i.extentReceiver (i.codes.offset member) name
+        if target.kind == .function || length || i.calls.frames.contains target.typeName then
+          if ty?.isSome && ((Surface.EncodingPart.ofName? selector).isSome ||
+              Surface.Frame.descriptorField selector || selector == "stride") then
+            builtins := builtins.insert (i.doc.start member)
+          continue
+      sites := sites.push ⟨alias,i.doc.span (owner,owner)⟩
     return (sites,builtins)
   {i with sites := .pure ⟨sites.foldl Bindings.push i.locals,i.computed,builtins⟩}
 
@@ -1625,7 +1627,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let env ← IO.ofExcept (input.authoringScope doc.path)
   let calls := env.calls
   let authored := Surface.Driver.AuthoredFrames.ofFiles input calls
-  let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}
+  let idx := {idx with calls,shapes := env.shapes,typeNames := (Surface.Driver.fileTypeNames input calls).bindings}
   let idx := idx.headers docs (authored.declared names) authored.entries
   let units ← match input.modules with
     | .error e => return {idx with error := some e}

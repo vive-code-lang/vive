@@ -279,6 +279,7 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
   let documents := deps.foldl (init := img.docs) fun ds dep => ds.insertMany dep.docs
   let mut idx := fileIndex doc spec.request img scope calls a.sources.scope names documents
+  idx := {idx with shapes := (a.sources.lexical.getD file {}).shapes}
   let keys := (scope.map (·.names)).getD {}
   let source? := a.sources.direct[file]?
   let prefixes := source?.elim #[] fun source => doc.headerNamespaces file source.headers source.expansion

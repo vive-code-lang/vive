@@ -203,6 +203,7 @@ structure Index where
   files : Std.HashMap String String := {}
   globals : Symbols := {}
   fields : Std.HashMap String Symbols := {}
+  shapes : Surface.Frame.RecordShapes := {}
   properties : PropertyScope := {}
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
@@ -379,6 +380,31 @@ def Index.memberView (i : Index) (receiver : Option Core.Ty) : Symbol → Symbol
       {field.withPlace ty with presentation := .pure {detail}}
     | _,_ => field
 
+private def Index.directField? (i : Index) (receiver : Option Core.Ty) (record_ key : String) : Option Symbol := do
+  let field ← (← i.fields[record_]?)[key]?
+  guard (visibleMember record_ receiver key)
+  return i.memberView receiver field
+
+/-- Walk the same stored path as lowering. Each step needs a readable
+    field, including the child through which a name was selected. -/
+def Index.selectedParent? (i : Index) (receiver : Core.Ty) (key : String) : Option Core.Ty := do
+  guard (i.shapes.selectedNames.contains key)
+  let owner ← i.shapes.owner? receiver.spelling (.field key)
+  let mut ty := receiver
+  if owner.resident.isSome then
+    let .cell elem := receiver.referent | none
+    ty := elem
+  if let some child := owner.child then
+    ty ← (← i.directField? (some ty) (recordName ty) child).placeType?
+  return ty
+
+def Index.selectedField? (i : Index) (receiver : Core.Ty) (key : String) : Option Symbol := do
+  let ty ← i.selectedParent? receiver key
+  i.directField? (some ty) (recordName ty) key
+
+def Index.typedField? (i : Index) (ty : Core.Ty) (key : String) :=
+  i.directField? (some ty) (recordName ty) key <|> i.selectedField? ty key
+
 def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
   if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
@@ -388,11 +414,8 @@ def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option 
   let mut owner := visible path
   for f in fields do
     path := path ++ "." ++ f
-    owner := (owner.bind fun s => do
-      let fields ← i.fields[s.typeName]?
-      let field ← fields[f]?
-      guard (visibleMember s.typeName s.placeType? f)
-      return i.memberView s.placeType? field) <|> visible path
+    owner := (owner.bind fun s => i.directField? s.placeType? s.typeName f) <|>
+      (owner.bind (·.placeType?)).bind (i.selectedField? · f) <|> visible path
   owner
 
 /-- Prefer an imported name. Otherwise use the selected receiver call
@@ -423,6 +446,15 @@ private def Index.declared? (i : Index) (doc : Document) (names : SymbolLookup) 
     guard (s.kind == .variable)
     s.placeType? <|> i.calls.storageType? s.typeName
   | .propagate _ e => i.declared? doc names e
+  | .field base field => do
+    let ty ← i.declared? doc names base
+    let s ← i.typedField? ty field.text
+    s.placeType?
+  | .index base .. => do
+    let ty := (← i.declared? doc names base).referent
+    match ty with
+    | .view _ elem | .slots elem | .cell elem => some elem
+    | _ => ty.sliceElement? <|> Core.ExclusiveSlices.element? ty
   | .call t _ => do
     let site := t.selectorSite
     let member ← (doc.row site.line).find? (·.column == site.column)
@@ -686,7 +718,7 @@ private def Document.completionSpan (doc : Document) (p : Position) : String × 
 
 def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json := Id.run do
   let (stem,r,render) := i.doc.completionSpan p
-  let current := i.scope p
+  let current := i.scope r.start
   -- A partial edit can stop parsing before declarations are produced.
   -- Reuse the last successful names for suggestions only.
   let previous := previous.filter fun _ => i.error.isSome
@@ -700,6 +732,13 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
       for name in active.properties.names ty do
         let member := {name,kind := .field,presentation := .pure {detail := name ++ ": word"} : Symbol}
         names := names.insert (owner ++ "." ++ name) member
+      let (base,stored) := match ty.referent with
+        | .cell elem => (recordName elem,(active.fields.getD (recordName elem) {}).keys)
+        | _ => (recordName ty,[])
+      if let some row := active.shapes.lookup? base then
+        for key in stored ++ row.selectors.ordered.map Prod.fst do
+          if let some field := active.selectedField? ty key then
+            names := names.insert (owner ++ "." ++ key) field
     if let some key := ty?.map recordName <|> receiver.map (·.typeName) then
       let fields := i.fields[key]? <|> previous.bind (·.fields[key]?)
       if let some fields := fields then

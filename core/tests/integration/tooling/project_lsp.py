@@ -1018,11 +1018,14 @@ record Entry value:Rank derive copy forget
     local = "fn add(a:Row, b:source.Row):word => a.x +% b.item.x"
     caller = "pub fn sum(c:Row, d:q.Row):word => add(c,d)? +% source.last(d.item,d.item)?"
     nested = "pub fn read(box:&q.Wrap<q.Row>):word => box.body.item.x"
+    child = "pub opaque record Child<T> read score:T read len:word hidden:word"
+    resident = "pub fn score(q:&cell<q.Pair<u8>>, n:q.score):word => word(q.score) +% word(q.right.score) +% q[0].len"
+    score_col = resident.index("word(q.score)") + len("word(q.")
     files = {
-        "leaf": "pub record Row x:word derive copy forget\npub fn x(n:word):word => n",
+        "leaf": f"pub record Row x:word derive copy forget\npub fn x(n:word):word => n\n{child}",
         "box": "import leaf as l\npub record Row item:l.Row derive copy forget\npub fn last(a b:l.Row):word => b.x\n"
-               "pub record Wrap<T> body:T",
-        "main": f"import box as source\nimport box as q\npub record Row x:word\n{local}\n{caller}\n{nested}",
+               "pub record Wrap<T> body:T\npub record Pair<T> left(*):l.Child<T> right:l.Child<u16>\npub type score = u64",
+        "main": f"import box as source\nimport box as q\npub record Row x:word\n{local}\n{caller}\n{nested}\n{resident}",
     }
     for name, body in files.items():
         (project / (name + ".vive")).write_text(f"module {name}\n{body}\n")
@@ -1038,6 +1041,11 @@ record Entry value:Rank derive copy forget
         ask(7, "hover", "main", 6, nested.index(".body") + 1),
         ask(8, "completion", "main", 6, nested.index(".body") + 1),
         ask(9, "definition", "main", 6, nested.rindex("x")),
+        ask("child", "definition", "main", 7, score_col),
+        ask("alias", "completion", "main", 7, resident.index(".score") + 1),
+        ask("index", "definition", "main", 7, resident.index(".len") + 1),
+        ask("resident", "completion", "main", 7, score_col),
+        ask("sibling", "hover", "main", 7, resident.rindex("score")),
         message("shutdown", id=10), message("exit"),
     ]):
         assert values[2]["contents"]["value"] == "add(a: Row, b: q.Row) -> word", values[2]
@@ -1049,6 +1057,12 @@ record Entry value:Rank derive copy forget
         assert values[7]["contents"]["value"] == "body: q.Row", values[7]
         assert [(v["label"], v["detail"]) for v in values[8]] == [("box.body", "body: q.Row")], values[8]
         assert values[9] == values[5], values[9]
+        assert values["child"] == location("leaf", 3, child, "score"), values["child"]
+        assert values["index"] == location("leaf", 3, child, "len"), values["index"]
+        assert any(v["label"] == "q.score" and "u64" in v["detail"] for v in values["alias"]), values["alias"]
+        fields = {v["label"]: v["detail"] for v in values["resident"]}
+        assert fields["q.score"] == "score: u8" and not {"q.len", "q.hidden"} & fields.keys(), fields
+        assert values["sibling"]["contents"]["value"] == "score: u16", values["sibling"]
 
     # Packing the transitive provider removes its links while preserving
     # hover and completion for the fields the caller can still read.
@@ -1067,10 +1081,12 @@ record Entry value:Rank derive copy forget
         ask(2, "hover", "main", 6, nested.rindex("x")),
         ask(3, "completion", "main", 6, nested.rindex("x")),
         ask(4, "definition", "main", 6, nested.rindex("x")),
+        ask("score", "hover", "main", 7, score_col),
         message("shutdown", id=5), message("exit"),
     ], "--project", project)
     assert values[2]["contents"]["value"] == "x: word" and values[4] is None, values
     assert [v["label"] for v in values[3]] == ["box.body.item.x"], values[3]
+    assert values["score"]["contents"]["value"] == "score: u8", values["score"]
 
     # A packed qualifier has a name but no source site, even when the
     # caller also uses that name for a parameter.
