@@ -23,6 +23,25 @@ pub fn caller(i:word):word
         assert observe(fn, 0) == (10,)
         assert not fn(1, c.byref(WORD()))
 
+    def test_inner_column_selects_the_byte_to_write_after_a_relay(self):
+        source = """bytefields Left 2 tag:u8@0
+bytefields Right 2 tag:u8@1
+fragment Write(place data, syntax key)
+  static for {key} in [Right]
+    bytes.write data {key}.tag 77 ?
+fragment Relay(place data, syntax key=Left)
+  expand Write(data,{key})
+pub fn caller(edit src:mutbytes):word
+  expand Relay(src,Left)
+  return 77
+"""
+        for text in (source, source.replace("Relay(src,Left)", "Relay(src)")):
+            fn = self.export(text, [BYTE, c.c_size_t], outputs=1)
+            self.check_framed("sourceOwnership")
+            data = (c.c_uint8 * 2)(5, 11)
+            assert not fn(data, 1, c.byref(WORD())) and list(data) == [5, 11]
+            assert observe(fn, data, 2) == (77,) and list(data) == [5, 77]
+
     def test_indexed_alias_of_default_worker_group(self):
         fn = self.export("""signature Data take value:owner
 fragment Bind(place i, syntax f, syntax key=grp)
