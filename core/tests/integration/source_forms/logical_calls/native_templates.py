@@ -1798,11 +1798,12 @@ pub fn caller(pick:word):word
   expand Bind(held, extra, saved, loan)
   return saved(loan, pick)?
 """
-        fn = self.export(source, [WORD], outputs=1)
-        self.assertEqual([observe(fn, i) for i in range(3)], [(11,), (17,), (23,)])
-        self.check_framed("sourceProgram")
-        self.source.write_text(source.replace("@{name}|", "@"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")
+        for program in (source, source.replace("loan", "read")):
+            fn = self.export(program, [WORD], outputs=1)
+            self.assertEqual([observe(fn, i) for i in range(3)], [(11,), (17,), (23,)])
+            self.check_framed("sourceProgram")
+            self.source.write_text(program.replace("@{name}|", "@"))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")
 
     def test_fragment_workers_forward_their_bound_input_groups(self):
         fn = self.export("""record Row value:word derive copy forget

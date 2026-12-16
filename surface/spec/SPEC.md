@@ -5349,7 +5349,8 @@ uses that place by its public label.
 Each written lender in a worker signature uses the operand’s binding.
 For `fn({key}:&Row)`, `@{key}` names the worker input, `@{i}`
 names the capture and `@i` follows bare `i`. A result borrowing
-from either can declare both as `&word@{key}|{i}`.
+from either can declare both as `&word@{key}|{i}`. A contextual
+keyword such as `read` follows the same rule in both positions.
 An unqualified signature selected with `fn(..{args})`
 or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads

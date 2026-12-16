@@ -226,8 +226,8 @@ def workerInput (s : Callables) (owner : String × Nat) (name : String) :=
 /-- A syntax slot can default to a captured place. The same private
     mark occurs on both reads, but only the slot names the worker. -/
 def workerAlias? (s : Callables) (t : Token) : Option String := do
-  guard (t.role matches .composed _)
-  guard (t.privateSpelling? t.text).isSome
+  guard ((t.role matches .privateWord _ none) ||
+    ((t.role matches .composed _) && (t.privateSpelling? t.text).isSome))
   let row ← s.bodySites[t.sourceLine-1]?
   let .bound name (some input) 0 := row.token t.sourceColumn | none
   guard (!input.declared)
@@ -241,10 +241,16 @@ def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) 
   let some roles := s.workerFormals[name]? | return t
   let some owner := s.fragment? t.toSite | return t
   let some slot := roles.lookup (.statement owner.definition) | return t
+  -- A contextual keyword keeps its spelling even in an explicit place hole.
+  if t.role matches .privateWord _ none then
+    if let some row := s.bodySites[t.sourceLine-1]? then
+      if let .bound name (some input) 0 := row.token t.sourceColumn then
+        if input.declared && name.front == '{' then return t
   -- Rebind a worker read marked before entering a nested header.
   -- A captured operand keeps its place even if a supplied role has its name.
-  if !(t.role matches .privateWord _ (some _)) &&
-      (slot.place == t.unquoted.text || (slot.place == name && places.contains t.unquoted.text)) then return t
+  if !(t.role matches .privateWord _ (some _)) then
+    let place := t.placeKey.unquoted.text
+    if slot.place == place || (slot.place == name && places.contains place) then return t
   return {source with role := .privateWord slot.place (some {line := slot.line})}
 
 def workerTokens (s : Callables) (places : Std.HashSet String) (tokens : Array Token) :=
