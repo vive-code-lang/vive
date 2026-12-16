@@ -5085,6 +5085,14 @@ as `Small` with `type Small = Key<u8>`, pin `referencedTypes` too
 to preserve the private alias target. Review existing worker pins
 that use parameterized aliases and save the new offers.
 
+An exported type also brings its public receiver methods. For example,
+`pub import keys (Box as Item)` lets a caller use `item.read()?` when
+`keys` publishes `Box_read`. Run `vive package contract . --entry Item`.
+Save `Item.methods.read` to keep the worker’s promises, including its frame
+and referenced types. Saving only `Item.type` leaves those promises open.
+A replacement can add methods, require less or provide more guarantees.
+The bridge does not need to export `Box_read` as a standalone name.
+
 If only `price` is exported, a client can still pass its result to `charge(..row)`. Renaming the returned record’s `amount` field breaks that call. The procedure’s `referencedTypes` lists types reachable from slots whose type has no public name in this package. Pin this field to preserve those layouts. A later reexport of the type gives it a separate `type` row and keeps the earlier procedure pin valid.
 
 Pin `signature` to keep a public input group, such as `pub signature Quantity(..Defaults)`. If a private group supplies `fee:word=7`, a change to that default can silently change every caller that omits the argument. Use the public name `Quantity` to inspect and pin it. A fragment with the same name has its own `template` field.

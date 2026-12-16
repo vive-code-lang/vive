@@ -215,7 +215,12 @@ def declaration_query(packages, images, entry, *, contract):
         return {s for n, s in public_names(root.identity, logical, field) if entry is None or entry == n}
 
     needed = symbols("core")
-    nominals = contract and bool(symbols("nominals"))
+    selected_types = symbols("nominals") if contract else set()
+    nominals = bool(selected_types)
+    if selected_types:
+        needed.update(worker for m in logical.values() if m["package"] == root.identity
+                      for key, methods in m["inherent"].items() if key in selected_types
+                      for worker in methods.values())
     targets = set()
     templates = symbols("templates")
     request.update(templates=[], templateBindings=[])

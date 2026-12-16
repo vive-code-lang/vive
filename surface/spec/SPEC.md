@@ -8965,6 +8965,12 @@ The worker’s `referencedTypes` includes the aliases and argument types
 needed to interpret those slots. A pinned `frame` MUST also detect
 the first such application in a previously plain slot.
 
+A public type’s `methods` maps each available receiver label to its
+worker’s promises, including for a reexport or a transparent alias.
+A pinned `methods` MUST preserve every saved label and its selected
+worker promises. An additional method is permitted. Pinning only
+`type` leaves the method promises unselected.
+
 Within a pinned template and its selection, expansion and input rows,
 `constants`, `columnTypes`, `referencedTypes` and `referencedFrames`
 may gain names. Every saved name MUST retain its complete value in

@@ -101,7 +101,7 @@ theorem checkNeeds : Promises.checkNeeds old cur msg = .ok () ↔ Relaxes old cu
     simp only [Promises.checkNeeds,Json.getArr?,pure_bind,included.mpr literal_,Typed.checked.mpr typed]
     rfl
 
-def Preserves (key : String) (old cur : Json) : Prop := match key with
+def WorkerField (key : String) (old cur : Json) : Prop := match key with
   | "frame" | "type" | "signature" | "referencedTypes" => Frame.Agree cur old
   | "template" => Template.Preserved old cur
   | "requires" => Relaxes old cur
@@ -109,13 +109,19 @@ def Preserves (key : String) (old cur : Json) : Prop := match key with
   | "ensures" | "readOnly" => Subset old cur
   | _ => Subset cur old
 
-theorem accepts_field : Promises.checkField name key old cur = .ok () ↔ Preserves key old cur := by
-  unfold Promises.checkField Preserves
+theorem accepts_field : Promises.checkField name key old cur label = .ok () ↔ WorkerField key old cur := by
+  unfold Promises.checkField WorkerField
   split <;> simp [Frame.compared,Template.compared,Template.Preserved,included,checkNeeds,checkOwners,pure,Except.pure,throw]
   simp only [Frame.Agree,eq_comm (a := Frame.read old) (b := Frame.read cur)]
   by_cases h : Frame.read cur = Frame.read old <;> simp [h]
 
 def Has (j : Json) (k : String) (p : Json → Prop) := ∃ v, j.getObjVal? k = .ok v ∧ p v
+
+def Matches (preserves : String → Json → Json → Prop) (old cur : Json) :=
+  Fields old ∧ ∀ key value, (key,value) ∈ rows old → Has cur key (preserves key value)
+
+def Preserves (key : String) (old cur : Json) :=
+  if key == "methods" then Matches (fun _ => Matches WorkerField) old cur else WorkerField key old cur
 
 def Entry (old cur : Json) :=
   Fields old ∧ ∀ key value, (key,value) ∈ rows old → Has cur key (Preserves key value)
@@ -135,16 +141,34 @@ private theorem visit (read : String → Json → Result _root_.Unit) :
     rw [pairs.mpr ⟨obj,rfl⟩]
     exact Result.forM_ok_iff.mpr (fun ⟨k,v⟩ m => all k v (List.mem_reverse.mp m))
 
-theorem entry : Promises.checkEntry name old cur = .ok () ↔ Entry old cur := by
+private theorem checkFields (check : String → Json → Json → Result _root_.Unit)
+    (passes : String → Json → Json → Prop)
+    (test : ∀ k v w, check k v w = .ok () ↔ passes k v w) :
+    Promises.checkFields name check old cur = .ok () ↔ Matches passes old cur := by
   let read := fun k v => do
     let .ok value := cur.getObjVal? k | throw s!"{name}.{k} is unknown"
-    Promises.checkField name k v value
-  have each (k v) : read k v = .ok () ↔ Has cur k (Preserves k v) := by
+    check k v value
+  have each (k v) : read k v = .ok () ↔ Has cur k (passes k v) := by
     unfold read Has
-    cases cur.getObjVal? k <;> simp [accepts_field]
+    cases cur.getObjVal? k <;> simp [test]
   change (jsonPairs old >>= (fun xs => xs.forM (fun row => read row.1 row.2))) = .ok () ↔ _
   rw [visit]
-  simp only [Entry,each]
+  simp only [Matches,each]
+
+theorem entry : Promises.checkEntry name old cur = .ok () ↔ Entry old cur := by
+  unfold Promises.checkEntry
+  change _ ↔ Matches Preserves old cur
+  apply checkFields
+  intro k v w
+  unfold Preserves
+  by_cases h : k == "methods"
+  · simp only [h,↓reduceIte]
+    apply checkFields
+    intro label prior current
+    apply checkFields
+    exact fun _ _ _ => accepts_field
+  · simp only [h,↓reduceIte]
+    exact accepts_field
 
 private theorem reads (actual : Json) (xs : List (String × Json)) :
     (xs.forM (fun row => actual.getObjVal? row.1 >>= Promises.checkEntry row.1 row.2)) = .ok () ↔

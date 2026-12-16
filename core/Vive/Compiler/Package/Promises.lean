@@ -117,17 +117,19 @@ def sourceRequirements (children : Std.HashMap String (Core.Proc × Core.Exclusi
     let name := fun n => (children[n]?).elim n fun (d,_) => d.name
     uses.map fun u => (Core.ExclusiveSlices.frameUse frame u).rename name
 
+/-- Index the defining workers once for both ordinary and receiver labels. -/
 def publish (identity : String) (modules : List Surface.Package.Interface)
     (members : List Member) (frames : List Source.Declaration) (slices : List Core.SliceInterface)
-    (slots : SlotTypes) : List Published :=
+    (slots : SlotTypes) : List Published × (String → String → Option Published) :=
   let exposed := sliceMembers slices members ++ members
   let workers := Analysis.toMap exposed fun m => (m.signature.name,m)
   let headers := shapes frames slots
   let children := childFrames slices members
-  (Surface.Package.exportedNames identity modules).filterMap fun e => do
-    let m ← workers[e.symbol]?
+  let find : String → String → Option Published := fun label symbol => do
+    let m ← workers[symbol]?
     guard (!m.signature.isPrivate)
-    return ⟨e.name,{m with requirements := sourceRequirements children m.requirements},headers[e.symbol]?⟩
+    return ⟨label,{m with requirements := sourceRequirements children m.requirements},headers[symbol]?⟩
+  ((Surface.Package.exportedNames identity modules).filterMap fun e => find e.name e.symbol, find)
 
 def add (wanted : String → Bool) (result : Json) (m : Published) : Result Json := do
   if !wanted m.name then return result
@@ -230,21 +232,31 @@ decreasing_by
 
 end Template
 
-def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
+def checkField (name key : String) (old current : Json) (entry : String := name) : Result _root_.Unit := do
   let field := name ++ "." ++ key
   match key with
   | "frame" | "type" | "template" | "signature" | "referencedTypes" =>
     unless same current old || key == "template" && Template.keeps old current do
-      throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
+      throw s!"{field} changed. Compare 'vive package contract --entry {entry}'"
   | "requires" => checkNeeds old current (field ++ " now needs ")
   | "ownerReads" => checkOwners old current (field ++ " no longer preserves input ")
   | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")
   | _ => included current old (field ++ " now needs ")
 
-def checkEntry (name : String) (promise facts : Json) : Result _root_.Unit := do
+def checkFields (name : String) (compare : String → Json → Json → Result _root_.Unit)
+    (promise facts : Json) : Result _root_.Unit := do
   (← Surface.Package.jsonPairs promise).forM fun (key,old) => do
     let .ok current := facts.getObjVal? key | throw s!"{name}.{key} is unknown"
-    checkField name key old current
+    compare key old current
+
+/-- Receiver labels select ordinary worker promises without exporting separate names. -/
+def checkEntry (name : String) (promise facts : Json) : Result _root_.Unit :=
+  let methods := name ++ ".methods"
+  let worker := fun label =>
+    let member := methods ++ "." ++ label
+    checkFields member fun k old cur => checkField member k old cur name
+  checkFields name (fun k old cur =>
+    if k == "methods" then checkFields methods worker old cur else checkField name k old cur) promise facts
 
 /-- Declaration shapes are invariant. A replacement can require less and guarantee more. -/
 def check (publications : List Published) (expected : Json)

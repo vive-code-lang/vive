@@ -756,6 +756,23 @@ def loan_clients(work, name, member, client, *, native=False):
     return verify, pin
 
 
+def receiver_promises(work):
+    source = """pub type Key<I> = word
+pub record Box n:word derive copy forget
+pub fn Box_read(self:Box):Key<u8> => self.n + 1
+"""
+    verify, pin = loan_clients(work, "sizes", "Box", "pub import sizes (Box)\n")
+    verify(source)
+    offer = invoke(work / "watcher", "contract", "--entry", "Box")["Box"]
+    pin(offer)
+    changed = source.replace("Key<u8>", "Key<u16>")
+    verify(changed, "Box.methods.read.frame changed")
+    verify(source.replace("pub fn", "fn"), "Box.methods.read is unknown")
+    verify(source.replace("+ 1", "+% 1") + "pub fn Box_extra(self:Box):word => self.n\n")
+    pin({"type": offer["type"]})
+    verify(changed)
+
+
 def applied_workers(work):
     header = "pub type Key<I> = word\ntype Small = Key<u8>\n"
     client = """import sizes as m
@@ -2948,4 +2965,5 @@ if __name__ == "__main__":
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         export_promises, exposed_frame, review_shapes, nominal_promises, opaque_type_permissions, referenced_promises, applied_workers,
+        receiver_promises,
         template_promises, saved_template_dependencies)

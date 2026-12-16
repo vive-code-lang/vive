@@ -81,7 +81,7 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
     let shapes := Thunk.mk fun _ => frames.foldl Surface.Frame.RecordShapes.declare {}
     writtenTypes (records.map (Declarations.nominal records none)) calls shapes
   let slots := if calls.aliasScope.isNone then {} else slotIndex written.get frames
-  let workers := publish identity modules (units.flatMap (·.members)) frames (units.flatMap (·.slices)) slots
+  let (workers,find) := publish identity modules (units.flatMap (·.members)) frames (units.flatMap (·.slices)) slots
   (workers,fun wanted => do
     let forms := Surface.Package.exportedNames identity modules (·.exports.templates)
     let selected := forms.filterMap fun e => do
@@ -97,19 +97,32 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
     let refs := referencedTypes scope edges shape
     let exports := Surface.Package.exportedNames identity modules (·.nominals)
     let named := Std.HashSet.ofList (exports.map (·.symbol))
-    let params := workers.flatMap fun w =>
-      if !wanted w.name then [] else
+    let saved := fun (j : Option Json) key => j.bind fun x => (x.getObjVal? key).toOption
+    let params := fun (w : Published) (claim? : Option Json) =>
       -- A newly public name must not drop an earlier pin of its unnamed layout.
-      let saved := pinned?.bind fun p => ((p.getObjVal? w.name).bind (·.getObjVal? "referencedTypes")).toOption
+      let prior := saved claim? "referencedTypes"
       let roots := (Declarations.typeReferences (w.worker.signature.args.map (·.ty))).filter fun n =>
-        !named.contains n || saved.any fun s => (s.getObjVal? n).isOk
+        !named.contains n || prior.any fun s => (s.getObjVal? n).isOk
       let args := (slots.getD w.worker.signature.name []).flatMap (·.2.names)
-      (refs (args ++ roots) none).map fun (k,v) => (w.name,k,v)
-    let types := exports.filterMap fun e => do
-      guard (wanted e.name)
-      let self ← shape e.symbol
-      return (e.name,"type",self.mergeObj (Json.mkObj (refs [e.symbol] (some e.symbol))))
-    let types := params ++ types
+      refs (args ++ roots) none
+    let inputs := workers.flatMap fun w =>
+      if !wanted w.name then [] else
+        (params w (saved pinned? w.name)).map fun (k,v) => (w.name,k,v)
+    let types := exports.flatMap fun e =>
+      if !wanted e.name then [] else
+      let row := (shape e.symbol).toList.map fun self =>
+        (e.name,"type",self.mergeObj (Json.mkObj (refs [e.symbol] (some e.symbol))))
+      let offered := e.source.exports.inherent.getD e.symbol {}
+      let claims := saved (saved pinned? e.name) "methods"
+      if claims.isNone && (pinned?.isSome || offered.isEmpty) then row else
+      let methods := offered.toList.filterMap fun (label,key) => do
+        let claim? := saved claims label
+        guard (claims.isNone || claim?.isSome)
+        let w ← find label key
+        let facts := offer w.worker w.shape
+        return (label,facts.mergeObj (Json.mkObj (params w claim?)))
+      (e.name,"methods",Json.mkObj methods) :: row
+    let types := inputs ++ types
     if selected.isEmpty then return types
     let (shapes,_) ← Surface.Driver.templateFacts files (.ofList (selected.map fun e => (e.1,e.1)))
       (close := includeTypes {layouts := files.publicCalls.frames} refs)

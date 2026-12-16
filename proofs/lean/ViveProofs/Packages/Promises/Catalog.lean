@@ -14,24 +14,33 @@ def Selected (keys : Keys) (n : String) := ∀ names, keys = some names → n �
 
 theorem selected : want keys n ↔ Selected keys n := by cases keys <;> simp [want,Selected]
 
-/-- Reexports project the requirements of the original worker and preserve
-    its other facts and checked header. Private workers stay private. -/
-theorem published_iff (p : Promises.Published) :
-    p ∈ Promises.publish pkg modules members frames slices slots ↔
-      ∃ e ∈ exportedNames pkg modules, ∃ m : Member,
-        (Std.HashMap.ofList ((sliceMembers slices members ++ members).map fun x => (x.signature.name,x)))[e.symbol]? = some m ∧
-        m.signature.isPrivate = false ∧ p.name = e.name ∧ p.shape = (Promises.shapes frames slots)[e.symbol]? ∧
-        p.worker = {m with requirements := Promises.sourceRequirements (childFrames slices members) m.requirements} := by
-  simp only [Promises.publish,List.mem_filterMap]
+/-- Every label carries the defining worker's projection and checked header. -/
+def WorkerAt (members : List Member) (frames : List Vive.Source.Declaration) (slices : List SliceInterface)
+    (slots : Promises.SlotTypes) (p : Promises.Published) (label key : String) :=
+  ∃ m : Member,
+    (Std.HashMap.ofList ((sliceMembers slices members ++ members).map fun x => (x.signature.name,x)))[key]? = some m ∧
+    m.signature.isPrivate = false ∧ p.name = label ∧ p.shape = (Promises.shapes frames slots)[key]? ∧
+    p.worker = {m with requirements := Promises.sourceRequirements (childFrames slices members) m.requirements}
+
+theorem receiver_iff (p : Promises.Published) :
+    (Promises.publish pkg modules members frames slices slots).2 label key = some p ↔
+      WorkerAt members frames slices slots p label key := by
+  simp only [Promises.publish,WorkerAt]
   constructor
-  · rintro ⟨e,hit,run⟩
+  · intro run
     obtain ⟨m,found,more⟩ := Option.bind_eq_some.mp run
     cases h : m.signature.isPrivate <;> simp [h,guard,failure] at more
     cases more
-    exact ⟨e,hit,m,found,h,rfl,rfl,rfl⟩
-  · rintro ⟨e,hit,m,found,visible,label,shape,worker⟩
-    refine ⟨e,hit,?_⟩
+    exact ⟨m,found,h,rfl,rfl,rfl⟩
+  · rintro ⟨m,found,visible,name,shape,worker⟩
     rw [found]
-    simp [visible,guard,←label,←shape,←worker]
+    simp [visible,guard,←name,←shape,←worker]
+
+theorem published_iff (p : Promises.Published) :
+    p ∈ (Promises.publish pkg modules members frames slices slots).1 ↔
+      ∃ e ∈ exportedNames pkg modules, WorkerAt members frames slices slots p e.name e.symbol := by
+  change p ∈ (exportedNames pkg modules).filterMap
+    (fun e => (Promises.publish pkg modules members frames slices slots).2 e.name e.symbol) ↔ _
+  simp only [List.mem_filterMap,receiver_iff]
 
 end ViveProofs.Packages.Contracts

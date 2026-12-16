@@ -48,14 +48,14 @@ private theorem requirements :
       Owners m.abi.ownerReads n.abi.ownerReads ∧ n.abi.byteBankWrites ⊆ m.abi.byteBankWrites ∧
       n.abi.grants ⊆ m.abi.grants := by
   simp only [Covers,extra,fixed,List.forall_mem_cons]
-  simp [Preserves,frameOf,demands,places,labels,ownerRows]
+  simp [Preserves,WorkerField,frameOf,demands,places,labels,ownerRows]
 
 private theorem changes :
     Covers (description m x) (description n y) ↔ Covers (fixed m x) (description n y) ∧ Bounded (Promises.effects m) (Promises.effects n) := by
   have split (xs ys zs : Wire.Object.Fields) : Covers (xs ++ ys) zs ↔ Covers xs zs ∧ Covers ys zs := by
     simp only [Covers,List.forall_mem_append]
   rw [description,split]
-  cases eq : Promises.effects m <;> simp [Covers,Bounded,extra,fixed,Preserves]
+  cases eq : Promises.effects m <;> simp [Covers,Bounded,extra,fixed,Preserves,WorkerField]
 
 theorem replacement : Entry (Promises.offer m x) (Promises.offer n y) ↔ Replaces m x n y := by
   rw [encoded,encoded,field_comparison (distinct m x) (distinct n y),changes,requirements,promises]
