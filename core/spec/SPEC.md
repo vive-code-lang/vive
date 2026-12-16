@@ -1034,6 +1034,11 @@ Core spells projected reads and borrows as `read.place` and `borrow.place`. Both
 
 The source place can include the field path, as in `read.place p.serial other.serial`. Keep a field named `else` inside the path, for example `borrow.place view page.else`. A separate `else` introduces a continuation.
 
+A named input group can supply the record. If `lot.offer.bid` is an input,
+`set price lot.offer.bid.price` reads its `price` field and
+`read.place result lot.offer.bid.else` reads its `else` field.
+A projected borrow uses the same input and field boundary.
+
 A call through a shared record reference can copy an aggregate field
 into a temporary input when the field type permits copying and forgetting.
 The parameter must declare a checked read or use a value binding whose

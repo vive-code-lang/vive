@@ -43,6 +43,15 @@ def words (dst root : String) (fields : List String) (borrow := false) : List St
      else if Identifier.privateName root then root :: fields.map SourceSlots.operandName
      else [String.intercalate "." path])
 
+/-- Group components qualify one declared input. Only the suffix
+    beyond that input selects fields of its value. -/
+@[specialize] def receiver (known : String → Bool) (root : String) (fields : List String) :=
+  if fields.tail.isEmpty then (root,fields) else seek root fields
+where
+  seek (name : String) : List String → String × List String
+    | f :: rest => if known name then (name,f :: rest) else seek (name ++ "." ++ f) rest
+    | [] => (root,fields)
+
 /-- A partition may already have exposed several prefixes as frame slots. -/
 @[specialize] def home (contains : String → Bool) (root : String) : List String → String × List String
   | [] => (root,[])

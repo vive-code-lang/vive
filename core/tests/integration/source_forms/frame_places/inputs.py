@@ -128,6 +128,17 @@ pub fn invoice(seed:word):word
     invoke see(..order.price, n)?
     return bill +% n
   return why +% order.price.base
+record Bid price else:word derive copy forget
+signature Offer bid:Bid
+signature Lot(..offer:Offer)
+fn grouped(..lot:Lot):word = core(result)
+  locals price:word
+  set price lot.offer.bid.price
+  read.place result lot.offer.bid.else
+  sub result price result
+  return ok
+end
+pub fn discount(seed:word):word => grouped(Bid(seed,3))?
 fn count(x:word, y:u8) -> value:word => x +% word(y)
 fn consume(take a b:buffer<word>, x:word) -> total:word
   total = a.len +% b.len +% x
@@ -138,7 +149,9 @@ pub fn initialize(seed:word):word
   invoke consume(..0, seed + 1, total)?
   return n +% total
 """)
-    run_cases(path, invoice=[(0, 84), (6, 26)], initialize=[(2, 9), (2**64 - 1, 99)])
+    run_cases(path, invoice=[(0, 84), (6, 26)], discount=[(9, 6)],
+              initialize=[(2, 9), (2**64 - 1, 99)])
+    check_framed(path, "discount")
     check_framed(path, "invoice")
     check_framed(path, "initialize")
 
