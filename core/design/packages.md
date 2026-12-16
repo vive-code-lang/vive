@@ -689,6 +689,10 @@ helper binds a new column through `price`.
 Look for `Cost_One::N` in `constants` when a helper default reads
 `Cost_{prior}::N`. If the caller can replace `One`, check the
 member of each catalog that the caller can select.
+Suppose a helper receives `First` for `` syntax `T` `` and binds
+`T {T}` in one row to `i j`. Passing `{T}` to another helper for
+`key` makes a default `Book_{key}::N` depend on `Book_j::N`.
+Check that entry before approving a new contract.
 If an exact hole selects a column or a fixed quoted input selects
 the caller’s layout, the promise leaves unused layouts private in
 both files. The receiving fragment can fill a hole passed as syntax.

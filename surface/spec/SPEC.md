@@ -638,6 +638,9 @@ that forwards a required list by name. For example, given
 `static for B in [u8]` selects `u8` for the item. A
 `static for T in [u16]` in the fragment leaves that choice intact.
 The item still selects `u8` if a second helper binds `B` again.
+When a helper default reads a member through an exact column in a
+row, the review MUST include that member even if a quoted input
+supplied the column’s name.
 The same rule applies to an input substituted into a larger operand
 such as `Fees::X{key}`. A byte view `src.{Layout}` retains the
 selected layout and byte order through explicit and named forwarding.
