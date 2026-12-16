@@ -7,8 +7,9 @@ namespace Vive.Surface.Frame.Logical
 
 private def quotedName (t : Token) :=
   Template.suppliedQuote t ||
-    (t.role matches .composed _ | .ordinary) && (Template.nameChar t.text.front || t.text.front == '`') &&
-      t.text.contains '`'
+    (t.role matches .composed _ | .ordinary) &&
+      if t.text.front == '`' then Family.followsQuote t.text
+      else Template.nameChar t.text.front && t.text.contains '`'
 
 /-- Once the enclosing rows have selected an input, a quoted component
     contributes its letters to a longer name. A whole quote still names
@@ -39,17 +40,27 @@ private def selectorRange (ts : Array Token) (i : Nat) : Option (Nat × Nat) := 
   let sep ← Family.loopSeparator? ts (i+2) (fun _ => false)
   guard (ts[sep+1]?.any (·.text == "["))
   let first := sep+2
-  return (first,Template.bracketEnd ts first 1 - 1)
+  return (first,min (Template.bracketEnd ts first 1) (ts.size-1))
+
+/-- A rendered header is a slice of the source stream. A local cursor
+    translates its first unconsumed token by the offset. -/
+structure SelectorView where
+  tokens : Array Token
+  start : Nat
+  offset : Nat
 
 /-- Evaluate the selected expression or list after the enclosing rows
-    have supplied its inputs. The binder and the rest of the body keep
-    their spelling. Each assembled name occupies a single token. -/
-def selectorTokens (ts : Array Token) (i : Nat) : Array Token := Id.run do
-  let some (first,last) := selectorRange ts i | return ts
-  unless ts.any quotedName first last do return ts
-  let some marker := ts.back? | return ts
-  let values := (rowTemplate (ts.extract first last)).map renderedName
-  return ((ts.extract 0 first ++ values) ++ ts.extract last (ts.size-1)).push marker
+    have supplied its inputs. Share the stream for an unchanged header
+    and copy only this directive when a name needs assembly. -/
+def selectorView (ts : Array Token) (i : Nat) : SelectorView := Id.run do
+  let raw := SelectorView.mk ts i 0
+  let some (first,last) := selectorRange ts i | return raw
+  unless ts.any quotedName first last do return raw
+  let some marker := ts.back? | return raw
+  let values := ts.extract first last
+  let names := (rowTemplate values).map renderedName
+  let header := (ts.extract i first ++ names).push marker
+  return ⟨header,0,i+(values.size-names.size)⟩
 
 namespace Static.Elements
 
@@ -62,9 +73,9 @@ def append (opening : Token) (out item : Array Token) : Array Token :=
 
 def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (close : String) : Except String (Family × Nat × Nat) := do
-  let terms := selectorTokens ts i
-  let (f,c) ← Pass.finish (familyHeader (some tables)) {path,tokens:=terms,pos:=i}
-  let finish := c.pos + (ts.size-terms.size)
+  let view := selectorView ts i
+  let (f,c) ← Pass.finish (familyHeader (some tables)) {path,tokens:=view.tokens,pos:=view.start}
+  let finish := c.pos+view.offset
   let site := ts[i]!.toSite
   let arrow := ts[finish]!
   unless arrow.text == "=>" do

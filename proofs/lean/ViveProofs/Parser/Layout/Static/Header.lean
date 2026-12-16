@@ -19,18 +19,17 @@ private theorem selectionSpan_iff : (ts[last]!.text == "]" || Frame.Logical.Rows
   simp only [Bool.or_eq_true,reaches_iff,beq_iff_eq,SelectionSpan]
 
 def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (kind : Directive) (first : Nat) :=
-  let terms := Frame.Logical.selectorTokens ts i
-  let offset := ts.size-terms.size
+  let view := Frame.Logical.selectorView ts i
   if Frame.FamilyDirective.operation ts i = "let" then
-    ∃ key text stop, Binding codes.constants path terms i key text stop ∧
-      kind = .family {names := #[key], rows := #[#[text]]} ∧ first = stop+offset
+    ∃ key text stop, Binding codes.constants path view.tokens view.start key text stop ∧
+      kind = .family {names := #[key], rows := #[#[text]]} ∧ first = stop+view.offset
   else if ts[i+1]!.text = "if" then
-    ∃ n stop, LineValue codes.constants path terms ts[i]!.toSite (i+2) n stop ∧
-      n.boolean ∧ kind = .condition (some (n.number != 0)) ∧ first = stop+offset
+    ∃ n stop, LineValue codes.constants path view.tokens ts[i]!.toSite (view.start+2) n stop ∧
+      n.boolean ∧ kind = .condition (some (n.number != 0)) ∧ first = stop+view.offset
   else if ts[i+1]!.text = "else" then
     kind = .condition none ∧ first = i+2
-  else ∃ selection t, Family.Header (some codes) {path,tokens:=terms,pos:=i} selection t (ts[i+1]!.text == "expand") ∧
-    SelectionSpan ts i (t.pos+offset-1) ∧ kind = .family selection ∧ first = t.pos+offset
+  else ∃ selection t, Family.Header (some codes) {path,tokens:=view.tokens,pos:=view.start} selection t (ts[i+1]!.text == "expand") ∧
+    SelectionSpan ts i (t.pos+view.offset-1) ∧ kind = .family selection ∧ first = t.pos+view.offset
 
 theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes path ts i kind first := by
   unfold Frame.Logical.Static.read Header
@@ -67,10 +66,19 @@ theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes pa
       rw [if_pos (selectionSpan_iff.mpr line)]
       rfl
 
+theorem view_progress (ts : Array Token) (i : Nat) :
+    i ≤ (Frame.Logical.selectorView ts i).start + (Frame.Logical.selectorView ts i).offset := by
+  unfold Frame.Logical.selectorView
+  simp only [Id.run]
+  repeat' first | (simp <;> omega) | split
+
 theorem Header.progress (h : Header codes path ts i kind first) : i < first := by
+  have initial := view_progress ts i
   unfold Header at h
   split at h
-  · obtain ⟨_,_,_,val,_,rfl⟩ := h; exact Nat.lt_of_lt_of_le val.progress (Nat.le_add_right ..)
+  · obtain ⟨_,_,_,val,_,rfl⟩ := h
+    have before := val.progress
+    omega
   split at h
   · obtain ⟨_,_,v,_,_,rfl⟩ := h
     have bound := v.1.forward
@@ -78,11 +86,13 @@ theorem Header.progress (h : Header codes path ts i kind first) : i < first := b
   split at h
   · rw [h.2]; omega
   · obtain ⟨_,t,got,_,_,rfl⟩ := h
-    have before : i+5 ≤ t.pos := got.span.2
+    have before : (Frame.Logical.selectorView ts i).start+5 ≤ t.pos := got.span.2
     omega
 
 theorem Header.family (h : Header codes path ts i (.family f) first) (loop : Frame.FamilyDirective.operation ts i ≠ "let") :
-    ∃ t, Family.Header (some codes) {path,tokens:=Frame.Logical.selectorTokens ts i,pos:=i} f t (ts[i+1]!.text == "expand") ∧ first = t.pos + (ts.size-(Frame.Logical.selectorTokens ts i).size) := by
+    let view := Frame.Logical.selectorView ts i
+    ∃ t, Family.Header (some codes) {path,tokens:=view.tokens,pos:=view.start} f t (ts[i+1]!.text == "expand") ∧
+      first = t.pos+view.offset := by
   rw [Header,if_neg loop] at h
   split at h
   · simp at h

@@ -19,19 +19,18 @@ def alternative (tokens : Array Token) (i : Nat) :=
     (i == 0 || tokens[i-1]!.line != tokens[i]!.line)
 
 def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
-  let terms := selectorTokens tokens i
-  let offset := tokens.size-terms.size
+  let view := selectorView tokens i
   if FamilyDirective.operation tokens i == "let" then
-    let (key,v,next) ← StaticWord.read tables.constants path terms i
-    return (.family {names := #[key],rows := #[#[v]]},next+offset)
+    let (key,v,next) ← StaticWord.read tables.constants path view.tokens view.start
+    return (.family {names := #[key],rows := #[#[v]]},next+view.offset)
   if tokens[i+1]!.text == "if" then
-    let (n,first) ← StaticWord.atLine tables.constants path terms tokens[i]!.toSite (i+2)
-    return (.condition (some (← n.condition path tokens[i+2]!.toSite)),first+offset)
+    let (n,first) ← StaticWord.atLine tables.constants path view.tokens tokens[i]!.toSite (view.start+2)
+    return (.condition (some (← n.condition path tokens[i+2]!.toSite)),first+view.offset)
   else if tokens[i+1]!.text == "else" then
     return (.condition none,i+2)
   else
-    let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens := terms,pos := i}
-    let finish := c.pos+offset
+    let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens := view.tokens,pos := view.start}
+    let finish := c.pos+view.offset
     if tokens[finish-1]!.text == "]" || Rows.reaches tokens i (finish-1) 0 then return (.family f,finish)
     else failAt path tokens[i]!.toSite "S_SYNTAX" "keep a static selection on one logical line"
 

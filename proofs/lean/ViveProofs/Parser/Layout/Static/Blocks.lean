@@ -60,10 +60,10 @@ theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p r
 /-- A local binding copies its suffix exactly once, with the selected
     literal, word or member and no additional indentation shift. -/
 theorem Selected.binding (s : Selected codes path ts i (.family f) first body) (local_ : Frame.FamilyDirective.operation ts i = "let") :
-    let terms := Frame.Logical.selectorTokens ts i
-    ∃ key t text stop, BindingPrefix path terms i key t ∧
-      Initializer codes.constants path (terms.extract t.pos stop) terms[i]!.toSite text ∧
-      first = stop + (ts.size-terms.size) ∧
+    let view := Frame.Logical.selectorView ts i
+    ∃ key t text stop, BindingPrefix path view.tokens view.start key t ∧
+      Initializer codes.constants path (view.tokens.extract t.pos stop) view.tokens[view.start]!.toSite text ∧
+      first = stop+view.offset ∧
       f = {names := #[key], rows := #[#[text]]} ∧
       Interval ts (bindingColumn codes ts i first) first body.stop ∧ body.shift = 0 := by
   have h := s.header
