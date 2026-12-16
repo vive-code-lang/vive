@@ -993,6 +993,29 @@ pub fn run() -> dst:word
         client = app.replace('Give(dst,Size)', 'Give(dst,Size,(dst,..))')
         self.assertEqual(run(relay, client), 8)
 
+    def test_generated_fragment_range_uses_early_syntax_bindings(self):
+        provider = """type Key = u8
+pub family Make name put
+  pub fn name() -> dst:word
+    expand put(..)
+"""
+        app = """import lib (Make)
+fragment Size(place dst,syntax Key)
+  dst = sizeof<{Key}>()
+instantiate Make run Size
+"""
+        def run(source):
+            return request('run', path='app.vive', source=app, files={'lib.vive': source},
+                           entry='run')['observation']['result']
+
+        late = provider.replace('    expand', '    static for Key in [u32]\n      expand')
+        for source in [provider, late]:
+            with self.assertRaisesRegex(Diagnostic, "no visible binding for syntax input 'Key'"):
+                run(source)
+        self.assertEqual(run(late.replace('put(..)', 'put(dst,Key)')), 4)
+        early = provider.replace('  pub fn', '  static for Key in [u16]\n    pub fn')
+        self.assertEqual(run(early.replace('    expand', '      expand')), 2)
+
     def test_external_range_exposes_lexical_types_through_bound_roles(self):
         provider = """type Lane = %s
 type Other = u64

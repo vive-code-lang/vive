@@ -306,10 +306,17 @@ def defaultOperand (s : Cursor) (f : TemplateFormal) : Option Operand := do
 
 /-- A bare range in a statement fragment supplies its own bindings.
     A marker supplied as syntax keeps the scope of its author. -/
-def visibleRole (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Bool :=
-  if f.input.captured then true else
-  let scope? := (origin.bind fun row => row.rangeOwner? gap.begin_.path gap.site.column).bind (·.inputs?)
-  scope?.all fun inputs => (supplied? inputs.find? (placeKey (Family.roleKey f.key))).isSome
+def visibleRole (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Bool := Id.run do
+  if f.input.captured then return true
+  let some row := origin | return true
+  let some scope := (row.rangeOwner? gap.begin_.path gap.site.column).bind (·.roles?) | return true
+  if scope matches .declaration _ then
+    -- A supplied fragment is selected before the generated procedure
+    -- binds its locals. Forward syntax from the declaring template.
+    let ts := gap.begin_.tokens
+    unless ts[0]?.any (·.text == "expand") &&
+        ts[1]?.any (fun t => !(row.token t.column matches .literal)) do return true
+  return (supplied? scope.find? (placeKey (Family.roleKey f.key))).isSome
 
 /-- A required name occupies the range marker, including for a capture. -/
 def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do

@@ -4650,6 +4650,12 @@ or helper declaration with that name does not supply the binding. Pass
 it explicitly, as in `expand put(dst,Key)`, or bind the name in the
 fragment. An optional input keeps its default. A missing forwarded
 value or syntax binding points to `..`.
+When a family generates a procedure and supplies the fragment name,
+the range takes required syntax from the template bindings available
+at expansion. A family parameter or a declaration-level `static for`
+can supply `Key`. To offer a procedure input, local or statement
+column as syntax, write it explicitly, as in `expand put(dst,Key)`.
+Captured values and places still use the procedure’s visible roles.
 If the caller supplies a range or an expression containing one as
 syntax, that range selects from the caller's scope.
 Passing the syntax on to another fragment preserves this choice.
