@@ -346,6 +346,28 @@ private def Index.authored (i : Index) (d : Document) (s : Symbol) (word : Token
     some (b :: if shared then bs.drop 1 else bs)
   {i with sites := .pure ⟨locals,computed,builtins⟩}
 
+/-- A literal input belongs to this worker. A whole placeholder can
+    supply a caller's name or carry a name from a fragment. -/
+private def Index.localInput (i : Index) (b : Binding) : Bool :=
+  let key := (i.doc.uri, b.scope.start.line+1, b.symbol.worker?.getD "")
+  let owner := i.supplied.get[key]?
+  let input := owner.bind fun info => info.binders.find? fun role => role.1 == b.symbol.target
+  input.all (·.2.2)
+
+/-- Nested workers share a label in its supplier's scope. A local
+    label cannot shadow an enclosing label supplied by the caller. -/
+private def Index.placeholder? (i : Index) (p : Position) (name : String) : Option Symbol := do
+  let here := fun b : Binding => b.symbol.kind == .variable && contains b.scope p
+  let source ← (i.locals.getD name []).find? here
+  let s := source.symbol
+  let quoted := name.front == '`'
+  if source.scope.start.line == p.line || (!quoted && s.worker?.isNone) then return s
+  for b in i.locals.getD s.target [] do
+    unless b.symbol.worker?.isSome && here b do continue
+    if b.scope.start ≤ source.scope.start then break
+    if quoted || !i.localInput b || i.localInput source then return {b.symbol with name}
+  return s
+
 /-- Resolve against the worker, but keep the spelling and range of
     each occurrence in the source that generated it. -/
 private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token)
@@ -355,8 +377,12 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
   for (t,arg) in captures do
     let span := d.span (t,t)
     let some word := d.wordIn? span | continue
-    let arg := (idx.localKind? .variable span.start t.text).getD arg
-    idx := (idx.bind arg arg.range).authored d arg word span
+    let exact := idx.placeholder? span.start t.text
+    if t.text.front == '`' && exact.isNone then continue
+    let arg := exact.getD arg
+    if exact.isNone && arg.placeType?.isNone then
+      idx := idx.bind {arg with name := Source.memberName arg.name} arg.range
+    idx := idx.authored d arg word span
   for t in terms do
     let p := d.start t
     if finish ≤ p then break
@@ -372,8 +398,8 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
       let root ← d.wordIn? span
       let s ← idx.localKind? .variable (d.start root) root.unquoted.text
       guard s.placeType?.isSome
-      return {s with name := name.takeWhile (· != '.')}
-    let here := receiver?.elim idx fun s => idx.bind s span
+      return s
+    let here := receiver?.elim idx fun s => idx.bind {s with name := name.takeWhile (· != '.')} span
     let some (sym,hit) := bound.map (·,span) <|> here.resolveToken? t p | continue
     let some word := d.wordIn? (d.span (t,t)) | continue
     -- A computed spelling can select the supplied worker name while a
@@ -385,7 +411,8 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
     else sym
     let hit := if checked.any (·.receiver) then d.span (t,t) else hit
     let catalog := sym.kind matches .enumMember | .property | .constant
-    idx := idx.authored d sym word hit (if checked.isSome || catalog then "" else name)
+    let quoted := receiver?.any (·.name.front == '`')
+    idx := idx.authored d sym word hit (if checked.isSome || catalog || quoted then "" else name)
   return idx
 
 private structure FrameSource where
@@ -436,7 +463,8 @@ private def FrameSource.expand (src : FrameSource) (i : Index) (inputs : Option 
       if path then row := some ((row.getD terms).set! j u)
       -- Keep a whole selection in its original spelling. Labels resolve
       -- against the called worker after substitution.
-      if literal && t.text.front == '{' && t.text.back == '}' && !terms[j+1]?.any (·.text == ":") then
+      if literal && (Surface.Frame.Family.inBraces t.text || (!member && t.text.front == '`')) &&
+          !terms[j+1]?.any (·.text == ":") then
         if let some arg := info.fragment.get[Surface.Frame.Family.roleKey t.text]? then
           captures := captures.push (t,arg)
           continue
@@ -1269,7 +1297,7 @@ private def Document.fragmentNames (d : Document) (first : Nat) : Symbols := Id.
       let i := start.pos + (DeclarationFamily.mode? ts[start.pos]!.text).isSome.toNat
       let name := if ts[i]!.text == "{" then ts[i+1]! else ts[i]!
       let key := Family.roleKey input.key
-      return (key,d.symbol name .variable key)
+      return (key,{d.symbol name .variable key with name := name.text})
     let read : Surface.Parse (Array (String × Symbol)) := do
       discard (Surface.Parser.memberName "a template")
       let paren ← Surface.accept "("
@@ -1288,19 +1316,23 @@ private def Index.bindWorker (i : Index) (owner : Symbol) (inside : Range)
   let some info := i.supplied? owner | return bind i
   let operands := info.fragment.get.fold (init := i) fun idx name arg =>
     if arg.placeType?.isSome && (idx.localKind? .variable inside.start name).isNone then
-      idx.bind arg inside else idx
+      let operand := {arg with name}
+      (idx.bind operand operand.range).bind operand inside else idx
   let i := bind operands
   let mut idx := i
-  for (name,placeholder) in info.binders do
+  for (name,placeholder,marked) in info.binders do
     let key := Surface.Frame.Family.roleKey placeholder
     let some b := (i.locals.getD name []).head? | continue
     if b.symbol.worker? != owner.worker? then continue
     idx := idx.bind {b.symbol with name := placeholder} b.scope
     if name == key then continue
     idx := idx.bind {b.symbol with name := key} b.scope
-    let inherited := i.localKind? .variable owner.range.start name
-    if !inherited.any (·.worker?.isSome) then
-      if let some s := info.fragment.get[name]? then idx := idx.bind s b.scope
+    let some s := info.fragment.get[name]? | continue
+    let inherited := fun key => i.localKind? .variable owner.range.start key
+    if !marked && !(inherited s.name <|> inherited name).any (·.worker?.isSome) then
+      idx := idx.bind s b.scope
+    else if s.name != name then
+      idx := idx.bind {b.symbol with name := s.name} b.scope
   return idx
 
 private def Index.workerSites (indexed headers : Index) (ordered : List (Core.Proc × Symbol))
@@ -1468,10 +1500,14 @@ open Surface.Frame in
     visible spelling to navigate its uses. -/
 private def workerVars (site : RowOrigin) (hidden : Bool) :=
   site.caller.fold (init := site.caller) fun vars key slot =>
-    if !(site.fragment.bind (·.keys[key]?)).any (·.declared) then vars else
-    let value := if hidden then privateSymbol slot else Source.memberName key
-    let vars := vars.insert key value
-    if key.front == '`' then vars else vars.insertIfNew ("`" ++ key ++ "`") value
+    let input := site.fragment.bind (·.keys[key]?)
+    if input.any (·.declared) then
+      let value := if hidden then privateSymbol slot else Source.memberName key
+      let vars := vars.insert key value
+      if key.front == '`' then vars else vars.insertIfNew ("`" ++ key ++ "`") value
+    else if hidden then vars else
+      let visible := (input.bind (·.marks.lookup 0)).bind (·.word? slot)
+      visible.elim vars fun label => vars.insert key (Source.memberName label)
 
 /-- A caller's named arguments and the callee's slots agree on the
     defining header, including when it uses several input signatures. -/
@@ -1560,15 +1596,18 @@ def Index.suppliedSites (idx : Index) (units : List Source.Module) (docs : Std.H
           let some (_,first) := origin.statement? | continue
           let args := fragments.getD first (.mk fun _ => d.fragmentNames first)
           fragments := fragments.insertIfNew first args
-          let typed := memoize fun _ => args.get.map fun key s =>
+          let typed := memoize fun _ => args.get.map fun _ s =>
             let ty := do
-              guard ((origin.fragment.bind (·.keys[key]?)).any Surface.Frame.LocalKey.declared)
-              let raw ← origin.caller[key]?
+              guard ((origin.fragment.bind (·.keys[s.name]?)).any Surface.Frame.LocalKey.declared)
+              let raw ← origin.caller[s.name]?
               let formal ← projections.get[(file,name,Surface.Frame.privateSymbol raw)]?
               idx.calls.storageType? formal
             ty.elim s s.withPlace
           let env := workerVars origin false
           let (places,binders) := readAt d (j+1) x.site.1 env frame (d.inputSites ts true true (some column))
+          let binders := binders.map fun (name,placeholder) =>
+            let input := origin.fragment.bind (·.keys.find? placeholder)
+            (name,placeholder,(input.bind (·.marks.lookup 0)).any (·.spelling?.isSome))
           entries := entries.insert (d.uri,x.site.1,worker file x.slot)
             ⟨places,some env,"",frame.logical,(fun _ _ => {}),typed,binders⟩
         let nested := doc.uri == idx.doc.uri &&
