@@ -2833,12 +2833,17 @@ private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
       comparisonPrefixes helper choices next spread stop else next
   return layouts.toList.filterMap fun (s,n) => if n == base then none else accept s
 
+/-- Calls in one scope share the spellings that can delimit an application. -/
+private structure HelperInputs where
+  values : Captured := {}
+  angles : Thunk Keys := Thunk.mk fun _ =>
+    values.filterMap fun _ v => v.bind fun a =>
+      if a.text.contains '<' || a.text.contains '>' then some a.text else none
+
 /-- A supplied piece of syntax can carry the opener or closer.
     Read known spellings, keeping each part at the original operand. -/
-private def suppliedAngles (args : Captured) (cursor shaped : Cursor) :
+private def suppliedAngles (parts : Keys) (cursor shaped : Cursor) :
     Option (Cursor × Array Nat) := do
-  let parts := args.filterMap fun _ v => v.bind fun a =>
-    if a.text.contains '<' || a.text.contains '>' then some a.text else none
   guard (!parts.isEmpty)
   let mut tokens := #[]
   let mut index := #[]
@@ -2857,9 +2862,10 @@ private def suppliedAngles (args : Captured) (cursor shaped : Cursor) :
 
 /-- Review the caller's choice and read each known helper's own parameters. -/
 private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (b : Review)
-    (args : Captured) (links : Thunk Links) (target? : Option Token)
+    (given : HelperInputs) (links : Thunk Links) (target? : Option Token)
     (loops selectors : List Frame.Family) (allNames : Unit → List String) :
     Parse (Option CallerUse × List NestedUse) := do
+  let args := given.values
   expect "expand"
   let root ← peek
   let token ← if target?.isSome then take else reference
@@ -2912,7 +2918,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let origin? : Option Frame.RowOrigin := if cursor.tokens.any (·.text == "..") cursor.pos then
     some {number := 0,caller := inputKeys f args}
   else none
-  let supplied := Thunk.mk fun _ => suppliedAngles args cursor shaped
+  let supplied := Thunk.mk fun _ => suppliedAngles given.angles.get cursor shaped
   let sites := Thunk.mk fun _ => comparisonSites cursor shaped fun t =>
     hole t || args.contains t.text || loops.any (·.names.contains t.text)
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
@@ -2986,8 +2992,8 @@ private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
   let scope := Thunk.mk fun _ =>
     let given := call.operands.foldl (init := ({} : Captured)) fun m p =>
       if omitted p then m else m.insert p.key none
-    fixedInputs f b given true
-  let selectors := Thunk.mk fun _ => (scopedSelectors f b scope.get (placeholders f) none).get
+    ({values := fixedInputs f b given true} : HelperInputs)
+  let selectors := Thunk.mk fun _ => (scopedSelectors f b scope.get.values (placeholders f) none).get
   let mut endRow := 0
   for j in [:f.body.size] do
     if j < endRow then continue
@@ -3049,7 +3055,7 @@ private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
 
 private structure Region where
   env : Source.Headers.Scope := {}
-  inputs : Captured := {}
+  inputs : HelperInputs := {}
   /-- Named settings not yet requested together by an open slot. -/
   pending : List Nat := []
   sites : Std.HashMap String Nat := {}
@@ -3366,9 +3372,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   -- A caller can override a public default. A nested invocation fixes omitted arguments.
   let local_ := known.get
   let identity := placeholders f
+  let earlyInputs := early?.map fun pair => ({values := pair.1} : HelperInputs)
   let lexicalTargets := Thunk.mk fun _ =>
-    f.locals.keys.foldl (init := early?.elim local_ (·.1)) fun inputs k =>
+    let values := f.locals.keys.foldl (init := early?.elim local_ (·.1)) fun inputs k =>
       inputs.insert k (some {site := f.definitionId,text := Source.memberName k})
+    ({values} : HelperInputs)
   let delegates := outer?.isNone && fragmentContent f == .delegation
   let rowsOf := if outer?.isSome then {f with statements := false} else f
   let defs := templates.map fun definitions =>
@@ -3429,7 +3437,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         guard (choices.any fun u => u.file == a.site.1 && u.name == a.text)
       scope.signature? (some a.site) {name with text := a.text}}
   let defaults := {roles.enter with groups := scope.reader,issuer? := some (issuer none)}
-  let mut regions : Array Region := #[{inputs := local_,env := {defaults,arithmetic := f.arithmetic}}]
+  let mut regions : Array Region := #[{inputs := {values := local_},env := {defaults,arithmetic := f.arithmetic}}]
   let mut callerRows : ExpressionRows := {}
   let mut iterations := f.locals.selected?.isSome
   let mut unread : Std.TreeSet Nat := {}
@@ -3448,7 +3456,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       guards := {site := j,inputs := [f.body[j]!]} :: guards
     let region := regions[k]!
     let env := region.env
-    let local_ := region.inputs
+    let local_ := region.inputs.values
     let group := selected.groups[k]?
     let fields? := group.bind (·.fields?)
     if fields?.isSome && !Frame.FamilyDirective.starts f.body[j]!.toSubstring.trimLeft "expand" then continue
@@ -3639,9 +3647,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if procedural then previous := written
       let dispatch := if !procedural || loops.isEmpty then loops else if f.statements then [] else
         ((site.bind (·.body?)).bind selectors.get.at?).elim [] (·.loops)
-      let keys := if procedural && f.statements && interpolated then lexicalTargets.get else early?.elim local_ (·.1)
+      let scope := if procedural && f.statements && interpolated then lexicalTargets.get else earlyInputs.getD region.inputs
+      let keys := scope.values
       let route := early?.elim links fun pair => .pure pair.2
-      let parser := nestedUses templates.get f b keys route target? loops dispatch fun _ =>
+      let parser := nestedUses templates.get f b scope route target? loops dispatch fun _ =>
         if branch then (selectors.get.at? j).elim [] (·.bindings.keys) else []
       let .ok ((caller?,targets),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
       let record (row : Json) (reads? : Option (List String)) (pos : Nat) (calls : List GuardCall) :
@@ -3892,7 +3901,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           next := (Frame.Logical.HeaderScope.define current tokens[1]!.operandName.unquoted sig h).toOption.getD current
         callerRows := {}
         regions := regions.set! k {region with
-          inputs := local_.insert tail[0]!.text none,
+          inputs := {values := local_.insert tail[0]!.text none},
           env := {env with signatures := next.signatures,defaults := next.defaults}}
       else if (typed || emitted || settings) && !(emitted && symbolic) then
         let header := Frame.Logical.parseTokens f.file none ts env.signatures defaults
