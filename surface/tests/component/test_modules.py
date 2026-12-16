@@ -2963,6 +2963,31 @@ pub fragment Read(place dst)
             run = request('run', path='app.vive', source=app, files=files, entry='go')
             self.assertEqual(run['observation']['result'], 816)
 
+    def test_mixed_list_cells_keep_their_suppliers_after_interpolation(self):
+        reader = """type A_left = u16
+type B_right = u8
+fragment Add(place dst,syntax T,n:word={T}.bit_width)
+  dst = dst +% n
+pub fragment Read(place dst,syntax stem,syntax rows=[B_right,{stem}_{Side}],syntax key=left)
+  static for {Side} in [key]
+    static for item in rows
+"""
+        source = """import lib (Read)
+type A_left = u32
+pub fragment Get(place dst)
+  expand Read(dst,A)
+pub fn run() -> dst:word
+  dst = 0
+  expand Get(dst)
+"""
+        for body in ('expand Add(dst,{item})',
+                     'static for arg in [{item}]\n        expand Add(dst,{arg})'):
+            files = {'lib.vive': reader + '      ' + body}
+            view = request('api', path='app.vive', source=source, files=files)
+            self.assertEqual(set(view['aliases']), {'lib.B_right', 'A_left'})
+            run = request('run', path='app.vive', source=source, files=files, entry='run')
+            self.assertEqual(run['observation']['result'], 40)
+
     def test_forwarded_list_keeps_a_completed_name(self):
         header = """type A_left = u8
 type A_right = u16

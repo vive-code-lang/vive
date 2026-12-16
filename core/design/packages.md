@@ -5038,6 +5038,9 @@ closed call, changing only `A_right` leaves this selection intact.
 The column can also read an input. With `syntax rows=[A_{Side}],
 syntax side=left`, iterate `rows` inside `static for {Side} in [side]`.
 Check `A_left` in the template pin even when the list has just one item.
+With `syntax rows=[B_right,{stem}_{Side}]` and caller-supplied `stem=A`,
+check the fragment's `B_right` and the caller's `A_left`. Putting either
+item in a new list such as `[{item}]` preserves its supplying file.
 
 Suppose the caller supplies `[Blue]` and the fragment passes
 `{item}_Rate` from that list to a helper. Check the caller's

@@ -3729,7 +3729,7 @@ private def ColumnSites.source? (sites : ColumnSites) (line : Nat) (word : Strin
   return none
 
 /-- A list written inside a loop can reorder or repeat fields from the
-    same supplied row. Keep the suppliers together through these lists. -/
+    same supplied row. An open cell can also read an earlier column. -/
 private def ColumnSites.projections (sites : ColumnSites) (line : Nat) (names : List String) :
     List Nat := Id.run do
   if sites.inputs.isEmpty || (sites.rows.at? line).all (fun g => g.loops.tail.isEmpty) then return []
@@ -3748,9 +3748,9 @@ private def ColumnSites.projections (sites : ColumnSites) (line : Nat) (names : 
     if g.dependency.front == '[' then
       inline_ := inline_ || names.any fun k =>
         (columnMatch? (leadingName k) (fun test => loop.names.findIdx? test)).isSome
-    else if inline_ then
-      if let some arg := argument? sites.inputs g.dependency then
-        supplied := supplied || arg.site != sites.home || (sites.cells[j]?.bind (·.get)).isSome
+    else if let some arg := argument? sites.inputs g.dependency then
+      supplied := supplied || inline_ && arg.site != sites.home ||
+        (sites.cells[j]?.bind (·.get)).isSome && (inline_ || loop.rows.any (·.any composed))
   return if supplied then groups.reverse else []
 
 private abbrev BoundRow := List (String × Option Origin)
@@ -3769,13 +3769,15 @@ private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
       let fields := current.map fun (key,site?) =>
         if site?.isSome then none else
         columnMatch? (leadingName key) (fun test => loop.names.findIdx? test)
-      if fields.all Option.isNone then
+      let openCell := fun (entry : String × Option Origin) => entry.2.isSome && composed entry.1
+      if fields.all Option.isNone && !current.any openCell then
         expanded := expanded.push current
         continue
       for row in loop.rows, r in [:loop.rows.size] do
         let env := Frame.Substitution.environment loop.names row
         let values := current.zipWith (fun entry j? => match j? with
-          | none => entry
+          | none =>
+            if openCell entry then (symbolic (.pure sites.inputs) entry.1 env,entry.2) else entry
           | some j =>
             let site? := arg?.map fun arg =>
               let field? := (sites.cells[i]?.bind (·.get)).bind (·[j]?)
