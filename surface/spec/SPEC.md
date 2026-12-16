@@ -1117,7 +1117,9 @@ select different labels, interpolating one in a syntax or value
 default MUST preserve its selection without granting access to a
 later column in the receiving fragment. An operand supplied by an
 earlier column MUST retain that supplier even when its spelling
-matches another column.
+matches another column. Interpolating a hole again can add
+another pair of braces around one name. Such a name keeps its
+whole operand identity. Joined names retain separate components.
 A supplied hole MUST remain open through a syntax
 default that copies it, until its column is available.
 When an override names that column or matches an enclosing

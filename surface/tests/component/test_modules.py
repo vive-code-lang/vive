@@ -4387,12 +4387,16 @@ pub fragment Read(place dst, syntax T)
 """
         app = """import lib (Read)
 pub fn run() -> dst:word
-  expand Read(dst,{`T`})
+  %s
 """
         for default in ("n:word=word(Tag::{b})", "syntax n=Tag::{b}"):
-            for columns in (("{`T`}", "{T}", "{T},{`T`}"), ("T", "{`T`}", "{`T`},T")):
-                provider = lib % (default, *columns)
-                run = request("run", path="app.vive", source=app, files={"lib.vive": provider}, entry="run")
+            for call, first, second, operands in (
+                ("expand Read(dst,{`T`})", "{`T`}", "{T}", "{T},{`T`}"),
+                ("expand Read(dst,{`T`})", "T", "{`T`}", "{`T`},T"),
+                ("static for `T` in [j]\n    expand Read(dst,{T})", "T", "{T}", "{T},T"),
+            ):
+                provider = lib % (default, first, second, operands)
+                run = request("run", path="app.vive", source=app % call, files={"lib.vive": provider}, entry="run")
                 self.assertEqual(run["observation"]["result"], 655)
 
     def test_a_forwarded_type_in_a_default_and_body_has_one_binding(self):

@@ -1696,7 +1696,11 @@ private def Lexical.wordInput? (lex : Lexical) (env : Substitution.Bindings)
     (t : Token) : Option LocalMark := do
   match t.role with
   | .composed _ => guard (!assembled t)
-  | .ordinary => guard (Family.bracedName t.text || env.contains t.text)
+  | .ordinary =>
+    -- Interpolating a supplied hole can wrap one name several times.
+    let hole := Family.inBraces t.text &&
+      Family.inputName ((t.text.toSubstring.dropWhile (· == '{')).dropRightWhile (· == '}')).toString
+    guard (hole || env.contains t.text)
   | .spelling _ | .privateWord .. => pure ()
   | _ => none
   lex.priorInput? env t t.text.length
