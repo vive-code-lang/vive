@@ -5972,6 +5972,10 @@ supplied the cell. A helper can receive the same selection through
 a bare, quoted or braced input. Changing which field `lane` opens
 or whether the worker may edit it requires a new template approval.
 A fixed hole leaves unrelated roles private.
+With `` syntax {`key`}=Other ``, bind `key` over `[part]` and
+`{key}` over `[spare]` in nested loops. Pass `` `key` `` as a
+helper’s `role` input. Its `fn({role}):word` reads `part`.
+Changing `part` requires approval. The unused `spare` stays private.
 The caller can also name the column. Pass `` `role` `` to
 `syntax name` and bind `static for {name} in [lane]`.
 The heading `` fn({`role`}):word `` now reads `lane`. Review

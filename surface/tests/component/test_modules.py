@@ -387,9 +387,16 @@ pub fragment Give(place dst, syntax apply, syntax ignored)
   static for {key} in [part]
     expand Relay(dst,apply,{key})
 """
+        bare_peer = provider.partition("pub fragment Give")[0] + """\
+pub fragment Give(place dst,syntax apply,syntax {`key`}=Other)
+  static for key in [part]
+    static for {key} in [spare]
+      expand Relay(dst,apply,`key`)
+"""
         forms = {
             "direct": provider, "relay": relay, "bare": bare, "marked": marked, "selected": selected,
             "joined": joined, "peer": peer, "suffix": suffix, "quote": quote, "fixed": fixed,
+            "bare peer": bare_peer,
         }
         named = provider.replace("syntax `key`=Other,syntax name=Open", "syntax name")
         repeated = named.partition("pub fragment Give")[0] + """\

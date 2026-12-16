@@ -4385,6 +4385,14 @@ private def operandAliases (fields : List String) (inputs : Thunk Keys) : Keys :
       if keys.contains plain then plain else k
     names.insert name selected
 
+/-- With a separately marked quote, a whole worker operand can select
+    the bare column while the same component in a name follows the hole. -/
+private def bareWorkerPeer? (inputs : Thunk Keys) (aliases : Keys) (raw : String) : Option String := do
+  guard (raw.front == '`' && inputs.get.contains (marker raw))
+  let bare := Source.memberName raw
+  guard (aliases[raw]? == some (marker bare))
+  return bare
+
 /-- A simple cell with no binding or declaration cannot supply a separate role. -/
 private def mayNameRole (lexical : Source.FileExports) (roles : Frame.PlaceTypes) (known : Captured) (item : String) :=
   roles.defaultType.isSome || roles.named.contains item || lexical.procedures.contains item ||
@@ -4405,7 +4413,10 @@ private def captureColumns (sites : Thunk ColumnSites) (inputs : Thunk Keys) (li
     let head ← (argument? known t).bind (·.worker?)
     guard (head.site == home)
     return head.text
-  let used := headings.foldl (mentions keys) (terms.foldl (mentions keys) {})
+  let refs := terms.foldl (init := {}) fun refs term =>
+    let refs := mentions keys refs term
+    (bareWorkerPeer? inputs keys term).elim refs (refs.insert ·)
+  let used := headings.foldl (mentions keys) refs
   if used.isEmpty then return ([],false)
   let used := target.row?.elim used fun pair => mentions keys used pair.1
   let fields := fields.filter used.contains
@@ -4454,7 +4465,8 @@ private def selectedRole? (home : Origin) (inputs : Thunk Keys) (known bound : C
   let matched? := pairs.find? fun m =>
     m.operand == raw && m.depth?.isSome &&
       (p.key.front != '{' || m.column != marker raw || known.contains m.column)
-  let field ← matched?.map (·.column) <|> aliases[raw]?
+  let field ← matched?.map (·.column) <|>
+    (bareWorkerPeer? inputs aliases raw).filter bound.contains <|> aliases[raw]?
   guard (field.front != '{' || raw == operandText slot)
   -- An exact selection already issued its own value. Looking up the
   -- column again by name could reach a later binding.
