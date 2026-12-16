@@ -2981,6 +2981,37 @@ pub fragment Read(place dst, place src, syntax {T}=key)
         assert pinned == capture(example.replace("u24be", "u32le"))
         assert pinned["referencedTypes"] != capture(example.replace("key:u16be", "key:u16le"))["referencedTypes"]
 
+    # An open first arm accepts both a slice and a typed octet view.
+    prefix = "type key = bytes<u16be>\npacked Packet key:u16le\n"
+    open_read = """pub fragment Read(place dst, place b, place c, place n, syntax {K}=key)
+  tmp := if n == 0 then b[..] else c.Packet
+  dst = tmp.{K}[0]
+"""
+    worker = """pub family Get(Name, {K}=key)
+  pub fn Name(b:slice<u8>, c:bytes, n:word):word
+    tmp := if n == 0 then b[..] else c.Packet
+    return tmp.{K}[0]
+"""
+    array_read = open_read.replace("tmp :=", "local:u8[2] := [2,1]\n  tmp :=").replace("b[..]", "local[..]")
+    rows = open_read.replace("tmp := if n == 0 then b[..] else c.Packet", "tab := [c,c]\n  tmp := tab[n].Packet")
+    table_input = rows.replace("tab := [c,c]\n  tmp := tab", "tmp := b")
+    generic = """type Fields<I> = bytes<Packet>
+fn load<T:integer>(src:bytes, i:T) -> out:Fields<T>@src => src.Packet
+"""
+    returned = generic + open_read.replace("c.Packet", "load(c,n)?")
+    explicit = returned.replace("load(c,n)?", "load<word>(c,n)?")
+    nested = returned.replace("tmp :=", "peer := load(c,n)?\n  tmp :=")
+    nested = nested.replace("else load(c,n)?", "else (if n == 1 then peer else c.Packet)")
+    nested_open = open_read.replace("else c.Packet", "else (if n == 1 then c.Packet else b[..])")
+    examples = [(open_read, (True, True)), (nested_open, (True, True)),
+                (worker.replace("slice<u8>", "view<u8>"), (False, True))]
+    examples.extend((body, (True, False)) for body in (worker, array_read, rows, table_input, returned, explicit, nested))
+    for body, expected in examples:
+        original = capture(prefix + body)
+        packet_changed = original != capture(prefix.replace("key:u16le", "key:u16be") + body)
+        alias_changed = original != capture(prefix.replace("bytes<u16be>", "bytes<u16le>") + body)
+        assert (packet_changed, alias_changed) == expected, body
+
     (work / "impl.vive").write_text("""type Cell = bytes<u16be>
 pub fragment Read(place dst, place src, syntax items)
   static for {T} in items

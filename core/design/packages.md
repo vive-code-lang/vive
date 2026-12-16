@@ -5328,6 +5328,18 @@ If a worker stores that result in `saved`, a default such as
 declarations, fixed result tuples and `place` aliases. If an inner
 branch binds `saved` to raw bytes, `key` can select a layout alias
 there. Using the default in both scopes records both selections.
+
+Consider `packed Packet key:u16le` and `type key = bytes<u16be>`.
+After `tmp := if n == 0 then b[..] else c.Packet`, the type of `b`
+affects `tmp.{T}[0]` with the default `syntax {T}=key` even when
+`n` is zero. A `slice<u8>` takes the packet layout from the second
+arm. A `view<u8>` keeps its octet view and selects the alias.
+With `b` holding `06 02`, the two results are 518 and 1,538. A
+fragment that accepts both callers records both layouts. A worker
+with a declared input records the selected one. A table row such
+as `rows[i].Packet` and a generic procedure with a fixed packet
+result also identify the layout.
+
 A literal field used only in the private body stays
 private. If an earlier [template promise](../tests/integration/packages/import_contracts.py)
 omits a selected layout, inspect `vive package contract DIR --entry Read`
