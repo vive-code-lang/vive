@@ -29,11 +29,14 @@ def apiRequirements (types : Frame.TypeNames) (view : RequirementView) (p : Core
 def Input.bodyFields (i : Input) (calls : Core.Declarations.MethodSelections) :
     Except String (String → List (String × Json)) := do
   let c := i.checked
-  let policies ← Core.Declarations.bodyRestrictions c.procs c.methods c.records
+  let (policies,ordinary) ← Core.Declarations.bodyRestrictions c.procs c.methods c.records
+  let drops := Core.DropEffects.index c.records
+  let independent := Core.Dependents.members ordinary <| c.procs.filterMap fun q =>
+    if Core.CallEnvironment.independentControls (Core.CallEnvironment.workerFlags drops q) then some q.decl.name else none
   let workers := Std.HashMap.ofList (i.workerNames.toList.map Prod.swap)
   return fun n =>
     let worker := workers.getD n n
-    let blocked := Core.Declarations.bodyExcludes policies worker
+    let blocked := Core.Declarations.bodyExcludes policies worker ++ if independent.contains worker then ["ambient"] else []
     let inputs := calls.inputs n
     let writes := inputs.writes ++
       Compiler.bodyReads inputs.ownerReads (calls.withoutDestinations n) (calls.conditionalReads n)

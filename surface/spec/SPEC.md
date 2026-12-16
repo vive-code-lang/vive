@@ -363,6 +363,14 @@ A function or choice lists `bodyBankWrites` for input
 stacks its instructions or ordinary callees may change. The selected
 method must leave shared stacks unchanged.
 
+A [scoped callback](#c-providers-and-synchronous-callbacks) keeps each captured loan
+descriptor intact. `bodyDescriptorWrites` lists input positions for
+which the body or an ordinary callee lacks that guarantee. At a
+method call, `{"kind":"retained","ifCaptured":0,"position":2}`
+means that capturing the caller's first input requires the selected
+method to retain its third input. An edit of the bytes can preserve
+their descriptor.
+
 A scalar with a live reference may supply an ordinary read or a `val` input.
 For example, `sum(&n, n)?` can call `fn sum(p:&word, x:word):word => p +% x`.
 If `p` already refers to `n`, use `sum(p, n)?`. For generic `n:T`, an
@@ -420,9 +428,11 @@ stores a destination, respectively. All conditions in a row apply
 together. An empty list indicates a private check. Package pins include
 these conditional rows in `requires`.
 
-A function or choice can list `faultFree`, `workerSafe` or `isolated`
+A function or choice can list `faultFree`, `workerSafe`, `isolated` or `ambient`
 in `bodyExcludes` if its own instructions or ordinary callees rule
-out that guarantee. The scan stops at the next method selection.
+out that guarantee. `ambient` rules out use in a callback that
+borrows the host's floating-point controls. The scan stops at the
+next method selection.
 For a generic with overrides, the function row describes the default
 body. Check the selected choice and any further calls for the actual
 type tuple. An absent exclusion does not certify a concrete call.

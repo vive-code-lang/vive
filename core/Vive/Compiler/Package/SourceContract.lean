@@ -50,7 +50,7 @@ private def View.requirements (v : View) (m : Member) (offer : LinkedWorker) (na
     else v.selections.withoutDestinations m.signature.name
   let inputs := if ordinary && !Declarations.uncoveredInput m.signature m.abi.readOnly then {}
     else v.selections.inputs m.signature.name
-  let inputs := if ordinary then {inputs with bankWrites := [], ownerWrites := []} else inputs
+  let inputs := if ordinary then {inputs with bankWrites := [], ownerWrites := [], descriptorWrites := []} else inputs
   let checks := Core.deferredIndex fun _ =>
     (v.selections.permissions m.signature.name,v.selections.review m.signature.name)
   let apps := selections.filterMap fun app => do
@@ -181,7 +181,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     (published? := some fun n => members[n]!.abi.ownerReads)
   let restrictions ← if u.methods.isEmpty then pure ⟨{},{},{}⟩ else do
     let blocked := checked.filter fun q => !members[q.decl.name]!.abi.isolated
-    Declarations.bodyRestrictions blocked u.methods u.records
+    pure (← Declarations.bodyRestrictions blocked u.methods u.records).1
   let exposed := ids.filterMap fun k => frames[k]?
   let shapes := u.records.map (Declarations.nominal u.records none)
   let written := writtenTypes shapes files.publicCalls (Thunk.mk fun _ =>

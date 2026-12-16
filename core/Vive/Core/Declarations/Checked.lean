@@ -11,7 +11,7 @@ namespace Vive.Core.Declarations
 /-- Restrictions reached without selecting another implementation. The
     name-based ABI also includes overrides that a concrete caller can skip. -/
 def bodyRestrictions (workers : List CheckedProc) (methods : MethodTable) (records : List Record) :
-    Result (CallPolicies (Std.HashSet String)) := do
+    Result (CallPolicies (Std.HashSet String) × List (String × String)) := do
   let native := CallPolicy.Storage.resolve records
   let (direct,edges) ← CallPolicy.collect (CallPolicies.add native) workers ⟨[],[],[]⟩ []
   let choices := Std.HashSet.ofList (methods.map Prod.fst)
@@ -20,7 +20,7 @@ def bodyRestrictions (workers : List CheckedProc) (methods : MethodTable) (recor
   let faults := blocked direct.faults
   let workers := if direct.workers == direct.faults then faults else blocked direct.workers
   let isolation := if direct.isolation == direct.workers then workers else blocked direct.isolation
-  return ⟨faults,workers,isolation⟩
+  return (⟨faults,workers,isolation⟩,ordinary)
 
 def bodyExcludes (r : CallPolicies (Std.HashSet String)) (name : String) : List String :=
   [("faultFree",r.faults),("workerSafe",r.workers),("isolated",r.isolation)].filterMap fun (key,blocked) =>

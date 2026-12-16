@@ -23,13 +23,19 @@ def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
 
 /-- A descriptor can be copied while its bytes change. Each call
     contributes every receiving position, even for repeated actuals. -/
-@[inline] private def scan (rows : Rows) : Instr → Rows
-  | .step (.call name _ args _) .. => FormalPlan.forward name (fun _ => false) rows args
+@[inline] private def scanAs (target : String → List Ty → α) (rows : FormalPlan.Uses α) : Instr → FormalPlan.Uses α
+  | .step (.call name ts args _) .. => FormalPlan.forward (target name ts) (fun _ => false) rows args
   | .step op .. => FormalPlan.applyWrites rows (Range.writtenSlots true op)
   | _ => rows
 
-def initial (q : CheckedProc) : Rows :=
+private abbrev scan := scanAs fun name _ => name
+
+def initial (q : CheckedProc) : FormalPlan.Uses α :=
   q.decl.args.toArray.mapIdx fun i s => if inputAt q s i then some [] else none
+
+/-- Keep the type tuple for each forwarded descriptor in a generic body. -/
+def bodyUses (target : String → List Ty → α) (q : CheckedProc) : FormalPlan.Uses α :=
+  q.code.foldl (scanAs target) (initial q)
 
 def rules (q : CheckedProc) : Rules :=
   if q.decl.args.any input then Analysis.Indexed.entries (q.code.foldl scan (initial q)) id else []
@@ -64,7 +70,7 @@ def Allows (p : Edge → Prop) (i : Nat) : Instr → Prop
 
 private theorem scanned (xs : Rows) (ins : Instr) :
     Ready p (scan xs ins) i ↔ Ready p xs i ∧ Allows p i ins := by
-  unfold scan
+  unfold scan scanAs
   split
   · rename_i name ts args ws y n
     rw [Rows.forwarded]

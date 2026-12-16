@@ -14,6 +14,7 @@ inductive InputDuty where
   | sharedBank (input position : Nat)
   | readOnly (input position : Nat)
   | ownerRead (input : Option Nat) (position : Nat)
+  | retained (input position : Nat)
 
 /-- `none` requests the whole method. A position requests a read.
     Only a request outside the executable graph has positional paths. -/
@@ -26,6 +27,7 @@ structure InputUse where
   ownerWrites : List Nat := []
   ownerReads : List OwnerRead := []
   forwarded : Std.HashMap ProcInstance (List InputDuty) := {}
+  descriptorWrites : List Nat := []
 
 structure ReceiverBinding where
   receiver : Ty

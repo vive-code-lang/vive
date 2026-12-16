@@ -9,7 +9,7 @@ namespace Vive.Core.Declarations
 def InputUse.writes (inputs : InputUse) : List (String × Lean.Json) :=
   let positions := fun key (xs : List Nat) => if xs.isEmpty then [] else [(key,Lean.toJson xs)]
   positions "bodyBankWrites" inputs.bankWrites ++ positions "bodyScalarWrites" inputs.scalarWrites ++
-    positions "bodyOwnerWrites" inputs.ownerWrites
+    positions "bodyOwnerWrites" inputs.ownerWrites ++ positions "bodyDescriptorWrites" inputs.descriptorWrites
 
 def asJson (number : Int → Lean.Json) : JsonOutput.Value → Lean.Json
   | .null => .null
@@ -48,6 +48,8 @@ def applicationRequirements [ToJson ReadTrigger] (number : Int → Json) (review
   let read := fun (kind : String) (input position : Nat) => some <| Json.mkObj [
     ("kind",toJson kind),("position",toJson position),("ifReadOnly",toJson input)]
   duties ++ forwarded.filterMap fun
+    | .retained input position => some <| Json.mkObj [
+        ("kind",toJson "retained"),("position",toJson position),("ifCaptured",toJson input)]
     | .sharedBank input position =>
       if shared.contains position then none else some <| Json.mkObj [
         ("kind",toJson "sharedBank"),("position",toJson position),("ifShared",toJson input)]

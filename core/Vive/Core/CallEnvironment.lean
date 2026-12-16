@@ -82,6 +82,10 @@ private def checkReleases (p : Checked) (instances : Std.HashSet ProcInstance) :
       if releases q (fun ty => affects (ty.subst bindings)) then
         throw s!"{q.decl.location}: callback body {q.decl.name} releases storage that may change floating-point controls"
 
+/-- Deterministic arithmetic, a parallel region or a provider that can change controls. -/
+@[inline] def independentControls (flags : Nat) : Bool :=
+  flags.testBit 1 || flags.testBit 2 || flags.testBit 4
+
 /-- Share local requirements with package publication. At admission, follow
     type arguments to the selected methods. All drivers share one traversal
     and inspect each distinct body once. -/
@@ -95,9 +99,7 @@ def checkCallbacks (p : Checked) (instances : List ProcInstance) : Result Unit :
   checkReleases p visited.members
   p.procs.forM fun q => do
     if visited.value.contains q.decl.name then
-      let flags := localFlags q
-      -- Deterministic arithmetic, a parallel region or an opaque provider.
-      if flags.testBit 1 || flags.testBit 2 || flags.testBit 4 then
+      if independentControls (localFlags q) then
         throw s!"{q.decl.location}: callback body {q.decl.name} requires independent floating-point controls"
 
 /-- Check each loan on the selected callback's concrete descriptor plan.

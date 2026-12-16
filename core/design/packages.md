@@ -4950,6 +4950,13 @@ lists inputs whose stacks the body or its ordinary callees may change.
 Compare this list with the exact target's `bankWrites`. The method's aggregate
 `bankWrites` can cover more positions than a particular selection.
 
+A scoped callback must keep each captured loan descriptor intact.
+For `{"kind":"retained","ifCaptured":0,"position":2}`, capturing
+the caller's first input requires retention of the third input in
+the selected method. `bodyDescriptorWrites` lists positions where
+the body or an ordinary callee lacks that guarantee. A write to
+the bytes alone can preserve their descriptor.
+
 A caller can repeat a scalar or pass a word literal where the selected body
 preserves the input. If a private helper forwards the second input
 to the third method position, the application can report

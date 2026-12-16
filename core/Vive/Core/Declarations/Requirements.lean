@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
 import Vive.Analysis.Unique
+import Vive.Core.ByteInputs
 import Vive.Core.Check.BankEffects
 import Vive.Core.Declarations.Interface
 import Vive.Core.Declarations.Names
@@ -199,7 +200,7 @@ private def followInput (bodies : InputBodies) (inspect : Proc → Nat → Bool)
 
 /-- An ordinary write prevents sharing a view's stack or repeating a
     scalar. At a method boundary the decision follows the selected input. -/
-private def inputUse (v : RequirementView) (bank : Thunk BankEffects.Index) (scalar : Thunk InputBodies)
+private def inputUse (v : RequirementView) (bank : Thunk BankEffects.Index) (scalar descriptor : Thunk InputBodies)
     (owner : Option (Thunk OwnerBodies)) (known : Thunk (List OwnerRead)) (choices : Thunk (Std.HashSet String))
     (source : String → String) (d : Proc) : InputUse :=
   let inst := ProcInstance.mk d.name (d.params.map Ty.var)
@@ -225,6 +226,12 @@ private def inputUse (v : RequirementView) (bank : Thunk BankEffects.Index) (sca
   let atSlot := position (source d.name)
   let out := Analysis.Indexed.foldl d.args ({} : InputUse) fun out i s => Id.run do
     let some input := atSlot i | return out
+    let out := if ByteInputs.input s then
+      let next := followInput descriptor.get (fun _ _ => true)
+      match (next (inst,i)).bind (reached next) with
+      | .error _ => {out with descriptorWrites := input :: out.descriptorWrites}
+      | .ok targets => forward out targets fun _ pos => some (.retained input pos)
+    else out
     -- A type parameter can require both scalar and owner permissions.
     let view := s.ty.isView
     let out := if view || unprotected d i s then
@@ -259,7 +266,8 @@ private def inputUse (v : RequirementView) (bank : Thunk BankEffects.Index) (sca
         if data.untouched d.name j || StorageInputs.headerRead d d.args[j]! j then none
         else some (.ownerRead (if required then none else some input) j)
     return preserved.getD {out with ownerWrites := input :: out.ownerWrites}
-  {out with bankWrites := out.bankWrites.reverse, scalarWrites := out.scalarWrites.reverse,
+  {out with descriptorWrites := out.descriptorWrites.reverse,
+            bankWrites := out.bankWrites.reverse, scalarWrites := out.scalarWrites.reverse,
             ownerWrites := out.ownerWrites.reverse, ownerReads := out.ownerReads.reverse}
 
 structure MethodSelections where
@@ -461,6 +469,7 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
         guard (prove q i)
         return children.filter (!blocked ·))
   let scalars := deferredIndex fun _ => indexedBodies (fun q i => ScalarInputs.templateRead p q i) ScalarInputs.bodyUses
+  let descriptors := deferredIndex fun _ => indexedBodies (fun _ _ => false) (ByteInputs.bodyUses ProcInstance.mk)
   let stop := fun n => v.methods.contains (source n)
   let ownLoans := deferredIndex fun _ => StorageInputs.parameterLoans p stop
   let reviews := deferredIndex fun _ => StorageInputs.reviewLoans p ownLoans stop
@@ -494,9 +503,9 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
   let choices := deferredIndex fun _ => Std.HashSet.ofList (targets.get.toList.flatMap Prod.snd)
   let paths := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ =>
     let known := deferredIndex fun _ => (published?.map fun f => f q.decl.name).getD []
-    inputUse v banks scalars owner known choices source q.decl
+    inputUse v banks scalars descriptors owner known choices source q.decl
   let inputs := fun (n : String) =>
-    if (v.procedures[n]?).any (fun d => !d.isMethod && (d.args.any (·.ty.isView) || uncoveredInput d [] ||
+    if (v.procedures[n]?).any (fun d => !d.isMethod && (d.args.any (fun s => s.ty.isView || ByteInputs.input s) || uncoveredInput d [] ||
         (owner.isSome && d.args.any (StorageInputs.ownedInput d)))) then
       (paths.get[n]?.map (·.get)).getD {} else {}
   let withoutDestinations := fun n => (index.get[n]?).elim [] fun q => StorageInputs.requirements q ownLoans

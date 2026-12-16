@@ -1391,6 +1391,32 @@ bind step<word> spend
     for row in workers("  other:u8[5] := ..0\n  part:mutbytes := edit other[..]\n  save part 71\n"):
         assert 0 not in row["retained"]
 
+    # Only the word override loses the captured slice. Forwarding the
+    # caller's loan instead of a local one changes that caller's duty.
+    relay = """fn spend(data:word[], n:word)
+  guard (f64(n) + f64(n)).bits > 0
+  aux:u8[5] := ..0
+  part:mutbytes := edit aux[..]
+  save part 71
+fn step<T>(data:word[], n:word)
+  guard n < 100
+bind step<word> spend
+pub fn hold<T>(weights:word[], n:word)
+  row:word[1] := [17]
+  local := row[..]
+  step<T>(local,n)?
+"""
+    for actual in ("local", "weights"):
+        published = capture(relay.replace("step<T>(local,n)", f"step<T>({actual},n)"))
+        file = json.loads(subprocess.check_output([ROOT/"vive", "api", work/"lib.vive"]))
+        binding, = file["bindings"]
+        target = next(c for c in binding["choices"] if c["kind"] == "exact")
+        assert "ambient" in target["bodyExcludes"] and target["bodyDescriptorWrites"] == [0]
+        for caller in (binding, published["procedures"]["hold"]):
+            call, = caller["applications"]
+            duty = {"kind": "retained", "ifCaptured": 0, "position": 0}
+            assert (duty in call.get("requires", [])) == (actual == "weights")
+
     frame = "pub frame Pool data:owner n:word old:vacant\n  expose n\n  state ready n data\npub fn spare():word => 0\n"
     layout = capture(frame)
     assert layout["frames"]["Pool"] == {
@@ -3102,7 +3128,7 @@ end
     binding = json.loads(subprocess.check_output(api))["bindings"]
     subprocess.run(check, check=True, stdout=subprocess.DEVNULL)
     call, = previous["slices"]["windows"][""]["applications"]
-    assert sorted(u["position"] for u in call["requires"] if "ifShared" not in u) == [1, 2]
+    assert sorted(u["position"] for u in call["requires"] if "ifShared" not in u and "ifCaptured" not in u) == [1, 2]
     assert {"kind": "sharedBank", "position": 3, "ifShared": 2} in call["requires"]
     for changed in (model.replace("save c", "save b"), model.replace("x[1,1] y", "y x[1,1]")):
         assert capture(changed) != previous

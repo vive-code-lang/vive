@@ -972,6 +972,10 @@ lists `workerSafe` in `bodyExcludes`. A spawned call using that
 choice can fail admission even when it has no type requirements.
 If a caller also makes a synchronous call with a different tuple,
 look for `workerSafe` in the spawned application's `requires`.
+For an ambient callback, check the selected choices for `ambient`
+in `bodyExcludes`. When a callback captures a slice, follow each
+`retained` duty from `ifCaptured` to the method's `position`.
+That position must be absent from `bodyDescriptorWrites`.
 For a call with `permit`, compare a grant like `sync@1` with the
 choice's `bodyEffects`. Slot 1 means the second input of the method,
 even if a helper passes its own inputs in reverse order.
