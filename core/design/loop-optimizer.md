@@ -1796,7 +1796,13 @@ can fall between two field starts. If the guard fails, the original loop
 can still complete some laps before a read refuses.
 
 For a bounded byte copy, the speed profile stops the transfer at the first
-limit or view boundary. Overlapping writes can supply later reads. The
+limit or view boundary. Raw bytes and typed octets share this ordered
+transfer. If both addresses use one cursor, a prefix of at least two
+bytes selects the fast path. Independent cursors still use the quoted
+trip count. For typed octets the transfer reads at the cursor and can
+add a destination offset. Wider typed fields and extra scalar
+assignments keep their checked schedules.
+Overlapping writes can supply later reads. The
 [ordered transfer](../runtime/vive_views.h) repeats the starting bytes in
 that case. If the last store advances both cursors to their limits, the
 write test selects the exit. At a short view the scalar body executes the

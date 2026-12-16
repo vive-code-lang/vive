@@ -20,6 +20,21 @@ def prove(source, name, *additional):
 
 
 def check_copy_profiles(probe):
+    probe.write_text("""pub fn stamp(edit dst:mutbytes, at:word, src:view<u8>):word
+  return dst.write(at, src)?
+pub fn fields(edit dst:mutbytes, src:view<u8>, a b first stop:word)
+  for i in first..stop
+    dst.u16le[@a +% 2 *% i] = src.u16le[@b +% 2 *% i]
+pub fn last_byte(edit dst:mutbytes, src:view<u8>, a b first stop:word):word
+  last := 0
+  for i in first..stop
+    x := src.u8[@a +% i]
+    dst.u8[@b +% i] = x
+    last = x
+  return last
+""")
+    for name in ('stamp', 'fields', 'last_byte'):
+        prove(probe, name, 'renderedWorker', 'renderedExport', 'renderedViews')
     probe.write_text("""import std.byte_copy (byte_copy)
 fn save(value:word):word
   using cell := owner.from(value)?

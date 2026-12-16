@@ -330,7 +330,8 @@ private def compileLap (effects : EffectPlan) (table : SlotTable p) (region : Re
     let (cursors,reductions,writes) := lap.updates initial
     guard (cursors.contains counter)
     let fixedOrigin := fun i => unchanged i && !cursors.contains i
-    guard (lap.body.requiredSpans.all fun s => cursors.contains s.cursor &&
+    let spans := lap.body.requiredSpans
+    guard (spans.all fun s => cursors.contains s.cursor &&
       s.base.all fun
         | .word c => fixedOrigin c.axis
         | .cell i _ => fixedOrigin i
@@ -363,6 +364,14 @@ private def compileLap (effects : EffectPlan) (table : SlotTable p) (region : Re
       fullWords := Thunk.mk fun _ => body.fullWords ranges.get reductions writes, full_eq := rfl,
       transfer := body.transfer? counter reductions bounds, transfer_eq := rfl,
       checks := body.mapChecks bounds, checks_eq := rfl }
+    -- Only direct cursor reads, stores and their address sums share the
+    -- byte-copy proof. Other typed accesses keep their checked schedules.
+    if spans.any (fun s => (ty s.view).isTypedView) then
+      guard (plan.transfer.isSome && region.members.all fun pc => match p.code[pc]! with
+        | .step (.byteLoad _ _ i .u8) .. => i == .reg counter
+        | .step (.bin .add _ a b) .. => a == .reg counter || b == .reg counter
+        | .step (.byteStore _ _ _ .u8) .. | .step (.cmp ..) .. | .jump .. => true
+        | _ => false)
     if body.reads.isEmpty then guard plan.packedWord?.isSome
     if scan.isSome then guard tables.isEmpty
     return (plan,decision)

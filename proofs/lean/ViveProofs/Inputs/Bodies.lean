@@ -22,7 +22,9 @@ def Kind.eligible (k : Kind) (q : CheckedProc) (i : Nat) (s : Slot) : Prop := ma
   | .word =>
     let loan := q.decl.nativeLeaf.isNone ∧ ∃ a ∈ q.decl.args, a.sharedReferenceInput ∧ a.ty.referent.isScalar
     ((s.ty = .word ∨ loan ∧ s.ty.isScalar) ∧ AddressFree q.code.toList i) ∧ ScalarInputs.eligible q i
-  | .descriptor => s.live ∧ s.origins = none ∧ (s.ty.isByteView ∨ ∃ t, s.ty = .slice t) ∧
+  | .descriptor =>
+    let ty := s.ty.octetCarrier
+    s.live ∧ s.origins = none ∧ (ty.isByteView ∨ ∃ t, ty = .slice t) ∧
       q.decl.nativeLeaf ≠ some (.region .edit) ∧
       ∀ w, q.decl.nativeLeaf = some (.linked w) → i ∈ w.retained
 

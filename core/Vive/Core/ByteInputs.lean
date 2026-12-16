@@ -13,7 +13,7 @@ def contains (plan : Plan) (name : String) (i : Nat) : Bool :=
   (plan.lookup name).any (·.contains i)
 
 def input (s : Slot) :=
-  s.live && s.origins.isNone && s.ty.isLoanDescriptor
+  s.live && s.origins.isNone && s.ty.octetCarrier.isLoanDescriptor
 
 def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
   input s && (match proc.decl.nativeLeaf with
@@ -130,6 +130,6 @@ theorem excludes_scalar {p : Checked} (found : p.procs.find? (·.decl.name == na
   obtain ⟨s,read,ok⟩ := (validated p m found).1
   cases Option.some.inj (read.symm.trans arg)
   unfold Ty.isScalar at scalar
-  split at scalar <;> simp_all [inputAt,input,Ty.isLoanDescriptor,Ty.isByteView]
+  split at scalar <;> simp_all [inputAt,input,Ty.isLoanDescriptor,Ty.octetCarrier,Ty.byteCarrier,Ty.isByteView]
 
 end Vive.Core.ByteInputs

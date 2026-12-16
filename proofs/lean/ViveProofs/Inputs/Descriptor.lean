@@ -6,15 +6,13 @@ import ViveProofs.Inputs.Bodies
 namespace ViveProofs.Inputs.Descriptor
 open Vive.Core
 
-private theorem slot (s : Slot) : ByteInputs.input s ↔
-    s.live ∧ s.origins = none ∧ (s.ty.isByteView ∨ ∃ t, s.ty = .slice t) := by
-  unfold ByteInputs.input
-  cases s.ty <;> simp [Ty.isLoanDescriptor, and_assoc]
+private theorem descriptor (ty : Ty) : ty.isLoanDescriptor ↔ ty.isByteView ∨ ∃ t, ty = .slice t := by
+  cases ty <;> simp [Ty.isLoanDescriptor]
 
 private theorem eligible (q : CheckedProc) (i : Nat) (s : Slot) :
     ByteInputs.inputAt q s i ↔ Kind.descriptor.eligible q i s := by
   unfold ByteInputs.inputAt Kind.eligible
-  simp only [Bool.and_eq_true,slot,and_assoc]
+  simp only [ByteInputs.input,Bool.and_eq_true,descriptor,and_assoc]
   cases q.decl.nativeLeaf <;> simp
   rename_i leaf
   cases leaf <;> simp

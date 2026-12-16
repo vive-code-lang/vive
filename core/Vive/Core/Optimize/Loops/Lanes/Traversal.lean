@@ -202,7 +202,7 @@ def Traversal.enter (walk : Traversal p) (unitCursors : Array Nat)
       initial := initial.set! i (some (Value.input i))
   for (i,n) in known do
     if initial[i]? matches some (some (Value.input _)) then initial := initial.set! i (some (.literal n))
-  let views := slots.mapIdx fun i s => if inline s.ty.isByteView then some (ViewBinding.whole i) else none
+  let views := slots.mapIdx fun i s => if inline s.ty.octetCarrier.isByteView then some (ViewBinding.whole i) else none
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
   return {frame := initial, views, cursors := unitCursors, mapperSteps := Lap.allowance walk.region.size}

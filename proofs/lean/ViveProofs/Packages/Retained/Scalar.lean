@@ -31,10 +31,8 @@ private theorem scalar_input (d : Distinct g) (f : g.findProc? name = some q)
     simp [ref,Ty.isScalar] at typed
   · exact word
   · rw [(d.find.mp f).2] at desc
-    obtain ⟨s',same,_,_,ty,_⟩ := ((Kind.descriptor.accepted d f).mp desc).1
-    cases Option.some.inj (same.symm.trans arg)
-    unfold Ty.isScalar at typed
-    split at typed <;> simp_all [Ty.isByteView]
+    rw [Checked.findProc?_eq] at f
+    exact (ByteInputs.excludes_scalar f arg typed ((Inputs.descriptor d).mpr desc)).elim
 
 private theorem granted (agreement : ScalarInputs.grantsRetained g) (checked : Inputs.Scalar.checked g false key) :
     Inputs.Scalar.checked g true key := by
