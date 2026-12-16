@@ -1322,8 +1322,9 @@ through an interpolated cell, even if a same-named local
 column supplies a single value. Passing the input through an
 explicit hole can also supply the exact bare or quoted spelling
 in the receiving guard. The forwarder can be in the caller’s file.
-A statically false arm suppresses field selections inside its helpers.
-Each call still binds before the arm discards its statements.
+A statically false arm excludes its helpers’ field selections,
+catalog reads and type queries from approval. Each call still binds
+before the arm discards its statements, including nested calls.
 For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default
 `word({key}.bit_width)` reads the lexical `T` if the caller

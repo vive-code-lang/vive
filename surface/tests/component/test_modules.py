@@ -9296,6 +9296,35 @@ pub fn probe(edit raw:mutbytes):word
         owner += "    expand Write(data,{tail}_{part},{armed})\n"
         self.assertNotEqual(read(lib)[0], read(changed)[0])
 
+    def test_skipped_calls_bind_the_helper_without_reading_its_values(self):
+        lib = """codes Fee = left=5
+type Lane_left = u8[7]
+fragment Read(place dst,syntax key,cost:word=word(Fee::{key}))
+  dst = cost +% sizeof<Lane_{key}>()
+fragment Relay(place dst,syntax name=left)
+  expand Read(dst,name)
+pub fragment Bind(place dst)
+  dst = 0
+  static if 1 == 0
+    expand Relay(dst)
+"""
+        app = "import lib (Bind)\npub fn main() -> dst:word\n  expand Bind(dst)\n"
+
+        def pin(s):
+            return request("api", path="lib.vive", source=s)["fingerprint"]
+
+        def run(s):
+            return request("run", path="app.vive", source=app, entry="main",
+                           files={"lib.vive": s})["observation"]["result"]
+
+        for source, expected in ((lib, 0), (lib.replace("1 == 0", "1 == 1"), 12)):
+            self.assertEqual(run(source), expected)
+            base = pin(source)
+            for edit in (source.replace("left=5", "left=6"), source.replace("[7]", "[8]")):
+                self.assertEqual(run(edit), 13 if expected else 0)
+                self.assertEqual(pin(edit) == base, expected == 0)
+        self.assertNotEqual(pin(lib), pin(lib.replace("name=left", "name")))
+
     def test_a_protected_input_can_reopen_a_singleton_guard(self):
         app = """import limits (Edit)
 pub fn probe(edit raw:mutbytes):word

@@ -9084,7 +9084,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 -- prices once, even if several syntax arguments are offered.
                 let mut priced := false
                 if let some path := callPath? then
-                  if path.multiple && !seen && initializerChoices?.any (!·.get.defaults.isEmpty) then
+                  if !scope_.inactive && path.multiple && !seen && initializerChoices?.any (!·.get.defaults.isEmpty) then
                     let key := (path.root.definitionId,path.steps,(operands.filter omitted).map (·.key))
                     priced := (← get).prices.contains key
                     unless priced do modify fun r => {r with prices := r.prices.insert key}
@@ -9092,6 +9092,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let item := match cached? with
                   | some (_,item) => item
                   | none =>
+                    -- A dormant call still has to bind the helper's inputs.
+                    -- Its selected values and reads never reach the caller.
+                    if scope_.inactive then
+                      let inputs := target.operands.toArray.map fun p =>
+                        Json.mkObj (templateInput p.input id)
+                      {row := Json.mkObj [("inputs", .arr inputs)]} else
                     let displayed := if rebound then target.operands else operands
                     let item := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} displayed supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?

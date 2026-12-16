@@ -6246,7 +6246,10 @@ in the helper’s file. Review that layout along with the default
 selections `Early_i` and `End_i`. Changing a private `Late_k`
 leaves the approval unchanged. A statically false arm contributes
 no byte selectors, even if it calls a helper that contains the
-write. Its arguments must still bind to the helper.
+write. Suppose that helper omits a cost in a second call. Its
+arguments must still bind, so making the cost required invalidates
+the call. Changing a private catalog member or type used only to
+compute the skipped cost leaves the approval unchanged.
 If a public input controls the arm, the caller can select it.
 With `syntax gate=0` and `static for gate in [0]`, a caller can
 pass `` `gate` `` from `` static for {`gate`} in [1] ``.
