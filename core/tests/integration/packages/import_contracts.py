@@ -2538,10 +2538,12 @@ pub asm fragment Make a=A b=A
     old = capture(instructions)["templates"]
     assert capture(instructions.replace("expand Via a", "expand Via b"))["templates"] != old
     assert capture(instructions.replace("movq", "mov"))["templates"] == old
-    # A caller's assembly loop can dispatch the first field of each row.
-    offered = """asm fragment Leaf(price=7)
+    # The caller can override the tag and dispatch each row's first field.
+    offered = """asm fragment Emit_A
+  movq $3, %[width]
+asm fragment Emit_B(price=7)
   movq ${price}, %[width]
-pub asm fragment Give(put, items=[(Leaf,1)])
+pub asm fragment Give(put, tag=A, items=[(Emit_{tag},1)])
   expand put(items)
 """
     old = capture(offered)["templates"]

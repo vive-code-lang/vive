@@ -2180,16 +2180,23 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     layouts := layoutTypes b f [] inputs text {} :: layouts
   return {catalog with direct := reads,columnTypes,layouts := layouts.reverse.flatten ++ catalog.layouts}
 
-private def tupleText (text : String) := text.front == '(' && text.back == ')'
+private def groupedOperand (assembly : Bool) (text : String) :=
+  text.front == '(' && text.back == ')' || assembly && text.front == '[' && text.back == ']'
 
-private def suppliedTuple (p : Operand) :=
-  !p.input.captured && !omitted p && tupleText p.text
+/-- An assembly loop can select a bracketed list's members. Only a
+    parenthesized list can stand for a call's entire argument list. -/
+private def suppliedList? (assembly : Bool) (link : Link) :=
+  link.tuple?.filter fun (_,text) => assembly || text.front == '('
+
+private def suppliedTuple (assembly : Bool) (p : Operand) :=
+  !p.input.captured && !omitted p && groupedOperand assembly p.text
 
 /-- A list written in a default sees only the preceding inputs. -/
 private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured)
     (links : Thunk Links) : StateM Reads (Thunk Links) := do
   let default? := fun (p : Frame.TemplateFormal) =>
-    p.default?.filter fun text => !p.input.captured && tupleText text && !passed.contains p.key
+    p.default?.filter fun text => !p.input.captured &&
+      groupedOperand (f.assembly || !f.statements) text && !passed.contains p.key
   unless f.parameters.any (fun p => (default? p).isSome) do return links
   let mut earlier : Captured := {}
   let mut names : Links := {}
@@ -2234,7 +2241,7 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
       -- Resolve a supplied expression at its original type sites. Later
       -- helpers may forward it verbatim or embed it in another expression.
       let layouts := if omitted p then [] else queries text expressions.get
-      let tuple? := tuple?.bind fun i => if suppliedTuple p then some (i,text) else none
+      let tuple? := tuple?.bind fun i => if suppliedTuple true p then some (i,text) else none
       {text := raw,reads,layouts,tuple?,kind := if argument then .caller else .fixed}
     let given := !omitted p && !p.input.captured
     let values? := if direct && !p.text.isEmpty then some observed else none
@@ -3066,7 +3073,7 @@ private def retainedLists (b : Review) (tuples : Array OperandScope) (route : Th
     StateM ListOffers (List ListOffer) := do
   if tuples.isEmpty then return []
   let lists := fun (links : Thunk Links) (names : List String) =>
-    names.filterMap fun name => (input? links.get name).bind Link.tuple?
+    names.filterMap fun name => (input? links.get name).bind (suppliedList? assembly)
   let roots := lists route names
   if roots.isEmpty then return []
   let key := (assembly,roots)
@@ -3106,7 +3113,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let key := selectorName (target?.getD {token with role := .spelling root.text})
   let cursor ← get
   let copied? := if tuples.isEmpty || cursor.pos+2 != cursor.tokens.size then none else
-    ((input? links.get cursor.tokens[cursor.pos]!.text).bind Link.tuple?).bind (listOperand? tuples)
+    ((input? links.get cursor.tokens[cursor.pos]!.text).bind (suppliedList? false)).bind (listOperand? tuples)
   let original := cursor
   let cursor := copied?.elim cursor Prod.snd
   let owner? := copied?.map Prod.fst
@@ -3959,7 +3966,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           -- spelling here could select a namesake in the relay.
           let read := fun (o : OperandScope) (names : List String) =>
             let words := if lists.isEmpty then names else
-              names.filter fun name => ((input? o.route.get name).bind Link.tuple?).isNone
+              names.filter fun name => ((input? o.route.get name).bind (suppliedList? assembly)).isNone
             if words.isEmpty then pure [] else reviewOffers templates b assembly o words
           let direct ← read operands call.fragments
           let extra ← lists.mapM fun list => read list.owner list.words
@@ -4012,7 +4019,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           (Thunk.mk fun _ => relevantNames f loops call)
           (fun words => jointInputs b templates available.get call words) (some target) alternatives else (#[[]],.pure [],[])
         let declared := local_
-        let tuple? := if target.operands.any suppliedTuple then some r.tuples.size else none
+        let tuple? := if target.operands.any (suppliedTuple assembly) then some r.tuples.size else none
         if tuple?.isSome then
           let owner : OperandScope := {family := f,line,early := keys,route,local_,links,inputs,loops,dispatch,procedural}
           r := {r with tuples := r.tuples.push owner}
