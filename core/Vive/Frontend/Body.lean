@@ -216,8 +216,12 @@ def unwindGroups (slots homes : List String) (paths : Array String := #[]) : Res
 /-- Number projected places after the declarations until the checker
     has assigned a physical position to each opened field. -/
 def order (p : Proc) (homes : List String) : Result (Option (Nat × Array String) × List (List Nat)) := do
-  let slots := p.slots.map (·.name)
-  let mut paths := (p.priorityFields?.map Prod.snd).getD #[]
+  -- A parallel cut can append shared view descriptors after the first projected order.
+  let (slots,known) := match p.priorityFields? with
+    | some (first,paths) => (p.slots.take first,paths)
+    | none => (p.slots,#[])
+  let slots := slots.map (·.name)
+  let mut paths := known
   for n in homes do
     let path := SourceSlots.operandName n
     if (FieldProjection.path? path).isSome && !slots.contains path && !paths.contains path then

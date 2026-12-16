@@ -8,6 +8,32 @@ private def ordered := "proc trapped in a:owner else:owner ok - err -\n  unwind 
 #guard (Vive.Compiler.fromSource ordered).isOk
 #guard !(Vive.Compiler.fromSource (ordered.replace "Here:" "  locals n:word\n ")).isOk
 
+private def sharedOrder : Result Bool := do
+  let g ← Vive.Compiler.fromSource "record Pair left right:owner
+proc worker in v:bytes ok v err v
+  return ok
+end
+pub proc cut in v:bytes n:word ok v n err v n !{spawn}
+  locals a b:owner pair:Pair
+  owner.from a n ?
+  owner.from b n else cleanup
+  pack pair a b
+  eq n 0 -> early run
+  unwind pair.left pair
+early: fault
+run: parallel worker v | worker v -> late late late late late
+  unwind pair.left pair
+late: fault
+cleanup: drop a
+  return err
+end"
+  for n in [0,1] do
+    let (r,_) ← runHostObserved g "cut" [.bytes ⟨#[42]⟩,.word n]
+    unless r.fault.isSome && r.ownersReleased.toList == [0,1] do return false
+  return true
+
+#guard sharedOrder.toOption == some true
+
 def main (sources : List String) : IO Unit := do
   for file in sources do
     let graph ← Vive.Compiler.load file
