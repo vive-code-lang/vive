@@ -186,6 +186,29 @@ pub fn value(x:&Outer):word => x.item.code
     assert invoke(peer, "run", "--entry", "read")["result"] == 0
 
 
+def inferred_type_edits(work):
+    source = """pub type Tag<I> = word
+pub record Box item:Tag<u8> derive copy forget
+pub fn make():Box => Box(1)
+pub fn tag():Tag<u8> => 1
+"""
+    lib = package(work, "marks", source)
+    app = package(work, "reader", """import marks (Tag, make, tag)
+fn size<I>(x:Tag<I>, n:I):word => sizeof<I>()
+pub fn total():word
+  box := make()?
+  mark := tag()?
+  return size(box.item, 0)? *% 10 +% size(mark, 0)?
+""", "marks")
+    args = "run", "--entry", "total"
+    assert invoke(app, *args)["result"] == 11
+    provider = lib / "lib.vive"
+    provider.write_text(source.replace("tag():Tag<u8>", "tag():Tag<u16>"))
+    assert invoke(app, *args)["result"] == 12
+    provider.write_text(source.replace("Tag<u8>", "Tag<u16>"))
+    assert invoke(app, *args)["result"] == 22
+
+
 def child_fields(work):
     decl = """pub record Span repr C start limit:word derive copy forget
 pub record Page repr C bounds(start limit):Span saved:Span tag:u8 derive copy forget
@@ -338,4 +361,4 @@ pub fn phase(k:word) -> n:word
 
 
 if __name__ == "__main__":
-    run(declaration_names, case_ordinals, code_types, case_defaults, packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)
+    run(declaration_names, case_ordinals, code_types, case_defaults, packed_empty, typed_empty, inferred_type_edits, child_fields, type_namespaces, registered_type_annotations, selected_families)

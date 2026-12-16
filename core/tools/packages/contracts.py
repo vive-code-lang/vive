@@ -44,10 +44,15 @@ def declaration_label(image, key, value):
 def caller_signature(signature, frames):
     s = dict(signature)
     key = (s["origin"], s["sourceName"]) if s["isPrivate"] else s["name"]
-    frame = frames.get(key, {})
-    if logical := frame.get("logical"):
-        # Shared signatures already carry the public roles and defaults.
-        s.setdefault("logicalCall", logical)
+    # Slot types in the source declaration participate in inference even
+    # when the checked storage is identical. Shared calls already have a
+    # public frame that can differ from the implementation.
+    if "logicalCall" not in s and (frame := frames.get(key)):
+        s["slotTypes"] = [f["slot"]["formal"]["type"] if "slot" in f else f for f in frame["entry"]]
+        if logical := frame.get("logical"):
+            s["logicalCall"] = logical
+        else:
+            s["exitTypes"] = [frame["ok"]["fields"], frame["err"]["fields"]]
     for field in ("body", "labels", "locals", "location", "cold"):
         s.pop(field, None)
     s["args"] = [dict(a, location=None) for a in s["args"]]
@@ -59,7 +64,7 @@ def contract_index(image):
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
     frames = {}
-    selected_fields = {}
+    type_headers = {}
     field_defaults = {}
     vocabulary = []
     for module in image["headers"]:
@@ -73,11 +78,11 @@ def contract_index(image):
                 name = declaration_name(proc["name"])
                 key = (module["file"], name) if words[0] == "private" else name
                 frames[key] = proc["frame"]
-            elif words[0] == "record" and "(" in words:
-                # The checked layout keeps only stored fields. Clients also
-                # observe the selections in the canonical source header.
-                selected_fields[declaration_name(words[1])] = words[2:]
-            elif words[0] not in ("record", "resource", "variant"):
+            elif words[0] in ("record", "resource", "variant"):
+                # The source types and child selections can change without
+                # any change in the stored layout.
+                type_headers[declaration_name(words[1])] = words[2:]
+            else:
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
     for m in image["members"]:
         if "isolated" not in m["abi"] or "byteBankWrites" not in m["abi"]:
@@ -103,8 +108,8 @@ def contract_index(image):
             index[kind + s["name"]].append(checks)
     for r in image["records"]:
         name = r["name"]
-        if name in selected_fields:
-            r = dict(r, selectionHeader=selected_fields[name])
+        if name in type_headers:
+            r = dict(r, typeHeader=type_headers[name])
         if name in field_defaults:
             r = dict(r, fieldDefaults=field_defaults[name])
         index["type/" + name] = r
@@ -237,7 +242,7 @@ def declaration_versions(index, old, revision):
             return [f["name"] for f in record["fields"]]
 
     def layout(record):
-        return dict(record, selectionHeader=None, fieldDefaults=None, fields=[dict(f, location=None) for f in record["fields"]])
+        return dict(record, typeHeader=None, fieldDefaults=None, fields=[dict(f, location=None) for f in record["fields"]])
 
     prior = old.get("index", {})
     static = old.get("static_version", 0)

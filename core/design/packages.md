@@ -5387,6 +5387,12 @@ it remembers which procedures the entire graph calls. An
 [edit that adds a caller](../tests/integration/packages/plan_storage.py)
 can restore the worker's ordinary entry.
 
+A caller may infer a type argument from an imported worker's result or
+a field of an imported value. For example, with `type Tag<I> = word`,
+changing a result from `Tag<u8>` to `Tag<u16>` can change what a caller
+gets from `sizeof<I>()`. A [warm package check](../tests/integration/packages/import_types.py)
+uses the revised declaration even though both types occupy one word.
+
 An [input check](../tests/integration/packages/import_contracts.py) can
 depend on a private implementation selected at an unreachable call. If
 the implementation or binding changes, Vive can recheck the caller even
