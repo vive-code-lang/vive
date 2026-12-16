@@ -1394,7 +1394,7 @@ fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
 """
         pairs = """pub fragment Read(place dst,syntax Book=`Book`,syntax Item=`Item`)
   static for (Ledger,{Book}) in [(Base,Fees)]
-    static for (Label,{Item}) in [(Label,Mail)]
+    static for (Lane,{Item}) in [(Label,Mail)]
       expand Give(dst,`Book`,`Item`)
 """
         single = """pub fragment Read(place dst,syntax Book=Base,syntax `Item`=Label)
