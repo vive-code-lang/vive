@@ -4918,14 +4918,16 @@ private def mayNameRole (lexical : Source.FileExports) (roles : Frame.PlaceTypes
 /-- A row can supply the name inside an operand, heading or list.
     When the selected helper also comes from the row, keep its selector. -/
 private def captureColumns (sites : Thunk ColumnSites) (inputs : Thunk Keys) (line : Nat) (home : Origin)
-    (target : NestedUse) (loops : List Frame.Family) (b : Review) (known : Captured) : List String × Bool := Id.run do
+    (target : NestedUse) (loops : List Frame.Family) (b : Review) (known : Captured)
+    (choices : Array ColumnPath) : List String × Bool := Id.run do
   if loops.isEmpty then return ([],false)
   let foreign := Core.deferredIndex fun _ => sites.get.inputs.values.any (fun v => v.any (fun a => a.site.1 != home.1))
   let terms := target.operands.filterMap fun p =>
     if !omitted p && !p.input.captured then some (operandText p) else
-    if !foreign.get then none else
+    let typed := !omitted p && (p.input matches .capture (.value _))
+    if !typed && !foreign.get then none else
     let text := operandText p
-    if Vive.Text.hasPair text ':' then some text else none
+    if typed && text.contains '{' || foreign.get && Vive.Text.hasPair text ':' then some text else none
   if terms.isEmpty then return ([],false)
   let fields := (loops.flatMap (·.names.toList)).eraseDups
   let keys := operandAliases fields inputs
@@ -4939,6 +4941,11 @@ private def captureColumns (sites : Thunk ColumnSites) (inputs : Thunk Keys) (li
   let used := headings.foldl (mentions keys) refs
   if used.isEmpty then return ([],false)
   let used := target.row?.elim used fun pair => mentions keys used pair.1
+  -- A name in a supplied list can match another column in this scope.
+  let used := if !terms.any (·.front == '[') then used else
+    choices.foldl (init := used) fun names path => path.foldl (init := names) fun names m =>
+      if m.operand.front != '{' && known.contains m.column then
+        names.insert m.column else names
   let fields := fields.filter used.contains
   if !headings.isEmpty || terms.any (fun t => (workerText? known t).isSome) then return (fields,true)
   unless (sites.get.projections line fields).isEmpty do return (fields,true)
@@ -4964,15 +4971,34 @@ private def captureColumns (sites : Thunk ColumnSites) (inputs : Thunk Keys) (li
 
 /-- Keep a heading's written names distinct from its interpolations.
     A helper can also unpack or iterate the cells in a supplied list. -/
-private def selectedOperands (known bound : Captured) (aliases : Keys)
+private def selectedOperands (known bound : Captured) (aliases : Keys) (pairs : ColumnPath)
     (written supplied : List Operand) : List Operand :=
   let marks := markers bound
   written.zipWith (fun p q =>
     if omitted p then q else
     let raw := operandText p
-    if p.input.captured && !Vive.Text.hasPair raw ':' then q else
+    if p.input.captured && !Vive.Text.hasPair raw ':' &&
+        !((p.input matches .capture (.value _)) && raw.contains '{') then q else
+    -- Issuing a cell by its column key preserves the supplier. Explicit
+    -- holes alongside plain or quoted names keep their original bindings.
+    if raw.front == '[' then
+      let cells := pairs.foldl (init := ({} : Keys)) fun names m =>
+        if m.operand.front == '{' || !known.contains m.column || !bound.contains m.column ||
+            pairs.any (fun other => other.operand == m.column && other.column != m.column) then names else
+        let names := names.insert m.operand m.column
+        -- A marked quote beside its private plain peer can supply
+        -- both spellings of the caller's chosen column.
+        let name := Frame.Family.unbraced m.column
+        let bare := Source.memberName name
+        if m.column.front == '{' && name.front == '`' && bound.contains (marker bare) &&
+            !known.contains (marker bare) && (m.operand == bare || m.operand == name) then
+          (names.insert bare m.column).insert name m.column else names
+      let cells := if cells.isEmpty then cells else (holeNames raw).foldl (fun keys key =>
+        let slot := marker key
+        keys.insert slot slot) cells
+      {q with text := substitute raw cells} else
     let alias? := aliases[raw]?
-    if raw.front == '[' || alias?.any (·.front == '{') || (workerText? known raw).isSome then
+    if alias?.any (·.front == '{') || (workerText? known raw).isSome then
       {q with text := if raw.front == '{' then alias?.getD raw else raw} else
     -- Keep the braces around each supplied component. The leading
     -- component determines which file supplies the assembled name.
@@ -7496,7 +7522,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let holes := if free.isEmpty then holes else (holes ++ free).eraseDups
         let sites := group?.elim sites fun group => sites.map (·.assign line group)
         let (captures,retain) := if fieldChoices?.isSome then ([],false) else
-          captureColumns sites inputs line f.definitionId target loops b declared
+          captureColumns sites inputs line f.definitionId target loops b declared choices_
         let forward := Core.deferredIndex fun _ => sites.get.forward line captures
         let aliases := if captures.isEmpty then {} else operandAliases captures inputs
         let renamed := if retain then aliases.filter (· != ·) else aliases
@@ -7628,7 +7654,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let roles := if bound.isEmpty && issued.isEmpty then (fun _ => none) else
                 selectedRole? f.definitionId inputs declared bound target.operands aliases pairs issued
               let args := if !retain then operands else
-                selectedOperands local_ bound renamed target.operands operands
+                selectedOperands local_ bound renamed pairs target.operands operands
               let args := if lexicalNames.isEmpty then args else
                 args.map fun p => lexicalNames[p.key]?.elim p fun text => {p with text}
               if retain then

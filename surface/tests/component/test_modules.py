@@ -6703,17 +6703,27 @@ pub fragment Read(place dst,syntax rows=[left])
   static for %s in rows
     expand Relay(dst,`K`)
 """
-        forwarded = """fragment Rows(place dst,syntax xs)
+        rows = """fragment Rows(place dst,syntax xs)
   static for field in {xs}
     expand Give(dst,field)
 fragment Relay(place dst,syntax cells)
   expand Rows(dst,{cells})
-pub fragment Read(place dst,syntax rows=[left])
+"""
+        forwarded = rows + """pub fragment Read(place dst,syntax rows=[left])
   static for unused in [0]
     expand Relay(dst,{rows})
 """
-        app = 'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,[right])'
-        for path in (quoted % ('{tag}', 'K'), quoted % ('tag', '{`K`}'), forwarded):
+        named = rows + """pub fragment Read(place dst,syntax %s=unused)
+  static for %s in [%s]
+    expand Relay(dst,[%s])
+"""
+        cases = (('[right]', quoted % ('{tag}', 'K')), ('[right]', quoted % ('tag', '{`K`}')),
+                 ('[right]', forwarded), ('left', named % ('{left}', 'left', 'right', '`left`')),
+                 ('left', named % ('{left}', '{left}', 'right', 'left')),
+                 ('right', named % ('{K}', 'K', 'left', '`K`,{K}')),
+                 ('`left`', named % ('left', 'left', 'right', '`left`')))
+        for operand, path in cases:
+            app = f'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{operand})'
             lib = price + path
             changed = lib.replace('right=16', 'right=42')
             value = request('run', path='app.vive', source=app, files={'lib.vive': changed}, entry='run')
@@ -6722,6 +6732,58 @@ pub fragment Read(place dst,syntax rows=[left])
             after = request('api', path='lib.vive', source=changed)
             self.assertNotEqual(before['templates']['Read'], after['templates']['Read'])
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+
+    def test_a_typed_operand_keeps_the_supplied_column(self):
+        lib = """codes Fee = first=2 third=4
+type Lane_first = u16
+type Lane_third = u32
+fragment Read(place dst,fee:word,width:word)
+  dst = fee +% width
+fragment Rows(place dst,syntax cells,syntax first=third)
+  static for key in {cells}
+    expand Read(dst,word(Fee::{key}),sizeof<Lane_{key}>())
+pub fragment Quote(place dst)
+  expand Rows(dst,[first])
+"""
+        app = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst)"
+        value = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": lib})
+        self.assertEqual(value["observation"]["result"], 4)
+
+        def pin(text):
+            return request("api", path="lib.vive", source=text)["fingerprint"]
+
+        approval = pin(lib)
+        self.assertNotEqual(approval, pin(lib.replace("first=2", "first=9")))
+        self.assertNotEqual(approval, pin(lib.replace("u16", "u64")))
+        self.assertEqual(approval, pin(lib.replace("u32", "u64")))
+
+    def test_a_pair_keeps_the_column_names_chosen_by_the_caller(self):
+        rows = """codes Fee_left = left=1 right=2 y=5
+codes Fee_right = left=3 right=4
+fragment Give(place dst,syntax side,syntax key,n:word=word(Fee_{side}::{key}))
+  dst = n
+fragment Rows(place dst,syntax xs)
+  static for (a,b) in {xs}
+    expand Give(dst,a,b)
+"""
+        same = """pub fragment Read(place dst,syntax {`left`}=unused)
+  static for {left} in [left]
+    static for {`left`} in [right]
+      expand Rows(dst,[(left,`left`)])
+"""
+        independent = """pub fragment Read(place dst,syntax {x}=left,syntax {y}=right)
+  static for {x} in [left]
+    static for {y} in [right]
+      expand Rows(dst,[({x},`y`)])
+"""
+        for heading, args, fee in ((same, '', 1), (same, ',left', 4), (independent, ',x,`y`', 2)):
+            lib = rows + heading
+            app = f'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst{args})'
+            value = request('run', path='app.vive', source=app, files={'lib.vive': lib}, entry='run')
+            self.assertEqual(value['observation']['result'], fee)
+            changed = lib.replace(f'={fee}', '=9')
+            self.assertNotEqual(request('api', path='lib.vive', source=lib)['fingerprint'],
+                                request('api', path='lib.vive', source=changed)['fingerprint'])
 
     def test_a_fixed_quote_keeps_its_member_beside_a_protected_column(self):
         template = """codes Fee = left=8 right=16 Pref_K=32

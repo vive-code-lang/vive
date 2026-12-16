@@ -5195,9 +5195,16 @@ If a statement loop uses a column as a type, follow the supplying
 input through each row. A caller-supplied list or a list default
 retains each cell’s original file and spelling. Suppose `Rows` receives
 the literal name `first` in a list or code catalog. Its own default
-`syntax first=third` cannot rename that cell. If it passes the cell to
-`Read` as `key`, check `Fee::first` and `Lane_first` for the defaults
-`word(Fee::{key})` and `sizeof<Lane_{key}>()`.
+`syntax first=third` cannot rename that cell. Bound as `key`, the
+cell selects `Fee::first` in `word(Fee::{key})` and `Lane_first` in
+`sizeof<Lane_{key}>()`. Review both selections whether `Rows` passes
+these expressions to `Read` or `Read` uses them as defaults.
+With `syntax {left}=unused`, a loop `static for {left} in [right]`
+can pass `[left]` to a helper. By default the cell names `left`.
+Passing `left` as the column name makes the cell select `right`.
+If the helper reads `Fee::{key}` from the cell, review both prices.
+If the same column supplies a pair in `Fee_{side}::{key}`, include
+the price selected when both cells become `right`.
 With `syntax rows=[left]`, a fixed row can pass `{rows}` to a helper
 that forwards it as `{cells}`.
 A caller can still pass `[right]`. If the next loop selects a fee

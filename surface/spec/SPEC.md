@@ -1031,7 +1031,8 @@ A typed use of a statement column follows the inputs selected by its
 cells, including cells in nested loops and argument or default lists.
 Each such cell keeps the bindings of its supplier. A helper’s input
 of the same name MUST NOT rebind a supplied list or catalog cell
-when a later default selects a code value or type from it. A type in a list
+when an explicit typed argument or a later default selects a code
+value or type from it. A type in a list
 argument keeps its plain, quoted or braced spelling. A list default
 selects earlier inputs at the declaration, before any statement column
 can reuse their names. If a marked column fills an open part of a
@@ -1121,6 +1122,11 @@ When a fixed quote supplies the bare input, template review MUST
 retain its earlier selection in a helper’s catalog default. If the
 quote supplies a literal in a joined member name, the review MUST
 include the member spelled by that literal.
+A caller can choose the name of a column. If that name binds a
+plain or quoted cell in a supplied list, the review MUST follow the
+selected column through the receiving helper. If a row supplies a
+catalog and a member, the review MUST include their joint selection.
+Explicit holes in the same list keep their own bindings.
 When a caller can replace a list, the review MUST include the
 members and types a helper can select with the replacement.
 This holds for quoted columns and when a fixed row forwards
