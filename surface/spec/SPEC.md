@@ -1238,6 +1238,12 @@ Supply `` `T` `` for a helper’s `syntax T` and
 let that helper bind `static for T in [Y]`. With no competing
 caller slot, forwarding `` {`T`} `` selects `Y`. Editing
 an unrelated private type leaves that layout promise intact.
+If the caller binds `` static for {`T`} in [X] `` and passes
+`` `T` `` for the helper's `syntax T`, forwarding `{T}` from
+`static for T in [Y]` as `syntax key` supplies the caller's
+`X` to a default `sizeof<key>()` or an annotation `n:key`.
+With `[X T]`, the calls read `X` and the caller's `T` in that
+order. The public promise MUST include both layouts.
 The caller can itself supply `` {`T`} `` to `syntax Q`.
 If the helper binds `` static for {`T`} in [Y] `` and forwards
 `Q`, the default reads `Y`. The unfilled hole in the caller

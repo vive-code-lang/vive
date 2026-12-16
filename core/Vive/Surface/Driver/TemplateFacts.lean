@@ -250,6 +250,142 @@ private def exclusiveFields? (path : CallPath) (name : String) (g : Frame.Declar
   guard (slots.all fields.contains)
   return fields
 
+private abbrev TypeOperands := Std.HashMap String (List Fixed)
+
+private def suppliedOrigin (file : String) (sites : Array Frame.RowOrigin) (t : Token) : Origin :=
+  ((Frame.ownerAt? sites t.toSite).elim file (·.file),sites[t.toSite.sourceLine-1]!.number)
+
+/-- A syntax operand can expand to an entire application. Each type
+    argument takes its own supplier from the issued initializer. -/
+private def projectedType? (file : String) (sites : Array Frame.RowOrigin)
+    (ts : Array Token) : Option Fixed := do
+  let site := suppliedOrigin file sites (← ts[0]?)
+  let text := String.join (ts.toList.map (·.text))
+  let mut roots := typeRoots [text]
+  let mut refs := []
+  for i in [:ts.size] do
+    let name :: next := roots | break
+    let (root,_) := Frame.Logical.signatureAt ts i
+    unless Source.labelPath root.text == Source.labelPath name do continue
+    let owner := (Frame.ownerAt? sites ts[i]!.toSite).elim file (·.file)
+    refs := (owner,Source.labelPath name) :: refs
+    roots := next
+  guard roots.isEmpty
+  return {site,text,refs? := some refs.reverse}
+
+private def TypeOperands.record (names : TypeOperands) (key : String) (item : Fixed) :=
+  let prior := names.getD key []
+  if prior.any (fun a => a.site.1 == item.site.1 && a.text == item.text && a.refs? == item.refs?) then names
+  else names.insert key (item :: prior)
+
+private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin)
+    (known : TypeOperands) (text : String) (actual : Array Token) (annotation := false) : TypeOperands := Id.run do
+  let .ok raw := lex f.file text 1 | return known
+  let expected := Frame.rowTemplate raw.pop
+  let selected := fun (key : String) =>
+    key.contains '{' || f.parameters.any (fun p => p.key == key && !p.input.captured)
+  let mut found := known
+  if expected.size == actual.size then
+    for k in expected, t in actual do
+      unless selected k.text do continue
+      let word := Source.labelPath t.text
+      unless (word.splitOn ".").all (Identifier.valid · true) do continue
+      let site := suppliedOrigin f.file sites t
+      found := found.record k.text {site,text := t.text,refs? := some [(site.1,word)]}
+    return found
+  if annotation then
+    let some item := projectedType? f.file sites actual | return known
+    return known.record text item
+  -- A single word in a default can supply several type arguments.
+  let split := fun (ts : Array Token) => ts.flatMap fun t =>
+    if t.text == ">>" then #[{t with text := ">"},{t with text := ">"}] else #[t]
+  let keys := split expected
+  let ts := split actual
+  let mut pos := 0
+  for i in [:keys.size] do
+    let k := keys[i]!.text
+    let some t := ts[pos]? | return known
+    if selected k then
+      let stop := keys[i+1]?.elim "" (·.text)
+      let mut end_ := pos+1
+      if stop matches ">" | "," | "." | "]" then
+        let .ok (_,c) := Pass.finish (Frame.declaredWord [stop]) {path := f.file,tokens := ts,pos} | return known
+        end_ := c.pos
+      let some item := projectedType? f.file sites (ts.extract pos end_) | return known
+      found := found.record k item
+      pos := end_
+    else
+      unless t.text == k || f.parameters.any (fun p => p.key == k) do return known
+      pos := pos+1
+  return if pos == ts.size then found else known
+
+/-- Keep only the annotated or defaulted bindings. A static input
+    contributes its expression before evaluation. A syntax default
+    already has a marked expression even though it emits no binding. -/
+private def initializerRows (call : IssuedCall) (site : Frame.ExpandedRow) :
+    Array Frame.ExpandedRow × Array (Option String × Option String) := Id.run do
+  let u := call.use
+  let env := Frame.FamilyFragment.captureInputs u
+  let mut rows := call.headers
+  let mut operands := #[]
+  for v in u.values, i in [:u.values.size] do
+    let ty? := match v.binding with
+      | .value (some ty) =>
+        if Identifier.valid ty.val && !u.family.parameters.any (fun p => p.key == ty.val && !p.input.captured)
+          then none else some ty.val
+      | _ => none
+    let d? := (u.omitted.find? (·.captureIndex? == some i)).map (·.source)
+    if ty?.isNone && d?.isNone then continue
+    let v := if v.binding matches .constant then {v with binding := .value none} else v
+    rows := rows.push (Frame.FamilyFragment.captured site env v)
+    operands := operands.push (ty?,d?)
+  for p in u.omitted do
+    if p.captureIndex?.isSome then continue
+    let some row := call.inputRow? p.key | continue
+    rows := rows.push row
+    operands := operands.push (none,some p.source)
+  return (rows,operands)
+
+/-- Token line identifies the receiving slot. A selected token's source
+    site instead identifies the column that supplied it. -/
+private def issuedInitializers? (path : CallPath) (name : String)
+    (definitions : Source.FamilyMap) : Option TypeOperands := do
+  let file := path.root.file
+  let call ← path.issue name {direct := definitions.getD file {},definitions} true
+  let (rows,operands) := initializerRows call (← call.site?)
+  let headers := if path.multiple then call.headers.size else 0
+  let (sites,ts) ← (issuedTokens file rows headers).toOption
+  let offset := call.headers.size + 1
+  let mut found := {}
+  let mut start := 0
+  for j in [:ts.size] do
+    let line := ts[j]!.line
+    if line < offset || ts[j]!.text == "<eof>" then continue
+    if j == 0 || ts[j-1]!.line != line then start := j
+    if ts[j+1]?.any (fun t => t.line == line && t.text != "<eof>") then continue
+    let group := ts.extract start (j+1)
+    let some split := group.findIdx? (·.text == ":=") | continue
+    let (ty?,d?) := operands[line-offset]!
+    if let some ty := ty? then
+      if let some colon := group.findIdx? (·.text == ":") then
+        found := initializerPairs call.use.family sites found ty (group.extract (colon+1) split) true
+    if let some d := d? then
+      found := initializerPairs call.use.family sites found d (group.extract (split+1) group.size)
+  return if path.multiple then found.map fun _ values => values.reverse else found
+
+/-- When annotations and defaults consume all syntax, their issued
+    types settle the layout. A catalog or body use can read another name. -/
+private def initializerBody (g : Frame.DeclarationFamily) :=
+  let words := placeholders g
+  g.roles.isEmpty && g.parameters.any (fun p => !p.input.captured) &&
+    !g.parameters.any (fun p => p.default?.any (·.contains ':') || match p.input with
+      | .capture (.value (some ty)) => ty.val.contains ':'
+      | _ => false) &&
+    g.body.all (fun row =>
+      !row.contains '{' && !Frame.FamilyDirective.invokes row.toSubstring &&
+      !(mentions words.get {} row).any fun k =>
+        g.parameters.any (fun p => p.key == k && !p.input.captured))
+
 private structure Passed where
   pending : List String
   plan? : Option ControlPlan
@@ -260,6 +396,7 @@ private structure Passed where
   /-- Explicit columns in the caller's row survive an intervening call. -/
   slots : Captured
   callPath? : Option CallPath
+  initializerChoices? : Option (Thunk TypeOperands)
   fieldChoices? : Option IssuedFields
 
 private structure Actual where
@@ -350,6 +487,7 @@ private structure Reads extends Generated where
   typedPatterns : Std.HashMap Nat SelectedPattern := {}
   /-- Reuse the report across this file. Visit it once per public template. -/
   reports : Std.HashMap UseId (String × Report) := {}
+  initializers : Std.HashMap (Origin × List CallStep) (Thunk TypeOperands) := {}
   clauses : Std.HashMap Origin (Option Scopes) := {}
   rowInputs : List IndexedRead := []
   cells : Constants := []
@@ -432,6 +570,7 @@ private structure LayoutScope where
 private structure Review extends Source.HeaderBindings where
   pending : List String := []
   callPath? : Option CallPath := none
+  initializerChoices? : Option (Thunk TypeOperands) := none
   tables : String → Frame.TableScope
   plan? : Option ControlPlan := none
   place : String → String → Bool := fun _ _ => false
@@ -1255,7 +1394,6 @@ private def suppliedTypes (b : Review) (a : Fixed) :=
   let names := a.refs.map fun (file,ty) => (file,if Frame.Family.bracedName ty then Frame.Family.roleKey ty else ty)
   nominalMatches b.providers {a with refs? := some names}
 
-private abbrev TypeOperands := Std.HashMap String (List Fixed)
 private abbrev TypeRows := List (List (String × Array (List Fixed)))
 
 /-- Keep the selected spelling and its supplier together until a use
@@ -1332,7 +1470,20 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
   if Identifier.valid ty && !selected ty then plainLayouts ((b.providers f.file).nominal? ty).toList
   else
     let item := if ty.front == '&' then ty.drop 1 else ty
-    (fixedArgument b f.definitionId inputs.get closed item).toList.flatMap (nominalMatches b.providers)
+    let fallback := fun text =>
+      (fixedArgument b f.definitionId inputs.get closed text).toList.flatMap (nominalMatches b.providers)
+    match b.initializerChoices? with
+    | none => fallback item
+    | some issued =>
+      let names := issued.get
+      if let some values := names[ty]? then values.flatMap (nominalMatches b.providers) else
+      -- Normalizing the type here would erase a protected input.
+      let roots := typeRoots [item] names.contains
+      if !roots.any names.contains then fallback item else
+      roots.flatMap fun key =>
+        match names[key]? with
+        | none => fallback key
+        | some roles => roles.flatMap (nominalMatches b.providers)
 
 /-- A byte selector beginning with a supplied name follows its issuer.
     A literal prefix keeps the field writer's scope. -/
@@ -1585,7 +1736,9 @@ private def rejoinedTokens (text : String) (ts : Array Token) :=
     expression and its type operands can come from different files. -/
 private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List Frame.Family)
     (known : Thunk Captured) (text : String) (expressions : Links)
-    (static_ := false) (caller := false) (issued : TypeOperands := {}) : List TypeSelection := Id.run do
+    (static_ := false) (caller := false) (issued : TypeOperands := {})
+    (initializer := false) : List TypeSelection := Id.run do
+  let b := if initializer || b.initializerChoices?.isNone then b else {b with initializerChoices? := none}
   unless caller || !issued.isEmpty || text.contains '.' || text.contains '(' || !expressions.isEmpty do return []
   unless b.hasTypes.get do return []
   let site := f.definitionId
@@ -2110,10 +2263,13 @@ private def rangeInputs (f : Frame.DeclarationFamily) (known : Captured) :=
 
 /-- Keep bare defaults and explicit slots distinct. A completed catalog
     or type name can itself select a column in the caller's row. -/
-private def renderOperand (f : Frame.DeclarationFamily) (supplied : Captured) : String → Keys → String :=
+private def renderOperand (f : Frame.DeclarationFamily) (supplied : Captured)
+    (choices? : Option (Thunk TypeOperands)) : String → Keys → String :=
   let hints := Thunk.mk fun _ => supplied.filterMap fun _ a => a.bind (·.spelling?)
   fun text keys => Id.run do
-    if !text.contains '{' || hints.get.isEmpty then return substitute text keys
+    let issued? := (choices?.map (·.get)).filter (!·.isEmpty)
+    if let some [value] := issued?.bind (fun names => names[text]?) then return value.text
+    if issued?.isNone && (!text.contains '{' || hints.get.isEmpty) then return substitute text keys
     let args := hints.get.filter fun k _ => keys.contains k
     let env := args.fold (init := keys) fun m k h =>
       if h.exact && keys[k]!.front != '`' then m else
@@ -2125,12 +2281,16 @@ private def renderOperand (f : Frame.DeclarationFamily) (supplied : Captured) : 
     -- interpolated component in the same default.
     let contextual := args.fold (init := false) fun b k h =>
       b || !h.late.isEmpty || h.exact && keys[k]!.front == '`'
-    unless contextual do return substitute text env
+    unless contextual || issued?.isSome do return substitute text env
     let ts := Frame.rowTemplate (codeTokens f.definitionId text)
     let mut pos := 1
     let mut out := ""
     for i in [:ts.size] do
       let t := ts[i]!
+      if let some [value] := issued?.bind (fun names => names[t.text]?) then
+        out := out ++ substitute ((text.drop (pos-1)).take (t.column-pos)) env ++ value.text
+        pos := t.endColumn
+        continue
       if t.text.front != '{' || i > 0 && ["::","."].contains ts[i-1]!.text then continue
       let key := leadingName t.text
       let rest := t.text.drop key.length
@@ -3397,7 +3557,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         (text.contains '.' && Vive.Text.hasPair text ':') then
       columnTypes := (select .input b inputs text).2 ++ columnTypes
     let contexts := if !f.statements && text.contains '.' && b.hasTypes.get then workers.get.getD p.key [] else []
-    if contexts.isEmpty then layouts := layoutTypes b f [] inputs text {} :: layouts
+    if contexts.isEmpty then layouts := layoutTypes b f [] inputs text {} (initializer := true) :: layouts
     else
       -- Review a default once per worker and visible set of receiver
       -- types. Adding an unrelated local must leave the promise alone.
@@ -3846,10 +4006,10 @@ private def reportOperand (row : Json) (field source text : String) :=
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection)
     (selectors? : Option Scopes) (plan? : Option ControlPlan)
-    (enclosing : Captured) (reached : Reads) (fieldOnly : Bool) : Report := Id.run do
+    (enclosing : Captured) (reached : Reads) (fieldOnly initializerOnly : Bool) : Report := Id.run do
   let scope := b.inputs?.getD {}
   -- A type sees the whole invocation. A default sees only earlier arguments.
-  let render := renderOperand f supplied
+  let render := renderOperand f supplied b.initializerChoices?
   let applied := Thunk.mk fun _ => Id.run do
     let mut env := literals enclosing
     let mut defaults := #[]
@@ -3912,7 +4072,17 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let reads? := selectors?.map (·.guards)
   let required? := if !f.assembly && constrained then some ((reads?.getD {}).insertMany
     (uses.toList.map Frame.Family.unbraced)) else reads?
-  let passed := args.flatMap fun p => if uses.contains p.key || guardReads p then links[p.key]!.layouts else []
+  let passed := args.flatMap fun p =>
+    if !(uses.contains p.key || guardReads p) then [] else
+    let link := links[p.key]!
+    if !initializerOnly || p.input.captured || link.layouts.isEmpty then link.layouts else
+    -- A closed initializer owns the layout of a supplied type, even
+    -- when that argument expands to an application or qualified name.
+    let selected := b.initializerChoices?.any fun choices =>
+      let names := choices.get
+      (names[p.key]? <|> names[marker p.key]?).any fun values =>
+        values.all fun a => !(nominalMatches b.providers a).isEmpty
+    if Identifier.valid (Frame.Family.roleKey link.text) true || selected then [] else link.layouts
   let catalog := {catalog with layouts := passed ++ catalog.layouts}
   let mut defaults := #[]
   if args.any omitted then
@@ -6433,6 +6603,21 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let callPath? := if !procedural || !g.statements then none else
           b.callPath?.bind fun p => CallPath.enter p g.definitionId selectors j loops
         let mut calls := []
+        let headings? := callPath?.filter fun path =>
+          path.selected && path.root.parameters.all (·.input.captured) &&
+          (g.parameters.any fun p => (p.input matches .capture (.value (some _))) || p.default?.isSome) &&
+          g.parameters.any fun p =>
+            !p.input.captured || p.default?.any (·.contains '{') || match p.input with
+              | .capture (.value (some ty)) => ty.val.contains '{'
+              | _ => false
+        let initializerChoices? ← match headings? with
+          | none => pure none
+          | some path => do
+            let key := (path.root.definitionId,path.steps)
+            if let some choices := (← get).initializers[key]? then pure (some choices) else
+              let choices := Core.deferredIndex fun _ => (issuedInitializers? path b.subject templates.get).getD {}
+              modify fun r => {r with initializers := r.initializers.insert key choices}
+              pure (some choices)
         -- A literal column passed straight from the public fragment
         -- to ordinary syntax formals already has exact operand slots.
         let direct := exactColumns loops && !written.contains '`' && b.callPath?.any (·.steps.isEmpty) &&
@@ -6446,12 +6631,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               if let some fields := exclusiveFields? path b.subject g templates then
                 modify fun r => {r with fieldCalls := r.fieldCalls.insert path.steps fields}
                 fieldChoices? := some fields
-        let exact := fieldChoices?.isSome || loops.isEmpty || (!interpolated && exactColumns loops &&
+        let initializerOnly := initializerChoices?.any fun choices =>
+          initializerBody g && !choices.get.isEmpty
+        let precise := initializerOnly || fieldChoices?.isSome
+        let exact := precise || loops.isEmpty || (!interpolated && exactColumns loops &&
           !target.operands.any (fun p => p.supplied?.isSome && !omitted p))
         let slots? := if exact || g.assembly || target.row?.isSome then none else
           if enclosing?.isSome || owner?.isSome || dynamic || site.any (·.selected?.isSome) then statementRows f local_ loops else
           (columns.get[selectors.get.sites[j]!]?).bind Thunk.get
-        let late := procedural && !g.assembly && !loops.isEmpty && fieldChoices?.isNone
+        let late := procedural && !g.assembly && !loops.isEmpty && !precise
         let nested := procedural && !g.assembly && (late || early?.isSome) &&
           g.body.any (fun s => Frame.FamilyDirective.invokes s.toSubstring)
         let ⟨members,columns,alternatives,components,lexicalNames,privateSlots⟩ :=
@@ -6704,12 +6892,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let selectors? ← if seen then pure none else do
                   set {r with rowInputs := []}
                   let choices? := if direct then some {} else fieldChoices?
-                  follow g ⟨b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,choices?⟩ project? _found
+                  follow g ⟨b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,initializerChoices?,choices?⟩ project? _found
                 let next ← get
                 let item := match cached? with
                   | some (_,item) => item
                   | none =>
-                    let item := expansion g b operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome
+                    let item := expansion g {b with initializerChoices?} operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
                     {item with row,layouts := plainLayouts roles ++ item.layouts}
                 set {next with rowInputs := item.rowInputs ++ previous}
@@ -6912,7 +7100,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Review)
     let own := if (reviewedSettings g).isEmpty then roles else
       ((b.roles.get[g.definitionId]?).bind (·.get.toOption)).getD roles
     ReviewScan.call fun _ =>
-      headerReads g {b with callPath? := supplied.callPath?} own (needed || g.file != f.file) templates
+      headerReads g {b with callPath? := supplied.callPath?, initializerChoices? := supplied.initializerChoices?} own (needed || g.file != f.file) templates
         (.pure (available.get.erase g.definitionId)) (some supplied) project?
 termination_by available.get.size
 decreasing_by exact fewerFamilies _found

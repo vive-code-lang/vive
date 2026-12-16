@@ -189,7 +189,7 @@ abbrev CellAlternatives := Std.HashMap (Nat × Nat) (List Token)
 /-- Plain literal keys fresh on this call path differ only in the
     selected cell. Bind one of them and retain the other suppliers.
     Keys shared with a binder or another list must be bound separately. -/
-private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : Array Token) :
+private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : Array Token) (sameOnly : Bool) :
     Array Token × CellAlternatives := Id.run do
   if headers == 0 then return (raw,{})
   let mut owner : Std.HashMap String Nat := {}
@@ -209,6 +209,7 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
     if let .composed marks := t.role then
       if marks.any (fun (_,m) => m.width != t.text.length) then return (raw,{})
     if t.sourceLine ≤ headers && t.text == "[" && i > 0 && raw[i-1]!.text == "in" then
+      let stride := if sameOnly && !raw[i+2]?.any (·.text == ",") then 1 else 2
       let mut stop := i+1
       let mut names := #[]
       for j in [i+1:raw.size] do
@@ -216,11 +217,12 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
         if j == stop then
           unless Vive.Identifier.valid (Frame.Family.roleKey a.operandName.text) true || Vive.Identifier.privateName a.text do break
           names := names.push a
-          stop := j+2
+          stop := j+stride
         else if a.text != "," then break
-      if names.size > 1 && raw[stop-1]?.any (·.text == "]") then
-        lists := lists.push (i,names)
-        from_ := stop
+      let close := stop+1-stride
+      if names.size > 1 && raw[close]?.any (·.text == "]") then
+        lists := lists.push (i,stride,names)
+        from_ := close+1
         for n in names do
           let key := Frame.Family.roleKey n.operandName.text
           let plain := n.role matches .ordinary
@@ -232,29 +234,36 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
   let mut keep := #[]
   let mut first := 0
   let mut choices : CellAlternatives := {}
-  for (i,names) in lists do
+  for (i,stride,names) in lists do
+    -- Compound names need the bound token. Repeated copies of a
+    -- fresh literal from the same scope use the same declaration.
+    if sameOnly then
+      let key := names[0]!
+      unless names.all (fun n => n.text == key.text && Frame.sameScope sites key.toSite n.toSite) do continue
     let mut start := 0
     for j in [:names.size+1] do
       if names[j]?.any (fun n => owner.getD n.text 0 == i) then continue
       if j > start+1 then
         let t := names[start]!
-        choices := choices.insert (t.sourceLine,t.sourceColumn) (names.extract start j).toList
-        keep := keep ++ raw.extract first (i+2*start+2)
-        first := i+2*j
+        unless sameOnly do
+          choices := choices.insert (t.sourceLine,t.sourceColumn) (names.extract start j).toList
+        keep := keep ++ raw.extract first (i+stride*start+2)
+        first := i+stride*(j-1)+2
       start := j+1
   return (if first == 0 then raw else keep ++ raw.extract first raw.size,choices)
 
-def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) :
+def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false) :
     Except String (Array Frame.RowOrigin × Array Token × CellAlternatives) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
-  let (ts,choices) := compactCells headers e.sites (Frame.Logical.privateTokens e.sites raw)
+  let (ts,choices) := compactCells headers e.sites (Frame.Logical.privateTokens e.sites raw) sameOnly
   let ts ← Frame.Logical.expandStatic {sites := e.sites} file ts
   return (e.sites,Frame.Logical.renderedNames ts,choices)
 
 /-- Bind all the projected columns exactly as in a statement body. -/
-def issuedTokens (file : String) (rows : Array Frame.ExpandedRow) : Except String (Array Frame.RowOrigin × Array Token) := do
-  let (sites,ts,_) ← issuedCells file rows 0
+def issuedTokens (file : String) (rows : Array Frame.ExpandedRow) (headers := 0) :
+    Except String (Array Frame.RowOrigin × Array Token) := do
+  let (sites,ts,_) ← issuedCells file rows headers true
   return (sites,ts)
 
 def Scopes.declarations (g : Scopes) (f : Frame.DeclarationFamily) :=

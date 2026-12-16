@@ -2353,6 +2353,37 @@ pub fragment Decide(place dst)
         assert capture(client + "type Spare = u64\n") == old
         slots.write_text(provider.replace(layout, "array<u8,9>"))
         assert capture(client.replace(layout, "array<u8,9>"))["referencedTypes"] != old["referencedTypes"]
+    # The protected caller column supplies X through the helper's bare
+    # input. The middle fragment also binds T, but cannot issue Y here.
+    client = outer % ("{`T`}", "`T`")
+    issued = "type Box<U> = U\n" + (inner % ("T", "T", "{T}")).replace("dst = n", "dst = word(n)")
+    for heading in ("syntax key,syntax n=sizeof<key>()",
+                    "syntax key,n:word=sizeof<key>()",
+                    "syntax `key`,n:word=sizeof<`key`>()",
+                    "syntax key,syntax kind=Box<key>,n:kind=2",
+                    "syntax key,syntax kind=Box<key>,n:word=sizeof<kind>()"):
+        provider = issued.replace("syntax key,syntax n=sizeof<{key}>()", heading)
+        slots.write_text(provider)
+        before = capture(client)
+        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
+        assert json.loads(observed)["result"] == 2
+        assert capture(client.replace("u16", "u32"))["referencedTypes"] != before["referencedTypes"]
+        slots.write_text(provider.replace("u8", "u64"))
+        assert capture(client) == before
+    counted = client.replace("  static for", "  dst = 0\n  static for")
+    provider = issued.replace("syntax n=sizeof<{key}>()", "n:word=sizeof<key>()")
+    provider = provider.replace("dst = word(n)", "dst = dst *% 16 +% word(n)")
+    for columns, last in (("X T", 8), ("X X", 2)):
+        client = counted.replace("in [X]", f"in [{columns}]")
+        slots.write_text(provider)
+        before = capture(client)
+        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
+        assert json.loads(observed)["result"] == 2 * 16 + last
+        assert capture(client.replace("u16", "u8"))["referencedTypes"] != before["referencedTypes"]
+        other = capture(client.replace("u64", "u8"))["referencedTypes"]
+        assert (other != before["referencedTypes"]) == (columns == "X T")
+        slots.write_text(provider.replace("u8", "u16"))
+        assert capture(client) == before
     # Relaying a selected column through a helper must leave the displaced
     # layout private even when every fragment calls the argument "key".
     for column, operand in (("{key}", "{key}"), ("key", "{key}"), ("key", "key")):
