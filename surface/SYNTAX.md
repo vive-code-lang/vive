@@ -3192,7 +3192,10 @@ The row and cell procedures both use that width. A wrapper with a known
 policy uses `static id := mode` to call `float16_cells_{id}` directly.
 Only callers with a runtime policy expand a choice among the procedures.
 This saves checking a copy of every alternative for every policy.
-An ordinary `if` still requires both branches to be well-typed.
+An ordinary `if` requires both branches to be well-typed. In
+`static n := if true then u8(7) else 256`, both arms determine the
+type, and only the selected value must fit. Here `n` is `u8(7)`.
+Choosing `256` stops expansion because it exceeds `u8.max`.
 
 In `static for name in Opcode`, use
 `static if Opcode::{name}.kind == Op::Copy` to select rows by an

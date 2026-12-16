@@ -1113,6 +1113,10 @@ pub fn caller():word
 """
         fn = self.export(source.replace("Band(21)", "u8(Band(21))"), [])
         assert observe(fn)[0] == 0
+        dormant = source.replace("if true", "if false")
+        assert observe(self.export(dormant, []))[0] == 1
+        self.source.write_text(dormant.replace("static lower", "lower"))
+        self.assert_rejected([VIVE, "check", self.source], "'1' is outside")
         self.source.write_text(source)
         self.assert_rejected([VIVE, "check", self.source], "outside Band")
 

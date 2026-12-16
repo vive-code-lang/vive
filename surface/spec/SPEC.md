@@ -2111,9 +2111,11 @@ select a type in the caller. For `fn bump<Tag:integer>(x:Tag):word => word(x +% 
 `bump(u8(255))?` returns 0 even if the caller defines `type Tag = u32`.
 [Argument type rule](../../proofs/lean/ViveProofs/Surface/ArgumentTypes.lean)
 With `record Cell repr C value:word derive copy forget`,
-`first(.(9), Cell(n))?` infers `Cell`. An integer literal must fit the
-receiving domain, even in the unselected arm of a conditional. Only the selected
-arm evaluates. Reading a type does not evaluate an index, acquire a loan
+`first(.(9), Cell(n))?` infers `Cell`. A conditional evaluates only
+the selected arm. In a runtime expression, integer literals in both
+arms must fit the receiving domain. A static integer choice uses both
+arms to infer its type and checks literal bounds only on the selected path.
+Reading a type does not evaluate an index, acquire a loan
 or transfer a value. Inputs still evaluate in source order. The checker
 verifies the complete call with the actual types and modes.
 
