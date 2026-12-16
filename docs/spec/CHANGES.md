@@ -6,6 +6,71 @@ To use a draft program with language 1, [update the source by hand](../migration
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 517 / contract 529 — Preserve inferred types, lexical bindings and cleanup order
+
+This revision affects VC-007, VC-018, S-FRAME-001 through S-FRAME-003, S-MODULE-023, S-INFER-001 through S-INFER-004, S-RECORD-001 through S-RECORD-005 and S-OWNER-012 through S-OWNER-016.
+
+An alias can affect a caller even when it adds nothing to storage. The first matching type application can supply a worker’s inferred parameter. Choose the parameter explicitly if you need different arithmetic.
+
+- With `type Mark<P> = u16` and `b:Mark<u32>`, `Mark<u8>.max +% b` supplies `u8`.
+- With `type Tag<I> = word`, the static expression `word(1) +% Tag<u16>(2)` supplies `u16`. Copies, takes, loans, edits and compaction also keep the element’s arguments. Write `bump<word>(buffer.take(rows)?, 255)?` to request word arithmetic.
+- For `type Sample<I> = f32`, `sqrt`, `fma` and inline host fields preserve the application. Write `extent<word>(sqrt(x),0)?` to request `word` even when `x` has type `Sample<u8>`.
+
+For `fn({key}:&Row)`, `cell:&word@{key}` borrows from the worker input. Use `cell:&word@{key}|{value}` if a captured place can also supply the result. Write the correct lenders on both success and refusal exits.
+
+When returning a conditional view, name every lender that can supply the result. In `if first then tail(tail(src)?)? else data`, the first branch borrows from `src` and the other from `data`.
+
+Use distinct item and index names in a traversal of a selected window. For example, change `for rows in &rows[..n]` to `for row in &rows[..n]` and use `row` for the item in the loop body.
+
+A property of a byte receiver keeps its meaning even if a layout alias has the same name. If a draft used `src.len[i]` for a little-endian 16-bit cell, write `src.u16le[i]` or choose a distinct alias. Each cut uses the preceding layout. In `data.u24le[1..].bytes[1..].u16be[1..][0]`, the cuts skip three, one and two bytes, so the read starts at byte six.
+
+A bare `..` can forward required syntax only when it has a binding at expansion. Pass a later worker input, local, statement column or ambient declaration explicitly. `expand` selects its fragment before local rows can supply operands. A caller can supply `(dst,..)` for `syntax tail` in `expand put tail`. Its range keeps the caller’s scope through nested expansions. A name forwarded as a type or helper still belongs to the file where its binding was declared.
+
+For a custom `TransposedPanels` transfer, declare `dst`, `src`, `first` and `layout` in that order before the remaining panel inputs.
+
+Check these changes before updating saved provider promises and API fingerprints.
+
+- To hold the input or result of a public worker to its applied type, pin `frame` and check `frame.logical.slotTypes`. Pin `referencedTypes` too when a slot uses an alias such as `type Small = Key<u8>`.
+- A readable field can determine an inferred argument. Check `fieldTypes` and the `target` of each reachable alias, including identity aliases.
+- If you reexport a type, pin `Item.methods.read` alongside `Item.type` to preserve a selectable method named `read`.
+- A public frame’s `type` promise covers each slot’s type and position, its exposed label and the live positions in named states.
+- When a type shares a name with a table or code family, review its field defaults. Refresh the Surface module fingerprint and any affected package pins. A `codes` pin preserves member names and numbers in order, and the attribute names and types. Attribute values may change. For `bytefields`, `type` preserves the extent, field names, formats and offsets. For reachable `packed` fields, `packet` preserves formats and fixed offsets.
+- For a public record, `selections` names the fields and children, including literal `*`. A constructible record lists fields marked `order` in declaration order. An opaque `pub resource Job<K,V> order rank:K data:V` reports `permissions` with `{"ord":["K"]}` because comparison requires ordering on `K`. Opaque record pins also capture whether a layout query is available and any requirements on the parameters. A private edit can still change the reported size.
+- For a numeric table or column, save the `table` promise for its element type and offsets. A static table also reports row and column counts. Cell values can change. In template reports, read `rowTypes` for offset elements and `columnTypes` for scalar tables and indexed columns.
+- For imported workers, `roles` reports parameter types, edits, selections and applied defaults from the defining file. A helper selected by the caller can receive these settings through a worker name, forwarded range or unpacked list.
+- Two arguments with identical text after substitution can name declarations from different scopes, even in the same file. Read `source` and `operandLists` to see which helper input receives each unpacked argument. Nested and repeated lists keep those bindings.
+- Defaults can draw on a range declared with the helper, a preceding input or a column of an enclosing table. Review the selected layouts, literal indices, code values and assembly fragments. Pass the complete name to pin a catalog or fragment. A suffix supplied only by the caller can escape the promise.
+- A column of `[H_{tag}]` can select a type or worker role from its own file. Check the element type, type arguments and array length. For a forwarded placeholder, inspect the slot at its point of use. If a place hides a private table, the table contributes no row or column promise for that read. If only one column binds a placeholder, unrelated rows and private layouts can disappear from the report.
+- Open syntax can turn an attached call into comparisons, so review both readings, including any operands forwarded through a helper’s default range. For example, in `n<6,Worker,4>(3)`, a supplied `4` for `n` exposes `Worker` as an operand. Check `offeredFragments` for its private contract.
+- Check arguments and conversions in applied type requirements.
+
+Escaping faults release a callee's live owners before unwinding callers from nearest to oldest. Each activation honors ordinary `using` registrations in reverse order. A place keeps its priority if it is emptied and refilled. A fault skips `using on fail` handlers and then releases any remaining live owners in reverse declaration order in the complete checked frame. In Core, put `unwind first second` immediately before a call or `fault` to release those live owners first, in the written order. Use `unwind first { pair = right left }` to keep an opened `pair` at its original position after the priority owner `first`. A field can be its own priority. `unwind pair.right pair one` disposes of the live right field first, the remainder of `pair` next and `one` last. In `unwind { right left } other`, both fields share the floating-point controls of a single disposal. A caller that needs deterministic controls recovers them before dropping `other`.
+
+Packed templates also record where each private static binding is visible. Rebuild draft archives from source.
+
+If a private declaration in a facade alone caused a Rust associated type to be escaped, use the worker’s ordinary type name. An explicit `::` projection can still distinguish the worker type.
+
+Regenerate C together with its matching runtime. Internal loop and search guards now use the private runtime namespace. A declared external provider keeps its original name even when a local slot selects another runtime header.
+
+Update Lean callers of the affected interfaces.
+
+- For `ViewC.Integer.Site.interval` and `Renderer.Views.Integer.guarded`, omit the non-octet premise. `checkedFragment` no longer takes a normalization proof. For `GuardResult.accept`, supply the result encoding after the fit proof. `fromSlot` for a literal is expression equality.
+- For `Framed.PlaceScope.field_iff`, prove that the base type is non-host. For a host record, use the generated accessor and its resulting scalar slot.
+- Clients of `Headers.Dimensions.typed_iff` can use the argument-site result directly. The last alternative no longer includes a premise about line numbers.
+- Replace `StaticWord.Scope.scalarAt?` with `Scope.atToken?` and query `RecordShapes.scalar?`. Append `aliases` to positional `Frame.Family.Scope` and `Frame.StaticWord.Scope` constructors, and `applied` to `Frame.StaticWord.Integer`.
+- `OperandContext.inputReceiver` replaces `inputReceiver?` and returns the slot type and the expected scalar result, so a nested borrowed input can specialize to the result width.
+- Handle the new `reference` case when matching `Grants.Method` and `Grants.Image`. Initialize `C.Views.Guards.Cache` with `{}` and insert each `Region` by its string name. The range reader uses a `Std.HashMap` for large batches.
+- In `worker_place`, inspect the captured alias. A public slot can select a private alias bound at the same worker site.
+- For `Projection.lexical` in the editor, unfold `Navigation.receiver` and supply the visible name or the preceding byte layout.
+- Pass the admitted modules before the document map to `Index.suppliedSites`. Append the array of public labels and placeholders to positional `InputSites` constructors. Use `#[]` for ordinary declarations.
+- Append `priorities` to positional `Core.Line` constructors. Use `[]` for an ordinary line, `[[first], [second]]` for two owners or `[[right, left], [other]]` for a grouped release. Native emitter plans now use `FaultPlans`. Append `none` to positional `Core.Proc` constructors and pass `d.priorityFields?` to `orderedLine` for a procedure with projected priorities.
+- Replace `BitDemand.clean` and `BitDemand.releaseSlots` with `Machine.unwindStack` and `Reference.releaseSlots`. Supply the shared priority list to `Aligned.releaseSlots`.
+- In straight Core workers, `StorageOp.Original.profile` derives that the procedure has no projected priority table. Supply that fact to `Unchanged.prepare` and `Original.input`. `Bound.unexpanded` now gives the entire initial frame. The row proofs also give the table equality.
+- For fault locations, `Sites.finished` gives the original resolver row and the issued `Path.placedLine`. Field placement expands the unwind priorities. In a policy route, `resolved` is the resolver row and `row` is the issued row.
+- `faultLabel` and `faultOwners` prove the order given by the prioritized release list. `Transfers.faultLabel` gives the flat order and the result of `Emitter.faultDrops`. Recover the live slots in each protected group with `faultGroups_order`.
+- In proofs using `Framed.PlacePath.parse.induct`, recurse on the expression with `PlacePath.parse_field`. `Chain.names` and `Chain.of_components` give the field order in `Framed.components`.
+- Each entry in the Surface and Framed `faults` arrays now includes the site, label and lexical cleanup actions. Arithmetic traps apply those actions to the live owners and bypass refusal handlers.
+
 ## Draft 516 / contract 528 — Upgrade draft programs by hand and review inferred types
 
 The checkout retires `vive migrate` and the draft reader. Follow the [manual upgrade guide](../migration.md) for earlier programs. Keep the old checkout when you need the original observations.
@@ -11744,3 +11809,5 @@ Interface review at `5e061e6d0d76c892e8235907b8114231f6e7a568`: Reviewed the dra
 Interface review at `139314248bfd1e35093c5d61a2e6d9d2117292ab`: Reviewed record construction, declaration and fragment scope, worker input selection, provider contracts, native execution, migration and their proof clients through 139314248b. Draft 515 records the changed source, package and Lean interfaces.
 
 Interface review at `30bf53965376248e28b629432e04082d16e9f763`: Retire automatic draft conversion, review current source inputs and preserve selected worker, field, loan and arithmetic semantics.
+
+Interface review at `d4493778f5acbae72756288bf6b33de4e4b65981`: Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.

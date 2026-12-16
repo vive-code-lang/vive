@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Core guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.516 / contract 528<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/30bf53965376248e28b629432e04082d16e9f763">30bf539</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.517 / contract 529<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/d4493778f5acbae72756288bf6b33de4e4b65981">d449377</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. <a href="../../surface/spec/SPEC.html">Surface</a> lowers its procedures to this same graph.</p>
 <p>Start with the <a href="#a-complete-ordinary-program">split-view example</a> to follow one allocation from acquisition to release. If you already have a program, use the <a href="#typed-cpu-programs">rule map</a> to find its contract or the <a href="#running-the-reference-tools">reference tools</a> to inspect it. The <a href="../README.md">Core guide</a> covers setup.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -178,7 +178,9 @@ procedure = ( raw-header | ROLE-HEADER, &quot;=&quot;, &quot;core&quot;, [ &quot
 raw-header = [ &quot;pub&quot;, [ &quot;policy&quot; ] ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ],
              ( &quot;in&quot;, signature-list | &quot;(&quot;, { typed-slot-group }, &quot;)&quot; ),
              &quot;ok&quot;, exit-list, &quot;err&quot;, exit-list, [ &quot;!{spawn}&quot; | &quot;!{}&quot; ] ;
-line = [ NAME, &quot;:&quot; ], [ instruction ], NL ;
+line = [ NAME, &quot;:&quot; ], [ instruction ], NL | unwind-row ;
+unwind-row = &quot;unwind&quot;, unwind-item, { unwind-item }, NL ;
+unwind-item = place | &quot;{&quot;, [ OPERAND-NAME, &quot;=&quot; ], place, { place }, &quot;}&quot; ;
 instruction = primitive, [ edges ]
             | &quot;jump&quot;, NAME | &quot;branch&quot;, NAME, NAME | &quot;return&quot;, ( &quot;ok&quot; | &quot;err&quot; ) | &quot;fault&quot;
             | ( &quot;call&quot; | &quot;call.isolated&quot; | &quot;call.permit[&quot;, [ permit, { &quot;,&quot;, permit } ], &quot;]&quot; ), NAME, [ cut ], [ edges ]
@@ -444,8 +446,9 @@ of <code>.bits</code> has type <code>word</code>, even when its receiver is a li
 <p>Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with <code>int.lt</code>
 and copies the selected value before any widening. A static choice
-also requires that value to fit the domain of the selected place,
-including any interval restriction.
+uses both arms to infer the type. It checks literal bounds only in
+the selected arm, whose value must fit the domain of the selected
+place, including any interval restriction.
 A Boolean paired with a structural integer that admits 0 and 1
 enters the operation at that integer width. Surface reads a shared
 Boolean before conversion. The unrestricted case uses <code>bool-word</code>
@@ -752,15 +755,21 @@ the first written application. Later calls match that spelling against
 their input types.</p>
 <p>A procedure body keeps a formal's applied spelling even when it
 denotes a numeric type parameter. A numeric conversion keeps the
-arguments of its selected alias. Arithmetic keeps the first
-application with the result's storage. A call can borrow a temporary
-with that type. When Surface lends a computed scalar, its matching
-type arguments specialize the call before the receiver widens the result.
+arguments of its selected alias. Arithmetic, including <code>sqrt</code> and
+<code>fma</code>, keeps the first application with the result's storage. Static
+integer arithmetic and choices retain the same spelling. A call
+can borrow a temporary with that type. When Surface lends a computed
+scalar, its matching type arguments specialize the call before the
+receiver widens the result.
 An implicit borrow retains the applied referent of a loan alias,
 including an aggregate argument. A narrower integer value can widen
 to storage set by a field, element or loan of another input. A widened
 input keeps the other type arguments of its declared alias. A shift
 uses its data operand alone. Predicates produce <code>bool</code>.</p>
+<p>A fresh copy, element, edit input or loan carries the source type
+arguments through the corresponding selection. A change of container
+preserves the element arguments. The worker matches the selected
+spelling while Core checks the same storage and permissions.</p>
 <p>A single aggregate can supply several independent type arguments.
 Match computed aggregates and named inputs in declaration order.
 A typed slot still fixes the parameter’s storage.
@@ -1795,8 +1804,10 @@ square and angle brackets stay with the type. The checker computes the constant
 again for each concrete type argument. Only the result occupies a
 frame slot. A layout query grants no access to fields or bytes.</p>
 <p>The numeric queries use the same <code>dst T</code> operands and produce a word.
-A known layout property in Surface keeps this word type. Known
-integer bounds <code>T.min</code> and <code>T.max</code> keep their declared type <code>T</code>.
+A known layout property in Surface keeps this word type. For inferred
+calls, Surface preserves the applied type of <code>T.min</code>, <code>T.max</code>, <code>F.inf</code>
+and <code>F.nan</code>. If <code>T</code> has integer storage parameter <code>I</code>, the <code>int.set</code>
+operand is <code>I.min</code> or <code>I.max</code>.
 For a fixed-width integer or float, <code>type.bit_width</code> gives the bit
 count, <code>type.bit_mask</code> sets all bits of that width and <code>type.msb_mask</code>
 sets only the highest bit. A widthless nominal interval admits none
@@ -2062,7 +2073,7 @@ storage-header = GENERIC-NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot;
 storage-proc-header = [ &quot;pub&quot;, [ &quot;policy&quot; ] ], &quot;proc&quot;, storage-header ;
 storage-proc = storage-proc-header, storage-body, &quot;end&quot;, NL ;
 storage-body = { storage-directive }, { storage-line } ;
-storage-line = [ NAME, &quot;:&quot; ], [ storage-instruction ], NL ;
+storage-line = [ NAME, &quot;:&quot; ], [ storage-instruction ], NL | unwind-row ;
 storage-instruction = instruction | storage-call | ( storage-value | storage-request ), [ edges ] ;
 storage-request = &quot;copy&quot;, place, storage-bank-operand, place, storage-bank-operand, storage-bank-operand
                 | &quot;save&quot;, place, storage-bank-operand
@@ -2421,6 +2432,29 @@ the deque computes the new writes in logical order across any wrap.
 The <a href="../bench/sequence-resize/README.md#component-cost">Core word replay</a>
 checks these resize providers separately from the Surface adapters.</p>
 <h4 id="disposal-and-fault-cleanup">Disposal and fault cleanup</h4>
+<p>When a callee faults, it settles the owners transferred to it. The suspended
+callers then unwind from nearest to oldest. An <code>unwind first second</code> row
+immediately before a call or <code>fault</code> gives the named places priority, in
+the written order. Only live owners retained by that frame participate.</p>
+<p>For the remaining owners, read the original checked frame from last to first.
+The frame lists expanded signature slots followed by locals in declaration
+order. A partitioned record keeps its original position and releases live
+fields in reverse field order. For an explicit opening, <code>unwind first { pair = right left }</code>
+gives <code>first</code> priority and releases <code>right</code> then <code>left</code> at the original
+position of <code>pair</code>. This position is fixed before optimization. Forwarding,
+slot renumbering, shared native storage and helper extraction must preserve
+the observed order.</p>
+<p>In <code>unwind { right left } other</code>, the two retained
+fields share the floating-point controls of a single drop. If either
+disposer can change the controls and the caller needs deterministic controls,
+the caller recovers them before dropping <code>other</code>. If a place occurs more
+than once in the resolved order, its first occurrence determines which
+drop it belongs to. For example, <code>unwind pair.right pair one</code> releases
+<code>pair.right</code>, the remaining live fields of <code>pair</code>, then <code>one</code>. A field
+path can cause the checker to partition a record, as it does for other
+field operands. If field lookup fails during preparation, the error
+identifies the procedure declaration. The order row has no opcode and leaves both ordinary
+continuations unchanged.</p>
 <p><code>drop</code> requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. An opaque host value gains its disposer only through the matching host grant. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers.</p>
 <p>After an enabled disposal check and its restriction inference succeed, the declared type at a selected reachable drop, or at a caller slot retained in the recorded unwind inventory outside the transfer list, has a defined <code>dropParams</code> summary. Lean proves that no finite path from that slot’s declared type through owned record fields, buffer elements, slots or compact storage ends at a declared resource. The path may revisit the same record with the same type arguments. The checker substitutes the actual arguments into the field types.</p>
 <p>A recursive <code>Node&lt;Ticket&gt;</code> that stores a ticket has no implicit disposer. A <code>Phantom&lt;Ticket&gt;</code> whose only field is a word has an empty disposal requirement. An open type parameter can still contribute a dependency. Grounding that dependency and executing provider cleanup are separate steps. An admitted explicit fault disposes the applicable live values and stops; a scalar native export returns false without publishing its result. This is not cleanup or protocol-completion assurance for arbitrary foreign traps.</p>
@@ -2738,6 +2772,44 @@ role. Relative imports and native grant origins use the selected file.
 Two entries in the manifest's source and interface lists MUST NOT select
 the same physical file.</p>
 <p>A package can set <code>contract = "api.json"</code> under <code>[package]</code> to pin selected public promises. A pinned <code>signature</code> MUST preserve the reviewed input group and its defaults. A pinned <code>template</code> MUST preserve the reviewed public fragment or declaration family, including its parameters, defaults, reported selections, block control, caller exits and referenced layouts. A pinned <code>type</code> MUST preserve the exported type, including resolved aliases, visible field names and order, constructor defaults, case payloads and reachable layouts. Pinned <code>referencedTypes</code> MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. <a href="../design/packages.md#pin-a-public-promise">Package contracts</a> cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.</p>
+<p>A reviewed type includes parameterized alias applications in readable
+fields and reachable aliases. Inference can depend on the application
+even when it expands to the same storage type.
+A pinned template MUST retain layouts and catalog members read by
+applied defaults through enclosing private columns. When a supplied
+name and a column share a spelling, review each read in its own
+module, including slots that remain open across helper calls.
+When a hole can only read one column, an unrelated private layout
+in either the supplying or receiving module MUST remain outside
+that selection’s contract.
+For an unqualified sequence read, a place in the supplying scope
+can hide a private table. That table contributes no row or column
+promise for this read.
+A worker’s <code>frame.logical.slotTypes</code> preserves applications of
+parameterized aliases in its inputs and results, including indirect uses.
+The worker’s <code>referencedTypes</code> includes the aliases and argument types
+needed to interpret those slots. A pinned <code>frame</code> MUST also detect
+the first such application in a previously plain slot.</p>
+<p>For a public frame layout, a pinned <code>type</code> MUST preserve slot types
+and order, exposed labels and each named state’s live slot positions.
+Private field names are outside this promise.</p>
+<p>A public type’s <code>methods</code> maps each available receiver label to its
+worker’s promises, including for a reexport or a transparent alias.
+A pinned <code>methods</code> MUST preserve every saved label and its selected
+worker promises. An additional method is permitted. Pinning only
+<code>type</code> leaves the method promises unselected.</p>
+<p>A pinned <code>codes</code> MUST preserve the ordered member names and integer
+values of a code family and the names and types of its attribute columns.
+Attribute values can change. When a type, code family and table share a
+name, the pin lists their promises independently of declaration order.
+For <code>bytefields</code>, <code>type</code> MUST preserve the
+extent, field names, offsets and byte formats. For a <code>packed</code> declaration
+reachable through the pin, <code>packet</code> records each field’s format and
+any fixed offset.</p>
+<p>A pinned <code>table</code> MUST preserve the selected numeric table’s element type
+and any offsets table and offset type. Scalar names and <code>Table::column</code>
+labels select separate promises. For a static table this pin MUST preserve
+its column and row counts. Cell values are outside this promise.</p>
 <p>Within a pinned template and its selection, expansion and input rows,
 <code>constants</code>, <code>columnTypes</code>, <code>referencedTypes</code> and <code>referencedFrames</code>
 may gain names. Every saved name MUST retain its complete value in
@@ -3460,11 +3532,15 @@ scope. Here <code>import member_fields (Payload as Detail, Row, Group, checked_a
 makes <code>Detail.ready</code> and <code>member_fields.Payload.ready</code> name the same field.
 Rust's generated trait uses the unqualified type name when available.
 If several aliases qualify, it uses the first in lexical order.
-For a reexport, both adapters next consult the file that declares the
-selected procedure. Nested types outside both scopes use their declared
+For a reexport, the exporting file's imported and public names take
+precedence. Both adapters then consult the file that declares the
+procedure. If the exporting file declares a private <code>Row</code>, <code>Row</code> still
+selects the imported procedure's type. A projection can use <code>::Row</code> for
+that type, reserving <code>Row</code> for the exporting file's private type.
+Nested types outside both scopes use their declared
 module name when unambiguous, otherwise the defining file's
 <a href="../../surface/BUILDING.md#inspect-a-call">import qualifiers</a>.
-If the exporting file binds that spelling to a different type, prepend
+If an imported or public name binds that spelling to a different type, prepend
 <code>::</code> to select the defining file's type. Both projection files accept
 these names as written. Rust escapes them for its generated trait.</p>
 <pre><code class="language-text">include members.h
@@ -5436,8 +5512,8 @@ covers the paired editions and conformance fixtures.</p>
 </section><section class="chapter"><h2 id="interface-source-appendix">Interface source appendix</h2>
 <p>Standalone Lean clients import <code>Vive.Compiler.Load</code> to load and check a Core program, <code>Vive.Source.Module</code> to read its source files, or <code>Vive.Core.SourceScope</code> for procedure lookup and diagnostics. <code>Vive.Core.ByteRanges.Guards</code> contains the host overlap rows and their coverage theorem. The full byte-range model is available from <code>Vive.Core.ByteRanges</code>.</p>
 <!-- sources:start -->
-<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/30bf53965376248e28b629432e04082d16e9f763/core">Core tree at the reviewed revision</a>. The <a href="../../docs/spec/sources.lock.json">review record</a> lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use <code>git show</code> to read one file. For example, this prints the Core checker as it stood at review time.</p>
-<pre><code class="language-sh">git show 30bf53965376248e28b629432e04082d16e9f763:core/Vive/Core/Check.lean
+<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/d4493778f5acbae72756288bf6b33de4e4b65981/core">Core tree at the reviewed revision</a>. The <a href="../../docs/spec/sources.lock.json">review record</a> lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use <code>git show</code> to read one file. For example, this prints the Core checker as it stood at review time.</p>
+<pre><code class="language-sh">git show d4493778f5acbae72756288bf6b33de4e4b65981:core/Vive/Core/Check.lean
 </code></pre>
 <!-- sources:end -->
 
@@ -5486,5 +5562,5 @@ covers the paired editions and conformance fixtures.</p>
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/spec/SPEC.md#qualification-notes">full qualification notes at <code>6110b259</code></a> retain the original descriptions, counts, pins, failure cases and references for these studies, including package reports, call planning and declaration catalogs. The <a href="../../docs/spec/CHANGES.md">edition history</a> records changes to shared contracts.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 30bf53965376248e28b629432e04082d16e9f763 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: d4493778f5acbae72756288bf6b33de4e4b65981 -->
 </body></html>
