@@ -94,7 +94,7 @@ pub fn probe():word
         for name in ('Fixed', 'Choose'):
             self.assertNotEqual(reports[0][name], reports[2][name])
 
-    def test_one_operand_can_supply_both_a_marked_and_a_literal_worker_role(self):
+    def test_worker_roles_follow_the_same_binding_through_a_list(self):
         helper = """signature: part:u16 lane:u64
 fragment Read(place dst,syntax key)
   value := fn({key}):word => word({key} -% 1)
@@ -115,17 +115,18 @@ pub fragment Send(place dst)
 pub fn probe() -> dst:word
   expand Send(dst)
 """
-        files = {'pick.vive': helper, 'lib.vive': provider}
-        run = request('run', path='main.vive', files=files, source=client, entry='probe')
-        self.assertEqual(run['observation']['result'], 255 + 65535)
-
-        def report(lib, pick):
+        def observe(lib, pick, value):
+            files = {'pick.vive': pick, 'lib.vive': lib}
+            run = request('run', path='main.vive', files=files, source=client, entry='probe')
+            self.assertEqual(run['observation']['result'], 2 * value)
             return request('api', path='lib.vive', source=lib, files={'pick.vive': pick})['templates']['Send']
 
-        old = report(provider, helper)
-        self.assertNotEqual(report(provider.replace('u8', 'u32'), helper), old)
-        self.assertNotEqual(report(provider, helper.replace('u16', 'u32')), old)
-        self.assertEqual(report(provider, helper.replace('u64', 'u8')), old)
+        for part, role, private, value in [('part', 'u16', 'u8', 65535), ('{part}', 'u8', 'u16', 255)]:
+            pick = helper.replace('expand Read(dst,part)', f'expand Read(dst,{part})')
+            old = observe(provider, pick, value)
+            self.assertNotEqual(observe(provider.replace(role, 'u32'), pick.replace(role, 'u32'), 4294967295), old)
+            self.assertEqual(observe(provider.replace(private, 'u32'), pick.replace(private, 'u32'), value), old)
+            self.assertEqual(observe(provider, pick.replace('u64', 'u32'), value), old)
 
     def test_inline_rows_keep_the_dispatcher_and_operand_together(self):
         issuer = """import shop (Relay)
@@ -181,8 +182,9 @@ pub fn test() -> dst:word
     def test_worker_role_follows_an_exact_column_before_a_marked_input(self):
         code = """signature: sale:u8 price:u16 spare:u64
 fragment Relay(place dst, syntax INPUT)
-  step := fn({key}):word => word({key} -% 1)
-  dst = step(0)?
+  static for role in [INPUT]
+    step := fn({role}):word => word({role} -% 1)
+    dst = step(0)?
 pub fragment Use(place dst, syntax DEFAULT=spare)
   static for FIELD in [price]
     expand Relay(dst,OPERAND)
@@ -196,7 +198,7 @@ pub fragment Use(place dst, syntax DEFAULT=spare)
         for default, field, operand, parameter, width, total in [
             ('{sale}', 'sale', 'sale', '{key}', 'u16', 65535),
             ('{sale}', '{sale}', 'sale', 'key', 'u8', 255),
-            ('`sale`', '{sale}', '`sale`', 'key', 'u16', 65535),
+            ('`sale`', '{sale}', '`sale`', 'key', 'u64', str(2**64 - 1)),
         ]:
             src = code.replace('DEFAULT', default).replace('FIELD', field)
             src = src.replace('OPERAND', operand).replace('INPUT', parameter)
@@ -230,7 +232,7 @@ pub fn probe() -> dst:word
         read = 'step := fn({term}):word => word({term} -% 1)\n  dst = step(0)?'
         for column, operand, body in [
             ('part', '`part`', read),
-            ('{part}', 'part', read),
+            ('{part}', '{part}', read),
             ('part', '[part]', 'static for name in term\n    step := fn({name}):word => word({name} -% 1)\n    dst = step(0)?'),
             ('part', 'fn({part}):word', 'step := {term} => word(lane -% 1)\n  dst = step(0)?'),
         ]:

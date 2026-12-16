@@ -5377,10 +5377,6 @@ passes `lane` to a helper that the caller selects, the helper can
 use it to name a worker input. Review the settings for `lane` even
 if the fragment leaves the input list to the helper. A whole heading
 such as `syntax intro=fn(lane):word` can inherit them too.
-A known helper can use the same argument in two ways. Suppose
-`static for {part} in [lane]` passes `part` to `syntax key`.
-Then `fn({key})` uses the settings for `lane` and a loop over
-`[key]` reads the literal `part`. Review follows both uses.
 A helper can select a role from a list, static table or code family.
 For `syntax tag=a, syntax keys=[lane_{tag}]`, check the settings of
 other matching names such as `lane_b` if callers can supply `b`.
@@ -5390,12 +5386,12 @@ In `static for part in Keys`, a fragment can pass the selected name
 to a caller's helper with `expand job(dst,part)`. Check `roles` for
 the names in that column. Passing `[part]` or `fn({part}):word`
 keeps the same settings.
-Suppose the worker takes `fn({name})` and the helper declares
-`syntax {name}`. With `static for part in [lane]`, passing `part`
-supplies `lane`. With `static for {part} in [lane]`, passing `part`
-uses the earlier input named `part` if present, or the literal role
-`part`. Passing `{part}` selects `lane` in this loop. Review the
-settings in the file that supplied the chosen name.
+With `static for {part} in [lane]`, passing `{part}` selects
+`lane`. Passing `part` uses the earlier input named `part` if
+present, or the literal role `part`. A helper that receives this
+argument as `syntax key` can use it in `fn({key})` or a loop
+over `[key]`. Check the settings in the file that supplied the
+chosen name. Both uses keep that binding.
 A default such as `syntax intro=fn(part):word` keeps its literal
 role even if a later selector binds `part` where you pass `intro`.
 

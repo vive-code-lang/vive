@@ -53,8 +53,7 @@ private structure Spelling where
 
 private structure RoleSource where
   literal : MemberName
-  hole : MemberName
-  marked : Bool
+  chosen : MemberName
   alias : Bool
   deriving BEq, Hashable
 
@@ -3405,14 +3404,13 @@ private def selectedRole? (home : Origin) (inputs : Thunk Keys) (known bound : C
   let a ← bound[field]?.join
   let literal := (home,Source.memberName raw)
   let selected := (a.site,a.text)
-  let hole :=
+  let chosen :=
     if field == raw then selected
-    else if inputs.get.contains raw && (field.front != '{' || p.key.front == '{') then
+    else if inputs.get.contains raw then
       (argument? known raw).elim literal fun a => (a.site,a.text)
-    else if inputs.get.contains field || field.front == '{' &&
-        (p.key.front == '{' || inputs.get.contains ("`" ++ raw ++ "`")) then literal
+    else if field.front == '{' || inputs.get.contains field then literal
     else selected
-  return {literal,hole,marked := field.front == '{', alias := field != raw}
+  return {literal,chosen,alias := field != raw}
 
 private abbrev Suppliers := List (String × Origin)
 
@@ -3491,8 +3489,7 @@ private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) 
     for site in (if homes.isEmpty then [home] else homes) do
       let picked? := (argument? args.get name).bind (·.workerRole?)
       let role? := picked?.map fun origin =>
-        let (site,text) := if origin.marked && name.front != '{' then origin.literal else origin.hole
-        ({site,text} : Fixed)
+        ({site := origin.chosen.1,text := origin.chosen.2} : Fixed)
       let role? := role? <|> catalogName site args.get name
       if let some role := role? then use args.get role
 
@@ -4468,12 +4465,12 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
         if o.loops.any (·.names.contains stem) || stem.contains '{' && rowReads o.loops stem then continue
       if let some origin := (argument? args stem).bind (·.workerRole?) then
         let literal : Fixed := {site := origin.literal.1,text := origin.literal.2}
-        let hole : Fixed := {site := origin.hole.1,text := origin.hole.2}
+        let chosen : Fixed := {site := origin.chosen.1,text := origin.chosen.2}
         unless assembly do
           recordRole b literal
-          recordRole b hole
+          recordRole b chosen
         if origin.alias then namedOperand b literal
-        namedOperand b hole
+        namedOperand b chosen
       for (site,key) in operandChoices f assembly (.pure args) name do namedOperand b {site,text := key}
   let issued := rows.toList.flatMap fun args => names.flatMap (operandChoices f assembly (.pure args))
   return issued.flatMap fun (site,key) => matchingFragments templates.get [] site key

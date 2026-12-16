@@ -1658,8 +1658,8 @@ such as `lane_{tag}` uses the settings in the file that supplied
 `lane_`. The report follows the names a caller can select with `tag`.
 When a fragment passes a selected column to a caller's helper, the
 report retains each cell's settings for a worker role supplied by
-name, in a list or in a heading. For a bare operand, a marked helper
-parameter can keep the literal name, so its settings also apply.
+name, in a list or in a heading. An exact field or input keeps its
+binding when the helper interpolates the argument or places it in a list.
 A complete heading supplied by an earlier default keeps the role
 bindings of that default.
 See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
