@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Text.Replace.Reader
 import ViveProofs.Parser.Family.Lines.Lookup
 import ViveProofs.Parser.Family.Lines.Staged
 import ViveProofs.Parser.Family.Projection.Origin
@@ -255,12 +256,89 @@ private theorem pieces {scope : Vive.Surface.Frame.Codes} (known : Books scope)
     · exact part (nextPiece_books known sites x) here one
     · exact one ▸ here
 
+section
+open Vive.Surface.Frame
+
+private theorem splitParts (h : Single text) (sep : Char) :
+    Written (text.splitOn (String.singleton sep)) := by
+  have ok {chars fields} (p : Text.Delimited sep chars fields) (clean : '\n' ∉ chars) : Written fields := by
+    induction p with
+    | last => simpa [Written,Single] using clean
+    | more _ _ ih =>
+      simp only [List.mem_append,List.mem_cons,not_or] at clean
+      exact List.forall_mem_cons.mpr ⟨clean.1,ih clean.2.2⟩
+  exact ok ((Text.splitOn_iff text sep).mp rfl) h
+
+/-- Rendering a quoted component can erase backticks. The remaining
+    characters all come from the original component. -/
+private theorem quotedPart (ok : Single s) :
+    Single (Logical.renderedName (Vive.Surface.Site.token default s)).text := by
+  unfold Logical.renderedName
+  split
+  · exact ok
+  · dsimp only
+    split
+    · exact ok
+    · have sub {xs ys} (h : Text.Replaces ['`'] [] xs ys) : ys.Sublist xs := by
+        induction h with
+        | stop => exact .slnil
+        | hit _ _ ih => exact ih.cons _
+        | skip _ _ ih => exact ih.cons₂ _
+      exact fun hit => ok ((sub (Text.replacement s "`" "" (by decide))).subset hit)
+
+private theorem quotedPath (ok : Single path) :
+    Single (if !path.contains '`' then path else
+      ".".intercalate ((path.splitOn ".").map fun part =>
+        (Logical.renderedName (Vive.Surface.Site.token default part)).text)) := by
+  split
+  · exact ok
+  · apply Written.join _ (by decide : Single ".")
+    intro _ h
+    obtain ⟨part,hit,rfl⟩ := List.mem_map.mp h
+    exact quotedPart (splitParts ok '.' part hit)
+
+private theorem catalogOperandParts (ok : Single s) (hit : CodeColumns.operand? s = some (offset,book,key)) :
+    Single (s.take offset) ∧ Single book ∧ Single key := by
+  unfold CodeColumns.operand? Vive.Source.memberParts? at hit
+  dsimp only at hit
+  split at hit
+  · cases hit
+  · split at hit
+    · cases hit
+    · cases hit
+      exact ⟨ok.extract _ _,(ok.extract _ _).extract _ _,ok.extract _ _⟩
+
+private theorem selectedWord (ok : Single s) : Single (CodeProjection.selectedWord s) := by
+  unfold CodeProjection.selectedWord
+  dsimp only
+  split
+  · exact ok
+  · split
+    · exact Single.append (by decide : Single "..") (quotedPath (ok.drop 2))
+    · split
+      · rename_i hit
+        obtain ⟨head,book,key⟩ := catalogOperandParts ok hit
+        exact ((head.append (quotedPath book)).append (by decide : Single "::")).append (quotedPath key)
+      · exact ok
+
+private theorem selectedPieces (ok : Written xs) (quoted sites) :
+    Written (CodeProjection.selectedPieces quoted sites xs).2 := by
+  unfold CodeProjection.selectedPieces
+  split
+  · exact ok
+  · intro _ h
+    obtain ⟨word,hit,rfl⟩ := List.mem_map.mp h
+    exact selectedWord (ok word hit)
+
+end
+
 private theorem rewritten {scope : Vive.Surface.Frame.Codes} (known : Books scope)
     (h : Parser.Family.Projection.Rewritten scope a b)
     (src : Single a.text) : Single b.text := by
   rcases h with rfl | ⟨_,joined,rfl⟩
   · exact src
-  · exact Single.append (by decide) ((pieces known (words src) joined).join (by decide))
+  · have emitted := pieces known (selectedPieces (words src) _ _) joined
+    exact Single.append (by decide) (emitted.join (by decide))
 
 theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs books index stop ys outer move)
     (rows : Written lines.toList) (input : OutputRows previous.toList) (known : Books books.codes)
