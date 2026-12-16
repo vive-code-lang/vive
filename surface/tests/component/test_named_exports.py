@@ -81,6 +81,19 @@ pub fn run():word
             unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
             self.assertEqual(self.replay(unit)['result'], expected)
 
+    def test_export_can_read_local_and_imported_columns(self):
+        (self.base / 'rates.vive').write_text('pub codes Price columns fee:word\n  Low 7\n  High 13\n')
+        path = self.base / 'quote.vive'
+        for header in ['table Rate\n  columns fee:u16\n  7\n  13\n',
+                       'import "rates.vive" (Price as Rate)\n']:
+            path.write_text(header + 'pub fn quote(i:word):word => word(Rate::fee[i])\n')
+            unit = request('emit-core-export', path=path, entry='quote',
+                           exportName='rate', outputDir=self.base)
+            self.output.write_text(unit['core'])
+            result = request('run', path=self.base / 'caller.vive',
+                             source='import "unit.vive" (rate)\npub fn main():word => rate(1)?\n')
+            self.assertEqual(result['observation']['result'], 13)
+
     def test_renamed_row_table_keeps_its_offsets(self):
         path = ROOT / 'core/tests/integration/compatibility/1.0/status.vive'
         unit = request('emit-core-export', path=path, entry='checksum',

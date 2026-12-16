@@ -76,12 +76,16 @@ private def publicView (files : Source.Files) (root : Source.Module) (deps : Lis
         declarations := declarations.push (d.renameProcedure (n ++ p.name.drop key.length))
   return {root with declarations}
 
-/-- An import can hide a table behind a procedure or omit row offsets.
-    An indexed read may call these workers without a printable call name. -/
-private def hiddenTables (files : Source.Files) (file : String) : Std.HashSet String := Id.run do
+/-- A column worker, a shadowed table or an unselected row index can
+    serve a read without having a printable call name. -/
+private def hiddenTables (files : Source.Files) (file : String) (modules : List Source.Module) :
+    Std.HashSet String := Id.run do
   let names := files.names.getD file {}
   let workers := (files.frameImports.getD file {}).calls.tables.workers
   let mut hidden := {}
+  for m in modules do
+    for d in m.declarations do
+      if d.isColumn then hidden := hidden.insert d.words[1]!
   for (label,id) in names.tables do
     if names.procedures.contains label then hidden := hidden.insert id
     if let some (.rows key) := workers[id]? then hidden := hidden.insert key
@@ -91,14 +95,15 @@ private def hiddenTables (files : Source.Files) (file : String) : Std.HashSet St
 
 /-- Imported expansions keep their lexical scope. Inferred places
     can also carry a private nominal the caller has no name for. -/
-private def needsScope (files : Source.Files) (root : Source.Module) (factories : Source.Symbols) :=
+private def needsScope (files : Source.Files) (root : Source.Module) (modules : List Source.Module)
+    (factories : Source.Symbols) :=
   let file := root.file.get!
   let captured := (files.preparedFrames[file]?.bind (·.expansion)).any fun e =>
     e.sites.any fun row => row.file.isSome && row.file != e.localFamilyFile
   let names : Thunk Frame.TypeNames := Thunk.mk fun _ =>
     Source.preferredNames (files.names.getD file {}).nominals
   let hidden := fun (ty : String) => ty.contains '#' && (names.get.resolve ty).contains '#'
-  let tables := hiddenTables files file
+  let tables := hiddenTables files file modules
   -- An alias can conceal the product that grants `..0` or one of its type arguments.
   let inaccessible := fun (l : Source.Line) =>
     (Source.Targets.selected l.words id).any fun app =>
@@ -122,14 +127,15 @@ private def needsScope (files : Source.Files) (root : Source.Module) (factories 
 
 /-- Export input access modes and the loans inferred from logical
     roles before specializing any generic declarations. -/
-private def physicalModule (files : Source.Files) (root : Source.Module) (program : Core.Program) (bound : Bool) : Physical := Id.run do
+private def physicalModule (files : Source.Files) (root : Source.Module) (modules : List Source.Module)
+    (program : Core.Program) (bound : Bool) : Physical := Id.run do
   let origin := root.file.getD ""
   let mut locals : Std.HashMap String Core.Proc := {}
   let mut imported : Std.HashSet String := {}
   let grants := (files.frameImports.getD origin {}).calls.emptyOwners.insertMany
     (files.preparedFrames.getD origin {}).scope.calls.emptyOwners
   let factories := grants.fold (fun m ty worker => m.insert worker ty) ({} : Source.Symbols)
-  let mut retainSource := bound || program.records.any (·.peer == some origin) || needsScope files root factories
+  let mut retainSource := bound || program.records.any (·.peer == some origin) || needsScope files root modules factories
   let mut members := false
   for p in program.procs do
     if p.origin == origin then
@@ -195,7 +201,7 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
       -- A lowered header omits import proc. Keep the declarations that
       -- supplied its worker, including bindings in a dependent file.
       let bound := !providers.isEmpty || files.preparedFrames.values.any fun frame => !frame.scope.calls.bindings.isEmpty
-      physicalModule files root program bound),requirements⟩
+      physicalModule files root modules program bound),requirements⟩
 
 end FrameRequest
 end Vive.Surface.Driver

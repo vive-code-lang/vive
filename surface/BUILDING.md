@@ -393,6 +393,10 @@ Use `--opt s` for size optimization and `--link-layout compact` for the compact 
 
 Use `emit-core-export` to inspect or compile a procedure with runtime inputs. Its `--map` file records the exported name in `core_entry` and the originating Surface locations in `mappings`. Use `core_entry` when passing generated files to Core tools.
 
+If the generated module imports the defining file, keep that file and
+its dependencies available. A [column read](tests/component/test_named_exports.py)
+such as `Rate::fee[i]` can require a worker only the defining file can name.
+
 For `pub fn pass<K:key>(x:word):word => x`, use `--entry pass --export-name keep`.
 The declaration still has `<K:key>`. Select it with `--entry keep` in the generated file.
 

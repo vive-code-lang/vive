@@ -9900,6 +9900,10 @@ The renamed procedure returns 103. A public function or procedure with typed rol
 
 `nativeC export FILE NAME C_SYMBOL` selects a public procedure of `FILE` and gives it the specified C symbol. For `pub import "math.vive" (step as next)`, use `next` to select the original worker. Its other names and siblings stay in the defining module unless explicitly published. Native group discovery with `--public-prefix` uses the same published names.
 
+If a frame calls a generated table or code column reader without a
+public call name, the emitted unit imports the defining file. This
+keeps reads such as `Rate::fee[i]` callable through the exported name.
+
 When a graph uses `import proc NAME`, the product keeps the defining graph and imports explicitly selected providers relative to the output directory. Each parameter resolves to one public worker in the linked graph.
 
 If a frame depends on a sibling's private grant, a compiler-generated private capture or an interface identity required by a generic implementation or dynamic receiver, the product imports the original file. The selected Core name remains callable. Only the defining file can use its private grants. The map covers instructions in the generated file and can be empty for a single import. [File and interface examples](../tests/component/test_named_exports.py)
