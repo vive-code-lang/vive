@@ -127,11 +127,13 @@ pub fn pair_rows(rows:view<Row>, n i j:word):word
 fn window(p:&word[2]) -> xs:word[]@p => p[..]
 pub fn reopen(i:word):word
   a:word[2] := [7,8]
+  b:word[2] := [9,10]
   xs := window(&a)?
+  other := window(&b)?
   first := xs[i]
   a[0] = 13
   ys := window(&a)?
-  return first +% ys[i]
+  return first +% other[i] +% ys[i]
 pub fn read(p:&word,val n:word):word
   n +%= 1
   return word(p) +% n

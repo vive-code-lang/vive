@@ -30,7 +30,7 @@ theorem call (e : Edge f g (alignments im.all) site xs ws y n) (ins : invocation
     | cons w ws =>
       have hold : carries f.anchors pc n (guards f.anchors pc) := by
         simpa [carries,Edge.grants] using safe.2.1 false
-      have frozen := ObjectC.Group.carry cur.frozen hold
+      have frozen := ObjectC.Group.carry cur.frozen hold cur.held.2
       have fields := cur.fields
       obtain ⟨init,next⟩ := safe.2.2.1
       have keep : ObjectC.Partition.phase f.aliases pc = ObjectC.Partition.phase f.aliases n := init.trans (next false).symm
@@ -44,7 +44,7 @@ theorem call (e : Edge f g (alignments im.all) site xs ws y n) (ins : invocation
   obtain ⟨args,given,store,frozen⟩ := gather e input ready valid cur.store cur.frozen safe.2.2.2
   let target := C.Objects.Machine.inherit args ++ Array.replicate g.worker.worker.locals.length none
   have fresh : Current im notes policy base m g (child e s) 0 (child e s) target (saved e c :: ls) :=
-    ⟨known,.enter typed (.call cur.typed.position.reached ins g.found g.body) input,.entry,frame g store,frozen.bind,freshFields g store⟩
+    ⟨known,.enter typed (.call cur.typed.position.reached ins g.found g.body) input,.entry,frame g store,⟨frozen.bind,Known.entry⟩,freshFields g store⟩
   refine ⟨_,_,?_,?_,.active fresh (.push e ins safe cur open_ prev)⟩
   · exact Machine.advance_call ins open_ (find g) (ordinary g)
   · unfold Edge.destinations at given
@@ -66,7 +66,7 @@ private theorem resume (e : Edge f g (alignments im.all) site xs ws y n) (ins : 
   let locals := restoreArgs (moveArgs s xs) xs (restoreParents parents out)
   have cont : Current im notes policy base m f init (if ok then y else n) locals
       (C.Objects.Group.restore c values (e.destinations)) ls :=
-    ⟨before.member,act,hist,st,regainPointers e before.frozen cur.frozen safe point,
+    ⟨before.member,act,hist,st,regainPointers e before.held cur.frozen safe point,
       regainFields e open_ (e.retains cur.history) before.store before.fields safe ok⟩
   have at_ : site.exit ok = C.label (if ok then y else n) := by cases ok <;> first | exact e.failure | exact e.success
   simp only [leave,saved,at_]

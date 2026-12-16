@@ -22,7 +22,7 @@ theorem state (im : Image p root sym u) (typed : Core.Typing.WellTyped p root no
   simp only [C.Objects.Group.start,C.Objects.Group.begin_,id_eq,im.parsed,C.Objects.Machine.initial,Image.worker,im.top.layout.1]
   have cur : Current im notes policy base m im.top (entrySlots im.proc args) 0 (entrySlots im.proc args)
       (c ++ Array.replicate im.worker.worker.locals.length none) [] :=
-    ⟨im.first,.enter typed (.enter im.named) input.1,.entry,frame im.top input.2.1,input.2.2.bind,freshFields im.top input.2.1⟩
+    ⟨im.first,.enter typed (.enter im.named) input.1,.entry,frame im.top input.2.1,⟨input.2.2.bind,Known.entry⟩,freshFields im.top input.2.1⟩
   exact .active cur .root
 
 /-- The complete group runs from the supplied arguments, including

@@ -770,12 +770,13 @@ can receive the address of a temporary. The object reader checks
 that the source, temporary and parameter use the same scalar type.
 A write to the temporary leaves the source unchanged.
 
-In [reopen](../tests/integration/object_views/proofs.py), two calls
-return slices of the same local array. The worker reads the first slice,
-edits the array and opens the second slice. The object reader checks
-which pointers the callee needs at entry and which it returns on each
-exit. A later call's vacant result slot can acquire a new loan without
-keeping the first slice alive across the edit.
+In [reopen](../tests/integration/object_views/proofs.py), a worker
+borrows two local arrays. It reads the first slice and edits its array
+while the second slice is still live. A third call reopens the edited
+array. The object reader checks which pointers the callee needs at entry
+and which it returns on each exit. To separate the two loans, it checks
+each pointer’s possible backing slots at creation, across calls and
+along control-flow edges.
 
 A worker can read a borrowed input or return an address into it.
 In the field example, `pick` selects the address and `relay` passes

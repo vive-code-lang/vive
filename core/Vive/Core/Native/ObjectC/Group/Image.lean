@@ -15,6 +15,10 @@ namespace Vive.Core.Native.ObjectC.Group
 open C.Objects.Group (Statement)
 variable {p : Checked} {u : C.TranslationUnit}
 
+abbrev readsAt (ctx : Machine.Scope) (t : Plan) (pc : Nat) (op : Core.Op) (y n : Nat)
+    (given : Bool → Option Nat) (src := Locals.operand op) :=
+  Locals.readable ctx (needs t pc) src ∧ newHomes ctx t pc op y n src (Arrays.second op) given
+
 abbrev retains (all : List (Member p u)) (f : Member p u) (pc : Nat) (i : Instr)
     (given : Bool → Option Nat := fun _ => none) :=
   flow f.anchors pc i given ∧ Partition.retains (f.scope (alignments all)) f.aliases pc i
@@ -42,7 +46,7 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
       (idx : (f.scope (alignments all)).words.arg j = some term)
       (test : Locals.cellEdge count j (C.label n) edge ∨
         edge = none ∧ knownCell (ElementCheck.sites f.proc) pc)
-      (read : Locals.readable (f.scope (alignments all)) (needs f.anchors pc) (some slot))
+      (read : readsAt (f.scope (alignments all)) f.anchors pc (.borrowCell i x.slot j) y n (fun ok => if ok then some i else none) (some slot))
       (pin : flow f.anchors pc (.step (.borrowCell i x.slot j) y n) (fun ok => if ok then some i else none))
       (keep : Partition.retains (f.scope (alignments all)) f.aliases pc (.step (.borrowCell i slot j) y n)) :
       Rule root all f pc (.step (.borrowCell i slot j) y n) (.local_ (.cell i x term count t.layout.size (C.label y) edge))
@@ -60,12 +64,12 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
   | single (plan : ViewC.Group.AccessPlan p root f.proc) (ok : permitted plan (f.scope (alignments all)) pc t y n op)
       (next : retains all f pc (.step op y n)) : Rule root all f pc (.step op y n) (.atom t)
   | fault (status : f.worker.signed) : Rule root all f pc .fault .fault
-  | array (read : Locals.readable (f.scope (alignments all)) (needs f.anchors pc) (Locals.operand op))
+  | array (read : readsAt (f.scope (alignments all)) f.anchors pc op y n (fun ok => (C.Objects.Locals.Block.sequence t).gives ok))
       (next : retains all f pc (.step op y n) (fun ok => (C.Objects.Locals.Block.sequence t).gives ok)) (another : sibling f pc op)
       (test : t.unchecked → knownBorrow f.proc (ElementCheck.sites f.proc) pc op)
       (ok : Arrays.Rule f.worker.registry (f.scope (alignments all)) op (C.label y) (C.label n) t) :
       Rule root all f pc (.step op y n) (.local_ (.sequence t))
-  | access (read : Locals.readable (f.scope (alignments all)) (needs f.anchors pc) (Locals.operand op))
+  | access (read : readsAt (f.scope (alignments all)) f.anchors pc op y n (fun ok => b.gives ok))
       (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
       (next : retains all f pc (.step op y n) (fun ok => b.gives ok)) : Rule root all f pc (.step op y n) (.local_ b)
   | atom (next : retains all f pc i) (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule root all f pc i (.atom b)
@@ -134,7 +138,7 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
     else .error "division could overwrite a borrowed home"
   | .fault,.fault => if ok : f.worker.signed then .ok ⟨.fault ok⟩ else .error "unsigned fault return"
   | .local_ (.sequence t),.step op y n =>
-    if h : Locals.readable frame.scope (needs f.anchors pc) (Locals.operand op) ∧
+    if h : readsAt frame.scope f.anchors pc op y n (fun ok => (C.Objects.Locals.Block.sequence t).gives ok) ∧
         retains all f pc (.step op y n) (fun ok => (C.Objects.Locals.Block.sequence t).gives ok) ∧ sibling f pc op then
       if test : t.unchecked → knownBorrow f.proc frame.cells.get.val pc op then
         match Arrays.inspect f.worker.registry frame.scope (C.label y) (C.label n) op t with
@@ -150,7 +154,7 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
       let some rule := memberRule frame pc y n row slot hit x op frag | throw "different operation or borrowed member"
       return rule
   | .local_ b,.step op y n =>
-    if next : Locals.readable frame.scope (needs f.anchors pc) (Locals.operand op) ∧
+    if next : readsAt frame.scope f.anchors pc op y n (fun ok => b.gives ok) ∧
         retains all f pc (.step op y n) (fun ok => b.gives ok) then
       match Locals.inspect frame.scope (C.label y) (C.label n) op b with
       | some ok => .ok ⟨.access (frame.exact ▸ next.1) (frame.exact ▸ ok.down) next.2⟩
@@ -188,7 +192,7 @@ private def cell (frame : Frame root all f) (pc y n : Nat) :
     match typed : frame.scope.kind i with
     | .reference t =>
       if h : Partition.element frame.scope (Partition.phase f.aliases pc) slot x count t ∧
-          frame.scope.words.arg j = some term ∧ Locals.readable frame.scope (needs f.anchors pc) (some slot) ∧
+          frame.scope.words.arg j = some term ∧ readsAt frame.scope f.anchors pc (.borrowCell i x.slot j) y n (fun ok => if ok then some i else none) (some slot) ∧
           flow f.anchors pc (.step (.borrowCell i x.slot j) y n) (fun ok => if ok then some i else none) ∧
           Partition.retains frame.scope f.aliases pc (.step (.borrowCell i slot j) y n) ∧
           dst = i ∧ width = t.layout.size ∧ yes = C.label y ∧
@@ -287,7 +291,11 @@ def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit)
   let req := Thunk.mk fun _ => alignments all
   let narrow := all.map fun f => {f with anchors := f.anchors.restrict f.proc (fun _ => f.scope req.get)}
   if narrow.all (·.anchors.reads.isNone) then return ← complete
-  check narrow <|> complete
+  let checked := check narrow
+  if checked.isOk then return ← checked
+  let split := narrow.map fun f => {f with anchors := f.anchors.separate f.proc (fun _ => f.scope req.get)}
+  if split.all (·.anchors.origins.isEmpty) then return ← complete
+  check split <|> complete
 
 variable (im : Image p root sym u)
 def Image.allPointers := im.all.all fun f => f.anchors.reads.isNone

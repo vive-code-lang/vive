@@ -10,6 +10,7 @@ open Analysis.Reachable
 structure Plan where
   homes : Array (List Nat)
   reads : Option (Array (List Nat)) := none
+  origins : Array (List Nat) := #[]
 
 def guards (table : Plan) (pc : Nat) := table.homes[pc]?.getD []
 
@@ -20,30 +21,64 @@ def needs (table : Plan) (pc i : Nat) : Prop :=
 
 instance : Decidable (needs t pc i) := by unfold needs; split <;> infer_instance
 
+/-- An empty list leaves the possible local homes unrestricted.
+    At entry we may receive any pointer allowed by the worker ABI. -/
+def possible (t : Plan) (i : Nat) := if t.origins.isEmpty ∨ needs t 0 i then [] else t.origins[i]?.getD []
+def allows (t : Plan) (i k : Nat) := possible t i = [] ∨ k ∈ possible t i
+
+instance : Decidable (allows t i k) := by unfold allows; infer_instance
+
+def focus (t : Plan) (i : Nat) (pins : List Nat) :=
+  match possible t i with
+  | [] => pins
+  | xs => pins.filter xs.contains
+
+theorem focus_mem : k ∈ focus t i pins ↔ k ∈ pins ∧ allows t i k := by
+  unfold focus allows
+  cases possible t i <;> simp
+
 def carries (tab : Plan) (pc dst : Nat) (pins : List Nat) (grant : Nat → Bool := fun _ => false) : Prop :=
-  ∀ i, needs tab dst i → pins ⊆ guards tab dst ∧ (needs tab pc i ∨ grant i)
+  ∀ i, needs tab dst i → focus tab i pins ⊆ guards tab dst ∧ (needs tab pc i ∨ grant i)
+
+local instance (a b : List Nat) : Decidable (a ⊆ b) :=
+  decidable_of_iff (a.all b.contains) (by simp; rfl)
 
 instance : Decidable (carries tab pc dst pins grant) := by
-  letI (a b : List Nat) : Decidable (a ⊆ b) :=
-    decidable_of_iff (a.all b.contains) (by simp; rfl)
   unfold carries needs
-  cases tab.reads
-  · simp; infer_instance
+  cases h : tab.reads
+  · simp [focus,possible,needs,h]; infer_instance
   · infer_instance
 
-theorem advance (h : Locals.Frozen parent (needs tab pc) ctx c outer pins)
-    (keep : carries tab pc dst pins (grant == some ·)) (created : Locals.Signal parent ctx c outer pins grant) :
-    Locals.Frozen parent (needs tab dst) ctx c outer (guards tab dst) := by
-  intro i p hit
-  obtain ⟨kind,old⟩ := h i p hit
-  refine ⟨kind,fun read => ?_⟩
-  obtain ⟨sub,source⟩ := keep i read
-  exact (source.elim old fun made => (created i (beq_iff_eq.mp made) p hit).2).retain sub (fun _ _ => rfl)
+theorem focus_sub : focus t i pins ⊆ pins := fun _ h => (focus_mem.mp h).1
 
-theorem carry (h : Locals.Frozen parent (needs tab pc) ctx c outer pins)
-    (keep : carries tab pc dst pins) :
-    Locals.Frozen parent (needs tab dst) ctx c outer (guards tab dst) :=
-  advance (grant := none) h keep (Locals.silent rfl)
+/-- An inherited address can come from any live pointer argument. -/
+def sources (t : Plan) (pc i : Nat) (args : List Argument) :=
+  ∀ b ∈ args, needs t pc b.slot → focus t b.slot (guards t pc) ⊆ focus t i (guards t pc)
+
+instance : Decidable (sources t pc i args) := by
+  if h : possible t i = [] then
+    exact .isTrue (by intro b _ _; rw [show focus t i _ = guards t pc by simp [focus,h]]; exact focus_sub)
+  else unfold sources; infer_instance
+
+def fitsHome (t : Plan) (dst : Nat) (first second given : Option Nat) (pins : List Nat) :=
+  ∀ i ∈ first.toList ++ second.toList ++ given.toList, needs t dst i →
+    possible t i = [] ∨ given = some i ∧ ∀ k ∈ pins, allows t i k
+
+instance : Decidable (fitsHome t dst first second given pins) := by unfold fitsHome; infer_instance
+
+def inputPins (t : Plan) (pc : Nat) (ctx : Machine.Scope) (arg : Option Nat) :=
+  match arg with
+  | some i => if (ctx.kind i).points then focus t i (guards t pc) else []
+  | none => []
+
+def newHomes (ctx : Machine.Scope) (t : Plan) (pc : Nat) (op : Core.Op) (y n : Nat)
+    (src second : Option Nat) (given : Bool → Option Nat) :=
+  ∀ ok, fitsHome t (if ok then y else n) (Machine.writesSlot op) second (given ok) (after (inputPins t pc ctx src) op ok)
+
+instance : Decidable (newHomes ctx t pc op y n src second given) := by
+  if h : t.origins = #[] then
+    exact .isTrue (by intro _ _ _ _; left; simp [possible,h])
+  else unfold newHomes; infer_instance
 
 private def next (q : CheckedProc) (entry : Nat × Nat) : Result (List (Nat × Nat)) :=
   let (pc,owner) := entry
@@ -66,7 +101,7 @@ def protect (q : CheckedProc) (aliases : Partition.Plan) : Result Plan := do
         roots := (y,owner) :: roots
   let pins ← foldFromRoots roots id (next q)
     (fun (table : Array (List Nat)) (pc,owner) => table.modify pc (owner :: ·)) (Array.replicate q.code.size [])
-  return ⟨pins.value,none⟩
+  return {homes := pins.value}
 
 /-- Use checked occupancy to propose shorter lifetimes for loans whose
     homes can change and for initially vacant pointer results. The
@@ -84,7 +119,35 @@ def Plan.restrict (t : Plan) (q : CheckedProc) (resolve : Unit → Machine.Scope
     if k.points && (ctx.kind i).points then some i else none
   let reads := q.occupancy.map fun mask => pointers.filter mask.contains
   let kept := t.homes.mapIdx fun site xs => if (reads[site]?.getD []).isEmpty then [] else xs
-  return ⟨kept,some reads⟩
+  return {homes := kept, reads := some reads}
+
+/-- An interleaved loan can keep one home live after another is
+    released. Infer possible homes for each pointer in source order.
+    Uses, introductions and call transfers must justify these sets. -/
+def Plan.separate (t : Plan) (q : CheckedProc) (resolve : Unit → Machine.Scope) : Plan := Id.run do
+  let some rows := t.reads | return t
+  unless t.homes.any (· matches _ :: _ :: _) do return t
+  let ctx := resolve ()
+  let mut roots := Array.replicate ctx.kinds.size []
+  for ins in q.code, pc in [:q.code.size] do
+    if let .step op .. := ins then
+      let prior := {t with origins := roots}
+      match op with
+      | .call _ _ args _ =>
+        let live := rows[pc]?.getD []
+        let src := (args.filter live.contains).flatMap fun i => focus prior i (guards t pc)
+        for dst in args do
+          if (ctx.kind dst).points && !live.contains dst then
+            roots := roots.modify dst fun old => (src ++ old).eraseDups
+      | _ =>
+        if let some dst := Machine.writesSlot op then
+          if (ctx.kind dst).points then
+            let src := after (inputPins prior pc ctx (Locals.operand op)) op true
+            roots := roots.modify dst fun old => (src ++ old).eraseDups
+  let local_ := {t with origins := roots}
+  let kept := t.homes.mapIdx fun pc pins =>
+    pins.filter fun root => (rows[pc]?.getD []).any fun i => decide (allows local_ i root)
+  return if kept == t.homes then t else {local_ with homes := kept}
 
 def flow (table : Plan) (pc : Nat) (ins : Instr) (given : Bool → Option Nat := fun _ => none) : Prop :=
   match ins with
@@ -108,12 +171,12 @@ def exits (code : Array Instr) : List (Bool × Nat) := Analysis.Indexed.filterMa
 def receives (ctx : Machine.Scope) (tab child : Plan) (pc y n : Nat) (args : List Argument) (code : Array Instr) :=
   ∀ pair ∈ args.zipIdx, (ctx.kind pair.1.slot).points →
     (needs child 0 pair.2 → needs tab pc pair.1.slot) ∧
-    (pair.1.writes → ∀ r ∈ exits code,
+    (pair.1.writes → sources tab pc pair.1.slot args ∧ ∀ r ∈ exits code,
       needs tab (if r.1 then y else n) pair.1.slot → needs child r.2 pair.2)
 
 instance : Decidable (receives ctx tab child pc y n args code) := by
   cases h : tab.reads <;> cases h' : child.reads
-  · exact .isTrue (by simp [receives,needs,h,h'])
+  · exact .isTrue (by simp [receives,sources,focus,possible,needs,h,h'])
   all_goals unfold receives; infer_instance
 
 def pointer (ctx : Machine.Scope) (i : Nat) := (ctx.kind i).points

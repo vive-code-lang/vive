@@ -35,8 +35,11 @@ structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy 
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
   store : Match (im.context f) base m s c
-  frozen : ObjectC.Locals.Frozen (provided f.anchors outer) (needs f.anchors pc) (im.context f) c (outer.map Saved.slots) (guards f.anchors pc)
+  held : Held (provided f.anchors outer) f.anchors pc (im.context f) c (outer.map Saved.slots)
   fields : ObjectC.Partition.Ready (im.context f) (ObjectC.Partition.phase f.aliases pc) s c
+
+theorem Current.frozen (cur : Current im notes policy base m f start pc s c outer) :
+    ObjectC.Locals.Frozen (provided f.anchors outer) (needs f.anchors pc) (im.context f) c (outer.map Saved.slots) (guards f.anchors pc) := cur.held.1
 
 /-- The backing of each needed pointer remains current in the active
     or suspended C frame that owns its storage. -/
@@ -71,7 +74,7 @@ theorem Stack.after (st : Stack im notes policy base m f start ks ls) (valid : K
   induction st with
   | root => exact .root
   | push e site permit cur prep older ih =>
-    exact .push e site permit ⟨cur.member,cur.typed,cur.history,valid (_same := rfl) cur.store,cur.frozen,cur.fields⟩ prep ih
+    exact .push e site permit ⟨cur.member,cur.typed,cur.history,valid (_same := rfl) cur.store,cur.held,cur.fields⟩ prep ih
 
 theorem frame (g : Member p u) (st : InitialCells g.worker.worker.params.length (g.scope req) base m args c) :
     Match (g.scope req) base m (entrySlots g.proc args) (c ++ Array.replicate g.worker.worker.locals.length none) := by

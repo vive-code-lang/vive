@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Group.Gather
 import Vive.Core.Native.ObjectC.Partition.State
+import Vive.Core.Native.ObjectC.Group.Preserve
 
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group
@@ -78,11 +79,15 @@ private theorem preserve (safe : available (f.scope req) pins e.plan (g.scope re
 /-- When the child returns, the homes pointed into by the caller
     are intact. Every needed pointer written back has an owner already
     protected by the suspended caller. -/
-theorem regainPointers (old : ObjectC.Locals.Frozen upper (needs f.anchors pc) (f.scope req) c outer (guards f.anchors pc))
+theorem regainPointers (old : Held upper f.anchors pc (f.scope req) c outer)
     (child : ObjectC.Locals.Frozen (sent g.anchors e.destinations) (needs g.anchors ret) (g.scope req) out (c::outer) (guards g.anchors ret)) (ok : e.permits pc)
     (point : g.proc.code[ret]? = some (.ret flag)) :
-    ObjectC.Locals.Frozen upper (needs f.anchors (if flag then y else n)) (f.scope req) (C.Objects.Group.restore c out (e.destinations)) outer
-      (guards f.anchors (if flag then y else n)) := by
+    Held upper f.anchors (if flag then y else n) (f.scope req) (C.Objects.Group.restore c out (e.destinations)) outer := by
+  suffices row : ∀ i p, (C.Objects.Group.restore c out e.destinations)[i]?.join = some (.loan p) →
+      ((f.scope req).kind i).points ∧ (needs f.anchors (if flag then y else n) i →
+        ObjectC.Locals.Bound upper (f.scope req) (C.Objects.Group.restore c out e.destinations) outer
+          (guards f.anchors (if flag then y else n)) p ∧ (p.depth = 0 → allows f.anchors i p.slot)) from
+    ⟨fun i p hit => ⟨(row i p hit).1,fun rd => ((row i p hit).2 rd).1⟩,fun i p hit rd => ((row i p hit).2 rd).2⟩
   intro i p present
   have keep := ok.2.1 flag i
   have bound := (Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp present)).1
@@ -91,7 +96,7 @@ theorem regainPointers (old : ObjectC.Locals.Frozen upper (needs f.anchors pc) (
   cases find : e.plan.zipIdx.find? (puts i) with
   | none =>
     have prev : c[i]?.join = some (.loan p) := by simpa [find,bound] using present
-    obtain ⟨ty,loc⟩ := old _ _ prev
+    obtain ⟨ty,loc⟩ := old.1 _ _ prev
     refine ⟨ty,fun live => ?_⟩
     obtain ⟨sub,need⟩ := keep live
     have miss : ¬e.grants flag i := by
@@ -99,7 +104,8 @@ theorem regainPointers (old : ObjectC.Locals.Frozen upper (needs f.anchors pc) (
       obtain ⟨a,mem,hit⟩ := List.any_eq_true.mp (Bool.and_eq_true_iff.mp take).2
       obtain ⟨j,h⟩ := List.mem_iff_getElem?.mp mem
       exact List.find?_eq_none.mp find (a,j) (List.mem_zipIdx_iff_getElem?.mpr h) hit
-    exact (loc (need.resolve_right miss)).retain sub (preserve e ok.1)
+    have prior := need.resolve_right miss
+    exact regained (focusBound (loc prior) (old.2 _ _ prev prior)) sub (preserve e ok.1)
   | some pair =>
     obtain ⟨a,j⟩ := pair
     have loc : e.plan[j]? = some a := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some find)
@@ -116,14 +122,21 @@ theorem regainPointers (old : ObjectC.Locals.Frozen upper (needs f.anchors pc) (
       | some homes =>
         have row := Array.all_eq_true_iff_forall_mem.mp sources homes (Array.mem_of_getElem? at_)
         simpa [guards,at_,pointer,List.all_eq_true] using row
-    have visible i (h : sent g.anchors e.destinations i) : ((f.scope req).kind i).points → needs f.anchors pc i := by
-      obtain ⟨j,a,read,pos,rfl⟩ := (sent_arg e).mp h
-      exact fun ty => (ok.2.2.2 (a,j) (List.mem_zipIdx_iff_getElem?.mpr pos) ty).1 read
+    have rights := (ok.2.2.2 (a,j) (List.mem_of_find?_eq_some find) ty).2 dest.2
+    have parent : ObjectC.Locals.Frozen upper (sent g.anchors e.destinations) (f.scope req) c outer
+        (focus f.anchors i (guards f.anchors pc)) := by
+      intro k p at_
+      obtain ⟨typed,place⟩ := old.1 k p at_
+      refine ⟨typed,fun h => ?_⟩
+      obtain ⟨j,b,read,pos,rfl⟩ := (sent_arg e).mp h
+      have active := (ok.2.2.2 (b,j) (List.mem_zipIdx_iff_getElem?.mpr pos) typed).1 read
+      have sub := dest.1 ▸ rights.1 b (List.mem_of_getElem? pos) active
+      exact (focusBound (place active) (old.2 _ _ at_ active)).retain sub (fun _ _ => rfl)
     have exit_ : (flag,ret) ∈ exits g.proc.code := by
       apply List.mem_filterMap.mpr
       exact ⟨(.ret flag,ret),List.mem_zipIdx_iff_getElem?.mpr (by simpa using point),rfl⟩
-    have required := (ok.2.2.2 (a,j) (List.mem_of_find?_eq_some find) ty).2 dest.2 _ exit_ (dest.1.symm ▸ live)
-    exact ((root required).returned old external visible).retain (keep live).1 (preserve e ok.1)
+    have required := rights.2 _ exit_ (dest.1.symm ▸ live)
+    exact regained ((root required).returned parent external (fun _ h _ => h)) (keep live).1 (preserve e ok.1)
 
 open ObjectC.Partition (Ready phase)
 
