@@ -102,6 +102,20 @@ pub fn caller(n:u8) -> ordinary complete retained:word
         assert observe(fn, 255) == (258, 512, 0)
         self.check_framed("sourceProgram", "sourceResidentEdit")
 
+    def test_literal_slot_uses_the_callers_bound(self):
+        fn = self.export("""type Mark<I> = u8
+record Label repr C code:u8 derive copy forget
+fn width<I>(x:Mark<I>, n:I):word => sizeof<I>()
+fn open_width<P>(x:Mark<P>):word => width(x,0)?
+fn int_width<P:integer>(x:Mark<P>):word => width(x,0)?
+pub fn caller(n:u8) -> unbounded bounded label:word
+  short:Mark<u16> := n
+  other:Mark<Label> := n
+  return open_width(short)?, int_width(short)?, open_width(other)?
+""", [c.c_uint8])
+        assert observe(fn, 7) == (8, 2, 8)
+        self.check_framed("sourceProgram")
+
     def test_matching_alias_arguments_survive_slot_erasure(self):
         fn = self.export("""type Mark<I> = u8
 fn step<I:integer>(x:Mark<I>):word => word(I(x)? +% 1)

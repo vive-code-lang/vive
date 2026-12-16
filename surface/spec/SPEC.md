@@ -1731,7 +1731,15 @@ input or result. If an expanded slot fixes a different Core type for
 an erased argument, use that type for the worker and its results.
 This applies to typed inputs and typed vacant slots of a complete
 call. Widening an expression result preserves the worker's type.
-Given `type Mark<U> = u8` and `type Same<U> = U`,
+
+Given `type Mark<U> = u8`, define
+`fn width<I>(x:Mark<I>, n:I):word => sizeof<I>()`.
+In `fn open_width<P>(x:Mark<P>):word => width(x, 0)?`,
+`P` could be a record, so `0` defaults to `word`. The slot for `n`
+fixes `I = word`, and the call returns 8 even for `Mark<u16>`.
+With `P:integer`, `0` can take type `P`, so the same input yields 2.
+
+Given `type Same<U> = U`,
 matching `Pair<Mark<I>,Same<J>>` against `Pair<Mark<u8>,u16>`
 infers `I = u8` and `J = u16`, even though `Mark` omits `U`.
 

@@ -1603,8 +1603,14 @@ Resolve remaining parameters in each input before moving to the next
 input or result. If an expanded slot fixes a different Core type for
 an erased argument, use that type for the worker and its results.
 This applies to typed inputs and typed vacant slots of a complete
-call. Widening an expression result preserves the worker's type.
-Given <code>type Mark&lt;U&gt; = u8</code> and <code>type Same&lt;U&gt; = U</code>,
+call. Widening an expression result preserves the worker's type.</p>
+<p>Given <code>type Mark&lt;U&gt; = u8</code>, define
+<code>fn width&lt;I&gt;(x:Mark&lt;I&gt;, n:I):word =&gt; sizeof&lt;I&gt;()</code>.
+In <code>fn open_width&lt;P&gt;(x:Mark&lt;P&gt;):word =&gt; width(x, 0)?</code>,
+<code>P</code> could be a record, so <code>0</code> defaults to <code>word</code>. The slot for <code>n</code>
+fixes <code>I = word</code>, and the call returns 8 even for <code>Mark&lt;u16&gt;</code>.
+With <code>P:integer</code>, <code>0</code> can take type <code>P</code>, so the same input yields 2.</p>
+<p>Given <code>type Same&lt;U&gt; = U</code>,
 matching <code>Pair&lt;Mark&lt;I&gt;,Same&lt;J&gt;&gt;</code> against <code>Pair&lt;Mark&lt;u8&gt;,u16&gt;</code>
 infers <code>I = u8</code> and <code>J = u16</code>, even though <code>Mark</code> omits <code>U</code>.</p>
 <p>A numeric conversion supplies the type arguments of its selected alias.
