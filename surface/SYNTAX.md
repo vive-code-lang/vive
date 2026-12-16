@@ -4401,6 +4401,9 @@ use the same supplied `Ty`. For an implicitly opened
 field, write `row.value` or open `value` explicitly.
 The same rule holds in a `family` and a module-level `static for`.
 A family can supply the worker header tokens inside the loop.
+If you pass `fn(..key):word` to a fragment using `{head}`,
+the splice reads bare `key`. Write `fn(..{key}):word` to
+select a separate `{key}` column.
 A fragment can write `f {Op} Prefix Head:Whole => item` with
 `Op=:=`, `Prefix=move` and `Head=fn`. If signature `Whole` declares
 `item`, the worker reads that input.

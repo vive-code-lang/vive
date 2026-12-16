@@ -3028,6 +3028,24 @@ pub fn probe() -> out:word
         run = request("run", path="main.vive", source=source, entry="probe")
         self.assertEqual(run["observation"]["result"], 77)
 
+    def test_supplied_worker_header_keeps_its_splice_column(self):
+        source = """signature Small value:u8
+signature Large value:u16
+fragment Bind(place dst, syntax head)
+  f := {head} => word(value -% 1)
+  dst = f(0)?
+fragment Relay(place dst)
+  static for key in [Small]
+    static for {key} in [Large]
+      expand Bind(dst, fn(..key):word)
+pub fn probe() -> out:word
+  expand Relay(out)
+"""
+        for key, expected in (("key", 255), ("{key}", 65535)):
+            program = source.replace("..key", ".." + key)
+            run = request("run", path="main.vive", source=program, entry="probe")
+            self.assertEqual(run["observation"]["result"], expected)
+
     def test_generated_worker_keeps_the_callers_selected_roles(self):
         source = """import factory (Pick)
 type T = u16

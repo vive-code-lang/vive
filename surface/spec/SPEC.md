@@ -5341,6 +5341,9 @@ Given `signature Args(i:word)`, `fn(..Args):word` in `static for i in [40]`
 reads its argument with `i` and the column with `{i}`. This applies to
 declaration and procedure rows, family inputs and fragment arguments.
 An expression forwarded to another fragment keeps these bindings.
+Braces around a whole syntax input MUST preserve the bare and
+braced operands inside it. For example, substituting `{head}`
+for `syntax head` supplied as `fn(..key):word` selects bare `key`.
 A required role at `expand Read(..)` also uses the nearest worker that
 binds it. If a selected contract omits the role, the fragment MUST
 retain any binding supplied by an enclosing worker. A selection inside

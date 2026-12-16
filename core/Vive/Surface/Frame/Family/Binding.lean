@@ -73,7 +73,7 @@ def interpolated (sources : Array RowOrigin) (t : Token) :=
       row.fragment.any fun origin =>
         let start := origin.positions.suffix first
         let hole := (start.take width).toString
-        start.front == '{' && (origin.holeInput? row.caller hole).isSome ||
+        offset == 0 && start.front == '{' && (origin.holeInput? row.caller hole).isSome ||
           (origin.copiedHole? hole offset).any (·.spelling?.isSome)
 
 /-- A protected syntax formal consumes its braces. The caller can
