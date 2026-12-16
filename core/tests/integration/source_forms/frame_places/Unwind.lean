@@ -3,7 +3,7 @@ import Vive.Core.Run
 
 open Vive.Core
 
-private def ordered := "proc trapped in a:owner b:owner ok - err -\n  unwind a b\nHere: fault\nend"
+private def ordered := "proc trapped in a:owner else:owner ok - err -\n  unwind { a `else` }\nHere: fault\nend"
 
 #guard (Vive.Compiler.fromSource ordered).isOk
 #guard !(Vive.Compiler.fromSource (ordered.replace "Here:" "  locals n:word\n ")).isOk

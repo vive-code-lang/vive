@@ -184,7 +184,9 @@ def unwindGroups (slots homes : List String) : Result (List (List Nat)) := do
       fields := none
     | "{",_ | "}",_ => throw "expected a nonempty group of unwind places"
     | _,openFields =>
-      let i ← nameIndex "unwind place" (SourceSlots.operandName n) slots
+      -- Role slots use protected operand keys. Physical headers keep the original label.
+      let i ← nameIndex "unwind place" (SourceSlots.operandName n) slots <|>
+        nameIndex "unwind place" (SourceSlots.operandLabel n) slots
       match openFields with
       | some xs => fields := some (i::xs)
       | none => groups := [i] :: groups
