@@ -760,9 +760,10 @@ caller. An unrelated field label or private calculation stays private.
 Use the same spelling for the input and the annotation. For example,
 `` syntax `repr`=Local `` supplies the type in `` x:`repr` := 1.0 ``.
 With `syntax K=Key`, a loop over `[K]` that reads `v.bit_width`
-for column `v` still selects `Key`. The same applies if the loop
-reads `syntax batch=[K]`. Inspect the alias in the file that
-supplied `K`, even if the helper defines its own `Key`.
+for column `v` selects the alias in the file that supplied `K`.
+A default such as `syntax batch=[K]` reads `K` at its declaration.
+Even if a helper binds a column named `Key` before iterating
+`batch`, the API still reports the original alias.
 For a forwarded list, `expand pick(dst,{t}.from_bits,{p}::Item.cells)`
 can read a type and a catalog from different files. Look for the type
 in `aliases` and the catalog cell in `constants`. A name such as

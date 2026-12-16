@@ -2709,14 +2709,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let visible := fun (scope : Thunk Captured) (index : Nat) => Id.run do
       let groups := loopScopes scopes index
       let loops := groups.filterMap fun g => g.loops.head?.map fun l =>
-        if !(argument? scope.get g.dependency).any (fun a => a.text.front == '[') then l else
-        -- An earlier column can rebind the name a supplied cell expanded to.
-        let prior := g.loops.tail.flatMap (·.names.toList)
-        let names := prior.foldr (fun key (m : Keys) =>
-          (argument? scope.get key).elim m fun a => m.insert a.text key) {}
-        let rows := if names.isEmpty then l.rows else l.rows.map (·.map (substitute · names))
-        {l with rows,argument? := some g.dependency}
-      let (words,regions,slots) := if let some columns := statementRows f scope.get loops then columns [] [] else
+        if (argument? scope.get g.dependency).any (fun a => a.text.front == '[') then
+          {l with argument? := some g.dependency} else l
+      let (words,regions,_) := if let some columns := statementRows f scope.get loops then columns [] [] else
         indexColumns loops (scope.get.map fun key _ => key) id id
       let read := fun (env : Std.HashMap String (List String)) (term : String) =>
         (typeRoots [(bitsOwner? term).getD term] env.contains).flatMap fun name => (input? env name).getD []
@@ -2727,10 +2722,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         let mixed? := source?.bind fun _ => do
           let (i,text) ← (input? owners.get.1.get group.dependency).bind Link.tuple?
           mixedCells? group owners.get.2 i text
+        let rows := if source?.isSome then (group.loops.headD l).rows else l.rows
         for key in l.names, j in [:l.names.size] do
-          let refs := l.rows.mapIdx fun i row =>
+          let refs := rows.mapIdx fun i row =>
             let cell := row[j]!
-            if slots.contains ((bitsOwner? cell).getD cell) then read prior cell else
             if let some (o,cells,ordinal) := mixed? then
               if j < ordinal then [] else
               let text := cells[i]![j-ordinal]!

@@ -2069,8 +2069,6 @@ pub fragment Use(place dst,syntax pick,syntax `T`=C,syntax rows=[T `T`])
     def test_type_cells_keep_their_suppliers_in_statement_rows(self):
         helper = """type Key = u16
 pub fragment Width(place dst,syntax t,syntax batch=[t])
-  static for v in {}
-    dst = v.bit_width
 """
         wire = """import helper (Width)
 type Key = u8
@@ -2078,8 +2076,11 @@ pub fragment Give(place dst,syntax K=Key)
   expand Width(dst,K)
 """
         app = 'import wire (Give)\npub fn main() -> dst:word\n  expand Give(dst)'
-        for cells, bits in (('batch', 8), ('[t]', 8), ('[Key]', 16)):
-            files = {'helper.vive': helper.format(cells)}
+        rows = [(f'  static for v in {cells}\n    dst = v.bit_width', bits)
+                for cells, bits in (('batch', 8), ('[t]', 8), ('[Key]', 16))]
+        rows.append(('  static for Key in [u64]\n    static for v in batch\n      dst = v.bit_width', 8))
+        for body, bits in rows:
+            files = {'helper.vive': helper + body}
             api = request('api', path='wire.vive', source=wire, files=files)
             self.assertEqual(set(api.get('aliases', {})), {'Key'} if bits == 8 else set())
             result = request('run', path='app.vive', source=app, files={**files, 'wire.vive': wire}, entry='main')
