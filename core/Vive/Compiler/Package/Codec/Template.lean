@@ -33,7 +33,7 @@ private instance : ToJson (Std.HashSet String) where
   toJson s := toJson s.toList
 private instance : FromJson (Std.HashSet String) where
   fromJson? j := Std.HashSet.ofList <$> fromJson? j
-deriving instance ToJson, FromJson for Surface.Frame.LocalMark, Surface.SourcePart, Surface.Site,
+deriving instance ToJson, FromJson for Surface.Frame.MarkScope, Surface.Frame.LocalMark, Surface.SourcePart, Surface.Site,
   Surface.ColumnName, Surface.Frame.WorkerRead, Surface.Frame.CellRole, Surface.Frame.CellSite, Surface.RangeStep, Surface.TokenRole,
   Surface.Token, Surface.Expr, Surface.Frame.PlaceNames, Surface.Frame.PlaceBinding,
   Surface.Frame.Logical.Parameter
