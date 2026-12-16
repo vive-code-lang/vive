@@ -1582,6 +1582,11 @@ such as `pos, part = segment(data, pos)?`, the call can place the borrowed
 `part` directly in its destination while staging the new `pos` elsewhere.
 `sourceFramed` checks that the loan stays open until the caller finishes
 publishing the other results. The loan can then end at its last use.
+When a callee returns `old, (if first then row.a[..] else row.b[..])[i]`,
+an earlier call may have renewed the field loans. The
+[return proof](../Vive/Compiler/Correspondence/Framed/Published.lean)
+locates each operand after that setup and checks the order and value
+of every publication.
 
 For an unused result such as `unused := if pick then &n else checked(right)?`,
 a generic call can trigger a second check of the concrete graph. The

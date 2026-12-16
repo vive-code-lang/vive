@@ -30,10 +30,10 @@ def resolve (s : Frame.Script) (x : ReturnedPlace) : Result Capture := do
   let staged := s.frame.stagedResults
   let offset := (staged.findIdx? (· == x.destination)).elim 0 (staged.length - ·)
   return ⟨← operand s x.place,← operand s x.saved,← s.publicSlots.get.val.index x.destination,
-          ← s.operands.get.val.index x.destination,offset,← lookup s x.readAt,← lookup s x.commitAt⟩
+          ← s.operands.get.val.index x.destination,offset,← operationAt s x.readAt,← operationAt s x.commitAt⟩
 
 theorem resolve_source {s : Frame.Script} (got : resolve s x = .ok c) :
-    operand s x.place = .ok c.value ∧ lookup s x.readAt = .ok c.readAt ∧ lookup s x.commitAt = .ok c.commitAt := by
+    operand s x.place = .ok c.value ∧ operationAt s x.readAt = .ok c.readAt ∧ operationAt s x.commitAt = .ok c.commitAt := by
   obtain ⟨_,start,r⟩ := Result.bind_ok got
   obtain ⟨_,_,r⟩ := Result.bind_ok r
   obtain ⟨_,_,r⟩ := Result.bind_ok r

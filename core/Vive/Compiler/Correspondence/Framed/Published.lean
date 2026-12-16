@@ -24,7 +24,7 @@ private theorem present {r : Returned ok es} {a} (h : a ∈ r.phases) : a.1 ∈ 
   rcases List.mem_append.mp h with h|h <;> obtain ⟨_,mem,rfl⟩ := List.mem_map.mp h <;> exact mem
 
 def position (s : Frame.Script) (a : ReturnedPlace × Bool) :=
-  (Capture.lookup s (if a.2 then a.1.commitAt else a.1.readAt)).toOption.getD 0
+  (Capture.operationAt s (if a.2 then a.1.commitAt else a.1.readAt)).toOption.getD 0
 
 private theorem position_eq {s : Frame.Script} {a : ReturnedPlace × Bool} (got : resolve s a.1 = .ok c) :
     position s a = c.time a.2 := by
