@@ -5179,6 +5179,11 @@ if no fixed or argument-dependent disposal declares such an effect.
 
 Pin `type` under a public name to preserve a record or variant’s visible field names and order, the child each selected name refers to, constructor defaults, cases and payloads. An alias reports its parameters and resolved target. The pin follows the layouts reachable through aliases, visible fields and case payloads. `vive package contract --entry Row` reports that shape even if `Row` is a reexport. An opaque record’s private constructor defaults can still change.
 
+For `pub opaque record Total read n:word derive forget zero(n:17)`,
+`row:Total := ..0` starts with `row.n` equal to 17. Save `Total.type`
+to keep this grant and its readable overrides. Its `emptyValue` lists
+field and integer pairs. Private overrides can change.
+
 When callers cannot construct the type, the pin includes its
 `permissions`. For example, `pub resource Job<K,V> order rank:K data:V`
 reports `{"ord":["K"]}`. A caller can compare two borrowed jobs

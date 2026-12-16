@@ -20,6 +20,9 @@ private def aliasInfo (name : String → String) (key : String) (params : List S
   let resolved := Core.Declarations.typeJsonAs name ty
   return ("aliases",json [("params",toJson params),("resolved",Core.Declarations.asJson integerJson resolved)])
 
+private def defaults (values : List (String × Int)) :=
+  json (values.map fun (k,v) => (k,toJson (toString v)))
+
 /-- Core checks the physical fields. The same source inventory used by
     constructors supplies named arguments and omitted integer values. -/
 private def constructorInfo (shapes : Frame.RecordShapes) (calls : Frame.Callables)
@@ -32,8 +35,7 @@ private def constructorInfo (shapes : Frame.RecordShapes) (calls : Frame.Callabl
       let selected := (Source.RecordMembers.selections header.words).2
       unless selected.isEmpty do row := row.setObjVal! "selections" (toJson selected)
     unless shape.constructorDefaults.isEmpty do
-      let values := shape.constructorDefaults.map fun (k,v) => (k,toJson (toString v))
-      row := row.setObjVal! "fieldDefaults" (json values)
+      row := row.setObjVal! "fieldDefaults" (defaults shape.constructorDefaults)
   if let .variant cases := shape.layout then
     let labels := r.alternatives.filterMap fun (tag,ts) => do
       guard (!ts.isEmpty)
@@ -67,6 +69,7 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     let render := Thunk.mk fun _ =>
       let row := Compiler.disposalFacts effects raw <|
         constructorInfo shapes calls r (encode (Core.Declarations.nominalJsonAs preferred r))
+      let row := (Compiler.publicEmptyValue? raw).elim row fun fields => row.setObjVal! "emptyValue" (defaults fields)
       if r.constructible then
         let order := raw.fields.filterMap fun f => if f.isOrderField then some f.name else none
         if order.isEmpty then row else row.setObjVal! "order" (toJson order)

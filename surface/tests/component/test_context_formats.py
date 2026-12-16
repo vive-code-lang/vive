@@ -165,6 +165,20 @@ class ContextFormats(unittest.TestCase):
                 if files is FILES:
                     self.assertEqual(caller['domains'], {'u.N': {'bounds': [0, 7]}})
 
+    def test_typed_fill_grant_is_visible_through_an_alias(self):
+        def query(grant):
+            source = 'pub opaque record Box read n:word seed:word derive copy forget ' + grant + '\n'
+            return request('api', path='bridge.vive', source='pub import keys (Box as Item)\n',
+                           files={'keys.vive': source})
+
+        empty = query('zero(seed:3)')
+        self.assertEqual(empty['nominals'][0]['emptyValue'], {})
+        self.assertEqual(empty, query('zero(seed:9)'))
+        self.assertNotEqual(empty['fingerprint'], query('')['fingerprint'])
+        raised = query('zero(n:17,seed:3)')
+        self.assertEqual(raised['nominals'][0]['emptyValue'], {'n': '17'})
+        self.assertNotEqual(raised['fingerprint'], empty['fingerprint'])
+
     def test_visible_types_follow_public_fields_and_stop_at_opaque_records(self):
         files = {
             'entry.vive': 'import units as u\npub fn read(hidden:u.Hidden, open:u.Open):word => u.view(hidden, open)?\n',

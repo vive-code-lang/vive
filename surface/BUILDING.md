@@ -987,7 +987,9 @@ to confirm which implementation it uses.
 The `domains` object gives integer bounds or storage. The
 `nominals` array shows readable fields, ordered variant cases and whether
 a caller can construct each type. It also gives `payloadNames` for
-readable cases and `fieldDefaults` for public constructors. A pair
+readable cases and `fieldDefaults` for public constructors.
+`derive zero(n:17)` on a type with a readable field `n` gives
+`"emptyValue":{"n":"17"}` for typed `..0`. A pair
 such as `["limit","bounds"]` in `selections` means that `page.limit`
 names `page.bounds.limit`. For `record Job order rank:word ticket:word`,
 `order` contains only `rank`. Changing `ticket` leaves the shared

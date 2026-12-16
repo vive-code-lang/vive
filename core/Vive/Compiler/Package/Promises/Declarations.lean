@@ -20,7 +20,7 @@ def nominalShape (records : List Record) (r : Record) (h : Option Source.Declara
   let payloads := if visible && !r.cases.isEmpty then r.fields.map (·.name) else []
   (toJson {n with disposer := none}).mergeObj <| Json.mkObj <|
     Json.opt "permissions" (if n.constructible then none else some (nominalPermissions records r)) ++
-    Json.opt "fieldDefaults" defaults ++ Json.opt "emptyValue" r.emptyValue? ++
+    Json.opt "fieldDefaults" defaults ++ Json.opt "emptyValue" (publicEmptyValue? r) ++
     [("order",toJson order),("payloads",toJson payloads),
      ("selections",toJson selections),("vtable",toJson r.vtable)]
 

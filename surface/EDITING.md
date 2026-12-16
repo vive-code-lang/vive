@@ -355,7 +355,8 @@ As in `api`, an entry in `domains` gives inclusive `bounds` for an interval or
 is the key. The `nominals` array describes records, variants and resources
 with their readable fields and cases in declaration order. Look in
 `payloadNames` for a case's named arguments and in `fieldDefaults` for
-values that the caller can omit. For a record, `selections` pairs each
+values that the caller can omit. For typed `..0`, `emptyValue`
+lists the readable overrides from `derive zero`. For a record, `selections` pairs each
 selected name or `*` with the child that stores the fields. A type's
 `order` lists its marked comparison fields. If you cannot construct the
 type, see `permissions` for operations such as `ord` and `copy` and the

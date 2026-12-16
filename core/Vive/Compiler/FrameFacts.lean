@@ -133,6 +133,10 @@ def FrameNames.section (v : FrameNames) (entries : List Source.Declaration) (roo
     x.type.filter fun ty => (Core.TypeExpr.builtinAtom ty).isNone
   return ([("frames",Json.mkObj facts)],slots)
 
+/-- The grant itself is public even when no override is readable. -/
+def publicEmptyValue? (r : Core.Record) := r.emptyValue?.map fun overrides =>
+  if r.openCases then overrides else overrides.filter fun field => r.canReadFieldFrom none field.1
+
 /-- Expose the operations a client can still perform on hidden storage.
     Each operation requires the same permission on the listed parameters. -/
 def nominalPermissions (records : List Core.Record) (r : Core.Record) : Json :=

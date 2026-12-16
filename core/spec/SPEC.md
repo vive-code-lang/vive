@@ -3253,6 +3253,9 @@ A package can set `contract = "api.json"` under `[package]` to pin selected publ
 A reviewed type includes parameterized alias applications in readable
 fields and reachable aliases. Inference can depend on the application
 even when it expands to the same storage type.
+A saved `type` MUST preserve the `derive zero` grant and its readable
+overrides in `emptyValue`. An empty list still grants typed `..0`.
+Overrides of unreadable fields are private.
 A pinned template MUST retain layouts and catalog members read by
 applied defaults through enclosing private columns. When a supplied
 name and a column share a spelling, review each read in its own

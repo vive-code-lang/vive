@@ -61,10 +61,14 @@ pub fn main():word
 def opaque_type_permissions(work):
     source = """pub resource Job<K,V> order rank:K item:V
 pub opaque record Bill<T> tag:u8 data:buffer<T>
+pub opaque record Total read n:word seed:word derive copy forget zero(n:17,seed:3)
 """
     provider = package(work, "queue", source)
-    client = package(work, "reader", """import queue (Job, Bill)
+    client = package(work, "reader", """import queue (Job, Bill, Total)
 pub fn width():word => sizeof<Bill<owner>>()
+pub fn initial():word
+  row:Total := ..0
+  return row.n
 pub fn cmp(a b:&Job<word,buffer<word>>):word
   let result:word
   ref.cmp result a b
@@ -77,6 +81,10 @@ pub fn cmp(a b:&Job<word,buffer<word>>):word
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = provider / "lib.vive"
     assert invoke(client, "run", "--entry", "width")["result"] == 32
+    body.write_text(source.replace("seed", "salt").replace("salt:3", "salt:9"))
+    assert invoke(client, "run", "--entry", "initial")["result"] == 17
+    body.write_text(source.replace("n:17", "n:27"))
+    invoke(client, error="Total.type changed")
     body.write_text(source.replace("rank", "priority"))
     invoke(client)
     body.write_text(source.replace("tag:u8", "tag:T"))

@@ -469,6 +469,11 @@ gives omitted integer values as exact decimal strings. Its keys are
 field names for a record and `Case.field` for a variant. A sealed
 variant can expose its cases while `constructible` is false.
 
+For `derive zero`, `emptyValue` gives the readable integer overrides
+for typed `..0` using the same names and decimal strings. An empty
+object still records the grant. Its presence and contents contribute
+to the fingerprint. Overrides of unreadable fields stay private.
+
 For a type the caller cannot construct, `permissions` reports which of
 `copy`, `forget`, `dispose`, `mobile`, `sharedElement`, `key`, `ord` and
 `layout` the type supports. Each entry lists the type parameters that need the
