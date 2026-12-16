@@ -185,6 +185,8 @@ private def State.unwind (st : State) (ins : Source.Instruction) : List String :
   for i in [:st.localSlots.size] do
     let next :: rest := pending | return []
     let n := st.localSlots[st.localSlots.size-1-i]!.1
+    -- A fresh result has no release to order until the call returns.
+    if st.newlyDeclared.contains n then continue
     if n == next then pending := rest
     else if owned n then return homes
   return if pending.isEmpty then [] else homes

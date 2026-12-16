@@ -410,7 +410,8 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
         drops.flatMap fun home => if home == n then parts.reverse.filter owned else [home]
       | _ => drops
     -- Omit priorities already supplied by descending local ownership.
-    unless drops.isEmpty || drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter owned) do
+    let resident := fun n => !st.newlyDeclared.contains n && owned n
+    unless drops.isEmpty || drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter resident) do
       append site (.effect "unwind" drops .next)
   append site cmd
 
