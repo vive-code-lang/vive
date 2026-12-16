@@ -5777,6 +5777,8 @@ If `static for K in [K,R]` sends `{K}.tag`, check the ordered
 `references` on the call in `expansions`, even through a helper.
 The same order applies if a helper uses `static for K in rows`
 with `syntax rows=[K,R]` and the call keeps that default.
+When the list is a public input, review the fields selected by
+its default even if some callers supply their own list.
 If the helper uses `static for i,K in rows` and `static if i == 0`,
 check the first row’s call and the calls in `static else` for
 the remaining rows. If a row supplies `dst` as a layout name,

@@ -189,9 +189,9 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
 
 /-- Keep the controls that filter each literal column, in lexical order. -/
 def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
-    (allRows := false) : Option (List Nat) := do
+    (allRows := false) (defaults := false) : Option (List Nat) := do
   if loops.isEmpty then return []
-  guard (loops.all fun l => l.argument?.isNone && (l.rows.size == 1 || (allRows && l.rows.size > 1)))
+  guard (loops.all fun l => (defaults || l.argument?.isNone) && (l.rows.size == 1 || (allRows && l.rows.size > 1)))
   let s := scopes.get
   let mut i := s.sites[line]?.getD 0
   let mut columns := []
@@ -236,7 +236,7 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
 
 def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
     (loops : List Frame.Family) : Option CallPath := do
-  let columns ← Scopes.columnLines? scopes line loops true
+  let columns ← Scopes.columnLines? scopes line loops true path.optional
   let multiple := path.multiple || loops.any (·.rows.size > 1)
   let site := path.steps.head?.elim path.root.definitionId (·.target)
   let issuers := if columns.isEmpty then path.issuers else (site.1,site.2+line) :: path.issuers

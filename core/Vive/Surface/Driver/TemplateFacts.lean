@@ -7076,7 +7076,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               unless item.layouts.any (·.key == t) do item := {item with layouts := {key := t} :: item.layouts}
         if call.suppliedRoot && !b.headers.get.calls.byteLayouts.isEmpty then
           if let some path := b.callPath?.filter fun path => path.selected || !loops.isEmpty then
-            if let some columns := Scopes.columnLines? selectors j loops true then
+            if let some columns := Scopes.columnLines? selectors j loops true path.optional then
               let rows? := fun (c : IssuedCall) => (c.rows columns #[j]).toOption
               if let some keys := issuedLayouts? b path item.layouts rows? then
                 item := {item with layouts := keys}

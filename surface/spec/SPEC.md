@@ -1005,6 +1005,8 @@ select the offered fields in the active arm for each row.
 A column’s selected declaration retains its issuing scope when
 its label shares a spelling with a captured place or with an
 input to an enclosing invocation.
+If a public input defaults to a row list, its approval includes
+the ordered selections made when the caller omits that input.
 A caller's separate syntax input can select a different field
 and MUST retain its choices in the same promise.
 A private use of the same spelling independent of the binding,

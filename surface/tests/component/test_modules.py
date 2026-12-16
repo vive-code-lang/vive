@@ -6884,6 +6884,15 @@ pub fn put(edit dst:mutbytes):word
         unused = guarded.replace("i == 0", "i == 2").replace("next(dst,{K}.tag", "next(dst,Other.tag")
         shared = named.replace("A as K, B as R", "A as dst, B as call").replace("[K,R]", "[dst,call]")
         observe(shared, [255, 1, 1, 2])
+        public = named.partition("pub fragment Send")[0].replace("fragment Pick", "pub fragment Send")
+        pins = []
+        for order, byte in (("le", 1), ("be", 2)):
+            files = {"wire.vive": wire.replace("u16le@1", f"u16{order}@1")}
+            run = request("run", path="app.vive", source=app, files={**files, "lib.vive": public},
+                          entry="put", inputs=["hex:ffffffff"])
+            self.assertEqual(run["observation"]["mutableBytes"], [[255, byte, 1, 2]])
+            pins.append(request("api", path="lib.vive", source=public, files=files)["fingerprint"])
+        self.assertNotEqual(*pins)
         for original in (source, named, guarded, unused):
             swapped = original.replace("A as K, B as R", "B as K, A as R")
             self.assertNotEqual(observe(original, [255, 1, 1, 2]), observe(swapped, [255, 1, 2, 2]))
