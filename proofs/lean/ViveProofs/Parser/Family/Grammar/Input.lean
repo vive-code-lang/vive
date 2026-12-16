@@ -4,7 +4,7 @@ import ViveProofs.Grammar.Lexer.Classes
 import ViveProofs.Parser.Family.Bindings
 import ViveProofs.Parser.Application.Trail
 import ViveProofs.Parser.Path.Syntax
-import ViveProofs.Text.Cursor
+import ViveProofs.Text.Suffix
 
 /-! A prebound code symbol can occur in a substituted token, while
     an authored group and member are separate tokens. Every authored
@@ -71,38 +71,62 @@ private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme word.t
     exact n.excludes (by unfold Lexical.Subsequent Lexical.Initial; decide) mem
 
 open Grammar.Lexer in
-private theorem openingMark (h : Lexeme (c :: tail)) (mark : c = '[' ∨ c = '(') : tail = [] := by
+private theorem closeQuote (h : QuoteTail q esc cs) : cs.getLast? = some q := by
+  induction h <;> simp [List.getLast?_cons, *]
+
+open Grammar.Lexer in
+private theorem closingMark (h : Lexeme (c :: tail)) (mark : z = ']' ∨ z = ')')
+    (last : (c :: tail).getLast? = some z) : c.isDigit ∨ (c = z ∧ tail = []) := by
   cases h with
   | name n =>
-    have no : ¬Grammar.Lexical.Initial c := by rcases mark with rfl | rfl <;> unfold Grammar.Lexical.Initial <;> decide
-    exact (no n.1).elim
+    have mem := List.mem_of_getLast? last
+    have no : ¬Grammar.Lexical.Subsequent z false := by
+      rcases mark with rfl | rfl <;> unfold Lexical.Subsequent Lexical.Initial <;> decide
+    exact (n.excludes no mem).elim
   | number n =>
-    have no : ¬Digit none c := by rcases mark with rfl | rfl <;> decide
-    exact (no n.first).elim
-  | binary _ => simp at mark
-  | quoted q _ =>
-    have no : ¬Quote c := by rcases mark with rfl | rfl <;> decide
-    exact (no q).elim
+    left
+    simpa [Char.isDigit,Digit] using n.first
+  | binary body =>
+    cases body <;> rename_i body <;>
+      rcases mark with rfl | rfl <;> simp [List.getLast?_cons,closeQuote body] at last
+  | quoted q body =>
+    rcases q with rfl | rfl <;> rcases mark with rfl | rfl <;>
+      simp [List.getLast?_cons,closeQuote body] at last
   | punctuation p =>
     cases p with
-    | one => rfl
+    | one => exact .inr ⟨Option.some.inj last,rfl⟩
     | two hit =>
-      have no : ∀ pair ∈ doubles, ¬(pair.1 = '[' ∨ pair.1 = '(') := by decide +kernel
+      have no : ∀ pair ∈ doubles, ¬(pair.2 = ']' ∨ pair.2 = ')') := by decide +kernel
+      simp [List.getLast?_cons] at last
+      subst z
       exact (no _ hit mark).elim
-    | three hit => rcases hit with rfl | rfl <;> simp at mark
-    | inclusive => simp at mark
+    | three _ => rcases mark with rfl | rfl <;> simp [List.getLast?_cons] at last
+    | inclusive => rcases mark with rfl | rfl <;> contradiction
 
-private theorem notGroup {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList) :
-    ¬((word.front = '[' ∧ word.back = ']') ∨ (word.front = '(' ∧ word.back = ')')) := by
-  intro group
-  have mark : word.front = '[' ∨ word.front = '(' := group.imp And.left And.left
+/-- The physical scanner keeps closing delimiters separate. A whole
+    typed integer can reach the cell reader only through substitution. -/
+private theorem digitStart {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList)
+    (num : NumberOrGroup word) : word.front.isDigit := by
+  rcases num with digit | group
+  · exact digit
+  have mark : word.back = ']' ∨ word.back = ')' := group.imp And.right And.left
   rcases atom with rfl | atom
   · rcases mark with h | h <;> contradiction
   rcases word with ⟨_ | ⟨c,cs⟩⟩
   · rcases mark with h | h <;> contradiction
-  change c = '[' ∨ c = '(' at mark
-  obtain rfl := openingMark atom mark
-  rcases mark with rfl | rfl <;> rcases group with ⟨_,bad⟩ | ⟨_,bad⟩ <;> contradiction
+  have last : (c::cs).getLast? = some (String.mk (c::cs)).back := by
+    rw [Text.lastChar]; simp [List.getLast?_cons]
+  rcases closingMark atom mark last with digit | ⟨eq,rfl⟩
+  · exact digit
+  rcases (eq.symm ▸ mark) with rfl | rfl
+  · rcases group with ⟨h,_⟩ | ⟨h,_⟩ <;> contradiction
+  · rcases group with ⟨h,_⟩ | ⟨_, h | ⟨n,h⟩⟩
+    · contradiction
+    · contradiction
+    · have absent : Frame.primitiveCell? ")" = none := by decide
+      have found := (primitive_iff ..).mpr h
+      rw [absent] at found
+      contradiction
 
 private theorem physical {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList)
     (name : Frame.placeWord word) : Lexical.PhysicalName word := by
@@ -154,10 +178,7 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
     apply (Lexical.core_name_iff _).mpr
     apply physical atom
     simpa [Frame.Family.placeCell,notPath atom] using key
-  · intro num
-    rcases num with digit | group
-    · exact Applications.Numbers.located got _ mem digit
-    · exact (notGroup atom group).elim
+  · exact fun num => Applications.Numbers.located got _ mem (digitStart atom num)
 
 end Form
 
