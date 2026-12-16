@@ -165,18 +165,32 @@ private def lexicalInstruction (ins : Source.Instruction) : Compile Source.Instr
   | _ => pure ()
   return ins
 
+/-- A close ID identifies an immutable tail, as in recoveryTarget.
+    New drops in slot order extend a previously matching tail. -/
+private def extendsOrder (tailId : Nat) : List String → List Close → Bool
+  | [], c :: _ => c.id == tailId
+  | n :: ns, c :: cs => c.words == ["drop",n] && extendsOrder tailId ns cs
+  | _, [] => false
+
 /-- Faults skip both lexical return paths. Preserve registered drops
     when the frame's descending homes need reordering. -/
-private def State.unwind (st : State) (ins : Source.Instruction) : List String := Id.run do
-  if st.closing.isEmpty || !Source.Targets.unwindSite ins then return []
+private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) : State := Id.run do
+  if st.closing.isEmpty || !Source.Targets.unwindSite ins then return st
   -- A source operand can lend a reference while its owner remains in
   -- the caller. Only the physical call identifies transferred slots.
   let owned := fun n =>
     ((st.types[n]?.bind st.calls.storageType?).map Core.Ty.owns).getD true
+  let order := st.unwindOrder
+  let added := st.localSlots.foldl (fun xs (n,_) => if owned n then n :: xs else xs) [] (start := order.seen)
+  -- Each append clears newlyDeclared. Only recent slots can be fresh outputs.
+  let recent := added.filter fun n => !st.newlyDeclared.contains n
+  let owners := added ++ order.owners
+  let matched := order.matched?.any fun (id,outputs) => extendsOrder id (recent ++ outputs) st.closing
+  let opened := !matched && st.closing.any (fun c => c.onSuccess && (c.words matches "pack" :: _ | "inject" :: _))
   -- An edit can open an owner that has no registered drop. Descend
   -- from its original home, skipping the scratch slots that hold its fields.
   let fallback : List (List String) := Id.run do
-    unless st.closing.any (fun c => c.onSuccess && (c.words matches "pack" :: _ | "inject" :: _)) do return []
+    unless opened do return []
     let mut parents := []
     let mut covered : Std.HashSet String := {}
     for c in st.closing do
@@ -188,9 +202,9 @@ private def State.unwind (st : State) (ins : Source.Instruction) : List String :
           covered := fields.foldl (fun seen f => seen.insert f) covered
       | _ => pure ()
     unless parents.any (fun n => !covered.contains n) do return []
-    let slots := st.localSlots.toList.reverse.map Prod.fst ++ st.signature.formals.reverse.map (·.name)
-    return (slots.filter fun n => !covered.contains n && owned n).map fun n => [n]
-  let groups := st.closing.foldr (init := fallback) fun c groups =>
+    let slots := owners ++ (st.signature.formals.reverse.map (·.name)).filter owned
+    return (slots.filter fun n => !covered.contains n).map fun n => [n]
+  let groups := if matched then [] else st.closing.foldr (init := fallback) fun c groups =>
     match c.words with
     | ["drop",n] => if owned n then [n] :: groups else groups
     | "pack" :: n :: fields | "inject" :: n :: _ :: fields =>
@@ -199,26 +213,25 @@ private def State.unwind (st : State) (ins : Source.Instruction) : List String :
       groups.map fun xs => xs.flatMap fun root =>
         if root == n then fields.reverse.filter owned else [root]
     | _ => groups
-  if groups.any (·.length > 1) then
-    return groups.flatMap fun xs => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
-  let homes := groups.flatten
-  let mut pending := homes
-  for i in [:st.localSlots.size] do
-    let next :: rest := pending | return []
-    let n := st.localSlots[st.localSlots.size-1-i]!.1
-    -- A fresh result has no release to order until the call returns.
-    if st.newlyDeclared.contains n then continue
-    if n == next then pending := rest
-    else if owned n then return homes
-  return if pending.isEmpty then [] else homes
+  let priorities :=
+    if groups.any (·.length > 1) then
+      groups.flatMap fun xs => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
+    else
+      let homes := groups.flatten
+      if homes.isPrefixOf (recent ++ order.owners) then [] else homes
+  -- Cache a match against prior slots alone, with fresh outputs all above them.
+  -- The fallback for an edit can depend on later declarations.
+  let matched? := if !opened && priorities.isEmpty && recent.isEmpty then some (st.mark,added) else none
+  let st := {st with unwindOrder := ⟨st.localSlots.size, owners, matched?⟩}
+  if priorities.isEmpty then return st
+  return {st with lines := st.lines.push ⟨site.line,.text ("unwind" :: priorities),st.file,site.column⟩}
 
 private def append (site : Site) (content : Source.Instruction) : Compile Unit := do
   let st ← get
   let content ← if st.outer.isEmpty && st.localCalls.isEmpty then pure content else lexicalInstruction content
-  let priorities := st.unwind content
-  unless priorities.isEmpty do
-    modify fun s => {s with lines := s.lines.push ⟨site.line,.text ("unwind" :: priorities),s.file,site.column⟩}
-  modify fun s => {s with newlyDeclared := [], lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
+  modify fun s =>
+    let s := s.unwind site content
+    {s with newlyDeclared := [], lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
 
 def emitCall (site : Site) (target : String) (args : List String) (edge : Core.Check.Continuation) : Compile Unit := do
   let mut continuation := edge

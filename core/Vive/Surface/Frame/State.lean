@@ -174,6 +174,13 @@ structure ChoiceLenders where
   arms : List (Site × LoanArm)
   nested : List ((Expr × String) × LenderRow)
 
+structure UnwindOrder where
+  seen : Nat := 0
+  /-- Potential owners in descending physical order. -/
+  owners : List String := []
+  /-- A matching lexical cleanup and the fresh outputs above it. -/
+  matched? : Option (Nat × List String) := none
+
 structure State.Storage where
   wordTemps : Array String := #[]
   reserved : Std.HashSet String := {}
@@ -183,6 +190,7 @@ structure State.Storage where
   projections : Std.HashMap String String := {}
   choiceLenders? : Option ChoiceLenders := none
   discardedWord? : Option String := none
+  unwindOrder : UnwindOrder := {}
 
 /-- Keep frequently updated fields together. Advancing the cursor or emitting a
     line leaves the nested records intact. -/
