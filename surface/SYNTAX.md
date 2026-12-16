@@ -4608,6 +4608,10 @@ or value default. If you bind a supplied `T` to `i` and then
 `` {`T`} `` to `j`, pass `T` to keep `i`.
 Passing an open hole to `syntax key` and reading `{key}` again
 keeps the supplier of the whole name.
+For example, bind `` `T` `` to `i` and pass bare `T` to an input
+named `` {`T`} ``. Bind that input to `j` and pass `{T}` to
+`syntax key`. The helper writes `row.{key}` at `row.j` and
+reads `Book_j` in `Book_{key}::Price`.
 A default such as `syntax key={arg}` can also copy an open hole.
 If `arg` supplies `{T}`, `word({key}.max)` can read the column
 for `{T}` when its row opens.

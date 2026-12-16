@@ -1177,6 +1177,10 @@ earlier column MUST retain that supplier even when its spelling
 matches another column. Interpolating a hole again can add
 another pair of braces around one name. Such a name keeps its
 whole operand identity. Joined names retain separate components.
+If a protected input supplies a bare column name, an earlier quoted
+column MUST leave the whole hole open for that binding. A field
+write and an interpolation of that input in a catalog name MUST
+use the same column.
 A supplied hole MUST remain open through a syntax
 default that copies it, until its column is available.
 When an override names that column or matches an enclosing

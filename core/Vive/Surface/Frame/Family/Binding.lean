@@ -1301,7 +1301,9 @@ private def selectsHead (row : RowOrigin) (names : Array String) (fallback : Str
 private def Context.openColumn (p : Context) (first : Nat) (names : Array String)
     (origins : Array RowOrigin) (t : Token) : Bool := Id.run do
   let key := firstKey p.env t
-  if p.env.contains key || assembled t then return true
+  -- Keep a rewrapped hole open for the same inner column
+  -- whether it stands alone or forms part of a longer name.
+  if p.env.contains key || assembled t || key.startsWith "{{" then return true
   if Family.inBraces t.text && names.contains (slotKey t.text) then return true
   unless key.front == '{' do return false
   let fallback := cellKey p.env key
@@ -1318,12 +1320,8 @@ private def Context.openColumn (p : Context) (first : Nat) (names : Array String
     let bound := header.any fun row =>
       row.caller[fallback]? == some name || hasColumn (fun k => privateSlot row k used true) name
     unless bound do return true
-  let some owner := (ownerAt? origins t.toSite).bind (·.inputs?)
-    | return (header.bind (·.statement?)).isNone
-  unless key.startsWith "{{" do return false
-  let entered := owner.address?.isNone || (header.bind fun h => h.privateRoots.selected?.map (·.address)) == owner.address?
-  let supplied := fun k => (entered || k == t.text || k == Family.unbraced t.text) && (owner.find? k).isSome
-  return !hasColumn supplied t.text
+  return (header.bind (·.statement?)).isNone &&
+    ((ownerAt? origins t.toSite).bind (·.inputs?)).isNone
 
 /-- A private column can come from a delayed selection without a
     replacement at the original site of the operand. -/
