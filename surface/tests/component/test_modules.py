@@ -3170,11 +3170,16 @@ fragment Send(place dst,syntax a)
 pub fn probe(edit buf:mutbytes)
   static for key in [Left]
     expand Send(buf,key)
+pub fn quoted(edit buf:mutbytes)
+  static for {`key`} in [key]
+    static for `key` in [Left]
+      expand Send(buf,`key`)
 """
-        for data, status, after in [('hex:0102', 'ok', [1, 9]), ('hex:01', 'err', [1])]:
-            run = request('run', path='app.vive', source=source, entry='probe', inputs=[data])
-            result = run['observation']
-            self.assertEqual((result['status'], result['mutableBytes']), (status, [after]))
+        for entry in ('probe', 'quoted'):
+            for data, status, after in [('hex:0102', 'ok', [1, 9]), ('hex:01', 'err', [1])]:
+                run = request('run', path='app.vive', source=source, entry=entry, inputs=[data])
+                result = run['observation']
+                self.assertEqual((result['status'], result['mutableBytes']), (status, [after]))
 
     def test_nested_columns_preserve_the_callers_output_place(self):
         source = """codes Book_first = Fee=3
