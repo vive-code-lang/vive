@@ -838,6 +838,10 @@ that supplied `stem` when another default selects `{name}::Fee`.
 Review also includes a code value used to compute the suffix.
 With a fixed prefix and an open amount, each selectable suffix is
 the decimal spelling of an unsigned word without leading zeros.
+If a literal separator follows an open prefix, review MUST distinguish
+the literal digits after that separator from the computed suffix.
+For example, `slot_{side}_0{(i)}` can select `slot_X_03`.
+It cannot select `slot_X_003`, which would require a computed `03`.
 Passing a public `static` input to a helper MUST leave its selectable
 values open, including when the helper reads it in a default.
 If `static for cell in [key]` reads an enclosing column `key`,

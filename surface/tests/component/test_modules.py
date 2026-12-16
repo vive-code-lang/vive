@@ -5392,6 +5392,22 @@ pub fragment Read(place dst, syntax i=2)
         self.assertEqual(original, observe(padded=24))
         self.assertEqual(original, observe(shadow=28))
 
+    def test_a_fixed_separator_sets_the_start_of_a_decimal_suffix(self):
+        def observe(separated, price=11, spare=17):
+            provider = f"codes Fee = slot_X_03={price} slot_X_003={spare}\n"
+            selector = "slot_{side}" + ("_0" if separated else "") + "{(i)}"
+            provider += f"pub fragment Read(place dst, syntax side, syntax i, n:word=word(Fee::{selector}))\n  dst = n\n"
+            side = "X" if separated else "X_00"
+            main = f"import lib (Read)\npub fn main() -> result:word\n  expand Read(result,{side},3)\n"
+            result = request("run", path="main.vive", source=main, files={"lib.vive": provider}, entry="main")
+            self.assertEqual(result["observation"]["result"], price if separated else spare)
+            return request("api", path="lib.vive", source=provider)["fingerprint"]
+
+        original = observe(True)
+        self.assertNotEqual(original, observe(True, price=12))
+        self.assertEqual(original, observe(True, spare=18))
+        self.assertNotEqual(observe(False), observe(False, spare=18))
+
     def test_a_forwarded_static_input_keeps_an_omitted_price_open(self):
         def observe(price):
             lib = f"codes Prices1 = slot3=11 slot4={price}\n"
