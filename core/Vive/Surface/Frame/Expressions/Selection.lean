@@ -218,6 +218,7 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   let input := (projection.map Prod.fst).getD parent
   let src ← if let some path ← sharedSequence? input ty eval.coordinateInput (window := true) then pure path
     else Place.path <$> resolvePlace token input
+  if window.isExclusiveView then captureUse src .edit
   let storage ← if projection.isSome then declaredByteType? input else pure (some source)
   let op := Callables.projectedWindow storage op
   let child := storage.bind Core.ExclusiveSlices.element?

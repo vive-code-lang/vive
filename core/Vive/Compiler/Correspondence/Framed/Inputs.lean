@@ -97,6 +97,11 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
       let (name,fields) ← address root
       pure {window with receiver := pure ⟨".".intercalate (name::fields),[]⟩}
     | none => pure window
+  let w ← if kind.isExclusiveView then do
+    let src ← w.receiver
+    request src.name .edit
+    pure {w with receiver := pure src}
+  else pure w
   let child := (← declaredType? w.parent).bind Core.ExclusiveSlices.element?
   if let some elem := child then
     if op == "slice.open" && w.entire then

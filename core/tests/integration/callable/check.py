@@ -172,6 +172,7 @@ pub fn increment(n:u16):word
         Probe("sum", [WORD, WORD], WORD, [(1, 2, 45), (high, 3, 37)], closure),
         Probe("run_job", [WORD], WORD, [(42, 42)], closure),
         Probe("borrowed", [WORD], WORD, [(17, 17)], closure),
+        Probe("suffix", [WORD], WORD, [(0, 44), (1, 43), (2, None)], closure),
         Probe("add", [WORD], WORD, [(3, 14)], defaults),
         Probe("decode", [WORD], WORD, [(255, 255), (256, None)], defaults),
         Probe("select_point", [WORD], WORD, [(7, 65542)], shadow),

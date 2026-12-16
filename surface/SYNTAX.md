@@ -5247,7 +5247,9 @@ The caller's own `read` stays in scope in the caller's block.
 A local function can append to an enclosing buffer with `buffer.put(data, item)?`.
 Pass the place name without an `edit` prefix. The function captures `data`
 for editing. The same applies to an indexed assignment such as `row[i] = x`
-that writes an enclosing owner. `pack point x y` edits a captured
+that writes an enclosing owner. Opening `tail := edit row.cells[i..]`
+captures `row` for editing. Writes through `tail` update `row.cells`.
+`pack point x y` edits a captured
 `point` and takes `x` and `y`. `inject state Item x` edits a captured
 `state` and takes `x`. `unpack` and a successful `case` write to their
 payload destinations. The [worker example](../core/tests/integration/source_forms/logical_calls/families.py)

@@ -32,3 +32,14 @@ pub fn borrowed(n:word) -> result:word
   drop(current)
   with move task
     return
+
+record Row cells:word[2] derive copy forget
+
+pub fn suffix(i:word):word
+  row := Row([11,23])
+  change := fn():word
+    tail := edit row.cells[i..]
+    tail[0] = 42
+    return tail.len
+  n := change()?
+  return n +% row.cells[i]
