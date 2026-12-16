@@ -43,16 +43,16 @@ private theorem collected {e : Emitter} {code : List (Instr × Nat)}
     · exact others _ later _ needs
 
 /-- The emitted jump targets a real exit. Its statements release exactly
-    the unpassed positions in the order supplied by the checker. -/
+    the unpassed positions in the checked site's cleanup order. -/
 theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : e.faultExits plans = .ok exits)
     (site : (instr,pc) ∈ code) (fault : instr.faultArgs e.faulty = some passed) :
-    let route := (e.proc.unwindAt pc).filter fun i => !passed.contains i
+    let route := Cleanup.prioritize (e.proc.prioritiesAt pc) ((e.proc.unwindAt pc).filter fun i => !passed.contains i)
     ∃ label drops, e.faultJump plans pc passed = .ok (.jump label) ∧
       route.mapM (fun i => do return e.disposeValue (← e.typeAt i) (e.place i)) = (.ok drops : Result _) ∧
       C.Statement.mark label ++ " " ++ String.intercalate " " (drops ++ ["return -1;"]) ∈ exits := by
   obtain ⟨route,called,ticket⟩ := (collected table).2 _ site passed fault
   have fetch : e.cleanup pc passed = .ok route := ticket
-  have shape : (e.proc.unwindAt pc).filter (fun i => !passed.contains i) = route := by
+  have shape : Cleanup.prioritize (e.proc.prioritiesAt pc) ((e.proc.unwindAt pc).filter fun i => !passed.contains i) = route := by
     unfold Emitter.cleanup at fetch
     split at fetch
     · rename_i slots hit
@@ -71,17 +71,18 @@ theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : 
     Filtering gives each of the caller's surviving owners exactly once.
     Reference suspends these same slots without changing their payloads. -/
 theorem faultOwners (recorded : Typing.Recorded g q pc state) (passed : List Nat) (s : Slots) :
-    let route := (q.unwindAt pc).filter fun i => !passed.contains i
+    let route := Cleanup.prioritize (q.prioritiesAt pc) ((q.unwindAt pc).filter fun i => !passed.contains i)
     route.Nodup ∧ (∀ i ∈ route, (moveArgs s passed)[i]?.join = s[i]?.join) ∧
       ∀ pair ∈ state.frame.toList.zipIdx, let (held,i) := pair
         (i ∈ route ↔ i ∉ passed ∧ (g.ty i).owns ∧ (Typing.occupied held ∨ (held matches .partitioned _ true))) := by
-  refine ⟨List.filter_sublist.nodup recorded.2.2.1,?_,?_⟩
+  have perm := Cleanup.prioritize_perm (q.prioritiesAt pc) ((q.unwindAt pc).filter fun i => !passed.contains i)
+  refine ⟨perm.nodup_iff.mpr (List.filter_sublist.nodup recorded.2.2.1),?_,?_⟩
   · intro i kept
-    have outside : i ∉ passed := by simpa using (List.mem_filter.mp kept).2
+    have outside : i ∉ passed := by simpa using (List.mem_filter.mp (perm.mem_iff.mp kept)).2
     rw [moveArgs_join,if_neg outside]
   · rintro ⟨held,i⟩ known
     have h := (recorded.2.2.2.2 _ known).2.2
-    simpa only [List.mem_filter,Bool.not_eq_true',List.contains_iff_mem,Bool.eq_false_iff,ne_eq,
+    simpa only [perm.mem_iff,List.mem_filter,Bool.not_eq_true',List.contains_iff_mem,Bool.eq_false_iff,ne_eq,
       and_comm] using and_congr (Iff.rfl (a := i ∉ passed)) h
 
 end Transfers
