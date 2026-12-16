@@ -19,6 +19,7 @@ private def tables (i : Input) (published : Source.Symbols) : Json := Id.run do
   let mut rows := []
   for m in i.root :: i.dependencies do
     for d in m.declarations do
+      if d.isCodeColumn then continue
       let (symbol,info) ← match d.tableHeader with
         | ["static","table",name] =>
           pure (name,Compiler.staticTableShape d)

@@ -66,6 +66,7 @@ inductive TableType where
   | cell (ty : String)
   | column (ty : String)
   | rows (offsets width : String)
+  | codeColumn (ty : String)
 
 /-- A local name selects a slot, projection or callable for a half-open interval. -/
 structure ScopedPlace where
@@ -121,11 +122,13 @@ def Declaration.words (d : Declaration) : List String :=
   | "private" :: rest | "policy" :: rest => rest
   | words => words
 
-def Declaration.isColumn (d : Declaration) := d.tableType? matches some (.column _)
+def Declaration.isCodeColumn (d : Declaration) := d.tableType? matches some (.codeColumn _)
+
+def Declaration.isColumn (d : Declaration) := d.tableType? matches some (.column _) | some (.codeColumn _)
 
 def Declaration.tableHeader (d : Declaration) : List String :=
   match d.tableType? with
-  | some (.cell ty) | some (.column ty) => d.words.set 2 ty
+  | some (.cell ty) | some (.column ty) | some (.codeColumn ty) => d.words.set 2 ty
   | some (.rows offsets width) => d.words ++ ["offsets",offsets,width]
   | none => d.words
 

@@ -352,10 +352,10 @@ private def render (i : Input) (out : FilePath) (entry : String) (ds : Array Sou
       let some attrs := (codes.group? family).bind (·.attributes)
         | d.header.problem s!"missing source columns for '{family}'"
       written := written.push {d with body := attrs.declaration.body}
+    else if d.isCodeColumn then continue
     else if d.isColumn then
-      let (family,field) := (Identifier.qualified d.words[1]!).get!
+      let (family,_) := (Identifier.qualified d.words[1]!).get!
       if emitted.contains family then continue
-      if (codes.group? family).any (fun group => (group.column? field).isSome) then continue
       let (n,decl) := columns.get[family]!
       written := written.push (Source.NumericTables.authored rows.get[n-1]! decl)
       emitted := emitted.insert family

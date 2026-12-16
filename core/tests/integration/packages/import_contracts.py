@@ -773,6 +773,9 @@ def catalog_promises(work):
 pub codes Kind columns weight:word
   First 3
   Second 5
+pub table Kind
+  columns limit:u16
+  11
 pub bytefields Header 4 tag:u8@0
 packed P key:u16le
 pub type Words = bytes<P>
@@ -786,11 +789,12 @@ pub fn caller():word
   return row.fee +% Code::First +% Packet.extent +% Code::First.weight
 """, "labels")
     promise = invoke(bridge, "contract")
+    del promise["Code::limit"]
     (bridge / "api.json").write_text(json.dumps(promise))
     manifest = bridge / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = data / "lib.vive"
-    body.write_text(source.replace("First 3", "First 9"))
+    body.write_text(source.replace("First 3", "First 9").replace("pub table Kind", "table Kind"))
     assert invoke(client, "run", "--entry", "caller")["result"] == 30
     body.write_text(source.replace("fee:word=17", "fee:word=27"))
     invoke(client, error="Code.type changed")

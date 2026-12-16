@@ -53,7 +53,7 @@ theorem stored_table {c : Column} {j : Nat} (h : Schema d layout) (read : column
   obtain ⟨rows,valid,eq⟩ := materialized h read ok
   let table : Declaration := {header := line d.header (tableWords d.exported ["table",c.name,typeName (.unsigned w)]),
                                body := (rows.map (·.entry j)).toArray,
-                               tableType? := some (.column (match c.encoding with
+                               tableType? := some (.codeColumn (match c.encoding with
                                  | .floating p => p.spelling
                                  | _ => typeName (.unsigned w)))}
   refine ⟨table,?_,rfl,?_,?_⟩

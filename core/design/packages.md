@@ -5182,6 +5182,9 @@ rejects that edit. Attribute values can change.
 If the provider also declares `pub record Kind fee:word=17 derive copy forget`,
 save `Kind.type` to keep the default used by `Kind()`. A shared name
 can carry both promises and a `table` promise in any declaration order.
+If `Kind` has a code attribute `weight` and a table column `limit`,
+save `Kind.codes` for the type of `weight` and the `table` promise
+under `Kind::limit` for the type of `limit`.
 
 For `pub bytefields Header 4 tag:u8@0`, `Header.type` keeps the four-byte
 extent and the offset and format of `tag`. A packed byte type lists its

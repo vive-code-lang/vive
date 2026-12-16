@@ -237,8 +237,8 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     | some data => some ((schema.getD (Json.mkObj [])).setObjVal! "cells" (toJson data))
   let tables := if visible.tables.isEmpty then visible.tables else
     let labels := visible.tables.labels
-    view.members.fold (init := visible.tables) fun out symbol m =>
-      if m.signature.isPrivate then out else
+    tableHeaders.fold (init := visible.tables) fun out symbol d =>
+      if d.isPrivate || d.isCodeColumn then out else
       (labels.columnNames symbol).foldl (fun acc name => acc.insert name symbol) out
   let selected := Std.HashSet.ofList visible.tables.values
   let companions := selected.toList.filterMap fun symbol => do

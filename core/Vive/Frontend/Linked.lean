@@ -242,7 +242,8 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
     if Vocabulary.retains d then return some d
     if let ["table",_,_] := d.words then
       let words := if d.isPrivate then "private" :: d.tableHeader else d.tableHeader
-      return some {header := {d.header with content := .text words}}
+      let tableType? := if d.isCodeColumn then d.tableType? else none
+      return some {header := {d.header with content := .text words},tableType?}
     let some p ← d.procedure? | return none
     let call := {d with
       procedure := some p, body := #[], scopedPlaces? := none, labelDuties? := none

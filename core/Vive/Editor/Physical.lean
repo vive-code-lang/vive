@@ -1008,7 +1008,7 @@ private def TableHead.catalog (h : TableHead) : Catalog :=
 private def Document.addTable (doc : Document) (d : Source.Declaration) (id issuer : String)
     (substs : Thunk Instances) (heads : Std.HashMap String TableHead) : Std.HashMap String TableHead := Id.run do
   let (owner,cols) := match d.tableType? with
-    | some (.column ty) =>
+    | some (.column ty) | some (.codeColumn ty) =>
       let (key,field) := (Identifier.qualified id).getD (id,id)
       (key,[(field,ty)])
     | _ => (id,[])

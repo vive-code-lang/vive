@@ -92,6 +92,7 @@ private def dataRows (identity : String) (modules : List Surface.Package.Interfa
         if names.isEmpty then continue
         pure (names,"table",staticTableShape d)
       | "table" :: key :: _ => do
+        if d.isCodeColumn then continue
         let names := (tables.getD key [] ++ Source.LabelIndex.columnNames tables key).filter wanted
         if names.isEmpty then continue
         let _ :: _ :: ty :: rest := d.tableHeader | continue

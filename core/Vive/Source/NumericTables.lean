@@ -76,7 +76,7 @@ def expand (decl : Declaration) : Except String (Array Declaration) := do
           return acc.modify j (·.push {row with content := .text [bits]})
   fields.mapIdxM fun j col => do
     let some width := col.width | decl.header.problem "expected a numeric table"
-    return col.table decl.header (!decl.isPrivate) width contents[j]! flat
+    return col.table decl.header (!decl.isPrivate) width contents[j]! (if flat then .cell else .column)
 
 def authored (row : Rows.Row) (decl : Declaration) : Declaration :=
   (Headers.codeBody row.slice.str row.after {header := decl.header}).2

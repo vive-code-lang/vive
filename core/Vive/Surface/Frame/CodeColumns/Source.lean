@@ -190,14 +190,14 @@ where
     return if mask then key ++ ".mask" else key
 
 def Column.table (column : Column) (site : Line) (exported : Bool) (width : Core.IR.WordWidth)
-    (body : Array Line) (flat := false) : Declaration :=
+    (body : Array Line) (format : String → Source.TableType := .codeColumn) : Declaration :=
   let word := s!"u{width.bits}"
   let words := ["table",column.name,word]
   let header := {site with content := .text (if exported then words else "private" :: words)}
   let ty := match column.encoding with
     | .floating p => p.spelling
     | _ => word
-  {header,body,tableType? := some (if flat then .cell ty else .column ty)}
+  {header,body,tableType? := some (format ty)}
 
 end CodeColumns
 
