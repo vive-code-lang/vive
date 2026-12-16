@@ -669,6 +669,11 @@ word and column. With a protected input `` syntax `pick`=Fees ``, an
 inner `static pick := {pick}::Low + 5` reads the selected catalog.
 Inside that block `{pick}` supplies the computed word. After the block
 `expand use(dst, {pick})` passes the catalog to the helper again.
+With `` syntax `pick`=Fees `` and `static for {pick} in [Other]`,
+passing `` {`pick`} `` to a helper keeps the input. If the helper
+uses it to read a private fee, the pin covers that fee in `Fees`.
+Changing the unused fee in `Other` leaves the pin valid. Exchanging
+the two braced spellings gives the same result.
 The [source and archive example](../tests/integration/packages/import_templates.py)
 also uses a supplied loop keyword and a private place named `pick`.
 Each shadows the protected input only inside its own block. After

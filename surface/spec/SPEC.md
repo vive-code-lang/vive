@@ -5643,6 +5643,8 @@ solely because the names match.
 With `` syntax `k` ``, a loop that binds one of `{k}` and
 `` {`k`} `` leaves the other spelling available for the input.
 This applies even if no other column binds the supplied name.
+An edit to a catalog reached only by the unused spelling MUST
+leave the template approval unchanged.
 If the input still contains an unresolved hole, passing the other
 spelling to a helper cannot authorize an edit through the bound column.
 An intermediate `syntax {item}` consumes its own braces. Forwarding

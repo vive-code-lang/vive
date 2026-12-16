@@ -2323,7 +2323,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
       for n in used do
         let name := (input? (if braced then lexical.get else syntax_) n).getD n
         let peer := call?.isSome && name == key && n.front == '{' && varies key &&
-          (column.front == '{' && n != column || column.front == '`' && n != marker column)
+          (column.front == '{' && key.front != '`' && n != column || column.front == '`' && n != marker column)
         if name == key && !peer then
           -- Another spelling of this column can hide the explicit
           -- slot. Overriding the input may expose its bare column.
