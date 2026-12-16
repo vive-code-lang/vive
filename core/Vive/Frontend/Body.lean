@@ -176,12 +176,22 @@ structure Reader where
 def unwindGroups (slots homes : List String) : Result (List (List Nat)) := do
   let mut groups := []
   let mut fields : Option (List Nat) := none
+  let mut parent : Option Nat := none
+  let mut defaults := []
   for n in homes do
     match n,fields with
     | "{",none => fields := some []
+    | "=",some [i] =>
+      if parent.isSome then throw "expected one original home for an unwind group"
+      parent := some i
+      fields := some []
     | "}",some (i::rest) =>
-      groups := (i::rest).reverse :: groups
+      let order := (i::rest).reverse
+      match parent with
+      | none => groups := order :: groups
+      | some home => defaults := (home,order) :: defaults
       fields := none
+      parent := none
     | "{",_ | "}",_ => throw "expected a nonempty group of unwind places"
     | _,openFields =>
       -- Role slots use protected operand keys. Physical headers keep the original label.
@@ -191,7 +201,16 @@ def unwindGroups (slots homes : List String) : Result (List (List Nat)) := do
       | some xs => fields := some (i::xs)
       | none => groups := [i] :: groups
   if fields.isSome then throw "expected } after unwind places"
-  return groups.reverse
+  if defaults.isEmpty then return groups.reverse
+  -- Only the complete physical frame knows the positions of signature
+  -- groups and of locals that arrive on a backward edge.
+  let parts := Std.HashSet.ofList (groups.flatten ++ defaults.flatMap Prod.snd)
+  let positions := Std.HashMap.ofList defaults
+  let mut tail := []
+  for i in [:slots.length] do
+    if let some group := positions[i]? then tail := group :: tail
+    unless parts.contains i do tail := [i] :: tail
+  return groups.reverse ++ tail
 
 def start (p : Proc) : Reader :=
   ⟨p, Std.HashSet.ofList (p.slots.map (·.name)), p.locals.toArray, {}, []⟩

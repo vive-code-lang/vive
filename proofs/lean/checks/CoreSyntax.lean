@@ -503,12 +503,12 @@ run_cmd
   unless decide (CoreSyntax.Ebnf.StorageProc.Directive reference.rules ["locals","`else`","x:word"]) do
     throwError "missing quoted local slot in a role body"
   let trapped := "proc trapped in a:owner b:owner ok - err -\n  unwind a b\n  fault\nend\n"
-  discard <| IO.ofExcept (reference.readDocument trapped)
-  discard <| IO.ofExcept (reference.readDocument (trapped.replace "a b\n" "{ a b }\n"))
-  for malformed in ["unwind", "unwind { }", "unwind { a", "unwind { { a } }"] do
+  for valid in ["unwind a b", "unwind { a b }", "unwind { a = b }"] do
+    discard <| IO.ofExcept (reference.readDocument (trapped.replace "unwind a b" valid))
+  for malformed in ["unwind", "unwind { }", "unwind { a", "unwind { { a } }", "unwind { a = }", "unwind { = b }"] do
     if (reference.readDocument (trapped.replace "unwind a b" malformed)).isOk then
       throwError "invalid unwind order {malformed}"
-  unless decide (CoreSyntax.Ebnf.StorageProc.Row reference.rules ["unwind","{","`else`","a","}","b"]) do
+  unless decide (CoreSyntax.Ebnf.StorageProc.Row reference.rules ["unwind","b","{","`else`","=","a","}"]) do
     throwError "missing protected operand in an unwind order"
   let imports := "import b.vive\nimport ../a.vive\nimport detail/step.vive as step\n"
   discard <| IO.ofExcept (reference.readDocument (imports ++ "proc run in - ok - err -\n  return ok\nend\n"))

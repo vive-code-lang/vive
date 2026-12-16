@@ -35,6 +35,21 @@ fn narrow [trap] (x:f64):Count => Count(x)?
 pub fn drop_fields [trap] (raw route:word):word
   x := f64.from_bits(raw)?
   y := x + 0.0
+  if route == 7
+    let n:Count
+    item := Bundle(Token(1), Token(2), 0)
+    with edit item as left right tag
+      goto later
+      check:
+      n = narrow(y)
+      goto done
+      later:
+      token := Token(7)
+      goto check
+      done:
+      drop token
+    drop item
+    return word(n)
   if route == 5
     using spare := Token(5)
     using held:Choice := Held(Token(1),Token(2))

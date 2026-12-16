@@ -4092,6 +4092,11 @@ acquires a pin. If the second call refuses, the handler can still read
 A propagated refusal runs only the drops and record restorations
 registered since the selected handler. An abrupt fault uses the
 [Core fault rules](../../core/spec/SPEC.md#disposal-and-fault-cleanup).
+After the active registrations, remaining live owners follow the original
+checked frame from last to first. That frame lists expanded signature slots
+followed by local places in the order the frontend allocated them. Opening
+an owner for edit keeps its place in this sequence. Compiler optimizations
+must preserve the observed release order.
 
 Core checks each generated `drop`. Keep the place live and disposable
 at that point, and end any conflicting loans. Use a refusal handler

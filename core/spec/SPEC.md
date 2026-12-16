@@ -114,7 +114,7 @@ raw-header = [ "pub", [ "policy" ] ], "proc", NAME, [ "cold" ], [ "deadlock_free
              "ok", exit-list, "err", exit-list, [ "!{spawn}" | "!{}" ] ;
 line = [ NAME, ":" ], [ instruction ], NL | unwind-row ;
 unwind-row = "unwind", unwind-item, { unwind-item }, NL ;
-unwind-item = OPERAND-NAME | "{", OPERAND-NAME, { OPERAND-NAME }, "}" ;
+unwind-item = OPERAND-NAME | "{", [ OPERAND-NAME, "=" ], OPERAND-NAME, { OPERAND-NAME }, "}" ;
 instruction = primitive, [ edges ]
             | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" ) | "fault"
             | ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ), NAME, [ cut ], [ edges ]
@@ -2737,10 +2737,18 @@ checks these resize providers separately from the Surface adapters.
 When a callee faults, it settles the owners transferred to it. The suspended
 callers then unwind from nearest to oldest. An `unwind first second` row
 immediately before a call or `fault` gives the named places priority, in
-the written order. Only live owners retained by that frame participate. Remaining
-owners keep their checked destruction order. When a field operation partitions
-a record, its retained fields occupy the record’s position in reverse
-declaration order. In `unwind { right left } other`, the two retained
+the written order. Only live owners retained by that frame participate.
+
+For the remaining owners, read the original checked frame from last to first.
+The frame lists expanded signature slots followed by locals in declaration
+order. A partitioned record keeps its original position and releases live
+fields in reverse field order. For an explicit opening, `unwind first { pair = right left }`
+gives `first` priority and releases `right` then `left` at the original
+position of `pair`. This position is fixed before optimization. Forwarding,
+slot renumbering, shared native storage and helper extraction must preserve
+the observed order.
+
+In `unwind { right left } other`, the two retained
 fields share the floating-point controls of a single drop. If either
 disposer can change the controls and the caller needs deterministic controls,
 the caller recovers them before dropping `other`. The row adds no

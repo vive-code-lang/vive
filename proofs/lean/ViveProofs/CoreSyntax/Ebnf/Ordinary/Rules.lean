@@ -28,7 +28,9 @@ def inherited := literal "=" ⋅ many (ref "exit-item")
 def results := ref "exit-item" ⋅ many (ref "exit-item")
 def exits := literal "-" ∥ inherited ∥ results
 def label := name ⋅ literal ":"
-def unwindItem := token "OPERAND-NAME" ∥ literal "{" ⋅ token "OPERAND-NAME" ⋅ many (token "OPERAND-NAME") ⋅ literal "}"
+def unwindItem :=
+  let place := token "OPERAND-NAME"
+  place ∥ literal "{" ⋅ Rule.optional (place ⋅ literal "=") ⋅ place ⋅ many place ⋅ literal "}"
 def unwind := literal "unwind" ⋅ ref "unwind-item" ⋅ many (ref "unwind-item") ⋅ token "NL"
 def lineWith (op : Rule) := Rule.optional label ⋅ Rule.optional op ⋅ token "NL" ∥ ref "unwind-row"
 def line := lineWith (ref "instruction")

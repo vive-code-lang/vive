@@ -189,9 +189,9 @@ private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) :
   let matched := !st.pastLabel && order.matched?.any fun (id,outputs) =>
     extendsOrder id (recent ++ outputs) st.closing
   let opened := !matched && st.closing.any (fun c => c.onSuccess && (c.words matches "pack" :: _ | "inject" :: _))
-  -- An edit can open an owner that has no registered drop. Descend
-  -- from its original home, skipping the scratch slots that hold its fields.
-  let fallback : List (List String) := Id.run do
+  -- Keep an unregistered opening at its original place. The Core
+  -- reader has the complete layout, including later declarations.
+  let fallback : List (Option String × List String) := Id.run do
     unless opened do return []
     let mut parents := []
     let mut covered : Std.HashSet String := {}
@@ -203,23 +203,24 @@ private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) :
           parents := n :: parents
           covered := fields.foldl (fun seen f => seen.insert f) covered
       | _ => pure ()
-    unless parents.any (fun n => !covered.contains n) do return []
-    let slots := owners ++ (st.signature.formals.reverse.map (·.name)).filter owned
-    return (slots.filter fun n => !covered.contains n).map fun n => [n]
+    return (parents.filter fun n => !covered.contains n).map fun n => (some n,[n])
   let groups := if matched then [] else st.closing.foldr (init := fallback) fun c groups =>
     match c.words with
-    | ["drop",n] => if owned n then [n] :: groups else groups
+    | ["drop",n] => if owned n then (none,[n]) :: groups else groups
     | "pack" :: n :: fields | "inject" :: n :: _ :: fields =>
       -- Surviving fields of an opened owner share a control scope
       -- even if their release order already matches the slot order.
-      groups.map fun xs => xs.flatMap fun root =>
-        if c.onSuccess && root == n then fields.reverse.filter owned else [root]
+      groups.map fun (parent,xs) => (parent,xs.flatMap fun root =>
+        if c.onSuccess && root == n then fields.reverse.filter owned else [root])
     | _ => groups
   let priorities :=
-    if groups.any (·.length > 1) then
-      groups.flatMap fun xs => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
+    if groups.any (fun (parent,xs) => (parent.isSome && !xs.isEmpty) || xs.length > 1) then
+      groups.flatMap fun
+        | (_,[]) => []
+        | (some n,xs) => ["{",n,"="] ++ xs ++ ["}"]
+        | (none,xs) => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
     else
-      let homes := groups.flatten
+      let homes := groups.flatMap Prod.snd
       if !st.pastLabel && homes.isPrefixOf (recent ++ order.owners) then [] else homes
   -- Cache a match against prior slots alone, with fresh outputs all above them.
   -- The fallback for an edit can depend on later declarations.

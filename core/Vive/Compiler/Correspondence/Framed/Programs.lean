@@ -411,23 +411,26 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
       | "pack" :: n :: parts | "inject" :: n :: _ :: parts =>
         if c.onSuccess then some (n,parts) else none
       | _ => none
-    -- An unregistered edited owner keeps its original position.
-    -- Neither a registered home nor an extracted field starts a new group.
-    let fallback : List (List String) := Id.run do
+    -- Anchor an unregistered edit to its original home. Only the
+    -- complete physical frame determines its descending position.
+    let fallback : List (Option String × List String) := Id.run do
       if edits.isEmpty then return []
       let drops := closing.filterMap fun c => match c.words with | ["drop",n] => some n | _ => none
       let covered := Std.HashSet.ofList (drops ++ edits.flatMap Prod.snd)
-      if edits.all (fun p => covered.contains p.1) then return []
-      let homes := st.program.locals.toList.reverse.map Prod.fst ++ ctx.source.signature.formals.reverse.map (·.name)
-      return homes.filterMap fun n => if !covered.contains n && owned n then some [n] else none
+      return edits.reverse.filterMap fun (n,_) => if covered.contains n then none else some (some n,[n])
     let groups := closing.foldr (init := fallback) fun c groups =>
       match c.words with
-      | ["drop",n] => if owned n then [n] :: groups else groups
+      | ["drop",n] => if owned n then (none,[n]) :: groups else groups
       | "pack" :: n :: parts | "inject" :: n :: _ :: parts =>
-        groups.map fun xs => xs.flatMap fun home =>
-          if c.onSuccess && home == n then parts.reverse.filter owned else [home]
+        if !c.onSuccess then groups else
+          groups.map fun (root,xs) => (root,xs.flatMap fun home =>
+            if home == n then parts.reverse.filter owned else [home])
       | _ => groups
-    let drops := groups.flatMap fun xs => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
+    let groups := groups.map fun
+      | (_,[]) => []
+      | (some root,xs) => ["{",root,"="] ++ xs ++ ["}"]
+      | (none,xs) => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
+    let drops := groups.flatten
     -- A jump can bring later physical owners into the descending order.
     let resident := fun n => !st.newlyDeclared.contains n && owned n
     if !drops.isEmpty && (st.pastLabel || groups.any (·.length > 1) ||

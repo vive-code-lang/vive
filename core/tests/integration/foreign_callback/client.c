@@ -71,13 +71,15 @@ static unsigned drops;
 
 void observe_drop(uint64_t id) {
     // Token 5 follows Choice. Token 6 has its own inner registration.
-    assert(fegetround() == (!drops || id == 5 || drops == 6 ? FE_TONEAREST : FE_UPWARD));
+    // Token 7 remains live across a jump while an earlier owner is open.
+    bool fresh = !drops || id == 5 || drops == 6 || drops == 7;
+    assert(fegetround() == (fresh ? FE_TONEAREST : FE_UPWARD));
     assert(!fesetround(FE_UPWARD));
     drops = drops * 10 + id;
 }
 
 int main(void) {
-    const unsigned order[] = {21, 21, 21, 24, 12, 235, 61};
+    const unsigned order[] = {21, 21, 21, 24, 12, 235, 61, 721};
     for (unsigned route = 0; route < sizeof order / sizeof *order; route++) {
         uint64_t out = 73;
         drops = 0;
