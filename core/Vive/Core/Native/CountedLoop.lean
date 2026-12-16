@@ -12,7 +12,7 @@ open Instructions
 
 /-- Copy the successful checked spine in execution order. A side exit still
     names its original checked instruction and retains the current frame. -/
-private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
+private def Emitter.copyLap (e : Emitter) (cleanups : FaultPlans) (mode : Optimizer.Body)
     (loop : CountedAccess.Loop e.proc e.storedWords) (name : Nat → String) (close : Statement)
     (redirect : Nat → Statement → Statement) : Result Statement := do
   let reads : GuardedAccess.Sites e.proc e.elisions.descriptors := GuardedAccess.lap loop
@@ -70,7 +70,7 @@ def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.stored
     | some pitches => gate true (pitches.map fun (stride,width) => s!"{e.arg stride} == UINT64_C({width})")
   return adjacent ++ gate false []
 
-def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
+def Emitter.countedBody (e : Emitter) (plans : FaultPlans)
     (mode : Optimizer.Body)
     (redirect : Nat → Statement → Statement)
     (loop : CountedAccess.Loop e.proc e.storedWords) : Result Statement := do

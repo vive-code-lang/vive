@@ -101,7 +101,7 @@ theorem Certificate.external (c : Certificate p q name pace)
 inductive Stack (p : Checked) (scope : Scope) :
     CheckedProc → CheckedProc → List Continuation → List Continuation → Prop where
   | nil : Stack p scope a b [] []
-  | push (priority : a.prioritiesAt i = b.prioritiesAt j)
+  | push (priority : a.priorityGroupsAt i = b.priorityGroupsAt j)
       (yes : Site p scope a b y y') (no : BothRefuse c d → Site p scope a b n n')
       (rest : Stack p scope a b ks ls) :
       Stack p scope c d

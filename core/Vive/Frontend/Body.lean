@@ -169,7 +169,27 @@ structure Reader where
   names : Std.HashSet String
   locals : Array Slot
   sourceLabels : Std.HashSet String
-  priorities : List Nat := []
+  priorities : List (List Nat) := []
+
+/-- A named home is a complete drop. Braces keep an
+    opened owner's surviving fields in the same host effect scope. -/
+def unwindGroups (slots homes : List String) : Result (List (List Nat)) := do
+  let mut groups := []
+  let mut fields : Option (List Nat) := none
+  for n in homes do
+    match n,fields with
+    | "{",none => fields := some []
+    | "}",some (i::rest) =>
+      groups := (i::rest).reverse :: groups
+      fields := none
+    | "{",_ | "}",_ => throw "expected a nonempty group of unwind places"
+    | _,openFields =>
+      let i ← nameIndex "unwind place" (SourceSlots.operandName n) slots
+      match openFields with
+      | some xs => fields := some (i::xs)
+      | none => groups := [i] :: groups
+  if fields.isSome then throw "expected } after unwind places"
+  return groups.reverse
 
 def start (p : Proc) : Reader :=
   ⟨p, Std.HashSet.ofList (p.slots.map (·.name)), p.locals.toArray, {}, []⟩
@@ -213,7 +233,7 @@ def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)
   if let .text ("unwind" :: homes) := ln.content then
     if homes.isEmpty || !r.priorities.isEmpty then throw s!"{ln.location}: expected one unwind list before a call or fault"
     let slots := p.slots.map (·.name)
-    let priorities ← problemAt ln.location <| homes.mapM fun n => nameIndex "unwind place" (SourceSlots.operandName n) slots
+    let priorities ← problemAt ln.location <| unwindGroups slots homes
     return {r with proc := p, priorities}
   -- Drop the reader’s reference to p.body so appendLine can extend it in place.
   let ⟨_,names,locals,sourceLabels,priorities⟩ := r

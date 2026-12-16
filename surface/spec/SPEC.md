@@ -8524,6 +8524,9 @@ exception flags. Only reached native dependencies need grants.
 Write `dispose clobbers_fp c unpin` or `dispose clobbers_fp via unpin`
 when later host operations must see control changes from the release.
 The fields of one owner share the changes until the whole drop finishes.
+If a fault interrupts `with edit`, live fields keep the owner's place
+in the release order and share its controls, including the payload of
+an open variant. A field transferred to the callee settles there.
 A caller that requires deterministic controls then recovers its controls.
 A worker doing deterministic arithmetic always restores its caller’s
 controls. A callback borrowing controls cannot release an effectful owner.

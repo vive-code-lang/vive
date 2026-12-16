@@ -29,7 +29,8 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
     cases rule with
     | fault order =>
       simp only [Machine.advance,l,r,pure,Except.pure,Machine.Frame.unwinding]
-      rw [order,agree.unwind (b.prioritiesAt pc),saved.unwind_eq]
+      have same : a.prioritiesAt pc = b.prioritiesAt pc := congrArg List.flatten order
+      rw [same,agree.unwind (b.prioritiesAt pc),saved.unwind_eq]
       exact .ok (.done rfl)
     | ret ok accept =>
       rw [at_return (f := f) l,at_return (f := g) r]

@@ -83,7 +83,7 @@ theorem assembled (out : e.emitBody table code sites plans frame declaration ent
     instruction and statement streams. Each target choice's full
     statement occurs immediately after the PC's marker in the text. -/
 def Located (e : Emitter) (code : List (Instr × Nat)) (sites : List Parallel.Site)
-    (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords) (pc : Nat) (text : String) :=
+    (plans : FaultPlans) (frame : SelectedFrame e.proc e.storedWords) (pc : Nat) (text : String) :=
   ∃ body, e.mergedCode code sites plans frame = .ok body ∧ ∃ (idx : Nat) (stmt : Statement) (uses : Statement.Targets),
     (indices sites code)[idx]? = some pc ∧ body.blocks[idx]? = some stmt ∧ ∀ flags, ∃ unit,
       pick flags stmt = .located (marker e pc) unit ∧ Displayed uses (marker e pc) unit text

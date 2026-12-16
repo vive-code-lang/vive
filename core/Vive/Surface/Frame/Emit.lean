@@ -173,14 +173,35 @@ private def State.unwind (st : State) (ins : Source.Instruction) : List String :
   -- the caller. Only the physical call identifies transferred slots.
   let owned := fun n =>
     ((st.types[n]?.bind st.calls.storageType?).map Core.Ty.owns).getD true
-  let homes := st.closing.foldr (init := []) fun c homes =>
+  -- An edit can open an owner that has no registered drop. Descend
+  -- from its original home, skipping the scratch slots that hold its fields.
+  let fallback : List (List String) := Id.run do
+    unless st.closing.any (fun c => c.onSuccess && (c.words matches "pack" :: _ | "inject" :: _)) do return []
+    let mut parents := []
+    let mut covered : Std.HashSet String := {}
+    for c in st.closing do
+      match c.words with
+      | ["drop", n] => covered := covered.insert n
+      | "pack" :: n :: fields | "inject" :: n :: _ :: fields =>
+        if c.onSuccess then
+          parents := n :: parents
+          covered := fields.foldl (fun seen f => seen.insert f) covered
+      | _ => pure ()
+    unless parents.any (fun n => !covered.contains n) do return []
+    let slots := st.localSlots.toList.reverse.map Prod.fst ++ st.signature.formals.reverse.map (·.name)
+    return (slots.filter fun n => !covered.contains n && owned n).map fun n => [n]
+  let groups := st.closing.foldr (init := fallback) fun c groups =>
     match c.words with
-    | ["drop",n] => if owned n then n :: homes else homes
+    | ["drop",n] => if owned n then [n] :: groups else groups
     | "pack" :: n :: fields | "inject" :: n :: _ :: fields =>
-      -- The aggregate is vacant while open. Its current fields retain
-      -- its registration and settle in reverse declaration order.
-      homes.flatMap fun root => if root == n then fields.reverse.filter owned else [root]
-    | _ => homes
+      -- Surviving fields of an opened owner share a control scope
+      -- even if their release order already matches the slot order.
+      groups.map fun xs => xs.flatMap fun root =>
+        if root == n then fields.reverse.filter owned else [root]
+    | _ => groups
+  if groups.any (·.length > 1) then
+    return groups.flatMap fun xs => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
+  let homes := groups.flatten
   let mut pending := homes
   for i in [:st.localSlots.size] do
     let next :: rest := pending | return []

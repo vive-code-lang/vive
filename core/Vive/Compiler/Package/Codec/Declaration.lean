@@ -32,7 +32,7 @@ instance : FromJson Core.Line where
       keySnapshot := (← j.getObjValAs? (Option Bool) "keySnapshot").getD false,
       requiresSpawn := (← j.getObjValAs? (Option Bool) "requiresSpawn").getD false,
       issuers := (← j.getObjValAs? (Option (Array (Option String))) "issuers").getD #[],
-      priorities := (← j.getObjValAs? (Option (List Nat)) "priorities").getD [],
+      priorities := (← j.getObjValAs? (Option (List (List Nat))) "priorities").getD [],
       resolvedCall := ← j.getObjValAs? _ "resolvedCall",
       literalTable := ← j.getObjValAs? _ "literalTable",
       grantCut := ← j.getObjValAs? _ "grantCut",

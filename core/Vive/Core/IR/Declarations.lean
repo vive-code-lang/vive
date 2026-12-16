@@ -32,8 +32,8 @@ structure Line where
   /-- Declaration owner, or the issuers of private workers in target
       order. Ordinary calls have no grant. -/
   issuers : Array (Option String) := #[]
-  /-- Lexically registered homes to release first on a fault. -/
-  priorities : List Nat := []
+  /-- Ordered registrations. Open fields of one owner share a release scope. -/
+  priorities : List (List Nat) := []
   deriving Repr, Inhabited
 
 def Line.issuedIn (ln : Line) := ln.issuers[0]?.join

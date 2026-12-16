@@ -27,6 +27,7 @@ pub fn round_pair(edit dst:mutbytes, stop:word)
 
 opaque record Token dispose clobbers_fp c observe_drop id:word
 record Bundle first second:Token tag:word
+variant Choice = Held first second:Token | Empty
 domain Count = 1..=7
 
 fn narrow [trap] (x:f64):Count => Count(x)?
@@ -34,10 +35,35 @@ fn narrow [trap] (x:f64):Count => Count(x)?
 pub fn drop_fields [trap] (raw route:word):word
   x := f64.from_bits(raw)?
   y := x + 0.0
+  if route == 5
+    using spare := Token(5)
+    using held:Choice := Held(Token(1),Token(2))
+    with edit held as Held(left right)?
+      left.id = 3
+      return raw - 1
   using pair := Bundle(Token(1), Token(2), 0)
+  if route == 6
+    with edit pair as left right tag
+      right.id = 6
+      scope
+        using right
+        tag = raw - 1
+      right = Token(2)
+      return tag
+  if route == 3
+    with edit pair as first second tag
+      with edit first as id
+        id = 4
+        return word(narrow(y)?)
   pair.tag = 8
   if route == 0
     return word(Count(y)?)
   if route == 1
     return word(narrow(y)?)
+  if route == 4
+    with edit pair as left right tag
+      saved := move left
+      left = move right
+      right = move saved
+      return word(narrow(y)?)
   fault()

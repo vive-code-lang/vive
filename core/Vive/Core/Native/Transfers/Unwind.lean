@@ -10,13 +10,13 @@ namespace Transfers
 open Reference
 
 /-- Grouping effects leaves every selected slot in its original position. -/
-theorem faultGroups_order (homes : Array Nat) (route : List Nat) :
+theorem faultGroups_order [BEq α] (homes : Nat → α) (route : List Nat) :
     (faultGroups homes route).flatMap Prod.snd = route := by
   induction route with
   | nil => rfl
   | cons i rest ih =>
     change (faultGroups.add homes i (faultGroups homes rest)).flatMap Prod.snd = _
-    have step (gs : List (Nat × List Nat)) :
+    have step (gs : List (α × List Nat)) :
         (faultGroups.add homes i gs).flatMap Prod.snd = i :: gs.flatMap Prod.snd := by
       cases gs with
       | nil => rfl
@@ -64,13 +64,15 @@ private theorem collected {e : Emitter} {code : List (Instr × Nat)}
 theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : e.faultExits plans = .ok exits)
     (site : (instr,pc) ∈ code) (fault : instr.faultArgs e.faulty = some passed) :
     let route := Cleanup.prioritize (e.proc.prioritiesAt pc) ((e.proc.unwindAt pc).filter fun i => !passed.contains i)
+    let plan := e.faultPlan pc route
     ∃ label drops, e.faultJump plans pc passed = .ok (.jump label) ∧
-      (faultGroups e.faultHomes.get route).flatMap Prod.snd = route ∧
-      e.faultDrops e.faultHomes route = .ok drops ∧
+      (faultGroups (plan.homeOf e.faultHomes) route).flatMap Prod.snd = route ∧
+      e.faultDrops e.faultHomes plan = .ok drops ∧
       C.Statement.mark label ++ " " ++ String.intercalate " " (drops ++ ["return -1;"]) ∈ exits := by
   obtain ⟨route,called,ticket⟩ := (collected table).2 _ site passed fault
   have fetch : e.cleanup pc passed = .ok route := ticket
-  have shape : Cleanup.prioritize (e.proc.prioritiesAt pc) ((e.proc.unwindAt pc).filter fun i => !passed.contains i) = route := by
+  have shape : e.faultPlan pc (Cleanup.prioritize (e.proc.prioritiesAt pc)
+      ((e.proc.unwindAt pc).filter fun i => !passed.contains i)) = route := by
     unfold Emitter.cleanup at fetch
     split at fetch
     · rename_i slots hit

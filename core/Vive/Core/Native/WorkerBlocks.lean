@@ -33,7 +33,7 @@ private def Emitter.countShifts (e : Emitter) (loop : ShiftRuns.Loop p head) : S
   "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
     word ++ " = 0; } " ++ go loop.finish
 
-private def Emitter.instruction (e : Emitter) (plans : List (List Nat)) (pc : Nat) (ins : Instr)
+private def Emitter.instruction (e : Emitter) (plans : FaultPlans) (pc : Nat) (ins : Instr)
     (mode : Optimizer.Body) (access : Option (GuardedAccess e.proc e.elisions.descriptors)) :
     Result Statement :=
   match ins with
@@ -48,7 +48,7 @@ private def versionGate (v : Optimizer.Version p) (n : Nat) : Nat :=
 /-- The fast copy uses the same instruction renderer as its fallback. Its
     additional bounds facts hold only after the lowering plan's guard. -/
 private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version e.proc)
-    (plans : List (List Nat)) (redirect : Nat → Statement → Statement) :
+    (plans : FaultPlans) (redirect : Nat → Statement → Statement) :
     Result (List Statement) := do
   let n := e.proc.code.size
   let gate := versionGate v n
@@ -80,7 +80,7 @@ private def entryGate (pc : Nat) := label pc ++ "_entry"
 private structure BlockPlan (e : Emitter) where
   choice : Loops.Selection e.proc e.storedWords
   mode : Optimizer.Body
-  cleanups : List (List Nat)
+  cleanups : FaultPlans
   declarations : Array Statement
   counted : Array (CountedAccess.Loop e.proc e.storedWords) := #[]
   versions : Array (Optimizer.Version e.proc) := #[]
@@ -123,7 +123,7 @@ private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.pro
   | .fitted l => return {b with counted := b.counted.push l}
   | _ => return b
 
-private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (cleanups : List (List Nat))
+private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (cleanups : FaultPlans)
     (mode : Optimizer.Body) (choice : Loops.Selection e.proc e.storedWords) : Result (BlockPlan e) := do
   let floating := choice.chosen.any fun o => match o.implementation with
     | .lanes plan => plan.body.terms.any (·.changesFPStatus)
@@ -251,7 +251,7 @@ private def BlockPlan.block {e : Emitter} (b : BlockPlan e) (ins : Instr) (i nex
   return (b.redirect i text,next)
 
 def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
-    (sites : List Parallel.Site) (plans : List (List Nat)) (mode : Optimizer.Body)
+    (sites : List Parallel.Site) (plans : FaultPlans) (mode : Optimizer.Body)
     (choice : Loops.Selection e.proc e.storedWords) : Result WorkerCode := do
   let b ← e.planBlocks sites plans mode choice
   let mut body := #[]
@@ -322,7 +322,7 @@ private def Emitter.dispatchCode (e : Emitter) (code : List (Instr × Nat)) : Li
   return code.filter fun (_,pc) => live[pc]!
 
 def Emitter.mergedCode (e : Emitter) (code : List (Instr × Nat))
-    (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords)
+    (sites : List Parallel.Site) (plans : FaultPlans) (frame : SelectedFrame e.proc e.storedWords)
     (storage := e.wordStorage) : Result WorkerCode := do
   let (_,base) :: alternatives := frame.targets | unreachable!
   let code := if e.debugInfo.isSome || !sites.isEmpty || !e.loops.info.regions.isEmpty then code

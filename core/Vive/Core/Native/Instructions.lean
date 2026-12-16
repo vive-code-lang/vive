@@ -64,7 +64,7 @@ private def AccessBounds.check (bounds : AccessBounds) (edges : Edges) (test stm
   | .proved => edges.success stmt
   | .checked => edges.guarded test stmt
 
-def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
+def Instructions.emitOp (e : Emitter) (plans : FaultPlans) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
     (fitsBinary32 := false) (fittedWindow := false) (arithmetic : Instructions.Arithmetic := .scalar)
     (writeView? : Option String := none) : Result Statement := do

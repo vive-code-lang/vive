@@ -11,26 +11,43 @@ import Vive.Core.Native.Target
 namespace Vive.Core.Native
 open Vive.C (Statement go)
 
+/-- Distinct control scopes can require different exits even for identical live slots. -/
+structure FaultPlan where
+  slots : List Nat
+  scopes : List (List Nat)
+  deriving DecidableEq, Repr, Inhabited
+
+abbrev FaultPlans := List FaultPlan
+
+def Emitter.faultPlan (e : Emitter) (pc : Nat) (slots : List Nat) : FaultPlan :=
+  let scopes := if e.fpEnvironment && e.effectfulDrops.isSome then
+      -- An earlier singleton can own a field also named by a later
+      -- registration. First occurrence wins for both order and scope.
+      let groups := e.proc.priorityGroupsAt pc
+      if groups.any (fun group => group matches _::_::_) then groups else []
+    else []
+  ⟨slots, scopes⟩
+
 /-- A faulting callee settled every actual slot it received. A caller's
     other live owners, in checker-defined unwind order, are its responsibility. -/
-def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Result (List Nat) := do
+def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Result FaultPlan := do
   let some live := e.proc.unwindAt? pc | throw s!"missing checked unwind plan at {e.proc.decl.name}:{pc}"
-  return Cleanup.prioritize (e.proc.prioritiesAt pc) (live.filter fun i => !passed.contains i)
+  return e.faultPlan pc <| Cleanup.prioritize (e.proc.prioritiesAt pc) (live.filter fun i => !passed.contains i)
 
-def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result (List (List Nat)) :=
+def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result FaultPlans :=
   code.foldlM add []
 where
-  add (plans : List (List Nat)) (site : Instr × Nat) : Result (List (List Nat)) := do
+  add (plans : FaultPlans) (site : Instr × Nat) : Result FaultPlans := do
     let some args := site.1.faultArgs e.faulty | return plans
     let plan ← e.cleanup site.2 args
     return if plans.contains plan then plans else plans ++ [plan]
 
 /-- Adjacent surviving fields of the same logical owner share one host effect scope. -/
-def faultGroups (homes : Array Nat) (plan : List Nat) : List (Nat × List Nat) :=
+def faultGroups [BEq α] (homeOf : Nat → α) (plan : List Nat) : List (α × List Nat) :=
   plan.foldr add []
 where
-  add (slot : Nat) (groups : List (Nat × List Nat)) :=
-    let home := homes[slot]!
+  add (slot : Nat) (groups : List (α × List Nat)) :=
+    let home := homeOf slot
     match groups with
     | (parent,fields)::rest =>
       if parent == home then (home,slot::fields)::rest else (home,[slot])::groups
@@ -39,21 +56,32 @@ where
 def Emitter.faultHomes (e : Emitter) : Thunk (Array Nat) :=
   Thunk.mk fun _ => Slot.indexHomes e.slots id fun homes parent _ => homes[parent]!
 
-def Emitter.faultDrops (e : Emitter) (homes : Thunk (Array Nat)) (plan : List Nat) : Result (List String) :=
-  if e.fpEnvironment && e.effectfulDrops.isSome && plan.any (fun i => e.slots[i]!.placeHome.isSome) then
-    (faultGroups homes.get plan).mapM fun (home,fields) => do
-      let bodies ← fields.mapM fun i => do return e.layout.drop (← e.typeAt i) (e.place i)
-      return e.protectDrop (← e.typeAt home) (String.intercalate " " bodies)
-  else
-    plan.mapM fun i => do return e.disposeValue (← e.typeAt i) (e.place i)
+/-- Explicit scopes take precedence over implicit field homes. -/
+def FaultPlan.homeOf (plan : FaultPlan) (homes : Thunk (Array Nat)) : Nat → Nat ⊕ Nat :=
+  let index := plan.scopes.zipIdx.foldr (fun (fields,k) m =>
+    fields.foldl (fun t i => t.insert i k) m) ({} : Std.HashMap Nat Nat)
+  fun i => match index[i]? with
+    | some k => .inr k
+    | none => .inl homes.get[i]!
 
-def Emitter.faultExits (e : Emitter) (plans : List (List Nat)) : Result (List Statement) :=
+def Emitter.faultDrops (e : Emitter) (homes : Thunk (Array Nat)) (plan : FaultPlan) : Result (List String) :=
+  if e.fpEnvironment && e.effectfulDrops.isSome &&
+      (!plan.scopes.isEmpty || plan.slots.any (fun i => e.slots[i]!.placeHome.isSome)) then
+    (faultGroups (plan.homeOf homes) plan.slots).mapM fun (_,fields) => do
+      let bodies ← fields.mapM fun i => do return e.layout.drop (← e.typeAt i) (e.place i)
+      let body := String.intercalate " " bodies
+      let some i := fields.find? (fun i => e.effectfulDrops.any (· e.slots[i]!.ty)) | return body
+      return e.protectDrop (← e.typeAt i) body
+  else
+    plan.slots.mapM fun i => do return e.disposeValue (← e.typeAt i) (e.place i)
+
+def Emitter.faultExits (e : Emitter) (plans : FaultPlans) : Result (List Statement) :=
   let homes := e.faultHomes
   plans.zipIdx.mapM fun (plan,i) => do
     let drops ← e.faultDrops homes plan
     return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
 
-def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat) (args : List Nat) :
+def Emitter.faultJump (e : Emitter) (plans : FaultPlans) (pc : Nat) (args : List Nat) :
     Result Statement := do
   return .jump ("F" ++ toString (plans.idxOf (← e.cleanup pc args)))
 
@@ -75,7 +103,7 @@ private def Emitter.coldStore (e : Emitter) (d : Proc) (args : List Nat) (actual
   let fields := String.intercalate ", " ([".data", ".used", ".len", ".cap"].map (s ++ ·))
   return actuals.set! i ("vv_arg_address(VV_LITERAL(vv_slots){ " ++ fields ++ " })")
 
-def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (callee : CheckedProc)
+def Emitter.invoke (e : Emitter) (plans : FaultPlans) (pc yes no : Nat) (callee : CheckedProc)
     (name : String) (args : List Nat) (windows : List CallWindow) (operands : Array String × Array String) : Result Statement := do
   let (actuals,guards) := operands
   let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "

@@ -70,17 +70,19 @@ static void rounding(void) {
 static unsigned drops;
 
 void observe_drop(uint64_t id) {
-    assert(fegetround() == (id == 2 ? FE_TONEAREST : FE_UPWARD));
+    // Token 5 follows Choice. Token 6 has its own inner registration.
+    assert(fegetround() == (!drops || id == 5 || drops == 6 ? FE_TONEAREST : FE_UPWARD));
     assert(!fesetround(FE_UPWARD));
     drops = drops * 10 + id;
 }
 
 int main(void) {
-    for (unsigned route = 0; route < 3; route++) {
+    const unsigned order[] = {21, 21, 21, 24, 12, 235, 61};
+    for (unsigned route = 0; route < sizeof order / sizeof *order; route++) {
         uint64_t out = 73;
         drops = 0;
         assert(!vive_drop_fields(0, route, &out));
-        assert(out == 73 && drops == 21 && fegetround() == FE_TONEAREST);
+        assert(out == 73 && drops == order[route] && fegetround() == FE_TONEAREST);
     }
     rounding();
     const uint8_t data[] = "a\nbb\nccc";

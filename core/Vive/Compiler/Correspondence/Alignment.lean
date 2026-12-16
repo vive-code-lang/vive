@@ -25,7 +25,7 @@ private theorem prepend (steps : Nat)
 inductive Stack (p q : Checked) (names : List String) :
     CheckedProc → CheckedProc → List Continuation → List Continuation → Prop
   | nil : Stack p q names a b [] []
-  | push (priority : a.prioritiesAt i = b.prioritiesAt j) (yes : Site p q names a b y y')
+  | push (priority : a.priorityGroupsAt i = b.priorityGroupsAt j) (yes : Site p q names a b y y')
       (no : canFail c d → Site p q names a b z z') (tail : Stack p q names a b ks ls) :
       Stack p q names c d
         (⟨⟨a,i,slots⟩,args,parents,y,z⟩::ks) (⟨⟨b,j,slots⟩,args,parents,y',z'⟩::ls)
@@ -35,7 +35,7 @@ private theorem Stack.unwind (saved : Stack p q names a b ks ls) (m : Memory) :
   induction saved generalizing m with
   | nil => rfl
   | push priority _ _ _ ih =>
-    simp only [Machine.unwindStack,List.foldl_cons,Continuation.unwinding,Machine.Frame.unwinding,priority]
+    simp only [Machine.unwindStack,List.foldl_cons,Continuation.unwinding,Machine.Frame.unwinding,CheckedProc.prioritiesAt,priority]
     exact ih _
 
 inductive Related (p q : Checked) (names : List String) : Next → Next → Prop
@@ -85,7 +85,7 @@ private theorem matched (lookup : ∀ n ∈ names, Covered p q names n)
         refine ⟨_,.ordinary (by simp only [advance,hit,pure,Except.pure];rfl),?_⟩
         change Related p q names (.stop _ (Machine.unwindStack ks _)) (.stop _ (Machine.unwindStack ls _))
         rw [stack.unwind]
-        simp only [Machine.Frame.unwinding,site.faultPriority h]
+        simp only [Machine.Frame.unwinding,CheckedProc.prioritiesAt,site.faultPriority h]
         exact .stop rfl
       | ret ok =>
         have hit := site.exit h (.inr ⟨ok,rfl⟩)

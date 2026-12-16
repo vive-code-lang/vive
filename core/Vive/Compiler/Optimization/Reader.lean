@@ -124,12 +124,12 @@ private def Pairing.check (pair : Pairing) (graph : Checked) (proc selectedProc 
   match i, j with
   | .ret x, .ret y => if h : x = y ∧ exit x then some ⟨by rw [←h.1]; exact .ret x h.2⟩ else none
   | .fault, .fault =>
-    if order : proc.prioritiesAt pc = selectedProc.prioritiesAt pc then some ⟨.fault order⟩ else none
+    if order : proc.priorityGroupsAt pc = selectedProc.priorityGroupsAt pc then some ⟨.fault order⟩ else none
   | .step (.call name ts args ws) y n, .step (.call target other actual windows) yes no => do
     match found : workers.find? (·.name == target) with
     | none => none
     | some w =>
-      if h : w.source = name ∧ other = ts ∧ actual = args ∧ proc.prioritiesAt pc = selectedProc.prioritiesAt pc then
+      if h : w.source = name ∧ other = ts ∧ actual = args ∧ proc.priorityGroupsAt pc = selectedProc.priorityGroupsAt pc then
         let src := Arm.mk ws y n
         let dst := Arm.mk windows yes no
         let valid ← invocation? graph hints read workers (pair.positions pc) pair.positions (views pc)

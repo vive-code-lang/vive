@@ -17,7 +17,7 @@ open Vive.C (Statement go)
 open Optimizer.Workers (SelectedFrame)
 
 def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Instr × Nat))
-    (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords)
+    (sites : List Parallel.Site) (plans : FaultPlans) (frame : SelectedFrame e.proc e.storedWords)
     (declaration : String) (entry : List String := []) :
     Result String := do
   let storage := e.wordStorage

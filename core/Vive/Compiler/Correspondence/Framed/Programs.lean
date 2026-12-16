@@ -404,16 +404,34 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
   let scope := st.scope
   if !(scope.closing.isEmpty && scope.rescue.closing.isEmpty) && Source.Targets.unwindSite cmd.instruction then
     let owned := fun n => ((st.types[n]?.bind ctx.calls.storageType?).map Core.Ty.owns).getD true
-    -- An open product or case is represented by its live field homes.
-    let drops := scope.active.foldr (init := []) fun c drops =>
+    -- The live fields of each open owner share its release scope.
+    let closing := scope.active
+    let edits := closing.filterMap fun c =>
       match c.words with
-      | ["drop",n] => if owned n then n :: drops else drops
       | "pack" :: n :: parts | "inject" :: n :: _ :: parts =>
-        drops.flatMap fun home => if home == n then parts.reverse.filter owned else [home]
-      | _ => drops
-    -- Omit priorities already supplied by descending local ownership.
+        if c.onSuccess then some (n,parts) else none
+      | _ => none
+    -- An unregistered edited owner keeps its original position.
+    -- Neither a registered home nor an extracted field starts a new group.
+    let fallback : List (List String) := Id.run do
+      if edits.isEmpty then return []
+      let drops := closing.filterMap fun c => match c.words with | ["drop",n] => some n | _ => none
+      let covered := Std.HashSet.ofList (drops ++ edits.flatMap Prod.snd)
+      if edits.all (fun p => covered.contains p.1) then return []
+      let homes := st.program.locals.toList.reverse.map Prod.fst ++ ctx.source.signature.formals.reverse.map (·.name)
+      return homes.filterMap fun n => if !covered.contains n && owned n then some [n] else none
+    let groups := closing.foldr (init := fallback) fun c groups =>
+      match c.words with
+      | ["drop",n] => if owned n then [n] :: groups else groups
+      | "pack" :: n :: parts | "inject" :: n :: _ :: parts =>
+        groups.map fun xs => xs.flatMap fun home =>
+          if home == n then parts.reverse.filter owned else [home]
+      | _ => groups
+    let drops := groups.flatMap fun xs => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
+    -- Only singleton groups can be implicit in descending local order.
     let resident := fun n => !st.newlyDeclared.contains n && owned n
-    unless drops.isEmpty || drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter resident) do
+    if groups.any (·.length > 1) ||
+        (!drops.isEmpty && !drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter resident)) then
       append site (.effect "unwind" drops .next)
   append site cmd
 

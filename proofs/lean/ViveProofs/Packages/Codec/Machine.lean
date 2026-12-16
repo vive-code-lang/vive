@@ -27,7 +27,7 @@ private theorem location (f : Frame) :
   simp only [current,worker,procedure,Array.getElem?_map]; cases f.proc.decl.body[f.pc]? <;> rfl
 
 private theorem ordered (f : Frame) : (current f).unwinding.slots = f.unwinding.slots := by
-  simp only [Frame.unwinding,current,CheckedProc.prioritiesAt,worker,procedure,Array.getElem?_map]
+  simp only [Frame.unwinding,current,CheckedProc.prioritiesAt,CheckedProc.priorityGroupsAt,worker,procedure,Array.getElem?_map]
   cases f.proc.decl.body[f.pc]? <;> rfl
 
 theorem advance_image (p : Checked) (policy : RunPolicy) (f : Frame) (ks : List Continuation) (m : Memory) :

@@ -22,7 +22,7 @@ structure Stream (r : Receipt files input req root out mode) (w : WorkerPlan) (i
   regions : (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites
   code : List (Instr × Nat)
   selected : w.proc.reachable = .ok code
-  plans : List (List Nat)
+  plans : FaultPlans
   cleanup : (adjusted w).toEmitter.cleanups code = .ok plans
   variants : ∀ frame ∈ w.bodies, Produces (adjusted w) r.plan.read code sites plans frame out.code ∧
     Emission.Indexed w frame w.proc.decl.body info code sites plans out.code

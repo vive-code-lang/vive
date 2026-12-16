@@ -17,13 +17,13 @@ private theorem Stack.unwind_eq (s : Stack p scope a b ks ls) (m : Memory) :
   induction s generalizing m with
   | nil => rfl
   | push priority _ _ _ ih =>
-    simp only [Machine.unwindStack,List.foldl_cons,Machine.Continuation.unwinding,Machine.Frame.unwinding,priority]
+    simp only [Machine.unwindStack,List.foldl_cons,Machine.Continuation.unwinding,Machine.Frame.unwinding,CheckedProc.prioritiesAt,priority]
     exact ih _
 
 theorem fault (s : Activations p scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some .fault)
     (right : b.frame.proc.code[b.frame.pc]? = some .fault)
-    (priority : a.frame.proc.prioritiesAt a.frame.pc = b.frame.proc.prioritiesAt b.frame.pc) :
+    (priority : a.frame.proc.priorityGroupsAt a.frame.pc = b.frame.proc.priorityGroupsAt b.frame.pc) :
     Advance p scope Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
   cases s with
   | @at_ _ _ _ _ ks ls _ _ _ _ _ saved =>
@@ -32,7 +32,7 @@ theorem fault (s : Activations p scope a b)
       Scheduler.allocation?,Machine.advance,left,right,pure,Except.pure,bind,Except.bind]
     refine ⟨.fault,?_⟩
     change {w with memory := Machine.unwindStack ks _} = {w with memory := Machine.unwindStack ls _}
-    simp only [Machine.Frame.unwinding,priority,saved.unwind_eq]
+    simp only [Machine.Frame.unwinding,CheckedProc.prioritiesAt,priority,saved.unwind_eq]
 
 theorem ret (s : Activations p scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some (.ret ok))

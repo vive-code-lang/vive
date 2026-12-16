@@ -42,7 +42,7 @@ theorem joined (h : item ∈ rows) (sep : String) : Includes item (String.interc
     · exact (ih later).before _
 
 def Produces (w : WorkerPlan) (table : TableReader) (code : List (Instr × Nat)) (sites : List Parallel.Site)
-    (plans : List (List Nat)) (selected : SelectedFrame w.proc w.storedWords) (unit : String) :=
+    (plans : FaultPlans) (selected : SelectedFrame w.proc w.storedWords) (unit : String) :=
   ∃ signature entry text, (variantFrame selected.variant w.toEmitter).emitBody table code sites plans selected signature entry =
     .ok text ∧ Includes text unit
 

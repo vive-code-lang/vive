@@ -54,7 +54,8 @@ abbrev block := head_ ⋅ ref "storage-body" ⋅ close
 
 def shapes : Rules := [("storage-proc-header",header),("storage-instruction",instruction),
   ("storage-request",Request.syntax_),("storage-bank-operand",Request.operand),
-  ("storage-directive",directive),("storage-line",row),("unwind-row",Ordinary.unwind),
+  ("storage-directive",directive),("storage-line",row),
+  ("unwind-item",Ordinary.unwindItem),("unwind-row",Ordinary.unwind),
   ("storage-body",body),("storage-proc",block)]
 
 abbrev Forms := Grammar.Retains shapes

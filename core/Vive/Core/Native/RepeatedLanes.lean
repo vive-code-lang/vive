@@ -10,7 +10,7 @@ namespace Vive.Core.Native.RepeatedLanes
 open Vive.C (Statement)
 open Loops.Lanes
 
-private def steps (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
+private def steps (e : Emitter) (cleanups : FaultPlans) (mode : Optimizer.Body)
     (header : Nat) (path : Array (Nat × Op × Nat × Nat)) : Result Statement := do
   let mut body := Statement.text ""
   for (pc,op,yes,no) in path do
@@ -23,7 +23,7 @@ private def steps (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.B
     preserve the relation between corresponding windows across rows.
     The original row order permits later rows to observe earlier stores. -/
 def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
-    (cleanups : List (List Nat)) (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
+    (cleanups : FaultPlans) (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
   let frame := e.laneFrame plan
   let place := frame.place
   let schedule := LoopLanes.grouping plan e.slots
@@ -93,7 +93,7 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     existing group on a private copy and commit it before the next word
     instruction. Recheck all input spans at each visit: a short row resumes
     at the ordinary entry with every earlier store and writeback intact. -/
-def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
+def render (e : Emitter) (plan : Plan e.proc) (cleanups : FaultPlans)
     (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
   unless plan.streams.choices.isEmpty && plan.fittedMap && plan.reductions.isEmpty && plan.body.terms.any Term.binary32 &&
       !plan.body.ambient && plan.body.directBinary && plan.tables.isEmpty do return ""

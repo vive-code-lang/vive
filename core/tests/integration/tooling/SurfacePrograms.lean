@@ -262,12 +262,13 @@ private def scheduling : IO Unit := do
     let shifted := src.replace "  unwind" "  jump next\nnext:\n  unwind"
     let (_,left) ← unit src
     let (_,right) ← unit shifted
-    let (_,reversed) ← unit (shifted.replace "unwind a b" "unwind b a")
     discard <| IO.ofExcept (Alignment.certify left right "probe")
     discard <| IO.ofExcept (Scheduling.certify left right "probe" .actions)
-    if (Alignment.certify left reversed "probe").isOk ||
-        (Scheduling.certify left reversed "probe" .actions).isOk then
-      throw (IO.userError "accepted a changed fault cleanup order")
+    for order in ["b a","{ a b }"] do
+      let (_,changed) ← unit (shifted.replace "unwind a b" ("unwind " ++ order))
+      if (Alignment.certify left changed "probe").isOk ||
+          (Scheduling.certify left changed "probe" .actions).isOk then
+        throw (IO.userError "accepted a changed fault cleanup order or group")
 
   let (files,p) ← unit providerJoin
   let root := "joined"

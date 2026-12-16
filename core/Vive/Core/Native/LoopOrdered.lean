@@ -22,7 +22,7 @@ private def operands (e : Emitter) : Operands :=
 private def doneElements (e : Emitter) (m : Elements) : Statement :=
   s!"{e.place m.read} = {e.place m.length}; {e.place m.written} = elements * {m.output.bytes}; " ++ go m.finish
 
-private def emitElements (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+private def emitElements (e : Emitter) (cleanup : FaultPlans) (mode : Optimizer.Body)
     (r : Region) (m : Elements) (minimum : Nat) : Result Statement := do
   let c := m.invocation
   let invoke ← emitOp e cleanup c.pc c.op c.success c.refusal mode
@@ -134,7 +134,7 @@ private def storeDescriptor? (e : Emitter) (region : Region) (c : Counted) : Opt
     | _ => false)
   return s.view
 
-private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+private def emitCounted (e : Emitter) (cleanup : FaultPlans) (mode : Optimizer.Body)
     (region : Region) (c : Approved e.proc region) (holds : c.supported e.elisions.descriptors)
     (version minimum : Nat) (fold : List Statement) (split : Option (PLift (clips c)) := none) : Result Statement := do
   let ranges := operands e
@@ -227,7 +227,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   let finish := if split.isSome then Statement.text "" else go t.exit
   return Statement.join "\n" (body.toList ++ ([ "}", finish, "}", "}"] : List Statement))
 
-private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+private def emitMotion (e : Emitter) (cleanup : FaultPlans) (mode : Optimizer.Body)
     (region : Region) (motion : Motion.Plan) : Result Statement := do
   let stem := s!"{label region.header}_motion_"
   let cached := fun i : Nat => stem ++ "word_" ++ toString i
@@ -270,7 +270,7 @@ private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimiz
   body := body ++ updates
   return Statement.join "\n" (body.toList ++ [Statement.jump (block "lap_" region.header),"}"])
 
-def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+def render (e : Emitter) (cleanup : FaultPlans) (mode : Optimizer.Body)
     (plan : Ordered.Plan e.proc) (minimum := 0) : Result Statement :=
   match plan with
   | .motion region scratch => emitMotion e cleanup mode region scratch
@@ -303,7 +303,7 @@ def alternatives (choice : Selection p stored) : Std.HashMap Nat Nat := Id.run d
 
 /-- Use the selected scalar alternative on inputs outside a specialized
     set of lane plans, with its original break-even count. -/
-def displaced (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+def displaced (e : Emitter) (cleanup : FaultPlans) (mode : Optimizer.Body)
     (choice : Selection e.proc e.storedWords) (alternatives : Thunk (Std.HashMap Nat Nat))
     (entry : Nat) : Result Statement := do
   let some i := alternatives.get[entry]? | return .text ""
@@ -314,7 +314,7 @@ def displaced (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
 
 /-- Share one counted loop for the full range and a shortened prefix.
     The original header handles the first incomplete row. -/
-def planes? (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+def planes? (e : Emitter) (cleanup : FaultPlans) (mode : Optimizer.Body)
     (choice : Selection e.proc e.storedWords) (alternatives : Thunk (Std.HashMap Nat Nat))
     (plan : Lanes.Plan e.proc) : Option (Result Statement) := do
   guard (plan.splitsWords && plan.expandedInstructions == 0 && !plan.hasGather)

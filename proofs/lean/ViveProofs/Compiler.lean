@@ -30,7 +30,7 @@ open Vive.Core Vive.Core.Native Vive.Core.Native.Integer Arithmetic
 /-- The generic instruction emitter renders this plan, with the refusal
     edge before the final write and the success edge after it. -/
 def Renders (op : IntOp) (plan : CheckedPlan) : Prop :=
-  ∀ (e : Emitter) (plans : List (List Nat)) (pc dst : Nat) (x y : Arg) (yes no : Nat)
+  ∀ (e : Emitter) (plans : FaultPlans) (pc dst : Nat) (x y : Arg) (yes no : Nat)
       (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors))
       (fitsBinary32 : Bool),
     Instructions.emitOp e plans pc (.scalar dst (.integer op x y)) yes no body gate fitsBinary32 =

@@ -113,7 +113,8 @@ raw-header = [ "pub", [ "policy" ] ], "proc", NAME, [ "cold" ], [ "deadlock_free
              ( "in", signature-list | "(", { typed-slot-group }, ")" ),
              "ok", exit-list, "err", exit-list, [ "!{spawn}" | "!{}" ] ;
 line = [ NAME, ":" ], [ instruction ], NL | unwind-row ;
-unwind-row = "unwind", OPERAND-NAME, { OPERAND-NAME }, NL ;
+unwind-row = "unwind", unwind-item, { unwind-item }, NL ;
+unwind-item = OPERAND-NAME | "{", OPERAND-NAME, { OPERAND-NAME }, "}" ;
 instruction = primitive, [ edges ]
             | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" ) | "fault"
             | ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ), NAME, [ cut ], [ edges ]
@@ -2739,8 +2740,11 @@ immediately before a call or `fault` gives the named places priority, in
 the written order. Only live owners retained by that frame participate. Remaining
 owners keep their checked destruction order. When a field operation partitions
 a record, its retained fields occupy the record’s position in reverse
-declaration order. The row adds no instruction
-and leaves both ordinary continuations unchanged.
+declaration order. In `unwind { right left } other`, the two retained
+fields share the floating-point controls of a single drop. If either
+disposer can change the controls and the caller needs deterministic controls,
+the caller recovers them before dropping `other`. The row adds no
+instruction and leaves both ordinary continuations unchanged.
 
 `drop` requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. An opaque host value gains its disposer only through the matching host grant. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers.
 

@@ -38,7 +38,7 @@ theorem helper {e : Emitter} (enabled : e.debugInfo = some info) (seen : Include
     rows. An invalid coordinate is displayed at the synthetic file. -/
 def Indexed (w : WorkerPlan) (frame : SelectedFrame w.proc w.storedWords)
     (rows : Array Line) (info : DebugInfo) (code : List (Instr × Nat)) (sites : List Parallel.Site)
-    (plans : List (List Nat)) (text : String) :=
+    (plans : FaultPlans) (text : String) :=
   ∀ {ins pc}, (ins,pc) ∈ code → Blocks.covered sites pc = false →
     let e := variantFrame frame.variant (adjusted w).toEmitter
     readDirective (Blocks.marker e pc) = some (destination info rows[pc]!.location) ∧
@@ -61,7 +61,7 @@ inductive Output (info : DebugInfo) (w : WorkerPlan) (site : String) (rows : Arr
   | resident (ordinary_ : w.proc.decl.nativeLeaf = none) (optimized : info.stepping = false)
       (raw : String) (emit : w.toEmitter.residentBody? sig = .ok (some raw)) (displayed : Annotation info site raw text)
   | blocks (ordinary_ : w.proc.decl.nativeLeaf = none) (selected : w.bodies ≠ [])
-      (code : List (Instr × Nat)) (plans : List (List Nat)) (reachable : w.proc.reachable = .ok code)
+      (code : List (Instr × Nat)) (plans : FaultPlans) (reachable : w.proc.reachable = .ok code)
       (cleanup : (adjusted w).toEmitter.cleanups code = .ok plans)
       (variants : ∀ frame ∈ w.bodies, Produces (adjusted w) read_ code sites plans frame text ∧
         Indexed w frame rows info code sites plans text)

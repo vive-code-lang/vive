@@ -504,9 +504,11 @@ run_cmd
     throwError "missing quoted local slot in a role body"
   let trapped := "proc trapped in a:owner b:owner ok - err -\n  unwind a b\n  fault\nend\n"
   discard <| IO.ofExcept (reference.readDocument trapped)
-  if (reference.readDocument (trapped.replace "unwind a b" "unwind")).isOk then
-    throwError "empty unwind order"
-  unless decide (CoreSyntax.Ebnf.StorageProc.Row reference.rules ["unwind","`else`","b"]) do
+  discard <| IO.ofExcept (reference.readDocument (trapped.replace "a b\n" "{ a b }\n"))
+  for malformed in ["unwind", "unwind { }", "unwind { a", "unwind { { a } }"] do
+    if (reference.readDocument (trapped.replace "unwind a b" malformed)).isOk then
+      throwError "invalid unwind order {malformed}"
+  unless decide (CoreSyntax.Ebnf.StorageProc.Row reference.rules ["unwind","{","`else`","a","}","b"]) do
     throwError "missing protected operand in an unwind order"
   let imports := "import b.vive\nimport ../a.vive\nimport detail/step.vive as step\n"
   discard <| IO.ofExcept (reference.readDocument (imports ++ "proc run in - ok - err -\n  return ok\nend\n"))

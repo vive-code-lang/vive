@@ -8,7 +8,7 @@ namespace Vive.Core.Native
 open Vive.C (Statement)
 open Loops.Affine
 
-private def affineStep (e : Emitter) (cleanups : List (List Nat)) (sites : GuardedAccess.Sites e.proc e.elisions.descriptors) (entry pc : Nat) :
+private def affineStep (e : Emitter) (cleanups : FaultPlans) (sites : GuardedAccess.Sites e.proc e.elisions.descriptors) (entry pc : Nat) :
     Result Statement := do
   let .step op yes no := e.proc.code[pc]! | throw "invalid affine body instruction"
   -- Neighbor fusion in the scalar emitter may jump to a subsequent PC.
@@ -32,7 +32,7 @@ private def affineFor (size : String) (it : Iterator) (body : Statement) : State
       "{\n" ++ s!"{a.stop} = {a.count} - {a.start} < {size} ? {a.count} : {a.start} + {size};\n" ++ body ++ "\n}"
 
 private def affineActions (e : Emitter) (plan : Loops.Affine.Plan e.proc)
-    (stage : Stage) (cleanups : List (List Nat)) (sites : GuardedAccess.Sites e.proc e.elisions.descriptors)
+    (stage : Stage) (cleanups : FaultPlans) (sites : GuardedAccess.Sites e.proc e.elisions.descriptors)
     (code : Point.Code) : Result (List Statement) := do
   match code with
   | .done => return []
@@ -103,7 +103,7 @@ private def affineBody (e : Emitter) (plan : Loops.Affine.Plan e.proc) (point : 
   return Statement.target "VV_HAS_BUILTIN(__builtin_shufflevector)" call scalar
 
 def affineLoop (e : Emitter) (plan : Loops.Affine.Approved e.proc) (original : Statement)
-    (cleanups : List (List Nat) := []) : Result Statement := do
+    (cleanups : FaultPlans := []) : Result Statement := do
   let spelling : Spelling := ⟨e.place,(fun n => s!"UINT64_C({n})"),(fun v => s!"{e.storagePlace v}.len"),
     fun x y => s!"!vv_byte_ranges_overlap({e.storagePlace x}.data, {e.storagePlace x}.len, {e.storagePlace y}.data, {e.storagePlace y}.len)"⟩
   let mut pieces := []

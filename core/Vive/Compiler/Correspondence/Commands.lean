@@ -100,7 +100,7 @@ private def emit (d : Proc) (line : Core.Line) : Proc :=
   {d with body := d.body.push line}
 
 private def appendStatement (s : Source) (input : Checked) (d : Proc) (location : String)
-    (words : List String) (priorities : List Nat) : Result Proc := do
+    (words : List String) (priorities : List (List Nat)) : Result Proc := do
   let op :: args := words | return d
   let raw : Core.Line := {location,content := .text words,priorities}
   match op with
@@ -171,7 +171,7 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
       appendCall s d {raw with effectLimit := some limit} args
     else return emit d raw
 
-private def appendLine (s : Source) (input : Checked) (priorities : List Nat)
+private def appendLine (s : Source) (input : Checked) (priorities : List (List Nat))
     (d : Proc) (line : Vive.Source.Line) : Result Proc := do
   let line := Frontend.locatedLine d.origin line
   let line ← ByteFields.resolveLine s.byteFields (FieldProjection.recordReceiver d) line
@@ -224,7 +224,7 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     if let some line := lines[i]? then
       if let .text ("unwind" :: names) := line.content then
         let places := d.slots.map (·.name)
-        priority ← names.mapM fun n => Frontend.nameIndex "unwind place" (SourceSlots.operandName n) places
+        priority ← Frontend.Body.unwindGroups places names
       else
         d ← appendLine s input priority d line
         priority := []

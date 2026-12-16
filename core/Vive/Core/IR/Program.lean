@@ -26,8 +26,11 @@ structure CheckedProc where
 @[inline] def CheckedProc.unwindAt (p : CheckedProc) (pc : Nat) := (p.unwindAt? pc).getD []
 def CheckedProc.unwind (p : CheckedProc) := p.cleanup.rows
 
-def CheckedProc.prioritiesAt (p : CheckedProc) (pc : Nat) : List Nat :=
+def CheckedProc.priorityGroupsAt (p : CheckedProc) (pc : Nat) : List (List Nat) :=
   (p.decl.body[pc]?.map Line.priorities).getD []
+
+def CheckedProc.prioritiesAt (p : CheckedProc) (pc : Nat) : List Nat :=
+  (p.priorityGroupsAt pc).flatten
 
 /-- Explicit masks are a package wire format and an inspection product. -/
 def CheckedProc.occupied (p : CheckedProc) := p.occupancy.map Occupancy.mask

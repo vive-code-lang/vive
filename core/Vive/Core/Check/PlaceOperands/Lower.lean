@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.PlaceOperands.Plan
-import Vive.Core.Cleanup.Order
 import Vive.Core.IR.ExitMasks
 import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
@@ -112,19 +111,21 @@ private def releaseHomes (plan : Plan) (i : Nat) : List Nat :=
 termination_by plan.remaining i
 decreasing_by exact Plan.child_lt _found child.property
 
-/-- Specialization can change which slots own storage. Keep the same
-    positions throughout and let the checked live set select disposals. -/
-private def releaseDefaults (plan : Plan) (slots : Array Slot) : List Nat := Id.run do
+private def releaseDefaults (plan : Plan) (slots : Array Slot) : List (List Nat) := Id.run do
   let mut order := []
   for h : i in [:slots.size] do
     if slots[i].placeHome.isNone then
-      order := releaseHomes plan i ++ order
+      order := releaseHomes plan i :: order
   return order
 
 def orderedLine (plan : Plan) (slots : Array Slot) (ins : Instr) (line : Line)
-    (defaults : Thunk (List Nat) := Thunk.mk fun _ => releaseDefaults plan slots) : Line :=
+    (defaults : Thunk (List (List Nat)) := Thunk.mk fun _ => releaseDefaults plan slots) : Line :=
   if ins matches .fault | .step (.call ..) .. then
-    {line with priorities := Cleanup.prioritize (line.priorities.flatMap (releaseHomes plan)) defaults.get}
+    let priorities := if line.priorities.isEmpty then defaults.get else
+      let explicit := line.priorities.map fun group => group.flatMap (releaseHomes plan)
+      let requested := line.priorities.flatten
+      explicit ++ defaults.get.filter (fun group => !requested.contains group.head!)
+    {line with priorities}
   else line
 
 def assemble (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Instr) : Block × Array Nat := Id.run do

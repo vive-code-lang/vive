@@ -47,7 +47,7 @@ inductive Saved (source : Scope) (p : Checked) (workers : List Worker) (n : Nat)
         (if ok then y else z) = (if ok then yes else no) ∧ Reached p a b (if ok then yes else no) ∧
           (∀ {a b}, Agree (body.positions pc) (restoreArgs s args a) (restoreArgs t args b) →
             body.relation (if ok then yes else no) (restoreArgs s args a) (restoreArgs t args b)))
-      (order : a.prioritiesAt pc = b.prioritiesAt pc)
+      (order : a.priorityGroupsAt pc = b.priorityGroupsAt pc)
       (pass : Passing a.code[pc]? (shapes source p a pc params) seed)
       (tail : Saved source p workers n a.decl.args.length params (exits p a) ks ls) :
       Saved source p workers n args.length seed permitted
@@ -91,7 +91,8 @@ theorem Saved.unwind_eq (s : Saved source p workers n arity params permitted ks 
   induction s generalizing mem with
   | nil => rfl
   | cons _ _ same _ _ order _ _ ih =>
-    simp only [Machine.unwindStack,List.foldl_cons,Continuation.unwinding,Frame.unwinding,←order,←same.unwind _]
+    simp only [Machine.unwindStack,List.foldl_cons,Continuation.unwinding,Frame.unwinding,
+      CheckedProc.prioritiesAt,←order,←same.unwind _]
     exact ih _
 
 def resume (stack : List Continuation) (ok : Bool) (s : Slots) (mem : Memory) : Next :=
