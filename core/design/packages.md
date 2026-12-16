@@ -5228,7 +5228,10 @@ to `syntax {T}=Cell` used in `src.{T}[0]`. Changing a private
 On bytes `01 02` the read changes from 513 to 258. A declared packet
 field, a built-in format or a measurement can hide a layout of the
 same name. An untyped receiver can select the layout if the caller
-supplies bytes. A literal field used only in the private body stays
+supplies bytes. In a declaration family, each worker's inputs determine
+which fields the default selects. For example, a grouped input
+`row.data:bytes<P>` uses `P` to resolve `row.data.{T}`.
+A literal field used only in the private body stays
 private. If an earlier [template promise](../tests/integration/packages/import_contracts.py)
 omits a selected layout, inspect `vive package contract DIR --entry Read`
 and update the saved `Read.template` after reviewing the byte order.

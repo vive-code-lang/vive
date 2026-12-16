@@ -6063,6 +6063,7 @@ keeps the layout selected by a default such as `syntax e=src.Samples[0]`
 or `syntax {T}=Samples` used in `src.{T}[0]`. A cut of a named packet
 keeps its declared fields, so `src.Packet[1..].Samples` still selects
 the packet's `Samples` field if it has one.
+This rule also applies when the receiver is an input of a generated worker.
 
 For a scalar byte layout, `@` at the start of a single index
 selects a byte offset for the whole expression. With `LE32` visible,

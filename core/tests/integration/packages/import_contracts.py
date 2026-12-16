@@ -2797,11 +2797,16 @@ pub asm fragment Give
     shadows = """type key = bytes<u24be>
 type u16le = bytes<u24be>
 type Local = bytes<u24be>
+type data = bytes<u24be>
 packed Packet key:u16be
 fn cells(data:bytes) -> result:bytes<Packet>@data
   return data.Packet
 pub fragment Read(place dst, place src, syntax {T}=u16le, syntax e=cells(src)?[1..].key[0])
   dst = src.{T}[0] ^ e ^ src.Local[0]
+signature Input(data:bytes<Packet>)
+pub family Get(Name, {K}=key, e=row.data.key[0])
+  pub fn Name(..row:Input):word
+    return row.data[1..].{K}[0] ^ e
 """
     pinned = capture(shadows)
     assert pinned == capture(shadows.replace("u24be", "u32le"))

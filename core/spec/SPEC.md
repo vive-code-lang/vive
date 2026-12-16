@@ -3301,6 +3301,8 @@ any fixed offset.
 A pinned `template` MUST retain the byte layouts selected by its
 defaults, including a default that supplies a field name. The
 referenced layout comes from the scope that supplied the name.
+Within a generated worker its declared inputs, including grouped
+slots, determine the receiver's type.
 An alias hidden by a byte measurement, fixed format or declared
 packet field MUST remain outside that selection's promise.
 
