@@ -968,7 +968,11 @@ Two defaults
 that supply the same literal independently also retain their own
 bindings.
 A whole bare name in a syntax default aliases the bare input, even
-through a chain of defaults. A protected column leaves that bare
+through a chain of defaults. When the alias names a bare column,
+its uses select that column even if the caller filled a hole through
+a bare or quoted name. In the same invocation, a literal column
+matching that hole can fill the protected role of the same input.
+A protected column leaves that bare
 input unchanged. A braced selection or a name inside a list retains
 its earlier value, including through a bare alias. Each column keeps
 the declaration site of its selected value even when both names have

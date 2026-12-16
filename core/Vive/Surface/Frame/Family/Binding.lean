@@ -362,10 +362,21 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
           input != formal && name.front == '{' && header.caller[input]? == some name) then
         let actual := (header.caller[input]?).getD name
         let row ← lex.rows[t.sourceLine-1]?
-        guard (selected actual ||
-          ((row.token t.sourceColumn).parameters row).contains (owner,some input) ||
-          input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner ||
-          shared name)
+        unless selected actual ||
+            ((row.token t.sourceColumn).parameters row).contains (owner,some input) ||
+            input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner ||
+            shared name do
+          -- The caller can fill a hole through a bare or quoted column.
+          -- Its input and any bare alias then read their own declaration.
+          let key := Family.unbraced actual
+          guard (actual.front == '{' && (selected key || selected ("`" ++ key ++ "`")))
+          -- An inner literal spelling the protected role of this input
+          -- can still bind the hole within the same invocation.
+          if name == actual && Source.memberName key == Family.roleKey input then
+            if let some (_,inner) := lex.headers.find? (·.1.contains actual) then
+              if inner > line && (lex.rows[inner-1]?.bind (·.statement?)) == some owner then
+                guard (env.contains name)
+                return (inner,name,key)
       let id := slotId line name
       guard (env.contains (slotKey id))
       return (line,name,id)
@@ -403,6 +414,9 @@ private def Lexical.localPeer? (lex : Lexical) (env : Substitution.Bindings) (t 
   let bare := Family.unbraced key
   guard (env.contains bare)
   let part := if i == 0 then t else component t i
+  -- Keep a stored selection of this exact protected column.
+  if let .composed marks := t.role then
+    guard (!(marks.lookup i).any fun m => m.spelling? == some bare && m.pending? matches some (.via none (_::_)))
   guard (lex.free part key i && !lex.free part bare i)
   -- A supplied alias can spell the same name here. Only a local
   -- declaration can replace the inaccessible protected column.

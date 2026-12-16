@@ -432,6 +432,35 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn), (9,))
         self.check_framed("sourceProgram")
 
+    def test_a_bare_alias_can_bind_a_hole_filled_by_the_caller(self):
+        source = """codes Fee = left=8 right=16 middle=42
+record Pair left right middle:word derive copy forget
+fragment Write(place row, syntax field, n:word=word(Fee::{field}))
+  row.{field} = n
+fragment Select(place row, syntax key, syntax via=key)
+  static for via in [left]
+    static for {`R`} in [middle]
+      expand Write(row,{via})
+pub fn caller():word
+  pair := Pair(3,5,7)
+  hold := &pair.right
+  static for `R` in [right]
+    expand Select(pair,{`R`})
+  return word(hold) +% pair.left
+"""
+        plain = source.replace("`R`", "R")
+        same = source.replace("via", "R")
+        same = same.replace("&pair.right", "&pair.left").replace("+% pair.left", "+% pair.middle")
+        for program, held, edited, expected in (
+                (source, "right", "left", 13),
+                (plain, "right", "left", 13),
+                (plain.replace("syntax key, syntax via=key", "syntax via"), "right", "left", 13),
+                (same, "left", "middle", 45)):
+            self.assertEqual(observe(self.export(program, []))[0], expected)
+            self.check_framed("sourceProgram", "sourceOwnership")
+            self.source.write_text(program.replace(f"&pair.{held}", f"&pair.{edited}"))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_a_selection_through_a_bare_alias_keeps_its_type_and_loan(self):
         source = """type Bits_left = u8
 type Bits_right = u16
