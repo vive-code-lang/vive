@@ -3218,8 +3218,9 @@ fragment Start(place dst)
 pub fn caller() -> dst:word
   expand Start(dst)
 """
-        self.assertEqual(observe(self.export(source, []))[0], 75)
-        self.check_framed("sourceProgram", "sourceEvaluation")
+        for program in (source, source.replace('for {name} in', 'for name in')):
+            self.assertEqual(observe(self.export(program, []))[0], 75)
+            self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_supplied_column_does_not_capture_a_nested_header(self):
         source = """fragment Read(place dst, syntax K=u32)

@@ -1565,7 +1565,8 @@ private def Compounds.parts? (names : Compounds) (lex : Lexical) (t : Token) : O
         | .supplied key => some key
         | .selected key? => key?.filter (·.front != '{')
       let use := (owner,key)
-      let name ← names.lookup use
+      let name ← names.lookup use <|> if key.front == '{' then
+        names.lookup (owner,Family.unbraced key) else none
       let part := t.text.drop i
       let width ← if part.startsWith name.raw then some name.raw.length else
         if part.startsWith name.name then some name.name.length else none

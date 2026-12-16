@@ -3311,7 +3311,8 @@ A name can also come from several columns. Suppose a caller
 selects `head=Head` and `side=Left` and passes `{head}_{side}`
 to `syntax name, syntax earlier={name}`. Inside
 `static for {name} in [Fresh]`, pass `{name}` for `Fresh` and
-`earlier` for `Head_Left`. A helper receiving these as `current`
+`earlier` for `Head_Left`. A bare `static for name in [Fresh]`
+gives the same two values. A helper receiving these as `current`
 and `prior` can write `Book_{current}_{prior}` to select
 `Book_Fresh_Head_Left`.
 If `syntax {Name}` receives `` `Cell` ``, then inside
