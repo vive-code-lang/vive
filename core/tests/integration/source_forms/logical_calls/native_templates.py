@@ -1869,6 +1869,10 @@ pub fn caller():word
         self.check_framed("sourceProgram", "sourceEvaluation")
         self.source.write_text(source.replace("return &{outer}", "return &{inner}"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")
+        capture = source.replace("@loan.job", "@{loan}").replace("&{outer}.job.value", "&{loan}.value")
+        self.assertEqual(observe(self.export(capture, [], outputs=1)), (115,))
+        self.source.write_text(capture.replace("@{loan}", "@first"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "unknown borrow source")
 
     def test_fragment_worker_group_can_share_a_captured_record_name(self):
         source = """record Item n:word derive copy forget

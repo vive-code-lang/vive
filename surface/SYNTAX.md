@@ -4345,7 +4345,9 @@ it names the argument. When the caller passes `value` as `key`,
 it names the fragment's place. A call with `..` follows bare `value`.
 In `fn({key}:&Row)`, the result `cell:&word@{key}`
 can borrow a field from that input. Write `cell:&word@{key}|{value}`
-if it can also borrow from the captured place. With `place read`
+if it can also borrow from the captured place. If the caller passes
+`held` for `value`, write `@{value}`. The caller's name `held` is
+outside the fragment's scope. With `place read`
 and `syntax key=read`, `{read}` and `@{read}` still name the capture.
 For a paired position, `@{key}&{value}` puts the worker input first
 and the capture second. This order holds when `key` defaults to `value`.

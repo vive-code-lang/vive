@@ -257,7 +257,7 @@ private def workerSlots (site : Site) (owners : List WorkerOwner) (slot : String
     distinct. Preserve caller roots that share a private worker label. -/
 private def Binding.resolveLenders (b : Binding) (calls : Callables) (written : Thunk Logical.WorkerNames)
     (inherited : Thunk (List Token)) :
-    Binding × List (String × String) := Id.run do
+    Core.Result (Binding × List (String × String)) := do
   let lenders := written.get.lenders
   if lenders.isEmpty || (calls.workerOwners b.fn.toSite).isEmpty then return (b,[])
   let site := b.fn.toSite
@@ -278,6 +278,9 @@ private def Binding.resolveLenders (b : Binding) (calls : Callables) (written : 
   for i in lenders do
     let t := params[i]!
     let key := t.unquoted.text
+    let operand := (targets.workerToken t).placeKey
+    unless targets.placeVisible operand.unquoted || calls.placeVisible operand.unquoted do
+      throw s!"unknown borrow source '{key}'"
     let outside := (calls.fragment? t.toSite).all fun a =>
       t.placeKey.unquoted.text == key && !targets.workerInput a.definition key
     if privateLabels.contains key && outside then
@@ -286,7 +289,7 @@ private def Binding.resolveLenders (b : Binding) (calls : Callables) (written : 
       held := (stem ++ path,path) :: held
       params := params.set! i {t with text := stem ++ t.unquoted.text,role := .ordinary}
     else if privateLabels.contains t.operandName.unquoted.text || (t.role matches .privateWord _ (some _)) then
-      params := params.set! i (targets.workerToken t).placeKey
+      params := params.set! i operand
   return ({b with params},held)
 
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
@@ -294,7 +297,7 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     (worker : String) : Core.Result (Logical.Header × List (String × NamedPlace)) := do
   let written := b.written
   let inherited := Thunk.mk fun _ => b.contractRoles calls parent.headers written.get
-  let (b,held) := if calls.bodySites.isEmpty then (b,[]) else b.resolveLenders calls written inherited
+  let (b,held) ← if calls.bodySites.isEmpty then pure (b,[]) else b.resolveLenders calls written inherited
   let enclose := fun h : Logical.Header =>
     let (h,aliases) := scopedHeader b calls {h with headers := parent.headers} written inherited held
     let inputGroups := h.visibleInputs parent.inputGroups

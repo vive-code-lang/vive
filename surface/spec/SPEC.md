@@ -5373,6 +5373,8 @@ For a paired position, `@{key}&{i}` keeps the input first and the
 capture second on either exit, even when their written labels coincide.
 A captured lender denotes the place visible at the worker definition.
 Shadowing its name at a call site cannot change that place.
+An unbound lender MUST be rejected even if the caller used that name
+for a captured place or one of its aliases.
 Nested inputs with the same spelling from the same supplier shadow
 each other. Both syntax names then select the nearer worker input.
 A fragment’s default and a name supplied by its caller remain distinct
