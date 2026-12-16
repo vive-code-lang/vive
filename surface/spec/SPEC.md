@@ -588,6 +588,7 @@ its cells' original scopes through nested calls. For example, given
 `syntax T=A, syntax rows=[{T}]`, passing `B` in a caller's
 `static for B in [u8]` selects `u8` for the item. A
 `static for T in [u16]` in the fragment leaves that choice intact.
+The item still selects `u8` if a second helper binds `B` again.
 The same rule applies to an input substituted into a larger operand
 such as `Fees::{key}`. An unfilled hole can still request a column.
 In `bindings` and `selections`, the report keeps an applied type

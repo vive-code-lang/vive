@@ -3214,8 +3214,9 @@ pub fn caller() -> plain repeated supplied:word
     def test_a_list_keeps_its_supplier_under_a_rebound_column(self):
         fn = self.export("""type Local = u32
 fragment Visit(place dst,syntax rows)
-  static for ty in rows
-    dst = ty.bit_width
+  static for {Local} in [u64]
+    static for ty in rows
+      dst = ty.bit_width
 fragment Work(place dst,syntax T=Local,syntax rows=[{T}])
   static for T in [u16]
     expand Visit(dst,rows)

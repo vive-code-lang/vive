@@ -1066,6 +1066,7 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
     if earlier && privateName key then return kept
     let issuer := (lex.rows[line-1]?).bind (·.statement?)
     let arg := if i == 0 then t else component t i
+    if lex.precedes arg issuer then return out
     let here := (lex.rows[arg.sourceLine-1]?).bind (·.statement?)
     if let some use := (lex.inputSlot? arg).filter (fun _ => !earlier) then
       if here == recipient && formal? == some use then return out
