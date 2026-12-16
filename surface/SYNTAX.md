@@ -4900,6 +4900,12 @@ The helper can pass either input to another fragment. If a helper
 receives an unbound bare `key`, its default selects the nearer bare
 column before a protected column in an enclosing loop. A name
 already selected as another column of the same row stays distinct.
+Suppose a wrapper passes `` `U` `` for `syntax U` to a helper.
+Inside `static for U in [i,j]`, the helper passes `` `U` `` for
+`key`. Then `Book_{key}` selects `Book_i` and `Book_j`, even
+if an unrelated `` static for {`U`} in [k] `` surrounds the wrapper call.
+To let the wrapper use this slot, pass it explicitly and bind the matching
+input in the wrapper.
 
 If a helper receives `{mid}` for `syntax key` and binds
 `static for key in [typed]`, `key[0] = 9` edits `typed`.

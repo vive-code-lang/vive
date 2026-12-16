@@ -7963,6 +7963,33 @@ pub fragment Edit(place data)
                       files=files, entry="editCell", inputs=["hex:22334455"])
         self.assertEqual(run["observation"]["mutableBytes"], [[1, 2, 0, 85]])
 
+    def test_an_unused_input_cannot_redirect_a_supplied_quote(self):
+        lib = """codes Book_i = N=1
+codes Book_j = N=2
+codes Book_U = N=4
+fragment Price(place dst,syntax key,n:word=word(Book_{key}::N))
+  dst = n
+fragment Select(place dst,syntax U=i)
+  static for U in [i,j]
+    expand Price(dst,`U`)
+pub fragment Read(place dst,syntax U=i)
+  expand Select(dst,`U`)
+"""
+        app = """import lib (Read)
+fragment Carrier(place dst,syntax X)
+  static for {X} in [k]
+    expand Read(dst,{`U`})
+pub fn run() -> dst:word
+  expand Carrier(dst,`U`)
+"""
+
+        def observe(provider):
+            result = request("run", path="app.vive", source=app, files={"lib.vive": provider}, entry="run")
+            return result["observation"]["result"]
+
+        self.assertEqual(observe(lib), 2)
+        self.assertEqual(observe(lib.replace("N=2", "N=8")), 8)
+
     def test_fixed_quoted_book_stays_private_beside_an_open_member(self):
         rates = """codes Fee_Right = At=0 Last=4
 codes Fee_Spare = At=0 Last=7

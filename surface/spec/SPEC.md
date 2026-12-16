@@ -1143,6 +1143,13 @@ input unchanged. A braced selection or a name inside a list retains
 its earlier value, including through a bare alias. Each column keeps
 the declaration site of its selected value even when both names have
 the same spelling.
+If a helper binds a column named by a supplied quote, a protected
+enclosing column outside the supplier’s scope MUST leave that selection
+unchanged, including when another helper uses it within a longer name.
+The supplier can receive the protected slot explicitly for the
+matching input and use that input to name an earlier column.
+The selection MUST honor that binding. An unused input MUST leave
+the selection unchanged.
 When a fixed quote supplies the bare input, template review MUST
 retain its earlier selection in a helper’s catalog default. If the
 quote supplies a literal in a joined member name, the review MUST

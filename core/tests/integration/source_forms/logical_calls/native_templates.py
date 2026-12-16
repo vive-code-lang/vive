@@ -768,6 +768,28 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 99)
         self.check_framed("sourceProgram", "sourceOwnership")
 
+    def test_a_closed_edit_ignores_a_protected_caller_column(self):
+        program = """record Data i j U:word derive copy forget
+fn change(edit ref:word)
+  ref +%= 1
+fragment Apply(place row,syntax key,syntax ref=row.{key})
+  change(..)?
+fragment Visit(place row,syntax U=i)
+  static for U in [i,j]
+    expand Apply(row,`U`)
+fragment Both(place row)
+  expand Visit(row,`U`)
+pub fn caller():word
+  row := Data(1,1,1)
+  held := &row.U
+  static for {`U`} in [i]
+    expand Both(row)
+  return row.i *% 100 +% row.j *% 10 +% word(held)
+"""
+        self.assertEqual(observe(self.export(program, []))[0], 221)
+        self.source.write_text(program.replace("held := &row.U", "held := &row.i"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_projected_defaults_follow_the_declared_input_order(self):
         source = """fragment Emit(syntax {n}, static {width}=7, syntax cell={n}, syntax tag={width})
   static n := 11

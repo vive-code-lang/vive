@@ -364,7 +364,20 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
   -- literal. A supplied column keeps its own operand.
   let input? := (lex.supplied.lookup line).bind (·.lookup selected)
   let sameScope := !quoted || available && (lex.headers.find? (·.1.contains name)).any fun (_,bound) =>
-    input?.isNone && bound < line || header.statement? == (lex.rows[bound-1]?.bind (·.statement?))
+    let peer? := lex.rows[bound-1]?
+    if header.statement? == peer?.bind (·.statement?) then true else
+    -- A quote keeps its nearer column unless its supplier could
+    -- read the enclosing slot or used that slot to name a column.
+    if bound < line then input?.isNone else
+      ((lex.supplied.lookup bound).bind (·.lookup name)).any fun input =>
+        let owner? := (peer?.bind (·.input? input)).bind (·.owner? 0)
+        (owner?.bind (·.inputs?)).any fun issuer =>
+          if visible lex.rows lex.headers issuer.definition selected then false else
+          !lex.supplied.any fun (j,slots) =>
+            j < bound && (lex.rows[j-1]?.bind (·.statement?)) == some issuer.definition &&
+              slots.any fun (_,input) => Family.roleKey input == Family.roleKey selected &&
+                (issuer.find? input).any fun arg =>
+                  arg.text == selected && arg.supplier?.all (fun id => visible lex.rows lex.headers id selected)
   if let some (.via _ uses) := pending? then
     let some input := input? | return sameScope
     if let some (_,key) := uses.find? (fun u => header.statement? == some u.1) then
