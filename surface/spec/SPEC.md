@@ -579,8 +579,10 @@ and on each listed fragment, `fragmentOperands` records zero-based
 indices into that same list. Repeated uses can share an index.
 A caller can also call a lexical worker supplied as a complete name
 or an application such as `Rate<T>`. The template’s `offeredWorkers`
-reports the worker’s heading, including defaults and both exits. A
-body edit that preserves this heading can keep the same promise.
+reports the worker’s heading, including defaults and both exits. Worker
+calls use the selected statement rows. A forwarded name keeps the scope
+of the cell that supplied it. A body edit that preserves the heading
+can keep the same promise.
 Fragment lookup precedes procedure-local statement selection.
 An assembly loop can select a name from a supplied list before dispatch.
 Its review includes lexical fragments in list elements and tuple fields.

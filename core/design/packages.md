@@ -4654,8 +4654,11 @@ A listed fragment can refer to others in the same list. See the
 A caller can also use the supplied name in a call such as `quote()?`.
 In the invoice example, `Local` names both a fragment and a worker.
 The caller expands the fragment and calls the worker with its default
-handling fee. A third operand, `Rate<Item<u16>>`, supplies a worker
-with explicit type arguments. Review both workers’ inputs, defaults
+handling fee. The loop `static for service in [Rate]` passes
+`service<Item<u16>>` to `Relay`. The worker stays bound to `Rate`
+when `Relay` forwards it in the default list `(dst,quote,price)`.
+A caller can also select a worker from a list, static table or code
+family. Review both workers’ inputs, defaults
 and exits in `offeredWorkers`. These facts don’t include worker bodies
 or headings used only inside the provider’s implementation.
 

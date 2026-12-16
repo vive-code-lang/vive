@@ -156,8 +156,11 @@ type Item<T> = T
 fn Rate<T>(units:word=0):word => units *% sizeof<T>()
 fragment Local(place dst, charge:word=word(Shipping::LocalFee))
   dst = charge
+fragment Relay(place dst, syntax deliver, syntax quote, syntax price, syntax request=(dst,quote,price))
+  expand deliver(request)
 pub fragment Send(place dst, syntax deliver, syntax quote=Local)
-  expand deliver((dst,quote,Rate<Item<u16>>))
+  static for service in [Rate]
+    expand Relay(dst,deliver,quote,service<Item<u16>>)
 pub interface Work
   fn apply(edit worker:Self)
 pub signature Bind(limit:word=3)
@@ -237,7 +240,7 @@ pub fn main() -> value:word
                             ("edit worker:Self", "edit state:Self", "Bind")]:
         body.write_text(source.replace(old, new))
         invoke(app, error=name + ".template changed")
-    body.write_text("type Spare = u8\n" + source.replace("Hint = word", "Hint = u8"))
+    body.write_text("type Spare = u8\nfn service<T>():word => 99\n" + source.replace("Hint = word", "Hint = u8"))
     archive = work / "invoice.vpkg"
     invoke(lib, "pack", "-o", archive)
     for name in ("Set", "Send", "Inspect", "Read"):
