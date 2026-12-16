@@ -93,6 +93,7 @@ OUTCOMES = {
     "group_captures": 194,
     "captures": 1561,
     "private_forwarded": 57,
+    "private_operand": 42,
     "rebound_places": 1031,
     "workers": 63202,
     "code_blocks": 16,

@@ -1,0 +1,15 @@
+places: word
+private fn value x -> y
+  y = x
+
+fragment Read out local ..
+  let tmp
+  value .. tmp ?
+  out = tmp
+
+fn main():word
+  tmp := 5
+  x := 37
+  out := 0
+  expand Read out
+  return out +% tmp

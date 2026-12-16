@@ -46,6 +46,11 @@ def relocate(src, events):
                 if origin := owners[file].get(arguments.get(name)):
                     site = [file, [origin, 1]]
                     slot = {**slot, "site": site, "exposed": True}
+        elif key == "scoped_place":
+            path, (proc, (physical, name)) = slot
+            if name.startswith("#`local_"):
+                file, (line, _) = site
+                slot = path, (proc, (physical, result_slot(src, (file, line), name)))
         yield key, site, slot
 
 

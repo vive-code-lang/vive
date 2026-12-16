@@ -738,6 +738,9 @@ The same rules apply when a package dependency supplies a fragment
 that forwards a selected worker to another fragment. In the same example,
 `instantiate Pass clear_count` supplies the target of `call W n ?` in a
 physical procedure. Migration keeps that input bound to the client’s worker.
+An [explicit output](../tests/migration/private_operand.vive491) such as
+`tmp` in `invoke value .. tmp ?` can stay local to the fragment. Here `..`
+forwards `x` and the caller’s own `tmp` keeps its value.
 
 In a numeric `table`, draft 491 ignored the family in a column type such
 as `u8<Event>`. Migration keeps `u8` and the original values. In a
