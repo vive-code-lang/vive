@@ -605,12 +605,43 @@ def CallPath.issue (path : CallPath) (allRows := false) : Option IssuedCall :=
 
 abbrev CellAlternatives := Std.HashMap (Nat × Nat) (List Token)
 
+/-- Equal unindexed tuples from the same scope price the same reads.
+    Keep their first occurrence. Leave scalar lists to compactCells. -/
+private def compactTuples? (headers : Nat) (sites : Array Frame.RowOrigin) (ts : Array Token) : Option (Array Token) := do
+  let mut first := 0
+  let mut out := #[]
+  for i in [2:ts.size] do
+    let t := ts[i]!
+    unless t.sourceLine ≤ headers && t.text == "[" && ts[i-1]!.text == "in" do continue
+    guard (ts[i-2]!.text == ")" && ts[i+1]?.any (·.text == "("))
+    let mut pos := i+1
+    let mut seen : Std.HashMap (Array String) Nat := {}
+    for _ in [pos:ts.size] do
+      unless ts[pos]?.any (·.text == "(") do break
+      let .ok (row,c) := Pass.finish Frame.Family.tableRow {path := "",tokens := ts,pos} | break
+      unless c.pos == pos+2*row.size+1 do break
+      if let some old := seen[row]? then
+        let same := row.zipIdx.all fun (_,n) =>
+          let a := ts[pos+2*n+1]!
+          let b := ts[old+2*n+1]!
+          let literal := fun (c : Token) => sites[c.sourceLine-1]!.token c.sourceColumn matches .literal
+          a.text == b.text && literal a && literal b && Frame.sameScope sites a.toSite b.toSite
+        if same then
+          out := out ++ ts.extract first (pos-1)
+          first := c.pos
+      else seen := seen.insert row pos
+      unless ts[c.pos]?.any (·.text == ",") do break
+      pos := c.pos+1
+  return if first == 0 then ts else out ++ ts.extract first ts.size
+
 /-- Plain literal keys fresh on this call path differ only in the
     selected cell. Bind one of them and retain the other suppliers.
     Keys shared with a binder or another list must be bound separately. -/
 private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : Array Token) (sameOnly : Bool) :
     Array Token × CellAlternatives := Id.run do
   if headers == 0 then return (raw,{})
+  if sameOnly then
+    if let some tuples := compactTuples? headers sites raw then return (tuples,{})
   let mut owner : Std.HashMap String Nat := {}
   let mut lists := #[]
   let mut from_ := 0

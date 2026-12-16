@@ -5717,17 +5717,19 @@ pub fragment Pair(place dst)
   expand Quote(dst,Rates)
 """
         app = "import lib (Pair)\npub fn main() -> n:word\n  n = 0\n  expand Pair(n)\n"
-        files = {"lib.vive": lib, "relay.vive": relay, "leaf.vive": leaf}
-        run = request("run", source=app, path="app.vive", files=files, entry="main")
-        self.assertEqual(run["observation"]["result"], 34)
 
         def pin(caller, middle):
             return request("api", path="lib.vive", source=caller,
                            files={"relay.vive": middle, "leaf.vive": leaf})["fingerprint"]
 
-        before = pin(lib, relay)
-        self.assertNotEqual(pin(lib.replace("Buy=4", "Buy=5"), relay), before)
-        self.assertNotEqual(pin(lib, relay.replace("Buy=3", "Buy=5")), before)
+        repeated = relay.replace("key in [Rates,book]", "(key,kind) in [(Rates,X),(Rates,X),(book,X),(Rates,X)]")
+        for body, price in ((relay, 34), (repeated, 3343)):
+            files = {"lib.vive": lib, "relay.vive": body, "leaf.vive": leaf}
+            run = request("run", source=app, path="app.vive", files=files, entry="main")
+            self.assertEqual(run["observation"]["result"], price)
+            before = pin(lib, body)
+            self.assertNotEqual(pin(lib.replace("Buy=4", "Buy=5"), body), before)
+            self.assertNotEqual(pin(lib, body.replace("Buy=3", "Buy=5")), before)
 
     def test_indexed_default_keeps_the_table_selected_by_a_private_caller(self):
         lib = """table Price_Left u8
