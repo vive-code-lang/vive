@@ -430,16 +430,17 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
     let issuer? := if (source.supplies row).any (·.2.front != '{') then some site else none
     {m with pending? := some (.via issuer? uses)}
   if row.selected key (some e) 0 then
+    -- A selection copied without a new spelling retains its original supplier.
+    if m.spelling?.isNone then return m
     -- A parameter reads the same earlier inputs as a body expression.
     if row.role.isParameter && !row.fragment.any (·.copiesInput row) then
       if let some (.syntaxInput id) := m.pending? then
         let uses := source.supplies row
         if !uses.isEmpty then return {m with pending? := some (.via (some id) uses)}
       -- A copied hole can still be waiting for a column to open.
-      if m.spelling?.isSome && m.pending?.isNone &&
-          (row.argument? key).any (·.front == '{') then
+      if m.pending?.isNone && (row.argument? key).any (·.front == '{') then
         return opened []
-    if m.spelling?.isSome && m.pending?.isNone && ((e.modules.lookup 0).bind (·.inputs?)).isNone then
+    if m.pending?.isNone && ((e.modules.lookup 0).bind (·.inputs?)).isNone then
       return {m with pending? := some (.via (some site) [])}
     return m
   let r := (site,key)

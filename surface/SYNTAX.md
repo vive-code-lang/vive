@@ -3053,7 +3053,8 @@ survive [a call to another fragment](../core/tests/integration/source_forms/logi
 A whole bare default such as `syntax alias=column` follows that input.
 Inside `static for column in [3]`, `alias` reads 3 even if the caller
 supplied an open hole such as `{M}` for `column`. Defaults of
-`{column}` and `[column]` keep the earlier selection. Inside
+`{column}` and `[column]` keep the earlier selection. So does
+`syntax saved={alias}`, even when `column` itself defaults to `{T}`. Inside
 `static for {column} in [3]`, use `{column}` to read 3.
 The bare alias still reads the supplied value. If the caller and
 the fragment both define `Cell`, a column selecting the fragment's

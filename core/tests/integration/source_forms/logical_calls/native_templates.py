@@ -318,6 +318,27 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn), (9,))
         self.check_framed("sourceProgram")
 
+    def test_a_selection_through_a_bare_alias_keeps_its_type_and_loan(self):
+        source = """type Bits_left = u8
+type Bits_right = u16
+record Pair left:word right:word derive copy forget
+fragment Put(place row, syntax field, width:word=Bits_{field}.bit_width)
+  row.{field} = width
+fragment Pick(place row, place live, syntax T, syntax choice={T}, syntax via=choice, syntax saved={via})
+  static for choice in [left]
+    live = Bits_{via}.bit_width
+    expand Put(row,saved)
+pub fn caller() -> live chosen:word
+  pair := Pair(1,2)
+  hold := &pair.left
+  expand Pick(pair,live,right)
+  chosen = word(hold) +% pair.right
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=2)), (8, 17))
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("&pair.left", "&pair.right"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_a_bare_column_cannot_redirect_an_independent_peer(self):
         source = """record Pair left:word right:word derive copy forget
 codes Bonus = left=1 right=5
