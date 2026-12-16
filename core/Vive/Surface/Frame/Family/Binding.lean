@@ -950,13 +950,20 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
     (lex.headers.find? (·.1.contains prior)).map (fun (_,line) => (line,t.text,value?))
   if (lex.rows[line-1]?.bind (·.statement?)) == some recipient then
     if name == Family.parameterKey t then return (t.text,false)
+    let bare := Family.unbraced name
     -- Repeating the same input rebinds its column. Another column
     -- can instead have filled the open argument supplied to this one.
     if name.front == '{' then
       let earlier := (lex.supplied.lookup line).bind (·.lookup name)
       unless earlier.any (fun input => Family.roleKey input == Family.roleKey key) do
         return (name,false)
-    return (Family.unbraced name,name.front != '{')
+      -- The bare input already named an outer column. Keep its protected
+      -- spelling distinct when a second header names that input’s hole.
+      if key.front == '{' && name != bare &&
+          earlier == some (Family.unbraced key) &&
+          lex.headers.any (fun (names,outer) => outer < line && names.contains bare) then
+        return (name,false)
+    return (bare,name.front != '{')
   if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
     return (t.text,false)
   let value ← selected?

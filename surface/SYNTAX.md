@@ -4574,6 +4574,9 @@ receive `right`, `static expand key in [left]` makes `row.{key}` read
 If that loop contains `static for {key} in [middle]`, passing
 `key` to a helper selects `left`, passing `{key}` selects
 `middle`, and passing `{peer}` still selects `right`.
+These choices also apply when the caller selects `right` by passing
+``{`T`}`` from ``static for `T` in [right]``. An edit through
+`key` requires access to `left` in the inner loop.
 A helper receiving `peer` also reads `right` in its defaults. To make
 `peer` follow the bare column, declare `syntax peer=key` and omit
 that argument. Passing it explicitly keeps the two inputs independent,

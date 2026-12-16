@@ -4176,6 +4176,22 @@ pub fragment Store(place src,syntax key,syntax live=key)
                               entry="editCell", inputs=["hex:2233445566778899"])
                 self.assertEqual(run["observation"]["mutableBytes"], [[1, 2, 68, 85, 102, 119, 136, 153]])
 
+    def test_a_quoted_actual_keeps_bare_and_protected_edit_slots_distinct(self):
+        source = """fragment Update(place x, place y, syntax key)
+  static expand key in [x]
+    static expand {key} in [y]
+      key[0] = key[0] +% {key}[0]
+pub fn run(edit left:mutbytes,middle:bytes,right:bytes)
+  static for `T` in [right]
+    expand Update(left,middle,{`T`})
+"""
+        args = ["hex:11", "hex:22", "hex:44"]
+        run = request("run", path="main.vive", source=source, entry="run", inputs=args)
+        self.assertEqual(run["observation"]["mutableBytes"], [[51]])
+        other = source.replace("edit left:mutbytes,middle:bytes", "left:bytes,edit middle:mutbytes")
+        with self.assertRaisesRegex(Diagnostic, "'left': expected mutbytes"):
+            request("run", path="main.vive", source=other, entry="run", inputs=args)
+
     def test_an_unmarked_peer_keeps_its_own_write_access(self):
         source = """fragment Update(place x, syntax own, syntax peer)
   static expand own in [x]

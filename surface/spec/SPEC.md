@@ -919,7 +919,8 @@ If a body uses that input to name a static column, references to the
 same input select the column, including when forwarded to a helper.
 An independent operand with the same spelling keeps its own selection
 and access requirements, even when both a bare and a protected
-column name the other input.
+column name the other input. The two columns retain their respective
+roles when that input selects a column in the caller.
 A whole bare name in a syntax default aliases the bare input, even
 through a chain of defaults. A protected column leaves that bare
 input unchanged. A braced selection or a name inside a list retains
