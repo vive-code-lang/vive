@@ -1902,11 +1902,11 @@ pub fn caller() -> result:word
         source = """record Item value:word derive copy forget
 record Pair left:Item right:Item derive copy forget
 signature: sample.left.value:Pair choice.right.value:Pair
-fragment Relay(place dst, syntax apply, syntax key)
-  expand apply(dst,fn(key):word)
+fragment Relay(place dst, syntax apply, syntax key, syntax keyword)
+  expand apply(dst,keyword(key):word)
 fragment Select(place dst, syntax apply)
   static for choice in [sample]
-    expand Relay(dst,apply,choice)
+    expand Relay(dst,apply,choice,fn)
 fragment Take(place dst, syntax head)
   worker := {head} => value
   pair := Pair(Item(6),Item(8))

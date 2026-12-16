@@ -4364,6 +4364,7 @@ If you pass `fn(item):word` as a single heading, the receiving worker
 binds `item` and any fields opened by its signature. If a loop passes
 its column to a helper that supplies `fn(key):word`, `key` names the
 selected cell even when the column name has a signature of its own.
+Passing `fn` to that helper as a separate syntax input keeps the same cell.
 You can supply group names, opened fields and the resident in an indexed edit.
 In `fn(..{key}:Data)`, `{key}.value` selects the group member,
 `{read}.value` selects the captured field and `read.value` follows

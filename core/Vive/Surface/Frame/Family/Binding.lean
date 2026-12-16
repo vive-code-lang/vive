@@ -678,9 +678,9 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
     guard (outer.contains name && !name.contains '{' && !suppliedName lex.rows t && !lex.free t name)
     -- A role supplied inside a heading can still select its own column.
     if let some row := lex.rows[t.sourceLine-1]? then
-      if let .bound _ (some arg) offset := row.token t.sourceColumn then
-        let home := fun i => ((arg.modules.lookup i).bind (·.inputs?)).map (·.definition)
-        guard (offset == 0 || home 0 == home offset)
+      if let .bound _ (some _) (_+1) := row.token t.sourceColumn then
+        let home := fun (s : Token) => ((ownerAt? lex.rows s.toSite).bind (·.inputs?)).map (·.definition)
+        guard (home ts[head+1]! == home t)
     return name
   let inherited := if !inherits then [] else
     let header := (ts.extract start head) ++ row
