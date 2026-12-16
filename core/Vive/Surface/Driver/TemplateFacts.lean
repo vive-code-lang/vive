@@ -1048,7 +1048,8 @@ private def projectedColumns (known : Captured) (loop : Frame.Family) : Frame.Fa
     Inlining the thunk lets each call repeat the traversal. -/
 @[noinline] private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
     (local_ : Captured) (identity : Thunk Frame.Substitution.Bindings) (project? : Option Projection)
-    (defs : Thunk Frame.TemplateScope := .pure {}) (workerBodies := false) : Thunk Scopes :=
+    (defs : Thunk Frame.TemplateScope := .pure {}) (workerBodies := false)
+    (links? : Option (Thunk Links) := none) : Thunk Scopes :=
   let scope := fun file =>
     ({codes := b.books file,record? := fun n => ((b.names file).nominals[n]?).bind b.shapes.lookup?} : Frame.Family.Scope)
   let argument := fun key => (argument? local_ key).any fun a => !a.literal
@@ -1073,7 +1074,9 @@ private def projectedColumns (known : Captured) (loop : Frame.Family) : Frame.Fa
     let shapes := {b.shapes with captured := (b.names file).nominals}
     {groups := {b.books file with products := .pure {shapes,headers := b.headers}}}
   Thunk.mk fun _ => scopes f identity catalog catalogs (productRow? (.pure local_)) defs provider workerBodies
-    (project?.map fun _ => projectedColumns local_)
+    (project?.map fun _ => projectedColumns local_) fun k =>
+      (input? (links?.elim b.supplied Thunk.get) k).any fun a =>
+        a.argument && Frame.Family.inputName (Frame.Family.unbraced a.text)
 
 private structure CatalogReads where
   layouts : List String := []
@@ -5448,7 +5451,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let symbolic := rowsOf.statements && !f.assembly && (!delegates || plan?.isSome)
   let branches := symbolic && (passed?.isSome || f.locals.selected?.isSome ||
     f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static"))
-  let selectors := scopedSelectors rowsOf b local_ identity outer? defs
+  let selectors := scopedSelectors rowsOf b local_ identity outer? defs (links? := some links)
   let inputs : Thunk Keys := Thunk.mk fun _ => syntaxKeys f
   let bindings := Thunk.mk fun _ => statementBindings f links
   let workerKeys := Core.deferredIndex fun _ =>

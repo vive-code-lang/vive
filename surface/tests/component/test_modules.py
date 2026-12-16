@@ -1979,6 +1979,18 @@ pub fragment Read(place dst)
                 review = request("api", path="lib.vive", source=edited)
                 self.assertEqual(review["fingerprint"] == original["fingerprint"], fee == 29)
 
+        source = lib.replace("Read(place dst)", "Read(place dst,syntax names=(Original,Other))")
+        source = source.replace("Quote(dst,Original,(Original,Other))", "Quote(dst,Original,names)")
+        app = app.replace("Read(dst)", "Read(dst,(Other,Original))")
+        for fee in (29, 37):
+            edited = source.replace("Fee=29", f"Fee={fee}")
+            run = request("run", path="app.vive", source=app, files={"lib.vive": edited}, entry="run")
+            self.assertEqual(run["observation"]["result"], 1100 + fee)
+            review = request("api", path="lib.vive", source=edited)["templates"]["Read"]
+            calls = review["expansions"][0]["selections"][0]["expansions"]
+            prices = [[p.get("constants") for p in call["inputs"][1:]] for call in calls]
+            self.assertIn([{"Original::Fee": 11}, {"Spare::Fee": fee}], prices)
+
     def test_inputs_given_the_same_name_keep_their_own_edits(self):
         arms = ("a in [x]", "{b} in [y]")
         calls = (

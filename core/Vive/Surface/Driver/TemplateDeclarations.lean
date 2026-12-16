@@ -273,8 +273,34 @@ private structure WrittenLoop where
 def literalRows (arity : Nat) (c : Cursor) :=
   (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
 
+private def listArgument (path name : String) : Option Cursor := do
+  let raw ← (lex path name 1).toOption
+  -- Re-lexing an argument list drops the roles of substituted
+  -- quotes. Join adjacent pieces before reading its cells.
+  let tokens := if !name.contains '`' then Frame.rowTemplate raw else
+    let parts := raw.map fun t =>
+      if t.text.front == '`' then {t with role := .composed default} else t
+    (Frame.rowTemplate parts).map Frame.Logical.renderedName
+  return {path,tokens}
+
+private def tupleWidth (c : Cursor) (operand : String → Option Collection) : Option Nat := do
+  let width : Cursor → Option Nat := fun c => do
+    let tokens := c.tokens
+    guard (tokens[tokens.size-2]?.any (·.text == "]"))
+    let tokens := tokens.pop.pop.push tokens.back!
+    let (row,_) ← (Pass.finish (expect "[" *> Frame.Family.tableRow cell) {c with tokens}).toOption
+    guard (row.size > 1 && (literalRows row.size c).isSome)
+    return row.size
+  if c.tokenAt.text == "[" then width c else
+    let arg ← operand (expression (c.tokens.extract c.pos c.tokens.size))
+    if arg.name.front == '[' then width (← listArgument c.path arg.name) else
+      let .table t ← arg.scope.codes.namedRows? arg.name | none
+      guard (t.width > 1)
+      return t.width
+
 private def writtenLoop (path : String) (original : Array Token) (bound : String → Bool)
-    (operand : String → Option String := fun _ => none) : Option WrittenLoop := do
+    (operand : String → Option Collection := fun _ => none)
+    (publicName : String → Bool := fun _ => false) : Option WrittenLoop := do
   let pos ← iterationSeparator? original bound
   let op := original[1]!.text
   let mark := original[pos]!
@@ -292,11 +318,10 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
     guard (!b.tuple && b.fields.size == 1)
     let key := b.fields[0]!
     guard (bound key || bound (Frame.Family.unbraced key))
-    let value ← (operand key).filter (·.front == '(')
+    let value ← ((operand key).map (·.name)).filter (·.front == '(')
     let ts ← (lex path value 1).toOption
     let names ← read ((Frame.rowTemplate ts).pop.push {mark with text := "in"})
     return {names with index? := b.index?}
-  let b := tuple?.getD b
   let tokens := original
   let c : Cursor := {path,tokens,pos := pos+1}
   -- Consume the same opening as the checker. The root itself may still
@@ -306,6 +331,17 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
     (Pass.finish Frame.Family.opened {c with pos := stop}).toOption.any (·.1)
   let tokens := if product then (tokens.extract 0 stop).push tokens.back! else tokens
   let c := {c with tokens}
+  -- An override may name any position. Give each column a distinct
+  -- pattern for matching holes, but report the written input name.
+  let written := b
+  let variable? : Option Frame.Family.Binders := do
+    guard (!b.tuple && b.fields.size == 1 && publicName b.fields[0]!)
+    let width ← tupleWidth c operand <|> tuple?.map (·.fields.size)
+    let name := Frame.Family.roleKey b.fields[0]!
+    let fields := (Array.range width).map fun i => marker (name ++ "." ++ toString i)
+    return {b with fields,tuple := true}
+  let tuple? := variable? <|> tuple?
+  let b := tuple?.getD b
   let arity := b.fields.size
   let literal? := literalRows arity c
   let input := match literal? with
@@ -313,7 +349,7 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
     | some rows =>
       let cells := rows.toList.map fun row => " ".intercalate row.toList
       "[" ++ (if arity == 1 then " " else ", ").intercalate cells ++ "]"
-  let names := " ".intercalate b.fields.toList
+  let names := " ".intercalate (if variable?.isSome then written else b).fields.toList
   let names := if b.tuple && arity == 1 then "(" ++ names ++ ")" else names
   let selector := if supplied then expression (selectorTokens original original bound) else
     "static " ++ op ++ " " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input ++
@@ -347,24 +383,17 @@ def projectedText (rows : Array String) : String := Id.run do
     margins := margin :: margins
   return "\n".intercalate out.toList
 
-private def Scope.loop (g : Scope) (issue? : Option (Frame.Family → Frame.Family))
+private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Option (Frame.Family → Frame.Family))
     (path : String) (tokens : Array Token)
     (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
     (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
-  let operand := fun k => (catalog k false).map (·.name)
-  let ⟨b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens g.bindings.contains operand
+  let operand := fun k => catalog k false
+  let ⟨b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens g.bindings.contains operand publicName
   let tokens := c.tokens
   let arity := b.fields.size
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
     if !product && name.startsWith "[" then do
-      let raw ← (lex path name 1).toOption
-      -- Re-lexing an argument list drops the roles of substituted
-      -- quotes. Join adjacent pieces before reading its cells.
-      let tokens := if !name.contains '`' then Frame.rowTemplate raw else
-        let parts := raw.map fun t =>
-          if t.text.front == '`' then {t with role := .composed default} else t
-        (Frame.rowTemplate parts).map Frame.Logical.renderedName
-      literalRows arity {path,tokens}
+      literalRows arity (← listArgument path name)
     else (scope.boundRows name (b.tuple || arity > 1) arity product).toOption
   let forwarded := !g.loops.isEmpty &&
     let root := input.takeWhile (· != '.')
@@ -953,7 +982,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     (catalog : String → Option Collection) (catalogs : (Bool → Array String) → Catalogs)
     (product : Scope → Substring → Option String) (defs : Thunk Frame.TemplateScope)
     (provider : Thunk Frame.CodeProjection.Prefix) (workerBodies := false)
-    (issue? : Option (Frame.Family → Frame.Family) := none) : Scopes := Id.run do
+    (issue? : Option (Frame.Family → Frame.Family) := none)
+    (publicName : String → Bool := fun _ => false) : Scopes := Id.run do
   let expands := Thunk.mk fun _ => workerBodies || f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
   let fragment := f.assembly || f.statements
   let worker := fun s => Source.Bodies.functionHead s && expands.get
@@ -1046,7 +1076,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
         else {c with scope := d.scope.get}
     let possible := fun name product => previous.get.candidates i name product
     let some (scope,range) := if op != "for" then some (scope,false) else
-      scope.loop issue? f.file tokens (fun k p => (catalog k).map (choose k p))
+      scope.loop publicName issue? f.file tokens (fun k p => (catalog k).map (choose k p))
         (fun ls k p => (catalogs siblings ls k p).map (choose k p)) possible | continue
     for j in [next:stop] do sites := sites.set! j groups.size
     if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses

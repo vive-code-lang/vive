@@ -4869,7 +4869,9 @@ look for both names in the selector. With the row `(Pick,Spare)`,
 a typed argument `{Book}::Fee` reports `Pick::Fee`. An independent
 input that supplied `Book` still reports `Book::Fee`.
 The same pair appears when the first name is `B{suffix}` and
-the caller can supply `ook`.
+the caller can supply `ook`. If the caller can replace the whole
+tuple, the selector keeps the input name. Supplying `(Other,Book)`
+instead selects `Spare::Fee`, so the review includes that choice too.
 Both `static for` and `static expand` show rows that constrain a call.
 The review reads a bracketed list across line breaks as one selector
 and keeps its row order. If an outer row supplies the keywords of
