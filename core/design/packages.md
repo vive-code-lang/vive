@@ -814,6 +814,9 @@ template records both prices. Neither `Low::Low` nor `High::High`
 can supply that member, since `Book` and `Kind` are distinct names.
 The same review applies when another helper reads the two names
 in its body or in a default that the call omits.
+If the helper also declares `syntax Book=Cost`, its input already
+owns `{Book}`. Passing `(Book,Kind)` as the tuple leaves that
+input bound to `Cost` when the caller omits it.
 If the helper binds a tuple, the names it receives must still be
 distinct after the enclosing loop selects its row. This also applies
 when one syntax input supplies the whole tuple, including names

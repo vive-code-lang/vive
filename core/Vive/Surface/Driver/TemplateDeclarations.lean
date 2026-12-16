@@ -534,12 +534,16 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
     (row : Frame.Family) : Frame.Family × Option ColumnMatches :=
   let fields := row.names.map fun key => c.field (if index? == some key then none else tuple?) key
   let loop := if tuple?.isNone then row else
-    -- These fields of an open tuple have no authored spelling. Use
-    -- substitutable slot numbers when another header reads them.
+    -- A statement can read a literal field beside an earlier input.
+    -- Only anonymous fields and collisions need a separate slot.
     let first := g.loops.foldl (fun n l => n + l.names.size) 0
     let names := row.names.mapIdx fun i key =>
-      if key.contains '.' then marker (toString (first+i)) else
-      if key == "_" || index? == some key || key.contains '{' then key else marker key
+      if key == "_" || index? == some key then key else
+      let bare := Frame.Family.roleKey key
+      let claimed := c.tupleOnly && !fields[i]!.2 &&
+        (c.parameter (marker bare) || c.parameter (marker ("`" ++ bare ++ "`")))
+      let name := if key.contains '{' || claimed then key else marker key
+      if key.contains '.' || c.parameter name then marker (toString (first+i)) else name
     {names,rows := row.rows,argument? := row.argument?}
   let fixed := Core.deferredIndex fun _ =>
     fields.filterMap fun (name,open_) => if open_ || name == "_" then none else some (Frame.Family.roleKey name)

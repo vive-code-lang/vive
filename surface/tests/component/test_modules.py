@@ -2275,6 +2275,28 @@ fragment Pass(place dst,syntax x,syntax y)
                 after = request("api", path="lib.vive", source=source.replace(f"={fee}", "=256"))
                 self.assertEqual(after["fingerprint"] != review, fee in prices)
 
+    def test_supplied_tuple_preserves_an_earlier_syntax_default(self):
+        lib = """codes Original = Fee=11
+codes Pick = Fee=13
+fragment Price(place dst, n:word)
+  dst = n
+fragment Quote(place dst, syntax fields, syntax Original=Original)
+  static for {fields} in [(Pick,Spare)]
+    expand Price(dst,{Original}::Fee)
+pub fragment Read(place dst)
+  expand Quote(dst,(Original,Other))
+"""
+        quoted = lib.replace("(Original,Other)", "(`Original`,Other)").replace("{Original}::", "`Original`::")
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
+        for source, active in ((lib, 11), (quoted, 13)):
+            before = request("api", path="lib.vive", source=source)
+            for fee in (11, 13):
+                edited = source.replace(f"Fee={fee}", "Fee=17")
+                run = request("run", path="app.vive", source=app, files={"lib.vive": edited}, entry="run")
+                self.assertEqual(run["observation"]["result"], 17 if fee == active else active)
+                after = request("api", path="lib.vive", source=edited)
+                self.assertEqual(after["fingerprint"] != before["fingerprint"], fee == active)
+
     def test_supplied_tuple_prices_the_selected_and_independent_catalogs(self):
         lib = """codes Original = Fee=11
 codes Pick = Fee=17
@@ -4063,7 +4085,11 @@ pub family Make(name)
         private = "codes Other = A=3\n" + price.replace(
             "static for {column} in [Cost]\n    expand",
             "static for Base_Tag in [Cost]\n    static for {column} in [Other]\n      expand")
-        for source in (price, private):
+        claimed = "codes Other = A=3\n" + price.replace(
+            "Write(syntax column)", "Write(syntax column, syntax Base_Tag=Cost)").replace(
+            "for {column} in [Cost]", "for column in [(Other,Other)]").replace(
+            "Write({root}_Tag)", "Write((Base_Tag,Tail))")
+        for source in (price, private, claimed):
             pin, value = observe(source)
             self.assertEqual(value, 2)
             unused = source.replace("Base_Tag = A=2", "Base_Tag = A=8").replace("Other = A=3", "Other = A=9")
