@@ -390,7 +390,19 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
     | .propagate => do pure (Continuation.otherwise (← failure))
     | other => pure other
   unless (← get).uses.outer.isEmpty do captureModes op operands
-  append site (.effect op (liftedOperands (← read) op operands) route)
+  let ctx ← read
+  let cmd := Command.effect op (liftedOperands ctx op operands) route
+  let st ← get
+  if !st.scope.closing.isEmpty && Source.Targets.unwindSite cmd.instruction then
+    let owned := fun n => ((st.types[n]?.bind ctx.calls.storageType?).map Core.Ty.owns).getD true
+    let drops := st.scope.closing.filterMap fun c =>
+      match c.words with
+      | ["drop",n] => if owned n then some n else none
+      | _ => none
+    -- Omit priorities already supplied by descending local ownership.
+    unless drops.isEmpty || drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter owned) do
+      append site (.effect "unwind" drops .next)
+  append site cmd
 
 private def close (site : Site) (step : Close) : Read Unit :=
   effect site step.words.head! step.words.tail
