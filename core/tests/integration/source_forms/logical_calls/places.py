@@ -594,6 +594,36 @@ pub fn caller(edit rows:mutview<Row>, i:word):word
         assert list(rows) == [8, 514]
         self.check_framed("sourceProgram", "renderedObjects", "renderedRelease")
 
+    def test_nested_slot_edit_preserves_writes_on_refusal(self):
+        fn = self.export("""variant Table = Open rows:slots<slots<word>> | Closed
+fn replace(edit item:word, value:word) -> old:word
+  saved := item
+  item = value
+  guard value != 0
+  old = saved
+pub fn caller(i j value:word) -> status previous current:word
+  rows := slots.init<slots<word>>(2)?
+  using on fail rows
+    using on fail row := slots.init<word>(2)?
+      slots.put(row, 0, 7)?
+      slots.put(rows, 0, row)?
+  using table := Table.Open(move rows)
+  ok := 0
+  before := 0
+  with edit table as Open(store)?
+    on fail return 2, 0, store[0][0]
+    if try invoke replace(edit store[i][j], value, prior)
+      ok = 1
+      before = prior
+  with edit table as Open(store)?
+    return ok, before, store[0][0]
+""", [WORD, WORD, WORD])
+        assert observe(fn, 0, 0, 9) == (1, 7, 9)
+        assert observe(fn, 0, 0, 0) == (0, 0, 0)
+        for i, j in ((1, 0), (0, 1), (2, 0), (0, 2)):
+            assert observe(fn, i, j, 9) == (2, 0, 7)
+        self.check_framed("sourceProgram")
+
     def test_resident_word_read_checks_outer_slot_before_inner_index(self):
         fn = self.export("""record Row data:owner
 fn at(edit steps:word, i:word):word
