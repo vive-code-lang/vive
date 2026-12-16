@@ -75,6 +75,21 @@ pub fn caller(first:bool, i:word):word
         assert observe(fn, False, 2)[0] == 23
         self.check_framed("sourceProgram")
 
+    def test_captured_field_choice_checks_only_the_selected_bounds(self):
+        fn = self.export("""record Pair left right:word[2] derive copy forget
+pub fn caller(first:bool, i:word):word
+  pair := Pair([11,13],[19,21])
+  pick := fn():word
+    rows := if first then pair.left[..] else pair.right[i,1]
+    return rows[0]
+  on fail return 99
+  return pick()?
+""", [c.c_bool, WORD])
+        assert observe(fn, True, 5)[0] == 11
+        assert observe(fn, False, 1)[0] == 21
+        assert observe(fn, False, 5)[0] == 99
+        self.check_framed("sourceProgram")
+
     def test_forwarded_window_skips_a_vacant_result(self):
         fn = self.export("""proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word) err(=)
   part[0] +%= key

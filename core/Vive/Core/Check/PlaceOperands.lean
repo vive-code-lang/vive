@@ -112,21 +112,21 @@ private def unboundPath? (declared : DeclaredSlots d) (token : String) : Option 
 
 private def sharedSequence (s : Slot) := s.ty.byteCarrier matches .bytes | .view false _ | .slice _
 
-private def sequenceInput (s : Slot) := s.live && sharedSequence s
-
-private def readsSequence (site : Line) (token : String) (formal : Option Slot) (ty : Ty) : Bool :=
-  match formal with
-  | some f => match ty with
-    | .named .. => f.live && f.ty.isTypedView
-    | .array .. | .buf _ | .compact _ => sequenceInput f
-    | _ => false
+private def sequenceInput (site : Line) (token : String) : Option Slot → Bool
+  | some s => s.live && sharedSequence s
   | none => match site.words with
-    | "slots.has" :: source :: _ => source == token && (ty matches .slots _)
-    | op :: _ :: source :: _ => source == token && match ty with
-      | .slots _ => ["slots.len","slots.capacity","slots.mask","slots.find","slots.borrow"].contains op
-      | .array .. | .buf _ | .compact _ => ["slice.open","view.open","array.get","borrow.place"].contains op
-      | _ => false
+    | op :: _ :: src :: _ => src == token && ["slice.open","view.open","array.get","borrow.place"].contains op
     | _ => false
+
+private def readsSequence (site : Line) (token : String) (formal : Option Slot) : Ty → Bool
+  | .named .. => formal.any fun f => f.live && f.ty.isTypedView
+  | .array .. | .buf _ | .compact _ => sequenceInput site token formal
+  | .slots _ => formal.isNone && match site.words with
+    | "slots.has" :: src :: _ => src == token
+    | op :: _ :: src :: _ => src == token &&
+        ["slots.len","slots.capacity","slots.mask","slots.find","slots.borrow"].contains op
+    | _ => false
+  | _ => false
 
 /-- Introduce a read or a loan for a projected operand. -/
 def Builder.project (b : Builder) (site : Line) (token name : String) (fields : List String)
@@ -164,7 +164,7 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   if usePlace && (b.position? token).isSome then return (b,token)
   -- Unpacking a read-only input would write its slot. Lend the resident field.
   if usePlace && canOpen records d.layoutSite ty fields &&
-      !((formal.any sequenceInput || site.words.head? == some "borrow.place") && d.requiredReadOnly.contains root) then
+      !(sequenceInput site token formal && d.requiredReadOnly.contains root) then
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields

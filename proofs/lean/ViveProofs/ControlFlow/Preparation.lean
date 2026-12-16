@@ -51,7 +51,7 @@ private theorem line_grows (hit : prepareLine p scope methods d visible names b 
       exact (literal_keeps read).lines.trans prior
     obtain ⟨⟨places,ln⟩,_,done⟩ := Result.bind_ok rest
     cases Except.ok.inj done
-    simp [Builder.addLine,same]
+    simp [Builder.addLine,Builder.entryLoans,same]
 
 open Diagnostics in
 private theorem positions (n : Nat)

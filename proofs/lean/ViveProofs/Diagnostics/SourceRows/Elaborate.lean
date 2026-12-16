@@ -21,7 +21,7 @@ theorem line (parent : Source d site) (prior : Ready d b)
     obtain ⟨⟨places,ln⟩,resolve,done⟩ := Result.bind_ok ok
     obtain ⟨kept,updated⟩ := operation (parent.follows src) lit.1 resolve
     cases Except.ok.inj done
-    exact (lit.places kept).addLine (parent.follows (src.trans updated))
+    exact (lit.places kept).entryLoans.addLine (parent.follows (src.trans updated))
 
 private theorem prior (n : Nat) (bound : n ≤ d.body.size)
     (ok : Instructions.prior (Preparation.step p scope methods d names) d.body

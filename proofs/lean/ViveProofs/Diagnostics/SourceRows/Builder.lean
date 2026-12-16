@@ -12,6 +12,13 @@ open Elaboration
 def Ready (d : Proc) (b : Builder) (holds : Line → Prop := Source d) :=
   All holds b.before ∧ All holds b.lines ∧ All holds b.initializers ∧ CallsOnly b.calls
 
+theorem Ready.entryLoans (r : Ready d b holds) : Ready d (b.entryLoans frame) holds := by
+  simp only [Ready,Builder.entryLoans]
+  split
+  · simp only [All.empty,true_and,All.append]
+    exact ⟨r.2.1,⟨r.2.2.1,r.1⟩,r.2.2.2⟩
+  · exact r
+
 theorem Ready.addLine (ready : Ready d b holds) (origin : holds line) : Ready d (b.addLine line) holds := by
   simp only [Ready,Builder.addLine,All.empty,All.push,All.append,true_and]
   exact ⟨⟨⟨ready.2.1,ready.1⟩,origin⟩,ready.2.2⟩

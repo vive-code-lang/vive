@@ -60,6 +60,6 @@ theorem line {frames : Frames visible d} (ok : prepareLine p scope methods d vis
     obtain ⟨⟨places,row⟩,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
     rw [←same]
-    exact Extends.line {builder with toBuilder := places} row
+    exact Extends.line (Builder.entryLoans {builder with toBuilder := places} d) row
 
 end ViveProofs.CoreSyntax.Policy.Transport

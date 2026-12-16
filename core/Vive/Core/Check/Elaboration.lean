@@ -28,6 +28,16 @@ def needsPreparation (d : Proc) (results : MatchResults) :=
   results.originals?.isSome || d.priorityFields?.isSome || d.body.any (fun l => l.words.head? == some "call" || l.words.head? == some "view.open" ||
     PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty)
 
+/-- References into a read-only input stay valid throughout the frame.
+    Bind them at entry so a loan from either arm survives the join. -/
+def Builder.entryLoans (b : Builder) (d : Proc) : Builder :=
+  let early := !b.before.isEmpty && b.before.all fun line =>
+    match line.words with
+    | "borrow.place" :: _ :: root :: _ :: _ => (b.position? root).any d.requiredReadOnly.contains
+    | _ => false
+  {b with initializers := if early then b.initializers ++ b.before else b.initializers
+          before := if early then #[] else b.before}
+
 /-- Elaborate the operands of one instruction against the declarations
     and the temporaries established so far. -/
 def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d visible : Proc)
@@ -42,7 +52,7 @@ def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
     b := updated
     resolved := {resolved with content := resolved.words.set i name}
   let (places,line) ← PlaceOperands.operation p.records d resolved b.toBuilder frames.declared
-  return ({b with toBuilder := places} : Builder).addLine line
+  return (({b with toBuilder := places} : Builder).entryLoans d).addLine line
 
 /-- Visit each instruction at its own PC, stopping at the first error. -/
 @[inline] def foldLines (lines : Array Line) (initial : α) (read : α → Nat → Line → Result α) : Result α := do

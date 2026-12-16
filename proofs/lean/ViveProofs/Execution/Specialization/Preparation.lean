@@ -58,7 +58,7 @@ private theorem line (alias_ : Aliases d) (parent : Holds d site) (prior : Issui
     obtain ⟨⟨places,ln⟩,resolve,done⟩ := bind_ok ok
     obtain ⟨kept,updated⟩ := operation alias_ lit before.1 resolve
     cases Except.ok.inj done
-    exact (before.places kept).addLine updated
+    exact (before.places kept).entryLoans.addLine updated
 
 private theorem prior (alias_ : Aliases d) (ground_ : Grounded d) (n : Nat) (bound : n ≤ d.body.size)
     (ok : Instructions.prior (Preparation.step p scope methods d names_) d.body
