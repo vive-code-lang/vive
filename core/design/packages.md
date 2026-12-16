@@ -4971,6 +4971,10 @@ helper’s `place` input requires a writable location. The review
 shows `a` as the `argument` with that requirement. Switching to `b`
 can invalidate a caller that supplied a literal for `b`. The same
 rule covers a helper’s `static` input, which needs a constant word.
+For an input type such as `stem{(idx)}`, follow the name after the
+suffix is computed. Passing `Right` and `(1+2)` selects `Right3` where
+`Right` came from. The helper’s private `Right3` can change without
+affecting that selection.
 A static branch or loop that selects a typed input or a default can
 have its own `expansions` under `selections`, including inside a
 generated worker. A call in another arm can impose a different

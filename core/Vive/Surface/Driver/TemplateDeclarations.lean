@@ -115,6 +115,8 @@ structure IssuedCall where
 structure Invocation extends IssuedCall where
   prepared : Frame.FamilyPass.Prepared
   active : Frame.FamilyFragment.Active
+  /-- Static inputs that a nested initializer can read through the call. -/
+  inputHeaders? : Option (Array Frame.ExpandedRow) := none
 
 /-- Walk a nested invocation only when its statement columns are fixed.
     Paths are shared with earlier calls until a consumer requests rows. -/
@@ -206,7 +208,12 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
     let use ← (Frame.FamilyFragment.resolve file parent.prepared r parent.active).toOption
     guard (use.family.definitionId == target)
     let active := Frame.FamilyFragment.Active.enter parent.active r use
-    return {use,active,prepared := parent.prepared,site? := some r,headers := rows.pop,
+    let inputHeaders? := parent.site?.bind fun s =>
+      let constants := parent.use.values.filter (fun v => v.binding matches .constant)
+      if constants.isEmpty && parent.inputHeaders?.isNone then none else
+      let bindings := constants.map (Frame.FamilyFragment.captured s (Frame.FamilyFragment.captureInputs parent.use))
+      some (parent.inputHeaders?.getD parent.headers ++ bindings ++ rows.extract parent.headers.size (rows.size-1))
+    return {use,active,inputHeaders?,prepared := parent.prepared,site? := some r,headers := rows.pop,
             pad := Frame.FamilyFragment.indentation r : Invocation}
   return {path with steps := {target,line,columns} :: path.steps,issuers,multiple,call?}
 
@@ -286,7 +293,8 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
       start := j+1
   return (if first == 0 then raw else keep ++ raw.extract first raw.size,choices)
 
-def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false) :
+def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
+    (books? : Option Frame.Codes := none) :
     Except String (Array Frame.RowOrigin × Array Token × CellAlternatives) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
@@ -295,8 +303,11 @@ def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat)
     Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "if"
   let headers := if guarded then 0 else headers
   let (ts,choices) := compactCells headers e.sites (Frame.Logical.privateTokens e.sites raw) sameOnly
-  let ts ← Frame.Logical.expandStatic {sites := e.sites} file ts
-  return (e.sites,Frame.Logical.renderedNames ts,choices)
+  let codes := books?.elim {} fun scope => Frame.CodeProjection.fragmentScope scope e
+  let ts ← Frame.Logical.expandStatic {sites := e.sites,codes} file ts
+  let ts := Frame.Logical.renderedNames ts
+  let ts := if books?.isSome then ((Frame.Logical.CodeScope.resolve file codes ts).toOption).getD ts else ts
+  return (e.sites,ts,choices)
 
 /-- Bind all the projected columns exactly as in a statement body. -/
 def issuedTokens (file : String) (rows : Array Frame.ExpandedRow) (headers := 0) :

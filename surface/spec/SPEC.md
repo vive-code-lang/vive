@@ -757,6 +757,13 @@ scalar default or argument. In `src.K_{suffix}[0]`, an imported
 byte field selected by the receiver contributes its local spelling
 and layout. An ordinary record field contributes no such pair.
 
+When a fragment passes `Right` and `(1+2)` for the helper inputs
+`syntax stem` and `static idx`, `stem{(idx)}` selects `Right3` in the
+file that supplied `Right`. Review MUST use this selection for both
+an input type and a layout query in an omitted default. If another
+helper forwards the computed index, each code in the expression
+keeps its supplying module.
+
 Suppose a caller supplies `syntax T` and omits `syntax prior=T`.
 In `static for T in [Narrow]`, forwarding `{prior}` to a width
 query selects `Narrow`. With `syntax prior={T}` it selects the

@@ -2384,6 +2384,30 @@ pub fragment Decide(place dst)
         assert (other != before["referencedTypes"]) == (columns == "X T")
         slots.write_text(provider.replace("u8", "u16"))
         assert capture(client) == before
+    # The helper's constant carries the caller's catalog across another call.
+    client = """import slots (Inner)
+codes Offset = Next=1
+type Right3 = u16
+type Right4 = u64
+pub fragment Decide(place dst)
+  expand Inner(dst,Right,(Offset::Next+2))
+"""
+    for use in ("n:word=sizeof<stem{(idx)}>()", "n:stem{(idx)}=2"):
+        provider = f"""codes Offset = Next=2
+type Right3 = u8
+fragment Size(place dst,syntax stem,static idx,{use})
+  dst = word(n)
+pub fragment Inner(place dst,syntax name,static k)
+  expand Size(dst,name,k)
+"""
+        slots.write_text(provider)
+        before = capture(client)
+        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
+        assert json.loads(observed)["result"] == 2
+        assert capture(client.replace("u16", "u32"))["referencedTypes"] != before["referencedTypes"]
+        assert capture(client.replace("u64", "u32")) == before
+        slots.write_text(provider.replace("u8", "u64"))
+        assert capture(client) == before
     # Relaying a selected column through a helper must leave the displaced
     # layout private even when every fragment calls the argument "key".
     for column, operand in (("{key}", "{key}"), ("key", "{key}"), ("key", "key")):

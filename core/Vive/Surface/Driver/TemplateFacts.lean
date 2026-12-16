@@ -281,10 +281,31 @@ private def TypeOperands.record (names : TypeOperands) (key : String) (item : Fi
   if prior.any (fun a => a.site.1 == item.site.1 && a.text == item.text && a.refs? == item.refs?) then names
   else names.insert key (item :: prior)
 
+private def computedSuffixes (ts : Array Token) (name : Nat → Nat → Option String) : Array Token := Id.run do
+  let mut start := 0
+  let mut out := #[]
+  for i in [1:ts.size] do
+    if i ≤ start || !Frame.Logical.CodeScope.Formula.opener ts i || !Frame.Template.adjacent ts (i-1) then continue
+    let stop := Frame.Logical.Calls.through ts.size (fun j => ts[j]!.text != "}") (i+1)
+    let some last := ts[stop]? | continue
+    let some text := name i stop | continue
+    let t := ts[i-1]!.through last
+    out := (out ++ ts.extract start (i-1)).push {t with text}
+    start := stop+1
+  return if start == 0 then ts else out ++ ts.extract start ts.size
+
+/-- Keep the written suffix together when its issued name identifies the supplier. -/
+private def initializerNames (text : String) (ts : Array Token) (used : String → Bool := fun _ => true) :=
+  if !text.contains '{' then ts else
+  computedSuffixes ts fun i stop =>
+    let first := ts[i-1]!.column
+    let key := (text.drop (first-1)).take (ts[stop]!.endColumn-first)
+    if used key then some key else none
+
 private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin)
     (known : TypeOperands) (text : String) (actual : Array Token) (annotation := false) : TypeOperands := Id.run do
   let .ok raw := lex f.file text 1 | return known
-  let expected := Frame.rowTemplate raw.pop
+  let expected := initializerNames text (Frame.rowTemplate raw.pop)
   let selected := fun (key : String) =>
     key.contains '{' || f.parameters.any (fun p => p.key == key && !p.input.captured)
   let mut found := known
@@ -338,6 +359,15 @@ private def initializerRows (call : IssuedCall) (site : Frame.ExpandedRow) :
           then none else some ty.val
       | _ => none
     let d? := (u.omitted.find? (·.captureIndex? == some i)).map (·.source)
+    -- Later operands see the computed constant. Keep its default as a separate read.
+    if v.binding matches .constant then
+      let reads := fun text => (mentions (placeholders u.family).get {} text).contains v.formal
+      if u.omitted.any (fun p => p.key != v.formal && reads p.source) ||
+          u.values.any (fun field => match field.binding with
+            | .value (some ty) => reads ty.val
+            | _ => false) then
+        rows := rows.push (Frame.FamilyFragment.captured site env v)
+        operands := operands.push (none,none)
     if ty?.isNone && d?.isNone then continue
     let v := if v.binding matches .constant then {v with binding := .value none} else v
     rows := rows.push (Frame.FamilyFragment.captured site env v)
@@ -356,12 +386,13 @@ private structure IssuedDefaults where
 
 /-- Token line identifies the receiving slot. A selected token's source
     site instead identifies the column that supplied it. -/
-private def issuedInitializers? (path : CallPath) : Option IssuedDefaults := do
+private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPath) : Option IssuedDefaults := do
   let file := path.root.file
-  let call ← path.issue true
+  let invoked ← path.call?.get
+  let call := {invoked.toIssuedCall with headers := invoked.inputHeaders?.getD invoked.headers}
   let (rows,operands) := initializerRows call (← call.site?)
   let headers := if path.multiple then call.headers.size else 0
-  let (sites,ts) ← (issuedTokens file rows headers).toOption
+  let (sites,ts,_) ← (issuedCells file rows headers true (some (codes file))).toOption
   let offset := call.headers.size + 1
   let mut defaults : Std.HashMap String (List (Array Token)) := {}
   let mut found := {}
@@ -1829,6 +1860,7 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
       if let .ok [ty] := Core.TypeExpr.applicationArgs app root then return refs ty
   let .ok raw := lex site.1 text site.2 | return []
   let ts := if caller then rejoinedTokens text raw else Frame.rowTemplate raw
+  let ts := b.initializerChoices?.elim ts fun names => initializerNames text ts fun key => names.get.types.contains key
   let inputs := known.map fun keys => keys.map fun _ _ => "_"
   let shape := Thunk.mk fun _ =>
     -- Recognize a supplied array head before identifying computed counts.
@@ -2358,6 +2390,7 @@ private def renderOperand (f : Frame.DeclarationFamily) (supplied : Captured)
       b || !h.late.isEmpty || h.exact && keys[k]!.front == '`'
     unless contextual || issued?.isSome do return substitute text env
     let ts := Frame.rowTemplate (codeTokens f.definitionId text)
+    let ts := issued?.elim ts fun names => initializerNames text ts names.contains
     let mut pos := 1
     let mut out := ""
     for i in [:ts.size] do
@@ -6910,10 +6943,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           b.callPath?.bind fun p => CallPath.enter p g.definitionId selectors j loops
         let mut calls := []
         let headings? := callPath?.filter fun path =>
-          path.selected && path.root.parameters.all (·.input.captured) &&
+          path.root.parameters.all (·.input.captured) &&
           (g.parameters.any fun p => (p.input matches .capture (.value (some _))) || p.default?.isSome) &&
           g.parameters.any fun p =>
-            !p.input.captured || p.default?.any (·.contains '{') || match p.input with
+            (path.selected && !p.input.captured) || p.default?.any (·.contains '{') || match p.input with
               | .capture (.value (some ty)) => ty.val.contains '{'
               | _ => false
         let initializerChoices? ← match headings? with
@@ -6921,7 +6954,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           | some path => do
             let key := (path.root.definitionId,path.steps)
             if let some choices := (← get).initializers[key]? then pure (some choices) else
-              let choices := Core.deferredIndex fun _ => (issuedInitializers? path).getD {}
+              let choices := Core.deferredIndex fun _ =>
+                let books := fun file => {b.books file with declaration? := fun owner => some (b.names owner)}
+                (issuedInitializers? books path).getD {}
               modify fun r => {r with initializers := r.initializers.insert key choices}
               pure (some choices)
         -- A literal column passed straight from the public fragment
