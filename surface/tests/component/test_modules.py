@@ -4084,6 +4084,23 @@ pub fn get(x:%s) -> dst:word
                 run("T")
             self.assertEqual(caught.exception.code, "S_TYPE")
 
+    def test_two_selected_labels_stay_distinct_in_a_forwarded_default(self):
+        lib = """codes Tag = i=5 j=6
+fragment Pair(place dst, syntax a, syntax b, %s)
+  dst = word(Tag::{a}) *%% 100 +%% word(Tag::{b}) *%% 10 +%% word(n)
+pub fragment Read(place dst, syntax T)
+  static for {`T`} in [i]
+    static for {T} in [j]
+      expand Pair(dst,{T},{`T`})
+"""
+        app = """import lib (Read)
+pub fn run() -> dst:word
+  expand Read(dst,{`T`})
+"""
+        for default in ("n:word=word(Tag::{b})", "syntax n=Tag::{b}"):
+            run = request("run", path="app.vive", source=app, files={"lib.vive": lib % default}, entry="run")
+            self.assertEqual(run["observation"]["result"], 655)
+
     def test_a_forwarded_type_in_a_default_and_body_has_one_binding(self):
         for outer, supply, formal, column, send, inputs, expected in (
             ("T", "T", "{`T`}", "{T}", "{T}", "key", 33),

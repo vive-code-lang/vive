@@ -1084,6 +1084,10 @@ keep the selection and module of the default until another column
 binds that input. A separately declared braced input takes
 precedence over the unbraced alias in both reads, including when
 the input is supplied by a syntax default.
+This rule also applies to a code label. If two nested columns
+select different labels, interpolating one in a syntax or value
+default MUST preserve its selection without granting access to a
+later column in the receiving fragment.
 A supplied hole MUST remain open through a syntax
 default that copies it, until its column is available.
 A slot can remain open across several calls. Inside

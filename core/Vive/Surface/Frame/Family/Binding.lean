@@ -270,8 +270,13 @@ private def Lexical.openUse? (lex : Lexical) (wrapped addr key : String) : Optio
   let site ← header.statement?
   return .via none [(site,"{" ++ key ++ "}")]
 
+/-- A printed initializer belongs to the first helper reading its
+    parameter. That identity does not grant a later column address. -/
+private def consumer? (row : RowOrigin) (column : Nat) :=
+  ((row.token column).parameters row).head?.map Prod.fst
+
 private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
-    (mark : LocalMark) (wrapped : String) : Bool := Id.run do
+    (t : Token) (i : Nat) (mark : LocalMark) (wrapped : String) : Bool := Id.run do
   if mark.spelling?.any privateName then return false
   let pending? := match mark.pending? with
     | some (.delayed addr key) => lex.openUse? wrapped addr key
@@ -284,7 +289,9 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
           !privateName name && lex.headers.any fun (names,line) =>
             names.contains name || name.front == '{' && names.contains wrapped &&
               (lex.rows[line-1]?.bind (·.statement?)).any (fun site => uses.any (·.1 == site)))
-        uses.head?.map Prod.fst
+        uses.head?.map Prod.fst <|> do
+          let row ← lex.rows[t.sourceLine-1]?
+          consumer? row (if i == 0 then t else component t i).sourceColumn
     | _ => none
   let some site := actor | return false
   let address := cellKey env wrapped
@@ -365,19 +372,18 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
       -- Try this invocation's bare input before following an older supply.
       guard (formal.front == '{' && (stored || issuer.isSome))
       if !stored && issuer == some owner then
-        -- An initializer is printed at the call site. Its first
-        -- parameter selection still identifies the consuming helper.
         guard ((lex.rows[t.sourceLine-1]?).all fun row =>
-          row.statement? != some owner || ((row.token t.sourceColumn).parameters row).head?.any (·.1 != owner))
+          row.statement? != some owner || (consumer? row t.sourceColumn).any (· != owner))
       read (Family.unbraced formal)
 
 private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)
     (m : LocalMark) (t : Token) (stored := false) : Option String :=
   (lex.addressSite? env m t stored).map (·.2.2)
 
-private def choice (lex : Lexical) (env : Substitution.Bindings) (mark : LocalMark) (key : String) :=
+private def choice (lex : Lexical) (env : Substitution.Bindings) (t : Token) (i : Nat)
+    (mark : LocalMark) (key : String) :=
   let requested := markedKey mark key
-  if lex.exact env mark requested then key else Id.run do
+  if lex.exact env t i mark requested then key else Id.run do
     -- A later input can also supply the written name of a private
     -- column. Resolve a joined component like the same whole hole.
     unless privateName key && !env.contains requested do return requested
@@ -411,7 +417,7 @@ private def Lexical.selectedKey (lex : Lexical) (env : Substitution.Bindings) (t
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex : Lexical := {}) :=
   let value := compose t holes (fun part => if part.contains '{' then bindName env part else part)
     fun i mark key =>
-      let binder := lex.selectedKey env t i (choice lex env mark key)
+      let binder := lex.selectedKey env t i (choice lex env t i mark key)
       match lex.binding? env t i key binder with
       | none =>
         -- Keep the written offsets for suffixes of a newly private root.
@@ -447,13 +453,13 @@ def explicitKey? (env : Substitution.Bindings) (t : Token) :=
 def requestedKey? (lex : Lexical) (env : Substitution.Bindings) (t : Token) :=
   let key := explicitKey? env t
   if lex.headers.isEmpty then key else
-    key.filter fun k => if let .composed [(0,m)] := t.role then !lex.exact env m k else true
+    key.filter fun k => if let .composed [(0,m)] := t.role then !lex.exact env t 0 m k else true
 
 def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
   match t.role with
   | .composed ((0,m) :: _) => match requestedKey? lex env t with
     | some key => key
-    | none => if (lex.binding? env t 0 t.text t.text).isSome then t.text else choice lex env m (t.text.take m.width)
+    | none => if (lex.binding? env t 0 t.text t.text).isSome then t.text else choice lex env t 0 m (t.text.take m.width)
   | .privateWord key formal => (formal.bind (workerColumn? lex.headers env.contains t.text key)).getD key
   | _ => t.text
 
@@ -1405,7 +1411,7 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
     return kept
   let marked := marks.foldl (init := []) fun out (i,m) =>
     let key := (t.text.drop i).take m.width
-    let request := choice lex p.env m key
+    let request := choice lex p.env t i m key
     carry out i m.width (cellKey p.env request) false
   let input := if !assembled t then
       let key := firstKey p.env t lex

@@ -4569,6 +4569,9 @@ With `syntax right=T`, forward `{right}` inside
 `static for right in [Y]` to select `Y` in both reads.
 If you declare a separate input named `` {`right`} ``, forwarding
 that spelling keeps its input even inside `` static for `right` in [Y] ``.
+If `` {`T`} `` and `{T}` select different labels, forwarding one to
+`syntax b` keeps that label in `Tag::{b}`, including in a syntax
+or value default.
 A default such as `syntax key={arg}` can also copy an open hole.
 If `arg` supplies `{T}`, `word({key}.max)` can read the column
 for `{T}` when its row opens.
