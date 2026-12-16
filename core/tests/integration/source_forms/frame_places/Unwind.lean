@@ -3,6 +3,11 @@ import Vive.Core.Run
 
 open Vive.Core
 
+private def ordered := "proc trapped in a:owner b:owner ok - err -\n  unwind a b\nHere: fault\nend"
+
+#guard (Vive.Compiler.fromSource ordered).isOk
+#guard !(Vive.Compiler.fromSource (ordered.replace "Here:" "  locals n:word\n ")).isOk
+
 def main (sources : List String) : IO Unit := do
   for file in sources do
     let graph ← Vive.Compiler.load file

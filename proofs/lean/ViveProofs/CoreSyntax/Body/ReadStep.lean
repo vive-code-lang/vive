@@ -99,33 +99,90 @@ private theorem declare_same (read : declare resolve r loc words = .ok next) :
   cases read
   exact ⟨rfl,rfl⟩
 
-private theorem from_locals (ln : Line) (p : Proc) (h : Progress {p with locals := xs} seen label q next ∧
-    Writes ln p.body q.body) : Progress p seen label q next ∧ Writes ln p.body q.body :=
-  ⟨h.1.from_locals,h.2⟩
+def atLine (r : Reader) :=
+  if r.sourceLabels.isEmpty && r.proc.body.isEmpty then {r.proc with locals := r.locals.toList} else r.proc
+
+theorem atLine_body (r : Reader) : (atLine r).body = r.proc.body := by
+  unfold atLine
+  split <;> rfl
+
+inductive StepView (resolve : Vive.Frontend.Header.Resolve) (records : List Record) (fields : List ByteFields)
+    (r : Reader) (ln : Line) (p : Proc) (t : Reader) : Prop where
+  | declaration (words) (src : ln.words = "locals" :: words)
+      (ok : declare resolve r ln.location words = .ok t)
+  | unwind (words) (src : ln.words = "unwind" :: words)
+      (proc : t.proc = p) (labels : t.sourceLabels = r.sourceLabels) (locals : t.locals = r.locals)
+  | command (priorities) (site : priorities = ln.priorities ∨ Vive.Source.Targets.unwindSite ln.content)
+      (locals : t.locals = r.locals) (ok : (do
+        let row := {ln with priorities}
+        let line ← if fields.isEmpty then pure row else
+          ByteFields.resolveLine fields (FieldProjection.recordReceiver p) row
+        appendLine resolve records p r.sourceLabels line) = .ok (t.proc,t.sourceLabels))
+
+theorem step_view (read : step resolve records fields r ln = .ok next) :
+    StepView resolve records fields r ln (atLine r) next := by
+  unfold step at read
+  simp only [pure_bind,bind_pure] at read
+  split at read
+  case' isTrue yes =>
+    simp only [atLine,yes,if_true]
+    split at read
+    case' h_1 words src =>
+      split at read
+      case isTrue => exact .declaration words src read
+  case' isFalse no => simp only [atLine,no,Bool.false_eq_true,if_false]
+  all_goals
+    split at read
+    case h_1 words src =>
+      split at read
+      · cases read
+      · obtain ⟨_,_,e⟩ := Result.bind_ok read
+        cases e
+        exact .unwind words (by simp [Line.words,src,Vive.Source.Instruction.words]) rfl rfl rfl
+    obtain ⟨⟨proc,labels⟩,ok,e⟩ := Result.bind_ok read
+    cases e
+    have raw := Result.of_mapError ok
+    split at raw
+    · first
+      | exact .command ln.priorities (.inl rfl) rfl raw
+      | exact .command r.priorities (.inr (by assumption)) rfl raw
+    · first
+      | cases raw
+      | split at raw
+        · exact .command r.priorities (.inr (by assumption)) rfl raw
+        · cases raw
+
+private theorem atLine_emits (r : Reader) (h : Progress (atLine r) seen label q next ∧
+    Writes ln (atLine r).body q.body) : Progress r.proc seen label q next ∧ Writes ln r.proc.body q.body := by
+  unfold atLine at h
+  split at h
+  · exact ⟨h.1.from_locals,h.2⟩
+  · exact h
 
 theorem step_emits (read : step resolve records fields r line = .ok next) :
     Progress r.proc r.sourceLabels (writtenLabel line) next.proc next.sourceLabels ∧
       Writes (command line) r.proc.body next.proc.body := by
-  unfold step at read
-  simp only [pure_bind,bind_pure] at read
-  split at read
-  case' isTrue =>
-    split at read
-    case h_1 words src =>
-      obtain ⟨p,labels⟩ := declare_same read
-      rw [p, labels, writtenLabel, src, statement_plain (w := "locals") (by decide)]
-      exact ⟨.unmarked (.refl _),.nil _⟩
-    apply from_locals (xs := r.locals.toList)
-  all_goals
-    obtain ⟨⟨proc,labels⟩,append,final⟩ := Result.bind_ok read
-    cases final
-    have append_ := Result.of_mapError append
-    split at append_
-    · exact appendLine_emits append_
-    · obtain ⟨_,expanded,read⟩ := Result.bind_ok append_
-      rw [← layout_label expanded]
+  cases step_view read with
+  | declaration words src ok =>
+    obtain ⟨p,labels⟩ := declare_same ok
+    rw [p, labels, writtenLabel, src, statement_plain (w := "locals") (by decide)]
+    exact ⟨.unmarked (.refl _),.nil _⟩
+  | unwind words src proc labels _ =>
+    apply atLine_emits r
+    rw [proc,labels,writtenLabel,src,statement_plain (w := "unwind") (by decide)]
+    exact ⟨.unmarked (.refl _),.nil _⟩
+  | command priorities _ _ ok =>
+    apply atLine_emits r
+    split at ok
+    · have result := appendLine_emits ok
+      exact result
+    · obtain ⟨_,expanded,read⟩ := Result.bind_ok ok
+      have same := layout_label expanded
+      change writtenLabel _ = writtenLabel line at same
+      rw [← same]
       obtain ⟨labels,sites⟩ := appendLine_emits read
-      exact ⟨labels,sites.source (layout_info expanded).2⟩
+      have written := sites.source (layout_info expanded).2
+      exact ⟨labels,written⟩
 
 theorem step_progress (read : step resolve records fields r line = .ok next) :
     Progress r.proc r.sourceLabels (writtenLabel line) next.proc next.sourceLabels := (step_emits read).1

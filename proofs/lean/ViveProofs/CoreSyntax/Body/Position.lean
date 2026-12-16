@@ -54,9 +54,14 @@ theorem finish_iff : finish loc p = .ok q ↔ p.body ≠ #[] ∧ (∀ addr ∈ p
     simp [body,throw,bind,Except.bind]
 
 theorem read_parts : read resolve records fields loc p body = .ok q ↔
-    ∃ out, scan resolve records fields (start p) body.toList = .ok out ∧ out.proc.body ≠ #[] ∧
+    ∃ out, scan resolve records fields (start p) body.toList = .ok out ∧
+      (out.priorities.isEmpty ∧ out.proc.body ≠ #[]) ∧
       (∀ addr ∈ out.proc.labels, addr.2 < out.proc.body.size) ∧ q = {out.proc with labels := out.proc.labels.reverse} := by
-  simp only [Vive.Frontend.Body.read,Header.bind_iff,← Array.foldlM_toList,finish_iff,scan]
+  unfold Vive.Frontend.Body.read scan
+  rw [Header.bind_iff,← Array.foldlM_toList]
+  apply exists_congr
+  intro r
+  cases e : r.priorities.isEmpty <;> simp [pure,Except.pure,e,finish_iff,throw,bind,Except.bind]
 
 structure Finished (p : Proc) (body : Array Line) (q : Proc) : Prop where
   header : Body.header q = Body.header p
@@ -67,7 +72,7 @@ structure Finished (p : Proc) (body : Array Line) (q : Proc) : Prop where
   unique : (names body.toList).Nodup
 
 theorem finished (h : read resolve records fields loc p body = .ok q) : Finished p body q := by
-  obtain ⟨r,scan_,code,bounds,rfl⟩ := read_parts.mp h
+  obtain ⟨r,scan_,⟨_,code⟩,bounds,rfl⟩ := read_parts.mp h
   have s := scanned scan_
   refine ⟨s.header,s.code,code,?_,?_,s.unique⟩
   · simpa using bounds

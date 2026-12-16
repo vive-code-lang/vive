@@ -207,7 +207,8 @@ def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     (r : Reader) (ln : Line) : Result Reader := do
   let mut p := r.proc
   if r.sourceLabels.isEmpty && p.body.isEmpty then
-    if let "locals" :: ws := ln.words then return ← declare resolve r ln.location ws
+    if let "locals" :: ws := ln.words then
+      if r.priorities.isEmpty then return ← declare resolve r ln.location ws
     p := {p with locals := r.locals.toList}
   if let .text ("unwind" :: homes) := ln.content then
     if homes.isEmpty || !r.priorities.isEmpty then throw s!"{ln.location}: expected one unwind list before a call or fault"

@@ -59,10 +59,11 @@ def storageHandler (op : String) := (storageHandler? op).isSome
 
 /-- These source forms can unwind the current frame. -/
 def unwindSite : Instruction → Bool
-  | .text ["fault"] => true
-  | .invoke _ | .supplied _ | .text ("match" :: "call" :: _) => true
-  | .text (op :: _) => Call.direct op || storageHandler op || op == "dispatch" || op == "taildispatch"
-  | .text [] => false
+  | .invoke _ | .supplied _ => true
+  | .text ws => match (statement ws).2 with
+    | ["fault"] | "match" :: "call" :: _ => true
+    | op :: _ => Call.direct op || storageHandler op || op == "dispatch" || op == "taildispatch"
+    | [] => false
 
 /-- Positions in an instruction after its optional source label is removed. -/
 def indices : List String → List Nat
