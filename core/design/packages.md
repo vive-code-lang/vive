@@ -4709,6 +4709,12 @@ reads `j_Fee`. If you name the first column `` `col` ``, pass
 `` {`col`} `` to select `i`. The two columns stay distinct in either
 loop order.
 
+With a public input `` syntax `col`=Price `` and one loop
+`static for {col} in [Sale]`, pass `{col}` for the selected `Sale`
+or `` {`col`} `` for the input. A helper default that reads the
+input's `Fee` pins `Price::Fee`. Binding `` {`col`} `` instead
+leaves `{col}` available for the input.
+
 Suppose `col` is a public input with default `i`. Passing `col` to the
 helper still selects `i` by default. If the caller supplies `j`,
 `{key}_Fee` names the caller's `j_Fee` and `Cell_{key}` names the

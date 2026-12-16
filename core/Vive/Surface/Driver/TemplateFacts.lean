@@ -1809,7 +1809,8 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured)
         if visible.contains hole then m else
         let value? := (input? raw hole).bind fun k =>
           let mark := marker k
-          (if known.contains mark then none else visible[mark]?) <|> visible[k]?
+          let separate := f.statements && k.front == '`' && n != k && known.contains k
+          (if known.contains mark || separate then none else visible[mark]?) <|> visible[k]?
         -- Preserve the hole in Bits{T} when T can still be supplied.
         value?.elim m fun value => m.insert hole (if value.front == '{' then value else marker value)
       supply (supply words (Frame.Family.unbraced key)) (role key)
@@ -1823,10 +1824,9 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured)
         role key == role col && role field == role col && Frame.Family.bracedName field) then key
     else
       let hole := ((input? raw key).map marker).getD key
-      -- {k} and a separately declared quoted k keep their own cells.
+      -- A quoted input can name {k} without binding {`k`}.
       let separate := f.statements && hole != key && !key.contains '`' &&
-        let quoted := Frame.Family.unbraced hole
-        keys.contains quoted && !known.contains quoted
+        keys.contains (Frame.Family.unbraced hole)
       if known.contains hole || separate then key else hole
   let marks := known.map fun k _ =>
     if keys.contains (marker k) || keys.contains (marker (role k)) then k else marker k

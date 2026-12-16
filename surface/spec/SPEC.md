@@ -5403,6 +5403,9 @@ declaration of the bare name. The column MUST preserve its braces,
 leaving the literal name supplied by the input unchanged. Passing the
 literal name or the braced selection MUST preserve that choice
 even if the receiving helper declares its own column of that name.
+With `` syntax `k` ``, a loop that binds one of `{k}` and
+`` {`k`} `` leaves the other spelling available for the input.
+Review of a helper default MUST follow the selected spelling.
 A literal code member prefix MUST stay fixed. With `k = X`,
 `Rates::k{k}` selects `Rates::kX`.
 Distinct roots MUST stay distinct even when the completed names have

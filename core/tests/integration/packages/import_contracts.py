@@ -2325,7 +2325,7 @@ pub fragment Inner(place dst)
     left, right = {"Left"}, {"Right"}
     for body, active in (
         (widths, left), (widths.replace("[{book}]", "[book]"), right),
-        (forwarded, left), (explicit, right), (explicit.replace("key", "true"), right),
+        (forwarded, left), (explicit, left), (explicit.replace("key", "true"), left),
         (composed, right), (same_names, left | right), (fixed_names, right),
     ):
         current = read_width + body
@@ -2452,6 +2452,18 @@ pub fragment Use(place dst)
     saved = capture(braced_column)
     assert capture(braced_column.replace("Base=7", "Base=8")) != saved
     assert capture(braced_column.replace("Base=17", "Base=18")) == saved
+    for column, operand in (("{c}", "{`c`}"), ("{`c`}", "{c}")):
+        supplied = f"""codes Fee = Base=7
+codes Other = Base=17
+fragment Read(place dst,syntax key,price:word=word({{key}}::Base))
+  dst = price
+pub fragment Use(place dst,syntax `c`=Fee)
+  static for {column} in [Other]
+    expand Read(dst,{operand})
+"""
+        saved = capture(supplied)
+        assert capture(supplied.replace("Base=7", "Base=8")) != saved
+        assert capture(supplied.replace("Base=17", "Base=18")) == saved
     # Two equal-arity readings put Fee in b or c. The default range needs c.
     forwarded = """codes Fee = Base=7 Spare=9
 fragment Read(place dst,syntax c,price:word=word({c}::Base))
