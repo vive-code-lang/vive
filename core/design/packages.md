@@ -4669,6 +4669,11 @@ A caller can also name part of a catalog. Suppose `Read` declares
 name. Omitting `L` keeps the helper’s default in its own scope.
 
 Only inputs forwarded by name with `..` carry a `name`.
+If a relay unpacks `(dst,Key)` or `(dst,..)`, review the nested
+call. A default such as `sizeof<{Key}>()` can depend on a private
+type at the site supplying the list. Older draft pins can omit this
+call or its references. Review the changed aliases and defaults
+before replacing the pin.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in

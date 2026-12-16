@@ -1044,6 +1044,33 @@ pub fragment Give(place dst,syntax put,Key:word=23)
 """
         self.assertEqual(run(relay), 1)
 
+    def test_unpacked_fragment_arguments_keep_the_supplying_scope(self):
+        wire = """type Key = u16
+pub fragment Relay(syntax put,syntax tail,syntax Key=u16)
+  expand put tail
+"""
+        provider = """import wire (Relay)
+type Key = u8
+fragment Width(place dst,syntax Key,n:word=sizeof<{Key}>())
+  dst = n
+pub fragment Give(place dst,syntax put=Width,Key:word=23)
+  static for i in [1]
+    static scratch := 9
+  expand Relay(put,(dst,..))
+"""
+        preset = provider.replace('Key:word=23)', 'Key:word=23,syntax args=(dst,..))')
+        preset = preset.replace('expand Relay(put,(dst,..))', 'expand Relay(put,args)')
+        for source in (provider, provider.replace('(dst,..)', '(dst,Key)'), preset):
+            fields = dict(path='lib.vive', files={'wire.vive': wire})
+            api = request('api', source=source, **fields)
+            supplied, default = api['templates']['Give']['expansions'][0]['expansions']
+            if '(dst,..)' in source:
+                self.assertEqual(supplied['forwarded'], ['Key', 'dst', 'put'])
+            self.assertEqual(default['inputs'][2]['default'], 'sizeof<Key>()')
+            self.assertEqual(set(api['aliases']), {'Key'})
+            client = source + 'pub fn run() -> dst:word\n  expand Give(dst)'
+            self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], 1)
+
     def test_generated_fragment_range_uses_early_syntax_bindings(self):
         provider = """type Key = u8
 pub family Make name put

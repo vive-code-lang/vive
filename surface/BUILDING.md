@@ -707,6 +707,9 @@ argument such as `get<Key>(1)?`. For `expand put(..)`, check
 `forwarded` for the roles available to the caller’s helper. With
 `syntax ty=Key`, a helper can require `ty` and read `Key`. Look
 for `Key` under `aliases` even though the operands show only `(..)`.
+If you pass `(dst,..)` as `syntax tail` to a helper that calls
+`expand put tail`, inspect the nested `expansions` entry. Its
+`forwarded` list uses the bindings visible where you wrote `..`.
 If the helper reads `{book}::{item}`, either input can keep its
 lexical name while the other selects a column. Check `constants`
 for those prices too.
