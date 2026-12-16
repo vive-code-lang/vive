@@ -4044,6 +4044,21 @@ pub fragment Read(place dst,syntax key,syntax next={key})
             self.assertNotEqual(base, review(owner, forwarded.replace(width, 'u64')))
         self.assertEqual(base, review(owner, forwarded.replace('Lane_left = u8', 'Lane_left = u64')))
 
+        siblings = reader.split('pub fragment')[0] + """fragment Jump(place dst,syntax tag)
+  dst = dst *% 100 +% word(tag::N) *% 10 +% sizeof<Lane_{tag}>()
+fragment Step(place dst,syntax phase,syntax next={phase})
+  expand Jump(dst,{next})
+pub fragment Read(place dst,syntax key,syntax next={key})
+  expand Step(dst,next)
+  expand Step(dst,{next})
+"""
+        run = request('run', path='app.vive', source=caller, entry='probe',
+                      files={'lib.vive': owner, 'reader.vive': siblings})
+        self.assertEqual(run['observation']['result'], 2224)
+        base = review(owner, siblings)
+        for width in ('u16', 'u32'):
+            self.assertNotEqual(base, review(owner, siblings.replace(width, 'u64')))
+
         owner = owner.replace('Quote(place dst)', 'Quote(place dst,syntax first=third)')
         copied = reader.split('pub fragment')[0] + """fragment Jump(place dst,syntax key,syntax leaf=key)
   dst = word({key}::N) *% 10 +% sizeof<Lane_{leaf}>()

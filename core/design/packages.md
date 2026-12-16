@@ -6270,6 +6270,9 @@ Check `first::N` in both cases. If the helper with `next={key}`
 passes `{next}` to another helper, its receiver can select
 `third::N` and `Lane_third`. Check the selections at **each**
 call, including any reads before the argument was forwarded.
+For example, `Step(dst,next)` and `Step(dst,{next})` can select
+different layouts when `Step` forwards a syntax default. Check the
+layout selected through each call.
 This includes a `..` argument. Even when the public caller can
 override the name, a receiver with `syntax leaf=key` can select
 `third::N` through `{key}::N` and `Lane_third` through `Lane_{leaf}`.
