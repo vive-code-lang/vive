@@ -595,6 +595,9 @@ A selectable flat table appears under its name. A selection of
 type if `T` has offsets.
 An indexed expression in a parameter default contributes its
 result type even when the table or column name is fixed.
+If the default reads an earlier syntax input, the supplied index
+keeps its original scope. The helper’s entry reports the type
+under that input’s name for a table from the caller’s file.
 A syntax input or static row can supply the whole selection.
 With `syntax cell=Rates::fee`, indexing `cell[i]` contributes the
 column type. This also applies when inputs form the name together

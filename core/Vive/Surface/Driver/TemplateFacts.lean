@@ -518,6 +518,7 @@ private def rowHeads (args : Captured) (ts : Array Token) : Array (Nat × Nat) :
 
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
     (ts : Array Token) (use : SelectorUse) : Observed × List IndexedRead := Id.run do
+  let input := use matches .input
   let caller := !(use matches .operand _)
   let mut out := []
   let mut columns := []
@@ -537,11 +538,11 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
       (name ++ ":" ++ ts[end_+1]!.text,end_+2) else (name,end_)
     let last := label?.getD name
     let bracket := indexedAt ts i end_
-    let whole? := if bracket || !named || i < 2 && last.back != '}' then none else
+    let whole? := if bracket || !named || i < 2 && last.back != '}' && !input then none else
       let input := if last.back != '}' then last else
         "{" ++ (last.toSubstring.takeRightWhile (· != '{')).toString
       (argument? args.get input).filter Fixed.indexed
-    let indexed := bracket || whole?.isSome && (last.back == '}' || traversal i)
+    let indexed := bracket || whole?.isSome && (input || last.back == '}' || traversal i)
     unless label?.isSome || caller && indexed do
       if let .operand (some read) := use then out := read root ++ out
       continue
@@ -567,7 +568,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
         else if word == term && target.text.front != '(' then none
         else some ({target with site,text := Source.labelPath word},none,"")
     let (target,label?,label) := alias?.getD (target,label?,label)
-    let supplied := alias?.isSome || (use matches .input) || named && row?.isSome || caller &&
+    let supplied := alias?.isSome || input || named && row?.isSome || caller &&
       (argument? args.get (leadingName family)).any fun a => !a.literal || indexed && label?.isNone
     unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do continue
     let codes := b.books target.site.1
@@ -2035,7 +2036,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let inputs := Thunk.pure earlier
     reads := operandReads b f.definitionId inputs text ++ reads
     -- Only an index or a field can add a type to the scalar reads above.
-    if (indexed && text.contains '{') || (text.contains '[' && hasSelector text) ||
+    if indexed || (text.contains '[' && hasSelector text) ||
         (text.contains '.' && Vive.Text.hasPair text ':') then
       columnTypes := (select .input b inputs text).2 ++ columnTypes
     layouts := layoutTypes b f [] inputs text {} :: layouts

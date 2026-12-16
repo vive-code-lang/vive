@@ -4337,6 +4337,10 @@ its expansion row. In another file the helper uses its own input
 name as the key. For example, `item::fee` describes the caller’s
 column if the helper reads `item[i]`. The bare default also
 contributes to `constants` if `Prices` has a member named `fee`.
+If an imported helper declares `syntax item, n:word=item`, passing
+`Prices[i]` as `item` supplies the indexed default for `n`. Check
+`item` under that expansion’s `columnTypes`. Passing `n` explicitly
+leaves this default unused.
 If `syntax field=fee[0]` completes `Prices::{field}`, check both
 `columnTypes` and `constants`. The default selects a column and
 a caller can still pass a scalar member.

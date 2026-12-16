@@ -1599,6 +1599,20 @@ fragment Pick(place out, syntax key)
     old = capture(pinned)["templates"]
     assert capture(pinned.replace("cost 7", "Two 9"))["templates"] == old
     assert capture(pinned.replace("cost:u8", "cost:f32"))["templates"] != old
+    (work / "read_price.vive").write_text(
+        "pub fragment Read(place out, syntax item, n:word=item)\n  out = n\n")
+    quote = """import read_price (Read)
+table Prices u16
+  11
+pub fragment Quote(place out, syntax i=0)
+  expand Read(out, Prices[i])
+"""
+    call, = capture(quote)["templates"]["Quote"]["expansions"]
+    assert call["columnTypes"] == {"item": "word"}
+    changed, = capture(quote.replace("Prices u16", "Prices f32"))["templates"]["Quote"]["expansions"]
+    assert changed["columnTypes"] == {"item": "f32"}
+    given = quote.replace("Prices[i])", "Prices[i], 11)")
+    assert capture(given.replace("Prices u16", "Prices f32")) == capture(given)
     indexed = default.replace("book=Prices", "`cell`=Prices::cost").replace("book::cost[", "`cell`[")
     old = capture(indexed)["templates"]["Read"]
     assert old["columnTypes"]["Prices::cost"] == "word"
