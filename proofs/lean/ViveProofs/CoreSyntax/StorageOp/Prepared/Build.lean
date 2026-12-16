@@ -41,6 +41,7 @@ theorem lines (fields : FieldsNamed p.records) (src : Scope (ValueInputs.bodySco
   obtain ⟨_,ok,run⟩ := bind_ok run
   cases Except.ok.inj step
   cases Except.ok.inj run
-  exact line fields ready (of_mapError ok)
+  have kept := line fields ready (of_mapError ok)
+  simpa only [Allocated,Builder.schedule_frame] using kept
 
 end ViveProofs.CoreSyntax.StorageOp.Prepared

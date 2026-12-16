@@ -3,6 +3,7 @@ import Vive.Analysis.Associations
 import Vive.Core.Check.Operands
 import Vive.Core.Check.PlaceOperands.Plan
 import Vive.Core.DeferredIndex
+import Vive.Core.FieldProjection
 import Vive.Core.SourceScope
 import Vive.Core.ValueInputs
 import Vive.Source.Syntax
@@ -84,6 +85,14 @@ inductive Statement where
   | jump (label : String)
   | effect (op : Op) (edge : Check.Continuation)
   deriving Inhabited
+
+/-- Field setup is part of the atom, before the comparison itself. -/
+def testSite (d : Proc) (first : Nat) : Nat := Id.run do
+  let mut pos := first
+  for line in d.body[pos:] do
+    unless line.words.head? == some "borrow.place" && line.words[1]?.any FieldProjection.isActual do break
+    pos := pos + 1
+  return pos
 
 structure Script where
   frame : Proc

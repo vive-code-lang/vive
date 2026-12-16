@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeSet.Basic
 import Vive.Source.Call
 import Vive.Core.Check.WorkingSlots
 import Vive.Core.Check.MatchCalls
@@ -72,6 +73,58 @@ def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
     current ← read current pc lines[pc]
   return current
 
+/-- Reissue immutable field addresses on return from an earlier
+    whole-input call. The ordinary lifetime pass ends the earlier loans
+    before the call and preserves them on a path that skips it. -/
+def Builder.loanReturns (b : Builder) (d : Proc) (starts : Array Nat) (n : Nat) : List Nat := Id.run do
+  if n == b.initializers.size || b.calls.isEmpty || b.initializers.back!.words.head? != some "borrow.place" then
+    return []
+  let roots := (b.initializers.extract n b.initializers.size).filterMap fun l =>
+    (b.loanRoot? l).bind b.position?
+  let labels := Std.HashMap.ofList d.labels
+  let target (label : String) : List Nat := (labels[label]?.bind (starts[·]?)).toList
+  let mut pcs : Std.TreeSet Nat := {}
+  for (pc,(op,edge)) in b.calls do
+    if let .call _ _ args _ := op then
+      if args.any roots.contains then
+        let edges := match edge with
+          | .branch yes no => target yes ++ target no
+          | .target yes => target yes
+          | .otherwise no => (pc + 1) :: target no
+          | .next | .propagate => [pc + 1]
+        for i in edges do pcs := pcs.insert i
+  return pcs.toList.reverse
+
+def shiftCalls (calls : Std.TreeMap Nat (Op × Continuation)) (cut size : Nat) : Std.TreeMap Nat (Op × Continuation) :=
+  calls.foldl (init := ({} : Std.TreeMap Nat (Op × Continuation))) fun t i op =>
+    t.insert (if i < cut then i else i + size) op
+
+/-- A jump to the insertion point must enter the new prelude.
+    The call at that point moves with its instruction. -/
+def Builder.reissue (b : Builder) (starts : Array Nat) (n pc : Nat) : Builder × Array Nat :=
+  let cut := min pc b.lines.size
+  let refs := b.initializers.extract n b.initializers.size
+  let lines := b.lines.extract 0 cut ++ refs ++ b.lines.extract cut b.lines.size
+  let index := starts.map fun i => if i ≤ cut then i else i + refs.size
+  ({b with lines, calls := shiftCalls b.calls cut refs.size},index)
+
+def Builder.schedule (b : Builder) (d : Proc) (starts : Array Nat) (n : Nat) : Builder × Array Nat :=
+  (b.loanReturns d starts n).foldl (fun pair pc => pair.1.reissue pair.2 n pc) (b,starts)
+
+theorem Builder.schedule_inv (P : Builder → Array Nat → Prop) (init : P b xs)
+    (step : ∀ b xs pc, P b xs → P (b.reissue xs n pc).1 (b.reissue xs n pc).2) :
+    P (b.schedule d xs n).1 (b.schedule d xs n).2 := by
+  unfold Builder.schedule
+  generalize b.loanReturns d xs n = edges
+  induction edges generalizing b xs with
+  | nil => exact init
+  | cons pc more ih => exact ih (step b xs pc init)
+
+theorem Builder.schedule_frame {b : Builder} :
+    (b.schedule d xs n).1.toBuilder = b.toBuilder := by
+  apply Builder.schedule_inv (fun next _ => next.toBuilder = b.toBuilder) rfl
+  exact fun _ _ _ keep => keep
+
 /-- Record the start of each emitted span for resolving its labels. -/
 def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
     (matchResults : Std.HashSet String) : Result (Builder × Array Nat) :=
@@ -79,9 +132,10 @@ def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodLookup)
   let initial := Builder.initial visible
   let frames := Frames.ofBody d (.fromNames visible initial.slots initial.positions) rfl
   foldLines d.body (initial,#[]) fun (b,starts) pc line => do
+    let count := b.initializers.size
     let starts := starts.push b.lines.size
     let b ← problemAt line.location (prepareLine p scope methods d visible matchResults b pc line frames)
-    return (b,starts)
+    return b.schedule d starts count
 
 def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
   let reserved := fun (test : String → Bool) =>

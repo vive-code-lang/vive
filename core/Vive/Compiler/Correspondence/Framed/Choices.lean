@@ -106,7 +106,7 @@ structure Reading (site : Site) where
 
 def Atom.resolve (a : Atom String) (script : Frame.Script) : Result (Atom Nat) := do
   let pc := Capture.lookup script
-  let test ← a.test?.mapM fun (at_,n) => do return (← pc at_,n)
+  let test ← a.test?.mapM fun (at_,n) => do return (Frame.testSite script.frame (← pc at_),n)
   return ⟨← pc a.first,← pc a.last,test,a.words?⟩
 
 def Site.read (site : Site) (script : Frame.Script) : Result (Reading site) := do

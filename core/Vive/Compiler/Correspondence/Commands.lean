@@ -267,20 +267,28 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
   let labels := Std.HashMap.ofList d.labels
   let propagated := refusalExit? forms
   let pc := fun n => (labels[n]?).elim (throw s!"missing source label '{n}'") pure
-  let reads ← o.reads.toList.filterMapM fun r => do
+  let mut reads ← o.reads.toList.filterMapM fun r => do
     let u : ReadUse := ⟨← operands.index r.place,← operands.index r.saved,
       ← pc (markAt true r.start),← pc (markAt true r.stop)⟩
     -- Distinct source markers can resolve to the same instruction.
     return if u.start == u.stop && u.place == u.saved then none else some u
-  let predicates ← o.predicates.toList.mapM fun t => do
-    let pos ← pc (markAt true t.site)
+  let mut predicates : Array Predicate := #[]
+  for t in o.predicates do
+    let first ← pc (markAt true t.site)
+    let pos := testSite d first
     let (alternatives,destination) ← match t.alternatives with
       | .branch accept reject => do
         let yes ← accept.elim (pure (pos+1)) pc
         let no ← reject.elim (propagated.elim (throw "missing guard refusal") pure) pc
         pure (.result (.next yes) (.next no),none)
       | .select dst l r => do pure (.result (.word (← operands.word l)) (.word (← operands.word r)),some (← operands.index dst))
-    return (⟨t.operator,t.negate,← operands.word t.left,← operands.word t.right,pos,alternatives,destination⟩ : Predicate)
+    let left ← operands.word t.left
+    let right ← operands.word t.right
+    -- The read checker verifies that both registers survive field setup.
+    if first < pos then
+      for arg in [left,right] do
+        if let .reg i := arg then reads := ⟨i,i,first,pos⟩ :: reads
+    predicates := predicates.push ⟨t.operator,t.negate,left,right,pos,alternatives,destination⟩
   let calculations ← o.calculations.toList.mapM fun u => do
     let some start := labels[markAt true u.start]? | throw "missing start of source operator"
     let some stop := labels[markAt false u.stop]? | throw "missing end of source operator"
@@ -288,7 +296,7 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
       ← operands.word u.result,start,stop,refusal⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !isExpression label}
-  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := o.counts.toList,literals}
+  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates := predicates.toList,counts := o.counts.toList,literals}
 
 def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (o : Surface.Frame.Observed)

@@ -27,6 +27,58 @@ private theorem line (hit : prepareLine p scope methods d visible names b pc sit
     apply (prior.move first).move
     exact ⟨⟨rfl,(Homes.operation add).pref⟩,rfl⟩
 
+theorem shiftCalls_lookup (calls : Std.TreeMap Nat (Op × Continuation)) (cut size j : Nat) (v : Op × Continuation) :
+    (shiftCalls calls cut size)[j]? = some v ↔
+      ∃ i, (if i < cut then i else i + size) = j ∧ calls[i]? = some v := by
+  let at_ (i : Nat) := if i < cut then i else i + size
+  have unique {i k : Nat} (same : at_ i = at_ k) : i = k := by
+    unfold at_ at same
+    split at same <;> split at same <;> omega
+  let insert := fun (t : Std.TreeMap Nat (Op × Continuation)) (x : Nat × (Op × Continuation)) =>
+    t.insert (at_ x.1) x.2
+  have fill (xs : List (Nat × (Op × Continuation))) (sub : xs ⊆ calls.toList)
+      (t : Std.TreeMap Nat (Op × Continuation))
+      (prior : t[j]? = some v → ∃ i, at_ i = j ∧ calls[i]? = some v) :
+      (xs.foldl insert t)[j]? = some v ↔ t[j]? = some v ∨ ∃ i, at_ i = j ∧ (i,v) ∈ xs := by
+    induction xs generalizing t with
+    | nil => simp
+    | cons x xs ih =>
+      obtain ⟨k,w⟩ := x
+      have hw := Std.TreeMap.mem_toList_iff_getElem?_eq_some.mp (sub (List.mem_cons_self ..))
+      have keep : (insert t (k,w))[j]? = some v ↔ t[j]? = some v ∨ (at_ k = j ∧ w = v) := by
+        simp only [insert,Std.TreeMap.getElem?_insert]
+        by_cases h : at_ k = j
+        · by_cases old : t[j]? = some v
+          · obtain ⟨i,e,ok⟩ := prior old
+            have : i = k := unique (e.trans h.symm)
+            subst i
+            simp_all
+          · simp_all
+        · simp [h]
+      have pass : (insert t (k,w))[j]? = some v → ∃ i, at_ i = j ∧ calls[i]? = some v := by
+        intro entry
+        rcases keep.mp entry with old | ⟨pos,rfl⟩
+        · exact prior old
+        · exact ⟨k,pos,hw⟩
+      rw [List.foldl_cons,ih (fun _ mem => sub (List.mem_cons_of_mem _ mem)) _ pass, keep]
+      simp only [List.mem_cons,Prod.mk.injEq]
+      simp only [and_or_left,exists_or,or_assoc]
+      rw [show (∃ x, at_ x = j ∧ x = k ∧ v = w) ↔ at_ k = j ∧ w = v from
+        ⟨fun ⟨_,pos,rfl,e⟩ => ⟨pos,e.symm⟩,fun ⟨pos,e⟩ => ⟨k,pos,rfl,e.symm⟩⟩]
+  unfold shiftCalls
+  rw [Std.TreeMap.foldl_eq_foldl_toList]
+  change (calls.toList.foldl insert {})[j]? = some v ↔ _
+  rw [fill _ (by simp) _ (by simp)]
+  simp [Std.TreeMap.mem_toList_iff_getElem?_eq_some,at_]
+
+theorem Ready.schedule (h : Ready p scope methods d v b) : Ready p scope methods d v (b.schedule d xs n).1 := by
+  apply Builder.schedule_inv (fun b _ => Ready p scope methods d v b) h
+  intro b xs pc h
+  simp only [Builder.reissue]
+  refine ⟨h.1,fun pc op c hit => ?_⟩
+  obtain ⟨i,_,ok⟩ := (shiftCalls_lookup ..).mp hit
+  exact h.2 _ _ _ ok
+
 private theorem lines (hit : prepareLines p scope methods d names = .ok (out,starts)) :
     Ready p scope methods d (ValueInputs.bodyScope d) out := by
   simp only [prepareLines,Frames.ofBody_eq,foldLines] at hit
@@ -37,7 +89,7 @@ private theorem lines (hit : prepareLines p scope methods d names = .ok (out,sta
   obtain ⟨_,ok,run⟩ := bind_ok run
   cases step
   cases run
-  exact line (of_mapError ok) ready
+  exact (line (of_mapError ok) ready).schedule
 
 theorem Issued.align (h : Issued p s ms d v frame op)
     (target : d.layoutSite = e.layoutSite) (origin : v.origin = e.origin) (params : v.params = e.params) :

@@ -37,7 +37,7 @@ private theorem prior (n : Nat) (bound : n ≤ d.body.size)
     have site : Source d d.body[i]! := by
       rw [getElem!_pos d.body i inside]
       exact .original (Array.getElem_mem inside)
-    exact line site (ih (by omega) ready) (ControlFlow.explained read)
+    exact (line site (ih (by omega) ready) (ControlFlow.explained read)).schedule
 
 private theorem lines (ok : prepareLines p scope methods d names = .ok (last,starts)) : Ready d last := by
   rw [Preparation.read_eq, Instructions.fold_eq] at ok

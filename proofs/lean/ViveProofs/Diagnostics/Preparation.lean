@@ -31,7 +31,7 @@ def initial (d : Proc) : State := (Builder.initial (ValueInputs.bodyScope d),#[]
 def step (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) (matches_ : Names)
     (s : State) (pc : Nat) (line : Line) : Result State := do
   let b ← problemAt line.location (prepareLine p scope methods d (ValueInputs.bodyScope d) matches_ s.1 pc line)
-  return (b,s.2.push s.1.lines.size)
+  return b.schedule d (s.2.push s.1.lines.size) s.1.initializers.size
 
 theorem step_error {s : State} :
     step p scope methods d matches_ s pc line = .error msg ↔

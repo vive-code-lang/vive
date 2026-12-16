@@ -1041,6 +1041,8 @@ With `values:slice<word>` and an array field `packet.samples:array<word,3>`,
 field loan has no bounds refusal.
 The checker can bind a read-only input field before a window choice.
 Repeated selections between calls can share the same field address.
+If an earlier call passes the whole input, Core renews the field loan
+when the input returns to this frame.
 Each range checks its own bounds at the original instruction.
 
 A named input group can supply the record. If `lot.offer.bid` is an input,

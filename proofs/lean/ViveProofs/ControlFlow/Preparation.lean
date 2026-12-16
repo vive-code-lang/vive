@@ -53,6 +53,18 @@ private theorem line_grows (hit : prepareLine p scope methods d visible names b 
     cases Except.ok.inj done
     simp [Builder.addLine,Builder.entryLoans,same]
 
+theorem Starts.schedule {b : Builder} (h : Starts xs n b.lines.size) :
+    Starts (b.schedule d xs k).2 n (b.schedule d xs k).1.lines.size := by
+  apply Builder.schedule_inv (fun b xs => Starts xs n b.lines.size) h
+  intro b xs pc h
+  simp only [Builder.reissue]
+  simp only [Array.size_append, Array.size_extract]
+  refine ⟨by simp [h.size],by have := h.count; omega,?_⟩
+  intro i mem
+  obtain ⟨j,ok,rfl⟩ := Array.mem_map.mp mem
+  have := h.positions j ok
+  split <;> omega
+
 open Diagnostics in
 private theorem positions (n : Nat)
     (ok : Instructions.prior (Preparation.step p scope methods d names) d.body
@@ -65,7 +77,7 @@ private theorem positions (n : Nat)
     obtain ⟨⟨b,xs⟩,before,one⟩ := Result.bind_ok ok
     obtain ⟨buf,read,result⟩ := Result.bind_ok one
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj result)
-    exact (ih before).push (line_grows (explained read))
+    exact ((ih before).push (line_grows (explained read))).schedule
 
 theorem start_offsets (ok : prepareLines p scope methods d names = .ok (last,starts)) :
     Starts starts d.body.size last.lines.size := by

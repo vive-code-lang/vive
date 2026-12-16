@@ -72,7 +72,7 @@ private theorem prior (alias_ : Aliases d) (ground_ : Grounded d) (n : Nat) (bou
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj result)
     have in_ : i < d.body.size := bound
     have parent : Holds d d.body[i]! := by rw [getElem!_pos d.body i in_]; exact ground_ _ (Array.getElem_mem in_)
-    exact line alias_ parent (ih (by omega) before) (ControlFlow.explained read)
+    exact (line alias_ parent (ih (by omega) before) (ControlFlow.explained read)).schedule
 
 private theorem lines (alias_ : Aliases d) (rows : Grounded d) (ok : prepareLines p scope methods d names_ = .ok (last,starts)) :
     Issuing d last := by

@@ -7996,7 +7996,8 @@ A [choice between whole field windows](../../core/tests/integration/source_forms
 such as `if first then packet.left[..] else packet.right[..]` borrows
 the selected array at its own length. The two lengths can differ.
 A read-only record input or a captured record can lend its fields this
-way. If one arm uses `packet.right[i,1]`, only that arm checks `i`.
+way. You can pass the whole record to a reader before making the choice.
+If one arm uses `packet.right[i,1]`, only that arm checks `i`.
 In `if first then packet.else[..] else packet.right[..]`, the first
 `else` names the field and the second separates the arms.
 The [packet readers](examples/observations.vive) use `packet:Packet`

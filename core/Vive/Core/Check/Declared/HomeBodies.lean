@@ -87,7 +87,8 @@ theorem lines (hit : prepareLines p scope methods d names = .ok (b,index)) :
   obtain ⟨_,ok,run⟩ := bind_ok run
   cases Except.ok.inj step
   cases Except.ok.inj run
-  exact ready.trans (line (of_mapError ok))
+  have kept := ready.trans (line (of_mapError ok))
+  simpa only [Builder.schedule_frame] using kept
 
 theorem priorityPlaces {b out : PlaceOperands.Builder} (ok : b.priorityPlaces rs d = .ok out) :
     Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan :=

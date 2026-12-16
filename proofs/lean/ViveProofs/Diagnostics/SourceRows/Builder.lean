@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.SourceRows.Invocations
+import Vive.Core.Check.CallTyping.Elaborated
 import ViveProofs.Diagnostics.Preparation
 import ViveProofs.Diagnostics.SourceRows.Introduced
 
@@ -18,6 +19,21 @@ theorem Ready.entryLoans (r : Ready d b holds) : Ready d (b.entryLoans frame) ho
   · simp only [All.empty,true_and,All.append]
     exact ⟨r.2.1,⟨r.2.2.1,r.1⟩,r.2.2.2⟩
   · exact r
+
+theorem All.extract (h : All holds lines) : All holds (lines.extract lo hi) := by
+  intro x mem
+  obtain ⟨_,_,rfl⟩ := Array.mem_extract_iff_getElem.mp mem
+  exact h _ (Array.getElem_mem _)
+
+theorem Ready.schedule (h : Ready d b holds) : Ready d (b.schedule d xs n).1 holds := by
+  apply Builder.schedule_inv (fun b _ => Ready d b holds) h
+  intro b xs pc h
+  simp only [Builder.reissue]
+  obtain ⟨before,rows,init,calls⟩ := h
+  simp only [Ready,All.append]
+  refine ⟨before,⟨⟨rows.extract,init.extract⟩,rows.extract⟩,init,fun pc op hit => ?_⟩
+  obtain ⟨i,_,ok⟩ := (CallTyping.shiftCalls_lookup ..).mp hit
+  exact calls i op ok
 
 theorem Ready.addLine (ready : Ready d b holds) (origin : holds line) : Ready d (b.addLine line) holds := by
   simp only [Ready,Builder.addLine,All.empty,All.push,All.append,true_and]
