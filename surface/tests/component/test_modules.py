@@ -1613,6 +1613,25 @@ pub fragment Read(place dst,syntax names,syntax op=ops.sizeof,syntax name=sizeof
             client = source.replace('Hidden = u8', 'Hidden = ' + kind) + call
             self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], result)
 
+    def test_a_type_prefix_keeps_the_imported_spelling_of_each_match(self):
+        files = {'widths.vive': 'pub type A = u8\npub type B = u32'}
+        reports = []
+        for first, last, expected in [('K_L', 'K_R', 32), ('K_R', 'K_S', 8)]:
+            source = f'import widths (A as {first}, B as {last}, A as Spare)\n' + """pub fragment Read(place dst, syntax key)
+  dst = K_{key}.bit_width
+pub fn run() -> dst:word
+  expand Read(dst,R)
+"""
+            fields = dict(path='app.vive', source=source, files=files)
+            self.assertEqual(request('run', entry='run', **fields)['observation']['result'], expected)
+            row = request('api', **fields)['templates']['Read']
+            self.assertEqual(row['matchedImports'], [[first, 'widths.A'], [last, 'widths.B']])
+            reports.append(row['references'])
+            fixed = source.replace('  dst =', '  static for key in [R]\n    dst =')
+            aliases = request('api', source=fixed, path='app.vive', files=files)['aliases']
+            self.assertEqual(set(aliases), {'widths.A' if first == 'K_R' else 'widths.B'})
+        self.assertEqual(reports[0], reports[1])
+
     def test_copied_type_queries_keep_each_selected_import(self):
         fields = dict(path='app.vive', files={'widths.vive': 'pub type A = u8\npub type B = u32'})
         reports = []

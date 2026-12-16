@@ -1087,6 +1087,7 @@ private def projectedColumns (known : Captured) (loop : Frame.Family) : Frame.Fa
 
 private structure CatalogReads where
   layouts : List String := []
+  matched : List (String × String) := []
   direct : Observed := []
   cells : Observed := []
   bytes : Constants := []
@@ -1181,12 +1182,12 @@ private def numericReceiver? (a : Fixed) :=
 private def nominalRefs (providers : String → Frame.TypeNames) (arg : Fixed) :=
   (nominalMatches providers arg).map (·.key)
 
-private def suppliedTypeRefs (b : Review) (a : Fixed) :=
+private def suppliedTypes (b : Review) (a : Fixed) :=
   let a := (numericReceiver? a).getD a
   -- A complete local hole keeps its name. A prefix such as H_{tag}
   -- can select several declarations in the supplying file.
   let names := a.refs.map fun (file,ty) => (file,if Frame.Family.bracedName ty then Frame.Family.roleKey ty else ty)
-  nominalRefs b.providers {a with refs? := some names}
+  nominalMatches b.providers {a with refs? := some names}
 
 private abbrev TypeOperands := Std.HashMap String (List Fixed)
 
@@ -1224,8 +1225,11 @@ private def syntaxOperands (f : Frame.DeclarationFamily) (b : Review) (scope : T
   let mut issued := {}
   for p in f.parameters do
     if p.input.captured then continue
-    -- An open operand can acquire a lexical type from a column.
-    issued := issued.insert p.key (argument? scope.get p.key).toList
+    -- A whole unsupplied name belongs to its caller. A literal
+    -- prefix can still complete it in the declaring file.
+    let arg := (argument? scope.get p.key).getD
+      {site := f.definitionId,text := marker p.key,emitted := true,refs? := some []}
+    issued := issued.insert p.key [arg]
   return issued
 
 private def readsType (issued : Thunk TypeOperands) (text : String) :=
@@ -1768,7 +1772,10 @@ private def literalName (f : Frame.DeclarationFamily) (name : String) :=
   Identifier.valid name && !f.parameters.any (·.key == name)
 
 private def CatalogReads.report (r : CatalogReads) (row : Json) (spell : String → String)
-    (inherited : Constants := []) (imports : List String := []) :=
+    (inherited : Constants := []) (imports : List String := []) (selectors : Array Json := #[]) :=
+  let selectors := r.matched.foldl (init := selectors) fun names (n,key) =>
+    names.push (.arr #[.str n,.str (spell key)])
+  let row := if selectors.isEmpty then row else row.setObjVal! "matchedImports" (.arr selectors)
   -- Switching two imports can change a default without changing the reached set.
   let refs := r.layouts.map spell ++ imports
   let row := if refs.isEmpty then row else row.setObjVal! "references" (toJson refs)
@@ -3008,6 +3015,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let hasSelector := hasSelector f (indexedInputs b f scope) scope
   let shadows? := placeShadows? f
   let mut reached := []
+  let mut imports := []
   if f.body.any (fun text => hasSelector text || readsType issued text) then
     let scopes := (decls?.map (·.scopes)).getD {}
     let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
@@ -3035,11 +3043,12 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           -- private column alone does not expose its literal cells.
           if !name.contains '{' && !env.contains name && !scope.get.contains name &&
               (input? inputs.get operand).isSome then
-            [({site := f.definitionId,text := name} : Fixed)]
+            [({site := f.definitionId,text := name,literal := true} : Fixed)]
           else typeWords f.definitionId env name (some ({},regions))
       let selected := selectedSlot? f.definitionId scope.get loops
       let mut bindings := issued.get.filterMap fun key values =>
-        (argument? scope.get key).map fun a => (selected {} a.text).getD values
+        if let some a := argument? scope.get key then some ((selected {} a.text).getD values) else
+        if values.any (·.emitted) then some values else none
       for l in regions.reverse, group in groups.reverse do
         let prior := bindings
         let source? := l.argument?.bind (argument? scope.get)
@@ -3096,8 +3105,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       if let some (args,typed,columns?) := active? then
         for name in layoutTypes view f loops args text {} (issued := typed) do
           for a in typeWords f.definitionId typed name columns? do
-            for key in suppliedTypeRefs view a do
-              reached := (a.site.1,a.text,key) :: reached
+            for ref in suppliedTypes view a do
+              reached := (a.site.1,ref.selector?.getD a.text,ref.key) :: reached
+              if let some name := ref.selector? then
+                if b.display ref.key != name then imports := (name,ref.key) :: imports
       unless indexed do continue
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
@@ -3175,7 +3186,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   -- select a declaration already named by another operand or default.
   let newTypes := reached.reverse.eraseDups.filterMap fun (_,name,key) =>
     if explicit.contains key && b.display key == name then none else some key
-  return {catalog with direct := reads,columnTypes,layouts := newTypes ++ explicit}
+  return {catalog with direct := reads,columnTypes,layouts := newTypes ++ explicit,matched := imports.reverse.eraseDups}
 
 private def groupedOperand (text : String) :=
   text.front == '(' && text.back == ')' || text.front == '[' && text.back == ']'
@@ -3603,7 +3614,8 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       if !p.input.captured && !(catalog.layouts.isEmpty && reached.layouts.isEmpty && reached.types.isEmpty) then
         let used := fun k => catalog.layouts.contains k || reached.layouts.contains k ||
           reached.types.any (·.get.any (·.key == k))
-        let refs := (((issued.get.getD p.key []).flatMap (suppliedTypeRefs b)).filter used).map b.display
+        let selected := (issued.get.getD p.key []).flatMap (suppliedTypes b)
+        let refs := selected.filterMap fun ref => if used ref.key then some (b.display ref.key) else none
         unless refs.isEmpty || refs == [text] do inputs := inputs.modify i (·.setObjVal! "references" (toJson refs))
   let row := report inputs
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
@@ -6474,7 +6486,6 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
         if let some n := ref.selector? then
           selectors := selectors.push (.arr #[.str n,.str target])
         else imports := target :: imports
-      unless selectors.isEmpty do row := row.setObjVal! "matchedImports" (.arr selectors)
       let mut signatures := #[]
       for use in reads.signatures do
         let key := (use.file,use.name)
@@ -6505,7 +6516,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
       types := captured ++ types
       row := addExpansions generated reads.expansions
       let catalog := templateConstants f bindings known (decls? := some reads) (outer? := project?)
-      row := catalog.report row spell (constants catalog.cells ++ reads.cells) imports.reverse
+      row := catalog.report row spell (constants catalog.cells ++ reads.cells) imports.reverse selectors
       types := catalog.layouts ++ types
       let settings? := if f.statements then reads.workerRoles[f.definitionId]? else
         if f.roles.isEmpty then none else some roles

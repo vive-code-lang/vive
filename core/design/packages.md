@@ -5188,6 +5188,10 @@ or state. For example, if two imports exchange the aliases `L` and `R`,
 a worker using `%L, %R` changes even though both layouts are still present.
 For a pattern such as `x:Tag{suffix}`, `matchedImports` also shows the imported
 names that a caller can select. Each pair gives the name and its checked type.
+Check the same pairs for `K_{key}.bit_width` on a fragment or a
+nested expansion. Changing which import supplies `K_R` can alter
+the width even if the ordered layouts stay the same. A column
+fixed by `static for key in [R]` selects only `K_R`.
 A generated `frame State` can shadow a provider’s `State`. If a static
 branch or an empty loop can omit the local layout, the worker may still
 use the provider’s layout. The contract includes both possibilities.

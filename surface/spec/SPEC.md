@@ -722,6 +722,11 @@ each import that matches. For example, `%Tag{suffix}` can use a frame
 imported as `TagRead`. Renaming the import to `TagWrite` changes which
 values of `suffix` match. A caller-supplied name with no fixed binding
 adds no import.
+In a fragment, `K_{suffix}.bit_width` uses the module that supplied
+`K_`. If `syntax suffix` is open, the review includes each matching
+import under its local spelling. If a literal row fixes `suffix`
+to `R`, the query selects `K_R` alone. A record field with the same
+name does not by itself select a type.
 
 A declaration in a static arm shadows a lexical type or frame in that
 arm. After a caller-selected conditional, the lexical name remains
