@@ -5638,8 +5638,9 @@ stays in one cell. A type or byte layout read there keeps its supplier.
 
 An item can supply just part of a type name. If you pass `[Lane]`,
 a helper that reads `{item}_Width.bit_width` selects your `Lane_Width`.
-With `Width_{item}.bit_width` it selects its own `Width_Lane`. You need
-no type named `Lane`. The pin follows the completed name for properties
+It selects its own `Width_Lane` with `Width_{item}.bit_width` or
+with `{part}_{item}.bit_width` inside `static for part in [Width]`.
+You need no type named `Lane`. The pin follows the completed name for properties
 such as `bit_width` and `extent`. Reading a field of a local record with
 that name leaves the unrelated type out of the pin.
 

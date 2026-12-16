@@ -4949,6 +4949,7 @@ pub fn run() -> dst:word
     def test_composed_widths_keep_the_supplier_of_the_first_part(self):
         source = """import issuer (Store)
 type Lane_Width = u8
+type Lane_Size = u32
 type Width_Lane = u64
 pub fragment Edit(place data)
   expand Store(data,[Lane])
@@ -4956,16 +4957,25 @@ pub fragment Edit(place data)
         files = {"issuer.vive": """type Lane_Width = u32
 type Width_Lane = u16
 type Local_Lane = u64
+type Bits_Lane = u16
 record State bit_width:word derive copy forget
-pub fragment Store(place data,syntax fields)
+pub fragment Store(place data,syntax fields,syntax suffix=Size)
   static for f in fields
     data.u16le[0] = {f}_Width.bit_width
     data.u16le[1] = Width_{f}.bit_width
     Local_{f} := State(3)
     data.u16le[2] = Local_{f}.bit_width
+    static for `f` in [Bits]
+      data.u16le[3] = {`f`}_{f}.bit_width
+    static for role in [{f}_{suffix}]
+      data.u16le[4] = sizeof<{role}>()
 """}
         api = request("api", source=source, path="user.vive", files=files)
-        self.assertEqual(set(api.get("aliases", {})), {"Lane_Width", "issuer.Width_Lane"})
+        self.assertEqual(set(api["aliases"]), {"Lane_Width", "Lane_Size", "issuer.Width_Lane", "issuer.Bits_Lane"})
+        client = "import user (Edit)\npub fn main(edit data:mutbytes):word\n  expand Edit(data)\n  return 0"
+        run = request("run", source=client, path="main.vive", files={**files, "user.vive": source},
+                      entry="main", inputs=["hex:" + "aa" * 10])
+        self.assertEqual(run["observation"]["mutableBytes"], [[8, 0, 16, 0, 3, 0, 16, 0, 4, 0]])
 
     def test_review_keeps_a_quoted_part_in_one_forwarded_cell(self):
         user = """import issuer (Store)

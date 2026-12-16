@@ -1192,12 +1192,30 @@ private abbrev TypeOperands := Std.HashMap String (List Fixed)
 
 /-- Keep the selected spelling and its supplier together until a use
     completes the name. A literal prefix belongs to the reader. -/
-private def typeWords (site : Origin) (inputs : TypeOperands) (name : String) : List Fixed :=
+private def typeWords (site : Origin) (inputs : TypeOperands) (name : String)
+    (columns? : Option (Keys × List Frame.Family) := none) : List Fixed :=
   if let some values := input? inputs name then values else
   if !name.contains '{' then [] else
-  let key := leadingName (name.dropWhile (· != '{'))
-  ((input? inputs key).getD []).filterMap fun a =>
-    composedName site (({} : Captured).insert key (some a)) name
+  let holes := name.dropWhile (· != '{')
+  let key := leadingName holes
+  let values := (input? inputs key).getD []
+  let rest := holes.drop key.length
+  if !rest.contains '{' then
+    values.filterMap fun a => composedName site (({} : Captured).insert key (some a)) name else
+  let used := mentions (inputs.map fun k _ => k) {} rest
+  let parts := inputs.filterMap fun k xs =>
+    if xs.isEmpty || !used.contains k then none else some (if xs.tail.isEmpty then xs.head? else none)
+  if values.isEmpty && parts.isEmpty then [] else
+  -- Resolve private columns by their row slots. Keep the supplied
+  -- markers intact until the first part determines the scope.
+  let names := columns?.elim [name] fun (words,rows) =>
+    let slots := words.map fun k slot => if (inputs.getD k []).isEmpty then slot else marker k
+    let slots := if values.isEmpty then slots else slots.insert key key
+    let rows := rows.filter (·.argument?.isNone)
+    let bind := fun t (env : Keys) => bound (env.filter fun k _ => (inputs.getD k []).isEmpty) t
+    (loopRows bind (.pure {}) rows (bound slots name)).2.toList
+  let values := if values.isEmpty then [{site,text := key}] else values
+  values.flatMap fun a => names.filterMap (composedName site (parts.insert key (some a)))
 
 /-- A supplied input can name a type or its from_bits operation.
     Body reads consult only these bindings, never private locals. -/
@@ -3010,7 +3028,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         guard (column != key)
         return ⟨column,key,none⟩
       let (words,regions,_) := if let some columns := statementRows f scope.get loops then columns copies [] else
-        indexColumns loops (scope.get.map fun key _ => key) id id copies
+        indexColumns loops (markers scope.get) id id copies
       let read := fun (env : TypeOperands) (term operand : String) =>
         (typeRoots [(bitsOwner? term).getD term] env.contains).flatMap fun name =>
           -- An input's column can supply a lexical type. An unrelated
@@ -3018,7 +3036,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           if !name.contains '{' && !env.contains name && !scope.get.contains name &&
               (input? inputs.get operand).isSome then
             [({site := f.definitionId,text := name} : Fixed)]
-          else typeWords f.definitionId env name
+          else typeWords f.definitionId env name (some ({},regions))
       let selected := selectedSlot? f.definitionId scope.get loops
       let mut bindings := issued.get.filterMap fun key values =>
         (argument? scope.get key).map fun a => (selected {} a.text).getD values
@@ -3039,12 +3057,12 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
               let each? := if (argument? o.early key).any (fun a => !a.literal && a.text == key)
                 then selected o.early text else none
               each?.getD (fixedArgument b o.family.definitionId o.early true text).toList
-            else if let some arg := source? then [({site := arg.site,text := cell} : Fixed)]
+            else if let some arg := source? then [({site := arg.site,text := cell,literal := arg.literal} : Fixed)]
             else read prior cell (group.loops.headD l).names[j]!
           bindings := bindings.insert key values.toList.flatten.eraseDups
       let typed := words.map fun operand key => read bindings key operand
       if typed.values.all List.isEmpty then return none
-      return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed)
+      return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed,some (words,regions))
     let active := Core.deferredIndex fun _ => scopes.groups.mapIdx fun k _ => Thunk.mk fun _ => visible scope k
     let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
     let mut seen : Std.HashSet (Nat × String) := {}
@@ -3054,7 +3072,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let indexed := hasSelector text || text.contains '[' && site.any (!·.loops.isEmpty)
       let scope := shadows?.elim scope fun shadow => scope.map (shadow i)
       let loops := site.elim [] (·.loops)
-      let active? := if !readsType issued text then none else if loops.isEmpty && shadows?.isNone then some (scope,issued.get)
+      let active? := if !readsType issued text then none else if loops.isEmpty && shadows?.isNone then some (scope,issued.get,none)
         else if shadows?.isSome then visible scope (scopes.sites[i]?.getD 0) else active.get[scopes.sites[i]!]?.bind Thunk.get
       unless indexed || active?.isSome do continue
       unless f.statements || site.any (·.body?.isSome) ||
@@ -3075,9 +3093,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         let names := places.get[i]!
         names.contains root || names.contains (leadingName name)
       let view := {view with place := shadow,tableSibling}
-      if let some (args,typed) := active? then
+      if let some (args,typed,columns?) := active? then
         for name in layoutTypes view f loops args text {} (issued := typed) do
-          for a in typeWords f.definitionId typed name do
+          for a in typeWords f.definitionId typed name columns? do
             for key in suppliedTypeRefs view a do
               reached := (a.site.1,a.text,key) :: reached
       unless indexed do continue
