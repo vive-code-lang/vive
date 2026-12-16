@@ -539,6 +539,26 @@ pub fn caller(`read`:word) -> result:word
         self.assertEqual(observe(fn, 7)[0], 41)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_rebound_name_and_its_alias_edit_the_same_field(self):
+        source = """record Row left right:word derive copy forget
+fragment Apply(place row,syntax key,syntax held=key)
+  static for key in [right]
+    row.{key} = 4
+    row.{held} +%= 5
+fragment Own(place row)
+  static for column in [left]
+    expand Apply(row,column)
+pub fn caller():word
+  row := Row(1,2)
+  expand Own(row)
+  return row.left *% 10 +% row.right
+"""
+        for name, key in [("read", "key"), ("{`T`}", "key"), ("T", "`key`")]:
+            with self.subTest(name=name, key=key):
+                fn = self.export(source.replace("column", name).replace("key", key), [], outputs=1)
+                self.assertEqual(observe(fn), (19,))
+                self.check_framed("sourceProgram")
+
     def test_selected_word_can_declare_and_read_a_private_place(self):
         fn = self.export("""fn pick(x:word):word => x
 fragment Read(syntax x, place dst)

@@ -5721,6 +5721,11 @@ When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual
 components of layout and worker member names.
+If a helper binds a bare input `key` to a column, an operand using
+`{key}` MUST select that column before an earlier invocation's
+binding. An exact `{key}` input takes precedence. A name written in
+a default can still select a protected column in that invocation.
+The same rules apply to quoted names and contextual keywords.
 A column named through a syntax default that captures a `static`
 input MUST use the input's private name. Its constant remains
 available through a bare alias of the protected column.

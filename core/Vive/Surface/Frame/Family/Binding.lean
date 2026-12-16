@@ -344,21 +344,32 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
   let some (.via issuer uses) := m.pending? | none
   uses.findSome? fun (owner,formal) =>
     let read := fun input => lex.supplied.findSome? fun (line,slots) => do
-      guard (lex.rows[line-1]?.bind (·.statement?) == some owner)
+      let header ← lex.rows[line-1]?
+      guard (header.statement? == some owner)
       let (name,_) ← slots.find? fun (_,key) => key == input
-      -- A bare quoted operand keeps its lexical choice. An alias
-      -- can still identify this exact input in its default.
-      if stored && input.front != '{' && (input.front == '`' || (Family.unbraced name).front == '`') then
+      if stored && input != formal then
+        guard (!header.caller.contains formal)
+        -- A name written in a default can select a protected column
+        -- of this invocation. Independent caller inputs keep their slots.
+        if (header.input? input).bind (·.supplier?) == some owner then
+          let exact := slotKey name
+          guard (!(lex.headers.find? (·.1.contains exact)).any fun (_,i) =>
+            lex.rows[i-1]?.bind (·.statement?) == some owner)
+      if stored && input.front != '{' && ((Family.unbraced name).front == '`' ||
+          input != formal && name.front == '{' && header.caller[input]? == some name) then
+        -- Leave an open quote or hole available to later lexical binders.
+        -- An alias or an already selected argument identifies this input.
+        let actual := (header.caller[input]?).getD name
         let row ← lex.rows[t.sourceLine-1]?
-        guard (((row.token t.sourceColumn).parameters row).contains (owner,some input))
+        guard (lex.headers.any (fun (keys,i) => i < line && keys.contains actual) ||
+          ((row.token t.sourceColumn).parameters row).contains (owner,some input))
       let id := slotId line name
       guard (env.contains (slotKey id))
       return (line,name,id)
     read formal <|> do
-      -- Leave a new protected binder in this statement free to mask
-      -- its bare name. A helper may already have received that name.
-      guard (issuer.isSome && formal.front == '{' &&
-        (issuer != some owner || lex.rows[t.sourceLine-1]?.bind (·.statement?) != some owner))
+      -- Try this invocation's bare input before following an older supply.
+      guard (formal.front == '{' && (stored || issuer.isSome &&
+        (issuer != some owner || lex.rows[t.sourceLine-1]?.bind (·.statement?) != some owner)))
       read (Family.unbraced formal)
 
 private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)
@@ -1197,7 +1208,7 @@ def inputSlots (rows : Array RowOrigin) (ts : Array Token) (i : Nat)
       let t := written[j]!
       let t := if t.text == "{" then {t with text := "{" ++ written[j+1]!.text ++ "}"} else t
       let slot := (Family.wholeHole? t).filter names.contains
-      slots := (slot.getD t.text,formal) :: slots
+      slots := (slot.getD t.placeKey.text,formal) :: slots
   return slots
 
 /-- Save the choice a new binder would hide. An explicit use of the

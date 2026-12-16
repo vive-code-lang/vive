@@ -3059,6 +3059,9 @@ The bare alias still reads the supplied value. If the caller and
 the fragment both define `Cell`, a column selecting the fragment's
 `Cell` keeps that layout when passed through a bare alias, even
 inside a private loop with the same name.
+If a helper binds `key` to its own `Cell`, `data.{key}` reads that
+layout even when the caller selected a different `Cell`. A separate
+`syntax {key}` input keeps its own binding.
 With `static n, syntax key={n}, syntax saved=key`, the input `n`
 has a private name. Inside `static for {key} in [3]`, `saved`
 still reads the constant supplied for `n`.
