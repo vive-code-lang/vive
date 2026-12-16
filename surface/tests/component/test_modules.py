@@ -3175,6 +3175,18 @@ pub fn run(x:word):word
             got = request('run', path=entry, entry='diamond', inputs=[0])
             self.assertEqual(got['observation']['result'], {'tag': 'Ok', 'payload': [2]})
 
+    def test_emitted_columns_keep_both_declarations_with_a_shared_name(self):
+        source = """codes Rate columns fee:u8
+  First 3
+table Rate
+  columns base:u16
+  7
+pub fn total(i:word):word => Rate::base[i] +% Rate::fee[i]
+"""
+        core = request("emit-core-export", path="rates.vive", source=source, entry="total")
+        got = request("run", path="out.vive", source=core["core"], entry=core["core_entry"], inputs=[0])
+        self.assertEqual(got["observation"]["result"], 10)
+
     def test_emitted_generics_keep_shadowed_imports(self):
         files = {"hue.vive": "pub type Item = u8"}
         source = """pub import hue (Item as T)
