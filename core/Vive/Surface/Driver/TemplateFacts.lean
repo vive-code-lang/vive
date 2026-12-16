@@ -2226,9 +2226,8 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           if first?.isSome then varying := addColumn varying {pair with depth? := first?}
           varying := addColumn varying pair (if varies name then marker name else term)
         else if direct || pattern == term then
-          if f.statements && anchoredOperand known links n column then
-            let prior? := followedColumn? links loops n
-            if key?.isNone || prior?.elim (Frame.Family.bracedName n) (· != column) then continue
+          if f.statements && anchoredOperand known links n column &&
+              (key?.isNone || followedColumn? links loops n != some column) then continue
           active := true
           -- A later bare column does not replace the named slot.
           let exact := braced && role n != root && n == marker term && loops.any (·.names.contains key)

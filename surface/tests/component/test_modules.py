@@ -1329,6 +1329,26 @@ pub fragment Choose(place dst,syntax label=One)
             self.assertEqual(result["observation"]["result"], 9)
             self.assertNotEqual(review(lib), review(changed))
 
+    def test_equal_type_defaults_and_an_alias_have_distinct_bindings(self):
+        source = """type Left = u16
+type Right = u32
+fragment Read(place dst,syntax key,l:word=sizeof<{key}>(),r:word=sizeof<key>())
+  dst = 10 *% l +% r
+fragment Pick(place dst,syntax a=Left,syntax b=Left)
+  static for a in [Right]
+    expand Read(dst,b)
+pub fragment Quote(place dst)
+  expand Pick(dst)
+pub fn run() -> dst:word
+  expand Quote(dst)
+"""
+        alias = source.replace("syntax b=Left", "syntax b=a")
+        override = alias.replace("Pick(dst)", "Pick(dst,Left,Left)")
+        for body, value, ty in ((source, 22, "Left"), (alias, 44, "Right"), (override, 22, "Left")):
+            call = dict(path="main.vive", source=body)
+            self.assertEqual(request("run", entry="run", **call)["observation"]["result"], value)
+            self.assertEqual(set(request("api", **call)["aliases"]), {ty})
+
     def test_review_follows_the_spelling_of_a_default_at_supply(self):
         source = """codes Old = N=1
 codes Fresh = N=2

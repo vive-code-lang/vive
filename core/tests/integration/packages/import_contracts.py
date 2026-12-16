@@ -2317,8 +2317,7 @@ pub fragment Inner(place dst)
   static for a in [Right]
     expand Read(dst,x,b)
 """
-    # Overriding a lets b keep its own catalog. A private call with
-    # both names fixed always supplies the selected row.
+    # A private call can fix b's own catalog or alias a by name.
     fixed_names = same_names.replace("pub fragment Choose", "fragment Pick") + """pub fragment Choose(place dst,x)
   expand Pick(dst,x)
 """
@@ -2326,7 +2325,8 @@ pub fragment Inner(place dst)
     for body, active in (
         (widths, left), (widths.replace("[{book}]", "[book]"), right),
         (forwarded, left), (explicit, left), (explicit.replace("key", "true"), left),
-        (composed, right), (same_names, left | right), (fixed_names, right),
+        (composed, right), (same_names, left | right), (fixed_names, left),
+        (fixed_names.replace("syntax b=Left", "syntax b=a"), right),
     ):
         current = read_width + body
         old = capture(current)["templates"]
@@ -2546,10 +2546,10 @@ pub fragment Choose(place dst,syntax book=Left,syntax tag=Width)
         selected, = capture(current)["templates"]["Choose"]["expansions"]
         assert selected["constants"] == {"Left::Width": 1, "Right::Width": 2, "Left::Fee": 3, "Right::Fee": 4}
         fixed = current.replace("Pick(dst,op,book,tag", "Pick(dst,op,Left,Width")
-        selected, = capture(fixed)["templates"]["Choose"]["expansions"]
-        assert selected["constants"] == {"Right::Width": 2}
-        selected, = capture(fixed.replace("c::{d}", "c::{b}"))["templates"]["Choose"]["expansions"]
-        assert selected["constants"] == {"Right::Fee": 4}
+        for expr, value in (("c::{d}", {"Left::Width": 1}), ("a::{d}", {"Right::Width": 2}),
+                            ("c::{b}", {"Left::Fee": 3}), ("a::{b}", {"Right::Fee": 4})):
+            selected, = capture(fixed.replace("c::{d}", expr))["templates"]["Choose"]["expansions"]
+            assert selected["constants"] == value
     # The same spelling can read different catalogs on either side of an input.
     scoped_defaults = """codes Book = Fee=7
 codes Price = Fee=4
@@ -3098,6 +3098,22 @@ pub fragment Put(place data)
         for layout in ("u64be", "u16le"):
             edited = capture(example.replace(layout, "u32be"))
             assert (contract != edited) == (layout == selected)
+
+    # Only the named input follows its column, even if all three
+    # operands have the same supplied spelling.
+    siblings = writes.partition("fragment Relay")[0] + """type Old = bytes<u32le>
+fragment Work(place data,syntax key,syntax other,syntax peer)
+  static for key in [Narrow]
+    static for other in [Wide]
+      expand Store(%s)
+pub fragment Put(place data)
+  expand Work(data,Old,Old,Old)
+"""
+    for operand, selected in (("..", "u16le"), ("data,key", "u16le"), ("data,peer", "u32le")):
+        example = siblings % operand
+        contract = capture(example)
+        for ty in ("u16le", "u64be", "u32le"):
+            assert (capture(example.replace(ty, "u24be")) != contract) == (ty == selected)
 
     labels = """domain A_left = 1..=11
 domain A_right = 1..=13

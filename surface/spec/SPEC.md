@@ -1012,6 +1012,16 @@ MUST preserve that operand even inside a separate `static for {lane}`
 row. An unbound `{slot}` cannot acquire the row's layout or edit
 permission when the helper interpolates it. Pass `{lane}` explicitly
 to select that row.
+
+When a caller passes `Old,Old,Old` to `key,other,peer`, each whole
+input keeps its own binding. Inside `static for key in [Narrow]`
+and then `static for other in [Wide]`, `expand Store(data,key)`
+supplies `Narrow`. Passing `peer` still supplies `Old`. The template
+reports the layout selected by the helper in each case.
+This also applies to defaults. With `syntax a=Left,syntax b=Left`,
+a new binding of `a` leaves the independent default for `b` at
+`Left`. Write `syntax b=a` to follow a new bare binding of `a`.
+An explicit argument for `b` replaces that default.
 Suppose a fragment binds `static for T in [X]` and passes
 `` `T` `` to `syntax {T}` in another module. That module passes
 `{T}` to its own helper as `key`. Inside `static for {Other} in [Y]`,
@@ -1063,8 +1073,7 @@ name in `{T}_{S}::*.len` or in an emitted `word[Pair_{S}_{T}::Size]`.
 When a single row copies a bare input to a fresh column, the two
 holes can repeat the same supplied spelling. The review also keeps
 a protected member such as ``End::`T` `` literal. A helper
-can forward a supplied name before rebinding it. Two bare names with
-the same spelling can select one column. When a helper receives
+can forward a supplied name before rebinding it. When a helper receives
 `Width` for both `b` and `d` and a row binds `{b}` to `Fee`,
 `Right::{d}` still reads `Right::Width`. Review the value of
 `Right::Fee` if the operand uses `Right::{b}` instead.
