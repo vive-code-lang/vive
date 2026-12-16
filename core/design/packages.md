@@ -5574,6 +5574,10 @@ The worker type `Pick<Name{(i+Offset::Tag)}>` uses your `Count2`.
 The field `buf.Name{(i+Offset::Tag)}[@0]` uses the helper’s `Name2`.
 Inside `static for row in [2]`, `Pick<Name{row}>` uses your `Count2`
 and `buf.Name{row}[@0]` still uses the helper’s `Name2`.
+If the helper takes `syntax group` and writes `i+group::Tag` for
+both suffixes, passing your `Offset` with `Tag=2` selects your
+`Count3` and the helper’s `Name3`. Check that the offer names those
+layouts even when the helper has its own `Offset`.
 Save both layouts in `template.referencedTypes`. An approval that
 omits the byte format leaves its order open.
 A generated `frame State` can shadow a provider’s `State`. If a static

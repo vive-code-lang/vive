@@ -2055,6 +2055,16 @@ pub fn probe(edit buf:mutbytes) -> dst:word
             idle = step.replace("u16be", "u16le")
             self.assertEqual(pin, observe(idle, source.replace("u8", "u16"), 65535, [1, 2]))
 
+        selected = helper.replace("syntax n)", "syntax n,syntax group)").replace("Offset::Tag", "group::Tag")
+        supplied = owner.replace("Count,1)", "Count,1,Offset)")
+        pin = observe(selected, supplied, 255, [2, 1])
+        self.assertNotEqual(pin, observe(selected, supplied.replace("u8", "u16"), 65535, [2, 1]))
+        self.assertNotEqual(pin, observe(selected.replace("u16be", "u16le"), supplied, 255, [1, 2]))
+        self.assertNotEqual(pin, observe(selected, supplied.replace("Tag=2", "Tag=1"), 65535, [1, 2]))
+        self.assertEqual(pin, observe(selected.replace("u16le", "u16be"), supplied, 255, [2, 1]))
+        self.assertEqual(pin, observe(selected, supplied.replace("u16", "u8"), 255, [2, 1]))
+        self.assertEqual(pin, observe(selected.replace("Tag=1", "Tag=2"), supplied, 255, [2, 1]))
+
     def test_review_follows_a_bare_default_into_a_byte_selector(self):
         source = """type Old = bytes<u16be>
 type Fresh = bytes<u16le>

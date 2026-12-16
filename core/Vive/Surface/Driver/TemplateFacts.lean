@@ -1001,6 +1001,18 @@ private def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindi
     let part := if root && input head && !head.contains '{' then "{" ++ head ++ "}" else head
     return part ++ tail
 
+/-- Arithmetic reads retain each operand's supplier even when the
+    result appends to a name in a different module. -/
+private def operandBooks (b : Review) (site : Origin) (args : Captured) (ts : Array Token) : Frame.Codes :=
+  let codes := b.books site.1
+  if args.isEmpty then codes else
+  let definition := fun (source : Site) => do
+    let t ← ts.find? (fun t => t.toSite.sourceLine == source.sourceLine && t.toSite.sourceColumn == source.sourceColumn)
+    let arg ← catalogName site args t.text
+    guard (arg.site.1 != site.1)
+    return b.names arg.site.1
+  {codes with definition? := fun t => definition t <|> codes.definition? t}
+
 /-- Each type root in a supplied array or application keeps its own
     scope even if a later helper refers to the whole type by name. -/
 private def fixedArgument (b : Review) (site : Origin) (args : Captured)
@@ -1008,7 +1020,7 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     (isLocal : String → Bool := fun _ => false) (defaultKey? : Option String := none) : Option Fixed :=
   let word := if word.contains '{' && word.contains '(' then
       let original := Frame.rowTemplate (codeTokens site word)
-      let tokens := computedNames (b.books site.1) (literals args) args.contains original
+      let tokens := computedNames (operandBooks b site args original) (literals args) args.contains original
       if original.size == tokens.size then word else
         Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)
     else word
@@ -1193,7 +1205,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     (ts : Array Token) (use : SelectorUse) : Observed × List IndexedRead := Id.run do
   let computed := Frame.Logical.CodeScope.Formula.present ts
   let raw := if computed && (use matches .body _) then codeReads b origin args ts else []
-  let ts := if computed then computedNames (b.books origin.1) fixed args.get.contains ts else ts
+  let ts := if computed then computedNames (operandBooks b origin args.get ts) fixed args.get.contains ts else ts
   let suffixes := use matches .offer true
   let input := use matches .input | .initializer .. | .offer _
   let caller := !(use matches .operand _)
@@ -1832,7 +1844,7 @@ private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) 
       guard (inputs.get.contains stem)
       return {site,text := t.text}
     let ts := Frame.rowTemplate (codeTokens site t.text)
-    let #[name,_] := computedNames (b.books site.1) (literals inputs.get) (fun _ => false) ts | none
+    let #[name,_] := computedNames (operandBooks b site inputs.get ts) (literals inputs.get) (fun _ => false) ts | none
     return {site,text := name.text}
   let some arg := issued? <|> member? <|> if t.text.contains '{' then fixedArgument b site inputs.get true t.text
     else some ({site,text := t.text} : Fixed) | return (t,[])
@@ -2103,7 +2115,7 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
         if l.argument?.isNone && l.rows.size == 1 then
           keys.insertMany (Frame.Substitution.environment l.names l.rows[0]!) else
           l.names.foldl (fun m n => m.erase n) keys
-      computedNames (b.books f.file) keys (fun k => known.get.contains k || issued.contains k) ts
+      computedNames (operandBooks b site known.get ts) keys (fun k => known.get.contains k || issued.contains k) ts
     else ts
   let inputs := known.map fun keys => keys.map fun _ _ => "_"
   let shape := Thunk.mk fun _ =>
