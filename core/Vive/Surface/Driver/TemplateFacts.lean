@@ -2867,7 +2867,15 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     let root := leadingName key
     let suppliedRoot := (input? inputs root).isSome || bound &&
       selectors.any fun l => (Frame.Family.boundNames true l.names.toList).contains root
-    return {suppliedRoot,row,names := if range then allNames () else [key,source],source,operands := cursor}
+    let names := if range then allNames () else [key,source]
+    -- An external helper can request any bound role. Keep the authored
+    -- marker in the report and read the available names as operands.
+    let slots := if !range || !suppliedRoot then [] else
+      let keys := (inputKeys f args).keys ++ loops.flatMap (·.names.toList)
+      (keys.eraseDups.toArray.qsort (· < ·)).toList
+    let row := if slots.isEmpty then row else row.setObjVal! "forwarded" (toJson slots)
+    let source := if slots.isEmpty then source else source ++ " (" ++ ",".intercalate slots ++ ")"
+    return {suppliedRoot,row,names,source,operands := cursor}
   let origin? : Option Frame.RowOrigin := if cursor.tokens.any (·.text == "..") cursor.pos then
     some {number := 0,caller := inputKeys f args}
   else none

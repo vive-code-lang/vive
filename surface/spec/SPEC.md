@@ -742,8 +742,12 @@ equivalence of arbitrary implementations.
 When the caller supplies the target or part of its name, `expansions`
 includes the symbolic `target` and the supplied `operands` in their
 own entry. This also covers declarations visible only to the caller.
-Its `constants` field gives code values read by the operands. A forwarding
-range can use any input, local static word or iteration name in scope.
+Its `constants` field gives code values read by the operands. When a
+caller’s helper can receive a range, `forwarded` lists candidate role
+spellings in sorted order. These include inputs, private bindings and
+iteration names. The reader follows types and catalogs available through
+those names. Expansion supplies only required roles and keeps the
+helper’s optional defaults.
 Each known target’s entry lists `inputs` in declaration order with
 their `mode` and optional `type`. Fixed syntax arguments substitute
 into the annotation. A required input

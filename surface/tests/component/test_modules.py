@@ -993,6 +993,27 @@ pub fn run() -> dst:word
         client = app.replace('Give(dst,Size)', 'Give(dst,Size,(dst,..))')
         self.assertEqual(run(relay, client), 8)
 
+    def test_external_range_exposes_lexical_types_through_bound_roles(self):
+        provider = """type Lane = %s
+type Other = u64
+pub fragment Give(place dst,syntax put,syntax key=Lane)
+  expand put(..)
+"""
+        app = """import lib (Give)
+fragment Size(place dst,syntax key)
+  dst = sizeof<{key}>()
+pub fn run() -> dst:word
+  expand Give(dst,Size)
+"""
+        for kind, size in [('u8', 1), ('u32', 4)]:
+            source = provider % kind
+            call = request('run', path='app.vive', source=app, files={'lib.vive': source}, entry='run')
+            self.assertEqual(call['observation']['result'], size)
+            api = request('api', path='lib.vive', source=source)
+            self.assertEqual(set(api['aliases']), {'Lane'})
+            self.assertEqual(api['aliases']['Lane']['resolved']['kind'], kind)
+            self.assertIn('key', api['templates']['Give']['expansions'][0]['forwarded'])
+
     def test_caller_selected_helper_can_require_a_forwarded_type(self):
         provider = """type Key = u8
 type Lane<T> = T

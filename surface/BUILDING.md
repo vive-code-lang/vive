@@ -703,7 +703,10 @@ with a caller-selected `put`, check `Key` in `aliases`. The caller
 can ask for its size. With `expand put(dst,(Key(1)))`, changing
 `Key` from `u8` to `u32` can invalidate a caller that requires `u8`.
 The same review covers `Key.from_bits(1)` and an explicit type
-argument such as `get<Key>(1)?`.
+argument such as `get<Key>(1)?`. For `expand put(..)`, check
+`forwarded` for the roles available to the caller’s helper. With
+`syntax ty=Key`, a helper can require `ty` and read `Key`. Look
+for `Key` under `aliases` even though the operands show only `(..)`.
 If the helper reads `{book}::{item}`, either input can keep its
 lexical name while the other selects a column. Check `constants`
 for those prices too.
