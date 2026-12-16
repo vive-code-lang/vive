@@ -225,10 +225,13 @@ def joinedName (key : String) :=
   privateName key || bracedName key
 
 /-- A mark covering an entire hole keeps the braced key
-    independent from its bare spelling. -/
+    independent from its bare spelling. A selected place can mark an
+    already braced name. A pending input retains its own layer. -/
 def wholeHole? (t : Token) : Option String :=
   if let .composed [(0,m)] := t.role then
-    if (privateName t.text || m.spelling?.isSome) && m.width == t.text.length then some ("{" ++ t.text ++ "}") else none
+    if (privateName t.text || m.spelling?.isSome) && m.width == t.text.length then
+      some (if m.pending?.isNone && inBraces t.text then t.text else "{" ++ t.text ++ "}")
+    else none
   else none
 
 def parameterKey (t : Token) := (wholeHole? t).getD t.placeKey.text

@@ -3087,7 +3087,9 @@ A relay can pass `{name}` as `item` to a fragment that writes
 passing `{item}` to another helper selects 3, even if the caller
 supplied the name of a runtime value. If `item` selects a two-byte
 view, `data.{item}[0] = 513` writes two bytes. A nested column
-named after the caller’s argument leaves that view intact.
+named after the caller’s argument leaves that view intact. If two
+nested loops both bind `{slot}`, an edit to `dst[{slot}]` uses the
+inner index.
 See the [relay examples](../core/tests/integration/source_forms/logical_calls/native_templates.py).
 
 If a caller binds `` `T` `` to `u16` and passes `` `T` `` for `syntax T`,

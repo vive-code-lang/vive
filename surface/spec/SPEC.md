@@ -5290,6 +5290,8 @@ input in the body or passes it to another helper. If the binder
 is braced, a bare use keeps the selection supplied by the caller.
 A nested column named after the caller’s argument MUST leave a
 read or edit through the relayed input attached to its own column.
+When nested loops declare the same braced column, the inner selection
+MUST shadow the outer one even if the outer cell supplies a place.
 The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.

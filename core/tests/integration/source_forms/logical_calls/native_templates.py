@@ -74,6 +74,19 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
+    def test_repeated_braced_index_keeps_the_inner_place(self):
+        fn = self.export("""fragment Edit(place dst, place left, place right)
+  static for {slot} in [left]
+    static for {slot} in [right]
+      dst[{slot}] = 65
+pub fn caller(edit dst:mutbytes, i j:word):word
+  expand Edit(dst,i,j)
+  return dst[j]
+""", [BYTE, c.c_size_t, WORD, WORD], outputs=1)
+        data = (c.c_uint8 * 5)(1, 2, 3, 4, 5)
+        self.assertEqual(observe(fn, data, len(data), 1, 3), (65,))
+        self.assertEqual(list(data), [1, 2, 3, 65, 5])
+
     def test_relayed_width_preserves_the_other_bytes(self):
         fn = self.export("""type Wide = bytes<u64be>
 type Narrow = bytes<u16le>
