@@ -2784,6 +2784,40 @@ pub fragment Quote(place dst)
             self.assertNotEqual(base, promise(lib.replace(f'N={selected}', 'N=9')))
             self.assertEqual(base, promise(lib.replace(f'N={unused}', 'N=9')))
 
+    def test_a_helper_reviews_the_cell_that_supplied_its_lexical_name(self):
+        caller = "import lib (Quote)\npub fn probe() -> dst:word\n  dst = 0\n  expand Quote(dst)\n"
+        reader = """codes Fee = first=2 left=3 third=4
+type Lane_first = u16
+type Lane_left = u8
+type Lane_third = u32
+pub fragment Read(place dst,syntax key,n:word=word(Fee::{key}),w:word=sizeof<Lane_{key}>())
+  dst = dst +% n +% w
+"""
+        lib = """import reader as h
+fragment Choose(place dst,syntax T,syntax P)
+  static for {P} in [left]
+    static for T in [third]
+      expand h.Read(dst,first)
+pub fragment Quote(place dst)
+  static for {X} in [first]
+    expand Choose(dst,{X},X)
+"""
+        quoted = lib.replace("for {P}", "for P").replace("for {X}", "for X")
+        quoted = quoted.replace("Choose(dst,{X},X)", "Choose(dst,`X`,X)")
+        multiple = quoted.replace("[third]", "[third,left]")
+
+        def review(owner, provider):
+            return request('api', path='lib.vive', source=owner, files={'reader.vive': provider})['fingerprint']
+
+        for owner, selected, dormant, value in ((lib, 2, 4, 4), (quoted, 4, 3, 8), (multiple, 4, 2, 12)):
+            files = {'lib.vive': owner, 'reader.vive': reader}
+            run = request('run', path='app.vive', source=caller, files=files, entry='probe')
+            self.assertEqual(run['observation']['result'], value)
+            base = review(owner, reader)
+            self.assertNotEqual(base, review(owner, reader.replace(f"={selected}", "=9")))
+            self.assertEqual(base, review(owner, reader.replace(f"={dormant}", "=9")))
+            self.assertNotEqual(base, review(owner, reader.replace("u16" if selected == 2 else "u32", "u64")))
+
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
         for a, b, operand, args in (("{T}", "T", "{P}", "P,T"), ("`T`", "P", "{T}", "T,T")):

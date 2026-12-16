@@ -5927,6 +5927,10 @@ Inside the worker, `static for i in [4]` makes both `i` and `{i}` read 4.
 An explicitly braced outer column keeps its value until another braced
 column shadows it.
 A whole hole and the same hole in a joined name MUST agree.
+When a closed fragment supplies a column name, a literal operand
+to a helper can read the selected cell. The helper’s reviewed
+defaults MUST use the same name and issuing file as the expanded
+call in each row.
 When one syntax input supplies the name of another input as a
 column, that column MUST preserve the other input’s independent
 argument, including an explicit hole forwarded to a helper.

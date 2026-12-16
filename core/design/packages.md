@@ -5796,6 +5796,14 @@ row in `selections`. If the loop uses the item as a parameter type,
 `tag`. For a cell such as `Lane_{tag}[2]`, inspect the element types
 `Lane_A` and `Lane_B`. An unused column does not pin those types.
 
+A private fragment can receive a column name as a syntax input.
+When the fragment calls a helper with a literal name such as
+`first`, an earlier column can make `first` select another cell.
+For a call with fixed inputs, inspect `constants` and `references`
+in the helper’s expansion. Look up each type in the template’s
+`referencedTypes`. An edit to a code or layout that no row
+selected leaves this pin unchanged.
+
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
 the fragment's defining file. Look under `roles` in the template or

@@ -3533,6 +3533,49 @@ private def rowOperands (known : Captured) (links : Thunk Links)
       sources := sources.insert p.key (.supplied ⟨p.supplied?.isSome,argument? known n,a⟩)
   return sources
 
+/-- In a closed call a column can receive the spelling of a lexical
+    operand. Read its actual cell after earlier headers have bound. -/
+private def issuedOperands (path : CallPath) (subject : String) (templates : Thunk Source.FamilyMap)
+    (f : Frame.DeclarationFamily) (target : NestedUse) (loops : List Frame.Family)
+    (inputs : Thunk Keys) (carried : Std.HashMap String RowOperand) :
+    Option (Array (Std.HashMap String RowOperand)) := do
+  guard (path.root.parameters.all (·.input.captured) && loops.any fun l =>
+    l.names.any (fun k => (input? inputs.get k).isSome))
+  let given := target.operands.filter fun p => !omitted p && !p.input.captured
+  let words := given.filter fun p =>
+    let key := Frame.Family.unbraced (operandText p)
+    p.supplied?.isNone && Identifier.valid key &&
+      !(f.parameters.any (fun x => Frame.Family.roleKey x.key == key) || f.locals.keys.contains key ||
+        loops.any (fun l => l.names.any (fun k => Frame.Family.roleKey k == key)))
+  -- Never pair a projected cell with another row's inferred operand.
+  guard (!words.isEmpty && (!path.multiple || words.length == given.length))
+  let file := path.root.file
+  let defs := templates.get
+  let call ← path.issue subject {direct := defs.getD file {},definitions := defs} true
+  let site ← call.site?
+  let (sites,tokens) ← (issuedTokens file (call.headers.push site)).toOption
+  let mut rows := #[]
+  let mut seen : Std.HashSet (List (String × Fixed)) := {}
+  for i in [1:tokens.size] do
+    unless tokens[i-1]!.text == "expand" do continue
+    let (name,cursor) ← (Pass.finish reference {path := file,tokens,pos := i}).toOption
+    guard (name.text == call.use.name)
+    let (args,_) ← (Pass.finish (Frame.DeclarationFamily.operands call.use.family.parameters) cursor).toOption
+    let slots ← words.mapM fun p => do
+      let arg ← args.find? (·.key == p.key)
+      guard (Identifier.valid arg.text)
+      let token := arg.site
+      let who := (Frame.ownerAt? sites token.toSite).elim file (·.file)
+      let value : Fixed := {site := (who,sites[token.toSite.sourceLine-1]!.number),text := arg.text,literal := true}
+      return (p.key,value)
+    let (repeat_,all) := seen.containsThenInsert slots
+    if repeat_ then continue
+    seen := all
+    rows := rows.push (slots.foldl (init := carried) fun values (k,a) =>
+      values.insert k (.supplied ⟨false,some a,{text := a.text}⟩))
+  guard (!rows.isEmpty)
+  return rows
+
 /-- A protected column in the caller can fill a hole in a lexical
     name. An explicit slot bound in a separate row hides that spelling. -/
 private def callerComponent (loops : List Frame.Family) (related : List String) (input term : String) :=
@@ -6358,6 +6401,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           alternatives (outerSlots := inherited) else (#[[]],.pure [],[])
         let declared := local_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
+        let readings := if !late then #[carried] else
+          (callPath?.bind fun path => issuedOperands path b.subject templates f target loops inputs carried).getD #[carried]
         let count := (← get).tuples.size
         let tuple? := if target.operands.any suppliedTuple then some count else none
         if tuple?.isSome then
@@ -6549,59 +6594,60 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 if declared.contains name then hint? else
                 (bound[name]?.join).elim hint? fun a =>
                   some {hint?.getD {} with whole? := some (a.site,a.text),exact := true}
-              let (supplied,links,actuals) := callInputs available_
-                args apply read (fun p text values =>
-                  -- An unfilled syntax hole first acquires a layout
-                  -- when the receiving declaration uses it as a type.
-                  if g.statements && !p.input.captured && Frame.Family.bracedName text &&
-                      (input? local_ text).isNone then [] else
-                  let keys := layoutTypes b f loops (.pure current) text values (caller := true)
-                  if p.input.captured then keys else inputLayouts b callPath? templates p.key keys)
-                spelled tuple? privateSlots roles target.marker? (sources := carried)
-              let mut links := links
-              if !slots.isEmpty then
-                let (next,owners) := retainParts slots links (← get).tuples
-                links := next
-                modify fun r => {r with tuples := owners}
-              let enclosing := slots.filter fun k _ => (input? names.get k).isNone
-              -- Each sequence has the helper's declared arity.
-              let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids
-              -- The same spelling in sibling columns can reach different
-              -- declarations even when the supplied arguments agree.
-              let issuers := callPath?.elim [] (·.issuers)
-              let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuers,b.pending)
-              let r ← get
-              let cached? := r.reports[use]?
-              let seen := cached?.any (·.1 == b.subject)
-              if seen && !branch && plan?.isNone then
-                modify fun r => {r with rowInputs := cached?.elim r.rowInputs fun (_,item) => item.rowInputs ++ r.rowInputs}
-                continue
-              let pos := r.expansions.size
-              let child? := if seen || !projecting then none else blockSteps? g scope_.ordered
-              let previous := r.rowInputs
-              let selectors? ← if seen then pure none else do
-                set {r with rowInputs := []}
-                let choices? := if direct then some {} else fieldChoices?
-                follow g ⟨b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,choices?⟩ project? _found
-              let next ← get
-              let item := match cached? with
-                | some (_,item) => item
-                | none =>
-                  let item := expansion g b operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome
-                  let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
-                  {item with row,layouts := plainLayouts roles ++ item.layouts}
-              set {next with rowInputs := item.rowInputs ++ previous}
-              let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
-              -- Each branch has its own input requirements and instructions.
-              let required? := if branch then item.required? else none
-              let names? := required?.map fun refs => target.operands.filterMap fun p =>
-                if !omitted p && refs.contains (Frame.Family.unbraced p.key) then some (operandText p) else none
-              calls ← record row names? pos calls
-              if seen then continue
-              modify fun r => {r with
-                reports := r.reports.insert use (b.subject,item)
-                cells := item.cells ++ r.cells
-                layouts := item.layouts.reverseAux r.layouts}
+              for carried in readings do
+                let (supplied,links,actuals) := callInputs available_
+                  args apply read (fun p text values =>
+                    -- An unfilled syntax hole first acquires a layout
+                    -- when the receiving declaration uses it as a type.
+                    if g.statements && !p.input.captured && Frame.Family.bracedName text &&
+                        (input? local_ text).isNone then [] else
+                    let keys := layoutTypes b f loops (.pure current) text values (caller := true)
+                    if p.input.captured then keys else inputLayouts b callPath? templates p.key keys)
+                  spelled tuple? privateSlots roles target.marker? (sources := carried)
+                let mut links := links
+                if !slots.isEmpty then
+                  let (next,owners) := retainParts slots links (← get).tuples
+                  links := next
+                  modify fun r => {r with tuples := owners}
+                let enclosing := slots.filter fun k _ => (input? names.get k).isNone
+                -- Each sequence has the helper's declared arity.
+                let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids
+                -- The same spelling in sibling columns can reach different
+                -- declarations even when the supplied arguments agree.
+                let issuers := callPath?.elim [] (·.issuers)
+                let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuers,b.pending)
+                let r ← get
+                let cached? := r.reports[use]?
+                let seen := cached?.any (·.1 == b.subject)
+                if seen && !branch && plan?.isNone then
+                  modify fun r => {r with rowInputs := cached?.elim r.rowInputs fun (_,item) => item.rowInputs ++ r.rowInputs}
+                  continue
+                let pos := r.expansions.size
+                let child? := if seen || !projecting then none else blockSteps? g scope_.ordered
+                let previous := r.rowInputs
+                let selectors? ← if seen then pure none else do
+                  set {r with rowInputs := []}
+                  let choices? := if direct then some {} else fieldChoices?
+                  follow g ⟨b.pending,child?,scope_,supplied,links,before?.map Prod.fst,slots,callPath?,choices?⟩ project? _found
+                let next ← get
+                let item := match cached? with
+                  | some (_,item) => item
+                  | none =>
+                    let item := expansion g b operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome
+                    let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
+                    {item with row,layouts := plainLayouts roles ++ item.layouts}
+                set {next with rowInputs := item.rowInputs ++ previous}
+                let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
+                -- Each branch has its own input requirements and instructions.
+                let required? := if branch then item.required? else none
+                let names? := required?.map fun refs => target.operands.filterMap fun p =>
+                  if !omitted p && refs.contains (Frame.Family.unbraced p.key) then some (operandText p) else none
+                calls ← record row names? pos calls
+                if seen then continue
+                modify fun r => {r with
+                  reports := r.reports.insert use (b.subject,item)
+                  cells := item.cells ++ r.cells
+                  layouts := item.layouts.reverseAux r.layouts}
         return calls
       let projected := (outer?.isSome || fields?.isSome || site.any (·.selected?.isSome)) && !loops.isEmpty && owner?.isNone
       let choices := targets.toArray.flatMap fun t =>
