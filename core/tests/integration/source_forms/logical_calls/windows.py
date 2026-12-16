@@ -2796,6 +2796,27 @@ pub fn caller(n index:word) -> first last appended:word
         assert not fn(11, 1, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed()
 
+    def test_loop_advance_after_renewing_field_loans(self):
+        for interval in ("..2", "..=1"):
+            fn = self.export(f"""record Pair left right:word[2] derive copy forget
+fn inspect(view row:Pair, first:bool)
+  guard first
+fn sum(view row:Pair, first:bool):word
+  total := 0
+  for j in {interval}
+    part := if first then row.left[..] else row.right[..]
+    total +%= part[j]
+    if try invoke inspect(row,first)
+      total +%= 1
+  return total
+pub fn caller(which:word):word
+  row := Pair([11,13],[21,23])
+  return sum(row,which == 0)?
+""", [WORD], outputs=1)
+            assert observe(fn, 0) == (26,)
+            assert observe(fn, 1) == (44,)
+            self.check_framed("sourceTraversal")
+
 
 if __name__ == "__main__":
     unittest.main()

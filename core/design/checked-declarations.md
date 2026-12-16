@@ -910,9 +910,9 @@ from a borrowed record alongside the window. For `layout(..):&Layout`, a read of
 A whole-input call can renew immutable field loans before the next
 [window choice](../tests/integration/source_forms/logical_calls/windows.py).
 Control flow enters that setup at the call’s continuation. The source
-reader locates arithmetic, comparisons, membership tests and field
-reads after the generated loans. It checks that the word operands of
-arithmetic and comparisons survive the setup.
+reader locates arithmetic, comparisons, membership tests, field reads
+and count loop increments after the generated loans. It checks that
+the word operands of arithmetic and comparisons survive the setup.
 
 A fixed argument can turn comparisons in a called worker into jumps.
 For `renderedViews`, a jump replacing a reachable comparison must
