@@ -216,7 +216,16 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
 
 private def choice (lex : Lexical) (env : Substitution.Bindings) (mark : LocalMark) (key : String) :=
   let requested := markedKey mark key
-  if lex.exact env mark requested then key else requested
+  if lex.exact env mark requested then key else Id.run do
+    -- A later input can also supply the written name of a private
+    -- column. Resolve a joined component like the same whole hole.
+    unless privateName key && !env.contains requested do return requested
+    let some label := mark.spelling? | return requested
+    let wrapped := "{" ++ label ++ "}"
+    unless env.contains label && env.contains wrapped do return requested
+    let some (_,line) := lex.headers.find? (·.1.contains label) | return requested
+    let slot := lex.rows[line-1]?.bind (fun row => row.caller[label]?)
+    return if slot.map privateSymbol == some key then wrapped else requested
 
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex : Lexical := {}) :=
   let value := compose t holes (fun part => if part.contains '{' then bindName env part else part)

@@ -4412,6 +4412,10 @@ If only the private columns `i` and `{i}` exist, a backticked
 `` `i` `` can fall back to `{i}` in an interpolation. Both
 `Tag::{key}` and `Book_{key}` then use that column. A whole
 catalog name such as `{key}::Price` can still use the literal name.
+If an inner loop gets its column name from a syntax input, a
+private `{col}` still selects its own column. Passing that
+selection to a helper gives `Tag::{key}` and `Book_{key}` the
+same component even if the input's value is also spelled `col`.
 Give each column and its optional row index a different name.
 Bracing or quoting the same resolved name twice in one header is an
 error. For example, rename the second column of `(n,{n})` to

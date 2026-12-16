@@ -1349,7 +1349,7 @@ pub fn run() -> dst:word
             (casts, {'Left', 'Middle', 'Right'},
              [(default, 8), ('  expand Read(dst,Assign,{Other})', 32), ('  expand Read(dst,Size,word)', 2)]),
             (nested, {'Middle', 'Right', 'LeftBits', 'RightBits'},
-             [(default, 24), ('  expand Read(dst,Assign,`T`)', 48)]),
+             [(default, 24), ('  expand Read(dst,Assign,`T`)', 40)]),
         ]:
             source = lib + body
             api = request('api', path='lib.vive', source=source)
@@ -3111,6 +3111,26 @@ pub fn run() -> dst:word
             text = source.replace("for col", "for " + spelling)
             run = request("run", path="main.vive", source=text, entry="run")
             self.assertEqual(run["observation"]["result"], result)
+
+    def test_joined_column_keeps_its_choice_beside_a_supplied_name(self):
+        source = """codes Tag = i=5 j=6 k=7
+codes Book_i = Price=5
+codes Book_j = Price=6
+codes Book_k = Price=7
+fragment Read(place dst, syntax {key})
+  dst = word(Tag::{key}) *% 10 +% word(Book_{key}::Price)
+fragment Make(place dst, syntax {label})
+  static for `col` in [i]
+    static for {label} in [j]
+      static for {`col`} in [k]
+        expand Read(dst,{`col`})
+pub fn run() -> dst:word
+  expand Make(dst,`col`)
+"""
+        for formal in ("{col}", "{label}"):
+            text = source.replace("{label}", formal)
+            run = request("run", path="main.vive", source=text, entry="run")
+            self.assertEqual(run["observation"]["result"], 77)
 
     def test_syntax_interpolation_keeps_the_column_supplied_by_each_caller(self):
         lib = """type T = u32

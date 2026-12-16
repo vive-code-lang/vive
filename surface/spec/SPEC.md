@@ -5450,6 +5450,9 @@ If the issuer binds private `i` and `{i}` and supplies `` `i` ``
 without a quoted column, `{key}` MUST use the `{i}` fallback in
 both a member and a joined name. An explicitly bound quoted column
 keeps its own selection.
+A private column selected explicitly in a name MUST agree with
+the same selection in a member, even if a nested declaration
+takes the private column's spelling from a syntax input.
 If `i` is a fragment input, forwarding bare `i` MUST preserve the
 value or place supplied by the caller, even if the caller also has a
 local named `i`.
