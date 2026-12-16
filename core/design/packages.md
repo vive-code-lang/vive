@@ -5600,6 +5600,13 @@ sender's `template.referencedTypes` includes its private
 `bytefields Packet` layout even if the path comes from a default
 like `syntax field=Packet.tag`. Moving a two-byte tag from offset 1 to 2 changes
 a completed write to a refusal on a three-byte input.
+If `static for K in [K,R]` sends `{K}.tag`, check the ordered
+`references` on the call in `expansions`, even through a helper.
+Swapping the imports behind `K` and `R` can reverse two overlapping
+writes while leaving the set of layouts unchanged. Review both
+suppliers before renewing the template pin. A caller can supply
+a hole as a separate argument to the same call. Check its possible
+layouts alongside the fixed field paths.
 
 If a fragment defaults to `syntax e=src.Cell[0]`, its `template` entry
 includes the selected byte layout in `referencedTypes`. The same applies

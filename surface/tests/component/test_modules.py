@@ -5443,6 +5443,62 @@ pub fragment Store(place src,syntax `kind`=Cell)
                 run = request("run", **module, entry="editCell", inputs=["hex:22334455"])
                 self.assertEqual(run["observation"]["mutableBytes"], [expected])
 
+    def test_a_callback_receives_each_byte_field_in_column_order(self):
+        wire = "pub bytefields A 4 tag:u16le@1\npub bytefields B 4 tag:u16le@2\n"
+        source = """import wire (A as K, B as R)
+bytefields Other 4 tag:u16le@0
+fragment Give(place dst, syntax op, syntax field)
+  expand op(dst,field,500 +% 13)
+fragment Pick(place dst, syntax next, syntax label=K)
+  static for label in [Other]
+    static for K in [K,R]
+      expand Give(dst,next,{K}.tag)
+pub fragment Send(place data, syntax call)
+  expand Pick(data,call)
+"""
+        app = """import lib (Send)
+fragment Write(place dst, syntax sink, n:word)
+  bytes.write dst sink n ?
+pub fn put(edit dst:mutbytes):word
+  expand Send(dst,Write)
+  return 1
+"""
+        pins = []
+        swapped = source.replace("A as K, B as R", "B as K, A as R")
+        for lib, expected in ((source, [255, 1, 1, 2]), (swapped, [255, 1, 2, 2])):
+            files = {"wire.vive": wire}
+            run = request("run", path="app.vive", source=app, files={**files, "lib.vive": lib},
+                          entry="put", inputs=["hex:ffffffff"])
+            self.assertEqual(run["observation"]["mutableBytes"], [expected])
+            api = request("api", path="lib.vive", source=lib, files=files)
+            self.assertEqual({item["fields"][0]["offsetBytes"] for item in api["byteLayouts"]}, {1, 2})
+            pins.append(api["fingerprint"])
+        self.assertNotEqual(pins[0], pins[1])
+
+    def test_an_open_argument_can_select_an_independent_field(self):
+        lib = """bytefields First 4 tag:u16le@0
+bytefields Second 4 tag:u16le@2
+fragment Give(place dst, syntax next, syntax extra, syntax label=K)
+  static for label in [First]
+    static for K in [Second]
+      expand next(dst,{K}.tag,extra)
+pub fragment Send(place data, syntax op, syntax name)
+  expand Give(data,op,name)
+"""
+        for field, expected in (("fixed", [255, 255, 1, 2]), ("{value}.tag", [1, 2, 255, 255])):
+            app = f"""import lib (Send)
+fragment Write(place dst, syntax fixed, syntax value)
+  bytes.write dst {field} 513 ?
+pub fn put(edit dst:mutbytes):word
+  expand Send(dst,Write,{{K}})
+  return 1
+"""
+            run = request("run", path="app.vive", source=app, entry="put",
+                          files={"lib.vive": lib}, inputs=["hex:ffffffff"])
+            self.assertEqual(run["observation"]["mutableBytes"], [expected])
+        layouts = request("api", path="lib.vive", source=lib)["byteLayouts"]
+        self.assertEqual({x["name"] for x in layouts}, {"First", "Second"})
+
     def test_review_follows_the_selected_byte_column_through_nested_scopes(self):
         prefix = """type Early = bytes<u16le>
 type Late = bytes<u32be>

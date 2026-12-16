@@ -933,6 +933,11 @@ or numeric member also selects its supplying type. A complete
 `Local.from_bits` operation offered to a caller selects `Local`.
 A complete byte-field path such as `Packet.tag` offered to a caller
 MUST select the `bytefields Packet` layout from the supplying module.
+If fixed columns send a sequence of such fields through a helper,
+the promise MUST retain the selected declarations in call order,
+even when the caller supplies the receiving fragment. A caller's
+separate syntax input can select a different field and MUST
+retain its choices in the same promise.
 A private use of the same spelling independent of the binding,
 an unused name, or a field label alone does not select it.
 An annotation matches the quoted or plain spelling of its syntax input.
