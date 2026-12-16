@@ -10,6 +10,7 @@ namespace Vive.Surface
 inductive Frame.MarkScope where
   | delayed (address name : String)
   | syntaxInput (definition : String × Nat)
+  | via (issuer? : Option (String × Nat)) (roles : List ((String × Nat) × String))
   deriving Repr, DecidableEq
 
 /-- A private root can also name a literal role, type or procedure. -/

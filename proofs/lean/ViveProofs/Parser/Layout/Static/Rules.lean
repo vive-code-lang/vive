@@ -66,10 +66,12 @@ structure Pattern where
   scope : Frame.Family.Scope
   first : Nat
   parent : Outer
+  inputs : List (String × String)
 
 def pattern (pending : Outer) (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) (scope : Frame.Family.Scope) : Pattern :=
+  let inputs := Frame.RowBinding.inputSlots scope.sites (pending.elim ts (·.template)) i f.names ts
   ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,
-   f,ts[i+1]!.text != "for",scope,first,pending.map (·.enter i f.names)⟩
+   f,ts[i+1]!.text != "for",scope,first,pending.map (·.enter i f.names inputs),inputs⟩
 
 def Pattern.raw (p : Pattern) :=
   p.parent.elim p.source fun enclosing => enclosing.body p.first p.source p.selection.names p.scope.sites
@@ -106,13 +108,13 @@ theorem Pattern.length (p : Pattern) : p.raw.size = p.source.size := by
     simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy] <;> simp
 
 def Pattern.lexical (p : Pattern) :=
-  Frame.RowBinding.lexical p.parent p.scope p.selection.names p.anchor.line
+  Frame.RowBinding.lexical p.parent p.scope p.selection.names p.anchor.line p.inputs
 
 def Pattern.bind (p : Pattern) (row : Array String × Nat) :=
   Frame.RowBinding.apply p.parent p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.lexical
 
 def Pattern.Binds (p : Pattern) (row : Array String × Nat) (out : Array Token) :=
-  let selected := Frame.RowBinding.columns p.parent p.selection row
+  let selected := p.lexical.boundColumns p.parent p.selection row
   Template.Substituted selected.1 p.shift p.raw out selected.2 {p.lexical with cells := selected.2}
 
 theorem Pattern.bind_iff (p : Pattern) : (p.bind row).1 = out ↔ p.Binds row out :=

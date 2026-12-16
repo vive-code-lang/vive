@@ -475,16 +475,21 @@ private theorem aligned_eq (ts : Array Token) (removed : Nat) :
   apply Array.toList_inj.mp
   simpa [aligned] using dedent_eq ts removed
 
+def addressed (env : Frame.Substitution.Bindings) (lex : Frame.RowBinding.Lexical) (t : Token) :=
+  if lex.supplied.isEmpty then t else lex.selectedInput env t
+
 abbrev renamed (env : Frame.Substitution.Bindings) (ts : Array Token) (lex : Frame.RowBinding.Lexical) :=
   let index := Frame.RowBinding.pendingNames lex env ts
-  if index.words.isEmpty then fun (_ : Nat) t => t else Frame.RowBinding.rename lex index env ts
+  fun i t => addressed env lex (if index.words.isEmpty then t else Frame.RowBinding.rename lex index env ts i t)
 
 theorem prepared_eq (env ts lex) :
     Frame.RowBinding.prepared env ts lex = ts.mapIdx (renamed env ts lex) := by
-  unfold Frame.RowBinding.prepared renamed
+  unfold Frame.RowBinding.prepared renamed addressed
   dsimp only
   split
-  · apply Array.ext <;> simp
+  · rename_i h
+    simp only [Bool.and_eq_true] at h
+    apply Array.ext <;> simp [h.1,h.2]
   · rfl
 
 @[simp] theorem prepared_size (env ts lex) : (Frame.RowBinding.prepared env ts lex).size = ts.size := by
@@ -498,20 +503,21 @@ def Substituted (env : Frame.Substitution.Bindings) (removed : Nat) (ts out : Ar
 
 abbrev Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token)
     (sites : Frame.RowSites := none) (sources : Frame.RowBinding.Lexical := {}) :=
-  Substituted (environment names values) removed ts out sites sources
+  let picked := sources.assigned (environment names values) sites
+  Substituted picked.1 removed ts out picked.2 {sources with cells := picked.2}
 
 theorem apply_iff {f : Frame.Family} {row : Array String × Nat} :
     (Frame.RowBinding.apply parent f row (Frame.RowBinding.dedent (rowTemplate ts) removed) sources).1 = out ↔
-      Substituted (Frame.RowBinding.columns parent f row).1 removed ts out
-        (Frame.RowBinding.columns parent f row).2 {sources with cells := (Frame.RowBinding.columns parent f row).2} := by
+      Substituted (Frame.RowBinding.Lexical.boundColumns sources parent f row).1 removed ts out
+        (Frame.RowBinding.Lexical.boundColumns sources parent f row).2 {sources with cells := (Frame.RowBinding.Lexical.boundColumns sources parent f row).2} := by
   rw [aligned_eq]
   let body := aligned (rowTemplate ts) removed
-  let sel := Frame.RowBinding.columns parent f row
+  let sel := Frame.RowBinding.Lexical.boundColumns sources parent f row
   let scope := {sources with cells := sel.2}
   let issued := Frame.RowBinding.prepared sel.1 body scope
   have eq : (Frame.RowBinding.apply parent f row body sources).1.toList =
       issued.toList.mapIdx (resolvedCopy scope sel.2 sel.1 issued) := by
-    simpa [Frame.RowBinding.apply,scopes,scope,sel,issued] using
+    simpa [Frame.RowBinding.apply,Frame.RowBinding.Lexical.boundColumns,scopes,scope,sel,issued] using
       walk_eq scope sel.2 sel.1 issued 0 (Array.mkEmpty issued.size) #[]
   constructor
   · rintro rfl
@@ -528,9 +534,9 @@ private theorem fields (names values : Array String) (k : String) :
 
 theorem row_iff {f : Frame.Family} {row : Array String × Nat} :
     (Frame.RowBinding.apply none f row (Frame.RowBinding.dedent (rowTemplate ts) removed) sources).1 = out ↔
-      Instantiated f.names row.1 removed ts out (f.origins row.2) {sources with cells := f.origins row.2} := by
+      Instantiated f.names row.1 removed ts out (f.origins row.2) sources := by
   rw [apply_iff]
-  simp only [Instantiated,Frame.RowBinding.columns,Frame.Family.origins,fields,Std.HashMap.contains_empty,Bool.false_or]
+  simp only [Instantiated,Frame.RowBinding.Lexical.boundColumns,Frame.RowBinding.columns,Frame.Family.origins,fields,Std.HashMap.contains_empty,Bool.false_or]
 
 theorem Substituted.origin (h : Substituted env removed ts out sites sources) (hit : t ∈ out.toList) :
     ∃ i j k, i < j ∧ j ≤ ts.size ∧ k < (rowTemplate ts).size ∧

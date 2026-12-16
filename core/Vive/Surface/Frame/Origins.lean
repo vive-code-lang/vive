@@ -330,12 +330,15 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
       mark.any (fun m => m.pending?.isSome && m.width < arg.length)
   else arg.front == '[' || mark.any (·.pending?.isSome) || (arg.toSubstring.drop i).front == '{'
 
+def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKey) (i : Nat) :=
+  row.role matches .parameter ||
+    (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any
+      (selectedPart (entry.bind (·.holes.lookup i)) i)
+
 def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) : List (String × Nat) :=
   if let .bound name entry i := source then
     let inherited := ((entry.bind fun k => k.parameters.lookup i)).getD []
-    let selected := row.role matches .parameter ||
-      (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any
-        (selectedPart (entry.bind (·.holes.lookup i)) i)
+    let selected := row.selected name entry i
     if selected then row.statement?.elim inherited (· :: inherited) else inherited
   else []
 
@@ -360,6 +363,23 @@ def TokenOrigin.workers (source : TokenOrigin) (row : RowOrigin) (column : Nat) 
 def LocalRow.copiedHole? (scope : LocalRow) (name : String) (offset : Nat) :=
   (scope.keys.find? name).bind (·.holes.lookup offset)
 
+/-- Follow explicit applications of a syntax input through helpers. -/
+def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) : LocalMark := Id.run do
+  let .bound key (some e) 0 := source | return m
+  let some site := row.statement? | return m
+  if e.declared || !Family.inBraces key && m.pending?.isNone || row.selected key (some e) 0 then return m
+  let r := (site,key)
+  match m.pending? with
+  | some (.delayed ..) => return m
+  | some (.syntaxInput id) => return {m with pending? := some (.via (some id) [r])}
+  | some (.via id uses) => return {m with pending? := some (.via id (r::uses))}
+  | none => return {m with pending? := some (.via none [r])}
+
+def TokenOrigin.receivers (source : TokenOrigin) : List ((String × Nat) × String) := Id.run do
+  let .bound _ (some e) offset := source | return []
+  let some (.via _ uses) := (e.holes.lookup offset).bind (·.pending?) | return []
+  return uses
+
 /-- An exact syntax formal consumes its braces. A private capture
     keeps its own address, and a plain input can supply the inner name. -/
 def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (hole : String) : Option String :=
@@ -376,8 +396,6 @@ def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : Str
     let definition ← row.statement?
     let entry ← Family.explicit? origin.keys key
     guard (!entry.declared)
-    if let some owner := (entry.modules.lookup 0).bind (·.inputs?) then
-      guard (!(owner.parameter && owner.definition == definition))
     return MarkScope.syntaxInput definition
 
 /-- A default can copy a supplied name whole or into a list. Its
@@ -411,7 +429,8 @@ def LocalRow.copiesInput (origin : LocalRow) (row : RowOrigin) :=
 @[inline] def RowOrigin.holeAt? (row : RowOrigin) (text : Substring) (read : Unit → TokenOrigin) : Option LocalMark := do
   let origin ← row.fragment
   guard (holeStart text.str text.startPos.byteIdx || Lexer.digit (Lexer.byteAt text.str text.startPos.byteIdx))
-  (read ()).hole? row origin text
+  let source := read ()
+  (source.hole? row origin text).map (source.passed row)
 
 def RowOrigin.suppliedHole? (row : RowOrigin) (column : Nat) (text : Substring) :=
   row.holeAt? text fun _ => row.token column

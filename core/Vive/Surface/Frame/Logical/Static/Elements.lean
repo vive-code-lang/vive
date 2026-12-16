@@ -48,7 +48,7 @@ def walk (outer : Option RowBinding.Context) (tables : Family.Scope) (path : Str
         failAt path site "S_SYNTAX" "expected at least two selected column operands"
       let opening := if column then site.delimiter "(" else site.token "("
       let source := ts.extract first stop
-      let cells ← RowBinding.foldM outer (i+1) opening.line first source 0 f tables #[] fun out _ bound context => do
+      let cells ← RowBinding.foldM outer (i+1) opening.line first source 0 f tables #[] ts fun out _ bound context => do
         let item ← if pending bound then walk (some context) tables path (bound.push ts.back!) 0 #[] else .ok bound
         return append opening out item
       let bracket := if column then ts[i].toSite.delimiter "[" else ts[i]

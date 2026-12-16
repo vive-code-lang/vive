@@ -348,7 +348,7 @@ private theorem shifted_holes (parts : LocalMarks) (r : RowOrigin) (col n : Nat)
 theorem default_scope {row : RowOrigin} {id : String × Nat} (site : row.statement? = some id)
     (parameter : row.role = .parameter) (read : row.token column = .bound key entry i) :
     (row.token column).parameters row = id :: ((entry.bind fun k => k.parameters.lookup i).getD []) := by
-  simp [read,TokenOrigin.parameters,parameter,site]
+  simp [read,TokenOrigin.parameters,RowOrigin.selected,parameter,site]
 
 /-- The first part supplies the token's module. Each private root,
     supplied piece and interior module retains its relative column. -/

@@ -108,6 +108,7 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
 structure Lexical where
   rows : Array RowOrigin := #[]
   headers : RowHeaders := []
+  supplied : List (Nat × List (String × String)) := []
   workerRoles : Array Token → List (String × String) := fun _ => []
   cells : RowSites := none
 
@@ -131,8 +132,19 @@ def Lexical.before (lex : Lexical) (t : Token) (key : String) :=
   let head := lex.headers.find? (·.1.contains key)
   lex.precedes t (head.bind fun (_,line) => lex.rows[line-1]?.bind (·.statement?))
 
-def Lexical.free (lex : Lexical) (t : Token) (key : String) :=
-  lex.before t key || ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
+/-- A supplied column cannot reinterpret an independent operand
+    merely because the two inputs contain the same word. -/
+def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool := Id.run do
+  let .composed marks := t.role | return false
+  let some (.via _ uses) := (marks.lookup i).bind (·.pending?) | return false
+  let some (_,line) := lex.headers.find? (·.1.contains key) | return false
+  let some formal := (lex.supplied.lookup line).bind (·.lookup key) | return false
+  let some owner := lex.rows[line-1]?.bind (·.statement?) | return false
+  if key.front == '{' || formal.front != '{' then return false
+  return uses.any (·.1 == owner) && !uses.contains (owner,formal)
+
+def Lexical.free (lex : Lexical) (t : Token) (key : String) (i : Nat := 0) :=
+  lex.sibling t i key || lex.before t key || ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
     !visible lex.rows lex.headers provider.definition key
 
 @[inline] private def hasColumn (has : String → Bool) (key : String) :=
@@ -169,7 +181,7 @@ private def component (t : Token) (i : Nat) : Token :=
     argument or a forwarded path. Use its own supplying column. -/
 def Lexical.excludes (lex : Lexical) (t : Token) (i : Nat) (name key : String) : Bool :=
   !lex.headers.isEmpty && !privateName name && !name.contains '{' &&
-    lex.free (if i == 0 then t else component t i) key
+    lex.free (if i == 0 then t else component t i) key i
 
 def Lexical.binding? (lex : Lexical) (env : Substitution.Bindings) (t : Token)
     (i : Nat) (name key : String) :=
@@ -213,19 +225,56 @@ private def loopWord? (t value : Token) (holes : LocalMarks) : Option String := 
 
 private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     (mark : LocalMark) (wrapped : String) : Bool := Id.run do
-  let some (.syntaxInput site) := mark.pending? | return false
+  if mark.spelling?.any privateName then return false
+  let actor := match mark.pending? with
+    | some (.syntaxInput id) => some id
+    | some (.via id uses) => id <|> do
+        let name := Family.unbraced wrapped
+        guard (env[wrapped]? == some wrapped && !privateName name && lex.headers.any (·.1.contains name))
+        uses.head?.map Prod.fst
+    | _ => none
+  let some site := actor | return false
   let some value := env[wrapped]? | return false
   let name := Family.unbraced wrapped
   if name.front == '`' && !env.contains name then return false
-  -- A nested binder has an identity entry. Its bare supplier can
-  -- already belong to an earlier invocation.
   let selected := if value == wrapped then name else wrapped
   let some (_,line) := lex.headers.find? (·.1.contains selected) | return true
   let some header := lex.rows[line-1]? | return true
   if name.front == '`' then
     let some (_,bound) := lex.headers.find? (·.1.contains name) | return false
     if header.statement? != (lex.rows[bound-1]?.bind (·.statement?)) then return false
+  let slot := (lex.supplied.lookup line).bind (·.lookup selected)
+  -- A bare declaration and its nested explicit selection can share
+  -- their supplied name. A lone explicit declaration needs its own input.
+  if slot.isSome && header.statement? == some site && (value == wrapped || env.contains name) then return false
+  if let some (.via _ uses) := mark.pending? then
+    return !uses.any fun (owner,key) => header.statement? == some owner &&
+      (slot == some key || slot == some (Family.unbraced key) ||
+       key.front == '{' && slot.any (fun input => input.front == '{' && Family.roleKey key == Family.roleKey input))
   return header.statement? != some site
+
+private def slotId (line : Nat) (key : String) :=
+  Identifier.privatePrefix ++ "S" ++ toString line ++ "_" ++ key
+
+private def slotKey (id : String) := "{" ++ id ++ "}"
+
+/-- An operand names its most recent active declaration. Each use
+    keeps the declaring invocation and the slot it wrote. -/
+private def Lexical.address? (lex : Lexical) (env : Substitution.Bindings)
+    (m : LocalMark) (t : Token) : Option String := do
+  let some (.via issuer uses) := m.pending? | none
+  uses.findSome? fun (owner,formal) =>
+    let read := fun input => lex.supplied.findSome? fun (line,slots) => do
+      guard (lex.rows[line-1]?.bind (·.statement?) == some owner)
+      let (name,_) ← slots.find? fun (_,key) => key == input
+      let id := slotId line name
+      guard (env.contains (slotKey id))
+      return id
+    read formal <|> do
+      -- Leave a new protected binder in this statement free to mask
+      -- its bare name. A helper may already have received that name.
+      guard (issuer.isSome && formal.front == '{' && lex.rows[t.sourceLine-1]?.bind (·.statement?) != some owner)
+      read (Family.unbraced formal)
 
 private def choice (lex : Lexical) (env : Substitution.Bindings) (mark : LocalMark) (key : String) :=
   let requested := markedKey mark key
@@ -236,7 +285,7 @@ private def choice (lex : Lexical) (env : Substitution.Bindings) (mark : LocalMa
     let some label := mark.spelling? | return requested
     let wrapped := "{" ++ label ++ "}"
     unless env.contains label && env.contains wrapped do return requested
-    let some (_,line) := lex.headers.find? (·.1.contains label) | return requested
+    let some (_,line) := lex.headers.find? (fun (h : Array String × Nat) => h.1.contains label) | return requested
     let slot := lex.rows[line-1]?.bind (fun row => row.caller[label]?)
     return if slot.map privateSymbol == some key then wrapped else requested
 
@@ -999,18 +1048,32 @@ private def selectedHole (origins : Array RowOrigin) (names : Array String) (t :
   Family.inBraces t.text && ((ownerAt? origins t.toSite).bind (·.inputs?)).any fun (owner : StatementInputs) =>
     owner.address?.any fun addr => names.contains (delayedSymbol addr (Family.unbraced t.text))
 
-private def Lexical.inputSlot? (lex : Lexical) (arg : Token) : Option String := do
+private def Lexical.inputSlot? (lex : Lexical) (arg : Token) (wrapped := true) : Option String := do
   let row ← lex.rows[arg.sourceLine-1]?
   let .bound key _ 0 := row.token arg.sourceColumn | none
-  guard (key.front == '{')
+  guard (!wrapped || key.front == '{')
   return key
+
+/-- Match a supplied column to the written input that introduced it.
+    Inputs in the selector do not declare columns. -/
+def inputSlots (rows : Array RowOrigin) (ts : Array Token) (i : Nat)
+    (names : Array String) (written : Array Token) : List (String × String) := Id.run do
+  unless (rows[ts[i]!.sourceLine-1]?).any (·.statement?.isSome) do return []
+  let lex : Lexical := {rows}
+  let last := (Family.loopSeparator? ts (i+2) (fun _ => false)).getD (i+3)
+  let mut slots := []
+  for j in [i+2:last] do
+    let source := ts[j]!
+    if let some formal := lex.inputSlot? source false then
+      let t := written[j]!
+      let slot := (Family.wholeHole? t).filter names.contains
+      slots := (slot.getD t.text,formal) :: slots
+  return slots
 
 /-- Save the choice a new binder would hide. An explicit use of the
     formal that supplies this binder still reads the new row. -/
-private def Context.hidden (p : Context) (i : Nat) (names : Array String) : List (String × PriorColumn) :=
-  let binders := Thunk.mk fun _ =>
-    let last := (Family.loopSeparator? p.template (i+2) (fun _ => false)).getD (i+3)
-    p.template.extract (i+2) last
+private def Context.hidden (p : Context) (i : Nat) (names : Array String)
+    (inputs : List (String × String)) : List (String × PriorColumn) :=
   let statement := p.lexical.rows[p.template[i]!.sourceLine-1]?.any (·.statement?.isSome)
   -- A binder may hide a different spelling of its role. Save each
   -- physical key once, with its original site and brace distinction.
@@ -1020,21 +1083,25 @@ private def Context.hidden (p : Context) (i : Nat) (names : Array String) : List
         if hasColumn names.contains k && !keys.any (fun name => cellKey p.env name == k)
         then keys.push k else keys) keys) names
   keys.foldl (init := []) fun kept name => Id.run do
-    let parameterOnly := !names.contains name || !(name.front == '{' || privateName name)
-    if parameterOnly && !statement then return kept
     let key := cellKey p.env name
     unless (p.env[key]?).any (· != key) do return kept
     let some (_,line) := p.lexical.headers.find? (·.1.contains key) | return kept
-    let formal := if parameterOnly then none else binders.get.findSome? fun tok =>
-      if tok.text == name || Family.wholeHole? tok == some name then p.lexical.inputSlot? tok else none
+    let own := names.contains name
+    -- A bare input can supply a quoted literal. Only a protected
+    -- declaration names that operand as its column.
+    let formal := if own then
+      (inputs.lookup name).filter (fun f => f.front == '{' || name.front != '`')
+      else none
+    let parameterOnly := !own || !(name.front == '{' || privateName name || formal.isSome)
+    if parameterOnly && !statement then return kept
     let kind := if key.front == '{' then "C" else "B"
     let address := Identifier.privatePrefix ++ kind ++ toString p.lexical.headers.length ++ "_"
     return (key,⟨line,delayedSymbol address (Family.unbraced key),formal,parameterOnly⟩) :: kept
 
 /-- Save both the value and its site before the nested columns take effect. -/
-def Context.enter (c : Context) (i : Nat) (names : Array String) :=
+def Context.enter (c : Context) (i : Nat) (names : Array String) (inputs : List (String × String)) :=
   let p := c.inside i
-  let reused := p.hidden i names
+  let reused := p.hidden i names inputs
   let aliases := reused.map fun (key,col) => ("{" ++ col.symbol ++ "}",key)
   let env := aliases.foldl (fun env (slot,key) => env.insert slot p.env[key]!) p.env
   let cells := if aliases.isEmpty then p.sites else
@@ -1069,6 +1136,25 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
     -- A written hole requests the first available column. Once bound,
     -- its mark names that cell through any subsequent shadowing.
     let key := if earlier && unfilled then cellKey p.env key else key
+    if earlier then
+      if let some m := marks.lookup i then
+        if let some (.via _ uses) := m.pending? then
+          if recipient.any (fun site => p.reused.any fun (_,col) =>
+              col.formal?.any fun f => uses.contains (site,f)) then return (i,m) :: out
+    if let some site := recipient.filter (fun _ => !earlier) then
+      if let some m := marks.lookup i then
+        if (lex.address? p.env m arg).isSome then return (i,m) :: out
+      let uses := (lex.rows[arg.sourceLine-1]?).elim [] fun row =>
+        let source := row.token arg.sourceColumn
+        let prior := source.receivers
+        if row.statement? == some site then
+          if let .bound slot _ 0 := source then (site,slot) :: prior else prior
+        else prior
+      let declared := p.reused.findSome? fun (_,col) => col.formal?.filter (fun f => uses.contains (site,f))
+      if let some formal := declared then
+        if let some m := marks.lookup i then
+          if m.pending? matches some (.via ..) then return (i,m) :: out
+        return (i,{width,spelling? := some (Family.unbraced formal)}) :: out
     let some ⟨line,symbol,formal?,parameterOnly⟩ := p.reused.lookup key | return out
     if parameterOnly && !earlier then return out
     let kept := (i,{width,spelling? := some symbol}) :: out
@@ -1090,10 +1176,16 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
     return kept
   let marked := marks.foldl (init := []) fun out (i,m) =>
     let key := (t.text.drop i).take m.width
-    let slot := if key.front == '{' && !m.spelling?.any privateName then key else cellKey p.env (choice lex p.env m key)
+    let request := choice lex p.env m key
+    let slot := if key.front == '{' && !p.env.contains request then key else cellKey p.env request
     carry out i m.width slot false
-  let input := if earlier && !assembled t then
-      carry [] 0 t.text.length (cellKey p.env (firstKey p.env t lex)) false
+  let input := if !assembled t then
+      let key := firstKey p.env t lex
+      let slot := cellKey p.env key
+      let protected_ := marks.isEmpty && privateName key &&
+        ((p.reused.lookup slot).bind (·.formal?)).any (·.front == '{')
+      if earlier || protected_ then carry [] 0 t.text.length slot false
+      else []
     else []
   let picked := if !input.isEmpty then input else foldHoles t (fun out i key =>
     if (marks.lookup i).isSome then out else carry out i key.length key true) marked
@@ -1129,9 +1221,12 @@ def columns (parent : Option Context) (f : Family) (row : Array String × Nat) (
       if f.names.contains (Family.unbraced key) then env.erase key else env) p.env
     (Substitution.addColumns env f.names row.1,sites)
 
-def lexical (parent : Option Context) (tables : Family.Scope) (names : Array String) (line : Nat) : Lexical :=
+def lexical (parent : Option Context) (tables : Family.Scope) (names : Array String) (line : Nat)
+    (own : List (String × String) := []) : Lexical :=
   let headers := if tables.sites.isEmpty then [] else (names,line) :: parent.elim [] (·.lexical.headers)
-  {rows := tables.sites,headers,workerRoles := tables.workerRoles}
+  let earlier := parent.elim [] (·.lexical.supplied)
+  let supplied := if own.isEmpty then earlier else (line,own) :: earlier
+  {rows := tables.sites,headers,supplied,workerRoles := tables.workerRoles}
 
 /-- Exact binders win. A quoted declaration cannot use the bare fallback. -/
 @[inline] private def alias? (aliases : Substitution.Bindings) (key : String)
@@ -1268,13 +1363,54 @@ def rename (lex : Lexical) (index : Targets) (env : Substitution.Bindings) (ts :
         !(i > 0 && Template.adjacent ts (i-1) && Template.namePart placeName ts[i-1]!)
     localToken (index.lookup lex t) member t
 
+/-- Keep each issued input accessible when a later declaration has
+    the same printed name. The selected value and its site travel together. -/
+def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowSites) : Substitution.Bindings × RowSites := Id.run do
+  let some (_,line) := lex.headers.head? | return (env,sites)
+  let some (head,slots) := lex.supplied.head? | return (env,sites)
+  if head != line then return (env,sites)
+  let aliases := slots.filterMap fun (key,_) =>
+    if env.contains key then some (slotKey (slotId line key),key) else none
+  let bound := aliases.foldl (fun acc (id,key) => acc.insert id env[key]!) env
+  let cells := sites.map fun read k => read ((aliases.lookup k).getD k)
+  return (bound,cells)
+
+/-- A whole private operand can already have lost its interpolation
+    marks. Its source still records the input and each use. -/
+private def Lexical.wordInput? (lex : Lexical) (env : Substitution.Bindings) (t : Token) : Option LocalMark := do
+  guard (t.role matches .spelling _ | .privateWord ..)
+  let row ← lex.rows[t.sourceLine-1]?
+  let source := row.token t.sourceColumn
+  let .bound _ (some entry) 0 := source | none
+  guard (!entry.declared)
+  let site ← row.statement?
+  let m := source.passed row {width := t.text.length,pending? := some (.via (some site) source.receivers)}
+  let id ← lex.address? env m t
+  return {m with spelling? := some id}
+
+def Lexical.selectedInput (lex : Lexical) (env : Substitution.Bindings) (t : Token) : Token :=
+  if let .composed marks := t.role then
+    let marks := marks.map fun (i,m) =>
+      (i,(lex.address? env m (if i == 0 then t else component t i)).elim m (fun id => {m with spelling? := some id}))
+    {t with role := .composed marks}
+  else if let some m := lex.wordInput? env t then {t with role := .composed [(0,m)]}
+  else t
+
+def Lexical.boundColumns (lex : Lexical) (parent : Option Context) (f : Family)
+    (row : Array String × Nat) (width := 0) :=
+  let (env,sites) := RowBinding.columns parent f row width
+  lex.assigned env sites
+
 def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
   let index := pendingNames lex env ts
-  if index.words.isEmpty then ts else ts.mapIdx (rename lex index env ts)
+  if index.words.isEmpty && lex.supplied.isEmpty then ts else
+    ts.mapIdx fun i t =>
+      let t := if index.words.isEmpty then t else rename lex index env ts i t
+      if lex.supplied.isEmpty then t else lex.selectedInput env t
 
 @[inline] def apply (parent : Option Context) (f : Family) (row : Array String × Nat)
     (template : Array Token) (lex : Lexical) : Array Token × Context :=
-  let (env,sites) := columns parent f row template.size
+  let (env,sites) := lex.boundColumns parent f row template.size
   let lex := {lex with cells := sites}
   let template := prepared env template lex
   let (bound,scopes) := walk template env 0 [] (Array.mkEmpty template.size) sites lex
@@ -1284,12 +1420,13 @@ def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
 /-- Select each row in source order. Statement and operand readers
     share the authored template, indentation and enclosing columns. -/
 @[inline] abbrev foldM (outer : Option Context) (i line first : Nat) (source : Array Token) (removed : Nat)
-    (f : Family) (tables : Family.Scope) (out : Array Token)
+    (f : Family) (tables : Family.Scope) (out : Array Token) (heading : Array Token)
     (visit : Array Token → Nat → Array Token → Context → Except String (Array Token)) :=
-  let parent := outer.map (·.enter i f.names)
+  let inputs := inputSlots tables.sites (outer.elim heading (·.template)) i f.names heading
+  let parent := outer.map (·.enter i f.names inputs)
   let raw := parent.elim source fun p => p.body first source f.names tables.sites
   let template := dedent (rowTemplate raw) removed
-  let lex := lexical parent tables f.names line
+  let lex := lexical parent tables f.names line inputs
   let step := fun acc index row =>
     let (bound,context) := apply parent f (row,index) template lex
     visit acc index bound context

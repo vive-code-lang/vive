@@ -121,8 +121,13 @@ private theorem aliased (read member t) : Located t (Frame.RowBinding.localToken
         · exact whole _
         · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
+private theorem addressed (env lex t) : Located t (Template.addressed env lex t) := by
+  unfold Template.addressed Frame.RowBinding.Lexical.selectedInput
+  repeat' first | split | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+
 private theorem chosen (env ts lex i t) : Located t (Template.renamed env ts lex i t) := by
   dsimp only [Template.renamed]
+  refine Located.trans ?_ (addressed ..)
   split
   · exact .refl
   · have keep (skip : Bool) (read member) :
@@ -134,8 +139,8 @@ private theorem chosen (env ts lex i t) : Located t (Template.renamed env ts lex
 
 theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
     Traced p.origins (p.bind row).2.template.toList := by
-  change Traced p.origins (Frame.RowBinding.prepared (Frame.RowBinding.columns p.parent p.selection row).1
-    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) {p.lexical with cells := (Frame.RowBinding.columns p.parent p.selection row).2}).toList
+  change Traced p.origins (Frame.RowBinding.prepared (p.lexical.boundColumns p.parent p.selection row).1
+    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) {p.lexical with cells := (p.lexical.boundColumns p.parent p.selection row).2}).toList
   rw [Template.prepared_eq,Array.toList_mapIdx,Template.dedent_eq]
   intro t hit
   obtain ⟨k,inside,rfl⟩ := List.mem_mapIdx.mp hit
@@ -247,13 +252,13 @@ private theorem carried (ok : Frame.RowBinding.Context.carried? c h t scopes = s
 
 theorem Sourced.part (src : Sourced roots pending ts) (bound : first < last → last < ts.size) :
     let source := ts.extract first last
-    Traced roots ((pending.map (·.enter i names)).elim source fun c => c.body first source names origins).toList := by
+    Traced roots ((pending.map (·.enter i names inputs)).elim source fun c => c.body first source names origins).toList := by
   intro chunk
   have part := src.written.trans (slice bound)
   cases pending with
   | none => exact part
   | some c =>
-    change Traced roots ((c.enter i names).body first chunk names origins).toList
+    change Traced roots ((c.enter i names inputs).body first chunk names origins).toList
     obtain ⟨size,prior⟩ := src.template c rfl
     simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy]
     dsimp only
@@ -264,7 +269,7 @@ theorem Sourced.part (src : Sourced roots pending ts) (bound : first < last → 
       simp only [chunk,Array.length_toList,Array.size_extract] at inside
       have stop := bound (by omega)
       omega
-    have authored : Origin roots ((c.enter i names).template[first+j]!) := by
+    have authored : Origin roots ((c.enter i names inputs).template[first+j]!) := by
       change Origin roots c.template[first+j]!
       rw [getElem!_pos c.template (first+j) idx]
       exact prior _ (Array.mem_toList_iff.mpr (Array.getElem_mem idx))
@@ -294,8 +299,8 @@ theorem prepared (bind : Pattern.Binds p row made) :
   intro c eq
   cases Option.some.inj eq
   refine ⟨?_,p.template row⟩
-  change (Frame.RowBinding.prepared (Frame.RowBinding.columns p.parent p.selection row).1
-    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) {p.lexical with cells := (Frame.RowBinding.columns p.parent p.selection row).2}).size+1 = (made.push p.marker).size
+  change (Frame.RowBinding.prepared (p.lexical.boundColumns p.parent p.selection row).1
+    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) {p.lexical with cells := (p.lexical.boundColumns p.parent p.selection row).2}).size+1 = (made.push p.marker).size
   rw [Template.prepared_size,Array.size_push,dedent_size,Template.Substituted.size bind]
 
 end ViveProofs.Parser.Layout.Static

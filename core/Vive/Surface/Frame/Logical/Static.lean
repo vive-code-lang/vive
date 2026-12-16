@@ -180,7 +180,7 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
       -- A selector consuming the suffix needs only its closing token after expansion.
       let marker := tokens.back!
       let rest := if body.stop+1 ≥ tokens.size then none else some (pending,tokens)
-      let rows ← RowBinding.foldM pending i anchor.line first source (body.shift+removed) selection tables out fun acc index bound context => do
+      let rows ← RowBinding.foldM pending i anchor.line first source (body.shift+removed) selection tables out tokens fun acc index bound context => do
         let nested ← expand (some context) tables path (bound.push marker)
         return enclose acc anchor splice nested outer index
       rest.elim (.ok (rows.push marker)) fun next => walk next.1 tables path next.2 body.stop active rows

@@ -153,8 +153,15 @@ private theorem part (row : RowOrigin) (col : Nat) (text : String)
       · exact more _ next
       · cases next
 
-/-- Each public segment comes from an authored hole or an
-    earlier operand carrying the original mark at the same offset. -/
+/-- Recording the use of a statement input changes neither its
+    spelling nor its extent. -/
+theorem passed_shape (r : RowOrigin) (src : Frame.TokenOrigin) (m : LocalMark) :
+    (src.passed r m).width = m.width ∧ (src.passed r m).spelling? = m.spelling? := by
+  unfold Frame.TokenOrigin.passed
+  repeat' first | exact ⟨rfl,rfl⟩ | split
+
+/-- Each public segment records a use of an authored hole or an
+    earlier operand carrying its original mark at the same offset. -/
 theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
     ∃ row origin before e after_, sites[t.sourceLine-1]? = some row ∧
       row.fragment = some origin ∧ row.changes = before ++ e :: after_ ∧
@@ -163,16 +170,17 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
       let hole := (origin.source.drop first).take e.removed
       let key := Frame.Family.unbraced hole
       e.start ≤ i ∧ i < e.start + e.inserted ∧
-      ((∃ entry, origin.keys.find? hole = some entry ∧ entry.holes.lookup (i-e.start) = some m) ∨
+      ∃ original : LocalMark, (row.token (t.sourceColumn+off)).passed row original = m ∧
+      ((∃ entry, origin.keys.find? hole = some entry ∧ entry.holes.lookup (i-e.start) = some original) ∨
        (i = e.start ∧ Frame.Family.inBraces hole ∧ ∃ name,
          (∃ input, InputKey origin row.caller hole input ∧
             Frame.Family.explicit? row.caller input = some name ∧
             let pending? := origin.argumentScope row input name
             let spelling? := if pending?.isSome && origin.copiesInput row then none else some key
-            m = row.deferMark hole {pending?,width := name.length,spelling?}) ∨
+            original = row.deferMark hole {pending?,width := name.length,spelling?}) ∨
          (origin.holeInput? row.caller hole = none ∧
             Frame.Family.explicit? row.caller (if row.caller.contains hole then hole else key) = some name ∧
-            m = {width:=name.length} ∧ off+m.width ≤ t.text.length))) := by
+            original = {width:=name.length} ∧ off+original.width ≤ t.text.length))) := by
   obtain ⟨row,site,hit⟩ : ∃ row : RowOrigin, sites[t.sourceLine-1]? = some row ∧
       (off,m) ∈ (row.holesAt t.sourceColumn t.text (row.token t.sourceColumn)).filter
         (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.1+p.2.width ≤ t.text.length) := by
@@ -187,10 +195,13 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
   unfold RowOrigin.suppliedHole? RowOrigin.holeAt? at hit
   obtain ⟨origin,fragment,hit⟩ := Option.bind_eq_some.mp hit
   obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨original,hit,pick⟩ := Option.map_eq_some'.mp hit
+  rw [←pick] at named
+  simp only [(passed_shape ..).1,(passed_shape ..).2] at named
   rw [RowOrigin.token,Frame.TokenOrigin.locate,fragment,map_lookup (Frame.TokenOrigin.hole? row origin piece)] at hit
   obtain ⟨before,e,after_,changes,lo,hi,found⟩ := replaced hit
   simp only [Frame.TokenOrigin.hole?,Frame.sourceSlice,Text.window_eq] at found
-  refine ⟨row,origin,before,e,after_,site,fragment,changes,lo,hi,?_⟩
+  refine ⟨row,origin,before,e,after_,site,fragment,changes,lo,hi,original,pick,?_⟩
   split at found
   · rename_i mark carried
     cases found
@@ -208,7 +219,7 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
       have exactMark (key) : row.deferMark key {width:=name.length} = {width:=name.length} := by
         unfold RowOrigin.deferMark
         split <;> simp
-      change row.deferMark _ {width:=name.length} = m at value
+      change row.deferMark _ {width:=name.length} = original at value
       rw [exactMark] at value
       exact .inr ⟨rfl,called,value.symm,by simpa [←value] using named⟩
 

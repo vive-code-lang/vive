@@ -41,7 +41,8 @@ def operand (outer : Outer) (ts : Array Token) (i first stop : Nat) (f : Frame.F
     (scope : Frame.Family.Scope) (column : Bool) : Pattern :=
   let site := ts[i]!.toSite
   let opening := if column then site.delimiter "(" else site.token "("
-  ⟨ts.extract first stop,ts.back!,opening,0,f,false,scope,first,outer.map (·.enter i f.names)⟩
+  let inputs := Frame.RowBinding.inputSlots scope.sites (outer.elim ts (·.template)) i f.names ts
+  ⟨ts.extract first stop,ts.back!,opening,0,f,false,scope,first,outer.map (·.enter i f.names inputs),inputs⟩
 
 def expand (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String × Nat) (bound : Array Token) :=
   if pending bound then walk (some (p.bind row).2) codes path (bound.push p.marker) 0 #[] else .ok bound

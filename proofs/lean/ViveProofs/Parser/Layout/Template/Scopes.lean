@@ -133,14 +133,14 @@ termination_by ts.size-i
     token, including any worker whose formal shadows a selected column. -/
 theorem nested (parent f row) (raw : Array Token) (sources) (fit : i < raw.size)
     (keyword : (Frame.RowBinding.apply parent f row raw sources).1[i]!.text = "static") :
-    let env := (Frame.RowBinding.columns parent f row).1
-    let scope := {sources with cells := (Frame.RowBinding.columns parent f row).2}
+    let env := (Frame.RowBinding.Lexical.boundColumns sources parent f row).1
+    let scope := {sources with cells := (Frame.RowBinding.Lexical.boundColumns sources parent f row).2}
     ((Frame.RowBinding.apply parent f row raw sources).2.inside i).env =
       bindingsAt scope env (Frame.RowBinding.prepared env raw scope) i := by
   intro env scope
   let ts := Frame.RowBinding.prepared env raw scope
   have live : i < ts.size := by simpa [ts] using fit
-  let sites := (Frame.RowBinding.columns parent f row).2
+  let sites := (Frame.RowBinding.Lexical.boundColumns sources parent f row).2
   let bound := Frame.RowBinding.walk ts env 0 [] (Array.mkEmpty ts.size) sites scope
   change bound.1[i]!.text = "static" at keyword
   change bound.2[i]?.join.getD env = bindingsAt scope env ts i
@@ -204,7 +204,7 @@ theorem lexical_header (scope : Lexical) (t : Token)
     (supplier : (Frame.ownerAt? scope.rows t.toSite).bind (·.inputs?) = some s)
     (first : scope.headers.find? (·.1.contains key) = some (names,line))
     (header : scope.rows[line-1]? = some row) :
-    scope.free t key = (scope.precedes t row.statement? || !receives row s.definition) := by
+    scope.free t key = (scope.sibling t 0 key || scope.precedes t row.statement? || !receives row s.definition) := by
   simp only [Lexical.free,Lexical.before,first]
   simp [supplier,header,visible_header scope first header]
 

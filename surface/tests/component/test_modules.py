@@ -3202,6 +3202,54 @@ pub fn run() -> dst:word
             run = request("run", path="main.vive", source=text, entry="run")
             self.assertEqual(run["observation"]["result"], result)
 
+    def test_relay_selects_only_its_explicit_column(self):
+        source = """type Small = u16
+type Large = u64
+fragment Width(place dst, syntax ty)
+  dst = {ty}.bit_width
+fragment Last(place dst, syntax item)
+  static for {item} in [u32]
+    expand Width(dst,LAST)
+fragment Relay(place dst, syntax key)
+  static for {key} in [u8]
+    expand Last(dst,MIDDLE)
+fragment Supply(place dst, syntax name=Small)
+  expand Relay(dst,{name})
+pub fn run() -> dst:word
+  expand Supply(dstINPUT)
+"""
+        for arg, original in (("", 16), (",Large", 64)):
+            for mid, width in (("key", original), ("{key}", 8)):
+                for last, expected in (("item", width), ("{item}", 32)):
+                    text = source.replace("INPUT", arg).replace("MIDDLE", mid).replace("LAST", last)
+                    run = request("run", path="main.vive", source=text, entry="run")
+                    self.assertEqual(run["observation"]["result"], expected)
+            literal = "{Small}" if not arg else "{Large}"
+            for actual in ("name", "{name}"):
+                text = source.replace("INPUT", arg).replace("for {key}", "for " + literal)
+                text = text.replace("{name}", actual).replace("MIDDLE", "{key}").replace("LAST", "item")
+                run = request("run", path="main.vive", source=text, entry="run")
+                self.assertEqual(run["observation"]["result"], original)
+
+    def test_equal_layout_inputs_keep_distinct_write_targets(self):
+        app = """import lib (Store)
+type Cell = bytes<u16le>
+pub fn editPair(edit src:mutbytes):word
+  expand Store(src,Cell,Cell)
+  return 0
+"""
+        library = """type Cell = bytes<u24be>
+pub fragment Store(place src,syntax first,syntax second)
+  static for {second} in [Cell]
+    src.{first}[@0] = 42
+    src.{second}[@2] = 43
+"""
+        protected = library.replace("syntax first,syntax second", "syntax {first},syntax {second}")
+        for body in (library, protected):
+            run = request("run", path="app.vive", source=app, files={"lib.vive": body},
+                          entry="editPair", inputs=["hex:0102030405"])
+            self.assertEqual(run["observation"]["mutableBytes"], [[42, 0, 0, 0, 43]])
+
     def test_joined_column_keeps_its_choice_beside_a_supplied_name(self):
         source = """codes Tag = i=5 j=6 k=7
 codes Book_i = Price=5

@@ -3269,8 +3269,10 @@ For `syntax K=u32`, nest `static for {K} in [u16]` inside
 `static for K in [u8]`. The inner `sizeof<{K}>()` is 2 whether
 you omit the argument or pass `u32`. If the caller selects
 `K` in `[First]` and passes `K` to `` syntax `target` ``,
-a declaration of `` {`target`} `` binds `{First}`. Bare `First`
-keeps its earlier meaning.
+a declaration of `` {`target`} `` binds `{First}`. Selecting
+`{K}` in `[First]` and passing `{K}` gives the same binding.
+Inside that row, `` {`target`} `` and `{First}` read the selected
+value. Bare `First` keeps its earlier meaning.
 For example, if you pass `out` to `place dst` and nest loops over
 `{dst}` and `` `dst` ``, `expand Write(dst,{dst})` passes `out` and
 the value of the braced column. A caller local named `dst` stays untouched.
@@ -4463,6 +4465,13 @@ If an inner loop gets its column name from a syntax input, a
 private `{col}` still selects its own column. Passing that
 selection to a helper gives `Tag::{key}` and `Book_{key}` the
 same component even if the input's value is also spelled `col`.
+In a helper with `syntax key`, `static for {key} in [u8]`
+lets `expand Read(dst,{key})` pass `u8`. Writing `expand Read(dst,key)`
+passes the original input through the loop. Each later helper can make
+the same choice. A loop over a literal column named after the supplied
+type leaves that type unchanged. If two inputs supply the same layout,
+rebinding just one through a protected column leaves the other at
+its original layout.
 Give each column and its optional row index a different name.
 Bracing or quoting the same resolved name twice in one header is an
 error. For example, rename the second column of `(n,{n})` to

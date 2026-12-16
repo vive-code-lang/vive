@@ -2974,12 +2974,14 @@ pub fn caller() -> size code tag:word
 fragment Read(place dst, place base, syntax `target`)
   static for (Left,{`target`}) in [(u8,u16)]
     dst = sizeof<Left>() *% 100 +% sizeof<{First}>()
-    base = sizeof<First>()
-pub fn caller() -> result fixed:word
+    base = sizeof<First>() *% 100 +% sizeof<{`target`}>()
+pub fn caller() -> result fixed second bare:word
   static for K in [First]
     expand Read(result,fixed,K)
+  static for {K} in [First]
+    expand Read(second,bare,{K})
 """
-        self.assertEqual(observe(self.export(source, [], outputs=2)), (102, 4))
+        self.assertEqual(observe(self.export(source, [], outputs=4)), (102, 402, 102, 402))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_supplied_column_does_not_capture_a_nested_header(self):

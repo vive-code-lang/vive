@@ -5270,10 +5270,11 @@ The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.
 A column in the receiving fragment MUST leave a nested braced
-binder intact until its selector runs. If the caller supplied a name
-from an earlier column, the declaration uses that column’s selected
-name and keeps its braces. The new binder then names its own
-selected value.
+binder intact until its selector runs. If the caller supplied a bare,
+braced or quoted column, the declaration uses the name selected
+by that column and keeps the new binder’s braces. References to
+the binder by its authored or resolved braced name MUST read
+the new row.
 If a selected header binds a role that was still open, forwarding
 that hole through a helper MUST preserve the original binding site.
 An exact protected input such as ``syntax {`key`}`` leaves an
@@ -5494,6 +5495,14 @@ keeps its own selection.
 A private column selected explicitly in a name MUST agree with
 the same selection in a member, even if a nested declaration
 takes the private column's spelling from a syntax input.
+When a syntax input supplies a nested column name, a helper that
+explicitly forwards the column MUST select that declaration. Later
+helpers MUST retain the selection until another explicit use selects
+a column declared through its own input. A literal binder with the
+same spelling as the supplied type MUST NOT redirect the input.
+If two inputs supply the same layout, a protected declaration
+through one input MUST preserve the other input’s layout and
+defining module.
 If `i` is a fragment input, forwarding bare `i` MUST preserve the
 value or place supplied by the caller, even if the caller also has a
 local named `i`.
