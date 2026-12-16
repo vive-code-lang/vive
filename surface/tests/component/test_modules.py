@@ -1015,6 +1015,14 @@ pub fn run() -> dst:word
         client = app.replace('Give(dst,Size)', 'Give(dst,Size,(dst,..))')
         self.assertEqual(run(relay, client), 8)
 
+        relay = """type Key = u8
+fragment Relay(syntax put,syntax tail)
+  expand put tail
+pub fragment Give(place dst,syntax put,Key:word=23)
+  expand Relay(put,(dst,..))
+"""
+        self.assertEqual(run(relay), 1)
+
     def test_generated_fragment_range_uses_early_syntax_bindings(self):
         provider = """type Key = u8
 pub family Make name put

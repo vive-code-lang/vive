@@ -309,7 +309,14 @@ def LocalKey.wholeWorkers (k : LocalKey) (text : String) :=
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
   let role := (o.fragment.bind (·.keys[key]?)).getD {}
-  return ⟨text,role.marks.reverse,key,role.modules.lookup,role.holes,role.wholeWorkers text⟩
+  -- A private binding can supply a name in a type as well as a place.
+  -- Keep its lexical module when a copied range selects that binding.
+  let modules := if role.declared then
+      match o.file with
+      | some file => [(0,({file,instance? := o.instance?} : ModuleSite))]
+      | none => []
+    else role.modules
+  return ⟨text,role.marks.reverse,key,modules.lookup,role.holes,role.wholeWorkers text⟩
 
 def TokenOrigin.workers (source : TokenOrigin) (row : RowOrigin) (column : Nat) : List WorkerSource := Id.run do
   let .bound key carrier offset := source | return []

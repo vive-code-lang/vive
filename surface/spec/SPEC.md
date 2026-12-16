@@ -4674,7 +4674,10 @@ syntax, that range selects from the caller's scope.
 Passing the syntax on to another fragment preserves this choice.
 For example, a caller can supply `(dst,..)` for `syntax tail` in
 `expand put tail`. A `Key` input of the receiving fragment cannot
-redirect the caller’s range.
+redirect the caller’s range. A value bound as `Key:word` can also
+supply `syntax Key`. If the receiver uses `sizeof<{Key}>()`, the
+type `Key` is resolved in the file that declared the binding, even
+when another helper passes on the range.
 When a static loop supplies a place name as syntax, each copy forwards
 the name selected for that row in the scope where it was supplied.
 
