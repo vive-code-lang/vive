@@ -5804,6 +5804,10 @@ passes `lane` to a helper that the caller selects, the helper can
 use it to name a worker input. Review the settings for `lane` even
 if the fragment leaves the input list to the helper. A whole heading
 such as `syntax intro=fn(lane):word` can inherit them too.
+With a fixed syntax input, a fragment can bind `key` to `left`
+and `{key}` to `right` in separate rows. If it passes `{key}` to
+a helper that uses `Read_{tag}`, look for `Read_right` alone
+under `methods`.
 A helper can select a role from a list, static table or code family.
 For `syntax tag=a, syntax keys=[lane_{tag}]`, check the settings of
 other matching names such as `lane_b` if callers can supply `b`.

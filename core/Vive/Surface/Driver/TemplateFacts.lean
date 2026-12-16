@@ -2455,7 +2455,12 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         if root == input then some caller else if root == caller then some input else none
       let rebound := fun n =>
         if peers.isEmpty || anchoredOperand known links n column then false else
-        if root == role n then n == column || !l.names.contains n else peers.contains (role n)
+        if root == role n then
+          -- A fixed argument has separate bare and explicit slots. The
+          -- bare column cannot issue a hole already bound in its own row.
+          n == column || (!l.names.contains n &&
+            !(n == marker column && key? == some column && !varies column && loops.any (·.names.contains n)))
+        else peers.contains (role n)
       if !peers.isEmpty then
         for n in used do
           if n != column && rebound n then

@@ -4195,6 +4195,28 @@ pub fn answer():word
         self.assertNotEqual(before, request('api', **query)['fingerprint'])
         self.assertEqual(request('run', **call)['observation']['result'], 3)
 
+    def test_a_fixed_hole_keeps_its_own_method(self):
+        source = """interface Read_left
+  fn get(self:&Self,x:u8):u8
+interface Read_right
+  fn get(self:&Self,x:u16):u16
+fragment Read(place dst,syntax tag) local f
+  using f:Read_{tag} := fn => x -% 1
+  dst = word(f.get(0)?)
+fragment Choose(place dst,syntax key)
+  static for key in [left]
+    static for {key} in [right]
+      expand Read(dst,{key})
+pub fragment Build(place dst)
+  static for {T} in [first]
+    expand Choose(dst,{T})
+"""
+        result = request('run', path='app.vive', files={'lib.vive': source}, entry='probe',
+                         source="import lib (Build)\npub fn probe() -> dst:word\n  expand Build(dst)\n")
+        self.assertEqual(result['observation']['result'], 65535)
+        api = request('api', path='lib.vive', source=source)
+        self.assertEqual([m['interface'] for m in api['templates']['Build']['methods']], ['Read_right'])
+
     def test_generated_method_binding_selects_a_private_type(self):
         source = """type Width = word
 pub family Build name

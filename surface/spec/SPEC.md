@@ -6063,6 +6063,8 @@ explicitly forwards the column MUST select that declaration. Later
 helpers MUST retain the selection until another explicit use selects
 a column declared through its own input. A literal binder with the
 same spelling as the supplied type MUST NOT redirect the input.
+For a fixed syntax input with its bare and braced columns declared
+in separate rows, review of the explicit hole MUST select its own row.
 If two inputs independently supply the same layout or field name, a
 bare or protected declaration through one input MUST preserve the
 other input’s binding and defining module even when a later helper
