@@ -1407,9 +1407,12 @@ review `Buy` from both catalogs before replacing the template pin.
 
 A caller's column can also supply a catalog member through a private
 fragment. For example, ``static for `T` in [member]`` can pass that
-column to `syntax T`. In a later tuple ``(T, `T`)``, forwarding bare
-`T` keeps the caller's member. If `member` is a public syntax input,
-a default like `word(Fees::{key})` can read any entry in `Fees`.
+column to `syntax T`. In a later tuple ``(T, `T`)``, forwarding
+`T` or `{T}` reads the first column. If it supplies a byte layout,
+check that layout in `referencedTypes`. To keep the original member,
+pass `member` separately to an input that neither column binds.
+If `member` is a public input, forwarding it to a helper with
+default `word(Fees::{key})` can read any entry in `Fees`.
 Inspect those prices in `constants` even when `member` has a default.
 
 Use `lookup action by label` to search a `bytes` column. Each key must

@@ -952,7 +952,10 @@ expansion rejects that header.
 A nested row can shadow an enclosing binding. Its selector uses
 the enclosing scope. If a fragment binds its bare syntax input
 `field` as a column, `{field}` reads the new selection even if the
-caller passed `` {`T`} `` for `field`. A static binding in the body can
+caller passed `` {`T`} `` for `field`. When a private helper reads
+this selection, the public template MUST report the selected
+layout or code value even beside a same-spelled quoted column.
+A static binding in the body can
 name the selected type or use a column as part of a longer type name.
 For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default

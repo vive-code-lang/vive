@@ -1820,16 +1820,41 @@ fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
             changed = request('api', path='lib.vive', source=source)
             self.assertNotEqual(report['fingerprint'], changed['fingerprint'])
 
+    def test_a_column_named_by_an_earlier_quote_prices_its_new_layout(self):
+        provider = """type Outer = bytes<u64be>
+type Inner = bytes<u16le>
+type Peer = bytes<u16be>
+fragment Put(place data,syntax cell)
+  data.{cell}[@0] = 258
+fragment Select(place data,syntax T)
+  static for (T,`T`) in [(Inner,Peer)]
+    expand Put(data,T)
+pub fragment Use(place data)
+  static for `T` in [Outer]
+    expand Select(data,`T`)
+"""
+        client = "import lib (Use)\npub fn main(edit data:mutbytes):word\n  expand Use(data)\n  return 7\n"
+        for operand in ("T", "{T}"):
+            source = provider.replace("Put(data,T)", f"Put(data,{operand})")
+            edit = source.replace("u16le", "u16be")
+            pins = []
+            for lib, head in ((source, [2, 1]), (edit, [1, 2])):
+                run = request("run", path="app.vive", source=client, files={"lib.vive": lib},
+                              entry="main", inputs=["hex:aaaaaaaaaaaaaaaa"])
+                self.assertEqual(run["observation"]["mutableBytes"], [head + [170] * 6])
+                pins.append(request("api", path="lib.vive", source=lib)["fingerprint"])
+            self.assertNotEqual(*pins)
+
     def test_a_private_selector_keeps_the_supplied_member_in_review(self):
         provider = """codes Fees = First=1 Left=2 Right=3 Spare=7
 fragment Give(place dst, syntax key, n:word=word(Fees::{key}))
   dst = n
-fragment Select(place dst, syntax T)
+fragment Select(place dst, syntax T, syntax prior)
   static for (T,`T`) in [(Left,Right)]
-    expand Give(dst,T)
+    expand Give(dst,prior)
 pub fragment Read(place dst, syntax member)
   static for `T` in [member]
-    expand Select(dst,`T`)
+    expand Select(dst,`T`,member)
 """
         app = 'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,Spare)'
         for lib in (provider, provider.replace('syntax member)', 'syntax member=First)')):

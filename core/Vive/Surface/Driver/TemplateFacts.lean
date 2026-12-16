@@ -3059,7 +3059,9 @@ private def rowOperands (known : Captured) (links : Thunk Links)
     if root != role n then continue
     -- In a row binding T and {`T`}, an unbound {T} reads the bare
     -- column. It cannot stand for the separately named protected slot.
+    let input := if known.contains n then n else Frame.Family.unbraced n
     let uses := loops.any fun l => l.names.contains k && hasPeer l k root &&
+      !(known.contains input && (l.names.contains input || l.names.contains n)) &&
       !(n == marker root && l.names.contains ("{`" ++ root ++ "`}") && !l.names.contains n)
     if uses then
       sources := sources.insert p.key (.supplied ⟨p.supplied?.isSome,argument? known n,a⟩)
