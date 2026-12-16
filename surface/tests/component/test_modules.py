@@ -382,6 +382,8 @@ pub fragment Choose(place dst, FORMALS)
             ('syntax part=prior, syntax intro=fn({part}):word', 'intro', 'prior', 16),
             ('syntax part=prior', 'fn({part}):word', 'lane', 8),
             ('syntax part=prior', 'fn(part):word', 'lane', 8),
+            ('syntax part=`prior`', 'fn(part):word', 'lane', 8),
+            ('syntax part=`prior`, syntax intro=fn(part):word', 'intro', 'prior', 16),
             ('syntax `part`=prior, syntax intro=fn({part}):word', 'intro', 'prior', 16),
         ]:
             lib = source.replace('intro', operand).replace('FORMALS', formals)

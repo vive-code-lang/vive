@@ -4642,6 +4642,9 @@ fills it. Inside a nested `static for {col} in [decoy]`,
 `decoy.tag`. If the nested loop declares `` {`col`} `` instead,
 `{col}.tag` selects `Right.tag`. In either loop the bare
 `` `col`.tag `` selects `Right.tag`, even through a helper.
+The first loop can also use `{first}` with `syntax first=Left`.
+If you declare `{col}` again inside the first `{col}` loop,
+`{col}.tag` reads the inner loop’s column.
 If you pass `key::Fee` as `syntax amount`, reading `{amount}`
 keeps the same bare `key`. Pass `{key}::Fee` to use the other column.
 A fragment can write `f {Op} Prefix Head:Whole => item` with

@@ -358,11 +358,13 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
       if stored && input.front != '{' && ((Family.unbraced name).front == '`' ||
           input != formal && name.front == '{' && header.caller[input]? == some name) then
         -- Leave an open quote or hole available to later lexical binders.
-        -- An alias or an already selected argument identifies this input.
+        -- An alias, a selected argument or this invocation's own
+        -- quoted default can identify the exact bare input.
         let actual := (header.caller[input]?).getD name
         let row ← lex.rows[t.sourceLine-1]?
         guard (lex.headers.any (fun (keys,i) => i < line && keys.contains actual) ||
-          ((row.token t.sourceColumn).parameters row).contains (owner,some input))
+          ((row.token t.sourceColumn).parameters row).contains (owner,some input) ||
+          input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner)
       let id := slotId line name
       guard (env.contains (slotKey id))
       return (line,name,id)
@@ -955,6 +957,12 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
     (lex.headers.find? (·.1.contains prior)).map (fun (_,line) => (line,t.text,value?))
   if (lex.rows[line-1]?.bind (·.statement?)) == some recipient then
     if name == Family.parameterKey t then return (t.text,false)
+    -- Repeating the same input rebinds its column. Another column
+    -- can instead have filled the open argument supplied to this one.
+    if name.front == '{' then
+      let earlier := (lex.supplied.lookup line).bind (·.lookup name)
+      unless earlier.any (fun input => Family.roleKey input == Family.roleKey key) do
+        return (name,false)
     return (Family.unbraced name,name.front != '{')
   if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
     return (t.text,false)

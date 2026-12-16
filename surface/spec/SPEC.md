@@ -1725,6 +1725,7 @@ from an earlier syntax input of that spelling or from the issuing
 file. Supply `fn({part})` inside a loop to use a column named `part`.
 If that earlier input supplies the name of a bare `static for part`
 column, passing `fn(part)` in the loop also selects its current cell.
+Quoting the default value of `part` MUST preserve this selection.
 A heading supplied by a default before the loop keeps its earlier
 input binding through the loop and nested calls.
 Explicit annotations also keep separate bindings for a bare
@@ -5456,7 +5457,9 @@ If a selected header binds a role that was still open, forwarding
 that hole through a helper MUST preserve the original binding site.
 When the open input is itself braced, a nested column named through
 the input MUST preserve the distinction between that column and
-the first declaration that filled the input. For `` syntax `key` ``,
+the column that first filled the input. Repeating a column
+supplied by that input still selects the inner declaration.
+For `` syntax `key` ``,
 only the braced spelling written in the nested header selects its
 column. The other braced spelling and bare `` `key` `` MUST retain
 the first binding.

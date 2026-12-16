@@ -3713,14 +3713,15 @@ pub fn caller(edit src:mutbytes):word
         self.assertEqual(list(data), [0, 0, 2, 1, 1, 2, 6, 7])
 
     def test_an_open_layout_keeps_its_first_matching_column(self):
-        for column, layout, call in (("{key}", "{`key`}", "Write"),
-                                     ("{`key`}", "{key}", "Write"),
-                                     ("{key}", "`key`", "Relay")):
+        for first, column, layout, call in (("{Left}", "{key}", "{`key`}", "Write"),
+                                            ("{Left}", "{`key`}", "{key}", "Write"),
+                                            ("{Left}", "{key}", "`key`", "Relay"),
+                                            ("{first}", "{key}", "{`key`}", "Write")):
             fn = self.export(f"""bytefields Left 3 tag:u8@0
 bytefields Middle 3 tag:u8@1
 bytefields Right 3 tag:u8@2
-fragment Write(place data,syntax `key`)
-  static for {{Left}} in [Right]
+fragment Write(place data,syntax `key`,syntax first=Left)
+  static for {first} in [Right]
     static for {column} in [Middle]
       bytes.write data {layout}.tag 77 ?
       bytes.write data {column}.tag 33 ?
