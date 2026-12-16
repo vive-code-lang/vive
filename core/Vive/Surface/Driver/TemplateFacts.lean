@@ -49,6 +49,8 @@ private structure Spelling where
   component := false
   /-- Passing the supplied cell through a helper preserves its spelling. -/
   exact := false
+  /-- An unbound quote stays lexical inside a name until a helper rebinds it. -/
+  lexical := false
   openPart := false
   caller := false
   deriving BEq, Hashable
@@ -491,12 +493,17 @@ private def rangeKey? (args : Captured) (text : String) : Option String := do
   guard (Frame.Substitution.text text dots == "..")
   return first
 
+private def spellingPart? (arg : Fixed) (hint : Spelling) : Option MemberName :=
+  if !hint.exact then hint.whole? else
+  if arg.text.front != '`' then none else
+  if hint.lexical then some (arg.site,Source.memberName arg.text)
+  else hint.whole?
+
 private def nameParts (args : Captured) (fixed : Keys) :=
   args.fold (init := fixed) fun names k value =>
-    (value.bind (·.spelling?)).elim names fun hint =>
+    value.elim names fun a => a.spelling?.elim names fun hint =>
       if hint.component then names.insert k (marker k)
-      else if hint.exact && value.any (·.text.front != '`') then names
-      else hint.whole?.elim names (names.insert k ·.2)
+      else (spellingPart? a hint).elim names (names.insert k ·.2)
 
 private def hasSpelling (args : Captured) :=
   args.fold (init := false) fun found _ v => found || v.any (·.spelling?.isSome)
@@ -520,7 +527,7 @@ private def catalogName (site : Origin) (inputs : Captured) (name : String) : Op
   let arg ← argument? inputs root
   -- An exact syntax slot consumes its braces even inside a larger name.
   let selected? := arg.spelling?.bind fun s =>
-    if s.exact && (name == root || arg.text.front != '`') then none else s.whole?
+    if s.exact && name == root then none else spellingPart? arg s
   let (owner,text) := selected?.getD (arg.site,arg.text)
   let rest := name.drop root.length
   let suffix := if rest.contains '{' then
@@ -567,7 +574,9 @@ private def catalogKey (origin : Origin) (written : String) (ref : Fixed) (catal
     component later in the name keeps its lexical spelling. -/
 private def composedName (site : Origin) (args : Captured) (name : String) : Option Fixed := do
   let ref ← catalogName site args name
-  if Frame.Family.bracedName name && ref.spelling?.all (·.exact) then return ref
+  if Frame.Family.bracedName name && ref.spelling?.all (·.exact) then
+    if ref.spelling?.isNone then return ref
+    return ((argument? args name).filter (·.text.front == '`')).getD ref
   let text := bound (nameParts args (literals args)) ref.text
   let literal := !text.contains '{'
   let spelling? := if Frame.Family.bracedName name then ref.spelling? else
@@ -3494,6 +3503,12 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     if n.front == '{' && n.contains '`' && related == [marker key] &&
         syntax?.any (fun a => marker a.key == n) &&
         !(input? links.get n).any (·.argument) then continue
+    -- An unbound quote keeps its lexical name. A later helper
+    -- can bind it again, so also retain the original column.
+    if n.front == '`' && !related.isEmpty && related.all (·.front == '{') && !supplied &&
+        syntax?.isNone && !f.locals.keys.contains key && !f.locals.keys.contains n then
+      lexicalNames := lexicalNames.insert p.key (if nested then n else key)
+      if !nested then continue
     if nested then
       let distinct := fun (k : String) => k.front == '{' || k != n && marker k != n
       if let some slot := related.find? (fun k => distinct k && (input? known k).isNone) then
@@ -3515,10 +3530,6 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
       let bare := f.locals.keys.contains key || related.contains quoted && related.contains (marker key)
       let protected_ := f.locals.keys.contains quoted
       if !bare && protected_ && n == key then continue
-      -- Two wrapped columns leave the unbound quote lexical.
-      if wrapped && !bare && !protected_ then
-        lexicalNames := lexicalNames.insert p.key key
-        continue
       if Frame.Family.bracedName p.key && !(n == quoted && bare && !protected_ ||
           (bare || protected_) && (suffix.get || n == quoted && leading.get)) then continue
       let name := if n == quoted && bare && !protected_ then key else n
@@ -4014,9 +4025,7 @@ private def selectedOperands (known bound : Captured) (aliases : Keys)
       {q with text := raw} else
     -- Keep the braces around each supplied component. The leading
     -- component determines which file supplies the assembled name.
-    let word := if composed raw then raw else substitute raw aliases
-    if (mentions marks {} word).isEmpty then q else
-    {q with text := word}) supplied
+    if (mentions marks {} raw).isEmpty then q else {q with text := raw}) supplied
 
 private def selectedRole? (home : Origin) (inputs : Thunk Keys) (known bound : Captured) (written : List Operand)
     (aliases : Keys) (pairs : ColumnPath) (issued : Captured) (p : Operand) : Option RoleSource := do
@@ -6299,8 +6308,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             for (batch,values,homes) in issued do
               let (operands,hints) := if columns.isEmpty && members.isEmpty then (batch,[]) else
                 (batch.take target.operands.length,batch.drop target.operands.length)
-              let operands := if lexicalNames.isEmpty then operands else
-                operands.map fun p => lexicalNames[p.key]?.elim p fun text => {p with text}
               let spelled := if hints.isEmpty && components.isEmpty then fun _ => none else
                 rowSpelling f target.operands declared route joined alternatives path
                   (hints.take members.length) (hints.drop members.length) components
@@ -6339,6 +6346,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 selectedRole? f.definitionId inputs declared bound target.operands aliases pairs issued
               let args := if !retain then operands else
                 selectedOperands local_ bound renamed target.operands operands
+              let args := if lexicalNames.isEmpty then args else
+                args.map fun p => lexicalNames[p.key]?.elim p fun text => {p with text}
               if retain then
                 let r ← get
                 if let some scope := tuple?.bind (r.tuples[·]?) then
@@ -6359,6 +6368,21 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   else if a.text.front == '{' && composed a.text then
                     (composedName a.site slots a.text).getD a
                   else a
+              -- Keep the selected file with the column even when this
+              -- operand also has a distinct lexical use.
+              let spelled := if !retain && lexicalNames.isEmpty then spelled else fun p =>
+                let hint? := spelled p
+                if lexicalNames.contains p.key then
+                  hint?.map fun h =>
+                    let prior? := privateSlots[p.key]?.bind fun k => bound[k]?.join
+                    let whole? := h.whole?.map fun (owner,text) =>
+                      (prior?.elim owner (·.site),text)
+                    {h with whole?,exact := true,lexical := true}
+                else if p.text.front != '`' || current.contains p.text then hint? else
+                let name := Source.memberName p.text
+                if declared.contains name then hint? else
+                (bound[name]?.join).elim hint? fun a =>
+                  some {hint?.getD {} with whole? := some (a.site,a.text),exact := true}
               let (supplied,links,actuals) := callInputs available_
                 args apply read (fun p text values =>
                   -- An unfilled syntax hole first acquires a layout

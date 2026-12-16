@@ -4880,6 +4880,16 @@ reads `j_Fee`. If you name the first column `` `col` ``, pass
 `` {`col`} `` to select `i`. The two columns stay distinct in either
 loop order.
 
+Suppose a caller supplies `rows=[Old]` and a fragment iterates
+`static for item in rows`. Pass `` `item` `` to a helper's `syntax key`.
+Then `{key}.bit_width` reads the fragment's type `item`, while
+`{key}_Rate.bit_width` reads the caller's `Old_Rate`. Forwarding
+`{key}` keeps both uses. With `` static for {`item`} in rows ``, the
+same argument reads the fragment's `item` and `item_Rate`. If a
+receiving helper binds a bare column named `key` and forwards `key`,
+the earlier row can supply the caller's `Old` and `Old_Rate`. Check
+the supplying files in `referencedTypes` before renewing a template pin.
+
 With a public input `` syntax `col`=Price `` and one loop
 `static for {col} in [Sale]`, pass `{col}` for the selected `Sale`
 or `` {`col`} `` for the input. A helper default that reads the

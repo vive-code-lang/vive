@@ -3238,6 +3238,50 @@ pub fragment Read(place dst, syntax `T`=Left, syntax Names=[Right])
         row = request('run', path='app.vive', source=client, files={'model.vive': source}, entry='go')
         self.assertEqual(row['observation']['result'], 24)
 
+    def test_quoted_list_item_keeps_its_literal_and_assembled_type(self):
+        provider = """type item = u8
+type item_Rate = u64
+type Old = u8
+type Old_Rate = u8
+fragment Width(place dst, syntax key, a:word={key}.bit_width, b:word={key}_Rate.bit_width)
+  dst = a *% 100 +% b
+fragment Via(place dst, syntax route)
+  expand Width(dst,{route})
+pub fragment Read(place dst, syntax list)
+  static for COLUMN in list
+    expand Via(dst,`item`)
+"""
+        caller = """import lib (Read)
+type Old = u16
+type Old_Rate = u32
+pub fragment Quote(place dst)
+  expand Read(dst,[Old])
+pub fn run() -> dst:word
+  expand Quote(dst)
+"""
+        plain = provider.replace('COLUMN', 'item')
+        marked = provider.replace('COLUMN', '{`item`}')
+        paired = plain.replace('    expand Via', '    static for {`item`} in [Fresh]\n      expand Via')
+        for reader, types, result in (
+            (plain, {'lib.item', 'Old_Rate'}, 832),
+            (paired, {'lib.item', 'Old_Rate'}, 832),
+            (provider.replace('COLUMN', '`item`'), {'Old', 'Old_Rate'}, 1632),
+            (marked, {'lib.item', 'lib.item_Rate'}, 864),
+        ):
+            files = {'lib.vive': reader}
+            view = request('api', path='app.vive', source=caller, files=files)
+            self.assertEqual(set(view['aliases']), types)
+            run = request('run', path='app.vive', source=caller, files=files, entry='run')
+            self.assertEqual(run['observation']['result'], result)
+
+        relay = marked.replace(
+            'expand Width(dst,{route})', 'static for route in [Fresh]\n    expand Width(dst,route)')
+        files = {'lib.vive': relay}
+        view = request('api', path='app.vive', source=caller, files=files)
+        self.assertLessEqual({'Old', 'Old_Rate'}, set(view['aliases']))
+        run = request('run', path='app.vive', source=caller, files=files, entry='run')
+        self.assertEqual(run['observation']['result'], 1632)
+
     def test_forwarded_column_keeps_the_other_type_argument_quoted(self):
         model = """type T = u16
 type Other = u8
