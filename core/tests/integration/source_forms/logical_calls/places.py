@@ -23,6 +23,22 @@ pub fn caller(i:word):word
         assert observe(fn, 0) == (10,)
         assert not fn(1, c.byref(WORD()))
 
+    def test_indexed_alias_of_default_worker_group(self):
+        fn = self.export("""signature Data take value:owner
+fragment Bind(place i, syntax f, syntax key=grp)
+  f := fn(..{key}:Data):word
+    using {key}.value
+    place item = {key}.value
+    return item[i]?
+pub fn caller(i:word):word
+  expand Bind(i, worker)
+  arg := owner.from(23)?
+  return worker(move arg)?
+""", [WORD], outputs=1)
+        self.check_framed()
+        assert observe(fn, 0) == (23,)
+        assert not fn(1, c.byref(WORD()))
+
     def test_borrowed_scalar_shares_the_edited_row_selection(self):
         source = """methods paint
 pub record Row repr C a b:word derive copy forget

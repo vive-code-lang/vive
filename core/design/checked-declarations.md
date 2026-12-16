@@ -1317,10 +1317,12 @@ a backward jump reaches a fault with `second` already live. The reader
 keeps `unwind first` at the fault and the call to `stop` because the
 registered owner must be released before `second`.
 
-In the [indexed worker example](../tests/integration/source_forms/logical_calls/places.py),
+In the [indexed worker examples](../tests/integration/source_forms/logical_calls/places.py),
 `g.value` names an owning input of `..g:Data`. The reader checks the
 direct load and store at `g.value[0]` and the borrow of the captured
-record field for `box.value[0]` in the same assignment.
+record field for `box.value[0]` in the same assignment. When a fragment
+supplies the group name through a default syntax argument, the reader
+also follows a `place` alias to the selected slot.
 
 In [`opened_pin`](../tests/integration/allocators/pins.vive), the reader
 follows the registered pair through its open fields. Editing the pin

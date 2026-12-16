@@ -123,7 +123,8 @@ def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
       | none => t
       | some root =>
         let name := Frame.Logical.InputGroup.named t root
-        if (Frame.Logical.InputGroup.member? groups tokens (i+1) root).isSome then name
+        if (Frame.Logical.InputGroup.member? groups tokens (i+1) root).isSome then
+          if Identifier.privateName root then {name with text := root} else name
         else if Identifier.privateName t.placeKey.text then {name with role := .ordinary}
         else t
   -- The phrase retains its path tokens. Only a selected input masks a type query.
