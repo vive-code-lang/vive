@@ -1733,6 +1733,13 @@ Given `type Mark<U> = u8` and `type Same<U> = U`,
 matching `Pair<Mark<I>,Same<J>>` against `Pair<Mark<u8>,u16>`
 infers `I = u8` and `J = u16`, even though `Mark` omits `U`.
 
+A numeric conversion supplies the type arguments of its selected alias.
+For `type Key<I,V> = V` and
+`fn extent<I,V>(key:Key<I,V>, n:I):word => sizeof<I>()`,
+both `extent(Key<u8,word>(1), 0)?` and
+`extent(Key<u8,f32>(1.0), 0)?` yield 1. To choose the eight-byte
+argument, write `extent<word,f32>(Key<u8,f32>(1.0), 0)?`.
+
 At each corresponding field, element or loan, match written
 applications before using the fully expanded storage. Follow
 transparent aliases to the nearest application they share. For

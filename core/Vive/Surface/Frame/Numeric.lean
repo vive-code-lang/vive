@@ -251,12 +251,7 @@ def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
     (types : TypeNames) (bound : String → m Bool) (target : String) : m (Option String) := do
   if ← bound target then return none
   let name := types.annotation target
-  return match shapes.scalar? name with
-    | some (.integer _) | some .octet => some name
-    | some (.var n) => some (if shapes.integerParam n then name else n)
-    | some (.fp p) => some p.spelling
-    | some .word => some "word"
-    | _ => none
+  return (shapes.bitType? name).map fun _ => name
 
 /-- Ambient integer leaves take a full word containing a canonical signed
     or unsigned input. Small representations fit their 32-bit leaf. -/

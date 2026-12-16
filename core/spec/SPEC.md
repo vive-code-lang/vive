@@ -808,7 +808,8 @@ the first written application. Later calls match that spelling against
 their input types.
 
 A procedure body keeps a formal's applied spelling even when it
-denotes a numeric type parameter. Arithmetic keeps the first
+denotes a numeric type parameter. A numeric conversion keeps the
+arguments of its selected alias. Arithmetic keeps the first
 application with the result's storage. A call can borrow a temporary
 with that type. When Surface lends a computed scalar, its matching
 type arguments specialize the call before the receiver widens the result.

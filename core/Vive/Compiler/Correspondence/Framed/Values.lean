@@ -336,11 +336,13 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     return ← builtin token.toSite target (← inputValues args) dst
   if let some ty := ctx.numericConstructor? resolved then
     let [arg] := args | throw "expected one numeric conversion input"
-    if ty == "word" && (← dst.mapM typeOf).join.any ctx.source.environment.shapes.narrowsWord then
+    let shapes := ctx.source.environment.shapes
+    let kind := shapes.scalar? ty
+    if kind == some .word && (← dst.mapM typeOf).join.any shapes.narrowsWord then
       throw "word conversion needs an unsigned word destination"
-    if ← floating ty then
+    if let some precision := kind.bind shapes.floatSpelling? then
       return ← receiveNumber token.toSite ty dst expected fun out =>
-        discard (floatConversion token.toSite ty arg (some out))
+        discard (floatConversion token.toSite precision arg (some out))
     return ← arg.convertInteger token.toSite ty dst expected true
   if let some callee ← callee? token (terms.head?.map (·.term)) then
     match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with

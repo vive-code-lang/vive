@@ -788,6 +788,24 @@ pub fn caller() -> scalar row fixed:word
         assert observe(fn) == (1, 1, 2)
         self.check_framed("sourceProgram")
 
+    def test_numeric_conversions_supply_the_selected_type_arguments(self):
+        fn = self.export("""type Mark<I,V> = V
+type Key = Mark<u8,word>
+type Sample<F> = Mark<u8,F>
+fn extent<I,V>(key:Mark<I,V>, n:I):word => sizeof<I>()
+fn step<I:integer,F:float>(x:&Mark<I,F>, n:I):I => n +% 1
+fn wrap<F:float>(x:F):word
+  row := [step(Sample<F>(x), 255)?, u16(1)]
+  return row[0]
+pub fn caller(bits:word) -> size wrapped raw:word
+  key := Key(bits)
+  sample := Sample<f32>(f32.from_bits(bits))
+  return extent(key, 0)?, wrap(sample)?, sample.bits
+""", [WORD])
+        for bits in (0x80000000, 0x7fa12345):
+            assert observe(fn, bits) == (1, 0, bits)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_borrowed_computed_input_fixes_the_result_before_promotion(self):
         fn = self.export("""type Tag<I> = word
 fn id<T>(x:T):T => x

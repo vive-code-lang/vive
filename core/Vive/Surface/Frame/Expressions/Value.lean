@@ -333,15 +333,17 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     return r
   if let some ty ← numericConstructor? t then
     let #[a] := args | problem t "numeric conversion expects one argument"
-    if ty == "word" then
+    let shapes := (← get).shapes
+    let kind := shapes.scalar? ty
+    if kind == some .word then
       if let some dst := dest then
-        if let some target := (← placeType dst).filter (← get).shapes.narrowsWord then
+        if let some target := (← placeType dst).filter shapes.narrowsWord then
           let arg := if let .name n := a then n.text else "value"
           conversionError t dst target s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})"
-    if ← isFloatType ty then
+    if let some precision := kind.bind shapes.floatSpelling? then
       return ← scalarResult t.toSite ty dest expected fun dst => do
         if ← (operandContext (← get)).untypedFloat a then discard <| eval.value a (some dst)
-        else discard <| toFloat t.toSite ty (← eval.numberInput a) (some dst)
+        else discard <| toFloat t.toSite precision (← eval.numberInput a) (some dst)
     return ← eval.convertInteger t.toSite a ty dest expected true
   if let some result ← eval.callResult? t args context dest checked (some t.text) then return result
   requireVisibleCall t
