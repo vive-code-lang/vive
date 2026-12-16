@@ -5470,6 +5470,11 @@ Suppose the second column is `side` and the caller passes
 `side` with `{lane}.extent` and still read `Fee_Fresh_L` and
 `Fee_Spare_R` with `Fee_{tag}_{lane}.extent`. Review all three.
 
+Now pass `` [`side`] `` as `labels` and `Fee_{tag}` as `row`. A
+helper with `static for v in labels` that reads `{row}_{v}.extent`
+uses the quoted name `side` on both rows. Review `Fee_Fresh_side`
+and `Fee_Spare_side`. Editing `Fee_Spare_R` leaves this approval intact.
+
 The first segment can itself be open. Suppose a caller supplies
 `[{Slot}_left]`. The nearest marked column at the read or forwarding
 call supplies `{Slot}`. Suppose that column iterates `[A,key]`, with `key`

@@ -6140,6 +6140,9 @@ A static integer input contributes its decimal value on that row,
 including when another helper receives it as syntax.
 For an arithmetic expression, use the decimal digits computed in
 the expression’s scope.
+When another helper iterates a syntax list supplied with a fixed
+row, layout review MUST retain each cell’s binding at the read.
+A quoted cell can keep its own name beside a substituted column.
 Prices from distinct suppliers of the same written catalog name
 MUST remain distinguishable even when their values agree.
 Review MUST retain the prices reached by omitting a public syntax

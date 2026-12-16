@@ -4391,7 +4391,8 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     Frame.Logical.CodeScope.Formula.present (codeTokens family.definitionId source))
   let scopes := if selected then written else scopes
   let loops := if selected then (scopes.at? line).elim loops (·.loops) else loops
-  let columns ← Scopes.columnLines? (.pure scopes) line loops true (conditions := typed) (catalogs := selected)
+  let columns ← Scopes.columnLines? (.pure scopes) line loops true
+    (defaults := path.selected && typed) (conditions := typed) (catalogs := selected)
   let lines := (List.range' line (stop-line)).toArray
   let rows ← (call.rows (scopes.inputColumns family line columns) lines).toOption
   let file := path.root.file
@@ -4580,8 +4581,11 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         names.contains root || names.contains (leadingName name)
       let view := {view with place := shadow,tableSibling}
       let assembled := selected && grouped.contains '{'
+      -- A list forwarded from another column binds its quoted cells
+      -- at the receiving loop. Keep that spelling and supplier.
       let typeRow := selected && f.statements &&
-        (computed || guarded || assembled && (!scopes.words.isEmpty || loops.isEmpty && view.callPath?.any (fun p => !p.multiple && !p.steps.isEmpty)))
+        (computed || guarded || assembled && (!scopes.words.isEmpty || view.callPath?.any fun p =>
+          if loops.isEmpty then !p.multiple && !p.steps.isEmpty else p.selected))
       let statement? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow scope else none
       let names? := statement?.elim (some ({} : TypeOperands)) fun (_,_,names,_) => names
       if let some names := names? then

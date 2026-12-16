@@ -6828,6 +6828,16 @@ pub fragment Choose(place dst)
             self.assertNotEqual(selected, review(source.replace('Fee_Fresh_L 2', 'Fee_Fresh_L 1'), 11))
             self.assertEqual(selected, review(source.replace('Fee_Fresh_R 2', 'Fee_Fresh_R 3'), 21))
 
+        # A quote in a forwarded list names the receiver's literal label.
+        cells = "bytefields Fee_Fresh_side 3 tag:u8@0\nbytefields Fee_Spare_side 4 tag:u8@0\n"
+        cells += provider.replace('syntax row)', 'syntax row, syntax labels)')
+        cells = cells.replace('Fee_{tag}_{lane})', 'Fee_{tag},lane)').replace('{item},side)', '{item},[`side`])')
+        cells = cells.replace('  dst = dst *% 10 +% {row}.extent',
+                              '  static for v in labels\n    dst = dst *% 10 +% {row}_{v}.extent')
+        selected = review(cells, 34)
+        self.assertNotEqual(selected, review(cells.replace('Fee_Spare_side 4', 'Fee_Spare_side 5'), 35))
+        self.assertEqual(selected, review(cells.replace('Fee_Spare_R 1', 'Fee_Spare_R 2'), 34))
+
         direct = """codes Fee_Fresh_L = N=1
 codes Fee_Spare_R = N=2
 codes Fee_Spare_L = N=3
