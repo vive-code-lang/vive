@@ -312,6 +312,47 @@ pub fn run(edit data:mutbytes)
                         assert result["mutableBytes"] == [output]
 
 
+def selected_domain_bound(work):
+    source = """domain Charge_1 = 0..=12
+domain Local = 0..=13
+pub fragment Store(place dst,syntax value,syntax K=0)
+  dst.u8[1] = u8(Local(word(Charge_{(K+1)}(value))))
+"""
+    work = work / "selected-domain"
+    work.mkdir()
+    rates = package(work, "rates", source)
+    client = package(work, "shop", """pub import rates (Store)
+domain Charge_1 = 0..=99
+pub fn run(edit data:mutbytes,n:word)
+  data.u8[0] = 91
+  expand Store(data,n)
+""", "rates")
+    body = rates / "lib.vive"
+    arguments = ("run", "--entry", "run", "--inputs", "hex:0000", "13")
+    raised = source.replace("Charge_1 = 0..=12", "Charge_1 = 0..=13")
+    out_of_range = {"status": "err", "result": None, "mutableBytes": [[91, 0]]}
+    stored = {"status": "ok", "result": [], "mutableBytes": [[91, 13]]}
+    pins = {}
+    for contents, expected in ((source, out_of_range), (raised, stored)):
+        body.write_text(contents)
+        assert invoke(client, *arguments) == expected
+        pins[contents] = json.dumps(invoke(client, "contract", "--entry", "Store"))
+
+    manifest = client / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    grant = client / "api.json"
+    grant.write_text(pins[source])
+    invoke(client, *arguments, error="Store.template changed")
+    grant.write_text(pins[raised])
+    assert invoke(client, *arguments) == stored
+    body.write_text(raised.replace("Local = 0..=13", "Local = 0..=12"))
+    assert invoke(client, *arguments) == out_of_range
+    body.write_text(source)
+    invoke(client, *arguments, error="Store.template changed")
+    grant.write_text(pins[source])
+    assert invoke(client, *arguments) == out_of_range
+
+
 def saved_template_dependencies(work):
     fixture = HERE.parent / "compatibility/1.0/local_rate"
     source = fixture.with_suffix(".vive").read_text()
@@ -3871,4 +3912,4 @@ if __name__ == "__main__":
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         dispatch_promises, export_promises, exposed_frame, review_shapes, nominal_promises, sealed_disposal, opaque_type_permissions, referenced_promises, applied_workers,
         receiver_promises, table_promises, catalog_promises,
-        callback_layout_promises, template_promises, saved_template_dependencies)
+        callback_layout_promises, selected_domain_bound, template_promises, saved_template_dependencies)

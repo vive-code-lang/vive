@@ -5393,6 +5393,14 @@ the list default `[{T}]` selects `First`. Passing `{T}` for `col`
 instead selects `Second`. Both catalog reads affect the approval.
 
 A literal type used only in a private statement row stays private.
+In the [domain conversion example](../tests/integration/packages/import_contracts.py),
+`Local(word(Charge_{(K+1)}(value)))` uses two domains on the same row.
+The template selects `Charge_1` when `K` is 0. Changing its upper bound
+from 12 to 13 requires a new approval. Changing the bound of `Local`
+can also change whether 13 passes, but the approval still holds.
+Pin the provider's source revision or packed artifact to keep that
+private implementation fixed.
+
 When a loop offers a conversion or catalog field to a caller, follow
 each cell back to its supplier. For a forwarded list, a constant like
 `` `batch.0.1`::Item.cells `` identifies the first row’s second cell.
