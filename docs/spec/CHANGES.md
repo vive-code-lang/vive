@@ -10,37 +10,79 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 This revision affects VC-007, VC-018, S-FRAME-001 through S-FRAME-003, S-MODULE-023, S-INFER-001 through S-INFER-004, S-RECORD-001 through S-RECORD-005 and S-OWNER-012 through S-OWNER-016.
 
+### Calls and byte views
+
 An alias can affect a caller even when it adds nothing to storage. The first matching type application can supply a worker’s inferred parameter. Choose the parameter explicitly if you need different arithmetic.
 
 - With `type Mark<P> = u16` and `b:Mark<u32>`, `Mark<u8>.max +% b` supplies `u8`.
 - With `type Tag<I> = word`, the static expression `word(1) +% Tag<u16>(2)` supplies `u16`. Copies, takes, loans, edits and compaction also keep the element’s arguments. Write `bump<word>(buffer.take(rows)?, 255)?` to request word arithmetic.
 - For `type Sample<I> = f32`, `sqrt`, `fma` and inline host fields preserve the application. Write `extent<word>(sqrt(x),0)?` to request `word` even when `x` has type `Sample<u8>`.
 
-For `fn({key}:&Row)`, `cell:&word@{key}` borrows from the worker input. Use `cell:&word@{key}|{value}` if a captured place can also supply the result. Write the correct lenders on both success and refusal exits.
-
-When returning a conditional view, name every lender that can supply the result. In `if first then tail(tail(src)?)? else data`, the first branch borrows from `src` and the other from `data`.
-
 When the first alternative in a window choice has the selected storage, its written type supplies the inferred arguments. A new cut keeps its parent’s element arguments, even when you pass the choice directly to a generic worker. For example, in a generic read, a choice with a `Tag<f32>` argument can make an untyped decimal round at binary32 width. Name the expected type explicitly if the computation requires another width.
+
+If you choose between a `view<u8>` place and a `bytes` place, the result is raw `bytes` and an indexed read returns a `word`. This also applies to a nested view selection, including a shared cut of an editable view. A fresh packed cut or selector can open in the first arm’s typed octet layout. Choosing between whole editable octet and byte views yields a fresh mutable byte view. A named editable first arm can lend its type to a cut of editable views in the second arm. A shared cut cannot grant write access. Convert the read to `u8` when you need eight-bit arithmetic. A procedure result with an exact typed view keeps that view type.
+
+An editable layout or cut supplies the same generic arguments in a call and in a local binding. If the selected view has no type argument, use a typed scalar such as `u16(0)` to request a 16-bit parameter.
+
+A raw byte store checks that the number fits. For example, doubling byte 255 in a raw view with `+%` gives word 510, which the store refuses. If both alternatives are writable, write `value:mutview<u8> := if first then left else right` to select eight-bit wrapping arithmetic and store 254.
+
+A property of a byte receiver keeps its meaning even if a layout alias has the same name. If a draft used `src.len[i]` for a little-endian 16-bit cell, write `src.u16le[i]` or choose a distinct alias. Each cut uses the preceding layout. In `data.u24le[1..].bytes[1..].u16be[1..][0]`, the cuts skip three, one and two bytes, so the read starts at byte six.
+
+### Workers, record fields and loans
+
+For `fn({key}:&Row)`, `cell:&word@{key}` borrows from the worker input. Use `cell:&word@{key}|{value}` if a captured place can also supply the result. Write the correct lenders on both success and refusal exits.
 
 A contextual label such as `read` can name a captured place. In an expanded worker, the braced name of that capture still selects its original place on either exit. Use the worker input’s own bound name to borrow from that input.
 
+A worker label from a fragment default and one supplied by its caller stay distinct, even when forwarded through another fragment. Nested worker inputs with the same spelling shadow one another only when the supplier is the same. An unqualified `..Sig` binds its inherited names at the worker. Passing `fn` as syntax for the keyword keeps those suppliers. To bind `item` in the receiving worker, supply the complete heading `fn(item):word`. If another fragment passes a column to that heading, the selected cell still names the input and determines which field it opens.
+
 When a static list supplies the name of a worker’s input group, `{column}.value` reads the `value` member of that input. Use the capture’s own variable, such as `{i}.value`, to read a captured record with the same name. This also applies to a list in a syntax default.
 
-In Core, a dotted path such as `lot.offer.bid.price` selects the `price` field of the declared input `lot.offer.bid`. To start at a local named `lot`, use separate operands such as `read.place result lot offer bid price`. A declared input `g.extent` keeps its value even if `g` also names a byte layout.
+When returning a conditional view, name every lender that can supply the result. In `if first then tail(tail(src)?)? else data`, the first branch borrows from `src` and the other from `data`.
 
-You can borrow either whole array field of a local record with `if first then row.left[..] else row.right[..]`. Each alternative has its own length. Selecting a byte layout supplies its own view type. For example, `data.u16be.bytes` yields raw `bytes`, even if `data` has generic arguments. Supply the worker’s type arguments explicitly if you need them after selecting a layout.
+For a paired position, `@{key}&{i}` puts the worker input first and the capture second. A caller that reuses the capture’s name cannot change its lender. Imported opaque positions preserve this order. An unbound lender does not name a place in the caller. Use an input or capture visible where you define the worker. An input group such as `..Pair` retains paths such as `@left.data` in the worker body and result, including an inherited method signature. Under `using` or `using on fail`, bare `item` now reads the method input. Write `{item}` for the surrounding column.
 
-If you choose between a `view<u8>` place and a `bytes` place, the result is raw `bytes` and an indexed read returns a `word`. This also applies when an inner choice selects the typed view. Convert the read to `u8` when you need eight-bit arithmetic. A procedure result with an exact typed view keeps that view type.
+You can borrow either whole array field of a local, captured or read-only record with `if first then row.left[..] else row.right[..]`. Each alternative has its own length. Selecting a byte layout supplies its own view type. For example, `data.u16be.bytes` yields raw `bytes`, even if `data` has generic arguments. Supply the worker’s type arguments explicitly if you need them after selecting a layout.
 
-Each worker row in `vive package interface PROJECT` now shows whether it requires default floating-point controls, can change them or can run in parallel. These flags precede conditional reads. If a previously cached ambient callback stops checking, move parallel work, strict arithmetic and calls to disposers marked `clobbers_fp` out of that callback.
+Passing `row.samples` to an inferred `T[]` parameter lends the field. For a local record, a later argument can edit the field before that loan opens. For `rows[i].samples`, the loan opens at the written index. A later argument can change `i` but cannot edit the borrowed row. To pass a snapshot, first bind `saved := row.samples` and pass `saved`. If you pass an array twice, finish using a returned loan before editing that array. In `pick(x, x[start..])`, the value argument can use a copy while the shared window keeps the original array and bounds. While the window is live, a helper can still read the fixed array or edit a private `val` copy if both exits retain the input. To lend a snapshot, make a copy and lend the copy.
+
+In Core, a dotted path such as `lot.offer.bid.price` selects the `price` field of the declared input `lot.offer.bid`. To start at a local named `lot`, use separate operands such as `read.place result lot offer bid price`. A bound slot or accessible record field such as `g.item.extent` keeps its value in call arguments, scalar assignments and byte offsets, even after an import adds a layout with the same name. Positions that require a callee, field selector or layout still use that declaration. Import the layout under a different name to select its width.
+
+Within each static tuple or column list, give the index and each used column a different name after the inputs are resolved. If you pass `Other` for `syntax {T}`, `(T, {T})` can bind the two names `T` and `Other`. A name supplied by an earlier selection keeps its resolved spelling and braces. Use `{Other}` to refer to the braced column. If both resolve to `T`, rename `(T, {T})` to `(Source, {Target})` and update the body to use `Source` and `{Target}`. Quoting and braces still select names in nested scopes. Repeat bare `_` to discard unused cells. A quoted `` `_` `` counts as a name.
+
+A helper taking `syntax {key}` uses the same cell in `Tag::{key}` and `Book_{key}::Value`. The first component of a joined name supplies the module. If separate scopes bind bare `column` and private `{column}`, pass the one you want. A backticked column can select a third cell. If the backticked name is unbound, use braces to select the private column in a member or a joined suffix.
+
+In a forwarded `..` range with just protected and backticked columns, the unquoted public label selects the protected column. Pass the bare name explicitly to supply a catalog from your file.
+
+Suppose `T` names `u32` and `{T}` selects `u16`. A helper taking `syntax key` reads 32 from `{key}.bit_width` when you pass `T` and 16 when you pass `{T}`. If an inner bare `T` shadows the file’s type, pass `` `T` `` for the file’s type. A helper declaring `` syntax `key` `` keeps your choice.
+
+If a quoted input supplies `{T}`, that column keeps its value through an inner bare `T` loop. An inner braced column selects its own value whether you supply the earlier input or take its default. These choices also work when syntax supplies a word of `static for`, including a keyword assembled from a column.
+
+In a family’s physical body, `row.extent` can read a field of the declared input even when a private byte layout has the same name. If a fragment writes a literal layout extent, importing its layout into the caller still gives the width defined in the fragment. An instruction fragment must receive the caller’s places, groups and window coordinates explicitly. This also applies to inferred locals, worker arguments and variant payloads. For example, add `syntax slot` to the fragment, write `{slot}` in the instruction and pass the name in `expand`. An explicitly typed offset keeps its type.
+
+A read-only record can supply a scalar to an arithmetic operation or a copyable child to a call. For example, `lookup(row.item, row.item.names)?` passes a copy of `row.item` and lends its array. The parent stays intact. To clear a physical destination, use a writable slot. `compact.last` can also lend the last kept item through a read-only cursor field or `ref<compact<T>>`. Release that loan before editing the cursor. When you pass a record that stores a loan, its backing stays with the record. An edit through a member or a forwarded call needs write access to that input. To save or restore an owning input’s auxiliary stack, declare `edit` on the input. For scratch space, use a local stack.
+
+When you pass a selected `{key}` to `syntax label`, a helper can choose a different value for its own `{key}`. With 16 from the caller and 8 in the helper, `Pair{label}_{key}` selects `Pair16_8`. An open `{key}` that had no value at the call can take the helper’s value in both positions. Earlier choices in expressions and list defaults keep their suppliers. For example, with `syntax T=u32, syntax rows=[{T}]`, supplying `u8` puts `u8` in `rows`. Rebinding `T` later in the fragment leaves the list unchanged. Forwarding with `..` keeps the selections in a supplied list or compound operand. To use a new local column, pass it explicitly.
 
 Use distinct item and index names in a traversal of a selected window. For example, change `for rows in &rows[..n]` to `for row in &rows[..n]` and use `row` for the item in the loop body.
-
-A property of a byte receiver keeps its meaning even if a layout alias has the same name. If a draft used `src.len[i]` for a little-endian 16-bit cell, write `src.u16le[i]` or choose a distinct alias. Each cut uses the preceding layout. In `data.u24le[1..].bytes[1..].u16be[1..][0]`, the cuts skip three, one and two bytes, so the read starts at byte six.
 
 A bare `..` can forward required syntax only when it has a binding at expansion. Pass a later worker input, local, statement column or ambient declaration explicitly. `expand` selects its fragment before local rows can supply operands. A caller can supply `(dst,..)` for `syntax tail` in `expand put tail`. Its range keeps the caller’s scope through nested expansions. A name forwarded as a type or helper still belongs to the file where its binding was declared.
 
 For a custom `TransposedPanels` transfer, declare `dst`, `src`, `first` and `layout` in that order before the remaining panel inputs.
+
+Escaping faults release a callee's live owners before unwinding callers from nearest to oldest. Each activation honors ordinary `using` registrations in reverse order. A place keeps its priority if it is emptied and refilled. A fault skips `using on fail` handlers and then releases any remaining live owners in reverse declaration order in the complete checked frame. In Core, put `unwind first second` immediately before a call or `fault` to release those live owners first, in the written order. Use `unwind first { pair = right left }` to keep an opened `pair` at its original position after the priority owner `first`. A field can be its own priority. `unwind pair.right pair one` disposes of the live right field first, the remainder of `pair` next and `one` last. In `unwind { right left } other`, both fields share the floating-point controls of a single disposal. A caller that needs deterministic controls recovers them before dropping `other`.
+
+### Packages and saved interfaces
+
+- If `bridge` exports an interface as `Writer`, publish its method with `pub import bridge (Writer_push as send)`. Calls through `send` use the original dispatch. If `Writer_push` also names a visible type or a different worker, rename one declaration.
+- Keep the issuing file and its dependencies when a saved callable or launcher needs its types, aliases or named frames. This includes private types in inherited exit masks, nominal generic overrides and written type arguments, even if the worker stores a `word`. An import cycle, public method or policy can make those types necessary for dispatch in a private helper.
+- Keep imported column readers with their issuing files. A local reader can travel with a copy if its physical name still selects that reader. Separate callable files make this choice per entry.
+- For a generated `main` that imports an entry, give each scalar domain in the frame a public name or alias. When `emit-core` copies an entry, `main` can use any alias visible there.
+- Pass the destination of a saved file when requesting its export. For one self-contained entry, an explicit `source` buffer can return a snapshot with its own local types. `outputDir` relocates the imports. If the entry needs its issuing file, give the buffer a source path. An anonymous buffer receives `S_IMPORT`.
+- Repack checked template headers with the consuming compiler to retain the scopes of interpolated names.
+- A host projection can use names imported by an intermediate exporting module. If a nearer import shadows a worker-local record, select that record with `::Name`. Under `Host` and `values`, an unqualified name uses the issuer’s short name when unambiguous. Explicitly qualified projections keep their names. Regenerate Rust bindings after changing an export.
+
+Each worker row in `vive package interface PROJECT` now shows whether it requires default floating-point controls, can change them or can run in parallel. The flags are followed by the input positions whose descriptors the worker preserves, then any conditional reads. A callback capturing a byte view must preserve its descriptor. If a previously cached ambient callback stops checking, move parallel work, strict arithmetic and calls to disposers marked `clobbers_fp` out of that callback.
 
 Check these changes before updating saved provider promises and API fingerprints.
 
@@ -58,13 +100,13 @@ Check these changes before updating saved provider promises and API fingerprints
 - Open syntax can turn an attached call into comparisons, so review both readings, including any operands forwarded through a helper’s default range. For example, in `n<6,Worker,4>(3)`, a supplied `4` for `n` exposes `Worker` as an operand. Check `offeredFragments` for its private contract.
 - Check arguments and conversions in applied type requirements.
 
-Escaping faults release a callee's live owners before unwinding callers from nearest to oldest. Each activation honors ordinary `using` registrations in reverse order. A place keeps its priority if it is emptied and refilled. A fault skips `using on fail` handlers and then releases any remaining live owners in reverse declaration order in the complete checked frame. In Core, put `unwind first second` immediately before a call or `fault` to release those live owners first, in the written order. Use `unwind first { pair = right left }` to keep an opened `pair` at its original position after the priority owner `first`. A field can be its own priority. `unwind pair.right pair one` disposes of the live right field first, the remainder of `pair` next and `one` last. In `unwind { right left } other`, both fields share the floating-point controls of a single disposal. A caller that needs deterministic controls recovers them before dropping `other`.
-
 Packed templates also record where each private static binding is visible. Rebuild draft archives from source.
 
 If a private declaration in a facade alone caused a Rust associated type to be escaped, use the worker’s ordinary type name. An explicit `::` projection can still distinguish the worker type.
 
 Regenerate C together with its matching runtime. Internal loop and search guards now use the private runtime namespace. A declared external provider keeps its original name even when a local slot selects another runtime header.
+
+### Lean callers
 
 Update Lean callers of the affected interfaces.
 
@@ -84,6 +126,24 @@ Update Lean callers of the affected interfaces.
 - `faultLabel` and `faultOwners` prove the order given by the prioritized release list. `Transfers.faultLabel` gives the flat order and the result of `Emitter.faultDrops`. Recover the live slots in each protected group with `faultGroups_order`.
 - In proofs using `Framed.PlacePath.parse.induct`, recurse on the expression with `PlacePath.parse_field`. `Chain.names` and `Chain.of_components` give the field order in `Framed.components`.
 - Each entry in the Surface and Framed `faults` arrays now includes the site, label and lexical cleanup actions. Arithmetic traps apply those actions to the live owners and bypass refusal handlers.
+- Match the new `reuse` case in `PlaceOperands.Actual`. The builder’s `entryFields` tracks the fields already borrowed.
+- Use `PlaceScope.spelling` when unfolding `PlaceScope.Spells`. A dot inside a quoted root belongs to the payload. The `path_iff` statement retains its type.
+- Use `FieldProjection.extentReceiver records proc` as the predicate for bound places. `Physical.Bytes.direct_record` covers bound inputs and writebacks. `Physical.Bytes.Adjust` leaves all three operands of `field` unchanged and uses `CallInputs` for a storage handler.
+- Use `Frame.operationStart` to locate operands after a field loan is renewed. Use `Capture.operationAt` for an indexed member, a membership test or a return operand. `Capture.lookup` retains the original call and control labels.
+- Pass released slots to `Indexed.Cells.published`. The count in `Command.received` now includes an optional `endLoans` step before the copy.
+- Use `operationAt` for invocation and staging proofs. In `Condition.Leaf.Inside.earlier`, the checkpoint may begin anywhere within the current operand visit.
+- When unfolding `Physical.Bytes.Adjust` for a row that calls several workers or starts with an argument, use the operand indices in `Targets.indices` to identify the callees.
+- Pass the originating sites to `Frame.Logical.withParts`. `supplied_origin` bounds the end of an explicit source span by the token length. A span can cover the whole token.
+- For `Frontend.Body.Reader`, supply `FieldProjection.extentIndex p` as `extents`, where `p` is the procedure being read.
+- Use `last_iff` for `compact.last` over a cursor or a reference to one. Handle `Projection.kept` when matching the origin of a borrowed item.
+- `Layout.Inputs.Payload` permits a reserved transfer word followed by a dot. Include a field such as `edit.x` in positional input proofs.
+- Use `StorageInputs.loans` to construct `LoanTypes`. Its record includes the anchored members and the deferred slot types.
+- In `Collection.Entry`, use the completed `FragmentLocals.commandInputs` for a selected header.
+- Match `Frame.MarkScope.delayed address name` or `.syntaxInput definition` in a pending local mark. The latter identifies the declaration that wrote the interpolation.
+- Remove the optional members argument of `splitOperands`. In `SingleToken`, supply proofs for `text`, `place` and `member`, including the safety of the member name across a spelling change.
+- For `Paths`, show that `measurePath?` finds no `.len`, `.capacity` or `.tag` suffix in the keys of `read.place`. A projected query can select the checked address of its field.
+- Construct `Vive.Source.Bodies.State` by field name to keep the default `extents` lookup.
+- In a positional `RowBinding.Context` constructor, add `reused` for earlier cells. Store each name with a `PriorColumn` containing its line, symbol and optional formal. `LocalKey` and `SuppliedInput` also take `parameters` by offset. These lists default to `[]` with named fields.
 
 ## Draft 516 / contract 528 — Upgrade draft programs by hand and review inferred types
 
@@ -11829,3 +11889,5 @@ Interface review at `d4493778f5acbae72756288bf6b33de4e4b65981`: Preserve inferre
 Interface review at `51ccc23f8628bbb2f463006ff2fd74703eaa0868`: Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.
 
 Interface review at `7ebf4e6574c52a44bea38db0bfa565e8a3985892`: Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.
+
+Interface review at `a887078815a7745bb3c394e8229e8de0755c1d4e`: Keep inferred types, lexical suppliers and loan permissions through calls and field use. Require distinct resolved names in a single list of static columns. Check ordered cleanup, native workers and diagnostics.
