@@ -1965,6 +1965,28 @@ fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
             changed = request('api', path='lib.vive', source=source)
             self.assertNotEqual(report['fingerprint'], changed['fingerprint'])
 
+    def test_the_leading_column_supplies_the_file_for_a_joined_layout(self):
+        writer = """type Peer_Outer = bytes<u16le>
+type Outer_Peer = bytes<u64le>
+fragment Put(place data,syntax left,syntax right,offset:word)
+  data.{left}_{right}[@offset] = 258
+pub fragment Write(place data,syntax T,syntax prior)
+  static for (T,`T`) in [(Inner,Peer)]
+    expand Put(data,{`T`},prior,0)
+    expand Put(data,prior,`T`,2)
+"""
+        source = """import writer (Write)
+type Peer_Outer = bytes<u64be>
+type Outer_Peer = bytes<u16be>
+pub fn run(edit data:mutbytes):word
+  static for {`T`} in [Outer]
+    expand Write(data,{`T`},{`T`})
+  return 7
+"""
+        run = request("run", source=source, files={"writer.vive": writer}, path="app.vive",
+                      entry="run", inputs=["hex:aaaaaaaaaaaaaaaa"])
+        self.assertEqual(run["observation"]["mutableBytes"], [[2, 1, 1, 2, 170, 170, 170, 170]])
+
     def test_a_column_named_by_an_earlier_quote_prices_its_new_layout(self):
         provider = """type Outer = bytes<u64be>
 type Inner = bytes<u16le>

@@ -395,11 +395,15 @@ private def Lexical.localPeer? (lex : Lexical) (env : Substitution.Bindings) (t 
   guard (lex.free part key i && !lex.free part bare i)
   return bare
 
+private def Lexical.selectedKey (lex : Lexical) (env : Substitution.Bindings) (t : Token) (i : Nat)
+    (requested : String) :=
+  let key := cellKey env requested
+  (lex.localPeer? env t i key).getD key
+
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex : Lexical := {}) :=
   let value := compose t holes (fun part => if part.contains '{' then bindName env part else part)
     fun i mark key =>
-      let binder := cellKey env (choice lex env mark key)
-      let binder := (lex.localPeer? env t i binder).getD binder
+      let binder := lex.selectedKey env t i (choice lex env mark key)
       match lex.binding? env t i key binder with
       | none =>
         -- Keep the written offsets for suffixes of a newly private root.
@@ -639,7 +643,7 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token)
     let cells := env.toList.map fun (name,value) => (name,value,sites.get? name)
     return {t with role := t.role.recordRange (.select cells lex.headers)}
   let leading := key.front == '{' || (source.role matches .composed ((0,_)::_))
-  let key := cellKey env key
+  let key := if key.front == '{' then lex.selectedKey env source 0 key else key
   let some name := env[key]? | return t
   if !leading && name != t.text then return t
   if (source.role matches .composed _) && lex.excludes source 0 source.text key then return t

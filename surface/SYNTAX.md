@@ -4640,6 +4640,10 @@ If the caller passes its protected `` {`T`} `` to both `T` and
 a separate `prior`, pass `prior` to keep the original value.
 In this row, forwarding `` `T` `` or `` {`T`} `` selects the
 second column, even in a name built from both inputs.
+If you pass `` {`T`},prior `` as `left,right`, the layout
+`{left}_{right}` resolves in the file that supplied the second
+column’s value. Passing `` prior,`T` `` uses the file that
+supplied `prior`.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

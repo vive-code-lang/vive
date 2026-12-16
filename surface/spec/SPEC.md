@@ -5509,7 +5509,8 @@ new selection unless the header declares a separate quoted column.
 A protected column supplied from the caller MUST leave that separate
 column accessible by its quoted spelling, including inside a hole.
 In a name built from several inputs, each component MUST keep its
-own binding.
+own binding. The leading component’s selected cell MUST supply both
+its spelling and the file where the completed name resolves.
 A braced declaration keeps its braces, including when an exact
 protected input supplies the selected name. References to
 the binder by its authored or resolved braced name MUST read
