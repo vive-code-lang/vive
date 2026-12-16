@@ -414,8 +414,9 @@ use `emit-core --inputs` with the same arguments as `run`.
 
 With the request API, an explicit `source` buffer can produce a
 single-entry snapshot with its own local types. To share types, save
-the issuer and request it by path. If an emitted import needs an edited
-file, save the edit or pass its text at that path in `files` on replay.
+the issuer and request it by path. If a link needs the defining module,
+give the source a `.vive` path. Save the text or pass it at that path
+in `files` on replay.
 Supply the actual destination as `outputDir` to relocate imports. The CLI
 gets this directory from `-o`.
 

@@ -38,6 +38,22 @@ class ExportGroups(unittest.TestCase):
                          entry=entry['core_entry'], inputs=[7])
         self.assertEqual(result['observation']['result'], 29)
 
+    def test_open_dispatch_links_through_a_named_buffer(self):
+        source = """pub policy proc price<T>(read x:T, out?:word) ok = out err =
+  set out 14
+  return ok
+end
+pub fn ask(n:word):word => price(n)?
+"""
+        with self.assertRaisesRegex(Diagnostic, r'\.vive path'):
+            request('export-group', path='<source>', source=source, entries=['ask'])
+        path = self.base / 'virtual.vive'
+        entry, = request('export-group', path=path, source=source, entries=['ask'],
+                         outputDir=self.base)['entries']
+        result = request('run', path=self.base / 'saved.vive', source=entry['core'],
+                         files={str(path): source}, entry=entry['core_entry'], inputs=[3])
+        self.assertEqual(result['observation']['result'], 14)
+
     def test_separate_and_bundled_entries_replay_the_independent_histories(self):
         cohorts = [('program.vive', 'cases.json', ENTRIES),
                    ('modules/entry.vive', 'modules/cases.json', ['square', 'next']),

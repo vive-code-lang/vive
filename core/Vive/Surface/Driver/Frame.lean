@@ -212,8 +212,12 @@ private def Input.outputTypes (i : Input) (out : FilePath) : Frame.TypeNames := 
       if !types.contains symbol then types := types.insert symbol (stem ++ name)
   return types
 
-private def Input.rootPath (i : Input) (out : FilePath) :=
-  Source.relativeImport (FilePath.mk i.root.file.get!) out
+private def Input.rootPath (i : Input) (out : FilePath) : Except String String := do
+  let file := i.root.file.get!
+  unless file.endsWith ".vive" do
+    failAt file (Site.atPosition 1 1) "S_IMPORT"
+      "This export imports its defining module. Give the source a .vive path and save it or supply it in files on replay."
+  return Source.relativeImport (FilePath.mk file) out
 
 /-- A generated main needs file-local protocol imports for its launch grants. -/
 private def launchGrants (d : Source.Declaration) (p : Core.Proc) (declarations : Array Source.Declaration) :
@@ -236,7 +240,7 @@ private def launchGrants (d : Source.Declaration) (p : Core.Proc) (declarations 
     The entry file may itself select just the procedure. -/
 private def Input.launch (i : Input) (out : FilePath) (d : Source.Declaration) (p : Core.Proc)
     (main : Source.Declaration) : Except String Export.Product := do
-  let imports := (selectedProviders i out "main").push {header := {d.header with content := ["import",i.rootPath out,"as","_source"]}}
+  let imports := (selectedProviders i out "main").push {header := {d.header with content := ["import",← i.rootPath out,"as","_source"]}}
   let mut ds := launchGrants d p imports
   let mut types : Source.Symbols := {}
   let domains := p.args.filterMap fun s => match s.ty with
@@ -379,10 +383,10 @@ private def rename (declarations : Array Source.Declaration) (before after : Str
     return if name == p.name then d else d.renameProcedure name
 
 /-- An imported procedure keeps the declaration and authority of its defining file. -/
-private def Input.linked (i : Input) (out : FilePath) : Source.Declaration → String → Export.Product :=
-  let path := i.rootPath out
+private def Input.linked (i : Input) (out : FilePath) : Except String (Source.Declaration → String → Export.Product) := do
+  let path ← i.rootPath out
   let providers := selectedProviders i out
-  fun d alias =>
+  return fun d alias =>
     let row : Source.FileImport := {
       name := path,relative := true,alias := some (qualifier "_source" alias),
       line := d.header.number,kind := .publish,
@@ -430,7 +434,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
       failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
         "S_DUPLICATE" s!"export name {alias} is already in the module or its public imports"
   if i.symbol name != name || (!snapshot && i.sharesTypes root) || physical.retainSource then
-    return i.linked out root alias
+    return (← i.linked out) root alias
   let declarations := physical.root.declarations
   if alias == name then return ← render i out name declarations
   -- Only a private worker with no lexical name can still occupy the alias.
@@ -502,7 +506,7 @@ private def groupEntries (i : Input) (entries : Array String) (output : GroupOut
   | .source out bundled mapped snapshot =>
     let linked := bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource
     let shared := i.sharesTypes
-    let publish := i.linked out
+    let publish := Thunk.mk fun _ => i.linked out
     -- All portable entries share one rendering of the relocated module.
     let copy := Thunk.mk fun _ =>
       (render i out first i.physical.get.root.declarations).map (productJson · mapped)
@@ -510,7 +514,7 @@ private def groupEntries (i : Input) (entries : Array String) (output : GroupOut
       let d := authored.declarations[pos]!
       if linked || (!snapshot && shared d) then
         let name := if bundled then s!"bundle_entry_{idx}" else n
-        return describe (productJson (publish d name) mapped) n pos
+        return describe (productJson ((← publish.get) d name) mapped) n pos
       return describe ((← copy.get).setObjVal! "core_entry" (toJson n)) n pos
 
 def handle (op : String) (req : FileRequest) : IO Json := do
