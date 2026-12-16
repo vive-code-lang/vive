@@ -2244,9 +2244,13 @@ by their own columns. A protected hole in an issued
 name can remain open to a caller’s column. The report MUST retain
 the provider’s matching role settings. For a complete heading,
 apply supplier and receiver precedence separately to each
-matching name, including defaults. A written type covers all
-names in its group or the root of a selected field. Unused role
-declarations remain private.
+matching name, including defaults. The receiver’s declaration
+remains in scope when the caller supplies the list of cells.
+Other columns fixed by the provider MUST keep their selected
+names in the same heading. If an input can name a column, a
+literal cell alone does not fix the name bound by that column.
+A written type covers all names in its group or the root of a
+selected field. Unused role declarations remain private.
 
 If a public syntax input can supply the hole of a different column
 in that scope, the report MUST cover the worker settings of the

@@ -67,6 +67,8 @@ private structure Binding where
   refs? : Option (List (String × String)) := none
   /-- A nested invocation fixed this name, even in a composed selector. -/
   literal := false
+  /-- The name of this column comes from a syntax input. -/
+  suppliedColumn := false
   /-- A member or name component spelled before the statement row. -/
   spelling? : Option Spelling := none
   /-- The supplying argument fixes the role read by a helper. -/
@@ -6360,7 +6362,8 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     (issued : Thunk IssuedHeadings := .pure {})
     (offers : String → Option (List (Nat × String)) := fun _ => none)
     (selected : WorkerBindings := {}) (arms : WorkerArms := {}) : StateM Reads Unit := do
-  let read := fun (a : Fixed) => recordRole b (if supplied?.isSome then a.workerRole?.elim a RoleSource.role else a)
+  let record := recordIssuedRole b selected.receiver?
+  let read := fun (a : Fixed) => record (if supplied?.isSome then a.workerRole?.elim a RoleSource.role else a)
   let names := shape.elim ((Frame.Logical.workerDefaults ts 2).map selectorName) fun h =>
     (h.inputs ++ h.outputs).filterMap (·.typeRole?)
   let live := fun (j : Nat) => arms.visible ((sites.get.rows.at? j).elim [] (·.loops))
@@ -6371,12 +6374,18 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
   let plain := loops.map fun ls => plainWorkerColumn? ls known.get
   let select := fun name =>
     selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) ()
-      (fun _ _ role => recordRole b role) (issued := supplied?.isSome && column name)
+      (fun _ args role =>
+        -- A public list can leave one column open while a sibling
+        -- column or earlier syntax input already fixes another.
+        if selected.receiver?.isSome && role.text.contains '{' then
+          let parts := operandBindings args fun a => a.literal && !a.suppliedColumn
+          record {role with text := Frame.Substitution.text role.text parts}
+        else record role) (issued := supplied?.isSome && column name)
   let follow := fun (atLine : Nat) slot =>
     let ls := live atLine
     selectedRoles b f.definitionId known ls slot (sites.get.select atLine slot) ()
-      (fun _ _ role => recordRole b role) (issued := true)
-  for role in selected.roles do recordIssuedRole b selected.receiver? role
+      (fun _ _ role => record role) (issued := true)
+  for role in selected.roles do record role
   for key in names do
     if selected.operands.contains key then continue
     -- An input may arrive as another column's hole. Project that row
@@ -7423,8 +7432,7 @@ private def headingRoles (ts : Array Token) : List Token :=
 /-- Bind the heading with the selecting call's columns. Distinct
     suppliers can issue the same role name in different rows. -/
 private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
-    (keys : List String) (receiver? : Option Origin)
-    (projection? : Option IssuedCall) : Option WorkerBindings := do
+    (keys : List String) (projection? : Option IssuedCall) : Option WorkerBindings := do
   let call ← projection? <|> path.issue true
   let headers ← if step.columns.isEmpty then some call.headers else (call.rows step.columns #[]).toOption
   let pad := call.pad ++ String.mk (List.replicate (2*step.columns.length) ' ')
@@ -7450,7 +7458,7 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
         roles := ({site := origin.definition,text := name} : Fixed) :: roles
   -- A false arm leaves only indentation and empty rows.
   guard (stop != 0 || bound.all (fun t => t.text matches "<indent>" | "<dedent>" | "<eof>" | "(" | ")"))
-  return {operands := .ofList keys, roles, receiver?}
+  return {operands := .ofList keys, roles}
 
 /-- Open alternatives can share the projection of a closed call. An
     additional consumer input can supply a column and needs open review. -/
@@ -7473,7 +7481,6 @@ private def relayedRoles (templates : Thunk Source.FamilyMap) (b : Review) (h : 
   let step : CallStep := ⟨o.family.definitionId,o.line,columns⟩
   let key := (step :: path.steps,word,keys)
   if let some saved := (← get).workerCalls[key]? then return saved
-  let receiver? := if receiving then some step.target else none
   -- Keep each public syntax input as a hole. The binder can still
   -- select other columns and join the known parts of a role name.
   let projection? := if closed then none else
@@ -7481,7 +7488,7 @@ private def relayedRoles (templates : Thunk Source.FamilyMap) (b : Review) (h : 
       let args := path.root.parameters.toList.map fun p =>
         if p.input.captured then p.key else "`" ++ marker (Frame.Family.roleKey p.key) ++ "`"
       path.reissue root args
-  let some picked := workerBindings? path step word keys receiver? projection? | return {}
+  let some picked := workerBindings? path step word keys projection? | return {}
   let picked := if closed then picked else
     let literal := keys.filter fun k => k.front != '{' && picked.roles.any fun r =>
       (choices (renderedPattern k) (fun _ => #[r.text])).contains r.text
@@ -7549,10 +7556,14 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   if arms.values.any (·.isEmpty) then return
   let issued := Thunk.mk fun _ => operand?.elim {} (fun o => (issuedWorkerRoles arms o head prior ts).getD {})
   let selected ← relayedRoles templates b head prior heading offer?
+  -- The receiving declaration is known even when a caller still
+  -- supplies the list that selects the worker's roles.
+  let receiver? := (offer?.filter (·.target?.isNone)).map (·.scope.family.definitionId)
   workerSettings owner b (.pure earlier) heading false none
     (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line))
     (some (cells,head.defaulted)) (operand?.elim (.pure {}) (·.links)) issued
-    (operand?.elim (fun _ => none) (fun o => offeredWorkerRoles arms o head prior ts)) selected arms
+    (operand?.elim (fun _ => none) (fun o => offeredWorkerRoles arms o head prior ts))
+    {selected with receiver?} arms
   let (text,inputs) := if head.defaulted || cells.isEmpty then (text,inputs) else
     -- Keep a bare annotation and a hole distinct even in a heading with both.
     let (env,marks) := inputs.fold (init := (inputs,({} : Keys))) fun (env,marks) k v =>
@@ -8757,6 +8768,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 (holes.zip values).foldl (init := inherited) fun slots (k,v) =>
                   if v == k && free.contains k then slots else
                   let value := (bound[k]?).getD (if projectedSlots then suppliedValue k v else supply v none)
+                  let value := if (input? inputs.get k).isSome then
+                    value.map fun a => {a with suppliedColumn := true}
+                    else value
                   slots.insert k value
               -- A marked column can fill a list or supply a name's leading segment.
               let fixed := Thunk.mk fun _ => literals slots
@@ -8922,7 +8936,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if closure then
         let word := selectorName head
         if let some arg := argument? local_ word then
-          let offer? := if arg.worker?.isNone || b.callPath?.isNone then none else
+          let offer? := if arg.worker?.isNone then none else
             let loops := headerLoops j
             let o : OperandScope := {
               family := f, line := j, early := local_, route := links, local_, links,

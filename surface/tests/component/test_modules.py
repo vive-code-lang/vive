@@ -821,14 +821,36 @@ pub fn run() -> dst:word
         self.assertEqual(before, pin(partial))
 
         term = heading.replace("syntax term", "syntax slot,syntax term").replace("{slot}", "{`slot`}")
-        files["picker.vive"] = records + "signature edit: pre_r.aa.work:Holder\n" + term
         scoped = outside.replace("  expand Read(dst)", "  static for `slot` in [q,r]\n    expand Read(dst)")
         mixed = direct.replace("Give(dst,Take)", "Give(dst,Take,prior)")
-        mixed = mixed.replace("pre_q.bb.work:Holder", "pre_q.bb.work:Holder pre_r.bb.work:Holder")
-        changed = mixed.replace("pre_q.bb", "pre_q.aa")
-        self.assertEqual((run(mixed, scoped), run(changed, scoped)), (1626, 1834))
-        self.assertNotEqual(pin(mixed), pin(changed))
-        self.assertEqual(pin(mixed), pin(mixed.replace("pre_r.bb", "pre_r.aa")))
+        listed = receiver.replace("Read(place dst)", "Read(place dst,syntax keys)").replace("in [q]", "in keys")
+        supplied = outside.replace("Read(dst)", "Read(dst,[q,r])")
+        for offer, reader, caller in ((term, mixed, scoped), (heading, listed, supplied)):
+            files["picker.vive"] = records + "signature edit: pre_r.aa.work:Holder\n" + offer
+            reader = reader.replace("pre_q.bb.work:Holder", "pre_q.bb.work:Holder pre_r.bb.work:Holder")
+            changed = reader.replace("pre_q.bb", "pre_q.aa")
+            self.assertEqual((run(reader, caller), run(changed, caller)), (1626, 1834))
+            self.assertNotEqual(pin(reader), pin(changed))
+            self.assertEqual(pin(reader), pin(reader.replace("pre_r.bb", "pre_r.aa")))
+
+        tags = "signature: tag_one:u16 tag_two:u16\n" + heading.replace("fn(", "fn(tag_{kind},")
+        files["picker.vive"] = records + tags
+        nested = listed.replace("    expand Give", "    static for {kind} in [one]\n      expand Give")
+        nested = nested.replace("f(edit owner)", "f(300,edit owner)")
+        caller = outside.replace("Read(dst)", "Read(dst,[q])")
+        renamed = nested.replace("syntax keys)", "syntax keys,syntax kind=info)")
+        ambient = caller.replace("  expand Read", "  static for kind in [two]\n    expand Read")
+        before, open_pin = pin(nested), pin(renamed)
+        self.assertEqual((run(nested, caller), run(renamed, ambient)), (709, 709))
+        files["picker.vive"] = records + tags.replace("tag_two:u16", "tag_two:u8")
+        self.assertEqual(before, pin(nested))
+        self.assertNotEqual(open_pin, pin(renamed))
+        with self.assertRaisesRegex(Diagnostic, "outside u8"):
+            run(renamed, ambient)
+        files["picker.vive"] = records + tags.replace("tag_one:u16", "tag_one:u8")
+        self.assertNotEqual(before, pin(nested))
+        with self.assertRaisesRegex(Diagnostic, "outside u8"):
+            run(nested, caller)
 
         explicit = "val tag_{slot} other:u8,edit pre_{slot}.bb.work:Holder"
         files["picker.vive"] = records + heading.replace("pre_{slot}", explicit)

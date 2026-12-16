@@ -6522,6 +6522,19 @@ module declares both `pre_q` and `pre_r`. A caller’s column
 `pre_r` leaves this approval intact. A default type in the
 sender also takes precedence over the receiver’s settings.
 
+The receiver can also declare `syntax keys` and select rows with
+`static for {slot} in keys`. If the caller supplies `[q,r]` and
+the sender supplies `fn(pre_{slot}):word`, the same two roles
+apply. Approval covers their settings before a caller chooses a list.
+A nested `static for {kind} in [one]` still fixes `tag_{kind}` at
+`tag_one` in `fn(tag_{kind},pre_{slot}):word`. Changing an
+unused `tag_two` declaration leaves that approval intact.
+
+If the receiver also declares `syntax kind=info`, it can name
+that inner column `info`. A caller’s `static for kind in [two]`
+then supplies `{kind}` in the heading and selects `tag_two`.
+Review includes that declaration too.
+
 In `fn(val tag_{slot} other:u8,edit pre_{slot}.bb.work:Holder):word`,
 both `tag_q` and `other` have the written type `u8`. The last
 input explicitly selects `bb.work` for editing. Changing the
