@@ -2300,8 +2300,9 @@ a selection requires updating callers that use its short name.
 Write `bounds(*):Span` to select the direct fields of `Span` that the
 file declaring `Page` can read. An unreadable field in an imported
 opaque record occupies no name on `Page`. Any newly readable field
-needs a free name there. Each caller still needs access to the full
-path. Use a list to keep the selection fixed.
+needs a free name there. A parent declared by an imported family
+doesn't inherit the caller's `open in` grant. Each caller still needs
+access to the full path. Use a list to keep the selection fixed.
 
 For longer declarations, keep the layout on the header and indent complete
 field groups below it. Put any `derive` clause on the last indented line.

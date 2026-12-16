@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
+import Vive.Core.IR.Record
 import Vive.Core.Syntax.Alternatives
 import Vive.Source.Syntax
 import Vive.Surface.Frame.TypeAnnotation
@@ -52,6 +53,7 @@ structure RecordShape where
   forget : Bool := false
   duplicate : Bool := false
   payloadTypes : Thunk (Option (List (String × Core.TypeExpr))) := Thunk.pure (some [])
+  selectionSite? : Option Core.LayoutSite := none
 
 instance : Inhabited RecordShape := ⟨{parameters := [], layout := default}⟩
 
@@ -86,7 +88,7 @@ def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String
   shape.visible.elim names fun fields => fields.ordered.foldl add names
 
 /-- Resolve a child's stored names in the declaring parent's scope. -/
-abbrev ChildNames := String → List String → String → List String
+abbrev ChildNames := RecordShape → String → List String
 
 /-- A file's own and directly imported declarations take precedence.
     Consult the transitive imports only when a name is missing. -/
@@ -130,7 +132,7 @@ def RecordShapes.withChildNames (scope : RecordShapes) (names : ChildNames) : Re
         let choices := shape.selectors.ordered.flatMap fun (name,child) =>
           if name != "*" then [(name,child)] else
             let ty := shape.field? child
-            (ty.toList.flatMap (names key shape.parameters)).map (·,child)
+            (ty.toList.flatMap (names shape)).map (·,child)
         resolved.insert key {shape with selectors := .ofList choices}
 
 private def fieldList (tokens : List String) (readableOnly := false) : Option (List (String × String)) := do
@@ -145,12 +147,13 @@ private def fieldList (tokens : List String) (readableOnly := false) : Option (L
     readable := false
   return shape.toList
 
-def productNames (h : Source.Line) (owner : Option String) : List String := Id.run do
+def productNames (h : Source.Line) (site? : Option Core.LayoutSite) : List String := Id.run do
   let (hidden,_,kind :: _ :: fields) := Source.recordModifiers h.words | return []
   unless kind == "record" || kind == "resource" do return []
   let members := Source.recordMembers fields
   let peer := members.peer.map (Source.peerPath (h.file.getD "<source>"))
-  let sealed := (hidden || kind == "resource") && owner != h.file && !(peer.isSome && owner == peer)
+  let owns := site?.map (·.file) == h.file || (peer.isSome && site?.bind (·.issuedIn) == peer)
+  let sealed := (hidden || kind == "resource") && !owns
   return ((fieldList members.productFields sealed).getD []).map Prod.fst
 
 private def payloadTypes (fields : List (String × String)) : Option (List (String × Core.TypeExpr)) :=
@@ -326,7 +329,8 @@ def RecordShapes.preparedAlias? (shapes : RecordShapes) (params : List String)
   let (kind,elem) ← shapes.indexed? (spell body)
   return {parameters,layout := .indexed kind elem}
 
-private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int)) : RecordShapes := Id.run do
+private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int))
+    (decl? : Option Source.Declaration := none) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
   let kind :: type :: fields := words | return shapes
   unless ["record","resource","variant","host"].contains kind do return shapes
@@ -352,13 +356,15 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
   let product := ProductFields.ofList fs
   let layout := if kind == "host" then RecordLayout.host name product else .product plainProduct product
+  let selectionSite? := if selectors.isEmpty then none else decl?.bind fun d =>
+    d.header.file.map fun file => (⟨file,d.issuedIn file⟩ : Core.LayoutSite)
   return shapes.insert name {parameters := params, layout, constructorDefaults, selectors := .ofList selectors,
-                              anchor, forget, duplicate, payloadTypes := Thunk.mk fun _ => payloadTypes fs}
+                              selectionSite?, anchor, forget, duplicate, payloadTypes := Thunk.mk fun _ => payloadTypes fs}
 
 def RecordShapes.add (shapes : RecordShapes) (words : List String) :=
   shapes.addFields words []
 
 def RecordShapes.declare (shapes : RecordShapes) (d : Source.Declaration) :=
-  shapes.addFields d.words (d.fieldDefaults?.getD [])
+  shapes.addFields d.words (d.fieldDefaults?.getD []) (some d)
 
 end Vive.Surface.Frame

@@ -25,6 +25,7 @@ structure HeaderBindings where
   catalogNames : FileExports := {}
   inputs? : Option InputTemplates := none
   sites : Array Surface.Frame.RowOrigin := #[]
+  localFamilyFile : Option String := none
   issued : Issued := {}
   offset : Nat := 0
   providers : String → Surface.Frame.TypeNames := fun _ => {}
@@ -117,7 +118,7 @@ def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :
     | .family _ origin rows =>
       if rows.isEmpty || known.contains origin then known else known.insert origin (Thunk.mk fun _ => b.declaredRoles origin.1 rows)
     | _ => known
-  {b with sites := e.sites, typeName? := some {resolve with parameter,frameNames?},roles}
+  {b with sites := e.sites, localFamilyFile := e.localFamilyFile, typeName? := some {resolve with parameter,frameNames?},roles}
 
 /-- Body names resolve at the implementation site. -/
 structure ImplementationSite extends Rows.Row where

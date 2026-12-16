@@ -217,7 +217,10 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       pure #[← indentedProduct ctx.file text first s.defaults codes
         (route? := ctx.typeName?) (spread? := ctx.spread? ctx.file)]
   if Frame.variantHead row then return (← ctx.variant s ds[0]!, ds.map ctx.types.declaration)
-  let ds := ds.map ctx.types.declaration
+  let ds := ds.map fun raw =>
+    let d := ctx.types.declaration raw
+    let template := ctx.sites[d.header.number-1]?.bind (·.file)
+    if template.isNone || template == ctx.localFamilyFile then d else {d with localHeader? := none}
   let mut calls := s.calls
   let mut shapes := s.shapes
   for d in ds do
