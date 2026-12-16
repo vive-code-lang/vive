@@ -397,6 +397,7 @@ def Arguments.dispatch (args : Arguments) (site : Surface.Site) (edge : Core.Che
   let keep := markOf (← get).scope.rescue.closing
   let captured := steps.takeWhile (·.id != keep)
   if captured.isEmpty then return ← enter edge
+  let enter := fun e => args.invoke (enter e)
   let refused := fun no => (Rescue.mk (some no) captured).route
   let branch := fun yes no => do
     let err ← refused no
@@ -411,7 +412,7 @@ def Arguments.dispatch (args : Arguments) (site : Surface.Site) (edge : Core.Che
   | .branch yes no => return ← branch yes no
   | .target both => return ← branch both both
   | .otherwise no => enter (.otherwise (← refused no))
-  | _ => args.invoke (enter edge)
+  | _ => enter edge
   releaseInputs captured
 
 def captureWord (site : Site) (src : String) (reuse? : Option Nat := none) : Read String := do

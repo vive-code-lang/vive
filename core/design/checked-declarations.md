@@ -1293,6 +1293,12 @@ recovers the parameter sites from the substituted header. The
 distinguishes a local parameter, a free name and a type selected in
 another scope.
 
+In [`fan`](../tests/integration/objects/storage.vive), `box_new(move root)?`
+produces an owner for `box_take`. The `sourceFramed` check includes computed
+inputs and enclosing `using` registrations in the caller’s fault cleanup
+order. The caller skips slots already passed to the callee. An inner
+refusal handler or a tested call preserves the enclosing registrations.
+
 `sourceFramed` [resolves grouped inputs](../Vive/Compiler/Correspondence/Framed/Phrases.lean)
 inside a local function. In this [example](../tests/integration/source_forms/logical_calls/native_templates.py),
 the fragment's module defines `type Small = u8`. The function passes its

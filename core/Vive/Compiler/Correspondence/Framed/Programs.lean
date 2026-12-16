@@ -393,9 +393,15 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
   let ctx ← read
   let cmd := Command.effect op (liftedOperands ctx op operands) route
   let st ← get
-  if !st.scope.closing.isEmpty && Source.Targets.unwindSite cmd.instruction then
+  let scope := st.scope
+  if !(scope.closing.isEmpty && scope.rescue.closing.isEmpty) && Source.Targets.unwindSite cmd.instruction then
+    -- Computed inputs enter the current rescue. Older scope actions
+    -- remain active even past its refusal target.
+    let closing := match scope.rescue.closing.getLast? with
+      | none => scope.closing
+      | some last => scope.rescue.closing ++ (scope.closing.dropWhile fun (c : Close) => c.id >= last.id)
     let owned := fun n => ((st.types[n]?.bind ctx.calls.storageType?).map Core.Ty.owns).getD true
-    let drops := st.scope.closing.filterMap fun c =>
+    let drops := closing.filterMap fun c =>
       match c.words with
       | ["drop",n] => if owned n then some n else none
       | _ => none
