@@ -240,7 +240,11 @@ def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) 
   let name := alias?.getD source.unquoted.text
   let some roles := s.workerFormals[name]? | return t
   let some owner := s.fragment? t.toSite | return t
-  let some slot := roles.lookup (.statement owner.definition) | return t
+  let issuer := WorkerOwner.statement owner.definition
+  let some slot := roles.lookup issuer | return t
+  -- A nested header can rebind this supplier's role. The phrase reader
+  -- sees the original alias even after the lowerer entered both workers.
+  let slot := if alias?.isSome then (s.workerBinding? issuer source.unquoted.text).getD slot else slot
   -- A contextual keyword keeps its spelling even in an explicit place hole.
   if t.role matches .privateWord _ none then
     if let some row := s.bodySites[t.sourceLine-1]? then

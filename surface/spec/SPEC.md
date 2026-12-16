@@ -5357,6 +5357,8 @@ For `fn({key}:&Row)`, `@{key}` names the worker input, `@{i}`
 names the capture and `@i` follows bare `i`. A result borrowing
 from either can declare both as `&word@{key}|{i}`. A contextual
 keyword such as `read` follows the same rule in both positions.
+Nested inputs with the same spelling from the same supplier shadow
+each other. Both syntax names then select the nearer worker input.
 An unqualified signature selected with `fn(..{args})`
 or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads

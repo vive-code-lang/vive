@@ -1798,9 +1798,11 @@ pub fn caller(pick:word):word
   expand Bind(held, extra, saved, loan)
   return saved(loan, pick)?
 """
-        for program in (source, source.replace("loan", "read")):
+        keyword = source.replace("loan", "read")
+        shadow = keyword.replace("outer,", "outer=read,").replace("saved, read)", "saved)")
+        for program, refusal in ((source, 17), (keyword, 17), (shadow, 23)):
             fn = self.export(program, [WORD], outputs=1)
-            self.assertEqual([observe(fn, i) for i in range(3)], [(11,), (17,), (23,)])
+            self.assertEqual([observe(fn, i) for i in range(3)], [(11,), (refusal,), (23,)])
             self.check_framed("sourceProgram")
             self.source.write_text(program.replace("@{name}|", "@"))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")

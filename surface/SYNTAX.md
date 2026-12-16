@@ -4343,6 +4343,8 @@ In `fn({key}:&Row)`, the result `cell:&word@{key}`
 can borrow a field from that input. Write `cell:&word@{key}|{value}`
 if it can also borrow from the captured place. With `place read`
 and `syntax key=read`, `{read}` and `@{read}` still name the capture.
+If `outer` and `key` both default to `read`, a nested `fn({key}:&Row)`
+shadows the enclosing `fn({outer}:&Row)` even in `@{outer}`.
 You can also supply group names, opened fields and the resident in an indexed edit.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
