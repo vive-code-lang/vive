@@ -656,13 +656,13 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
   guard (contextual || overlapsWorker ts head outer)
   let (start,column,stop,nested) := workerExtent ts i head
   let row := (ts.extract head stop).push (ts[head]!.toSite.token "<eof>")
-  let ⟨roles,annotations,inherits⟩ ← if edit then do
+  let ⟨roles,annotations,inherits,_⟩ ← if edit then do
     guard (nested && (token outer ts[start]!).text == "edit")
     -- The resident binds inside the edit. Its destinations and failure
     -- branch are selected in the surrounding procedure.
     let exits := (row.findIdx? (fun t => t.text matches "->" | "else")).getD row.size
-    let ⟨inputs,types,_⟩ := Logical.workerNames (row.extract 0 exits) 1
-    some (Logical.WorkerNames.mk inputs (types ++ List.range' exits (stop-head-exits)) false)
+    let ⟨inputs,types,_,_⟩ := Logical.workerNames (row.extract 0 exits) 1
+    some (Logical.WorkerNames.mk inputs (types ++ List.range' exits (stop-head-exits)) false [])
   else Logical.workerHeader? row 0 nested
   let names := roles.filterMap fun t =>
     let name := t.placeKey.text

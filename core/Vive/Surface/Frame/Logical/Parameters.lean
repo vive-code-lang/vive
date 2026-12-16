@@ -155,6 +155,7 @@ structure WorkerNames where
   roles : List Token
   annotations : List Nat
   inherits : Bool
+  lenders : List Nat
 
 /-- A trailing unannotated role can inherit a field opening. -/
 @[inline] def implicitRole (ts : Array Token) (i : Nat) : Bool :=
@@ -168,12 +169,18 @@ def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
   let mut inherits := ts[first]?.any (fun t => t.text matches ":" | "=>" | "<eof>")
   let mut names := []
   let mut annotations := []
+  let mut lenders := []
+  let mut refusal := false
   let mut stop := first
   let mut inputs := true
   for i in [first:ts.size] do
     if i < stop then continue
     let t := ts[i]!
-    if ["=>","!"].contains t.text then break
+    if t.text == "=>" then break
+    if t.text == "!" then
+      inputs := false
+      refusal := true
+    if refusal && t.text != ":" then continue
     let prev := if i == first then "" else ts[i-1]!.text
     if prev == "." then continue
     if t.text == "->" then inputs := false
@@ -194,7 +201,9 @@ def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
         if ts[j+1]?.any (Direct.separator g ts[j-1]! u) then break
         g := Direct.consume g ts[j-1]! u
         lender := lender || u.text == "@"
-        unless lender do annotations := j :: annotations
+        if lender then
+          if ts[j-1]!.text matches "@" | "|" | "&" then lenders := j :: lenders
+        else if !refusal then annotations := j :: annotations
         stop := j+1
     else
       if (inputs && implicitRole ts i) || (t.text.front != '{' && t.text.contains '{') then
@@ -209,7 +218,7 @@ def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
             if fields.isEmpty then inherits := true
             names := fields.map Prod.snd ++ names
           | .remaining _ => pure ()
-  return ⟨names,annotations,inherits⟩
+  return ⟨names,annotations,inherits,lenders⟩
 
 /-- An initializer can call a procedure literally named `fn`. Use the
     same body test when a template supplies the keyword. -/

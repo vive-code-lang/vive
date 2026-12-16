@@ -5346,6 +5346,10 @@ names the worker input. A call forwarding `i` with `..` uses the
 same binding as the bare operand for `place i`. If the caller
 supplies `i` and the fragment declares `` place `i` ``, forwarding
 uses that place by its public label.
+Each written lender in a worker signature uses the operand’s binding.
+For `fn({key}:&Row)`, `@{key}` names the worker input, `@{i}`
+names the capture and `@i` follows bare `i`. A result borrowing
+from either can declare both as `&word@{key}|{i}`.
 An unqualified signature selected with `fn(..{args})`
 or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads

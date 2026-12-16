@@ -4339,6 +4339,9 @@ and `syntax key=value`, you can omit `key`. Inside the worker,
 Bare `value` depends on who supplied the name. With the default
 it names the argument. When the caller passes `value` as `key`,
 it names the fragment's place. A call with `..` follows bare `value`.
+In `fn({key}:&Row)`, the result `cell:&word@{key}`
+can borrow a field from that input. Write `cell:&word@{key}|{value}`
+if it can also borrow from the captured place.
 You can also supply group names, opened fields and the resident in an indexed edit.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`

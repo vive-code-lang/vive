@@ -1770,6 +1770,40 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (17, 11, 11))
         self.check_framed("sourceProgram")
 
+    def test_defaulted_worker_lenders(self):
+        source = """record Job value:word derive copy forget
+fragment Bind(place loan, place other, syntax g, syntax outer, syntax name=loan) local q missed
+  g := fn({outer}:&Job, pick:word):word
+    nested := fn({name}:&Job) -> current:&word@{name}|{loan} ! missed:&word@{outer}
+      if pick == 1
+        fail &{outer}.value
+      if pick == 2
+        return &{name}.value
+      return &{loan}.value
+    let value:word
+    if try invoke nested({other}, q, missed)
+      ref.word(value,q)
+      drop(q)
+      return value
+    ref.word(value,missed)
+    drop(missed)
+    return value
+pub fn caller(pick:word):word
+  first := Job(11)
+  second := Job(17)
+  third := Job(23)
+  held:&Job := &first
+  loan:&Job := &second
+  extra:&Job := &third
+  expand Bind(held, extra, saved, loan)
+  return saved(loan, pick)?
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        self.assertEqual([observe(fn, i) for i in range(3)], [(11,), (17,), (23,)])
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("@{name}|", "@"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")
+
     def test_fragment_workers_forward_their_bound_input_groups(self):
         fn = self.export("""record Row value:word derive copy forget
 signature S value:word
