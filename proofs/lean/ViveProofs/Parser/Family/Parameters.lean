@@ -118,7 +118,7 @@ theorem MoreNames.live (h : MoreNames tuple selecting s true t) : (token s).text
 
 def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined selection := false)
     (index? : Option String := none) :=
-  ((Frame.Family.boundNames selection (index?.toList ++ names)).map Frame.Family.roleKey).Nodup ∧ ∃ u,
+  ((Frame.Family.boundNames selection (index?.toList ++ names)).map (Frame.Family.columnKey selection Frame.Family.roleKey)).Nodup ∧ ∃ u,
     Series (Binder joined) (MoreNames tuple selection) s names u ∧ Required tuple ")" u t
 
 theorem Parameters.distinct (h : Parameters tuple s xs t joined selection index?) :

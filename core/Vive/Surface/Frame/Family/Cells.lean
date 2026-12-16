@@ -255,11 +255,16 @@ def moreNames (tuple selection : Bool) : Parse Bool := do
     return next != "in" && next != "<eof>"
   return false
 
+/-- Projection gave this column its private address. Its braced
+    spelling can still bind a separate position of the same row. -/
+def columnKey (selection : Bool) (role : String → String) (name : String) :=
+  if selection && name.front == '{' && privateName (unbraced name) then name else role name
+
 def parameters (tuple : Bool) (joined selection := false) (role := roleKey)
     (index? : Option String := none) : Parse (Array String) := do
   let names ← series (parameter joined) (moreNames tuple selection)
   if tuple then expect ")"
-  unless Vive.allDistinct ((boundNames selection (index?.toList ++ names.toList)).map role) do
+  unless Vive.allDistinct ((boundNames selection (index?.toList ++ names.toList)).map (columnKey selection role)) do
     syntaxError (← peek) "duplicate family parameter"
   return names
 

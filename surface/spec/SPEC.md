@@ -5239,6 +5239,8 @@ same scope as the corresponding written command. This includes
 `static`, the loop keyword and `in`, even when an enclosing column
 supplies one or more of these words. Distinct column spellings MUST
 remain in scope through the same rows as in a literal `static for`.
+A private tuple MUST distinguish a braced column from its unbraced
+spelling and reject a repeated binding of the exact same name.
 The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.

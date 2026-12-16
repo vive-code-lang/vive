@@ -4394,6 +4394,8 @@ the spelling of the column you want. Neither declaration binds
 bare `read`. This also holds if you reverse the loops or supply
 `static`, `for` or `in` through an earlier column. The [selected loop example](../core/tests/integration/source_forms/logical_calls/native_templates.py)
 uses `f{tail}` for `for` and passes `{col}` and `col` separately.
+A private tuple ``static for (`n`,{`n`}) in [(3,4)]`` can likewise
+bind two cells. Repeat the exact spelling to select either one.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

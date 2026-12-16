@@ -73,6 +73,23 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
+    def test_private_tuple_keeps_quoted_columns_distinct(self):
+        source = """fragment Pair(place dst, syntax {x}, syntax {y})
+  dst = {x} *% 100 +% {y}
+fragment Make(place dst, syntax {n})
+  static for n in [1]
+    static for {n} in [2]
+      static for (`n`,{`n`}) in [(3,4)]
+        expand Pair(dst,`n`,{`n`})
+pub fn caller() -> result:word
+  expand Make(result,`n`)
+"""
+        fn = self.export(source, [], outputs=1)
+        self.assertEqual(observe(fn), (304,))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+        self.source.write_text(source.replace("(`n`,{`n`}) in [(3,4)]", "(`n`,{`n`},{`n`}) in [(3,4,5)]"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
+
     def test_selected_loop_keeps_bare_and_braced_columns_distinct(self):
         fn = self.export("""fragment Pick(place dst, syntax {left}, syntax {right})
   dst = {left} *% 100 +% {right}

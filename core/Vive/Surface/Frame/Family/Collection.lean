@@ -73,14 +73,12 @@ private def selectedHeads (env : Substitution.Bindings) (ts : Array Token) := Id
   unless loop || possible second "for" || possible second "expand" do return row
   let sep := Family.loopSeparator? ts (start+2) fun t => bindName env t.text == "in" || possible t "in"
   let some i := sep | return if loop && known then set row (start+1) kind else row
-  -- If the binder would rename a piece of the directive itself or
-  -- a supplied spelling, wait until the command has been selected.
+  -- A binder can name a literal prefix in the directive itself.
+  -- Wait for that command before assigning the binder a private slot.
   unless known && loop && bindName env ts[i]!.text == "in" do
     let parts := [first,second,ts[i]!]
     for t in ts.extract (start+2) i do
       if parts.any (fun p => p.text.startsWith (t.text ++ "{")) then return ts
-      let name := Family.roleKey t.text
-      if env["{" ++ name ++ "}"]? == some ("`" ++ name ++ "`") then return ts
   return set (set (set ts start "static") (start+1) (if loop then kind else "for")) i "in"
 
 /-- Inspect the binding heads of a logical row. Calls and projections
