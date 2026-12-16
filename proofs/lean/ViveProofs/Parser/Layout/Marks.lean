@@ -125,7 +125,7 @@ private theorem input_key (hit : origin.holeInput? caller hole = some key) : Inp
   cases e : origin.keys[hole]? with
   | none =>
     simp [Frame.LocalRow.holeInput?,e] at hit
-    exact Or.inl ⟨e,hit.1,hit.2.symm⟩
+    exact Or.inl ⟨e,hit.1.1,hit.2.symm⟩
   | some entry =>
     simp [Frame.LocalRow.holeInput?,e] at hit
     exact Or.inr ⟨entry,e,hit.1,hit.2.symm⟩
@@ -167,9 +167,9 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
        (i = e.start ∧ Frame.Family.inBraces hole ∧ ∃ name,
          (∃ input, InputKey origin row.caller hole input ∧
             Frame.Family.explicit? row.caller input = some name ∧
-            m = row.deferMark hole {width:=name.length,spelling?:=some key}) ∨
+            m = row.deferMark hole {pending? := origin.argumentScope row input name, width := name.length, spelling? := some key}) ∨
          (origin.holeInput? row.caller hole = none ∧
-            Frame.Family.explicit? row.caller hole = some name ∧
+            Frame.Family.explicit? row.caller (if row.caller.contains hole then hole else key) = some name ∧
             m = {width:=name.length} ∧ off+m.width ≤ t.text.length))) := by
   obtain ⟨row,site,hit⟩ : ∃ row : RowOrigin, sites[t.sourceLine-1]? = some row ∧
       (off,m) ∈ (row.holesAt t.sourceColumn t.text (row.token t.sourceColumn)).filter

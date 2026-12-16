@@ -384,7 +384,7 @@ theorem deferred_origin (row : RowOrigin) (hole : String) (mark : LocalMark) :
     let name := Family.unbraced hole
     made = mark ∨ ∃ plan, row.privateRoots.selected? = some plan ∧
       mark.pending? = none ∧ mark.spelling?.isSome ∧ Family.inBraces hole ∧
-      !row.caller.contains name ∧ made = {mark with pending? := some (plan.address,name)} := by
+      !row.caller.contains name ∧ made = {mark with pending? := some (.delayed plan.address name)} := by
   unfold RowOrigin.deferMark
   split
   · rename_i p chosen

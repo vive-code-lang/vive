@@ -5440,6 +5440,10 @@ The spellings `i`, `{i}`, `` `i` `` and `` {`i`} `` can each
 declare an independent column, even for a contextual keyword.
 Their bindings MUST survive nesting and forwarding in either order.
 Declaring only `{i}` and `` `i` `` leaves bare `i` in its lexical scope.
+A fragment taking `syntax key` MUST preserve that distinction when
+its defaults or body read `{key}`. Passing `i` keeps the bare binding.
+Passing `{i}` selects the wrapped column. The fragment can still
+declare a separate `{key}` column inside its own scope.
 If `i` is a fragment input, forwarding bare `i` MUST preserve the
 value or place supplied by the caller, even if the caller also has a
 local named `i`.

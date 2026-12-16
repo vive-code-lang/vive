@@ -201,10 +201,27 @@ private def loopWord? (t value : Token) (holes : LocalMarks) : Option String := 
   guard (word matches "static" | "for" | "expand" | "in")
   return word
 
+private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
+    (mark : LocalMark) (wrapped : String) : Bool := Id.run do
+  let some (.syntaxInput site) := mark.pending? | return false
+  unless env.contains wrapped do return false
+  let name := Family.unbraced wrapped
+  if name.front == '`' && !env.contains name then return false
+  let some (_,line) := lex.headers.find? (·.1.contains wrapped) | return true
+  let some header := lex.rows[line-1]? | return true
+  if name.front == '`' then
+    let some (_,bound) := lex.headers.find? (·.1.contains name) | return false
+    if header.statement? != (lex.rows[bound-1]?.bind (·.statement?)) then return false
+  return header.statement? != some site
+
+private def choice (lex : Lexical) (env : Substitution.Bindings) (mark : LocalMark) (key : String) :=
+  let requested := markedKey mark key
+  if lex.exact env mark requested then key else requested
+
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex : Lexical := {}) :=
   let value := compose t holes (fun part => if part.contains '{' then bindName env part else part)
     fun i mark key =>
-      let binder := cellKey env (markedKey mark key)
+      let binder := cellKey env (choice lex env mark key)
       match lex.binding? env t i key binder with
       | none =>
         -- Keep the written offsets for suffixes of a newly private root.
@@ -230,11 +247,16 @@ def explicitKey? (env : Substitution.Bindings) (t : Token) := (Family.wholeHole?
     if w.alias?.isSome && visible ("`" ++ name ++ "`") then return "`" ++ name ++ "`"
     none
 
+def requestedKey? (lex : Lexical) (env : Substitution.Bindings) (t : Token) :=
+  let key := explicitKey? env t
+  if lex.headers.isEmpty then key else
+    key.filter fun k => if let .composed [(0,m)] := t.role then !lex.exact env m k else true
+
 def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
   match t.role with
-  | .composed ((0,m) :: _) => match explicitKey? env t with
+  | .composed ((0,m) :: _) => match requestedKey? lex env t with
     | some key => key
-    | none => if (lex.binding? env t 0 t.text t.text).isSome then t.text else markedKey m (t.text.take m.width)
+    | none => if (lex.binding? env t 0 t.text t.text).isSome then t.text else choice lex env m (t.text.take m.width)
   | .privateWord key formal => (formal.bind (workerColumn? lex.headers env.contains t.text key)).getD key
   | _ => t.text
 
@@ -250,7 +272,7 @@ def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
   match t.role with
   | .composed parts =>
     -- An inner directive can bind the complete name built by an outer row.
-    let key := (explicitKey? env t).getD t.text
+    let key := (requestedKey? lex env t).getD t.text
     match lex.binding? env t 0 t.text key with
     | some text => if key != t.text && key == text then t else {t with text,role := .ordinary}
     | none => composed env t parts lex
@@ -983,7 +1005,7 @@ def localToken (read : Nat → Option String → Option (RowOrigin × Substituti
       | _ => parts.reverse
     if marks.isEmpty then t else
       let choose : Nat → LocalMark → String → Option (String × String) := fun offset mark key => do
-        if let some (addr,name) := mark.pending? then
+        if let some (.delayed addr name) := mark.pending? then
           if let some slot := (read offset (some addr)).bind (fun a => a.2[name]?) then return (slot,name)
         let (header,aliases) ← at_ offset
         let raw := if privateName key then mark.spelling?.getD key else Family.unbraced key

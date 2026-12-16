@@ -5,13 +5,19 @@ import Vive.Surface.Lexer.ASCII
 /-! Located spellings shared by readers, diagnostics and checked declarations. -/
 namespace Vive.Surface
 
+/-- A selected column is scoped to an invocation or to the statement
+    whose syntax input wrote this interpolation. -/
+inductive Frame.MarkScope where
+  | delayed (address name : String)
+  | syntaxInput (definition : String × Nat)
+  deriving Repr, DecidableEq
+
 /-- A private root can also name a literal role, type or procedure. -/
 structure Frame.LocalMark where
   width : Nat
   /-- A private place keeps its authored spelling for roles and types. -/
   spelling? : Option String := none
-  /-- Invocation and role of a hole whose private binder can be selected later. -/
-  pending? : Option (String × String) := none
+  pending? : Option MarkScope := none
   deriving Repr, DecidableEq
 
 abbrev Frame.LocalMarks := List (Nat × Frame.LocalMark)

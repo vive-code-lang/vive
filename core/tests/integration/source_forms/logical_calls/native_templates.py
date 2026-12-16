@@ -3458,7 +3458,7 @@ fragment Collision(place dst, syntax `T`)
   static for op in [static]
     op for `T` in [u8]
       op for (T,{T},{`T`}) in [(u16,u32,u8)]
-        expand Give(dst,T)
+        expand Give(dst,{T})
 pub fn caller() -> ordinal pair nested clash:word
   static for `T` in [u8]
     expand Ordinal(ordinal,T)

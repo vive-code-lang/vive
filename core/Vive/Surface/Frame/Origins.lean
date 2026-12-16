@@ -267,7 +267,7 @@ def RowOrigin.deferMark (row : RowOrigin) (hole : String) (m : LocalMark) :=
   if let some plan := row.privateRoots.selected? then
     if m.pending?.isNone && m.spelling?.isSome && Family.inBraces hole &&
         !row.caller.contains (Family.unbraced hole) then
-      {m with pending? := some (plan.address,Family.unbraced hole)}
+      {m with pending? := some (.delayed plan.address (Family.unbraced hole))}
     else m
   else m
 
@@ -343,8 +343,21 @@ def LocalRow.copiedHole? (scope : LocalRow) (name : String) (offset : Nat) :=
     keeps its own address, and a plain input can supply the inner name. -/
 def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (hole : String) : Option String :=
   match origin.keys[hole]? with
-  | none => if caller.contains hole then none else some (Family.unbraced hole)
+  | none =>
+    let key := Family.unbraced hole
+    if caller.contains hole || origin.keys[key]?.any (fun e => !e.declared && !e.marks.isEmpty) then none else some key
   | some entry => if entry.declared then some hole else none
+
+/-- The template can bind its own marked column. Elsewhere a
+    supplied input still names the column its author selected. -/
+def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : String) :=
+  if name.front == '{' then none else do
+    let definition ← row.statement?
+    let entry ← origin.keys[key]?
+    guard (!entry.declared)
+    if let some owner := (entry.modules.lookup 0).bind (·.inputs?) then
+      guard (!(owner.parameter && owner.definition == definition))
+    return MarkScope.syntaxInput definition
 
 /-- Keep the origin of each hole when a caller supplies its name.
     An exact syntax key consumes the braces. Its mark still identifies
@@ -356,11 +369,12 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
   guard (offset == 0 && Family.inBraces hole)
   let key := Family.unbraced hole
   let input := origin.holeInput? row.caller hole
-  let name ← Family.explicit? row.caller (input.getD hole)
+  let name ← Family.explicit? row.caller (input.getD (if row.caller.contains hole then hole else key))
   guard (if text == "{".toSubstring then Family.bracedName name else
     text.take name.length == name.toSubstring &&
       (Family.inputName name || (row.privateRoots.selected?.isSome && name.front.isDigit)))
-  return row.deferMark hole {width := name.length, spelling? := input.map fun _ => key}
+  let pending? := input.bind fun k => origin.argumentScope row k name
+  return row.deferMark hole {pending?, width := name.length, spelling? := input.map fun _ => key}
 
 @[inline] def holeStart (text : String) (byte := 0) :=
   let first := Lexer.byteAt text byte

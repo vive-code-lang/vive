@@ -1534,10 +1534,10 @@ pub fragment Read(place dst)
         size = 'syntax {book},syntax item,n:word=sizeof<{book}_{item}>()'
         for inputs, declaration, params, rows, args, call in [
             (plain, 'codes Ink_Left = Price=7', 'T=First,syntax S=Second',
-             'T in [Left]\n    static for {S} in [Ink_{First}]', 'S,Price', 'First,Second'),
+             'T in [Left]\n    static for {S} in [Ink_{First}]', '{S},Price', 'First,Second'),
             (plain, 'codes Ink_Chosen = Left=7', 'T=First,syntax {S}=Second',
              '{`T`} in [Left]\n    static for ({S},{`S`}) in [(End,Ink_{T})]', '`S`,`T`', 'Chosen,Pick'),
-            (plain, 'codes Left = Price=7', 'T=First,syntax S=Second',
+            (plain, 'codes Left = Price=3\ncodes End = Price=7', 'T=First,syntax S=Second',
              '{T} in [Left]\n    static for (S,{S}) in [(End,Right)]', 'S,Price', 'Pick,Pick'),
             (plain, 'codes Left = Right=7', '{S}=Second', '({S},{`S`}) in [(Left,Right)]', '{S},`S`', 'Right'),
             (slots, 'codes Left = End=7', 'T=First,syntax {S}=Second',
@@ -3089,6 +3089,31 @@ pub fn probe():word
 """
         run = request("run", path="main.vive", source=source, entry="probe")
         self.assertEqual(run["observation"]["result"], 37)
+
+    def test_syntax_interpolation_keeps_the_column_supplied_by_each_caller(self):
+        lib = """type T = u32
+pub fragment Read(place dst, syntax key, n:word=word({key}.bit_width))
+  guard n == word({key}.bit_width)
+  dst = dst *% 100 +% n
+pub fragment Probe(place dst)
+  static for `T` in [u8]
+    static for {T} in [u16]
+      expand Read(dst,T)
+      expand Read(dst,{T})
+"""
+        app = """import lib (Read, Probe)
+type T = u64
+pub fn run():word
+  dst := word(0)
+  expand Probe(dst)
+  static for `T` in [u8]
+    static for {T} in [u16]
+      expand Read(dst,T)
+      expand Read(dst,{T})
+  return dst
+"""
+        run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+        self.assertEqual(run["observation"]["result"], 32166416)
 
     def test_quoted_column_leaves_the_braced_column_and_bare_name_in_scope(self):
         source = """codes Book_first = Fee=1
