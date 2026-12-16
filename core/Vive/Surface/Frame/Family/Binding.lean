@@ -252,6 +252,8 @@ def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
 private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
   let keyword ← ts[i+1]?
   if FamilyDirective.operation ts i == "let" then
+    let slot ← ts[FamilyDirective.binderHead ts i+1]?
+    guard (slot.text == "{" || overlaps outer (Family.parameterKey slot))
     let (key,s) ← (StaticWord.binder "" ts i).toOption
     guard (overlaps outer key)
     return ⟨ts[i]!.column-1,i+1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,shadow outer key,none,0,none⟩
@@ -616,10 +618,10 @@ def placeSite (t : Token) := match t.role with
       return chosen
   return locate sites env source value lex
 
-/-- An ordinary token with no binding cannot acquire a cell site.
+/-- An ordinary or private spelling with no binding cannot acquire a cell site.
     Ranges and interpolated names can still refer to other keys. -/
 @[inline] def unbound (env : Substitution.Bindings) (t : Token) :=
-  (t.role matches .ordinary) && !roleMarker t.text && !t.text.contains '{' && !env.contains t.text
+  (t.role matches .ordinary | .spelling _) && !roleMarker t.text && !t.text.contains '{' && !env.contains t.text
 
 /-- A selector reads the enclosing names. The body reads the shadowed
     bindings until the first dedent or closing delimiter. -/

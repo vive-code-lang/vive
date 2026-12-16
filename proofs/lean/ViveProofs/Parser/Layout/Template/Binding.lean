@@ -363,21 +363,23 @@ private theorem bare_front (s : String) (no : s.contains '{' = false) : s.front 
   have yes := (ViveProofs.Text.contains_iff (String.mk (c::cs)) '{').mpr (by simp [eq])
   simp [yes] at no
 
-private theorem unbound_role (h : Frame.RowBinding.unbound env t = true) : t.role = .ordinary := by
+private theorem unbound_role (h : Frame.RowBinding.unbound env t = true) :
+    t.role = .ordinary ∨ ∃ k, t.role = .spelling k := by
   simp only [Frame.RowBinding.unbound,Bool.and_eq_true] at h
   have test := h.1.1.1
   split at test <;> simp_all
 
 open Frame.RowBinding in
 theorem unbound_copy (sites : Frame.RowSites) (plain : unbound env t = true) :
-    locate sites env t (token env t scope) scope = t := by
-  have role := unbound_role plain
+    token env t scope = t ∧ locate sites env t t scope = t := by
+  have roles := unbound_role plain
   simp only [unbound,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,Bool.not_eq_true'] at plain
   obtain ⟨⟨⟨_,range⟩,no⟩,miss⟩ := plain
   have none := Std.HashMap.getElem?_eq_none_of_contains_eq_false miss
   have front := bare_front t.text no
-  simp only [token,bound?,Option.getD_none,role,bindName,no,Bool.not_false,↓reduceIte,Std.HashMap.getD_eq_getD_getElem?,none]
-  cases site : sites.get? t.text <;> simp [locate,cellKey,firstKey,role,range,front,none,site,Id.run]
+  rcases roles with role | ⟨_,role⟩ <;>
+    simp only [token,bound?,Option.getD_none,role,bindName,no,Bool.not_false,↓reduceIte,Std.HashMap.getD_eq_getD_getElem?,none] <;>
+    cases site : sites.get? t.text <;> simp [locate,cellKey,firstKey,role,range,front,none,site,Id.run]
 
 theorem bindings_eq (h : i < (ts : Array Token).size) :
     let stack := scopes sources env ts i
@@ -417,12 +419,12 @@ theorem emitted_eq (live : i < (ts : Array Token).size) :
       · simp_all
   rw [here]
   by_cases skip : Frame.RowBinding.unbound (envAt sources env ts i) ts[i]
-  · have same := unbound_copy (scope:=sources) sites skip
-    rw [here] at same
-    have plain : (copy sources env ts i ts[i]).role = .ordinary := by simp [copy,unbound_role skip]
-    by_cases literal : Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i ts[i] <;>
+  · obtain ⟨plain,same⟩ := unbound_copy (scope:=sources) sites skip
+    rw [here] at plain
+    rcases unbound_role skip with role | ⟨_,role⟩ <;>
+      by_cases literal : Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i ts[i] <;>
       simp [resolvedCopy,locatedCopy,literal,skip,Id.run,Frame.RowBinding.selected,plain,same,
-        Frame.RowBinding.resolveCell,unbound_role skip]
+        Frame.RowBinding.resolveCell,role]
   · by_cases literal : Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i ts[i] <;>
       simp [resolvedCopy,locatedCopy,literal,skip]
 
@@ -430,18 +432,13 @@ open Frame.RowBinding in
 theorem plain_view (scope : Lexical) (env : Frame.Substitution.Bindings) (t : Token) :
     (if unbound env t then env else scope.columns env t) = scope.columns env t ∧
     unbound env t = unbound (scope.columns env t) t := by
-  by_cases ordinary : t.role = .ordinary
+  by_cases simple : t.role = .ordinary ∨ ∃ k, t.role = .spelling k
   · by_cases hole : t.text.contains '{'
     · simp [unbound,hole]
-    have head : t.text.front ≠ '{' := by
-      generalize t.text = src at hole ⊢
-      rcases src with ⟨_ | ⟨c,cs⟩⟩
-      · decide
-      intro h
-      change c = '{' at h
-      exact hole ((ViveProofs.Text.contains_iff _ _).mpr (by simp [h]))
-    simp [Lexical.columns,Frame.Family.bracedName,Frame.Family.inBraces,head,ordinary,hole]
-  · have bound (e) : unbound e t = false := Bool.eq_false_iff.mpr fun h => ordinary (unbound_role h)
+    have head := bare_front t.text (Bool.eq_false_iff.mpr hole)
+    rcases simple with role | ⟨_,role⟩ <;>
+      simp [Lexical.columns,Frame.Family.bracedName,Frame.Family.inBraces,head,role,hole]
+  · have bound (e) : unbound e t = false := Bool.eq_false_iff.mpr fun h => simple (unbound_role h)
     simp [bound]
 
 theorem walk_eq (sources : Frame.RowBinding.Lexical) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) (out : Array Token)
