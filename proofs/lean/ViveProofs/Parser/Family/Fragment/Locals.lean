@@ -487,19 +487,34 @@ theorem whole_worker {k : LocalKey} (hit : ref ∈ k.wholeWorkers text) :
   simp [LocalKey.wholeWorkers] at hit
   exact hit.2
 
-/-- Without an intervening static copy, an authored worker role
-    selects its declared slot for every enclosing private alias. -/
+/-- Without a static copy, only a public slot with a private alias
+    bound at the same worker can select a different place. -/
 theorem worker_place (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
     (plain : label.role = .ordinary)
     (binds : calls.workerBinding? (.statement inputs.definition) label.text = some slot) :
-    (calls.inputRole? inputs label).map (·.place.text) = some slot.place := by
-  have picked (alias? : Option String) :
+    let captured := (DeclarationFamily.roleAlias? inputs.find? label.text).bind
+      (calls.workerBinding? (.statement inputs.definition))
+    (calls.inputRole? inputs label).map (·.place.text) = some (match captured with
+      | some c => if slot.place = label.text ∧ c.line = slot.line then c.place else slot.place
+      | none => slot.place) := by
+  have picked (slot : WorkerSlot) (alias? : Option String) :
       (calls.workerPlace label label.text slot alias?).place.text = slot.place := by
     cases label with
     | mk site name role width continuation =>
       cases plain
       rfl
-  simp [Callables.inputRole?,binds,picked]
+  simp only [Callables.inputRole?,binds]
+  cases alias : DeclarationFamily.roleAlias? inputs.find? label.text with
+  | none => simp [picked]
+  | some name =>
+    by_cases same : name = label.text
+    · subst name
+      simp [binds,picked]
+    cases found : calls.workerBinding? (.statement inputs.definition) name with
+    | none => simp [found,picked]
+    | some c =>
+      by_cases public_ : slot.place = label.text <;>
+        by_cases here : c.line = slot.line <;> simp [same,found,picked,public_,here,Option.filter]
 
 /-- A changed spelling still requires a private mark at the input. -/
 theorem private_name {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
