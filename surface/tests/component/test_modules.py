@@ -2855,12 +2855,24 @@ pub fragment Quote(place dst)
             return request('api', path='lib.vive', source=text)['fingerprint']
 
         call = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst)\n"
+        sibling = 'codes Spare = N=4\n' + shop('{K}', param='K={T}', caller='({T},{Old})')
+        sibling = sibling.replace('in [Old]', 'in [(Old,Spare)]').replace('items=[{T}]', 'items=[{Old}]')
+        paired = shop('L', param='K={T},syntax L=K').replace('items=[{T}]', 'items=[({T},`T`)]')
         for lib, selected, unused in [
             (shop('T'), 2, 3),
             (shop('{T}'), 3, 2),
             (shop('T', items='[{T}]'), 3, 2),
             (shop('K', param='K=T'), 2, 3),
             (shop('K', param='K=T', caller='other'), 3, 2),
+            (shop('K', param='K={T}'), 3, 2),
+            (shop('K', param='K={T}').replace('Select(dst)', 'Select(dst,{T})'), 2, 3),
+            ('codes T = N=1\n' + shop('T', caller='T').replace('Select(dst)', 'Select(dst,[`T`])'), 1, 2),
+            (shop('{L}', param='K=T,syntax L=K'), 3, 2),
+            (shop('{L}', param='K=T,syntax L={K}'), 2, 3),
+            (shop('K', param='K={T}').replace('items=[{T}]', 'items=[K]'), 3, 2),
+            (sibling, 4, 3),
+            (sibling.replace('items=[{Old}]', 'items=[{K}]'), 2, 3),
+            (paired.replace('for item in', 'for (item,other) in'), 3, 2),
             (shop('{K}', param='K=T'), 3, 2),
             (shop('{K}', param='{K}=T'), 2, 3),
             (shop('{K}', param='`K`=T'), 3, 2),
@@ -4717,6 +4729,29 @@ pub family Build(name)
         original = fingerprint(source)
         self.assertEqual(original, fingerprint(source.replace('=97', '=96')))
         self.assertNotEqual(original, fingerprint(source.replace('=4', '=5')))
+
+    def test_a_closed_list_does_not_rebind_a_cell_that_spells_an_input(self):
+        source = """type Book_T = u8
+type Book_Fresh = u32
+fragment Get(place dst,syntax key)
+  dst = Book_{key}.bit_width
+fragment Enter(place dst,syntax T,syntax key,syntax items=[key])
+  static for item in items
+    expand Get(dst,item)
+pub fragment Choose(place dst)
+  expand Enter(dst,Fresh,T)
+"""
+        call = "import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)\n"
+        for lib, used, unused in [
+            (source, 8, 32),
+            (source.replace('Fresh,T)', 'Fresh,Fresh,[T])'), 8, 32),
+            (source.replace('items=[key]', 'items=[T]'), 32, 8),
+        ]:
+            run = request('run', path='app.vive', source=call, files={'lib.vive': lib}, entry='probe')
+            self.assertEqual(run['observation']['result'], used)
+            base = request('api', path='lib.vive', source=lib)
+            self.assertNotEqual(base, request('api', path='lib.vive', source=lib.replace(f'u{used}', 'u64')))
+            self.assertEqual(base, request('api', path='lib.vive', source=lib.replace(f'u{unused}', 'u64')))
 
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget

@@ -997,6 +997,11 @@ An operation or catalog selector offered through a list keeps the
 supplier of each operand. If the list comes from another template,
 a catalog read can use the list input and the zero-based row and
 column of the operand’s first occurrence.
+When the receiving fragment calls a helper from a fixed list,
+the review uses the selected names and their original scopes.
+A syntax default used as a whole column can declare the enclosing
+hole it copies. An explicit operand at the call reads that hole
+in the caller’s scope.
 The caller can also receive a list as one argument and unpack it
 later. A literal `..` in that list contributes to `forwarded`.
 For lists passed on by name, `operandLists` gives each list with

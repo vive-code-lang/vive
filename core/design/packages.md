@@ -5116,6 +5116,15 @@ Suppose the caller supplies `[Blue]` and the fragment passes
 wrote `Rate_` supplies `Rate_Blue`. This applies to both types and
 catalogs, even if each file defines both names.
 
+A closed list also keeps the supplier of each name when a helper
+has an input of the same name. Suppose `Enter` declares
+`syntax T, syntax key, syntax items=[key]`. In
+`expand Enter(dst,Fresh,T)`, the list contains the caller’s `T`.
+If `Enter` forwards each item as `key` to a helper that reads
+`Book_{key}.bit_width`, review `Book_T`. Passing `[T]` explicitly
+gives the same result. Changing the default in `Enter` to
+`items=[T]` selects `Book_Fresh`.
+
 The first segment can itself be open. Suppose a caller supplies
 `[{Slot}_left]`. The nearest marked column at the read or forwarding
 call supplies `{Slot}`. Suppose that column iterates `[A,key]`, with `key`
@@ -5131,6 +5140,12 @@ directly inside the bare `T` loop also selects `Fresh`. Given
 marked `{T}` with `static for {K}`. With `syntax {K}=T`,
 `static for {K}` uses the whole input and binds bare `T`. Without
 the caller’s `{T}` column, the supplied `T` can fill the open slot.
+If the helper declares `syntax K={T}` and the caller omits `K`,
+`static for K` binds `{T}` and the list reads `Fresh`. An explicit
+`{T}` argument supplies `Old` as the column name and the list reads
+`Old`. Suppose the caller binds `({T},{Old})` to `(Old,Spare)`.
+With the default `K={T}` and `static for {K}`, a list default
+`[{K}]` reads `Old`. The independent `[{Old}]` reads `Spare`.
 An earlier bare `K` loop takes precedence over a quoted input
 `` `K` `` at `static for {K}`. Check the selected catalog before
 replacing an earlier template pin.

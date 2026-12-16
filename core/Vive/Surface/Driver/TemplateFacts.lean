@@ -3709,16 +3709,31 @@ private def rowOperands (known : Captured) (links : Thunk Links)
     operand. Read its actual cell after earlier headers have bound. -/
 private def issuedOperands (path : CallPath)
     (f : Frame.DeclarationFamily) (target : NestedUse) (loops : List Frame.Family)
-    (inputs : Thunk Keys) (carried : Std.HashMap String RowOperand) :
+    (inputs : Thunk Keys) (scopes : Thunk Scopes) (carried : Std.HashMap String RowOperand) :
     Option (Array (Std.HashMap String RowOperand)) := do
-  guard (path.root.parameters.all (·.input.captured) && loops.any fun l =>
-    l.names.any (fun k => (input? inputs.get k).isSome))
+  -- Each header sees the enclosing column. The call sees the last one.
+  guard (path.root.parameters.all (·.input.captured))
+  let step ← path.steps.head?
+  let lists := (step.line :: step.columns).filterMap fun i => do
+    let scope ← scopes.get.at? i
+    guard (scope.literalList && scope.dependency.front != '[')
+    scope.loops.head?
+  let leaf := !lists.isEmpty && !target.family.body.any (fun row =>
+    Frame.FamilyDirective.invokes row.toSubstring || Frame.FamilyDirective.control row.toSubstring.trimLeft)
+  guard (leaf || loops.any fun l => l.names.any (fun k => (input? inputs.get k).isSome))
   let given := target.operands.filter fun p => !omitted p && !p.input.captured
   let words := given.filter fun p =>
-    let key := Frame.Family.unbraced (operandText p)
-    p.supplied?.isNone && Identifier.valid key &&
+    let word := operandText p
+    let key := Frame.Family.unbraced word
+    -- A whole quoted cell can keep its literal catalog name while
+    -- supplying a different place. A joined name reads its component.
+    let selected := leaf && lists.any fun l =>
+      if !rowReads [l] word then false else if composed word then true else
+      let column? := l.names.findIdx? (· == word) <|> l.names.findIdx? (· == key)
+      !column?.any (fun i => l.rows.any (fun row => row[i]!.front == '`'))
+    p.supplied?.isNone && (selected || Identifier.valid key &&
       !(f.parameters.any (fun x => Frame.Family.roleKey x.key == key) || f.locals.keys.contains key ||
-        loops.any (fun l => l.names.any (fun k => Frame.Family.roleKey k == key)))
+        loops.any (fun l => l.names.any (fun k => Frame.Family.roleKey k == key))))
   -- Never pair a projected cell with another row's inferred operand.
   guard (!words.isEmpty && (!path.multiple || words.length == given.length))
   let file := path.root.file
@@ -6662,7 +6677,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let declared := local_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
         let readings := if !late then #[carried] else
-          (callPath?.bind fun path => issuedOperands path f target loops inputs carried).getD #[carried]
+          (callPath?.bind fun path => issuedOperands path f target loops inputs selectors carried).getD #[carried]
         let count := (← get).tuples.size
         let tuple? := if target.operands.any suppliedTuple then some count else none
         if tuple?.isSome then
