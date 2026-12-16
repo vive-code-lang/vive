@@ -168,9 +168,10 @@ structure WorkerNames where
 /-- Locate worker roles before specialization. A projection binds its
     root and opened names. Types, signature names and defaults may still
     be template arguments. A lender refers to a role. -/
-def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
+private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) : WorkerNames := Id.run do
   let mut inherits := ts[first]?.any (fun t => t.text matches ":" | "=>" | "<eof>")
   let mut names := []
+  let mut groups := []
   let mut annotations := []
   let mut lenders := []
   let mut refusal := false
@@ -180,6 +181,7 @@ def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
     if i < stop then continue
     let t := ts[i]!
     if t.text == "=>" then break
+    if defaults && (t.text matches "," | ")" | "->" | "!" | "=") then groups := names
     if t.text == "!" then
       inputs := false
       refusal := true
@@ -193,6 +195,7 @@ def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
     if (prev == ".." && !ts[i+1]?.any (·.text == ":")) || prev == "=" then
       annotations := i :: annotations
     else if t.text == ":" then
+      if defaults then names := groups
       -- Find the next parameter where signature normalization would
       -- insert a comma. The annotation may still contain syntax inputs.
       let mut g : Direct.Group := {kind := if inputs then .bare else .exits, closed := true}
@@ -214,6 +217,7 @@ def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
       if ts[i+1]?.any startsSelector then
         if let .ok binding end_ := selection t none placeIndex {path := "",tokens:=ts,pos:=i+1} then
           stop := end_.pos
+          if defaults then continue
           match binding.names with
           | .alias alias => names := alias :: names
           | .fields fields _ =>
@@ -221,6 +225,14 @@ def workerNames (ts : Array Token) (first : Nat := 0) : WorkerNames := Id.run do
             names := fields.map Prod.snd ++ names
           | .remaining _ => pure ()
   return ⟨names,annotations,inherits,lenders⟩
+
+def workerNames (ts : Array Token) (first : Nat := 0) :=
+  readWorkerNames ts first false
+
+/-- A shared type applies to the whole group. An opening inherits its
+    root's type only. The field names are introduced by the opening. -/
+def workerDefaults (ts : Array Token) (first : Nat) :=
+  (readWorkerNames ts first true).roles
 
 /-- An initializer can call a procedure literally named `fn`. Use the
     same body test when a template supplies the keyword. -/

@@ -700,8 +700,10 @@ pub fn run() -> dst:word
 """
         tagged = heading.replace("fn(", "fn(val tag_{slot}:u8,")
         pair = receiver.replace("f(edit owner)", "f(0,edit owner)")
+        mode = "signature: tag_q:u8\n" + tagged.replace("val tag_{slot}:u8", "{mode} tag_{slot}")
+        issued = pair.replace("{slot} in [q]", "({mode},{slot}) in [(val,q)]")
         for offer, reader in ((heading, receiver), (heading.replace("pre_{slot}", "pre_q"), direct),
-                              (tagged, pair), (tagged.replace(":u8,", ":u8 "), pair),
+                              (tagged, pair), (tagged.replace(":u8,", ":u8 "), pair), (mode, issued),
                               (keyed, receiver.replace("Give(dst,Take)", "Give(dst,Take,{slot})"))):
             changed = reader.replace("pre_q.bb", "pre_q.aa")
             files["picker.vive"] = records + offer
@@ -712,6 +714,14 @@ pub fn run() -> dst:word
             files["picker.vive"] = records + "signature edit: pre_q.aa.work:Holder\n" + offer
             self.assertEqual(run(reader, outside), 917)
             self.assertEqual(pin(reader), pin(changed))
+
+        explicit = "val tag_{slot} other:u8,edit pre_{slot}.bb.work:Holder"
+        files["picker.vive"] = records + heading.replace("pre_{slot}", explicit)
+        reader = receiver.replace("signature edit:", "signature: tag_q:u16\nsignature edit:")
+        reader = reader.replace("f(edit owner)", "f(0,0,edit owner)")
+        changed = reader.replace("pre_q.bb", "pre_q.aa").replace("tag_q:u16", "tag_q:u32")
+        self.assertEqual((run(reader, outside), run(changed, outside)), (709, 709))
+        self.assertEqual(pin(reader), pin(changed))
 
     def test_quoted_column_and_earlier_input_supply_distinct_worker_roles(self):
         library = """signature: base:u16 lane:u8

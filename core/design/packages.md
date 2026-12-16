@@ -6139,6 +6139,13 @@ declares `pre_q`, its settings take precedence.
 In `fn(val tag_{slot}:u8,pre_{slot}):word`, the first input has a
 written type. Review the second input’s `pre_q` role. The spelling
 `fn(val tag_{slot}:u8 pre_{slot}):word` has the same two inputs.
+The role for `pre_q` still applies if a column supplies `val`.
+
+In `fn(val tag_{slot} other:u8,edit pre_{slot}.bb.work:Holder):word`,
+both `tag_q` and `other` have the written type `u8`. The last
+input explicitly selects `bb.work` for editing. Changing the
+signature defaults for any of these three inputs leaves the
+heading’s approval intact.
 
 A caller can also pass `{Open}` to a separate syntax input such
 as `` syntax `key` ``. Inside `static for {Open} in [lane]`,

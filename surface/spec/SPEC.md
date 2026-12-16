@@ -2084,7 +2084,10 @@ neither the selected role nor a default type, a receiving worker's
 declaration of that role applies. Importing this worker MUST preserve
 its selected settings. A mode before a template name belongs to
 that input. Omitting the comma after a typed input keeps the next
-role separate. Unused role declarations remain private.
+role separate. Review follows the inputs of the selected heading
+even when a column supplies a mode. A written type covers all
+names in its group or the root of a selected field. Unused role
+declarations remain private.
 
 If a public syntax input can supply the hole of a different column
 in that scope, the report MUST cover the worker settings of the
