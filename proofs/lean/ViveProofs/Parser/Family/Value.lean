@@ -222,7 +222,7 @@ theorem primitive_iff (w : String) (n : Int) :
 
 def NumberOrGroup (word : String) :=
   word.front.isDigit ∨
-    (word.front = '[' ∧ word.back = ']') ∨ (word.front = '(' ∧ word.back = ')')
+    (word.front = '[' ∧ word.back = ']') ∨ (word.back = ')' ∧ (word.front = '(' ∨ ∃ n, PrimitiveNumber word n))
 
 def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   let w := (token s).text
@@ -244,7 +244,7 @@ theorem value_iff : Reads (Frame.Family.value bare) s v t ↔ Value s v t bare :
       constructor
       · rintro ⟨_,u,⟨xs,f,rfl⟩,member⟩; exact ⟨xs,u,f,member⟩
       · rintro ⟨xs,u,f,member⟩; exact ⟨_,u,⟨xs,f,rfl⟩,member⟩
-    · simp [id,reads_ite,Frame.Family.groupCell]
+    · simp [id,reads_ite,Frame.Family.groupCell,Option.isSome_iff_exists,primitive_iff]
 
 theorem Value.span (v : Value s word t bare) : Span s t ∧ s.pos < t.pos := by
   simp only [Value] at v

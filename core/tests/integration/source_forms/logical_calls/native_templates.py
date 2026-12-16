@@ -11,16 +11,20 @@ class NativeTemplates(Caller):
         fn = self.export("""fn next(width:word):word => width +% 1
 static for label T in [byte u8, half u16]
   static bits := T.bit_width
-  fn {label}_width(n:word) -> answer:word
-    let raised:word
-    invoke next bits raised ?
-    select.eq answer n bits raised bits
-pub fn caller(n:word) -> first second:word
+  static for cell in [bits]
+    fn {label}_width(n:word) -> answer:word
+      let raised:word
+      invoke next cell raised ?
+      select.eq answer n bits raised bits
+pub fn caller(n:word) -> first second high:word
   first = byte_width(n)?
   second = half_width(n)?
+  static piece := i8.min.bits[4,4]
+  static for item in [piece]
+    high = item
 """, [WORD])
-        self.assertEqual(observe(fn, 8)[:2], (9, 16))
-        self.assertEqual(observe(fn, 16)[:2], (8, 17))
+        self.assertEqual(observe(fn, 8), (9, 16, 8))
+        self.assertEqual(observe(fn, 16), (8, 17, 8))
         self.check_framed("sourceProgram")
 
     def test_selected_worker_keyword_preserves_both_fragment_scopes(self):

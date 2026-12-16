@@ -92,10 +92,10 @@ def qualified (root : Token) (symbol : String) (bare : Bool) : Parse String := d
   if ← opened then return symbol ++ "(..)"
   return placePath root (← indices symbol bare)
 
-/-- Forward a table or parenthesized expression as one cell. Authored
+/-- Forward a bound table, expression or typed integer as one cell. Authored
     opening and closing delimiters are always separate tokens. -/
 def groupCell (s : String) :=
-  (s.front == '[' && s.back == ']') || (s.front == '(' && s.back == ')')
+  (s.front == '[' && s.back == ']') || (s.back == ')' && (s.front == '(' || (primitiveCell? s).isSome))
 
 def value (bare := false) : Parse String := do
   let t ← take

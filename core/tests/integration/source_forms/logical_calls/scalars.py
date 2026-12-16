@@ -210,6 +210,9 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
     intro step name value in [A 3]
       static picked := i16(-1) sep [sign value]
       guard picked && i16(-1) sep [zero sign value]
+  static member := word(2)
+  static found := i8(2) in [member -2]
+  guard found && i8(-2) in [member -2]
   guard n in 0..10
   guard u8(1) in (255 +% 1)..=1
   guard !((-1) in b"\xff")
