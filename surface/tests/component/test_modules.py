@@ -5805,8 +5805,8 @@ pub fragment Read(place dst, syntax i=2)
         self.assertEqual(original, observe(shadow=28))
 
     def test_a_whole_member_input_can_select_a_stored_column(self):
-        def review(price, argument):
-            lib = f"""codes Fee columns rank:word
+        def review(price, argument, kind="word"):
+            lib = f"""codes Fee columns rank:{kind}
   Item {price}
 fragment Step(place dst, syntax key, n:word=word(Fee::{{key}}))
   dst = n
@@ -5825,6 +5825,7 @@ pub fn main() -> n:word
 
         self.assertNotEqual(review(11, "choice"), review(13, "choice"))
         self.assertEqual(review(11, "Item"), review(13, "Item"))
+        self.assertNotEqual(review(11, "choice", "f32"), review(11, "choice", "f64"))
 
     def test_a_fixed_member_keeps_the_stored_column_spelling(self):
         def review(value, field):

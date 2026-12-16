@@ -4645,6 +4645,7 @@ With `i=3`, a default `syntax key=stem{i}` keeps the supplier of
 In `word(Fee::{key})`, pass `Item.rank` for `syntax key` to read
 the stored column `Fee::Item.rank` in the fragment’s catalog.
 Passing `Item` alone reads its numeric code.
+For a floating-point column, look for the type in `columnTypes`.
 Pass `` Item.`mask` `` to read a stored column named `mask`.
 Pass `Item.mask` to read the member’s bit mask.
 Passing an open hole to `syntax key` and reading `{key}` again

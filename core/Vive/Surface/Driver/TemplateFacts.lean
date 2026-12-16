@@ -4570,9 +4570,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       columnTypes := fields ++ columnTypes
     if issued?.isNone || b.callPath?.any (!·.closed) then
       reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
-      -- Only an index or a field can add a type to the scalar reads above.
+      -- A syntax member can supply the dot and the stored field together.
       if indexed || (text.contains '[' && hasSelector text) ||
-          (text.contains '.' && Vive.Text.hasPair text ':') then
+          ((text.contains '.' || text.contains '{') && Vive.Text.hasPair text ':') then
         columnTypes := (select .input b inputs text).2 ++ columnTypes
     let contexts := if !f.statements && text.contains '.' && b.hasTypes.get then workers.get.getD p.key [] else []
     if contexts.isEmpty then layouts := layoutTypes b f [] inputs text {} (initializer := true) :: layouts
