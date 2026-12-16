@@ -992,6 +992,9 @@ fixed by an argument or an applied default at any enclosing
 column MUST select the same declarations as the inline list
 with the same bindings. A closed `static if` and its `static else`
 select the offered fields in the active arm for each row.
+A column’s selected declaration retains its issuing scope when
+its label shares a spelling with a captured place or with an
+input to an enclosing invocation.
 A caller's separate syntax input can select a different field
 and MUST retain its choices in the same promise.
 A private use of the same spelling independent of the binding,

@@ -1734,9 +1734,11 @@ private def issuedLayouts? (b : Review) (path : CallPath)
   let rows ← rows? call
   let inputs := path.root.parameters.filterMap fun p =>
     if p.input.captured then none else some (Frame.Family.roleKey p.key)
-  let openName := fun (t : Token) => inputs.contains (Frame.Family.roleKey t.text)
+  let openName := fun (sites : Array Frame.RowOrigin) (t : Token) =>
+    inputs.contains (Frame.Family.roleKey t.text) &&
+      (Frame.ownerAt? sites t.toSite).all fun o => o.inputs?.all (·.definition == path.root.definitionId)
   for row in rows.pop do
-    guard (!(← (lex file row.text 1).toOption).any openName)
+    guard (!(← (lex file row.text 1).toOption).any (openName #[row.origin]))
   let (sites,ts) ← (issuedTokens file rows).toOption
   let layouts := b.headers.get.calls.byteLayouts
   let mut start := 0
@@ -1749,10 +1751,13 @@ private def issuedLayouts? (b : Review) (path : CallPath)
       start := i+2+(Frame.Logical.signatureAt ts (i+1)).2
       continue
     guard (!t.text.contains '{')
-    unless Identifier.validPath (Source.labelName t.text) true do continue
+    -- A column can supply a type with the same spelling as a
+    -- captured place. The place itself keeps its private identity.
+    let root := if t.toSite.sourceLine < rows.size then t.operandName else t
+    unless Identifier.validPath (Source.labelName root.text) true do continue
     let (arg,n) := Frame.Logical.signatureAt ts i
     start := i+n+1
-    if openName t then
+    if openName sites t then
       closed := false
       continue
     let issuer := (Frame.ownerAt? sites t.toSite).elim file (·.file)

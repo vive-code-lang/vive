@@ -5731,7 +5731,9 @@ The same order applies if a helper uses `static for K in rows`
 with `syntax rows=[K,R]` and the call keeps that default.
 If the helper uses `static for i,K in rows` and `static if i == 0`,
 check the first row’s call and the calls in `static else` for
-the remaining rows.
+the remaining rows. If a row supplies `dst` as a layout name,
+`{K}.tag` still selects that layout when the helper also takes
+a place called `dst`. The place keeps its own binding.
 Swapping the imports behind `K` and `R` can reverse two overlapping
 writes while leaving the set of layouts unchanged. Review both
 suppliers before renewing the template pin. A caller can supply

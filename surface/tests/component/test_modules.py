@@ -6626,6 +6626,8 @@ pub fn put(edit dst:mutbytes):word
       static else
         expand Give""")
         unused = guarded.replace("i == 0", "i == 2").replace("next(dst,{K}.tag", "next(dst,Other.tag")
+        shared = named.replace("A as K, B as R", "A as dst, B as call").replace("[K,R]", "[dst,call]")
+        observe(shared, [255, 1, 1, 2])
         for original in (source, named, guarded, unused):
             swapped = original.replace("A as K, B as R", "B as K, A as R")
             self.assertNotEqual(observe(original, [255, 1, 1, 2]), observe(swapped, [255, 1, 2, 2]))
