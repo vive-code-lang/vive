@@ -5150,6 +5150,13 @@ An earlier bare `K` loop takes precedence over a quoted input
 `` `K` `` at `static for {K}`. Check the selected catalog before
 replacing an earlier template pin.
 
+A public syntax input can also name the enclosing column.
+Suppose the caller declares `syntax col=Other` and loops
+`static for col in [Second]`. A helper with `syntax K=T, syntax L={K}`
+passes `L` as `M` to another helper. Inside `static for {M} in [First]`,
+the list default `[{T}]` selects `First`. Passing `{T}` for `col`
+instead selects `Second`. Both catalog reads affect the approval.
+
 A literal type used only in a private statement row stays private.
 When a loop offers a conversion or catalog field to a caller, follow
 each cell back to its supplier. For a forwarded list, a constant like

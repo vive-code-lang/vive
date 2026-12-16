@@ -4067,7 +4067,18 @@ pub fragment Quote(place out,syntax left=pear,syntax right=First)
 pub fragment Quote(place out,syntax left=pear,syntax right=First)
   expand Choose(out,left,right)
 """
-        cases = ((marked, "{col}"), (other, "{col}"), (peer, "apple,{apple}"),
+        relayed = """fragment Enter(place dst, syntax M, syntax items=[{T}])
+  static for {M} in [First]
+    static for item in items
+      expand Price(dst,item)
+fragment Relay(place dst, syntax K=T, syntax L={K})
+  expand Enter(dst,L)
+pub fragment Quote(place out,syntax col=Other)
+  static for col in [Second]
+    expand Relay(out)
+"""
+        cases = ((relayed, "{T}"), (relayed.replace("for col", "for {col}"), "T"),
+                 (marked, "{col}"), (other, "{col}"), (peer, "apple,{apple}"),
                  (outer, "apple"), (repeated, "`First`,{First}"))
         for body, override in cases:
             source = text + body

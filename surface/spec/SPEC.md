@@ -1001,7 +1001,9 @@ When the receiving fragment calls a helper from a fixed list,
 the review uses the selected names and their original scopes.
 A syntax default used as a whole column can declare the enclosing
 hole it copies. An explicit operand at the call reads that hole
-in the caller’s scope.
+in the caller’s scope. When an enclosing column name is a public
+input, review also covers the names a caller can select by filling
+that slot before a helper applies and forwards a braced default.
 The caller can also receive a list as one argument and unpack it
 later. A literal `..` in that list contributes to `forwarded`.
 For lists passed on by name, `operandLists` gives each list with

@@ -138,6 +138,11 @@ private def selectedImports (refs : List TypeSelection) (spell : String → Stri
       let target := spell ref.key
       if target == label then names else names.push (.arr #[.str label,.str target])
 
+/-- The first braced read along a chain of syntax operands. -/
+private inductive Interpolation
+  | pending | defaulted | supplied
+  deriving BEq, Hashable, Inhabited
+
 private structure Link where
   text : String
   reads : Constants := []
@@ -146,6 +151,7 @@ private structure Link where
   /-- A default can follow a chain of earlier bare inputs.
       Copying a marked name ends that chain. -/
   follows? : Option (List String) := none
+  interpolation : Interpolation := .pending
   /-- A helper has applied this default. A public input with the
       same default may still be supplied independently. -/
   applied : Bool := false
@@ -2809,8 +2815,12 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           if pair.operand != n && loops.any (·.names.contains pair.operand) &&
               !call?.any (fun c => c.operands.any (fun p => !omitted p && operandText p == n)) then continue
           let copied := quotedHole && followedColumn? links loops n == some column
-          let operand := if !supplied && outerSlots.contains n && key? == some column &&
-              pattern == term then term else if copied then n else pair.operand
+          -- A default that filled this hole can pass the resulting
+          -- name through aliases beside a caller's marked slot.
+          let operand := if !supplied && outerSlots.contains n && pattern == term &&
+              key?.any (fun k => k == column || (links.get[k]?).any (fun a =>
+                a.interpolation == .defaulted && a.text == pattern && (argument? known k).all (·.privateColumn?.isNone)))
+            then term else if copied then n else pair.operand
           fixed := {pair with operand,depth? := if exact then some outer.length else first?} :: fixed
     -- A later column can also read a matching name in its selector.
     let selected := fun n => rowReads [l] n || l.names.any (fun k => role k == role n)
@@ -3659,7 +3669,12 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
       let tuple? := tuple?.bind fun i => if suppliedTuple p then some (i,text) else none
       {text := raw,reads,layouts,tuple?,kind := if argument then .caller else .fixed}
     let follows? := if omitted p && !p.input.captured then alias?.map (·.copied text) else none
-    let link := {link with follows?,applied := follows?.isSome}
+    let interpolation :=
+      if link.interpolation != .pending || p.input.captured || !text.contains '{' then link.interpolation
+      else if omitted p then .defaulted
+      else if alias?.isSome && Frame.Family.bracedName text && !values.contains text then .supplied
+      else .pending
+    let link := {link with follows?,applied := follows?.isSome,interpolation}
     let link := if let some (.column k) := source? then {link with column? := some k} else link
     let given := !omitted p && !p.input.captured
     let values? := if direct && !p.text.isEmpty then some observed else none
