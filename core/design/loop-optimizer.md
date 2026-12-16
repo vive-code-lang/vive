@@ -1797,9 +1797,11 @@ can still complete some laps before a read refuses.
 
 For a bounded byte copy, the speed profile stops the transfer at the first
 limit or view boundary. Raw bytes and typed octets share this ordered
-transfer. If both addresses use one cursor, a prefix of at least two
-bytes selects the fast path. Independent cursors still use the quoted
-trip count. For typed octets the transfer reads at the cursor and can
+transfer. With a single cursor and a `cursor < limit` header, a
+prefix of at least two bytes selects the fast path. Independent cursors
+and equality exits keep the quoted trip count. This lets the C compiler
+omit the bulk path for a short tail after a wider copy.
+For typed octets the transfer reads at the cursor and can
 add a destination offset. Wider typed fields and extra scalar
 assignments keep their checked schedules.
 Overlapping writes can supply later reads. The

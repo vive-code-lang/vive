@@ -67,7 +67,8 @@ def Selection.minimumTripsFor (s : Selection p stored) (id : Nat) : Nat :=
   let o := s.offers[id]!
   let direct := match o.implementation with
     | .ordered plan => plan.byteTest
-    | .lanes plan => plan.cursors.size == 1 && plan.transfer.any (·.source.layout == .u8)
+    | .lanes plan => plan.cursors.size == 1 && plan.transfer.any (·.source.layout == .u8) &&
+      (p.code[plan.header]? matches some (.step (.cmp .lt ..) ..))
     | _ => false
   if o.cost.trips.isSome || direct then 0 else s.quotes[id]!.breakEven.getD 0
 
