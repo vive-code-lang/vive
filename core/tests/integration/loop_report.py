@@ -3,11 +3,9 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
 
 CORE = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(CORE.parent))
 BIN = CORE / ".lake/build/bin"
 PCM = CORE / "tests/fixtures/media/pcm.vive"
 HOSTS = CORE / "tests/integration/checked_optimizer/hosts.vive"
@@ -31,8 +29,6 @@ def selected(binary, file, name, *, linked=False):
 
 
 def main():
-    from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source as sobel_source
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, default=BIN)
     binary = parser.parse_args().bin_dir
@@ -180,8 +176,8 @@ end
         else:
             assert offer["shortRow"] == offer["fallback"]
 
-    with TemporaryDirectory() as tmp:
-        status, sobel = report(binary, sobel_source(CORE.parent, Path(tmp)), "sobel_icl", "sobel_row", "c")
+    rows = CORE.parent / "benchmarks/cases/ports/ffmpeg/video/sobel_rows/rows.vive"
+    status, sobel = report(binary, rows, "sobel_icl", "sobel_row", "c")
     assert status == 0
     status, planar = report(binary, PLANAR, "planar_band", "planar_direct", "c")
     assert status == 0

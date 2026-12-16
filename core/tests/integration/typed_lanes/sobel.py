@@ -2,7 +2,6 @@
 import ctypes as ct
 
 from runner import CORE, Fixture, Frame, run
-from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source
 
 
 def sobel_frames():
@@ -42,9 +41,10 @@ def check_overlap(image):
 
 
 def fixture(work):
-    sobel = write_source(CORE.parent, work)
+    rows = CORE.parent / "benchmarks/cases/ports/ffmpeg/video/sobel_rows/rows.vive"
+    sobel = work / rows.name
     # The checked helpers keep their source bodies but get independent names.
-    sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")
+    sobel.write_text(rows.read_text().replace("sobel_clip", "pack_result")
                      .replace("sobel_pixel", "edge_magnitude"))
     return Fixture(sobel, list(sobel_frames()), probe=check_overlap)
 

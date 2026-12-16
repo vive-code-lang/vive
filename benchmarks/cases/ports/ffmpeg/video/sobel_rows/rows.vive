@@ -149,6 +149,16 @@ end
 
 # FFmpeg has a different callback for each byte depth and FP contraction
 # policy. Keep these invariants outside the pixel loop across the C export.
+pub proc sobel_byte in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word ok = err =
+  locals step:word big:word peak:word fused:word
+  set step 1
+  set big 0
+  set peak 255
+  set fused 0
+  call sobel_row top mid bot dst left center right step big scale bias peak fused ?
+  return ok
+end
+
 pub proc sobel_icl in top:bytes mid:bytes bot:bytes dst:mutbytes left:word center:word right:word scale:word bias:word ok = err =
   locals step:word big:word peak:word fused:word
   set step 1
