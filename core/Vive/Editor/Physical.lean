@@ -273,7 +273,7 @@ private def Document.orderedIndex (doc : Document) (t : Token) : Bool :=
 /-- The qualifier of a call can also name a type or a record slot.
     Use the lexical bindings, including branch locals, at the call site. -/
 private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
-    (pairs : Array (Token × Token)) : Index :=
+    (pairs : Array (Token × Token)) (grouped : Bool) : Index :=
   let (sites,builtins) := Id.run do
     let mut sites : Array Binding := #[]
     let mut builtins := i.builtinSites
@@ -285,6 +285,13 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
       let endpoint := Surface.NumericMember.named? selector
       let scalar := member.text == "from_bits" || (endpoint.isSome && (Core.primitiveConversion key || p.params.contains key))
       let wire := !i.calls.byteLayouts.isEmpty && (selector == "extent" || i.syntaxSites.get.contains (i.doc.stop owner))
+      if grouped && !i.doc.isCallee member &&
+          !(i.syntaxSites.get.contains (i.doc.stop owner) || i.syntaxSites.get.contains (i.doc.stop member)) then
+        let (label,start) := i.doc.nameAt member
+        if let some input := i.localKind? .variable start label then
+          sites := Source.foldPrefixes label '.' sites fun stop xs =>
+            xs.push ⟨{input with name := label.extract 0 stop},⟨start,i.doc.stop owner⟩⟩
+          continue
       unless scalar || target.isSome || wire do continue
       let pos := i.doc.start owner
       let slot := (i.visible? pos key).filter (·.kind == .variable)
@@ -296,10 +303,7 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
           if i.calls.byteLayouts.contains s.typeName then
             if selector == "extent" then
               let names := fun n => (i.localKind? .variable pos n).filter (live (n.takeWhile (· != '.')))
-              if let some place := i.lookup? names (layout ++ ".extent") then
-                if place.kind == .variable then
-                  sites := sites.push ⟨{place with name := layout},⟨start,i.doc.stop owner⟩⟩
-                continue
+              if (i.lookup? names (layout ++ ".extent")).isSome then continue
             sites := sites.push ⟨{s with name := layout},⟨start,i.doc.stop member⟩⟩
             if let some f := i.fields[s.typeName]?.bind (·[selector]?) then
               sites := sites.push ⟨{f with name := layout ++ "." ++ selector},i.doc.span (member,member)⟩
@@ -685,7 +689,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
       guard (head.text == label && (row[1]?).any (·.text == ":"))
       return head
     locals := locals.push ⟨doc.symbol (decl.getD t) .constant (label ++ ":"),bounds⟩
-  let idx := (index.withLocals (inner.foldl Bindings.push locals)).qualifiers p header members
+  let idx := (index.withLocals (inner.foldl Bindings.push locals)).qualifiers p header members (!labels.isEmpty)
   let idx := idx.withLocals (sites.foldl Bindings.push idx.locals)
   -- A substituted selector can differ from the name bound in the source.
   let idx := if methods.isEmpty then idx else {idx with lowered := .pure {idx.lowered.get with methods}}

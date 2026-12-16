@@ -157,8 +157,6 @@ references even when they have the same names.
 In `Header.row.extent`, navigation follows each field of a visible
 record path. If the path names an imported byte layout, select `row`
 to find its declaration. The layout's `extent` is built in.
-When the entire path is a grouped input, navigation selects its binding
-in the procedure header.
 
 In `data.u16le.LE32[0]`, **Go to Definition** on `LE32` follows
 the layout alias. The built-in `u16le` has no declaration. Completion
@@ -218,8 +216,10 @@ selector as needed, as in `` `my-lib`.`from_bits` ``.
 
 In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
 such as `..left:Point`, type `left.` to see its members. Hover over
-`left.x` to see the checked type. If a member holds a record, use
-**Go to Definition** on its fields as you would on any other record.
+`left.x` to see the checked type. Use **Go to Definition** on `left`
+or `x` in `left.x` to find the group in the header, even if an import
+also uses the name `left`. If `left.x` holds a record, select a field
+such as `n` in `left.x.n` to find that field’s declaration.
 For a method on a place or array element, `meters[i].read(step)` links to
 the procedure the compiler selected, even when an alias has its own
 method. In a project this includes private procedures visible in the

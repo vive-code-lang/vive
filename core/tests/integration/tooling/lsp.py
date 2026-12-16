@@ -234,7 +234,9 @@ def session(work):
               "fn count(Header:Outer):word => Header.row.extent\n"
               "fn size(row:word):word => row +% Header.row.extent\n"
               "signature Length extent:word\n"
-              "fn countFields(..Header:Length):word => Header.extent\n")
+              "fn countFields(..Header:Length):word => Header.extent\n"
+              "signature Parts row:Local\n"
+              "fn fromGroup(..Header:Parts):word => Header.row.extent\n")
     ask("wire-name", "references", "named_wire", 1, 11, context={"includeDeclaration": False})
     ask("wire-tag", "references", "named_wire", 1, 20, context={"includeDeclaration": False})
     ask("record-tag", "references", "named_wire", 2, 13, context={"includeDeclaration": False})
@@ -242,6 +244,7 @@ def session(work):
     ask("nested-field", "definition", "named_wire", 11, 44)
     ask("imported-size", "definition", "named_wire", 12, 42)
     ask("group-extent", "definition", "named_wire", 14, 47)
+    ask("group-name", "definition", "named_wire", 16, 37)
     open_file("boxes", "pub record `my-box`<T> data:T\n")
     props = ("import boxes (`my-box` as Box)\nvariant Flag = Idle | Active\n"
              "fn size(input:bytes, box:&Box<buffer<u8>>, state:&Flag): word\n")
@@ -506,6 +509,7 @@ pub fn main():word
     assert values["nested-field"]["range"]["start"] == at(2, 22)
     assert values["imported-size"]["uri"] == doc("wire_methods")["uri"]
     assert values["group-extent"]["range"]["start"] == at(14, 17)
+    assert values["group-name"]["range"]["start"] == at(16, 15)
     assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
     assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
     assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]
