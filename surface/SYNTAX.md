@@ -4553,6 +4553,9 @@ the same choice. A loop over a literal column named after the supplied
 type leaves that type unchanged. If `key` and `peer` independently
 receive `right`, `static expand key in [left]` makes `row.{key}` read
 `row.left`. Writing `row.{peer}` still requires access to `row.right`.
+If that loop contains `static for {key} in [middle]`, passing
+`key` to a helper selects `left`, passing `{key}` selects
+`middle`, and passing `{peer}` still selects `right`.
 A helper receiving `peer` also reads `right` in its defaults. To make
 `peer` follow the bare column, declare `syntax peer=key` and omit
 that argument. Passing it explicitly keeps the two inputs independent,

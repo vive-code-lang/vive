@@ -290,6 +290,28 @@ pub fn caller(value:word):word
             self.assertEqual(observe(fn, 7)[0], result)
             self.check_framed("sourceProgram")
 
+    def test_competing_columns_do_not_capture_the_other_input(self):
+        source = """codes Fee = left=5 middle=6 right=7
+record Row left middle right:word derive copy forget
+fragment Put(place row, syntax pick, n:word=word(Fee::{pick}))
+  row.{pick} = n
+fragment Select(place row, syntax key, syntax peer)
+  static for key in [left]
+    static for {key} in [middle]
+      expand Put(row,key)
+      expand Put(row,{key})
+      expand Put(row,{peer})
+pub fn caller():word
+  row := Row(1,2,3)
+  expand Select(row,right,right)
+  return row.left *% 100 +% row.middle *% 10 +% row.right
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 567)
+        self.check_framed("sourceProgram", "sourceOwnership")
+        held = source.replace("  expand Select", "  held := &row.right\n  expand Select")
+        self.source.write_text(held.replace("+% row.right", "+% word(held)"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_default_naming_a_column_selects_its_new_binding(self):
         source = """record Pair left:word right:word derive copy forget
 fragment Add(place row, syntax target, syntax source)

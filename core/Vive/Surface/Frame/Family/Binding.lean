@@ -161,7 +161,7 @@ private def quoteFallback (t : Token) (i : Nat) (key : String) :=
 /-- A supplied column cannot reinterpret an independent operand
     merely because the two inputs contain the same word. -/
 def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool := Id.run do
-  if lex.supplied.isEmpty || key.front == '{' then return false
+  if lex.supplied.isEmpty then return false
   let some (_,line) := lex.headers.find? (·.1.contains key) | return false
   let some formal := (lex.supplied.lookup line).bind (·.lookup key) | return false
   let some owner := lex.rows[line-1]?.bind (·.statement?) | return false
@@ -175,6 +175,8 @@ def Lexical.sibling (lex : Lexical) (t : Token) (i : Nat) (key : String) : Bool 
         ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any (·.definition == owner) then return []
     return (row.token t.sourceColumn).supplies row
   let some input := trail.lookup owner | return false
+  if key.front == '{' then
+    return !input.isEmpty && Family.roleKey input != Family.roleKey formal
   if formal.front == '{' then return !trail.contains (owner,formal)
   if input.isEmpty || quoteFallback t i key then return false
   return !trail.any (fun (site,slot) => site == owner && Family.unbraced slot == formal)
