@@ -525,6 +525,9 @@ If `syntax cell=Rates::fee` supplies `cell[i]`, check `columnTypes`
 where the index occurs, including in a helper’s expansion row.
 Look there too if a syntax default supplies the index. For instance,
 `syntax field=cost[0]` makes `Rates::{field}` an indexed read.
+If `syntax list=T.rows` supplies both a flat table read and a
+traversal, check `T.rows` for the flat type and `list=T.rows`
+for the row type.
 For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
 If a `static codes` declaration uses a loop or fragment, check

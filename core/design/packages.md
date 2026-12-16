@@ -4343,6 +4343,11 @@ a caller can still pass a scalar member.
 A default such as `syntax list=T.rows` can select a row when
 a fragment iterates over `list[0]`. Removing the offsets from
 `T` drops the `T.rows` entry and breaks a pin that saved it.
+If the same template also indexes a flat table imported as
+`T.rows`, the flat read keeps that name. Look for `list=T.rows`
+to check the separate requirement for offsets. A forwarded row
+can also distinguish two uses of a helper. Review each entry in
+`expansions` before updating an earlier pin that combined them.
 A draft pin can show one row for two nested helpers if their reports
 were identical. When only one helper indexes the column, the reports
 now differ. Compare both expansion rows before updating that pin.

@@ -605,6 +605,10 @@ The index can come from a syntax default too. With
 and retains the scalar members a caller can select.
 An input that supplies `T.rows` keeps the row requirement
 when a fragment indexes it for iteration.
+If a flat table and an offset row share a reported name in the
+same template, the flat read keeps that name. The row read also
+identifies its selector, as in `list=T.rows`. A numeric loop
+endpoint uses the flat read. Zipped sources use the row read.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 contracts used in generated headers or closures, in order of use.

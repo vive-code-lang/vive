@@ -1695,6 +1695,31 @@ pub fragment Quote(place out, syntax book=Rates, syntax suffix=:fee[1])
             request('run', **call)
         self.assertNotEqual(request('api', **api)['fingerprint'], old)
 
+    def test_iteration_and_a_scalar_bound_can_select_different_tables(self):
+        decl = """import "rates.vive" as T
+table T u8 offsets End u8
+  4 8
+pub fragment Quote(place out, syntax list=T.rows)
+  n := 0
+  for i in (list)[0]..13
+    n +%= i
+  for v in ((list)[0])
+    n +%= v
+  out = n
+"""
+        rates = 'pub table rows u16\n  11\n'
+        files = {'lib.vive': decl, 'rates.vive': rates}
+        api = dict(path='app.vive', files=files, source='pub import lib (Quote)')
+        call = dict(api, source='import lib (Quote)\npub fn main()-> n:word\n  expand Quote(n)\n', entry='main')
+        old = request('api', **api)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 35)
+        for body, prices in ((decl.replace(' offsets End u8', ''), rates),
+                             (decl, rates.replace('u16', 'f32'))):
+            files.update({'lib.vive': body, 'rates.vive': prices})
+            with self.assertRaises(Diagnostic):
+                request('run', **call)
+            self.assertNotEqual(request('api', **api)['fingerprint'], old)
+
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7
 pub fragment Assign(place dst, input:word=(Bounds::End+Bounds::*.len))

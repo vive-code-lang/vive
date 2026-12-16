@@ -138,6 +138,16 @@ private structure Selection where
   varies : Bool
   family : Frame.DeclarationFamily
 
+private structure Traversed where
+  selector : String
+  site : Origin
+  table : String
+
+private structure IndexedRead where
+  name : String
+  ty : String
+  traversal? : Option Traversed := none
+
 private structure Report where
   row : Json
   cells : Constants := []
@@ -145,6 +155,7 @@ private structure Report where
       default, a nested choice or an assembly guard. -/
   required? : Option (Std.HashSet String) := none
   layouts : List String := []
+  rowInputs : List IndexedRead := []
 
 private structure TypeSelection where
   key : String
@@ -158,6 +169,7 @@ private structure Reads extends Generated where
   /-- Reuse the report across this file. Visit it once per public template. -/
   reports : Std.HashMap UseId (String × Report) := {}
   clauses : Std.HashMap Origin (Option Scopes) := {}
+  rowInputs : List IndexedRead := []
   cells : Constants := []
   signatures : Array Selection := #[]
   methods : Array (String × String) := #[]
@@ -166,7 +178,9 @@ private structure Reads extends Generated where
   layouts : List String := []
   expansions : Array StepUse := #[]
 
-private def Fixed.indexed (a : Fixed) := a.text.back == ']'
+private def Fixed.indexed (a : Fixed) :=
+  a.text.back == ']' || a.column?.any (·.2.back == ']') ||
+    a.text.front == '(' && a.text.back == ')' && a.text.contains '['
 
 private def Fixed.refs (a : Fixed) :=
   a.refs?.getD ((typeRoots [Frame.TypeNames.expandNotation a.text]).map fun n => (a.site.1,n))
@@ -371,10 +385,18 @@ private def columnParts (args : Captured) : Keys :=
   args.filterMap fun _ arg => arg.bind fun a =>
     a.column?.map Prod.snd <|> if a.text.contains ':' then some a.text else none
 
+private def columnName (site : Origin) (text : String) := Id.run do
+  if text.front != '(' then return text
+  let tokens := codeTokens site text
+  let .ok (e,_) := Pass.finish (Vive.Surface.expression <* expect "<eof>") {path := site.1,tokens} | return text
+  let (base,suffix) := match e with | .index base .. => (base,"[]") | _ => (e,"")
+  let some (root,field?) := Frame.tableBase? base | return text
+  return root.text ++ field?.elim "" ("." ++ ·) ++ suffix
+
 private def indexedWord (path : String) (ref : Fixed) (parts : Thunk Keys) : MemberName :=
   let (site,text) := ref.column?.elim (ref.site,ref.text) fun (site,word) =>
     (site,word ++ path.drop (leadingName path).length)
-  (site,if text.contains '{' then bound parts.get text else text)
+  (site,columnName site (if text.contains '{' then bound parts.get text else text))
 
 /-- Each type root in a supplied array or application keeps its own
     scope even if a later helper refers to the whole type by name. -/
@@ -410,7 +432,12 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     | none => value
     | some ref =>
       let (home,term) := indexedWord word ref (Thunk.mk fun _ => columnParts args)
-      if !term.contains ':' then value else
+      let term := if term.contains '{' && !term.contains ':' then
+        let text := bound (args.filterMap fun _ v => v.map (·.text)) term
+        let key := Source.labelPath (text.takeWhile (· != '['))
+        if key.endsWith ".rows" then text else term
+        else term
+      if !term.contains ':' && (term.back != ']' || term.contains '{') then value else
       let text := bound fixed term
       value.map fun a =>
         if a.site == home && a.text == text then a else {a with column? := some (home,text)}
@@ -436,8 +463,18 @@ private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) 
   let item ← (tables.readColumn (some symbols) codes root field).toOption
   return item.valueType
 
+/-- A scalar table in a namespace and the offset rows of a separate
+    table can have the same qualified name. Preserve both requirements. -/
+private def columnReport (reads : List IndexedRead) : Json :=
+  let scalar := Core.deferredIndex fun _ => Std.HashSet.ofList <|
+    reads.filterMap fun r => if r.traversal?.isNone then some r.name else none
+  Json.mkObj <| reads.map fun r =>
+    let name := r.traversal?.elim r.name fun src =>
+      if scalar.get.contains r.name then src.selector ++ "=" ++ r.name else r.name
+    (name,toJson r.ty)
+
 private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
-    (catalog name key : String) (site : Token) (issued : String → Bool) : Constants :=
+    (catalog name key : String) (site : Token) (issued : String → Bool) : List IndexedRead :=
   let fields := choices key fun _ => Id.run do
     let group := (codes.group? catalog).bind fun g => g.columns.get.val.toOption
     let fields := (group.getD #[]).map (·.field)
@@ -447,21 +484,48 @@ private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols
       if id.startsWith stem then some (id.drop stem.length) else none
   fields.toList.filterMap fun field =>
     if issued (catalog ++ "::" ++ field) then none else
-    (indexedType? tables symbols codes site catalog field).map fun ty => (name ++ "::" ++ field,toJson ty)
+    (indexedType? tables symbols codes site catalog field).map fun ty => {name := name ++ "::" ++ field,ty}
 
 private inductive SelectorUse where
   | operand (read? : Option (String → Observed))
   | body (supplied : Bool)
   | input
 
+private def indexedAt (ts : Array Token) (first stop : Nat) : Bool :=
+  match ts[stop]?.map (·.text), first with
+  | some "[", _ => true
+  | some ")", i+1 => ts[i]!.text == "(" && indexedAt ts i (stop+1)
+  | _, _ => false
+
+/-- The first and zipped sources can require offsets. Keep their
+    positions separate from scalar bounds and computed indexes. -/
+private def rowHeads (args : Captured) (ts : Array Token) : Array (Nat × Nat) := Id.run do
+  unless (selectedForm? args ts[0]!.text #["for"] args.contains).isSome do return #[]
+  let in_ := ts.findIdx? (·.text == "in") <|> (List.range ts.size).find? fun i =>
+    i > 1 && (selectedForm? args ts[i]!.text #["in"] args.contains).isSome
+  let tokens := ts.mapIdx fun i t =>
+    if i == 0 then {t with text := "for"}
+    else if some i == in_ then {t with text := "in"}
+    else
+      let form := (argument? args t.text).elim "" (·.text)
+      if form matches "over" | ".." then {t with text := form}
+      else if t.text.contains '{' then {t with text := "arg"} else t
+  let .ok (h,_) := Pass.finish Frame.Logical.traversalHead {path := "",tokens} | return #[]
+  unless h.extent matches .whole | .over .. do return #[]
+  return (#[h.source] ++ h.companions.map Prod.snd).filterMap fun src =>
+    let base := match src with | .index base .. => base | _ => src
+    (base.members id).1.bareName?.map fun t => (t.line,t.column)
+
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
-    (ts : Array Token) (use : SelectorUse) : Observed × Constants := Id.run do
+    (ts : Array Token) (use : SelectorUse) : Observed × List IndexedRead := Id.run do
   let caller := !(use matches .operand _)
   let mut out := []
   let mut columns := []
   let parts := args.map (nameParts · fixed)
   let named := !(use matches .body false | .operand _)
   let suppliedColumns := if named then args.map columnParts else .pure {}
+  let heads := Thunk.mk fun _ => rowHeads args.get ts
+  let traversal := fun (i : Nat) => heads.get.contains (ts[i]!.line,ts[i]!.column)
   let member := fun (name : String) => if name.contains '{' then bound parts.get name else name
   for i in [:ts.size] do
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
@@ -472,17 +536,18 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
         (name.back == '}' || ts[end_+1]!.text.front == '{') then
       (name ++ ":" ++ ts[end_+1]!.text,end_+2) else (name,end_)
     let last := label?.getD name
-    let bracket := ts[end_]?.any (·.text == "[")
-    let indexed := bracket || named && last.back == '}' &&
-      (argument? args.get ("{" ++ (last.toSubstring.takeRightWhile (· != '{')).toString)).any Fixed.indexed
+    let bracket := indexedAt ts i end_
+    let whole? := if bracket || !named || i < 2 && last.back != '}' then none else
+      let input := if last.back != '}' then last else
+        "{" ++ (last.toSubstring.takeRightWhile (· != '{')).toString
+      (argument? args.get input).filter Fixed.indexed
+    let indexed := bracket || whole?.isSome && (last.back == '}' || traversal i)
     unless label?.isSome || caller && indexed do
       if let .operand (some read) := use then out := read root ++ out
       continue
     let path := writtenRoot root name
     let row? := if label?.isSome then none else (Identifier.qualified path).filter fun (_,suffix) =>
-      (selectedForm? args.get suffix #["rows"] (fun _ => false)).isSome &&
-        (selectedForm? args.get ts[0]!.text #["for"] args.get.contains).isSome &&
-        (selectedForm? args.get ts[i-1]!.text #["in"] args.get.contains).isSome
+      (selectedForm? args.get suffix #["rows"] (fun _ => false)).isSome && traversal i
     let family := row?.elim path Prod.fst
     let label := label?.getD (row?.elim "" Prod.snd)
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
@@ -496,12 +561,14 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
         let value := if word.contains '{' then
           let slots := args.get.filterMap fun _ v => v.map (·.text)
           (bound slots word).takeWhile (· != '[') else word
-        let row? := (Identifier.qualified value).filter fun (book,key) =>
-          key == "rows" && (b.names site.1).tables.contains book && !(b.names site.1).tables.contains value
+        let value := Source.labelPath value
+        let row? := (Identifier.qualified value).filter fun (_,key) => key == "rows" && traversal i
         if let some (book,_) := row? then some ({target with site,text := book},none,"rows")
-        else if word == term then none else some ({target with site,text := word},none,"")
+        else if word == term && target.text.front != '(' then none
+        else some ({target with site,text := Source.labelPath word},none,"")
     let (target,label?,label) := alias?.getD (target,label?,label)
-    let supplied := alias?.isSome || (use matches .input) || caller && (argument? args.get (leadingName family)).any (!·.literal)
+    let supplied := alias?.isSome || (use matches .input) || named && row?.isSome || caller &&
+      (argument? args.get (leadingName family)).any fun a => !a.literal || indexed && label?.isNone
     unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do continue
     let codes := b.books target.site.1
     let keys := if target.text.contains '{' then parts.get else fixed
@@ -526,7 +593,10 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
         let some item := tables.worker? ts[i]! id | continue
         if !label.isEmpty && !(item.kind matches .rows _) then continue
         if b.place root catalog then continue
-        columns := (if !label.isEmpty then name ++ ".rows" else name,toJson item.valueType) :: columns
+        let read : IndexedRead := if label.isEmpty then {name,ty := item.valueType} else
+          let site := whole?.elim origin (·.site)
+          {name := name ++ ".rows",ty := item.valueType,traversal? := some ⟨family,site,catalog⟩}
+        columns := read :: columns
         continue
       if indexed then
         let codes := if hidden then {} else codes
@@ -553,7 +623,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
         for key in members do
           let label := name ++ "::" ++ key ++ suffix
           if let some ty := cell? then
-            if (group.value catalog key false).isOk then columns := (label,toJson ty) :: columns
+            if (group.value catalog key false).isOk then columns := {name := label,ty} :: columns
             continue
           if let some n := scalar? codes ts[i]! ⟨catalog,key,0,read⟩ then
             out := (#[ts[i]!.toSite.token label],n) :: out
@@ -759,7 +829,7 @@ private structure CatalogReads where
   cells : Observed := []
   bytes : Constants := []
   fields : Constants := []
-  columnTypes : Constants := []
+  columnTypes : List IndexedRead := []
 
 private def fieldLabels (b : Review) (site : Origin) (known : Thunk Captured) (key : String) : Constants := Id.run do
   let target? := if key.front == '{' then catalogName site known.get key else some {site,text := Source.labelPath key}
@@ -1121,7 +1191,7 @@ private def CatalogReads.report (r : CatalogReads) (row : Json) (spell : String 
   let values := constants r.direct ++ inherited
   let row := if values.isEmpty then row else row.setObjVal! "constants" (Json.mkObj values)
   let row := if r.fields.isEmpty then row else row.setObjVal! "fieldGroups" (Json.mkObj r.fields)
-  let row := if r.columnTypes.isEmpty then row else row.setObjVal! "columnTypes" (Json.mkObj r.columnTypes)
+  let row := if r.columnTypes.isEmpty then row else row.setObjVal! "columnTypes" (columnReport r.columnTypes)
   if r.bytes.isEmpty then row else row.setObjVal! "byteSplices" (Json.mkObj r.bytes)
 
 private def omitted (arg : Operand) := arg.begin_.pos == arg.last.pos
@@ -1820,9 +1890,9 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
 private def indexedInputs (b : Review) (f : Frame.DeclarationFamily) (scope : Thunk Captured) :=
   Core.deferredIndex fun _ =>
     !(b.tables f.file).workers.isEmpty || f.parameters.any fun p =>
-      !p.input.captured && (scope.get[p.key]?.join).any (fun a => a.column?.isSome || a.text.contains ':')
+      !p.input.captured && (scope.get[p.key]?.join).any (fun a => a.column?.isSome || a.text.contains ':' || a.site.1 != f.file && a.indexed)
 
-private def hasSelector (indexed : Thunk Bool) (args : Thunk Captured) (text : String) : Bool :=
+private def hasSelector (f : Frame.DeclarationFamily) (indexed : Thunk Bool) (args : Thunk Captured) (text : String) : Bool :=
   Vive.Text.hasPair text ':' || scan 0
 where
   scan (i : Nat) : Bool :=
@@ -1832,7 +1902,11 @@ where
         let stop := Frame.Substitution.holeEnd text ⟨j⟩
         text.get stop == '}' && (argument? args.get (text.extract ⟨j⟩ (text.next stop))).any Fixed.indexed ||
           scan (j+1))
-    else false
+    else
+      let row := text.toSubstring.trimLeft
+      (Frame.FamilyDirective.starts row "for" || f.locals.selected?.any (fun h =>
+        h.commands.any (Frame.FamilyDirective.starts row))) &&
+        args.get.values.any (·.any Fixed.indexed)
   termination_by text.utf8ByteSize-i
   decreasing_by
     have : i ≤ j := Vive.Text.skip_ge text text.endPos _ ⟨i⟩
@@ -1889,12 +1963,12 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       expressionReads f view scope.get links inputs loops true word (static_ := true)
   let types := operandReads b f.definitionId scope
   let mut reads := catalog.direct
-  let mut columnTypes := []
+  let mut columnTypes := (decls?.elim [] (·.rowInputs)).filter (·.traversal?.any (·.site == f.definitionId))
   let select := fun use view (args : Thunk Captured) text =>
     openSelections view f.definitionId (literals args.get) args (Frame.rowTemplate (codeTokens f.definitionId text)) use
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
-  let hasSelector := hasSelector (indexedInputs b f scope) scope
+  let hasSelector := hasSelector f (indexedInputs b f scope) scope
   if f.body.any hasSelector then
     let scopes := (decls?.map (·.scopes)).getD {}
     let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
@@ -2174,7 +2248,7 @@ private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : C
 
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection)
-    (selectors? : Option Scopes) (plan? : Option ControlPlan) : Report := Id.run do
+    (selectors? : Option Scopes) (plan? : Option ControlPlan) (rows : List IndexedRead) : Report := Id.run do
   let scope := b.inputs?.getD {}
   -- A type sees the whole invocation. A default sees only earlier arguments.
   let render := renderOperand f supplied
@@ -2226,8 +2300,9 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       defaults := defaults.push (i,source)
       if text != source then inputs := inputs.modify i (·.setObjVal! "default" (.str text))
   let row := Json.mkObj <| [("inputs",toJson inputs)] ++ Json.opt "control" (plan?.map (·.steps))
-  if selectors?.isNone && !constrained && outer?.isNone &&
-      plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector (indexedInputs b f known) known) then return {row := row}
+  let (received,remote) := rows.partition (·.traversal?.any (·.site == f.definitionId))
+  if selectors?.isNone && !constrained && outer?.isNone && received.isEmpty &&
+      plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector f (indexedInputs b f known) known) then return {row,rowInputs := remote}
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f b known.get outer?
@@ -2238,7 +2313,18 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (uses.toList.map Frame.Family.unbraced)) else reads?
   let passed := args.flatMap fun p => if uses.contains p.key || guardReads p then links[p.key]!.layouts else []
   let catalog := {catalog with layouts := passed ++ catalog.layouts}
-  return ⟨catalog.report row b.display,constants catalog.cells,required?,catalog.layouts⟩
+  -- A helper may iterate over a whole indexed expression from its caller.
+  let rowInputs := catalog.columnTypes.filterMap fun r => do
+    let src ← r.traversal?
+    guard (src.site != f.definitionId)
+    let selector := (input? links src.selector).elim src.table fun a => a.text.takeWhile (· != '[')
+    return {r with name := src.table ++ ".rows",traversal? := some {src with selector}}
+  -- A bare operand forwards the caller's occurrence. A written hole
+  -- also exposes a local choice, even when a nested input supplies it.
+  let local_ := if rowInputs.isEmpty then catalog.columnTypes else
+    catalog.columnTypes.filter (·.traversal?.all fun t => t.site == f.definitionId || t.selector.back == '}')
+  let catalog := {catalog with columnTypes := received ++ local_}
+  return ⟨catalog.report row b.display,constants catalog.cells,required?,catalog.layouts,rowInputs ++ remote⟩
 
 /-- Restore a protected root before looking up an input or applying rows. -/
 private def selectorName (t : Token) :=
@@ -3412,12 +3498,18 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let use := (g.definitionId,actuals,project?,name?,scope_)
               let cached? := r.reports[use]?
               let seen := cached?.any (·.1 == b.subject)
-              if seen && !branch && plan?.isNone then continue
+              if seen && !branch && plan?.isNone then
+                r := {r with rowInputs := cached?.elim r.rowInputs fun (_,item) => item.rowInputs ++ r.rowInputs}
+                continue
               let pos := r.expansions.size
               let child? := if seen || !projecting then none else blockSteps? g scope_.ordered
+              let previous := r.rowInputs
               let (selectors?,next) := if seen then (none,r) else
-                follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst⟩ project? _found r
-              let item := cached?.elim (expansion g b operands supplied links project? selectors? child?) (·.2)
+                follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst⟩ project? _found {r with rowInputs := []}
+              let item := match cached? with
+                | some (_,item) => item
+                | none => expansion g b operands supplied links project? selectors? child? next.rowInputs
+              let next := {next with rowInputs := item.rowInputs ++ previous}
               let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
               -- Each branch has its own input requirements and instructions.
               let required? := if branch then item.required? else none
