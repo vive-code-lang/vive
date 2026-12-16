@@ -4577,6 +4577,10 @@ one name and is an error.
 Suppose `{T}` and `{U}` both receive columns that select `u8`.
 Even inside `static for {T} in [u64]`, the header `({T},{U})`
 would declare `u8` twice. Supply distinct names for those columns.
+If `syntax T` receives the caller’s quoted column `` `T` `` selecting
+`u8`, the header `(T,{T})` also repeats `u8`. In `` (T,`T`) ``,
+the first name is `u8`. The second is a separate quoted column.
+Inside that row, use `T` for the first value and `` `T` `` for the second.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

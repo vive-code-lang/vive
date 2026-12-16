@@ -198,6 +198,18 @@ pub fn caller() -> answer:word
         self.source.write_text(source.replace("(u8,u64)", "(u8,u8)"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
 
+    def test_supplied_name_and_explicit_quoted_column(self):
+        source = """fragment Pair(place dst, syntax T)
+  static for (T,`T`) in [(u32,u16)]
+    dst = word(T.bit_width) *% 100 +% word(`T`.bit_width)
+pub fn caller() -> answer:word
+  static for `T` in [u8]
+    expand Pair(answer,`T`)
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (3216,))
+        self.source.write_text(source.replace("(T,`T`)", "(T,{T})"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
+
     def test_selected_loop_keeps_bare_and_braced_columns_distinct(self):
         fn = self.export("""fragment Pick(place dst, syntax {left}, syntax {right})
   dst = {left} *% 100 +% {right}

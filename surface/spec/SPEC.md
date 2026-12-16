@@ -5425,8 +5425,11 @@ binder intact until its selector runs. If the caller supplied a bare,
 braced or quoted column, the declaration uses the name selected
 by that column before comparing it with sibling names. If the
 fragment declares the supplied column again in a nested header,
-the declaration MUST use the same name. A
-braced declaration keeps its braces, including when an exact
+the declaration MUST use the same name. When a bare input receives
+its own quoted spelling as a column, passing that spelling in
+braces to a helper MUST select the
+new selection unless the header declares a separate quoted column.
+A braced declaration keeps its braces, including when an exact
 protected input supplies the selected name. References to
 the binder by its authored or resolved braced name MUST read
 the new row. If earlier selections assemble the name, the binder

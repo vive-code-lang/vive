@@ -952,8 +952,6 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
     return (Family.unbraced name,name.front != '{')
   if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
     return (t.text,false)
-  -- A bare T keeps its lexical role beside the caller's quoted `T`.
-  guard ((Family.unbraced prior).front != '`' || key != Family.roleKey prior)
   let value ← selected?
   guard (value != t.text)
   return (value,key.front != '{' && row.caller.contains key)
@@ -1504,11 +1502,16 @@ def rename (lex : Lexical) (index : Targets) (env : Substitution.Bindings) (ts :
 /-- Keep each issued input accessible when a later declaration has
     the same printed name. The selected value and its site travel together. -/
 def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowSites) : Substitution.Bindings × RowSites := Id.run do
-  let some (_,line) := lex.headers.head? | return (env,sites)
+  let some (names,line) := lex.headers.head? | return (env,sites)
   let some (head,slots) := lex.supplied.head? | return (env,sites)
   if head != line then return (env,sites)
-  let aliases := slots.filterMap fun (key,_) =>
-    if env.contains key then some (slotKey (slotId line key),key) else none
+  let aliases := slots.flatMap fun (key,formal) => Id.run do
+    unless env.contains key do return []
+    let issued := [(slotKey (slotId line key),key)]
+    let some raw := lex.rows[line-1]?.bind (fun r => r.caller[formal]?) | return issued
+    if raw.front == '`' && Family.roleKey raw == formal && !names.contains raw then
+      return (raw,key) :: issued
+    return issued
   let bound := aliases.foldl (fun acc (id,key) => acc.insert id env[key]!) env
   let cells := sites.map fun read k => read ((aliases.lookup k).getD k)
   return (bound,cells)
