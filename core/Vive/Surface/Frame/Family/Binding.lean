@@ -242,7 +242,14 @@ def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex
         else (Substitution.spelling (key != t.text) value,false)
   (loopWord? t value holes).elim value fun word => {value with text := word,role := .privateWord value.text}
 
-def explicitKey? (env : Substitution.Bindings) (t : Token) := (Family.wholeHole? t).filter env.contains
+def explicitKey? (env : Substitution.Bindings) (t : Token) :=
+  let key? := match t.role with
+    | .composed [(0,m)] =>
+      if m.width == t.text.length && m.spelling?.any privateName && env.contains (markedKey m t.text) then
+        some (markedKey m t.text)
+      else Family.wholeHole? t
+    | _ => none
+  key?.filter env.contains
 
 /-- The nearest column inside a worker can shadow its formal.
     A range names the public role, including an explicitly protected place. -/
@@ -786,6 +793,9 @@ structure Context where
   scopes : InnerRows
   fallback : List String
   lexical : Lexical
+  /-- Shadowed cell, header line, private symbol and the input, if any,
+      used to declare the nested column. -/
+  reused : List (String × Nat × String × Option String) := []
 
 private structure SelectedWorker where
   begin_ : Nat
@@ -964,13 +974,94 @@ private def selectedHole (origins : Array RowOrigin) (names : Array String) (t :
   Family.inBraces t.text && ((ownerAt? origins t.toSite).bind (·.inputs?)).any fun (owner : StatementInputs) =>
     owner.address?.any fun addr => names.contains (delayedSymbol addr (Family.unbraced t.text))
 
+private def Lexical.inputSlot? (lex : Lexical) (arg : Token) : Option String := do
+  let row ← lex.rows[arg.sourceLine-1]?
+  let .bound key _ 0 := row.token arg.sourceColumn | none
+  guard (key.front == '{')
+  return key
+
+/-- Save the choice a new binder would hide. An explicit use of the
+    formal that supplies this binder still reads the new row. -/
+private def Context.hidden (p : Context) (i : Nat) (names : Array String) : List (String × Nat × String × Option String) :=
+  let binders := Thunk.mk fun _ =>
+    let last := (Family.loopSeparator? p.template (i+2) (fun _ => false)).getD (i+3)
+    p.template.extract (i+2) last
+  names.foldl (init := []) fun kept name => Id.run do
+    unless name.front == '{' || privateName name do return kept
+    let key := cellKey p.env name
+    unless (p.env[key]?).any (· != key) do return kept
+    let some (_,line) := p.lexical.headers.find? (·.1.contains key) | return kept
+    let formal := binders.get.findSome? fun tok =>
+      if tok.text == name || Family.wholeHole? tok == some name then p.lexical.inputSlot? tok else none
+    let address := Identifier.privatePrefix ++ "C" ++ toString p.lexical.headers.length ++ "_"
+    return (key,line,delayedSymbol address (Family.unbraced key),formal) :: kept
+
+/-- Save both the value and its site before the nested columns take effect. -/
+def Context.enter (c : Context) (i : Nat) (names : Array String) :=
+  let p := c.inside i
+  let reused := p.hidden i names
+  let aliases := reused.map fun (key,_,symbol,_) => ("{" ++ symbol ++ "}",key)
+  let env := aliases.foldl (fun env (slot,key) => env.insert slot p.env[key]!) p.env
+  let cells := if aliases.isEmpty then p.sites else
+    p.sites.map fun read k => read ((aliases.lookup k).getD k)
+  {p with env,reused,lexical := {p.lexical with cells}}
+
+/-- An operand inserted into a later directive can still name that
+    directive's own binder. Keep its formal until the row is selected. -/
+private def Context.reserved (p : Context) (first size : Nat) : Array (List Scope) := Id.run do
+  if p.reused.isEmpty then return #[]
+  let mut stack := []
+  let mut scopes := Array.mkEmpty size
+  for i in [first:first+size] do
+    let t := p.template[i]!
+    stack := active p.template i t stack
+    scopes := scopes.push stack
+    if t.text == "static" then
+      stack := (nestedScope p.template i p.env).elim stack (· :: stack)
+  return scopes
+
+/-- Mark an earlier selection at its written position. Leaving the
+    original text intact keeps other parts available to later binders. -/
+def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Option Token := do
+  guard (!p.reused.isEmpty)
+  let lex := p.lexical
+  let recipient := (lex.rows[header.sourceLine-1]?).bind (·.statement?)
+  let marks := match t.role with | .composed ms => ms | _ => []
+  let carry := fun (out : LocalMarks) i width key => Id.run do
+    let some (line,symbol,formal?) := p.reused.lookup key | return out
+    let issuer := (lex.rows[line-1]?).bind (·.statement?)
+    let arg := if i == 0 then t else component t i
+    let here := (lex.rows[arg.sourceLine-1]?).bind (·.statement?)
+    if let some use := lex.inputSlot? arg then
+      if here == recipient && formal? == some use then return out
+      if scopes.any (fun scope => (p.template.extract scope.binder (scope.selector-1)).any fun binder =>
+          here == (lex.rows[binder.sourceLine-1]?.bind (·.statement?)) && lex.inputSlot? binder == some use) then return out
+    if let some formal := formal? then
+      if let some m := marks.lookup i then
+        if let some (.syntaxInput site) := m.pending? then
+          if recipient == some site && m.spelling? == some (Family.unbraced formal) then return out
+    let author := ((ownerAt? lex.rows arg.toSite).bind (·.inputs?)).map (·.definition)
+    if issuer == recipient || author == recipient || author.any (fun id => !visible lex.rows lex.headers id key) then return out
+    return (i,{width,spelling? := some symbol}) :: out
+  let marked := marks.foldl (init := []) fun out (i,m) =>
+    let key := (t.text.drop i).take m.width
+    let slot := if key.front == '{' && !m.spelling?.any privateName then key else cellKey p.env (choice lex p.env m key)
+    carry out i m.width slot
+  let picked := foldHoles t (fun out i key =>
+    if (marks.lookup i).isSome then out else carry out i key.length key) marked
+  guard (!picked.isEmpty)
+  let remaining := marks.filter (fun (i,_) => (picked.lookup i).isNone)
+  return {t with role := .composed ((picked ++ remaining).mergeSort fun a b => a.1 ≤ b.1)}
+
 /-- Keep an explicitly selected outer value when a worker shadows its
     column, and any completed name bound here. Read the other operands
     with all active columns visible. -/
 def Context.body (p : Context) (first : Nat) (written : Array Token) (names : Array String) (origins : Array RowOrigin) :=
+  let held := p.reserved first written.size
   let read := fun i (supplied : Token) =>
     let source := p.template[first+i]!
-    if let some key := p.innerHole? first names origins source then
+    if let some kept := p.carried? p.template[first-1]! source (held[i]?.getD []) then kept
+    else if let some key := p.innerHole? first names origins source then
       {source with text := key, role := .ordinary}
     else if supplied.text != source.text &&
         (((interpolated origins source || selectedHole origins names source) &&
@@ -1139,14 +1230,14 @@ def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
   let template := prepared env template lex
   let (bound,scopes) := walk template env 0 [] (Array.mkEmpty template.size) sites lex
   let fallback := parent.elim [] fun p => p.fallback.filter fun key => env.contains key && !f.names.contains key
-  (bound,⟨template,env,scopes,fallback,lex⟩)
+  (bound,⟨template,env,scopes,fallback,lex,[]⟩)
 
 /-- Select each row in source order. Statement and operand readers
     share the authored template, indentation and enclosing columns. -/
 @[inline] abbrev foldM (outer : Option Context) (i line first : Nat) (source : Array Token) (removed : Nat)
     (f : Family) (tables : Family.Scope) (out : Array Token)
     (visit : Array Token → Nat → Array Token → Context → Except String (Array Token)) :=
-  let parent := outer.map (·.inside i)
+  let parent := outer.map (·.enter i f.names)
   let raw := parent.elim source fun p => p.body first source f.names tables.sites
   let template := dedent (rowTemplate raw) removed
   let lex := lexical parent tables f.names line

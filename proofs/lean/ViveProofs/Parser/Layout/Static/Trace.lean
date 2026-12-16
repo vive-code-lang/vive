@@ -238,15 +238,22 @@ theorem Sourced.rebind (src : Sourced roots pending ts) (codes : Frame.Family.Sc
   edited src _
 
 
+private theorem carried (ok : Frame.RowBinding.Context.carried? c h t scopes = some v) : Located t v := by
+  unfold Frame.RowBinding.Context.carried? at ok
+  obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp ok
+  obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp next
+  cases done
+  exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+
 theorem Sourced.part (src : Sourced roots pending ts) (bound : first < last → last < ts.size) :
     let source := ts.extract first last
-    Traced roots ((pending.map (·.inside i)).elim source fun c => c.body first source names origins).toList := by
+    Traced roots ((pending.map (·.enter i names)).elim source fun c => c.body first source names origins).toList := by
   intro chunk
   have part := src.written.trans (slice bound)
   cases pending with
   | none => exact part
   | some c =>
-    change Traced roots ((c.inside i).body first chunk names origins).toList
+    change Traced roots ((c.enter i names).body first chunk names origins).toList
     obtain ⟨size,prior⟩ := src.template c rfl
     simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy]
     dsimp only
@@ -257,10 +264,14 @@ theorem Sourced.part (src : Sourced roots pending ts) (bound : first < last → 
       simp only [chunk,Array.length_toList,Array.size_extract] at inside
       have stop := bound (by omega)
       omega
-    have authored : Origin roots ((c.inside i).template[first+j]!) := by
+    have authored : Origin roots ((c.enter i names).template[first+j]!) := by
       change Origin roots c.template[first+j]!
       rw [getElem!_pos c.template (first+j) idx]
       exact prior _ (Array.mem_toList_iff.mpr (Array.getElem_mem idx))
+    split
+    · rename_i kept origin
+      obtain ⟨_,mem,seen⟩ := authored
+      exact ⟨_,mem,seen.trans (carried origin)⟩
     split
     · obtain ⟨_,mem,seen⟩ := authored
       exact ⟨_,mem,seen.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩⟩

@@ -4415,6 +4415,10 @@ With a second column `static for {key} in [saved]`, pass
 The same selection gives `Tag_read` in `Tag_{label}`. In
 `{label}{suffix}`, each hole supplies its own text and `{label}`
 determines which module owns the name.
+Suppose you pass `{key}` as `syntax label` while `{key}` is 16.
+A helper that binds its own `{key}` to 8 builds `Pair16_8` with
+`Pair{label}_{key}`. If you pass an unbound `{key}`, the helper
+fills both holes with 8. See the [forwarded name example](../core/tests/integration/source_forms/logical_calls/families.py).
 If you bind `{read}` and `` `read` `` in nested loops, pass
 the spelling of the column you want. Neither declaration binds
 bare `read`. This also holds if you reverse the loops or supply

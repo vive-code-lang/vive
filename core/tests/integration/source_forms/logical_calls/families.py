@@ -635,6 +635,46 @@ pub fn caller(tag:word):word
         self.source.write_text(source.replace("  i := 50\n", "").replace("Select(x,i)", "Select(x,7)"))
         self.assert_rejected([VIVE, "check", self.source], "no visible place 'i'")
 
+    def test_forwarded_name_keeps_each_protected_selection(self):
+        fn = self.export("""type Span8_8_8 = u8
+type Span4_4_8 = u16
+type Span16_4_8 = u32
+fragment ReadSpan(place dst, syntax left, syntax right)
+  static for {key} in [8]
+    dst = sizeof<Span{left}_{right}_{key}>()
+fragment Relay(place dst, syntax sent)
+  static for {key} in [4]
+    expand ReadSpan(dst,sent,{key})
+fragment Send(place dst)
+  static for `key` in [8]
+    static for {key} in [16]
+      expand Relay(dst,{key})
+pub fn caller() -> held mid late:word
+  expand Send(held)
+  expand Relay(mid,{key})
+  expand ReadSpan(late,{key},{key})
+""", [], outputs=3)
+        self.assertEqual(observe(fn), (4, 2, 1))
+        self.check_framed()
+
+    def test_distinct_inputs_can_share_a_spelling_and_select_private_types(self):
+        (self.work / "provider.vive").write_text("""type Cell = u64
+pub fragment Read(place dst, syntax {Which}, syntax other)
+  static for {Which} in [Cell]
+    dst = word({other}.bit_width) *% 100 +% word({Which}.bit_width)
+""")
+        fn = self.export("""import provider (Read)
+type Cell = u16
+fragment Relay(place dst, syntax sent)
+  static for {Which} in [u8]
+    expand Read(dst,sent,sent)
+pub fn caller() -> dst:word
+  static for {Which} in [Cell]
+    expand Relay(dst,{Which})
+""", [], outputs=1)
+        self.assertEqual(observe(fn), (1664,))
+        self.check_framed("sourceProgram")
+
     def test_worker_and_caller_keep_their_own_static_columns(self):
         fn = self.export("""record Cell i:word derive copy forget
 signature Input(i:word)

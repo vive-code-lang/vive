@@ -69,7 +69,7 @@ structure Pattern where
 
 def pattern (pending : Outer) (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) (scope : Frame.Family.Scope) : Pattern :=
   ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,
-   f,ts[i+1]!.text != "for",scope,first,pending.map (·.inside i)⟩
+   f,ts[i+1]!.text != "for",scope,first,pending.map (·.enter i f.names)⟩
 
 def Pattern.raw (p : Pattern) :=
   p.parent.elim p.source fun enclosing => enclosing.body p.first p.source p.selection.names p.scope.sites

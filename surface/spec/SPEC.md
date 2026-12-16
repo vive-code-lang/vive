@@ -5269,8 +5269,14 @@ A literal code member prefix MUST stay fixed. With `k = X`,
 Distinct roots MUST stay distinct even when the completed names have
 the same spelling. Repeated invocations MUST keep declarations
 private to each copy. Selecting another header or
-passing the column to a helper MUST preserve its identity. A bare suffix after a hole
-MUST NOT acquire the identity of a private local. For example,
+passing the column to a helper MUST preserve its identity.
+If the helper declares the same protected key, each supplied
+component MUST retain its earlier selection and the module that
+supplied the cell. The helper can fill an open hole and select its
+own column elsewhere in the same name. An explicit use of the formal
+that declares the new column reads the new selection in its scope.
+A bare suffix after a hole MUST NOT acquire the identity of a
+private local. For example,
 `{lead}n` spells `in` when `lead` is `i`, even under a private `n`.
 Write `{lead}{n}` to read the private selection too.
 
