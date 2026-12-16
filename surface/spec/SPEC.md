@@ -456,8 +456,17 @@ also contribute to the fingerprint.
 arguments in the same order. On a constructible type, `fieldDefaults`
 gives omitted integer values as exact decimal strings. Its keys are
 field names for a record and `Case.field` for a variant. A sealed
-variant can expose its cases while `constructible` is false. Hidden fields and
-inaccessible constructor defaults do not affect the fingerprint.
+variant can expose its cases while `constructible` is false.
+
+For a type the caller cannot construct, `permissions` reports which of
+`copy`, `forget`, `dispose`, `mobile`, `sharedElement`, `key` and `ord`
+the type supports. Each entry lists the type parameters that need the
+same permission, in declaration order. An empty list grants the permission
+for every substitution. A missing entry means it is unavailable.
+For example, `pub resource Job<K,V> order rank:K payload:V` reports
+`{"ord":["K"]}`. Comparing two borrowed jobs requires `K:ord` and
+places no requirement on `V`. The fingerprint includes these permissions.
+Private field names and inaccessible constructor defaults stay hidden.
 
 The `aliases` object gives the type parameters (`params`) and the
 `resolved` Core type for each transparent alias in the selected frame.
@@ -8766,7 +8775,7 @@ must grant any reached foreign provider. [Box library and native disposal](../de
 
 #### Preserving a package promise
 
-Set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its parameters, defaults, reported selections, block control, caller exits and referenced layouts. A pinned `type` MUST preserve the exported type, including resolved aliases, visible field names and order, constructor defaults, case payloads and reachable layouts. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
+Set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its parameters, defaults, reported selections, block control, caller exits and referenced layouts. A pinned `type` MUST preserve the exported type, including resolved aliases, visible field names and order, constructor defaults, case payloads, reachable layouts and the `permissions` of types the caller cannot construct. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
 
 Within a pinned template and its selection, expansion and input rows,
 `constants`, `columnTypes`, `referencedTypes` and `referencedFrames`

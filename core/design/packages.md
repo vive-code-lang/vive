@@ -4990,6 +4990,13 @@ Each row of `frame.logical.formals` pairs a source label with its declared mode.
 
 Pin `type` under a public name to preserve a record or variant’s visible field names and order, the child each selected name refers to, constructor defaults, cases and payloads. An alias reports its parameters and resolved target. The pin follows the layouts reachable through aliases, visible fields and case payloads. `vive package contract --entry Row` reports that shape even if `Row` is a reexport. An opaque record’s private constructor defaults can still change.
 
+When callers cannot construct the type, the pin includes its
+`permissions`. For example, `pub resource Job<K,V> order rank:K data:V`
+reports `{"ord":["K"]}`. A caller can compare two borrowed jobs
+whenever `K` supports ordering. Moving the comparison to `data` changes
+this promise because it would require `V` to support ordering.
+Renaming `rank` keeps it.
+
 Suppose `charge` defaults `fee` to 7 and `row` supplies only `amount`. Adding `fee:word=9` to `Row` makes `charge(..row)` select 9. Pinning `Row.type` catches that addition. Pinning `charge.frame` alone preserves the callee's default but leaves the caller's fields free to change.
 
 If only `price` is exported, a client can still pass its result to `charge(..row)`. Renaming the returned record’s `amount` field breaks that call. The procedure’s `referencedTypes` lists types reachable from slots whose type has no public name in this package. Pin this field to preserve those layouts. A later reexport of the type gives it a separate `type` row and keeps the earlier procedure pin valid.

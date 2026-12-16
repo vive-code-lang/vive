@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Requirements.Predicate
 import Vive.Source.Module.Files
 import Lean.Data.Json
 
@@ -71,5 +72,15 @@ def FrameNames.section (v : FrameNames) (entries : List Source.Declaration) (roo
   let slots := rows.flatMap fun (_,f) => f.fields.filterMap fun x =>
     x.type.filter fun ty => (Core.TypeExpr.builtinAtom ty).isNone
   return ([("frames",Json.mkObj facts)],slots)
+
+/-- Expose the operations a client can still perform on hidden storage.
+    Each operation requires the same permission on the listed parameters. -/
+def nominalPermissions (records : List Core.Record) (r : Core.Record) : Json :=
+  let ty := Core.Ty.named r.name (r.params.map .var)
+  let props : List Core.Requirements.Property :=
+    [.duplicate, .forget, .dispose, .mobile, .sharedElement, .key, .order]
+  Json.mkObj <| props.filterMap fun prop => do
+    let needed ← prop.parameters (r :: records) ty
+    return (prop.name,toJson (r.params.filter needed.contains))
 
 end Vive.Compiler

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.FrameFacts
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Surface.Driver.CallJson
@@ -68,9 +69,10 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
   let records := declared.zipWith (fun r raw =>
     let render := Thunk.mk fun _ =>
       let row := constructorInfo shapes calls r (encode (Core.Declarations.nominalJsonAs preferred r))
-      let order := if !r.constructible then [] else
-        raw.fields.filterMap fun f => if f.isOrderField then some f.name else none
-      if order.isEmpty then row else row.setObjVal! "order" (toJson order)
+      if r.constructible then
+        let order := raw.fields.filterMap fun f => if f.isOrderField then some f.name else none
+        if order.isEmpty then row else row.setObjVal! "order" (toJson order)
+      else row.setObjVal! "permissions" (Compiler.nominalPermissions i.checked.records raw)
     (r.name,("nominals",render))) i.checked.records
   let layouts := i.declarations.byteLayouts.map fun l =>
     (l.name,("byteLayouts",Thunk.mk fun _ => encode (JsonOutput.encode l)))

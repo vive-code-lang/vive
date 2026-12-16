@@ -53,6 +53,27 @@ pub fn main():word
         assert invoke(archive, "contract", "--entry", entry) == {entry: promises[entry]}
 
 
+def opaque_type_permissions(work):
+    source = "pub resource Job<K,V> order rank:K item:V\n"
+    provider = package(work, "queue", source)
+    client = package(work, "reader", """import queue (Job)
+pub fn cmp(a b:&Job<word,buffer<word>>):word
+  let result:word
+  ref.cmp result a b
+  return result
+""", "queue")
+    promise = invoke(provider, "contract")
+    assert promise["Job"]["type"]["permissions"]["ord"] == ["K"]
+    (provider / "api.json").write_text(json.dumps(promise))
+    manifest = provider / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    body = provider / "lib.vive"
+    body.write_text(source.replace("rank", "priority"))
+    invoke(client)
+    body.write_text(source.replace("order rank:K item:V", "rank:K order item:V"))
+    invoke(client, error="Job.type changed")
+
+
 def referenced_promises(work):
     source = """pub record Price amount:word=35 derive copy forget
 pub type Row = Price
@@ -2735,5 +2756,5 @@ if __name__ == "__main__":
         forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
-        export_promises, exposed_frame, review_shapes, nominal_promises, referenced_promises,
+        export_promises, exposed_frame, review_shapes, nominal_promises, opaque_type_permissions, referenced_promises,
         template_promises, saved_template_dependencies)

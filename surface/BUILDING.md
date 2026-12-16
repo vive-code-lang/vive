@@ -930,7 +930,9 @@ readable cases and `fieldDefaults` for public constructors. A pair
 such as `["limit","bounds"]` in `selections` means that `page.limit`
 names `page.bounds.limit`. For `record Job order rank:word ticket:word`,
 `order` contains only `rank`. Changing `ticket` leaves the shared
-comparison unchanged. Look in
+comparison unchanged. For a type you cannot construct, an entry
+such as `"ord":["K"]` in `permissions` means the type supports
+borrowed comparison when the argument for `K` does. Look in
 `aliases` for the resolved target of a `type` declaration and in
 `packets` for named projections of a packed byte view. These details
 affect the fingerprint. Omit `--entry` to see the whole file, including

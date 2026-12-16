@@ -290,6 +290,17 @@ pub fn rank():word
             seen.add(api['fingerprint'])
         self.assertEqual(len(seen), 2)
 
+    def test_private_copy_requirement_follows_the_used_parameter(self):
+        provider = 'pub resource Token value:word\npub opaque record Box<K,V> secret:K derive copy forget\n'
+        client = 'pub import boxes (Box, Token)\npub fn keep(x:Box<word,Token>):Box<word,Token> => x\n'
+        query = dict(path='entry.vive', source=client, files={'boxes.vive': provider})
+        api = request('api', **query)
+        box = next(row for row in api['nominals'] if row['name'] == 'Box')
+        self.assertEqual(box['permissions']['copy'], ['K'])
+        query['files']['boxes.vive'] = provider.replace('secret:K', 'secret:V')
+        with self.assertRaisesRegex(context.Diagnostic, 'does not permit copying'):
+            request('api', **query)
+
     def test_selected_alias_includes_accessible_packet_projections(self):
         wire = """packed P key:u16le item:u8[9007199254740993]
 pub type Words = bytes<P>
