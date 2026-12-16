@@ -44,6 +44,7 @@ structure Scope where
   fields? : Option (List (List String)) := none
   rows? : Option (Array (Array String)) := none
   dependency : String := ""
+  literalList : Bool := false
   collections : List (String × Array (Array String)) := []
   definitions : Array (String × String) := #[]
   loops : List Frame.Family := []
@@ -125,7 +126,7 @@ def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame
   for _ in [:i] do
     if i == 0 then break
     let g := s.groups[i]!
-    guard (g.dependency.front == '[')
+    guard g.literalList
     columns := g.site :: columns
     i := g.parent
   return columns
@@ -611,8 +612,10 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
   let choices := choices ++ more.filterMap id
   let first ← choices.head?
   let alternatives := if choices.tail.isEmpty then [] else choices
+  let namedList := target?.any (fun k => k.name.front == '[')
+  let literalList := input.front == '[' || namedList
   let loop := {first with
-    sites := if !g.loops.isEmpty && target?.any (fun k => k.name.front == '[') then
+    sites := if !g.loops.isEmpty && namedList then
       .common (some {toSite := c.tokens[c.pos]!.toSite}) b.index? else first.sites
     rows := choices.tail.foldl (fun acc l => acc ++ l.rows) first.rows
     argument? := if sources.any (·.argument) || more.any Option.isNone then some input else none}
@@ -643,7 +646,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
       !loop.names.contains name || !name.contains '`' &&
         loop.names.contains (marker ("`" ++ Frame.Family.roleKey name ++ "`"))
     else resolve?
-  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,loops := loop :: g.loops,dependency := input,rows?,collections},range)
+  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,loops := loop :: g.loops,dependency := input,literalList,rows?,collections},range)
 
 /-- A splice with an interpolated member or field remains a pattern
     until its declaration or fragment is instantiated. -/

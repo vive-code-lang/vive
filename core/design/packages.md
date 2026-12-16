@@ -5673,6 +5673,8 @@ like `syntax field=Packet.tag`. Moving a two-byte tag from offset 1 to 2 changes
 a completed write to a refusal on a three-byte input.
 If `static for K in [K,R]` sends `{K}.tag`, check the ordered
 `references` on the call in `expansions`, even through a helper.
+The same order applies if a helper uses `static for K in rows`
+with `syntax rows=[K,R]` and the call keeps that default.
 Swapping the imports behind `K` and `R` can reverse two overlapping
 writes while leaving the set of layouts unchanged. Review both
 suppliers before renewing the template pin. A caller can supply

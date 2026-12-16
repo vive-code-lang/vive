@@ -5994,17 +5994,20 @@ pub fn put(edit dst:mutbytes):word
   expand Send(dst,Write)
   return 1
 """
-        pins = []
-        swapped = source.replace("A as K, B as R", "B as K, A as R")
-        for lib, expected in ((source, [255, 1, 1, 2]), (swapped, [255, 1, 2, 2])):
+        def observe(lib, expected):
             files = {"wire.vive": wire}
             run = request("run", path="app.vive", source=app, files={**files, "lib.vive": lib},
                           entry="put", inputs=["hex:ffffffff"])
             self.assertEqual(run["observation"]["mutableBytes"], [expected])
             api = request("api", path="lib.vive", source=lib, files=files)
             self.assertEqual({item["fields"][0]["offsetBytes"] for item in api["byteLayouts"]}, {1, 2})
-            pins.append(api["fingerprint"])
-        self.assertNotEqual(pins[0], pins[1])
+            return api["fingerprint"]
+
+        named = source.replace("syntax label=K)", "syntax label=K, syntax first=[Other], syntax rows=[K,R])")
+        named = named.replace("in [Other]", "in first").replace("in [K,R]", "in rows")
+        for original in (source, named):
+            swapped = original.replace("A as K, B as R", "B as K, A as R")
+            self.assertNotEqual(observe(original, [255, 1, 1, 2]), observe(swapped, [255, 1, 2, 2]))
 
     def test_an_open_argument_can_select_an_independent_field(self):
         lib = """bytefields First 4 tag:u16le@0
