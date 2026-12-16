@@ -1874,6 +1874,24 @@ pub fn caller():word
         self.source.write_text(capture.replace("@{loan}", "@first"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "unknown borrow source")
 
+    def test_worker_lender_needs_its_own_group_member(self):
+        source = """signature Data slot:&owner
+fragment Bind(syntax g, syntax group, syntax key=loan)
+  g := fn(..{group}:Data):word
+    inner := fn({key}:word) -> r:&owner@{group}.slot
+      return &{group}.slot
+    r := inner(3)?
+    return r[0]?
+pub fn caller():word
+  using a := owner.from(5)?
+  expand Bind(saved,loan)
+  return saved(&a)?
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (5,))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("@{group}", "@{key}"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "unknown borrow source")
+
     def test_fragment_worker_group_can_share_a_captured_record_name(self):
         source = """record Item n:word derive copy forget
 record Job value:Item derive copy forget

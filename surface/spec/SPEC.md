@@ -5384,7 +5384,9 @@ when the caller supplies the signature name.
 An explicit group qualifier in `fn(..{key}:Args)` follows the same
 binding rule. Selecting `.field` from `{key}`, `{i}` or bare `i`
 preserves the selected root, even if the capture and group both
-have that field. A static column supplying a worker label retains its
+have that field. A lender selecting a missing field MUST NOT resolve
+against another group with the same spelling.
+A static column supplying a worker label retains its
 cell identity in literal lists and syntax defaults. Inside that worker,
 `{column}` names the input even when the cell spells a captured place.
 When a helper taking `syntax {key}` receives bare `column`, the

@@ -4363,6 +4363,8 @@ You can supply group names, opened fields and the resident in an indexed edit.
 In `fn(..{key}:Data)`, `{key}.value` selects the group member,
 `{read}.value` selects the captured field and `read.value` follows
 bare `read` even when both fields have the same type.
+Write `@{key}.value` to borrow from that member. If `{key}` has
+no such member, a group from another scope cannot supply it.
 In `static for key in [read]`, a worker input declared with `{key}`
 uses that cell. `{read}` still selects the captured place.
 If you pass bare `key` to a helper taking `syntax {label}`,

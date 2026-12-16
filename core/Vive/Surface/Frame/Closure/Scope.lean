@@ -211,7 +211,11 @@ private def scopedHeader (b : Binding) (calls : Callables) (h : Logical.Header) 
     if root.front == '#' || given.contains root then none else some (n,workerKey b.fn.toSite n)
   if names.isEmpty && held.isEmpty then return (h,aliases)
   let keys := Std.HashMap.ofList (held ++ names)
-  let key := fun n => keys.getD n n
+  let key := fun n =>
+    if let some slot := keys[n]? then slot else
+    if !n.contains '.' then n else
+    let root := n.takeWhile (· != '.')
+    keys[root]?.elim n fun slot => slot ++ n.drop root.length
   let path := fun (xs : List String) => match xs with
     | [] => []
     | root :: fields => key root :: fields
