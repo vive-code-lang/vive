@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "d4493778f5acbae72756288bf6b33de4e4b65981",
+  "reviewed_commit": "51ccc23f8628bbb2f463006ff2fd74703eaa0868",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "review_reason": "Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.",
   "paths": [

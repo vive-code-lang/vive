@@ -20,6 +20,10 @@ For `fn({key}:&Row)`, `cell:&word@{key}` borrows from the worker input. Use `cel
 
 When returning a conditional view, name every lender that can supply the result. In `if first then tail(tail(src)?)? else data`, the first branch borrows from `src` and the other from `data`.
 
+When the first alternative in a window choice has the selected storage, its written type supplies the inferred arguments. A new cut keeps its parent’s element arguments, even when you pass the choice directly to a generic worker. For example, in a generic read, a choice with a `Tag<f32>` argument can make an untyped decimal round at binary32 width. Name the expected type explicitly if the computation requires another width.
+
+A contextual label such as `read` can name a captured place. In an expanded worker, the braced name of that capture still selects its original place on either exit. Use the worker input’s own bound name to borrow from that input.
+
 Use distinct item and index names in a traversal of a selected window. For example, change `for rows in &rows[..n]` to `for row in &rows[..n]` and use `row` for the item in the loop body.
 
 A property of a byte receiver keeps its meaning even if a layout alias has the same name. If a draft used `src.len[i]` for a little-endian 16-bit cell, write `src.u16le[i]` or choose a distinct alias. Each cut uses the preceding layout. In `data.u24le[1..].bytes[1..].u16be[1..][0]`, the cuts skip three, one and two bytes, so the read starts at byte six.
@@ -11811,3 +11815,5 @@ Interface review at `139314248bfd1e35093c5d61a2e6d9d2117292ab`: Reviewed record 
 Interface review at `30bf53965376248e28b629432e04082d16e9f763`: Retire automatic draft conversion, review current source inputs and preserve selected worker, field, loan and arithmetic semantics.
 
 Interface review at `d4493778f5acbae72756288bf6b33de4e4b65981`: Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.
+
+Interface review at `51ccc23f8628bbb2f463006ff2fd74703eaa0868`: Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.
