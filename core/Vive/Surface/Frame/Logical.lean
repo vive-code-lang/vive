@@ -258,9 +258,44 @@ end InputGroup
   let ts ← InputGroup.bind path groups ts false available
   return markedInputs (← CodeScope.resolve path codes ts)
 
+/-- Declaration expansion renders a typed constant as source. Recover
+    its single operand when the complete cast came from one insertion.
+    A cast written around a supplied name stays an expression. -/
+def insertedInteger? (sites : Array RowOrigin) (ts : Array Token) (i : Nat) : Option (String × Nat) := do
+  let t := ts[i]!
+  guard (t.text == "(" || ts[i+1]!.text == "(")
+  let row ← sites[t.sourceLine-1]?
+  let inside := fun (k : Token) => Replacement.read row.changes row.cache (k.sourceColumn-1)
+    false fun _ _ offset => t.sourceColumn + offset == k.sourceColumn
+  guard (inside t)
+  let stop := Calls.through (ts.size-1) (fun j =>
+    let u := ts[j]!
+    t.line == u.line && ts[j-1]!.endColumn == u.column && inside u) (i+1)
+  guard (stop > i+1)
+  let text := String.join ((ts.extract i stop).toList.map (·.text))
+  guard (primitiveCell? text).isSome
+  return (text,stop-(i+1))
+
+/-- Keep the original stream until a supplied integer changes it. -/
+def collectIntegers (sites : Array RowOrigin) (ts : Array Token) (i : Nat) (members : Bool) (out : Array Token) : Array Token :=
+  if h : i+1 < ts.size then
+    let t := ts[i]
+    match if members then insertedInteger? sites ts i else none with
+    | none =>
+      let list := t.text == "[" || (members && !(t.text matches "(" | "]" | ","))
+      collectIntegers sites ts (i+1) list (if out.isEmpty then out else out.push t)
+    | some (text,more) =>
+      let prior := if out.isEmpty then ts.extract 0 i else out
+      collectIntegers sites ts (i+1+more) members (prior.push {t with text, width := text.length})
+  else if out.isEmpty then ts else out.push ts.back!
+termination_by ts.size-i
+
+def suppliedIntegers (sites : Array RowOrigin) (ts : Array Token) :=
+  if sites.isEmpty then ts else collectIntegers sites ts 0 false #[]
+
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (h : Header := default)
     (available := InputGroup.available tables.sites) : Except String (Array Token) := do
-  let expanded ← expandStatic tables path (placeCalls tokens)
+  let expanded ← expandStatic tables path (placeCalls (suppliedIntegers tables.sites tokens))
   let ts := SetList.delimit expanded
   let qualified ← qualifyOperands path tables.codes h.inputGroups available (selectPaths ts)
   normalizeBody path (← Layout.read path qualified tables.codes)

@@ -208,7 +208,7 @@ def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scop
   ∃ tokens, DelimitedBody path input codes.codes tokens ∧ Frame.Logical.normalizeBody path tokens = .ok result
 
 def Prepared (path : String) (codes : Frame.Family.Scope) (raw result : Array Token) (inputs : Header) :=
-  ∃ placed expanded grouped resolved, Calls.Expansion raw 0 (placed : Array Token).toList ∧
+  ∃ placed expanded grouped resolved, Calls.Expansion (Frame.Logical.suppliedIntegers codes.sites raw) 0 (placed : Array Token).toList ∧
     Static.Expansion none codes path placed expanded ∧
     Frame.Logical.InputGroup.bind path inputs.inputGroups (Frame.selectPaths (Frame.Logical.SetList.delimit expanded)) false (Frame.Logical.InputGroup.available codes.sites) = .ok grouped ∧
     Frame.Logical.CodeScope.resolve path codes.codes grouped = .ok resolved ∧
@@ -259,6 +259,47 @@ private theorem selection_sites (ts : Array Token) :
       · simp
   · exact ⟨.refl,rfl⟩
 
+private theorem collected_sites (sites : Array Frame.RowOrigin) (ts : Array Token)
+    (nonempty : 0 < ts.size) (i : Nat) (members : Bool) (out : Array Token) (prior : Static.Traced ts.toList out.toList) :
+    let result := Frame.Logical.collectIntegers sites ts i members out
+    Static.Traced ts.toList result.toList ∧ result.back? = ts.back? := by
+  rw [Frame.Logical.collectIntegers]
+  split
+  · rename_i hi
+    have hit : ts[i] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem (by omega))
+    have push (xs : Array Token) (trace : Static.Traced ts.toList xs.toList) (t : Token)
+        (h : Static.Located ts[i] t) : Static.Traced ts.toList (xs.push t).toList := by
+      rw [Array.push_toList]
+      exact trace.append (.cons ⟨_,hit,h⟩ (by simp [Static.Traced]))
+    dsimp only
+    split
+    · apply collected_sites sites ts nonempty
+      split
+      · exact prior
+      · exact push out prior _ .refl
+    · apply collected_sites sites ts nonempty
+      apply push
+      · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+      · split
+        · simp only [Array.toList_extract,List.drop_zero,Nat.sub_zero]
+          exact fun t h => ⟨t,(List.take_sublist ..).subset h,.refl⟩
+        · exact prior
+  · split
+    · exact ⟨.refl,rfl⟩
+    · exact Static.Traced.finish nonempty prior
+termination_by ts.size-i
+
+private theorem integer_sites (sites : Array Frame.RowOrigin) (ts : Array Token) :
+    let result := Frame.Logical.suppliedIntegers sites ts
+    Static.Traced ts.toList result.toList ∧ result.back? = ts.back? := by
+  unfold Frame.Logical.suppliedIntegers
+  split
+  · exact ⟨.refl,rfl⟩
+  · by_cases live : 0 < ts.size
+    · exact collected_sites sites ts live 0 false #[] (by simp [Static.Traced])
+    · rw [Frame.Logical.collectIntegers,dif_neg (by omega)]
+      exact ⟨.refl,rfl⟩
+
 /-- Every token reaching offside layout has an authored site in the
     physical or inline input, including copies and inserted delimiters. -/
 theorem Prepared.sites (h : Prepared path codes raw result inputs) :
@@ -271,8 +312,9 @@ theorem Prepared.sites (h : Prepared path codes raw result inputs) :
   obtain ⟨members,ending⟩ := InputGroup.sites group
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
   obtain ⟨sites,last⟩ := delimiter_sites (Separators.marked words)
-  exact ⟨_,(((((Calls.locations raw).trans sel.all).trans origins).trans (selected.trans members)).trans matched).trans sites,
-    ((last.trans before).trans (ending.trans suffix)).trans (marker.trans (sel.terminal.trans (Calls.terminal raw))),normalized⟩
+  obtain ⟨integers,terminal⟩ := integer_sites codes.sites raw
+  exact ⟨_,(((((integers.trans (Calls.locations _)).trans sel.all).trans origins).trans (selected.trans members)).trans matched).trans sites,
+    ((last.trans before).trans (ending.trans suffix)).trans (marker.trans (sel.terminal.trans ((Calls.terminal _).trans terminal))),normalized⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes (inlineBody h).toArray result h := by

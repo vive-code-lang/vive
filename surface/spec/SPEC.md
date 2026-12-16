@@ -2964,7 +2964,11 @@ result is `bool`. To select bits, convert it first, as in
 - In a list, each member is an integer constant. Write `x in [-128 0 127]`
   for the endpoints of `i8` and zero. A list of literals
   or static bindings can use spaces. Keep each minus sign next to
-  its digits. Use commas for expressions. For example, `x in [u8(255) +% 1, 7]`
+  its digits. A typed static binding stays one member in a generated
+  procedure. After `static k := word(2)`, `[k -2]` contains 2 and −2.
+  Write `[(k - 2)]` for the single member 0.
+  [Generated set example](../../core/tests/integration/source_forms/logical_calls/families.py)
+  Use commas for expressions. For example, `x in [u8(255) +% 1, 7]`
   tests for zero or seven. Each expression uses the same integer widths
   and overflow rules as a static initializer. Built-in `min` and `max`
   accept constant integer operands. A visible procedure with either

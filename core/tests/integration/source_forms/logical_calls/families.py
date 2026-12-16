@@ -207,6 +207,18 @@ pub fn caller(n) -> first second hits
             file.write_text(text)
             self.assert_rejected([NATIVE, 'export', file, 'caller', 'vive_caller'], error)
 
+    def test_generated_set_keeps_a_negative_member_separate(self):
+        source = """family Sets()
+  static k := word(2)
+  pub fn caller() -> positive negative zero:word
+    static n := i8(-2) in [k -2]
+    guard i8(0) in [(k - 2)]
+    return word(i8(2) in [k -2]), word(n), word(i8(0) in [k -2])
+instantiate Sets()
+"""
+        assert observe(self.export(source, [])) == (1, 1, 0)
+        self.check_framed("sourceProgram")
+
     def test_generated_rows_preserve_signed_values_and_widths(self):
         fn = self.export("""fragment Bounds
   static for value in [
