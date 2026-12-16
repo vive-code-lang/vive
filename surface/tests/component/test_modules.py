@@ -2632,7 +2632,7 @@ codes Spare = Buy=9
 fragment Price(place out, syntax book, n:word=word({book}::Buy))
   out = n
 pub fragment Quote(place out, syntax `col`=First)
-  static for {col} in [First]
+  static for `col` in [First]
     static for {`col`} in [Second]
       expand Price(out,{col})
 """

@@ -1385,7 +1385,7 @@ price in `constants` even if the public default selects `Book_apple`.
 Review prices reachable through overrides before updating an explicit
 template pin.
 
-Two nested rows may use `{col}` and ``{`col`}``. Under
+Two nested rows may bind `` `col` `` and ``{`col`}``. Under
 ``syntax `col`=First``, these rows can give an operand `{col}` different
 catalogs depending on the caller's spelling. For example, let the
 outer row select `First` and the inner row select `Second`. A helper
