@@ -35,7 +35,7 @@ def selected (parents : Links) (active : Nat → Option Nat) : Links :=
 def Problem.parentsAt (g : Problem) (pc : Nat) :=
   match g.bindings with
   | none => g.parents
-  | some active => selected g.parents (active pc)
+  | some active => selected g.parents (active.select (active.mask pc))
 
 private theorem keep_subset (bits roots) : (keepLinks bits roots).Sublist roots := by
   induction roots generalizing bits with
@@ -91,9 +91,7 @@ def Problem.step (g : Problem) (pc : Nat) (a : Array Nat) :=
 def Problem.advance (g : Problem) :=
   match g.bindings with
   | none => if g.parents.all List.isEmpty then g.demand else transfer g.can g.code g.info g.parents g.children
-  | some active => fun pc a =>
-    let seed := g.demand pc a
-    walkBindings g.parents (active pc) ⟨seed,seed⟩
+  | some active => active.transfer g.can g.code g.info g.parents g.children
 
 def Problem.live (g : Problem) := loanDemand g.can g.code g.info g.parents g.children
 
@@ -185,12 +183,13 @@ private theorem known_zero : Known ps seed 0 := by simp [Known,Bits.Subset,Close
 private theorem Known.union (a : Known ps seed x) (b : Known ps seed y) : Known ps seed (x ||| y) :=
   ⟨by simpa using a.1.union b.1,a.2.union b.2⟩
 
-private theorem retained_known (h : Closed g.parents old) :
-    Known g.parents seed (retained g.children seed old) := by
+private theorem retained_known {ps kids : Links}
+    (rev : ∀ i j, j ∈ ps.neighbors i → i ∈ kids.neighbors j) (h : Closed ps old) :
+    Known ps seed (retained kids seed old) := by
   let keep := old &&& seed
   let j := (without old seed).log2
-  change Known g.parents seed (if keep == old then old else
-    if without old seed == 1 <<< j && (g.children.neighbors j).all (!keep.testBit ·) then keep else 0)
+  change Known ps seed (if keep == old then old else
+    if without old seed == 1 <<< j && (kids.neighbors j).all (!keep.testBit ·) then keep else 0)
   have both i : keep.testBit i ↔ old.testBit i ∧ seed.testBit i := by simp [keep]
   split
   · rename_i eq
@@ -207,7 +206,7 @@ private theorem retained_known (h : Closed g.parents old) :
     have missing := (without_iff old seed k).mpr ⟨oldK,still⟩
     rw [sole,Nat.shiftLeft_eq,Nat.one_mul,Nat.testBit_two_pow,decide_eq_true_eq] at missing
     subst k
-    simpa [hit] using unused i (g.reverse i j edge)
+    simpa [hit] using unused i (rev i j edge)
   · exact known_zero
 
 private theorem included : Subset bits (close ps bits) := fun _ h => BitClosure.close_iff.mpr (.root h)
@@ -216,12 +215,41 @@ private theorem Known.reuse (h : Known ps seed bits) :
     Vive.Analysis.BitClosure.walk ps ⟨seed,seed ^^^ bits⟩ = close ps seed :=
   (BitClosure.resume h.1 h.2).choose_spec.choose_spec.1.result
 
+private theorem carry_eq {ps kids : Links} {same : Nat → Bool}
+    {walk : Vive.Analysis.BitClosure.State → Nat}
+    (current : Closed ps a[pc]!)
+    (rev : ∀ i j, j ∈ ps.neighbors i → i ∈ kids.neighbors j)
+    (rows : ∀ j, same j → Closed ps a[j]!)
+    (run : ∀ seed bits, Known ps seed bits → walk ⟨seed,seed ^^^ bits⟩ = close ps seed) :
+    carryDemand can ins u kids same walk pc a = close ps (demands can ins u a) := by
+  simp only [carryDemand]
+  split
+  · rename_i eq
+    rw [beq_iff_eq.mp eq]
+    exact included.eq (BitClosure.least (Subset.refl _) current)
+  apply run
+  have kept (j seed) : Known ps seed (if same j then retained kids seed a[j]! else 0) := by
+    split
+    · exact retained_known rev (rows _ (by assumption))
+    · exact known_zero
+  split
+  · exact kept _ _
+  · apply Known.union (kept _ _)
+    split <;> first | exact kept _ _ | exact known_zero
+  · exact known_zero
+
 private theorem agrees (live_ : ∀ j : Nat, Closed (g.parentsAt j) a[j]!) :
     g.advance pc a = g.step pc a := by
   cases e : g.bindings with
   | some active =>
-    simp only [Problem.advance,Problem.step,Problem.parentsAt,e]
-    exact walk_result (BitClosure.traversal _ _).choose_spec.1
+    simp only [Problem.advance,Problem.step,e,Problem.demand,BindingSites.transfer]
+    apply carry_eq (live_ pc)
+    · exact fun i j hit => g.reverse i j ((g.selected_subset pc i).subset hit)
+    · intro j eq
+      simpa only [Problem.parentsAt,e,beq_iff_eq.mp eq] using live_ j
+    · intro seed bits known
+      simp only [Problem.parentsAt,e] at known ⊢
+      exact walk_result (BitClosure.resume known.1 known.2).choose_spec.choose_spec.1
   | none => ?_
   simp only [Problem.advance,Problem.step,Problem.parentsAt,e,Problem.demand] at live_ ⊢
   split
@@ -233,17 +261,7 @@ private theorem agrees (live_ : ∀ j : Nat, Closed (g.parentsAt j) a[j]!) :
     · have no : g.parents[i] = [] := by simpa using Array.all_eq_true.mp empty i h
       simp [h,no] at edge
     · simp [Links.neighbors_invalid _ _ h] at edge
-  simp only [transfer]
-  split
-  · rename_i eq
-    rw [beq_iff_eq.mp eq]
-    exact included.eq (BitClosure.least (Subset.refl _) (live_ pc))
-  apply Known.reuse
-  split
-  · exact retained_known (live_ _)
-  · apply Known.union (retained_known (live_ _))
-    split <;> first | exact retained_known (live_ _) | exact known_zero
-  · exact known_zero
+  exact carry_eq (live_ pc) g.reverse (fun j _ => live_ j) (fun _ _ h => h.reuse)
 
 private theorem same_trace (run : Backward.Run ps g.step todo a xs b)
     (ready : ∀ v ∈ xs, v.input < v.state.size) (rows : ∀ j : Nat, Closed (g.parentsAt j) a[j]!) :

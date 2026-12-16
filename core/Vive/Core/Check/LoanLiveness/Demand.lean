@@ -103,19 +103,23 @@ open Vive.Analysis.BitClosure (close)
     let i := removed.log2
     if removed == bit i && (children.neighbors i).all (!keep.contains ·) then keep else 0
 
-def transfer (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
-    (parents children : Analysis.Links) (pc : Nat) (live : Array Nat) :=
-  let ins := code[pc]!
-  let seed := demands canRefuse ins info[pc]! live
+/-- Skip the part already closed in a successor with the same parent links. -/
+@[inline] def carryDemand (can : Op → Bool) (ins : Instr) (u : Uses)
+    (children : Analysis.Links) (same : Nat → Bool)
+    (walk : Analysis.BitClosure.State → Nat) (pc : Nat) (live : Array Nat) :=
+  let seed := demands can ins u live
   if seed == live[pc]! then seed else
+    let kept := fun dst => if same dst then retained children seed live[dst]! else 0
     let known := match ins with
-      | .jump dst => retained children seed live[dst]!
-      | .step op yes no => retained children seed live[yes]! |||
-          (if yes != no && canRefuse op then retained children seed live[no]! else 0)
+      | .jump dst => kept dst
+      | .step op yes no => kept yes ||| (if yes != no && can op then kept no else 0)
       | _ => 0
-    -- Known slots form a closed subset of the seed. Mark the whole
-    -- seed seen so reaching a known parent cannot schedule it again.
-    Analysis.BitClosure.walk parents ⟨seed,seed ^^^ known⟩
+    walk ⟨seed,seed ^^^ known⟩
+
+def transfer (can : Op → Bool) (code : Array Instr) (info : Array Uses)
+    (parents children : Analysis.Links) (pc : Nat) (live : Array Nat) :=
+  carryDemand can code[pc]! info[pc]! children (fun _ => true)
+    (Analysis.BitClosure.walk parents) pc live
 
 /-- If no parent link survives, local demand is already closed.
     Choose the transfer once before visiting the worklist. -/
@@ -179,10 +183,16 @@ private def Bindings.project (table : Array Bindings) (u : Uses)
     Bindings.project table u (todo - b) (Bindings.update u table[i]! i issued)
 partial_fixpoint
 
+structure BindingSites where
+  live : Positions.Table
+  select : BitMask → Nat → Option BitMask
+
+@[inline] def BindingSites.mask (s : BindingSites) (pc : Nat) := s.live[pc]!.getD 0
+
 /-- Select the possible parent links at each site. Each child uses
     consecutive bits in the projection, in parent-list order. -/
 def activeBindings (can : Op → Bool) (code : Array Instr) (info : Array Uses)
-    (parents : Analysis.Links) : Option (Nat → Nat → Option BitMask) := Id.run do
+    (parents : Analysis.Links) : Option BindingSites := Id.run do
   if parents.all List.isEmpty then return none
   let mut varying := 0
   let mut count := 0
@@ -206,8 +216,8 @@ def activeBindings (can : Op → Bool) (code : Array Instr) (info : Array Uses)
   let mask := BitMask.full count
   let active := (Positions.Projection.mk can mask code updates).walk
     [(0,mask)] (Array.replicate code.size none)
-  return some fun pc i =>
-    if varying.contains i then some ((active[pc]!.getD 0) >>> bindings[i]!.first) else none
+  return some ⟨active,fun bits i =>
+    if varying.contains i then some (bits >>> bindings[i]!.first) else none⟩
 
 def keepLinks (bits : BitMask) : List Nat → List Nat
   | [] => []
@@ -233,12 +243,16 @@ def walkBindings (parents : Analysis.Links) (active : Nat → Option BitMask)
     walkBindings parents active next
 partial_fixpoint
 
+def BindingSites.transfer (s : BindingSites) (can : Op → Bool) (code : Array Instr)
+    (info : Array Uses) (parents children : Analysis.Links) (pc : Nat) (live : Array Nat) :=
+  let here := s.mask pc
+  carryDemand can code[pc]! info[pc]! children (fun dst => s.mask dst == here)
+    (walkBindings parents (s.select here)) pc live
+
 def loanDemand (can : Op → Bool) (code : Array Instr) (info : Array Uses)
     (parents children : Analysis.Links) : Array Nat :=
   match activeBindings can code info parents with
   | none => liveBefore can code info parents children
-  | some active => backwardBits code fun pc live =>
-    let seed := demands can code[pc]! info[pc]! live
-    walkBindings parents (active pc) ⟨seed,seed⟩
+  | some active => backwardBits code (active.transfer can code info parents children)
 
 end Vive.Core.Check.LoanLiveness
