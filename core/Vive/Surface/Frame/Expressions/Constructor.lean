@@ -66,21 +66,22 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
     emit s (["pack",out] ++ operands)
   return out
 
-def producerType? (s : State) (t : Token) (args : Array Expr) (written : Option String := none) : Option ProducerType := do
-  let prior ← s.producers[(t.line,t.column,written)]?
+def producerType? (s : State) (t : Token) (args : Array Expr)
+    (query : ProducerQuery := .ordinary) : Option ProducerType := do
+  let prior ← s.producers[(t.line,t.column,query)]?
   guard (prior.token == t && decide (prior.operands = args))
   return prior
 
 /-- Written arguments can leave a field open. Keep this answer
     separate from an ordinary query, which can default that field. -/
 private def writtenCall (t : Token) (args : Array Expr) (expected : Option String)
-    (query : Compile (Option String)) : Compile (Option String) := do
-  let written := some (expected.getD "")
-  if let some old := producerType? (← get) t args written then
-    return if old.spelling.isEmpty then none else some old.spelling
-  -- An untyped operand has no spelling. Remember that result too.
+    (query : Compile OperandType) : Compile OperandType := do
+  let written := ProducerQuery.written expected
+  if let some old := producerType? (← get) t args written then return old.known
   let ty ← query
-  modify fun s => {s with producers := s.producers.insert (t.line,t.column,written) ⟨t,args,ty.getD "",none⟩}
+  -- A conversion or explicit constructor already spells out its result.
+  if ty.spelling? == some t.text then return ty
+  modify fun s => {s with producers := s.producers.insert (t.line,t.column,written) ⟨t,args,ty,none⟩}
   return ty
 
 @[inline] def operandContext (ctx : State) : OperandContext Compile :=
@@ -120,7 +121,7 @@ def construct? (evalField : Expr → Option String → Bool → Compile String) 
   let ctx ← get
   let cached := if expected.isNone then producerType? ctx t args else none
   let expected ← if t.text == "[]" && expected.isNone then
-    some <$> (cached.map (·.spelling)).elim (arrayType hint t args) pure
+    some <$> (cached.bind (·.known.spelling?)).elim (arrayType hint t args) pure
     else pure expected
   let known := bare?.map fun (ty,k) => (ty, ConstructorFields.named k)
   let some (ty,layout) := known <|> constructorType? ctx.shapes ctx.calls t expected | do
@@ -130,7 +131,7 @@ def construct? (evalField : Expr → Option String → Bool → Compile String) 
   let (ty,tag,items) ← match layout with
     | .named record =>
       let (ty,items) ← match cached with
-        | some ⟨_,_,name,some fields⟩ => pure (name,fields)
+        | some ⟨_,_,⟨some name,_⟩,some fields⟩ => pure (name,fields)
         | _ => recordItems hint t args ty record
       pure (ty,record.tag,items)
     | .elements count elem =>

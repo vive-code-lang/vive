@@ -1857,6 +1857,31 @@ keeps the selected reference. An existing loan keeps its referent
 type. A Boolean choice can initialize a fresh word with 0 or 1.
 A value input with fixed integer storage can widen a typed argument.
 
+An implicit borrow also keeps the referent’s written type when the
+parameter is an alias for a loan. Given `type Mark<I,V> = V`,
+`type Loan<I,V> = &Mark<I,V>` and
+`fn extent<I,V>(tag:Loan<I,V>, n:I):word => sizeof<I>()`,
+bind `pair:Mark<u8,word[2]> := [1,2]`. Both `extent(pair, 0)?`
+and `extent(&pair, 0)?` yield 1. A typed `u16(0)` supplies the
+storage of `I`, so `extent(pair, u16(0))?` yields 2.
+
+A field, element or loan can fix the storage of an integer parameter.
+A narrower value input can widen to that type in either declaration
+order. For `fn next<I:integer>(n:I, tag:&I):I => n +% 1`,
+bind `k:word := 1` and `n:u16 := 65535`. Both `next(n, k)?` and
+`[next(n, id(k)?)?, u16(1)][0]` yield 65536. If `k` has type
+`Tag<u8>` and `type Tag<A> = word`, the result retains `Tag<u8>`.
+The same rule applies through transparent aliases on either input.
+For `type Label<A,I> = I`, widening a `Label<u8,u16>` argument
+to satisfy `n:Label<A,I>` with `I = word` keeps `A = u8`.
+
+Lending a computed scalar keeps the same type arguments as lending
+a local of its type. Given `type Tag<I> = word` and
+`fn bump<I:integer>(tag:&Tag<I>, n:I):I => n +% 1`,
+bind `x:Tag<u8> := 1`. Then `[bump(id(x)?, 255)?, u16(1)][0]`
+yields 0. The addition wraps at eight bits before the array element
+widens. Use `bump<u16>(id(x)?, 255)?` to compute 256.
+
 A Boolean can share a bare generic read or value parameter with a
 structural integer that admits both 0 and 1. The same rule applies
 to inferred fields and array elements. Given

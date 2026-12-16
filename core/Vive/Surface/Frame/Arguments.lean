@@ -277,7 +277,9 @@ def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
   | .scope => s.roleExpr? label
 
 def State.inputViews (s : State) : Callables.InputViews :=
-  ⟨s.calls,s.shapes,fun n => s.shapes.placeType? s.types (s.path n)⟩
+  -- Capturing the whole state would copy the producer cache on every insert.
+  let {calls,shapes,types,bindings,projections,..} := s
+  ⟨calls,shapes,fun n => shapes.placeType? types (placePath bindings projections n)⟩
 
 /-- A selector on a scalar, byte storage or a computed receiver needs its
     expression tree. Declared record fields can name physical frame places. -/

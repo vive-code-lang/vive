@@ -106,7 +106,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
     if let some ty := (← saved.mapM placeType).join then return ty
     numberType other
   if booleanSyntax e then return ← eval.word e ((← booleanPeer e other dest peer).map Prod.fst)
-  if let some ty ← (operandContext (← get)).peerType? e other (numberType e) peer (Option.join <$> dest.mapM placeType) then
+  if let some ty ← (operandContext (← get)).peerType? e other peer (Option.join <$> dest.mapM placeType) then
     if resultCall e then return ← eval.numberInput e false (some ty)
     return ← eval.value e (some (← freshSlot ty))
   if let some n := negatedInteger? e then

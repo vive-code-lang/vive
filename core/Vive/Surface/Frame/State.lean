@@ -105,10 +105,15 @@ structure State.Control where
   blockValue? : Option BlockValue := none
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
 
+inductive ProducerQuery where
+  | ordinary
+  | written (expected : Option String)
+  deriving BEq, Hashable
+
 structure ProducerType where
   token : Token
   operands : Array Expr
-  spelling : String
+  known : OperandType
   fields? : Option (List (Expr × String)) := none
 
 /-- Restored together on leaving a lexical block. -/
@@ -122,7 +127,7 @@ structure State.Scope where
   calls : Callables := {}
   localCalls : Std.HashMap String LocalCall := {}
   /-- Projected types and written arguments within this statement's lexical scope. -/
-  producers : Std.HashMap (Nat × Nat × Option String) ProducerType := {}
+  producers : Std.HashMap (Nat × Nat × ProducerQuery) ProducerType := {}
 
 /-- During capture discovery, nested workers postpone reading through
     their receivers. Only the final pass needs their projected bodies. -/
@@ -289,19 +294,22 @@ def State.checkLocal (s : State) (t : Token) (opening : Option NamedPlace := non
 def State.binding? (s : State) (key : String) := s.bindings[key]?
 
 /-- Resolve the root once, then follow any fields opened in this scope. -/
-def State.path (s : State) (name : String) : String := Id.run do
+def placePath (bindings projections : Std.HashMap String String) (name : String) : String := Id.run do
   let bound := Id.run do
-    if s.bindings.isEmpty then return name
-    if let some n := s.binding? name then return n
+    if bindings.isEmpty then return name
+    if let some n := bindings[name]? then return n
     if name.contains '.' then
       if let root :: rest := name.splitOn "." then
-        if let some n := s.binding? root then return ".".intercalate (n :: rest)
+        if let some n := bindings[root]? then return ".".intercalate (n :: rest)
     return name
-  if s.projections.isEmpty || !bound.contains '.' then return bound
+  if projections.isEmpty || !bound.contains '.' then return bound
   let root :: rest := bound.splitOn "." | return bound
   return rest.foldl (fun place field =>
     let path := place ++ "." ++ field
-    s.projections.getD path path) root
+    projections.getD path path) root
+
+@[inline] def State.path (s : State) (name : String) : String :=
+  placePath s.bindings s.projections name
 
 /-- Lifted capture parameters follow the written frame. Their operands already
     refer to the declaration's places, even across lexical shadowing. -/

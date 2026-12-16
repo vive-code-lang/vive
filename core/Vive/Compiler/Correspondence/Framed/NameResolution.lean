@@ -118,10 +118,10 @@ private theorem Reads.mapM (f : α → Compile β) (g : α → Names → β)
 
 theorem path_names (s : State) (word : String) :
     s.path word = (names s).place word := by
-  unfold State.path Names.place
+  unfold State.path placePath Names.place
   change (names s).project _ = _
   congr 1
-  simp only [names, Names.rename, Names.binding?, State.binding?]
+  simp only [names, Names.rename, Names.binding?]
   by_cases empty : s.bindings.isEmpty
   · cases word.splitOn "." <;> simp [empty, Std.HashMap.getElem?_of_isEmpty empty, Id.run]
   simp only [empty, Bool.false_eq_true, ↓reduceIte]

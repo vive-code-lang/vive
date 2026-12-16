@@ -56,7 +56,7 @@ def Input.number (x other : Input) (dst : Option String) (saved : Option String 
     other.numberType
   if Surface.Frame.booleanSyntax x.term then
     return ← boolWord x.term.site (← x.readAs none ((← booleanPeer other dst peer).map Prod.fst))
-  if let some ty ← (operandContext ctx (← get)).peerType? x.term other.term x.numberType peer (Option.join <$> dst.mapM typeOf) then
+  if let some ty ← (operandContext ctx (← get)).peerType? x.term other.term peer (Option.join <$> dst.mapM typeOf) then
     if Surface.Frame.resultCall x.term then return ← x.numberInput false (some ty)
     return ← x.eval (some (← temporary ty))
   if let some n := Surface.Frame.negatedInteger? x.term then

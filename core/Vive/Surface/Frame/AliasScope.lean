@@ -96,10 +96,12 @@ private def AliasScope.outer (s : AliasScope) (scope : Core.TypeScope) : Core.Ty
     | _ => t
   | t => t
 
-def AliasScope.loan? (s : AliasScope) (scope : Core.TypeScope) (ty : Core.Ty) : Option Core.Ty :=
+/-- Reborrow an existing loan. For an implicit borrow, keep the written
+    referent so matching can recover arguments omitted by its storage. -/
+def AliasScope.asLoan (s : AliasScope) (scope : Core.TypeScope) (ty : Core.Ty) : Core.Ty :=
   match s.outer scope ty with
-  | t@(.ref _) => some t
-  | _ => none
+  | existing@(.ref _) => existing
+  | _ => .ref ty
 
 /-- A sequence can itself sit behind a shared loan. -/
 def AliasScope.parent (s : AliasScope) (scope : Core.TypeScope) (ty : Core.Ty) :=
@@ -142,9 +144,7 @@ where
     let (f,a) := (s.meet? scope f a).getD <| Id.run do
       let target := s.outer scope f
       if target matches .var _ then return (target,a)
-      let value := s.outer scope a
-      let value : Core.Ty := if (target matches .ref _) && !(value matches .ref _) then .ref value else value
-      return (target,value)
+      return (target, if target matches .ref _ then s.asLoan scope a else s.outer scope a)
     if let (.named n fs,Core.Ty.named m xs) := (f,a) then
       if n != m then return (f,a)
       let (fs,xs) ← arguments fs xs

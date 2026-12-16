@@ -810,8 +810,13 @@ their input types.
 A procedure body keeps a formal's applied spelling even when it
 denotes a numeric type parameter. Arithmetic keeps the first
 application with the result's storage. A call can borrow a temporary
-with that type. A shift uses its data operand alone. Predicates
-produce `bool`.
+with that type. When Surface lends a computed scalar, its matching
+type arguments specialize the call before the receiver widens the result.
+An implicit borrow retains the applied referent of a loan alias,
+including an aggregate argument. A narrower integer value can widen
+to storage set by a field, element or loan of another input. A widened
+input keeps the other type arguments of its declared alias. A shift
+uses its data operand alone. Predicates produce `bool`.
 
 A single aggregate can supply several independent type arguments.
 Match computed aggregates and named inputs in declaration order.

@@ -103,6 +103,15 @@ private def AliasScope.refinesScalar (s : AliasScope) (params : List String) (ol
   let .ok t := scope.resolve params actual.spelling | return false
   return (t.isScalar || t matches .var _) && (t == old || (scope.resolve params old.spelling).toOption.any (· == t))
 
+/-- A fixed operand wins. Otherwise a decimal defaults to f64,
+    a negative integer literal to i64, and other integers to word. -/
+inductive Evidence where
+  | typed | floating | signed | digits
+
+structure OperandType where
+  spelling? : Option String
+  kind : Evidence := .typed
+
 -- No source name has this spelling. An incompletely inferred
 -- constructor can still supply its other arguments.
 def openArgument := "#`open"
@@ -328,7 +337,7 @@ private def preferSlots (c : Callable) (aliases : AliasScope) (scope : Core.Type
       let lexical : Option Core.Ty := if same retained then some retained else do
         let f ← (({} : Core.TypeScope).resolve c.typeParams raw).toOption
         let a ← (({} : Core.TypeScope).resolve params actual).toOption
-        let a := if f matches .ref _ then (aliases.loan? scope a).getD a else a
+        let a := if f matches .ref _ then aliases.asLoan scope a else a
         ((bindInput [] f a (some aliases) params).lookup p).filter same
       chosen := (p,lexical.getD t) :: chosen
   return chosen ++ known
@@ -359,7 +368,7 @@ def inputBindings (c : Callable) (evidence defaults : TypeEvidence)
       else scope.resolve c.typeParams (unanchored declared) | continue
     let .ok a := scope.resolve params (unanchored actual) | continue
     let a ← match f, a, deferred with
-      | .ref _, .named .., some aliases => pure ((aliases.loan? (← aliases.get) a).getD (.ref a))
+      | .ref _, .named .., some aliases => pure (aliases.asLoan (← aliases.get) a)
       | _, _, _ => pure a
     let mut bs := bindInput bindings f a deferred params
     if let some aliases := deferred then
@@ -370,7 +379,11 @@ def inputBindings (c : Callable) (evidence defaults : TypeEvidence)
       let view ← match f, a.referent with
         | .view .., .named n _ => pure ((← aliases.get).alias? n).isSome
         | _, _ => pure false
-      if view || hasUnbound bs f then
+      -- A parameter with fixed storage can still inherit a written
+      -- scalar application through this input's transparent aliases.
+      let openPair := !bindings.isEmpty && !aliases.erasing.get.isEmpty &&
+        !(f matches .var _) && hasUnbound (bindInput [] f a) f
+      if view || openPair || hasUnbound bs f then
         let expanded ← aliases.get
         let .ok target := expanded.resolve c.typeParams (unanchored declared) | continue
         let .ok stored := expanded.resolve params (unanchored actual) | continue

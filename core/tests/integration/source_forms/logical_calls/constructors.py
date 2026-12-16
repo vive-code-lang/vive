@@ -731,6 +731,61 @@ pub fn caller(flag:bool, n:u16) -> marked narrow wide:word
         assert observe(fn, False, 65535) == (255, 0, 0)
         self.check_framed("sourceProgram")
 
+    def test_a_field_or_loan_fixes_the_width_of_a_narrower_input(self):
+        fn = self.export("""type Tag<A> = word
+type Same<I> = I
+type Label<A,I> = I
+record Box<T> value:T derive copy forget
+fn keep<T>(x y:T):T => x
+fn id<T>(x:T):T => x
+fn next<I:integer>(n:I, tag:&Same<I>):I => n +% 1
+fn step<I:integer>(box:Box<I>, n:Same<I>):I => n +% 1
+fn delta<I:integer,A>(n:Label<A,I>, k:&I):word => word(n +% 1) +% sizeof<A>()
+fn extent<A>(k:Tag<A>, n:A):word => sizeof<A>()
+pub fn caller() -> nested cell item fresh mark:word
+  k:Tag<u8> := 1
+  n := u16(65535)
+  a:Label<u8,u16> := n
+  guard delta(id(a)?, k)? == 65537
+  box:Box<word> := Box(1)
+  x := keep(next(u16(65535), k)?, 0)?
+  y := [next(n, id(k)?)?, u16(1)]
+  z := step(id(box)?, n)?
+  return x, y[0], z, step(Box(u8(1)), u16(255))?, extent(y[0], 0)?
+""", [], outputs=5)
+        assert observe(fn) == (65536, 65536, 65536, 256, 1)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_implicit_borrow_keeps_the_application_inside_a_loan_alias(self):
+        fn = self.export("""type Mark<I,V> = V
+type Loan<I,V> = &Mark<I,V>
+fn extent<I,V>(tag:Loan<I,V>, n:I):word => sizeof<I>()
+pub fn caller() -> scalar row fixed:word
+  k:Mark<u8,word> := 1
+  pair:Mark<u8,word[2]> := [1,2]
+  guard extent(k, 0)? == extent(&k, 0)?
+  return extent(k, 0)?, extent(pair, 0)?, extent(pair, u16(0))?
+""", [])
+        assert observe(fn) == (1, 1, 2)
+        self.check_framed("sourceProgram")
+
+    def test_borrowed_computed_input_fixes_the_result_before_promotion(self):
+        fn = self.export("""type Tag<I> = word
+fn id<T>(x:T):T => x
+fn keep<T>(a b:T):T => a
+fn narrow<I:integer>(tag:&Tag<I>, n:I):I => if tag == 0 then n else n +% 1
+pub fn caller(p:bool) -> item arm fixed:word
+  x:Tag<u8> := 1
+  y:Tag<u16> := 0
+  vals := [narrow(id(x)?, 255)?, u16(7)]
+  chosen := keep(narrow(if p then x else y, 255)?, u16(1))?
+  wide := narrow(id(x)?, u16(255))?
+  return vals[0], chosen, wide
+""", [c.c_bool])
+        assert observe(fn, True) == (0, 0, 256)
+        assert observe(fn, False) == (0, 255, 256)
+        self.check_framed("sourceProgram")
+
     def test_aggregate_arguments_fix_the_width_before_a_wider_destination(self):
         fn = self.export("""type Mark<I> = u8
 type Items<I> = Mark<I>[2]

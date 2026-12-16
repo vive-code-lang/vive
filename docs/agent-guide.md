@@ -1463,7 +1463,7 @@ In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := fo
 
 ### Size the domain for the largest intermediate
 
-`type` preserves identity. Inputs, fields and arithmetic keep the first matching type arguments for their storage. Loan choices keep the first referent type. Borrowed literals inherit input width. Structural integers admitting 0 and 1 accept bool. `domain Octet = u8` needs `Octet(x > 0)`. `~Octet(0)` yields 255.
+`type` preserves identity. Inputs, borrowed temporaries, fields and arithmetic keep the first type arguments matching storage. Loan choices keep the first referent type. Borrowed literals inherit input width. Integers can widen to a field, element or loan’s width. Structural integers admitting 0 and 1 accept bool. `domain Octet = u8` needs `Octet(x > 0)`. `~Octet(0)` yields 255.
 
 `squares.vive`
 
