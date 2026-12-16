@@ -770,8 +770,8 @@ For `syntax stem=A, syntax rows=[{stem}_{Side}]`, a later
 `static for {Side} in [left]` fills the open part of the name.
 Forwarding `rows` there gives the helper `[A_left]`.
 If you leave the first part open in `{Slot}_left` or `[{Slot}_left]`,
-the file that supplies the value for `{Slot}` determines which type
-the helper reads.
+the nearest `{Slot}` column at the read or forwarding call supplies
+that part. Its file determines which type the helper reads.
 For a forwarded list, `expand pick(dst,{t}.from_bits,{p}::Item.cells)`
 can read a type and a catalog from different files. Look for the type
 in `aliases` and the catalog cell in `constants`. A name such as

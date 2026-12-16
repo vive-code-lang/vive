@@ -2267,7 +2267,7 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
   let home := o.family.definitionId
   let mut o := o
   if text.contains '{' then
-    for loop in group.loops.tail.reverse do
+    for loop in group.loops.tail do
       for key in loop.names, j in [:loop.names.size] do
         unless o.acquires text key do continue
         let a := if loop.rows.size == 1 then slotValue reader known loop.rows[0]![j]!
@@ -2782,7 +2782,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let selected := fun (parts : Captured) (text : String) =>
         if text.front != '{' then none else
         let key := leadingName text
-        loops.reverse.findSome? fun l => do
+        loops.findSome? fun l => do
           let j ← l.names.findIdx? (· == key)
           guard (!l.rows.isEmpty)
           return l.rows.toList.flatMap fun row =>

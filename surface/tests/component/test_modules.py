@@ -2088,9 +2088,11 @@ pub fragment Give(place dst,syntax K=Key)
 
     def test_an_open_leading_segment_can_select_two_files_in_one_loop(self):
         provider = """type A_left = u8
+type B_left = u32
 pub fragment Take(place dst,syntax rows,syntax key)
   dst = 0
-  static for {Slot} in [A,key]
+  static for {Slot} in [B]
+    static for {Slot} in [A,key]
 """
         sender = """import lib (Take)
 type A_left = u16
@@ -2098,8 +2100,8 @@ pub fragment Read(place dst)
 """
         app = 'import wire (Read)\npub fn go() -> dst:word\n  expand Read(dst)'
         for operand, body in (
-            ('{Slot}_left', '    dst = dst *% 100 +% {rows}.bit_width'),
-            ('[{Slot}_left]', '    static for item in rows\n      dst = dst *% 100 +% {item}.bit_width'),
+            ('{Slot}_left', '      dst = dst *% 100 +% {rows}.bit_width'),
+            ('[{Slot}_left]', '      static for item in rows\n        dst = dst *% 100 +% {item}.bit_width'),
         ):
             wire = sender + f'  expand Take(dst,{operand},A)'
             files = {'lib.vive': provider + body, 'wire.vive': wire}

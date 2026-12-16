@@ -4869,7 +4869,8 @@ the helper reads `A_left` even inside its own `Side` loop. In a
 closed call, changing only `A_right` leaves this selection intact.
 
 The first segment can itself be open. Suppose a caller supplies
-`[{Slot}_left]`. A helper fills `{Slot}` in `[A,key]`, with `key`
+`[{Slot}_left]`. The nearest marked column at the read or forwarding
+call supplies `{Slot}`. Suppose that column iterates `[A,key]`, with `key`
 supplied as `A` by the caller. The two `A_left` names come from
 different files. If both types are used, the contract records both.
 A literal type used only in a private statement row stays private.
