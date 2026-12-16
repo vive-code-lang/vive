@@ -677,7 +677,11 @@ own `instantiate` even if the provider has a declaration of the same name.
 Inside `static for kind in [codes]`, the heading `{kind} Keys = x`
 supplies `x` to a later loop over `Keys`. If that loop reads `Fee::{item}`,
 the [template review](../tests/integration/packages/import_contracts.py)
-includes `Fee::x`.
+includes `Fee::x`. If the caller supplies `kind`, the review follows
+the possible members or fields of `Keys` as well as the provider's
+collection. A modifier such as `mobile` preserves the selected
+declaration's field types. A sibling `static table Widths =` supplies
+its generated rows when the review can compute them.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules

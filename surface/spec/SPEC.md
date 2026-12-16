@@ -933,9 +933,13 @@ A known collection contributes its `rows`. The selector retains
 `(..)` for product fields. A fixed earlier sibling supplies those
 rows only when it has the selected kind. A sibling alias can refer to
 another product declared before the selector. Its type arguments can
-choose the product. Names inside a provider's own alias keep their
-original scope. If a branch or supplied name can shadow the file
-catalog, the report includes dependent reads through either collection.
+choose the product. The alias can quote the product or a type argument
+in backticks. Names inside a provider's own alias keep their
+original scope. A sibling table with known projected rows shadows
+the file table just as a literal table does. If a branch or a supplied
+name, modifier or declaration keyword can shadow the file catalog,
+the report includes dependent reads through either collection.
+Variant cases that depend on an input remain symbolic.
 Aliases from separate branches can contribute several possible layouts.
 A collection passed through a loop retains its caller’s scope. Cells and field spreads
 follow declaration order. Array dimensions can use a later catalog

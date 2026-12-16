@@ -1975,6 +1975,18 @@ pub family Make name
     old = capture(generated)["templates"]
     assert capture(generated.replace("{kind}", "codes"))["templates"] == old
     assert capture(generated.replace("x=7", "x=8"))["templates"] != old
+    supplied = generated.replace("Make name", "Make name kinds=[codes]").replace("in [codes]", "in kinds")
+    constants = capture(supplied.replace("other=9", "other=9 spare=5"))["templates"]["Make"]["constants"]
+    assert constants["Fee::x"] == 7 and "Fee::spare" not in constants
+    variant = supplied.replace("[codes]", "[variant] cell=x").replace("{kind} Keys = x", "mobile {kind} Keys = {cell}")
+    assert capture(variant)["templates"]["Make"]["constants"]["Fee::x"] == 7
+    layout = """type Lane = u8
+pub family Make name kind=record
+  pub mobile kind name repr C x:Lane derive copy forget
+"""
+    assert capture(layout.replace("u8", "u32")) != capture(layout)
+    handle = "pub family Make tag\n  pub opaque Handle_{tag}\n"
+    assert capture(handle.replace("Handle_", "Ticket_")) != capture(handle)
     annotated = """codes Fee = x=7
 pub family Make name
   static for kind cols in [codes columns]
@@ -1997,6 +2009,8 @@ pub family Make name
       return
 """
     assert capture(table)["templates"]["Make"]["selections"][0]["rows"] == [["3"]]
+    projected = table.replace("Widths\n    3", "Widths =\n    static for width in [3]\n      {width}")
+    assert capture(projected)["templates"]["Make"]["selections"][-1]["rows"] == [["3"]]
     # One table selects both a generated alias and its namesake catalog.
     origin = work / "layout.vive"
     raw = "record Raw x y:word derive copy forget\npub type Base = Raw\n"
@@ -2023,6 +2037,8 @@ pub family Make name
         # Both declarations in a branch appear together.
         (last + "\nrecord Point z w:word derive copy forget",
          "static if gate == 1\n  type Other = Last<word,Base>\n  type Point = Other"),
+        ("record Other z w:word derive copy forget",
+         "static if gate == 1\n  type Other = Base\n  type Point = `Other`"),
         (foreign + "\nrecord Skip unused:word derive copy forget", branch + "\ntype Point = Last<Skip,Base>"),
         (foreign + "\ntype Part = Foreign", branch + "\n  type Part = Base\n" + part),
         # A sibling can appear after the alias but before the selector.

@@ -710,10 +710,12 @@ private def productRow? (known : Thunk Captured) (s : TemplateDeclarations.Scope
   let mut form := closed word
   let mut modifiers := ""
   let mut changed := form != word.toString
-  for op in ["pub","static"] do
-    if form != op then continue
-    modifiers := modifiers ++ op ++ " "
-    word := ({row with startPos := word.stopPos} : Substring).trimLeft.takeWhile (!·.isWhitespace)
+  for forms in [["pub"],"static" :: productAccess,["mobile"]] do
+    unless forms.contains form do continue
+    let rest := ({row with startPos := word.stopPos} : Substring).trimLeft
+    if opaqueName form rest then break
+    modifiers := modifiers ++ form ++ " "
+    word := rest.takeWhile (!·.isWhitespace)
     form := closed word
     changed := changed || form != word.toString
   guard changed

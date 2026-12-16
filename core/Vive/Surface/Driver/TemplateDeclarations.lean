@@ -49,7 +49,7 @@ private structure Siblings where
   catalog : Thunk Frame.CodeProjection.Prefix := .pure {}
   book : Thunk Frame.CodeProjection.Prefix := catalog
   definite : Std.HashMap (String × Bool) Sibling := {}
-  possible : List (String × String × Sibling) := []
+  possible : List (String × String × Bool × Thunk (List Sibling)) := []
 
 private def Sibling.product (d : Sibling) := !d.catalog && !d.deferredFields
 
@@ -409,18 +409,46 @@ def selectedColumns (words : List String) (bound : String → Bool) : List (List
     guard (can i "columns" && words[i+1]?.any columnName)
     (Source.catalog (words.take 2 ++ "columns" :: words.drop (i+1))).schema?
 
-private def stagedCodes? (s : Substring) (bound : String → Bool) : Option Substring := do
-  guard (Source.Rows.topLevel s)
-  let after := fun (s : Substring) (literal : String) => do
-    let w := s.takeWhile (!·.isWhitespace)
-    let key := w.toString
-    guard (key == literal || suppliedWord bound literal key)
-    return ({s with startPos := w.stopPos} : Substring).trimLeft
-  let read := fun head => do
-    let body ← after head "static"
-    guard ((after body "codes").isSome)
-    return body
-  ((after s "pub").bind read) <|> read s
+def productAccess := ["opaque","sealed","private"]
+
+/-- With only a name, opaque declares a host type. -/
+def opaqueName (kind : String) (next : Substring) :=
+  kind == "opaque" && (next.dropWhile (!·.isWhitespace)).trimLeft.isEmpty
+
+private structure OpenHead where
+  staged : Bool
+  allows : String → Bool
+  row : Substring
+  rest : Substring
+
+/-- Walk [pub] [private] [mobile] kind or [pub] static kind.
+    A supplied word can have several roles at one position. -/
+private def suppliedHeads (row : Substring) (bound : String → Bool) : List OpenHead := Id.run do
+  let mut s := row
+  let mut bare := true
+  let mut access := false
+  let mut mobile := false
+  let mut staged := false
+  let mut out := []
+  for i in [:4] do
+    unless bare || access || mobile || staged do break
+    let word := s.takeWhile (!·.isWhitespace)
+    let op := word.toString
+    let rest := {s with startPos := word.stopPos}
+    let free := bound op
+    let can := fun (k : String) => free || op == k ||
+      ((op.front == '{' || op.front == k.front) && composedWord op k)
+    if bare || access || mobile then
+      if free || op.contains '{' || ["codes","type","resource","record","variant"].contains op then
+        out := (⟨false,can,s,rest⟩ : OpenHead) :: out
+    if staged && (can "codes" || can "table") then
+      out := ⟨true,can,s,rest⟩ :: out
+    mobile := (bare || access) && can "mobile"
+    access := bare && productAccess.any can
+    staged := bare && can "static"
+    bare := i == 0 && can "pub"
+    s := rest.trimLeft
+  return out
 
 private def columnBlock (s : Substring) := s.front == 'c' && Source.lineTokens s == ["columns"]
 
@@ -453,11 +481,12 @@ private def deferredFields? (fields : List String) (dynamic : Bool) (body : Thun
 
 /-- Literal projected rows have the same heading as an ordinary
     catalog. Keep directives and caller-dependent storage symbolic. -/
-private def projectedFields? (source : Array String) (site : Nat) (s : Substring)
+private def projectedFields? (source : Array String) (site : Nat) (s : Substring) (heads : List OpenHead)
     (keys : Frame.Substitution.Bindings) (resolve : String → Option String) : Option (List (List String)) := do
   let projected := Source.projectedCollection s
   let literal := projected || Source.codesHead s
-  let opened? := if literal then none else stagedCodes? s keys.contains
+  let opened? := if literal then none else heads.findSome? fun h =>
+    if h.staged && h.allows "codes" then some h.row else none
   guard (literal || opened?.isSome)
   let raw := Source.catalogWords (opened?.getD s)
   let header := if projected then raw.tail else raw
@@ -498,39 +527,57 @@ def kindWord (row : Substring) := (row.takeWhile fun c => !c.isWhitespace && c !
     Only a fixed declaration kind can hide a lexical name. -/
 def literalKind (row : Substring) (bound : String → Bool) :=
   let bare := Source.RowHead.bare row
-  let fixed := fun (s : Substring) =>
-    let key := kindWord s
-    !key.contains '{' && !bound key
-  (row.startPos == bare.startPos || !bound "pub") && fixed bare &&
-    (Source.RowHead.after? bare "static" <|> Source.RowHead.after? bare "policy" <|>
-      Source.RowHead.after? bare "asm").all fixed
+  let fixed := fun (key : String) => !key.contains '{' && !bound key
+  let key := kindWord bare
+  (row.startPos == bare.startPos || !bound "pub") && fixed key &&
+    if productAccess.contains key then
+      (Source.RowHead.after? bare key).all fun next =>
+        opaqueName key next || fixed (kindWord next) && (Source.RowHead.after? next "mobile").all (fixed ∘ kindWord)
+    else if ["static","policy","asm","mobile"].contains key then
+      (Source.RowHead.after? bare key).all (fixed ∘ kindWord)
+    else true
 
-private def siblingScope (q : Option Frame.CodeProjection.Prefix) : Frame.Family.Scope :=
-  q.elim {} fun book => {codes := book.codes,bindings? := some {}}
+private def siblingScope (q : Option Frame.CodeProjection.Prefix) (repeated := false) : Frame.Family.Scope :=
+  q.elim {} fun book => {codes := book.codes repeated,bindings? := some {}}
+
+private def substitutes (env : Frame.Substitution.Bindings) (text : String) :=
+  !(Frame.Substitution.scan text env 0 0 ⟨"",{number := 0}⟩).origin.changes.isEmpty
+
+private def Scope.spelling (g : Scope) (key : String) :=
+  if key.contains '{' then Frame.Substitution.text key g.bindings else key
 
 /-- A preceding declaration shadows the file catalog. If its rows
     still require caller syntax, leave the selector symbolic. -/
-private def sibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
-    (defs : Thunk Frame.TemplateScope) (i : Nat) (head : Substring) (deferred : Bool) (prior : Siblings) : Siblings :=
+private def readSibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
+    (defs : Thunk Frame.TemplateScope) (i : Nat) (head : Substring) (deferred : Bool)
+    (prior : Siblings) (repeated : Bool) : Option (String × Sibling × Siblings) := do
   let text := head.toString
   let header : Source.Rows.HeaderRow := ⟨(Source.Rows.Cursor.mk 0 i).row text,Nat.zero_le _,rfl⟩
   let names := Source.LocalNames.Inventory.add {} header
   let catalog := !names.codes.isEmpty
-  let labels := if catalog then names.codes else names.tables ++ names.nominal
+  let (key,_,_) ← names.codes[0]? <|> names.tables[0]? <|> names.nominal[0]?
   let last := Frame.FamilyBody.nextStart f.body
     (fun s => Frame.FamilyBody.padding s < g.indent || Source.Rows.topLevel (s.toSubstring.drop g.indent)) (i+1)
-  let spelling := fun (key : String) => if key.contains '{' then Frame.Substitution.text key g.bindings else key
   let read : Thunk Frame.CodeProjection.Prefix → Option Frame.CodeProjection.Prefix := fun before => Id.run do
     let lines := (f.body.extract i last).mapIdx fun j row => if j == 0 then text else row.drop g.indent
     -- A variable name can still supply fixed members or fields.
-    let lines := match labels[0]? with
-      | some (key,_,_) =>
-        if !key.contains '{' then lines else
-        let ws := Source.catalogWords lines[0]!.toSubstring
-        let k := if ws.head? == some "static" then 2 else 1
-        lines.set! 0 (" ".intercalate (ws.set k (ws[k]!.replace key (spelling key))))
-      | none => lines
-    if !deferred && !names.tables.isEmpty then
+    let lines := if !key.contains '{' then lines else
+      let ws := Source.catalogWords lines[0]!.toSubstring
+      let k := if ws.head? == some "static" then 2 else
+        ws.length - (Source.recordModifiers (Source.nominalHeader ws).2).2.2.length + 1
+      lines.set! 0 (" ".intercalate (ws.set k (ws[k]!.replace key (g.spelling key))))
+    let projected? : Option (Array Frame.ExpandedRow) ← if deferred then do
+      if !Source.projectedCollection lines[0]!.toSubstring then return none
+      for j in [:lines.size] do
+        let text := if j == 0 then " ".intercalate ((Source.catalogWords lines[0]!.toSubstring).drop 3) else lines[j]!
+        if substitutes g.bindings text then return none
+      let scope := {before.get with
+        stop := 0, products := prior.book.map (·.products.get), layouts := prior.book.map (·.layouts.get)}
+      let .ok result := Frame.CodeProjection.expand f.file lines 0 #[] scope defs.get | return none
+      pure (some result.rows)
+    else pure none
+    if !names.tables.isEmpty then
+      let lines := projected?.elim lines fun items => items.map (·.text)
       let readRow := fun path text line => do
         let tokens := Frame.rowTemplate (← lex path text line)
         return (← Pass.finish (Frame.Family.tableLine cell <* expect "<eof>") {path,tokens}).1
@@ -541,21 +588,15 @@ private def sibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
       let name := d.header.words[2]!
       let value := Thunk.pure (p.groups.group? name,some (Frame.NamedRows.ofDeclaration d))
       return some {p with groups := {p.groups with rendered := p.groups.rendered.insert name value}}
-    let rows ← if deferred then do
-      if !Source.projectedCollection lines[0]!.toSubstring then return none
-      let bound := fun s => (Frame.Substitution.scan s g.bindings 0 0 ⟨"",{number := 0}⟩).origin.changes
-      for j in [:lines.size] do
-        let text := if j == 0 then " ".intercalate ((Source.catalogWords lines[0]!.toSubstring).drop 3) else lines[j]!
-        unless (bound text).isEmpty do return none
-      let scope := {before.get with
-        stop := 0, products := prior.book.map (·.products.get), layouts := prior.book.map (·.layouts.get)}
-      let .ok result := Frame.CodeProjection.expand f.file lines 0 #[] scope defs.get | return none
-      pure result.rows
-    else pure (lines.mapIdx fun j s =>
+    let rows := projected?.getD (lines.mapIdx fun j s =>
       (⟨if j == 0 then literalHeader s else s,{number := i+j+1}⟩ : Frame.ExpandedRow))
     let mut p := before.get
     if let some (label,_,_) := names.nominal[0]? then
-      let name := spelling label
+      let name := g.spelling label
+      -- A variant with unresolved cases cannot use the namesake provider.
+      if catalog then
+        let items := Thunk.pure (none,p.groups.namedRows? name)
+        p := {p with groups := {p.groups with rendered := p.groups.rendered.insert name items}}
       -- The provider's earlier aliases still refer to its own nominal.
       -- Reserve a separate identity for a sibling that shadows it.
       if (p.products.get.types.lookup? name).isSome then
@@ -570,19 +611,54 @@ private def sibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
   -- An alias can depend on a sibling through a type argument.
   let bare := Source.RowHead.bare header.slice
   let inputs := if !Source.RowHead.begins bare ["type"] then [] else
-    (Frame.CodeProjection.aliasInputs? (Source.lineTokens bare)).getD []
+    (Frame.CodeProjection.aliasInputs? (Frame.TypeNames.dataNotation (Source.lineTokens bare))).getD []
   let selected := if inputs.any (fun key => prior.definite.contains (key,true)) then pending else
     Thunk.mk fun _ => read prior.catalog
   let declaration : Sibling :=
-    ⟨last,catalog,deferred || !names.tables.isEmpty,selected.map siblingScope,inputs,parent,read⟩
-  let fixed := parent == 0 && literalKind header.slice g.bindings.contains
-  labels.foldl (init := prior) fun m (key,_,_) =>
-    let pattern := if g.bindings.contains key then "{" ++ Frame.Family.unbraced key ++ "}" else key
-    if fixed && !pattern.contains '{' then
-      {m with definite := m.definite.insert (key,declaration.product) declaration,
-              book := pending.map (fun q => q.getD prior.book.get),
-              catalog := if declaration.product then prior.catalog else selected.map (fun q => q.getD prior.catalog.get)}
-    else {m with possible := (pattern,spelling key,declaration) :: m.possible}
+    ⟨last,catalog,deferred || !names.tables.isEmpty,selected.map (siblingScope · repeated),inputs,parent,read⟩
+  let complete := {prior with
+    book := pending.map (fun q => q.getD prior.book.get)
+    catalog := if declaration.product then prior.catalog else selected.map (fun q => q.getD prior.catalog.get)}
+  return (key,declaration,complete)
+
+/-- A supplied keyword can produce several declarations. Register the
+    selector once and read its possible layouts only when selected. -/
+private def sibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
+    (defs : Thunk Frame.TemplateScope) (i : Nat) (row : Substring)
+    (declared deferred : Bool) (heads? : Option (List OpenHead)) (prior : Siblings) : Siblings := Id.run do
+  let read := readSibling f g parent defs i
+  let pattern := fun key => if g.bindings.contains key then "{" ++ Frame.Family.unbraced key ++ "}" else key
+  let mut out := prior
+  if declared then
+    if let some (key,d,m) := read row deferred prior false then
+      let pat := pattern key
+      if parent == 0 && heads?.isNone && !pat.contains '{' then
+        return {m with definite := m.definite.insert (key,d.product) d}
+      out := {out with possible := (pat,g.spelling key,d.product,.pure [d]) :: out.possible}
+  let some heads := heads? | return out
+  let changes := substitutes g.bindings
+  let dynamic := Thunk.mk fun _ => (declarationRows f.body i true).any changes 1
+  for ⟨staged,allows,_,rest⟩ in heads do
+    let name := (rest.trimLeft.takeWhile (!·.isWhitespace)).toString
+    let key := Source.memberName (Source.Targets.name name)
+    unless headingName key do continue
+    let label := g.spelling key
+    let varies := Thunk.mk fun _ => (Source.lineTokens rest).tail.any changes || dynamic.get
+    for product in if staged then [false] else [false,true] do
+      let forms := if staged then ["table","codes"] else
+        if product then ["resource","record","type"] else ["variant","codes"]
+      let variants := Thunk.mk fun _ => forms.filterMap fun form => do
+        guard (allows form)
+        let text := (if staged then "static " else "") ++ form ++ rest.toString
+        guard (text != row.toString)
+        let (_,d,_) ← read text.toSubstring (Source.projectedCollection text.toSubstring) prior product
+        let scope := d.scope.get
+        let selected := if product then !d.inputs.isEmpty || (scope.fields? label).isSome else
+          (scope.codes.group? label).isSome != (scope.codes.namedRows? label).isSome
+        guard (selected || varies.get)
+        return d
+      out := {out with possible := (pattern key,label,product,variants) :: out.possible}
+  return out
 
 /-- A conditional alias can name a product or project one of its arguments.
     Follow those operands in the scope at the selector. Visit each name once,
@@ -592,9 +668,9 @@ private def Siblings.candidates (m : Siblings) (i : Nat) (name : String) (produc
   let (key,fields) := Frame.Family.rowSource name product
   let select := fun scope (k : String) =>
     (⟨scope,if fields && !product then k ++ "(..)" else k,false⟩ : Collection)
-  let matching := fun k => m.possible.filterMap fun (pat,label,d) =>
-    if d.product == fields && d.after ≤ i && (choices pat fun _ => #[k]).contains k then
-      some (label,d) else none
+  let matching := fun k => m.possible.flatMap fun (pat,label,field,ds) =>
+    if field != fields || !(pat == k || composedWord pat k) then [] else
+    ds.get.filterMap fun d => if d.after ≤ i then some (label,d) else none
   let direct := matching key
   let choices := direct.map fun (k,d) => select d.scope.get k
   if !fields then choices else Id.run do
@@ -795,11 +871,13 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       if let some row := product g s then
         products? := some ((products?.getD f.body).set! i row)
         s := row.toSubstring.drop g.indent
+    let heads? := if top && !literalKind s g.bindings.contains then some (suppliedHeads s g.bindings.contains) else none
     let fields? := if privateBody || g.fields?.isSome then none
-      else projectedFields? f.body i s g.bindings fun key => (catalog key).map (·.name)
-    if top &&
-        (Source.codesHead s || Source.projectedCollection s || Source.staticTable s || Source.Headers.productHead s) then
-      earlier := earlier.map (sibling f g parent defs i s fields?.isSome)
+      else projectedFields? f.body i s (heads?.getD []) g.bindings fun key => (catalog key).map (·.name)
+    let declared := top &&
+      (Source.codesHead s || Source.projectedCollection s || Source.staticTable s || Source.Headers.productHead s)
+    if declared || heads?.isSome then
+      earlier := earlier.map (sibling f g parent defs i s declared fields?.isSome heads?)
     let some op := if privateBody then
         if g.assembly && Source.AssemblyText.header s then some "instructions"
         else control? s.trimLeft <|> if candidates.contains i then some "for" else none
@@ -847,8 +925,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let siblings := fun product =>
       let names := previous.get.definite.fold (init := #[]) fun out (k,fields) d =>
         if product == fields && d.after ≤ i then out.push k else out
-      previous.get.possible.foldl (init := names) fun out (_,key,d) =>
-        if product == d.product && d.after ≤ i && !out.contains key then out.push key else out
+      previous.get.possible.foldl (init := names) fun out (_,key,field,ds) =>
+        if product == field && !out.contains key && ds.get.any (·.after ≤ i) then out.push key else out
     let choose := fun (key : String) (product : Bool) (c : Collection) =>
       if c.argument || key.front == '{' || identity.get.contains (key.takeWhile (· != '.')) then c else
       (previous.get.definite[Frame.Family.rowSource c.name product]?).elim c fun d =>
@@ -1188,18 +1266,27 @@ private def completeColumns (ctx : Source.Headers.Context) (text : String) :=
 def selectedPattern? (body : Array String) (site keyword : Nat) (tokens : Thunk (Array Token))
     (choose : Nat → Array String → Option String) (bound : String → Bool)
     (ctx : Thunk Source.Headers.Context) (defaults : Frame.PlaceTypes) : Option SelectedPattern := Id.run do
+  let row := body[site]!.toSubstring.trimLeft
+  let next := fun (s : Substring) => (s.dropWhile (!·.isWhitespace)).trimLeft
+  let firstWord := Nat.repeat next keyword row
+  let start := keyword
+  let word := fun n => (tokens.get[n]?.map Token.text).getD ""
+  let modifier := fun n => let key := word n; if bound key then "" else key
+  let form := modifier keyword
+  let keyword := if productAccess.contains form && !opaqueName form (next firstWord) then keyword+1 else keyword
+  let keyword := if modifier keyword == "mobile" then keyword+1 else keyword
   let is_ := fun n key => (choose (keyword+n) #[key]).isSome
-  let token := fun n => (tokens.get[keyword+n]?.map Token.text).getD ""
+  let token := fun n => word (keyword+n)
   -- An arrow after the input group rules out a raw in/ok/err header.
   if token 2 == "(" && (Frame.Logical.afterInputs? tokens.get (keyword+2)).any
       (fun i => tokens.get[i]?.any (fun t => t.text == "->" || t.text == "=>")) then return none
-  let row := body[site]!.toSubstring.trimLeft
-  let next := fun (s : Substring) => (s.dropWhile (!·.isWhitespace)).trimLeft
-  let tail := if keyword == 0 then row else if keyword == 1 then next row else next (next row)
+  let tail := Nat.repeat next (keyword-start) firstWord
   let head := fun (form : String) (words : Nat) =>
     let last := if words == 2 then next tail else tail
     let end_ := (last.takeWhile (!·.isWhitespace)).stopPos
-    let form := if keyword == 0 then form else "pub " ++ form
+    let form := if keyword == start then form else
+      " ".intercalate (((tokens.get.extract start keyword).toList.map Token.text) ++ [form])
+    let form := if start == 0 then form else "pub " ++ form
     withKeyword {row with stopPos := end_} form
   let rows := Thunk.mk fun _ => declarationRows body site true
   let first : Thunk (Option String) := Thunk.mk fun _ =>
@@ -1229,7 +1316,7 @@ def selectedPattern? (body : Array String) (site keyword : Nat) (tokens : Thunk 
       if let some (_,text) := pattern group 0 then
         if (rawSlots? text.toSubstring bound).isSome then
           return some {resolved := text,written := headingText tokens.get}
-  if keyword > 1 || tokens.get.any (fun t => t.text == "->" || t.text == "=>") then return none
+  if start > 1 || tokens.get.any (fun t => t.text == "->" || t.text == "=>") then return none
   let data := fun form n => nominalText (rows.get.set! 0 (head form n))
   let accept := fun text => (ctx.get.plan {} (({} : Source.Rows.Cursor).row text)).isOk
   let full := fun text => some ({resolved := text,written := nominalText rows.get} : SelectedPattern)
