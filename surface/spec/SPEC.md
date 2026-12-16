@@ -8387,6 +8387,10 @@ that takes one or more cuts of an octet slice keeps the shared byte layout.
 Two whole writable inputs of kinds `mutview<u8>` and
 `mutbytes` give a fresh `mutbytes` descriptor. The typed arm
 can itself choose between writable views.
+For `row := if first then typed else raw`, `x := row[0]`
+reads a `word`. If the byte is 255, `row[0] = x +% x` refuses
+to store 510 and leaves 255 in place. Bind the same choice
+with `row:mutview<u8> :=` to add as `u8` and store 254.
 A writable first arm can give a fresh cut of a computed
 view its destination. For editable `dst:mutbytes` and
 `b c:mutview<u8>`, the choice

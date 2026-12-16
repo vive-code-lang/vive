@@ -440,6 +440,20 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
                          [(510, 510, 511, 8), (386, 386, 1985, 8), (130, 256, 640, 8)])
         self.check_framed("sourceProgram")
 
+    def test_octet_choice_sets_the_write_width(self):
+        source = """pub fn caller(edit a:mutbytes, edit b d:mutview<u8>, n:word)
+  row := if n < 2 then (if n == 0 then b else d) else a
+  x := row[0]
+  row[0] = x +% x
+"""
+        inputs = [BYTE, c.c_size_t] * 3 + [WORD]
+        raw = self.export(source, inputs, outputs=0)
+        typed = self.export(source.replace("row :=", "row:mutview<u8> :="), inputs, outputs=0)
+        a, b, d = (c.c_uint8(255) for _ in range(3))
+        args = (c.byref(a), 1, c.byref(b), 1, c.byref(d), 1, 0)
+        assert not raw(*args) and (a.value, b.value, d.value) == (255, 255, 255)
+        assert typed(*args) and (a.value, b.value, d.value) == (255, 254, 255)
+
     def test_literal_lends_to_a_nested_window_choice(self):
         source = """fn tail(data:bytes<u16be>) -> part:bytes@data => data.bytes[1..]
 pub fn caller(src:bytes, first:bool):word
