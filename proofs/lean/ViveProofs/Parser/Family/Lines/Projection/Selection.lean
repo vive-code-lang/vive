@@ -38,20 +38,40 @@ theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, SingleToken x) : S
     rw [←Array.back!_eq_back?]
     exact (indexed all_ _).rename (by decide : Single "<eof>")
 
+open Vive.Surface in
+/-- Joining unmarked source words introduces no private spelling. -/
+private theorem joined_plain (ts : Array Token) (i k : Nat) (h : ∀ j : Nat, ts[j]!.role = .ordinary) :
+    Frame.Template.joinedRole ts i k = .ordinary := by
+  unfold Frame.Template.joinedRole
+  split
+  · exact h _
+  · dsimp only
+    conv => lhs; enter [1,1,1]; whnf
+    simp only [h,Bool.false_eq_true,ite_false,pure_bind]
+    let step := fun (a : Nat) (r : MProd Frame.LocalMarks Nat) =>
+      (pure (.yield ⟨r.fst,r.snd + ts[a]!.text.length⟩) : Id (ForInStep (MProd Frame.LocalMarks Nat)))
+    have empty : (forIn [i:k] ⟨[],0⟩ step).run.fst = [] := by
+      simp only [Std.Range.forIn_eq_forIn_range',List.forIn_eq_foldlM,Id.run,pure_bind]
+      simp only [bind,pure,Functor.map,←List.foldl_eq_foldlM]
+      apply List.foldlRecOn (motive := fun r : ForInStep (MProd Frame.LocalMarks Nat) => r.value.fst = [])
+      · rfl
+      · intro r clean j _
+        cases r <;> exact clean
+    conv => lhs; enter [1,1,1]; change ((forIn [i:k] ⟨[],0⟩ step).run.fst).reverse; rw [empty]
+    rfl
+
 theorem rejoined (scan : Vive.Surface.lex p src n = .ok ts) : ∀ x ∈ (rowTemplate ts).toList, SingleToken x := by
   intro x mem
-  have same : x.placeKey = x := by
-    obtain ⟨i,_,_,entry⟩ := (Parser.Layout.Template.source ts).member mem
-    have lt := Nat.lt_of_lt_of_le entry.bounds.1 entry.bounds.2
-    have plain := lexical scan (Array.mem_toList_iff.mpr (Array.getElem_mem lt))
-    rw [←getElem!_pos ts i lt] at plain
+  have plain (j : Nat) : ts[j]!.role = .ordinary := by
+    by_cases bound : j < ts.size
+    · rw [getElem!_pos ts j bound]
+      exact lexical scan (Array.mem_toList_iff.mpr (Array.getElem_mem bound))
+    · rw [getElem!_neg ts _ bound]
+      rfl
+  apply SingleToken.plain
+  · obtain ⟨i,_,_,entry⟩ := (Parser.Layout.Template.source ts).member mem
     rw [entry.origin]
-    unfold Parser.Layout.Template.spanToken Vive.Surface.Frame.Template.joinedRole
-    dsimp only
-    split
-    · simp [Token.placeKey,plain]
-    · split <;> simp [Token.placeKey,plain]
-  simp only [SingleToken,same,and_self]
+    exact joined_plain _ _ _ plain
   intro lf
   have raw : '\n' ∈ letters (rowTemplate ts).toList := List.mem_flatMap.mpr ⟨x,mem,lf⟩
   rw [preserved] at raw

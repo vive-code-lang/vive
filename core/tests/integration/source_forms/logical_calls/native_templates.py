@@ -634,6 +634,21 @@ pub fn caller(n:word) -> total kept:word
         self.assertEqual(observe(fn, 7), (28, 71))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_forwarded_field_label_in_static_value_and_list(self):
+        fn = self.export("""fragment Widths(place dst, syntax {key})
+  static first := u8.{key}
+  static for next in [u16.{key}]
+    dst = word(first) + word(next)
+fragment Sum(place bit_width)
+  expand Widths(bit_width,bit_width)
+pub fn caller():word
+  out := word(0)
+  expand Sum(out)
+  return out
+""", [], outputs=1)
+        self.assertEqual(observe(fn), (24,))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_forward_fields_of_a_captured_private_record(self):
         fn = self.export("""record Limits lo hi:word derive copy forget
 fn width(lo hi:word):word => hi - lo

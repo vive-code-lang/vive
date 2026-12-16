@@ -142,6 +142,7 @@ private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.t
 
 private theorem fieldsEnd (term : EndMarker base.tokens) (n : String) : After base (Frame.Family.cellFields n) := by
   unfold Frame.Family.cellFields dottedFields Frame.Family.cellLabel readName
+  simp only [map_eq_pure_bind]
   resolve Total.After.repeatedEnd
 
 private theorem opened : After base Frame.Family.opened := by

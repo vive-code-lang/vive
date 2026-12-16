@@ -22,13 +22,22 @@ theorem cellLabel_iff : Reads Frame.Family.cellLabel s n t ↔
   simp only [reads_bind,reads_take,reads_get,and_assoc,exists_and_left,exists_eq_left']
   by_cases eq : token s = n <;> split <;> simp_all
 
+def cellPath (root : String) (fields : List Token) :=
+  fields.foldl (fun s t => s ++ "." ++ t.operandName.text) root
+
 theorem cellFields_iff : Reads (Frame.Family.cellFields root) s v t ↔
-    ∃ xs, CellFields s xs t ∧ spelling root xs = v :=
-  dottedFields_iff (fun _ _ _ => cellLabel_iff)
+    ∃ xs, CellFields s xs t ∧ cellPath root xs = v := by
+  let add := fun (s : String) (t : Token) => s ++ "." ++ t.operandName.text
+  have eq : Frame.Family.cellFields root = Pass.Recursion.loop (fieldStep Frame.Family.cellLabel add) root := by
+    unfold Frame.Family.cellFields dottedFields fieldStep
+    simp only [pure_bind,bind_pure,map_eq_pure_bind,bind_assoc]
+    rfl
+  rw [eq,fieldLoop_iff (allowed := fun _ word => Frame.placeWord word) (fun _ _ _ => cellLabel_iff)]
+  rfl
 
 def MemberKey (symbol : String) (s : Cursor) (v : String) (t : Cursor) :=
   Member (token s).text ∧ ∃ fs, CellFields (advance s) fs t ∧
-    spelling (symbol ++ "::" ++ (token s).text) fs = v
+    cellPath (symbol ++ "::" ++ (token s).text) fs = v
 
 theorem memberKey_iff : Reads (Frame.Family.memberKey name) s v t ↔ MemberKey name s v t := by
   simp [Frame.Family.memberKey,MemberKey,Member,reads_ite,cellFields_iff,and_assoc,exists_and_left]
@@ -43,7 +52,7 @@ def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
   if (token next).text = "." ∨ (token next).text = "::" then
     Frame.placeWord key ∧ ∃ xs u, CellFields next xs u ∧
       (token u).text = "::" ∧
-      MemberKey (spelling key xs) (advance u) v t
+      MemberKey (cellPath key xs) (advance u) v t
   else (Frame.Family.placeCell key ∨ Grammar.Lexical.integer key) ∧ (token s).placeKey.text = v ∧ next = t
 
 theorem indexKey_iff : Reads (Frame.Family.indexKey) s v t ↔ IndexKey s v t := by
@@ -96,7 +105,7 @@ private theorem nextIndex_iff : Reads (Frame.Family.nextIndex bare) s v t ↔
 def IndexStep (bare : Bool) (stem : String) (s : Cursor) (v : ForInStep String) (t : Cursor) :=
   if OpenIndex bare s then
     ∃ index u, Index (advance s) index u ∧ (token u).text = "]" ∧
-      ∃ xs, CellFields (advance u) xs t ∧ .yield (spelling (stem ++ "[" ++ index ++ "]") xs) = v
+      ∃ xs, CellFields (advance u) xs t ∧ .yield (cellPath (stem ++ "[" ++ index ++ "]") xs) = v
   else .done stem = v ∧ s = t
 
 abbrev Indices (bare : Bool) (stem : String) (s : Cursor) (v : String) (t : Cursor) :=
@@ -228,7 +237,7 @@ def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   let w := (token s).text
   if Quoted w then (Vive.Core.ByteLiterals.decode w).isOk ∧ w = v ∧ advance s = t
   else if Vive.Surface.Frame.Family.placeCell w then
-    ∃ fields u, CellFields (advance s) fields u ∧ Qualified (token s) bare (spelling w fields) u v t
+    ∃ fields u, CellFields (advance s) fields u ∧ Qualified (token s) bare (cellPath w fields) u v t
   else NumberOrGroup w ∧ w = v ∧ advance s = t
 
 theorem value_iff : Reads (Frame.Family.value bare) s v t ↔ Value s v t bare := by

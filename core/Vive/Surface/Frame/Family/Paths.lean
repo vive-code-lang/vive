@@ -76,19 +76,24 @@ def selectorParts (t : Token) : List Token :=
     | root :: tail => {root with role := t.role} :: Selector.origins tail keys
   | _ => Selector.plain t
 
-private def selected (ts : Array Token) (members := false) := Id.run do
+private def selected (ts : Array Token) := Id.run do
   let mut field := false
   for t in ts do
     if (field && privateName t.text) || Family.pathCell t.text || integerCandidate t.text then return true
-    field := members && t.text == "."
+    field := t.text == "."
   return false
 
-/-- After static selection, a supplied place after a dot names its
-    authored member. Keep the private address at the root. -/
-def splitOperands (ts : Array Token) (members := false) :=
-  ts.foldl (fun out t =>
-    let field := members && out.back?.any (·.text == ".")
-    (selectorParts (if field then t.operandName else t)).foldl Array.push out) (Array.mkEmpty ts.size)
+/-- A supplied place after a dot names its authored member. Split the
+    spelling at selector boundaries and keep the root’s private address. -/
+def Selector.following (previous : Option Token) (t : Token) : List Token :=
+  if previous.any (·.text == ".") then
+    match t.privateSpelling? t.text with
+    | some s => parts {t with role := .ordinary} s .ordinary 0 []
+    | none => selectorParts t
+  else selectorParts t
+
+def splitOperands (ts : Array Token) :=
+  ts.foldl (fun out t => (Selector.following out.back? t).foldl Array.push out) (Array.mkEmpty ts.size)
 
 /-- An initializer or a condition contains no trailing source marker. -/
 def selectOperands (ts : Array Token) :=
@@ -96,10 +101,10 @@ def selectOperands (ts : Array Token) :=
 
 /-- A complete body retains its marker and the original end position. -/
 def selectPaths (ts : Array Token) : Array Token :=
-  if selected ts true then
+  if selected ts then
     match ts.back? with
     | none => ts
-    | some marker => (splitOperands ts.pop true).push marker
+    | some marker => (splitOperands ts.pop).push marker
   else ts
 
 end Vive.Surface.Frame

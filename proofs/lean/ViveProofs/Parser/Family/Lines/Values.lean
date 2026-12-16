@@ -21,23 +21,31 @@ theorem lexical (scan : Vive.Surface.lex p src n = .ok ts) (mem : t ∈ ts.toLis
   · rw [List.mem_singleton.mp tail]
     rfl
 
-def SingleToken (t : Token) := Single t.text ∧ Single t.placeKey.text
+structure SingleToken (t : Token) : Prop where
+  text : Single t.text
+  place : Single t.placeKey.text
+  /-- The spelling remains safe when a row changes the token text. -/
+  member : ∀ s, Single s → Single ({t with text := s} : Token).operandName.text
 
-theorem SingleToken.plain (role : t.role = .ordinary) (clean : Single t.text) : SingleToken t :=
-  ⟨clean,by simpa [Token.placeKey,role] using clean⟩
+theorem SingleToken.plain (role : t.role = .ordinary) (clean : Single t.text) : SingleToken t := by
+  refine ⟨clean,by simpa [Token.placeKey,role] using clean,?_⟩
+  simp [Token.operandName,role]
 
-theorem SingleToken.rename (h : SingleToken t) (clean : Single text) : SingleToken {t with text} := by
-  refine ⟨clean,?_⟩
-  have place := h.2
+theorem SingleToken.rename (h : SingleToken t) {text : String} (clean : Single text) : SingleToken {t with text} := by
+  refine ⟨clean,?_,h.member⟩
+  have place := h.place
   unfold Token.placeKey at place ⊢
   split <;> simp_all
 
 structure Stream (s : Cursor) : Prop where
   safe : ∀ {t : Cursor}, t.tokens = s.tokens → SingleToken (token t)
 
-theorem Stream.here (h : Stream s) : Single (token s).text := (h.safe rfl).1
+theorem Stream.here (h : Stream s) : Single (token s).text := (h.safe rfl).text
 
-theorem Stream.place (h : Stream s) : Single (token s).placeKey.text := (h.safe rfl).2
+theorem Stream.place (h : Stream s) : Single (token s).placeKey.text := (h.safe rfl).place
+
+theorem Stream.member (h : Stream s) : Single (token s).operandName.text :=
+  (h.safe rfl).member _ h.here
 
 theorem Stream.span (h : Stream s) (move : Span s t) : Stream t := ⟨fun eq => h.safe (eq.trans move.tokens)⟩
 
@@ -54,10 +62,10 @@ theorem stream (scan : Scanned path row n ts) : Stream {path,tokens:=ts} := by
   · exact fun h => lex.line _ h rfl
 
 private theorem dotted (fields : CellFields s xs t) (h : Stream s) (base_ : Single first) :
-    Single (spelling first xs) := by
+    Single (cellPath first xs) := by
   induction fields generalizing first with
   | stop => exact base_
-  | cons _ _ _ ih => exact ih h.advance.advance ((base_.append (by decide : Single ".")).append h.advance.here)
+  | cons _ _ _ ih => exact ih h.advance.advance ((base_.append (by decide : Single ".")).append h.advance.member)
 
 private theorem memberWord (q : MemberKey stem s v t) (nm : Single stem) (h : Stream s) : Single v := by
   obtain ⟨_,_,fields,rfl⟩ := q

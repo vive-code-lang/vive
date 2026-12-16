@@ -16,7 +16,7 @@ namespace Family
     component until the caller resolves the substituted place or code. -/
 def cellLabel := readName (fun _ => placeWord)
 
-@[inline] def cellFields := dottedFields cellLabel
+@[inline] def cellFields := dottedFields (Token.operandName <$> cellLabel)
 
 /-- A complete protected name can itself contain a dot. -/
 def followsQuote (s : String) :=

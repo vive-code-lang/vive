@@ -307,8 +307,8 @@ and layout selectors. In a fragment, `read.place(out, row, tag)`
 selects the field named `tag`, even if a place input is also named
 `tag`. If a fragment passes `tag` to a helper’s `syntax {key}`,
 `row.{key}` selects `row.tag` even when the caller named the place
-`out`.
-Put backticks around a hyphenated place name in a value input.
+`out`. This also works for type properties in a static binding or
+loop. Put backticks around a hyphenated place name in a value input.
 
 Write `array.fill(cells, 11)` or `buffer.repeat(rows, n, Pair(7, 9))?`
 to fill storage with copies. Its element type determines how to read

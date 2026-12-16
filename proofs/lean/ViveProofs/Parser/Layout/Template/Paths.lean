@@ -153,17 +153,43 @@ theorem part (mem : u ∈ Frame.selectorParts t) :
   · exact .inl (plain mem)
 
 theorem split_order (ts : Array Token) :
-    (Frame.splitOperands ts).toList = ts.toList.flatMap Frame.selectorParts :=
-  congrArg Array.toList (Lists.append_groups ts Frame.selectorParts)
+    (Frame.splitOperands ts).toList = ts.toList.foldl
+      (fun (out : List Token) t => out ++ Frame.Selector.following out.getLast? t) [] := by
+  unfold Frame.splitOperands
+  rw [←Array.foldl_toList]
+  symm
+  apply List.foldl_hom (fun (out : Array Token) => out.toList)
+  intro out t
+  simp [List.foldl_push]
+
+theorem split_part (ts : Array Token) :
+    ∀ u ∈ (Frame.splitOperands ts).toList, ∃ t ∈ ts.toList,
+      u ∈ Frame.selectorParts t ∨ Selected {t with role := .ordinary} u := by
+  unfold Frame.splitOperands
+  apply Array.foldl_induction (as := ts) (fun _ (out : Array Token) =>
+    ∀ u ∈ out.toList, ∃ t ∈ ts.toList, u ∈ Frame.selectorParts t ∨ Selected {t with role := .ordinary} u)
+  · change ∀ u ∈ [], _
+    simp
+  · intro i out prev u hit
+    simp only [List.foldl_push,Array.toList_append,List.toList_toArray,List.mem_append] at hit
+    rcases hit with mem | part
+    · exact prev _ mem
+    · refine ⟨ts[i],by simp,?_⟩
+      unfold Frame.Selector.following at part
+      split at part
+      · split at part
+        · exact .inr (selected _ _ _ _ _ (.inl rfl) (by simp) _ part)
+        · exact .inl part
+      · exact .inl part
 
 theorem operands {ts : Array Token} (ok : ∀ t ∈ ts.toList, t.text ≠ "<eof>") :
     ∀ t ∈ (Frame.selectOperands ts).toList, t.text ≠ "<eof>" := by
   unfold Frame.selectOperands
   split
-  · rw [split_order]
-    intro t hit
-    obtain ⟨s,mem,selected⟩ := List.mem_flatMap.mp hit
-    rcases part selected with h | ⟨_,_,_,_,h⟩ <;> exact fun eq => ok s mem (h.marker eq)
+  · intro t hit eof
+    obtain ⟨s,mem,raw | field⟩ := split_part ts t hit
+    · rcases part raw with h | ⟨_,_,_,_,h⟩ <;> exact ok s mem (h.marker eof)
+    · exact ok s mem (field.marker eof)
   · exact ok
 
 end ViveProofs.Parser.Layout.Template.Selector

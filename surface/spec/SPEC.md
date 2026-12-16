@@ -5398,7 +5398,10 @@ When a fragment passes its `place i` to a helper’s `syntax {key}`,
 `row.{key}` selects member `i`. This holds in expressions, in
 `place cell = row.{key}` and in grouped lenders such as `@row.{key}`.
 If the caller passed `out` for `i`, a write to `i` updates `out`
-and the selector still reads `row.i`.
+and the selector still reads `row.i`. The same rule holds for static
+properties. Pass `bit_width` from `place bit_width` and both
+`static n := u8.{key}` and `static for n in [u8.{key}]` select
+`u8.bit_width`.
 
 Each written lender in a worker signature uses the operand’s binding.
 For `fn({key}:&Row)`, `@{key}` names the worker input, `@{i}`

@@ -241,29 +241,6 @@ private theorem selector_site (mem : u ∈ Frame.selectorParts t) : Static.Locat
   · refine Static.Located.trans ?_ (selected_site key)
     exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
-private theorem field_site (t : Token) (field : Bool) :
-    Static.Located t (if field then t.operandName else t) := by
-  split
-  · unfold Token.operandName
-    split
-    · exact .refl
-    · cases t.privateSpelling? t.text with
-      | none => exact .refl
-      | some name => exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  · exact .refl
-
-private theorem split_sites (ts : Array Token) :
-    Static.Traced ts.toList (Frame.splitOperands ts true).toList := by
-  unfold Frame.splitOperands
-  apply Array.foldl_induction (as := ts) (fun _ (out : Array Token) => Static.Traced ts.toList out.toList)
-  · change Static.Traced _ []
-    simp [Static.Traced]
-  · intro i out prev t hit
-    simp only [List.foldl_push,Array.toList_append,List.toList_toArray,List.mem_append] at hit
-    rcases hit with mem | part
-    · exact prev _ mem
-    · exact ⟨ts[i],by simp,(field_site _ _).trans (selector_site part)⟩
-
 private theorem selection_sites (ts : Array Token) :
     Static.Traced ts.toList (Frame.selectPaths ts).toList ∧ (Frame.selectPaths ts).back? = ts.back? := by
   unfold Frame.selectPaths
@@ -276,8 +253,10 @@ private theorem selection_sites (ts : Array Token) :
       · intro t hit
         simp only [Array.pop_push,Array.push_toList,List.mem_append,List.mem_singleton] at hit
         rcases hit with h | rfl
-        · obtain ⟨s,mem,site⟩ := split_sites xs t h
-          exact ⟨s,by simp [mem],site⟩
+        · obtain ⟨s,mem,raw | field⟩ := Template.Selector.split_part xs t h
+          · exact ⟨s,by simp [mem],selector_site raw⟩
+          · have fresh : Static.Located s {s with role := .ordinary} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+            exact ⟨s,by simp [mem],fresh.trans (selected_site field)⟩
         · exact ⟨_,by simp,.refl⟩
       · simp
   · exact ⟨.refl,rfl⟩
