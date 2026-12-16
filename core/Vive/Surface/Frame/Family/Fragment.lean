@@ -238,7 +238,7 @@ def initializers (u : Use) (site : ExpandedRow) :=
   let env := captureInputs u
   u.values.toList.map (captured site env)
 
-private structure ColumnSlot where
+structure ColumnSlot where
   indent : Nat
   role : String
   name : String
@@ -251,7 +251,7 @@ private def ColumnSlot.selects (s : ColumnSlot) (role value : String) :=
 
 /-- Record the new slot in the same edits and private marks that carry
     operands through nested expansions. Earlier inputs keep their sites. -/
-private def projectRow (row : ExpandedRow) (outer inner : List ColumnSlot)
+def projectRow (row : ExpandedRow) (outer inner : List ColumnSlot)
     (separator := 0) : ExpandedRow := Id.run do
   let some src := row.origin.fragment | return row
   if row.origin.changes.isEmpty then return row
