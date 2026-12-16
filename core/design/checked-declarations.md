@@ -719,9 +719,16 @@ address forward two bytes. The [iteration proof](../../proofs/lean/ViveProofs/Re
 relates its unsigned C increment to the signed change per lap, modulo
 2⁶⁴. A displacement such as `+% 0xfffffffffffffffe` moves back two
 bytes. For subtraction the reader negates the literal modulo 2⁶⁴
-before interpreting the change. It compares the scaled stride modulo
-2⁶⁴ at each cached read. The access guard still bounds the mathematical
-address, and word comparisons remain unsigned.
+before interpreting the change. Word comparisons remain unsigned.
+
+The same loop can read `data.u16be[at]` at byte offset `2*at`, then
+read `data.u32le[@at]` at byte offset `at`. The element index retains
+its overflow check. The [address proof](../../proofs/lean/ViveProofs/Renderer/Views/Ordinal/Access.lean)
+compares coefficients, offsets and strides modulo 2⁶⁴. The guard
+bounds the mathematical position of each window and its subfields.
+A [cached word](../../proofs/lean/ViveProofs/Renderer/Motion/Affine.lean)
+can supply a later index through an exact copy. The reader stops
+propagating that copy at a write to either cell, a join or a new lap.
 
 The [borrowed word](../tests/integration/checked_optimizer/accesses.vive)
 in `borrowed_call` keeps its C pointer width and target in the

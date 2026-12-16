@@ -19,6 +19,8 @@ inductive Affine (base : Place) (known : Need) : Expr → Form → Prop where
   | atom : Affine base known (.load (.outer base)) Motion.atom
   | fixed (v : UInt64) : Affine base known (literal v) (Motion.fixed v)
   | saved (hit : m ∈ known.saved) (form : Affine base known m.expr q) : Affine base known (.load (.outer m.key)) q
+  | copied (hit : m ∈ known.saved) (form : Affine base known (.load (.outer m.key)) q) :
+      Affine base known m.expr q
   | binary (f : Core.IR.Bin) (left : Affine base known x l) (right : Affine base known y r)
       (op : Vive.Core.Loops.Linear.binary f l r = some v) : Affine base known (wordBinary f x y) v
 
@@ -45,7 +47,13 @@ private def read (tbl : Table p n) : (e : Expr) → Option (Parsed p n e)
 
 private def insert (tbl : Table p n) (m : {x // x ∈ n.saved}) : Table p n :=
   match read tbl m.val.expr with
-  | none => tbl
+  | none =>
+    match eq : m.val.expr with
+    | .load (.outer dst) =>
+      match read tbl (.load (.outer m.val.key)) with
+      | some q => ⟨dst,q.val,eq ▸ Affine.copied m.property q.property⟩ :: tbl
+      | none => tbl
+    | _ => tbl
   | some q => ⟨m.val.key,q.val,.saved m.property q.property⟩ :: tbl
 
 def Affine.parse (p : Place) (n : Need) (e : Expr) : Option (Parsed p n e) :=

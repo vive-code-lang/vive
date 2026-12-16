@@ -132,14 +132,22 @@ pub fn reread_slice(xs:word[], i:word):word
         methods = result['renderedWorker']['theorems']
         assert 'ViveProofs.Renderer.Objects.Group.Current.referent' in methods
         assert 'ViveProofs.Renderer.Objects.referent' not in methods
-    for offset, step in (('p', '-%= 1'), ('p *% 2', '-%= 1'),
-                         ('48 -% p *% 2', '-%= 1'), ('p +% 0xfffffffffffffffe', '-%= 1'),
-                         ('p -% 0x8000000000000000', '-%= 1'), ('p *% 2', '+%= 0x7fffffffffffffff')):
+    for offset, step, read in (
+        ('p', '-%= 1', '@at'),
+        ('p *% 2', '-%= 1', '@at'),
+        ('48 -% p *% 2', '-%= 1', '@at'),
+        ('p +% 0xfffffffffffffffe', '-%= 1', '@at'),
+        ('p -% 0x8000000000000000', '-%= 1', '@at'),
+        ('p *% 2', '+%= 0x7fffffffffffffff', '@at'),
+        ('48 -% p *% 2', '-%= 1', 'at'),
+        ('p -% 0x8000000000000000', '+%= 2', 'at'),
+        ('p *% 0xffffffffffffffff', '+%= 2', 'at'),
+    ):
         probe.write_text(f"""pub fn reverse(edit data:mutbytes, first second count:word):word
   p, q, sum := first, second, 0
   for i in ..count
     at := {offset}
-    data.u16le[@q] = data.u16be[@at]
+    data.u16le[@q] = data.u16be[{read}]
     sum +%= data.u32le[@at]
     p {step}
     q -%= 2
@@ -258,7 +266,8 @@ if __name__ == '__main__':
     toggle = prove(SOURCE.parents[1] / 'typed_lanes/words.vive', 'prefix_toggle')['renderedViews']
     assert toggle.get('profiles', {}).get('sizeOrUnoptimized', toggle)['status'] == 'proved', toggle
     prove('std.adler32', 'adler32_update', 'sourceTraversal', 'renderedWorker', 'renderedViews')
-    prove(CORE / 'bench/optimizer/word-narrow/accumulators.vive', 'peak_quotient', 'renderedWorker', 'renderedViews')
+    for name in ('peak_quotient', 'guarded_masks'):
+        prove(CORE / 'bench/optimizer/word-narrow/accumulators.vive', name, 'renderedWorker', 'renderedViews')
     for name in ('bits_write', 'bits_write_unary'):
         prove('std.bit_writer', name, 'renderedWorker', 'renderedViews')
     prove('std.bit_reader', 'bits_unary_continue', 'renderedWorker', 'renderedViews')

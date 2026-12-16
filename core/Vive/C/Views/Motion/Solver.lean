@@ -52,26 +52,36 @@ private abbrev Graph := Std.HashMap String Block
     two arms update the same induction variable, each starts from
     the equations at the branch. The latch must independently
     reestablish the equations at its continuation. -/
-private def visit (vars : Vars) (rows : Graph) (scope : String) (initial : List Memo) :
-    Nat → String → List Memo → Table → Table
-  | 0,_,_,seen => seen
-  | fuel+1,label,saved,seen => Id.run do
+private def visit (vars : Vars) (rows : Graph) (joins : Std.HashMap String Bool) (scope : String) (initial : List Memo) :
+    Nat → String → List Memo → List Memo → Table → Table
+  | 0,_,_,_,seen => seen
+  | fuel+1,label,saved,copies,seen => Id.run do
     unless label.startsWith (scope ++ "_motion_") && !seen.contains label do return seen
     let some raw := rows[label]? | return seen
     let next := match raw with
       | .calculation (.batch _) => initial
       | .assign .. => saved.map fun m => (Scalar.Motion.rebase? (address vars) {saved} (outline raw) m).getD m
       | _ => saved
-    return raw.targets.foldl (fun t k => visit vars rows scope initial fuel k next t) (seen.insert label saved)
+    -- A copy is available only along the path from its assignment.
+    let copies := if joins.getD label false then [] else copies
+    let alive := copies.filter fun m => m.cells.all fun p => !Loans.touched vars raw (address vars p)
+    let held := match raw with
+      | .calculation (.batch _) => []
+      | .calculation (.saved u) => if (word? vars u.dst).isSome then Memo.copy u.key u.dst :: alive else alive
+      | _ => alive
+    return raw.targets.foldl (fun t k => visit vars rows joins scope initial fuel k next held t) (seen.insert label (saved ++ copies))
 
 private def locations (w : Worker) : Table := Id.run do
   let index : Graph := .ofList w.blocks
+  let mut joins : Std.HashMap String Bool := {}
+  for (_,b) in w.blocks do
+    for label in b.targets do joins := joins.insert label (joins.contains label)
   let mut out : Table := {}
   for (_,b) in w.blocks do
     if let .calculation (.batch first) := b then
       if first.start && first.target.startsWith (first.scope ++ "_motion_") then
         let entries := first.writes.filterMap (Scalar.Motion.Memo.read ·.action)
-        out := visit w.vars index first.scope entries w.blocks.length first.target entries out
+        out := visit w.vars index joins first.scope entries w.blocks.length first.target entries [] out
   return out
 
 def empty : Plan := { keys := [], need := fun _ => {}, label := id }

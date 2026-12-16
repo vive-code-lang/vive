@@ -52,6 +52,23 @@ theorem Holds.visit (h : Holds row start j i s) (final : FinalTest l x y k j)
   · have := h.active (by simpa [post] using active)
     rw [if_neg post] at size; omega
 
+private theorem wrappedTerms (xs : Optimizer.Elision.Terms) :
+    Same (Optimizer.Elision.Terms.eval s (xs.map fun (v,k) => (v,k % 2^64))) (xs.eval s) := by
+  induction xs with
+  | nil => rfl
+  | cons a t ih =>
+    obtain ⟨v,k⟩ := a
+    simp only [Same,List.map_cons,Optimizer.Elision.Terms.eval] at *
+    rw [Int.add_emod,ih,Int.mul_emod,Int.emod_emod,←Int.mul_emod,←Int.add_emod]
+
+theorem wrapped (x : Lane) : Same (number x.wrapped start i) (number x start i) := by
+  simp only [Same,number,Lane.wrapped,Form.eval]
+  have terms := wrappedTerms (s:=values start) x.first.terms
+  simp only [Same] at terms
+  have dist : (i:Int) * (x.step % 2^64) % (2^64) = (i:Int) * x.step % (2^64) := by
+    rw [Int.mul_emod,Int.emod_emod,←Int.mul_emod]
+  omega
+
 theorem Holds.access (h : Holds row start j i s) (opened : Opened l start x y k) (final : FinalTest l x y k j)
     (active : row.active || l.trip.postTest) (member : w ∈ l.windows) (used : matches_ row.fields a w earlier)
     (pos : readArg s a.index = .ok idx) :
@@ -69,10 +86,14 @@ theorem Holds.access (h : Holds row start j i s) (opened : Opened l start x y k)
     simp only [hit,Option.any_some,Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq] at used
     rcases used.2 with inside | ⟨⟨allowed,width⟩,scaled⟩
     · let d := w.displacement z
-      have room : d+a.width ≤ w.span.width ∧ z = w.position.add (.constant d) := by
+      have room : d+a.width ≤ w.span.width ∧ z.wrapped = (w.position.add (.constant d)).wrapped := by
         simpa [Window.includes,d] using inside
-      rw [room.2,plus,constant] at index
-      have same := index.exact_ (by omega) (by omega)
+      have anchor := wrapped (start:=start) (i:=i) z
+      rw [room.2] at anchor
+      have value : Same idx.toNat (number (w.position.add (.constant d)) start i) :=
+        (index.trans anchor.symm).trans (wrapped _)
+      rw [plus,constant] at value
+      have same := value.exact_ (by omega) (by omega)
       have member_ : Within w start i idx.toNat a.width := ⟨d,room.1,by omega⟩
       exact ⟨visit,by cases earlier <;> simp [Located,member_],by omega⟩
     · obtain ⟨sign,upper⟩ := offset_bound scaled lo

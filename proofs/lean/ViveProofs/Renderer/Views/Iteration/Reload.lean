@@ -43,9 +43,7 @@ private theorem wrapped (v : ViewC.Iteration.Field) :
   cases v with
   | binary => rfl
   | affine x =>
-    simp only [ViewC.Iteration.Field.wrapped,evaluated,projected,Renderer.Views.Ordinal.number,residue,Int64.toInt_ofInt]
-    have same : x.step.bmod Int64.size % (2^64) = x.step % (2^64) := Int.bmod_emod
-    rw [Int.add_emod,Int.mul_emod,same,←Int.mul_emod,←Int.add_emod]
+    exact congrArg (fun z : Int => z.toNat.toUInt64) (Renderer.Views.Ordinal.wrapped x)
 
 include typed cur in
 theorem reload (read : ViewC.Iteration.Reads f pc loc z e) :
@@ -57,11 +55,12 @@ theorem reload (read : ViewC.Iteration.Reads f pc loc z e) :
     have h := Renderer.Views.Ordinal.ordinal r.audit tr.opened last tr.size tr.path
     have val := calculated typed cur (known h.describes) model term
     have slot := tr.cells selected.2.2.1
+    obtain ⟨lane,found,eq⟩ := Option.map_eq_some'.mp found
     obtain ⟨memo,home,step⟩ := Option.bind_eq_some.mp found
     have q : (frame r.lanes entry i k)[z.cell+2]? = some (evaluated entry i memo) := by
       simp [frame,fields,home]
     have cell := indexed step (loaded (slot _ _ q)) (loaded (slot 0 i.toUInt64 rfl))
-    rw [wrapped] at cell
+    rw [←wrapped lane,eq,wrapped] at cell
     exact (integer cell).trans (integer val).symm
 
 include typed cur in

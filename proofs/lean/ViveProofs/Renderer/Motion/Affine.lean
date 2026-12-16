@@ -32,6 +32,9 @@ theorem affine (facts : Facts n a s) (form : Affine p n e q) (base : s (a p) = s
   | saved hit _ ih =>
     obtain ⟨_,stored,val⟩ := (facts.saved _ hit).value
     exact (load stored).trans (val.symm.trans ih)
+  | copied hit _ ih =>
+    obtain ⟨_,stored,val⟩ := (facts.saved _ hit).value
+    exact (val.trans (load stored).symm).trans ih
   | binary _ _ _ op l r => exact combine op l r
 
 theorem coefficients (q : Form) (v : UInt64) : readForm q v = slope q * v + q.offset := by

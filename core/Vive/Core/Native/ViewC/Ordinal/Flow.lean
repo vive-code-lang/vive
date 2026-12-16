@@ -37,11 +37,18 @@ structure Audit (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedul
   rows : Marks
   valid : closed q head members l rows
 
-def Window.displacement (w : Window) (position : Lane) := (position.first.offset - w.position.first.offset).toNat
+/-- Compare private word expressions modulo 2⁶⁴.
+    Window bounds still use the guard's mathematical position. -/
+def Lane.wrapped (x : Lane) : Lane :=
+  let terms := x.first.terms.map fun (v,k) => (v,k % 2^64)
+  ⟨⟨x.first.offset % 2^64,terms⟩,x.step % 2^64⟩
+
+def Window.displacement (w : Window) (position : Lane) :=
+  ((position.first.offset - w.position.first.offset) % 2^64).toNat
 
 def Window.includes (w : Window) (width : Nat) (position : Lane) :=
   let displacement := w.displacement position
-  displacement + width ≤ w.span.width && position == w.position.add (.constant displacement)
+  displacement + width ≤ w.span.width && position.wrapped == (w.position.add (.constant displacement)).wrapped
 
 /-- A packed input may reuse the guard for a wider cell of the same
     view. The strides suggest a ratio. Check the entire affine identity,

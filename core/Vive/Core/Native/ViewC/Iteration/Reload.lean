@@ -28,23 +28,21 @@ def Position.expression (at_ : Position) :=
 def Position.progress (at_ : Position) (v : Field) :=
   if at_.stride == 0 then some v else if v.fixed then v.progress at_.stride else none
 
-/-- Private C cells hold an unsigned word. A scaled lane's
-    mathematical stride can exceed the range of a signed word. -/
 def Field.wrapped : Field → Field
-  | .affine v => .affine {v with step := (Int64.ofInt v.step).toInt}
+  | .affine v => .affine v.wrapped
   | v => v
 
 inductive Reads (f : Member p texts) (pc : Nat) (loc : String) (i : Position) (e : Expr) : Prop where
   | make (scope : Selected f loc pc r) (term : Group.Preheader.Term f pc false e)
       (calculated : Calculates f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e form)
-      (stored : r.lanes[i.cell]?.bind i.progress = some form.wrapped)
+      (stored : (r.lanes[i.cell]?.bind i.progress).map Field.wrapped = some form.wrapped)
 
 private def reads? (f : Member p texts) (pc : Nat) (loc : String) (i : Position) (e : Expr) : Option (PLift (Reads f pc loc i e)) := do
   let term ← Group.Preheader.term? f pc false e
   f.ordinals.get.findSome? fun r => do
     if area : Selected f loc pc r then
       let v ← calculate? f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e
-      if ok : r.lanes[i.cell]?.bind i.progress = some v.val.wrapped then return ⟨.make area term.down v.property ok⟩
+      if ok : (r.lanes[i.cell]?.bind i.progress).map Field.wrapped = some v.val.wrapped then return ⟨.make area term.down v.property ok⟩
     none
 
 inductive Site where
