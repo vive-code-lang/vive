@@ -235,11 +235,11 @@ def observe (p : Checked) (t : Thread) (contracts : Contracts := Proc.providerEf
   let some op := q.code[t.active.pc]? | throw "missing instruction"
   instruction p q t op contracts
 
-def initial (q : CheckedProc) : Slots :=
-  q.decl.args.toArray.mapIdx fun i a => if a.live then .atom (.input i []) else .opaque
+def initial (q : CheckedProc) (track : Bool) : Slots :=
+  q.decl.args.toArray.mapIdx fun i a => if track && a.live then .atom (.input i []) else .opaque
 
 def network (p : Checked) (q : CheckedProc) (contracts : Contracts := Proc.providerEffect) : Network Thread where
-  start := {active := enter q (initial q)}
+  start := {active := enter q (initial q contracts.trackNames)}
   head t := match observe p t contracts with
     | .ok a => a
     | .error msg => .unknown msg

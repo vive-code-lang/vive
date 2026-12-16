@@ -60,16 +60,16 @@ theorem Matches.enter (h : Matches env s v) (q : CheckedProc) :
     exact Known.opaque _ _
 
 theorem Matches.initial (size : env.inputs.size = q.decl.args.length) :
-    Matches env (initial q) env.inputs := by
+    Matches env (initial q track) env.inputs := by
   refine ⟨by simp [Control.initial, size],?_⟩
   intro i
-  by_cases inside : i < (Control.initial q).size
-  · rw [getElem!_pos (Control.initial q) i inside]
+  by_cases inside : i < (Control.initial q track).size
+  · rw [getElem!_pos (Control.initial q track) i inside]
     simp only [Control.initial, Array.getElem_mapIdx]
     split
     · exact Known.input _ _
     · exact Known.opaque _ _
-  · rw [getElem!_neg (Control.initial q) i inside]
+  · rw [getElem!_neg (Control.initial q track) i inside]
     exact Known.opaque _ _
 
 /-- The returning frame and the suspended callers remember the same
