@@ -2637,6 +2637,8 @@ pub fragment Read(place dst)
         slots = 'syntax {book},syntax {item},' + price
         size = 'syntax {book},syntax item,n:word=sizeof<{book}_{item}>()'
         for inputs, declaration, params, rows, args, call in [
+            (plain, 'codes A = Price=7\ncodes B = Price=9', '`S`,syntax T=`S`',
+             '`S` in [A]\n    static for T in [B]', '{S},Price', '{T}'),
             (plain, 'codes Ink_Left = Price=7', 'T=First,syntax S=Second',
              'T in [Left]\n    static for {S} in [Ink_{First}]', '{S},Price', 'First,Second'),
             (plain, 'codes Ink_Chosen = Left=7', 'T=First,syntax {S}=Second',
@@ -4586,6 +4588,7 @@ pub fn run() -> dst:word
             ("`T`", "{`T`}", "T", "T", "`T`", "key", 33),
             ("`T`", "T", "T", "{`T`}", "`T`", "key", 55),
             ("{`T`}", "`T`", "T", "T", "T", "key", 44),
+            ("{`T`}", "`T`", "S, syntax T={S}", "T", "T", "arg, syntax key={arg}", 33),
             ("{T}", "`T`", "T", "{T}", "T", "key", 66),
             ("{T}", "{T}", "given", "other", "{T}", "key", 44),
             ("{T}", "`T`", "T, syntax right=T", "right", "{right}", "key", 33),

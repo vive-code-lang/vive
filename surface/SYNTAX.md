@@ -4580,6 +4580,10 @@ With `syntax right=T`, forward `{right}` inside
 `static for right in [Y]` to select `Y` in both reads.
 The same holds if `` syntax `right`={left} `` copies an earlier input.
 Bind `` `right` `` to `Y` and pass `` `right` `` to keep `Y`.
+If you bind the original and its copy in separate loops,
+the helper's defaults keep the column you pass. For example,
+pass `{T}` to `` syntax `S`, syntax T=`S` ``. Bind `` `S` `` to `A` and
+`T` to `B`. Pass `{S}` to read `A` in the helper.
 If you declare a separate input named `` {`right`} ``, forwarding
 that spelling keeps its input even inside `` static for `right` in [Y] ``.
 If `` {`T`} `` and `{T}` select different labels, forwarding one to

@@ -1125,6 +1125,8 @@ the input is supplied by a syntax default.
 A quoted input that copies an earlier selection can itself name
 a column. Forwarding that input MUST keep its column in the
 receiving parameter type, value default and body.
+If the original and its copy name different active columns, all
+three reads MUST follow the input passed to the receiving fragment.
 This rule also applies to a code label. If two nested columns
 select different labels, interpolating one in a syntax or value
 default MUST preserve its selection without granting access to a

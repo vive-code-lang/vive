@@ -144,7 +144,8 @@ def Lexical.namesInput (lex : Lexical) (t : Token) (site : String × Nat) (slot 
   if row.statement? == some site then
     if let .bound input _ 0 := source then
       if input == slot then return true
-  else if source.receivers.lookup site == some slot &&
+  if (row.statement? != some site || prior.head?.any (·.1 != site)) &&
+      source.receivers.lookup site == some slot &&
       !prior.any (fun (owner,input?) => owner == site && input?.all (· == slot)) then return true
   for (owner,input?) in prior do
     if owner == site then
@@ -296,9 +297,12 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
           !privateName name && lex.headers.any fun (names,line) =>
             names.contains name || name.front == '{' && names.contains wrapped &&
               (lex.rows[line-1]?.bind (·.statement?)).any (fun site => uses.any (·.1 == site)))
-        uses.head?.map Prod.fst <|> do
-          let row ← lex.rows[t.sourceLine-1]?
+        -- The initializer can be printed in the caller's row.
+        -- A selected input still reads where its body would.
+        let before := uses.head?.map Prod.fst
+        let read := lex.rows[t.sourceLine-1]?.bind fun row =>
           consumer? row (if i == 0 then t else component t i).sourceColumn
+        if mark.pending? matches some (.via ..) then read <|> before else before <|> read
     | _ => none
   let some site := actor | return false
   let address := cellKey env wrapped
