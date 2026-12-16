@@ -521,6 +521,19 @@ pub fn caller(first:bool):word
         assert observe(fn, False)[0] == 29 + 0x3fa00000
         self.check_framed("sourceProgram")
 
+    def test_choice_keeps_a_named_descriptor_type(self):
+        fn = self.export("""type Tag<F> = bytes
+fn bits<F:float>(tag:Tag<F>, n:F):word => tag[0] +% n.bits
+pub fn caller(first:bool):word
+  a:Tag<f32> := "A"
+  b:Tag<f64> := "B"
+  chosen := if first then a else b
+  return bits(chosen,1.25)?
+""", [c.c_bool], outputs=1)
+        assert observe(fn, True) == (65 + 0x3fa00000,)
+        assert observe(fn, False) == (66 + 0x3fa00000,)
+        self.check_framed("sourceProgram")
+
     def test_reference_choices_pair_lenders_without_reordering_arguments(self):
         fn = self.export("""record Box x:word derive copy forget
 fn left(a:&word, b:&Box, p:bool):&word@a|b => if p then &a else &b.x

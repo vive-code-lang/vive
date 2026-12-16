@@ -803,9 +803,10 @@ def needsNumberSlot : Expr → Bool
 
 def OperandContext.choiceType (a b : Expr) (left right : m String) (held : Option Core.Ty) : m String := do
   if let some ty := held then
-    if !h.calls.aliases.isEmpty && (ty matches .slice _ | .view ..) then
-      return h.calls.windowSpelling (← left) ty none
-    return ty.spelling
+    if h.calls.aliases.isEmpty then return ty.spelling
+    let x ← left
+    if h.calls.storageType? x == some ty then return unanchored x
+    return h.calls.windowSpelling x ty none
   -- An individual arm can need an erased argument from its peer.
   -- Match the two before asking either for an ordinary type.
   let candidate := fun (e peer : Expr) =>

@@ -2025,7 +2025,9 @@ the choice retains a reference, the first arm supplies the referent's
 type spelling. A generic value input that reads this reference keeps
 the referent's arguments.
 
-The same rule applies to a choice between shared windows. Given
+A choice between named windows keeps the first arm’s written type
+when it matches the selected storage. A cut constructs a fresh
+window with the parent’s element arguments. Given
 `type Tag<F> = word`, `left:Tag<f32>[2]` and `right:Tag<f32>[2]`,
 `if first then left[..] else right[..]` borrows the selected array
 with element type `Tag<f32>`. A generic read of an element can infer `F = f32`.
