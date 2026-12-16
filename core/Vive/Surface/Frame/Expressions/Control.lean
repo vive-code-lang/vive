@@ -106,8 +106,6 @@ private def tableItems (s : Site) (ordinal : Option Token) (binding : Logical.It
     | problem table "row iteration requires a table with offsets"
   let binder := binding.item
   if binding.mode == .place || !binding.fields.isEmpty then problem binder "a table row supplies word values"
-  if binder.text == table.text || ordinal.any (fun n => n.text == binder.text || n.text == table.text) then
-    problem binder "traversal needs distinct index, item and collection names"
   let row ← expressionValue key
   let base ← freshWord
   let stop ← freshWord
@@ -135,13 +133,24 @@ private def tableItems (s : Site) (ordinal : Option Token) (binding : Logical.It
   let deliver := do emit s ["set",dst,base]; load dst
   return .direct ⟨row,stop,base,some (.index dst),deliver,some (offsets,table.text)⟩
 
+/-- Use the written collection name before a selected window gets a private slot. -/
+private def traversalRoot? (src : Expr) : Option String :=
+  if let some t := src.bareName? then some t.text else
+  match src with
+  | .unary _ base | .field base _ | .index base .. | .window base .. => traversalRoot? base
+  | _ => none
+
 /-- Resolve a named item independently of its traversal bounds. -/
 private def elements (s : Site) (ordinal : Option Token) (binding : Logical.ItemBinder)
     (input : Expr) (required : Bool) : Compile Items := do
+  let item := binding.item
+  let root := traversalRoot? input
+  if root == some item.text || ordinal.any (fun n => root == some n.text || n.text == item.text) then
+    problem item "traversal needs distinct index, item and collection names"
+  let input ← prepareSelection input
   if let .index (.field base field) _ key := input then
     if field.text == "rows" then
       if let some table ← indexedTable? base then return ← tableItems s ordinal binding table key required
-  let item := binding.item
   let mode := binding.mode
   let (loan,source) := match input with
     | .unary op src => if op.text == "&" then (some op,src) else (none,input)
@@ -162,9 +171,6 @@ private def elements (s : Site) (ordinal : Option Token) (binding : Logical.Item
     let value := if kind == "bytes" then RangeItem.byte dst base else .word dst base
     return .direct ⟨"0",limit,i,some value,emit s [kind ++ ".load",dst,base,i,"?"],none⟩
   let some element := selected | problem item "expected a named collection"
-  let root := element.target
-  if item.text == root.text || ordinal.any (fun n => n.text == root.text || n.text == item.text) then
-    problem item "traversal needs distinct index, item and collection names"
   let s := source.site
   let length := Expr.field source (s.token "len")
   let width := (packed.bind (·.2.packedFormat?)).elim 1 (·.layout.bytes)
@@ -200,23 +206,22 @@ private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
     let limit ← freshWord
     expressionTo limit h.source
     return ⟨"0",limit,← freshWord,none,pure (),none⟩
-  let src ← prepareSelection h.source
   let binder := h.first.item
   if let .interval stop _ := h.extent then
     if h.first.mode != .fresh || !h.fields.isEmpty then problem binder "numeric range needs a fresh index"
-    let (first,limit) ← bounds src stop
+    let (first,limit) ← bounds (← prepareSelection h.source) stop
     let dst ← declare binder "word"
     let i ← freshWord
     return ⟨first,limit,i,some (.index dst),emit s ["set",dst,i],none⟩
   let over := h.extent.bounds?
-  match ← elements s h.ordinal h.first src (over.isSome || !h.companions.isEmpty) with
+  match ← elements s h.ordinal h.first h.source (over.isSome || !h.companions.isEmpty) with
   | .direct seed => return seed
   | .indexed length readFirst =>
-    let (lo,hi) := over.getD (.literalAt src.site 0,length)
+    let (lo,hi) := over.getD (.literalAt h.source.site 0,length)
     let whole ← if over.isSome then pure none else some <$> bounds lo hi
     let mut items := #[readFirst]
     for (item,input) in h.companions do
-      let .indexed len readNext ← elements s h.ordinal item (← prepareSelection input) true
+      let .indexed len readNext ← elements s h.ordinal item input true
         | problem item.item "expected a named collection"
       if let some (_,limit) := whole then emit len.site ["eq",limit,← expressionValue len,"?"]
       items := items.push readNext

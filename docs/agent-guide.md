@@ -668,7 +668,7 @@ pub fn shifted(dx:i16): word
 | `for place x in xs` | Access in place. Shared slices are read-only. |
 | `for set x in xs` | Update a local, unchanged on empty input. |
 
-`for i, x in xs` adds the index. Windows like `xs[first,count]` and `table.rows[key]` start at zero. Open fields with `row(x y)` or `place row(..)`. Mutable views allow `in edit rows[first,count]` and `in edit rows[i].data`.
+Use distinct names in `for i, x in xs`. Index `i` starts at zero for `xs[first,count]` and `table.rows[key]`. Open fields with `row(x y)` or `place row(..)`. Mutable views allow `in edit rows[first,count]` and `in edit rows[i].data`.
 
 `where predicate` filters after binding. `for x y in table.rows[key] ys` requires equal lengths before the first visit. `over a..b` or `over a..=b` sets the range once. Each reached access must fit, so a short input can refuse after edits.
 

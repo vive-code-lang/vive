@@ -2591,6 +2591,11 @@ Write `for i in ..limit` to count from zero up to the exclusive upper bound `lim
 
 In a logical procedure, `for i, item in rows` captures the length of a named collection or field and visits each index from zero in order. With a typed collection, `for item in rows` leaves the index private. Both forms bind `item := rows[i]` at the start of the iteration. In `for i, item(width pitch) in rows`, the two selected names enter the loop body as aliases of `item.width` and `item.pitch`. Use `for item(..) in &rows` to open every direct field of each borrowed item. Changing the copy leaves the collection untouched. A later read sees earlier writes to the collection, and a refused read preserves them.
 
+Use distinct names for the index and item binders. None can have the
+name of an input collection. For a field or window such as `rows[i].data`
+or `&rows[..count]`, this name is `rows`. A fresh binder can shadow
+another outer name.
+
 The binder `for place item in rows` introduces a lexical indexed place, with
 `for i, place item in rows` also naming the index. A named collection or field
 supplies the extent, and `over start..end` can select a range. The place
@@ -2684,7 +2689,7 @@ interval. A short collection refuses only on reaching a missing item.
 For a packed field the index counts cells. The implicit byte offset
 cannot wrap, even in a module with wrapping arithmetic.
 
-Use `for item in &rows` or `for i, item in &rows` to bind `item := &rows[i]` instead. The element must be addressable. The ordinary rules for conflicting edits and loan lifetimes apply. Visiting an unoccupied slot refuses. A fresh binder can shadow an outer name. The index, item and root collection must have distinct names. [Native example](../../core/tests/integration/packages/queue/lib.vive)
+Use `for item in &rows` or `for i, item in &rows` to bind `item := &rows[i]` instead. The element must be addressable. The ordinary rules for conflicting edits and loan lifetimes apply. Visiting an unoccupied slot refuses. [Native example](../../core/tests/integration/packages/queue/lib.vive)
 
 Use `sizeof<T>()` and `alignof<T>()` for the inline size and alignment
 of a type in bytes. Both expressions produce a `word` at specialization.

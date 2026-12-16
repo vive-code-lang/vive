@@ -235,6 +235,16 @@ pub fn caller ..Rows -> count total complete:word
 """)
         self.assert_rejected([NATIVE, bad], "numeric range needs a single binder")
 
+    def test_collection_names(self):
+        for head in ("src in src", "rows in &rows[..2]", "src, x y in rows src[..2]"):
+            self.source.write_text(f"""record Row n:word derive copy forget
+pub fn caller(src:bytes)
+  rows := [Row(1), Row(2)]
+  for {head}
+    return
+""")
+            self.assert_rejected([VIVE, "check", self.source], "distinct index, item and collection names")
+
     def test_paired_windows(self):
         source = """record Row value:word derive copy forget
 fn mark(edit trace:word, n:word):word
