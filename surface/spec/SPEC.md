@@ -8291,6 +8291,10 @@ actual inputs. For `tail(data:bytes) -> part:bytes@data`, the choice
 or `data`. Returning this choice requires both possible lenders.
 If one arm cuts a slice of octets and the other returns a shared
 byte view, the choice uses the byte view’s layout in either order.
+For `type Data<F> = bytes`, `a:u8[4]` and `b:Data<f32>`,
+`if first then a[..] else b` has type `bytes`. Reversing the
+arms keeps `Data<f32>`. Binding the choice before a generic
+call gives the same type as passing it directly.
 [Window choices](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 In a frame, `data[first..stop]` excludes `stop` and has length

@@ -103,7 +103,9 @@ private def OperandContext.scalarChoice (a b : Expr) (x y : String) : String := 
   let sx := h.shapes.scalar? x
   let sy := h.shapes.scalar? y
   if sx.isNone && sy.isNone then
-    if h.calls.storageType? x == some (.slice .octet) && (h.calls.storageType? y).any Core.Ty.readsOctets then return y
+    if h.calls.storageType? x == some (.slice .octet) then
+      if let some ty := (h.calls.storageType? y).filter Core.Ty.readsOctets then
+        return h.calls.windowSpelling x ty none
     if h.calls.parameters.contains x && h.calls.storageType? y == some (.var x) then return y
     return x
   let application := fun storage =>
