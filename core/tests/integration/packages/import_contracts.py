@@ -1986,7 +1986,16 @@ fragment Bill(place dst,syntax a,syntax b,syntax c,syntax d,price:word=1)
 pub fragment Use(place dst,syntax first=Name<6,syntax second=Name<6)
   expand Bill(dst,{first},4,5>(3),{second},4,5>(3),word(Fee::Base))
 """
-    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired):
+    # A comparison can pass a whole lexical fragment to a caller's helper.
+    offered = """codes Fee = Base=7 Spare=9
+fragment Worker(place dst,price:word=word(Fee::Base))
+  dst = price
+pub fragment Use(place dst,syntax op,syntax n=Name)
+  expand op(dst,n<6,Worker,4>(3))
+"""
+    fixed = offered.replace("n<6", "Name<6")
+    assert capture(fixed.replace("Base=7", "Base=8")) == capture(fixed)
+    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered):
         old = capture(current)
         assert capture(current.replace("Base=7", "Base=8")) != old
         assert capture(current.replace("Spare=9", "Spare=10")) == old

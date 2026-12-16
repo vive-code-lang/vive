@@ -4690,6 +4690,11 @@ To keep the two comparisons separate, write
 `expand Bill(dst,({n} < 6),(4 > (3)),word(Fee::Base))`.
 Both callers now pass the price.
 
+In `expand op(dst,n<6,Worker,4>(3))`, supplying `4` for `n`
+lets the caller’s helper `op` receive `Worker` as a separate
+argument. Review that private fragment in `offeredFragments`
+before updating an older pin.
+
 A default such as `syntax start=Name<6` can supply the opener
 in `expand Bill(dst,{start},4>(3),word(1))`. Here the second
 syntax input takes `word(1)` and the price defaults. One call

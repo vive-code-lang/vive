@@ -2838,6 +2838,10 @@ private def comparisonPrefixes (helper : Frame.DeclarationFamily) (sites : Compa
     out := out.push (s,n)
   return out
 
+private def comparisonView (s : Cursor) (sites : Array Nat) :=
+  let tokens := sites.foldl (fun ts i => ts.modify i fun t => {t with text := "<="}) s.tokens
+  {s with tokens}
+
 /-- Only a split that can fill the declared inputs matters. Use the
     same attached groups and forwarding boundaries as expansion. -/
 private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
@@ -2849,15 +2853,12 @@ private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
   if groups.isEmpty then return []
   let count := fun (s : Cursor) =>
     (Frame.DeclarationFamily.suffix paren (if paren then {s with pos := s.pos+1} else s) s.tokens.size).length
-  let compare_ := fun (s : Cursor) (sites : Array Nat) =>
-    let tokens := sites.foldl (fun ts i => ts.modify i fun t => {t with text := "<="}) s.tokens
-    {s with tokens}
   -- A bare final capture can span several space-separated terms.
   -- A forwarded range can fill zero positions.
   let maximum := if !paren && !spread && params.back?.any (·.input.captured) then cursor.tokens.size
     else params.size + if spread then 1 else 0
   let accept := fun s => (read s).filter fun c => c.operands.all choices.admits
-  if groups.size == 1 then return (accept (compare_ cursor groups[0]!)).toList
+  if groups.size == 1 then return (accept (comparisonView cursor groups[0]!)).toList
   let base := count cursor
   if base ≥ maximum then return []
   let minimum := if spread then 0 else params.countP (!Frame.DeclarationFamily.optional ·)
@@ -2871,7 +2872,7 @@ private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
   -- A split inside another application can expose the same comma.
   -- Count that layout directly instead of adding independent gains.
   let gains := groups.map fun sites =>
-    if choices.nested then maximum else count (compare_ cursor sites) - base
+    if choices.nested then maximum else count (comparisonView cursor sites) - base
   let mut remaining := gains.foldl (· + ·) 0
   let mut layouts := #[(cursor,base)]
   let shared := !choices.nested && (!spread || independent) && !helper.assembly &&
@@ -2883,7 +2884,7 @@ private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
     let mut next := #[]
     for (s,n) in layouts do
       if n+remaining ≥ minimum then next := next.push (s,n)
-      let split := compare_ s sites
+      let split := comparisonView s sites
       let size := if choices.nested then count split else n+gain
       if size ≤ maximum && size+remaining ≥ minimum then next := next.push (split,size)
     through := max through sites[sites.size-1]!
@@ -2951,6 +2952,9 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let bound := rowReads selectors key
   let known := Thunk.pure args
   let (scope,rows) := if bound then loopRows (symbolic known) known selectors key else (known,#[key])
+  let choices := fun (source c : Cursor) => Thunk.mk fun _ => comparisonSites source c fun t =>
+    hole t || args.contains t.text || loops.any (·.names.contains t.text)
+  let sites := choices cursor shaped
   let caller? : Option CallerUse := do
     guard (bound || key.contains '{' || args.contains (if target?.isSome then leadingName key else root.text))
     let inputs := publicLinks links.get
@@ -2983,14 +2987,14 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
       let visible := templates.getD f.file {}
       let possible := fun (name : String) => !selectors.isEmpty || name.front == '`' || name.contains '{' ||
         visible.contains name || (argument? args name).isSome
-      fragmentOperands f paren {cursor with pos := operands.pos} possible ++ slots
+      -- A comparison can expose a whole name between commas. Splitting
+      -- every open application keeps those names without enumerating arities.
+      let view := if angles then sites.get.groups.foldl comparisonView cursor else cursor
+      fragmentOperands f paren {view with pos := operands.pos} possible ++ slots
     return {suppliedRoot,row,names,source,fragments,operands := cursor}
   let origin? : Option Frame.RowOrigin := if hasRange then
     some {number := 0,caller := inputKeys f args}
   else none
-  let choices := fun (source c : Cursor) => Thunk.mk fun _ => comparisonSites source c fun t =>
-    hole t || args.contains t.text || loops.any (·.names.contains t.text)
-  let sites := choices cursor shaped
   let supplied := Thunk.mk fun _ => (suppliedAngles given.angles.get cursor).map fun (source,index) =>
     let c := shape source
     -- Equal defaults can come from independently overridable inputs.

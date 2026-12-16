@@ -881,7 +881,10 @@ inside the captured expression. An angle supplied by a known
 syntax argument or default can also change which operand or default
 fills an input. The review uses both readings of other open angles
 in that call. Separate inputs with the same default can receive
-different overrides. Punctuation introduced only by a later caller
+different overrides. When the caller selects the helper, a comparison
+can expose a complete lexical fragment name as a separate argument.
+The review includes that fragment in `offeredFragments`.
+Punctuation introduced only by a later caller
 can form an argument list absent from the report.
 When caller syntax can give a column and an operand the same name,
 the review includes the requirements of the matching row. If one
