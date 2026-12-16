@@ -54,11 +54,12 @@ def writtenTypes (declared : List Core.Declarations.Nominal) (calls : Surface.Fr
   for r in declared do
     let some shape := shapes.get.lookup? r.name | continue
     let mut fields := []
-    for (k,t) in writtenFields r shape do
+    for (t,names) in Analysis.groupRows (writtenFields r shape) Prod.swap do
       let some ty := (raw r.params t).toOption | continue
       let refs := Core.Declarations.typeReferences [ty]
       if refs.any relevant.contains then
-        fields := (k,toJson (spell ty)) :: fields
+        let value := toJson (spell ty)
+        for k in names do fields := (k,value) :: fields
         edges := edges.insert r.name (exposed refs ++ edges.getD r.name [])
     unless fields.isEmpty do facts := facts.insert r.name ("fieldTypes",Json.mkObj fields)
   return {edges,facts,relevant}
