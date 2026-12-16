@@ -5502,6 +5502,9 @@ You can also pass `{Slot}_{side}` or `[{Slot}_{side}]` before binding
 `A` for `other` and `side` is `left`, the first row selects the
 fragment's `A_left` and the second selects yours. The pin tracks both
 layouts, including the choices for `side` in each file.
+Using `` [`A`,other] `` also selects the fragment's `A_left` in
+the first row. If the list goes to another helper, the composed name
+stays in one cell. A type or byte layout read there keeps its supplier.
 
 Suppose `expand Choose(data,{Beta})` passes a layout to `syntax {T}`.
 A loop binding `{Beta}` inside `Choose` leaves that layout in place.

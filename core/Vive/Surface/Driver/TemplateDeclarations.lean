@@ -258,7 +258,13 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
     if !product && name.startsWith "[" then do
       let raw ← (lex path name 1).toOption
-      literalRows arity {path,tokens := Frame.rowTemplate raw}
+      -- Re-lexing an argument list drops the roles of substituted
+      -- quotes. Join adjacent pieces before reading its cells.
+      let tokens := if !name.contains '`' then Frame.rowTemplate raw else
+        let parts := raw.map fun t =>
+          if t.text.front == '`' then {t with role := .composed default} else t
+        (Frame.rowTemplate parts).map Frame.Logical.renderedName
+      literalRows arity {path,tokens}
     else (scope.boundRows name (b.tuple || arity > 1) arity product).toOption
   let forwarded := !g.loops.isEmpty &&
     let root := input.takeWhile (· != '.')

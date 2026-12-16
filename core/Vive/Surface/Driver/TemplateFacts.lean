@@ -1084,6 +1084,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
 
 private def matched (names : Frame.TypeNames) (lookup : String → Option String) (term : String) :
     List TypeSelection :=
+  let term := renderedPattern term
   if term.contains '{' then
     let selected := (choices term fun _ => names.bindings.keys.toArray).qsort (· < ·)
     selected.toList.filterMap fun n => (lookup n).map fun key => ⟨key,some n⟩
@@ -1163,7 +1164,9 @@ private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) 
     (vary : Bool) (issued? : Option Fixed := none) : Token × List Token := Id.run do
   let some arg := issued? <|> if t.text.contains '{' then fixedArgument b site inputs.get true t.text
     else some ({site,text := t.text} : Fixed) | return (t,[])
-  let token := fun text => match (b.providers arg.site.1).nominal? (Source.labelName text) with
+  let token := fun text =>
+    let text := renderedPattern text
+    match (b.providers arg.site.1).nominal? (Source.labelName text) with
     | some key => {t with text,role := .signatureType key}
     | none => {t with text}
   unless arg.text.contains '{' do return (token arg.text,[])
@@ -1172,7 +1175,7 @@ private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) 
   let parts := inputs.get.filterMap fun _ v => (v.filter fun a => a.literal || a.text.contains '{').map (·.text)
   let pattern := Source.labelName (bound parts arg.text)
   unless pattern.contains '{' && !Frame.Family.bracedName pattern do return (field,[])
-  let names := choices pattern fun _ =>
+  let names := choices (renderedPattern pattern) fun _ =>
     (b.names arg.site.1).nominals.keys.toArray ++ b.headers.get.calls.packetKeys.toArray
   return (field,(names.toList.filter (· != field.text)).map token)
 

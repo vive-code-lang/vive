@@ -4227,6 +4227,24 @@ pub fn run() -> dst:word
                 run = request("run", path="main.vive", source=text, entry="run")
                 self.assertEqual(run["observation"]["result"], original)
 
+    def test_review_keeps_a_quoted_part_in_one_forwarded_cell(self):
+        user = """import issuer (Store)
+pub fragment Edit(place data)
+  expand Store(data,[{Slot}_left])
+"""
+        issuer = """type A_left = TYPE
+fragment Write(place data,syntax fields)
+  static for f in fields
+    WRITE
+pub fragment Store(place data,syntax fields)
+  static for {Slot} in [`A`]
+    expand Write(..)
+"""
+        for ty, write in [("bytes<u16le>", "data.{f}[0] = 16"), ("u16", "data.u16le[0] = {f}.bit_width")]:
+            files = {"issuer.vive": issuer.replace("TYPE", ty).replace("WRITE", write)}
+            api = request("api", source=user, path="user.vive", files=files)
+            self.assertIn("issuer.A_left", api["aliases"])
+
     def test_byte_layout_review_keeps_both_suppliers_of_a_leading_slot(self):
         user = """import issuer (Store)
 type A_left = bytes<u16le>
