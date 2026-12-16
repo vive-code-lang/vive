@@ -3121,7 +3121,7 @@ they use `i64` if either is negative, otherwise `word`. A typed
 operand fixes the width of a literal expression in the other position.
 This includes nested selections whose values are all literal expressions.
 For `x:u8`, `min(255 +% 1, 2, x)` evaluates the sum at eight bits
-and selects 0. A declared procedure named `min` keeps its result type.
+and selects 0. A call to `` `min`(a,b) `` keeps the declared result type.
 The selected value can widen afterward. For `x:u8`, `max(x, 255) +% 1`
 always yields 0. A conditional evaluates only the selected arm.
 An extremum evaluates both operands once, in source order.
@@ -3134,7 +3134,8 @@ for an unordered pair.
 `min(a,b)` selects `b` exactly when `b < a`, and `max(a,b)` selects
 `b` exactly when `a < b`. A float operand or destination supplies the
 precision of decimal literals. Ties and unordered pairs preserve the first
-operand's exact bits. A visible callable of the same name wins. Ordinary
+operand's exact bits. Quote or qualify the name to call a declared
+procedure, as in `` `max`(a,b) `` or `ops.min(a,b)`. Ordinary
 comparisons and extrema operate on encoded bits and leave floating-point
 flags unchanged. In ambient arithmetic, comparisons and the private
 `min_first` and `max_first` leaves observe the caller's environment.
