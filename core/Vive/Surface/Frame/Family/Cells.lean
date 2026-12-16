@@ -234,10 +234,25 @@ def wholeHole? (t : Token) : Option String :=
     else none
   else none
 
+/-- A bare input or an explicit use of this name in an earlier
+    invocation still identifies its operand. A differently named
+    hole can relay the literal. -/
+def earlierOperand (name : String) (site? : Option (String × Nat))
+    (uses : List ((String × Nat) × String)) :=
+  uses.any fun (owner,key) =>
+    site?.all (· != owner) && (key.front != '{' || roleKey key == roleKey name)
+
 /-- A column shadowing an inherited role binds the name written in the body. -/
-def parameterKey (t : Token) :=
-  if t.role matches .privateWord _ (some _) then t.text
-  else (wholeHole? t).getD t.placeKey.text
+def parameterKey (t : Token) : String := Id.run do
+  if t.role matches .privateWord _ (some _) then return t.text
+  -- A marker received through a relay still identifies an operand.
+  -- A bare binder gives the supplied literal its own column name.
+  if t.text.front == '`' then
+    if let .composed [(0,m)] := t.role then
+      if let some (.via _ ((site,key)::prior)) := m.pending? then
+        if m.width == t.text.length && key.front != '{' && !earlierOperand t.text (some site) prior then
+          return t.text
+  return (wholeHole? t).getD t.placeKey.text
 
 def parameter (joined : Bool) : Parse String := do
   let t ← peek

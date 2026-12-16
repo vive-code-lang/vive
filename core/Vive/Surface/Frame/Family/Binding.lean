@@ -267,16 +267,30 @@ private def loopWord? (t value : Token) (holes : LocalMarks) : Option String := 
   guard (word matches "static" | "for" | "expand" | "in")
   return word
 
-/-- A delayed hole still names a particular input of a particular
-    invocation. Recover that use when the nested binder opens. -/
-private def Lexical.openUse? (lex : Lexical) (wrapped addr key : String) : Option MarkScope := do
+/-- Match a protected column to its input when the binder opens.
+    A parameter read keeps the spelling in the issuing invocation. -/
+private def Lexical.openUse? (lex : Lexical) (env : Substitution.Bindings)
+    (t : Token) (i : Nat) (wrapped : String) (m : MarkScope) : Option MarkScope := do
   guard (wrapped.startsWith "{{")
   let (_,line) ← lex.headers.find? (·.1.contains wrapped)
   let header ← lex.rows[line-1]?
-  let plan ← header.privateRoots.selected?
-  guard (plan.address == addr)
   let site ← header.statement?
-  return .via none [(site,"{" ++ key ++ "}")]
+  match m with
+  | .delayed addr key =>
+    let plan ← header.privateRoots.selected?
+    guard (plan.address == addr)
+    return .via none [(site,"{" ++ key ++ "}")]
+  | .via id uses =>
+    guard (env.contains wrapped && !uses.any (·.1 == site))
+    let input ← (lex.supplied.lookup line).bind (·.lookup wrapped)
+    guard (header.quotedInput input)
+    let row ← lex.rows[t.sourceLine-1]?
+    let start := (if i == 0 then t else component t i).sourceColumn
+    let key ← ((row.token start).parameters row).findSome? fun (owner,key?) =>
+      key?.filter fun key => owner == site && Family.inBraces key &&
+        Family.roleKey key == Family.roleKey input
+    return .via id ((site,key)::uses)
+  | _ => none
 
 /-- A printed initializer belongs to the first helper reading its
     parameter. That identity does not grant a later column address. -/
@@ -286,9 +300,8 @@ private def consumer? (row : RowOrigin) (column : Nat) :=
 private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     (t : Token) (i : Nat) (mark : LocalMark) (wrapped : String) : Bool := Id.run do
   if mark.spelling?.any privateName then return false
-  let pending? := match mark.pending? with
-    | some (.delayed addr key) => lex.openUse? wrapped addr key
-    | other => other
+  let pending? := mark.pending?.map fun scope =>
+    (lex.openUse? env t i wrapped scope).getD scope
   let actor := match pending? with
     | some (.syntaxInput id) => some id
     | some (.via id uses) => id <|> do
@@ -336,8 +349,7 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
       if input.front == '{' && key.front == '{' && Family.roleKey input == Family.roleKey key then
         -- A quoted input supplies both spellings. Only the one written
         -- in this header names the selected column.
-        let role := "`" ++ Family.roleKey key ++ "`"
-        return header.fragment.any (fun r => r.keys[role]?.any (!·.declared))
+        return header.quotedInput key
     return sameScope && (header.statement? != some site || !(value == wrapped || env.contains name))
   return sameScope && header.statement? != some site
 

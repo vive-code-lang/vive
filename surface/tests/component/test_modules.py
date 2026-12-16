@@ -381,8 +381,14 @@ pub fn run() -> result:word
 pub fragment Give(place dst, syntax apply, syntax ignored)
   expand Inner(dst,apply,{Open})
 """
+        # The bare operand in Relay still carries a protected selection.
+        selected = provider.split("pub fragment Give")[0].replace("fn({role})", "fn(role)")
+        selected += """pub fragment Give(place dst,syntax apply,syntax ignored,syntax key=`spare`)
+  static for {key} in [part]
+    expand Relay(dst,apply,{key})
+"""
         forms = {
-            "direct": provider, "relay": relay, "bare": bare, "marked": marked,
+            "direct": provider, "relay": relay, "bare": bare, "marked": marked, "selected": selected,
             "joined": joined, "peer": peer, "suffix": suffix, "quote": quote, "fixed": fixed,
         }
         named = provider.replace("syntax `key`=Other,syntax name=Open", "syntax name")
@@ -2089,7 +2095,8 @@ pub fn run(edit data:mutbytes):word
             return request("run", path="main.vive", source=text, entry="run",
                            inputs=["hex:ffffffffffffffff"])["observation"]["mutableBytes"]
 
-        self.assertEqual(write(source), [[1, 2] + [255] * 6])
+        narrow, wide = [[1, 2] + [255] * 6], [[0] * 6 + [2, 1]]
+        self.assertEqual(write(source), narrow)
         unbound = source.replace("lane in [Narrow]", "other in [Narrow]")
         quoted = unbound.replace("syntax lane,", "syntax `lane`,")
         relay = quoted.replace("expand Store(data,{slot})", "expand Issue(data,{slot})")
@@ -2097,13 +2104,54 @@ pub fn run(edit data:mutbytes):word
   expand Store(data,{item})
 pub fn run""")
         separate = relay.replace("other in", "{slot} in")
-        self.assertEqual(write(separate.replace("{dot}{dot}", "data,{`lane`}")),
-                         [[1, 2] + [255] * 6])
+        self.assertEqual(write(separate.replace("{dot}{dot}", "data,{`lane`}")), narrow)
         for text, operand in ((unbound, "lane"), (quoted, "{`lane`}"), (relay, "{`lane`}")):
             with self.assertRaises(Diagnostic):
                 write(text.replace("{dot}{dot}", "data," + operand))
-            self.assertEqual(write(text.replace("{dot}{dot}", "data,{lane}")),
-                             [[0] * 6 + [2, 1]])
+            self.assertEqual(write(text.replace("{dot}{dot}", "data,{lane}")), wide)
+
+        # A quoted input preserves the bare layout beside the protected role.
+        lexical = "type lane = bytes<u16le>\n" + relay.replace("Issue(data,{slot})", "Issue(data,lane)")
+        lexical = lexical.replace("for {lane}", "for {`lane`}")
+        self.assertEqual(write(lexical.replace("{dot}{dot}", "data,lane")), narrow)
+
+        for text, bound in ((quoted, False), (relay, False), (separate, True)):
+            default = text.replace("syntax dot=.", "syntax cell=data.{lane}[0]")
+            default = default.replace("expand Write({dot}{dot})", "cell = 513")
+            self.assertEqual(write(default), wide)
+            opposite = default.replace("data.{lane}[0]", "data.{`lane`}[0]")
+            if bound:
+                self.assertEqual(write(opposite), narrow)
+            else:
+                with self.assertRaises(Diagnostic):
+                    write(opposite)
+
+    def test_forwarding_a_quoted_name_keeps_the_binding_of_a_direct_call(self):
+        source = """type Narrow = bytes<u16le>
+type Wide = bytes<u64be>
+fragment Write(place data,syntax lane)
+  data.{lane}[0] = 513
+fragment Pick(place data,syntax %s)
+  static for %s in [Narrow]
+    static for %s in [Wide]
+      expand Write(data,`role`)
+fragment Send(place data,syntax %s)
+  expand Pick(data,{item})
+pub fn run(edit data:mutbytes):word
+  expand Send(data,`role`)
+  return 0
+"""
+        narrow, wide = [1, 2] + [255] * 6, [0] * 6 + [2, 1]
+        for formal, outer, inner, relay, expected in (
+            ("name", "{name}", "{name}", "{item}", wide),
+            ("name", "name", "{name}", "arg, syntax item={arg}", narrow),
+            ("{`role`}", "{`role`}", "{`role`}", "item", narrow),
+        ):
+            text = source % (formal, outer, inner, relay)
+            for call in (text, text.replace("expand Send(", "expand Pick(")):
+                result = request("run", path="main.vive", source=call, entry="run",
+                                 inputs=["hex:ffffffffffffffff"])
+                self.assertEqual(result["observation"]["mutableBytes"], [expected])
 
     def test_external_range_exposes_lexical_types_through_bound_roles(self):
         provider = """type Lane = %s

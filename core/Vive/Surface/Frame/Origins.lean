@@ -420,6 +420,11 @@ def LocalRow.copiedHole? (scope : LocalRow) (name : String) (offset : Nat) :=
 def LocalRow.copiesInput (origin : LocalRow) (row : RowOrigin) :=
   row.role matches .default && (origin.source.front == '[' || Family.bracedName origin.source)
 
+/-- A quoted input accepts two spellings. Keep the one the caller used. -/
+def RowOrigin.quotedInput (row : RowOrigin) (key : String) :=
+  let role := "`" ++ Family.roleKey key ++ "`"
+  row.fragment.any (fun r => r.keys[role]?.any (!·.declared))
+
 /-- Follow explicit applications of a syntax input through helpers. -/
 def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) : LocalMark := Id.run do
   let .bound key (some e) 0 := source | return m
@@ -481,12 +486,24 @@ def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : Str
 @[inline] def TokenOrigin.hole? (row : RowOrigin) (origin : LocalRow) (text : Substring)
     (source : TokenOrigin) : Option LocalMark := do
   let .bound hole entry offset := source | none
-  -- An exact input consumes its own braces. If a new input interpolates
-  -- the entire open name, its authored hole supplies the new spelling.
   let carried := entry.bind (·.holes.lookup offset)
-  let fresh := carried.any (fun m => m.spelling?.isNone && offset == 0 && Family.inBraces hole &&
-    !origin.keys.contains hole && !row.selected hole entry 0 &&
-    (row.argument? hole).any (fun s => s.length == m.width && Family.bracedName s))
+  let fresh := carried.any fun m =>
+    offset == 0 && Family.inBraces hole && (row.argument? hole).any fun name =>
+      if name.length != m.width then false
+      else if name.front != '`' then
+        -- After an exact input consumes its braces, a new interpolation
+        -- can name an open hole or an operand in a parameter expression.
+        m.spelling?.isNone &&
+          (entry.any (·.declared) || !origin.keys.contains hole) &&
+          (Family.bracedName name || row.quotedInput hole ||
+            row.role.isParameter && !origin.copiesInput row)
+      else
+        -- A relay supplies the same literal as a direct call. Keep the
+        -- mark if it identifies a parameter read here or an earlier slot.
+        let owner? := row.statement?
+        let read := (entry.bind (·.parameters.lookup 0)).any fun prior =>
+          prior.any (fun (site,use) => owner?.any (· == site) && use matches .selected ..)
+        !read && !row.quotedInput hole && !Family.earlierOperand name owner? (source.supplies row)
   if let some m := carried.filter (fun _ => !fresh) then return m
   guard (offset == 0 && Family.inBraces hole)
   let key := Family.unbraced hole
