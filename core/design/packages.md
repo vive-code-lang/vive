@@ -4958,6 +4958,12 @@ before replacing an earlier draft pin. For `[{stem}_{Side}]`, if
 the helper reads `A_left` even inside its own `Side` loop. In a
 closed call, changing only `A_right` leaves this selection intact.
 
+Suppose the caller supplies `[Blue]` and the fragment passes
+`{item}_Rate` from that list to a helper. Check the caller's
+`Blue_Rate` in the template pin. With `Rate_{item}`, the file that
+wrote `Rate_` supplies `Rate_Blue`. This applies to both types and
+catalogs, even if each file defines both names.
+
 The first segment can itself be open. Suppose a caller supplies
 `[{Slot}_left]`. The nearest marked column at the read or forwarding
 call supplies `{Slot}`. Suppose that column iterates `[A,key]`, with `key`

@@ -3679,7 +3679,9 @@ private def selectedOperands (known bound : Captured) (aliases : Keys)
     let raw := operandText p
     if raw.front == '[' || (aliases[raw]?).any (·.front == '{') || (workerText? known raw).isSome then
       {q with text := raw} else
-    let word := substitute raw aliases
+    -- Keep the braces around each supplied component. The leading
+    -- component determines which file supplies the assembled name.
+    let word := if composed raw then raw else substitute raw aliases
     if (mentions marks {} word).isEmpty then q else
     {q with text := word}) supplied
 

@@ -2581,6 +2581,32 @@ pub fragment Give(place dst,syntax K=Key)
             result = request('run', path='app.vive', source=app, files={**files, 'wire.vive': wire}, entry='main')
             self.assertEqual(result['observation']['result'], bits)
 
+    def test_a_supplied_list_cell_can_start_or_end_a_type_name(self):
+        reader = """type Rate_Blue = u8
+type Blue_Rate = u8
+fragment Width(place dst,syntax key,n:word=key.bit_width)
+  dst = n
+pub fragment Read(place dst,syntax items)
+  static for KEY in items
+    expand Width(dst,PICK)
+"""
+        sender = """import reader (Read)
+type Rate_Blue = u16
+type Blue_Rate = u16
+pub fragment Quote(place dst)
+  expand Read(dst,[Blue])
+pub fn run() -> dst:word
+  expand Quote(dst)
+"""
+        choices = [('Rate_{KEY}', 'reader.Rate_Blue', 8), ('{KEY}_Rate', 'Blue_Rate', 16)]
+        for key in ('item', '`item`'):
+            for term, alias, bits in choices:
+                files = {'reader.vive': reader.replace('PICK', term).replace('KEY', key)}
+                view = request('api', path='lib.vive', source=sender, files=files)
+                self.assertEqual(set(view['aliases']), {alias})
+                run = request('run', path='lib.vive', source=sender, files=files, entry='run')
+                self.assertEqual(run['observation']['result'], bits)
+
     def test_an_open_leading_segment_can_select_two_files_in_one_loop(self):
         provider = """type A_left = u8
 type B_left = u32
