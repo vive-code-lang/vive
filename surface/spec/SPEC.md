@@ -1249,6 +1249,9 @@ from its cells MUST preserve their public spelling through
 subsequent calls. Each `source` gives that call’s own operand.
 Commas inside a nested type application stay within that argument
 even when a type name still needs caller syntax.
+For a named static table, the review MUST resolve a bare cell
+at the call or default supplying the table, even if a syntax
+input or a column has the same spelling.
 An operand can also carry `constants` for its lexical code reads.
 A syntax input keeps those reads when it forwards a value.
 An input’s optional `references` names the declarations in its type

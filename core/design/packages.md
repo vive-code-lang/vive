@@ -6229,6 +6229,12 @@ Its pin still includes both layouts. The same holds if you add
 take `rows` and expand `{title}_{part}` for `(title,part) in rows`.
 Leaving `rows` at its default still lets you override `post`.
 
+A named static table with a cell `Page` supplies that name even
+when the template has an input `syntax Page=Edge`. For a helper
+in another file, passing the table selects `Page` where you
+supplied it. Letting the helper choose its own table by default
+selects `Page` in the helper’s file.
+
 An item can supply just part of a type name. If you pass `[Lane]`,
 a helper that reads `{item}_Width.bit_width` selects your `Lane_Width`.
 It selects its own `Width_Lane` with `Width_{item}.bit_width` or

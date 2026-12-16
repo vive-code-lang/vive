@@ -3621,15 +3621,21 @@ private def columnSources (home : Origin) (rows : Scopes) (inputs : Captured)
     files. Interpret its written cells in the scope that supplied them. -/
 private def projectedOperands (b : Review) (owner : OperandScope) (tuples : Array OperandScope)
     (openDefault := false) : OperandScope × Links := Id.run do
-  if owner.loops.isEmpty || tuples.isEmpty || !(openDefault || b.hasTypes.get || b.hasCatalogs.get) then return (owner,{})
+  if owner.loops.isEmpty || (tuples.isEmpty && !(openDefault && b.hasCatalogs.get)) ||
+      !(openDefault || b.hasTypes.get || b.hasCatalogs.get) then return (owner,{})
   let groups := owner.sites.get.rows
   let mut rows := owner.loops.toArray
   let mut inputs := owner.local_
   let mut early := owner.early
   let mut copied : Links := {}
-  for g in loopScopes groups (groups.sites[owner.line]?.getD 0), j in [:rows.size] do
-    let some (i,text) := (input? owner.links.get g.dependency).bind Link.tuple? | continue
-    let some (o,cells,ordinal) := mixedCells? g tuples i text owner.family.definitionId owner.local_ true openDefault | continue
+  for g in loopScopes groups (groups.sites[owner.line]?.getD 0), loop in owner.loops, j in [:rows.size] do
+    let home := owner.family.definitionId
+    let table? := if openDefault && !g.literalList && g.rows?.isSome then
+      some ((argument? owner.local_ g.dependency).elim home (·.site)) else none
+    let cells? := if table?.isSome then some (owner,loop.rows,0) else do
+      let (i,text) ← (input? owner.links.get g.dependency).bind Link.tuple?
+      mixedCells? g tuples i text home owner.local_ true openDefault
+    let some (o,cells,ordinal) := cells? | continue
     let mut spellings : Keys := {}
     if openDefault || o.family.definitionId != owner.family.definitionId then
       for row in cells, r in [:cells.size] do
@@ -3638,9 +3644,18 @@ private def projectedOperands (b : Review) (owner : OperandScope) (tuples : Arra
           if openDefault then
             -- A list default reads a preceding input before a loop can
             -- shadow it. Keep both the binding and its public spelling.
-            let some a := (argument? o.early cell).filter (!·.literal) | continue
-            let some link := input? o.route.get cell | continue
-            let mut slot := Frame.Family.roleKey cell
+            let key := Frame.Family.roleKey cell
+            let saved? : Option (Fixed × Link) := do
+              -- A bare name in a table belongs to the file supplying
+              -- the table. Save it if the receiver could select another.
+              if let some site := table? then
+                guard (Frame.Family.inputName cell && (site.1 != home.1 ||
+                  (input? owner.local_ cell).isSome ||
+                  g.loops.tail.any fun l => l.names.any (fun k => Frame.Family.roleKey k == key)))
+                return ({site,text := cell,literal := true},{text := cell})
+              return (← (argument? o.early cell).filter (!·.literal), ← input? o.route.get cell)
+            let some (a,link) := saved? | continue
+            let mut slot := key
             while (input? inputs (marker slot)).isSome ||
                 owner.loops.any (fun l => l.names.any fun k => Frame.Family.roleKey k == slot) do
               slot := slot.push '_'

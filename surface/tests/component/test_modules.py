@@ -8104,6 +8104,24 @@ pub fragment Give(place dst,syntax F,syntax root=Book,syntax leaf=Page)
         self.assertEqual(saved["inputs"][2]["argument"], "{root}_{leaf}")
         self.assertEqual((forwarded["source"], forwarded["argument"]), ("key", "{root}_{leaf}"))
 
+    def test_review_keeps_a_literal_table_cell_with_its_supplier(self):
+        table = """bytefields Page 8 tag:u8@0
+bytefields Edge 9 tag:u8@0
+static table Keys
+  Page
+"""
+        helper = table.replace("Page 8", "Page 6") + """pub fragment Send(place dst,syntax F,syntax Page,syntax items=Keys)
+  static for key in items
+    expand F(dst,key)
+"""
+        for supplied, expected in ((",Keys", ("Page", 8)), ("", ("helper.Page", 6))):
+            issuer = "import helper (Send)\n" + table + f"""pub fragment Give(place dst,syntax F)
+  expand Send(dst,F,Edge{supplied})
+"""
+            view = request("api", path="issuer.vive", source=issuer, files={"helper.vive": helper})
+            layout, = view["byteLayouts"]
+            self.assertEqual((layout["name"], layout["sizeBytes"]), expected)
+
     def test_a_caller_selected_helper_receives_completed_quoted_names(self):
         issuer = """bytefields Cover_Page 7 tag:u8@0
 bytefields Edge_Page 8 tag:u8@0
