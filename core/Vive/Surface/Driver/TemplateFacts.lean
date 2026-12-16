@@ -3175,8 +3175,8 @@ private def reportOperand (row : Json) (field source text : String) :=
 
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection)
-    (selectors? : Option Scopes) (plan? : Option ControlPlan) (rows : List IndexedRead)
-    (enclosing : Captured) (tuples : Array OperandScope) (reached : List String) : Report := Id.run do
+    (selectors? : Option Scopes) (plan? : Option ControlPlan)
+    (enclosing : Captured) (reached : Reads) : Report := Id.run do
   let scope := b.inputs?.getD {}
   -- A type sees the whole invocation. A default sees only earlier arguments.
   let render := renderOperand f supplied
@@ -3223,7 +3223,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       let item := reportOperand item "argument" (if p.input.captured then a.text else p.text) a.text
       if a.reads.isEmpty then item else item.setObjVal! "constants" (Json.mkObj a.reads)
   let report := fun (inputs : Array Json) => Json.mkObj <| [("inputs",.arr inputs)] ++ Json.opt "control" (plan?.map (·.steps))
-  let (received,remote) := rows.partition (·.traversal?.any (·.site == f.definitionId))
+  let (received,remote) := reached.rowInputs.partition (·.traversal?.any (·.site == f.definitionId))
   let issued := Core.deferredIndex fun _ => syntaxTypes f b known
   if selectors?.isNone && !constrained && outer?.isNone && received.isEmpty &&
       plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector f (indexedInputs b f known) known) &&
@@ -3231,7 +3231,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f b known.get outer?
   let owners := Core.deferredIndex fun _ =>
-    let (route,r) := (defaultTuples f supplied known.get (.pure links)).run {tuples}
+    let (route,r) := (defaultTuples f supplied known.get (.pure links)).run {tuples := reached.tuples}
     (route,r.tuples)
   let catalog := templateConstants f {b with supplied := links,plan?} known supplied
     (fun i => positions[i]?.any omitted) body? outer? enclosing issued owners
@@ -3246,8 +3246,10 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       defaults := defaults.push (i,p.text)
       if text != p.text then inputs := inputs.modify i (·.setObjVal! "default" (.str text))
       -- Preserve each default's supplier when two reached layouts share a spelling.
-      if !p.input.captured && !(catalog.layouts.isEmpty && reached.isEmpty) then
-        let refs := ((issued.get.getD p.key []).filter fun k => catalog.layouts.contains k || reached.contains k).map b.display
+      if !p.input.captured && !(catalog.layouts.isEmpty && reached.layouts.isEmpty && reached.types.isEmpty) then
+        let used := fun k => catalog.layouts.contains k || reached.layouts.contains k ||
+          reached.types.any (·.get.any (·.key == k))
+        let refs := ((issued.get.getD p.key []).filter used).map b.display
         unless refs.isEmpty || refs == [text] do inputs := inputs.modify i (·.setObjVal! "references" (toJson refs))
   let row := report inputs
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
@@ -5551,7 +5553,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let item := match cached? with
                 | some (_,item) => item
                 | none =>
-                  let item := expansion g b operands supplied links project? selectors? child? next.rowInputs enclosing next.tuples next.layouts
+                  let item := expansion g b operands supplied links project? selectors? child? enclosing next
                   let (row,layouts) := reportRoles item.row item.layouts b.display next.workerRoles[g.definitionId]?
                   {item with row,layouts}
               let next := {next with rowInputs := item.rowInputs ++ previous}

@@ -4859,7 +4859,8 @@ If both `syntax a={first}` and `syntax b={second}` resolve to
 `Cell`, check each input’s `references` for a qualified layout
 such as `wire.Cell`. Exchanging the suppliers can change
 `x.{a}.stride` and `x.{b}.stride` while leaving the same two
-layouts in `referencedTypes`.
+layouts in `referencedTypes`. Check the same input order when the helper
+supplies the names to a nested heading such as `fn(x:{a},y:{b}):word`.
 For example, `expand Bill(dst,x<b"{}",4>(3))` can supply two syntax
 arguments after `dst`. The helper may discard the first and use
 `4>(3)` as a condition. The braces belong to the byte string.

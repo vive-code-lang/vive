@@ -258,22 +258,30 @@ pub fragment Entry(place out)
   expand Relay(Cell,out)
 """
         wire = """type Cell = u32
+fragment Take(place dst, syntax head)
+  f := {head} => 2 *% word(x -% 1) +% word(y -% 1)
+  dst = f(0,0)?
 fragment Read(syntax first, syntax second, place dst, syntax a={first}, syntax b={second})
-  dst = 10 *% {a}.bit_width +% {b}.bit_width
+  ACTION
 pub fragment Relay(syntax mid, place dst)
   expand Read(ARGS,dst)
 """
         app = "import lib (Entry)\npub fn probe() -> out:word\n  expand Entry(out)\n"
 
-        def observe(args, value):
-            files = {"wire.vive": wire.replace("ARGS", args)}
+        def observe(action, args, value):
+            files = {"wire.vive": wire.replace("ACTION", action).replace("ARGS", args)}
             api = request("api", path="lib.vive", source=lib, files=files)
             run = request("run", path="main.vive", source=app, files={**files, "lib.vive": lib},
                           entry="probe")
             self.assertEqual(run["observation"]["result"], value)
             return api["templates"]["Entry"]
 
-        self.assertNotEqual(observe("mid,Cell", 192), observe("Cell,mid", 336))
+        short, long = 2**16 - 1, 2**32 - 1
+        for action, left, right in [
+            ("dst = 10 *% {a}.bit_width +% {b}.bit_width", 192, 336),
+            ("expand Take(dst,fn(x:{a},y:{b}):word)", 2 * short + long, 2 * long + short),
+        ]:
+            self.assertNotEqual(observe(action, "mid,Cell", left), observe(action, "Cell,mid", right))
 
     def test_supplied_heading_distinguishes_a_quoted_piece_from_a_column(self):
         wire = """pub fragment Take(place dst, syntax head)
