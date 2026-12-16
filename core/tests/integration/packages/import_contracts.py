@@ -1957,7 +1957,21 @@ fragment Bill(place dst,syntax a,price:word,syntax extra)
 pub fragment Use(place dst,syntax start=Name<6,syntax stop=4>(3),syntax extra=ignore)
   expand Bill(dst,start,stop,word(Fee::Base),..)
 """
-    for current in (choices, bare, counted, nested, partial, ranged):
+    # One supplied opener groups three positions. Another input splits two.
+    mixed = """codes Fee = Base=7 Spare=9
+fragment Bill(place dst,syntax a,syntax b,syntax c,price:word=1)
+  dst = price
+pub fragment Use(place dst,syntax start=Name<6,syntax n=4)
+  expand Bill(dst,{start},4,5>(3),{n}<6,4>(3),word(Fee::Base))
+"""
+    # Overriding only the first of two equal defaults can fill the price.
+    paired = """codes Fee = Base=7 Spare=9
+fragment Bill(place dst,syntax a,syntax b,syntax c,syntax d,price:word=1)
+  dst = price
+pub fragment Use(place dst,syntax first=Name<6,syntax second=Name<6)
+  expand Bill(dst,{first},4,5>(3),{second},4,5>(3),word(Fee::Base))
+"""
+    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired):
         old = capture(current)
         assert capture(current.replace("Base=7", "Base=8")) != old
         assert capture(current.replace("Spare=9", "Spare=10")) == old

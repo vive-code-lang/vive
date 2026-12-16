@@ -4668,8 +4668,10 @@ Both callers now pass the price.
 
 A default such as `syntax start=Name<6` can supply the opener
 in `expand Bill(dst,{start},4>(3),word(1))`. Here the second
-syntax input takes `word(1)` and the price defaults. If your
-client supplies punctuation absent from the provider, also test
+syntax input takes `word(1)` and the price defaults. One call
+can combine both rules. With that same `start` and `n=4`,
+`{start},4,5>(3),{n}<6,4>(3)` fills three syntax positions.
+If your client supplies punctuation absent from the provider, also test
 that call after updating the package. Its argument list may not
 appear in the provider’s report.
 

@@ -2842,22 +2842,25 @@ private structure HelperInputs where
 
 /-- A supplied piece of syntax can carry the opener or closer.
     Read known spellings, keeping each part at the original operand. -/
-private def suppliedAngles (parts : Keys) (cursor shaped : Cursor) :
+private def suppliedAngles (parts : Keys) (cursor : Cursor) :
     Option (Cursor × Array Nat) := do
   guard (!parts.isEmpty)
   let mut tokens := #[]
   let mut index := #[]
+  let mut substituted := false
   for i in [cursor.pos:cursor.tokens.size] do
     let t := cursor.tokens[i]!
     let text := substitute t.text parts
     if text == t.text then
-      tokens := tokens.push shaped.tokens[i]!
+      tokens := tokens.push t
       index := index.push i
     else
+      substituted := true
       let xs ← (lex cursor.path text t.line).toOption
       for x in xs.pop do
         tokens := tokens.push {t with text := x.text}
         index := index.push i
+  guard substituted
   return ({cursor with tokens,pos := 0},index)
 
 /-- Review the caller's choice and read each known helper's own parameters. -/
@@ -2877,8 +2880,9 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let hole := fun (t : Token) => t.text.contains '{' && t.text.contains '}' && !(t.text.back matches '"' | '`')
   let angles := cursor.tokens.any (·.text == "<") cursor.pos
   let openTypes := angles && cursor.tokens.any hole cursor.pos
-  let shaped := if !openTypes then cursor else
-    {cursor with tokens := cursor.tokens.map fun t => if hole t then {t with text := "T"} else t}
+  let shape := fun (c : Cursor) =>
+    {c with tokens := c.tokens.map fun t => if hole t then {t with text := "T"} else t}
+  let shaped := if openTypes then shape cursor else cursor
   let recover := fun (p : Operand) =>
     if omitted p || p.supplied?.isSome then p else
     let begin_ := {cursor with pos := p.begin_.pos}
@@ -2918,9 +2922,14 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let origin? : Option Frame.RowOrigin := if cursor.tokens.any (·.text == "..") cursor.pos then
     some {number := 0,caller := inputKeys f args}
   else none
-  let supplied := Thunk.mk fun _ => suppliedAngles given.angles.get cursor shaped
-  let sites := Thunk.mk fun _ => comparisonSites cursor shaped fun t =>
+  let choices := fun (source c : Cursor) => Thunk.mk fun _ => comparisonSites source c fun t =>
     hole t || args.contains t.text || loops.any (·.names.contains t.text)
+  let sites := choices cursor shaped
+  let supplied := Thunk.mk fun _ => (suppliedAngles given.angles.get cursor).map fun (source,index) =>
+    let c := shape source
+    -- Equal defaults can come from independently overridable inputs.
+    let written := {source with tokens := index.map (cursor.tokens[·]!)}
+    (c,index,choices written c)
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
     let scope := enclosing?.elim scope fun pair => .pure pair.1
     (templateChoices f names lookup scope text).flatMap fun item =>
@@ -2928,24 +2937,29 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
         let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) c).toOption
         let operands := if authored then operands else operands.map recover
         return ({toSelection := item,target := text,operands,row?,enclosing?} : NestedUse)
+      let alternatives := fun (c : Cursor) (base? : Option NestedUse) (sites : Thunk ComparisonSites) raw =>
+        let paren := Frame.DeclarationFamily.argumentList item.family.parameters origin?
+          (Frame.DeclarationFamily.atToken c.tokens c.pos)
+        if paren && origin?.isNone && base?.any (fun use => !use.operands.any omitted) then [] else
+          comparisonCalls sites.get c item.family paren origin?.isSome (read raw)
       let call? := read (!openTypes) shaped
-      let applied? : Option NestedUse := do
-        let (c,index) ← supplied.get
-        let extra ← read true c
-        let operands := extra.operands.map fun p =>
-          if omitted p || p.supplied?.isSome then p else
-          let begin_ := {cursor with pos := index[p.begin_.pos]!}
-          let last := {cursor with pos := index[p.last.pos-1]!+1}
-          recover {p with begin_,last}
+      let calls := call?.toList ++ if angles then alternatives shaped call? sites false else []
+      match supplied.get with
+      | none => calls
+      | some (c,index,options) =>
+        -- Supplying one opener can leave an independent comparison open.
+        -- Read both forms before mapping their inputs to the written call.
+        let base? := read true c
+        let extra := base?.toList ++ alternatives c base? options true
         let span := fun (p : Operand) => if p.supplied?.isSome then none else some (p.begin_.pos,p.last.pos)
-        guard (call?.all fun (use : NestedUse) => use.operands.map span != operands.map span)
-        return {extra with operands}
-      let calls := call?.toList ++ applied?.toList
-      if !angles then calls else
-      let paren := Frame.DeclarationFamily.argumentList item.family.parameters origin?
-        (Frame.DeclarationFamily.atToken shaped.tokens shaped.pos)
-      if paren && origin?.isNone && call?.any (fun use => !use.operands.any omitted) then calls else
-      calls ++ comparisonCalls sites.get shaped item.family paren origin?.isSome (read false)
+        calls ++ extra.filterMap fun use => do
+          let operands := use.operands.map fun p =>
+            if omitted p || p.supplied?.isSome then p else
+            let begin_ := {cursor with pos := index[p.begin_.pos]!}
+            let last := {cursor with pos := index[p.last.pos-1]!+1}
+            recover {p with begin_,last}
+          guard (!calls.any fun prev => prev.operands.map span == operands.map span)
+          return {use with operands}
   if !selectors.isEmpty && selectors.length < loops.length then
     let workers := workerRows b f.definitionId known links.get selectors
     return (caller?,workers.toList.flatMap fun pair => read key none (some pair))

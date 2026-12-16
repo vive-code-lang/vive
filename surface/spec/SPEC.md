@@ -868,8 +868,10 @@ the declaration. The closing angle of a capture such as
 needs a right operand. Other syntax can still supply an operator
 inside the captured expression. An angle supplied by a known
 syntax argument or default can also change which operand or default
-fills an input. Punctuation introduced only by a later caller can form
-an argument list absent from the report.
+fills an input. The review uses both readings of other open angles
+in that call. Separate inputs with the same default can receive
+different overrides. Punctuation introduced only by a later caller
+can form an argument list absent from the report.
 When caller syntax can give a column and an operand the same name,
 the review includes the requirements of the matching row. If one
 input type or default reads several columns, it follows them together.
