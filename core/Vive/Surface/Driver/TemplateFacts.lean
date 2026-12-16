@@ -3492,6 +3492,26 @@ private def layoutScopes (f : Frame.DeclarationFamily) (b : Review) (args : Thun
       active := active.insert k ((margin,next) :: stack.dropWhile (·.1 == margin))
   return inputs
 
+/-- Bind a computed body selector with its invocation's static operands.
+    The header sites keep a forwarded label in its original file. -/
+private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
+    (loops : List Frame.Family) : Option (Observed × List IndexedRead) := do
+  let path ← b.callPath?
+  guard (path.root.parameters.all (·.input.captured))
+  let invoked ← path.call?.get
+  let call := {invoked.toIssuedCall with headers := invoked.inputHeaders?.getD invoked.headers}
+  let text := call.use.family.body[line]!
+  let values := call.use.values.filter (fun v => v.binding matches .constant)
+  guard (!values.isEmpty || Frame.Logical.CodeScope.Formula.present (codeTokens call.use.family.definitionId text))
+  let columns ← Scopes.columnLines? (.pure scopes) line loops true
+  let env := Frame.FamilyFragment.captureInputs call.use
+  let bound := call.site?.elim #[] fun site => values.map (Frame.FamilyFragment.captured site env)
+  let rows ← (({call with headers := call.headers ++ bound} : IssuedCall).rows columns #[line]).toOption
+  let file := path.root.file
+  let books := {b.books file with declaration? := fun owner => some (b.names owner)}
+  let (sites,ts,_) ← (issuedCells file rows (rows.size - 1) true (some books)).toOption
+  return openSelections b call.use.family.definitionId {} (.pure {}) ts (.initializer sites #[])
+
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
     (decls? : Option Reads := none) (outer? : Option Projection := none)
@@ -3639,6 +3659,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             for ref in suppliedTypes view a do
               reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
       unless indexed do continue
+      if f.statements && text.contains '{' && Vive.Text.hasPair text ':' then
+        if let some (values,fields) := issuedBody? view scopes i loops then
+          reads := values ++ reads
+          columnTypes := fields ++ columnTypes
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
       let choose := fun args (word : String) =>
@@ -4226,7 +4250,9 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     usedInputs (if fieldOnly then args.filter (fun p => !omitted p) else args) (some links)
   let types := Thunk.mk fun _ => inputBindings f b supplied (.pure links) known true
   let guardReads := fun (p : Operand) =>
-    !omitted p && selectors?.any fun g => g.guards.contains (Frame.Family.unbraced p.key)
+    !omitted p && (selectors?.any (fun g => g.guards.contains (Frame.Family.unbraced p.key)) ||
+      (p.input matches .capture .constant) && !links[p.key]!.reads.isEmpty && f.body.any (fun term =>
+        (mentions (placeholders f).get {} term).contains p.key))
   let positions := args.toArray
   let mut inputs := positions.map fun p =>
     let forwarded := if plan?.isSome || p.supplied?.isSome && !omitted p then some p.key else none

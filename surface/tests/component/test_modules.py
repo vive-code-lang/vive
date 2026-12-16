@@ -2901,6 +2901,36 @@ pub fn run(edit data:mutbytes):word
                       entry="run", inputs=["hex:aaaaaaaaaaaaaaaa"])
         self.assertEqual(run["observation"]["mutableBytes"], [[2, 1, 1, 2, 170, 170, 170, 170]])
 
+    def test_a_computed_body_selector_keeps_the_callers_rate_and_selected_fee(self):
+        pay = """codes Tag = Rate=3
+codes Fee = low1=11 low3=31
+pub fragment Charge(place dst,syntax stem,static amount=Tag::Rate)
+  dst = word(amount) + word(Fee::{stem}{(amount / 2)})
+"""
+        lib = """import pay (Charge)
+codes Tag = Rate=7
+pub fragment Offer(place dst)
+  expand Charge(dst,low,Tag::Rate)
+"""
+        app = """import lib (Offer)
+pub fn run():word
+  dst := 0
+  expand Offer(dst)
+  return dst
+"""
+
+        def price(provider, caller, want):
+            files = {"pay.vive": provider}
+            r = request("run", path="app.vive", source=app, entry="run",
+                        files={**files, "lib.vive": caller})
+            self.assertEqual(r["observation"]["result"], want)
+            return request("api", path="lib.vive", source=caller, files=files)["fingerprint"]
+
+        pin = price(pay, lib, 38)
+        self.assertNotEqual(pin, price(pay.replace("low3=31", "low3=41"), lib, 48))
+        self.assertNotEqual(pin, price(pay, lib.replace("Rate=7", "Rate=6"), 37))
+        self.assertEqual(pin, price(pay.replace("low1=11", "low1=12"), lib, 38))
+
     def test_a_column_named_by_an_earlier_quote_prices_its_new_layout(self):
         provider = """type Outer = bytes<u64be>
 type Inner = bytes<u16le>

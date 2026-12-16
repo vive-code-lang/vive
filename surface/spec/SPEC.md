@@ -1269,6 +1269,11 @@ earlier column MUST retain that supplier even when its spelling
 matches another column. Interpolating a hole again can add
 another pair of braces around one name. Such a name keeps its
 whole operand identity. Joined names retain separate components.
+When a closed statement fragment computes a catalog name or member
+from a static input, its review MUST include the selected value in
+the catalog's supplying file. A catalog value passed as a static
+input and read by the body MUST retain its own supplier even when
+two different rates select the same member.
 If a protected input supplies a bare column name, an earlier quoted
 column MUST leave the whole hole open for that binding. A field
 write and an interpolation of that input in a catalog name MUST

@@ -1550,6 +1550,13 @@ If `member` is a public input, forwarding it to a helper with
 default `word(Fees::{key})` can read any entry in `Fees`.
 Inspect those prices in `constants` even when `member` has a default.
 
+A statement can compute a label from a static input. With `stem=low`
+and `amount=7`, `word(Fee::{stem}{(amount / 2)})` reads `Fee::low3`.
+For a closed call, inspect that member in the helper's `constants`.
+If the caller supplies `Tag::Rate` for `amount`, check `Tag::Rate` in the
+static input's `constants` too. A rate of 6 selects the same label
+but can change the result when the statement also reads `amount`.
+
 With `static for key in [Left,Right]` and a nested
 `static for cell in [key]`, an offset such as
 `word({cell}_Pos::{member})` can read from both `Left_Pos` and
