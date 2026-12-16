@@ -377,6 +377,8 @@ fn edit_row(edit rows:owner[3], i mode:word)
     throw (IO.userError "accepted refusal restoring the wrong resident")
 
 private def framedSyntax : IO Unit := do
+  let (files,p) ← unit (← IO.FS.readFile "tests/integration/source_forms/frame_places/unwind.vive")
+  framedEdits (fileCatalog files p) p [("probe","8","9")]
   let choice ← IO.FS.readFile "tests/integration/source_forms/local_choice.vive"
   for source in [choice, choice.replace "fn(x) =>" "fn(x:word):word =>"] do
     let (file,p) ← unit source
