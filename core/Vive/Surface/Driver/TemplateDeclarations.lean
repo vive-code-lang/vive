@@ -668,9 +668,13 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
       start := j+1
   return (if first == 0 then raw else keep ++ raw.extract first raw.size,choices)
 
-def computedSuffixes (ts : Array Token) (name : Nat → Nat → Option String) : Array Token := Id.run do
+/-- Keep each joined token's position and the operands it consumed when
+    reviewing declarations. Other callers need only the resulting names. -/
+private def foldSuffixes (ts : Array Token) (review : Bool) (name : Nat → Nat → Option String) :
+    Array Token × List (Nat × Array Token) := Id.run do
   let mut start := 0
   let mut out := #[]
+  let mut amounts := []
   for i in [1:ts.size] do
     if i ≤ start || !Frame.Logical.CodeScope.Formula.opener ts i || !Frame.Template.adjacent ts (i-1) then continue
     let stop := Frame.Logical.Calls.through ts.size (fun j => ts[j]!.text != "}") (i+1)
@@ -678,16 +682,20 @@ def computedSuffixes (ts : Array Token) (name : Nat → Nat → Option String) :
     let some text := name i stop | continue
     let t := ts[i-1]!.through last
     out := (out ++ ts.extract start (i-1)).push {t with text}
+    if review then amounts := (out.size-1,ts.extract (i+1) stop) :: amounts
     start := stop+1
-  return if start == 0 then ts else out ++ ts.extract start ts.size
+  return (if start == 0 then ts else out ++ ts.extract start ts.size, amounts)
+
+def computedSuffixes (ts : Array Token) (name : Nat → Nat → Option String) :=
+  (foldSuffixes ts false name).1
 
 /-- A computed suffix determines the decimal spelling. The leading
     input still determines which module supplies the selected name. -/
-def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (input : String → Bool)
-    (ts : Array Token) : Array Token :=
+def computedInputs (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (input : String → Bool)
+    (ts : Array Token) (review : Bool) : Array Token × List (Nat × Array Token) :=
   let resolved := if keys.isEmpty then ts else ts.mapIdx fun i t =>
     if Frame.RowBinding.literal #[] keys ts i t then t else Frame.RowBinding.token keys t
-  computedSuffixes ts fun i stop => do
+  foldSuffixes ts review fun i stop => do
     let head := ts[i-1]!.text
     guard (head.contains '{' || Identifier.valid head || input head)
     let tail := match Frame.Logical.CodeScope.Formula.splice codes resolved i with
@@ -698,6 +706,10 @@ def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (in
     let root := !(i > 1 && [".","::"].contains ts[i-2]!.text)
     let part := if root && input head && !head.contains '{' then "{" ++ head ++ "}" else head
     return part ++ tail
+
+def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (input : String → Bool)
+    (ts : Array Token) : Array Token :=
+  (computedInputs codes keys input ts false).1
 
 /-- Replace only live private static slots. Their addresses are prefix-free.
     The enclosing tokens and arithmetic operators keep their original sites. -/

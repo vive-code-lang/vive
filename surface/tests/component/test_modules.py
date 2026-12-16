@@ -6308,6 +6308,48 @@ pub fragment Quote(place out, syntax list=T.rows)
                 request('run', **call)
             self.assertNotEqual(request('api', **api)['fingerprint'], old)
 
+    def test_computed_member_default_keeps_its_amount_supplier(self):
+        def review(source, unused):
+            lib = f"import step (Step)\ncodes Rate = Base={source}\n"
+            lib += "pub fragment Read(place dst, static n)\n  expand Step(dst,Rate,n)\n"
+            step = f"codes Rate = Base={unused}\ncodes Fee = slot1=11 slot2=17\n"
+            step += """pub fragment Step(place dst, syntax rate, static n, syntax key=slot{({rate}::Base+n)})
+  dst = word(Fee::{key})
+"""
+            app = "import lib (Read)\npub fn main() -> dst:word\n  expand Read(dst,0)\n"
+            files = {"lib.vive": lib, "step.vive": step}
+            run = request("run", path="app.vive", source=app, files=files, entry="main")
+            self.assertEqual(run["observation"]["result"], 11 if source == 1 else 17)
+            return request("api", path="lib.vive", source=lib, files=files)["fingerprint"]
+
+        original = review(1, 2)
+        self.assertEqual(original, review(1, 1))
+        self.assertNotEqual(original, review(2, 2))
+
+    def test_computed_names_retain_their_own_amounts(self):
+        def review(base=1, offset=1, cell=1, bonus=7, fee=17):
+            lib = f"codes Fee = left2={fee} left3=19\ncodes Rate = Base={base}\n"
+            lib += f"codes Local = Offset={offset} Bonus={bonus}\n"
+            lib += f"codes Meter columns tax:u8\n  Item {cell}\n"
+            lib += """fragment Step(place dst, static n, syntax amount, syntax row)
+  dst = word(Fee::left{(n+{amount})}) +% word(Fee::left{(n+{row}.tax)}) +% word(Local::Bonus)
+pub fragment Read(place dst, static n, syntax book=Rate, syntax key=ase, price:word=word(Fee::left{(n+{book}::B{key})}))
+  expand Step(dst,{n},(Local::Offset+0),Meter::Item)
+  dst = dst +% price
+"""
+            app = "import lib (Read)\npub fn main() -> dst:word\n  expand Read(dst,1)\n"
+            observed = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="main")
+            expected = bonus + sum(fee if n == 1 else 19 for n in (base, offset, cell))
+            self.assertEqual(observed["observation"]["result"], expected)
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        original = review()
+        self.assertNotEqual(original, review(fee=18))
+        self.assertNotEqual(original, review(base=2))
+        self.assertNotEqual(original, review(offset=2))
+        self.assertNotEqual(original, review(cell=2))
+        self.assertEqual(original, review(bonus=8))
+
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7
 pub fragment Assign(place dst, input:word=(Bounds::End+Bounds::*.len))

@@ -878,6 +878,12 @@ selectable layout do not remove this dependency.
 Two catalogs can spell a code selection identically. When a column
 supplies one and the helper reads the other in the same suffix,
 the call’s `constants` MUST retain both prices.
+The same rule applies to a selected default and to an amount assembled
+from several inputs. The supplier of the catalog determines the
+member or column value, even if the set of selected names is unchanged.
+Copying a name with an open amount MUST preserve that supplier.
+A literal member used only in a private statement stays private
+when a different operand of that statement computes a suffix.
 With a fixed prefix and an open amount, each selectable suffix is
 the decimal spelling of an unsigned word without leading zeros.
 A public syntax input in `Fee::{key}` can supply a column along

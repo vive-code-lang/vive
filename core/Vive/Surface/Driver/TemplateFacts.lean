@@ -861,7 +861,7 @@ private def scalar? (codes : Frame.Codes) (t : Token) (r : Frame.CodeLabel) : Op
   v.text.toInt?
 
 /-- Resolve fixed scalar reads in their lexical catalog. -/
-private def codeReads (b : Review) (origin : Origin) (known : Thunk Captured)
+private def scalarReads (b : Review) (origin : Origin) (at? : Token → Option (String × Fixed))
     (ts : Array Token) : Observed := Id.run do
   let file := origin.1
   let mut items := []
@@ -870,16 +870,20 @@ private def codeReads (b : Review) (origin : Origin) (known : Thunk Captured)
     let first := ts[j]!
     unless first.text.contains ':' || first.text.contains '.' || ts[j+1]?.any (fun t => [".","::"].contains t.text) do continue
     if first.text matches "." | "::" | "}" then continue
-    let some scope := fixedName origin known.get first.text | continue
+    let some (key,scope) := at? first | continue
     let codes := b.books scope.site.1
     let some label := Frame.Codes.codeAt? scope.text ts j codes | continue
     if b.sibling first.text label.family || scope.siblings.contains label.family then continue
     let some n := scalar? codes first label | continue
     let written := ts.extract j (j+1+label.extra)
     -- When two files use the same name, keep the caller's parameter.
-    let term := if scope.site.1 == file then written.set! 0 {first with text := scope.text} else written
+    let term := written.set! 0 {first with text := if scope.site.1 == file then scope.text else key}
     items := (term,n) :: items
   return items
+
+private def codeReads (b : Review) (origin : Origin) (known : Thunk Captured)
+    (ts : Array Token) : Observed :=
+  scalarReads b origin (fun t => (fixedName origin known.get t.text).map (t.text,·)) ts
 
 /-- Resolve a size where the argument is supplied. Later columns are
     replaced first so earlier token positions stay valid. -/
@@ -1320,18 +1324,41 @@ private def rowHeads (args : Captured) (ts : Array Token) : Array (Nat × Nat) :
     let base := match src with | .index base .. => base | _ => src
     (base.members id).1.bareName?.map fun t => (t.line,t.column)
 
-private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
-    (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool) := none) : Observed × List IndexedRead := Id.run do
-  let computed := Frame.Logical.CodeScope.Formula.present ts
-  let raw := if computed && (use matches .body _) then codeReads b origin args ts else []
-  let ts := if computed then computedNames (operandBooks b origin args.get ts) fixed args.get.contains ts else ts
+/-- An argument can finish one lexical selector and start a second at
+    its own site. Replay the replacement offsets for each emitted root. -/
+private def issuedOperand (b : Review) (origin : Origin) (args : Thunk Captured)
+    (ts : Array Token) : Observed := Id.run do
+  let spelling := fun k (a : Fixed) =>
+    a.column?.getD <|
+      let raw := (input? b.supplied k).filter fun link => !link.reads.isEmpty
+      (a.site,raw.elim a.text (·.text))
+  let composed := fun k => (argument? args.get k).any fun a =>
+    let word := (spelling k a).2
+    !Identifier.valid word && word.toNat?.isNone
+  unless ts.any (fun t => composed t.text || (holeNames t.text).any (composed ∘ marker)) do return []
+  let text := String.join (ts.toList.map (·.text))
+  let values := args.get.filterMap fun k arg => arg.map fun a => (spelling k a).2
+  let row := Frame.Substitution.scan text values 0 0 ⟨"",{number := origin.2}⟩
+  let at? := fun (t : Token) =>
+    let literal := (t.text,({site := origin,text := t.text} : Fixed))
+    row.origin.lookup (t.column-1) (some literal) fun start width _ =>
+      let root := (text.drop start).take width
+      (argument? args.get root).map fun a =>
+        (root ++ "=" ++ t.text,{a with site := (spelling root a).1,text := t.text})
+  -- The row that formed a still-open suffix owns its inputs.
+  -- Retain the suffix as one token when reading the surrounding terms.
+  let ts := rejoinedTokens row.text (codeTokens origin row.text)
+  let ts := if !row.text.contains '{' then ts else computedSuffixes ts fun i stop =>
+    some (String.join ((ts.extract (i-1) (stop+1)).toList.map (·.text)))
+  return scalarReads b origin at? ts
+
+private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
+    (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool))
+    (amounts : List (Nat × Array Token)) (prices : Observed) : Observed × List IndexedRead := Id.run do
   let suffixes := use matches .offer true
   let input := use matches .input | .initializer .. | .offer _
   let caller := !(use matches .operand _)
-  -- A computed suffix can consume a private code as well as select one.
-  let mut out := raw.filter fun (term,_) =>
-    let first := term[0]!
-    !ts.any fun t => t.line == first.line && t.column == first.column
+  let mut out := prices
   let mut columns := []
   let parts := args.map (nameParts · fixed)
   let named := !(use matches .body false | .operand _)
@@ -1397,7 +1424,11 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     if suffixes && !(bare || cell || label?.isNone && !label.isEmpty) then continue
     let supplied := alias?.isSome || input || named && row?.isSome || caller &&
       (argument? args.get (leadingName family)).isSome
-    unless supplied || computed || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do continue
+    let stop := if field.isEmpty then end_ else end_+2
+    unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do
+      unless amounts.any (fun (j,_) => i ≤ j && j < stop) do continue
+    if (use matches .body _) && label?.isSome && (label.contains '{' || field.contains '{') then
+      out := issuedOperand b origin args (ts.extract i stop) ++ out
     let codes := b.books target.site.1
     let keys := if target.text.contains '{' then parts.get else fixed
     let key := if bare then "{member}" else Source.labelName (member label)
@@ -1485,6 +1516,19 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
           if let some n := scalar? codes ts[i]! ⟨catalog,key,0,read⟩ then
             out := (#[ts[i]!.toSite.token label],n) :: out
   return (out,columns)
+
+private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
+    (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool) := none) : Observed × List IndexedRead := Id.run do
+  let read := resolvedSelections b origin fixed args
+  unless Frame.Logical.CodeScope.Formula.present ts do return read ts use hidden? [] []
+  let (terms,amounts) := computedInputs (operandBooks b origin args.get ts) fixed args.get.contains ts true
+  -- A replaced operand can itself assemble a catalog, label or field.
+  -- Resolve it in the supplying scope before reviewing the resulting name.
+  let role := match use with | .initializer sites _ => SelectorUse.initializer sites #[] | _ => .input
+  let prices := amounts.flatMap fun (_,amount) =>
+    let issued := if role matches .input then issuedOperand b origin args amount else []
+    (read amount role none [] issued).1
+  return read terms use hidden? amounts prices
 
 /-- A caller can replace a syntax default with another member or field
     of a private family. The fixed rows have already been substituted. -/

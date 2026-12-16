@@ -1590,6 +1590,21 @@ Suppose ``syntax {`col`}=pear`` has nested rows binding `col` to
 `Book_lime::Buy`. If the default instead reads `word({book}::Buy)`,
 it selects `col::Buy`.
 
+In a fragment body, `dst = word(Fee::left{(n+Rate::Base)}) +% word(Rate::Bonus)`
+selects a fee using `Rate::Base`. Review that amount and each selectable
+fee. `Rate::Bonus` stays private when the addition is its only use.
+In a default, earlier inputs `syntax book=Rate, syntax key=ase` can
+assemble `{book}::B{key}`. A call can also supply `(Rate::Base+0)` as
+a whole operand. If the helper uses `{row}.tax` and receives
+`Meter::Item`, the module that supplied `Meter` owns the lookup of
+`Meter::Item.tax`. Review each selected value even when an edit
+only swaps two already selected fees.
+
+If `syntax key=slot{({rate}::Base+n)}` is used in `Fee::{key}`, the
+supplier of `rate` still determines `Base` while `n` is open. Copying
+the name does not also select a different module's catalog with the
+same spelling.
+
 A default such as `word(Price::Fee{(amount+1)})` can read a
 different price when a caller overrides `amount`. Check the selected
 prices in `constants`. With a default of `2` and an override of `3`,
