@@ -5230,6 +5230,16 @@ If `Enter` forwards each item as `key` to a helper that reads
 gives the same result. Changing the default in `Enter` to
 `items=[T]` selects `Book_Fresh`.
 
+A closed `static if` can pass only some rows to a helper.
+For the tuple list default ``[(0,{T},`T`),(1,Spare,Spare)]``,
+suppose `{T}` selects `Old` and `` `T` `` names the literal catalog
+`T`. A call that reads both catalog cells on row 0 reviews `Old`
+and `T`. On row 1 it reviews only `Spare`. If it skips both rows,
+the call contributes no catalog read.
+Writing the list directly in a loop can change the first cell.
+If a nearer column there binds `{T}` to `Fresh`, row 0 reviews
+`Fresh` and `T`. The same condition still selects the rows.
+
 A helper can forward a list item and a second column to another
 helper that forms `Fee_{tag}_{lane}`. If the selected pairs are
 `(Fresh,L)` and `(Spare,R)`, review `Fee_Fresh_L` and `Fee_Spare_R`

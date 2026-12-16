@@ -3405,6 +3405,38 @@ pub fragment Quote(place dst,syntax X)
             self.assertNotEqual(review(source), review(source.replace('left=3', 'left=9')))
             self.assertEqual(review(source), review(source.replace('unused=5', 'unused=6')))
 
+    def test_a_guarded_helper_reads_only_its_selected_pair(self):
+        source = """codes T = N=1
+codes Old = N=2
+codes Fresh = N=3
+codes Spare = N=4
+fragment Get(place dst,syntax a,syntax b)
+  dst = dst *% 100 +% word({a}::N) *% 10 +% word({b}::N)
+fragment Enter(place dst,syntax K=T,syntax L={K},syntax items=[(0,{T},`T`),(1,Spare,Spare)])
+  static for {L} in [Fresh]
+    static for (q,item,peer) in items
+      static if q == 0
+        expand Get(dst,item,peer)
+      static else
+        dst = dst +% 10
+pub fragment Choose(place dst)
+  dst = 0
+  static for {T} in [Old]
+    expand Enter(dst)
+"""
+        call = "import lib (Choose)\npub fn run() -> dst:word\n  expand Choose(dst)\n"
+        cells = '[(0,{T},`T`),(1,Spare,Spare)]'
+        inline = source.replace(',syntax items=' + cells, '').replace(' in items', ' in ' + cells)
+        for definition, selected in [(source, 2), (inline, 3)]:
+            for row, result, used in [(0, selected * 10 + 11, [1, selected]), (1, 1044, [4]), (2, 20, [])]:
+                lib = definition.replace("q == 0", f"q == {row}")
+                run = request("run", path="app.vive", source=call, files={"lib.vive": lib}, entry="run")
+                self.assertEqual(run["observation"]["result"], result)
+                base = request("api", path="lib.vive", source=lib)["fingerprint"]
+                for price in (1, 2, 3, 4):
+                    edited = request("api", path="lib.vive", source=lib.replace(f"N={price}", "N=9"))
+                    self.assertEqual(edited["fingerprint"] != base, price in used)
+
     def test_a_helper_reviews_the_cell_that_supplied_its_lexical_name(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  dst = 0\n  expand Quote(dst)\n"
         reader = """codes Fee = first=2 left=3 third=4

@@ -4232,16 +4232,20 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
   let open_ := !path.closed
   let bound := fun key => loops.any (fun l => l.names.any (fun k => Frame.Family.roleKey k == key))
   let step ← path.steps.head?
-  let lists := if open_ then [] else (step.line :: step.columns).filterMap fun i => do
+  let guarded := !open_ && step.columns.any fun i =>
+    Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft == some "if"
+  let lists := if open_ then [] else (step.line :: step.columns.reverse).filterMap fun i => do
     let scope ← scopes.get.at? i
-    guard (scope.literalList && scope.dependency.front != '[')
-    scope.loops.head?
+    guard (scope.literalList && (guarded || scope.dependency.front != '['))
+    let row ← scope.loops.head?
+    return (some scope.site,row)
   guard (!lists.isEmpty || loops.any fun l => l.names.any (fun k => (input? inputs.get k).isSome))
   let given := target.operands.filter fun p => !omitted p && !p.input.captured
   -- A relay consumes its selected list input on this row. Keep any
   -- other varying operands on the same row when forwarding the call.
-  let paired := path.multiple && given.any (fun p => rowReads lists (operandText p))
-  let columns := if paired then lists ++ loops else lists
+  let named := lists.map Prod.snd
+  let paired := path.multiple && given.any (fun p => rowReads named (operandText p))
+  let columns := if paired then lists ++ loops.map (fun row => (none,row)) else lists
   let component := fun (p : Operand) =>
     let word := operandText p
     let name := Source.memberName word
@@ -4252,16 +4256,19 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
     let key := Frame.Family.roleKey (operandText p)
     Identifier.valid key && !f.parameters.any (fun x => Frame.Family.roleKey x.key == key) &&
       (if bound key then open_ else !f.locals.keys.contains key)
-  let words := given.filter fun p =>
+  let projections := given.filterMap fun p => do
+    guard p.supplied?.isNone
     let word := operandText p
-    let key := Frame.Family.unbraced word
-    -- A whole quoted cell can keep its literal catalog name while
-    -- supplying a different place. A joined name reads its component.
-    let selected := columns.any fun l =>
-      if !rowReads [l] word then false else if composed word then true else
+    if let some (site?,l) := columns.find? (fun (_,l) => rowReads [l] word) then
+      if composed word then return (p,none)
+      let key := Frame.Family.unbraced word
       let column? := l.names.findIdx? (· == word) <|> l.names.findIdx? (· == key)
-      !column?.any (fun i => l.rows.any (fun row => row[i]!.front == '`'))
-    p.supplied?.isNone && (selected || component p || lexical p)
+      let quoted := column?.any (fun i => l.rows.any (fun row => row[i]!.front == '`'))
+      if !quoted then return (p,none)
+      if path.multiple && site?.isSome then return (p,site?)
+    guard (component p || lexical p)
+    return (p,none)
+  let words := projections.map Prod.fst
   -- Keep every consumed input on the same projected row. An unused
   -- input can stay symbolic even if its hole remains unresolved.
   guard (!words.isEmpty)
@@ -4306,16 +4313,19 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
       let (name,cursor) ← (Pass.finish reference {path := file,tokens,pos := i}).toOption
       guard (name.text == call.use.name)
       let (args,_) ← (Pass.finish (Frame.DeclarationFamily.operands params) cursor).toOption
-      let slots ← words.mapM fun p => do
+      let slots ← projections.mapM fun (p,quoted?) => do
         let arg ← args.find? (·.key == p.key)
         if symbol? == some arg.text then return (p.key,none)
         let key := if arg.text.front == '`' && lexical p then Source.memberName arg.text else arg.text
-        guard (Identifier.valid key)
         let token := arg.site
+        let row := sites[token.toSite.sourceLine-1]!
+        -- A whole quote supplied by another column can name a
+        -- different catalog. Leave its receiver both interpretations.
+        if let some j := quoted? then guard (row.file == some f.file && row.number == f.firstLine+j)
+        guard (Identifier.valid key || quoted?.isSome && Identifier.valid (Source.memberName key))
         -- Worker signatures are keyed by the supplying declaration.
-        let line := sites[token.toSite.sourceLine-1]!.number
-        let site := (Frame.ownerAt? sites token.toSite).elim (file,line) fun owner =>
-          owner.inputs?.elim (owner.file,line) (·.definition)
+        let site := (Frame.ownerAt? sites token.toSite).elim (file,row.number) fun owner =>
+          owner.inputs?.elim (owner.file,row.number) (·.definition)
         -- A quote can name its literal catalog whole and supply the
         -- selected column inside a composed name.
         let value : Fixed := if component p then
@@ -4327,7 +4337,8 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
       if repeat_ then continue
       seen := all
       rows := rows.push slots
-    guard (!rows.isEmpty)
+    -- A closed branch can omit the invocation in every row.
+    guard (!rows.isEmpty || !open_ && !tokens.pop.any (fun t => t.toSite.sourceLine == sites.size))
     return (rows,seen)
   let supply := fun (slots : List IssuedCell) =>
     slots.foldl (init := carried) fun values (k,value) =>
