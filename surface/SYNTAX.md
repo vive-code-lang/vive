@@ -3063,6 +3063,10 @@ If the caller passes `` {`R`} `` from `` static for `R` in [right] ``
 and the alias is named `R`, a later `` static for {`R`} in [middle] ``
 can fill that same hole. Passing bare `R` to the helper selects
 `middle` for its field and for a default that reads the field name.
+A helper with `syntax field, syntax lane={field}_Lane` selects
+`middle_Lane`. The bounds and byte order of `dst.{lane}[0]` come
+from that layout. A default using `Cost_{field}::Fee` reads
+`Cost_middle::Fee`.
 Inside `static for column in [3]`, `alias` reads 3 even if the caller
 supplied an open hole such as `{M}` for `column`. Defaults of
 `{column}` and `[column]` keep the earlier selection. So does

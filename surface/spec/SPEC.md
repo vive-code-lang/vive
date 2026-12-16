@@ -1036,7 +1036,8 @@ a bare or quoted name. In the same invocation, a literal column
 matching that hole can fill the protected role of the same input.
 When the input or its bare alias passes that binding to a helper,
 an applied default and a field using the same input MUST agree on
-its declaration. This holds even when the caller's private column
+its declaration. This includes a component of a longer name in
+a syntax or typed default, even when the caller's private column
 supplied a quoted name.
 A protected column leaves that bare
 input unchanged. A braced selection or a name inside a list retains

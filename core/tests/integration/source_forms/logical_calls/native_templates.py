@@ -511,6 +511,29 @@ pub fn caller():word
             self.source.write_text(program.replace(f"&pair.{held}", f"&pair.{edited}"))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
+    def test_a_bound_alias_selects_the_same_layout_in_joined_defaults(self):
+        fn = self.export("""type middle_Lane = bytes<u32le>
+type right_Lane = bytes<u16be>
+codes Cost_middle = Fee=513
+codes Cost_right = Fee=769
+fragment Write(place dst,syntax field,syntax lane={field}_Lane,n:word=word(Cost_{field}::Fee))
+  dst.{lane}[0] = n
+fragment Select(place dst,syntax alt,syntax R=alt)
+  static for R in [left]
+    static for {`R`} in [middle]
+      expand Write(dst,R)
+pub fn caller(edit dst:mutbytes):word
+  static for `R` in [right]
+    expand Select(dst,{`R`})
+  return word(dst[0])
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 4)(17, 34, 51, 68)
+        self.assertFalse(fn(data, 2, c.byref(WORD())))
+        self.assertEqual(list(data), [17, 34, 51, 68])
+        self.assertEqual(observe(fn, data, 4), (1,))
+        self.assertEqual(list(data), [1, 2, 0, 0])
+        self.check_framed("sourceProgram")
+
     def test_a_selection_through_a_bare_alias_keeps_its_type_and_loan(self):
         source = """type Bits_left = u8
 type Bits_right = u16

@@ -390,6 +390,7 @@ private def callerColumn (row : RowOrigin) (key name : String) :=
       if input.front != '{' && name.front == '`' && header.caller[input]? == some name &&
           env.contains (slotKey name) then
         guard (selected name || shared name)
+      let mut declaration := line
       if stored && input.front != '{' && ((Family.unbraced name).front == '`' ||
           input != formal && name.front == '{' && header.caller[input]? == some name) then
         let actual := (header.caller[input]?).getD name
@@ -407,11 +408,10 @@ private def callerColumn (row : RowOrigin) (key name : String) :=
           if filled && name == actual && Source.memberName key == Family.roleKey input then
             if let some (_,inner) := lex.headers.find? (·.1.contains actual) then
               if inner > line && (lex.rows[inner-1]?.bind (·.statement?)) == some owner then
-                guard (env.contains name)
-                return (inner,name,key)
-      let id := slotId line name
+                declaration := inner
+      let id := slotId declaration name
       guard (env.contains (slotKey id))
-      return (line,name,id)
+      return (declaration,name,id)
     read formal <|> do
       -- Try this invocation's bare input before following an older supply.
       guard (formal.front == '{' && (stored || issuer.isSome))
@@ -1693,7 +1693,12 @@ def rename (lex : Lexical) (index : Targets) (env : Substitution.Bindings) (ts :
 def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowSites) : Substitution.Bindings × RowSites := Id.run do
   let some (names,line) := lex.headers.head? | return (env,sites)
   let some (head,slots) := lex.supplied.head? | return (env,sites)
-  if head != line then return (env,sites)
+  let slots := if head == line then slots else []
+  -- A protected literal can fill an earlier input. Issue its written
+  -- name so a joined operand keeps the same address as a whole hole.
+  let slots := names.foldl (fun slots name =>
+    if name.front == '{' && !(slots.lookup name).isSome then (name,name) :: slots else slots) slots
+  if slots.isEmpty then return (env,sites)
   -- A private column can select its own spelling. A catalog still
   -- reads the written name, while a place read needs the private slot.
   let own := slots.filter fun (key,formal) =>
