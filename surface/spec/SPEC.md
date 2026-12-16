@@ -890,7 +890,11 @@ its earlier value. Each column keeps the declaration site of its
 selected value even when both names have the same spelling.
 When substitution changes the spelling, the input includes the original
 `annotation` alongside its `type`, or the substituted `default`
-alongside the expression in `defaults`.
+alongside the expression in `defaults`. If a syntax default
+selects a reached layout whose review name differs from that
+spelling, the input gives its ordered `references`. Exchanging
+two such suppliers can change the pin even when both inputs
+spell `Cell` and the set of reached layouts stays the same.
 For an explicit operand passed to a typed value parameter,
 `argument` shows the expression that must fit the type. It also
 identifies operands used in a type or an applied default. A reported

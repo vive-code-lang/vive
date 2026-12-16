@@ -251,6 +251,30 @@ pub fn probe() -> dst:word
             self.assertNotEqual(observe(provider, pick.replace('lane:u16', 'lane:u16 part:u8'), source, 255),
                                 observe(provider, pick.replace('lane:u16', 'lane:u16 part:u16'), source, 65535))
 
+    def test_supplied_layout_defaults_keep_the_order_of_identical_names(self):
+        lib = """import wire (Relay)
+type Cell = u16
+pub fragment Entry(place out)
+  expand Relay(Cell,out)
+"""
+        wire = """type Cell = u32
+fragment Read(syntax first, syntax second, place dst, syntax a={first}, syntax b={second})
+  dst = 10 *% {a}.bit_width +% {b}.bit_width
+pub fragment Relay(syntax mid, place dst)
+  expand Read(ARGS,dst)
+"""
+        app = "import lib (Entry)\npub fn probe() -> out:word\n  expand Entry(out)\n"
+
+        def observe(args, value):
+            files = {"wire.vive": wire.replace("ARGS", args)}
+            api = request("api", path="lib.vive", source=lib, files=files)
+            run = request("run", path="main.vive", source=app, files={**files, "lib.vive": lib},
+                          entry="probe")
+            self.assertEqual(run["observation"]["result"], value)
+            return api["templates"]["Entry"]
+
+        self.assertNotEqual(observe("mid,Cell", 192), observe("Cell,mid", 336))
+
     def test_supplied_heading_distinguishes_an_earlier_input_from_a_column(self):
         source = """import wire (Take)
 signature: part:u32 prior:u16 lane:u8

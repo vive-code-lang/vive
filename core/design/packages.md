@@ -4831,6 +4831,11 @@ The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in
 input types and defaults.
+If both `syntax a={first}` and `syntax b={second}` resolve to
+`Cell`, check each input’s `references` for a qualified layout
+such as `wire.Cell`. Exchanging the suppliers can change
+`x.{a}.stride` and `x.{b}.stride` while leaving the same two
+layouts in `referencedTypes`.
 For example, `expand Bill(dst,x<b"{}",4>(3))` can supply two syntax
 arguments after `dst`. The helper may discard the first and use
 `4>(3)` as a condition. The braces belong to the byte string.
