@@ -204,7 +204,8 @@ private def loopWord? (t value : Token) (holes : LocalMarks) : Option String := 
 private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     (mark : LocalMark) (wrapped : String) : Bool := Id.run do
   let some (.syntaxInput site) := mark.pending? | return false
-  unless env.contains wrapped do return false
+  -- An identity entry shields a nested binder until its selector runs.
+  unless env[wrapped]?.any (· != wrapped) do return false
   let name := Family.unbraced wrapped
   if name.front == '`' && !env.contains name then return false
   let some (_,line) := lex.headers.find? (·.1.contains wrapped) | return true

@@ -2969,6 +2969,18 @@ pub fn caller() -> size code tag:word
         self.source.write_text(source.replace("in Modes", "in Hidden"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Hidden")
 
+    def test_supplied_column_does_not_capture_a_nested_header(self):
+        source = """fragment Read(place dst, syntax K=u32)
+  static for K in [u8]
+    static for {K} in [u16]
+      dst = sizeof<{K}>()
+pub fn caller() -> implicit given:word
+  expand Read(implicit)
+  expand Read(given,u32)
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=2)), (2, 2))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level
   static for n in [3]

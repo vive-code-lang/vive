@@ -5249,6 +5249,9 @@ Separate declarations can shadow the same name.
 The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.
+When the caller explicitly supplies a syntax name, an enclosing
+column MUST leave a nested braced binder intact until its selector
+runs. The binder then names the selected inner value.
 If a selected header binds a role that was still open, forwarding
 that hole through a helper MUST preserve the original binding site.
 An exact protected input such as ``syntax {`key`}`` leaves an
