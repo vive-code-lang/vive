@@ -1840,6 +1840,36 @@ pub fn caller(pick:word):word
             self.source.write_text(program.replace("@{name}|", "@"))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")
 
+    def test_nested_worker_lenders_follow_their_supplier(self):
+        source = """record Job value:word derive copy forget
+signature Data(job:&Job)
+fragment Bind(place loan, syntax g, syntax inner, syntax via, syntax outer=loan)
+  g := fn(..{outer}:Data):word
+    middle := fn(..{via}:Data):word
+      read := fn(..{inner}:Data) -> cell:&word@loan.job
+        return &{outer}.job.value
+      last := Job(7)
+      q := read(&last)?
+      let v:word
+      ref.word(v,q)
+      drop(q)
+      return {loan}.value *% 100 +% v *% 10 +% {via}.job.value
+    next := Job(5)
+    return middle(&next)?
+fragment Relay(place held, syntax g, syntax inner, syntax via=loan)
+  expand Bind(held,g,inner,via)
+pub fn caller():word
+  first := Job(1)
+  row := Job(3)
+  expand Relay(first,saved,loan)
+  return saved(&row)?
+"""
+        fn = self.export(source, [], outputs=1)
+        self.assertEqual(observe(fn), (135,))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+        self.source.write_text(source.replace("return &{outer}", "return &{inner}"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive")
+
     def test_fragment_worker_group_can_share_a_captured_record_name(self):
         source = """record Item n:word derive copy forget
 record Job value:Item derive copy forget

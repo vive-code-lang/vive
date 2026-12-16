@@ -4353,6 +4353,10 @@ A position tied to a capture still belongs to that view if a later
 block reuses the name for another view.
 If `outer` and `key` both default to `read`, a nested `fn({key}:&Row)`
 shadows the enclosing `fn({outer}:&Row)` even in `@{outer}`.
+If the caller supplies `read` for `key` and only `outer` defaults,
+`@read` and `@{outer}` name the outer input. `@{key}` names the inner
+input. Forwarding `key` through another fragment preserves who
+supplied it, as in the [nested lender example](../core/tests/integration/source_forms/logical_calls/native_templates.py).
 You can supply group names, opened fields and the resident in an indexed edit.
 In `fn(..{key}:Data)`, `{key}.value` selects the group member,
 `{read}.value` selects the captured field and `read.value` follows

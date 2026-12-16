@@ -789,12 +789,8 @@ private def workerEdits (pending : Option Context) (tables : Family.Scope) (toke
     if refs.isEmpty then continue
     let found := live.findSome? fun w => refs.findSome? fun ref => do
       let pair ← w.lookup i ref
-      -- A supplied binder can rebind an earlier worker read. It
-      -- cannot claim a fragment operand just by sharing its label.
-      let grants := fun (w : SelectedWorker) (slot : String) =>
-        slot != Source.memberName ref.key || !w.written.get.contains slot
-      guard (grants w pair.1 || live.any fun parent =>
-        (parent.lookup i ref).any fun p => grants parent p.1)
+      -- Continue to the worker that bound this fragment's own role.
+      guard (pair.1 != Source.memberName ref.key || !w.written.get.contains pair.1)
       return (ref,pair)
     let some (ref,slot) := found | continue
     edits := edits.insert i (if ref.offset == 0 then some (ref.key,slot) else none)

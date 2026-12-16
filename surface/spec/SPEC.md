@@ -5370,6 +5370,10 @@ A captured lender denotes the place visible at the worker definition.
 Shadowing its name at a call site cannot change that place.
 Nested inputs with the same spelling from the same supplier shadow
 each other. Both syntax names then select the nearer worker input.
+A fragment’s default and a name supplied by its caller remain distinct
+in either order. A forwarded default keeps its original supplier.
+An unqualified `..Sig` binds the inherited inputs at the worker even
+when the caller supplies the signature name.
 An explicit group qualifier in `fn(..{key}:Args)` follows the same
 binding rule. Selecting `.field` from `{key}`, `{i}` or bare `i`
 preserves the selected root, even if the capture and group both

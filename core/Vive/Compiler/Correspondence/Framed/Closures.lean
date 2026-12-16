@@ -62,6 +62,10 @@ private def routeResult (site : Site) (place : String) (r : Surface.Frame.EditRe
 def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Unit) : Read Context := do
   let ctx ← read
   let reader ← syntaxContext
+  -- The new worker owns its group names and result lenders.
+  -- An edit still selects its resident from the enclosing groups.
+  let reader := if header[1]?.any (fun t => t.val.text matches ":" | ":=") then
+    {reader with exits.inputGroups := {}} else reader
   let b ← liftM (header.read reader Surface.Frame.Closure.binding)
   let owner := ctx.source.declaration.procedure.get!.name
   let name ← liftM (Core.declaredProc owner)

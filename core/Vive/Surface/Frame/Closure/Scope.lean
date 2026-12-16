@@ -245,8 +245,12 @@ private def Binding.roleOperands (b : Binding) (written := b.written) :=
   if b.selection?.isSome then [b.key] else written.get.roles
 
 private def workerSlots (site : Site) (owners : List WorkerOwner) (slot : String)
-    (supplied? : Option WorkerOwner) :=
-  let owners := supplied?.elim owners fun owner => if owners.contains owner then owners else owner :: owners
+    (supplied? : Option WorkerOwner) (outer : List (WorkerOwner × WorkerSlot)) :=
+  let owners := supplied?.elim owners fun owner => if owners.contains owner then owners else [owner]
+  -- A caller-supplied binder leaves the fragment's private role in
+  -- scope. Apply the same rule to the header's lenders and the body.
+  let owners := if outer.isEmpty then owners else owners.filter fun owner =>
+    !(outer.lookup owner).any (fun input => privateName input.place)
   owners.map fun owner => (owner,WorkerSlot.mk slot site.line)
 
 /-- Resolve written lenders while braces and supplier marks are still
@@ -263,7 +267,8 @@ private def Binding.resolveLenders (b : Binding) (calls : Callables) (written : 
   for t in inherited.get ++ b.roleOperands written do
     let name := t.operandName.unquoted.text
     let supplier := (calls.fragment? t.toSite).map (fun a => WorkerOwner.statement a.definition)
-    let roles := workerSlots site owners name supplier
+    let outer := if supplier.isNone then calls.workerFormals.getD name [] else []
+    let roles := workerSlots site owners name supplier outer
     slots := slots.insert name roles
     if let some alias := calls.workerAlias? t then slots := slots.insert alias roles
     if supplier.isSome then privateLabels := privateLabels.insert name
@@ -272,7 +277,10 @@ private def Binding.resolveLenders (b : Binding) (calls : Callables) (written : 
   let mut held := []
   for i in lenders do
     let t := params[i]!
-    if privateLabels.contains t.unquoted.text && (calls.fragment? t.toSite).isNone then
+    let key := t.unquoted.text
+    let outside := (calls.fragment? t.toSite).all fun a =>
+      t.placeKey.unquoted.text == key && !targets.workerInput a.definition key
+    if privateLabels.contains key && outside then
       let stem := Identifier.privatePrefix ++ "lender_"
       let path := (Logical.signatureAt params i).1.text
       held := (stem ++ path,path) :: held
@@ -342,6 +350,14 @@ private def foldWorkerRoles (calls : Callables) (site : Site) (h : Logical.Heade
       names := bind names label slot owner?
   return names
 
+/-- A default forwarded by another fragment belongs to that supplier. -/
+private def foreignRoles (calls : Callables) (owners : List WorkerOwner) (operands : List Token) :=
+  operands.filterMap fun t => do
+    let author ← calls.fragment? t.toSite
+    let owner := WorkerOwner.statement author.definition
+    guard (!owners.contains owner)
+    return (t.operandName.unquoted.text,owner)
+
 /-- Project the selected contract in its own scope before a surrounding
     column can replace an implicit input or opened field. -/
 def inheritedRoles (parent : Logical.Header) (calls : Callables) (shapes : RecordShapes)
@@ -351,7 +367,11 @@ def inheritedRoles (parent : Logical.Header) (calls : Callables) (shapes : Recor
   let site := parent.declaration.header
   let .ok env := b.spec.mapM (Environment.resolve calls site · "worker" calls.parameters) | return []
   let .ok (h,aliases) := b.header "" site calls typeName? parent.headers.defaults parent.exits none env "worker" | return []
-  return foldWorkerRoles calls b.fn.toSite h shapes aliases (fun names label slot _ => (label,slot)::names) []
+  let site := b.fn.toSite
+  let foreign := foreignRoles calls (calls.workerScopes site) b.roleOperands
+  let add := fun names label slot (_ : Option WorkerOwner) =>
+    if (foreign.lookup label).isSome then names else (label,slot) :: names
+  return foldWorkerRoles calls site h shapes aliases add []
 
 /-- Formals and fields opened by the signature are worker names.
     Captures and caller aliases stay in their own lexical scopes. -/
@@ -362,15 +382,13 @@ def workerCalls (calls : Callables) (b : Binding) (h : Logical.Header) (shapes :
   if owners.isEmpty then
     return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
   let operands := b.roleOperands
-  let supplied := operands.filterMap fun t => do
-    let author ← calls.fragment? t.toSite
-    let owner := WorkerOwner.statement author.definition
-    guard (!owners.contains owner)
-    return (t.operandName.unquoted.text,owner)
+  let supplied := foreignRoles calls owners operands
   let place := fun (names : Std.HashMap String (List (WorkerOwner × WorkerSlot))) label slot (supplied? : Option WorkerOwner) =>
     let supplied? := supplied? <|> supplied.lookup label
-    let roles := workerSlots site owners slot supplied?
-    names.insert label (roles ++ (names.getD label []).filter (·.2.place != slot))
+    let prior := names.getD label []
+    let given := !prior.isEmpty && label == slot && operands.any (·.operandName.unquoted.text == label)
+    let roles := workerSlots site owners slot supplied? (if given then prior else [])
+    names.insert label (roles ++ prior.filter (·.2.place != slot))
   let mut names := foldWorkerRoles calls site h shapes aliases place calls.workerFormals
   for t in operands do
     let name := t.operandName.unquoted.text
