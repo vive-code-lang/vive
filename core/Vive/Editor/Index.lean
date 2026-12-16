@@ -64,6 +64,8 @@ structure InputSites where
   localFields : Nat × Nat → Source.Signature → Std.HashMap String Location
   /-- A statement's invocations share the sites of its explicit parameters. -/
   fragment : Thunk Symbols := .pure {}
+  /-- Public worker labels introduced by whole placeholder names. -/
+  binders : Array (String × String) := #[]
 
 abbrev SuppliedSites := Std.HashMap (String × Nat × String) InputSites
 

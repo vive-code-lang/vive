@@ -311,7 +311,7 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   idx := (privateHeaders idx img).bodyUses a.modules file (!prefixes.isEmpty) short
   idx := {idx with
     sites := idx.importLabels imports inputs? docs (source?.bind (·.expansion)) declared
-    supplied := idx.suppliedSites documents (all.filterMap fun dep => dep.admitted.map (·.sources.direct))
+    supplied := idx.suppliedSites a.modules documents (all.filterMap fun dep => dep.admitted.map (·.sources.direct))
       (fun s => (s.headers,s.expansion)) worker}
   let procs := img.unit.members.filterMap fun m => do
     let body ← m.body

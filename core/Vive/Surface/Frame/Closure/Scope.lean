@@ -159,8 +159,16 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
   let schema := (← Logical.readExits defaults [p]).schema defaults
   schema.header file site ["private"] worker false
 
+private def workerStem := Identifier.privatePrefix ++ "worker"
+
 private def workerKey (site : Site) (name : String) :=
-  Identifier.privatePrefix ++ "worker" ++ toString site.line ++ "_" ++ name
+  workerStem ++ toString site.line ++ "_" ++ name
+
+/-- Recover the written name of an opened field in a lifted worker. -/
+def workerLabel (slot : String) :=
+  if slot.startsWith workerStem then
+    ((slot.drop workerStem.length).dropWhile Char.isDigit).drop 1
+  else slot
 
 /-- A literal formal belongs to the worker. A parameter supplied by
     the caller keeps its lexical identity, as do written call labels. -/

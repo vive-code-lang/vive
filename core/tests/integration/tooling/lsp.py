@@ -329,6 +329,22 @@ pub fn main(i3:word,other:word):word
 """)
     ask("outer", "references", "capture", 4, 10, context={"includeDeclaration": False})
     ask("inner", "references", "capture", 3, 13, context={"includeDeclaration": False})
+    open_file("selected", """record Sample n:word derive copy forget
+record Row n:word derive copy forget
+fragment Pick(place out, place i, syntax key, syntax n=2)
+  f := fn({key}(n):Row):word => {key}.n +% i.n +% {i}.n +% n +% {n}
+  out = f({key}:Row(9))?
+pub fn main():word
+  src := Sample(5)
+  out := 0
+  expand Pick(out, src, i)
+  return out
+""")
+    ask("worker", "references", "selected", 4, 11, context={"includeDeclaration": False})
+    ask("operand", "references", "selected", 3, 43, context={"includeDeclaration": False})
+    ask("workerField", "definition", "selected", 3, 38)
+    ask("operandField", "definition", "selected", 3, 54)
+    ask("opened", "references", "selected", 3, 16, context={"includeDeclaration": False})
     source = "fn read(self:word):word => self.value()?"
     open_file("keyword", "fn fn(x:word):word => x\nmethods fn as value\n" + source)
     ask("keyword", "definition", "keyword", 2, source.index("value"))
@@ -351,6 +367,11 @@ pub fn main(i3:word,other:word):word
     assert [r["range"]["start"] for r in values[115]] == [at(12, 48)]
     assert [r["range"]["start"] for r in values["outer"]] == [at(4, 10)]
     assert [r["range"]["start"] for r in values["inner"]] == [at(2, 37), at(2, 43), at(3, 13)]
+    assert [r["range"]["start"] for r in values["worker"]] == [at(3, 32), at(4, 10)]
+    assert [r["range"]["start"] for r in values["operand"]] == [at(3, 43), at(3, 50)]
+    assert values["workerField"]["range"]["start"] == at(1, 11)
+    assert values["operandField"]["range"]["start"] == at(0, 14)
+    assert [r["range"]["start"] for r in values["opened"]] == [at(3, 59)]
     assert values[66]["range"]["start"] == at(4, 4), values[66]
     assert "await first" in values[67]["contents"]["value"], values[67]
     assert values[37]["signatures"][0]["label"] == "h.keep(x: bool) -> bool !{spawn}", values[37]
