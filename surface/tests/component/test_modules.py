@@ -3011,7 +3011,7 @@ pub fn get:Sig
         self.assertEqual(unshadowed, request("api", **view))
 
     def test_protected_worker_input_uses_the_supplied_column(self):
-        source = """codes Values = role=7
+        source = """codes Values = role=7 spare=9
 fragment Bind(place dst, syntax {outer}, syntax {inner})
   calc := fn({outer}:word):word
     nested := fn({inner}:word):word
@@ -3020,7 +3020,8 @@ fragment Bind(place dst, syntax {outer}, syntax {inner})
   dst = calc({outer}: 3)?
 fragment Relay(place out)
   static for (left,right) in [(role,role)]
-    expand Bind(out,left,right)
+    static for {right} in [spare]
+      expand Bind(out,left,right)
 pub fn probe() -> out:word
   expand Relay(out)
 """

@@ -4368,6 +4368,8 @@ uses that cell. `{read}` still selects the captured place.
 If you pass bare `key` to a helper taking `syntax {label}`,
 `fn({label}:word)` names its input `read`. A call such as
 `f({label}: Book::{label})?` passes `Book::read` to that input.
+With a second column `static for {key} in [saved]`, pass
+`{key}` to use `saved`. Bare `key` still supplies `read`.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

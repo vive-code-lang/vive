@@ -73,10 +73,14 @@ def interpolated (sources : Array RowOrigin) (t : Token) :=
       row.fragment.any fun origin =>
         let start := origin.positions.suffix first
         let hole := (start.take width).toString
-        -- An exact syntax formal consumes the braces and can still supply a column.
-        start.front == '{' && ((origin.holeInput? row.caller hole).isSome ||
-          offset == 0 && origin.keys[hole]?.isSome) ||
+        start.front == '{' && (origin.holeInput? row.caller hole).isSome ||
           (origin.copiedHole? hole offset).any (·.spelling?.isSome)
+
+/-- A protected syntax formal consumes its braces. The caller can
+    still supply a bare column in a worker header or a label. -/
+private def suppliedName (sources : Array RowOrigin) (t : Token) :=
+  interpolated sources t || sources[t.sourceLine-1]?.any fun row =>
+    if let .bound key (some arg) 0 := row.token t.sourceColumn then key.front == '{' && !arg.declared else false
 
 /-- A static value can cross many later workers. Read the full
     signature only if the row can shadow one of its names. -/
@@ -357,7 +361,7 @@ def memberSite (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : A
     the later statement expansion, even when the two names agree. -/
 def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
   t.isDelimiter || !(t.role matches .composed _) && !t.text.contains '{' && memberSite sources env ts i && match t.role with
-  | .spelling _ => !interpolated sources t
+  | .spelling _ => !suppliedName sources t
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
     row.lookup (t.sourceColumn-1) false fun first width offset =>
       offset == 0 || row.fragment.any fun origin =>
@@ -668,7 +672,7 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
   else Logical.workerHeader? row 0 nested
   let names := roles.filterMap fun t =>
     let name := t.placeKey.text
-    if outer.contains name && !name.contains '{' && !interpolated lex.rows t && !lex.free t name then some name else none
+    if outer.contains name && !name.contains '{' && !suppliedName lex.rows t && !lex.free t name then some name else none
   let inherited := if !inherits then [] else
     let header := (ts.extract start head) ++ row
     lex.workerRoles <| header.mapIdx fun offset t =>
