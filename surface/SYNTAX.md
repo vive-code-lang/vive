@@ -4650,6 +4650,9 @@ passes the same quoted name twice. For example, inside
 for both inputs. If `left` and `middle` are records, `&{key}.value`
 borrows from `left` and `&peer.value` borrows from `middle`. Name
 the matching lender in the worker’s result.
+Suppose `` static for {`peer`} in [peer] `` supplies
+`` {`peer`} `` for both inputs. A helper receiving `{peer}` after
+both loops still borrows from `middle`.
 These choices also apply when the caller selects `right` by passing
 ``{`T`}`` from ``static for `T` in [right]``. An edit through
 `key` requires access to `left` in the inner loop.

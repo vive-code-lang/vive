@@ -572,6 +572,30 @@ pub fn caller() -> answer:word
                 self.source.write_text(selected.replace("&{first}.value", "&second.value"))
                 self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
 
+    def test_forwarding_the_selected_name_keeps_its_result_lender(self):
+        source = """record Job value:word derive copy forget
+fragment Read(place dst,place lender,syntax item)
+  f := fn(x:word) -> result:&word@{lender}
+    return &{item}.value
+  q := f(0)?
+  ref.word(dst,q)
+  drop(q)
+fragment Choose(place dst,place a,place b,syntax first,syntax key)
+  static for first in [a]
+    static for key in [b]
+      expand Read(dst,b,{key})
+pub fn caller() -> answer:word
+  x := Job(11)
+  y := Job(23)
+  i:&Job := &x
+  j:&Job := &y
+  static for {`key`} in [key]
+    expand Choose(answer,i,j,{`key`},{`key`})
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (23,))
+        self.source.write_text(source.replace("Read(dst,b,{key})", "Read(dst,a,{key})"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
+
     def test_equal_defaults_keep_independent_edits_and_loans(self):
         source = """record Row left right third:word derive copy forget
 fragment Store(place row,syntax outer=right,syntax inner=right)

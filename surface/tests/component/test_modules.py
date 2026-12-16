@@ -3425,8 +3425,10 @@ pub fragment Quote(place out)
         peer = peer.replace("for col in [Second]", "for second in [Second]")
         peer = peer.replace("Choose(out,apple)", "Choose(out,apple,apple)")
         holes = peer.replace("apple,apple", "{apple},{apple}")
+        selected = peer.replace("expand Choose(out,apple,apple)",
+                                "static for {`second`} in [second]\n    expand Choose(out,{`second`},{`second`})")
         cases = ((text, "apple", 7), (text, "{apple}", 8),
-                 (holes, "col", 7), (holes, "second", 8),
+                 (holes, "col", 7), (holes, "second", 8), (selected, "{second}", 8),
                  (peer, "second", 8), (peer, "apple", 8),
                  (peer.replace("for col in", "for {col} in"), "{apple}", 7))
         for body, operand, value in cases:

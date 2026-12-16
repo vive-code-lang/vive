@@ -1274,6 +1274,8 @@ def delayedSymbol (address : String) (key : String) :=
   if (inputs.lookup key).any (· != key) && (header.fragment.bind (·.keys[key]?)).any (·.declared) then
     guard (p.env.contains (slotKey key) || staticHeader p.template id (first+i))
   guard (header.caller[key]? == some t.text || privateSlot header key (· == t.text))
+  if let some peer := inputs.lookup key then
+    guard (peer == key || header.caller[peer]? != some t.text)
   guard ((explicitKey? p.env t).all p.fallback.contains)
   let active := fun k => p.env.contains k || privateSlot header k (fun slot => overlaps p.env ("{" ++ slot ++ "}"))
   guard (p.env.contains t.text || hasColumn active key)
