@@ -242,11 +242,41 @@ pub fn probe() -> dst:word
             self.assertEqual(base, observe(provider, choose.replace('u16', 'u64'), source, 255))
             self.assertNotEqual(base, observe(provider.replace('u8', 'u32'), choose, source, 4294967295))
 
-        # A separately marked column leaves the literal role available.
-        pick = selector.replace('COLUMN', '{part}').replace('OPERAND', 'part')
-        source = caller.replace('syntax term', 'syntax {term}').replace('BODY', read)
-        self.assertNotEqual(observe(provider, pick.replace('lane:u16', 'lane:u16 part:u8'), source, 255),
-                            observe(provider, pick.replace('lane:u16', 'lane:u16 part:u16'), source, 65535))
+        for column, operand, body in [
+            ('{part}', 'part', read),
+            ('part', 'fn(part):word', 'step := {term} => word(part -% 1)\n  dst = step(0)?'),
+        ]:
+            pick = selector.replace('COLUMN', column).replace('OPERAND', operand)
+            source = caller.replace('syntax term', 'syntax {term}').replace('BODY', body)
+            self.assertNotEqual(observe(provider, pick.replace('lane:u16', 'lane:u16 part:u8'), source, 255),
+                                observe(provider, pick.replace('lane:u16', 'lane:u16 part:u16'), source, 65535))
+
+    def test_supplied_heading_distinguishes_an_earlier_input_from_a_column(self):
+        source = """import wire (Take)
+signature: part:u32 prior:u16 lane:u8
+pub fragment Choose(place dst, FORMALS)
+  static for part in [lane]
+    expand Take(dst,intro)
+"""
+        take = """pub fragment Take(place dst, syntax head)
+  step := {head} => word(NAME -% 1)
+  dst = step(0)?
+"""
+        client = "import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)\n"
+        for formals, role, bits in [
+            ('syntax part=prior, syntax intro=fn(part):word', 'prior', 16),
+            ('syntax intro=fn(part):word, syntax part=prior', 'part', 32),
+            ('syntax part=prior, syntax intro=fn({part}):word', 'lane', 8),
+            ('syntax `part`=prior, syntax intro=fn({part}):word', 'prior', 16),
+        ]:
+            lib = source.replace('FORMALS', formals)
+            wire = {'wire.vive': take.replace('NAME', role)}
+            def observe(width):
+                code = lib.replace(f'{role}:u{bits}', f'{role}:u{width}')
+                run = request('run', path='main.vive', source=client, files={**wire, 'lib.vive': code}, entry='probe')
+                self.assertEqual(int(run['observation']['result']), 2**width - 1)
+                return request('api', path='lib.vive', source=code, files=wire)['templates']['Choose']
+            self.assertNotEqual(observe(bits), observe(64))
 
     def test_fragment_reports_the_setting_used_by_a_literal_worker_input(self):
         provider = """signature: lane:u8 spare:u8

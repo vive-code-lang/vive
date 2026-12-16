@@ -1660,8 +1660,10 @@ When a fragment passes a selected column to a caller's helper, the
 report retains each cell's settings for a worker role supplied by
 name, in a list or in a heading. An exact field or input keeps its
 binding when the helper interpolates the argument or places it in a list.
-A complete heading supplied by an earlier default keeps the role
-bindings of that default.
+In a supplied heading such as `fn(part)`, a bare input name comes
+from an earlier syntax input of that spelling or from the issuing
+file. Write `fn({part})` to use a column named `part`. When a heading
+comes from a default, the earlier inputs keep their original bindings.
 See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.

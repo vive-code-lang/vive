@@ -5398,8 +5398,12 @@ present, or the literal role `part`. A helper that receives this
 argument as `syntax key` can use it in `fn({key})` or a loop
 over `[key]`. Check the settings in the file that supplied the
 chosen name. Both uses keep that binding.
-A default such as `syntax intro=fn(part):word` keeps its literal
-role even if a later selector binds `part` where you pass `intro`.
+Inside a complete heading, `fn(part):word` declares a role named
+`part`. If an earlier syntax input supplies that name, check its
+settings. Otherwise check the role declared in the issuing file.
+To use the column in the heading, write `fn({part}):word`. The same
+rules apply when a helper receives a default such as
+`syntax intro=fn(part):word`.
 
 Within a template or its selection, expansion and input rows, `constants`,
 `columnTypes`, `rowTypes`, `referencedTypes` and `referencedFrames` can gain names.
