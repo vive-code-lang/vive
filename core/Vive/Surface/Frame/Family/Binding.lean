@@ -780,7 +780,7 @@ private def workerEdits (pending : Option Context) (tables : Family.Scope) (toke
         nested := Logical.Rows.indented tokens t.column (Logical.Rows.stop tokens i tokens.size)
       else if t.text == ":=" then
         if let some w := workerSelection? tables tokens i then live := w :: live
-    if live.isEmpty || t.text == ";" then continue
+    if live.isEmpty || t.isDelimiter || t.text == ";" then continue
     -- An earlier selection may already have moved the operand to a cell.
     let t := (pending.bind (·.template[i]?)).getD t
     let some row := tables.sites[t.sourceLine-1]? | continue

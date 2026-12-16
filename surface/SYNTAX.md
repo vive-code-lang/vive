@@ -4366,9 +4366,11 @@ uses that cell. `{read}` still selects the captured place.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.
-In `fn(..key:key)`, the first
-`key` names the group and the second selects its signature. In
-`Prefix Head(item:word)`, syntax inputs can supply `move fn`.
+In `fn(..key:key)`, the first `key` names the group and the second
+selects its signature. With `place key` and the default `syntax label=key`,
+write `add n key.x {key}` inside `fn(..{label}:Args)` to add
+the worker's `x` to the captured word.
+In `Prefix Head(item:word)`, syntax inputs can supply `move fn`.
 A statement loop `static for Prefix in [move]` can supply the first word.
 In a compact signature, write `Prefix {Head} item:word` to distinguish
 the keyword input from a role. In `Prefix Head(Prefix:word)`,

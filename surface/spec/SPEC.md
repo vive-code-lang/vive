@@ -2557,6 +2557,11 @@ In an indented logical procedure, a standalone operation can separate its places
 
 In a call statement or a `try` condition without parentheses, `edit` or `move` before a place name marks that operand alone. For example, `advance edit dst count ?` means `advance(edit dst, count)?`. Keep a label attached to the mode, as in `advance dst:edit total by:n ?`. Write `if try choose move first move second n` to transfer both owners. Keep a borrow attached to its place as `&src`. Bindings named `edit` or `move` cannot change the operand count. To pass either name as a separate place before another name, use a comma, as in `invoke pair(n, edit, saved)?`. Use `take` to declare a parameter and `move` to mark its operand. [Scoped modes and ownership on both exits](../../core/tests/integration/source_forms/frame_places.py)
 
+Binding a worker input MUST preserve the operand boundaries of a compact
+operation. When a fragment defaults a worker's group qualifier to
+the name of its `place key` input, `add n key.x {key}` reads the
+grouped input `key.x` and the captured place `{key}` separately.
+
 In a standalone operation or a `try` condition, an unquoted Core
 instruction keeps its primitive meaning when the visible declarations
 change. This includes [storage verbs](../../core/spec/SPEC.md#typed-storage-grammar-and-operations),

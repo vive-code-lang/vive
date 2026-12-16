@@ -1931,6 +1931,20 @@ pub fn caller ..`true`:S -> result original:word
         self.assertEqual(observe(fn, 91)[:2], (36, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_worker_member_stays_one_compact_operand(self):
+        fn = self.export("""signature Args(x:word)
+fragment Sum(place key, syntax label=key)
+  f := fn(..{label}:Args):word
+    let n:word
+    add n key.x {key}
+    return n
+  return f(3)?
+pub fn caller(seed:word):word
+  expand Sum(seed)
+""", [WORD])
+        self.assertEqual(observe(fn, 4)[0], 7)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_fragment_range_uses_the_nearest_worker_with_that_role(self):
         source = """signature First(i:word)
 signature Second(j:word)
