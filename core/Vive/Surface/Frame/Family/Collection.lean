@@ -192,12 +192,14 @@ private def lifetimes (reserved : Std.HashMap String Bool) (size : Nat)
     (entries : Array (Array Token × Array String)) : Array (String × List (Nat × Nat)) := Id.run do
   let inputs := reserved.fold (init := []) fun names key _ =>
     if key.front == '`' || key.front == '{' then Family.roleKey key :: names else names
-  if inputs.isEmpty && !entries.any (fun (ts,keys) => !keys.isEmpty && ts[0]?.any (·.text == "static")) then return #[]
+  unless entries.any (fun (ts,keys) => !keys.isEmpty && (ts[0]?.any (·.text == "static") ||
+    !inputs.isEmpty && keys.any (fun k => inputs.contains (Family.roleKey k)))) do return #[]
   let mut next : List (Nat × Nat) := []
   let mut ranges : Std.HashMap String (List (Nat × Nat)) := {}
   let mut fixed := reserved
   let mut depth := 0
-  for (ts,keys) in entries.reverse do
+  for n in [:entries.size] do
+    let (ts,keys) := entries[entries.size-1-n]!
     depth := ts.foldr (fun token n => if token.text == "]" then n+1 else if token.text == "[" then n-1 else n) depth
     let first := ts[0]!
     if depth > 0 || first.text == "<eof>" then continue
@@ -205,7 +207,7 @@ private def lifetimes (reserved : Std.HashMap String Bool) (size : Nat)
     let sibling := next.dropWhile (·.1 > first.column)
     let parent := sibling.dropWhile (·.1 == first.column)
     next := (first.column,i) :: parent
-    let ts := if first.text == "static" then rowTemplate ts else ts
+    let ts := if first.text == "static" && (keys.isEmpty || keys.contains "_" || Template.starts ts 1) then rowTemplate ts else ts
     let kind := if first.text == "static" then FamilyDirective.operation ts 0 else ""
     if kind matches "let" | "for" | "expand" then
       let stop := ((if kind == "let" then parent else sibling).head?.map Prod.snd).getD size
@@ -228,7 +230,20 @@ private def lifetimes (reserved : Std.HashMap String Bool) (size : Nat)
         else
           fixed := fixed.insert k false
           ranges := ranges.erase k
-  return ranges.toArray
+  let intervals := ranges.toArray
+  -- If the source only names slots directly, a word introduced
+  -- before its first use and retained until the last row needs no
+  -- distinct snapshot. No nested call can request it implicitly.
+  if !inputs.isEmpty || reserved.values.any id || intervals.isEmpty ||
+      !intervals.all (·.2.head?.any (·.2 == size)) then return intervals
+  let mut earlier : Std.HashSet String := {}
+  for (ts,_) in entries do
+    for t in ts do
+      if t.text matches "expand" | ".." | "{" then return intervals
+      let key := Source.memberName t.text
+      if (ranges[key]?.bind List.head?).any (fun p => t.line-1 < p.1) then
+        earlier := earlier.insert key
+  return intervals.filter fun slot => slot.1.front == '`' || earlier.contains slot.1
 
 /-- A supplied grammatical head can introduce a private role that
 was unknown at collection. Locate those binders under the call’s

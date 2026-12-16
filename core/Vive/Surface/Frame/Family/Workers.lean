@@ -185,12 +185,11 @@ def collect (candidate : String → Bool) (inputs body : Array String)
     let row := rows[j]!
     let first := row[0]!
     stack := stack.dropWhile (·.1 >= first.column)
-    let nested := rows[j+1]?.any (nestedWorker row)
-    let header := nested || row.any fun t =>
-      (t.text matches "=>" | ":=") || !inputs.isEmpty && (t.text == "{" || inputs.contains (Source.memberName t.text))
+    let header := row.any fun t =>
+      t.text == ":=" || !inputs.isEmpty && (t.text == "{" || inputs.contains (Source.memberName t.text))
     if stack.isEmpty && !header then continue
     let ts := rowTemplate row
-    let workers := if header then workerHeads candidate inputs ts nested commands? else []
+    let workers := if header then workerHeads candidate inputs ts (rows[j+1]?.any (nestedWorker row)) commands? else []
     if stack.isEmpty && !workers.any (fun w => w.inherits || !w.roles.isEmpty) then continue
     for i in [:ts.size] do
       for w in workers do
