@@ -30,6 +30,16 @@ signature Cell take item:Pair
 signature Row(..slot:Cell)
 signature Last take data:owner
 record Tail data:owner
+
+fragment ReleaseLeaf(place leaf, syntax pick)
+  static expand {pick} in [leaf]
+    using {pick}
+    fault()
+
+fragment GroupedFault(place leaf, place other, syntax previous)
+  static expand {previous} in [other]
+    expand ReleaseLeaf(leaf, {previous})
+
 fn grouped(..result:Row, .._frame2:Last, raw:word):word
   using result.slot.item
   if raw == 0
@@ -37,8 +47,7 @@ fn grouped(..result:Row, .._frame2:Last, raw:word):word
     place last = held.data
     using last
     place first = result.slot.item.left
-    using first
-    fault()
+    expand GroupedFault(first, last, held)
   using held := Tail(move _frame2.data)
   guard raw < 8
   return raw
