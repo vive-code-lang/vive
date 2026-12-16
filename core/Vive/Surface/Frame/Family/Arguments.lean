@@ -330,18 +330,25 @@ def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Op
 def defaultsHere (paren : Bool) (n : Nat) (f : TemplateFormal) (s : Cursor) :=
   if paren then optional f && (atToken s.tokens s.pos).text == ")" else n == 0
 
-def actuals (paren sep : Bool) (n : Nat) : List TemplateFormal → Parse (List Operand)
-  | [] => pure []
-  | f::rest => do
-    let s ← get
-    if defaultsHere paren n f s then
-      let some xs := (f::rest).mapM (defaultOperand s)
-        | syntaxError (← peek) "expected a family argument or a single-line default"
-      return xs
-    else
-      if sep then expect ","
-      let value ← operand f (!paren && n > 1)
-      return value :: (← actuals paren paren (n-1) rest)
+def actuals (paren sep : Bool) (n : Nat) (fields : List TemplateFormal) : Parse (List Operand) :=
+  go sep n fields []
+where
+  -- Complete the optional separator before returning to the tail-recursive loop.
+  next (sep many : Bool) (f : TemplateFormal) : Parse Operand := do
+    if sep then expect ","
+    operand f many
+
+  go (sep : Bool) (n : Nat) : List TemplateFormal → List Operand → Parse (List Operand)
+    | [], rev => pure rev.reverse
+    | f::rest, rev => do
+      let s ← get
+      if defaultsHere paren n f s then
+        let some xs := (f::rest).mapM (defaultOperand s)
+          | syntaxError (← peek) "expected a family argument or a single-line default"
+        return rev.reverseAux xs
+      else
+        let value ← next sep (!paren && n > 1) f
+        go paren (n-1) rest (value :: rev)
 
 def provided (fields : List TemplateFormal) (i n : Nat) :=
   fields.take i ++ [⟨"..",.capture (.value none),none⟩] ++ fields.drop (i+n)

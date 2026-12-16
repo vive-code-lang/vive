@@ -65,21 +65,23 @@ private theorem definition_end (kind asm) : Ends (Frame.DeclarationFamily.defini
 
 private theorem operands_end (params origin) : Ends (Frame.DeclarationFamily.operands params origin) := by
   intro base term
-  have one (b f) : Total.After base (Frame.DeclarationFamily.operand f b) := by
+  have one (sep b f) : Total.After base (Frame.DeclarationFamily.actuals.next sep b f) := by
     have mark := valueSpan_end (b || f.key == "..") term
     have syntactic := textual_end term
-    unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling
+    unfold Frame.DeclarationFamily.actuals.next Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling
     resolve syntactic
-  have values (p sep n fs) : Total.After base (Frame.DeclarationFamily.actuals p sep n fs) := by
-    induction fs generalizing sep n with
+  have loop (p sep n fs acc) : Total.After base (Frame.DeclarationFamily.actuals.go p sep n fs acc) := by
+    induction fs generalizing sep n acc with
     | nil => exact Total.After.pure _
     | cons _ _ ih =>
-      rw [Frame.DeclarationFamily.actuals]
+      rw [Frame.DeclarationFamily.actuals.go]
       apply Total.After.bind _ _ Total.After.get
       intro s
       split
       · split <;> resolve Total.After.syntaxError
       · resolve ih
+  have values (p sep n fs) : Total.After base (Frame.DeclarationFamily.actuals p sep n fs) :=
+    loop p sep n fs []
   have spread (p fs omitted i) : Total.After base (Frame.DeclarationFamily.readRange origin p fs omitted i) := by
     unfold Frame.DeclarationFamily.readRange
     apply Total.After.bind _ _ (values p false _ _)

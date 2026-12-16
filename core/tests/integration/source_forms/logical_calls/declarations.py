@@ -13,6 +13,17 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_wide_fragment_with_a_trailing_default(self):
+        n = 65536
+        fields = ",".join(f"syntax p{i}" for i in range(n))
+        self.source.write_text(f"""fragment Fill(place dst,{fields},syntax tail=u8)
+  dst = sizeof<{{p{n-1}}}>() -% sizeof<{{tail}}>()
+pub fn caller() -> v:word
+  expand Fill(v,{"u8," * (n - 1)}u32)
+""")
+        result = json.loads(subprocess.check_output([SURFACE, "run", self.source, "--entry", "caller"]))
+        self.assertEqual(result["result"], 3)
+
     def test_long_fixed_count(self):
         prefix = "codes K = A B\npub fn caller() -> n:word\n  type.size(n,u8["
         self.source.write_text(prefix + "1-1+" * 65536 + "K::*.len*3])\n")
