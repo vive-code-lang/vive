@@ -1221,6 +1221,11 @@ two-byte layout, both writes may be in bounds. `nativeBounds` and
 `nativeTransfers` can hold for the eight-byte write. Test the resulting
 bytes, including the tail, against the intended layout.
 
+An incorrect byte offset can turn a refusal into success. For a single
+write of 513 as `u16le` at byte offset 3, expect `22 33 44 55 66 77`
+to become `22 33 44 01 02 77`. On `22 33 44`, expect refusal and
+unchanged bytes. A write at offset 0 would fit both views.
+
 In the [parity example](../tests/integration/compatibility/1.0/parity.vive),
 `odd` can pass the private `Digit` returned by `digit` back to `even`
 without importing the type name. Coverage keeps the defining module’s
