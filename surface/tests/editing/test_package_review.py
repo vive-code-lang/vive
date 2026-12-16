@@ -11,6 +11,7 @@ import unittest
 from core.tools.packages.build import compiler_binary
 from core.tools.packages.compiler import package_compiler
 from surface.tools.package_review import review, snapshot
+from surface.tools.format_preview import preview
 
 ROOT = Path(__file__).resolve().parents[3]
 MIXED = ROOT / 'core/tests/integration/packages/mixed'
@@ -93,6 +94,30 @@ class PackageReview(unittest.TestCase):
         self.assertEqual(before['places'][:2], ['base', 'fee'])
         self.assertEqual(after['places'][:2], ['base', 'base'])
         self.assertNotEqual(after['success'], after['refusal'])
+
+    def test_checked_spacing_preserves_literals_comments_and_adjacent_syntax(self):
+        source = self.work / 'input.vive'
+        original = b'''fn first<T>( x:T ,y:T ):T => x
+pub fn main():word
+  data:=b"a,b" # keep( a,b )
+  return first<word>( data.len,0 )?
+'''
+        expected = b'''fn first<T>(x:T, y:T):T => x
+pub fn main():word
+  data := b"a,b" # keep( a,b )
+  return first<word>(data.len, 0)?
+'''
+        source.write_bytes(original)
+        self.assertEqual(preview(source), expected)
+        self.assertEqual(source.read_bytes(), original)
+        source.write_bytes(expected)
+        self.assertEqual(preview(source), expected)
+        source.write_bytes(original.replace(b'data.len', b'missing'))
+        with self.assertRaisesRegex(ValueError, 'missing'):
+            preview(source)
+        source.write_bytes(b'import another\n' + original)
+        with self.assertRaisesRegex(ValueError, 'standalone'):
+            preview(source)
 
     def test_provider_and_stale_inputs(self):
         manifest = self.new / 'vive.toml'

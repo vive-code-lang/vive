@@ -1862,6 +1862,33 @@ Check field names and return types in the regenerated bindings.
   `r#type` in the caller and plain names such as `type` in `--members`
   maps. The [naming rules](../core/spec/SPEC.md#vc-013) list the exceptions.
 
+## Check nested type selectors before accepting a rewrite
+
+A public signature can stay identical while a generated type changes.
+The [selector check](../tests/migration/check_selectors.py) copies the
+[retained draft sources](../tests/migration/selectors/) and follows a type
+through two fragments and nested loops. One case selects the caller's
+`u16`, one the enclosing `u32`, and two the inner `u8`. A file-level `u64`
+distinguishes accidental fallback. Keep the originals and migrate copies.
+Set `baseline` to the draft launcher and `candidate` to the compiler
+that will consume the migrated files. Run migration from a source checkout.
+
+```sh
+work=$(mktemp -d)
+python3 tests/migration/check_selectors.py prepare "$work/original"
+cp -R "$work/original" "$work/migrated"
+for file in "$work/migrated"/*.vive; do
+  ./vive migrate "$file" --write || exit 1
+done
+python3 tests/migration/check_selectors.py compare "$work/original" "$work/migrated" \
+  --baseline "$baseline" --candidate "$candidate"
+```
+
+Both Reference and native code must return 65535, 4294967295, 255 and
+255 for `col748`, `link748`, `arg748` and `low748` respectively. Agreement
+between engines alone is insufficient. Preserve a rejected migration
+and its diagnostics rather than editing it into a passing run.
+
 ## What the check establishes
 
 The draft reader uses the original source and selected dependencies to resolve calls, slots, numeric operations and generated rows. For source files, one 1.0 compiler session checks each selected entry file and reads every module’s signatures from the proposed source in memory. For a project, migration resolves relative paths, absolute paths and symbolic links at the original locations. It checks Git revision pins and reads public promises there. One package compiler session checks temporary copies of the proposed sources and reads each package’s signatures with its selected features. The temporary package cache and sources are removed together.
