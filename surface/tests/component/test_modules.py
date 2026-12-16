@@ -3644,10 +3644,13 @@ pub fn run() -> dst:word
         def review(source):
             return request("api", path="lib.vive", source=source)["fingerprint"]
 
-        seen = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
-        self.assertEqual(seen["observation"]["result"], 7)
-        self.assertNotEqual(review(lib), review(lib.replace("N=7", "N=8")))
-        self.assertEqual(review(lib), review("codes Book_north_west_dark_blue_light_blue = N=9\n" + lib))
+        split = lib.replace("syntax area,", "syntax zone,syntax area,").replace("{area}", "{zone}_{area}")
+        for provider, client in ((lib, app), (split, app.replace("north_west", "north,west"))):
+            seen = request("run", path="app.vive", source=client, files={"lib.vive": provider}, entry="run")
+            self.assertEqual(seen["observation"]["result"], 7)
+            original = review(provider)
+            self.assertNotEqual(original, review(provider.replace("N=7", "N=8")))
+            self.assertEqual(original, review("codes Book_north_west_dark_blue_light_blue = N=9\n" + provider))
 
     def test_repeated_input_stays_one_choice_through_a_helper(self):
         lib = """type Cost_Left_Left = u8

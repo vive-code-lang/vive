@@ -549,11 +549,16 @@ private def matchPieces (parts : List (String × String)) (name : String)
       name.startsWith part && matchPieces tail (name.drop part.length) known
     else if tail.isEmpty then name.endsWith sep else Id.run do
       let remaining := tail.countP (·.1 == key)
+      -- If both slots occur once, the next slot can absorb everything
+      -- between the first separator and any later choice of separator.
+      let nextKey := tail.head!.1
+      let free := remaining == 0 && (known.lookup nextKey).isNone && !tail.tail.any (·.1 == nextKey)
       for width in [:(name.length - sep.length) / (remaining + 1) + 1] do
         let rest := name.drop width
         if !rest.startsWith sep then continue
         let next := if remaining == 0 then known else (key,name.take width) :: known
-        if matchPieces tail (rest.drop sep.length) next then return true
+        let fits := matchPieces tail (rest.drop sep.length) next
+        if fits || free then return fits
       return false
 
 /-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
