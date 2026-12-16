@@ -745,7 +745,10 @@ distinct after the enclosing loop selects its row. This also applies
 when one syntax input supplies the whole tuple, including names
 assembled from earlier selections such as `({a}_Tag, Tail)`. For example,
 `expand Row(a, (a, Tail))` passes the earlier `a` as the first input.
-Binding the pair in `Row` leaves that input unchanged.
+Binding the pair in `Row` leaves that input unchanged. The same
+holds for `expand Row(Base_Tag, (Base_Tag, Tail))` and for a
+protected spelling such as `` `Base_Tag` ``. Write `{Base_Tag}`
+to read the new row's selection in `Row`.
 With `syntax {a}` and `syntax earlier={a}`, a private
 `static for a in [Index]` makes `{a}` select `Index` in the loop body.
 `earlier` keeps the original input. After the loop, `{a}` does too.

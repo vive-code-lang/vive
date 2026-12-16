@@ -423,6 +423,17 @@ def cellBindings (grouped : Bool) (env : Substitution.Bindings) (call : Bool) :
 abbrev NumberedCells (grouped : Bool) (env : Substitution.Bindings) :=
   { cells : Option Substitution.Bindings // cells = cellBindings grouped env false }
 
+/-- The resolved name explicitly selects this column. A protected
+    spelling can also fill an otherwise unbound plain hole. -/
+def selectedAliases (env : Substitution.Bindings) (key name value : String)
+    (aliases : List (String × String)) :=
+  let alias := "{" ++ Family.unbraced value ++ "}"
+  let aliases := if value == name || !env.contains alias then (key,alias) :: aliases else aliases
+  if value.front != '`' then aliases else
+  let plain := Source.memberName value
+  let hole := "{" ++ plain ++ "}"
+  if env.contains hole || env.contains plain then aliases else (key,hole) :: aliases
+
 /-- Resolve the supplied names before entering the row. A selected
     operand can supply a helper's binder, so distinctness is checked
     after this selection as well as on the written header. -/
@@ -453,8 +464,7 @@ def columnAliases (sites : Array RowOrigin) (env : Substitution.Bindings) (heade
         (Substitution.interpolation env (source ++ suffix)).getD name
       else bindName env name
     roles := roles.insert key value
-    let alias := "{" ++ Family.unbraced value ++ "}"
-    if value == name || !env.contains alias then aliases := (key,alias) :: aliases
+    aliases := selectedAliases env key name value aliases
   if !roles.isEmpty && b.names.size > 1 then
     let names := Family.boundNames true (b.names.toList.map fun k => roles.getD k k)
     unless Vive.allDistinct (names.map Family.roleKey) do return none
