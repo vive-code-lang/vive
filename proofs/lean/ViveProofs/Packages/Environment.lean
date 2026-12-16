@@ -135,7 +135,7 @@ theorem lent_controls (checked : CallEnvironment.checkCallbacks p instances = .o
     exact names_of_visits order {} i (.inr wanted)
   obtain ⟨_,_,rest⟩ := Result.bind_ok rest
   have valid := Result.forM_ok rest member
-  simp only [seen,↓reduceIte,Bool.or_eq_true] at valid
+  simp only [seen,↓reduceIte,CallEnvironment.independentControls,Bool.or_eq_true] at valid
   split at valid
   · contradiction
   rename_i excluded
