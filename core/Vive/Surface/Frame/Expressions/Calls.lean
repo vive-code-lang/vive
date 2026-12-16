@@ -499,7 +499,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       continue
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let prior ← get
-    let (f,hint) := callee.inputStorage f hints (names[·]?) prior.path (args[·]?)
+    let slot := fun n => names[n]? <|> LocalCall.lender? prior.localCalls t.text n
+    let (f,hint) := callee.inputStorage f hints slot prior.path (args[·]?)
     -- Bare physical frame places were passed above. An unmarked scalar
     -- expression here supplies a value even if it names an existing slot.
     let detach := mode.isEmpty && callee.detachesValue f
@@ -681,8 +682,10 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   let mut destinations := #[]
   let mut bound : Std.HashMap String String := {}
   let calls := (← get).calls
+  let captures := (← get).localCalls
   let storage := fun (f : Source.Formal) =>
-    inline (calls.resultPlace ((typeOf f).getD "word") fun n => names.getD n n)
+    inline (calls.resultPlace ((typeOf f).getD "word") fun n =>
+      (names[n]? <|> LocalCall.lender? captures t.text n).getD n)
   if let some ds := dests then
     unless ds.size == success.length do
       problem t s!"{t.tagName} returns {success.length} results but the caller binds {ds.size}"

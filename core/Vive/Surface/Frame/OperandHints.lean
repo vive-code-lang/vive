@@ -1266,21 +1266,22 @@ private def inputAnchor (place : String → String) (e : Expr) (fallback : Strin
 /-- A choice allocates the common result slot before either call.
     Core derives a loan's lenders from the actual inputs.
     A scoped product must already name the caller's view slots. -/
-@[inline] private def OperandHints.resultHint? (place : String → String) (result : Option String)
+@[inline] private def OperandHints.resultHint? (place : String → String) (capture? : String → Option String) (result : Option String)
     (inputs : m (List (Source.Formal × α))) : m (Option String) := do
   let some ty := result | return none
   unless ty.contains '@' do return some ty
   if (h.calls.storageType? ty).any Core.Ty.isLoan then return some (unanchored ty)
   let actuals ← inputs
   return some (reanchor ty fun name => Id.run do
-    let some (_,x) := actuals.find? (fun (f,_) => f.name == name) | return name
+    let some (_,x) := actuals.find? (fun (f,_) => f.name == name) | return (capture? name).getD name
     return inputAnchor place (h.term x) name)
 
 /-- Inspect a producer's result before evaluating its operands.
     Contextual literals can take their type from a later operand. -/
-def OperandHints.producedType? (place : String → String) (c : Callable) (arguments : m (List α)) : m (Option String) := do
+def OperandHints.producedType? (place : String → String) (capture? : String → Option String)
+    (c : Callable) (arguments : m (List α)) : m (Option String) := do
   if c.typeParams.isEmpty then
-    return ← h.resultHint? place c.onlyResult? (do return c.inputs.zip (← arguments))
+    return ← h.resultHint? place capture? c.onlyResult? (do return c.inputs.zip (← arguments))
   let values ← arguments
   let inputs := c.inputs.zip values
   if let some p := c.onlyResult? then
@@ -1290,6 +1291,6 @@ def OperandHints.producedType? (place : String → String) (c : Callable) (argum
         let types ← h.valuePeers.commonTypes p (peers.map Prod.snd) (c.declaredBounds.contains (.floating,p))
         if let t :: _ := types then return some (unanchored t)
   let (typed,defaults) ← h.arguments c values
-  h.resultHint? place (h.calls.inferredResult? c typed defaults) (pure inputs)
+  h.resultHint? place capture? (h.calls.inferredResult? c typed defaults) (pure inputs)
 
 end Vive.Surface.Frame

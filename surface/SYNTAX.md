@@ -4348,6 +4348,8 @@ if it can also borrow from the captured place. With `place read`
 and `syntax key=read`, `{read}` and `@{read}` still name the capture.
 For a paired position, `@{key}&{value}` puts the worker input first
 and the capture second. This order holds when `key` defaults to `value`.
+A position tied to a capture still belongs to that view if a later
+block reuses the name for another view.
 If `outer` and `key` both default to `read`, a nested `fn({key}:&Row)`
 shadows the enclosing `fn({outer}:&Row)` even in `@{outer}`.
 You can supply group names, opened fields and the resident in an indexed edit.

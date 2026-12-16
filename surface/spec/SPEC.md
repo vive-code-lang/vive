@@ -5365,6 +5365,8 @@ from either can declare both as `&word@{key}|{i}`. A contextual
 keyword such as `read` follows the same rule in both positions.
 For a paired position, `@{key}&{i}` keeps the input first and the
 capture second on either exit, even when their written labels coincide.
+A captured lender denotes the place visible at the worker definition.
+Shadowing its name at a call site cannot change that place.
 Nested inputs with the same spelling from the same supplier shadow
 each other. Both syntax names then select the nearer worker input.
 An explicit group qualifier in `fn(..{key}:Args)` follows the same

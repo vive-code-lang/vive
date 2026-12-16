@@ -188,6 +188,35 @@ pub fn caller(n:word) -> value:word
             self.source.write_text(source.replace(operation + "(&root.data", operation + "(&root.other"))
             self.assert_rejected([VIVE, "check", self.source], "different projection")
 
+    def test_position_from_shadowed_worker_capture(self):
+        source = """opaque record Pos anchored bytes index:word
+fn point(src:bytes, offset:word) -> p:Pos@src
+  return Pos(offset)
+fn fetch(src:bytes, take p:Pos@src):word
+  unpack p i
+  return src[i]
+pub fn caller(which:word):word
+  `true` := "X"
+  if which < 4
+    `true` := "ABCD"
+    mark := fn(offset:word) -> p:Pos@`true`
+      return point(`true`, offset)?
+    get := fn(take p:Pos@`true`):word
+      return fetch(`true`, move p)?
+    if which == 2
+      return get(.(which))?
+    if which == 3
+      `true` := "Z"
+      invoke mark(which, p)?
+      return get(move p)?
+    p := if which == 0 then mark(0)? else mark(1)?
+    return get(move p)?
+  return `true`[0]
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        self.assertEqual([observe(fn, i) for i in range(5)], [(65,), (66,), (67,), (68,), (88,)])
+        self.check_framed("sourceProgram")
+
     def test_inferred_position_result_keeps_both_views(self):
         fn = self.export("""opaque record Side anchored bytes index:word
 opaque record Pair paired left right left right:Side

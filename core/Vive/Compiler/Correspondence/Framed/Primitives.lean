@@ -36,7 +36,7 @@ def Operation.supplied (op : Operation) (formals : List String) : Read (List Str
   | none => pure ()
   return (← liftM (forwarded op.operands formals id),none)
 
-private def preparePlaces (site : Site) (signature : Option Callable) (args : List String)
+private def preparePlaces (site : Site) (target : String) (signature : Option Callable) (args : List String)
     (store : Option (HandlerKind × String) := none) : Read (List String × List String) := do
   let some callee := signature | return ([],args)
   let skip := store.elim 0 (·.1.roles)
@@ -45,9 +45,10 @@ private def preparePlaces (site : Site) (signature : Option Callable) (args : Li
   let fields := callee.argumentFields skip
   let values ← callee.widenInputs (← read).calls (← read).source.environment.shapes fields args nameType fun x ty d => do
     promoteInteger site (← name x) ty d
-  freshResults site layout values store (literals := true)
+  let captured? := Surface.Frame.LocalCall.lender? (← read).localCalls target
+  freshResults site layout values store (literals := true) (captured? := captured?)
 
-private def callPlaces (site : Site) (signature : Option Callable) (args : List String)
+private def callPlaces (site : Site) (target : String) (signature : Option Callable) (args : List String)
     (writes : List (Option Surface.Token)) : Read (List String × List String) := do
   let c ← read
   let mut known := signature
@@ -60,7 +61,7 @@ private def callPlaces (site : Site) (signature : Option Callable) (args : List 
         let resolved ← Surface.Frame.Closure.inferredGroup c.calls f (expanded.map some)
           nameType (c.source.defaults.hint? c.calls.nominals)
         known := some resolved
-  let (inferred,values) ← preparePlaces site known args
+  let (inferred,values) ← preparePlaces site target known args
   let names := (← get).scope.names
   let places := values.map fun word => match Surface.Frame.windowParts? word with
     | some (parent,coords) => names.place parent ++ "[" ++ ",".intercalate coords ++ "]"
@@ -73,7 +74,7 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
   let signature := (← liftM (c.calls.lookup target)).map (·.writtenFrame op.operands)
   let names := signature.elim [] fun f => f.frameOperands (·.name)
   let (args,windows) ← op.supplied names
-  let (inferred,places) ← callPlaces site signature args op.writebacks
+  let (inferred,places) ← callPlaces site target signature args op.writebacks
   return ⟨Callable.completeTarget inferred target,args,places,windows⟩
 
 /-- Both exits publish their selected slots directly, including live
@@ -136,9 +137,9 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.slot)
   let frame ← match outputs? with
     | none => do
-      let frame ← CallFrame.prepare site callee.signature args.val.row none none []
+      let frame ← CallFrame.prepare site callee args.val.row none none []
       pure {frame with inputs := .ofList row}
-    | some outputs => CallFrame.physical site callee.signature row outputs
+    | some outputs => CallFrame.physical site callee row outputs
   args.val.dispatch site edge (callee.directCall site args.val frame · kind outputs?.isSome writes)
 
 def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Formal)
@@ -211,7 +212,7 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
   match h : forwarded places (EditCall.operands range? fields defaults) id with
   | .error why => throw why
   | .ok actual =>
-    let (inferred,values) ← preparePlaces site signature (actual.drop n) (some (kind,store))
+    let (inferred,values) ← preparePlaces site target signature (actual.drop n) (some (kind,store))
     unless (← get).uses.outer.isEmpty do
       let names := (← get).scope.names
       request (names.argument store) .edit

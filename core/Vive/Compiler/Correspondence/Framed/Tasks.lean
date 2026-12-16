@@ -49,7 +49,7 @@ private def prepare (job : Job) (ordinal : Nat) (prior : WorkerCaptures) :
   let given ← c.writtenInputs (raw.toList.map term)
   let (inputs,next) ← c.taskInputs given prior
   modify fun s => {s with scope.rescue.closing := inputs.untilEntry ++ s.scope.rescue.closing}
-  let frame ← CallFrame.prepare site c.signature inputs.row none none declared
+  let frame ← CallFrame.prepare site c inputs.row none none declared
   let (target,slots) ← workerFrame site c.target.text frame.signature frame.row
   return (keys,spawn,site,Arm.worker ordinal target slots inputs.windows,next)
 

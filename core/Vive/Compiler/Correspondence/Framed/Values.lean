@@ -416,7 +416,8 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let some callee ← callee? t (args.head?.map Input.term) | return ← fallback
   let hints := operandHints (← read) (← get)
   let operands : Read (List Input) := do return (← liftM (callee.arguments args)).actuals
-  let some ty ← hints.producedType? (← get).scope.names.place callee.signature operands | return ← typeFor e
+  let captured? := Surface.Frame.LocalCall.lender? (← read).localCalls callee.target.text
+  let some ty ← hints.producedType? (← get).scope.names.place captured? callee.signature operands | return ← typeFor e
   rememberLender e ty
 
 private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : Site) (test : Term)

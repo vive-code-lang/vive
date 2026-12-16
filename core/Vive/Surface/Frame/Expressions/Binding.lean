@@ -240,10 +240,12 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if let some ty ← numericConstructor? resolved then return ty
     if projecting then
       if let some call ← resolveCall? t args true (some target) then
-        let hints := operandHints (← get) bindingType
+        let s ← get
+        let hints := operandHints s bindingType
+        let captured? := LocalCall.lender? s.localCalls call.target.text
         let result ←
           letI := operandLift t
-          hints.producedType? (← get).path call.callee (Array.toList <$> call.operands)
+          hints.producedType? s.path captured? call.callee (Array.toList <$> call.operands)
         if let some ty := result then
           unless ty.isEmpty do
             if call.callee.typeParams.isEmpty then return ty

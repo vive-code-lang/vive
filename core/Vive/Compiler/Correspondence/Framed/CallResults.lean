@@ -75,7 +75,8 @@ def needsPlace (key : String) : Read Bool := do
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
 def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (written : List String)
-    (store : Option (HandlerKind × String) := none) (literals := false) : Read (List String × List String) := do
+    (store : Option (HandlerKind × String) := none) (literals := false)
+    (captured? : String → Option String := fun _ => none) : Read (List String × List String) := do
   let skip := store.elim 0 (·.1.roles)
   let c ← read
   let callee := layout.callee
@@ -94,30 +95,35 @@ def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (written : Li
     if !f.live && key != "_" && (← needsPlace key) then
       let spelling := (typeOf f).getD "word"
       let names := (← get).scope.names
-      let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
+      let place := c.calls.resultPlace spelling fun n => match named.lookup n with
+        | some arg => names.argument arg
+        | none => (captured? n).getD (names.argument n)
       let dst ← introduce key place.ty
       beginResult site dst place.ty
   return (callee.inferred,values)
 
-def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
-  let sig := sig.writtenFrame (outputs.map Prod.snd)
+def CallFrame.physical (site : Site) (worker : Callee) (inputs outputs : Bindings) : Read CallFrame := do
+  let sig := worker.signature.writtenFrame (outputs.map Prod.snd)
   let frame : CallFrame := {signature := sig, inputs := .ofList inputs, vacant := .ofList outputs, destinations := none}
   let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else do
     let mut row := frame.row
     if let some (actuals,bindings) := sig.fixedInputs? (← get).scope.names.bindings row then
       modify fun s => {s with scope.names.bindings := bindings}
       row := actuals
-    Prod.fst <$> freshResults site sig.layout row
+    let captured? := Surface.Frame.LocalCall.lender? (← read).localCalls worker.target.text
+    Prod.fst <$> freshResults site sig.layout row (captured? := captured?)
   let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
   return {frame with vacant := .ofList vacant, signature.inferred := inferred}
 
-def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
+def CallFrame.prepare (site : Site) (worker : Callee) (inputs : Bindings) (outs : Option (List Destination))
     (expected : Option String) (declared : List String) (hints : Bindings := []) (physical := false) : Read CallFrame := do
   let inputs := Analysis.Associations.ofList inputs
-  let callee ← instanceFor sig inputs (outs.getD []) expected hints physical
+  let callee ← instanceFor worker.signature inputs (outs.getD []) expected hints physical
   let calls := (← read).calls
   let typeOf := callee.frame.withTypes id
-  let storage := fun f => calls.resultPlace ((typeOf f).getD "word") fun n => (inputs.lookup n).getD n
+  let captures := (← read).localCalls
+  let storage := fun f => calls.resultPlace ((typeOf f).getD "word") fun n =>
+    (inputs.lookup n <|> Surface.Frame.LocalCall.lender? captures worker.target.text n).getD n
   let destinations ← outs.mapM fun places => do
     let success := callee.results true (some typeOf)
     unless places.length = success.length do throw "result binding arity"
@@ -302,7 +308,7 @@ def Callee.prepare (callee : Callee) (given : List Input) (dest : Option (List D
     Read ({a // callee.Written given a} × CallFrame) := do
   let declared := (← get).newlyDeclared
   let supplied ← callee.evaluate given false (resultHints dest expected)
-  let frame ← CallFrame.prepare callee.target.toSite callee.signature supplied.val.row dest expected declared [] edge.isSome
+  let frame ← CallFrame.prepare callee.target.toSite callee supplied.val.row dest expected declared [] edge.isSome
   let (bound,frame) ← frame.openPositions callee.target.toSite supplied.val
   have written : callee.Written given bound.val := by
     simp only [Callee.Written,bound.property.1,bound.property.2.1,bound.property.2.2]
@@ -436,9 +442,9 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   for (place,mode) in captures do request place mode
   let prepare := fun hints => do
     let some outputs := outputs?
-      | CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
+      | CallFrame.prepare site callee args.row dest expected declared hints edge.isSome
     let sig ← instanceFor callee.signature (.ofList args.row) (dest.getD []) expected hints true
-    let frame ← CallFrame.physical site sig args.row outputs
+    let frame ← CallFrame.physical site {callee with signature := sig} args.row outputs
     -- The generated worker declares the whole protocol, even with inferred grants.
     return {frame with signature := sig}
   let lifted := fun (frame : CallFrame) => lexical?.elim frame.signature fun l => {frame.signature with frame := l.frame}

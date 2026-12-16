@@ -83,7 +83,7 @@ private def worker (site : Site) (op : Operation) (ready : Option FrameInputs) (
     Read (WorkerOperands × WorkerCaptures) := do
   if let some p := ready then
     let (args,next) ← p.callee.taskInputs p.inputs cuts (some p.outputs)
-    let frame ← CallFrame.physical site p.callee.signature args.row p.outputs
+    let frame ← CallFrame.physical site p.callee args.row p.outputs
     let operands ← workerSlots site p.callee.target.text frame.signature frame.row args.windows
     return (⟨operands,some (args,frame)⟩,next)
   let target ← liftM ((← read).targetAt op.callee)

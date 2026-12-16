@@ -721,7 +721,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           else held := {held with slots := {}}
           let item : NamedInput := ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,grant?⟩
           return ⟨pending,scan,views,held,actual.push item,reads,rows,owed⟩
-      let slot := fun key => (actual.find? (·.formal == key)).map (·.actual)
+      let slot := fun key =>
+        (actual.find? (·.formal == key)).map (·.actual) <|> Surface.Frame.LocalCall.lender? ctx.localCalls c.target.text key
       let (f,hint) := c.signature.inputStorage f hints slot scope.names.place (terms[·]?)
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome) ||
         InputEdits.savedRead grants scope.names.place ctx.calls f arg.term

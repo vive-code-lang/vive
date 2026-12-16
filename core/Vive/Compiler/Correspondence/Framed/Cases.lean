@@ -239,7 +239,7 @@ private def matchFrame (e : Expr) (edge? : Option Core.Check.Continuation := non
   let declared := (← get).newlyDeclared
   let (inputs,next) ← if edge?.isNone then c.taskInputs given cuts
     else do pure ((← c.evaluate given (separate := true)).val,cuts)
-  let frame ← CallFrame.prepare c.target.toSite c.signature inputs.row none none declared
+  let frame ← CallFrame.prepare c.target.toSite c inputs.row none none declared
   if let some edge := edge? then c.directCall c.target.toSite inputs frame edge
   return (c,inputs,frame,next)
 

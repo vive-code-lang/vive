@@ -69,7 +69,7 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
         let receiver? := (row.head?.filter (·.1.name == root)).map Prod.snd
         match receiver? <|> operands.get[root]? with
         | some arg => Id.run (mapArgument (pure ∘ s.path) arg)
-        | none => root
+        | none => (LocalCall.lender? s.localCalls start.text root).getD root
       -- The call reader checked its actuals before selecting these slots.
       -- An indexed edit introduces its names at the written result roles.
       let token := (declared.find? (·.text == n)).getD (start.toSite.forwarded n)
