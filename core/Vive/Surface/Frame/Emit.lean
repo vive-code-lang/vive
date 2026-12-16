@@ -185,7 +185,9 @@ private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) :
   -- Each append clears newlyDeclared. Only recent slots can be fresh outputs.
   let recent := added.filter fun n => !st.newlyDeclared.contains n
   let owners := added ++ order.owners
-  let matched := order.matched?.any fun (id,outputs) => extendsOrder id (recent ++ outputs) st.closing
+  -- A jump can first reach a label with later-declared owners already live.
+  let matched := !st.pastLabel && order.matched?.any fun (id,outputs) =>
+    extendsOrder id (recent ++ outputs) st.closing
   let opened := !matched && st.closing.any (fun c => c.onSuccess && (c.words matches "pack" :: _ | "inject" :: _))
   -- An edit can open an owner that has no registered drop. Descend
   -- from its original home, skipping the scratch slots that hold its fields.
@@ -218,7 +220,7 @@ private def State.unwind (st : State) (site : Site) (ins : Source.Instruction) :
       groups.flatMap fun xs => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
     else
       let homes := groups.flatten
-      if homes.isPrefixOf (recent ++ order.owners) then [] else homes
+      if !st.pastLabel && homes.isPrefixOf (recent ++ order.owners) then [] else homes
   -- Cache a match against prior slots alone, with fresh outputs all above them.
   -- The fallback for an edit can depend on later declarations.
   let matched? := if !opened && priorities.isEmpty && recent.isEmpty then some (st.mark,added) else none

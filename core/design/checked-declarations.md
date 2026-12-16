@@ -1301,9 +1301,13 @@ produces an owner for `box_take`. The `sourceFramed` check includes computed
 inputs and enclosing `using` registrations in the caller’s fault cleanup
 order. The caller skips slots already passed to the callee. An inner
 refusal handler or a tested call preserves the enclosing registrations.
-A fresh result slot is vacant during its initializer. Successive
-`using` initializers in local declaration order therefore need no
-`unwind` rows for the preceding results.
+A fresh result slot is vacant during its initializer. Along a straight
+path, successive `using` initializers in local declaration order need no
+`unwind` rows for the preceding results. In
+[`backedge`](../tests/integration/source_forms/frame_places/unwind.vive),
+a backward jump reaches a fault with `second` already live. The reader
+keeps `unwind first` at the fault and the call to `stop` because the
+registered owner must be released before `second`.
 
 In [`opened_pin`](../tests/integration/allocators/pins.vive), the reader
 follows the registered pair through its open fields. Editing the pin

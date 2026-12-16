@@ -45,7 +45,26 @@ fn probe [trap] (raw mode direct:word):word
   n := consume(move send, one, raw)?
   return word(n)
 
+fn stop()
+  fault()
+
+fn backedge(raw:word):word
+  let first:owner
+  owner.from first 0 ?
+  using first
+  goto later
+  earlier:
+  if raw == 0
+    stop()
+  fault()
+  later:
+  let second:owner
+  owner.from second 1 ?
+  goto earlier
+
 pub fn run(raw mode direct:word):word
+  if direct == 3
+    return backedge(raw)?
   let out:word
   if try invoke probe(raw, mode, direct, out)
     return out

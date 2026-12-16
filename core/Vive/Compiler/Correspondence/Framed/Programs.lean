@@ -428,10 +428,10 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
           if c.onSuccess && home == n then parts.reverse.filter owned else [home]
       | _ => groups
     let drops := groups.flatMap fun xs => if xs.length > 1 then "{" :: xs ++ ["}"] else xs
-    -- Only singleton groups can be implicit in descending local order.
+    -- A jump can bring later physical owners into the descending order.
     let resident := fun n => !st.newlyDeclared.contains n && owned n
-    if groups.any (·.length > 1) ||
-        (!drops.isEmpty && !drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter resident)) then
+    if !drops.isEmpty && (st.pastLabel || groups.any (·.length > 1) ||
+        !drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter resident)) then
       append site (.effect "unwind" drops .next)
   append site cmd
 
