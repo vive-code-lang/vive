@@ -97,7 +97,7 @@ structure State.Control where
   retryLabel : Option Recovery := none
   cleanups : Std.HashMap (Nat × Recovery) String := {}
   cleanupBodies : Array (Array (String × Close) × String) := #[]
-  faults : Array (Site × String) := #[]
+  faults : Array (Site × String × List Close) := #[]
   labelDuties : List (String × Source.LabelDuties) := []
   privateLabels : Std.HashMap String String := {}
   labelPlaces : List (String × List (String × String)) := []

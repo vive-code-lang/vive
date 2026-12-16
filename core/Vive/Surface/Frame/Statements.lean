@@ -190,9 +190,11 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
     mark start st.failureLabel
     for n in l.clearFailure do emit start ["clear",n]
     emit start ["return","err"]
-  for (site,label) in (← get).faults do
+  for (site,label,closing) in (← get).faults do
     mark site label
+    modify fun s => {s with closing}
     emit site ["fault"]
+  modify fun s => {s with closing := st.closing}
 
 mutual
   private partial def statement : Compile Unit := do

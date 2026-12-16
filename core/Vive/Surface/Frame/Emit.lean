@@ -79,7 +79,9 @@ def State.refusal? (s : State) : Option String :=
   unless checked && (← get).logical.arithmetic.word == .trap do return ← action
   let saved := (← get).recoveryLabel
   let label ← freshLabel
-  modify fun s => {s with recoveryLabel := some ⟨label,0⟩, faults := s.faults.push (site,label)}
+  -- A trap unwinds live slots. Refusal would first reassemble a consuming opening.
+  modify fun s => {s with recoveryLabel := some ⟨label,s.mark⟩,
+                          faults := s.faults.push (site,label,s.closing)}
   let result ← action
   modify fun s => {s with recoveryLabel := saved}
   return result

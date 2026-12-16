@@ -4001,7 +4001,10 @@ payloads in declaration order. Separate names with commas, use `..` to
 bind intervening fields by name, and write `()` for an empty arm. A miss
 propagates refusal with the variant intact. On a hit, `edit` restores
 the selected arm from its current payloads on both ordinary exits.
-`move` restores it on refusal and consumes it on success. Enclosing
+`move` restores it on refusal and consumes it on success. A fault,
+including an arithmetic trap, leaves a consumed record or arm vacant.
+Cleanup releases the owners live at that instruction, including any
+owner built from the taken fields. Enclosing
 records close from innermost to outermost and require live fields.
 The usual visibility rules apply to both taking an arm apart and
 putting it back. [Example](../SYNTAX.md#edit-an-arm-of-a-nested-variant)

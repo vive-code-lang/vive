@@ -127,7 +127,7 @@ structure Environment where
   labelCount : Nat := 0
   propagated : Bool := false
   handlers : Array CommandRows := #[]
-  faults : Array (Site × String) := #[]
+  faults : Array (Site × String × List Close) := #[]
   lastClose : Nat := 0
   routes : Std.HashMap (Nat × Option String) String := {}
   pending : Array (Array (String × Close) × Option String) := #[]
@@ -354,7 +354,8 @@ def numericChecks (site : Site) (checked : Bool) (action : Read α) : Read α :=
   unless checked && (← read).source.body.logical.arithmetic.word == .trap do return ← action
   let outer := (← get).scope.rescue
   let target ← label
-  modify fun s => {s with scope.rescue := ⟨some target, s.scope.closing⟩, faults := s.faults.push (site,target)}
+  modify fun s => {s with scope.rescue := ⟨some target, []⟩,
+                          faults := s.faults.push (site,target,s.scope.closing)}
   let result ← action
   modify fun s => {s with scope.rescue := outer}
   return result
@@ -463,9 +464,12 @@ def endBody (site : Site) : Read Unit := do
   if (← get).propagated then
     mark site "(ordinary refusal)"
     exit site false
-  for (at_, target) in (← get).faults do
+  let outer := (← get).scope.closing
+  for (at_, target, pending) in (← get).faults do
     mark at_ target
+    modify fun s => {s with scope.closing := pending}
     effect at_ "fault" []
+  modify fun s => {s with scope.closing := outer}
 
 def Environment.inside (s : Environment) : Environment :=
   {s with scope := {s.scope with inner := true}}
