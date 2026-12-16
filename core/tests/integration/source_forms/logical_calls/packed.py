@@ -77,6 +77,22 @@ pub fn caller(data:mutbytes):word
         self.source.write_text(self.source.read_text().replace("tag - 3", "u16be - 7"))
         self.assert_rejected([VIVE, "check", self.source], "fragment needs an input for 'u16be'")
 
+    def test_fragment_keeps_the_supplied_byte_offset(self):
+        fn = self.export("""fragment Stamp(place data, syntax start)
+  static for {off} in [0]
+    data.u16le[@{start}] = 513
+pub fn caller(edit data:mutbytes):word
+  off := 3
+  expand Stamp(data,off)
+  return 42
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 6).from_buffer_copy(bytes.fromhex("223344556677"))
+        result = WORD(999)
+        assert not fn(data, 3, c.byref(result))
+        assert result.value == 999 and bytes(data).hex() == "223344556677"
+        assert observe(fn, data, 6) == (42,)
+        assert bytes(data).hex() == "223344010277"
+
     def test_fragment_supplies_byte_offset_and_destination(self):
         text = """fn else(view:bytes):word = core(result)
   bytes.read result view 0 u8 ?
