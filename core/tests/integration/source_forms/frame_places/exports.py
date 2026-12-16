@@ -30,6 +30,11 @@ pub fn adjusted(val x:word) -> err:word
   r := borrow(&x)?
   dup value r
   return next(value)?
+signature Pos v vx:word
+pub fn grouped(input0_:word):word
+  worker := fn(..n:Pos, ..m:Pos):word
+    return n.v *% m.vx +% m.v -% n.vx +% input0_
+  return worker(8,2,16,7)?
 """)
     row = subprocess.check_output([BIN/'surfaceCompiler', 'signature', source, '--entry', 'borrow<word>'])
     assert json.loads(row)['signatures'][0]['success'][0]['type'] == '&word@src'
@@ -38,6 +43,9 @@ pub fn adjusted(val x:word) -> err:word
                     '--output', physical], check=True)
     bits = 0x3f000000 ^ 0x80000000
     run_cases(physical, adjusted=[(0, bits), (2**64 - 1, bits - 1)])
+    subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'grouped',
+                    '--output', physical], check=True)
+    run_cases(physical, grouped=[(13, 83)])
 
 
 def emitted_method(work):
