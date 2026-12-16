@@ -4048,6 +4048,7 @@ pub fn get(x:%s) -> dst:word
             ("`T`", "T", "T", "{`T`}", "`T`", "key", 55),
             ("{`T`}", "`T`", "T", "T", "T", "key", 44),
             ("{T}", "`T`", "T", "{T}", "T", "key", 66),
+            ("{T}", "{T}", "given", "other", "{T}", "key", 44),
             ("{T}", "`T`", "T, syntax right=T", "right", "{right}", "key", 33),
             ("`T`", "T", "left, syntax {`right`}={left}", "`right`", "{`right`}", "key", 66),
         ):

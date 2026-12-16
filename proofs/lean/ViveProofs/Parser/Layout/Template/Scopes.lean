@@ -303,7 +303,7 @@ theorem helper_hole (scope : Lexical) (t : Token)
     (supplier : (Frame.ownerAt? scope.rows t.toSite).bind (·.inputs?) = some s)
     (first : scope.headers.find? (·.1.contains key) = some (names,line))
     (header : scope.rows[line-1]? = some row) (foreign : receives row s.definition = false)
-    (unfilled : scope.suppliedColumn t s key = false)
+    (unfilled : scope.suppliedColumn s key = false)
     (hole : Frame.Family.bracedName t.text)
     (column_ : cellKey env t.text = key) (present : env.contains key) :
     let bare := Frame.Family.unbraced key

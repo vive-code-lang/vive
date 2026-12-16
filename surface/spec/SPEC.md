@@ -1089,6 +1089,10 @@ A slot can remain open across several calls. Inside
 `static for {T} in [X]`, an applied `sizeof<{T}>()` default
 with no input binding `{T}` reads the caller’s `X` even if
 the intervening calls never name the column.
+A body hole requires a column in scope or an input from that scope.
+When a fragment forwards the hole, the receiving body MUST use
+the inputs of the invocation that supplied it. Forwarding cannot
+grant access through an unrelated input.
 Supply `` `T` `` for a helper’s `syntax T` and
 let that helper bind `static for T in [Y]`. With no competing
 caller slot, forwarding `` {`T`} `` selects `Y`. Editing

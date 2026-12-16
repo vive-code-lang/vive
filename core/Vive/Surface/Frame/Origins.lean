@@ -49,10 +49,13 @@ structure SuppliedInput (roles : Type) where
   workers : List WorkerSource := []
   parameters : List (Nat × List ((String × Nat) × OperandUse)) := []
 
+abbrev Substitution.Bindings := Std.HashMap String String
+
 structure InputBindings (roles : Type) where
   definition : String × Nat
   address? : Option String
   find? : String → Option (SuppliedInput roles)
+  caller : Substitution.Bindings
   parameter : Bool
 
 inductive RoleScope where
@@ -100,7 +103,6 @@ def LocalKey.slice (key : LocalKey) (start width : Nat) : LocalKey :=
    parameters := within start width key.parameters}
 
 abbrev LocalKeys := Std.HashMap String LocalKey
-abbrev Substitution.Bindings := Std.HashMap String String
 
 /-- A wrapped occurrence keeps its exact key. A hole can also name a protected input. -/
 def LocalKeys.find? (keys : LocalKeys) (key : String) : Option LocalKey :=
@@ -599,7 +601,7 @@ def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source :
 
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file =>
-    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.privateRoots.selected?.map (·.address),o.input?,o.role.isParameter⟩
+    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.privateRoots.selected?.map (·.address),o.input?,o.caller,o.role.isParameter⟩
     {file,instance? := o.instance?,roles? : ModuleSite}
 
 /-- The lexical module of a token at its first column. A literal or

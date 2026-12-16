@@ -176,7 +176,7 @@ def Inputs.annotation (env : Inputs) (ty : String) : String × LocalKey :=
   if (env.parameters.get[ty]?).any (fun input => !input.captured) then
     (env.bindings.getD ty ty,env.keys.getD ty {})
   else if Identifier.valid ty then
-    let roles? := env.family.statement?.map fun name => RoleScope.statement ⟨name,none,(fun _ => none),true⟩
+    let roles? := env.family.statement?.map fun name => RoleScope.statement ⟨name,none,(fun _ => none),{},true⟩
     (ty,{modules := [(0,{file := env.family.file,roles?})]})
   else DeclarationFamily.markedText ty env.types.get env.keys env.family .annotation
 

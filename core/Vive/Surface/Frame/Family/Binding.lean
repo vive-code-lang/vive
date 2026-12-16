@@ -187,19 +187,15 @@ def Lexical.free (lex : Lexical) (t : Token) (key : String) (i : Nat := 0) :=
 
 /-- A hole in a parameter can request the surrounding column.
     A body hole requires an input supplied from that column's scope. -/
-def Lexical.suppliedColumn (lex : Lexical) (t : Token) (provider : StatementInputs) (key : String) :=
+def Lexical.suppliedColumn (lex : Lexical) (provider : StatementInputs) (key : String) :=
   let target := Family.roleKey key
-  let fromCaller := fun (arg : StatementInput) =>
-    arg.supplier?.all (fun id => visible lex.rows lex.headers id key)
-  let formal := fun name => (provider.find? name).any fun arg =>
-    Family.roleKey arg.text == target && fromCaller arg
-  provider.parameter || hasColumn formal key || lex.rows[t.sourceLine-1]?.any fun row =>
-    row.statement? == some provider.definition && row.caller.fold (init:=false) fun found name value =>
-      found || Family.roleKey value == target && (row.input? name).any fromCaller
+  provider.parameter || provider.caller.fold (init:=false) fun found name value =>
+    found || Family.roleKey value == target && (provider.find? name).any fun arg =>
+      arg.supplier?.all (fun id => visible lex.rows lex.headers id key)
 
 def Lexical.unsupplied (lex : Lexical) (t : Token) (key : String) :=
   ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
-    !visible lex.rows lex.headers provider.definition key && !lex.suppliedColumn t provider key
+    !visible lex.rows lex.headers provider.definition key && !lex.suppliedColumn provider key
 
 /-- Each rendered private symbol has one extra terminal character. -/
 private def component (t : Token) (i : Nat) : Token :=
