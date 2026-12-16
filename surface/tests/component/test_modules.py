@@ -7010,6 +7010,32 @@ pub fragment Choose(place dst)
             self.assertEqual(saved, review(text.replace('Milk_02 4', 'Milk_02 3'), result))
             self.assertEqual(saved, review(text.replace('Tea_2 2', 'Tea_2 3'), result))
 
+    def test_a_type_annotation_uses_the_value_of_a_static_suffix(self):
+        lib = """type Fee_Fresh_1 = u8
+type Fee_Fresh_01 = u8
+type Fee_Spare_1 = u8
+fragment Read(place dst, syntax tag, static {lane}, n:Fee_{tag}_{lane}=255)
+  dst = dst +% word(n +% 1)
+pub fragment Quote(place dst, static gate=1)
+  dst = 0
+  static for (k,pos) in [(Fresh,01),(Spare,gate)]
+    expand Read(dst,k,pos)
+"""
+        caller = "import lib (Quote)\npub fn main() -> out:word\n  expand Quote(out)\n"
+
+        def pin(body, expected):
+            run = request("run", source=caller, path="app.vive", files={"lib.vive": body}, entry="main")
+            self.assertEqual(run["observation"]["result"], expected)
+            return request("api", path="lib.vive", source=body)["fingerprint"]
+
+        for digits in ("01", "0x1"):
+            for mode in ("static", "syntax"):
+                body = lib.replace("01", digits).replace("static {lane}", mode + " {lane}")
+                before = pin(body, 0)
+                used, idle = ("1", digits) if mode == "static" else (digits, "1")
+                self.assertNotEqual(before, pin(body.replace(f"Fresh_{used} = u8", f"Fresh_{used} = u16"), 256))
+                self.assertEqual(before, pin(body.replace(f"Fresh_{idle} = u8", f"Fresh_{idle} = u16"), 0))
+
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget
 record T_R b:word a:word derive copy forget

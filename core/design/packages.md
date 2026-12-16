@@ -5465,6 +5465,11 @@ static integer as syntax still sees `1`. Passing `{(0x1+1)}` for `lane` selects
 `Fee_Fresh_2` on that row. The expression uses the catalogs visible
 where it was written.
 
+For a later input `n:Fee_{tag}_{lane}`, inspect the type selected by
+each row. A static `lane` of `01` or `0x1` selects `Fee_Fresh_1`
+when `tag` is `Fresh`. A syntax `lane` selects `Fee_Fresh_01` or
+`Fee_Fresh_0x1`, respectively.
+
 Suppose the second column is `side` and the caller passes
 `` `side` `` for `lane`. A helper can read the literal layout
 `side` with `{lane}.extent` and still read `Fee_Fresh_L` and

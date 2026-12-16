@@ -6141,6 +6141,8 @@ which two names each row supplied together. When one syntax cell
 starts with a digit, keep its spelling when forming the name.
 A static integer input contributes its decimal value on that row,
 including when another helper receives it as syntax.
+The same rule MUST apply to a later parameter’s type annotation.
+For a static input, both `01` and `0x1` contribute `1`.
 For an arithmetic expression, use the decimal digits computed in
 the expression’s scope.
 When another helper iterates a syntax list supplied with a fixed

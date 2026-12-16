@@ -5496,9 +5496,8 @@ private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : C
     let name := Source.labelName key
     -- A quoted count is still a lexical name in a type position.
     let fixed? := if (p.input matches .capture .constant) && key.front != '`' then
-      links.get[p.key]?.filter (fun a => !a.argument && a.text.toNat?.isSome) else none
-    let text := fixed?.elim name (·.text)
-    args.insert p.key (some {site := f.definitionId,text,literal := fixed?.isSome})
+      links.get[p.key]?.bind (fun a => if a.argument then none else integerDigits? a.text) else none
+    args.insert p.key (some {site := f.definitionId,text := fixed?.getD name,literal := fixed?.isSome})
   fixedInputs f b inputs closed
 
 /-- Equal substituted names can have different lexical bindings. -/
