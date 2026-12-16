@@ -261,25 +261,24 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
   let some site := actor | return false
   let some value := env[wrapped]? | return false
   let name := Family.unbraced wrapped
-  if name.front == '`' && !env.contains name then return false
+  let quoted := name.front == '`'
+  let available := !quoted || env.contains name
   let selected := if value == wrapped then name else wrapped
-  let some (_,line) := lex.headers.find? (·.1.contains selected) | return true
-  let some header := lex.rows[line-1]? | return true
-  if name.front == '`' then
-    let some (_,bound) := lex.headers.find? (·.1.contains name) | return false
-    if header.statement? != (lex.rows[bound-1]?.bind (·.statement?)) then return false
-  let slot := (lex.supplied.lookup line).bind (·.lookup selected)
+  let some (_,line) := lex.headers.find? (·.1.contains selected) | return available
+  let some header := lex.rows[line-1]? | return available
+  let sameScope := !quoted || available && (lex.headers.find? (·.1.contains name)).any fun (_,bound) =>
+    header.statement? == (lex.rows[bound-1]?.bind (·.statement?))
   if let some (.via _ uses) := mark.pending? then
-    let some input := slot | return true
+    let some input := (lex.supplied.lookup line).bind (·.lookup selected) | return sameScope
     if let some (_,key) := uses.find? (fun u => header.statement? == some u.1) then
       if input == key || input == Family.unbraced key then return false
       if input.front == '{' && key.front == '{' && Family.roleKey input == Family.roleKey key then
         -- A quoted input supplies both spellings. Only the one written
         -- in this header names the selected column.
-        let quoted := "`" ++ Family.roleKey key ++ "`"
-        return header.fragment.any (fun r => r.keys[quoted]?.any (!·.declared))
-    return header.statement? != some site || !(value == wrapped || env.contains name)
-  return header.statement? != some site
+        let role := "`" ++ Family.roleKey key ++ "`"
+        return header.fragment.any (fun r => r.keys[role]?.any (!·.declared))
+    return sameScope && (header.statement? != some site || !(value == wrapped || env.contains name))
+  return sameScope && header.statement? != some site
 
 private def slotId (line : Nat) (key : String) :=
   Identifier.privatePrefix ++ "S" ++ toString line ++ "_" ++ key

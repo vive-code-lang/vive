@@ -4542,7 +4542,8 @@ the splice reads bare `key`. Write `fn(..{key}):word` to
 select a separate `{key}` column.
 With `` syntax `col` `` and `static for {col} in [decoy]`,
 pass `` {`col`} `` to use the caller's worker signature, including
-its fields and edit permissions. Pass `{col}` to use `decoy`.
+its fields and edit permissions. This holds for a caller that writes
+`target` or `` `target` ``. Pass `{col}` to use `decoy`.
 If you pass `key::Fee` as `syntax amount`, reading `{amount}`
 keeps the same bare `key`. Pass `{key}::Fee` to use the other column.
 A fragment can write `f {Op} Prefix Head:Whole => item` with

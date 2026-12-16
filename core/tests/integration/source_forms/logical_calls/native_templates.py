@@ -1,5 +1,6 @@
 """Native template substitution and table lookup."""
 import ctypes as c
+from itertools import product
 import subprocess
 import unittest
 
@@ -2080,7 +2081,8 @@ pub fn caller() -> result:word
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_quoted_worker_input_keeps_its_field_and_edit_mode(self):
-        for column, key in (("{col}", "{`col`}"), ("{`col`}", "{col}")):
+        spellings = (("{col}", "{`col`}"), ("{`col`}", "{col}"))
+        for (column, key), actual in product(spellings, ("target", "`target`")):
             source = f"""record Item value:word derive copy forget
 record Pair left:Item right:Item derive copy forget
 signature edit: decoy.left.value:Pair
@@ -2098,7 +2100,7 @@ fragment Change(place dst,syntax head)
   done := worker(edit pair)?
   dst = pair.left.value *% 10 +% pair.right.value +% done
 pub fn caller() -> result:word
-  expand Select(result,Change,target)
+  expand Select(result,Change,{actual})
 """
             self.assertEqual(observe(self.export(source, [], outputs=1)), (19,))
             self.check_framed("sourceProgram")
