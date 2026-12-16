@@ -1659,6 +1659,27 @@ pub fragment Quote(place dst)
         self.assertEqual({k: v for e in entries for k, v in e["constants"].items()},
                          {"A::N": 2, "pickX::N": 5})
 
+    def test_review_keeps_the_first_protected_column_when_its_name_reopens(self):
+        wire = """codes A_Fee = Item=1
+codes B_Fee = Item=4
+codes C_Fee = Item=7
+pub fragment Read(place dst,syntax {`key`},syntax label)
+  static for {`key`} in [A]
+    static for {`key`} in [B]
+      static for {`key`} in [C]
+        dst = word({key}_Fee::{label})
+"""
+        client = "import wire (Read)\npub fn probe() -> dst:word\n"
+        pin = request("api", path="wire.vive", source=wire)["fingerprint"]
+        for key, value in (("key", 7), ("`key`", 1)):
+            run = request("run", path="app.vive", source=client + f"  expand Read(dst,{key},Item)\n",
+                          files={"wire.vive": wire}, entry="probe")
+            self.assertEqual(run["observation"]["result"], value)
+            edit = wire.replace(f"Item={value}", "Item=5")
+            self.assertNotEqual(pin, request("api", path="wire.vive", source=edit)["fingerprint"])
+        spare = wire.replace("Item=4", "Item=5")
+        self.assertEqual(pin, request("api", path="wire.vive", source=spare)["fingerprint"])
+
     def test_review_follows_the_exact_column_named_by_a_quoted_input(self):
         app = "import lib (Bind)\npub fn run() -> dst:word\n  expand Bind(dst)"
         for inputs, formal, rows, caller, supplied in (

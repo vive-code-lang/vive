@@ -1612,6 +1612,13 @@ columns can expose the inner cell when the caller passes a hole.
 If that cell contains `Right` and the body reads `{key}_Fee::{member}`,
 review the private members of `Right_Fee` too.
 
+Suppose three nested columns all declare `` {`key`} `` over
+`[A]`, `[B]` and `[C]`. If the fragment also takes
+`` syntax {`key`} `` and reads `{key}_Fee::{label}`,
+passing `` `key` `` selects `A_Fee`. Passing `key` selects
+`C_Fee`. Review both catalogs in `constants`. Editing only
+`B_Fee` leaves this approval unchanged.
+
 A braced input such as `syntax {key}` keeps the bare column
 `static for key in [Right]` private. In that scope, a single fee
 expression can read both `` `key`::{member} `` and

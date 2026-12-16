@@ -825,6 +825,11 @@ If `key` receives `Right` in `static for key in [Left]`,
 a nested `static for item in [Right]` selects `Left`. With
 `` `Right` `` the list still selects `Right`. An approval
 for `{item}_Fee::{member}` MUST include both catalogs.
+When nested columns repeat the protected input `` {`key`} ``
+from the first declaration of that name, a quoted argument
+`` `key` `` can select the first column through `{key}`.
+The review MUST retain that choice alongside the last column
+selected by the plain argument `key`.
 Keep the authored spelling of each hole inside a longer name.
 For example, `{key}_Fee` can select the inner cell when an
 explicit override binds a nested protected column.

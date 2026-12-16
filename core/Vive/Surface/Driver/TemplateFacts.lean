@@ -2830,6 +2830,13 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         let other := if column == quoted then marker quoted else quoted
         if varies quoted && outer.any (·.names.contains other) && original.any (·.contains bare) then
           varying := addColumn varying {column,operand := bare,depth? := some outer.length}
+        -- A quoted input opens the implicit hole at the first column
+        -- with that name, even if the same protected input reopens it.
+        if column != quoted && varies column && used.contains bare then
+          let first? := outer.reverse.zipIdx.find? fun (g,_) => g.names.any (fun n => role n == root)
+          if let some (first,i) := first? then
+            if first.names.contains column then
+              varying := addColumn varying {column,operand := bare,depth? := some i}
       -- A forwarded input can give a braced column a bare name.
       if call?.isSome && key?.any (fun k => k.front != '{' &&
           (column.front != '{' || !l.names.contains k) &&
