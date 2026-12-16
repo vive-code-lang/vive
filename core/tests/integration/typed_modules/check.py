@@ -375,8 +375,14 @@ pub proc first in rows:slice<Item> value?:word ok = value err =
   field value row s.Row.value
   return ok
 end
+pub fn amount(val row:Item) -> value:word
+  field value row s.Row.value
+  return
 """)
     subprocess.run([BIN / "vive", "check", app], check=True, capture_output=True)
+    report = subprocess.check_output([BIN / "vive", "coverage", app, "amount"])
+    proof = json.loads(report)["exports"][0]["proofs"]["sourceFramed"]
+    assert proof["status"] == "proved", proof
 
 
 def typed_template_paths(work):

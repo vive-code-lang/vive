@@ -159,7 +159,7 @@ private def recordOperands (start : Token) (args : List String) (unpack : Bool) 
 private def primitiveOperands (start : Token) (op : String) (args : List String) (tokens : List Token) :
     Compile (List String) := do
   declarePrimitiveOutputs start.toSite op args
-  if (Source.LayoutQuery.fromOp? op).isSome then return (← get).calls.nominals.layoutOperands args
+  if let some bound := (← get).calls.nominals.typeOperands? op args then return bound
   if op == "pack" || op == "unpack" then
     let gap := (tokens.find? (·.text == "..")).getD start
     return ← recordOperands gap args (op == "unpack")

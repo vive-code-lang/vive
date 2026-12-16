@@ -256,19 +256,22 @@ def layoutOperands (env : TypeNames) : List String → List String
     out :: (if ty.front == '`' then SourceSlots.operandName name else name) :: edge
   | args => args
 
-/-- Locals, field selectors, layout queries and call targets can name types. -/
+/-- Both procedure forms resolve type operands in the declaring scope. -/
+def typeOperands? (env : TypeNames) (op : String) (args : List String) : Option (List String) := do
+  if op == "field" then
+    let dst :: src :: selector :: tail := args | none
+    let (owner,field) ← Identifier.qualified selector
+    return dst :: src :: (env.getD owner owner ++ "." ++ field) :: tail
+  (Source.LayoutQuery.fromOp? op).map fun _ => env.layoutOperands args
+
 def coreRow (types : TypeNames) (target : String → String) (l : Source.Line) : Source.Line :=
   let words := match l.words with
     | "locals" :: xs => "locals" :: xs.map types.slot
     | words => Id.run do
       let (label,line) := Source.statement words
-      if let "field" :: dst :: src :: selector :: tail := line then
-        if let some (owner,field) := Identifier.qualified selector then
-          return (label.map (· ++ ":")).toList ++
-            "field" :: dst :: src :: (types.getD owner owner ++ "." ++ field) :: tail
       if let op :: args := line then
-        if (Source.LayoutQuery.fromOp? op).isSome then
-          return (label.map (· ++ ":")).toList ++ op :: types.layoutOperands args
+        if let some bound := types.typeOperands? op args then
+          return (label.map (· ++ ":")).toList ++ op :: bound
       Source.Targets.mapApplications words (pure ∘ target)
   {l with content := .text words}
 
