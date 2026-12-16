@@ -364,10 +364,20 @@ def recordName : Core.Ty → String
 def Symbol.withPlace (s : Symbol) (ty : Core.Ty) :=
   {s with typeName := recordName ty, placeType? := some ty}
 
+private def builtinLayout? (ty : Core.Ty) (field : String) : Option Core.Ty :=
+  if field == "bytes" && ty.packedFormat?.isSome then some .bytes
+  else (Core.PackedFormat.scalar? field).map (.packedBytes false)
+
 /-- Built-in layouts and measurements have no source declaration. -/
 def builtinByteMember (ty : Core.Ty) (field : String) :=
-  Surface.Frame.Callables.byteMeasure ty field || (Core.PackedFormat.scalar? field).isSome ||
-    (field == "bytes" && ty.packedFormat?.isSome)
+  Surface.Frame.Callables.byteMeasure ty field || (builtinLayout? ty field).isSome
+
+/-- A layout can receive another selector without naming a declaration. -/
+def Symbol.layoutReceiver? (s : Symbol) (field : String) : Option Symbol := do
+  let ty ← s.placeType?
+  guard (Surface.Frame.Callables.byteStorage ty)
+  let view ← builtinLayout? ty field
+  return Symbol.withPlace {name := field,kind := .variable} view
 
 private def visibleMember (key : String) (ty : Option Core.Ty) (field : String) :=
   key != "bytes" || !builtinByteMember (ty.getD .bytes) field
@@ -412,18 +422,30 @@ def Index.selectedField? (i : Index) (receiver : Core.Ty) (key : String) : Optio
 def Index.typedField? (i : Index) (ty : Core.Ty) (key : String) :=
   i.directField? (some ty) (recordName ty) key <|> i.selectedField? ty key
 
-def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
+private def packetView (ty : Core.Ty) := ty.packedFormat? matches some (.packet ..)
+
+/-- An existing packet member wins over a layout of the same name. -/
+def Index.packetLayout? (i : Index) (owner : Option Symbol) (field : String) : Option Symbol := do
+  let ty ← (← owner).placeType?
+  guard (packetView ty && !builtinByteMember ty field)
+  (← i.fields["bytes"]?)[field]?
+
+def Index.dotted? (i : Index) (visible : SymbolLookup) (name : String) (receiver : Bool) : Option Symbol := do
   if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
-  -- A qualified signature member can itself be a record. Resolve the
-  -- named place before traversing its stored fields.
-  let mut path := base
-  let mut owner := visible path
-  for f in fields do
-    path := path ++ "." ++ f
-    owner := (owner.bind fun s => i.directField? s.placeType? s.typeName f) <|>
-      (owner.bind (·.placeType?)).bind (i.selectedField? · f) <|> visible path
-  owner
+  walk base (visible base) fields
+where
+  walk (path : String) (owner : Option Symbol) : List String → Option Symbol
+    | [] => owner
+    | f :: rest =>
+      let path := path ++ "." ++ f
+      let member := (owner.bind fun s => i.directField? s.placeType? s.typeName f) <|>
+        (owner.bind (·.placeType?)).bind (i.selectedField? · f) <|> visible path <|> i.packetLayout? owner f <|>
+        if receiver || !rest.isEmpty then owner.bind (·.layoutReceiver? f) else none
+      walk path member rest
+
+def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol :=
+  i.dotted? visible name false
 
 /-- Prefer an imported name. Otherwise use the selected receiver call
     from lowering, including during an edit of its arguments. -/
@@ -733,7 +755,7 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   if let some (owner,_) := Identifier.qualified stem then
     let active := previous.getD i
     let lookup := active.memberScope i.doc (names[·]?) stem r.start
-    let receiver := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner)
+    let receiver := i.dotted? lookup owner true <|> previous.bind (·.dotted? lookup owner true)
     let ty? := receiver.bind (·.placeType?) <|> active.projectedType? lookup owner
     if let some ty := ty? then
       for name in active.properties.names ty do
@@ -746,7 +768,8 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
         for key in stored ++ row.selectors.ordered.map Prod.fst do
           if let some field := active.selectedField? ty key then
             names := names.insert (owner ++ "." ++ key) field
-    if let some key := ty?.map recordName <|> receiver.map (·.typeName) then
+    let keys := (ty?.map recordName <|> receiver.map (·.typeName)).toList
+    for key in (if ty?.any packetView then "bytes" :: keys else keys) do
       let fields := i.fields[key]? <|> previous.bind (·.fields[key]?)
       if let some fields := fields then
         let view := active.memberView ty?

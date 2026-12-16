@@ -2,7 +2,8 @@
 import ViveProofs.Diagnostics.Editor.Navigation.Scope
 
 /-! A complete visible name wins. For each remaining component, a visible field
-    takes precedence, then a selected child or resident, then a qualified name. -/
+    takes precedence, then a selected child or resident, then a qualified name.
+    Byte layouts can supply the receiver of the next component. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
@@ -45,6 +46,25 @@ theorem selected_site (h : projectedField idx owner key = some s) :
   cases Option.some.inj view
   exact ⟨receiver,ty,fields,f,declared,source,record_,member,field_site ..⟩
 
+theorem packet_layout_site {idx : Index} (hit : idx.packetLayout? owner key = some s) :
+    ∃ layouts, idx.fields["bytes"]? = some layouts ∧ layouts[key]? = some s := by
+  obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
+  exact Option.bind_eq_some.mp hit
+
+theorem layout_no_site {s : Symbol} (hit : s.layoutReceiver? key = some layout) :
+    layout.location = none ∧ ∃ ty, s.placeType? = some ty ∧ builtinByteMember ty key := by
+  obtain ⟨ty,declared,more⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨_,_,more⟩ := Option.bind_eq_some.mp more
+  obtain ⟨_,fmt,view⟩ := Option.bind_eq_some.mp more
+  cases Option.some.inj view
+  exact ⟨rfl,ty,declared,by simp [builtinByteMember,fmt]⟩
+
+/-- A built-in layout supplies a receiver only when another name follows. -/
+def receiver (idx : Index) (visible : SymbolLookup) (path : String) (owner : Option Symbol) (key : String) (rest : List String) :=
+  visible path <|> idx.packetLayout? owner key <|> if !rest.isEmpty then owner.bind (·.layoutReceiver? key) else none
+
 inductive Projection (idx : Index) (visible : SymbolLookup) : String → Option Symbol → List String → Symbol → Prop
   | self : Projection idx visible path (some s) [] s
   | field (allowed : visibleField s key) (type : idx.fields[s.typeName]? = some record_) (member : record_[key]? = some n)
@@ -54,25 +74,19 @@ inductive Projection (idx : Index) (visible : SymbolLookup) : String → Option 
       (more : Projection idx visible (path ++ "." ++ key) (some n) rest result) :
       Projection idx visible path owner (key :: rest) result
   | lexical (missing : stored idx owner key = none) (absent : projectedField idx owner key = none)
-      (more : Projection idx visible (path ++ "." ++ key) (visible (path ++ "." ++ key)) rest result) :
+      (more : Projection idx visible (path ++ "." ++ key) (receiver idx visible (path ++ "." ++ key) owner key rest) rest result) :
       Projection idx visible path owner (key :: rest) result
 
-private abbrev Place := MProd (Option Symbol) String
-
-private def step (idx : Index) (env : SymbolLookup) (key : String) (cursor : Place) : Option (ForInStep Place) :=
-  let path := cursor.snd ++ "." ++ key
-  some (.yield ⟨stored idx cursor.fst key <|> projectedField idx cursor.fst key <|> env path, path⟩)
-
 private theorem chain (idx : Index) (env : SymbolLookup) (keys : List String) (path : String) (owner : Option Symbol) :
-    (forIn keys ⟨owner,path⟩ (step idx env)).bind (·.fst) = some t ↔ Projection idx env path owner keys t := by
+    Index.dotted?.walk idx env false path owner keys = some t ↔ Projection idx env path owner keys t := by
   induction keys generalizing path owner with
   | nil =>
     change owner = some t ↔ _
     exact ⟨fun h => by subst owner; exact .self, fun h => by cases h; rfl⟩
   | cons key keys ih =>
-    rw [List.forIn_cons]
     let next := path ++ "." ++ key
-    change (forIn keys ⟨stored idx owner key <|> projectedField idx owner key <|> env next,next⟩ (step idx env)).bind (·.fst) = some t ↔ _
+    change Index.dotted?.walk idx env false next
+      (stored idx owner key <|> projectedField idx owner key <|> receiver idx env next owner key keys) keys = some t ↔ _
     rw [ih]
     constructor
     · intro more
@@ -101,14 +115,14 @@ def Member (i : Index) (visible : SymbolLookup) (name : String) (s : Symbol) :=
     Projection i visible base (visible base) fields s)
 
 theorem member_iff (i : Index) (env : SymbolLookup) : i.lookup? env key = some s ↔ Member i env key s := by
-  unfold Index.lookup? Member
+  unfold Index.lookup? Index.dotted? Member
   cases hit : env key with
   | some local_ => simp
   | none =>
     cases split_ : key.splitOn "." with
     | nil => simp
     | cons first xs =>
-      change (forIn xs ⟨env first,first⟩ (step i env)).bind (·.fst) = some s ↔ _
+      change Index.dotted?.walk i env false first (env first) xs = some s ↔ _
       rw [chain]
       simp [and_assoc,exists_and_left]
 

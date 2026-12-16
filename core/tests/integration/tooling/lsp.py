@@ -190,12 +190,17 @@ def session(work):
         open_file(file, "import owner (State)\nfn size(item:&State) -> n:word\n  return item.count\n")
         ask(n, "completion", file, 2, len("  return item."))
     shutil.copy(HERE.parents[2] / "std/byte_layouts.vive", work)
-    open_file("cells", "import wire (samples)\nimport byte_layouts (LE32)\n"
+    result = "  return octets.LE32.u16le.LE32[0] ^ raw.Packet.LE32[0] ^ raw.Packet.samples.bytes.LE32[0]"
+    open_file("cells", "import wire (samples, Packet)\nimport byte_layouts (LE32)\n"
               "fn read(raw:mutbytes, octets:view<u8>) -> x:word\n"
-              "  guard raw.samples[0] == 5\n  return octets.LE32[0]\n")
+              "  guard raw.samples[0] == 5\n" + result + "\n")
     ask(33, "hover", "cells", 3, len("  guard raw."))
     ask(34, "definition", "cells", 4, len("  return octets."))
     ask(35, "completion", "cells", 4, len("  return octets.LE"))
+    ask("layout-chain", "completion", "cells", 4, len("  return octets.LE32.u16le.LE"))
+    ask("packet-layout", "definition", "cells", 4, result.index("LE32", result.index("Packet")))
+    ask("packet-stream", "definition", "cells", 4, result.index("samples"))
+    ask("layout-payload", "definition", "cells", 4, result.rindex("LE32"))
     open_file("formats", "pub fn u16le(n:word):word => n\npub fn u24(n:word):word => n\n")
     selections = ">):word => src.u16le[0] ^ data.u16le[0] ^ data.u24(1)[0] ^ data.u24(2)?"
     open_file("layout", "import formats as data\ntype u16le = bytes<u32be>\npacked Packet cell:u16le\n"
@@ -431,7 +436,8 @@ pub fn main():word
     assert values[19]["uri"] == doc("wire")["uri"] and values[19]["range"]["start"] == at(2, 2), values[19]
     assert "f32le at byte 4 * i" in values[20]["contents"]["value"], values[20]
     assert "u16le at byte 3" in values[21]["contents"]["value"], values[21]
-    assert [s["label"] for s in values[22]] == ["raw.Packet.marker", "raw.Packet.samples"], values[22]
+    packet = ["Packet", "Page", "len", "marker", "samples", "stride"]
+    assert [s["label"] for s in values[22]] == ["raw.Packet." + key for key in packet], values[22]
     assert values[23] == values[19] and values[24]["contents"] == values[21]["contents"]
     assert {".len", ".stride"} <= {item["label"] for item in values[25]}
     sample = next(item for item in values[25] if item["label"] == ".samples")
@@ -446,6 +452,9 @@ pub fn main():word
     row = (work / "byte_layouts.vive").read_text().splitlines()[start["line"]]
     assert row[start["character"]:end["character"]] == "LE{width}"
     assert "octets.LE32" in [s["label"] for s in values[35]], values[35]
+    assert "octets.LE32.u16le.LE32" in [s["label"] for s in values["layout-chain"]]
+    assert values["layout-payload"] == values["packet-layout"] == values[34]
+    assert values["packet-stream"]["range"]["start"] == at(0, len("pub packed Packet "))
     assert [r["range"]["start"] for r in values["layout-uses"]] == [at(3, len("fn read(src:"))]
     assert not values["order"], values["order"]
     assert values["layout-call"]["uri"] == doc("formats")["uri"]

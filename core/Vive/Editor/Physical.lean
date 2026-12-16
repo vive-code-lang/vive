@@ -735,9 +735,10 @@ private def packedDetail (key : String) (f : Core.PackedField) : String :=
 private def layoutSelector? (calls : Surface.Frame.Callables) (alias key : String) (s : Symbol) : Option Symbol := do
   guard (!alias.contains '.' && (calls.typeScope.alias? key).any (·.1.isEmpty))
   let fmt ← (← calls.storageType? key).packedFormat?
-  if let .packet id := fmt then return {s with typeName := id.val}
+  let s := s.withPlace (.packedBytes false fmt)
+  if fmt matches .packet .. then return s
   let detail := packedDetail alias ⟨fmt,none⟩
-  return {s with kind := .field,presentation := .pure {detail},typeName := "bytes"}
+  return {s with kind := .field,presentation := .pure {detail}}
 
 private def packetSymbols (doc : Document) (site : Token × String) (entries : Core.PackedFields)
     (tokens : Spellings) (owner : String) : Symbols := Id.run do
@@ -745,7 +746,8 @@ private def packetSymbols (doc : Document) (site : Token × String) (entries : C
   for (key,f) in entries do
     let some (t,_) := tokens[key]? | continue
     let detail := packedDetail (site.2 ++ "." ++ key) f
-    fields := fields.insert key (fieldSymbol doc owner key t detail)
+    let s := fieldSymbol doc owner key t detail
+    fields := fields.insert key (if f.offset.isNone then s.withPlace (.packedBytes false f.format) else s)
   return fields
 
 /-- An indexed edit can delegate to a shared private worker. Its header
