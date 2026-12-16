@@ -264,9 +264,10 @@ def declaration_query(packages, images, entry, *, contract):
             # A dependency can extend the selected method. Its associated
             # types need not appear in any slot of the generic frame.
             unit["methods"] = [(n, row) for n, row in image["methods"] if n in dispatch]
-            if unit["methods"]:
-                needed.update(t for _, row in unit["methods"] for t in method_targets(row))
-                nominals = True
+            for _, row in unit["methods"]:
+                needed.update(method_targets(row))
+                nominals = nominals or bool(row["families"] or row.get("receivers")) or any(
+                    isinstance(t, dict) for ts, _ in row["targets"] for t in ts)
         if templates:
             # Keep every definition of a selected key in this image. The
             # compiler applies the same collision rule on import and query.
