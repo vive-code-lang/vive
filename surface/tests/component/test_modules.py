@@ -1577,7 +1577,7 @@ pub fragment Read(place dst,syntax {params})
              '(`Alt`,{T}) in [(Front,Left)]\n    static for ({`Key`},S) in [(End,T)]',
              'Bytes_{S}_{T}.bit_width', None),
             ('codes End = T={n}', '`T`=First,syntax `S`=Second',
-             '(`T`,T) in [(Front,Left)]\n    static for ({`S`},{S}) in [(End,T)]', '{`S`}::`T`',
+             '(`T`,T) in [(Front,Left)]\n    static for ({`S`},{Slot}) in [(End,T)]', '{`S`}::`T`',
              '  static for (`T`,`S`) in [(First,Second)]\n    expand Read(dst,`S`,`T`)'),
             ('type First_First = range<0,{n},u16>', 'T=First', '{S} in [T]',
              '{T}_{S}.max.bits', None),
