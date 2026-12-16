@@ -5634,6 +5634,9 @@ A quoted component contributes its letters to a composed catalog
 name. If a helper receives literal `` `apple` `` for `book` and defaults
 to `word(Book_{book}::Buy)`, template review MUST include
 `Book_apple::Buy`.
+Under ``syntax {`col`}=pear``, let separate nested rows bind `col`
+and `{col}`. Passing `` `col` `` to this helper selects the `{col}`
+cell in either row order. Review MUST use that cell in `Book_{book}`.
 A literal code member prefix MUST stay fixed. With `k = X`,
 `Rates::k{k}` selects `Rates::kX`.
 Distinct roots MUST stay distinct even when the completed names have

@@ -3229,7 +3229,7 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     -- A private column keeps its identity even when another input is open.
     if !supplied && n.front == '`' && related.contains key && !related.contains n &&
         syntax?.any (·.key.front == '{') then
-      let slot := if syntax?.any (·.key == marker n) && related.getLast? == some (marker key) then marker key else key
+      let slot := if syntax?.any (·.key == marker n) && related.contains (marker key) then marker key else key
       members := members.push {p with text := slot}
       continue
     if syntax?.isNone && !supplied && !related.isEmpty then

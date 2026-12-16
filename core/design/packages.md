@@ -1428,6 +1428,10 @@ price in `constants` even if the public default selects `Book_apple`.
 A quoted part contributes its letters to a longer catalog name.
 Passing the literal `` `pear` `` to this helper also selects
 `Book_pear::Buy`.
+Suppose ``syntax {`col`}=pear`` has nested rows binding `col` to
+`pear` and `{col}` to `lime`. Passing `` `col` `` selects
+`Book_lime::Buy`. If the default instead reads `word({book}::Buy)`,
+it selects `col::Buy`.
 Review prices reachable through overrides before updating an explicit
 template pin.
 
