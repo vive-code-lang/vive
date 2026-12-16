@@ -82,11 +82,14 @@ theorem slot (e : Emitter) (allowed : stem ∈ stems) (i : Nat) : Valid (e.slotN
   · rw [String.append_assoc (stem ++ toString i)]
     exact numbered_id allowed i _
 
+theorem issued_number (allowed : stem ∈ stems) (i : Nat) : numbered? (stem ++ toString i) := by
+  simpa using number stem i "" allowed
+
 theorem issued_slot (e : Emitter) (allowed : stem ∈ stems) (i : Nat) : numbered? (e.slotName stem i) := by
   unfold Emitter.slotName
   dsimp only
   split
-  · simpa using number stem i "" allowed
+  · exact issued_number allowed i
   · rw [String.append_assoc (stem ++ toString i)]
     exact number stem i _ allowed
 

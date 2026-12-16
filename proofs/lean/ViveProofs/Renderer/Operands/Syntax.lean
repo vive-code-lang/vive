@@ -67,6 +67,8 @@ theorem place_issued (e : Emitter) (i : Nat) : ∃ ts p, ObjectCode (e.place i) 
   · intro stem member n
     have valid : stem ∈ stems := List.mem_append_left _ member
     exact ⟨_,_,.name (slot e valid n),issued_slot e valid n⟩
+  · have frame : "f" ∈ stems := by decide
+    exact ⟨_,_,.name (numbered frame e.argumentCount),issued_number frame e.argumentCount⟩
   · rintro s ⟨ts,p,base,home⟩
     exact ⟨_,_,.indirect base,home⟩
   · rintro s ⟨ts,p,base,home⟩ n

@@ -88,7 +88,7 @@ abbrev stems := ["s","a","f","row"]
 /-- A property of generated C names closed under the lvalue
     constructors holds for every physical slot. -/
 theorem generated (e : Emitter) (i : Nat) {P : String → Prop}
-    (name : ∀ stem ∈ stems, ∀ n, P (e.slotName stem n))
+    (name : ∀ stem ∈ stems, ∀ n, P (e.slotName stem n)) (frame : P e.frameName)
     (indirect : ∀ {s}, P s → P ("(*" ++ s ++ ")"))
     (field : ∀ {s}, P s → ∀ n : Nat, P (s ++ ".f" ++ toString n))
     (member : ∀ {s}, P s → ∀ label : Label, P (s ++ "." ++ label.val)) : P (e.place i) := by
@@ -103,18 +103,18 @@ theorem generated (e : Emitter) (i : Nat) {P : String → Prop}
       unfold Emitter.formal
       split
       · rw [show ").f" = ")" ++ ".f" from rfl, ←String.append_assoc]
-        exact field (indirect (name "f" (by decide) _)) _
+        exact field (indirect frame) _
       · exact name "a" (by decide) _
     · split
       · exact indirect (name "row" (by decide) _)
       · exact name "s" (by decide) _
 
 theorem place (e : Emitter) (i : Nat) : Place (e.place i) := by
-  have roots (stem : String) (allowed : stem ∈ stems) (j : Nat) : Name (e.slotName stem j) := by
-    apply slot
+  have root (stem : String) (allowed : stem ∈ stems) : Name stem := by
     simp [stems] at allowed
     rcases allowed with rfl|rfl|rfl|rfl <;> simp [Name,Subsequent,Initial,String.toList] <;> decide
-  exact generated e i (fun st h n => .name (roots st h n)) Place.deref Place.field Place.member
+  exact generated e i (fun st h n => .name (slot e n (root st h)))
+    (.name (numbered (root "f" (by decide)) e.argumentCount)) Place.deref Place.field Place.member
 
 def SingleLine (s : String) := '\n' ∉ s.toList
 
