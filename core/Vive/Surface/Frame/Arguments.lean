@@ -239,7 +239,7 @@ private def Callables.roleTokens? (calls : Callables) (path : String) (codes : C
     let marks := ({marks := arg.marks, holes := arg.holes} : LocalKey).slice offset t.width
     let t := {t with
       line := place.line, sourceLine := source.sourceLine, sourceColumn := source.sourceColumn
-      part := if copying then .argument source.part arg.key offset else arg.part source.part offset}
+      part := if copying then .argument source.part arg.key offset else arg.part range.part offset}
     Logical.markedInput t marks.marks marks.holes
   let tokens := Logical.SetList.delimit tokens
   let tokens := (← (qualify (calls.copiedTokens range.role tokens)).toOption).pop

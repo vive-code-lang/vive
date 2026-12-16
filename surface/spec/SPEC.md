@@ -5909,6 +5909,8 @@ the default scope together. Later inputs and private body names MUST
 NOT supply either spelling to an earlier default. An explicit `{n}`
 input keeps its value alongside a private bare `n` in the body.
 In a forwarded path, each index token retains its supplier’s scope.
+Forwarding a caller’s array through `..` MUST NOT grant access to
+a caller local whose name the helper assembles for an index.
 A default can combine earlier arguments with code members, catalog
 lengths and column reads from its own definition.
 Supply the argument explicitly to retain a hidden key such as `{item}`

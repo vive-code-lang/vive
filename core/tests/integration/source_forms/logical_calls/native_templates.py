@@ -742,6 +742,24 @@ pub fn caller():word
         self.source.write_text(program.replace("held := &cell.key", "held := &cell.right"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
+    def test_forwarded_index_needs_the_complete_caller_name(self):
+        program = """fn change(edit ref:u8)
+  ref = 77
+fragment Put(place data,syntax stem,syntax ref=data[{stem}2])
+  change(..)?
+pub fn caller():word
+  right2 := 1
+  data:u8[2] := [11,29]
+  expand Put(data,right)
+  return word(data[1])
+"""
+        self.source.write_text(program)
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "fragment needs an input for 'right2'")
+        supplied = program.replace("{stem}2", "stem").replace("data,right)", "data,right2)")
+        self.assertEqual(observe(self.export(supplied, []))[0], 77)
+        self.check_framed("sourceProgram", "sourceOwnership")
+
     def test_a_private_field_keeps_the_supplied_receiver(self):
         program = """record Pair left right:word derive copy forget
 fn change(edit ref:word)

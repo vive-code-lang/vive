@@ -3085,6 +3085,9 @@ edits still use `left`. A saved index or field follows the same rule.
 Pass `cell` for `syntax row` and let a private loop select `left` for `key`.
 With `syntax ref=row.{key}`, `change(..)?` edits `cell.left`.
 You can still hold a read on `cell.right`.
+To edit `data[right2]` with `syntax ref=data[index]` and
+`change(..)?`, pass the caller’s `right2` for `index`. Passing
+`right` and writing `data[{index}2]` cannot select that caller local.
 If a helper binds `key` to its own `Cell`, `data.{key}` reads that
 layout even when the caller selected a different `Cell`. A separate
 `syntax {key}` input keeps its own binding.
