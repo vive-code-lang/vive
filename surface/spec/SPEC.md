@@ -6052,6 +6052,10 @@ name, a matching choice MUST keep the other arguments’ independent
 values in the same row. When the caller can supply the whole tuple,
 review MUST consider each position a matching name can occupy,
 including positions other than the one in the default.
+For a tuple passed to another fragment, review MUST resolve the
+field names in the invocation that supplied it. A catalog and member read
+together by a typed argument or its default MUST use one assignment
+of the names to the row’s columns.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual

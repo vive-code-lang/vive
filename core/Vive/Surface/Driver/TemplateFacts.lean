@@ -1094,25 +1094,31 @@ private def productRow? (known : Thunk Captured) (s : TemplateDeclarations.Scope
 
 /-- A tuple field belongs to the scope of the operand that supplied the
     tuple. Other columns name the inputs of this fragment. -/
-private def projectedColumns (known : Captured) (links : Links) (outer : Projection) : ColumnResolver :=
-  let source := Thunk.mk fun _ => Std.HashMap.ofList outer.inputs
+private def columnResolver (known : Captured) (links : Links) (outer? : Option Projection)
+    (tuples : Array OperandScope) : ColumnResolver :=
+  let source := Thunk.mk fun _ => Std.HashMap.ofList (outer?.elim [] (·.inputs))
   let field := fun tuple? key =>
     if let some param := tuple? then
-      let open_ := (input? links param).any Link.argument &&
-        (key.contains '{' || (input? source.get key).isSome)
-      (key,open_)
+      let link? := input? links param
+      let owner? : Option Link := do
+        guard (!key.contains '{')
+        let (i,_) ← link?.bind Link.tuple?
+        let home ← tuples[i]?
+        input? home.links.get key
+      if let some a := owner? then (a.text,a.argument) else
+        (key,link?.any Link.argument && (key.contains '{' || (input? source.get key).isSome))
     else
       let arg := argument? known key
       let link? := (input? links key).filter fun x => x.argument && !arg.any (·.literal)
       link?.elim ((arg.map (·.text)).getD key,false) fun l => (l.text,true)
-  {field,parameter := fun key => (input? known key).isSome}
+  {field,tupleOnly := outer?.isNone,parameter := fun key => (input? known key).isSome}
 
 /-- Keep one lazy traversal for all calls and headings in the body.
     Inlining the thunk lets each call repeat the traversal. -/
 @[noinline] private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
     (local_ : Captured) (identity : Thunk Frame.Substitution.Bindings) (project? : Option Projection)
     (defs : Thunk Frame.TemplateScope := .pure {}) (workerBodies := false)
-    (links? : Option (Thunk Links) := none) : Thunk Scopes :=
+    (links? : Option (Thunk Links) := none) (tuples : Array OperandScope := #[]) : Thunk Scopes :=
   let scope := fun file =>
     ({codes := b.books file,record? := fun n => ((b.names file).nominals[n]?).bind b.shapes.lookup?} : Frame.Family.Scope)
   let argument := fun key => (argument? local_ key).any fun a => !a.literal
@@ -1136,10 +1142,12 @@ private def projectedColumns (known : Captured) (links : Links) (outer : Project
     let file := f.definitionId.1
     let shapes := {b.shapes with captured := (b.names file).nominals}
     {groups := {b.books file with products := .pure {shapes,headers := b.headers}}}
-  Thunk.mk fun _ => scopes f identity catalog catalogs (productRow? (.pure local_)) defs provider workerBodies
-    (project?.map fun p => projectedColumns local_ (links?.elim b.supplied Thunk.get) p) fun k =>
-      (input? (links?.elim b.supplied Thunk.get) k).any fun a =>
-        a.argument && Frame.Family.inputName (Frame.Family.unbraced a.text)
+  Thunk.mk fun _ =>
+    let links := links?.elim b.supplied Thunk.get
+    let issue? := if project?.isSome || f.statements && !links.isEmpty then
+      some (columnResolver local_ links project? tuples) else none
+    scopes f identity catalog catalogs (productRow? (.pure local_)) defs provider workerBodies issue? fun k =>
+      (input? links k).any fun a => a.argument && Frame.Family.inputName (Frame.Family.unbraced a.text)
 
 private structure CatalogReads where
   layouts : List TypeSelection := []
@@ -2232,18 +2240,20 @@ private def operandRows (known : Captured) (loops : List Frame.Family) (call : N
 
 /-- When the helper comes from the client, review a catalog and its
     member together. Separate expressions can choose independently. -/
-private def operandGroups (source : String) (separate : Bool) : List (Array String) := Id.run do
+private def operandGroups (source : String) (separate : Bool) (spelled := false) : List (Array String) := Id.run do
   let ts := Frame.rowTemplate (codeTokens ("",1) source)
   let mut groups := []
   let mut group := #[]
   for i in [:ts.size] do
     let key := ts[i]!.text
-    if ["::","."].contains key then continue
+    if ["::","."].contains key then
+      if spelled then group := group.push key
+      continue
     let member := i > 0 && ["::","."].contains ts[i-1]!.text
     if separate && !member && !group.isEmpty then
       groups := group :: groups
       group := #[]
-    if key.contains '{' || !member && Identifier.valid (Frame.Family.roleKey key) true then
+    if spelled || key.contains '{' || !member && Identifier.valid (Frame.Family.roleKey key) true then
       group := group.push key
   return (if group.isEmpty then groups else group :: groups).reverse
 
@@ -2502,7 +2512,9 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         if f.statements && input.any
             (fun a => a.text.front == '[' || a.applied && a.follows? == some []) then continue
         let supplied := syntax_.contains name
-        if !supplied && key?.isNone && !composed column then continue
+        -- A numeric slot already selected by the resolver is an
+        -- address, so it cannot also introduce a matching name.
+        if !supplied && key?.isNone && (!composed column || root.toNat?.isSome) then continue
         let overlap := key?.isSome && varies key && n.front == '{' &&
           (role key == role n || !supplied && outer.any (·.names.contains n) &&
             call?.all (fun c => c.operands.any (fun p => ((operandText p).splitOn n).length > 1)))
@@ -3187,7 +3199,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   if f.body.any (fun text => hasSelector text || readsType issued text) then
     let scopes := (decls?.map (·.scopes)).getD {}
     let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
-      (scopedSelectors f b scope.get (placeholders f) outer? (workerBodies := true)).get
+      (scopedSelectors f b scope.get (placeholders f) outer? (workerBodies := true)
+        (links? := some links) (tuples := owners.get.2)).get
     let margins := workerMargins f scopes
     let places := Core.deferredIndex fun _ => workerPlaces f scopes margins
     let supplied := Core.deferredIndex fun _ => scope.get.values.any (·.isSome)
@@ -3280,14 +3293,23 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       -- left after row substitution can open a body selection.
       let choose := fun args (word : String) =>
         if supplied.get || word.contains '{' then [select (.body supplied.get) view args word] else []
-      let rows := if loops.isEmpty then choose scope text else
-        let slots? := statementRows f scope.get loops
-        let (paths,_,earlier) := matchingColumns f scope.get links inputs loops
-          (.mk fun _ => operandGroups text true) (·.map (·.toList.map Frame.Family.roleKey)) none
-        paths.toList.flatMap fun pairs =>
-          let bound? := pairedSlots loops slots? pairs earlier
-          let (args,terms) := selectedRows scope.get loops bound? none [text] String.join
-          terms.toList.flatMap (choose (.pure args))
+      let read := fun (loops : List Frame.Family) (text : String) =>
+        if loops.isEmpty then choose scope text else
+          let slots? := statementRows f scope.get loops
+          let (paths,_,earlier) := matchingColumns f scope.get links inputs loops
+            (.mk fun _ => operandGroups text true) (·.map (·.toList.map Frame.Family.roleKey)) none
+          paths.toList.flatMap fun pairs =>
+            let bound? := pairedSlots loops slots? pairs earlier
+            let (args,terms) := selectedRows scope.get loops bound? none [text] String.join
+            terms.toList.flatMap (choose (.pure args))
+      let rows := if let some group := site.filter (fun g => g.selected?.isSome && text.contains '{') then
+        -- Catalog operands have independent prices. Resolve only the
+        -- holes of a single catalog, member and field at a time.
+        let terms := if text.contains '[' || !Vive.Text.hasPair text ':' then [text] else
+          (operandGroups text true (spelled := true)).filterMap fun (parts : Array String) =>
+            if parts.contains "::" then some (String.join parts.toList) else none
+        terms.flatMap fun term => read (group.forTerm term) term
+      else read loops text
       for (values,fields) in rows do
         if outer?.isNone then reads := values ++ reads
         columnTypes := fields ++ columnTypes
@@ -5865,7 +5887,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let symbolic := rowsOf.statements && !f.assembly && (!delegates || plan?.isSome)
   let branches := symbolic && (passed?.isSome || f.locals.selected?.isSome ||
     f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static"))
-  let selectors := scopedSelectors rowsOf b local_ identity outer? defs (links? := some links)
+  let owners := (← get).tuples
+  let selectors := scopedSelectors rowsOf b local_ identity outer? defs (links? := some links) (tuples := owners)
   let inputs : Thunk Keys := Thunk.mk fun _ => syntaxKeys f
   let bindings := Thunk.mk fun _ => statementBindings f links
   let workerKeys := Core.deferredIndex fun _ =>
@@ -5876,7 +5899,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let headerRows := Core.deferredIndex fun _ =>
     if rowsOf.statements && selectors.get.sites.isEmpty then
       (scopedSelectors {f with statements := false} b local_ identity outer?).get else selectors.get
-  let owners := (← get).tuples
   let sites : Thunk ColumnSites := Core.deferredIndex fun _ =>
     let rows := headerRows.get
     let cells := rows.groups.map fun g => Core.deferredIndex fun _ => suppliedSites? g links owners f.definitionId known.get
@@ -6541,7 +6563,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 cells := item.cells ++ r.cells
                 layouts := item.layouts.reverseAux r.layouts}
         return calls
-      let projected := (outer?.isSome || fields?.isSome) && !loops.isEmpty && owner?.isNone
+      let projected := (outer?.isSome || fields?.isSome || site.any (·.selected?.isSome)) && !loops.isEmpty && owner?.isNone
       let choices := targets.toArray.flatMap fun t =>
         if !projected then #[(t,none,[])] else
         let groups := projectedGroups b templates available.get t

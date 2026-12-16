@@ -4958,6 +4958,12 @@ The same pair appears when the first name is `B{suffix}` and
 the caller can supply `ook`. If the caller can replace the whole
 tuple, the selector keeps the input name. Supplying `(Other,Book)`
 instead selects `Spare::Fee`, so the review includes that choice too.
+The calling fragment can assemble the tuple from separate inputs.
+For the row `(A,B)`, the caller can name its columns
+`(Book,Item)` or `(Item,Book)`. The helper default
+`fee:u8={Book}::{Item}` can require `A::B` or `B::A`.
+With no other source for either name, changes to `A::A` and `B::B`
+leave this requirement intact.
 Both `static for` and `static expand` show rows that constrain a call.
 The review reads a bracketed list across line breaks as one selector
 and keeps its row order. If an outer row supplies the keywords of

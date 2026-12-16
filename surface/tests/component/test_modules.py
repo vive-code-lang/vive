@@ -2143,6 +2143,31 @@ pub fn run() -> dst:word
         choices = request("api", path="lib.vive", source=source)["templates"]["Give"]["expansions"]
         self.assertEqual([c["operands"] for c in choices], ["(dst,1)", "(dst,3)"])
 
+    def test_tuple_inputs_supply_joint_prices_to_a_default(self):
+        lib = """codes A = A=31 B=17
+codes B = A=29 B=32
+fragment Cost(place dst,fee:u8={Book}::{Item})
+  dst = word(fee)
+fragment Quote(place dst,syntax names)
+  static for {names} in [(A,B)]
+    expand Cost(dst)
+fragment Pass(place dst,syntax x,syntax y)
+  expand Quote(dst,(x,y))
+"""
+        for header, args, prices in (
+                ("", "Book,Item", [17]),
+                (",syntax book,syntax item", "book,item", [17, 29])):
+            source = lib + f"pub fragment Read(place dst{header})\n  expand Pass(dst,{args})"
+            review = request("api", path="lib.vive", source=source)["fingerprint"]
+            for pair, price in zip(("Book,Item", "Item,Book"), prices):
+                call = f"Read(dst,{pair})" if header else "Read(dst)"
+                app = f"import lib (Read)\npub fn run() -> dst:word\n  expand {call}"
+                run = request("run", path="app.vive", source=app, files={"lib.vive": source}, entry="run")
+                self.assertEqual(run["observation"]["result"], price)
+            for fee in (17, 29, 31, 32):
+                after = request("api", path="lib.vive", source=source.replace(f"={fee}", "=256"))
+                self.assertEqual(after["fingerprint"] != review, fee in prices)
+
     def test_supplied_tuple_prices_the_selected_and_independent_catalogs(self):
         lib = """codes Original = Fee=11
 codes Pick = Fee=17

@@ -21,6 +21,7 @@ abbrev ColumnMatches := Array String → Array (String × ColumnChoice)
 structure ColumnResolver where
   parameter : String → Bool
   field : Option String → String → String × Bool
+  tupleOnly : Bool := false
 
 structure Scope where
   parent : Nat := 0
@@ -625,6 +626,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
           return Frame.Substitution.addColumns cleared loop.names (b.family #[#[toString lo]]).rows[0]!
     return cleared
   let range := g.body?.isSome && literal?.isNone && tokens.any fun t => t.text == ".." || t.text == "..="
+  let issue? := issue?.filter fun r => !r.tupleOnly || tupleKey?.isSome
   let (loop,resolve?) := issue?.elim (loop,none) (·.issue g tupleKey? b.index? loop)
   let selected? := if let some outer := g.selected? then some fun names =>
     resolve?.elim #[] (· names) ++ (outer names).filter fun (name,_) =>
