@@ -465,11 +465,12 @@ instantiate Bind lookup"
     let path := s!"../../core/std/native/{name}.vive"
     discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
   for name in ["binary16_rows", "float16_rows_api", "float16_rows", "native/bfloat16_rows", "strided_range"] do
-    let files ← Vive.Source.load s!"../../core/std/{name}.vive"
+    let files ← Vive.Source.loadEntry s!"../../core/std/{name}.vive" [] (retainReaderTypes := true)
     let (path,source) := files.texts.head!
     let imports := files.frameImports.getD path {}
+    let some reader := files.readerInputs? | throw (IO.userError s!"missing reader inputs for {path}")
     discard <| IO.ofExcept (pair.read path source)
-    let actual ← IO.ofExcept (pair.prepare path source imports.templates (codes := imports.codes))
+    let actual ← IO.ofExcept (pair.prepare path source imports.templates (codes := reader.imports.getD path {}))
     let cached := files.preparedFrames.getD path {}
     unless actual.out.map (·.source) == cached.expansion.map (·.source) do
       throw <| IO.userError s!"different expansion of {name}"
