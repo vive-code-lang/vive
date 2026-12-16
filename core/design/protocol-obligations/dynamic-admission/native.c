@@ -59,7 +59,7 @@ bool da_receive(uint64_t id, uint64_t request, uint64_t *seen, uint64_t *reply) 
     --self->permits;
     pthread_mutex_unlock(&lock);
     uint64_t wire;
-    assert(vive_channel_recv(false, &wire) && self->offers < 2);
+    assert(vv_rt_channel_recv(false, &wire) && self->offers < 2);
     self->physical[self->offers++] = wire;
     *seen = route == relabel ? id : wire / 256;
     *reply = route == relabel ? request : wire % 256;
@@ -74,7 +74,7 @@ bool da_redirect(uint64_t id, uint64_t request, uint64_t seen, uint64_t reply) {
     pthread_mutex_lock(&lock);
     for (unsigned i = 0; i < 2; ++i) {
         if (jobs[i].pending && jobs[i].id == seen && jobs[i].request == reply) {
-            assert(vive_channel_send(false, wire));
+            assert(vv_rt_channel_send(false, wire));
             ++self->forwarded;
             break;
         }
@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
     jobs[0].id = 7; jobs[1].id = 23;
     jobs[0].request = jobs[1].request = 19;
     b->deny = route == denied;
-    vive_channel_init(true, true);
+    vv_rt_channel_init(true, true);
     for (unsigned i = 0; i < 2; ++i) {
         struct job *j = i ? b : a;
         assert(pthread_create(&j->thread, NULL, worker, j) == 0);
@@ -137,18 +137,18 @@ int main(int argc, char **argv) {
     }
     assert(a->allocation && (b->allocation != NULL) == !b->deny && a->allocation != b->allocation);
     if (route == stale) {
-        assert(vive_channel_send(false, frame(a->id,18)));
+        assert(vv_rt_channel_send(false, frame(a->id,18)));
         turn(a, false);
     }
-    assert(vive_channel_send(false, frame(a->id,19)));
+    assert(vv_rt_channel_send(false, frame(a->id,19)));
     if (route == forward || route == relabel) turn(b, route == relabel);
     if (route != relabel) turn(a, true);
     if (route == retired) {
-        assert(vive_channel_send(false, frame(a->id,19)));
+        assert(vv_rt_channel_send(false, frame(a->id,19)));
         turn(b, false);
     }
     if (!b->deny) {
-        assert(vive_channel_send(false, frame(b->id,19)));
+        assert(vv_rt_channel_send(false, frame(b->id,19)));
         turn(route == relabel ? a : b, true);
     }
     assert(pthread_join(a->thread, NULL) == 0 && pthread_join(b->thread, NULL) == 0);
@@ -161,9 +161,9 @@ int main(int argc, char **argv) {
     assert(!a->forwarded && b->forwarded == (route == forward));
     if (route == stale) assert(a->physical[0] == frame(a->id,18));
     if (route == forward || route == retired) assert(b->physical[0] == frame(a->id,19));
-    vive_channel_close(true);
+    vv_rt_channel_close(true);
     uint64_t extra;
-    assert(!vive_channel_recv(false, &extra) && vive_channel_peer_closed());
+    assert(!vv_rt_channel_recv(false, &extra) && vv_rt_channel_peer_closed());
     printf("%s first=%" PRIu64 " second=%" PRIu64 " redirects=%u,%u offers=%u,%u"
            " final_wire=%" PRIu64 ",%" PRIu64 " receipts=1,%u output_ids=%" PRIu64 ",%" PRIu64
            " request=19 attempts=%u allocations=%u frees=%u\n", modes[route], a->id, b->id, a->redirects, b->redirects,

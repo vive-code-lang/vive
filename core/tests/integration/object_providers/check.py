@@ -108,9 +108,18 @@ int main(void) {
 
 def observed_provider(root):
     source, unit, provider = (root / name for name in ('main.vive', 'main.c', 'provider.c'))
-    source.write_text('extern c fn receive() -> value:word = host_reply\n'
-                      'pub fn main() -> value:word => receive()?\n')
+    source.write_text("""import std.channel
+extern c fn receive() -> value:word = host_reply
+extern c proc match_word = vive_channel_matches in n:word ok n err n
+pub proc main in value?:word @tx ok value err -
+  channel.close-tx
+  call match_word 42 ?
+  call receive value ?
+  return ok
+end
+""")
     provider.write_text('#include <stdbool.h>\n#include <stdint.h>\n'
+                        'bool vive_channel_matches(uint64_t n) { return n == 42; }\n'
                         'bool host_reply(uint64_t *out) { *out = 73; return true; }\n')
     unit.write_bytes(subprocess.check_output([NATIVE, '--observe', source, '--trust-foreign-module', source]))
     program = root / 'observe'

@@ -43,9 +43,9 @@ private def callEffect (vs : Vars) : String → Parse Prefix
   | "vv_rt_swap_banks" => do return .swap (← bank) (← after "," bank)
   | "vv_rt_save" => do return .save (← bank) (← after "," expression)
   | "vv_rt_forget_saved" => Prefix.erase <$> bank
-  | "vive_channel_close" => Prefix.close <$> flag
-  | "vive_read_published" => pure .readPublication
-  | "vive_txn_finish" => Prefix.commit <$> flag
+  | "vv_rt_channel_close" => Prefix.close <$> flag
+  | "vv_rt_read_published" => pure .readPublication
+  | "vv_rt_txn_finish" => Prefix.commit <$> flag
   | _ => failure
 
 def effect (vs : Vars) : Parse Prefix
@@ -53,21 +53,21 @@ def effect (vs : Vars) : Parse Prefix
   | ts => transferOwner vs ts
 
 private def argument (vs : Vars) : String → Parse Request
-  | "vive_channel_peer_closed" => pure .closed
-  | "vive_acquire_publication" => pure .acquire
-  | "vive_txn_poll" => pure .poll
-  | "vive_txn_submit" => pure .submit
-  | "vive_txn_reconcile" => pure .reconcile
-  | "vive_txn_abandon" => pure .abandon
-  | "vive_channel_send" => do return .send (← flag) (← after "," expression)
-  | "vive_channel_recv" => do
+  | "vv_rt_channel_peer_closed" => pure .closed
+  | "vv_rt_acquire_publication" => pure .acquire
+  | "vv_rt_txn_poll" => pure .poll
+  | "vv_rt_txn_submit" => pure .submit
+  | "vv_rt_txn_reconcile" => pure .reconcile
+  | "vv_rt_txn_abandon" => pure .abandon
+  | "vv_rt_channel_send" => do return .send (← flag) (← after "," expression)
+  | "vv_rt_channel_recv" => do
     let wait ← flag
     skip ","
     if ← accept "NULL" then return .receive wait none
     return .receive wait (some (← pointer vs))
   | "vv_rt_restore" => do return .restore (← bank) (← after "," (pointer vs))
-  | "vive_channel_matches" => Request.last <$> expression
-  | "vive_publish" => do
+  | "vv_rt_channel_matches" => Request.last <$> expression
+  | "vv_rt_publish" => do
     let .symbol txt ← next | failure
     guard (txt.startsWith "\"")
     let some k := ((txt.drop 1).dropRight 1).toNat? | failure

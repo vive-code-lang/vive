@@ -31,7 +31,7 @@ namespace Parser
 open Read (skip after number)
 
 def growth (ls : List String) : Option Growth :=
-  functionBody ls "static void vive_channel_record" "uint64_t value" do
+  functionBody ls "static void vv_rt_channel_record" "uint64_t value" do
     skip "if (vive_queue.count == vive_queue.capacity) {"
     let divisor ← after "if (vive_queue.capacity > SIZE_MAX / sizeof *vive_queue.sent /" number
     let overflow ← after ") _Exit(" number

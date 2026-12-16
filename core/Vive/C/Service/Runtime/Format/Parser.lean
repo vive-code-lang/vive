@@ -17,7 +17,7 @@ open Read (skip after)
 open Runtime.Parser (functionBody literal literals)
 
 private def words (ls : List String) : Option Unit :=
-  functionBody ls "static void vive_channel_words" "size_t start, size_t end" (tokenize := literals) do
+  functionBody ls "static void vv_rt_channel_words" "size_t start, size_t end" (tokenize := literals) do
     skip "putchar(91); for (size_t i = start; i < end; ++i) { if (i != start) putchar(44); printf("
     let prefix_ ← literal
     guard (prefix_ == "%")
@@ -31,7 +31,7 @@ private def index : Read Bound
 
 private def field (key : String) : Read Range := do
   guard ((← after "fputs(" literal) == key)
-  let start ← after ", stdout); vive_channel_words(" index
+  let start ← after ", stdout); vv_rt_channel_words(" index
   skip ","
   let conditional ← Read.accept "vive_queue.rx ?"
   let live ← index
@@ -41,7 +41,7 @@ private def field (key : String) : Read Range := do
 
 def spans (ls : List String) : Option Spans := do
   words ls
-  functionBody ls "static void vive_channel_report" "void" (tokenize := literals) do
+  functionBody ls "static void vv_rt_channel_report" "void" (tokenize := literals) do
     let sent ← field ",\"channel\":{\"sent\":"
     let received ← field ",\"received\":"
     let discarded ← field ",\"discarded\":"
@@ -55,7 +55,7 @@ private def pointer : Read Payload := do
   | _ => failure
 
 def display (ls : List String) : Option Display :=
-  functionBody ls "static void vive_publication_report" "void" (tokenize := literals) do
+  functionBody ls "static void vv_rt_publication_report" "void" (tokenize := literals) do
     let prefix_ ← after "printf(" literal
     guard (prefix_ == ",\"publication\":%s")
     let guard_ ← after "," pointer

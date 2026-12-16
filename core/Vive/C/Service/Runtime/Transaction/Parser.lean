@@ -24,7 +24,7 @@ private def bit : Read Input
   | _ => none
 
 private def body (ls : List String) (method : String) (read : Read α) :=
-  functionBody ls ("static bool vive_txn_" ++ method) "void" read
+  functionBody ls ("static bool vv_rt_txn_" ++ method) "void" read
 
 private def globals (ls : List String) : Option Unit := do
   let applied ← ls.find? (·.startsWith "static unsigned vive_txn_applied")
@@ -41,7 +41,7 @@ private def submit (ls : List String) : Option (Input × Input × Input) :=
     return (increment,first,second)
 
 private def finish (ls : List String) : Option (String × String) :=
-  functionBody ls "static void vive_txn_finish" "bool applied" (tokenize := literals) do
+  functionBody ls "static void vv_rt_txn_finish" "bool applied" (tokenize := literals) do
     let finished ← after "vive_txn_receipt = applied ?" literal
     let aborted ← after ":" literal
     skip ";"

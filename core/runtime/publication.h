@@ -20,7 +20,7 @@ static struct {
     .ready = PTHREAD_COND_INITIALIZER
 };
 
-static bool vive_publish(const char *decimal) {
+static bool vv_rt_publish(const char *decimal) {
     pthread_mutex_lock(&vive_publication.mutex);
     bool room = vive_publication.count < 7;
     if (room) {
@@ -35,7 +35,7 @@ static bool vive_publish(const char *decimal) {
     return room;
 }
 
-static bool vive_acquire_publication(void) {
+static bool vv_rt_acquire_publication(void) {
     pthread_mutex_lock(&vive_publication.mutex);
     while (!vive_publication.first)
         pthread_cond_wait(&vive_publication.ready, &vive_publication.mutex);
@@ -43,12 +43,12 @@ static bool vive_acquire_publication(void) {
     return true;
 }
 
-static void vive_read_published(void) {
+static void vv_rt_read_published(void) {
     vive_publication.observed = vive_publication.first;
 }
 
 #if VIVE_OBSERVE
-static void vive_publication_report(void) {
+static void vv_rt_publication_report(void) {
     printf(",\"publication\":%s", vive_publication.observed ? vive_publication.observed : "null");
 }
 #endif

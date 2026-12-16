@@ -61,7 +61,7 @@ def condition : Term → Option Monitor
 
 private def invoke (fn : String) (arg : Term) : Option Update :=
   match fn with
-  | "vive_channel_record" => Update.record <$> expression arg
+  | "vv_rt_channel_record" => Update.record <$> expression arg
   | "pthread_cond_signal" => do return .signal (← condition arg) false
   | "pthread_cond_broadcast" => do return .signal (← condition arg) true
   | _ => none

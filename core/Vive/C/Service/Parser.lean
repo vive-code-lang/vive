@@ -29,7 +29,7 @@ private def boolean? : String → Option Bool
   | _ => none
 
 private def channel? (line : String) : Option (Bool × Bool) := do
-  let [tx,rx] := csv (← inside? "vive_channel_init(" ");" line) | none
+  let [tx,rx] := csv (← inside? "vv_rt_channel_init(" ");" line) | none
   return (← boolean? tx,← boolean? rx)
 
 private def slot? (line : String) : Option Argument :=
@@ -64,9 +64,9 @@ private def copy? (line : String) : Option (Nat × Nat) := do
   return (← decimal? i,← decimal? j)
 
 private def library? : String → Option Std.Library
-  | "vive_channel_report();" => some .channel
-  | "vive_publication_report();" => some .publication
-  | "vive_transaction_report();" => some .transaction
+  | "vv_rt_channel_report();" => some .channel
+  | "vv_rt_publication_report();" => some .publication
+  | "vv_rt_transaction_report();" => some .transaction
   | _ => none
 
 private def read? (parser : String → Option α) : Read (Option α) := do

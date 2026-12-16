@@ -63,15 +63,15 @@ def Method.monitor : Method → Monitor
   | _ => .channel
 
 def Method.symbol : Method → String
-  | .init => "vive_channel_init"
-  | .send => "vive_channel_send"
-  | .recv => "vive_channel_recv"
-  | .close => "vive_channel_close"
-  | .closed => "vive_channel_peer_closed"
-  | .matches_ => "vive_channel_matches"
-  | .publish => "vive_publish"
-  | .acquire => "vive_acquire_publication"
-  | .read => "vive_read_published"
+  | .init => "vv_rt_channel_init"
+  | .send => "vv_rt_channel_send"
+  | .recv => "vv_rt_channel_recv"
+  | .close => "vv_rt_channel_close"
+  | .closed => "vv_rt_channel_peer_closed"
+  | .matches_ => "vv_rt_channel_matches"
+  | .publish => "vv_rt_publish"
+  | .acquire => "vv_rt_acquire_publication"
+  | .read => "vv_rt_read_published"
 
 def Method.result : Method → String
   | .init | .close | .read => "void"

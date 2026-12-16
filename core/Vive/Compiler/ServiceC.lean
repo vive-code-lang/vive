@@ -28,7 +28,7 @@ def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := 
   let success := if l.faulty.contains name then "status > 0" else "status"
   let report := if libs.reported.isEmpty then [s!"    vv_rt_report(ok, rows, {count}, mask);"] else
     [s!"    vv_rt_report_rows(ok, rows, {count}, mask);"] ++
-    libs.reported.map (fun lib => s!"    vive_{lib.name}_report();") ++ ["    puts(\"}\");"]
+    libs.reported.map (fun lib => s!"    vv_rt_{lib.name}_report();") ++ ["    puts(\"}\");"]
   let dispose := l.frames.dispose name "rows" 0 count
   let main := ["int main(int argc, char **argv) {",
     "    if (!vv_rt_config(argc, argv)) return 2;"] ++

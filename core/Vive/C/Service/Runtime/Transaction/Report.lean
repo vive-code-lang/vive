@@ -27,7 +27,7 @@ private def identity (format : String) : Option Nat := do
   return n
 
 def reporter (mode : Bool) (ls : List String) : Option (Option Nat) := do
-  let name := "static void vive_transaction_report"
+  let name := "static void vv_rt_transaction_report"
   if !mode then
     guard (!(ls.any (·.startsWith name)))
     return none
