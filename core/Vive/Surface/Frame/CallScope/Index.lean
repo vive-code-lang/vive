@@ -223,10 +223,21 @@ def workerSlot? (s : Callables) (owner : String × Nat) (name : String) :=
 def workerInput (s : Callables) (owner : String × Nat) (name : String) :=
   (s.workerSlot? owner name).isSome
 
+/-- A syntax slot can default to a captured place. The same private
+    mark occurs on both reads, but only the slot names the worker. -/
+def workerAlias? (s : Callables) (t : Token) : Option String := do
+  guard (t.role matches .composed _)
+  guard (t.privateSpelling? t.text).isSome
+  let row ← s.bodySites[t.sourceLine-1]?
+  let .bound name (some input) 0 := row.token t.sourceColumn | none
+  guard (!input.declared)
+  return "{" ++ Family.unbraced name ++ "}"
+
 /-- Keep the grammatical spelling until a reader selects a place. -/
 def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) : Token := Id.run do
-  let source := if t.role matches .spelling _ then t.operandName else t
-  let name := source.unquoted.text
+  let alias? := s.workerAlias? t
+  let source := if alias?.isSome || (t.role matches .spelling _) then t.operandName else t
+  let name := alias?.getD source.unquoted.text
   let some roles := s.workerFormals[name]? | return t
   let some owner := s.fragment? t.toSite | return t
   let some slot := roles.lookup (.statement owner.definition) | return t

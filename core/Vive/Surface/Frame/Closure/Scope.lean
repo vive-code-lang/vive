@@ -180,7 +180,7 @@ private def scopedHeader (b : Binding) (calls : Callables) (h : Logical.Header) 
     let first := b.params.find? fun t => t.text == "=>" || privateName t.placeKey.text
     unless first.any (·.text != "=>") do return (h,[])
   let ⟨binders,annotations,_⟩ := Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))
-  let aliases := shadows h binders
+  let aliases := shadows h (if owned then binders.filter (fun t => (calls.workerAlias? t).isNone) else binders)
   unless owned do return (h,aliases)
   let binders := if b.selection?.isSome then b.key :: binders else binders
   let mut given := Std.HashSet.ofList <| binders.filterMap fun t =>
@@ -303,7 +303,8 @@ def workerCalls (calls : Callables) (b : Binding) (h : Logical.Header) (shapes :
   let owners := calls.workerScopes site
   if owners.isEmpty then
     return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
-  let supplied := b.roleOperands.filterMap fun t => do
+  let operands := b.roleOperands
+  let supplied := operands.filterMap fun t => do
     let author ← calls.fragment? t.toSite
     let owner := WorkerOwner.statement author.definition
     guard (!owners.contains owner)
@@ -313,7 +314,11 @@ def workerCalls (calls : Callables) (b : Binding) (h : Logical.Header) (shapes :
     let owners := supplied?.elim owners fun owner => if owners.contains owner then owners else owner :: owners
     let roles := owners.map fun owner => (owner,WorkerSlot.mk slot site.line)
     names.insert label (roles ++ (names.getD label []).filter (·.2.place != slot))
-  let names := foldWorkerRoles calls site h shapes aliases place calls.workerFormals
+  let mut names := foldWorkerRoles calls site h shapes aliases place calls.workerFormals
+  for t in operands do
+    let some alias := calls.workerAlias? t | continue
+    if let some bindings := names[t.operandName.unquoted.text]? then
+      names := names.insert alias bindings
   return {calls with workerFormals := names}
 
 structure Enclosing where
