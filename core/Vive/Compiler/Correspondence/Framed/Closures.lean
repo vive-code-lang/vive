@@ -155,7 +155,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
     if let some r := result? then routeResult b.key.toSite names.getLast! r actual
     return ctx
   match recv with
-  | none => registerLocal b.key target (Surface.Frame.Closure.writtenLabels h sig) frame captures b.moveAll
+  | none => registerLocal b.key target (Surface.Frame.Closure.writtenLabels h sig captures) frame captures b.moveAll
   | some e => registerReceiver b.key target e captures b.moveAll receiver?.isSome path
 
 end Vive.Compiler.Correspondence.Framed

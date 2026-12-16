@@ -1770,6 +1770,39 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (17, 11, 11))
         self.check_framed("sourceProgram")
 
+    def test_defaulted_worker_positions_keep_lender_order(self):
+        source = """opaque record Side anchored bytes index:word
+opaque record Pair paired left right left right:Side
+fn pair(a b:bytes) -> out:Pair@a&b
+  return Pair(Side(0), Side(0))
+fn observe(a b:bytes, take p:Pair@a&b):word
+  unpack p l r
+  unpack l li
+  unpack r ri
+  return a[li] *% 100 +% b[ri]
+fragment Bind(place loan, place other, syntax g, syntax outer, syntax name=loan) local q missed
+  g := fn({outer}:bytes, sub:word):word
+    task := fn({name}:bytes) -> current:Pair@{name}&{outer} ! missed:Pair@{outer}&{loan}
+      if sub == 1
+        bad := pair({outer}, {loan})?
+        fail move bad
+      return pair({name}, {outer})?
+    if try invoke task(loan: {other}, current: q, missed: missed)
+      return observe({other}, {outer}, move q)?
+    return observe({outer}, {loan}, move missed)?
+pub fn caller(pick:word):word
+  held := "A"
+  loan := "B"
+  extra := "C"
+  expand Bind(held, extra, saved, loan)
+  return saved(loan, pick)?
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        self.assertEqual([observe(fn, i) for i in range(2)], [(6766,), (6665,)])
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("observe({outer}, {loan}", "observe({loan}, {outer}"))
+        self.assert_rejected([VIVE, "check", self.source], "different ordered pair")
+
     def test_defaulted_worker_lenders(self):
         source = """record Job value:word derive copy forget
 fragment Bind(place loan, place other, syntax g, syntax outer, syntax name=loan) local q missed

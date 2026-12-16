@@ -4343,6 +4343,8 @@ In `fn({key}:&Row)`, the result `cell:&word@{key}`
 can borrow a field from that input. Write `cell:&word@{key}|{value}`
 if it can also borrow from the captured place. With `place read`
 and `syntax key=read`, `{read}` and `@{read}` still name the capture.
+For a paired position, `@{key}&{value}` puts the worker input first
+and the capture second. This order holds when `key` defaults to `value`.
 If `outer` and `key` both default to `read`, a nested `fn({key}:&Row)`
 shadows the enclosing `fn({outer}:&Row)` even in `@{outer}`.
 You can supply group names, opened fields and the resident in an indexed edit.

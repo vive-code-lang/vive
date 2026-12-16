@@ -225,10 +225,18 @@ private def scopedHeader (b : Binding) (calls : Callables) (h : Logical.Header) 
   return ({h with declaration := {d with sourceSlots := names.map Prod.swap ++ d.sourceSlots}
                   inputGroups, inputs := h.inputs.map param, outputs := h.outputs.map param, failure := h.failure.map key},aliases)
 
-def writtenLabels (h : Logical.Header) (c : Callable) : Callable :=
+/-- A public worker label can also name a capture. Keep the private
+    role distinct for lenders and expose its label to named calls. -/
+def writtenLabels (h : Logical.Header) (c : Callable) (captures : List Capture) : Callable :=
   if h.declaration.sourceSlots.isEmpty then c else
-    let labels := Std.HashMap.ofList h.declaration.sourceSlots
-    {c with frame := c.frame.relabel fun slot => labels.getD slot slot}
+    let held := Std.HashSet.ofList (captures.map (·.name))
+    let (aliases,names) := h.declaration.sourceSlots.partition fun slot => held.contains slot.2
+    let labels := Std.HashMap.ofList names
+    let frame := c.frame.relabel fun slot => labels.getD slot slot
+    let logical := if aliases.isEmpty then frame.logical else frame.logical.map fun l =>
+      let paths := aliases.map fun (slot,label) => (slot,[label])
+      {l with inputPaths? := some (paths ++ l.inputPaths?.getD [])}
+    {c with frame := {frame with logical}}
 
 private def Binding.written (b : Binding) : Thunk Logical.WorkerNames :=
   .mk fun _ => Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))

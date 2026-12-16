@@ -213,7 +213,7 @@ def read (run : Compile Unit) : Compile Token := do
     return t
   match env with
   | some e => e.construct t site target captures b.moveAll receiver?.isSome
-  | none => lexical b target {(writtenLabels h c) with typeParams := []} lifted.procedure.get!.frame captures
+  | none => lexical b target {(writtenLabels h c captures) with typeParams := []} lifted.procedure.get!.frame captures
   return t
 
 end Vive.Surface.Frame.Closure
