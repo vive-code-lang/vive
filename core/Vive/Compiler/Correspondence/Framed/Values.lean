@@ -196,22 +196,23 @@ private def receiver? (e : Expr) (base : Term) : Option (ResultPath Term) :=
 /-- A path reads its producer once at the operand position. Selectors
     rebuild the ordinary place reader on that result, including the
     written sites and the original index and bound readers. -/
-private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
+private def extendPath (ordinary base : Term) (append : Term → Term)
+    (select? : Option (String → Term) := none) : Term :=
   match receiver? ordinary.term base with
   | none => ordinary
   | some p =>
-    if (PlacePath.parse base.term).isSome then ordinary else
     let numeric := match ordinary.term with
       | .field _ key => (Surface.EncodingPart.ofName? key.text).isSome && (invocation base.term).isSome
       | _ => false
     let parentType := base.toInput.typeHint true
     let direct : Read _ := do (← read).calls.directSelection? declaredType? ordinary.term base.term
-    let acquire := fun edit => do
+    -- A further dot cannot open a window or project a numeric call.
+    let acquire := if select?.isSome then p.acquire else fun edit => do
       if (← direct).isSome then return none
       if numeric then
         if (← encodingType? (← parentType)).isSome then return none
       p.acquire (edit || (ordinary.term matches .unary {text := "edit", ..} _))
-    let path := {p.map append with acquire,parentType}
+    let path : ResultPath Term := ⟨acquire,select?.getD (append ∘ p.select),parentType⟩
     let input := path.map Term.toInput
     let eval := fun dst => do
       if let some value ← input.prepare? then return ← value.eval dst
@@ -596,17 +597,26 @@ private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Inp
   let stride := if index.term.bytePosition?.isSome then 1 else p.layout.bytes
   readPackedField ((← read).indexEffects (← get)) site src base p.layout stride index (some order.toInput) dst
 
-private def fieldStep (parent : Term) (f : Expr × Token) : Term :=
-  extendPath (selection f.1 parent none) parent fun value =>
-    selection (.field value.term f.2) value none
+private abbrev FieldSteps := Term × Option ((String → Term) × List Token)
+
+private def selectField (key : Token) (base : Term) :=
+  selection (.field base.term key) base none
+
+/-- Keep one computed receiver and the selectors following it. Replaying
+    that list avoids composing a new function call at every dot. -/
+private def fieldStep (parent : FieldSteps) (f : Expr × Token) : FieldSteps :=
+  let fields := parent.2.map fun (start,keys) => (start,f.2::keys)
+  let select? := fields.map fun (start,keys) slot => keys.foldr selectField (start slot)
+  let value := extendPath (selection f.1 parent.1 none) parent.1 (selectField f.2) select?
+  (value,fields <|> value.path?.map fun p => (p.select,[]))
 
 /-- Read a field chain from its receiver outwards. Keep each authored
     expression so the decision and its coordinates use the original sites. -/
 @[specialize] private def fieldSteps {top : Expr} (read_ : (e : Expr) → sizeOf e < sizeOf top → Term)
-    (e : Expr) (small : sizeOf e < sizeOf top) (rest : List (Expr × Token)) : Term :=
+    (e : Expr) (small : sizeOf e < sizeOf top) (rest : List (Expr × Token)) : FieldSteps :=
   match e with
   | node@(.field base k) => fieldSteps read_ base (Nat.lt_trans (by simp_wf; omega) small) ((node,k)::rest)
-  | arg => rest.foldl fieldStep (read_ arg small)
+  | arg => rest.foldl fieldStep (read_ arg small,none)
 
 namespace Forwarded
 
@@ -638,7 +648,7 @@ private def fold (e : Expr) : Term :=
   | .boolean site b => scalar e fun dst => assignBool site dst b
   | .field arg key =>
     let parent := fieldSteps (top := .field arg key) (fun x _ => fold x) arg (by simp_wf; omega) []
-    fieldStep parent (e,key)
+    (fieldStep parent (e,key)).1
   | .index arg@(.call t args) site i =>
     let terms := (args.map fold).toList
     let pos := (fold i).toInput
@@ -809,31 +819,34 @@ def memberGuard? (arg : Expr) (fail : String) : Read Bool := do
   return true
 
 private theorem extendPath_inputs (append : Term → Term) :
-    (extendPath t b append).term = t.term ∧ (extendPath t b append).coordinates = t.coordinates ∧
-    (extendPath t b append).indexReads = t.indexReads := by
+    (extendPath t b append select?).term = t.term ∧ (extendPath t b append select?).coordinates = t.coordinates ∧
+    (extendPath t b append select?).indexReads = t.indexReads := by
   unfold extendPath
-  split <;> first | exact ⟨rfl,rfl,rfl⟩ | split <;> exact ⟨rfl,rfl,rfl⟩
+  split <;> exact ⟨rfl,rfl,rfl⟩
 
 private theorem unary_written : (unaryTerm e t arg input).term = e := by
   unfold unaryTerm
   repeat' first | rfl | split
 
-private theorem fieldSteps_eq {top : Expr} (base : Expr) (small : sizeOf base < sizeOf top) (rest : List (Expr × Token)) :
-    fieldSteps (fun e _ => Forwarded.fold reader hint e) base small rest =
-      rest.foldl fieldStep (Forwarded.fold reader hint base) := by
-  cases base with
+private theorem fields_append {a b : Expr} (e : Expr)
+    (ha : sizeOf e < sizeOf a) (hb : sizeOf e < sizeOf b) (xs ys : List (Expr × Token)) :
+    fieldSteps (fun x _ => Forwarded.fold reader hint x) e ha (xs ++ ys) =
+      ys.foldl fieldStep (fieldSteps (fun x _ => Forwarded.fold reader hint x) e hb xs) := by
+  cases e with
   | field e key =>
-    rw [fieldSteps,Forwarded.fold.eq_def reader hint (.field e key)]
-    simp only
-    rw [fieldSteps_eq e _ ((.field e key,key)::rest),fieldSteps_eq e _ []]
-    rfl
-  | _ => rfl
-termination_by base
+    have small : sizeOf e < sizeOf (Expr.field e key) := by simp_wf; omega
+    exact fields_append e (Nat.lt_trans small ha) (Nat.lt_trans small hb) ((.field e key,key)::xs) ys
+  | _ => simp [fieldSteps,List.foldl_append]
+termination_by e
 
-private theorem fold_field (e : Expr) (k : Token) :
-    Forwarded.fold reader hint (.field e k) = fieldStep (Forwarded.fold reader hint e) (.field e k,k) := by
-  rw [Forwarded.fold.eq_def]
-  simp only [fieldSteps_eq,List.foldl_nil]
+private theorem fieldSteps_eq {top : Expr} (e : Expr) (small : sizeOf e < sizeOf top) :
+    (fieldSteps (fun x _ => Forwarded.fold reader hint x) e small []).1 =
+      Forwarded.fold reader hint e := by
+  cases e with
+  | field arg key =>
+    rw [fieldSteps,Forwarded.fold.eq_def reader hint (.field arg key)]
+    exact congrArg Prod.fst (fields_append arg _ _ [] [(.field arg key,key)])
+  | _ => rfl
 
 private theorem written (e : Expr) : (Forwarded.fold reader hint e).term = e := by
   rw [Forwarded.fold.eq_def]
@@ -862,21 +875,45 @@ theorem forwarded_written (e : Expr) : (Forwarded.path gap calls e).term = e := 
 private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
   cases p <;> rfl
 
+/-- None of the ordinary places carry a computed receiver. -/
+private theorem plain_selections {e : Expr} (hit : PlacePath.parse e = some path) :
+    (∀ tag, term (.field e tag) = selection (.field e tag) (term e) none) ∧
+    (∀ at_ i, term (.index e at_ i) = selection (.index e at_ i) (term e) (some (term i).toInput)) := by
+  have selected (x base pos) : (selection x base pos).term = x := rfl
+  have plain : (term e).path? = none := by
+    cases e with
+    | name => rw [←authored,Forwarded.fold.eq_def]; rfl
+    | field parent key =>
+      rw [PlacePath.parse_field] at hit
+      obtain ⟨_,seen,_⟩ := Option.map_eq_some'.mp hit
+      rw [(plain_selections seen).1 key]
+      rfl
+    | index parent site i =>
+      obtain ⟨_,seen,_⟩ := Option.map_eq_some'.mp hit
+      rw [(plain_selections seen).2 site i]
+      rfl
+    | _ => cases hit
+  constructor
+  · intro tag
+    rw [←authored,Forwarded.fold.eq_def]
+    simp only [fieldStep,fieldSteps_eq]
+    simp only [authored]
+    cases e <;> first | contradiction | simp [extendPath,receiver?,Surface.Frame.Callables.projectsWindow,selected,plain]
+  · intro at_ i
+    rw [←authored,Forwarded.fold.eq_def]
+    simp only [authored]
+    cases e <;> first | contradiction | simp [extendPath,receiver?,Surface.Frame.Callables.projectsWindow,selected,plain]
+termination_by e
+
 theorem field_term (hit : PlacePath.parse (.field e tag) = some path) :
     term (.field e tag) = selection (.field e tag) (term e) none := by
   rw [PlacePath.parse_field] at hit
-  obtain ⟨p,seen,_⟩ := Option.map_eq_some'.mp hit
-  rw [←authored,fold_field,fieldStep]
-  simp only [authored]
-  simp [extendPath,term_written,seen]
-  all_goals split <;> rfl
+  obtain ⟨_,seen,_⟩ := Option.map_eq_some'.mp hit
+  exact (plain_selections seen).1 tag
 
 theorem index_term (hit : PlacePath.parse e = some path) :
-    term (.index e at_ i) = selection (.index e at_ i) (term e) (some (term i).toInput) := by
-  rw [←authored,Forwarded.fold.eq_def]
-  simp only [authored]
-  cases e <;> first | contradiction | simp [extendPath,term_written,hit]
-  all_goals split <;> rfl
+    term (.index e at_ i) = selection (.index e at_ i) (term e) (some (term i).toInput) :=
+  (plain_selections hit).2 at_ i
 
 theorem index_coordinates (hit : PlacePath.parse e opened = some path) :
     (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
@@ -890,7 +927,8 @@ private theorem path_inputs (hit : PlacePath.parse e opened = some path) :
   | field e k =>
     rw [PlacePath.parse_field] at hit
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
-    rw [PlacePath.project_indices,←authored,fold_field,fieldStep,(extendPath_inputs _).2.1]
+    rw [PlacePath.project_indices,←authored,Forwarded.fold.eq_def]
+    simp only [fieldStep,fieldSteps_eq,(extendPath_inputs _).2.1]
     exact path_inputs seen
   | index e s i =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit

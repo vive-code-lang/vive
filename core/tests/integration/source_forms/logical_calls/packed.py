@@ -707,6 +707,19 @@ pub fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
         assert json.loads(run)["result"] == 0x0405
         self.check_framed("renderedViews")
 
+        self.source.write_text(f"""type BE = bytes<u16be>
+fn view(src:bytes, edit calls:word) -> out:bytes@src
+  calls += 1
+  return src[..]
+pub fn caller(src:bytes):word
+  calls := 0
+  x := view(src, edit calls)?{chain}[@1]
+  return calls *% 1000 +% x
+""")
+        run = subprocess.check_output([VIVE, "run", self.source, "caller", "hex:010203"])
+        assert json.loads(run)["result"] == 1000 + 0x0203
+        self.check_framed("renderedViews")
+
     def test_byte_measurements_keep_their_meaning_beside_layout_aliases(self):
         fn = self.export("""type len = bytes<u32be>
 type stride = len

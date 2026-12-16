@@ -281,12 +281,18 @@ def Evaluator.booleanValue (eval : Evaluator) (e : Expr) (dest expected : Option
   | .bits => emit e.site ["int.bits",dst,← eval.selectWord e none "1" "0"]
   return dst
 
-private def selectFrom (slot : Expr) : Expr → Expr
-  | .unary op arg => .unary op (selectFrom slot arg)
-  | e@(.field base field) => .field (if Callables.projectsWindow e then slot else selectFrom slot base) field
-  | e@(.index base site index) => .index (if Callables.projectsWindow e then slot else selectFrom slot base) site index
-  | .window base site start count => .window (selectFrom slot base) site start count
-  | _ => slot
+/-- Rebuild the selectors on the computed slot, from the receiver out. -/
+private def selectFrom (slot src : Expr) (keys : List Token := []) : Expr :=
+  let finish (base : Expr) := keys.foldl Expr.field base
+  match src with
+  | .field base key =>
+    if Callables.projectsWindow src then finish (.field slot key)
+    else selectFrom slot base (key::keys)
+  | .index base site index =>
+    finish (.index (if Callables.projectsWindow src then slot else selectFrom slot base []) site index)
+  | .window base site start count => finish (.window (selectFrom slot base []) site start count)
+  | .unary op arg => finish (.unary op (selectFrom slot arg []))
+  | _ => finish slot
 
 /-- A literal byte argument needs a descriptor when later selectors
     refer to its extent or address. Reuse any existing result place. -/

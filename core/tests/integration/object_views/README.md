@@ -489,9 +489,12 @@ a byte offset and retains the selected byte order. For a
 `data.Packet.words.stride`, it checks the width of `words`. If the
 access opens a loan, that loan must come from `data`. In a chain of
 layouts, the last selector sets the width and byte order. Each cut
-uses the preceding layout's units. The long-chain example in the
-[packed access tests](../source_forms/logical_calls/packed.py) also
-checks the source reconstruction and rendered byte accesses.
+uses the preceding layout's units. In `view(src, edit calls)?.u16le.BE[@1]`,
+the call runs once. With `type BE = bytes<u16be>`, the read takes two
+bytes starting at byte 1 of the returned view, most significant byte
+first. The [packed access tests](../source_forms/logical_calls/packed.py)
+check the source reconstruction and rendered accesses for long chains
+on cuts and returned views.
 
 From raw bytes, bind `samples := data.u24be` or pass `data.u24be` to a
 typed parameter. Use `samples.bytes` for the full backing extent, including
