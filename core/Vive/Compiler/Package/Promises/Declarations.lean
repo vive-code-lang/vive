@@ -73,13 +73,17 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       guard (wanted name)
       return (e.symbol,name,if group?.isSome then "signature" else "template")
     let files ← if selected.isEmpty then pure {} else reviewInputs units templates bindings
-    let scope := Thunk.mk fun _ =>
-      let calls := if selected.isEmpty then frames.foldl Surface.Frame.Callables.withType {} else files.publicCalls
-      calls.bindAliases.typeScope
+    let calls := Thunk.mk fun _ =>
+      let all := if selected.isEmpty then frames.foldl Surface.Frame.Callables.withType {} else files.publicCalls
+      all.bindAliases
+    let scope := Thunk.mk fun _ => calls.get.typeScope
     let records := units.flatMap (·.records)
     let index := Thunk.mk fun _ => nominalIndex records frames
-    let shape := lookupShape index scope
-    let edges := Thunk.mk fun _ => Declarations.typeEdges (records.map (Declarations.nominal records none))
+    let written := Thunk.mk fun _ =>
+      let shapes := Thunk.mk fun _ => frames.foldl Surface.Frame.RecordShapes.declare {}
+      writtenTypes (records.map (Declarations.nominal records none)) calls.get shapes
+    let shape := fun key => (lookupShape index scope key).map (written.get.addTo key)
+    let edges := Thunk.mk fun _ => written.get.edges
     let refs := referencedTypes scope edges shape
     let exports := Surface.Package.exportedNames identity modules (·.nominals)
     let named := Std.HashSet.ofList (exports.map (·.symbol))

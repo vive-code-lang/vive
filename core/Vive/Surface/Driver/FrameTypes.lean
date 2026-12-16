@@ -59,13 +59,13 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
   let declared := i.checked.records.map (Core.Declarations.nominal i.checked.records none)
   let calls := i.files.publicCalls
   let scope := calls.typeScope
-  let edges := Core.Declarations.typeEdges declared
-  let closure := Core.Declarations.typeClosure edges scope
   let exported := if whole then (i.files.exports.getD i.root.file.get! {}).nominals else {}
   let labels := exported.labels
   let preferred := fun key => types.bindings.getD key key
   let encode := Core.Declarations.asJson integerJson
   let shapes := (i.files.frameImports.getD i.root.file.get! {}).shapes
+  let written := Compiler.writtenTypes declared calls (Thunk.pure shapes) preferred
+  let closure := Core.Declarations.typeClosure written.edges scope
   let records := declared.zipWith (fun r raw =>
     let render := Thunk.mk fun _ =>
       let row := constructorInfo shapes calls r (encode (Core.Declarations.nominalJsonAs preferred r))
@@ -93,6 +93,7 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     let mut groups : Std.HashMap String (List (String × Json)) := {}
     for key in reached do
       let some (kind,info) := info? key | continue
+      let info := written.addTo key info
       let others := (labels.spellings key).erase (preferred key)
       let captured := if fixed.contains key then [qualifiedType qualified (i.name ++ ".") key (preferred key)] else []
       for name in preferred key :: others ++ captured do

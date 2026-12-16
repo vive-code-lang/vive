@@ -361,7 +361,9 @@ selected name or `*` with the child that stores the fields. A type's
 type, see `permissions` for operations such as `ord` and `copy` and the
 type parameters they constrain. Opaque fields
 and internal task tickets stay hidden. For a transparent type used in a
-signature, `aliases` gives its parameters and resolved type. A named
+signature, `aliases` gives its parameters and resolved type. If storage
+omits type arguments, see `fieldTypes` on the record or variant and
+`target` on aliases that refer to the application. A named
 packed view exposes its field layouts in `packets`.
 
 A standard import keeps the same logical path at every depth. For

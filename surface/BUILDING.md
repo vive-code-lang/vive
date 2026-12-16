@@ -936,7 +936,10 @@ such as `"ord":["K"]` in `permissions` means the type supports
 borrowed comparison when the argument for `K` does. Look in
 `aliases` for the resolved target of a `type` declaration and in
 `packets` for named projections of a packed byte view. These details
-affect the fingerprint. Omit `--entry` to see the whole file, including
+affect the fingerprint. If a field named `key` has type `Tag<u8>`
+for `type Tag<I> = word`, look in `fieldTypes.key` for `Tag<u8>`.
+Changing the argument can change a caller's arithmetic width.
+Omit `--entry` to see the whole file, including
 its exported types and public `bytefields` in `byteLayouts`. If you
 reexport `Item as T` from `firm` and a whole signature binds `<T>`,
 look for `firm.Item` in roles that use the declared type and in

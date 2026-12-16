@@ -15,12 +15,14 @@ def nominal_promises(work):
 signature Defaults(fee:word=7)
 pub signature Quantity(..Defaults)
 pub record Price amount:word=35 derive copy forget
+type Tag<I> = word
+pub host Ticket code:Tag<u8>
 pub variant Choice = Empty | Item row:Price derive copy forget
 pub opaque record Receipt secret:word=1 derive copy forget
 pub fn price():Price => Price(35)
 """
     dep = package(work, "tariff", source)
-    lib = package(work, "billing", "pub import tariff (Price as Row, Choice, Receipt, Coins, Quantity as Units, price)\n", "tariff")
+    lib = package(work, "billing", "pub import tariff (Price as Row, Choice, Receipt, Coins, Quantity as Units, Ticket, price)\n", "tariff")
     client = package(work, "bill", """import billing (Row, price, Coins, Units)
 fn cap():Coins => 512
 fn charge(amount:word, ..Units):word => amount + fee
@@ -39,6 +41,7 @@ pub fn main():word
     invoke(client, error="Units.signature changed")
     for before, after, key in [("Coins = u16", "Coins = u8", "Coins"),
                                ("amount:word=35", "amount:word=34", "Row"),
+                               ("code:Tag<u8>", "code:Tag<u16>", "Ticket"),
                                ("Empty | Item row:Price", "Item row:Price | Empty", "Choice"),
                                ("amount:word=35", "amount:word=35 fee:word=9", "Row")]:
         body.write_text(source.replace(before, after))
@@ -49,7 +52,7 @@ pub fn main():word
     body.write_text(source.replace("secret:word=1", "secret:word=2"))
     archive = work / "billing.vpkg"
     invoke(lib, "pack", "--body", "*", "-o", archive)
-    for entry in ["Row", "Units"]:
+    for entry in ["Row", "Units", "Ticket"]:
         assert invoke(archive, "contract", "--entry", entry) == {entry: promises[entry]}
 
 

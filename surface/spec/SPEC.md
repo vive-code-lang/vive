@@ -469,7 +469,15 @@ places no requirement on `V`. The fingerprint includes these permissions.
 Private field names and inaccessible constructor defaults stay hidden.
 
 The `aliases` object gives the type parameters (`params`) and the
-`resolved` Core type for each transparent alias in the selected frame.
+`resolved` Core type for each reachable transparent alias.
+When storage omits type arguments used for inference, `fieldTypes` maps
+each affected readable field or `Case.field` to its written type.
+An alias that refers to such an application also has a `target`.
+For `type Tag<I> = word`, `type Small = Tag<u8>` and `pub host H key:Small`,
+`fieldTypes.key` is `Small` and `aliases.Small.target` is `Tag<u8>`.
+Changing that target to `Tag<u16>` changes the API fingerprint because
+a caller can infer a different integer width from `h.key`.
+
 A named packed view exposes its projections in `packets`, even through
 an alias. Each field gives its `layout`. A scalar at a fixed location
 also gives `offsetBytes`. The `byteLayouts` array describes public
@@ -8776,6 +8784,9 @@ must grant any reached foreign provider. [Box library and native disposal](../de
 #### Preserving a package promise
 
 Set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its parameters, defaults, reported selections, block control, caller exits and referenced layouts. A pinned `type` MUST preserve the exported type, including resolved aliases, visible field names and order, constructor defaults, case payloads, reachable layouts and the `permissions` of types the caller cannot construct. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. A stored owner’s inferred read permission survives an object-only import. A pinned permission must cover every type substitution it previously allowed. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
+
+A reviewed type includes the written arguments of its readable fields and
+reachable aliases when a caller can infer arguments absent from storage.
 
 Within a pinned template and its selection, expansion and input rows,
 `constants`, `columnTypes`, `referencedTypes` and `referencedFrames`

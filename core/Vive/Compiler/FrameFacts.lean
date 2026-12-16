@@ -1,10 +1,65 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Names
 import Vive.Core.Requirements.Predicate
 import Vive.Source.Module.Files
 import Lean.Data.Json
 
 namespace Vive.Compiler
 open Lean
+
+/-- Additional edges and spellings needed to infer arguments that storage omits. -/
+structure WrittenTypes where
+  edges : Source.Reachable.Imports
+  facts : Std.HashMap String (String × Json) := {}
+
+def WrittenTypes.addTo (info : WrittenTypes) (key : String) (row : Json) : Json :=
+  (info.facts[key]?).elim row fun (k,v) => row.setObjVal! k v
+
+private def writtenFields (r : Core.Declarations.Nominal) (shape : Surface.Frame.RecordShape) :=
+  let fields := r.fields.filterMap fun f => (shape.field? f.name).map (f.name,·)
+  let cases := r.alternatives.flatMap fun (tag,ts) =>
+    if ts.isEmpty then [] else
+      ((shape.case? tag).getD []).map fun (k,t) => (tag ++ "." ++ k,t)
+  fields ++ cases
+
+/-- Follow a private alias only when its application is visible through a
+    selected signature or a readable field. Unrelated aliases have no effect. -/
+def writtenTypes (declared : List Core.Declarations.Nominal) (calls : Surface.Frame.Callables)
+    (shapes : Thunk Surface.Frame.RecordShapes) (name : String → String := id) : WrittenTypes := Id.run do
+  let mut edges := Core.Declarations.typeEdges declared
+  let some scope := calls.aliasScope | return {edges}
+  if scope.erasing.get.isEmpty then return {edges}
+  let raw := ({} : Core.TypeScope).resolve
+  let links := calls.aliases.filterMap fun line => do
+    let ["type",lhs,"=",rhs] := line.words | none
+    let key := Source.Targets.name lhs
+    let (params,_) ← calls.typeScope.alias? key
+    let ty ← (raw params rhs).toOption
+    return (key,ty,Core.Declarations.typeReferences [ty])
+  -- A name with no parameters can still refer to an applied alias.
+  let mut users : Source.Reachable.Imports := {}
+  for (key,_,refs) in links do
+    for n in refs do users := users.insert n (key :: users.getD n [])
+  let relevant := Source.Reachable.visit users {} scope.erasing.get.toList
+  let exposed := fun (refs : List String) =>
+    refs ++ Core.Declarations.typeReferences (refs.filterMap fun n => (calls.typeScope.alias? n).map Prod.snd)
+  let spell := Core.Ty.spell {nominal := name}
+  let mut facts := {}
+  for (key,ty,refs) in links do
+    if refs.any relevant.contains then
+      edges := edges.insert key (exposed refs)
+      facts := facts.insert key ("target",toJson (spell ty))
+  for r in declared do
+    let some shape := shapes.get.lookup? r.name | continue
+    let mut fields := []
+    for (k,t) in writtenFields r shape do
+      let some ty := (raw r.params t).toOption | continue
+      let refs := Core.Declarations.typeReferences [ty]
+      if refs.any relevant.contains then
+        fields := (k,toJson (spell ty)) :: fields
+        edges := edges.insert r.name (exposed refs ++ edges.getD r.name [])
+    unless fields.isEmpty do facts := facts.insert r.name ("fieldTypes",Json.mkObj fields)
+  return {edges,facts}
 
 /-- A client can name the exposed fields and every declared state.
     Ordinals describe the storage without revealing private field names. -/

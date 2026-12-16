@@ -186,6 +186,28 @@ class ContextFormats(unittest.TestCase):
             (path.parent / 'units.vive').write_text(files['units.vive'].replace('token:Secret', 'other:word'))
             self.assertEqual(api, request('api', path=path, entry='read'))
 
+    def test_erased_field_arguments_change_the_importers_arithmetic_width(self):
+        provider = """type Tag<I> = word
+type Width = Tag<u8>
+pub record Row value:Width derive copy forget
+pub fn row():Row => Row(7)
+pub fn next<I:integer>(tag:Tag<I>, n:I):I => n +% 1
+"""
+        client = """pub import widths (row, next)
+pub fn caller():word
+  r := row()?
+  return next(r.value, 255)?
+"""
+        fingerprints = []
+        for ty, result in [('u8', 0), ('u16', 256)]:
+            query = dict(path='entry.vive', source=client, files={'widths.vive': provider.replace('u8', ty)})
+            self.assertEqual(request('run', entry='caller', **query)['observation']['result'], result)
+            api = request('api', entry='row', **query)
+            width = api['nominals'][0]['fieldTypes']['value']
+            self.assertEqual(api['aliases'][width]['target'], f'widths.Tag<{ty}>')
+            fingerprints.append(api['fingerprint'])
+        self.assertNotEqual(*fingerprints)
+
     def test_fingerprint_tracks_ordered_public_shapes_through_sealed_cases(self):
         types = """pub domain Wide = 0..=9007199254740993
 pub record Pair left:Wide right:Wide derive copy forget

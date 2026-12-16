@@ -4405,6 +4405,9 @@ readable before instantiation. For example, removing `=300` in
 `pub record {name} n:word=300 derive copy forget` changes that entry
 and breaks `Cell()` after `instantiate Build Cell`. Check
 `referencedTypes` for private field types and alias targets.
+For a readable field such as `key:Tag<u8>` with `type Tag<I> = word`,
+`fieldTypes` retains the type argument. Changing `u8` can change
+a caller's specialization and invalidate the reviewed type.
 Check `selections` for declarations inside namespaces and static blocks.
 A heading named `read` in `namespace scale` gives `scale_read`.
 Review its input types after local `places` defaults and any
