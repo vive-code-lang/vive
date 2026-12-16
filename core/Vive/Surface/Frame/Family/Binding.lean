@@ -922,7 +922,8 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
   if (lex.rows[line-1]?.bind (·.statement?)) == some recipient then return (t.text,false)
   if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
     return (t.text,false)
-  guard (key.front == '{' || prior.front != '{' && prior.front != '`')
+  -- A bare T keeps its lexical role beside the caller's quoted `T`.
+  guard ((Family.unbraced prior).front != '`' || key != Family.roleKey prior)
   let value ← selected?
   guard (value != t.text)
   return (value,key.front != '{' && row.caller.contains key)

@@ -75,6 +75,29 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
+    def test_protected_sender_supplies_the_inner_result_lender(self):
+        source = """record Job value:word derive copy forget
+fragment Select(place dst,syntax `col`,place a,place b)
+  static for {col} in [a]
+    static for `col` in [a]
+      static for {`col`} in [b]
+        f := fn(x:word) -> r:&word@{b}
+          return &{peer}.value
+        q := f(0)?
+        ref.word(dst,q)
+        drop(q)
+pub fn caller() -> answer:word
+  x := Job(11)
+  y := Job(23)
+  i:&Job := &x
+  j:&Job := &y
+  static for {choice} in [peer]
+    expand Select(answer,{choice},i,j)
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (23,))
+        self.source.write_text(source.replace("@{b}", "@{a}"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
+
     def test_repeated_braced_index_keeps_the_inner_place(self):
         fn = self.export("""fragment Edit(place dst, place left, place right)
   static for {slot} in [left]

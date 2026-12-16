@@ -3093,7 +3093,9 @@ supplied the name of a runtime value. If `item` selects a two-byte
 view, `data.{item}[0] = 513` writes two bytes. A nested column
 named after the caller’s argument leaves that view intact. If two
 nested loops both bind `{slot}`, an edit to `dst[{slot}]` uses the
-inner index.
+inner index. If `{choice}` selects `peer`, a fragment can receive
+`{choice}` as the name of a bare column. Its nested `{peer}`
+column then supplies the place read by `&{peer}.value`.
 See the [relay examples](../core/tests/integration/source_forms/logical_calls/native_templates.py).
 
 If a caller binds `` `T` `` to `u16` and passes `` `T` `` for `syntax T`,

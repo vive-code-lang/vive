@@ -5405,6 +5405,8 @@ A nested column named after the caller’s argument MUST leave a
 read or edit through the relayed input attached to its own column.
 When nested loops declare the same braced column, the inner selection
 MUST shadow the outer one even if the outer cell supplies a place.
+A worker returning a reference through that column MUST derive it
+from the place selected by the inner declaration.
 The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.
