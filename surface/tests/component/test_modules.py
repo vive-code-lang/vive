@@ -2957,8 +2957,14 @@ pub fragment Quote(place out)
   expand Choose(out,apple)
 """
         app = "import lib (Quote)\npub fn main()-> n:word\n  expand Quote(n)\n"
-        for operand, value in (("apple", 7), ("{apple}", 8)):
-            src = text.replace("Price(dst,apple)", f"Price(dst,{operand})")
+        peer = text.replace("syntax col)", "syntax col, syntax second)")
+        peer = peer.replace("for col in [Second]", "for second in [Second]")
+        peer = peer.replace("Choose(out,apple)", "Choose(out,apple,apple)")
+        cases = ((text, "apple", 7), (text, "{apple}", 8),
+                 (peer, "second", 8), (peer, "apple", 8),
+                 (peer.replace("for col in", "for {col} in"), "{apple}", 7))
+        for body, operand, value in cases:
+            src = body.replace("Price(dst,apple)", f"Price(dst,{operand})")
             run = request("run", path="app.vive", source=app, files={"lib.vive": src}, entry="main")
             self.assertEqual(run["observation"]["result"], value)
             pin = request("api", path="lib.vive", source=src)["fingerprint"]

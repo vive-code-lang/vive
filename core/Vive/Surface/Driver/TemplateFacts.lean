@@ -2239,8 +2239,8 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         -- Rebinding a column keeps its original supplied name
         -- attached to the first cell. Its hole reads the new cell.
         let first? := if f.statements && column == key && key?.isSome && key.front != '`' &&
-            n != key && n.front != '{' && (n.front != '`' || (links.get[key]?).any (·.text.front == '{')) then
-            loops.tail.reverse.findIdx? (·.names.contains column) else none
+            !supplied && n.front != '{' && (n.front != '`' || (links.get[key]?).any (·.text.front == '{')) then
+            outer.reverse.findIdx? (·.names.contains column) else none
         let open_ := varies key || varies name || alias && !direct && !(pattern == term && first?.isSome)
         if open_ || key?.isNone && composed column && pattern.contains '{' &&
             (choices pattern fun _ => #[term]).contains term then
@@ -2252,7 +2252,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
               (key?.isNone || followedColumn? links loops n != some column) then continue
           active := true
           -- A later bare column does not replace the named slot.
-          let exact := braced && role n != root && n == marker term && loops.any (·.names.contains key)
+          let exact := braced && role n != root && n == marker term
           fixed := {pair with depth? := if exact then some outer.length else first?} :: fixed
     -- A later column can also read a matching name in its selector.
     let selected := fun n => rowReads [l] n || l.names.any (fun k => role k == role n)

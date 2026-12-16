@@ -1424,6 +1424,10 @@ template pin.
 Suppose you pass `apple` to `syntax col`. The fragment binds `col`
 to `First` and then to `Second` in a nested row. Passing `apple`
 to a helper selects `First`. Passing `{apple}` selects `Second`.
+With two distinct inputs, passing `apple` to both does not merge
+their selections. For `col` then `second`, a helper that takes either
+`second` or literal `apple` reads `Second`. If the outer row instead
+binds `{col}`, passing `{apple}` selects its `First` cell.
 Before updating the pin, check the helper default against the catalog
 selected by that spelling.
 
