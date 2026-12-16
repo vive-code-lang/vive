@@ -976,6 +976,20 @@ private def productRow? (known : Thunk Captured) (s : TemplateDeclarations.Scope
   guard (dataHead expanded.toSubstring.trimLeft)
   return expanded
 
+/-- An input can bind a column under the name it supplied. Explicit
+    references to other inputs still use their own declarations. -/
+private def projectedColumns (known : Captured) (loop : Frame.Family) : Frame.Family := Id.run do
+  let mut more := #[]
+  for key in loop.names, i in [:loop.names.size] do
+    let some a := argument? known key | continue
+    unless key != "_" && Frame.Family.inputName (Frame.Family.unbraced a.text) do continue
+    for (_,alias) in Frame.CodeProjection.selectedAliases {} key a.text a.text [] do
+      unless (input? known alias).isSome || loop.names.contains alias do
+        more := more.push (alias,i)
+  if more.isEmpty then return loop
+  return {names := loop.names ++ more.map (·.1),argument? := loop.argument?,
+          rows := loop.rows.map fun row => row ++ more.map fun (_,i) => row[i]!}
+
 /-- Keep one lazy traversal for all calls and headings in the body.
     Inlining the thunk lets each call repeat the traversal. -/
 @[noinline] private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
@@ -1005,6 +1019,7 @@ private def productRow? (known : Thunk Captured) (s : TemplateDeclarations.Scope
     let shapes := {b.shapes with captured := (b.names file).nominals}
     {groups := {b.books file with products := .pure {shapes,headers := b.headers}}}
   Thunk.mk fun _ => scopes f identity catalog catalogs (productRow? (.pure local_)) defs provider workerBodies
+    (project?.map fun _ => projectedColumns local_)
 
 private structure CatalogReads where
   layouts : List String := []

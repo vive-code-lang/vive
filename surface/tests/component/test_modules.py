@@ -3189,6 +3189,35 @@ pub fragment Quote(place out, syntax flavor=b)
                 changed = request("api", path="lib.vive", source=src.replace(f"Buy={price}", "Buy=19"))
                 self.assertEqual(changed["fingerprint"] != pin, price in (7, answer))
 
+    def test_a_projected_column_prices_its_resolved_name(self):
+        price = """codes Base_Tag = A=2
+codes Cost = A=2
+fragment Price(syntax fee)
+  Key fee
+fragment Write(syntax column)
+  static for {column} in [Cost]
+    expand Price({Base_Tag}::A)
+pub family Make(name)
+  static codes Cell columns k:u8
+    static for root in [Base]
+      expand Write({root}_Tag)
+  pub fn {name}(i:word):word
+    return Cell::k[i]
+"""
+
+        def observe(source):
+            pin = request("api", path="price.vive", source=source)["fingerprint"]
+            result = request("run", path="app.vive", source="import price (Make)\ninstantiate Make(probe)\n",
+                             files={"price.vive": source}, entry="probe", inputs=[0])
+            return pin, result["observation"]["result"]
+
+        pin, value = observe(price)
+        self.assertEqual(value, 2)
+        self.assertEqual(observe(price.replace("Base_Tag = A=2", "Base_Tag = A=8")), (pin, 2))
+        edited, result = observe(price.replace("Cost = A=2", "Cost = A=8"))
+        self.assertEqual(result, 8)
+        self.assertNotEqual(edited, pin)
+
     def test_forwarded_column_keeps_its_catalog(self):
         reader = """codes Rates columns fee:f32
   fee 11

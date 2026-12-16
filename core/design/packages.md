@@ -755,7 +755,10 @@ selection when you pass it to a helper that writes the row.
 The resolved braced name `{Index}` also reads the selected catalog.
 If a helper receives `{a}_Tag` as `key` and `{a}` selects `Base`,
 a loop binding `{key}` also binds `{Base_Tag}`. Bare `key` still
-names the supplied `Base_Tag` catalog.
+names the supplied `Base_Tag` catalog. If the row selects `Cost`,
+a projected member that reads `{Base_Tag}::A` records `Cost::A`
+in the public template, even when another helper writes the member.
+Editing an unused `Base_Tag::A` leaves its approval unchanged.
 If the helper binds a tuple, the names it receives must still be
 distinct after the enclosing loop selects its row. This also applies
 when one syntax input supplies the whole tuple, including names

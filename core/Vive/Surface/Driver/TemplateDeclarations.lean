@@ -261,7 +261,8 @@ def projectedText (rows : Array String) : String := Id.run do
     margins := margin :: margins
   return "\n".intercalate out.toList
 
-private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
+private def Scope.loop (g : Scope) (issue? : Option (Frame.Family → Frame.Family))
+    (path : String) (tokens : Array Token)
     (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
     (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
   let operand := fun k => (catalog k false).map (·.name)
@@ -330,6 +331,7 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
           return Frame.Substitution.addColumns cleared loop.names (b.family #[#[toString lo]]).rows[0]!
     return cleared
   let range := g.body?.isSome && literal?.isNone && tokens.any fun t => t.text == ".." || t.text == "..="
+  let loop := issue?.elim loop (· loop)
   return ({g with selector,bindings,fixed,bounds?,alternatives,loops := loop :: g.loops,dependency := input,rows?,collections},range)
 
 /-- A splice with an interpolated member or field remains a pattern
@@ -864,7 +866,8 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
     (catalog : String → Option Collection) (catalogs : (Bool → Array String) → Catalogs)
     (product : Scope → Substring → Option String) (defs : Thunk Frame.TemplateScope)
-    (provider : Thunk Frame.CodeProjection.Prefix) (workerBodies := false) : Scopes := Id.run do
+    (provider : Thunk Frame.CodeProjection.Prefix) (workerBodies := false)
+    (issue? : Option (Frame.Family → Frame.Family) := none) : Scopes := Id.run do
   let expands := Thunk.mk fun _ => workerBodies || f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
   let fragment := f.assembly || f.statements
   let worker := fun s => Source.Bodies.functionHead s && expands.get
@@ -957,7 +960,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
         else {c with scope := d.scope.get}
     let possible := fun name product => previous.get.candidates i name product
     let some (scope,range) := if op != "for" then some (scope,false) else
-      scope.loop f.file tokens (fun k p => (catalog k).map (choose k p))
+      scope.loop issue? f.file tokens (fun k p => (catalog k).map (choose k p))
         (fun ls k p => (catalogs siblings ls k p).map (choose k p)) possible | continue
     for j in [next:stop] do sites := sites.set! j groups.size
     if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses
