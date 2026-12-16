@@ -5344,6 +5344,8 @@ An expression forwarded to another fragment keeps these bindings.
 Braces around a whole syntax input MUST preserve the bare and
 braced operands inside it. For example, substituting `{head}`
 for `syntax head` supplied as `fn(..key):word` selects bare `key`.
+The same rule applies to the first operand of a supplied expression
+such as `key::Fee`, `key.field`, `key[0]` or `key(1)?`.
 A required role at `expand Read(..)` also uses the nearest worker that
 binds it. If a selected contract omits the role, the fragment MUST
 retain any binding supplied by an enclosing worker. A selection inside

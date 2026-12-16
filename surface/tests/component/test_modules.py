@@ -3029,15 +3029,17 @@ pub fn probe() -> out:word
         self.assertEqual(run["observation"]["result"], 77)
 
     def test_supplied_worker_header_keeps_its_splice_column(self):
-        source = """signature Small value:u8
+        source = """codes Small = Seed=0
+codes Large = Seed=5
+signature Small value:u8
 signature Large value:u16
-fragment Bind(place dst, syntax head)
+fragment Bind(place dst, syntax head, syntax seed)
   f := {head} => word(value -% 1)
-  dst = f(0)?
+  dst = f({seed})?
 fragment Relay(place dst)
   static for key in [Small]
     static for {key} in [Large]
-      expand Bind(dst, fn(..key):word)
+      expand Bind(dst, fn(..key):word, key::Seed)
 pub fn probe() -> out:word
   expand Relay(out)
 """
