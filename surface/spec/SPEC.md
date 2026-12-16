@@ -1094,10 +1094,10 @@ the target, a typed input or a default. Its `expansions` show that arm’s
 requirements. The review includes the code reads and lexical bindings
 that control the selection.
 The review keeps the spellings of row positions and columns until
-substitution. With `syntax {T}`, giving the name `Other` to
-`static for (T,{T}) in [(Left,Right)]` binds `T` to `Left` and
-`Other` to `Right`. Giving it `T` makes the names coincide and
-expansion rejects that header.
+substitution. Suppose a fragment declares `syntax {K}` and uses
+`static for (T,{K}) in [(2,3)]`. Passing `Other` binds `T` to
+`2` and `Other` to `3`. Passing `T` makes both columns name `T`,
+so expansion rejects the duplicate.
 A nested row can shadow an enclosing binding. Its selector uses
 the enclosing scope. If a fragment binds its bare syntax input
 `field` as a column, `{field}` reads the new selection even if the

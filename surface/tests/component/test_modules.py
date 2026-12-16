@@ -3163,6 +3163,18 @@ pub fragment Read(place out,syntax A=`A`,syntax B=`B`,syntax C=`C`,syntax D=`D`)
             run = request('run', path='app.vive', source=app, files={'lib.vive': source}, entry='run')
             self.assertEqual(run['observation']['result'], expected)
 
+    def test_tuple_columns_must_be_distinct_after_substitution(self):
+        source = """fragment Enter(place dst,syntax {K})
+  static for (T,{K}) in [(2,3)]
+    dst = word(T) *% 10 +% word({K})
+pub fn run() -> dst:word
+  expand Enter(dst,Other)
+"""
+        run = request('run', path='app.vive', source=source, entry='run')
+        self.assertEqual(run['observation']['result'], 23)
+        with self.assertRaisesRegex(Diagnostic, 'duplicate family parameter'):
+            request('run', path='app.vive', source=source.replace('Other', 'T'), entry='run')
+
     def test_review_keeps_columns_that_are_distinct_after_substitution(self):
         for row, term, aliases, result in [
             ('(Key,`T`) in [(Left,Right)]', 'Key.bit_width + `T`.bit_width', {'Left', 'Right'}, 24),
