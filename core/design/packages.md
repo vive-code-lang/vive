@@ -1368,6 +1368,15 @@ helper supplies `Left`. Forwarding `{T}` supplies `Right`. If the helper
 reads a type width or a byte lane, check the selected layout under
 `referencedTypes` in the template.
 
+A public argument can give a private column the name used by a later
+helper call. Suppose `{name}` is passed to `syntax col`. Inside
+`static for {col} in [pear]`, the call `expand Price(out, apple)`
+supplies `pear` when the caller passes `apple`. If the helper has a
+default such as `word(Book_{key}::Buy)`, look for the `Book_pear`
+price in `constants` even if the public default selects `Book_apple`.
+Review prices reachable through overrides before updating an explicit
+template pin.
+
 A caller's column can also supply a catalog member through a private
 fragment. For example, ``static for `T` in [member]`` can pass that
 column to `syntax T`. In a later tuple ``(T, `T`)``, forwarding bare

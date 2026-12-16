@@ -2074,6 +2074,14 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
       -- Its forwarded spelling may then select either cell.
       let group? := if f.statements && hasPeer l column root then
         f.parameters.find? (fun p => !p.input.captured && role p.key == root) else none
+      -- A forwarded input can give a braced column a bare name.
+      if call?.isSome && key?.any (fun k => k.front != '{' &&
+          (column.front != '{' || !l.names.contains k) &&
+          (links.get[k]?).any (fun a => a.argument && Frame.Family.bracedName a.text)) then
+        for n in used do
+          let named := column.front == '{' && n.front != '{' && !known.contains n
+          let selected := column.front != '{' && n.front == '{' && role n == root && !l.names.contains n
+          if named || selected then varying := addColumn varying {column,operand := n,depth? := some outer.length}
       if group?.isSome || shared.contains root && (distinct root || collides) then
         let open_ := key?.any varies
         for n in used do
@@ -2095,6 +2103,15 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           if pick then
             varying := addColumn varying {column,operand := n,depth? := some outer.length}
               (if joint then n else marker other)
+      -- A protected hole has its own binding. An implicit bare
+      -- hole in an operand still reads the nearest bare column.
+      if call?.isSome && !loops.tail.isEmpty && group?.isNone && key?.isNone && column.front != '{' then
+        let protected_ := marker ("`" ++ root ++ "`")
+        let implicit_ := marker root
+        if (known[protected_]?).join.any (·.text == root) &&
+            call?.any (fun c => c.operands.any (fun p => !omitted p && operandText p == implicit_)) &&
+            loops.any (·.names.contains protected_) && !loops.any (·.names.contains implicit_) then
+          fixed := {column,operand := implicit_,depth? := some outer.length} :: fixed
       if key?.isNone && !literal column then continue
       -- A caller spelling the explicit hole of an earlier private
       -- column reaches that column before this binder is introduced.
@@ -2140,7 +2157,9 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         else if direct || pattern == term then
           if f.statements && key?.isNone && anchoredOperand known links n column then continue
           active := true
-          fixed := pair :: fixed
+          -- A later bare column does not replace the named slot.
+          let exact := braced && role n != root && n == marker term && loops.any (·.names.contains key)
+          fixed := (if exact then {pair with depth? := some outer.length} else pair) :: fixed
     -- A later column can also read a matching name in its selector.
     let selected := fun n => rowReads [l] n || l.names.any (fun k => role k == role n)
     if !outer.isEmpty && (active || used.any selected) then
@@ -3018,6 +3037,9 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
           continue
     let wrapped := n.front == '`' && related.contains (marker key) && related.contains (marker n)
     -- A private column keeps its identity even when another input is open.
+    if !supplied && n.front == '`' && related == [key] && syntax?.any (·.key.front == '{') then
+      members := members.push {p with text := key}
+      continue
     if syntax?.isNone && !supplied && !related.isEmpty then
       if n.front == '{' then continue
       let quoted := "`" ++ key ++ "`"

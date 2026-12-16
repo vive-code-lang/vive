@@ -5406,6 +5406,11 @@ even if the receiving helper declares its own column of that name.
 With `` syntax `k` ``, a loop that binds one of `{k}` and
 `` {`k`} `` leaves the other spelling available for the input.
 Review of a helper default MUST follow the selected spelling.
+A public input can supply a column name through a private fragment.
+If `{name}` supplies `apple` to `syntax col`, a subsequent
+`static for {col} in [pear]` can make the bare operand `apple`
+select `pear`. Template review MUST include a helper default reached
+through that override.
 A literal code member prefix MUST stay fixed. With `k = X`,
 `Rates::k{k}` selects `Rates::kX`.
 Distinct roots MUST stay distinct even when the completed names have

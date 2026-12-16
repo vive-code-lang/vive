@@ -2509,6 +2509,31 @@ fragment Sum(place out, syntax price, syntax verb=for, syntax section=rows)
             request('run', **call)
         self.assertNotEqual(request('api', **query)['fingerprint'], old['fingerprint'])
 
+    def test_forwarded_name_can_select_a_bare_price_operand(self):
+        text = """codes Book_apple = Buy=5
+codes Book_pear = Buy=6
+codes Book_plum = Buy=7
+fragment Price(place out, syntax {key}, n:word=word(Book_{key}::Buy))
+  out = n
+fragment Choose(place out, syntax col)
+  static for {col} in [pear]
+    expand Price(out, apple)
+pub fragment Quote(place out, syntax {name}=another)
+  expand Choose(out,{name})
+"""
+        quoted = text.replace("syntax col)", "syntax {col})").replace(
+            "for {col} in", "for col in").replace("Price(out, apple)", "Price(out, `col`)")
+        for lib, expected in ((text, 5), (quoted, 6)):
+            client = "import lib (Quote)\npub fn main() -> n:word\n  expand Quote(n)\n"
+            for arg, value in (("n", expected), ("n, apple", 6)):
+                run = request("run", source=client.replace("Quote(n)", f"Quote({arg})"),
+                              path="app.vive", entry="main", files={"lib.vive": lib})
+                self.assertEqual(run["observation"]["result"], value)
+            pin = request("api", path="lib.vive", source=lib)["fingerprint"]
+            for price in (6, 7):
+                changed = request("api", path="lib.vive", source=lib.replace(f"Buy={price}", "Buy=9"))
+                self.assertEqual(changed["fingerprint"] != pin, price == 6)
+
     def test_forwarded_column_keeps_its_catalog(self):
         reader = """codes Rates columns fee:f32
   fee 11
