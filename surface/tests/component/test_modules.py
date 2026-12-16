@@ -1833,6 +1833,29 @@ record Pair<A,B> x:A y:B derive copy forget
             view = request('api', path='model.vive', source=types + text)
             self.assertEqual(set(view['aliases']), reached)
 
+    def test_an_imported_write_respects_the_selected_field_loan(self):
+        writer = """pub fragment Put(syntax dst)
+  static for {key} in [second]
+    dst[0] = 7
+"""
+        app = """import lib (Put)
+record Pair first second:u8[2] derive copy forget
+fragment Fill(place row)
+  static for {key} in [first]
+    expand Put(row.{key})
+pub fn run():word
+  pair := Pair([1,2],[3,4])
+  kept:bytes := pair.%s[..]
+  expand Fill(pair)
+  return word(pair.first[0]) * 10 + word(kept[0])
+"""
+        def run(field):
+            return request('run', path='app.vive', source=app % field, files={'lib.vive': writer}, entry='run')
+
+        self.assertEqual(run('second')['observation']['result'], 73)
+        with self.assertRaisesRegex(Diagnostic, 'live read span'):
+            run('first')
+
     def test_caller_row_can_change_a_type_suffix_beside_a_live_place(self):
         source = """type T = u8
 type BitsSmall = u8
