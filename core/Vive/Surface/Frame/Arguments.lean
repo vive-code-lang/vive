@@ -276,7 +276,7 @@ def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
   read supplied.place supplied.source?
 
 private def State.roleExpr? (s : State) (label : Token) :=
-  (s.selectedRole? label).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups label)
+  (s.selectedRole? label (operand := true)).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups label)
 
 def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) :=

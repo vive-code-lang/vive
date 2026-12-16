@@ -101,7 +101,7 @@ def Input.inferred (caller : SyntaxContext) (given : List Input)
   let cursor := Phrase.cursor caller []
   let read? := gap.readPath?.map (· views.calls)
   let lookup := fun (t : Token) =>
-    let actual := (views.calls.fragment? t.toSite).bind fun i => views.calls.inputRole? i t
+    let actual := (views.calls.fragment? t.toSite).bind fun i => views.calls.inputRole? i t (operand := true)
     let role := actual.getD ⟨t,none⟩
     (views.calls.roleOperand? cursor caller.codes groups t role).getD (cursor.placeExpr role.place)
   let source := Surface.Frame.operandSources gap.term views.fields target groups (some ∘ lookup)

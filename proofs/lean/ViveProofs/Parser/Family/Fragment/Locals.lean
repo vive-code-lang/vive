@@ -479,17 +479,18 @@ theorem index_scope (start : ModuleSite) (p : Vive.Surface.SourcePart) (input : 
   cases at_ : input.owner? i <;> cases joined : input.assembly? i <;>
     simp [SuppliedInput.part,at_,joined,argumentOwner?,has,roles,selected]
 
-/-- When a column marks a member but leaves the receiver at the
-    range, the receiver keeps its own lexical supplier. -/
+/-- A complete receiver keeps its lexical supplier if the selection
+    leaves it at the range, including a path the operand reader replays. -/
 theorem forwarded_receiver (calls : Callables) (label t : Vive.Surface.Token) (input : StatementInput)
     (start : ModuleSite) (has : argumentOwner? start t.part = some owner)
     (roles : owner.roles? = some scope) (selected : scope.find? input.key = some input)
-    (whole : input.assembly? 0 = none) (marked : input.marks.isEmpty = false)
-    (range : label.role = .copiedRange steps)
+    (whole : input.assembly? 0 = none)
     (kept : let place := {t with part := .argument t.part input.key 0}
       ((calls.copyRole label place).toSite == place.toSite) = true) :
     argumentOwner? start (calls.copyInput label t input).part = input.owner? 0 := by
-  simp [Callables.copyInput, Id.run, whole, marked, range, kept, index_scope start t.part input has roles selected]
+  have part_if (p : Prop) [Decidable p] (a b : Vive.Surface.Token) :
+      (if p then a else b).part = (if p then a.part else b.part) := by split <;> rfl
+  simp [Callables.copyInput, Id.run, whole, kept, part_if, index_scope start t.part input has roles selected]
 
 @[simp] theorem marked_input_place (t : Vive.Surface.Token) (marks holes : LocalMarks) :
     (Logical.markedInput t marks holes).placeKey.text = (Logical.markedName t marks).placeKey.text := by

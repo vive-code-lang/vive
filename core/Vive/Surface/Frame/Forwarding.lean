@@ -149,7 +149,8 @@ def Callables.workerPlace (calls : Callables) (label : Token) (name : String)
     (calls.workerToken (calls.copyRole label {physical with text := key})).placeKey
   ⟨place,none⟩
 
-def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option ForwardedRole := do
+def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) (operand := false) :
+    Option ForwardedRole := do
   if let some slot := calls.workerBinding? (.statement inputs.definition) label.text then
     let alias := (DeclarationFamily.roleAlias? inputs.find? label.text).getD label.text
     let slot := if slot.place != label.text || alias == label.text then slot else
@@ -169,13 +170,15 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
     if let some slot := calls.workerBinding? (.statement owner) name then
       return calls.workerPlace label name slot (some t.text)
     guard (!input.marks.isEmpty || selectsInput calls.bodySites owner label t)
+  -- The operand reader replays each token of a supplied path.
+  let label := if operand && Family.pathCell input.text then {label with role := .ordinary} else label
   return ⟨calls.copyInput label t input,some input⟩
 
 /-- A fragment forwards its own inputs and locals, in the same way
     as a nested template. A bare role never sees a caller by accident. -/
-def State.selectedRole? (s : State) (label : Token) : Option ForwardedRole := do
+def State.selectedRole? (s : State) (label : Token) (operand := false) : Option ForwardedRole := do
   let some inputs := s.calls.fragment? label.toSite | return ⟨label,none⟩
-  let t ← s.calls.inputRole? inputs label
+  let t ← s.calls.inputRole? inputs label operand
   guard (s.missingInput? t.place true).isNone
   return t
 
