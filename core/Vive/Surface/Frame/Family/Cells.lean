@@ -257,7 +257,7 @@ def moreNames (tuple selection : Bool) : Parse Bool := do
 
 /-- A projected identifier still names its private root and any
     supplied suffix. Read those spellings once across the header. -/
-def columnRoots (s : Cursor) (count : Nat) (role : String → String) : Std.HashMap String String := Id.run do
+def columnRoots (s : Cursor) (count : Nat) : Std.HashMap String String := Id.run do
   let mut roots : Std.HashMap String String := {}
   let mut left := count
   for i in [:s.pos] do
@@ -267,27 +267,29 @@ def columnRoots (s : Cursor) (count : Nat) (role : String → String) : Std.Hash
       let written := match t.role with
         | .composed ((0,m)::_) => m.spelling?.map (· ++ t.text.drop m.width)
         | _ => t.privateSpelling? t.text
-      if let some name := written then roots := roots.insert t.text (role name)
+      if let some name := written then roots := roots.insert t.text (roleKey name)
     left := left-1
     if left == 0 then break
   return roots
 
-def columnRole (roots : Std.HashMap String String) (role : String → String) (name : String) :=
-  let key := role name
-  if key.front == '{' then role key else roots.getD key key
+def columnRole (roots : Std.HashMap String String) (name : String) :=
+  let key := roleKey name
+  if key.front == '{' then roleKey key else roots.getD key key
 
-def parameters (tuple : Bool) (joined selection := false) (role := roleKey)
+def parameters (tuple : Bool) (joined selection written := false)
     (index? : Option String := none) : Parse (Array String) := do
   let names ← series (parameter joined) (moreNames tuple selection)
   if tuple then expect ")"
-  let s ← get
-  let columns := boundNames selection (index?.toList ++ names.toList)
-  let key := if selection && joined && !columns.tail.isEmpty then
-      columnRole (columnRoots s (names.size + index?.isSome.toNat) role) role
-    else role
-  unless Vive.allDistinct (columns.map key) do
-    syntaxError (← peek) "duplicate family parameter"
-  return names
+  -- Establish shadowing before checking the resolved column names.
+  if written then pure names else do
+    let s ← get
+    let columns := boundNames selection (index?.toList ++ names.toList)
+    let key := if selection && joined && !columns.tail.isEmpty then
+        columnRole (columnRoots s (names.size + index?.isSome.toNat))
+      else roleKey
+    unless Vive.allDistinct (columns.map key) do
+      syntaxError (← peek) "duplicate family parameter"
+    return names
 
 def cells (read : Parse α) (arity : Nat) (out : Array α) (comma := true) : Parse (Array α) :=
   match arity with

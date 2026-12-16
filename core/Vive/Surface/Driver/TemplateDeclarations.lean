@@ -195,7 +195,7 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
   let supplied := original[0]!.text != "static" || !(op matches "for" | "expand") || mark.text != "in"
   let fields := (original.extract 2 pos).push {mark with text := "in"}
   let head := fun tokens =>
-    (Pass.finish (Frame.Family.binders true id <* expect "in") {path,tokens}).toOption.map Prod.fst
+    (Pass.finish (Frame.Family.binders true (written := true) <* expect "in") {path,tokens}).toOption.map Prod.fst
   -- Composed binders are checked after substitution. Keep their written keys.
   let b ← head fields <|> head (fields.map fun t => if t.text.contains '{' then
     {t with text := "_",role := .privateWord t.text} else t)

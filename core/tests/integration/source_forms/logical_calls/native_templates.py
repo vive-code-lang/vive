@@ -133,6 +133,18 @@ pub fn caller() -> result joined:word
             self.source.write_text(source.replace(old, new))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
 
+    def test_nested_declaration_keeps_both_column_names(self):
+        source = """fragment Put(place dst, syntax `col`)
+  static for col in [old]
+    static for (col,`col`) in [(2,3)]
+      dst = col *% 10 +% `col`
+pub fn caller() -> answer:word
+  expand Put(answer,other)
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (23,))
+        self.source.write_text(source.replace("answer,other", "answer,col"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
+
     def test_selected_loop_keeps_bare_and_braced_columns_distinct(self):
         fn = self.export("""fragment Pick(place dst, syntax {left}, syntax {right})
   dst = {left} *% 100 +% {right}

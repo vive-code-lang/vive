@@ -4517,7 +4517,11 @@ Give each column and its optional row index a different name.
 Bracing or quoting the same resolved name twice in one header is an
 error. For example, rename the second column of `(n,{n})` to
 `{total}` and use `{total}` to read it. You can repeat the discard
-`_` or bind the same name in separate nested loops.
+`_` or bind the same name in separate nested loops. In a fragment
+with input `` syntax `col` ``, an outer `static for col in [old]`
+leaves both names in a nested `` (col,`col`) `` header intact.
+Passing `other` gives that header two names. Passing `col` repeats
+one name and is an error.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

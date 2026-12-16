@@ -120,8 +120,8 @@ def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (j
     (index? : Option String := none) :=
   let columns := Frame.Family.boundNames selection (index?.toList ++ names)
   let key := if selection && joined && !columns.tail.isEmpty then
-      let roots := Frame.Family.columnRoots t (names.length + index?.isSome.toNat) Frame.Family.roleKey
-      Frame.Family.columnRole roots Frame.Family.roleKey
+      let roots := Frame.Family.columnRoots t (names.length + index?.isSome.toNat)
+      Frame.Family.columnRole roots
     else Frame.Family.roleKey
   (columns.map key).Nodup ∧ ∃ u,
     Series (Binder joined) (MoreNames tuple selection) s names u ∧ Required tuple ")" u t
@@ -146,7 +146,7 @@ theorem parameters_iff : Reads (Frame.Family.parameters tuple joined selection (
     Parameters tuple s names.toList t joined selection index? := by
   unfold Frame.Family.parameters Parameters
   rw [reads_bind]
-  simp only [series_as binder_iff moreNames_iff,require_then,finish_iff]
+  simp only [series_as binder_iff moreNames_iff,require_then,Bool.false_eq_true,ite_false,finish_iff]
   constructor
   · rintro ⟨xs,u,items,_,close,nd,rfl,rfl⟩
     exact ⟨nd,u,items,close⟩

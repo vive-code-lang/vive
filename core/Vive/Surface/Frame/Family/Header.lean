@@ -186,10 +186,10 @@ private def sourceFollows (ts : Array Token) (pos : Nat) :=
     depth := Logical.Rows.depthAfter t.text depth
   return first?
 
-def binders (joined : Bool) (role := roleKey) : Parse Binders := do
+def binders (joined : Bool) (written := false) : Parse Binders := do
   let tuple ← accept "("
   let index ← index? tuple joined
-  let fields ← parameters tuple joined true role index
+  let fields ← parameters tuple joined true written index
   return ⟨tuple,index,fields⟩
 
 def namedSource (name : String) :=
@@ -273,10 +273,10 @@ def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array
   rangeOr scope arity rangeRows (table scope tuple arity)
 
 /-- Stop at the selector so outer bindings cannot replace a new binder. -/
-def loopHead (joined splice : Bool) (role := roleKey) : Parse Binders := do
+def loopHead (joined splice : Bool) : Parse Binders := do
   expect "static"
   expect (if splice then "expand" else "for")
-  let b ← binders joined role
+  let b ← binders joined
   expect "in"
   return b
 

@@ -5279,7 +5279,8 @@ same scope as the corresponding written command. This includes
 supplies one or more of these words. Distinct column spellings MUST
 remain in scope through the same rows as in a literal `static for`.
 A static header MUST give its columns and optional index distinct
-resolved names. Quotes, braces and private addresses do not make
+resolved names. Check the names after accounting for shadowing in
+the receiving scope. Quotes, braces and private addresses do not make
 two uses of the same name distinct. Repeated bare `_` discards
 are allowed. A quoted identifier `` `_` `` follows the name rule.
 Separate declarations can shadow the same name.
