@@ -304,11 +304,13 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
   let selected := if value == wrapped then name else address
   let some (_,line) := lex.headers.find? (·.1.contains selected) | return available
   let some header := lex.rows[line-1]? | return available
+  -- An unrelated enclosing quote cannot authorize a protected
+  -- literal. A supplied column keeps its own operand.
+  let input? := (lex.supplied.lookup line).bind (·.lookup selected)
   let sameScope := !quoted || available && (lex.headers.find? (·.1.contains name)).any fun (_,bound) =>
-    header.statement? == (lex.rows[bound-1]?.bind (·.statement?))
+    input?.isNone && bound < line || header.statement? == (lex.rows[bound-1]?.bind (·.statement?))
   if let some (.via _ uses) := pending? then
-    let some input := (lex.supplied.lookup line).bind (·.lookup selected)
-      | return sameScope || header.statement? != some site
+    let some input := input? | return sameScope
     if let some (_,key) := uses.find? (fun u => header.statement? == some u.1) then
       if input == key || input == Family.unbraced key then return false
       if input.front == '{' && key.front != '{' &&

@@ -5812,7 +5812,8 @@ declare a separate `{key}` column inside its own scope.
 When the caller supplies a column name, an independent operand
 passed by the fragment MUST keep its own scope. A literal `` `Cell` `` keeps its
 lexical layout inside `` static for {`Cell`} in [Wide] `` even when
-the caller has its own `` `Cell` `` column. If the fragment binds
+the caller has its own `` `Cell` `` column. A parameter or default
+in the receiving fragment MUST make that same choice. If the fragment binds
 `` `Cell` `` itself, that column supplies the layout.
 If the issuer binds private `i` and `{i}` and supplies `` `i` ``
 without a quoted column, `{key}` MUST use the `{i}` fallback in

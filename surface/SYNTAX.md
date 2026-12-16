@@ -4556,6 +4556,9 @@ Use `n:{key}` with `word({key}.max)` or `n:key` with `word(key.max)`
 to read the same type in a required parameter, its following default
 and the helper’s body. Nominal domains remain distinct even when
 their ranges match.
+Inside `` static for {`Cell`} in [Wide] ``, pass `` {`Cell`} ``
+to select that layout. A literal `` `Cell` `` still reads the
+helper’s own type even if the caller has a quoted column.
 For example, an outer `` static for {`T`} in [X] `` passes `` `T` ``
 to `syntax S`. Inside `static for S in [Y]`, pass `S` to a second
 helper’s `syntax key`. There `key.max` reads `Y` and `{key}.max`
