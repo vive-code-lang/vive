@@ -4313,29 +4313,35 @@ private def columnOffers (path : CallPath) (words : List Operand)
 
 /-- In a closed call a column can receive the spelling of a lexical
     operand. Read its actual cell after earlier headers have bound. -/
-private def issuedOperands (path : CallPath) (subject : String) (templates : Thunk Source.FamilyMap)
+private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Source.FamilyMap)
     (f : Frame.DeclarationFamily) (target : NestedUse) (loops : List Frame.Family)
     (inputs : Thunk Keys) (scopes : Thunk Scopes) (paths : Array ColumnPath)
     (carried : Std.HashMap String RowOperand) :
     Option (StateM Reads (Array (Std.HashMap String RowOperand))) := do
   -- Each header sees the enclosing column. The call sees the last one.
+  let subject := b.subject
   let open_ := !path.closed
   let bound := fun key => loops.any (fun l => l.names.any (fun k => Frame.Family.roleKey k == key))
   let step ← path.steps.head?
   let guarded := !open_ && step.columns.any fun i =>
     Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft == some "if"
-  let lists := if open_ then [] else (step.line :: step.columns.reverse).filterMap fun i => do
+  let headers := if open_ then [] else (step.line :: step.columns.reverse).filterMap fun i => do
     let scope ← scopes.get.at? i
-    guard (scope.literalList && (guarded || scope.dependency.front != '['))
+    guard scope.literalList
     let row ← scope.loops.head?
-    return (some scope.site,row)
-  guard (!lists.isEmpty || loops.any fun l => l.names.any (fun k => (input? inputs.get k).isSome))
+    return (scope,row)
+  let lists := headers.filter fun (scope,_) => guarded || scope.dependency.front != '['
   let given := target.operands.filter fun p => !omitted p && !p.input.captured
-  -- A relay consumes its selected list input on this row. Keep any
-  -- other varying operands on the same row when forwarding the call.
-  let named := lists.map Prod.snd
-  let paired := path.multiple && given.any (fun p => rowReads named (operandText p))
-  let columns := if paired then lists ++ loops.map (fun row => (none,row)) else lists
+  -- A calculated name can consume a column with no bare reference
+  -- to that column in the caller's operands.
+  let formula := fun (text : String) => text.contains '(' &&
+    Frame.Logical.CodeScope.Formula.present (codeTokens f.definitionId text)
+  let computed := !open_ && given.any (formula ∘ operandText)
+  guard (computed || !lists.isEmpty || loops.any fun l => l.names.any (fun k => (input? inputs.get k).isSome))
+  -- All columns of a closed tuple belong to one row, including a
+  -- digit or quoted label supplied by an enclosing literal list.
+  let paired := computed || !open_ && path.multiple && given.any (fun p => rowReads loops (operandText p))
+  let columns := if paired then headers else lists
   let component := fun (p : Operand) =>
     let word := operandText p
     let name := Source.memberName word
@@ -4352,14 +4358,16 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
   let projections := given.filterMap fun p => do
     guard p.supplied?.isNone
     let word := operandText p
-    if let some (site?,l) := columns.find? (fun (_,l) => rowReads [l] word) then
+    if let some (g,l) := columns.find? (fun (_,l) => rowReads [l] word) then
       if composed word then return (p,none)
       let key := Frame.Family.unbraced word
       let column? := l.names.findIdx? (· == word) <|> l.names.findIdx? (· == key)
-      let quoted := column?.any (fun i => l.rows.any (fun row => row[i]!.front == '`'))
+      let quoted := column?.any fun i => l.rows.any fun row =>
+        row[i]!.front == '`' && !suffixPart row[i]!
       if !quoted then return (p,none)
-      if path.multiple && site?.isSome then return (p,site?)
-    guard (component p || lexical p)
+      if path.multiple then return (p,some g.site)
+    guard (component p || lexical p || paired &&
+      (bound (Frame.Family.roleKey word) || suffixPart word || (Frame.primitiveCell? word).isSome || formula word))
     return (p,none)
   let words := projections.map Prod.fst
   -- Keep every consumed input on the same projected row. An unused
@@ -4416,7 +4424,7 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
          caller := u.bindings,privateRoots := u.privateRoots,fragment := Frame.LocalRow.authored? row u.keys}
       let site ← (Frame.expandLine u.family.file origin row 0 u.bindings call.pad).toOption
       pure (site,params)
-    collect call site params projections holes lexical component (pins.length != projected.length) symbol? prior
+    collect computed paired call site params projections holes lexical component (pins.length != projected.length) symbol? prior
   let supply := fun (slots : List IssuedCell) =>
     slots.foldl (init := carried) fun values (k,value) =>
       let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
@@ -4444,12 +4452,19 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
         pure rows
     return #[carried] ++ choices.map supply
 where
-  collect (call : IssuedCall) (site : Frame.ExpandedRow)
+  suffixPart (word : String) :=
+    let name := Source.memberName word
+    (name.front.isDigit || name.front == '-') && Identifier.valid ("_" ++ name) true
+
+  collect (computed paired : Bool) (call : IssuedCall) (site : Frame.ExpandedRow)
       (params : Array Frame.TemplateFormal) (projections : List (Operand × Option Nat))
       (holes : List Operand) (lexical component : Operand → Bool) (mixed : Bool)
       (symbol? : Option String) (prior : Std.HashSet (List IssuedCell)) := do
     let file := path.root.file
-    let (sites,tokens) ← (issuedTokens file (call.headers.push site)).toOption
+    let cols := if computed then (path.call?.get.bind (·.inputHeaders?)).getD call.headers else call.headers
+    let books? := if computed then
+      some {b.books file with declaration? := fun owner => some (b.names owner)} else none
+    let (sites,tokens,_) ← (issuedCells file (cols.push site) 0 true books?).toOption
     let mut rows := #[]
     let mut seen := prior
     for i in [1:tokens.size] do
@@ -4460,7 +4475,10 @@ where
       let slots ← projections.mapM fun (p,quoted?) => do
         let arg ← args.find? (·.key == p.key)
         if symbol? == some arg.text then return (p.key,none)
-        let key := if arg.text.front == '`' && lexical p then Source.memberName arg.text else arg.text
+        -- Syntax digits keep their spelling. Grouped or computed
+        -- integers contribute their decimal value.
+        let key := if arg.text.front == '`' && lexical p then Source.memberName arg.text
+          else (Frame.primitiveCell? arg.text).elim arg.text toString
         let token := arg.site
         let row := sites[token.toSite.sourceLine-1]!
         -- A whole quote supplied by another column can name a
@@ -4475,7 +4493,8 @@ where
           | .composed [(0,mark)] => mark.pending?.isSome && mark.width == arg.text.length
           | _ => false
         guard (hole || !holes.any (·.key == p.key) &&
-          (Identifier.valid key || quoted?.isSome && Identifier.valid (Source.memberName key)))
+          (Identifier.valid key || suffixPart key ||
+            (quoted?.isSome || paired && key.front == '`') && Identifier.valid (Source.memberName key) true))
         -- Worker signatures are keyed by the supplying declaration.
         let issued := fun (v : Operand) =>
           let line := sites[v.site.toSite.sourceLine-1]!.number
@@ -7542,7 +7561,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let declared := local_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
         let readings ← if !late then pure #[carried] else
-          (callPath?.bind fun path => issuedOperands path b.subject templates f target loops inputs selectors choices_ carried).getD (pure #[carried])
+          (callPath?.bind fun path => issuedOperands path b templates f target loops inputs selectors choices_ carried).getD (pure #[carried])
         let count := (← get).tuples.size
         let tuple? := if target.operands.any suppliedTuple then some count else none
         if tuple?.isSome then

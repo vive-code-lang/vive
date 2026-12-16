@@ -6001,7 +6001,10 @@ module’s `Left_Book` and `Rates::{book}[0]` uses the helper’s
 module MUST NOT displace either selection. The same rule applies
 to a single-column table such as `Price_{book}[0]`.
 For a fixed list of catalog and member pairs, review MUST retain
-which two names each row supplied together.
+which two names each row supplied together. When one syntax cell
+starts with a digit, keep its spelling when forming the name. For
+an arithmetic expression, use the decimal digits computed in the
+expression’s scope.
 Prices from distinct suppliers of the same written catalog name
 MUST remain distinguishable even when their values agree.
 Review MUST retain the prices reached by omitting a public syntax

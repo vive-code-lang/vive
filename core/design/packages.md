@@ -5297,6 +5297,12 @@ this approval intact. Even when a helper forwards an unfilled hole like
 The same applies to `{unused}` when no column binds `unused`.
 If your earlier pin omitted these layouts, review them before renewing it.
 
+If the first pair is `(Fresh,0x1)`, review `Fee_Fresh_0x1`.
+A syntax cell keeps its spelling in a name, including quoted letters
+and leading digits. Passing `{(0x1+1)}` for `lane` selects
+`Fee_Fresh_2` on that row. The expression uses the catalogs visible
+where it was written.
+
 Suppose the second column is `side` and the caller passes
 `` `side` `` for `lane`. A helper can read the literal layout
 `side` with `{lane}.extent` and still read `Fee_Fresh_L` and
