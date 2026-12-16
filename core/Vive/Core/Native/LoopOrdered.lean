@@ -222,7 +222,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   body := body.push (Statement.mark next ++ " ;")
   for (name,s) in cursors do
     if !paired && s.step != 0 then
-      body := body.push (name ++ (if s.step < 0 then " -= " else " += ") ++ word s.step.natAbs ++ ";")
+      body := body.push s!"{name} += {word (s.step % UInt64.size).toNat};"
   body := body ++ updates
   let finish := if split.isSome then Statement.text "" else go t.exit
   return Statement.join "\n" (body.toList ++ ([ "}", finish, "}", "}"] : List Statement))

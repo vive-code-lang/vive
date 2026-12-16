@@ -76,8 +76,8 @@ theorem division_guard (s : Span) (offset : s.offset.natAbs < UInt64.size)
   by_cases down : s.step < 0 <;> simp only [down,if_true,if_false] at room distance <;> omega
 
 
-/-- The ordered renderer starts with a wrapped coefficient and then
-    adds or subtracts unsigned magnitudes, once for each backedge. -/
+/-- The ordered cursor starts with a wrapped coefficient. Each
+    backedge displaces it by the signed stride modulo 2^64. -/
 def displace (x : UInt64) (delta : Int) :=
   if delta < 0 then x - delta.natAbs.toUInt64 else x + delta.natAbs.toUInt64
 

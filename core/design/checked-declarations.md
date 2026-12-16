@@ -711,6 +711,13 @@ typed octet cut is a byte window. The [worker proof](../../proofs/lean/ViveProof
 checks it as a window with one-byte elements. There are no object
 instructions to report under `renderedObjects`.
 
+The [descending byte cursors](../tests/integration/object_views/proofs.py)
+read a field, write through another cursor, then read a wider field
+at the first address. The speed profile can cache an address such as
+`p *% 2`. The [iteration proof](../../proofs/lean/ViveProofs/Renderer/Views/Iteration/Words.lean)
+relates its unsigned C increment to the signed change per lap, modulo
+2⁶⁴.
+
 The [borrowed word](../tests/integration/checked_optimizer/accesses.vive)
 in `borrowed_call` keeps its C pointer width and target in the
 [view proof](../../proofs/lean/checks/ViewServices.lean). For a

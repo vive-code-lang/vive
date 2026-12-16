@@ -132,6 +132,18 @@ pub fn reread_slice(xs:word[], i:word):word
         methods = result['renderedWorker']['theorems']
         assert 'ViveProofs.Renderer.Objects.Group.Current.referent' in methods
         assert 'ViveProofs.Renderer.Objects.referent' not in methods
+    for offset in ('p', 'p *% 2'):
+        probe.write_text(f"""pub fn reverse(edit data:mutbytes, first second count:word):word
+  p, q, sum := first, second, 0
+  for i in ..count
+    at := {offset}
+    data.u16le[@q] = data.u16be[@at]
+    sum +%= data.u32le[@at]
+    p -%= 1
+    q -%= 2
+  return sum
+""")
+        prove(probe, 'reverse', 'renderedViews', 'renderedExport')
     for op in ('/', '%'):
         probe.write_text(f"""pub fn divide(i x n:word):word
   let values:array<word,2>

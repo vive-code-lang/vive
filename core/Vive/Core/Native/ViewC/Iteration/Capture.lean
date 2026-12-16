@@ -25,7 +25,7 @@ def Field.fixed : Field → Bool
   | .binary _ a b => a.fixed && b.fixed
 
 def Field.progress (step : UInt64) : Field → Option Field
-  | .affine v => some (.affine {v with step := step.toNat})
+  | .affine v => some (.affine {v with step := step.toInt64.toInt})
   | v => if step == 0 && v.fixed then some v else none
 
 inductive Calculates (vars : Vars) (get : Lookup) : Expr → Field → Prop where

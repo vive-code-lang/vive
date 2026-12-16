@@ -33,25 +33,10 @@ private theorem indexed {at_ : ViewC.Iteration.Position} {i : Nat} {get : C.Scal
   · rename_i nz
     split at step <;> try contradiction
     rename_i fixed
-    cases src with
-    | binary op x y => simp [ViewC.Iteration.Field.progress,nz] at step
-    | affine x =>
-      cases step
-      have fixed : x.step = 0 := by simpa [ViewC.Iteration.Field.fixed] using fixed
-      have k := eval_literal (get := get) (word_range at_.stride)
-      have times := (eval_binary .mul clock k).trans (Words.mul i.toUInt64 at_.stride)
-      have sum := (eval_binary .add base times).trans (Words.add _ _)
-      have laps : Renderer.Views.Ordinal.Same (i.toUInt64.toNat:Int) i := by
-        unfold Renderer.Views.Ordinal.Same
-        rw [UInt64.toNat_ofNat']
-        omega
-      have joined := (congruent (Renderer.Views.Ordinal.number x entry i)).add (laps.scale at_.stride)
-      rw [UInt64.mul_comm at_.stride i.toUInt64] at joined
-      have val : evaluated entry i (.affine x) + i.toUInt64*at_.stride =
-          evaluated entry i (.affine {x with step := at_.stride.toNat}) := by
-        apply equal
-        simpa [evaluated,projected,Renderer.Views.Ordinal.number,fixed,Int.mul_comm] using joined
-      simpa [nz,val] using sum
+    have k := eval_literal (get := get) (word_range at_.stride)
+    have times := (eval_binary .mul clock k).trans (Words.mul i.toUInt64 at_.stride)
+    have sum := (eval_binary .add base times).trans (Words.add _ _)
+    simpa [nz,accumulated fixed step] using sum
 
 include typed cur in
 theorem reload (read : ViewC.Iteration.Reads f pc loc z e) :

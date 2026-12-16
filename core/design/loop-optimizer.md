@@ -2016,10 +2016,11 @@ and the entry facts that justify each merged window. A single stream
 with its own cursor keeps that origin in its guard. For consecutive
 cells the [span helper](../runtime/vive_views.h) checks the number
 of whole cells available in the direction of travel. A backward
-stream counts from the exclusive end of its first cell. If that
-sum wraps, the result is smaller than one cell and a nonempty stream
-cannot fit. A stream indexed by the loop counter can use the limit
-directly.
+stream counts from the exclusive end of its first cell. A whole-cell
+gate uses a forward stride. For example, a cursor that moves back
+two bytes needs a descending span with the field's actual width.
+If the end of the first cell wraps, a nonempty stream cannot fit.
+A stream indexed by the loop counter can use the limit directly.
 
 Predecessor lists and equations use the original instruction numbers
 even when the loop body is noncontiguous. On each internal edge admitted by the guards,

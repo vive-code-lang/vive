@@ -33,15 +33,17 @@ def evaluated (start : Slots) (lap : Nat) : Native.ViewC.Iteration.Field → UIn
 def fields (memos : List Native.ViewC.Iteration.Field) (start : Slots) (lap : Nat) := memos.map (evaluated start lap)
 def frame (memos : List Native.ViewC.Iteration.Field) (start : Slots) (lap : Nat) (count : UInt64) := lap.toUInt64 :: count :: fields memos start lap
 
-private theorem increased (x : Lane) (step : UInt64) (eq : x.step = step.toNat) :
+private theorem increased (x : Lane) (step : UInt64) (eq : x.step = step.toInt64.toInt) :
     projected x s i + step = projected x s (i+1) := by
+  have delta : Same step.toNat x.step := by
+    unfold Same
+    rw [eq]
+    change (step.toBitVec.toNat : Int) % 2^64 = step.toBitVec.toInt % 2^64
+    unfold BitVec.toInt
+    split <;> omega
   apply equal
-  have h := (congruent (number x s i)).add (show Same (step.toNat:Int) step.toNat from rfl)
-  have add : number x s (i+1) = number x s i + step.toNat := by
-    simp only [number,Int.natCast_add,Int.natCast_one,Int.add_mul,Int.one_mul,eq]
-    omega
-  rw [add]
-  exact h
+  rw [←Ordinal.next,Lane.next,Ordinal.plus,Ordinal.constant,Int.one_mul]
+  exact (congruent (number x s i)).add delta
 
 private theorem stable {field : Native.ViewC.Iteration.Field} (h : field.fixed) : evaluated s i field = evaluated s j field := by
   induction field with
@@ -66,6 +68,18 @@ theorem progresses {x y : Native.ViewC.Iteration.Field} (h : x.progress step = s
     cases h
     rw [beq_iff_eq.mp z,UInt64.add_zero]
     exact ⟨rfl,stable still⟩
+
+/-- Adding the stride times the lap number to a fixed base gives the same word
+    as incrementing the private cell after each lap. -/
+theorem accumulated {x y : Native.ViewC.Iteration.Field} (fixed : x.fixed)
+    (h : x.progress step = some y) :
+    evaluated s i x + i.toUInt64 * step = evaluated s i y := by
+  induction i with
+  | zero => simpa using (progresses (s:=s) (i:=0) h).1
+  | succ i ih =>
+    rw [stable (j:=i) fixed, show (i+1).toUInt64 = i.toUInt64+1 from UInt64.ofNat_add ..,
+      UInt64.add_mul,UInt64.one_mul,←UInt64.add_assoc,ih]
+    exact (progresses h).2
 
 theorem length (h : Declared vars xs ys) : xs.length = ys.length := by
   induction h <;> simp_all

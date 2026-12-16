@@ -16,6 +16,9 @@ private def coverage? (ranges : StoredWord.Plan p) (spine : Loops.Spine p)
     Option (Coverage p ranges spine site.pc site.ordinal site.index site.layout) :=
   let strided := fun (slot : Nat) (atSlot : site.index = .reg slot) => do
     let cursor ← if h : slot = spine.index then h.symm ▸ unit.get.map (·.val) else (cursors.get? slot).join
+    -- Only a forward step can serve as the width of a whole cell.
+    -- The ordered plan fits reverse cursors at the actual field width.
+    guard (cursor.stride.toInt64 > 0)
     let phase := (cursor.phases[site.ordinal]?).getD 0
     if fits : phase.toNat + site.layout.bytes ≤ cursor.stride.toNat then
       return Coverage.strided slot atSlot cursor.stride phase cursor.full (cursor.atSite _ _ site.atPC) fits
