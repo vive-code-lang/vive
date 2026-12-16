@@ -1783,6 +1783,32 @@ pub fn probe() -> plain wrapped:word
         run = request("run", path="app.vive", entry="probe", source=source)
         self.assertEqual(run["observation"]["result"], [112, 112])
 
+    def test_review_distinguishes_a_supplied_peer_from_a_column_default(self):
+        lib = """codes Fee = First=8 Second=32
+type Lane_First = u8
+type Lane_Second = f32
+fragment Read(place dst,syntax key,fee:word=word(Fee::{key}),width:word=sizeof<Lane_{key}>())
+  dst = fee +% width
+fragment Pick(place dst,syntax a,syntax b=DEFAULT)
+  static for a in [Second]
+    expand Read(dst,OPERAND)
+pub fragment Quote(place dst)
+  expand Pick(dst,ARGS)
+"""
+        app = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst)\n"
+        for default, args, active in [("a", "First,First", "First"),
+                                      ("a", "First", "Second"),
+                                      ("{a}", "First", "First")]:
+            for operand in ("b", "{b}"):
+                with self.subTest(default=default, args=args, operand=operand):
+                    source = lib.replace("DEFAULT", default).replace("ARGS", args).replace("OPERAND", operand)
+                    out = request("run", path="app.vive", source=app, files={"lib.vive": source}, entry="run")
+                    self.assertEqual(out["observation"]["result"], 9 if active == "First" else 36)
+                    api = request("api", path="lib.vive", source=source)
+                    self.assertEqual(set(api["aliases"]), {"Lane_" + active})
+                    changed = request("api", path="lib.vive", source=source.replace("First=8", "First=7"))
+                    self.assertEqual(api == changed, active != "First")
+
     def test_review_follows_a_caller_matching_another_column(self):
         lib = """type First = u8
 type Left = u8
