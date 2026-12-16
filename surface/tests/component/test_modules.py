@@ -16,6 +16,27 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_forwarded_worker_input_binds_repeated_uses_of_its_name(self):
+        provider = """fragment Next(place dst, syntax name)
+  step := fn({name}):word => word({name} +% 1)
+  dst = step(255)?
+signature: lane:u8
+pub fragment Use(place dst, syntax item=lane)
+  expand Next(dst,item)
+"""
+        caller = """import widths (Use)
+signature: lane:u16
+pub fn probe(lane:word):word
+  x := 0
+  y := 0
+  expand Use(x)
+  expand Use(y,lane)
+  return x * 2 + y + lane
+"""
+        result = request('run', path='main.vive', files={'widths.vive': provider}, source=caller,
+                         entry='probe', inputs=[5])
+        self.assertEqual(result['observation']['result'], 261)
+
     def test_fragment_reports_the_setting_used_by_a_literal_worker_input(self):
         provider = """signature: lane:u8 spare:u8
 pub fragment Use(place dst, syntax lane)

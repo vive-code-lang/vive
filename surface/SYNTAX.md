@@ -4372,6 +4372,7 @@ caller’s settings, pass the role name through a syntax input and
 write `fn({name})` or `fn(&{name})`.
 To generate a role name from `syntax name`,
 write `fn({name}:word)` and refer to that input as `{name}`.
+This works when a helper receives the name from another fragment.
 A static row can also supply a private place. In the
 [selected input example](../core/tests/integration/source_forms/logical_calls/native_templates.py),
 `static for item in [selected]` gives `fn({item} alt:word)` the first

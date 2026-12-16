@@ -26,7 +26,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
   let types := sig.formals.foldl (fun ts f => ts.insert f.name (f.type.getD "word"))
     (Std.HashMap.emptyWithCapacity captures.all.size)
   let types := captureTypes types captures.all
-  let calls := workerCalls s.calls b.fn.toSite h shapes shadow aliases
+  let calls := workerCalls s.calls b h shapes shadow aliases
   let bind := calls.workerTokens s.cursor.placeNames
   let tokens := bind tokens
   let tokens ← if !h.expression.isEmpty then

@@ -222,6 +222,10 @@ def writtenLabels (h : Logical.Header) (c : Callable) : Callable :=
     let labels := Std.HashMap.ofList h.declaration.sourceSlots
     {c with frame := c.frame.relabel fun slot => labels.getD slot slot}
 
+private def Binding.roleOperands (b : Binding) :=
+  if b.selection?.isSome then [b.key] else
+    (Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))).roles
+
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (typeName? : Option TypeLookup) (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result (Logical.Header × List (String × NamedPlace)) := do
@@ -231,10 +235,8 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     ({h with inputGroups},aliases)
   let defaultsAt := fun (d : PlaceTypes) => do
     if d.inputOpenings.isEmpty && (calls.workerOwners b.fn.toSite).isEmpty then return d
-    let roles := if b.selection?.isSome then [b.key] else
-      (Logical.workerNames (b.params.push (b.fn.toSite.token "<eof>"))).roles
     let mut selected := d
-    for t in roles do
+    for t in b.roleOperands do
       let name := t.operandName.unquoted.text
       if let some author := calls.fragment? t.toSite then
         if let some source := d.issuer?.bind (·.roles? author.definition) then
@@ -295,12 +297,19 @@ def inheritedRoles (parent : Logical.Header) (calls : Callables) (shapes : Recor
 
 /-- Formals and fields opened by the signature are worker names.
     Captures and caller aliases stay in their own lexical scopes. -/
-def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes : RecordShapes)
+def workerCalls (calls : Callables) (b : Binding) (h : Logical.Header) (shapes : RecordShapes)
     (shadow : String → Bool) (aliases : List (String × NamedPlace)) : Callables := Id.run do
+  let site := b.fn.toSite
   let owners := calls.workerScopes site
   if owners.isEmpty then
     return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
+  let supplied := b.roleOperands.filterMap fun t => do
+    let author ← calls.fragment? t.toSite
+    let owner := WorkerOwner.statement author.definition
+    guard (!owners.contains owner)
+    return (t.operandName.unquoted.text,owner)
   let place := fun (names : Std.HashMap String (List (WorkerOwner × WorkerSlot))) label slot (supplied? : Option WorkerOwner) =>
+    let supplied? := supplied? <|> supplied.lookup label
     let owners := supplied?.elim owners fun owner => if owners.contains owner then owners else owner :: owners
     let roles := owners.map fun owner => (owner,WorkerSlot.mk slot site.line)
     names.insert label (roles ++ (names.getD label []).filter (·.2.place != slot))

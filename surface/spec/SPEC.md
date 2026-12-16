@@ -1474,7 +1474,8 @@ inherits only the type. All names obey the usual scope and loan rules.
 In a statement fragment, the type, mode and opening declared for
 a literal worker input belong to the defining file. A syntax input
 that supplies the role name uses the settings where that name was
-written, even when another fragment forwards it. A default keeps
+written, even when another fragment forwards it. Repeated uses of
+that name in the worker body bind to its input. A default keeps
 its defining scope. An imported fragment and its compiled package
 retain the same settings. The public template report includes
 the worker's selected settings, even for a private helper.
