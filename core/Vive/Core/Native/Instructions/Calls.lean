@@ -32,7 +32,8 @@ def Emitter.faultPlan (e : Emitter) (pc : Nat) (slots : List Nat) : FaultPlan :=
     other live owners, in checker-defined unwind order, are its responsibility. -/
 def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Result FaultPlan := do
   let some live := e.proc.unwindAt? pc | throw s!"missing checked unwind plan at {e.proc.decl.name}:{pc}"
-  return e.faultPlan pc <| Cleanup.prioritize (e.proc.prioritiesAt pc) (live.filter fun i => !passed.contains i)
+  let kept := live.filter fun i => !passed.contains i
+  return e.faultPlan pc <| if kept matches _::_::_ then Cleanup.prioritize (e.proc.prioritiesAt pc) kept else kept
 
 def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result FaultPlans :=
   code.foldlM add []

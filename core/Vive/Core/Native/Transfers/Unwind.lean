@@ -77,6 +77,14 @@ theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : 
     split at fetch
     · rename_i slots hit
       simp only [CheckedProc.unwindAt,hit,Option.getD_some]
+      have order (xs : List Nat) :
+          (if xs matches _::_::_ then Cleanup.prioritize (e.proc.prioritiesAt pc) xs else xs) =
+            Cleanup.prioritize (e.proc.prioritiesAt pc) xs := by
+        match xs with
+        | [] => exact (Cleanup.prioritize_perm _ []).eq_nil.symm
+        | [x] => exact (Cleanup.prioritize_perm _ [x]).eq_singleton.symm
+        | _::_::_ => rfl
+      rw [←order]
       exact Except.ok.inj fetch
     · contradiction
   obtain ⟨exit_,member,emit⟩ := Result.mapM_keeps built
