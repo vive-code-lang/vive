@@ -510,28 +510,30 @@ pub fn caller(pick:bool, index:word):word
 
     def test_window_choice_keeps_the_first_element_type(self):
         fn = self.export("""type Tag<F> = word
+type Row<F> = Tag<F>[]
 fn bits<F:float>(tag:Tag<F>, n:F):word => tag +% n.bits
-pub fn caller(first:bool):word
+fn read<F:float>(row:Row<F>, n:F):word => bits(row[0], n)?
+pub fn caller(first:bool) -> bound direct:word
   left:Tag<f32>[2] := [11,13]
   right:Tag<f32>[2] := [29,31]
   a := if first then left[..] else right[..]
-  return bits(a[0],1.25)?
-""", [c.c_bool])
-        assert observe(fn, True)[0] == 11 + 0x3fa00000
-        assert observe(fn, False)[0] == 29 + 0x3fa00000
+  return bits(a[0],1.25)?, read(if first then left[..] else right[..],1.25)?
+""", [c.c_bool], outputs=2)
+        assert observe(fn, True) == (11 + 0x3fa00000,) * 2
+        assert observe(fn, False) == (29 + 0x3fa00000,) * 2
         self.check_framed("sourceProgram")
 
     def test_choice_keeps_a_named_descriptor_type(self):
         fn = self.export("""type Tag<F> = bytes
 fn bits<F:float>(tag:Tag<F>, n:F):word => tag[0] +% n.bits
-pub fn caller(first:bool):word
+pub fn caller(first:bool) -> whole cut:word
   a:Tag<f32> := "A"
   b:Tag<f64> := "B"
   chosen := if first then a else b
-  return bits(chosen,1.25)?
-""", [c.c_bool], outputs=1)
-        assert observe(fn, True) == (65 + 0x3fa00000,)
-        assert observe(fn, False) == (66 + 0x3fa00000,)
+  return bits(chosen,1.25)?, bits(if first then b[..] else a,1.25)?
+""", [c.c_bool], outputs=2)
+        assert observe(fn, True) == (65 + 0x3fa00000, 66 + 0x3ff4000000000000)
+        assert observe(fn, False) == (66 + 0x3fa00000, 65 + 0x3ff4000000000000)
         self.check_framed("sourceProgram")
 
     def test_reference_choices_pair_lenders_without_reordering_arguments(self):

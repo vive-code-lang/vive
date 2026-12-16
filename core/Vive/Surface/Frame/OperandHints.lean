@@ -563,6 +563,10 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
     let v ← h.inspect none parent
     let ty := v.spelling?.bind fun t => (h.calls.indexedElement? h.shapes t).map Prod.snd
     return ⟨h.projectedType? expected ty,.typed⟩
+  | e@(.window parent ..) => do
+    if let some ty := h.declared e then return fixedType ty
+    let src ← h.inspect none parent
+    return ⟨src.spelling?.bind (fun t => (h.calls.window? t false).map Prod.snd),.typed⟩
   | .call t xs@⟨args⟩ => h.writtenCall t xs expected <|
     h.writtenInput? t args expected fun context x => h.inspect context x.val
   | e => pure ⟨h.declared e,.typed⟩

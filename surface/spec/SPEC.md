@@ -2030,7 +2030,8 @@ when it matches the selected storage. A cut constructs a fresh
 window with the parent’s element arguments. Given
 `type Tag<F> = word`, `left:Tag<f32>[2]` and `right:Tag<f32>[2]`,
 `if first then left[..] else right[..]` borrows the selected array
-with element type `Tag<f32>`. A generic read of an element can infer `F = f32`.
+with element type `Tag<f32>`. A generic input `row:Tag<F>[]` infers
+`F = f32` whether you pass the choice directly or bind it first.
 [Window choice example](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 For `a:Key<P,T>` and `b:T`, compare the two arguments for `T`.
