@@ -725,6 +725,9 @@ If `syntax a` and `syntax b` both supply the name `Index`, a row under
 `a::A` reads the first input, `{b}::A` reads the second, and
 `{a}::A` reads the catalog selected by the loop. Each keeps its
 selection when you pass it to a helper that writes the row.
+The resolved braced name `{Index}` also reads the selected catalog.
+If the helper binds a tuple, the names it receives must still be
+distinct after the enclosing loop selects its row.
 A generated procedure can read a sibling code family or table from its
 own `instantiate` even if the provider has a declaration of the same name.
 Inside `static for kind in [codes]`, the heading `{kind} Keys = x`

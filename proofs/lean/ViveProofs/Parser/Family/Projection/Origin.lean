@@ -11,10 +11,11 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.Substitution (instantiate)
 open Vive.Surface.Frame.Substitution renaming Bindings → Env
-open Vive.Surface.Frame.CodeProjection (indent members memberLine bindMore memberStart? orderedInputs)
+open Vive.Surface.Frame.CodeProjection (indent members memberLine bindMore memberStart? orderedInputs readHeader columnAliases aliasValues
+  bindAliases)
 open Vive.Surface.Frame.FamilyPass (original)
 namespace Projection
-open Vive.Surface.Frame.FamilyOutput (InstanceScope RowSelection)
+open Vive.Surface.Frame.FamilyOutput (InstanceScope RowSelection bindKey)
 
 /-- Each character in a surviving operand maps to its original offset. -/
 theorem memberStart_exact (h : memberStart? width pos edits = some moved) (inside : offset < width) :
@@ -41,14 +42,39 @@ theorem memberStart_ordered (order : orderedInputs (arg :: rest))
     rw [List.cons_append,memberStart?,if_pos (Nat.le_trans fit order.1)]
     exact ih order.2 (by omega)
 
-def Preserves (P : Env → Prop) (env : Env) : Vive.Surface.Frame.FamilyDirective.Action → Prop
+/-- A unique resolved name selects the same value and source as its slot. -/
+theorem alias_provider (row : InstanceScope) (aliases : List (String × String))
+    (has : (slot,name) ∈ aliases) (only_ : ∀ k, (k,name) ∈ aliases → k = slot)
+    (value : row.values[slot]? = some v) (source : row.keys[slot]? = some s) :
+    (bindAliases aliases row).values[name]? = some v ∧ (bindAliases aliases row).keys[name]? = some s := by
+  unfold bindAliases aliasValues
+  obtain ⟨ys,rfl⟩ : ∃ ys : List (String × String), aliases = ys.reverse := ⟨aliases.reverse,by simp⟩
+  induction ys with
+  | nil => contradiction
+  | cons item xs ih =>
+    simp only [List.reverse_cons] at has only_ ⊢
+    obtain ⟨k,n⟩ := item
+    simp only [List.foldl_append, List.foldl_cons, List.foldl_nil]
+    by_cases eq : n = name
+    · subst n
+      rw [only_ k (by simp), value, source]
+      simp [bindKey]
+    · have mem : (slot,name) ∈ xs.reverse := by simpa [Ne.symm eq] using has
+      obtain ⟨a,b⟩ := ih mem (fun j h => only_ j (List.mem_append_left _ h))
+      constructor
+      · cases row.values[k]? <;> simpa [Std.HashMap.getElem?_insert,eq,Ne.symm eq] using a
+      · cases row.keys[k]? <;> simp only [bindKey]
+        all_goals (try split) <;> simpa [bindKey,Std.HashMap.getElem?_insert,Std.HashMap.getElem?_erase,eq,Ne.symm eq] using b
+
+def Preserves (P : Env → Prop) (env : Env) (names : List (String × String)) : Vive.Surface.Frame.FamilyDirective.Action → Prop
   | .binding key value => P (env.insert key value)
-  | .rows f _ => ∀ vs ∈ f.rows.toList, P (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs))
+  | .rows f _ => ∀ vs ∈ f.rows.toList, P (aliasValues names (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs)))
 
 structure Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) : Prop where
   render : ∀ grouped env row, P env → P ((Vive.Surface.Frame.CodeProjection.cellBindings grouped env row).getD env)
   extend : ∀ lines r (env : InstanceScope) prev stop d, P env.values →
-    Choice (lexicalScope codes env) path lines r env.values prev (some (stop,d)) → Preserves P env.values d
+    Choice (lexicalScope codes env) path lines r env.values prev (some (stop,d)) →
+      Preserves P env.values ((columnAliases codes.fragmentSites env.values (readHeader path lines r)).getD []) d
 
 /-- A supplied physical row keeps its substitution. A projected member
     shares cells only with operands from the same source and scope. -/
@@ -97,8 +123,8 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
     Captured grouped env.source?.isSome xs P x := by
   let one := fun env prev m xs ys (_ : Rows grouped codes path lines sites env prev m xs ys) =>
     P env.values → x ∈ ys → Captured grouped env.source?.isSome xs P x
-  let many := fun env f m xs vs ys (_ : Copies grouped codes path lines sites env f m xs vs ys) =>
-    (∀ v ∈ vs, P (env.values.insertMany (Vive.Surface.Frame.Substitution.columns f.names v.1))) →
+  let many := fun env f names m xs vs ys (_ : Copies grouped codes path lines sites env f names m xs vs ys) =>
+    (∀ v ∈ vs, P (aliasValues names (env.values.insertMany (Vive.Surface.Frame.Substitution.columns f.names v.1)))) →
     x ∈ ys → Captured grouped env.source?.isSome xs P x
   refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ ?_ plan valid hit
   · intros; simp [one]
@@ -120,10 +146,11 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
     · exact (ih valid h).include_ (fun _ v => .tail _ (cut.source.symm ▸ List.mem_append_right _ v))
   · intro r m env prev stop key value tail out _ sel _ rest valid hit
     exact (rest (ok.extend _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ (List.dropWhile_subset _ m))
-  · intro r m env prev stop f test tail first body next expanded out _ sel cut _ _ inner rest valid hit
+  · intro r m env prev stop f test first body next names expanded out tail _ sel cut aliases _ _ inner rest valid hit
     rcases List.mem_append.mp hit with h|h
     · have allowed := ok.extend _ _ _ _ _ _ valid sel
-      have rows : ∀ v ∈ f.rows.toList.zipIdx, P (env.values.insertMany (Vive.Surface.Frame.Substitution.columns f.names v.1)) := by
+      rw [aliases] at allowed
+      have rows : ∀ v ∈ f.rows.toList.zipIdx, P (aliasValues names (env.values.insertMany (Vive.Surface.Frame.Substitution.columns f.names v.1))) := by
         rintro ⟨v,j⟩ hit
         obtain ⟨_,_,eq⟩ := List.mem_zipIdx hit
         rw [eq]
@@ -131,7 +158,7 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
       exact (inner rows h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_left _ v)))
     · exact (rest valid h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_right _ v)))
   · intros; simp [many]
-  · intro m body rows env f tail out values _ _ left right valid hit
+  · intro names m body rows env f tail out values _ _ left right valid hit
     obtain ⟨one,more⟩ := List.forall_mem_cons.mp valid
     rcases List.mem_append.mp hit with h|h
     · have same : ((env.plan f lines).select values.1 values.2).source?.isSome = env.source?.isSome := by

@@ -143,17 +143,18 @@ mutual
     | loop (align : indent r = margin) (read : Choice (lexicalScope codes env) path lines (r.origin.number-1) env.values prev (some (stop, .rows f test)))
         (cut : CoreSyntax.Cut (follows sites true margin)
           (tail.dropWhile (·.origin.number ≤ stop)) (first::body) next_)
-        (each : Copies grouped codes path lines sites env f (indent first) (first::body) f.rows.toList.zipIdx expanded)
+        (aliases : columnAliases codes.fragmentSites env.values (readHeader path lines (r.origin.number-1)) = some names)
+        (each : Copies grouped codes path lines sites env f names (indent first) (first::body) f.rows.toList.zipIdx expanded)
         (rest : Rows grouped codes path lines sites env test margin next_ out) :
         Rows grouped codes path lines sites env prev margin (r::tail) (expanded ++ out)
 
   inductive Copies (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat) :
-      InstanceScope → Family → Nat → List ExpandedRow →
+      InstanceScope → Family → List (String × String) → Nat → List ExpandedRow →
         List (Array String × Nat) → List ExpandedRow → Prop where
-    | nil : Copies grouped codes path lines sites env f m body [] []
-    | cons (bound : Rows grouped codes path lines sites ((env.plan f lines).select values.1 values.2) none m body rows)
-        (rest : Copies grouped codes path lines sites env f m body tail out) :
-        Copies grouped codes path lines sites env f m body (values::tail) (rows ++ out)
+    | nil : Copies grouped codes path lines sites env f names m body [] []
+    | cons (bound : Rows grouped codes path lines sites (bindAliases names ((env.plan f lines).select values.1 values.2)) none m body rows)
+        (rest : Copies grouped codes path lines sites env f names m body tail out) :
+        Copies grouped codes path lines sites env f names m body (values::tail) (rows ++ out)
 end
 
 private theorem pushed (env : InstanceScope) (xs : List ExpandedRow) (s : Array ExpandedRow) :
@@ -165,8 +166,8 @@ private theorem pushed (env : InstanceScope) (xs : List ExpandedRow) (s : Array 
 private theorem copies (go : ∀ env acc out, emit grouped codes path lines sites env m body acc = .ok out →
     ∃ ys, Rows grouped codes path lines sites env none m body ys ∧ out.toList = acc.toList ++ ys)
     (h : List.foldlM (fun acc (values : Array String × Nat) =>
-      emit grouped codes path lines sites ((env.plan f lines).select values.1 values.2) m body acc) acc vs = .ok out) :
-    ∃ ys, Copies grouped codes path lines sites env f m body vs ys ∧ out.toList = acc.toList ++ ys := by
+      emit grouped codes path lines sites (bindAliases names ((env.plan f lines).select values.1 values.2)) m body acc) acc vs = .ok out) :
+    ∃ ys, Copies grouped codes path lines sites env f names m body vs ys ∧ out.toList = acc.toList ++ ys := by
   induction vs generalizing acc with
   | nil => cases h; exact ⟨[],.nil,by simp⟩
   | cons v vs ih =>
@@ -238,12 +239,15 @@ theorem emitted {env : InstanceScope} {digits : Option (NumberedCells grouped en
               intro y mem
               exact live y (.tail r (List.dropWhile_subset _ (cut.source.symm ▸ mem)))
             dsimp only at h
-            obtain ⟨mid,all,more⟩ := bind_ok h
-            obtain ⟨xs,each,a⟩ := copies (fun _ _ _ h =>
-              emitted h (fun y mem => inside y (List.mem_append_left _ mem))) all
-            obtain ⟨ys,rest,b⟩ := emitted more (fun y mem => inside y (List.mem_append_right _ mem))
-            exact ⟨xs ++ ys,.loop (beq_iff_eq.mp aligned) step cut each rest,
-              by rw [b,a,List.append_assoc]⟩
+            split at h
+            next names keys =>
+              obtain ⟨mid,all,more⟩ := bind_ok h
+              obtain ⟨xs,each,a⟩ := copies (fun _ _ _ h =>
+                emitted h (fun y mem => inside y (List.mem_append_left _ mem))) all
+              obtain ⟨ys,rest,b⟩ := emitted more (fun y mem => inside y (List.mem_append_right _ mem))
+              exact ⟨xs ++ ys,.loop (beq_iff_eq.mp aligned) step cut keys each rest,
+                by rw [b,a,List.append_assoc]⟩
+            next => contradiction
     next => contradiction
 termination_by rows.length
 decreasing_by

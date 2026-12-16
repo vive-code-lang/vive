@@ -872,10 +872,25 @@ fragment Row(syntax x,syntax y,syntax z)
     args = ("run", "--entry", "probe", "--inputs", "hex:aabbccdd", "0")
     expected = {"status": "ok", "result": 123, "mutableBytes": [[170, 71, 83, 97]]}
     assert invoke(app, *args) == expected
+    # The helper receives the outer selection and binds its resolved name.
+    rows = lib / "rows.vive"
+    repeated = rows.read_text()
+    resolved = """codes Catalog = A=0
+codes Index = A=3
+pub fragment Pair(syntax a,syntax b)
+  static for {a} in [Catalog]
+    expand Row(a,{b},{Index},Tail)
+fragment Row(syntax x,syntax y,syntax z,syntax q)
+  static for ({z},{q}) in [(Index,Catalog)]
+    First x::A {y}::A {Catalog}::A
+"""
+    rows.write_text(resolved)
+    assert invoke(app, *args) == expected
+    rows.write_text(resolved.replace(",Tail)", ",Catalog)"))
+    invoke(app, error="duplicate family parameter")
     # Both occurrences on the inner header must keep their private
     # marks even when the two line numbers have different widths.
-    rows = lib / "rows.vive"
-    rows.write_text(rows.read_text().replace("    static for", "\n" * 10 + "    static for"))
+    rows.write_text(repeated.replace("    static for", "\n" * 10 + "    static for"))
     pack_dependency(lib, app)
     assert invoke(app, *args, cache="cold") == expected
     caller = app / "lib.vive"

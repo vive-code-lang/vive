@@ -267,7 +267,7 @@ def projectRow (row : ExpandedRow) (outer inner : List ColumnSlot)
       if let some s := roles.find? (·.selects role value) then
         let wrap := value.front == '{' || role.front == '{'
         value := if wrap then "{" ++ s.symbol ++ "}" else s.symbol
-        let mark := {width := s.symbol.length : LocalMark}
+        let mark := {width := s.symbol.length, spelling? := if s.literal then none else some s.name : LocalMark}
         keys := keys.insert role {entry.getD {} with marks := [(wrap.toNat,mark)]}
     copy := copy.replace edit.removed value
     start := edit.start + edit.inserted
@@ -282,6 +282,7 @@ def projectInputs (u : Use) (rows : List ExpandedRow) (active : Active) : List E
   let lines := src.map (·.text)
   let sites := src.map (·.origin)
   let privateKeys := u.privateKeys
+  let stem := privateStem ++ "P_" ++ String.intercalate "_" ((active.address 0).map toString) ++ "_"
   let mut scope : List ColumnSlot := []
   let mut out := Array.emptyWithCapacity src.size
   let mut depth := 0
@@ -296,18 +297,16 @@ def projectInputs (u : Use) (rows : List ExpandedRow) (active : Active) : List E
         let .ok (b,c) := FamilyDirective.loopInput u.family.file (rowTemplate ts) | out := out.push row; continue
         let sep := c.tokens[c.pos-1]!
         let mut inner := scope
-        let addr := String.intercalate "_" ((active.address i).map toString)
-        let mut labels : Std.HashMap String String := {}
         for (name,key) in RowBinding.inputSlots sites c.tokens 0 b.names c.tokens do
+          -- An input can also supply the whole tuple, including its punctuation.
+          unless b.names.contains name do continue
           let literal := privateKeys.contains key
-          let label := Family.roleKey (if literal then key else name)
-          if label == "_" then continue
-          -- Give duplicate spellings the same name for the catalog check.
-          -- One mark can serve the binder and its earlier use on this
-          -- very row. Keep the symbol when this role shadows itself.
-          let current := labels[label]? <|> (scope.find? (·.role == key)).map (·.symbol)
-          let symbol := current.getD (privateStem ++ "P_" ++ addr ++ "_" ++ toString labels.size)
-          labels := labels.insert label symbol
+          if name == "_" then continue
+          -- The header and its selector can read different roles at the
+          -- same source key. Both occurrences share a mark and its width.
+          let brace := if key.front == '{' then "H" else "N"
+          let quote := if (Family.unbraced key).front == '`' then "Q" else "S"
+          let symbol := stem ++ brace ++ quote ++ Identifier.component (Family.roleKey key)
           inner := ⟨margin,key,name,symbol,literal⟩ :: inner
         for j in [i:stop] do
           let r := src[j]!
@@ -543,6 +542,10 @@ private def projected (rows : Array ExpandedRow) : Array ExpandedRow := Id.run d
       unless literal.startsWith privateStem do continue
       if let some m := r.origin.privateMark? t.column t.text then
         positions := positions.push (t.column - 1 + m.width)
+        -- An input used only as a binder may have no unmarked occurrence.
+        if let some name := m.spelling? then
+          let label := Family.unbraced name
+          if label.startsWith privateStem then literals := label :: literals
       else literals := literal :: literals
     if !positions.isEmpty then edits := edits.push (i,positions)
   if literals.isEmpty then return rows

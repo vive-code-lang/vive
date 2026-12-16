@@ -38,6 +38,22 @@ private theorem projectedBindings grouped env row (ok : Environment env) :
         · exact valid.insert _ (integer _)
     exact fold none ok
 
+private theorem copied (names) (ok : Environment env) :
+    Environment (Vive.Surface.Frame.CodeProjection.aliasValues names env) := by
+  unfold Vive.Surface.Frame.CodeProjection.aliasValues
+  suffices ∀ acc, Environment acc → Environment
+      (names.foldl (fun acc (key,name) => (env[key]?).elim acc (acc.insert name)) acc) from this env ok
+  induction names with
+  | nil => exact fun _ h => h
+  | cons p _ ih =>
+    intro acc valid
+    obtain ⟨key,name⟩ := p
+    rw [List.foldl_cons]
+    apply ih
+    cases h : env[key]? with
+    | none => simpa [h] using valid
+    | some v => simpa [h] using valid.insert name (ok key v h)
+
 private theorem binds (books : Books codes) : Binds Environment codes path := by
   refine ⟨projectedBindings, ?_⟩
   intro lines r env prev stop d ok step
@@ -47,12 +63,12 @@ private theorem binds (books : Books codes) : Binds Environment codes path := by
   cases step with
   | loop _ capture use_ =>
     intro vs hit
-    exact selectedColumns _ (selected use_ capture.2.1 lexical ok vs hit) ok
+    exact copied _ (selectedColumns _ (selected use_ capture.2.1 lexical ok vs hit) ok)
   | staged _ use_ =>
     have valid := directiveValues use_ ok (by intro xs eq; cases eq; exact lexical)
     cases d with
     | binding key value => exact many (xs:= [(key,value)]) ok (List.forall_mem_cons.mpr ⟨valid,by simp⟩)
-    | rows _ _ => exact fun vs hit => selectedColumns _ (valid vs hit) ok
+    | rows _ _ => exact fun vs hit => copied _ (selectedColumns _ (valid vs hit) ok)
 
 theorem lookupHeader {first : ExpandedRow} {body : Array ExpandedRow} (clean : Single first.text) :
     Written (Lookup.block path ((#[first] ++ body).map (·.text)) 0).header.words := by

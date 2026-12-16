@@ -423,6 +423,47 @@ def cellBindings (grouped : Bool) (env : Substitution.Bindings) (call : Bool) :
 abbrev NumberedCells (grouped : Bool) (env : Substitution.Bindings) :=
   { cells : Option Substitution.Bindings // cells = cellBindings grouped env false }
 
+/-- Resolve the supplied names before entering the row. A selected
+    operand can supply a helper's binder, so distinctness is checked
+    after this selection as well as on the written header. -/
+def columnAliases (sites : Array RowOrigin) (env : Substitution.Bindings) (header : Header) :
+    Option (List (String × String)) := Id.run do
+  if sites.isEmpty then return some []
+  let .loop input := header | return some []
+  let .ok ((b,c),_) := input.get | return some []
+  let mut aliases := []
+  let mut roles : Substitution.Bindings := {}
+  for i in [2:c.pos-1] do
+    let t := c.tokens[i]!
+    let key := ((Family.wholeHole? t).filter b.names.contains).getD t.text
+    let label := Family.unbraced key
+    unless label.startsWith privateStem do continue
+    let some row := sites[t.sourceLine-1]? | continue
+    let some mark := row.mark? (t.sourceColumn+(key.front == '{').toNat) | continue
+    let some name := mark.spelling? | do
+      if let .bound role _ _ := row.token t.sourceColumn then roles := roles.insert key role
+      continue
+    let source := Family.unbraced name
+    let suffix := label.drop mark.width
+    let value := if name.front == '{' && source.startsWith privateStem then
+        env.getD ("{" ++ source ++ suffix ++ "}") name
+      else bindName env name
+    roles := roles.insert key value
+    let alias := "{" ++ Family.unbraced value ++ "}"
+    if value == name || !env.contains alias then aliases := (key,alias) :: aliases
+  if !roles.isEmpty && b.names.size > 1 then
+    let names := Family.boundNames true (b.names.toList.map fun k => roles.getD k k)
+    unless Vive.allDistinct (names.map Family.roleKey) do return none
+  return some aliases
+
+def aliasValues (names : List (String × String)) (env : Substitution.Bindings) :=
+  names.foldl (fun acc (key,name) => (env[key]?).elim acc (acc.insert name)) env
+
+/-- Both names read the same cell in its supplying module. -/
+def bindAliases (names : List (String × String)) (row : InstanceScope) : InstanceScope :=
+  let keys := names.foldl (fun acc (key,name) => FamilyOutput.bindKey acc name row.keys[key]?) row.keys
+  {row with keys, values := aliasValues names row.values}
+
 def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat)
     (scope : InstanceScope) (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none)
     (read := readHeader path lines)
@@ -454,8 +495,10 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     let (body,next) := rest.span (follows sites true margin)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let child := indent first
+    let some names := columnAliases codes.fragmentSites scope.values (read (row.origin.number-1))
+      | failAt path site "S_SYNTAX" "duplicate family parameter"
     let out ← (scope.plan f lines).foldM out fun acc env =>
-      emit grouped codes path lines sites env child body acc none read
+      emit grouped codes path lines sites (bindAliases names env) child body acc none read
     emit grouped codes path lines sites scope margin next out test read digits
 partial_fixpoint
 
