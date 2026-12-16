@@ -8,6 +8,20 @@ from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_reexport_one_method_of_a_renamed_interface(self):
+        (self.work / "provider.vive").write_text("""pub interface Probe
+  fn key(self:Self):word
+fn add(x:word):word => x +% 37
+impl Probe for word
+  key = add
+""")
+        (self.work / "bridge.vive").write_text('pub import "provider.vive" (Probe as Reader)\n')
+        (self.work / "keys.vive").write_text('pub import "bridge.vive" (Reader_key as lookup)\n')
+        fn = self.export("""import "keys.vive" (lookup)
+pub fn caller(x:word):word => lookup(x)?
+""", [WORD], outputs=1)
+        assert observe(fn, 5) == (42,)
+
     def test_method_receivers_supply_the_same_evidence_as_written_inputs(self):
         fn = self.export("""type Mark<T> = u8
 type Other<T> = u8

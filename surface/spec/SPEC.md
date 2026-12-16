@@ -9210,7 +9210,9 @@ The caller writes `Accumulate.push(edit total,n)?`. Each receiver fixes
 one associated-type tuple. With `import accumulate as lib`, write
 `impl lib.Accumulate<word> for Total`. The binding refers to the defining
 interface under every visible alias. Selecting `Accumulate as Writer` grants
-`Writer.push`. Selecting a procedure as `Writer_push` alone does not
+`Writer.push`. If `bridge` re-exports `Accumulate as Writer`, then
+`pub import bridge (Writer_push as send)` publishes that method as `send`
+with the original dispatch. Selecting a procedure as `Writer_push` alone does not
 introduce an interface named `Writer`. If the interface is visible,
 declaring or importing a different worker as `Writer_push` is a conflict.
 A private interface and its implementations stay in the declaring file. [Worked examples](../../core/std/accumulate.md)

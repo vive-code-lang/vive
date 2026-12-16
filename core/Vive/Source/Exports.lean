@@ -149,10 +149,20 @@ def ImportPlan.order (plan : ImportPlan) : Except String ImportPlan := do
 
 /-- Run this projection as headers become available. Final binding below
     checks that every requested member has an exported declaration. -/
-def ImportPlan.publish (plan : ImportPlan) (units : ExportIndex) : ExportIndex :=
-  plan.forwarding.foldl (fun index (owner,d) =>
+def ImportPlan.publish (plan : ImportPlan) (units : ExportIndex) : ExportIndex := Id.run do
+  let expose := fun (index : ExportIndex) owner (d : Selection) src =>
+    index.alter owner fun old => some ((old.getD {}).select src d.name d.local_)
+  let mut index := units
+  let mut pending := #[]
+  for (owner,d) in plan.forwarding do
     let src := index.getD d.source {}
-    index.alter owner fun old => some ((old.getD {}).select src d.name d.local_)) units
+    if src.contains d.name then index := expose index owner d src
+    else pending := pending.push (owner,d)
+  -- An interface selection also publishes individually selectable methods.
+  -- Once its name arrives, their own aliases follow the explicit edge order.
+  for (owner,d) in pending do
+    index := expose index owner d (index.getD d.source {})
+  return index
 
 abbrev QualifiedImports (units : ExportIndex) := Std.DHashMap (String × String)
   fun k => {ns // ns = ({} : FileExports).qualify (units.getD k.2 {}) k.1}
