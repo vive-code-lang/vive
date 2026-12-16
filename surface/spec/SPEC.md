@@ -779,6 +779,11 @@ range can supply only earlier inputs. A later default that names
 the list keeps this scope. An expired static binding is absent
 from `forwarded`. This rule also applies to known targets when
 a forwarded name determines an input type or default.
+A syntax default of `..` supplies only preceding bindings.
+At `expand put(dst,gap)` with `syntax gap=..`, a known target
+can receive a range or an explicit replacement for `gap`.
+A syntax default naming an earlier value or place can use its
+lexical name in a type or catalog selector.
 The caller can also receive a list as one argument and unpack it
 later. A literal `..` in that list contributes to `forwarded`.
 For lists passed on by name, `operandLists` gives each list with

@@ -477,10 +477,17 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     value.map fun a => {a with literal := true}
   else value
 
+private def liveInput (p : Frame.TemplateFormal) :=
+  p.input matches .capture .place | .capture (.value _)
+
 private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
     (passed : Captured) (closed := false) : Captured :=
   f.parameters.foldl (init := {}) fun earlier p =>
-    let value := passed[p.key]?.getD (p.default?.bind (fixedArgument b f.definitionId earlier closed ·))
+    let value := passed[p.key]?.getD <| p.default?.bind fun text =>
+      let key := if text.front == '{' && !earlier.contains text then Frame.Family.unbraced text else text
+      if !p.input.captured && earlier.contains key && f.parameters.any (fun prev => prev.key == key && liveInput prev) then
+        some {site := f.definitionId,text := Frame.Family.roleKey key,literal := true}
+      else fixedArgument b f.definitionId earlier closed text
     earlier.insert p.key value
 
 private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
@@ -962,7 +969,7 @@ private def lexicalInputs (f : Frame.DeclarationFamily) (loops : List Frame.Fami
     (known : Thunk Captured) : Thunk Captured × (String → Bool) :=
   let site := f.definitionId
   let live := fun (p : Frame.TemplateFormal) =>
-    (p.input matches .capture .place | .capture (.value _)) && !loops.any (·.names.contains p.key)
+    liveInput p && !loops.any (·.names.contains p.key)
   let types := Thunk.mk fun _ => f.parameters.foldl (init := known.get) fun args p =>
     if !live p || !args.contains p.key then args else
     let name := Frame.Family.roleKey p.key
@@ -2183,10 +2190,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
 private def groupedOperand (assembly : Bool) (text : String) :=
   text.front == '(' && text.back == ')' || assembly && text.front == '[' && text.back == ']'
 
-/-- An assembly loop can select a bracketed list's members. Only a
-    parenthesized list can stand for a call's entire argument list. -/
+/-- An assembly loop can select a bracketed list's members. A
+    parenthesized list or a marker can supply a whole call's operands. -/
 private def suppliedList? (assembly : Bool) (link : Link) :=
-  link.tuple?.filter fun (_,text) => assembly || text.front == '('
+  link.tuple?.filter fun (_,text) => assembly || text.front == '(' || text == ".."
 
 private def suppliedTuple (assembly : Bool) (p : Operand) :=
   !p.input.captured && !omitted p && groupedOperand assembly p.text
@@ -2196,7 +2203,7 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
     (links : Thunk Links) : StateM Reads (Thunk Links) := do
   let default? := fun (p : Frame.TemplateFormal) =>
     p.default?.filter fun text => !p.input.captured &&
-      groupedOperand (f.assembly || !f.statements) text && !passed.contains p.key
+      (text == ".." || groupedOperand (f.assembly || !f.statements) text) && !passed.contains p.key
   unless f.parameters.any (fun p => (default? p).isSome) do return links
   let mut earlier : Captured := {}
   let mut names : Links := {}
@@ -2245,7 +2252,9 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
       {text := raw,reads,layouts,tuple?,kind := if argument then .caller else .fixed}
     let given := !omitted p && !p.input.captured
     let values? := if direct && !p.text.isEmpty then some observed else none
-    let value := if !given then none else (supply p.text values?).map fun a =>
+    -- A default marker may be overridden by a single operand. Its
+    -- default spelling is meaningful only as a range.
+    let value := if !given || link.tuple?.any (·.2 == "..") then none else (supply p.text values?).map fun a =>
       (spelled p).elim a fun hint => {a with spelling? := some hint}
     let syntax_ := if given then syntax_.insert p.key value else syntax_
     (syntax_,next.insert p.key link,⟨p.supplied?.isSome,value,link⟩ :: actuals)
@@ -3008,16 +3017,16 @@ private def comparisonCalls (choices : ComparisonSites) (cursor : Cursor)
       comparisonPrefixes helper choices next spread stop else next
   return layouts.toList.filterMap fun (s,n) => if n == base then none else accept s
 
-/-- Calls in one scope share the spellings that can delimit an application. -/
+/-- Calls share spellings that can delimit an application or supply a range. -/
 private structure HelperInputs where
   values : Captured := {}
-  angles : Thunk Keys := Thunk.mk fun _ =>
+  delimiters : Thunk Keys := Thunk.mk fun _ =>
     values.filterMap fun _ v => v.bind fun a =>
-      if a.text.contains '<' || a.text.contains '>' then some a.text else none
+      if a.text == ".." || a.text.contains '<' || a.text.contains '>' then some a.text else none
 
-/-- A supplied piece of syntax can carry the opener or closer.
+/-- A syntax input can delimit an application or stand for a range.
     Read known spellings, keeping each part at the original operand. -/
-private def suppliedAngles (parts : Keys) (cursor : Cursor) :
+private def suppliedTokens (parts : Keys) (cursor : Cursor) :
     Option (Cursor × Array Nat) := do
   guard (!parts.isEmpty)
   let mut tokens := #[]
@@ -3082,7 +3091,8 @@ private def retainedLists (b : Review) (tuples : Array OperandScope) (route : Th
     let view := if !c.tokens.any (·.text == "<") then c else
       let sites := openAngles owner.early owner.loops c (applicationShape c)
       sites.get.groups.foldl comparisonView c
-    let (words,range) := fragmentOperands owner.family true {view with pos := 1} (assembly := assembly) (args := owner.early)
+    let (words,range) := if key.2 == ".." then ([],true) else
+      fragmentOperands owner.family true {view with pos := 1} (assembly := assembly) (args := owner.early)
     let slots := if !range then [] else
       let visible := owner.family.locals.visible owner.line (inputKeys owner.family owner.early)
       rangeSlots visible.keys owner.loops
@@ -3176,34 +3186,43 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     let (row,source) := forwardedOperands row source slots
     let fragments := if anchored then [] else words ++ slots
     return {suppliedRoot,row,names,source,fragments,operands := cursor}
-  let supplied := Thunk.mk fun _ => (suppliedAngles bindings.angles.get cursor).map fun (source,index) =>
+  let supplied := Thunk.mk fun _ => (suppliedTokens bindings.delimiters.get cursor).map fun (source,index) =>
     let c := applicationShape source
     -- Equal defaults can come from independently overridable inputs.
     let written := {source with tokens := index.map (cursor.tokens[·]!)}
-    (c,index,choices written c)
+    -- A marker from a default can supply only preceding bindings.
+    let range? : Option Frame.RowOrigin := if tuples.isEmpty then none else do
+      let i ← c.tokens.findIdx? (·.text == "..")
+      let route := owner?.elim links (·.route)
+      let key := written.tokens[i]!.text
+      let (n,_) ← (input? route.get key).bind Link.tuple?
+      let owner ← tuples[n]?
+      let f := owner.family
+      return {number := 0,file := some f.file,statement? := some f.definitionId,caller := inputKeys f owner.early}
+    (c,index,choices written c,range? <|> origin?)
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
     let scope := enclosing?.elim scope fun pair => .pure pair.1
     (fragmentChoices templates f false assembly scope text).flatMap fun item =>
-      let read := fun (authored : Bool) (c : Cursor) => do
+      let read := fun (origin? : Option Frame.RowOrigin) (authored : Bool) (c : Cursor) => do
         let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) c).toOption
         let operands := if authored then operands else operands.map recover
         let row? := if owner?.isSome then none else row?
         let enclosing? := if owner?.isSome then none else enclosing?
         return ({toSelection := item,target := text,operands,row?,enclosing?} : NestedUse)
-      let alternatives := fun (c : Cursor) (base? : Option NestedUse) (sites : Thunk ComparisonSites) raw =>
+      let alternatives := fun (origin? : Option Frame.RowOrigin) (c : Cursor) (base? : Option NestedUse) (sites : Thunk ComparisonSites) raw =>
         let paren := Frame.DeclarationFamily.argumentList item.family.parameters origin?
           (Frame.DeclarationFamily.atToken c.tokens c.pos)
         if paren && origin?.isNone && base?.any (fun use => !use.operands.any omitted) then [] else
-          comparisonCalls sites.get c item.family paren origin?.isSome (read raw)
-      let call? := read (!openTypes) shaped
-      let calls := call?.toList ++ if angles then alternatives shaped call? sites false else []
+          comparisonCalls sites.get c item.family paren origin?.isSome (read origin? raw)
+      let call? := read origin? (!openTypes) shaped
+      let calls := call?.toList ++ if angles then alternatives origin? shaped call? sites false else []
       match supplied.get with
       | none => calls
-      | some (c,index,options) =>
+      | some (c,index,options,origin?) =>
         -- Supplying one opener can leave an independent comparison open.
         -- Read both forms before mapping their inputs to the written call.
-        let base? := read true c
-        let extra := base?.toList ++ alternatives c base? options true
+        let base? := read origin? true c
+        let extra := base?.toList ++ alternatives origin? c base? options true
         let span := fun (p : Operand) => if p.supplied?.isSome then none else some (p.begin_.pos,p.last.pos)
         calls ++ extra.filterMap fun use => do
           let operands := use.operands.map fun p =>

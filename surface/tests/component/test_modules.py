@@ -1114,6 +1114,23 @@ pub fn run() -> dst:word
             self.assertEqual(actual['observation']['result'], price)
         self.assertNotEqual(*reports)
 
+    def test_fragment_defaults_can_supply_a_marker_or_a_live_name(self):
+        lib = """type Key = u16
+fragment Width(place dst,syntax Key,n:word=sizeof<{Key}>())
+  dst = n
+pub fragment Give(place dst,syntax put=Width,Key:word=23,syntax gap=..)
+  expand put(dst,gap)
+"""
+        for word in ('..', 'Key', '{Key}'):
+            source = lib.replace('gap=..', 'gap=' + word)
+            api = request('api', path='lib.vive', source=source)
+            reads = [x['inputs'][2].get('default') for x in api['templates']['Give']['expansions']
+                     if 'defaults' in x]
+            self.assertIn('sizeof<Key>()', reads)
+            self.assertEqual(set(api['aliases']), {'Key'})
+            source += 'pub fn run() -> dst:word\n  expand Give(dst)'
+            self.assertEqual(request('run', path='lib.vive', source=source, entry='run')['observation']['result'], 2)
+
     def test_generated_fragment_range_uses_early_syntax_bindings(self):
         provider = """type Key = u8
 pub family Make name put

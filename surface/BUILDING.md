@@ -712,6 +712,10 @@ If you pass `(dst,..)` as `syntax tail` to a helper that calls
 `forwarded` list uses the bindings visible where you wrote `..`.
 With `syntax tail=(dst,..), syntax args=tail`, the range can request
 inputs declared before `tail`.
+The same scope applies to `syntax gap=..` in `expand put(dst,gap)`.
+A preceding `Key:word=23` can also supply `syntax ty=Key`. When
+the helper asks for `sizeof<{ty}>()`, check the type `Key` in
+`aliases`.
 An unknown `put` can receive two lists in `expand put(tail,(dst,..))`
 and pass either one to another helper. Check `source` for their order.
 `operandLists` shows the roles and reads that came from `tail`.
