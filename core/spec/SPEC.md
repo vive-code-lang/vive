@@ -2757,7 +2757,9 @@ than once in the resolved order, its first occurrence determines which
 drop it belongs to. For example, `unwind pair.right pair one` releases
 `pair.right`, the remaining live fields of `pair`, then `one`. A field
 path can cause the checker to partition a record, as it does for other
-field operands. If field lookup fails during preparation, the error
+field operands. A grouped input such as `a.item` names one slot.
+In `unwind a.item.left` only `left` selects a field of that slot.
+If field lookup fails during preparation, the error
 identifies the procedure declaration. The order row has no opcode and leaves both ordinary
 continuations unchanged.
 

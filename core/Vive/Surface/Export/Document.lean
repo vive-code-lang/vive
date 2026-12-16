@@ -130,7 +130,10 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
     for ln in d.body do
       let words := if labels.isEmpty then ln.words else Id.run do
         let words := ln.words.map fun w =>
-          if w.contains '@' then Frame.mapAnchors w (fun n => labels.getD n n) else labels.getD w w
+          if w.contains '@' then Frame.mapAnchors w (fun n => labels.getD n n)
+          else if Identifier.privateName w && w.contains '.' then
+            ".".intercalate ((w.splitOn ".").modifyHead fun n => labels.getD n n)
+          else labels.getD w w
         if let op :: dst :: root :: fields := words then
           if (op == "read.place" || op == "borrow.place") && fields.contains "`else`" then
             return Core.FieldProjection.words dst root (fields.map SourceSlots.operandLabel) (op == "borrow.place")

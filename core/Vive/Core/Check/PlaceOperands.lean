@@ -92,6 +92,15 @@ def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Nat)
     let (state,children) ← state.expose rs d parent
     return (state,children[i]!)
 
+/-- Group components qualify one declared input. Only the suffix
+    beyond that input selects fields of its value. -/
+@[specialize] private def receiver (known : String → Bool) (root : String) (fields : List String) :=
+  seek root fields
+where
+  seek (name : String) : List String → String × List String
+    | f :: rest => if known name then (name,f :: rest) else seek (name ++ "." ++ f) rest
+    | [] => (root,fields)
+
 /-- A fault may be the only use of a registered field. Expose it
     through the same typed, permission-checked partition as a drop. -/
 def Builder.priorityPlaces (b : Builder) (rs : List Record) (d : Proc) : Result Builder := do
@@ -99,15 +108,16 @@ def Builder.priorityPlaces (b : Builder) (rs : List Record) (d : Proc) : Result 
   Check.atSource d.location <| paths.toList.foldlM (init := b) fun state name => do
     if (state.position? name).isSome then return state
     let some (root,fields) := FieldProjection.path? name | throw s!"invalid unwind place '{name}'"
+    let (root,fields) := receiver state.positions.val.contains root fields
     let (state,_) ← state.place rs d (← state.index root) fields
     return state
 
 /-- A specialized frame already binds opened fields, including their
     partition operations. Only an unbound path needs elaboration. -/
 private def unboundPath? (declared : DeclaredSlots d) (token : String) : Option (String × List String) := do
-  let path ← FieldProjection.path? token
+  let (root,fields) ← FieldProjection.path? token
   guard (!(declared.val token).isSome)
-  return path
+  return receiver (fun n => (declared.val n).isSome) root fields
 
 /-- A read-only sequence operand keeps its original storage as the lender. -/
 private def sequenceInput (s : Slot) := s.live && (s.ty.byteCarrier matches .bytes | .view false _ | .slice _)
