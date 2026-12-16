@@ -694,7 +694,9 @@ def OperandContext.peerType? (e other : Expr)
   if explicit || k.integer || (decimalAtom? e).isSome then
     let dst ← target
     let fp := dst.bind h.shapes.floatName?
-    if explicit && fp.isSome then return fp
+    if fp.isSome then
+      if explicit then return fp
+      if (decimalAtom? e).isSome && (← h.callEvidence other) matches .floating then return fp
     let y ← peer
     if let some ty := h.shapes.floatName? y then
       return if explicit || (decimalAtom? e).isSome then some (fp.getD ty) else none

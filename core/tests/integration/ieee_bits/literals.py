@@ -107,7 +107,7 @@ fn larger<F:float>(x y:F):Same<F> => max(x, y)
 
 pub fn bounded() -> single pair fixed zero:word
   a := f32(retain(18014399583223809)?)
-  b := f32(larger(0, 18014399583223809)?)
+  b := f32(0 + larger(0, 18014399583223809)?)
   c := f32(larger(f64(0), 18014399583223809)?)
   return a.bits, b.bits, c.bits, f32(retain(-0)?).bits
 
