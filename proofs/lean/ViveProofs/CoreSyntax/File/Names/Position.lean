@@ -66,17 +66,19 @@ private theorem renamed (types : TypeNames) (target : String → String) (x : Li
     cases src : statement ws with
     | mk label form =>
       dsimp only
-      split
-      · split
-        · exact operands src (.inl rfl)
-        · exact Captured.application ..
-      · cases form with
-        | nil => exact Captured.application ..
-        | cons op args =>
-          dsimp only
-          cases hit : LayoutQuery.fromOp? op with
-          | none => exact Captured.application ..
-          | some q => exact operands src (.inr ⟨q,LayoutQuery.fromOp?_iff.mp hit⟩)
+      cases form with
+      | nil => exact Captured.application ..
+      | cons op args =>
+        dsimp only
+        cases hit : types.typeOperands? op args with
+        | none => exact Captured.application ..
+        | some bound =>
+          apply operands src
+          by_cases field : op = "field"
+          · exact .inl field
+          cases query : LayoutQuery.fromOp? op with
+          | none => simp [TypeNames.typeOperands?,field,query] at hit
+          | some q => exact .inr ⟨q,LayoutQuery.fromOp?_iff.mp query⟩
 
 theorem body_rows (env : TypeNames) (d : Declaration) :
     Layouts.Matches Row d.body.toList (env.coreBody d).body.toList := by
