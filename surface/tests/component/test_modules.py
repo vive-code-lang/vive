@@ -6085,8 +6085,10 @@ fn Tally_Page(x:word=2):word
   return x
 signature: Weight_Page:u8
 pub fragment Give(place dst,syntax F,syntax part=Page)
-  static for (title,worker,param) in [(`Cover`,`Tally`,`Weight`)]
-    expand F(dst,{title}_{part},{worker}_{part},{param}_{part})
+  static for suffix in [part]
+    static for (title,score,key,tag) in [(`Cover`,`Tally`,`Weight`,suffix)]
+      static for (layout,worker,param) in [({title}_{tag},{score}_{tag},{key}_{tag})]
+        expand F(dst,layout,worker,param)
 """
         client = """import issuer (Give)
 bytefields Cover_Page 9 tag:u8@0

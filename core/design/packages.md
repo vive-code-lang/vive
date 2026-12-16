@@ -5820,8 +5820,9 @@ completed name to select a type from `signature:`.
 Suppose `syntax post=Page,syntax pre=Cover` are inputs. Loops over
 `title in [pre]` and `part in [post]` give `{title}_{part}` the
 default name `Cover_Page`. Pass `Fold` for `post` to select
-`Cover_Fold`. The provider’s pin includes both layouts even if a
-private helper forwards the name to your callback.
+`Cover_Fold`. The provider can bind `layout` in `[{title}_{part}]`
+and pass `{layout}` through a private helper to your callback.
+Its pin still includes both layouts.
 
 An item can supply just part of a type name. If you pass `[Lane]`,
 a helper that reads `{item}_Width.bit_width` selects your `Lane_Width`.

@@ -605,10 +605,11 @@ The review of a type or layout in a forwarded list joins the letters of
 a quoted component to the adjacent parts of the same cell.
 When a provider sends a completed operand to a caller-selected
 helper, the review MUST join quoted components the same way for
-lexical types, catalogs, workers and named worker inputs. When a
-single-row loop supplies a component from a syntax input, passing
-the name through a known helper MUST retain the input’s default
-and the caller’s choices for that component.
+lexical types, catalogs, workers and named worker inputs. If a
+single-row loop takes a component from a syntax input, the review
+MUST retain the default and override choices still available in its
+scope. This applies through known helpers and through later rows
+that take a component or the complete name.
 For a composed name such as `{item}_Width`, a numeric or layout
 property selects the completed name in the scope of its first part.
 The item alone need not be a type. For `{part}_{item}`, if a

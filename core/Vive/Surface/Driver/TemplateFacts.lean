@@ -1218,6 +1218,11 @@ private def symbolic (known : Thunk Captured) (text : String) (env : Frame.Subst
     args.insert ("{" ++ Frame.Family.unbraced name ++ "}") ("{" ++ value ++ "}")
   Frame.Substitution.text text bindings
 
+/-- A row can pass an earlier column as part of a larger name.
+    Keep that column selectable until its own row supplies a value. -/
+private def symbolicColumns (known : Thunk Captured) (loops : List Frame.Family) :=
+  symbolic (if loops.tail.isEmpty then known else known.map fun args => loops.tail.foldl openColumns args)
+
 private def fromLoops (read : Thunk Captured → String → List α) (known : Thunk Captured)
     (loops : List Frame.Family) (term : String) : List α :=
   if loops.isEmpty then read known term else
@@ -2230,10 +2235,10 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
   let mut indexed := []
   -- When each column has one fixed cell, index its value instead of
   -- a name to restore. Read all cells before installing the new row.
-  -- An open name in a supplied list can still use an earlier input
+  -- An open name in a later list can still use an earlier input
   -- through a column. Keep its slots until all components are bound.
   let fixed := earlier.isEmpty && heading?.isNone && loops.all fun l =>
-    l.argument?.isNone && l.rows.size == 1 && (!suppliedList l || !l.rows[0]!.any composed)
+    l.argument?.isNone && l.rows.size == 1 && !l.rows[0]!.any composed
   for l in loops.reverse, depth in [:loops.length] do
     let rows := if depth == 0 then l.rows else
       let names := resolve (prior?.getD marks) selected
@@ -2456,9 +2461,10 @@ private def selectedRows (known : Captured) (loops : List Frame.Family)
         env.insert hole (marker value) else env
     let read := fun text => readPieces known loops text (if indexed.isEmpty && composed text then holes.get else words)
     (values.map read,indexed)
+  let part := symbolicColumns (.pure known) loops
   let bind := fun (row : Option String × List String) env =>
     let argument := fun text => if composed text && !env.contains text then
-      symbolic (.pure known) text env else substitute text env
+      part text env else substitute text env
     (row.1.map (symbolic (.pure known) · env),row.2.map argument)
   let live := slots?.isNone || !loops.any (·.rows.size > 1) || values.any (rowReads loops)
   let (scope,rows) := loopRows bind (.pure known) (if live then loops else []) (row?.map (·.1),values)
@@ -4586,7 +4592,7 @@ private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) 
   let bare := known.map fun args => args.filter fun _ a => !(a.any (·.workerRole?.isSome))
   let (args,selected) := match columnRoles? b home known loops key origins with
     | some names => (known,names)
-    | none => loopRows (symbolic bare) known loops key
+    | none => loopRows (symbolicColumns bare loops) known loops key
   let mut out := init
   for name in selected do
     let homes := origins.read name
