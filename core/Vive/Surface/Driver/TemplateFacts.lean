@@ -80,8 +80,10 @@ private structure SuppliedHeading where
   text : String
   earlier : List (String × Option Binding)
   cells : List (String × Option Binding) := []
-  defaulted := false
+  defaultKey? : Option String := none
   deriving BEq, Hashable
+
+private def SuppliedHeading.defaulted (h : SuppliedHeading) := h.defaultKey?.isSome
 
 private structure Fixed extends Binding where
   /-- A known interpolation whose complete name belongs to the instantiation. -/
@@ -592,7 +594,7 @@ private def indexedWord (path : String) (ref : Fixed) (parts : Thunk Keys) : Mem
     scope even if a later helper refers to the whole type by name. -/
 private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     (closed : Bool) (word : String) (reads? : Option Observed := none)
-    (isLocal : String → Bool := fun _ => false) (defaulted := false) : Option Fixed :=
+    (isLocal : String → Bool := fun _ => false) (defaultKey? : Option String := none) : Option Fixed :=
   let slots := closed && word.contains '{'
   -- An exact slot passes its name and scope through every helper.
   -- A quoted literal in a longer name can still use the column.
@@ -646,7 +648,7 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     | some text =>
       let earlier := args.toList.map fun (key,arg) => (key,arg.map (·.toBinding))
       let arg := value.getD {site,text := word}
-      some {arg with worker? := some {site,text,earlier,defaulted}}
+      some {arg with worker? := some {site,text,earlier,defaultKey?}}
   let root := (leadingName (columnName site word)).takeWhile (· != '[')
   let place? := if isLocal root then some root else (argument? args root).bind (·.place?)
   let value := if place?.isSome then value.map fun a => {a with place?} else value
@@ -688,7 +690,7 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
           if (input? args k).isSome then args else args.insert k v
       let args := if p.input.captured then earlier else syntaxBindings earlier (lexicalInputs f [] (.pure earlier)).1 text
       if !p.input.captured && (rangeKey? args text).isSome then some {site := f.definitionId,text := ".."}
-      else fixedArgument b f.definitionId args closed text (defaulted := true)
+      else fixedArgument b f.definitionId args closed text (defaultKey? := some p.key)
     earlier.insert p.key value
 
 private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
@@ -4012,12 +4014,61 @@ private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : T
       first[i]! ++ homes[i]!.tail.flatMap fun site =>
         (layoutSelectors f b known tokens (fun j => if j == i then site else home j) selected)[i]!
 
+/-- Independent quoted columns leave a bare input's supplied name
+    attached to its innermost column. Keep the column for all its rows. -/
+private def plainWorkerColumn? (loops : List Frame.Family) (inputs : Captured) : Option (String × String) := do
+  let supplied := loops.filter fun l => l.names.any fun n => n.front != '`' || inputs.contains n
+  let inner :: rest := supplied | none
+  let [key] := inner.names.toList | none
+  guard (Identifier.valid key && rest.all (·.names == inner.names))
+  let a ← inputs[key]?.join
+  guard (Identifier.valid a.text && !inputs.contains a.text)
+  return (marker a.text,key)
+
+private def boundWorkerRoles (f : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin)
+    (width : Nat) (ts bound : Array Token) : Option Captured := do
+  let i ← bound.findIdx? (·.text == "fn")
+  let mut chosen : Captured := {}
+  for a in (Frame.Logical.workerNames ts 2).roles, t in (Frame.Logical.workerNames bound (i+2)).roles do
+    let id := t.toSite
+    if id.sourceLine > width then continue
+    let name := match t.role with
+      | .composed [(0,m)] => if Frame.privateName t.text then m.spelling?.getD t.text else t.text
+      | _ => t.text
+    let file := (Frame.ownerAt? sites id).elim f.file (·.file)
+    let text := Source.memberName name
+    chosen := chosen.insert (selectorName a) (some {site := (file,f.definitionId.2),text})
+  return chosen
+
+/-- Project a supplied heading in just its enclosing declaration rows.
+    Omitted syntax enters the lexical scope at its own default. -/
+private def issuedWorkerRoles (o : OperandScope) (h : SuppliedHeading)
+    (inputs : Captured) (ts : Array Token) : Option Captured := do
+  let f := o.family
+  let columns ← Scopes.columnLines? (o.sites.map (·.rows)) o.line o.loops
+  let bindings := f.parameters.foldl (init := ({} : Keys)) fun m p =>
+    m.insert p.key ((inputs[p.key]?.join.map (·.text)).getD p.key)
+  let keys := bindings.map fun _ _ => ({declared := false} : Frame.LocalKey)
+  let omitted := h.defaultKey?.toList.map fun k => (⟨k,h.text,none⟩ : Frame.DeclarationFamily.DefaultInput)
+  let u := {name := "",family := f,bindings,keys,omitted : Frame.DeclarationFamily.Use}
+  let use := (u.scoped f.firstLine {root := 0}).completed false
+  let call : IssuedCall := {use}
+  let rows ← (call.rows columns #[]).toOption
+  let term := use.atLine o.line use.rows
+  let body := #[h.defaultKey?.getD h.text]
+  let leaf := {f with body,selectors := ⟨_,rfl⟩,literal := ⟨_,rfl⟩}
+  let pad := String.mk (List.replicate (2*rows.size+2) ' ')
+  let heading ← (leaf.expandRow 0 term.bindings pad term.keys use.privateRoots (indent := 0)).toOption
+  let (sites,bound) ← (issuedTokens f.file (rows.push heading)).toOption
+  boundWorkerRoles f sites rows.size ts bound
+
 /-- Review omitted roles where the worker obtained their names.
     A readable literal role shadows any identically named syntax input. -/
 private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : Thunk Captured)
     (ts : Array Token) (bound : Bool) (shape : Option Frame.Logical.Header)
     (sites : Thunk ColumnSites := .pure {}) (line := 0)
-    (supplied? : Option (Captured × Bool) := none) (links : Thunk Links := .pure {}) : StateM Reads Unit := do
+    (supplied? : Option (Captured × Bool) := none) (links : Thunk Links := .pure {})
+    (issued : Thunk Captured := .pure {}) : StateM Reads Unit := do
   let omitted := fun (t : Token) => Id.run do
     let some i := ts.findIdx? (fun u => u.line == t.line && u.column == t.column) | return none
     return if ts[i+1]?.any (·.text == ":") then none else some (selectorName t)
@@ -4028,6 +4079,7 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
   let (cells,defaulted) := supplied?.getD ({},false)
   let column := fun k => cells.contains k || loops.get.any (·.names.contains k)
   let boundNames := if cells.isEmpty then known else known.map (·.insertMany cells.toList)
+  let plain := loops.map fun ls => plainWorkerColumn? ls known.get
   let select := fun name =>
     selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) () fun _ _ role => recordRole b role
   for key in names do
@@ -4053,6 +4105,13 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     if key.contains '{' then
       let mut name := key
       if supplied?.isSome && key.front == '{' && key.back == '}' then
+        if let some (alias,slot) := plain.get then
+          if key == alias then
+            select slot
+            continue
+        else if let some role := issued.get[key]?.join then
+          read role
+          continue
         let raw := Frame.Family.unbraced key
         let alias := marker (Source.memberName raw)
         let declared := [raw,"`" ++ raw ++ "`"]
@@ -4074,8 +4133,6 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
         if let some role := cells[key]?.join then read role
         else select key
         continue
-      let key := if defaulted && key.front == '`' && !known.get.contains key && column key then
-        Source.memberName key else key
       let role? := if bound && shape.isSome then some {site := f.definitionId,text := key}
         else fixedSelection f known.get key
       if let some role := role? then read role
@@ -4969,8 +5026,6 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   let inputs := if !head.defaulted then inputs.insertMany cells.toList else
     cells.fold (init := inputs) fun env k v =>
       if k.front == '{' && (input? inputs k).isNone then env.insert k v
-      else if k.front == '`' && !inputs.contains k then
-        inputs[Source.memberName k]?.elim env (env.insert k)
       else env
   let (text,inputs) := if !text.contains '`' then (text,inputs) else
     let part := Frame.Template.namePart (·.toSubstring.all Frame.Template.nameChar)
@@ -5001,9 +5056,10 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   let (earlier,heading) := if text == head.text then (prior,ts) else
     let roles := prior.insertMany ((inputs.filter fun k _ => !cells.contains k && !prior.contains k).toList)
     (roles,(lex owner.file text owner.firstLine).toOption.elim ts Frame.rowTemplate)
+  let issued := Thunk.mk fun _ => operand?.elim {} (fun o => (issuedWorkerRoles o head prior ts).getD {})
   workerSettings owner b (.pure earlier) heading false none
     (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line))
-    (some (cells,head.defaulted)) (operand?.elim (.pure {}) (·.links))
+    (some (cells,head.defaulted)) (operand?.elim (.pure {}) (·.links)) issued
   let (text,inputs) := if head.defaulted || cells.isEmpty then (text,inputs) else
     -- Keep a bare annotation and a hole distinct even in a heading with both.
     let (env,marks) := inputs.fold (init := (inputs,({} : Keys))) fun (env,marks) k v =>

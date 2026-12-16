@@ -5714,6 +5714,15 @@ If the input and column names are both quoted, as in
 `{part}` keeps `prior`. Both `` `part` `` and `` {`part`} ``
 in a heading supplied inside the loop use `lane`.
 Review both settings if the heading uses both roles.
+
+If a private input `part` receives `base` and names two successive
+columns over `[first]` and `[lane]`, an inner `fn({base}):word`
+offers `lane`. An input default `fn({part}):word` bound before those
+columns offers `base`. A default `` fn(`part`):word `` reads the
+provider’s literal `part` even when a later row binds `` `part` ``.
+Review that role’s type, edit permission and field even when the
+consumer supplies the worker. Changing the edit target from
+`lane.bb` to `lane.aa` requires a new approval.
 A caller can also pass `{Open}` to a separate syntax input such
 as `` syntax `key` ``. Inside `static for {Open} in [lane]`,
 `` fn({`key`}):word `` then uses `lane` from the file that

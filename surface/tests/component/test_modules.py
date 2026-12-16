@@ -410,6 +410,55 @@ pub fragment Give(place dst, syntax `T`=Base)
         self.assertEqual(original, observe(16, 32))
         self.assertNotEqual(original, observe(32, 8))
 
+    def test_review_keeps_the_edit_issued_to_an_open_worker(self):
+        lib = """pub record Cell work:word derive copy forget
+pub record Holder aa:Cell bb:Cell derive copy forget
+signature edit: base.aa.work:Holder
+signature edit: part.bb.work:Holder
+signature edit: first.aa.work:Holder
+signature edit: lane.bb.work:Holder
+fragment Work(place dst,syntax job,syntax part,syntax term=fn({part}):word,syntax quote=fn(`part`):word)
+  static for OUTER in [first]
+    static for INNER
+      expand job(dst,HEADING)
+pub fragment Give(place dst,syntax job)
+  expand Work(dst,job,base)
+"""
+        app = """import lib (Cell,Holder,Give)
+signature edit: lane.aa.work:Holder
+fragment Take(place dst,syntax head)
+  f := {head}
+    work = 9
+    return word(0)
+  owner := Holder(Cell(7),Cell(17))
+  done := f(edit owner)?
+  dst = dst +% owner.aa.work *% 100 +% owner.bb.work +% done
+pub fn run() -> dst:word
+  dst = 0
+  expand Give(dst,Take)
+"""
+
+        def run(src):
+            return request("run", path="app.vive", source=app, files={"lib.vive": src},
+                           entry="run")["observation"]["result"]
+
+        def pin(src):
+            return request("api", path="lib.vive", source=src)["fingerprint"]
+
+        move = {"base.aa": "base.bb", "lane.bb": "lane.aa", "part.bb": "part.aa", "first.aa": "first.bb"}
+        for outer, inner, heading, active, dormant, before, after in (
+                ("part", "part in [first,lane]", "fn({base}):word", "lane.bb", "base.aa", 1626, 1834),
+                ("{part}", "part in [lane]", "fn({base}):word", "first.aa", "lane.bb", 917, 709),
+                ("{part}", "part in [lane]", "term", "base.aa", "lane.bb", 917, 709),
+                ("part", "`part` in [lane]", "quote", "part.bb", "base.aa", 709, 917)):
+            src = lib.replace("OUTER", outer).replace("INNER", inner).replace("HEADING", heading)
+            changed = src.replace(active, move[active])
+            self.assertEqual((run(src), run(changed)), (before, after))
+            self.assertNotEqual(pin(src), pin(changed))
+            self.assertEqual(pin(src), pin(src.replace(dormant, move[dormant])))
+            with self.assertRaisesRegex(Diagnostic, "assignment requires an edit"):
+                run(src.replace("edit: " + active, ": " + active))
+
     def test_quoted_column_and_earlier_input_supply_distinct_worker_roles(self):
         library = """signature: base:u16 lane:u8
 fragment Relay(place dst,syntax job,syntax first,syntax second)
