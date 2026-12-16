@@ -3672,7 +3672,11 @@ argument lends its evaluated value at call entry. If a later argument
 edits that scalar, the call uses its saved value. A bare record or
 array name passed to a shared reference input lends its storage at
 call entry. An edit by a later argument is visible to the callee.
-A repeated shared reference or slice can reborrow at entry too.
+If several inputs borrow the same array name, including a shared
+reference and a slice, each borrows the original array. A bare array
+field passed to a shared reference input lends its evaluated value.
+Use `&row.items` to borrow the field itself. A repeated shared
+reference or slice can reborrow at entry too.
 The arms share temporary input slots of matching storage types.
 For example, one callee may take a word reference and then a record
 reference, and the other may take the same types in reverse order.

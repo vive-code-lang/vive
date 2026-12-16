@@ -688,7 +688,7 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
     if ty matches .array .. then
       let lends (x : Source.Formal) :=
         (x.type.bind fun t => (s.typeScope.resolve c.typeParams (unanchored t)).toOption).any
-          (fun t => t.isWindow || (t matches .slice _))
+          Core.Ty.isLoanResult
       -- Each shared descriptor borrows the original array. If a value
       -- precedes the first descriptor, give that value the copy.
       if lends f then

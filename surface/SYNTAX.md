@@ -3595,6 +3595,9 @@ lends the same array twice. If the first input takes an array value,
 the suffix. Finish using a returned slice
 before editing `row.items`. To lend the old contents while editing
 the row, bind `saved := row.items` first and lend `saved`.
+For a shared reference input such as `&word[2]`, a local array
+name also lends the original array. A bare field such as `row.items`
+lends a snapshot to this input. Pass `&row.items` to lend the field.
 With `held := items[..]`, you can still pass `items` to a reader or to
 a helper that edits a private `val` copy. Neither changes `held`.
 Array counts can use parentheses and members of an imported code family.

@@ -112,6 +112,20 @@ pub fn caller(i:word):word
         assert [observe(fn, i)[0] for i in (0, 1)] == [7711, 11]
         self.check_framed("sourceProgram", "sourceOwnership")
 
+    def test_shared_reference_borrows_the_repeated_array(self):
+        source = """fn part(value:word[2], row:&word[2]) -> cells:word[]@row => row[..]
+pub fn caller():word
+  items:word[2] := [11,12]
+  cells := part(items,items)?
+  saved := cells[0]
+  items[0] = 88
+  return saved +% items[0]
+"""
+        assert observe(self.export(source, [], outputs=1)) == (99,)
+        self.check_framed("sourceProgram", "renderedWorker", "renderedExport")
+        self.source.write_text(source.replace("return saved", "return cells[0]"))
+        self.assert_rejected([VIVE, "check", self.source], "live read")
+
     def test_whole_field_choice_lends_the_selected_extent(self):
         fn = self.export("""record Packet left:word[2] right:word[3] derive copy forget
 pub fn caller(first:bool, i:word):word
