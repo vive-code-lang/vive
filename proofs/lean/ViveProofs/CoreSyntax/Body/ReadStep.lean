@@ -144,6 +144,8 @@ theorem step_view (read : step resolve records fields r ln = .ok next) :
     obtain ⟨⟨proc,labels⟩,ok,e⟩ := Result.bind_ok read
     cases e
     have raw := Result.of_mapError ok
+    have same (i : FieldProjection.ExtentIndex) : i.val = FieldProjection.extentReceiver := i.property
+    simp only [same] at raw
     split at raw
     · first
       | exact .command ln.priorities (.inl rfl) rfl raw

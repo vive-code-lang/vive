@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex
+import Vive.Core.DeferredIndex
 import Vive.Core.IR.Declarations
 import Vive.Core.IR.FieldLookup
 import Vive.Core.IR.Operation
@@ -78,14 +80,44 @@ theorem declaredSlot?_eq (d : Proc) (name : String) :
   rw [declaredSlot?,Proc.slots,List.find?_append]
   cases d.args.find? (fun s => s.name == name) <;> rfl
 
+private def slotType (ss : List Slot) (name : String) :=
+  (ss.find? (·.name == name)).map (·.ty)
+
+/-- Index the declared arguments and locals once. Parallel expansion can
+    add private slots, so a changed declaration still uses its own lookup. -/
+private def typeIndex (ss : List Slot) : {f // f = slotType} :=
+  let idx := deferredIndex fun _ => Analysis.NameIndex.first (fun s : Slot => s.name) ss
+  let lookup := fun current name =>
+    let ty := (idx.get.get name).map (·.ty)
+    if withPtrEq ss current (fun _ => slotType current name == ty) (by rintro rfl; exact beq_self_eq_true _) then
+      ty
+    else slotType current name
+  ⟨lookup, by
+    funext current name
+    simp only [lookup,withPtrEq,beq_iff_eq]
+    split <;> simp_all⟩
+
+private def hasExtent (records : List Record) (site : LayoutSite) (ty? : String → Option Ty) (name : String) : Bool :=
+  let token := name ++ ".extent"
+  if (ty? token).isSome then true else
+  let path := token.splitOn "."
+  let (base,fields) := receiver (fun n => (ty? n).isSome) (path.headD name) path.tail
+  (ty? base).any fun ty => acceptsReceiver ty && (resolve records site ty fields).isOk
+
 /-- A grouped formal can occupy the entire dotted operand. Otherwise
     the suffix after the declared receiver selects fields of its value. -/
-def extentReceiver (records : List Record) (p : Proc) (name : String) : Bool :=
-  let token := name ++ ".extent"
-  if (declaredSlot? p token).isSome then true else
-  let path := token.splitOn "."
-  let (base,fields) := receiver (fun n => (declaredSlot? p n).isSome) (path.headD name) path.tail
-  (declaredSlot? p base).any fun slot =>
-    acceptsReceiver slot.ty && (resolve records p.layoutSite slot.ty fields).isOk
+def extentReceiver (records : List Record) (p : Proc) :=
+  hasExtent records p.layoutSite (fun n => (declaredSlot? p n).map (·.ty))
+
+/-- Every prepared lookup agrees with direct resolution even in a later frame. -/
+abbrev ExtentIndex := {f // f = extentReceiver}
+
+def extentIndex (p : Proc) : ExtentIndex :=
+  let args := typeIndex p.args
+  let locals := typeIndex p.locals
+  ⟨fun records d => hasExtent records d.layoutSite (fun n => args.val d.args n <|> locals.val d.locals n),
+    by
+      funext records d
+      simp only [args.property,locals.property,slotType,extentReceiver,declaredSlot?,Option.map_orElse]⟩
 
 end Vive.Core.FieldProjection

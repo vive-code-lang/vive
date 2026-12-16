@@ -170,6 +170,7 @@ structure Reader where
   locals : Array Slot
   sourceLabels : Std.HashSet String
   priorities : List (List Nat) := []
+  extents : FieldProjection.ExtentIndex
 
 /-- A named home is a complete drop. Braces keep an
     opened owner's surviving fields in the same host effect scope. -/
@@ -230,7 +231,7 @@ def order (p : Proc) (homes : List String) : Result (Option (Nat × Array String
   return (if paths.isEmpty then none else some (slots.length,paths), priorities)
 
 def start (p : Proc) : Reader :=
-  ⟨p, Std.HashSet.ofList (p.slots.map (·.name)), p.locals.toArray, {}, []⟩
+  ⟨p, Std.HashSet.ofList (p.slots.map (·.name)), p.locals.toArray, {}, [], ⟨_,rfl⟩⟩
 
 def localSlot (resolve : Resolve) (params : List String) (loc token : String) : Result Slot := do
   if token.contains '=' then
@@ -273,15 +274,21 @@ def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     let (priorityFields?,priorities) ← problemAt ln.location <| order p homes
     return {r with proc := {p with priorityFields?}, priorities}
   -- Drop the reader’s reference to p.body so appendLine can extend it in place.
-  let ⟨_,names,locals,sourceLabels,priorities⟩ := r
+  let ⟨_,names,locals,sourceLabels,priorities,extents⟩ := r
+  let extents := if !fields.isEmpty && p.body.isEmpty then FieldProjection.extentIndex p else extents
+  let declared := p.locals
   let (next,labels) ← problemAt ln.location do
     let ln ← if priorities.isEmpty then pure ln else do
       unless Source.Targets.unwindSite ln.content do throw "unwind must immediately precede a call or fault"
       pure {ln with priorities}
     let line ← if fields.isEmpty then pure ln else
-      ByteFields.resolveLine fields (FieldProjection.extentReceiver records p) ln
+      ByteFields.resolveLine fields (extents.val records p) ln
     appendLine resolve records p sourceLabels line
-  return ⟨next,names,locals,labels,[]⟩
+  -- Parallel cuts can append private captures to the declaration.
+  let extents := if fields.isEmpty || withPtrEq declared next.locals
+      (fun _ => declared.length == next.locals.length) (by intro h; rw [h,beq_self_eq_true]) then
+    extents else FieldProjection.extentIndex next
+  return ⟨next,names,locals,labels,[],extents⟩
 
 def finish (loc : String) (p : Proc) : Result Proc := do
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
