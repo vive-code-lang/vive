@@ -638,6 +638,21 @@ pub fn caller(n:word) -> wrapped bits original:word
         assert observe(fn, (1 << 64) - 1) == (0, 0x4B800000, (1 << 64) - 1)
         self.check_framed("sourceProgram")
 
+    def test_identical_open_records_take_an_enclosing_peers_width(self):
+        fn = self.export("""type Stamp<I> = u8
+record Box<T> item:T derive copy forget
+fn step<T:integer>(x y:T):T => x +% y
+fn keep<T>(x y:T):T => x
+fn marker<I>(x:Box<Stamp<I>>,v:I):word => sizeof<I>()
+pub fn caller() -> wide narrow marked:word
+  seed:Stamp<u16> := 1
+  a := keep(Box(step(255,1)?),Box(0))?
+  b := keep(keep(Box(step(255,1)?),Box(0))?,.(seed))?
+  return a.item, word(b.item), marker(b,0)?
+""", [])
+        assert observe(fn) == (256, 0, 2)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_nested_aliases_leave_literal_widths_open(self):
         digits = "255"
         for _ in range(18):

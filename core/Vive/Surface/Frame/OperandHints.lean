@@ -371,7 +371,8 @@ private def OperandContext.aggregate (ty : String) :=
 /-- A shared parameter identifies contextual constructors. Match
     the typed fields of its operands before applying defaults. -/
 private def OperandContext.writtenTypes (peers : List β) (parameter : β → Option String)
-    (query : Option String → β → m OperandType) : m (List (β × String) × Evidence) := do
+    (query : Option String → β → m OperandType) (ordinary : Option (β → m String) := none) :
+    m (List (β × String) × Evidence) := do
   let mut values := #[]
   let mut kind := Evidence.digits
   for x in peers do
@@ -380,7 +381,7 @@ private def OperandContext.writtenTypes (peers : List β) (parameter : β → Op
     values := values.push (x,item.spelling?)
   let rows := values.toList
   let mut targets : Std.HashMap String String := {}
-  let some (_,first) := rows.head? | return ([],kind)
+  let some (x,first) := rows.head? | return ([],kind)
   if rows.any (·.2 != first) then
     for (x,raw) in rows do
       let some p := parameter x | continue
@@ -392,6 +393,9 @@ private def OperandContext.writtenTypes (peers : List β) (parameter : β → Op
             targets := targets.insert p (if openFields t then h.calls.fillPeer prior t else t)
           else if t != prior && h.aggregate t && !h.calls.inlineResult t prior then return ([],kind)
         else if openFields t || h.aggregate t then targets := targets.insert p t
+  else if let some read := ordinary then
+    -- When every producer names the same shape and only digits are open, one sets the defaults.
+    if kind matches .digits && first.any openFields then return ([(x,← read x)],kind)
   if targets.isEmpty then return (rows.filterMap (fun (x,t) => t.map (x,·)),kind)
   -- A later contextual constructor can type an open field of the
   -- first operand. Complete that family before projecting it.
@@ -963,11 +967,12 @@ private def OperandHints.aggregatePeer (peers : List β) (operand : β → α)
   if place.any h.shapes.isScalar then return scalar
   let mut family := place.filter source.aggregate <|> destination
   if family.isNone && (peers matches _ :: _ :: _) then
-    let (rows,kind) ← source.writtenTypes peers (fun _ => some "") fun target x => do
-      let e := term x
-      if computedInput e && !arithmeticInput e then
-        return ← source.inspect (target <|> some openArgument) e
-      return scalar
+    let (rows,kind) ← source.writtenTypes peers (fun _ => some "")
+      (ordinary := some (h.ordinary ∘ operand)) fun target x => do
+        let e := term x
+        if computedInput e && !arithmeticInput e then
+          return ← source.inspect (target <|> some openArgument) e
+        return scalar
     if rows.isEmpty then return ⟨none,kind⟩
     if let some (_,ty) := rows.find? (fun (_,t) => openFields t || source.aggregate t) then
       if !openFields ty then return fixedType ty
