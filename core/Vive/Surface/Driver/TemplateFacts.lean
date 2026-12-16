@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
+import Vive.Analysis.Reachable.Fold
 import Vive.Surface.Driver.CallJson
 import Vive.Surface.Driver.TemplateDeclarations
 import Vive.Surface.Frame.CodeNames.Data
@@ -168,6 +169,7 @@ private structure TypeSelection where
   selector? : Option String := none
 
 private structure Reads extends Generated where
+  offers : List Selection := []
   workerRoles : Std.HashMap Origin Frame.PlaceTypes := {}
   localCodes? : Option (Nat → String → Bool) := none
   localTables? : Option (Nat → String → Bool) := none
@@ -2437,8 +2439,18 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
       let value := {source with named,defaultType}
       modify fun r => {r with workerRoles := r.workerRoles.insert role.site value}
 
-private def templateChoices (f : Frame.DeclarationFamily)
+private def matchingTemplates
     (names : String → Array String) (find? : Origin → String → Option Frame.DeclarationFamily)
+    (site : Origin) (key : String) : List Selection := Id.run do
+  let varies := key.contains '{'
+  let lookup := fun name => (find? site name).map fun family =>
+    ({file := site.1,name,varies,family} : Selection)
+  if !varies then return (lookup key).toList
+  let candidates := choices key fun _ => names site.1
+  return (candidates.qsort (· < ·)).toList.filterMap lookup
+
+private def templateChoices (f : Frame.DeclarationFamily)
+    (choose : Origin → String → List Selection)
     (known : Thunk Captured) (text : String) : List Selection := Id.run do
   let args := known.get
   let target? := if text.front == '{' then catalogName f.definitionId args text
@@ -2448,17 +2460,54 @@ private def templateChoices (f : Frame.DeclarationFamily)
   -- A whole target with that spelling still belongs to the caller.
   if a.spelling?.any (·.caller) then return []
   let key := if text.contains '{' then Source.labelPath (bindLiterals args a.text) else a.text
-  let varies := key.contains '{'
-  let lookup := fun name => (find? a.site name).map fun family =>
-    ({file := a.site.1,name,varies,family} : Selection)
-  if !varies then return (lookup key).toList
-  let candidates := choices key fun _ => names a.site.1
-  return (candidates.qsort (· < ·)).toList.filterMap lookup
+  return choose a.site key
+
+/-- A caller can dispatch an operand or unpack a parenthesized
+    argument list. Skip names within scalar expressions and types. -/
+private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : Cursor)
+    (possible : String → Bool := fun _ => true) : List String := Id.run do
+  let mut names := []
+  let mut next := c.pos
+  let mut depth := 0
+  for i in [c.pos:c.tokens.size-1] do
+    if i < next then continue
+    let root := c.tokens[i]!.text
+    if root == "," then continue
+    if root == ")" then
+      if depth == 0 then break
+      depth := depth-1
+      continue
+    let stop := if root != "(" && (c.tokens[i+1]!.text matches "," | ")" | "<eof>") then i+1 else
+      Frame.DeclarationFamily.endAt (!paren && depth == 0) {c with pos := i}
+    if stop == i then break
+    if root == "(" && c.tokens[stop-1]!.text == ")" then
+      depth := depth+1
+      continue
+    next := stop
+    if root.front.isDigit || stop == i+1 && !possible root then continue
+    unless Identifier.valid (Frame.Family.roleKey root) true || root.contains '{' do continue
+    let (token,extra) := Frame.Logical.signatureAt c.tokens i
+    unless i+1+extra == stop do continue
+    let key := selectorName token
+    let raw := Frame.Family.unbraced key
+    let captured := Frame.Family.bracedName key && f.parameters.any (fun p => p.input.captured && p.key == raw)
+    names := (if captured then raw else key) :: names
+  return names.reverse
+
+private def fragmentChoices (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (operand : Bool) :=
+  let lookup := fun (site : Origin) name => ((templates.getD site.1 {})[name]?).filter (·.statements)
+  let names := fun file => (templates.getD file {}).keys.toArray
+  let matchName := matchingTemplates names lookup
+  templateChoices f fun site key =>
+    if !operand || key.front != '(' then matchName site key else
+    let tokens := Frame.rowTemplate (codeTokens site key)
+    let keys := fragmentOperands f true {path := site.1,tokens,pos := 1}
+    keys.flatMap fun item => matchName site (Source.labelPath item)
 
 private def signatureChoices (f : Frame.DeclarationFamily) (scope : Source.InputTemplates) :=
   let names := fun file => ((scope.imports.definitions.getD file {}).keys.filterMap fun label =>
     (label.dropPrefix? (Frame.Logical.publicKey "")).map Substring.toString).toArray
-  templateChoices f names scope.before
+  templateChoices f (matchingTemplates names scope.before)
 
 private def headerForms := #["fn","proc","signature"]
 
@@ -2713,6 +2762,7 @@ private def workerRows (b : Review) (site : Origin) (known : Thunk Captured) (li
     (args.insert k value,names.insert k link)
 
 private structure CallerUse where
+  fragments : List String
   suppliedRoot : Bool
   row : Json
   names : List String
@@ -2876,6 +2926,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let token ← if target?.isSome then take else reference
   let key := selectorName (target?.getD {token with role := .spelling root.text})
   let cursor ← get
+  let hasRange := cursor.tokens.any (·.text == "..") cursor.pos
   -- During expansion the type reader sees completed names. Give it
   -- that shape to delimit commas in an application, then recover
   -- the authored operands from the same token positions.
@@ -2890,8 +2941,6 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     let begin_ := {cursor with pos := p.begin_.pos}
     let text := if p.input.captured then "" else Frame.DeclarationFamily.tokenText begin_ p.last.pos
     {p with begin_,text,last := {cursor with pos := p.last.pos}}
-  let lookup := fun (site : Origin) name => ((templates.getD site.1 {})[name]?).filter (·.statements)
-  let names := fun file => (templates.getD file {}).keys.toArray
   let bound := rowReads selectors key
   let known := Thunk.pure args
   let (scope,rows) := if bound then loopRows (symbolic known) known selectors key else (known,#[key])
@@ -2906,7 +2955,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     -- A caller's helper can name local static words as well as inputs.
     let paren := cursor.tokens[cursor.pos]?.any (·.text == "(")
     let operands := if paren then {shaped with pos := cursor.pos+1} else shaped
-    let range := (Frame.DeclarationFamily.suffix paren operands operands.tokens.size).contains true
+    let range := hasRange && (Frame.DeclarationFamily.suffix paren operands operands.tokens.size).contains true
     -- A literal prefix keeps the selected target in the defining
     -- file. Only a supplied leading name can reach a caller's helper.
     let root := leadingName key
@@ -2920,8 +2969,16 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
       (keys.eraseDups.toArray.qsort (· < ·)).toList
     let row := if slots.isEmpty then row else row.setObjVal! "forwarded" (toJson slots)
     let source := if slots.isEmpty then source else source ++ " (" ++ ",".intercalate slots ++ ")"
-    return {suppliedRoot,row,names,source,operands := cursor}
-  let origin? : Option Frame.RowOrigin := if cursor.tokens.any (·.text == "..") cursor.pos then
+    -- A relay can bind the target to a lexical prefix such as
+    -- Read_{key}. Its helpers already have applied input reports.
+    let anchored := (input? links.get root).any fun a => a.text.front != '{' && (leadingName a.text).contains '{'
+    let fragments := if !suppliedRoot || anchored then [] else
+      let visible := templates.getD f.file {}
+      let possible := fun (name : String) => !selectors.isEmpty || name.front == '`' || name.contains '{' ||
+        visible.contains name || (argument? args name).isSome
+      fragmentOperands f paren {cursor with pos := operands.pos} possible ++ slots
+    return {suppliedRoot,row,names,source,fragments,operands := cursor}
+  let origin? : Option Frame.RowOrigin := if hasRange then
     some {number := 0,caller := inputKeys f args}
   else none
   let choices := fun (source c : Cursor) => Thunk.mk fun _ => comparisonSites source c fun t =>
@@ -2934,7 +2991,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     (c,index,choices written c)
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
     let scope := enclosing?.elim scope fun pair => .pure pair.1
-    (templateChoices f names lookup scope text).flatMap fun item =>
+    (fragmentChoices templates f false scope text).flatMap fun item =>
       let read := fun (authored : Bool) (c : Cursor) => do
         let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) c).toOption
         let operands := if authored then operands else operands.map recover
@@ -3679,6 +3736,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             r.expansions.insertIdx! pos row}
         return reads?.elim calls fun names => {site := j,inputs := names,row? := if nested then some row else none} :: calls
       if let some call := caller? then
+        unless call.fragments.isEmpty do
+          -- Fragment lookup precedes statement selection. The caller
+          -- can use an operand as a target at this same phase.
+          let rows := if dispatch.isEmpty then #[keys] else
+            (workerRows b f.definitionId (.pure keys) route.get dispatch).map Prod.fst
+          let offers := rows.toList.flatMap fun args =>
+            call.fragments.flatMap (fragmentChoices templates.get f true (.pure args))
+          unless offers.isEmpty do modify fun r => {r with offers := offers.reverse ++ r.offers}
         let operands? := if call.suppliedRoot then some call.operands else none
         let read := fun text => expressionReads f b local_ links inputs loops procedural text (operands? := operands?)
         let mut item : CatalogReads := {}
@@ -3996,26 +4061,31 @@ private def declaredTypes (files : Source.Files) : Thunk Bool :=
   Core.deferredIndex fun _ =>
     !files.templateBindings.isEmpty || files.names.values.any (fun n => !n.nominals.isEmpty)
 
+private structure TemplateFact where
+  row : Json
+  offers : List (String × String)
+  deriving Inhabited
+
+private structure FileTemplates where
+  file : String
+  scope : Thunk Source.FamilyMap
+  entries : List (String × String)
+
 /-- Both file and package views use the defining header reader. The package
     contract keeps canonical identities. File queries display lexical names. -/
-def templateFacts (files : Source.Files) (selected : Source.Symbols)
-    (display? : Option Frame.TypeNames := none) (qualified : Frame.TypeBindings := {})
-    (close : Json → List String → Json := fun row _ => row) : Except String (Json × List String) := do
-  if selected.isEmpty then return (Json.mkObj [],[])
+private def templateRows (files : Source.Files) (paths : List FileTemplates) (available : Thunk (Std.HashSet Origin))
+    (display? : Option Frame.TypeNames) (qualified : Frame.TypeBindings)
+    (close : Json → List String → Json) : Except String (Std.HashMap String TemplateFact × List String) := do
   let display : Thunk Frame.TypeNames := .pure (display?.getD {})
   let spell := display?.elim id (·.resolve)
-  let wanted := Std.HashSet.ofList selected.values
   let hasTypes := declaredTypes files
-  let scopes := Thunk.mk fun _ => (files.templateScopes files.families).get
-  let available := Thunk.mk fun _ => Std.HashSet.ofList <| files.families.values.flatMap fun m =>
-    m.values.map (·.definitionId)
-  let mut facts : Std.HashMap String Json := {}
+  let mut facts : Std.HashMap String TemplateFact := {}
   let mut allTypes := []
-  for (file,names) in files.names do
-    if names.own.templates.isEmpty then continue
+  for ⟨file,templates,wanted⟩ in paths do
+    if wanted.isEmpty then continue
+    let names := files.names[file]!
     let owner? := files.preambles[file]?.bind (·.owner?) <|> (_root_.System.FilePath.mk file).fileStem
     let labels : SignatureNames := {owner?,visible := names.nominals,qualified := .pure qualified}
-    let templates := Thunk.mk fun _ => (scopes.get file).definitions
     let defs := files.families.getD file {}
     let scope := files.frameImports.getD file {}
     let groups := scope.ownInputs
@@ -4029,8 +4099,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
     let mut reports := {}
     let mut clauses := {}
     let mut schemas : Std.HashMap (String × String) TemplateSchema := {}
-    for (name,symbol) in names.own.templates do
-      unless wanted.contains symbol do continue
+    for (name,symbol) in wanted do
       let some f := defs[name]? <|> groups[name]? | continue
       let schema ← templateSchema f display (defining := names.nominals) (labels := labels)
       let mut types := schema.types
@@ -4110,9 +4179,52 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       let settings? := if f.statements then reads.workerRoles[f.definitionId]? else
         if f.roles.isEmpty then none else some roles
       (row,types) := reportRoles row types spell settings?
-      facts := facts.insert symbol (close row types)
+      let offers := reads.offers.reverse.filterMap fun use => do
+        let target ← (bindings.names use.file).templates[use.name]?
+        return (use.name,target)
+      facts := facts.insert symbol ⟨close row types,offers⟩
       allTypes := types ++ allTypes
-  let rows := selected.toList.filterMap fun (name,id) => facts[id]?.map (name,·)
-  return (Json.mkObj rows,typeRoots (Analysis.unique allTypes))
+  return (facts,allTypes)
+
+/-- A caller can receive a lexical fragment and pass it another helper.
+    Number the reachable contracts once per declaration so shared
+    dependencies and cycles use the same entries. -/
+def templateFacts (files : Source.Files) (selected : Source.Symbols)
+    (display? : Option Frame.TypeNames := none) (qualified : Frame.TypeBindings := {})
+    (close : Json → List String → Json := fun row _ => row) : Except String (Json × List String) := do
+  if selected.isEmpty then return (Json.mkObj [],[])
+  let scopes := Thunk.mk fun _ => (files.templateScopes files.families).get
+  let available := Thunk.mk fun _ => Std.HashSet.ofList <| files.families.values.flatMap fun m =>
+    m.values.map (·.definitionId)
+  let read := fun paths => templateRows files paths available display? qualified close
+  let paths : List FileTemplates := files.names.toList.map fun (file,names) =>
+    ⟨file,Thunk.mk fun _ => (scopes.get file).definitions,names.own.templates.toList⟩
+  let wanted := Std.HashSet.ofList selected.values
+  let (facts,roots) ← read (paths.map fun path => {path with entries := path.entries.filter (wanted.contains ·.2)})
+  let hidden := Core.deferredIndex fun _ => Std.HashMap.ofList <| paths.flatMap fun path =>
+    path.entries.map fun item => (item.2,Thunk.mk fun _ => read [{path with entries := [item]}])
+  let inspect := fun (key : String × String) => do
+    if let some fact := facts[key.2]? then return (key,fact,[])
+    let some target := hidden.get[key.2]? | throw s!"unknown fragment '{key.1}'"
+    let (private_,types) ← target.get
+    return (key,private_[key.2]!,types)
+  let mut rows := []
+  let mut types := roots
+  for (name,id) in selected do
+    let some fact := facts[id]? | continue
+    let mut row := fact.row
+    unless fact.offers.isEmpty do
+      let found ← Analysis.Reachable.foldFromRoots fact.offers inspect
+        (fun entry => do return (← entry).2.1.offers)
+        (fun items entry => entry.toOption.toList ++ items) []
+      let offers := found.value.reverse
+      let slots := Std.HashMap.ofList (offers.map Prod.fst).zipIdx
+      let linked := fun (f : TemplateFact) => if f.offers.isEmpty then f.row else
+        f.row.setObjVal! "fragmentOperands" (toJson (f.offers.map (slots[·]!)))
+      let contracts := offers.map fun ((label,_),item,_) => (linked item).setObjVal! "name" (.str label)
+      row := (linked fact).setObjVal! "offeredFragments" (.arr contracts.toArray)
+      types := offers.flatMap (·.2.2) ++ types
+    rows := (name,row) :: rows
+  return (Json.mkObj rows,typeRoots (Analysis.unique types))
 
 end Vive.Surface.Driver

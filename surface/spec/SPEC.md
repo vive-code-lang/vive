@@ -545,6 +545,17 @@ helper can constrain any of its operands. Its entry also records lexical
 types passed as syntax, including row elements. An explicit value skips
 the default for that input.
 
+A caller's helper may expand a lexical fragment received as a syntax
+operand, including a name in a parenthesized argument list. The public
+template's `offeredFragments` lists each reachable fragment under its
+lexical name with its inputs, defaults and dependencies. On the template
+and on each listed fragment, `fragmentOperands` records zero-based
+indices into that same list. Repeated uses can share an index.
+Fragment lookup precedes procedure-local statement selection.
+The provider's review covers complete names available in its scope.
+If only a caller builds a new type, catalog or fragment name by appending
+text to an operand, the provider may be unable to name that dependency.
+
 If a live input shares its name with a lexical type, `references`
 records the type when a layout query, conversion or numeric property uses it.
 This includes type arguments and names formed by substitution.

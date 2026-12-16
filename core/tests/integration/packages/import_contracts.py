@@ -119,6 +119,11 @@ pub fragment SetFee(place dst, syntax tag=Local, syntax field=extra)
   fee := Charges::{field}[0]
   expand Taxed(dst, Tax::{tag})
   dst = dst +% fee
+codes Shipping = LocalFee=0
+fragment Local(place dst, charge:word=word(Shipping::LocalFee))
+  dst = charge
+pub fragment Send(place dst, syntax deliver, syntax quote=Local)
+  expand deliver((dst,quote))
 pub interface Work
   fn apply(edit worker:Self)
 pub signature Bind(limit:word=3)
@@ -137,13 +142,21 @@ pub family Make name Amount=35
   pub fn name(n:Width):word => Amount + word(n)
 """
     provider = package(work, "fees", source)
-    lib = package(work, "invoice", "pub import fees (SetFee as Set, Make, Bind, Layout)\n", "fees")
-    app = package(work, "client_fees", """import invoice (Set, Make)
+    lib = package(work, "invoice", "pub import fees (SetFee as Set, Make, Bind, Layout, Send)\n", "fees")
+    app = package(work, "client_fees", """import invoice (Set, Make, Send)
+fragment Local(place dst)
+  dst = 99
+fragment Deliver(syntax request)
+  expand Dispatch request
+fragment Dispatch(place dst, syntax choose)
+  expand choose(dst)
 instantiate Make base
 pub fn main() -> value:word
   x := base(u16(0))?
   expand Set value
-  return x +% value
+  shipping := 1
+  expand Send(shipping,Deliver)
+  return x +% value +% shipping
 """, "invoice")
     promise = invoke(lib, "contract")
     (lib / "api.json").write_text(json.dumps(promise))
@@ -155,6 +168,7 @@ pub fn main() -> value:word
     invoke(app, error="Bind.signature changed")
     for old, new, name in [("Local=7", "Local=8", "Set"), ("tag=Local", "tag=Other", "Set"),
                             ("extra:u8", "adjustment:u8", "Set"),
+                            ("LocalFee=0", "LocalFee=1", "Send"),
                             ("dst = n", "dst = n\n  if n == 0 return n", "Set"),
                             ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
                             ("Wire n:word", "Wire n:word m:word", "Layout"),
@@ -165,7 +179,8 @@ pub fn main() -> value:word
     body.write_text("type Spare = u8\n" + source)
     archive = work / "invoice.vpkg"
     invoke(lib, "pack", "-o", archive)
-    assert invoke(archive, "contract", "--entry", "Set") == {"Set": promise["Set"]}
+    for name in ("Set", "Send"):
+        assert invoke(archive, "contract", "--entry", name) == {name: promise[name]}
 
 
 def saved_template_dependencies(work):

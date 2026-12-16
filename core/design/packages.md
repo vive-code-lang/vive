@@ -4561,6 +4561,20 @@ can stop building if the caller supplies a helper that requires `u8`
 and the private fee grows to 256. Look for `Price::Fee` in `constants`
 on the call or the input that forwarded the value.
 
+In `expand deliver(dst,quote)`, the caller's helper can expand `quote`.
+It can also unpack the pair passed by `expand deliver((dst,quote))`.
+If `quote` defaults to the provider's private `Local` fragment, look
+for `Local` and its defaults in `offeredFragments` on the public
+template. The numbers in `fragmentOperands` index this list from zero.
+A listed fragment can refer to others in the same list. See the
+[invoice example](../tests/integration/packages/import_contracts.py).
+
+To pin a lexical type, catalog or fragment, pass its complete name.
+If you pass `Rate` and the caller alone appends `_price`, the provider's
+contract can omit `Rate_price`. The application still has to check the
+completed name. When an older pin lacks the new fragment facts, review
+the change before saving the updated contract.
+
 Each known helper has its own entry with ordered `inputs`. An input
 includes its mode and any type annotation after substituting known
 syntax arguments. For example,
