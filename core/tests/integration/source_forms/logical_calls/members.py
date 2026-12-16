@@ -9,7 +9,8 @@ from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 
 class Members(Caller):
     def test_reexport_one_method_of_a_renamed_interface(self):
-        (self.work / "provider.vive").write_text("""pub interface Probe
+        (self.work / "provider.vive").write_text("""pub type Count = u16
+pub interface Probe
   fn key(self:Self):word
 fn add(x:word):word => x +% 37
 impl Probe for word
@@ -21,6 +22,11 @@ impl Probe for word
 pub fn caller(x:word):word => lookup(x)?
 """, [WORD], outputs=1)
         assert observe(fn, 5) == (42,)
+        self.source.write_text("""pub import "provider.vive" (Probe as Reader, Count as Reader_key)
+pub fn caller(x:word):word => word(Reader_key(x))
+""")
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "procedure 'Reader_key' conflicts with a type")
 
     def test_method_receivers_supply_the_same_evidence_as_written_inputs(self):
         fn = self.export("""type Mark<T> = u8

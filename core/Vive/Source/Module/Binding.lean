@@ -153,8 +153,7 @@ def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except Strin
   let mut names := files.names
   for (file,env) in p.headers do
     let api := names.getD file {}
-    let types := if files.owner file == file then api.own.nominals else api.nominals
-    api.checkConstructors p.calls file "" types env.calls.own
+    api.checkConstructors p.calls file "" api.nominals env.calls.own
     if env.calls.bindings.isEmpty then continue
     let mut scope := api
     for (n,line) in env.calls.bindings do

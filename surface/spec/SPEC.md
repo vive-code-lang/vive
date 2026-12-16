@@ -9247,7 +9247,8 @@ interface under every visible alias. Selecting `Accumulate as Writer` grants
 `pub import bridge (Writer_push as send)` publishes that method as `send`
 with the original dispatch. Selecting a procedure as `Writer_push` alone does not
 introduce an interface named `Writer`. If the interface is visible,
-declaring or importing a different worker as `Writer_push` is a conflict.
+declaring or importing a value type or a different worker as `Writer_push`
+is a conflict.
 A private interface and its implementations stay in the declaring file. [Worked examples](../../core/std/accumulate.md)
 
 A shared input group follows the interface name and associated names,

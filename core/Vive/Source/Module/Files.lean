@@ -168,8 +168,8 @@ def ImportScope.names (scope : ImportScope) (units : ExportIndex) (initial own p
 def FileNames.checkConstructors (api : FileNames) (calls : Surface.Frame.Callables)
     (owner visibility : String) (keys : Symbols) (local_ : Std.HashMap String Surface.Frame.Callable := {}) :
     Except String Unit := do
-  if api.protocols.isEmpty && api.procedures.size < keys.size &&
-      api.procedures.keys.all (!keys.contains ·) then return
+  if api.protocols.size + api.procedures.size < keys.size &&
+      api.protocols.keys.all (!keys.contains ·) && api.procedures.keys.all (!keys.contains ·) then return
   for (name,key) in keys do
     -- An inline dynamic receiver declares its own method group.
     let group := api.protocols[name]?
