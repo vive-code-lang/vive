@@ -25,13 +25,18 @@ private def aliasInfo (name : String → String) (key : String) (params : List S
 
 /-- Core checks the physical fields. The same source inventory used by
     constructors supplies named arguments and omitted integer values. -/
-private def constructorInfo (shapes : Frame.RecordShapes) (r : Core.Declarations.Nominal) (row : Json) :
-    Json := Id.run do
+private def constructorInfo (shapes : Frame.RecordShapes) (calls : Frame.Callables)
+    (r : Core.Declarations.Nominal) (row : Json) : Json := Id.run do
   let some shape := shapes.lookup? r.name | return row
   let mut row := row
-  if r.constructible && !shape.constructorDefaults.isEmpty then
-    let values := shape.constructorDefaults.map fun (k,v) => (k,toJson (toString v))
-    row := row.setObjVal! "fieldDefaults" (json values)
+  if r.constructible then
+    -- Retain (*) as declared, even for an opaque or empty child.
+    if let some (header :: _) := calls.typeOrigins[r.name]? then
+      let selected := (Source.RecordMembers.selections header.words).2
+      unless selected.isEmpty do row := row.setObjVal! "selections" (toJson selected)
+    unless shape.constructorDefaults.isEmpty do
+      let values := shape.constructorDefaults.map fun (k,v) => (k,toJson (toString v))
+      row := row.setObjVal! "fieldDefaults" (json values)
   if let .variant cases := shape.layout then
     let labels := r.alternatives.filterMap fun (tag,ts) => do
       guard (!ts.isEmpty)
@@ -61,7 +66,7 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
   let encode := Core.Declarations.asJson integerJson
   let shapes := (i.files.frameImports.getD i.root.file.get! {}).shapes
   let records := declared.map fun r =>
-    let render := Thunk.mk fun _ => constructorInfo shapes r (encode (Core.Declarations.nominalJsonAs preferred r))
+    let render := Thunk.mk fun _ => constructorInfo shapes calls r (encode (Core.Declarations.nominalJsonAs preferred r))
     (r.name,("nominals",render))
   let layouts := i.declarations.byteLayouts.map fun l =>
     (l.name,("byteLayouts",Thunk.mk fun _ => encode (JsonOutput.encode l)))

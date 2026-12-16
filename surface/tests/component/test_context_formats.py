@@ -244,6 +244,29 @@ pub fn reply():Reply => Reply.Good(7)
             changed, = context.inspect(path, 'reply')['nominals']
             self.assertEqual(changed['payloadNames']['Good'], ['head'])
 
+    def test_record_selections_change_forwarded_inputs(self):
+        provider = """pub opaque record Price read amount:word secret:word derive copy forget
+pub record Row left:Price right:Price derive copy forget
+pub fn row():Row => Row(Price(7, 1), Price(9, 2))
+"""
+        client = """pub import prices (Row, row)
+fn charge(amount:word=5):word => amount
+pub fn pay():word
+  cfg := row()?
+  return charge(..cfg)?
+"""
+        fingerprints = set()
+        for child, field, expected in [('', '', 5), ('left', 'amount', 7),
+                                       ('right', 'amount', 9), ('left', '*', 7)]:
+            body = provider.replace(f'{child}:Price', f'{child}({field}):Price') if child else provider
+            query = dict(path='entry.vive', source=client, files={'prices.vive': body})
+            self.assertEqual(request('run', entry='pay', **query)['observation']['result'], expected)
+            api = request('api', entry='row', **query)
+            row = next(r for r in api['nominals'] if r['name'] == 'Row')
+            self.assertEqual(row.get('selections', []), [[field, child]] if child else [])
+            fingerprints.add(api['fingerprint'])
+        self.assertEqual(len(fingerprints), 4)
+
     def test_selected_alias_includes_accessible_packet_projections(self):
         wire = """packed P key:u16le item:u8[9007199254740993]
 pub type Words = bytes<P>

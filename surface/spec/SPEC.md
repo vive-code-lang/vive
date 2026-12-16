@@ -442,7 +442,14 @@ integer range are decimal strings, including in nested field types.
 The `nominals` array describes records, variants and resources using the
 external Core declaration view. It lists types by name. Within each type,
 readable `fields`, `alternatives` and their `payload` types keep their
-declared order. `payloadNames` lists the names of each readable case's
+declared order. A constructible record with [selected fields](#open-records-and-borrow-their-fields)
+lists pairs of field and child names in `selections`. For example,
+`["limit","bounds"]` means that `page.limit` selects `page.bounds.limit`.
+For `bounds(*):Span` the pair is `["*","bounds"]`. Ordinary field
+permissions still apply.
+The API fingerprint includes this path because it also determines what
+`charge(..page)?` supplies for `limit`.
+`payloadNames` lists the names of each readable case's
 arguments in the same order. On a constructible type, `fieldDefaults`
 gives omitted integer values as exact decimal strings. Its keys are
 field names for a record and `Case.field` for a variant. A sealed
