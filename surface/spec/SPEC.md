@@ -6258,6 +6258,9 @@ of the names to the row’s columns.
 This applies to direct reads in the statement as well. Review MUST
 keep each selected column’s original supplier when binding the
 catalog name, even when two modules declare the same name.
+For `{Book}::{Kind}[i]`, review MUST retain the selected field’s
+result type. A scalar read in the index expression
+MUST retain its own selected value.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual

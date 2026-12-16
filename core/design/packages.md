@@ -4645,6 +4645,10 @@ under its qualified name. If `book` defaults to `Prices`, a read of
 `book::cost[i]` includes `Prices::cost` in that map. For a byte or
 floating-point cell such as `Names::{key}.label`, the name also
 identifies the member.
+Under a supplied header, `{Book}::{Kind}[i]` selects a column
+by its catalog and field. Renaming a row leaves that indexed read
+intact. For `{Book}::{Kind}[word(Offset::{Book})]`, also
+check the offset selected from `Offset` under `constants`.
 Indexing a flat table with `Price_{key}[i]` records the type under
 each selectable table name. For iteration over `Price_{key}.rows[i]`,
 check `rowTypes` for an entry such as `Price_A.rows`.

@@ -2536,6 +2536,24 @@ pub fn run() -> dst:word
         choices = request("api", path="lib.vive", source=source)["templates"]["Give"]["expansions"]
         self.assertEqual([c["operands"] for c in choices], ["(dst,1)", "(dst,3)"])
 
+    def test_indexed_selector_keeps_its_type_and_independent_offset(self):
+        source = """static codes Low columns High:u8
+  High 7
+  Other 8
+codes Offset = Low=0
+pub fragment Quote(place dst,syntax fields)
+  static for {fields} in [(Low,High)]
+    dst = {Book}::{Kind}[word(Offset::{Book})]
+"""
+        app = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst,(Book,Kind))"
+        pin = request("api", path="lib.vive", source=source)["fingerprint"]
+        for text, value in ((source, 7), (source.replace("Low=0", "Low=1"), 8)):
+            run = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": text})
+            self.assertEqual(run["observation"]["result"], value)
+        for old, new in (("High:u8", "High:f64"), ("Low=0", "Low=1"), ("High 7", "First 7")):
+            changed = request("api", path="lib.vive", source=source.replace(old, new))["fingerprint"]
+            self.assertEqual(changed == pin, old == "High 7")
+
     def test_supplied_tuple_selects_statement_prices_before_substitution(self):
         source = """codes A = A=3 B=0
 codes B = A=1 B=4

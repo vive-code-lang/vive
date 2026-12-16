@@ -2595,7 +2595,8 @@ private def operandRows (known : Captured) (loops : List Frame.Family) (call : N
 
 /-- When the helper comes from the client, review a catalog and its
     member together. Separate expressions can choose independently. -/
-private def operandGroups (source : String) (separate : Bool) (spelled := false) : List (Array String) := Id.run do
+private def operandGroups (source : String) (separate : Bool) (spelled := false)
+    (indexed := false) : List (Array String) := Id.run do
   let ts := Frame.rowTemplate (codeTokens ("",1) source)
   let mut groups := []
   let mut group := #[]
@@ -2606,7 +2607,8 @@ private def operandGroups (source : String) (separate : Bool) (spelled := false)
       continue
     let member := i > 0 && ["::","."].contains ts[i-1]!.text
     if separate && !member && !group.isEmpty then
-      groups := group :: groups
+      let operand := if indexed && indexedAt ts (i-group.size) i then group.push "[]" else group
+      groups := operand :: groups
       group := #[]
     if spelled || key.contains '{' || !member && Identifier.valid (Frame.Family.roleKey key) true then
       group := group.push key
@@ -3891,13 +3893,14 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         loopScopes scopes (scopes.sites[i]?.getD 0)
       let rows := if let some group := site.filter (fun g =>
           text.contains '{' && (g.selected?.isSome || groups.any (·.aliases?.isSome))) then
-        -- Preserve indexed reads. Select each independent catalog
-        -- operand before row substitution erases its input names.
-        let indexed := text.contains '[' || !Vive.Text.hasPair text ':'
-        let values := if indexed then read (group.forTerm text) text false else []
-        let operands := if !Vive.Text.hasPair text ':' then [] else operandGroups text true (spelled := true)
+        -- Keep the bracket on an indexed selector. Its offset and
+        -- neighboring prices each use their own column assignment.
+        let catalog := Vive.Text.hasPair text ':'
+        let indexed := text.contains '['
+        let values := if catalog then [] else read (group.forTerm text) text false
+        let operands := if !catalog && !indexed then [] else operandGroups text true (spelled := true) (indexed := indexed)
         values ++ operands.flatMap fun (parts : Array String) =>
-          if !parts.contains "::" then [] else
+          if !parts.contains "::" && parts.back? != some "[]" then [] else
           let term := String.join parts.toList
           let holes := holeNames term
           let rows? := group.matching? holes
@@ -3905,7 +3908,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             let owns := fun (g : TemplateDeclarations.Scope) => g.loops.head?.any fun (loop : Frame.Family) =>
               loop.names.contains name || loop.names.contains (marker name)
             (groups.find? owns).any (fun (g : TemplateDeclarations.Scope) => g.aliases?.isSome)
-          if indexed && !selected then [] else read (rows?.getD loops) term selected
+          read (rows?.getD loops) term selected
       else read loops text false
       for (values,fields) in rows do
         if outer?.isNone then reads := values ++ reads
