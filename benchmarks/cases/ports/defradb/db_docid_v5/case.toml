@@ -1,12 +1,12 @@
 application = "defradb"
-source = "ports/defradb/docid_v5/uuid.vive"
+source = "benchmarks/cases/ports/defradb/source/docid_v5/uuid.vive"
 procedure = "docid_v5"
 description = "Hash the fixed namespace and each stored 59-byte CID string into a UUIDv5 seed"
 evidence = "benchmarks/studies/defradb/identity_index/source/identity/seed-bench.c"
 cpp_symbol = "cpp_stored_docid_v5"
 rust_symbol = "rust_stored_docid_v5"
 cpp_standard = "c++20"
-source_builder = "source.py"
+fixtures = "fixtures.py"
 support = ["benchmarks/cases/ports/defradb/identity_frames.hpp"]
 
 [files]
@@ -22,5 +22,5 @@ max_calls = 64
 
 [native]
 assembly = ["core/std/native/sha1.vive"]
-modules = { "ports/defradb/sha1/block.vive" = "ports/defradb/sha1/native_block.vive" }
+modules = { "benchmarks/cases/ports/defradb/source/sha1/block.vive" = "benchmarks/cases/ports/defradb/source/sha1/native_block.vive" }
 control_sources = ["benchmarks/cases/ports/defradb/db_docid_v5/native.c"]

@@ -1,7 +1,7 @@
-import "../../../../../../ports/ffmpeg/swscale/planar.vive" (sws_planar_rgb)
-import "../../../../../../ports/ffmpeg/swscale/direct_rgb.vive" (sws_direct_rgb)
-import "../../../../../../ports/ffmpeg/swscale/planar_color.vive" (sws_yuv_matrix)
-import "../../../../../../ports/ffmpeg/swscale/planar_inverse.vive" (sws_rgb_planar)
+import "../../source/swscale/planar.vive" (sws_planar_rgb)
+import "../../source/swscale/direct_rgb.vive" (sws_direct_rgb)
+import "../../../../../../core/tests/fixtures/media/planar_color.vive" (sws_yuv_matrix)
+import "../../source/swscale/planar_inverse.vive" (sws_rgb_planar)
 
 # Y occupies 192 bytes followed by 48-byte U and V planes.
 pub proc planar_band(src:bytes, dst:mutbytes, mode:word, out?:word) ok = out err =

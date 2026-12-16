@@ -1,7 +1,6 @@
-"""Materialize the application sources used by the compiler performance suite."""
+"""Locate the application revisions behind the benchmarks and historical studies."""
 
 from pathlib import Path
-import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -71,7 +70,6 @@ def require_inputs(missing):
         )
 
 
-
 def tracked_paths(projects, pattern):
     """Enumerate installed application files through their own Git indexes."""
     require_inputs([name for name in projects
@@ -99,46 +97,3 @@ def provenance(projects):
             )
             inputs[name] = {"repository": repository(name), "revision": revision, "dirty": dirty}
     return inputs
-
-
-def migrate_sources(kernels, applications, destination, lake):
-    """Read selected historical programs against the draft SDK and retain their 1.x source."""
-    if not applications:
-        return {}
-    from scripts.migrate491.build import REVISION, observer
-    from scripts.migrate491.driver import propose
-
-    roots, wrappers = set(), set()
-    for k in kernels:
-        if not k.application:
-            continue
-        if k.application_imports:
-            roots.update(Path("ports", k.application, p) for p in k.application_imports)
-            wrappers.add(Path(k.source))
-        else:
-            roots.add(Path(k.source))
-        roots.update(Path(dst) for _, dst in k.module_choices)
-
-    with issuer_lock(ROOT / ".research-cache/draft491"), TemporaryDirectory() as temp:
-        draft = observer(lake=lake)
-        stage = Path(temp).resolve()
-        # Relative imports in the pinned trees must reach the original SDK.
-        (stage / "core").symlink_to(draft / "core", target_is_directory=True)
-        for project in applications:
-            for path in (ROOT / "ports" / project).rglob("*.vive"):
-                copy = stage / path.relative_to(ROOT)
-                copy.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(path, copy)
-        files, converted = propose([stage / p for p in sorted(roots)], draft)
-        for src in files.values():
-            if src.issues:
-                raise ValueError("\n".join(src.issues))
-        programs = {p.relative_to(stage): text for p, text in converted.items()}
-    programs.update((p, (ROOT / p).read_text()) for p in wrappers)
-    for path, text in programs.items():
-        target = destination / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text)
-    for app in applications.values():
-        app["migration_base"] = REVISION
-    return {ROOT / p: destination / p for p in programs}

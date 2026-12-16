@@ -1,5 +1,5 @@
 application = "defradb"
-source = "ports/defradb/block_sha256/digest.vive"
+source = "benchmarks/cases/ports/defradb/source/block_sha256/digest.vive"
 procedure = "block_sha256"
 description = "Hash the exact canonical DAG-CBOR parent block used in the DefraDB CID regression."
 evidence = "ports/defradb/block_sha256/digest.rs"
@@ -15,5 +15,5 @@ probe_calls = 1024
 
 [native]
 assembly = ["core/std/native/sha256.vive"]
-modules = { "ports/defradb/sha256/block.vive" = "ports/defradb/sha256/native_block.vive" }
+modules = { "benchmarks/cases/ports/defradb/source/sha256/block.vive" = "benchmarks/cases/ports/defradb/source/sha256/native_block.vive" }
 control_sources = ["benchmarks/cases/ports/defradb/db_block_sha256/native.c"]

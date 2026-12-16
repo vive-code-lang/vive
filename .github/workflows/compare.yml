@@ -43,6 +43,7 @@ jobs:
       run:
         shell: bash
     env:
+      DRAFT: 909abda2d8ebb2e030e574c51fc78ad12e47ee42
       PLATFORM: ${{ matrix.target == 'macos' && 'macosx_15_0_arm64' || 'linux_x86_64' }}
       CC: clang
       CXX: clang++
@@ -65,8 +66,6 @@ jobs:
           results="$RUNNER_TEMP/results"
           mkdir "$results"
           echo "RESULTS=$results" >> "$GITHUB_ENV"
-          draft=$(python -c "from scripts.migrate491.build import REVISION; print(REVISION)")
-          echo "DRAFT=$draft" >> "$GITHUB_ENV"
           for arm in BASELINE CANDIDATE; do
             var="${arm}_RUN"
             run=${!var}
@@ -81,7 +80,7 @@ jobs:
               exit 1
             fi
             source="$sha"
-            if [[ "$arm" == BASELINE && "$DRAFT_SOURCES" == true ]]; then source="$draft"; fi
+            if [[ "$arm" == BASELINE && "$DRAFT_SOURCES" == true ]]; then source="$DRAFT"; fi
             jq --arg source "$source" '. + {source: $source}' <<< "$metadata" > "$results/$arm.json"
             gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$PLATFORM" -D "$RUNNER_TEMP/$arm/wheels"
           done
@@ -114,37 +113,20 @@ jobs:
         if: inputs.study != 'builds'
         run: |
           rustc --version | tee -a "$RESULTS/tools.txt"
-          version=$(git show "$DRAFT:core/lean-toolchain" | cut -d: -f2)
-          name="lean-${version#v}-${{ matrix.target == 'macos' && 'darwin_aarch64' || 'linux' }}"
-          curl -fsSL --retry 3 "https://github.com/leanprover/lean4/releases/download/$version/$name.tar.zst" | zstd -dc | tar xf - -C "$RUNNER_TEMP"
-          # Keep the host headers and linker for every arm, including Rust providers.
-          # The standalone Lean distribution also ships a private clang and lld.
-          echo "CC=$(command -v clang)" >> "$GITHUB_ENV"
-          echo "CXX=$(command -v clang++)" >> "$GITHUB_ENV"
-          mkdir "$RUNNER_TEMP/lean-tools"
-          for tool in lean lake; do
-            ln -s "$RUNNER_TEMP/$name/bin/$tool" "$RUNNER_TEMP/lean-tools/$tool"
-          done
           if [[ "$RUNNER_OS" == macOS ]]; then
-            # The draft observer applies zero-fuzz hunks with asymmetric context.
-            brew install gpatch
-            ln -s "$(brew --prefix gpatch)/bin/gpatch" "$RUNNER_TEMP/lean-tools/patch"
             echo 'MACOSX_DEPLOYMENT_TARGET=14.0' >> "$GITHUB_ENV"
           fi
-          echo "$RUNNER_TEMP/lean-tools" >> "$GITHUB_PATH"
-          echo "VIVE_BENCH_LAKE=$RUNNER_TEMP/$name/bin/lake" >> "$GITHUB_ENV"
-          for tree in "$BASELINE_TREE" "$CANDIDATE_TREE"; do
-            (cd "$tree" && ./benchmarks/bench inputs ffmpeg defradb)
-          done
-          # The historical AV1 generator invokes the in-tree compiler launcher.
-          bin="$BASELINE_TREE/core/.lake/build/bin"
-          mkdir -p "$bin"
-          printf '#!/bin/sh\nexec "$BASELINE_VIVE" "$@"\n' > "$bin/surfaceCompiler"
-          chmod +x "$bin/surfaceCompiler"
+          if [[ $(jq -r .source "$RESULTS/BASELINE.json") == "$DRAFT" ]]; then
+            (cd "$BASELINE_TREE" && ./benchmarks/bench inputs ffmpeg defradb)
+            # Draft 491's AV1 generator invokes the in-tree compiler launcher.
+            bin="$BASELINE_TREE/core/.lake/build/bin"
+            mkdir -p "$bin"
+            printf '#!/bin/sh\nexec "$BASELINE_VIVE" "$@"\n' > "$bin/surfaceCompiler"
+            chmod +x "$bin/surfaceCompiler"
+          fi
       - name: Compare native program runtime
         if: inputs.study != 'builds'
         run: |
-          patch --version | tee -a "$RESULTS/tools.txt"
           "$CC" --version | tee -a "$RESULTS/tools.txt"
           "$CXX" --version | tee -a "$RESULTS/tools.txt"
           printf '#include <stdbool.h>\n#include <stdalign.h>\n#include <stddef.h>\n' | "$CC" -std=c11 -x c -fsyntax-only -

@@ -1,5 +1,5 @@
 application = "defradb"
-source = "ports/defradb/regolith_lz4/expand.vive"
+source = "benchmarks/cases/ports/defradb/source/regolith_lz4/expand.vive"
 procedure = "expand_match"
 description = "Expand one overlapping LZ4 match through the Regolith decoder's borrowed output ABI."
 evidence = "ports/defradb/regolith_lz4/README.md"

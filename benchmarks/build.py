@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import dataclass
 from functools import cache
+from importlib import import_module
 import json
 import os
 from pathlib import Path
@@ -10,13 +11,12 @@ import platform
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
 import tomllib
 
 from scripts.lean_tools import lake_for
 from .catalog import MODULE, ROOT, case_rows
-from .inputs import migrate_sources, provenance
+from .inputs import PINS, repository
 from .toolchain_sources import issuer_lock
 
 
@@ -75,7 +75,6 @@ class Toolchain:
     compiler: Path
     runtime: Path
     stdlib: Path
-    lake: str | None
     provenance: dict
 
 
@@ -86,24 +85,22 @@ def toolchain(source, lake):
             "import json, vive; from importlib.metadata import version; "
             "print(json.dumps([str(vive.compiler), str(vive.runtime), str(vive.stdlib), version('vive-compiler')]))",
         ]))
-        return Toolchain(Path(compiler), Path(runtime), Path(stdlib), lake, {
+        return Toolchain(Path(compiler), Path(runtime), Path(stdlib), {
             "revision": version.partition("+g")[2].split(".")[0] or None,
             "wheel_version": version,
         })
 
     core = source / "core"
     lake = lake_for(core, lake)
-    return Toolchain(build_compiler(core, lake), core / "runtime", core / "std", lake, {
+    return Toolchain(build_compiler(core, lake), core / "runtime", core / "std", {
         "revision": revision(source),
         "core_tree": command(["git", "-C", source, "rev-parse", "HEAD:core"]).strip(),
         "core_dirty": bool(command(["git", "-C", source, "status", "--porcelain", "--", "core"])),
     })
 
 
-def freeze_kernel(kernel, dest, source_dir, *, lake=None, sources=None):
+def freeze_kernel(kernel, dest, source_dir):
     dest.mkdir(parents=True, exist_ok=True)
-    source_dir.mkdir()
-    (source_dir / "repo").symlink_to(ROOT, target_is_directory=True)
     files = {"baseline.cpp": kernel.cpp, "baseline.rs": kernel.rust,
              "workload.cpp": kernel.directory / "workload.cpp",
              **{p.name: p for p in kernel.support}, **{p.name: p for p in kernel.providers},
@@ -114,16 +111,11 @@ def freeze_kernel(kernel, dest, source_dir, *, lake=None, sources=None):
             raise ValueError(f"{kernel.key}: fixture destination must stay inside its kernel: {name}")
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, path)
-    entry = source_dir / "repo" / kernel.source
-    if kernel.source_builder:
-        # Historical generators sometimes import sibling modules with identical names.
-        # Run each generator in its own interpreter, and keep its input common to all arms.
-        command([sys.executable, "-I", "-S", MODULE / "source_builder.py",
-                 kernel.source_builder, ROOT, source_dir, dest],
-                env={**os.environ, "VIVE_BENCH_LAKE": str(lake)} if lake else None)
-        entry = Path((source_dir / ".entry").read_text())
-    if sources:
-        entry = sources.get(entry.resolve(), entry)
+    if kernel.fixtures:
+        source_dir.mkdir()
+        name = ".".join(kernel.fixtures.relative_to(ROOT).with_suffix("").parts)
+        import_module(name).write_fixtures(source_dir, dest)
+    entry = ROOT / kernel.source
     shutil.copyfile(entry, dest / "program.vive")
     return entry
 
@@ -152,11 +144,9 @@ def library_modules(stdlib, work):
     return selected
 
 
-def export_flags(kernel, modules, sources=None):
-    resolved = modules | (sources or {})
-
+def export_flags(kernel, modules):
     def selected(path):
-        return resolved.get(ROOT / path, ROOT / path)
+        return modules.get(ROOT / path, ROOT / path)
 
     choices = modules.copy()
     for src, dst in kernel.module_choices:
@@ -173,12 +163,11 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=(), 
     keys = list(dict.fromkeys(c.kernel for c in cases))
     meta = {"suite_revision": revision(ROOT), "cases": case_rows(cases), "kernels": {}, "compilers": {},
             "stream_samples": True, "batch_checks": True}
-    # Controls and transitive Core imports may live outside the case directory.
-    projects = {kernels[case.kernel].application for case in cases} - {None}
-    meta["applications"] = provenance(projects)
-    meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"])) or any(
-        app["dirty"] for app in meta["applications"].values()
-    )
+    projects = {kernels[key].application for key in keys} - {None}
+    meta["applications"] = {
+        name: {"repository": repository(name), "origin_revision": PINS[name]} for name in sorted(projects)
+    }
+    meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"]))
     shutil.copytree(MODULE / "native", out / "driver", dirs_exist_ok=True)
     # Share checkout builds for this comparison. Resolving Python symlinks would
     # collapse virtual environments with different Vive versions.
@@ -187,35 +176,26 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=(), 
               for arm, path in (("before", before), ("after", after)) if path is not None}
     compilers = {}
     for arm, build in builds.items():
-        # The released standard library records which source spelling this compiler accepts.
-        directive = "import storage" in (build.stdlib / "bit_reader_le.vive").read_text().splitlines()
         disabled = after_without if arm == "after" else ()
-        meta["compilers"][arm] = {**build.provenance, "storage_directive": directive, "disabled_passes": list(disabled)}
+        meta["compilers"][arm] = {**build.provenance, "disabled_passes": list(disabled)}
         if compiler_stdlib:
             meta["compilers"][arm]["stdlib_source"] = "compiler"
-        compilers[arm] = (build.compiler, directive, [arg for p in disabled for arg in ("--without", p)])
+        compilers[arm] = (build.compiler, [arg for p in disabled for arg in ("--without", p)])
         runtime = out / "runtime" / arm
         runtime.mkdir(parents=True, exist_ok=True)
         for file in build.runtime.iterdir():
             if file.suffix in {".h", ".c"}:
                 shutil.copyfile(file, runtime / file.name)
-    sources = migrate_sources((kernels[key] for key in keys), meta["applications"],
-                              out / "sources", builds["after"].lake or "lake")
     with tempfile.TemporaryDirectory(prefix="vive-bench-source-") as temp:
         modules = {arm: library_modules(build.stdlib, Path(temp) / "stdlib" / arm)
                    for arm, build in builds.items()} if compiler_stdlib else {}
         def emit(key):
             k = kernels[key]
             directory, dest = Path(temp).resolve() / key, out / "kernels" / key
-            selected = sources if k.application else {}
-            entry = freeze_kernel(k, dest, directory, lake=builds["after"].lake, sources=selected)
-            for arm, (compiler, directive, options) in compilers.items():
-                unit = entry
-                if directive and k.legacy_storage:
-                    unit = directory / (arm + "-entry.vive")
-                    unit.write_text(f"import storage\nimport {os.path.relpath(entry, directory)}\n")
-                flags = export_flags(k, modules.get(arm, {}), selected)
-                code = command([compiler, "export", unit, k.procedure, "vive_bench_" + key, *flags, *options])
+            entry = freeze_kernel(k, dest, directory)
+            for arm, (compiler, options) in compilers.items():
+                flags = export_flags(k, modules.get(arm, {}))
+                code = command([compiler, "export", entry, k.procedure, "vive_bench_" + key, *flags, *options])
                 (dest / (arm + ".c")).write_text(code)
             return key, {"source": k.source, "module_choices": dict(k.module_choices), "procedure": k.procedure, "description": k.description,
                          "evidence": k.evidence, "support": [p.name for p in k.support],

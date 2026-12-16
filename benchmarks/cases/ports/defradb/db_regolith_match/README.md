@@ -5,7 +5,6 @@
 From the repository root, use the [suite](../../../../README.md) to check the copies or time the four distances together.
 
 ```sh
-./benchmarks/bench inputs defradb
 ./benchmarks/bench check defradb-regolith-overlap
 ./benchmarks/bench run defradb-regolith-overlap
 ```

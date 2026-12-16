@@ -1,5 +1,4 @@
 application = "ffmpeg"
-application_imports = ["swscale/planar.vive", "swscale/planar_inverse.vive"]
 source = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/band.vive"
 procedure = "planar_band"
 description = "Checked FFmpeg planar band with captured stock frame outputs"

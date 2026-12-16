@@ -1,4 +1,4 @@
-import "../../../../../../ports/ffmpeg/png.vive" (png_unfilter)
+import "../../../../../../core/tests/fixtures/media/png.vive" (png_unfilter)
 
 # The C caller passes kind and bpp by value. Only the output bytes and
 # the number written cross back from the editable worker frame.

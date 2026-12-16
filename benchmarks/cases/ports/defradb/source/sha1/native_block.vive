@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "rounds.vive" (sha1_compress_portable)
+import std.native.sha1 (sha1_try_resident)
+
+pub fn sha1_compress(edit context:mutbytes)
+  invoke sha1_try_resident context -> done, portable
+  portable:
+  invoke sha1_compress_portable context ?
+  done:

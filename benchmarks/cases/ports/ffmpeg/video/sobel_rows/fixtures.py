@@ -1,13 +1,7 @@
-from benchmarks.source_builder import physical_workers
 from benchmarks.studies.ffmpeg.sobel_frames.fixture import WIDTH, hd_inputs
 
 
-def write_source(root, work):
-    original = root / "benchmarks/studies/ffmpeg/sobel_frames/rows.vive"
-    return physical_workers(original, work / "rows.vive")
-
-
-def write_fixtures(root, work, prepared):
+def write_fixtures(work, prepared):
     source, expected = hd_inputs(work / "frame")
     gray, stock = source.read_bytes(), expected.read_bytes()
     rows = (1, 254, 511, 917)

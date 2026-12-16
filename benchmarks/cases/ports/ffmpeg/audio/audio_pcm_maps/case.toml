@@ -1,5 +1,4 @@
 application = "ffmpeg"
-application_imports = ["pcm/linear.vive", "pcm/special/samples.vive"]
 source = "benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive"
 procedure = "pcm_packet"
 description = "Registered PCM signedness, byte order and D-Cinema sample bit reversal on a 1,024-sample packet from the original 40503-stride PCM corpus."

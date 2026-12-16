@@ -1,6 +1,6 @@
 # PNG scanline reconstruction
 
-Each call to `png_unfilter` rebuilds one 512-pixel RGBA8 row from its residual bytes and the decoded row above it. The runner reports ns per reconstructed byte, with 2,048 bytes per call. The clock includes argument checks, reconstruction, checking the returned length and sampling a byte for the checksum. The driver prepares all buffers and residuals before timing. [Case definition](case.toml) · [Row procedure](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/png.vive) · [Driver](workload.cpp)
+Each call to `png_unfilter` rebuilds one 512-pixel RGBA8 row from its residual bytes and the decoded row above it. The runner reports ns per reconstructed byte, with 2,048 bytes per call. The clock includes argument checks, reconstruction, checking the returned length and sampling a byte for the checksum. The driver prepares all buffers and residuals before timing. [Case definition](case.toml) · [Row procedure](../../../../../../core/tests/fixtures/media/png.vive) · [Driver](workload.cpp)
 
 The [public caller](row.vive) supplies the filter and bytes per pixel by value. The worker can edit those local copies. The C++ driver receives the reconstructed bytes and the number written.
 
@@ -12,7 +12,6 @@ The [public caller](row.vive) supplies the filter and bytes per pixel by value. 
 From the repository root, check both filters and time Paeth. See the [suite guide](../../../../../README.md) for toolchains and revision comparisons.
 
 ```sh
-./benchmarks/bench inputs ffmpeg
 ./benchmarks/bench check png-up png-paeth
 ./benchmarks/bench run png-paeth
 ```

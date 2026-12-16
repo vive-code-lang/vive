@@ -23,7 +23,6 @@ class Kernel:
     key: str
     source: str
     procedure: str
-    legacy_storage: bool
     cpp: Path
     rust: Path
     support: tuple[Path, ...]
@@ -31,7 +30,7 @@ class Kernel:
     description: str
     evidence: str
     files: dict[str, Path]
-    source_builder: Path | None
+    fixtures: Path | None
     symbols: dict[str, str]
     cpp_standard: str
     rust_cfg: tuple[str, ...]
@@ -40,7 +39,6 @@ class Kernel:
     runtime_sources: tuple[str, ...]
     providers: tuple[Path, ...]
     application: str | None = None
-    application_imports: tuple[str, ...] = ()
     assembly: tuple[str, ...] = ()
     module_choices: tuple[tuple[str, str], ...] = ()
 
@@ -57,13 +55,11 @@ def load_catalog():
         kernels[key] = Kernel(
             key=key, source=data["source"], procedure=data["procedure"],
             application=data.get("application"),
-            application_imports=tuple(data.get("application_imports", [])),
-            legacy_storage=data.get("legacy_storage", True),
             cpp=source("cpp", "baseline.cpp"), rust=source("rust", "baseline.rs"),
             support=tuple(ROOT / p for p in data.get("support", [])), directory=folder,
             description=data["description"], evidence=data["evidence"],
             files={dest: ROOT / path for dest, path in data.get("files", {}).items()},
-            source_builder=folder / data["source_builder"] if "source_builder" in data else None,
+            fixtures=folder / data["fixtures"] if "fixtures" in data else None,
             symbols={arm: data.get(arm + "_symbol", arm + "_" + key) for arm in ("cpp", "rust")},
             cpp_standard=data.get("cpp_standard", "c++17"), rust_cfg=tuple(data.get("rust_cfg", [])),
             rust_static_host=data.get("rust_static_host", False),

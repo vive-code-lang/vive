@@ -1,0 +1,21 @@
+import "h26x/annexb.vive" (h26x_nal_event)
+
+places: word
+places src:bytes
+arithmetic wrapping
+
+# Low 32 bits = consumed raw bytes; high 32 = RBSP bytes. Equal sizes allow
+# the host to borrow the input. FFmpeg's packet lengths are signed 32-bit.
+pub fn h264_nal_plan src -> out
+  guard src.len <= 0x7fffffff
+  let mode pos removed:word
+  removed = mode = pos = 0
+  next:
+  invoke h26x_nal_event .. ?
+  if kind == 3
+    removed += 1
+    pos += 3
+    mode = 1
+    drop(kind)
+    goto next
+  return (pos - removed << 32) + pos

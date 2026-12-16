@@ -1,17 +1,12 @@
 """Derive the complete observable SHA-1 state from the original checked seed corpus."""
 from hashlib import sha1
-from pathlib import Path
 import struct
 from uuid import UUID
 
 NAMESPACE = UUID("c94acbfa-dd53-40d0-97f3-29ce16c333fc").bytes
 
 
-def write_source(root, work):
-    return root / "ports/defradb/docid_v5/uuid.vive"
-
-
-def write_fixtures(root, work, prepared):
+def write_fixtures(work, prepared):
     data = (prepared / "seed.frames").read_bytes()
     count, = struct.unpack_from("<I", data)
     offset = 4

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.sha256_rounds (sha256_compress_words)
+
+pub fn sha256_compress_portable(edit context:mutbytes)
+  invoke sha256_compress_words context[0,32] context[40,64] ?

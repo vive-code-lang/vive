@@ -1,5 +1,4 @@
-source = "benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive"
-source_builder = "source.py"
+source = "benchmarks/cases/core/optimizer/checked_byte_lanes/combine.vive"
 procedure = "combine"
 description = "Checked two-view byte addition with complete output, middle marker refusal and immediate overflow."
 evidence = "benchmarks/studies/core/checked_lanes/CLOCKS.md"

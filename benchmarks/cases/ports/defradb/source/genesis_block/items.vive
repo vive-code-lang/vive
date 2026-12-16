@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../dag_cbor_head/head.vive" as head_ (cbor_head, cbor_head_size)
+import "../bootstrap_typed_fields/utf8.vive" (valid_utf8)
+import std.byte_copy (byte_copy)
+
+places: word
+
+places output:mutbytes
+
+arithmetic wrapping
+
+namespace cbor
+  pub fn head_at edit output, cursor major value -> next
+    room := output.len
+    guard cursor <= room
+    room -= cursor
+    invoke cbor_head .. output[cursor,room] size ?
+    next = cursor + size
+
+signature cbor_signature edit output, cursor, input:bytes -> next
+namespace cbor
+  pub fn raw_at: cbor_signature
+    room := output.len
+    guard cursor <= room
+    room -= cursor
+    invoke byte_copy input output[cursor,room] size?
+    next = cursor + size
+
+  # Subtract the header and payload separately so a requested extent cannot wrap.
+  pub fn item_room room value payload -> rest
+    invoke cbor_head_size value head?
+    guard head <= room
+    left := room - head
+    guard payload <= left
+    rest = left - payload
+
+  fn string_at edit output, cursor major, input:bytes -> next
+    room := output.len
+    guard cursor <= room
+    room -= cursor
+    size := input.len
+    remaining := cbor_item_room(room, size, size)?
+    start := cbor_head_at(.., size)?
+    next = cbor_raw_at(.., start, input)?
+
+  pub fn bytes_at: cbor_signature
+    invoke cbor_string_at .. 2 input next ?
+
+  pub fn text_at: cbor_signature
+    valid_utf8(input)?
+    invoke cbor_string_at .. 3 input next ?
+
+# Canonical text keys, including each item's text header.
+# delta, priority, collectionVersionID, data, fieldName, heads, nonce
+table cbor_key_octet u8
+  "edelta"
+  "hpriority"
+  "scollectionVersionID"
+  "ddata"
+  "ifieldName"
+  "eheads"
+  "enonce"
+
+namespace cbor
+  fn key_at output cursor first count -> next
+    room := output.len
+    guard cursor <= room
+    room -= cursor
+    guard count <= room
+    let index left pos:word
+    index, pos, left = first, cursor, count
+    copy:
+    if left == 0 return pos
+    octet := cbor_key_octet[index]
+    output[pos] = octet
+    index += 1
+    pos += 1
+    left -= 1
+    goto copy
+
+  # Verify the complete key/value extent before exposing a keyed item's first byte.
+  fn entry_key edit output, cursor first count value payload -> next
+    room := output.len
+    static for field in [cursor, count]
+      guard field <= room
+      room -= field
+    rest := cbor_item_room(..)?
+    next = cbor_key_at(..)?
+
+  pub fn delta_key_at edit output, cursor -> next => cbor_key_at(output, cursor, 0, 6)?
+
+  # The input word holds the two's-complement bits of a signed 64-bit integer.
+  pub fn int_at edit output, cursor value -> next
+    if value < 0x8000000000000000
+      invoke cbor_head_at .. 0 value next ?
+      return
+    magnitude := value ^ 0xffffffffffffffff
+    invoke cbor_head_at .. 1 magnitude next ?
+
+  pub fn nonce_at edit output, cursor nonce -> next
+    at := cbor_key_at(.., 56, 6)?
+    next = cbor_int_at(.., at, nonce)?
+
+  pub fn priority_at edit output, cursor priority -> next
+    invoke cbor_entry_key .. 6 9 priority 0 start ?
+    invoke cbor_head_at output start 0 priority next?
+
+  pub fn version_at edit output, cursor, version:bytes -> next
+    size := version.len
+    invoke cbor_entry_key .. 15 20 size size start ?
+    next = cbor_text_at(.., start, version)?
+
+  pub fn data_at edit output, cursor, data:bytes -> next
+    size := data.len
+    invoke cbor_entry_key .. 35 5 size size start ?
+    next = cbor_bytes_at(.., start, data)?
+
+  pub fn field_name_at edit output, cursor, field:bytes -> next
+    size := field.len
+    invoke cbor_entry_key .. 40 10 size size start ?
+    next = cbor_text_at(.., start, field)?
+
+# DAG-CBOR tag 42 contains a byte string starting with a zero byte and the CID.
+signature cbor_signatures edit output, cursor, frame:bytes -> next
+namespace cbor
+  pub fn cid_at: cbor_signatures
+    invoke cbor_head_at .. 6 42 tagged ?
+    size := frame.len
+    size += 1
+    invoke cbor_head_at output tagged 2 size marker?
+    output[marker] = 0
+    first := marker + 1
+    next = cbor_raw_at(.., first, frame)?
+
+  pub fn heads_at edit output, cursor count -> item
+    array := cbor_key_at(.., 50, 6)?
+    invoke cbor_head_at output array 4 count item?
+
+  pub fn single_head_at: cbor_signatures
+    invoke cbor_heads_at .. 1 item ?
+    next = cbor_cid_at(.., item, frame)?

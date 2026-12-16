@@ -1,11 +1,10 @@
 # H.264/HEVC NAL framing
 
-`h264_nal_plan` scans one network abstraction layer (NAL) unit and returns two byte counts in one word. The low 32 bits give the raw extent up to the next boundary. The high 32 bits give the length of the raw byte sequence payload (RBSP) after removing emulation-prevention bytes. The runner reports nanoseconds per NAL for the scan and the driver checksum. [Planner](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/h264_nal.vive) · [Boundary scanner](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/h26x/annexb.vive)
+`h264_nal_plan` scans one network abstraction layer (NAL) unit and returns two byte counts in one word. The low 32 bits give the raw extent up to the next boundary. The high 32 bits give the length of the raw byte sequence payload (RBSP) after removing emulation-prevention bytes. The runner reports nanoseconds per NAL for the scan and the driver checksum. [Planner](../../source/h264_nal.vive) · [Boundary scanner](../../source/h26x/annexb.vive)
 
 From the repository root, check all three inputs or time the escaped input in the default suite. [Suite setup and comparisons](../../../../../README.md)
 
 ```sh
-./benchmarks/bench inputs ffmpeg
 ./benchmarks/bench check 'h264-nal-plan-*'
 ./benchmarks/bench run h264-nal-plan-escaped
 ```

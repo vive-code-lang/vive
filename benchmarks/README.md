@@ -29,20 +29,23 @@ The `run` table reports median time in ns/byte for each implementation. Its `aft
 
 Pass the same names, quoted patterns or area flags to `check`, `run` or `prepare`. A pattern combined with `--area` searches that area's default cases. With no selection arguments, the runner uses the default suite. For `--built` or `--prepared`, the selection is limited to cases saved in that directory.
 
-## Fetch application inputs
+## Application sources
 
-The default suite includes procedures from the [historical media corpus](https://github.com/vive-code-lang/vive/tree/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg) and [DefraDB](https://github.com/vive-code-lang/defradb). The media input selects the final in-tree revision for reproducibility. The current standalone application is [vivempeg](https://github.com/vive-code-lang/vivempeg). To build these cases in a fresh Vive checkout, fetch the [pinned revisions](inputs.py) from the repository root. You can request either project individually.
+The [native cases](cases/README.md) run directly from this checkout. Each case lists its Vive entry and any provider substitutions in `case.toml`. With a compiler wheel, preparation needs neither Lake nor an application download.
 
 ```sh
-./benchmarks/bench inputs ffmpeg defradb
 ./benchmarks/bench check --area ffmpeg --area defradb --out "$bench_dir/applications"
 ```
 
-The first command uses Git to populate `ports/ffmpeg` and `ports/defradb` from their respective projects. Only the application source subtrees are checked out. Run it again after updating Vive to apply any new pins. If a change conflicts with a local edit, move the edited directory aside and retry. The `applications` field in the prepared manifest and the verification and timing reports gives each source revision and whether its tracked files have local edits. The build and timing commands use local files, so a prepared directory can run offline on another host. The `core`, `stdlib` and `surface` native cases have their inputs in this checkout.
+The [media inputs](cases/ports/ffmpeg/source/) and [DefraDB inputs](cases/ports/defradb/source/) retain the upstream paths beneath [`ports/ffmpeg` at b48c52d153](https://github.com/vive-code-lang/vive/tree/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg) and [`ports/defradb` at 2003d64697](https://github.com/vive-code-lang/defradb/tree/2003d646972e561ca0f04167f3d849affe341455/ports/defradb). The media cases share [PCM, PNG and planar color workers](../core/tests/fixtures/media/README.md) with the Core tests. The native SHA profiles select the corresponding block provider and grant assembly access to its standard module.
 
-Preparing the pinned applications also needs Lake and Git revision `909abda2` in this checkout. Lake caches the [draft reader](../docs/migration.md) in `.research-cache/draft491`. It reads the selected programs against that revision’s SDK. Preparation saves the converted sources and current callers under `sources/` in the prepared directory without changing either input tree. The reports record the draft revision as `migration_base`. Both compiler arms receive the same converted program. The native SHA cases select the converted block provider and keep their assembly grants.
+The [byte-lane](cases/core/optimizer/checked_byte_lanes/combine.vive) and [Sobel](cases/ports/ffmpeg/video/sobel_rows/rows.vive) inputs retain the measured instructions from the [two-view addition](studies/core/checked_lanes/fixtures/byte/multiview.vive) and [frame filter](studies/ffmpeg/sobel_frames/rows.vive) studies. See the [license guide](../docs/licensing.md) and [FFmpeg license](../docs/third-party/ffmpeg-8.1.1/COPYING.LGPLv2.1).
 
-A case can name a pinned program as its `source` or supply a current caller and list its draft entry modules under `application_imports`, relative to `ports/<application>/`. See the [PNG caller](cases/ports/ffmpeg/video/png/case.toml) for an example.
+The prepared manifest identifies the measured sources by `suite_revision`, `workload_dirty` and each kernel’s `source`. For these application cases, `applications` also records the original repository and `origin_revision`. A prepared directory can run offline on another host.
+
+### Fetch application inputs
+
+Some historical studies read the full archived trees. For those studies, `./benchmarks/bench inputs ffmpeg defradb` fetches the [pinned subtrees](inputs.py) into `ports/`. You can select either project. If a local edit conflicts with an update, move the edited directory aside before retrying.
 
 ## Compare alternatives
 
@@ -80,9 +83,7 @@ Use `--jobs N` to set build parallelism. [Preparation](build.py) exports kernels
 ### Compare different source revisions
 
 Use separate suite checkouts when the compilers require different source
-editions. Each checkout needs the case sources, application inputs and any
-tools its generators require. Prepare the [pinned inputs](#fetch-application-inputs)
-in both trees for a complete run.
+editions. Use each wheel with its matching source checkout.
 
 ```sh
 python3 -m benchmarks.paired \
@@ -115,9 +116,11 @@ toolchains. `before.json` and `after.json` record the separate suite,
 application and compiler revisions. `verification.json` retains the
 correctness results. The native build is temporary.
 
-For draft 491, the AV1 generator invokes `core/.lake/build/bin/surfaceCompiler`.
-In a fresh baseline checkout, link that path to the baseline wheel’s `bin/vive`
-or build that checkout’s Surface compiler.
+To compare with draft 491, use the pristine `909abda2` checkout and its wheel
+for the baseline. In that checkout alone, run `./benchmarks/bench inputs ffmpeg defradb`
+and link `core/.lake/build/bin/surfaceCompiler` to the baseline environment’s
+`bin/vive` for the AV1 generator. The [wheel workflow](../.github/workflows/compare.yml)
+prepares this baseline when you select draft sources.
 
 ## Check and diagnose
 

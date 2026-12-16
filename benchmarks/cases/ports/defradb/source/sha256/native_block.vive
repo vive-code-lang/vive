@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.native.sha256 (sha256_blocks, sha256_resident)
+import "rounds.vive" (sha256_compress_portable)
+
+namespace sha256
+  pub fn try_blocks edit context:mutbytes input:bytes
+    sha256_blocks(.., input)?
+
+  pub fn compress(edit context:mutbytes)
+    invoke sha256_resident context -> done, portable
+    portable:
+    sha256_compress_portable(..)?
+    done:

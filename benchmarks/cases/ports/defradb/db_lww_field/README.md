@@ -5,7 +5,6 @@
 From the repository root, use the [suite](../../../../README.md) to check the wire bytes or measure the pair.
 
 ```sh
-./benchmarks/bench inputs defradb
 ./benchmarks/bench check defradb-lww-genesis-fields
 ./benchmarks/bench run defradb-lww-genesis-fields
 ```

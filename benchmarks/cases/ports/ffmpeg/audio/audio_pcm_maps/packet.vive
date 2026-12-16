@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import "../../../../../../ports/ffmpeg/pcm/linear.vive" (pcm_16_lb, pcm_16_ll, pcm_32_lb, pcm_u8)
-import "../../../../../../ports/ffmpeg/pcm/special/samples.vive" (daud_decode_l, daud_encode_l)
+import "../../../../../../core/tests/fixtures/media/pcm.vive" (pcm_16_lb, pcm_16_ll, pcm_32_lb, pcm_u8, daud_decode_l, daud_encode_l)
 
 pub fn pcm_packet src:bytes edit dst:mutbytes mode:word -> written:word
   return match mode

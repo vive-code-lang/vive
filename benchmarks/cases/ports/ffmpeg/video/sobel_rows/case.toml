@@ -1,5 +1,5 @@
-source = "benchmarks/studies/ffmpeg/sobel_frames/rows.vive"
-source_builder = "source.py"
+source = "benchmarks/cases/ports/ffmpeg/video/sobel_rows/rows.vive"
+fixtures = "fixtures.py"
 procedure = "sobel_icl"
 description = "One fused Sobel interior row from the saved 1920×1080 gray frame, with exact stock output."
 evidence = "benchmarks/studies/core/checked_lanes/README.md"
