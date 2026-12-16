@@ -11,12 +11,9 @@ def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys)
     (family : DeclarationFamily) (role : RowRole) :=
   let file := family.file
   let statement? := family.statement?
-  let scope := {source:=src,keys : LocalRow}
+  -- Only earlier inputs are visible when spelling and marking an operand.
+  let scope := {source := src, keys := keys.filter fun key _ => env.contains key : LocalRow}
   let row := Substitution.scan src env 0 0 ⟨"",{number := 0,fragment := statement?.map fun _ => scope}⟩
-  -- A body-local key cannot supply the origin of an earlier input,
-  -- even when a wrapped name would otherwise match both.
-  let scope := if row.origin.changes.isEmpty then scope else
-    {scope with keys := keys.filter fun key _ => env.contains key}
   let origin := {row.origin with file := some file, statement?, caller := env, fragment := some scope, role}
   let ts := (lex "" row.text 0).toOption.getD #[]
   let roles := ts.foldl (fun k t => tokenOrigin file k origin t (t.column-1)) {}

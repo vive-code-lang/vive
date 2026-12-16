@@ -652,6 +652,9 @@ A helper taking `syntax {pick}` reads the same selected column in
 in a layout name keeps its own selection, even when a protected input
 keeps its original spelling. A leading hole leaves the suffix intact,
 including a second input in `src.{pick}_{tag}` or `src.{pick}{tag}`.
+With `` syntax tag, syntax peer=`tag` ``, the default for `peer`
+supplies the literal name `tag`. Even inside `` static for `tag` in [left] ``,
+`Fee::{peer}` and `src.Lane_{peer}` MUST select `Fee::tag` and `Lane_tag`.
 A quoted component contributes the name inside its backticks after
 selection. If `` {`key`} `` selects `` `Left` ``,
 `` {`key`}_Tag.tag `` uses `Left_Tag.tag` at the supplying site.

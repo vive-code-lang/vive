@@ -5070,6 +5070,24 @@ pub fn caller(i:word) -> first second third:word
         for i in (7, 8, 2**64 - 1):
             assert not fn(i, *(c.byref(WORD()) for _ in range(3)))
 
+    def test_quoted_default_keeps_its_layout_across_a_body_column(self):
+        fn = self.export("""codes Fee = tag=8 first=16 left=32
+type Lane_tag = bytes<u32le>
+type Lane_first = bytes<u16be>
+type Lane_left = bytes<u8>
+fragment Store(place data,syntax tag,syntax peer=`tag`,v:word=word(Fee::{peer}))
+  static for `tag` in [left]
+    data.Lane_{peer}[0] = word(Fee::{peer}) +% v
+pub fn caller(edit src:mutbytes):word
+  expand Store(src,first)
+  return word(src[0])
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 4)(17, 18, 19, 20)
+        self.assertFalse(fn(data, 2, c.byref(WORD())))
+        self.assertEqual(list(data), [17, 18, 19, 20])
+        self.assertEqual(observe(fn, data, len(data)), (16,))
+        self.assertEqual(list(data), [16, 0, 0, 0])
+
     def test_protected_input_keeps_its_column_inside_a_layout_name(self):
         fn = self.export("""codes Fee = First=64 Left=8
 type Lane_Top_First = bytes<u16be>

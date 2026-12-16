@@ -18,10 +18,11 @@ theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
   split <;> exact h
 
 open Diagnostics.Substitution in
-/-- Default operands use the statement's private keys during substitution. -/
+/-- Default operands see the keys of inputs available at the parameter. -/
 theorem default_spelling (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :
     (DeclarationFamily.markedText src env keys family .default).1 = String.mk
-      ((parts env src.toList .bare (family.statement?.map fun _ => {source:=src,keys})).flatMap Segment.output) := by
+      ((parts env src.toList .bare (family.statement?.map fun _ =>
+        {source := src, keys := keys.filter fun key _ => env.contains key})).flatMap Segment.output) := by
   unfold DeclarationFamily.markedText
   dsimp only
   rw [scan_eq]
