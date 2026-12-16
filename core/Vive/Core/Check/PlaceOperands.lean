@@ -163,9 +163,11 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   -- An opened product binds all its children. A later operand can
   -- reuse one of those slots without walking the layout again.
   if usePlace && (b.position? token).isSome then return (b,token)
-  -- Unpacking a read-only input would write its slot. Lend the resident field.
+  -- Unpacking a read-only input would write its slot. Lend a view
+  -- or copy the child. ScalarInputs.checkCalls verifies the copy's receiver.
   if usePlace && canOpen records d.layoutSite ty fields &&
-      !(sequenceInput site token formal && d.requiredReadOnly.contains root) then
+      !((sequenceInput site token formal || formal.any (fun f => f.live && f.ty.owns)) &&
+        d.requiredReadOnly.contains root) then
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields

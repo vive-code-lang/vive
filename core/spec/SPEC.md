@@ -1055,8 +1055,9 @@ is named `lot`. Separate field operands start at the slot named by the
 source operand. For example, `read.place result stock bid price` starts
 at `stock` even if `stock.bid` is a different input.
 
-A call through a shared record reference can copy an aggregate field
-into a temporary input when the field type permits copying and forgetting.
+A call through a shared record reference or a read-only record input
+can copy an aggregate field into a temporary input when the field type
+permits copying and forgetting.
 The parameter must declare a checked read or use a value binding whose
 incoming slot stays intact. An edit or transfer requires the actual place.
 

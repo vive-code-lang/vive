@@ -2205,6 +2205,9 @@ Given `r:&Row`, `invoke inspect(r.item, out)?` can supply a field of
 type `Item` to `view item:Item` or `val item:Item` when `Item` permits
 copying and forgetting. A value parameter can edit its private copy.
 Both forms leave the shared record intact on either exit.
+A local function that captures a read-only `row` can also pass
+`row.item` and lend its array in the same call, as in
+[`lookup(row.item, row.item.names)?`](../../core/tests/integration/source_forms/logical_calls/arguments.py).
 
 In an expression call to a procedure that accepts `p:&Row`, passing a
 copyable `box.row` lends a snapshot taken at that operand. Passing

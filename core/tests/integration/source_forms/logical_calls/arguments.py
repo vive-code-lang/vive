@@ -74,6 +74,19 @@ pub fn caller(n:word) -> saved updated current:word
         self.source.write_text(source.replace("val item:Item", "edit item:Item"))
         self.assert_rejected([VIVE, "check", self.source], "requires a read-only or value parameter")
 
+    def test_captured_record_can_supply_a_child_and_its_array(self):
+        fn = self.export("""record Item key:word names:word[2] derive copy forget
+record Row item:Item derive copy forget
+fn lookup(item:Item, names:word[]):word => names[item.key]
+pub fn caller(i:word):word
+  row := Row(Item(i,[11,13]))
+  read := fn():word => lookup(row.item,row.item.names)?
+  on fail return 99
+  return read()?
+""", [WORD], outputs=1)
+        assert [observe(fn, i)[0] for i in range(3)] == [11, 13, 99]
+        self.check_framed("sourceProgram", "sourceOwnership")
+
     def test_a_mode_does_not_join_a_primitive_operand_name(self):
         source = """pub fn caller(moveq editq:word) -> a b total:word
   set(a, moveq)
