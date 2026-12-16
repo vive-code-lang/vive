@@ -327,6 +327,14 @@ def recordName : Core.Ty → String
 def Symbol.withPlace (s : Symbol) (ty : Core.Ty) :=
   {s with typeName := recordName ty, placeType? := some ty}
 
+/-- Built-in layouts and measurements have no source declaration. -/
+def builtinByteMember (ty : Core.Ty) (field : String) :=
+  Surface.Frame.Callables.byteMeasure ty field || (Core.PackedFormat.scalar? field).isSome ||
+    (field == "bytes" && ty.packedFormat?.isSome)
+
+private def visibleMember (key : String) (ty : Option Core.Ty) (field : String) :=
+  key != "bytes" || !builtinByteMember (ty.getD .bytes) field
+
 /-- Each accessible field keeps its declaration site. Its type is the
     one seen through this particular receiver, including nested places. -/
 def Index.memberView (i : Index) (receiver : Option Core.Ty) : Symbol → Symbol :=
@@ -354,6 +362,7 @@ def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option 
     owner := (owner.bind fun s => do
       let fields ← i.fields[s.typeName]?
       let field ← fields[f]?
+      guard (visibleMember s.typeName s.placeType? f)
       return i.memberView s.placeType? field) <|> visible path
   owner
 
@@ -666,7 +675,8 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
       let fields := i.fields[key]? <|> previous.bind (·.fields[key]?)
       if let some fields := fields then
         let view := active.memberView ty?
-        for (name,f) in fields do names := names.insert (owner ++ "." ++ name) (view f)
+        for (name,f) in fields do
+          if visibleMember key ty? name then names := names.insert (owner ++ "." ++ name) (view f)
   let candidates := names.toList.filter fun (n,_) => n.startsWith stem
   return toJson <| (candidates.mergeSort (fun a b => a.1 < b.1)).map fun (name,s) =>
     Json.mkObj [("label",toJson name),("detail",toJson s.detail),("kind",toJson (completionKind s.kind)),

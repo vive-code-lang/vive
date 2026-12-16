@@ -22,6 +22,13 @@ private def remember (names : Spellings) (t : Token) (typed : Bool) (word := t) 
     | some (_,explicit) => if typed && !explicit then names.insert key (t,typed) else names
     | none => names.insert key (t,typed)
 
+/-- Keep the role of a scalar layout before discarding the type punctuation. -/
+private def typeToken (ts : Array Token) (j : Nat) (t : Token) :=
+  if j ≥ 2 && ts[j-1]!.text == "<" &&
+      (Core.TypeExpr.packed? ts[j-2]!.unquoted.text [.app t.unquoted.text []]).isSome then
+    {t with role := .intrinsic}
+  else t
+
 /-- In a header or vacant declaration a name after @ still refers
     to a place. Generic arguments belong to the type. -/
 @[specialize] private def declarations (ts : Array Token) (first stop : Nat)
@@ -44,7 +51,7 @@ private def remember (names : Spellings) (t : Token) (typed : Bool) (word := t) 
     | _ =>
       if startsName t.text then
         if annotation || depth != 0 then
-          types := types.push t
+          types := types.push (typeToken ts j t)
           annotation := ts[j+1]?.any (·.text == ".")
         else names := remember names original label t
   return (names,types)
@@ -215,6 +222,9 @@ private def Index.annotate (i : Index) (types : Array Token) (names : Bindings) 
     let mut unbound := i.builtinSites
     for t in types do
       let word := t.unquoted.text
+      if t.isIntrinsic then
+        unbound := unbound.insert (i.doc.start t)
+        continue
       unless names.contains word || family.contains word || i.globals[word]?.any (·.kind == .function) do continue
       let p := i.doc.start t
       let row := i.doc.row t.line
@@ -231,6 +241,15 @@ private def Index.annotate (i : Index) (types : Array Token) (names : Bindings) 
       else unbound := unbound.insert p
     return (sites,unbound)
   {i with sites := .pure ⟨sites.foldl Bindings.push i.locals,i.computed,unbound⟩}
+
+/-- A byte order argument belongs to a layout only with a subscript. -/
+private def Document.orderedIndex (doc : Document) (t : Token) : Bool :=
+  if (Surface.Frame.PackedLayout.parse? t.unquoted.text true).isNone then false else
+  let (tokens,_) := Surface.Authoring.continuedRow doc.rows (t.line-1)
+  let pos := Analysis.partitionPoint tokens (fun u => u.line == t.line && u.column ≤ t.column)
+  let args := Surface.Parser.parens (Surface.expression 1)
+  (args.finish {path := doc.path,tokens,pos}).toOption.any fun (xs,c) =>
+    xs.size == 1 && tokens[c.pos]?.any (·.text == "[")
 
 /-- The qualifier of a call can also name a type or a record slot.
     Use the lexical bindings, including branch locals, at the call site. -/
@@ -263,9 +282,14 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
       let some target := target | continue
       unless slot.isSome || p.params.contains key do continue
       let some alias := i.localKind? .module pos key | continue
+      let ty? := slot.bind (·.placeType?)
+      if ty?.any (fun ty => Surface.Frame.Callables.byteStorage ty &&
+          (if i.doc.isCallee member then i.doc.orderedIndex member else builtinByteMember ty selector)) then
+        builtins := builtins.insert (i.doc.start member)
+        continue
       let length := i.codes.names.contains name && i.extentReceiver (i.codes.offset member) name
       if (target.kind == .function || length || i.calls.frames.contains target.typeName) && !i.doc.isCallee member then
-        let some ty := slot.bind (·.placeType?) | continue
+        let some ty := ty? | continue
         if let some field := i.fields[recordName ty]?.bind (·[selector]?) then
           let field := i.memberView (some ty) field
           sites := sites.push ⟨{field with name},i.doc.span (member,member)⟩
@@ -457,7 +481,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
     if t.line ≤ skipThrough then continue
     if t.line == stop.line && t.column ≥ stop.column then break
     if j < typeStop then
-      if startsName t.text then types := types.push t
+      if startsName t.text then types := types.push (typeToken tokens j t)
       if t.text == "@" then typeStop := 0
       continue
     if parens.isEmpty && t.line > start.line then
@@ -484,7 +508,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
     if let some (arg,last) := Surface.Frame.RowBinding.layoutOperand? tokens j then
       if index.syntaxSites.get.contains (doc.start t) then
         for k in [arg:last] do
-          if startsName tokens[k]!.text then types := types.push tokens[k]!
+          if startsName tokens[k]!.text then types := types.push (typeToken tokens k tokens[k]!)
     if t.text == "then" then lineLabels := (0,none)
     let typed := tokens[j+1]?.any (·.text == ":")
     if t.text == "<" && j > 0 then
@@ -653,8 +677,7 @@ private def layoutSelector? (calls : Surface.Frame.Callables) (alias key : Strin
   return {s with kind := .field,presentation := .pure {detail},typeName := "bytes"}
 
 private def packetSymbols (doc : Document) (site : Token × String) (entries : Core.PackedFields)
-    (names : Thunk Instances) (owner : String) : Symbols := Id.run do
-  let (_,tokens,_) := fieldSites doc site names
+    (tokens : Spellings) (owner : String) : Symbols := Id.run do
   let mut fields := {}
   for (key,f) in entries do
     let some (t,_) := tokens[key]? | continue
@@ -1006,14 +1029,18 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
         let s := {symbol with typeName := id.val}
         if inScope then idx := idx.presentType visible s
-        idx := idx.declaredFields doc id.val (packetSymbols doc site entries substitutions owner) env.get.isSome
+        let (_,tokens,refs) := fieldSites doc site substitutions
+        if doc.uri == idx.doc.uri then
+          for ref in refs do annotations := annotations.push {ref with role := .intrinsic}
+        idx := idx.declaredFields doc id.val (packetSymbols doc site entries tokens owner) env.get.isSome
         continue
       if inScope then idx := idx.presentType visible symbol
       if kind == "type" && doc.uri == idx.doc.uri then
         let (row,_) := Surface.Authoring.continuedRow doc.rows (t.line-1)
         let params := (idx.calls.typeScope.alias? name).elim [] Prod.fst
         idx := idx.withLocals (doc.parameters idx.locals params ⟨doc.stop t,doc.stop row.back!⟩ row)
-        if let some eq := row.findIdx? (·.text == "=") then annotations := annotations ++ row.extract (eq+1) row.size
+        if let some eq := row.findIdx? (·.text == "=") then
+          for j in [eq+1:row.size] do annotations := annotations.push (typeToken row j row[j]!)
       let some r := records[name]? | continue
       let (ts,tokens,refs) := fieldSites doc site substitutions
       if doc.uri == idx.doc.uri then

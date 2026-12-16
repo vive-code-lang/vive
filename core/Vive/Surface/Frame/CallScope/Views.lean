@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.LenderTypes
+import Vive.Core.Check.Resolve.References
 import Vive.Core.ExclusiveSlices.Children
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.PackedLayout
@@ -242,13 +243,22 @@ def packedCarrier (ty : Core.Ty) (editing : Bool) : String × String :=
 
 def lengthOp (read_ : String) := if read_ == "slice.read" then "slice.len" else "bytes.len"
 
+/-- A storage measurement keeps its meaning when a layout alias comes into scope. -/
+def byteMeasure (ty : Core.Ty) (name : String) :=
+  let storage := ty.octetCarrier
+  (Core.Check.storageMeasure? storage name).isSome ||
+    (name == "stride" && (Core.Check.viewStride? [] storage).isSome)
+
 def byteSelection? (s : Callables) (ty : Core.Ty) (key : Token) : Option ByteSelection := do
   guard (byteStorage ty)
   let name := key.text
   if let some fmt := ty.packedFormat? then
     if name == "bytes" then return .layout none
     if let some field := (s.packet? fmt).bind (·[name]?) then return .member field
-  let fmt ← Core.PackedFormat.scalar? name <|> ((s.layoutName? key).bind s.storageType?).bind Core.Ty.packedFormat?
+  let fmt ← Core.PackedFormat.scalar? name <|> do
+    let alias ← s.layoutName? key
+    guard (!byteMeasure ty name)
+    (s.storageType? alias).bind Core.Ty.packedFormat?
   return .layout (some fmt)
 
 def byteName (s : Callables) (key : Token) :=
@@ -264,7 +274,8 @@ def byteProperty (s : Callables) (key? : Option Token) (field : String) :=
 def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty)) :
     Expr → m (Option (Expr × Core.Ty))
   | e@(.window parent ..) => do
-    return (← s.byteReceiver? declared parent).map fun (_,ty) => (e,ty)
+    return (← s.byteReceiver? declared parent).map fun (_,ty) =>
+      (e, if octetSequence ty then .view false .octet else ty)
   | e@(.call {text := "if word", ..} ⟨[_,yes,no]⟩) => do
     let some (_,a) ← s.byteReceiver? declared yes | return none
     let some (_,b) ← s.byteReceiver? declared no | return none

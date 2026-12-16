@@ -492,7 +492,9 @@ access opens a loan, that loan must come from `data`.
 From raw bytes, bind `samples := data.u24be` or pass `data.u24be` to a
 typed parameter. Use `samples.bytes` for the full backing extent, including
 any incomplete trailing field. Both `data.u24be[i]` and `samples[i]` read
-at byte `3*i`. Use `[@i]` on either view to start at byte `i`.
+at byte `3*i`. Use `[@i]` on either view to start at byte `i`. Built-in
+selectors such as `u24be` and `len` keep their meaning even if a visible
+layout alias has the same name.
 C callers pass a byte pointer and byte count.
 
 From the repository root, build and run the [execution checks](execution.py)

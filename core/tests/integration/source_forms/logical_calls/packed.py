@@ -699,6 +699,25 @@ pub fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
             assert all(v.value == 999 for v in out)
         self.check_framed()
 
+    def test_byte_measurements_keep_their_meaning_beside_layout_aliases(self):
+        fn = self.export("""type len = bytes<u32be>
+type stride = len
+type capacity = len
+type u16le = len
+
+pub fn caller(data:bytes) -> count width value:word
+  let items:buffer<u8>
+  n := data.capacity.len
+  zero := u8(0)
+  buffer.repeat items n zero ?
+  using items
+  guard items.len == n && n <= items.capacity
+  guard items[..].stride == 1
+  return n, data.capacity.stride, data.u16le[1]
+""", [BYTE, c.c_size_t])
+        assert observe(fn, (c.c_uint8 * 9)(1, 2, 3, 4), 9) == (2, 4, 1027)
+        self.check_framed()
+
     def test_scalar_octets(self):
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
         fn = self.export("""import byte_layouts (BE24)

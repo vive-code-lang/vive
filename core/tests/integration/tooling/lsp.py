@@ -196,6 +196,13 @@ def session(work):
     ask(33, "hover", "cells", 3, len("  guard raw."))
     ask(34, "definition", "cells", 4, len("  return octets."))
     ask(35, "completion", "cells", 4, len("  return octets.LE"))
+    open_file("formats", "pub fn u16le(n:word):word => n\npub fn u24(n:word):word => n\n")
+    selections = ">):word => src.u16le[0] ^ data.u16le[0] ^ data.u24(1)[0] ^ data.u24(2)?"
+    open_file("layout", "import formats as data\ntype u16le = bytes<u32be>\npacked Packet cell:u16le\n"
+              "fn read(src:u16le, data:bytes<\n  u16le\n" + selections + "\n")
+    ask("layout-uses", "references", "layout", 1, 5, context={"includeDeclaration": False})
+    ask("order", "definition", "layout", 5, selections.index("u24"))
+    ask("layout-call", "definition", "layout", 5, selections.rindex("u24"))
     open_file("boxes", "pub record `my-box`<T> data:T\n")
     props = ("import boxes (`my-box` as Box)\nvariant Flag = Idle | Active\n"
              "fn size(input:bytes, box:&Box<buffer<u8>>, state:&Flag): word\n")
@@ -384,6 +391,9 @@ pub fn caller(prefix:word) -> n:word
     row = (work / "byte_layouts.vive").read_text().splitlines()[start["line"]]
     assert row[start["character"]:end["character"]] == "LE{width}"
     assert "octets.LE32" in [s["label"] for s in values[35]], values[35]
+    assert [r["range"]["start"] for r in values["layout-uses"]] == [at(3, len("fn read(src:"))]
+    assert not values["order"], values["order"]
+    assert values["layout-call"]["uri"] == doc("formats")["uri"]
     assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
     assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
     assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]
