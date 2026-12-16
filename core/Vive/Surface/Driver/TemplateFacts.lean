@@ -1178,10 +1178,15 @@ private def rejoinedTokens (text : String) (ts : Array Token) (spelled := false)
     result appends to a name in a different module. -/
 private def operandBooks (b : Review) (site : Origin) (args : Captured) (ts : Array Token) : Frame.Codes :=
   let codes := b.books site.1
-  if args.isEmpty then codes else
+  let lexical := args.fold (init := true) fun same _ a =>
+    same && a.all fun ref => ref.site.1 == site.1 && ref.spelling?.isNone
+  if lexical then codes else
+  let words := Core.deferredIndex fun _ =>
+    ts.foldl (init := ({} : Std.HashMap (Nat × Nat) String)) fun words t =>
+      words.insertIfNew (t.toSite.sourceLine,t.toSite.sourceColumn) t.text
   let definition := fun (source : Site) => do
-    let t ← ts.find? (fun t => t.toSite.sourceLine == source.sourceLine && t.toSite.sourceColumn == source.sourceColumn)
-    let arg ← catalogName site args t.text
+    let word ← words.get[(source.sourceLine,source.sourceColumn)]?
+    let arg ← catalogName site args word
     guard (arg.site.1 != site.1)
     return b.names arg.site.1
   {codes with definition? := fun t => definition t <|> codes.definition? t}
