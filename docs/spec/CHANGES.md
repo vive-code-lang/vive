@@ -6,6 +6,42 @@ To use a draft program with language 1, [update the source by hand](../migration
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 516 / contract 528 — Upgrade draft programs by hand and review inferred types
+
+The checkout retires `vive migrate` and the draft reader. Follow the [manual upgrade guide](../migration.md) for earlier programs. Keep the old checkout when you need the original observations.
+
+Refresh fragment source pins when an unused initializer reads a syntax input, calls a function or supplies a value through forwarding. The provider report retains the control step even if the current default or argument cannot refuse.
+
+Lean callers of `Surface.Frame.exchangesResident` should collect `residentEdits` with their lexical byte projection reader and use `sharesResident` to match a row.
+
+In Lean, supply the fragment field when building `InputSites` or `BodySites` positionally. Named fields keep the empty defaults. `workerKeywords` takes both place tables. For `BodyOrigin.worker_keyword`, handle the local lexical table and `FragmentWorker` from the issuing module.
+
+Handle `.checked` in `Vive.C.Views.Calculation` and `Vive.Core.Native.ViewC.Integer.Site`. Find `resultOf`, `resolveInteger` and `commonType` under `ViveProofs.Renderer`. `GuardResult` indexes the calculation and both labels and gives a `Fits` proof on success. For `ScalarRule.moved` and `readWordUse`, prove `ViewC.wideInteger` on the source. Pass a non-octet destination and `Integer.target` for `Integer.Site.interval` and `Integer.guarded`. Supply `StoreCode.guarded` and `Integer.targetSlot` to `guardedStore`. Match integer cases of `ViewC.boolean` with the source representations and `Integer.operand` in `ViewC.Rules`. Its proof lives in `Renderer.Views.Operands`.
+
+Refresh source promises for families whose issued declaration reads a sibling selector, heading, protected alias argument, modified layout or literal or projected table. The review now follows the selected declaration, including its visibility and private column defaults. Review new table type requirements and separate expansion entries for formerly identical helper inputs before updating a pin. When a fragment or helper tests quoted syntax, its report can include previously omitted calls. Check their defaults and code values too.
+
+Lean proofs with `MappedC.Bodies.Ordered.Legal` no longer need a positive threshold. Use the remaining-distance equality directly for `ABI.Mapped.Bodies.Ordered.Balance`. Use `Cursor.active` for a strict index bound.
+
+Lean clients matching `Vive.C.Views.Compound` must handle `.copy dst src next` for copies between matching C objects.
+
+Pass the selected products last to `Coverage.publicReports` and omit the optional grant flag. Read ordinary and granted claims separately by name. Listing a required provider grant does not issue permission to use it.
+
+In `Surface.Driver`, replace `inferredLoanTypes` with `exactLoanFrame?`. Give it the signature and argument slots, then use the returned signature when present. An absent result means no exact lenders.
+
+A computed input or an implicit loan can fix a generic worker's arithmetic width before the result widens. With `tag:Tag<u8>`, `bump(id(tag)?,255)?` now wraps at eight bits. Write `bump<u16>` for 16-bit arithmetic. Borrowing a `Mark<u8,word>` through `Loan<I,V> = &Mark<I,V>` keeps the first argument narrow. Supply both arguments to change that choice, as in `extent<word,word>(tag,0)?`.
+
+In Lean, pass `OperandType` to `OperandContext.writtenCall`. Use `ProducerQuery.ordinary` or `.written expected` in `producerType?` and `State.Scope.producers`, and read `ProducerType.known.spelling?`. Drop the optional type of `untypedInteger` and the first type query of `peerType?`. To distinguish an existing loan from an implicit one, test whether `AliasScope.parent` returns a reference. `asLoan` returns either loan directly.
+
+For a positional `SignatureRequest` or `SignatureRequest.Header`, append `none` for the new lender information. `Surface.Driver.frameSignatureInfo` accepts an optional final lender map.
+
+For C and Rust host projections, both files resolve hidden records through the selected worker. When a hidden label also names another visible type, regenerate the Rust trait. It now prefixes the hidden type with escaped `::`. Lean callers of `Vive.HostView.C.Binding.resolve` supply a name lookup function. Match `ViveProofs.ABI.Mapped.Files.resolved` to `Mapped.resolve` on that worker.
+
+Use `Surface.Frame.Sibling.Row.leaf?` in Lean. Supply `some row` for an indexed cut and `none` for a whole packed field.
+
+Conversions through word and floating aliases retain their written type arguments. Given `type Key<I> = f32`, a generic worker can infer `u8` from `Key<u8>(x)`. Write `f32(x)` to supply only the storage type, or specify the worker's arguments explicitly.
+
+In a local worker with an inherited input group, the signature labels still identify the projected fields. A field read now binds to the nearest worker as it would with a written opening. An explicit syntax hole keeps its caller binding. Review callers that relied on the outer worker's value.
+
 ## Draft 515 / contract 527 — Select record fields explicitly and keep fragment workers local
 
 **Vive source**
@@ -11706,3 +11742,5 @@ Interface review at `e4743ffeca82c67b1cdc0f1b201d2ddecb979c42`: Reviewed receive
 Interface review at `5e061e6d0d76c892e8235907b8114231f6e7a568`: Reviewed the draft receiver field copy at its argument site and its interaction with generic array elements.
 
 Interface review at `139314248bfd1e35093c5d61a2e6d9d2117292ab`: Reviewed record construction, declaration and fragment scope, worker input selection, provider contracts, native execution, migration and their proof clients through 139314248b. Draft 515 records the changed source, package and Lean interfaces.
+
+Interface review at `30bf53965376248e28b629432e04082d16e9f763`: Retire automatic draft conversion, review current source inputs and preserve selected worker, field, loan and arithmetic semantics.

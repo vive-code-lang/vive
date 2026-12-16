@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.515 / contract 527<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/139314248bfd1e35093c5d61a2e6d9d2117292ab">1393142</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.516 / contract 528<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/30bf53965376248e28b629432e04082d16e9f763">30bf539</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -540,7 +540,9 @@ by row, the review can include a lexical name even when one row always
 supplies a local declaration. A default keeps its defining scope even if the
 worker declares the same name.</p>
 <p>A closed loop can supply a declaration keyword. If all rows supply
-the same keyword, the review reads the resulting declaration. A heading such as
+the same keyword, the review reads the resulting declaration before
+resolving later selectors in that scope. This includes the declaration’s
+name, visibility and any catalog that supplies its column values. A heading such as
 <code>pub rec{suffix} Packet tag:Lane</code> retains its variable spelling in
 <code>patterns</code>. Its field types, spread labels and required <code>places</code>
 declarations contribute to the contract. Physical slots retain their provider
@@ -578,6 +580,10 @@ The index can come from a syntax default too. With
 and retains the scalar members a caller can select.
 An input that supplies <code>T.rows</code> keeps the row requirement
 when a fragment indexes it for iteration.
+If a flat table and an offset row share a reported name in the
+same template, the flat read keeps that name. The row read also
+identifies its selector, as in <code>list=T.rows</code>. A numeric loop
+endpoint uses the flat read. Zipped sources use the row read.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s <code>signatures</code> array describes
 contracts used in generated headers or closures, in order of use.
@@ -768,6 +774,9 @@ A caller that supplies the name of a worker’s private column can
 select an earlier helper with that spelling. An explicit argument can
 match a column on its own or after the helper appends a suffix.
 An omitted syntax argument takes its default in the helper’s scope.
+When splitting a nested call into arguments, the review treats braces
+inside a quoted token as literal. They cannot turn a comparison into
+a type application that absorbs the next argument.
 When caller syntax can give a column and an operand the same name,
 the review includes the requirements of the matching row. If one
 input type or default reads several columns, it follows them together.
@@ -902,9 +911,13 @@ A known collection contributes its <code>rows</code>. The selector retains
 <code>(..)</code> for product fields. A fixed earlier sibling supplies those
 rows only when it has the selected kind. A sibling alias can refer to
 another product declared before the selector. Its type arguments can
-choose the product. Names inside a provider's own alias keep their
-original scope. If a branch or supplied name can shadow the file
-catalog, the report includes dependent reads through either collection.
+choose the product. The alias can quote the product or a type argument
+in backticks. Names inside a provider's own alias keep their
+original scope. A sibling table with known projected rows shadows
+the file table just as a literal table does. If a branch or a supplied
+name, modifier or declaration keyword can shadow the file catalog,
+the report includes dependent reads through either collection.
+Variant cases that depend on an input remain symbolic.
 Aliases from separate branches can contribute several possible layouts.
 A collection passed through a loop retains its caller’s scope. Cells and field spreads
 follow declaration order. Array dimensions can use a later catalog
@@ -1594,6 +1607,12 @@ call. Widening an expression result preserves the worker's type.
 Given <code>type Mark&lt;U&gt; = u8</code> and <code>type Same&lt;U&gt; = U</code>,
 matching <code>Pair&lt;Mark&lt;I&gt;,Same&lt;J&gt;&gt;</code> against <code>Pair&lt;Mark&lt;u8&gt;,u16&gt;</code>
 infers <code>I = u8</code> and <code>J = u16</code>, even though <code>Mark</code> omits <code>U</code>.</p>
+<p>A numeric conversion supplies the type arguments of its selected alias.
+For <code>type Key&lt;I,V&gt; = V</code> and
+<code>fn extent&lt;I,V&gt;(key:Key&lt;I,V&gt;, n:I):word =&gt; sizeof&lt;I&gt;()</code>,
+both <code>extent(Key&lt;u8,word&gt;(1), 0)?</code> and
+<code>extent(Key&lt;u8,f32&gt;(1.0), 0)?</code> yield 1. To choose the eight-byte
+argument, write <code>extent&lt;word,f32&gt;(Key&lt;u8,f32&gt;(1.0), 0)?</code>.</p>
 <p>At each corresponding field, element or loan, match written
 applications before using the fully expanded storage. Follow
 transparent aliases to the nearest application they share. For
@@ -1708,6 +1727,28 @@ Choosing between <code>read(k, 255)?</code> and <code>read(k, id(255)? +% 1)?</c
 keeps the selected reference. An existing loan keeps its referent
 type. A Boolean choice can initialize a fresh word with 0 or 1.
 A value input with fixed integer storage can widen a typed argument.</p>
+<p>An implicit borrow also keeps the referent’s written type when the
+parameter is an alias for a loan. Given <code>type Mark&lt;I,V&gt; = V</code>,
+<code>type Loan&lt;I,V&gt; = &amp;Mark&lt;I,V&gt;</code> and
+<code>fn extent&lt;I,V&gt;(tag:Loan&lt;I,V&gt;, n:I):word =&gt; sizeof&lt;I&gt;()</code>,
+bind <code>pair:Mark&lt;u8,word[2]&gt; := [1,2]</code>. Both <code>extent(pair, 0)?</code>
+and <code>extent(&amp;pair, 0)?</code> yield 1. A typed <code>u16(0)</code> supplies the
+storage of <code>I</code>, so <code>extent(pair, u16(0))?</code> yields 2.</p>
+<p>A field, element or loan can fix the storage of an integer parameter.
+A narrower value input can widen to that type in either declaration
+order. For <code>fn next&lt;I:integer&gt;(n:I, tag:&amp;I):I =&gt; n +% 1</code>,
+bind <code>k:word := 1</code> and <code>n:u16 := 65535</code>. Both <code>next(n, k)?</code> and
+<code>[next(n, id(k)?)?, u16(1)][0]</code> yield 65536. If <code>k</code> has type
+<code>Tag&lt;u8&gt;</code> and <code>type Tag&lt;A&gt; = word</code>, the result retains <code>Tag&lt;u8&gt;</code>.
+The same rule applies through transparent aliases on either input.
+For <code>type Label&lt;A,I&gt; = I</code>, widening a <code>Label&lt;u8,u16&gt;</code> argument
+to satisfy <code>n:Label&lt;A,I&gt;</code> with <code>I = word</code> keeps <code>A = u8</code>.</p>
+<p>Lending a computed scalar keeps the same type arguments as lending
+a local of its type. Given <code>type Tag&lt;I&gt; = word</code> and
+<code>fn bump&lt;I:integer&gt;(tag:&amp;Tag&lt;I&gt;, n:I):I =&gt; n +% 1</code>,
+bind <code>x:Tag&lt;u8&gt; := 1</code>. Then <code>[bump(id(x)?, 255)?, u16(1)][0]</code>
+yields 0. The addition wraps at eight bits before the array element
+widens. Use <code>bump&lt;u16&gt;(id(x)?, 255)?</code> to compute 256.</p>
 <p>A Boolean can share a bare generic read or value parameter with a
 structural integer that admits both 0 and 1. The same rule applies
 to inferred fields and array elements. Given
@@ -2766,7 +2807,7 @@ they use <code>i64</code> if either is negative, otherwise <code>word</code>. A 
 operand fixes the width of a literal expression in the other position.
 This includes nested selections whose values are all literal expressions.
 For <code>x:u8</code>, <code>min(255 +% 1, 2, x)</code> evaluates the sum at eight bits
-and selects 0. A declared procedure named <code>min</code> keeps its result type.
+and selects 0. A call to <code>`min`(a,b)</code> keeps the declared result type.
 The selected value can widen afterward. For <code>x:u8</code>, <code>max(x, 255) +% 1</code>
 always yields 0. A conditional evaluates only the selected arm.
 An extremum evaluates both operands once, in source order.</p>
@@ -2777,7 +2818,8 @@ for an unordered pair.</p>
 <p><code>min(a,b)</code> selects <code>b</code> exactly when <code>b &lt; a</code>, and <code>max(a,b)</code> selects
 <code>b</code> exactly when <code>a &lt; b</code>. A float operand or destination supplies the
 precision of decimal literals. Ties and unordered pairs preserve the first
-operand's exact bits. A visible callable of the same name wins. Ordinary
+operand's exact bits. Quote or qualify the name to call a declared
+procedure, as in <code>`max`(a,b)</code> or <code>ops.min(a,b)</code>. Ordinary
 comparisons and extrema operate on encoded bits and leave floating-point
 flags unchanged. In ambient arithmetic, comparisons and the private
 <code>min_first</code> and <code>max_first</code> leaves observe the caller's environment.
@@ -3142,8 +3184,8 @@ unavailable in parallel, isolated and permission-limited calls.
 The inferred type is <code>view&lt;T&gt;</code>, or <code>mutview&lt;T&gt;</code> with <code>edit</code> and a mutable parent.
 An array of <code>u8</code> also accepts a declared <code>bytes</code> or <code>mutbytes</code> destination.
 Each subscript in the path is evaluated once, from left to right.
-Core checks and opens each projection at that point, before evaluating
-the next subscript, cut or call argument. A call or parallel launch
+Core checks and opens each in-place projection before evaluating the
+next subscript, cut or call argument. A call or parallel launch
 can borrow several fields through the same view. Each edited field
 MUST be disjoint from every other borrowed field within a row. The indices may
 differ or have effects. Each selection still checks its entire row.
@@ -3154,7 +3196,22 @@ lends windows of that row, both edits use the snapshot.
 For example, <code>stamp(rows[i].data.u16be[..a], edit rows[i].data.u16be[a..b],
 rows[i].data.u16be[b..], edit rows[i].n, mode)?</code> counts two-byte
 cells in <code>data</code> and edits <code>n</code> on the same row.
+An uncut projection such as <code>edit rows[i].data.u16be</code> lends the
+whole field, including trailing bytes. It follows the same snapshot
+rule when another operand edits <code>rows[i].n</code>. For <code>data:u8[5]</code>,
+<code>data.u16be</code> exposes five bytes and <code>data.u16be[..]</code> exposes four.
+Both have two complete cells.
 <a href="../../core/tests/integration/object_views/access.vive">Both forms and their exits</a></p>
+<p>In a call that edits the row snapshot, the caller saves the index at
+its first use and opens the row after evaluating the arguments. Reading
+a bound can require access to the row sooner. For example, in
+<code>if try invoke paint(edit rows[i].data.u16be[..], bump(edit i)?, edit rows[i].score, out)</code>
+the omitted endpoint reads the length of the selected field. An invalid
+<code>i</code> skips <code>bump</code>. With <code>[0,2]</code>, both coordinates are literals, so
+<code>bump</code> runs before the caller checks the saved index. In both cases
+a bad row takes the caller's failure path. The
+<a href="../../core/tests/integration/source_forms/logical_calls/windows.py">window example</a>
+also shows the edits retained on an entered refusal.</p>
 <p>A <code>cell&lt;T&gt;</code> has a single resident. <code>&amp;box[0]</code> lends it and
 <code>visit(edit box[0])?</code> edits it. An index other than zero refuses.
 Both ordinary exits preserve the allocation and any edits already made.
@@ -4451,9 +4508,14 @@ Typed places use their public label. When an inner static column
 shadows such a place, <code>read(..)</code> forwards the selected place, including
 when its column name is protected.</p>
 <p>A syntax argument can supply a binder such as <code>fn({key}:word)</code>.
-The supplied name then binds in the caller's rows too. An unqualified
-signature selected with <code>fn(..{args})</code> or <code>fn:{contract}</code> supplies its
-roles. In <code>fn(..row:{args})</code>, <code>row</code> is still literal. A written field
+The supplied name then binds in the caller's rows too. If it spells
+<code>i</code>, <code>{key}</code> reads the worker input and a captured <code>place i</code> retains
+its identity. An unqualified signature selected with <code>fn(..{args})</code>
+or <code>fn:{contract}</code> supplies its roles, including fields it opens
+individually or with <code>(..)</code>. For an inherited <code>i</code>, bare <code>i</code> reads
+the nearest worker with that role. With a fragment parameter <code>place i</code>,
+<code>{i}</code> reads the supplied operand.
+In <code>fn(..row:{args})</code>, <code>row</code> is still literal. A written field
 in <code>fn({row}(i):Pair)</code> has its own binding, while implicit fields
 in <code>fn({row}(..):Pair)</code> follow the root. A default retains its
 defining scope.
@@ -4779,8 +4841,10 @@ expressions. A literal without a fixed type takes the width of its use.
 After <code>static top := u8(255)</code>, <code>top +% 1</code> yields 0. Inside a name,
 <code>wrap{top}</code> spells <code>wrap255</code>. A whole operand <code>{top}</code> retains its type.
 A signed result can be negative. Static range bounds must be nonnegative.
-Ordinary arithmetic is checked regardless of file policy. Failure on
-an evaluated path rejects the expansion. The reader checks Boolean
+Inside a logical procedure, static arithmetic follows the procedure’s
+<a href="#select-word-arithmetic-and-floating-precision">integer policy</a>.
+At declaration time, ordinary arithmetic is checked. Failure on an
+evaluated path rejects the expansion. The reader checks Boolean
 conditions on both paths and evaluates only the selected arm. <code>&amp;&amp;</code>
 and <code>||</code> short-circuit. An evaluated path cannot read runtime places or
 call a procedure.</p>
@@ -6992,7 +7056,7 @@ evaluates its bounds and produces its slice.</p>
 <p>A window MUST name its origin when a retained <code>edit</code> input has an unanchored nominal type, because that input may own the allocation. A declared result with several compatible inputs requires an explicit origin or set of alternatives. For example, <code>fn part(data:bytes, n:word) -&gt; out:bytes</code> declares <code>out:bytes@data</code>. The checked frame and signature query show the resolved origin. The rule applies independently to fresh results on either exit. Physical procedures, foreign providers and method declarations have separate contracts.</p>
 <p>All possible origins must stay live until the result's last use. An anchored position names the exact view it depends on. In a local annotation such as <code>Pos@root</code>, <code>root</code> denotes the binding visible at the declaration. Shadowing <code>root</code> later cannot retarget the position. Even two empty descriptors with identical extents and contents have distinct identities if they come from different views.</p>
 <ul>
-<li><code>&amp;T@a|b</code> means the reference may come from either input. When two branches join with a live shared reference or typed slice, Core retains the possible parents from both paths. Every possible parent must be covered by a declared origin before the procedure can return the loan. Keep both inputs live while using the result. <a href="../../core/spec/SPEC.html#vc-005">Core loan joins</a></li>
+<li><code>&amp;T@a|b</code> means the reference may come from either input. An incoming reference keeps its lender even when declared <code>edit a:&amp;T</code>. To select another reference, return a new one. For example, <code>fn choose&lt;T&gt;(a:&amp;T, b:&amp;T, right:word) -&gt; item:&amp;T@a|b</code> can return <code>&amp;b</code> or <code>&amp;a</code>. When two branches join with a live shared reference or typed slice, Core retains the possible parents from both paths. Every possible parent must be covered by a declared origin before the procedure can return the loan. Keep both inputs live while using the result. <a href="../../core/spec/SPEC.html#vc-005">Core loan joins</a></li>
 <li><code>Pair@a&amp;b</code> means the position depends on both exact views in that order. Constructing a <code>paired left right</code> record in that destination or opening it with <code>with edit</code> or <code>unpack</code> ties <code>left</code> to <code>a</code> and <code>right</code> to <code>b</code>, regardless of storage order. A reference yielded by the position may outlive it while its possible origins remain live.</li>
 <li><code>anchored Root via field</code> requires the enclosed position to derive from the named field of that particular root.</li>
 </ul>
@@ -7085,6 +7149,16 @@ whole field loan and the two cuts of <code>data</code> use independent parents.
 A <code>place</code> alias can name the parent or a cut in a call or <code>invoke</code>.
 If another operand edits the cut, the caller keeps the earlier window’s
 length and checks it against the later cut.</p>
+<p>When lending byte views of sibling fields in a nested array, an edit
+makes the call select the shared array once. In the
+<a href="../../core/tests/integration/source_forms/logical_calls/windows.py">nested call</a>,
+cuts of <code>groups[i].rows[j].left.u16be</code> and <code>groups[i].rows[j].right.u16be</code>
+use the first <code>j</code> because the call edits the second cut. A third operand,
+<code>edit groups[i].rows[j].tail.u16be</code>, reads <code>j</code> at that argument and
+lends all three bytes of <code>tail</code>. Adding <code>[..]</code> makes it a third cut on
+the selected row and lends only the two bytes of the complete cell.
+All three use the original <code>groups[i].rows</code> even if an argument changes <code>i</code>.
+<a href="#s-task-002">Workers</a> can also share this array.</p>
 <p>A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
 length counts elements. Two disjoint byte inputs may each lend a
@@ -7391,6 +7465,7 @@ receiver has no such method. Writing <code>buffer.fill(...)</code> or
 <code>buffer.extend_to(...)</code> requires a procedure.
 <a href="examples/reserved-fill.vive">Seed from a covered resident</a>.</p>
 <p>Inside a <code>split.call</code> or <code>ranges.call</code> callback, <code>child[..]</code> lends the initialized range of a <code>mutslice&lt;T&gt;</code> as a shared <code>T[]</code>. A shorter window such as <code>child[lo..hi]</code> uses ordinary slice bounds relative to that child. Bind the window locally or pass it to a synchronous helper. A synchronous helper with one leading <code>edit part:mutslice&lt;T&gt;</code> parameter can edit the residents of <code>child[lo..hi]</code> through <code>visit(edit child[lo..hi])?</code>. The parent can also be a live <code>buffer&lt;T&gt;</code>. For two leading children, <code>visit(edit child[a..b], edit child[c..d])?</code> lends both windows in argument order. They MUST select the same parent and meet the bounds and separation rules of <a href="../../core/spec/SPEC.html#editing-and-forwarding-a-mutable-child">Core range grants</a>. Invalid windows refuse during argument preparation, before an explicit handler branch or transfer of a taken input. In a full frame each window inherits its parameter's mode. A local window binding still lends a shared slice. For a helper that edits the shared slice descriptor, bind the window first and grant an edit of the local descriptor. The view borrows the backing buffer. End the view and its derived references before a conflicting write. A provider can swap two residents at indices relative to the same child. If either index is invalid, the swap refuses before moving either resident. Completed exchanges and swaps survive a later refusal. A callback may split one child again with a cut relative to that child's start. Both descendant loans stay inside the callback. <a href="../../core/spec/examples/storage-nested-split.vive">Nested split</a></p>
+<p>A generic worker receiving <code>edit child[lo..hi]</code> matches the element type of the exclusive child. An element of type <code>u16</code> can widen a <code>u8</code> input that shares its type parameter.</p>
 <p>Saving a call such as <code>visit(edit child[lo..hi])?</code> writes <code>window.call</code> with the computed offset and count. Reading the saved Core lends the same child and keeps the same refusal edge.</p>
 <p>A helper receiving existing children directly can create a result on either ordinary exit. For example, <code>match try length(edit right, edit left)</code> can bind a fresh error result. A new split or window grant can refuse before the helper runs and cannot create that result.</p>
 <p>A synchronous resident handler can visit the first, last or indexed element of a child, or visit its elements in either direction. Returning a mutable element reference or storing one between visits requires a separate Surface admission rule.</p>
@@ -9716,5 +9791,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 139314248bfd1e35093c5d61a2e6d9d2117292ab -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 30bf53965376248e28b629432e04082d16e9f763 -->
 </body></html>
