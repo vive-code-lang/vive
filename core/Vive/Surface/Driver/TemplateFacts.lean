@@ -2172,9 +2172,10 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
   let value := fun k => (argument? known k).elim k (·.text)
   let mut fixed := []
   let mut varying : ColumnGroups := #[]
-  let private_ := Thunk.mk fun _ =>
+  let nearest := Thunk.mk fun _ =>
     loops.reverse.zipIdx.foldl (init := ({} : Std.HashMap String (String × Nat))) fun m (l,i) =>
-      l.names.foldl (fun env k => if k.front == '{' || syntax_.contains k then env else env.insert k (k,i)) m
+      l.names.foldl (fun env k => env.insert k (k,i)) m
+  let private_ := nearest.map fun names => names.filter fun k _ => k.front != '{' && !syntax_.contains k
   let tied := if aliases.isEmpty then {} else
     let columns := loops.flatMap fun l => l.names.toList.map role
     let values := aliases.toList.filterMap fun (k,v) => if columns.contains (role k) then some (role v) else none
@@ -2319,8 +2320,13 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
             loops.any (·.names.contains name)) then continue
         -- An open input can supply another column's hole. Preserve the
         -- chosen row even if both spellings resolve to the same input.
+        -- A bare input can name an independent protected hole when
+        -- neither bare spelling binds it and the row keeps distinct slots.
         if peer || call?.isSome && column.front == '{' &&
-            (braced || name.front == '`') && varies name then
+            (braced || name.front == '`' ||
+              supplied && key?.isNone && n == root && name == n &&
+                !l.names.contains (marker n) && (Frame.Family.explicit? nearest.get n).isNone &&
+                (nearest.get[column]?).any (·.2 == outer.length)) && varies name then
           active := true
           varying := addColumn varying {column,operand := n,depth? := some outer.length}
           continue

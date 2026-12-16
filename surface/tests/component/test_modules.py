@@ -3262,6 +3262,32 @@ pub fragment Quote(place out)
                 changed = request("api", path="lib.vive", source=src.replace(f"Buy={price}", "Buy=19"))
                 self.assertEqual(changed["fingerprint"] != pin, price == value)
 
+    def test_an_open_name_can_select_an_independent_byte_layout(self):
+        source = """type Left = bytes<u24be>
+type Right = bytes<u16be>
+type First = bytes<u24le>
+fragment Give(place dst,place src,syntax T)
+  dst = src.{T}[0]
+pub fragment Read(place dst,place src,syntax T=First)
+  static for {T} in [Left]
+    static for {`T`} in [Right]
+      expand Give(..)
+"""
+        call = """import lib (Read)
+pub fn run() -> dst:word
+  data:u8[3] := [1,2,3]
+  src:bytes := data[..]
+  expand Read(dst,src%s)
+"""
+        repeated = source.replace("for {T}", "for {`T`}")
+        for body in (source, source.replace("Give(..)", "Give(dst,src,T)"), repeated):
+            for choice, expected in (("", 197121), (",{`T`}", 258)):
+                read = request("run", path="app.vive", source=call % choice, entry="run",
+                               files={"lib.vive": body})
+                self.assertEqual(read["observation"]["result"], expected)
+            self.assertEqual(set(request("api", path="lib.vive", source=body)["aliases"]),
+                             {"First", "Right"})
+
     def test_a_marked_override_can_choose_the_other_column(self):
         text = """codes First = Buy=7
 codes Second = Buy=8

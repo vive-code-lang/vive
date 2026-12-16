@@ -5634,6 +5634,10 @@ This applies even if no other column binds the supplied name.
 If the input still contains an unresolved hole, passing the other
 spelling to a helper cannot authorize an edit through the bound column.
 Review of a helper default MUST follow the selected spelling.
+A bare input can carry an open name filled by an independently
+spelled protected column. When the input reaches a helper through
+its name or a range, template review MUST retain the selected row
+for that override as well as the default input.
 Across separate rows, an explicit override can make the same operand
 select a different column. Template review MUST include helper
 defaults reachable through both selections. With nested `` `k` ``

@@ -1460,6 +1460,13 @@ caller supplies `{col}`. If the helper defaults to `word({book}::Buy)`,
 review `Buy` from both catalogs before replacing the template pin.
 Swapping the two column spellings keeps the marked selection on the inner row.
 
+With `syntax col=First`, suppose separate rows bind `{col}` to
+`Left` and ``{`col`}`` to `Right`. A helper receiving `col` or
+the same input through `..` reads `First` by default. Passing
+``{`col`}`` to the public input instead lets the inner row
+supply `Right`. If the helper reads a byte layout, review both
+`First` and `Right` before replacing the pin.
+
 A caller's column can also supply a catalog member through a private
 fragment. For example, ``static for `T` in [member]`` can pass that
 column to `syntax T`. In a later tuple ``(T, `T`)``, forwarding
