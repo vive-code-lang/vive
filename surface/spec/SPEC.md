@@ -5603,6 +5603,8 @@ declaration of the bare name. The column MUST preserve its braces,
 leaving the literal name supplied by the input unchanged. Passing the
 literal name or the braced selection MUST preserve that choice
 even if the receiving helper declares its own column of that name.
+A caller's selection MUST NOT rename a fragment's private column
+solely because the names match.
 With `` syntax `k` ``, a loop that binds one of `{k}` and
 `` {`k`} `` leaves the other spelling available for the input.
 This applies even if no other column binds the supplied name.

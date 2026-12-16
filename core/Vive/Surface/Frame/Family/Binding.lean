@@ -1009,7 +1009,10 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
     return (t.text,false)
   let value ← selected?
   guard (value != t.text)
-  return (value,key.front != '{' && row.caller.contains key)
+  -- A matching name in the caller alone cannot rename a private column.
+  let supplied := row.caller.contains key
+  guard (!arg.declared || supplied || site?.isSome)
+  return (value,key.front != '{' && supplied)
 
 @[inline] def Lexical.declaration (lex : Lexical) (live : List Scope) (env : Substitution.Bindings)
     (ts : Array Token) (i : Nat) (t : Token) (role : TokenRole) (bound : Token) := Id.run do

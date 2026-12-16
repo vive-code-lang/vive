@@ -3332,6 +3332,8 @@ a declaration of `` {`target`} `` binds `{First}`. Selecting
 `{K}` in `[First]` and passing `{K}` gives the same binding.
 Inside that row, `` {`target`} `` and `{First}` read the selected
 value. Bare `First` keeps its earlier meaning.
+If no input refers to `other`, a caller's `static for other in [1]`
+leaves the fragment's own `{other}` column name unchanged.
 
 A name can also come from several columns. Suppose a caller
 selects `head=Head` and `side=Left` and passes `{head}_{side}`
