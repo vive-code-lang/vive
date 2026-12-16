@@ -16,26 +16,38 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
-    def test_forwarded_worker_input_binds_repeated_uses_of_its_name(self):
-        provider = """fragment Next(place dst, syntax name)
+    def test_worker_defaults_follow_a_forwarded_name_and_a_complete_heading(self):
+        provider = """signature: lane:u8 spare:u8
+pub fragment Use(place dst, syntax next, syntax item=lane)
+  expand next(dst,item)
+pub fragment Head(place dst, syntax intro=fn(lane):word)
+  step := intro => word(lane +% 1)
+  dst = step(255)?
+"""
+        caller = """import widths (Use, Head)
+signature: lane:u16
+fragment Next(place dst, syntax name)
   step := fn({name}):word => word({name} +% 1)
   dst = step(255)?
-signature: lane:u8
-pub fragment Use(place dst, syntax item=lane)
-  expand Next(dst,item)
-"""
-        caller = """import widths (Use)
-signature: lane:u16
 pub fn probe(lane:word):word
   x := 0
   y := 0
-  expand Use(x)
-  expand Use(y,lane)
-  return x * 2 + y + lane
+  z := 0
+  expand Use(x,Next)
+  expand Use(y,Next,lane)
+  expand Head(z)
+  return x * 4 + y + z * 2 + lane
 """
-        result = request('run', path='main.vive', files={'widths.vive': provider}, source=caller,
-                         entry='probe', inputs=[5])
-        self.assertEqual(result['observation']['result'], 261)
+        reports = []
+        for source, expected in [(provider, 261), (provider.replace('spare:u8', 'spare:u16'), 261),
+                                 (provider.replace('lane:u8', 'lane:u16'), 1797)]:
+            result = request('run', path='main.vive', files={'widths.vive': source}, source=caller,
+                             entry='probe', inputs=[5])
+            self.assertEqual(result['observation']['result'], expected)
+            reports.append(request('api', path='widths.vive', source=source)['templates'])
+        self.assertEqual(reports[0], reports[1])
+        for name in ('Use', 'Head'):
+            self.assertNotEqual(reports[0][name], reports[2][name])
 
     def test_fragment_reports_the_setting_used_by_a_literal_worker_input(self):
         provider = """signature: lane:u8 spare:u8

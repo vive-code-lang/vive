@@ -2492,6 +2492,20 @@ private def reviewedSettings (f : Frame.DeclarationFamily) : Frame.RoleDirective
       f.parameters.any (fun p => p.input matches .text) ||
       f.body.any (fun s => s.contains ':' || Frame.FamilyDirective.invokes s.toSubstring) then f.roles else #[]
 
+private def recordRole (b : Review) (role : Fixed) : StateM Reads Unit := do
+  let name := Source.labelName role.text
+  let some entry := b.roles.get[role.site]? | return
+  let .ok source := entry.get | return
+  let possible := choices name fun _ => source.named.keys.toArray
+  let saved := (← get).workerRoles.getD role.site {}
+  let named := possible.foldl (init := saved.named) fun acc n =>
+    (source.named[n]?).elim acc (acc.insert n)
+  let fallback := name.contains '{' || (!source.named.contains name && Identifier.valid name true)
+  let defaultType := if fallback then source.defaultType else saved.defaultType
+  unless named.isEmpty && defaultType.isNone do
+    let value := {source with named,defaultType}
+    modify fun r => {r with workerRoles := r.workerRoles.insert role.site value}
+
 /-- Review omitted roles where the worker obtained their names.
     A readable literal role shadows any identically named syntax input. -/
 private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : Thunk Captured)
@@ -2505,18 +2519,7 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     let some role := (if key.front == '{' then catalogName f.definitionId known.get key
       else if bound && shape.isSome then some {site := f.definitionId,text := key}
       else fixedSelection f known.get key) | continue
-    let name := Source.labelName role.text
-    let some entry := b.roles.get[role.site]? | continue
-    let .ok source := entry.get | continue
-    let possible := choices name fun _ => source.named.keys.toArray
-    let saved := (← get).workerRoles.getD role.site {}
-    let named := possible.foldl (init := saved.named) fun acc n =>
-      (source.named[n]?).elim acc (acc.insert n)
-    let fallback := name.contains '{' || (!source.named.contains name && Identifier.valid name true)
-    let defaultType := if fallback then source.defaultType else saved.defaultType
-    unless named.isEmpty && defaultType.isNone do
-      let value := {source with named,defaultType}
-      modify fun r => {r with workerRoles := r.workerRoles.insert role.site value}
+    recordRole b role
 
 private def matchingTemplates
     (names : String → Array String) (find? : Origin → String → Option Frame.DeclarationFamily)
@@ -2544,7 +2547,7 @@ private def templateChoices (f : Frame.DeclarationFamily)
 /-- A caller can dispatch an operand or unpack a parenthesized
     argument list. Assembly can also select from a list before dispatch. -/
 private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : Cursor)
-    (possible : String → Bool := fun _ => true) (assembly := false) : List String := Id.run do
+    (possible : String → Bool := fun _ => true) (assembly := false) (args : Captured := {}) : List String := Id.run do
   let mut names := []
   let mut next := c.pos
   let mut depth := 0
@@ -2567,7 +2570,10 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
     if root.front.isDigit || stop == i+1 && !possible root then continue
     unless Identifier.valid (Frame.Family.roleKey root) true || root.contains '{' do continue
     let (token,extra) := Frame.Logical.signatureAt c.tokens i
-    unless i+1+extra == stop do continue
+    unless i+1+extra == stop do
+      if !assembly && (c.tokens[i+1]!.text matches "(" | ":") && (selectedForm? args root #["fn"] args.contains).isSome then
+        names := Frame.DeclarationFamily.tokenText {c with pos := i} stop :: names
+      continue
     let key := selectorName token
     let raw := Frame.Family.unbraced key
     let captured := Frame.Family.bracedName key && f.parameters.any (fun p => p.input.captured && p.key == raw)
@@ -3076,12 +3082,12 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     let fragments := if !suppliedRoot || anchored then [] else
       let visible := templates.getD issuer.file {}
       let dispatch := owner?.elim selectors (·.dispatch)
-      let possible := fun (name : String) => !dispatch.isEmpty || name.front == '`' || name.contains '{' ||
+      let possible := fun (name : String) => !assembly && !issuer.roles.isEmpty || !dispatch.isEmpty || name.front == '`' || name.contains '{' ||
         visible.contains name || (argument? bindings.values name).isSome
       -- A comparison can expose a whole name between commas. Splitting
       -- every open application keeps those names without enumerating arities.
       let view := if angles then sites.get.groups.foldl comparisonView cursor else cursor
-      fragmentOperands issuer paren {view with pos := operands.pos} possible assembly ++ slots
+      fragmentOperands issuer paren {view with pos := operands.pos} possible assembly bindings.values ++ slots
     return {suppliedRoot,row,names,source,fragments,operands := cursor}
   let supplied := Thunk.mk fun _ => (suppliedAngles bindings.angles.get cursor).map fun (source,index) =>
     let c := shape source
@@ -3210,6 +3216,9 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   let inputs : Captured := .ofList <| earlier.filterMap fun (k,v) =>
     if owner.parameters.any (fun p => p.input.captured && p.key == k) then none else
     some (k,v.map fun t => {toBinding := t})
+  let defaults := ((b.roles.get[site]?).bind (·.get.toOption)).getD {}
+  let shape := (Frame.Logical.parseTokens owner.file none ts {} defaults).toOption
+  workerSettings owner b (.pure inputs) ts true shape
   let uses := readSignatures owner scope inputs (.pure []) text 1 (.pure ts) (ts.extract 0 2) ts
   let refs := Thunk.mk fun _ =>
     let (name,types) := patternTypes text {}
@@ -3849,6 +3858,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           -- can use an operand as a target at this same phase.
           let rows := if dispatch.isEmpty then #[keys] else
             (workerRows b f.definitionId (.pure keys) route.get dispatch).map Prod.fst
+          unless assembly do
+            for args in rows do
+              for key in call.fragments do
+                let role? := if key.contains '(' || key.contains ':' then fixedArgument b f.definitionId args false key
+                  else catalogName f.definitionId args key
+                if let some role := role? then
+                  if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role
+                  else recordRole b role
           let offers := rows.toList.flatMap fun args =>
             call.fragments.flatMap (fragmentChoices templates.get f true assembly (.pure args))
           unless offers.isEmpty do modify fun r => {r with offers := offers.reverse ++ r.offers}

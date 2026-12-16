@@ -5104,7 +5104,11 @@ Pin `template` under an exported fragment or declaration family name to preserve
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
 the fragment's defining file. Look under `roles` in the template or
-its helper's expansion to review those settings.
+its helper's expansion to review those settings. If a fragment
+passes `lane` to a helper that the caller selects, the helper can
+use it to name a worker input. Review the settings for `lane` even
+if the fragment leaves the input list to the helper. A whole heading
+such as `syntax intro=fn(lane):word` can inherit them too.
 
 Within a template or its selection, expansion and input rows, `constants`,
 `columnTypes`, `referencedTypes` and `referencedFrames` can gain names.

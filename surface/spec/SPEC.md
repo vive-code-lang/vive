@@ -1514,7 +1514,10 @@ written, even when another fragment forwards it. Repeated uses of
 that name in the worker body bind to its input. A default keeps
 its defining scope. An imported fragment and its compiled package
 retain the same settings. The public template report includes
-the worker's selected settings, even for a private helper.
+the worker's selected settings, even for a private helper. When the
+caller selects the helper, an operand that supplies a role name or
+a worker heading can supply those settings. The report includes them
+at the site that supplied the name.
 See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.
