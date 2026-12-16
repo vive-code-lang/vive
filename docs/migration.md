@@ -513,6 +513,10 @@ helper that reads the type. In `Select`, the caller’s `u16` supplies
 255 and 65,535. Check that both calls still give a total of 131,325.
 If one call site needs different columns across expansions, the patch
 uses `static if` to choose the input where each column is in scope.
+A [cast in a shared fragment](../tests/migration/static_cast_columns.vive491)
+can select a primitive type from a row or the file's alias. Check each
+call to `Wrap`. The selected types are `u16`, `u8` and `T` (`u32`),
+so `main` combines their byte widths into 214.
 
 A [nested static row](../tests/migration/static_type_rows.vive491)
 can forward a default type to a helper. Check the arguments at both

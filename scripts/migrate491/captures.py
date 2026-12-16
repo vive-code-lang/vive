@@ -1600,17 +1600,24 @@ def _nested_types(files, loops, bindings):
         return alias
 
     for src in files.values():
-        if not src.template_lines or not src.type_rows:
+        if not src.template_lines:
             continue
-        nested = {pos for (pos, _, _), paths in src.type_rows.items() if any(len(p) > 1 for p in paths)}
+        # Primitive cast heads have a builtin read where an alias at the
+        # same position has a named type read.
+        types = [(pos, site, name, src.type_rows.get((pos, site, name), [()]))
+                 for pos, (site, name) in sorted(src.type_reads)]
+        types.extend((pos, site, name, [steps])
+                     for pos, (site, (steps, (name, _))) in src.trace("builtins")
+                     if name in src.bindings["builtinTypes"])
+        nested = {pos for pos, _, _, paths in types if any(len(p) > 1 for p in paths)}
         reads, conflicts = defaultdict(list), set()
-        for pos, (site, name) in sorted(src.type_reads):
+        for pos, site, name, paths in types:
             if pos not in nested or not name.isidentifier() or src.position(pos)[0] not in src.template_lines:
                 continue
             term = NAME.match(src.text, pos)
             if not term or not term[0].strip("{}").isidentifier() or term.span() in src.bound_names:
                 continue
-            for steps in src.type_rows.get((pos, site, name), [()]):
+            for steps in paths:
                 role, conflict = source(src, pos, site, name, steps)
                 if conflict:
                     conflicts.add(term.span())

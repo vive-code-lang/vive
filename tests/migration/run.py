@@ -214,6 +214,7 @@ OUTCOMES = {
     "static_binders": 31,
     "static_operands": 67319,
     "static_type_columns": 131325,
+    "static_cast_columns": 214,
     "static_type_rows": 644,
     "varying_offset": 782,
     "value_operations": 203,

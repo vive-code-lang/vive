@@ -1,0 +1,17 @@
+type T = u32
+fn width<V>(x:V):word => sizeof<V>()
+
+fragment Read(dst, item)
+  dst = dst *% 10 +% width({item}(1))?
+fragment Wrap(dst, {T})
+  static for {T} in [u8]
+    expand Read(dst, T)
+
+pub fn main():word
+  dst := 0
+  static for T in [u16]
+    expand Wrap(dst, {T})
+  static for {T} in [u16]
+    expand Wrap(dst, T)
+    expand Wrap(dst, {T})
+  return dst
