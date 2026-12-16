@@ -86,6 +86,43 @@ pub fn probe():word
         for name in ('Fixed', 'Choose'):
             self.assertNotEqual(reports[0][name], reports[2][name])
 
+    def test_selected_operand_keeps_its_worker_settings(self):
+        selector = """signature: lane:u16
+pub fragment Pick(place dst, syntax job, syntax first, syntax rows=[(first,lane)])
+  static for (COLUMN,other) in rows
+    expand job(dst,OPERAND)
+"""
+        provider = """import select (Pick)
+signature: lane:u8
+pub fragment Send(place dst, syntax job)
+  expand Pick(dst,job,lane)
+"""
+        caller = """import lib (Send)
+fragment Take(place dst, syntax term)
+  BODY
+pub fn probe() -> dst:word
+  expand Send(dst,Take)
+"""
+        read = 'step := fn({term}):word => word({term} -% 1)\n  dst = step(0)?'
+        for column, operand, body in [
+            ('part', '`part`', read),
+            ('{part}', 'part', read),
+            ('part', '[part]', 'static for name in term\n    step := fn({name}):word => word({name} -% 1)\n    dst = step(0)?'),
+            ('part', 'fn({part}):word', 'step := {term} => word(lane -% 1)\n  dst = step(0)?'),
+        ]:
+            source = caller.replace('BODY', body)
+            choose = selector.replace('COLUMN', column).replace('OPERAND', operand)
+            reports = []
+            for lib, pick, expected in [(provider, choose, 255), (provider, choose.replace('u16', 'u64'), 255),
+                                        (provider.replace('u8', 'u32'), choose, 4294967295)]:
+                files = {'select.vive': pick}
+                reports.append(request('api', path='lib.vive', files=files, source=lib)['templates']['Send'])
+                files['lib.vive'] = lib
+                run = request('run', path='main.vive', files=files, source=source, entry='probe')
+                self.assertEqual(run['observation']['result'], expected)
+            self.assertEqual(reports[0], reports[1])
+            self.assertNotEqual(reports[0], reports[2])
+
     def test_fragment_reports_the_setting_used_by_a_literal_worker_input(self):
         provider = """signature: lane:u8 spare:u8
 pub fragment Use(place dst, syntax lane)

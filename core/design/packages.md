@@ -5230,6 +5230,13 @@ For `syntax tag=a, syntax keys=[lane_{tag}]`, check the settings of
 other matching names such as `lane_b` if callers can supply `b`.
 The file that wrote `lane_` supplies those settings, even when the
 helper declares its own `lane_b`.
+In `static for part in Keys`, a fragment can pass the selected name
+to a caller's helper with `expand job(dst,part)`. Check `roles` for
+the names in that column. Passing `[part]` or `fn({part}):word`
+keeps the same settings.
+If the binder is `{part}`, a helper receiving `part` can use the
+literal name or wrap it in braces to select the column. The report
+includes the settings of both choices.
 
 Within a template or its selection, expansion and input rows, `constants`,
 `columnTypes`, `referencedTypes` and `referencedFrames` can gain names.
