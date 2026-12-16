@@ -4638,6 +4638,12 @@ The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in
 input types and defaults.
+For example, `expand Bill(dst,x<b"{}",4>(3))` can supply two syntax
+arguments after `dst`. The helper may discard the first and use
+`4>(3)` as a condition. The braces belong to the byte string.
+Older draft pins can omit the call. Before updating one, review
+the helper’s newly listed defaults and code values.
+
 The input type shows known code values. If the caller supplies `Sizes::*.len`
 for `N`, the count comes from the caller’s file.
 If that caller can choose `Ink_{shade}::*.len`, check each matching length.

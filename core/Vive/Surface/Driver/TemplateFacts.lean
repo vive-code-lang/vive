@@ -2635,7 +2635,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   -- During expansion the type reader sees completed names. Give it
   -- that shape to delimit commas in an application, then recover
   -- the authored operands from the same token positions.
-  let hole := fun (t : Token) => t.text.contains '{' && t.text.contains '}'
+  let hole := fun (t : Token) => t.text.contains '{' && t.text.contains '}' && !(t.text.back matches '"' | '`')
   let openTypes := cursor.tokens.any (·.text == "<") cursor.pos && cursor.tokens.any hole cursor.pos
   let shaped := if !openTypes then cursor else
     {cursor with tokens := cursor.tokens.map fun t => if hole t then {t with text := "T"} else t}

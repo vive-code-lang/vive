@@ -1781,6 +1781,18 @@ pub fragment Build(place dst,bias:u8=1,syntax `T`=Lane)
         assert call["inputs"][-1]["name"] == "bias"
         assert capture(current.replace("Lane = u8", "Lane = u16")) != old
         assert capture(current.replace("T = u32", "T = u64")) == old
+    # Braces in a quoted operand leave the two syntax arguments separate.
+    compared = """codes Fee = Base=7
+fragment Bill(place dst,syntax first,syntax enabled,n:word=word(Fee::Base))
+  if enabled
+    dst = n
+pub fragment Use(place dst)
+  expand Bill(dst,x<b"{}",4>(3))
+"""
+    old = capture(compared)
+    call, = old["templates"]["Use"]["expansions"]
+    assert call["constants"] == {"Fee::Base": 7}
+    assert capture(compared.replace("Base=7", "Base=8")) != old
     # Each column can independently supply a part of the same u8 input.
     prices = """codes Left = Width=1 Fee=3 Spare=5
 codes Right = Width=2 Fee=4 Spare=6

@@ -803,6 +803,9 @@ A caller that supplies the name of a worker’s private column can
 select an earlier helper with that spelling. An explicit argument can
 match a column on its own or after the helper appends a suffix.
 An omitted syntax argument takes its default in the helper’s scope.
+When splitting a nested call into arguments, the review treats braces
+inside a quoted token as literal. They cannot turn a comparison into
+a type application that absorbs the next argument.
 When caller syntax can give a column and an operand the same name,
 the review includes the requirements of the matching row. If one
 input type or default reads several columns, it follows them together.
