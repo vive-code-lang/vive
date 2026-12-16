@@ -1,5 +1,5 @@
 import Vive.SourceSlots.Names
-import Vive.Source.Call
+import Vive.Source.Targets
 import Vive.Core.IR.ByteFields
 import Vive.Core.ByteLayout
 import Vive.Core.IR.Declarations
@@ -79,7 +79,7 @@ def extentWord (layouts : List ByteFields) (bound : String → Bool) (token : St
 def extentArgs (layouts : List ByteFields) (bound : String → Bool)
     (command : String) (args : List String) : Result (List String) := do
   let resolve := extentWord layouts bound
-  if Vive.Source.Call.direct command then
+  if Vive.Source.Call.direct command || Vive.Source.Targets.storageHandler command then
     let callee :: rest := args | return []
     let (actuals, edges) := rest.span Vive.Source.Call.argument
     return callee :: ((← actuals.mapM resolve) ++ edges)

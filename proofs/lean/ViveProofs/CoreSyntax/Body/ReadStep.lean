@@ -20,7 +20,8 @@ private theorem no_fault (h : ByteFields.operands? layouts recv "fault" args = .
     | nil => cases yes
     | cons =>
       have no := Call.not_direct "fault" (by decide) (by decide)
-      simp only [ByteFields.extentArgs,if_neg no,pure_bind] at ok
+      have storage : Vive.Source.Targets.storageHandler "fault" = false := by decide
+      simp only [ByteFields.extentArgs,storage,Bool.or_false,if_neg no,pure_bind] at ok
       rw [List.mapM_cons] at ok
       obtain ⟨_,_,ok⟩ := Result.bind_ok ok
       obtain ⟨_,_,ok⟩ := Result.bind_ok ok

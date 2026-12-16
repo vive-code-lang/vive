@@ -13,13 +13,13 @@ open Call (Direct direct_iff)
 theorem direct_args (d : Direct op) :
     ByteFields.extentArgs ls record op args = ByteFields.extentArgs ls record "call" args := by
   have call_ : Vive.Source.Call.direct "call" := direct_iff.mpr (.inl (by simp))
-  simp only [ByteFields.extentArgs,direct_iff.mpr d,call_,if_true]
+  simp only [ByteFields.extentArgs,direct_iff.mpr d,call_,Bool.true_or,if_true]
 
 theorem args_iff (d : Direct op) :
     ByteFields.extentArgs ls record op args = .ok out ↔ CallInputs ls record args out := by
   rw [adjust_iff]
   unfold Adjust
-  rw [if_pos (direct_iff.mpr d)]
+  simp only [direct_iff.mpr d,Bool.true_or,if_true]
 
 private theorem fields (d : Direct op) : ByteFields.fieldArgs? ls op args = .ok none := by
   have r := d.different "bytes.read" (by decide) (by decide)

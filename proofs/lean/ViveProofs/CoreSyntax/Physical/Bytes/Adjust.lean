@@ -17,7 +17,7 @@ def CallInputs (ls : List ByteFields) (record : String → Bool) (args out : Lis
   | f :: ws => ∃ xs, Each (Extent ls record) (ws.takeWhile actual) xs ∧ f :: (xs ++ ws.dropWhile actual) = out
 
 def Adjust (ls : List ByteFields) (record : String → Bool) (cmd : String) (args out : List String) :=
-  if Vive.Source.Call.direct cmd then CallInputs ls record args out else
+  if Vive.Source.Call.direct cmd || Vive.Source.Targets.storageHandler cmd then CallInputs ls record args out else
     match cmd,args with
     | "field", _ => args = out
     | "set", [dst,src] => ∃ x, Extent ls record src x ∧ [dst,x] = out

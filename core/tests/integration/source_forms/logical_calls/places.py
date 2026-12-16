@@ -1681,6 +1681,7 @@ pub fn caller(n:word):word
         for source in (text, self.saved(text)):
             fn = self.export(source, [WORD], outputs=1)
             assert observe(fn, 37) == (37,)
+            self.check_framed("sourceProgram")
     def test_frame_positions_include_storage_and_signature_groups(self):
         source = """frame G left:word right:word
 signature Cost(x y:word)
