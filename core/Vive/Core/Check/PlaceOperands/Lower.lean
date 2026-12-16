@@ -121,6 +121,12 @@ private def releaseDefaults (plan : Plan) (slots : Array Slot) : List Nat := Id.
       order := releaseHomes plan slots i ++ order
   return order
 
+def orderedLine (plan : Plan) (slots : Array Slot) (ins : Instr) (line : Line)
+    (defaults : Thunk (List Nat) := Thunk.mk fun _ => releaseDefaults plan slots) : Line :=
+  if (ins matches .fault | .step (.call ..) ..) && !defaults.get.isEmpty then
+    {line with priorities := Cleanup.prioritize (line.priorities.flatMap (releaseHomes plan slots)) defaults.get}
+  else line
+
 def assemble (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Instr) : Block × Array Nat := Id.run do
   let frame := ValueInputs.bodyScope d
   let slots := frame.slots.toArray
@@ -129,10 +135,7 @@ def assemble (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Ins
   let mut starts := #[]
   for h : pc in [:code.size] do
     starts := starts.push b.ops.size
-    let mut line := d.body[pc]!
-    if (code[pc] matches .fault | .step (.call ..) ..) && !defaults.get.isEmpty then
-      let priorities := Cleanup.prioritize (line.priorities.flatMap (releaseHomes plan slots)) defaults.get
-      line := {line with priorities}
+    let line := orderedLine plan slots code[pc] d.body[pc]! defaults
     b := b.emit plan scope frame slots code[pc] line
   return (b,starts)
 

@@ -26,13 +26,19 @@ private theorem location (f : Frame) :
     ((current f).proc.decl.body[(current f).pc]?.map (·.location)) = f.proc.decl.body[f.pc]?.map (·.location) := by
   simp only [current,worker,procedure,Array.getElem?_map]; cases f.proc.decl.body[f.pc]? <;> rfl
 
+private theorem ordered (f : Frame) : (current f).unwinding.slots = f.unwinding.slots := by
+  simp only [Frame.unwinding,current,CheckedProc.prioritiesAt,worker,procedure,Array.getElem?_map]
+  cases f.proc.decl.body[f.pc]? <;> rfl
+
 theorem advance_image (p : Checked) (policy : RunPolicy) (f : Frame) (ks : List Continuation) (m : Memory) :
     advance (graph p) policy (current f) (ks.map saved) m = (advance p policy f ks m).map next := by
   cases i : f.proc.code[f.pc]? with
   | none => simp only [advance,site,i]; rfl
   | some instr =>
     cases instr with
-    | fault => simp only [advance,site,i,location,List.foldl_map]; rfl
+    | fault =>
+      simp only [advance,site,i,location,List.foldl_map,saved,Continuation.unwinding,ordered]
+      rfl
     | jump n => simp only [advance,site,i]; rfl
     | ret ok => simp only [advance,site,i]; cases ks <;> rfl
     | step op y z =>
