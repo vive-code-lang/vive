@@ -15,24 +15,15 @@ open Vive.Core.Result (bind_ok)
 
 namespace Scope
 
-/-- The defining file resolves the short name. Its provider can be private
-    even when the importing file has a different family by that name. -/
-theorem owned_family (owner : TypeNames) (bound : owner.bindings[short]? = some key)
+/-- In a defining file's catalog, a cell can use exactly the families
+    visible there. A private name in another file cannot fill a gap. -/
+theorem owned_family (owner : TypeNames) (catalog : ¬owner.bindings.isEmpty)
     (raw : Thunk Vive.Source.Declaration) (codes : Vive.Surface.Frame.Codes) :
-    owner.getD short short = key ∧
-      ((CodeGroup.Attributes.source raw owner.bindings pending).scope codes).group? short =
-        (codes.provider? key <|> codes.group? key) := by
-  have present : ¬owner.bindings.isEmpty := by
-    intro empty
-    rw [Std.HashMap.getElem?_of_isEmpty empty] at bound
-    contradiction
-  have found : owner.bindings.getD short short = key := by
-    rw [Std.HashMap.getD_eq_getD_getElem?,bound]
-    rfl
-  constructor
-  · simp [TypeNames.getD,TypeNames.lookup?,bound]
-  · simp [CodeGroup.Attributes.scope,Vive.Surface.Frame.Codes.inOwner,present,
-      Vive.Surface.Frame.Codes.group?,found]
+    ((CodeGroup.Attributes.source raw owner.bindings pending).scope codes).group? short = some group ↔
+      ∃ key, owner.bindings[short]? = some key ∧ (codes.provider? key <|> codes.group? key) = some group := by
+  simp [CodeGroup.Attributes.scope,Vive.Surface.Frame.Codes.inOwner,catalog,
+    Vive.Surface.Frame.Codes.group?]
+  cases owner.bindings[short]? <;> simp
 
 /-- Type sharing can rewrite the schema at its original site.
     It cannot add, remove or change any member row. -/

@@ -1280,6 +1280,10 @@ An index outside the table refuses. Use
 have the label `"begin stream"` with distinct row numbers 0 and 1.
 `action("Open")` returns 1 and `event_for("Open")` returns 32.
 
+A code used in a cell or a default, such as `Event::Start`, must
+be visible where the family is declared. If it comes from another file,
+import it there.
+
 A numeric column such as `cost:u16` also accepts a built-in scalar
 property. For example, `u16.max` supplies 65535, and `cost:u16=u16.max`
 makes that value the default. The value must fit the unsigned column.

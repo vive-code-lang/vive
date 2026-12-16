@@ -2410,6 +2410,19 @@ pub fragment Write(place dst)
         with self.assertRaisesRegex(Diagnostic, "unknown column 'Offsets::at'"):
             request('run', files={'writer.vive': provider.replace('at:u8', 'fee:u8')}, **args)
 
+    def test_code_column_initializer_requires_a_visible_family(self):
+        plan = "pub codes Plan columns at:u8\n  First Index::High\n"
+        source = """import writer (Plan)
+codes Index = High=1
+pub fn offset():word => Plan::First.at
+"""
+        args = dict(path='root.vive', source=source, entry='offset')
+        plan_with_index = 'codes Index = High=2\n' + plan
+        result = request('run', files={'writer.vive': plan_with_index}, **args)
+        self.assertEqual(result['observation']['result'], 2)
+        with self.assertRaisesRegex(Diagnostic, "unknown code 'Index::High'"):
+            request('run', files={'writer.vive': plan}, **args)
+
     def test_selected_code_dimensions_keep_the_book_and_label_in_one_row(self):
         source = """codes Left = First=1 Second=9 label=7
 codes Right = First=3 Second=2

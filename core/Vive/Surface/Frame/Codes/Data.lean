@@ -191,8 +191,7 @@ def Codes.groupAt? (codes : Codes) (t : Token) :=
 def Codes.inOwner (codes : Codes) (names : Std.HashMap String String) :=
   if names.isEmpty then codes else
   {codes with direct := {}, rendered := {}, indirect := some fun n =>
-    let id := names.getD n n
-    codes.provider? id <|> codes.group? id}
+    names[n]?.bind fun id => codes.provider? id <|> codes.group? id}
 
 /-- Project a source column using the defining file's family names. An
     archived column has already bound each cell to its stored value. -/
