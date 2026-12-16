@@ -5382,8 +5382,10 @@ expressions. A literal without a fixed type takes the width of its use.
 After `static top := u8(255)`, `top +% 1` yields 0. Inside a name,
 `wrap{top}` spells `wrap255`. A whole operand `{top}` retains its type.
 A signed result can be negative. Static range bounds must be nonnegative.
-Ordinary arithmetic is checked regardless of file policy. Failure on
-an evaluated path rejects the expansion. The reader checks Boolean
+Inside a logical procedure, static arithmetic follows the procedure’s
+[integer policy](#select-word-arithmetic-and-floating-precision).
+At declaration time, ordinary arithmetic is checked. Failure on an
+evaluated path rejects the expansion. The reader checks Boolean
 conditions on both paths and evaluates only the selected arm. `&&`
 and `||` short-circuit. An evaluated path cannot read runtime places or
 call a procedure.
