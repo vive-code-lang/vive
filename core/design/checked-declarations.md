@@ -134,7 +134,10 @@ For the physical slot's type, the
 explicit input type precedence. For a bare slot it looks for the first
 non-vacant type annotation on that name, searching `ok` before `err`.
 Layout inference, header checking, assignments and call destinations use
-this rule. The independent frame reader uses it for declared ports too. Physical
+this rule. The independent frame reader uses it for declared ports too.
+In a [simultaneous assignment](../tests/integration/source_forms/logical_calls/declarations.py),
+a slot typed only on error keeps that type. A vacant slot with no type
+annotation can receive a word in the same assignment. Physical
 call results and signature display use it for bare live exit names. A
 written storage type keeps its spelling and inherits any required loan
 origin. For logical results the display also infers loan origins.

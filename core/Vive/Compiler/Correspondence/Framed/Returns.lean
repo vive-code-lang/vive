@@ -55,7 +55,7 @@ private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool
 private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
   let write ← checkpoint site
   if x.destination != x.saved then
-    if (← typeOf x.destination) == some "word" then effect site "set" [x.destination, x.saved]
+    if (← typeOf x.destination).getD "word" == "word" then effect site "set" [x.destination, x.saved]
     else effect site "move" [x.saved, x.destination]
   return ⟨x.place,x.saved,x.destination,x.readAt,write⟩
 

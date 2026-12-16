@@ -628,6 +628,7 @@ pub fn caller(seed:word) -> a b flag:word
         assert "low:u8" in sig["frame"]["ok"]
         assert observe(fn, 0) == (1, 0, 2)
         assert observe(fn, 39) == (39, 2, 3)
+        self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_shared_masks_stage_writes_and_close_resources(self):
         source = """signature Exchange(a:u8, b:u8, val n:word) ok(=) err(=)
