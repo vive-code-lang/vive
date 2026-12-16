@@ -3137,6 +3137,30 @@ pub fn caller() -> a b c:word
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  f"needs an input for '{name}'")
 
+    def test_joined_alias_cannot_read_or_assign_a_caller_local(self):
+        source = """fragment Access(place dst,syntax field,syntax slot={field}_Offer)
+  BODY
+fragment Relay(place dst,syntax alt=First,syntax R=alt)
+  static for R in [left]
+    static for {`R`} in [middle]
+      expand Access(dst,R)
+pub fn caller() -> seen after:word
+  middle_Offer := 11
+  right_Offer := 23
+  static for `R` in [right]
+    expand Relay(seen,{`R`})
+  after = right_Offer
+"""
+        read = "task := fn(x:word) -> result:word\n    return slot\n  dst = task(0)?"
+        write = "slot = 99\n  dst = 0"
+        for body, result in ((read, (23, 23)), (write, (0, 99))):
+            omitted = source.replace("BODY", body)
+            self.source.write_text(omitted)
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                                 "needs an input for 'middle_Offer'")
+            supplied = omitted.replace("Relay(seen,{`R`})", "Access(seen,right,right_Offer)")
+            self.assertEqual(observe(self.export(supplied, [], outputs=2)), result)
+
     def test_fragment_physical_forwarding(self):
         fn = self.export("""fn shift(by:word, edit n:word) -> value:word
   n +%= by
