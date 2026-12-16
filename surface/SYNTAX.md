@@ -4657,6 +4657,9 @@ If an inner loop gets its column name from a syntax input, a
 private `{col}` still selects its own column. Passing that
 selection to a helper gives `Tag::{key}` and `Book_{key}` the
 same component even if the input's value is also spelled `col`.
+For example, supply `col` for `syntax label, syntax echo=label`.
+In nested loops binding `col` to `i`, `label` to `j` and `echo`
+to `k`, pass `{col}` for `Book_i` or `{echo}` for `Book_k`.
 If `stem` supplies `` `A` `` and `{Side}` selects `left`,
 forwarding `[{stem}_{Side}_end]` keeps `A_left_end`. An inner
 `static for {Side} in [right]` leaves that name unchanged.

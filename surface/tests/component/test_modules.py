@@ -6785,10 +6785,12 @@ fragment Make(place dst, syntax {label})
 pub fn run() -> dst:word
   expand Make(dst,`col`)
 """
-        for formal in ("{col}", "{label}"):
-            text = source.replace("{label}", formal)
+        copy = source.replace("`col`", "col").replace("syntax {label}", "syntax label,syntax echo=label")
+        copy = copy.replace("for {label}", "for label").replace("for {col}", "for echo")
+        for text, expected in ((source, 77), (source.replace("{label}", "{col}"), 77),
+                               (copy, 55), (copy.replace("{col}", "{echo}"), 77)):
             run = request("run", path="main.vive", source=text, entry="run")
-            self.assertEqual(run["observation"]["result"], 77)
+            self.assertEqual(run["observation"]["result"], expected)
 
     def test_syntax_interpolation_keeps_the_column_supplied_by_each_caller(self):
         lib = """type T = u32

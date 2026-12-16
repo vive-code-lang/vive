@@ -467,6 +467,10 @@ private def choice (lex : Lexical) (env : Substitution.Bindings) (t : Token) (i 
     let wrapped := "{" ++ label ++ "}"
     unless env.contains label && env.contains wrapped do return requested
     let some (_,line) := lex.headers.find? (fun (h : Array String × Nat) => h.1.contains label) | return requested
+    -- A supplied name can refer to an enclosing hole. A new spelling
+    -- introduced later cannot redirect a bound private column.
+    if env.contains key && !lex.headers.any (fun h => h.2 ≤ line && h.1.contains wrapped) then
+      return requested
     let slot := lex.rows[line-1]?.bind (fun row => row.caller[label]?)
     return if slot.map privateSymbol == some key &&
       !lex.unsupplied (if i == 0 then t else component t i) wrapped then wrapped else requested

@@ -700,6 +700,9 @@ operand does. The review MUST identify the resulting declaration.
 When a default copies another input and both inputs name columns in the
 same invocation, each component MUST use the column named by its own
 input in either nesting order.
+When both inputs reuse a private column’s spelling, a reference
+bound to that private column MUST keep the same cell in a whole
+hole and in each component of a longer name.
 If a helper receives `` `Paid` `` for `syntax key`, a required
 `n:Fee_{key}` selects `Fee_Paid` and a default `sizeof<{key}_Fee>()`
 selects `Paid_Fee`. Both type bindings belong in the public template's review.
