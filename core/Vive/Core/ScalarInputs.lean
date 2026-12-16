@@ -138,6 +138,17 @@ def candidateArguments (slots : Array Slot) (firstLiteral : Nat) (args : List Na
       (actual.ty.isScalar && slot ≥ firstLiteral && isLiteralSlot actual.name) ||
       ((actual.ty.isScalar || actual.ty.isView) && repeated slot) then some (slot,i) else none
 
+private def copyFailure (caller : CheckedProc) (slots : Array Slot) (slot : Nat) (target : Proc) (pos : Nat) : String := Id.run do
+  let src? := caller.code.findSome? fun
+    | .step (.scalar dst (.project src _)) .. => if dst == slot then some src else none
+    | _ => none
+  if let some src := src? then
+    let root := (Slot.addresses slots)[src]!.1
+    if caller.decl.requiredReadOnly.contains root && slots[root]!.ty.owns then
+      let name := (caller.decl.sourceSlots.lookup slots[root]!.name).getD slots[root]!.name
+      return s!"input '{name}' requires edit. '{target.sourceName}' may write its field. Declare 'edit {name}' to update the caller's place. If the type permits copying, use 'val {name}' to work on a copy."
+  return s!"{slots[slot]!.name} requires a read-only or value parameter. Supply a writable place for '{target.sourceName}.{target.args[pos]!.name}'."
+
 /-- Repeated positions and literals have no separate caller places available
     for writeback. Once a resolved parameter is verified, every call in this
     checked program can use that result. -/
@@ -173,7 +184,7 @@ def checkCalls (program : Checked) (sources : List Proc) (cache : Requests progr
         else if actual.ty.owns then
           let target := byName.get[inst.name]!
           unless StorageInputs.acceptsCopy ctx target position do
-            throw s!"{location}: {actual.name} requires a read-only or value parameter. Supply a writable place for '{target.decl.sourceName}.{target.decl.args[position]!.name}'."
+            throw s!"{location}: {copyFailure caller slots slot target.decl position}"
         else
           let key := (inst.name,position)
           if verified.contains key then continue
