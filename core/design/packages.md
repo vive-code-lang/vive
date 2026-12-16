@@ -5028,8 +5028,11 @@ helper binds `{T}` to `Fresh`, it selects `Fresh`. Writing `[{T}]`
 directly inside the bare `T` loop also selects `Fresh`. Given
 `syntax K=T`, the helper binds bare `T` with `static for K` and
 marked `{T}` with `static for {K}`. With `syntax {K}=T`,
-`static for {K}` uses the whole input and binds bare `T`. Check the
-selected catalog before replacing an earlier template pin.
+`static for {K}` uses the whole input and binds bare `T`. Without
+the caller’s `{T}` column, the supplied `T` can fill the open slot.
+An earlier bare `K` loop takes precedence over a quoted input
+`` `K` `` at `static for {K}`. Check the selected catalog before
+replacing an earlier template pin.
 
 A literal type used only in a private statement row stays private.
 When a loop offers a conversion or catalog field to a caller, follow

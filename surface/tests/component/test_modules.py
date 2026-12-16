@@ -2369,31 +2369,36 @@ pub fn run() -> dst:word
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
     def test_an_open_list_default_reads_the_nearest_marked_column(self):
-        source = """codes Old = N=2
+        def shop(*columns, param='', caller='{T}', items='items'):
+            decl = 'syntax ' + param + ',' if param else ''
+            rows = [f'static for {column} in [Fresh]' for column in columns]
+            rows.extend([f'static for item in {items}', 'expand Price(dst,item)'])
+            body = '\n'.join('  ' * i + row for i, row in enumerate(rows, 1))
+            return f"""codes Old = N=2
 codes Fresh = N=3
-fragment Price(place dst,syntax key,n:word=word({key}::N))
+fragment Price(place dst,syntax key,n:word=word({{key}}::N))
   dst = n
-fragment Select(place dst,syntax items=[{T}])
-  static for T in [Fresh]
-    static for item in items
-      expand Price(dst,item)
+fragment Select(place dst,{decl}syntax items=[{{T}}])
+{body}
 pub fragment Quote(place dst)
-  static for {T} in [Old]
+  static for {caller} in [Old]
     expand Select(dst)
 """
-        call = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst)\n"
 
         def promise(text):
             return request('api', path='lib.vive', source=text)['fingerprint']
 
-        alias = source.replace('syntax items', 'syntax K=T,syntax items')
+        call = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst)\n"
         for lib, selected, unused in [
-            (alias.replace('for T in', 'for K in'), 2, 3),
-            (alias.replace('for T in', 'for {K} in'), 3, 2),
-            (alias.replace('K=T', '{K}=T').replace('for T in', 'for {K} in'), 2, 3),
-            (source, 2, 3),
-            (source.replace('for T in', 'for {T} in'), 3, 2),
-            (source.replace('in items', 'in [{T}]'), 3, 2),
+            (shop('T'), 2, 3),
+            (shop('{T}'), 3, 2),
+            (shop('T', items='[{T}]'), 3, 2),
+            (shop('K', param='K=T'), 2, 3),
+            (shop('K', param='K=T', caller='other'), 3, 2),
+            (shop('{K}', param='K=T'), 3, 2),
+            (shop('{K}', param='{K}=T'), 2, 3),
+            (shop('{K}', param='`K`=T'), 3, 2),
+            (shop('K', '{K}', param='`K`=T'), 2, 3),
         ]:
             run = request('run', path='app.vive', source=call, files={'lib.vive': lib}, entry='run')
             self.assertEqual(run['observation']['result'], selected)

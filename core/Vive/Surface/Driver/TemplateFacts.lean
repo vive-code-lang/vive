@@ -2117,7 +2117,8 @@ private def followedColumn? (links : Thunk Links) (loops : List Frame.Family) (n
 private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (links : Thunk Links)
     (inputs : Thunk Keys) (loops : List Frame.Family)
     (words : Thunk (List (Array String))) (requirements : List (Array String) → List (List String))
-    (call? : Option NestedUse) (members : MemberPath := []) (aliases : Keys := {}) :
+    (call? : Option NestedUse) (members : MemberPath := []) (aliases : Keys := {})
+    (outerSlots : Captured := {}) :
     Array ColumnPath × Thunk (List (List String)) × List String := Id.run do
   let role := Frame.Family.roleKey
   -- Worker columns keep their written names. A caller can also
@@ -2308,8 +2309,9 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
       if key?.isNone && !literal column then continue
       -- A caller spelling the explicit hole of an earlier private
       -- column reaches that column before this binder is introduced.
-      if key?.isNone && f.statements && Frame.Family.bracedName column &&
-          outer.any (·.names.contains (Frame.Family.unbraced column)) then continue
+      if f.statements && Frame.Family.bracedName column then
+        let bare := Frame.Family.unbraced column
+        if key?.all (fun k => k != column && k != bare) && outer.any (·.names.contains bare) then continue
       let key := key?.getD column
       let pattern := if key?.isSome then value key else bindLiterals known column
       let braced := column.front == '{' && key.front != '{'
@@ -2382,8 +2384,9 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         else
           -- A later bare column does not replace the named slot.
           let exact := braced && role n != root && n == marker term
-          -- A whole input issues its own spelling, including any protection.
-          let operand := if !supplied && key? == some column && pattern == term then term else pair.operand
+          -- A whole input keeps its spelling beside an exact outer hole.
+          let operand := if !supplied && outerSlots.contains n && key? == some column &&
+              pattern == term then term else pair.operand
           fixed := {pair with operand,depth? := if exact then some outer.length else first?} :: fixed
     -- A later column can also read a matching name in its selector.
     let selected := fun n => rowReads [l] n || l.names.any (fun k => role k == role n)
@@ -5857,9 +5860,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           if late then spellingSlots f target local_ route loops nested else {}
         let call := if members.isEmpty then target else {target with operands := target.operands ++ members}
         let all := if columns.isEmpty then call else {call with operands := call.operands ++ columns}
+        let inherited := passed?.elim {} (·.slots)
         let (choices_,joint,earlier) := if late then matchingColumns f local_ links inputs loops
           (Thunk.mk fun _ => relevantNames f loops call)
-          (fun words => (jointInputs b templates available.get call words).finish []) (some target) alternatives else (#[[]],.pure [],[])
+          (fun words => (jointInputs b templates available.get call words).finish []) (some target)
+          alternatives (outerSlots := inherited) else (#[[]],.pure [],[])
         let declared := local_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
         let count := (← get).tuples.size
@@ -5878,7 +5883,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         -- Project open slots beside the operands from the same row.
         -- An intervening call can hide a slot a later default reads.
         let names := Thunk.mk fun _ => syntaxKeys g
-        let inherited := passed?.elim {} (·.slots)
         let holes := if !g.statements || loops.isEmpty then [] else
           let slots := (loops.flatMap (·.names.toList)).filter (·.front == '{') |>.eraseDups
           if nested || slots.isEmpty then slots else
