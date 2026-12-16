@@ -5271,13 +5271,13 @@ pub family Make(name,lhs,rhs)
                 self.assertNotEqual(changed, pin)
 
     def test_a_computed_catalog_keeps_the_module_supplying_its_prefix(self):
-        def observe(stem, price, spare):
+        def observe(index, params, price, spare):
             files = {
                 "step.vive": f"codes right3 = Fee={spare}\n"
-                             f"pub fragment Step(place dst, syntax {stem}, syntax i, n:word=word({stem}{{(i+1)}}::Fee))\n"
+                             f"pub fragment Step(place dst, {params})\n"
                              "  dst = n\n",
                 "lib.vive": f"import step (Step)\ncodes right3 = Fee={price}\n"
-                            "pub fragment Read(place dst, syntax index=2)\n  expand Step(dst,right,index)\n",
+                            f"pub fragment Read(place dst, syntax index={index})\n  expand Step(dst,right,index)\n",
             }
             pin = request("api", path="lib.vive", files=files)["fingerprint"]
             source = "import lib (Read)\npub fn main() -> result:word\n  expand Read(result)\n"
@@ -5285,10 +5285,14 @@ pub family Make(name,lhs,rhs)
             self.assertEqual(result["observation"]["result"], price)
             return pin
 
-        for stem in ("stem", "`stem`"):
-            original = observe(stem, 11, 23)
-            self.assertNotEqual(original, observe(stem, 12, 23))
-            self.assertEqual(original, observe(stem, 11, 24))
+        for index, params in (
+            (2, "syntax stem, syntax i, n:word=word(stem{(i+1)}::Fee)"),
+            (2, "syntax `stem`, syntax i, n:word=word(`stem`{(i+1)}::Fee)"),
+            (3, "syntax stem, syntax i, syntax label=stem{i}, n:word=word({label}::Fee)"),
+        ):
+            original = observe(index, params, 11, 23)
+            self.assertNotEqual(original, observe(index, params, 12, 23))
+            self.assertEqual(original, observe(index, params, 11, 24))
 
     def test_an_open_computed_member_prices_decimal_spellings(self):
         def observe(price=11, offset=1, padded=23, shadow=27):

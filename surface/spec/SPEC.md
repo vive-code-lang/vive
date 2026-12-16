@@ -830,6 +830,8 @@ the key MUST name that catalog. For example, `` `pick`::N `` with
 For `stem{(1+2)}::Fee`, review MUST resolve `stem` in the supplying
 module and append the decimal suffix `3`. For `Fee::{stem}{(1+2)}`,
 the catalog stays lexical. A bare prefix after `::` stays literal.
+A syntax default such as `name=stem{i}` MUST preserve the module
+that supplied `stem` when another default selects `{name}::Fee`.
 Review also includes a code value used to compute the suffix.
 With a fixed prefix and an open amount, each selectable suffix is
 the decimal spelling of an unsigned word without leading zeros.

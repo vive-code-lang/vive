@@ -758,13 +758,15 @@ private def assembled? (hint? : Option Spelling) (value rest : String) : Option 
     key == name || hint.openPart && key.endsWith (leadingName rest)
   return (site,replacement ++ text.drop name.length)
 
+private def slotPrefix (inputs : Captured) (name : String) :=
+  if name.front == '{' || name.back != '}' then name else
+  let head := name.takeWhile (· != '{')
+  if inputs.contains head then marker head ++ name.drop head.length else name
+
 /-- A leading syntax slot supplies the name's scope as well as its
     text. A literal prefix such as `Tint_` keeps the lexical scope. -/
 private def catalogName (site : Origin) (inputs : Captured) (name : String) : Option Fixed := do
-  let name := if name.front != '{' && name.back == '}' then
-      let head := name.takeWhile (· != '{')
-      if inputs.contains head then "{" ++ head ++ "}" ++ name.drop head.length else name
-    else name
+  let name := slotPrefix inputs name
   if name.front != '{' then
     let arg ← fixedName site inputs name
     return {arg with text := Source.labelPath arg.text}
@@ -901,6 +903,7 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
       if original.size == tokens.size then word else
         Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)
     else word
+  let word := slotPrefix args word
   let slots := closed && word.contains '{'
   -- An exact slot passes its name and scope through every helper.
   -- A quoted literal in a longer name can still use the column.
