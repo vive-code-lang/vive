@@ -7669,7 +7669,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if let some arg := argument? local_ word then
           let offer? := if arg.worker?.isNone || b.callPath?.isNone then none else
             let loops := headerLoops j
-            let o : OperandScope := ⟨f,j,local_,links,local_,links,inputs,loops,loops,true,sites⟩
+            let o : OperandScope := {
+              family := f, line := j, early := local_, route := links, local_, links,
+              inputs, loops, dispatch := loops, procedural := true, sites }
             some (⟨o,none,word⟩ : WorkerOffer)
           reviewWorkerValue templates b scope arg offer?
       let modifier := openHead && i != keyword &&
