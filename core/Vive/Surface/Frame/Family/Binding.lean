@@ -274,7 +274,8 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     | some (.syntaxInput id) => some id
     | some (.via id uses) => id <|> do
         let name := Family.unbraced wrapped
-        guard (env[wrapped]? == some wrapped && !privateName name && lex.headers.any (·.1.contains name))
+        guard ((name.front == '{' || env[wrapped]? == some wrapped) &&
+          !privateName name && lex.headers.any (·.1.contains name))
         uses.head?.map Prod.fst
     | _ => none
   let some site := actor | return false

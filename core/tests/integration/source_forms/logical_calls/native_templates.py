@@ -3513,6 +3513,24 @@ pub fn caller(edit src:mutbytes):word
         self.assertEqual(observe(fn, data, len(data)), (7,))
         self.assertEqual(list(data), [0, 0, 2, 1, 1, 2, 6, 7])
 
+    def test_an_open_layout_keeps_its_first_matching_column(self):
+        fn = self.export("""bytefields Left 3 tag:u8@0
+bytefields Middle 3 tag:u8@1
+bytefields Right 3 tag:u8@2
+fragment Write(place data,syntax `key`)
+  static for {Left} in [Right]
+    static for {key} in [Middle]
+      bytes.write data {`key`}.tag 77 ?
+      bytes.write data {key}.tag 33 ?
+pub fn caller(edit src:mutbytes):word
+  expand Write(src,{Left})
+  return 7
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 3)(5, 11, 17)
+        self.assertEqual(observe(fn, data, len(data)), (7,))
+        self.assertEqual(list(data), [5, 33, 77])
+        self.check_framed("sourceProgram")
+
     def test_forwarding_a_byte_view_keeps_the_supplied_layout(self):
         fn = self.export("""type Short_BE = bytes<u16be>
 type Wide_BE = bytes<u24be>

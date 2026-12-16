@@ -4592,6 +4592,11 @@ Pass `{col}` to use `decoy`.
 If a helper takes this column as `syntax key` and forms
 `fn({key}_Tag):word`, the worker uses `decoy_Tag` from the module
 that supplied `decoy`.
+
+If you pass an unbound `{Left}`, a loop `static for {Left} in [Right]`
+fills it. Inside a nested `static for {col} in [decoy]`,
+`` {`col`}.tag `` still selects `Right.tag`. Use `{col}.tag` for
+`decoy.tag`.
 If you pass `key::Fee` as `syntax amount`, reading `{amount}`
 keeps the same bare `key`. Pass `{key}::Fee` to use the other column.
 A fragment can write `f {Op} Prefix Head:Whole => item` with

@@ -5412,6 +5412,9 @@ name take the new value for the entire input. A separate input
 that captured the earlier name retains that name.
 If a selected header binds a role that was still open, forwarding
 that hole through a helper MUST preserve the original binding site.
+When the open input is itself braced, a nested column named through
+the input MUST preserve the distinction between that column and
+the first declaration that filled the input.
 An exact protected input such as ``syntax {`key`}`` leaves an
 unfilled `{key}` open to the selected bare column.
 A helper default that receives an unbound bare name MUST prefer
