@@ -125,6 +125,9 @@ pub fn effect(edit lane:mutbytes, val x:word):word
 "
 
 private def testValues : IO Unit := do
+  let chain := Framed.Collection.setTests (.lit 131071) 1 0 (List.range 131072)
+  unless chain.eval #[] matches .ok 1 do
+    throw (IO.userError "long membership chain missed its last key")
   let (files,p) ← unit expressions
   allClaims p (report files p)
   for (entry,original,edit) in [("add","a + b","a +% b"),("remainder","a % b","a / b"),

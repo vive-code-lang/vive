@@ -38,26 +38,23 @@ theorem emptyTest_eval (arg : readArg s x = .ok value) : (emptyTest x yes no).ev
   rw [emptyTest,Code.test_eval arg (show readArg s (.lit 0) = .ok 0 from rfl)]
   simp [IR.Cmp.eval,UInt64.lt_iff_toNat_lt,Code.eval,Code.run]
 
-def setTests (x : Arg) (yes no : Nat) : List Nat → Code
-  | [] => emptyTest x yes no
-  | k :: ks => .test .eq x (.lit (UInt64.ofNat k)) (.done yes)
-      (if ks.isEmpty then .done no else setTests x yes no ks)
+def setTests (x : Arg) (yes no : Nat) (keys : List Nat) : Code :=
+  if keys = [] then emptyTest x yes no else
+    keys.foldr (fun k rest => .test .eq x (.lit (UInt64.ofNat k)) (.done yes) rest) (.done no)
 
 theorem setTests_eval (bound : ∀ k ∈ keys, k < UInt64.size) (arg : readArg s x = .ok value) :
     (setTests x yes no keys).eval s = .ok (if value.toNat ∈ keys then yes else no) := by
-  induction keys with
-  | nil => simp [setTests,emptyTest_eval arg]
-  | cons k ks ih =>
-    rw [setTests, Code.test_eval arg (show readArg s (.lit (UInt64.ofNat k)) = .ok (UInt64.ofNat k) from rfl)]
-    have rest := ih (fun v h => bound _ (.tail _ h))
-    have head := key_eq (x := value) (bound k (.head _))
-    simp only [IR.Cmp.eval,head,List.mem_cons]
-    by_cases h : value.toNat = k
-    · simp [h,Code.eval,Code.run]
-    · simp only [h,false_or,↓reduceIte]
-      cases ks with
-      | nil => simp [Code.eval,Code.run]
-      | cons _ _ => exact rest
+  unfold setTests
+  split
+  · subst keys; simp [emptyTest_eval arg]
+  · rename_i nonempty
+    clear nonempty
+    induction keys with
+    | nil => simp [Code.eval,Code.run]
+    | cons k ks ih =>
+      rw [List.foldr_cons,Code.test_eval arg (show readArg s (.lit (UInt64.ofNat k)) = .ok _ from rfl)]
+      simp only [IR.Cmp.eval,key_eq (bound k (.head _)),List.mem_cons,ih (fun v h => bound v (.tail _ h))]
+      by_cases h : value.toNat = k <;> simp [h,Code.eval,Code.run]
 
 namespace Pattern
 
