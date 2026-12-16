@@ -5263,7 +5263,15 @@ names that a caller can select. Each pair gives the name and its checked type.
 Check the same pairs for `K_{key}.bit_width` on a fragment or a
 nested expansion. Changing which import supplies `K_R` can alter
 the width even if the ordered layouts stay the same. A column
-fixed by `static for key in [R]` selects only `K_R`.
+fixed by `static for key in [R]` selects only `K_R`. Check
+`matchedImports` for queries in scalar defaults and arguments
+and for open byte selectors such as `src.K_{key}[0]`. A change
+of import can switch the byte order for the same key.
+When a fragment delegates a width query, look for selected import
+pairs on the public fragment too. A helper’s omitted `syntax prior=T`
+can follow a later `T` column. `syntax prior={T}` keeps the earlier
+selection. Editing an alias used by neither the selected query nor
+another part of the contract leaves the approval valid.
 A generated `frame State` can shadow a provider’s `State`. If a static
 branch or an empty loop can omit the local layout, the worker may still
 use the provider’s layout. The contract includes both possibilities.

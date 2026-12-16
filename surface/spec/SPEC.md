@@ -727,6 +727,16 @@ In a fragment, `K_{suffix}.bit_width` uses the module that supplied
 import under its local spelling. If a literal row fixes `suffix`
 to `R`, the query selects `K_R` alone. A record field with the same
 name does not by itself select a type.
+The same rule applies when `K_{suffix}.bit_width` supplies a
+scalar default or argument. In `src.K_{suffix}[0]`, an imported
+byte field selected by the receiver contributes its local spelling
+and layout. An ordinary record field contributes no such pair.
+
+Suppose a caller supplies `syntax T` and omits `syntax prior=T`.
+In `static for T in [Narrow]`, forwarding `{prior}` to a width
+query selects `Narrow`. With `syntax prior={T}` it selects the
+earlier value of `T`. Review includes the selected type in each
+case. An explicit argument for `prior` has its own binding.
 
 A declaration in a static arm shadows a lexical type or frame in that
 arm. After a caller-selected conditional, the lexical name remains

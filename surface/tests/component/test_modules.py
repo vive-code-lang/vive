@@ -1689,10 +1689,55 @@ pub fn run() -> dst:word
             row = request('api', **fields)['templates']['Read']
             self.assertEqual(row['matchedImports'], [[first, 'widths.A'], [last, 'widths.B']])
             reports.append(row['references'])
+            nested = source.replace('pub fragment Read(place dst, syntax key)\n  dst =', """pub fragment Read(syntax dst, syntax key)
+  expand Select({dst},{key})
+fragment Select(syntax dst, syntax key)
+  {dst} =""")
+            call = request('api', source=nested, path='app.vive', files=files)['templates']['Read']
+            self.assertEqual(call['matchedImports'], row['matchedImports'])
             fixed = source.replace('  dst =', '  static for key in [R]\n    dst =')
             aliases = request('api', source=fixed, path='app.vive', files=files)['aliases']
             self.assertEqual(set(aliases), {'widths.A' if first == 'K_R' else 'widths.B'})
         self.assertEqual(reports[0], reports[1])
+
+    def test_default_and_byte_selectors_keep_their_imported_names(self):
+        files = {'types.vive': """pub type Big = bytes<u16be>
+pub type Little = bytes<u16le>
+pub type A = u8
+pub type B = u32
+"""}
+        source = """import types (A as W_L, B as W_R, Big as K_L, Little as K_R)
+pub fragment Read(place dst, place src, syntax key, n:word=W_{key}.bit_width)
+  dst = n +% src.K_{key}[0]
+pub fn run():word
+  raw:u8[2] := [3,5]
+  dst := 0
+  expand Read(dst,raw,R)
+  return dst
+"""
+        fields = dict(path='app.vive', source=source, files=files)
+        self.assertEqual(request('run', entry='run', **fields)['observation']['result'], 1315)
+        selected = request('api', **fields)['templates']['Read']['matchedImports']
+        self.assertEqual(dict(selected), {'W_L': 'types.A', 'W_R': 'types.B',
+                                          'K_L': 'types.Big', 'K_R': 'types.Little'})
+
+    def test_applied_defaults_expose_only_the_type_used_by_a_helper(self):
+        for default, alias, width in [('T', 'Narrow', 8), ('{T}', 'Wide', 16)]:
+            source = """type Wide = u16
+type Narrow = u8
+fragment Width(syntax dst, syntax name)
+  {dst} = name.bit_width
+fragment Each(syntax dst, syntax T, syntax prior=DEFAULT)
+  static for T in [Narrow]
+    expand Width({dst},{prior})
+pub fragment Read(syntax dst, syntax T=Wide)
+  expand Each({dst},{T})
+pub fn run() -> dst:word
+  expand Read(dst)
+""".replace('DEFAULT', default)
+            fields = dict(source=source, path='app.vive')
+            self.assertEqual(request('run', entry='run', **fields)['observation']['result'], width)
+            self.assertEqual(set(request('api', **fields)['aliases']), {alias})
 
     def test_copied_type_queries_keep_each_selected_import(self):
         fields = dict(path='app.vive', files={'widths.vive': 'pub type A = u8\npub type B = u32'})

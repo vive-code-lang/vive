@@ -122,14 +122,34 @@ private def publicSupply : Frame.TemplateInput → Supply
   | .capture .constant => .constant
   | _ => .caller
 
+private structure TypeSelection where
+  key : String
+  selector? : Option String := none
+  deriving BEq, Hashable
+
+private def plainLayouts (keys : List String) : List TypeSelection :=
+  keys.map fun key => {key}
+
+private def selectedImports (refs : List TypeSelection) (spell : String → String)
+    (selectors : Array Json := #[]) :=
+  refs.foldl (init := selectors) fun names ref =>
+    match ref.selector? with
+    | none => names
+    | some label =>
+      let target := spell ref.key
+      if target == label then names else names.push (.arr #[.str label,.str target])
+
 private structure Link where
   text : String
   reads : Constants := []
-  layouts : List String := []
+  layouts : List TypeSelection := []
   kind : Supply := .fixed
   /-- A default can follow a chain of earlier bare inputs.
       Copying a marked name ends that chain. -/
   follows? : Option (List String) := none
+  /-- A helper has applied this default. A public input with the
+      same default may still be supplied independently. -/
+  applied : Bool := false
   /-- The enclosing column that supplied this syntax operand. -/
   column? : Option String := none
   /-- An argument list supplied by an enclosing fragment. -/
@@ -277,12 +297,8 @@ private structure Report where
   /-- Operand names that affect an input requirement, an applied
       default, a nested choice or an assembly guard. -/
   required? : Option (Std.HashSet String) := none
-  layouts : List String := []
+  layouts : List TypeSelection := []
   rowInputs : List IndexedRead := []
-
-private structure TypeSelection where
-  key : String
-  selector? : Option String := none
 
 /-- Materialize the suppliers once, before looking up individual names. -/
 private structure CellSites where
@@ -338,7 +354,7 @@ private structure Reads extends Generated where
   alternateNames : List MemberName := []
   /-- A projected visit can replace these headings before their types are needed. -/
   types : List (Thunk (List TypeSelection)) := []
-  layouts : List String := []
+  layouts : List TypeSelection := []
   expansions : Array StepUse := #[]
 
 private def Fixed.indexed (a : Fixed) :=
@@ -1126,8 +1142,7 @@ private def projectedColumns (known : Captured) (links : Links) (outer : Project
         a.argument && Frame.Family.inputName (Frame.Family.unbraced a.text)
 
 private structure CatalogReads where
-  layouts : List String := []
-  matched : List (String × String) := []
+  layouts : List TypeSelection := []
   direct : Observed := []
   cells : Observed := []
   bytes : Constants := []
@@ -1220,9 +1235,6 @@ private def nominalMatches (providers : String → Frame.TypeNames) (arg : Fixed
 private def numericReceiver? (a : Fixed) :=
   (bitsOwner? a.text).map fun text => {a with text}
 
-private def nominalRefs (providers : String → Frame.TypeNames) (arg : Fixed) :=
-  (nominalMatches providers arg).map (·.key)
-
 private def suppliedTypes (b : Review) (a : Fixed) :=
   let a := (numericReceiver? a).getD a
   -- A complete local hole keeps its name. A prefix such as H_{tag}
@@ -1280,10 +1292,10 @@ private def readsType (issued : Thunk TypeOperands) (text : String) :=
 private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thunk Captured)
     (closed : Bool) (ty : String)
     (selected := fun name => f.parameters.any (fun p => p.key == name && !p.input.captured)) :=
-  if Identifier.valid ty && !selected ty then ((b.providers f.file).nominal? ty).toList
+  if Identifier.valid ty && !selected ty then plainLayouts ((b.providers f.file).nominal? ty).toList
   else
     let item := if ty.front == '&' then ty.drop 1 else ty
-    (fixedArgument b f.definitionId inputs.get closed item).toList.flatMap (nominalRefs b.providers)
+    (fixedArgument b f.definitionId inputs.get closed item).toList.flatMap (nominalMatches b.providers)
 
 /-- A byte selector beginning with a supplied name follows its issuer.
     A literal prefix keeps the field writer's scope. -/
@@ -1328,7 +1340,7 @@ private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) 
   unless pattern.contains '{' && !Frame.Family.bracedName pattern do return (field,[])
   let names := choices (renderedPattern pattern) fun _ =>
     (b.names arg.site.1).nominals.keys.toArray ++ b.headers.get.calls.packetKeys.toArray
-  return (field,(names.toList.filter (· != field.text)).map token)
+  return (field,((names.qsort (· < ·)).toList.filter (· != field.text)).map token)
 
 private def layoutField (b : Review) (site : Origin) (inputs : Thunk Captured) (t : Token) :=
   (layoutFields b site inputs t false).1
@@ -1429,18 +1441,18 @@ private def layoutOwners (f : Frame.DeclarationFamily) (b : Review) (ts : Array 
     of a long typed selector chain would be quadratic. -/
 private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : Thunk Captured) (ts : Array Token)
     (home : Nat → Origin) (selected : Nat → Option (List Token) := fun _ => none) :
-    Array (List String) := Id.run do
+    Array (List TypeSelection) := Id.run do
   let fields := Core.deferredIndex fun _ => ts.mapIdx fun i t => layoutField b (home i) types t
   let calls := b.headers.get.calls
   let typed := !b.layout.names.isEmpty || b.layout.worker?.isSome || f.parameters.any (·.input matches .capture (.value (some _)))
   let mut at_ := 0
   let mut next : List Core.Ty := []
-  let mut result := Array.replicate ts.size ([] : List String)
+  let mut result := Array.replicate ts.size ([] : List TypeSelection)
   for i in [1:ts.size] do
     unless ts[i-1]!.text == "." && !ts[i+1]?.any (·.text == "(") do continue
     let receiver := Thunk.mk fun _ => layoutOwners f b fields.get (i-1)
     let mut views := []
-    let mut refs := []
+    let mut refs : List TypeSelection := []
     let offered? := if home i == f.definitionId then selected i else none
     let variants := match offered? with
       | some names => names
@@ -1460,9 +1472,11 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
         if intrinsic then continue
         if let some (.packet id) := ty.packedFormat? then
           if (calls.packets[id.val]?).any (·.contains t.text) then
-            refs := id.val :: refs
+            refs := {key := id.val} :: refs
             continue
-        if let some id := t.fieldOrigin.2 then refs := id :: refs
+        if let some key := t.fieldOrigin.2 then
+          let selector? := if variants.tail.isEmpty then none else some t.text
+          refs := {key,selector?} :: refs
     result := result.set! i refs.reverse.eraseDups
     if !views.isEmpty then
       at_ := i+2
@@ -1478,7 +1492,7 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
 /-- Follow complete field paths on the same rows that bind the
     invocation. An open operand still needs its symbolic choices. -/
 private def issuedLayouts? (b : Review) (path : CallPath) (templates : Thunk Source.FamilyMap)
-    (previous : List String) (rows? : IssuedCall → Option (Array Frame.ExpandedRow)) : Option (List String) := do
+    (previous : List TypeSelection) (rows? : IssuedCall → Option (Array Frame.ExpandedRow)) : Option (List TypeSelection) := do
   let file := path.root.file
   let defs := templates.get
   let call ← path.issue b.subject {direct := defs.getD file {},definitions := defs} true
@@ -1514,11 +1528,11 @@ private def issuedLayouts? (b : Review) (path : CallPath) (templates : Thunk Sou
       else closed := false
   guard (!keys.isEmpty)
   let replaced := if closed then layouts.contains else keys.contains
-  return keys.reverse ++ previous.filter (!replaced ·)
+  return plainLayouts keys.reverse ++ previous.filter (fun ref => !replaced ref.key)
 
 private def inputLayouts (b : Review) (path? : Option CallPath) (templates : Thunk Source.FamilyMap)
-    (key : String) (previous : List String) : List String :=
-  if !previous.any b.headers.get.calls.byteLayouts.contains then previous else
+    (key : String) (previous : List TypeSelection) : List TypeSelection :=
+  if !previous.any (fun ref => b.headers.get.calls.byteLayouts.contains ref.key) then previous else
   let selected? := (path?.filter (·.selected)).bind fun path =>
     issuedLayouts? b path templates previous fun call => (call.inputRow? key).map call.headers.push
   selected?.getD previous
@@ -1527,7 +1541,7 @@ private def inputLayouts (b : Review) (path? : Option CallPath) (templates : Thu
     expression and its type operands can come from different files. -/
 private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List Frame.Family)
     (known : Thunk Captured) (text : String) (expressions : Links)
-    (static_ := false) (caller := false) (issued : TypeOperands := {}) : List String := Id.run do
+    (static_ := false) (caller := false) (issued : TypeOperands := {}) : List TypeSelection := Id.run do
   unless caller || !issued.isEmpty || text.contains '.' || text.contains '(' || !expressions.isEmpty do return []
   unless b.hasTypes.get do return []
   let site := f.definitionId
@@ -1536,7 +1550,7 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
     if issued.isEmpty then inputTypes f b types true ty fun key => known.get.contains key && !liveName key else
     -- An issued operand keeps its written name until its use can
     -- identify both the spelling and the supplier.
-    typeRoots [ty] issued.contains
+    plainLayouts (typeRoots [ty] issued.contains)
   -- A caller can replace a syntax default or a whole row collection.
   -- A helper may receive only part of a name, as in `ops.{name}`.
   let fixed := fun key (value : Option Fixed) =>
@@ -1637,15 +1651,15 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
         let word := spelling i pos
         if direct then
           let arg := argument? known.get word
-          if let some a := arg.bind numericReceiver? then out := nominalRefs b.providers a :: out
+          if let some a := arg.bind numericReceiver? then out := nominalMatches b.providers a :: out
           -- A caller can use a complete byte-field path in bytes.read or bytes.write.
           else if let some (name,_) := Identifier.qualified (arg.elim word (·.text)) then
             let layouts := b.headers.get.calls.byteLayouts
             unless layouts.isEmpty do
               let keys := match arg with
                 | none => refs name
-                | some a => nominalRefs b.providers {a with text := name,refs? := none}
-              out := keys.filter layouts.contains :: out
+                | some a => nominalMatches b.providers {a with text := name,refs? := none}
+              out := keys.filter (fun ref => layouts.contains ref.key) :: out
         -- An unfilled leading segment still has no declaration site.
         let openHead := direct && word.front == '{' && leadingName word != word &&
           (input? known.get (leadingName word)).isNone
@@ -1862,11 +1876,10 @@ private def literalName (f : Frame.DeclarationFamily) (name : String) :=
 
 private def CatalogReads.report (r : CatalogReads) (row : Json) (spell : String → String)
     (inherited : Constants := []) (imports : List String := []) (selectors : Array Json := #[]) :=
-  let selectors := r.matched.foldl (init := selectors) fun names (n,key) =>
-    names.push (.arr #[.str n,.str (spell key)])
+  let selectors := selectedImports r.layouts spell selectors
   let row := if selectors.isEmpty then row else row.setObjVal! "matchedImports" (.arr selectors)
   -- Switching two imports can change a default without changing the reached set.
-  let refs := r.layouts.map spell ++ imports
+  let refs := r.layouts.map (spell ∘ TypeSelection.key) ++ imports
   let row := if refs.isEmpty then row else row.setObjVal! "references" (toJson refs)
   let values := constants r.direct ++ inherited
   let row := if values.isEmpty then row else row.setObjVal! "constants" (Json.mkObj values)
@@ -2484,8 +2497,10 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
               call?.all (namesHelper · key column) then
             varying := addColumn varying {column,operand := n}
           continue
-        -- A whole list can vary its cells without naming this column.
-        if f.statements && (input? links.get name).any (·.text.front == '[') then continue
+        -- A list supplies cells. A copied hole keeps its earlier value.
+        let input := input? links.get name
+        if f.statements && input.any
+            (fun a => a.text.front == '[' || a.applied && a.follows? == some []) then continue
         let supplied := syntax_.contains name
         if !supplied && key?.isNone && !composed column then continue
         let overlap := key?.isSome && varies key && n.front == '{' &&
@@ -2546,6 +2561,11 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         let first? := if f.statements && column == key && key?.isSome && key.front != '`' &&
             !supplied && n.front != '{' && (n.front != '`' || (links.get[key]?).any (·.text.front == '{')) then
             outer.reverse.findIdx? (·.names.contains column) else none
+        if f.statements && !braced && key? == some column && input.any (·.applied) &&
+            followedColumn? links loops name == some column then
+          active := true
+          fixed := pair :: fixed
+          continue
         let open_ := varies key || varies name || alias && !direct && !(pattern == term && first?.isSome)
         let mayVary := open_ || key?.isNone && composed column && pattern.contains '{' &&
           (choices pattern fun _ => #[term]).contains term
@@ -3120,8 +3140,12 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     (owners : Thunk (Thunk Links × Array OperandScope) := .pure (.pure {},#[])) : CatalogReads := Id.run do
   let links := Thunk.mk fun _ => if b.supplied.isEmpty then argumentLinks f else b.supplied
   let inputs := Thunk.mk fun _ => syntaxKeys f
+  -- Catalog expansion has only built-in types. A separate statement
+  -- visit reviews nominal uses in a delegated procedure body.
+  let bodyTypes := !f.statements || outer?.all (·.origin == f.definitionId)
+  let body := if bodyTypes then b else {b with hasTypes := .pure false}
   let catalog := decls?.elim {} fun r =>
-    declarationCodes f b scope outer? r fun view loops word =>
+    declarationCodes f body scope outer? r fun view loops word =>
       expressionReads f view scope.get links inputs loops true word (static_ := true)
   let workers := Core.deferredIndex fun _ => Id.run do
     let mut uses : Std.HashMap String (List LayoutScope) := {}
@@ -3160,7 +3184,6 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let hasSelector := hasSelector f (indexedInputs b f scope) scope
   let shadows? := placeShadows? f
   let mut reached := []
-  let mut imports := []
   if f.body.any (fun text => hasSelector text || readsType issued text) then
     let scopes := (decls?.map (·.scopes)).getD {}
     let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
@@ -3226,7 +3249,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let indexed := hasSelector text || text.contains '[' && site.any (!·.loops.isEmpty)
       let scope := shadows?.elim scope fun shadow => scope.map (shadow i)
       let loops := site.elim [] (·.loops)
-      let active? := if !readsType issued text then none else if loops.isEmpty && shadows?.isNone then some (scope,issued.get,none)
+      let active? := if !bodyTypes || !readsType issued text then none else if loops.isEmpty && shadows?.isNone then some (scope,issued.get,none)
         else if shadows?.isSome then visible scope (scopes.sites[i]?.getD 0) else active.get[scopes.sites[i]!]?.bind Thunk.get
       unless indexed || active?.isSome do continue
       unless f.statements || site.any (·.body?.isSome) ||
@@ -3249,11 +3272,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let view := {view with place := shadow,tableSibling}
       if let some (args,typed,columns?) := active? then
         for name in layoutTypes view f loops args text {} (issued := typed) do
-          for a in typeWords f.definitionId typed name columns? do
+          for a in typeWords f.definitionId typed name.key columns? do
             for ref in suppliedTypes view a do
-              reached := (a.site.1,ref.selector?.getD a.text,ref.key) :: reached
-              if let some name := ref.selector? then
-                if b.display ref.key != name then imports := (name,ref.key) :: imports
+              reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
       unless indexed do continue
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
@@ -3277,7 +3298,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       for (site,text) in plan.reads do
         let group := decls?.bind (·.scopes.at? site) <|> selectors.get.at? site
         let local_ := shadows?.elim scope.get fun shadow => shadow site scope.get
-        let seen := expressionReads f b local_ links inputs (group.elim [] (·.loops)) true (readTerms text)
+        let seen := expressionReads f body local_ links inputs (group.elim [] (·.loops)) true (readTerms text)
         reads := seen.direct ++ reads
         layouts := seen.layouts :: layouts
   -- Reuse the resolved bindings. A default sees only earlier inputs.
@@ -3312,7 +3333,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         let names := ts.map fun t => (layoutField b f.definitionId inputs t).text
         (Std.HashSet.ofList names.toList).toList
       let mut seen : Std.HashSet (Option Nat × List (String × List String)) := {}
-      let mut selected : Std.HashSet (Option Nat × List String) := {}
+      let mut selected : Std.HashSet (Option Nat × List TypeSelection) := {}
       for h in contexts do
         let local_ := if h.names.isEmpty then [] else
           owners.get.filterMap fun k => (h.names.get? k).map (k,·)
@@ -3326,9 +3347,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let explicit := layouts.reverse.flatten ++ catalog.layouts
   -- Coalesce another use of the same binding. Distinct imports can
   -- select a declaration already named by another operand or default.
-  let newTypes := reached.reverse.eraseDups.filterMap fun (_,name,key) =>
-    if explicit.contains key && b.display key == name then none else some key
-  return {catalog with direct := reads,columnTypes,layouts := newTypes ++ explicit,matched := imports.reverse.eraseDups}
+  let newTypes := reached.reverse.eraseDups.filterMap fun (_,name,ref) =>
+    if explicit.contains ref && b.display ref.key == name then none else some ref
+  return {catalog with direct := reads,columnTypes,layouts := newTypes ++ explicit}
 
 private def groupedOperand (text : String) :=
   text.front == '(' && text.back == ')' || text.front == '[' && text.back == ']'
@@ -3373,7 +3394,7 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
 /-- An explicit operand hides the helper's parameter name. A range
     supplying a required operand uses the name as a caller lookup. -/
 private def callInputs (available : Links) (args : List Operand) (supply : String → Option Observed → Option Fixed)
-    (read : String → Bool × Observed) (queries : Operand → String → Links → List String)
+    (read : String → Bool × Observed) (queries : Operand → String → Links → List TypeSelection)
     (spelled : Operand → Option Spelling := fun _ => none) (tuple? : Option Nat := none)
     (privateSlots : Keys := {}) (roles : Operand → Option RoleSource := fun _ => none)
     (marker? : Option OperandScope := none) (sources : Std.HashMap String RowOperand := {}) :
@@ -3406,7 +3427,7 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
       let tuple? := tuple?.bind fun i => if suppliedTuple p then some (i,text) else none
       {text := raw,reads,layouts,tuple?,kind := if argument then .caller else .fixed}
     let follows? := if omitted p && !p.input.captured then alias?.map (·.copied text) else none
-    let link := {link with follows?}
+    let link := {link with follows?,applied := follows?.isSome}
     let link := if let some (.column k) := source? then {link with column? := some k} else link
     let given := !omitted p && !p.input.captured
     let values? := if direct && !p.text.isEmpty then some observed else none
@@ -3741,7 +3762,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       | .capture (.value (some ty)) =>
         let value := spell ty.val
         -- Two suppliers can use the same spelling for different types.
-        let names := (inputTypes f b types true ty.val).map b.display
+        let names := (inputTypes f b types true ty.val).map (b.display ∘ TypeSelection.key)
         let refs? := if names.isEmpty || names == [value] then none else some names
         let annotation? := if value == ty.val then none else some ty.val
         templateInput p.input id (some value) ++ Json.opt "annotation" annotation? ++ Json.opt "references" refs?
@@ -3781,7 +3802,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       if text != p.text then inputs := inputs.modify i (·.setObjVal! "default" (.str text))
       -- Preserve each default's supplier when two reached layouts share a spelling.
       if !p.input.captured && !(catalog.layouts.isEmpty && reached.layouts.isEmpty && reached.types.isEmpty) then
-        let used := fun k => catalog.layouts.contains k || reached.layouts.contains k ||
+        let used := fun k => catalog.layouts.any (·.key == k) || reached.layouts.any (·.key == k) ||
           reached.types.any (·.get.any (·.key == k))
         let selected := (issued.get.getD p.key []).flatMap (suppliedTypes b)
         let refs := selected.filterMap fun ref => if used ref.key then some (b.display ref.key) else none
@@ -4183,7 +4204,7 @@ private def layoutSlot (b : Review) (text : String) := text.contains '{' && text
     receiver with its row and leave literal private body fields alone. -/
 private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured) (links : Thunk Links)
     (choices : Thunk IssuedFields) (sites : Thunk ColumnSites) (line : Nat)
-    (nested : List Frame.Family → Bool → Option IssuedFields) : List String := Id.run do
+    (nested : List Frame.Family → Bool → Option IssuedFields) : List TypeSelection := Id.run do
   let ts := Frame.rowTemplate (codeTokens f.definitionId f.body[line]!)
   let slots := (List.range ts.size).filter fun i => i > 0 && ts[i-1]!.text == "." && ts[i]!.text.contains '{'
   if slots.isEmpty then return []
@@ -4950,7 +4971,7 @@ private structure ListOffer where
   owner : OperandScope
   words : List String
   row? : Option Json
-  layouts : List String
+  layouts : List TypeSelection
 
 /-- A default sees earlier inputs. A later statement row in the same
     fragment can still bind a name that the default forwards. -/
@@ -5814,7 +5835,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       | _ => none
     unless annotations.isEmpty do
       let args := Thunk.mk fun _ =>
-        (annotations.flatMap (inputTypes f b typeInputs passed?.isSome)).map fun key => ({key} : TypeSelection)
+        annotations.flatMap (inputTypes f b typeInputs passed?.isSome)
       modify fun r => {r with types := args :: r.types}
   let settings := f.statements && !(roles.named.isEmpty && roles.defaultType.isNone)
   unless plan?.isSome || f.assembly || groups || typed || settings || products || f.body.any (fun s =>
@@ -6200,7 +6221,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             let (cells,columns) := openSelections b site {} (.pure {}) (codeTokens site key) (.offer true)
             item := {item with direct := cells ++ item.direct,columnTypes := columns ++ item.columnTypes}
             if let some t := (b.names site.1).nominals[key]? then
-              unless item.layouts.contains t do item := {item with layouts := t :: item.layouts}
+              unless item.layouts.any (·.key == t) do item := {item with layouts := {key := t} :: item.layouts}
         if call.suppliedRoot && !b.headers.get.calls.byteLayouts.isEmpty then
           if let some path := b.callPath?.filter fun path => path.selected || !loops.isEmpty then
             if let some columns := Scopes.columnLines? selectors j loops true then
@@ -6505,8 +6526,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 | some (_,item) => item
                 | none =>
                   let item := expansion g b operands supplied links project? selectors? child? enclosing next
-                  let (row,layouts) := reportRoles item.row item.layouts b.display next.workerRoles[g.definitionId]?
-                  {item with row,layouts}
+                  let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
+                  {item with row,layouts := plainLayouts roles ++ item.layouts}
               set {next with rowInputs := item.rowInputs ++ previous}
               let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
               -- Each branch has its own input requirements and instructions.
@@ -6788,8 +6809,9 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
       -- rows. Retain the intervening selectors and fixed arguments.
       -- A nested call can select imports invisible in this file.
       -- Keep their order even if two calls have identical public rows.
-      let mut imports := reads.layouts.filterMap fun key =>
-        if owned.get.contains key then none else some (spell key)
+      let mut imports := reads.layouts.filterMap fun ref =>
+        if owned.get.contains ref.key then none else some (spell ref.key)
+      let mut selectors := selectedImports reads.layouts.reverse spell
       if memberCalls || (content == .delegation && reads.delegated) then
         project? := some projection
         let members := visit project?
@@ -6797,14 +6819,13 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
         -- that visit's ordered selections if member projection binds
         -- different nominal types, even within the same inventory.
         unless reads.layouts == members.layouts do
-          imports := reads.layouts.map spell
-          types := reads.layouts ++ types
+          imports := reads.layouts.map (spell ∘ TypeSelection.key)
+          types := reads.layouts.map (·.key) ++ types
         reads := members
       reports := reads.reports
       tuples := reads.tuples
       clauses := reads.clauses
-      types := reads.layouts ++ types
-      let mut selectors := #[]
+      types := reads.layouts.map (·.key) ++ types
       for ref in reads.types.reverse.flatMap (·.get) do
         let ty := ref.key
         types := ty :: types
@@ -6853,7 +6874,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
       row := addExpansions generated reads.expansions
       let catalog := templateConstants f bindings known (decls? := some reads) (outer? := project?)
       row := catalog.report row spell (constants catalog.cells ++ reads.cells) imports.reverse selectors
-      types := catalog.layouts ++ types
+      types := catalog.layouts.map (·.key) ++ types
       let settings? := if f.statements then reads.workerRoles[f.definitionId]? else
         if f.roles.isEmpty then none else some roles
       (row,types) := reportRoles row types spell settings?
