@@ -56,7 +56,7 @@ def misuse_cases(tmp):
         ('borrowed-element', 'record Bad<T> items:buffer<T[]>', 'borrowed slice cannot be stored'),
         ('borrowed-anchor-element', 'opaque record Bad<T> anchored &T[] offset:word', 'borrowed reference cannot be stored'),
         ('stored-position', 'record Bad<T> item:WindowCursor<T>', 'cannot be stored'),
-        ('borrowed-parameter-rebind', "fn rebind view:word[]\n  view = view[..0]", 'borrowed parameter cannot be rebound'),
+        ('borrowed-parameter-rebind', "fn rebind view:word[]\n  view = view[..0]", "borrowed parameter 'view' cannot be rebound"),
         ('repeated-paired-field', 'opaque record Bad<T> paired left left left:WindowCursor<T> right:WindowCursor<T>', 'paired record requires'),
     ]
     for name, declaration, reason in declarations:
