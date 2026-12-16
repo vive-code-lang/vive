@@ -763,6 +763,29 @@ pub fn caller(src:bytes):word
         assert json.loads(run)["result"] == 1000 + 0x0203
         self.check_framed("renderedViews")
 
+    def test_edit_layout_supplies_the_generic_window_type(self):
+        fn = self.export("""type Byte<I> = u8
+fn bits<I:integer>(x:view<Byte<I>>, n:I):word => I.bit_width +% word(x[0])
+pub fn caller(edit a:mutbytes<u16le>, edit b:mutview<Byte<u16>>, pick:bool) -> plain cut:word
+  x := bits(if pick then edit a.bytes else b,0)?
+  return x, bits(if pick then edit a.bytes[..] else b,0)?
+""", [BYTE, c.c_size_t, BYTE, c.c_size_t, c.c_bool], outputs=2)
+        a, b = (c.c_uint8 * 2)(4, 5), (c.c_uint8 * 1)(22)
+        assert observe(fn, a, 2, b, 1, True) == (68, 68)
+        assert observe(fn, a, 2, b, 1, False) == (86, 86)
+        self.check_framed()
+
+    def test_long_layout_choice_as_generic_input(self):
+        chain = ".u16be.bytes" * 32768
+        self.source.write_text(f"""type Data<F> = bytes
+fn read<F>(x:Data<F>, n:F):word => x[0]
+pub fn caller(a b:Data<u32>, pick:bool):word
+  return read((if pick then a{chain}[..] else b),0)?
+""")
+        run = subprocess.check_output([VIVE, "run", self.source, "caller", "hex:13", "hex:21", "true"])
+        assert json.loads(run)["result"] == 19
+        self.check_framed()
+
     def test_byte_measurements_keep_their_meaning_beside_layout_aliases(self):
         fn = self.export("""type len = bytes<u32be>
 type stride = len

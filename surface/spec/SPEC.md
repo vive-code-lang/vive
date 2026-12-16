@@ -8317,7 +8317,9 @@ from a procedure input cannot return the literal-backed window.
 For `type Data<F> = bytes`, `a:u8[4]` and `b:Data<f32>`,
 `if first then a[..] else b` has type `bytes`. Reversing the
 arms keeps `Data<f32>`. Binding the choice before a generic
-call gives the same type as passing it directly.
+call gives the same type as passing it directly. This also holds
+for an editable window or layout. For example, `edit packet.bytes`
+and `edit packet.bytes[..]` both supply a raw `mutbytes` arm.
 For `type Raw<F> = view<u8>`, a choice between the places
 `left:Raw<u32>` and `right:bytes` also has type `bytes`.
 A nested `if first then left else left` still supplies a typed

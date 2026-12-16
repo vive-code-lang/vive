@@ -527,6 +527,9 @@ private def OperandContext.writtenChoice (a b : Expr)
   let some (x,y) := h.valueArms? a b x y | return ⟨some x,kind⟩
   return ⟨some (h.scalarChoice a b x y),kind⟩
 
+private def OperandContext.declaredStorage? (e : Expr) :=
+  (h.declared e).bind h.calls.storageType?
+
 /-- A producer supplies its written arguments and the kind of any
     untyped operands before a receiving slot supplies their defaults. -/
 private def OperandContext.inspect (h : OperandContext m) (expected : Option String) : Expr → m OperandType
@@ -537,12 +540,27 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
         (fun ctx => h.inspect (ctx <|> expected) y)
       let some first := item.spelling? | return item
       unless (h.calls.storageType? first).any Callables.byteStorage do return item
-      let declared := fun p => (h.declared p).bind h.calls.storageType?
-      let some ty := h.calls.heldDescriptor? (m := Id) declared e | return item
+      let some ty := h.calls.heldDescriptor? (m := Id) h.declaredStorage? e | return item
       return {item with spelling? := some (h.calls.heldSpelling first ty)}
   | .literal .. => pure ⟨none,.digits⟩
   | .boolean .. => pure (fixedType "bool")
   | e@(.name t) => pure ⟨h.declared e,if t.isDecimal then .floating else .typed⟩
+  | e@(.window parent ..) | e@(.unary {text := "edit", ..} (.window parent ..)) => do
+    if let some ty := h.declared e then return fixedType ty
+    let src ← h.inspect none parent
+    return ⟨src.spelling?.bind (fun t => (h.calls.window? t (e matches .unary ..)).map Prod.snd),.typed⟩
+  | e@(.field parent field) | e@(.unary {text := "edit", ..} (.field parent field)) => do
+    let edit := e matches .unary ..
+    if let .endpoint ty := field.role then
+      unless edit do return fixedType ty
+    if let some ty := h.declared e then return fixedType ty
+    if let some (_,role) := h.calls.byteField? (m := Id) h.declaredStorage? parent field then
+      if edit then return ⟨(role.view? true).map Core.Ty.spelling,.typed⟩
+      return fixedType role.spelling
+    if edit then return ⟨none,.typed⟩
+    let v ← h.inspect none parent
+    let ty := v.spelling?.bind fun t => h.calls.byteFieldType? t field <|> (h.shapes.project t [field.text]).toOption
+    return ⟨h.projectedType? expected ty,.typed⟩
   | e@(.unary op x) => do
     if negativeAtom e then return ⟨none,.signed⟩
     if op.text == "!" then return fixedType "bool"
@@ -563,21 +581,11 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
       let b := right.spelling?.map number
       let ty := (a <|> b).map fun t => h.binaryScalar op.text x y (a.getD t) (b.getD t)
       return ⟨ty,left.kind.join right.kind⟩
-  | e@(.field parent field) => do
-    if let .endpoint ty := field.role then return fixedType ty
-    if let some ty := h.declared e then return fixedType ty
-    let v ← h.inspect none parent
-    let ty := v.spelling?.bind fun t => h.calls.byteFieldType? t field <|> (h.shapes.project t [field.text]).toOption
-    return ⟨h.projectedType? expected ty,.typed⟩
   | e@(.index parent ..) => do
     if let some ty := h.declared e then return fixedType ty
     let v ← h.inspect none parent
     let ty := v.spelling?.bind fun t => (h.calls.indexedElement? h.shapes t).map Prod.snd
     return ⟨h.projectedType? expected ty,.typed⟩
-  | e@(.window parent ..) => do
-    if let some ty := h.declared e then return fixedType ty
-    let src ← h.inspect none parent
-    return ⟨src.spelling?.bind (fun t => (h.calls.window? t false).map Prod.snd),.typed⟩
   | .call t xs@⟨args⟩ => h.writtenCall t xs expected <|
     h.writtenInput? t args expected fun context x => h.inspect context x.val
   | e => pure ⟨h.declared e,.typed⟩
