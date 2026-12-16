@@ -339,20 +339,24 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
 
 def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKey) (i : Nat) :=
   row.role matches .parameter ||
-    (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any
-      (selectedPart (entry.bind (·.holes.lookup i)) i)
+    (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any fun arg =>
+      selectedPart (entry.bind (·.holes.lookup i)) i arg ||
+        i == 0 && (entry.bind (·.marks.lookup 0)).any (·.width < arg.length)
 
 def TokenOrigin.uses (source : TokenOrigin) (row : RowOrigin) :
     List ((String × Nat) × OperandUse) := Id.run do
   let .bound name entry i := source | return []
   let inherited := (entry.bind (·.parameters.lookup i)).getD []
   let some site := row.statement? | return inherited
+  -- A part may already be selected when the complete name supplies
+  -- a new binder. A parameter was read before the receiving body.
+  let issued := if i == 0 && entry.any (!·.declared) then
+      (site,OperandUse.supplied name)::inherited else inherited
   if row.selected name entry i then
     let key? := if name.front == '{' || (i == 0 && row.role matches .parameter && row.fragment.any (·.source == name))
       then some name else none
-    return (site,.selected key?)::inherited
-  if i == 0 && entry.any (!·.declared) then return (site,.supplied name)::inherited
-  return inherited
+    return (site,.selected key?)::(if row.role matches .parameter then inherited else issued)
+  return issued
 
 def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) :=
   (source.uses row).filterMap fun
@@ -540,6 +544,9 @@ private abbrev RowOrigin.boundaries (row : RowOrigin) (source : TokenOrigin) (co
   · rename_i clear
     exact row.offsets_after src col _ _ _ _ _ _ (.inr (Replacement.Cache.beyond_stop clear))
   · rfl
+
+def RowOrigin.inputOffsets (row : RowOrigin) (source : TokenOrigin) (column width : Nat) :=
+  row.boundaries source column width
 
 def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source : TokenOrigin) : LocalMarks :=
   let first := row.holeAt? text.toSubstring fun _ => source

@@ -3302,6 +3302,14 @@ a declaration of `` {`target`} `` binds `{First}`. Selecting
 `{K}` in `[First]` and passing `{K}` gives the same binding.
 Inside that row, `` {`target`} `` and `{First}` read the selected
 value. Bare `First` keeps its earlier meaning.
+
+A name can also come from several columns. Suppose a caller
+selects `head=Head` and `side=Left` and passes `{head}_{side}`
+to `syntax name, syntax earlier={name}`. Inside
+`static for {name} in [Fresh]`, pass `{name}` for `Fresh` and
+`earlier` for `Head_Left`. A helper receiving these as `current`
+and `prior` can write `Book_{current}_{prior}` to select
+`Book_Fresh_Head_Left`.
 If `syntax {Name}` receives `` `Cell` ``, then inside
 `static for {Name} in [Narrow]`, pass `Cell` for the original
 layout or `{Cell}` for `Narrow`. A helper that declares its own

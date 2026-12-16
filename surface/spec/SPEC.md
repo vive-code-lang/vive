@@ -5391,7 +5391,10 @@ by that column before comparing it with sibling names. A
 braced declaration keeps its braces, including when an exact
 protected input supplies the selected name. References to
 the binder by its authored or resolved braced name MUST read
-the new row.
+the new row. If earlier selections assemble the name, the binder
+MUST bind the complete name. Uses of that input inside another
+name take the new value for the entire input. A separate input
+that captured the earlier name retains that name.
 If a selected header binds a role that was still open, forwarding
 that hole through a helper MUST preserve the original binding site.
 An exact protected input such as ``syntax {`key`}`` leaves an

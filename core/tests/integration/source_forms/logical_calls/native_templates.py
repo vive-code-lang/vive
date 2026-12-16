@@ -3176,6 +3176,24 @@ pub fn caller() -> result fixed second bare:word
         self.assertEqual(observe(self.export(source, [], outputs=4)), (102, 402, 102, 402))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_joined_name_can_bind_a_column_after_an_earlier_capture(self):
+        source = """codes Tag = Head_Left=2 Fresh=5
+codes Book_Fresh_Head_Left = Price=7
+fragment Read(place dst, syntax current, syntax prior, price:word=word(Book_{current}_{prior}::Price))
+  dst = price *% 10 +% word(Tag::{current})
+fragment Make(place dst, syntax name, syntax earlier={name})
+  static for {name} in [Fresh]
+    expand Read(dst,{name},earlier)
+fragment Start(place dst)
+  static for head in [Head]
+    static for side in [Left]
+      expand Make(dst,{head}_{side})
+pub fn caller() -> dst:word
+  expand Start(dst)
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 75)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_supplied_column_does_not_capture_a_nested_header(self):
         source = """fragment Read(place dst, syntax K=u32)
   static for K in [u8]

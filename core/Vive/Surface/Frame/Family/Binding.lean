@@ -1484,7 +1484,7 @@ private def Lexical.wordInput? (lex : Lexical) (env : Substitution.Bindings)
   | _ => none
   lex.priorInput? env t t.text.length
 
-def Lexical.selectedInput (lex : Lexical) (env : Substitution.Bindings) (t : Token) : Token :=
+def Lexical.selectedWord (lex : Lexical) (env : Substitution.Bindings) (t : Token) : Token :=
   if let some mark := lex.wordInput? env t then {t with role := .composed [(0,mark)]} else
   if let .composed marks := t.role then
     let marks := marks.map fun (i,m) =>
@@ -1500,12 +1500,74 @@ def Lexical.boundColumns (lex : Lexical) (parent : Option Context) (f : Family)
   let (env,sites) := RowBinding.columns parent f row width
   lex.assigned env sites
 
+private structure Compound where
+  raw : String
+  name : String
+  id : String
+
+private abbrev Compounds := List (((String × Nat) × String) × Compound)
+
+/-- A supplied declaration can bind an entire interpolated operand.
+    Keep its input address and both spellings until the next selection. -/
+private def Lexical.compounds (lex : Lexical) (env : Substitution.Bindings) : Compounds :=
+  lex.supplied.flatMap fun (line,columns) =>
+    columns.filterMap fun (slot,formal) => do
+      let header ← lex.rows[line-1]?
+      let owner ← header.statement?
+      let arg := if header.caller.contains formal then formal else Family.unbraced formal
+      let text ← header.caller[arg]?
+      let input := header.fragment.bind (·.keys[arg]?)
+      let marks := input.elim [] (·.marks)
+      let inside := fun (x : Nat × LocalMark) => x.2.width < text.length
+      guard (text.contains '{' && !Family.bracedName text || marks.any inside || input.any (·.holes.any inside))
+      let id_ := slotId line slot
+      guard (env.contains (slotKey id_))
+      let raw := if marks.isEmpty then text else
+        (compose {(default : Token) with text} marks.reverse id fun _ _ name => (privateSymbol name,true)).text
+      return ((owner,formal),⟨raw,Family.unbraced slot,id_⟩)
+
+private def Compounds.parts? (names : Compounds) (lex : Lexical) (t : Token) : Option LocalMarks := do
+  let marks ← match t.role with
+    | .ordinary => some []
+    | .composed parts => some parts
+    | _ => none
+  let row ← lex.rows[t.sourceLine-1]?
+  let source := row.token t.sourceColumn
+  let extra := if let .bound _ (some entry) off := source then
+    entry.parameters.filterMap fun (j,_) => if off < j && j < off+t.text.length then
+      some (j-off + (entry.marks.countP fun x => off ≤ x.1 && x.1 < j)) else none
+  else []
+  let written := row.inputOffsets source t.sourceColumn t.text.length
+  let starts := (0 :: marks.map Prod.fst ++ extra ++ written).eraseDups
+  let inserted : LocalMarks := starts.filterMap fun i =>
+    let origin := if i == 0 then source else row.token (component t i).sourceColumn
+    (origin.uses row).findSome? fun (owner,used) => do
+      let key ← match used with
+        | .supplied key => some key
+        | .selected key? => key?.filter (·.front != '{')
+      let use := (owner,key)
+      let name ← names.lookup use
+      let part := t.text.drop i
+      let width ← if part.startsWith name.raw then some name.raw.length else
+        if part.startsWith name.name then some name.name.length else none
+      return (i,{width,spelling? := some name.id,pending? := some (.via none [use])})
+  guard (!inserted.isEmpty)
+  let prior := marks.filter fun (i,_) => !inserted.any fun (j,m) => j ≤ i && i < j+m.width
+  return (inserted ++ prior).mergeSort (·.1 ≤ ·.1)
+
+def Lexical.selectedInput (lex : Lexical) (env : Substitution.Bindings) : Token → Token :=
+  let names := lex.compounds env
+  if names.isEmpty then lex.selectedWord env else fun t =>
+    let t := if let some marks := names.parts? lex t then {t with role := .composed marks} else t
+    lex.selectedWord env t
+
 def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
   let index := pendingNames lex env ts
   if index.words.isEmpty && lex.supplied.isEmpty then ts else
+    let select := lex.selectedInput env
     ts.mapIdx fun i t =>
       let t := if index.words.isEmpty then t else rename lex index env ts i t
-      if lex.supplied.isEmpty then t else lex.selectedInput env t
+      if lex.supplied.isEmpty then t else select t
 
 @[inline] def apply (parent : Option Context) (f : Family) (row : Array String × Nat)
     (template : Array Token) (lex : Lexical) : Array Token × Context :=

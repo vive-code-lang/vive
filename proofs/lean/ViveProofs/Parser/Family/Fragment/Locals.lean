@@ -369,7 +369,11 @@ theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.S
     next.holes = (parts.map fun (i,m) => (n+i,m)).reverse ++ key.holes ∧
     next.parameters = (parts.filterMap (pieceScopes r t.column n)).reverse ++
       (let scopes := (r.token t.column).uses r
-       if scopes.isEmpty then key.parameters else (n,scopes)::key.parameters) ∧
+       let extra := (r.inputOffsets (r.token t.column) t.column t.text.length).filterMap fun i =>
+         if (parts.lookup i).isSome then none else
+         let earlier := (r.token (t.column+i)).uses r
+         if earlier.isEmpty then none else some (n+i,earlier)
+       extra.reverse ++ if scopes.isEmpty then key.parameters else (n,scopes)::key.parameters) ∧
     next.modules = ((if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column).toList.map
       (n,·)) ++ ((parts.filterMap (pieceSite r t.column n)).reverse ++ key.modules) := by
   unfold DeclarationFamily.tokenOrigin

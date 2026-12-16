@@ -122,8 +122,20 @@ private theorem aliased (read member t) : Located t (Frame.RowBinding.localToken
         · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
 private theorem addressed (env lex t) : Located t (Template.addressed env lex t) := by
-  unfold Template.addressed Frame.RowBinding.Lexical.selectedInput
-  repeat' first | split | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  have word (v : Token) : Located v (lex.selectedWord env v) := by
+    unfold Frame.RowBinding.Lexical.selectedWord
+    repeat' first | split | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  unfold Template.addressed
+  split
+  · exact .refl
+  · unfold Frame.RowBinding.Lexical.selectedInput
+    dsimp only
+    split
+    · exact word t
+    · refine Located.trans ?_ (word _)
+      split
+      · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+      · exact .refl
 
 private theorem chosen (env ts lex i t) : Located t (Template.renamed env ts lex i t) := by
   dsimp only [Template.renamed]

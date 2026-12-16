@@ -23,6 +23,11 @@ def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Toke
   let marks := row.marksAt token.column token.text fun _ => source.mark? row
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
   let holes := row.holesAt token.column token.text source
+  let extra := (row.inputOffsets source token.column token.text.length).filterMap fun i =>
+    if (holes.lookup i).isSome then none else
+    let scopes := (row.token (token.column+i)).uses row
+    if scopes.isEmpty then none else some (offset+i,scopes)
+  let key := {key with parameters := extra.reverse ++ key.parameters}
   let key := holes.foldl (init:=key) fun k (i,m) =>
     let modules := if i == 0 then k.modules else match row.owner? (token.column+i) with
       | none => k.modules
