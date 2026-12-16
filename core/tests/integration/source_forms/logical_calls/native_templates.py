@@ -1235,6 +1235,20 @@ pub fn caller() -> inherited independent:word
         self.assertEqual(observe(fn)[:2], (752, 762))
         self.check_framed("sourceProgram")
 
+    def test_worker_column_leaves_the_byte_layout_selector_in_its_own_scope(self):
+        fn = self.export("""type left = bytes<u16le>
+type right = bytes<u32be>
+fragment Read(place dst, syntax left, syntax column={left})
+  static for column in [right]
+    worker := fn(left right:word):word => "abcd".{left}[@0] + {left}
+    dst = worker(7,5)?
+pub fn caller() -> dst:word
+  left := 6
+  expand Read(dst,left)
+""", [])
+        self.assertEqual(observe(fn)[0], 0x6261 + 5)
+        self.check_framed("sourceProgram")
+
     def test_worker_roles_shadow_bare_template_inputs(self):
         fn = self.export("""signature Data src:bytes
 fn fn(k:word):word => k

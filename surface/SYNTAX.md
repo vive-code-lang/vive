@@ -4668,7 +4668,8 @@ Suppose you pass `left` to `syntax left` and omit `syntax column={left}`.
 Inside `static for column in [right]`, a worker binding both fields reads
 its own `left` by bare name. The value `{left}` selects `right` through
 the default. Pass `left` independently for `column` to keep `{left}`
-at its caller value. Either way, `sizeof<{left}>()` uses the caller’s type.
+at its caller value. Either way, `sizeof<{left}>()` and the byte layout in
+`data.{left}[@0]` keep the caller’s type.
 In `fn(x:Ty y:Ty) -> a:Ty b:Ty`, the
 worker binds `x`, `y`, `a` and `b`. All four annotations can
 use the same supplied `Ty`. For an implicitly opened
