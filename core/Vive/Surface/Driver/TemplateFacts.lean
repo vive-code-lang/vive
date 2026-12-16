@@ -2435,6 +2435,11 @@ private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : C
     args.insert p.key (some {site := f.definitionId,text,literal := fixed?.isSome})
   fixedInputs f b inputs closed
 
+/-- Equal substituted names can have different lexical bindings. -/
+private def reportOperand (row : Json) (field source text : String) :=
+  let row := row.setObjVal! field (.str text)
+  if source == text then row else row.setObjVal! "source" (.str source)
+
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection)
     (selectors? : Option Scopes) (plan? : Option ControlPlan) (rows : List IndexedRead) : Report := Id.run do
@@ -2481,7 +2486,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       let shown := !guarded && a.reads.isEmpty && (forwarded == some a.text ||
         !p.input.captured && !a.argument && (supplied[p.key]?.join).any (·.text == a.text))
       if shown then item else
-      let item := item.setObjVal! "argument" (.str a.text)
+      let item := reportOperand item "argument" (if p.input.captured then a.text else p.text) a.text
       if a.reads.isEmpty then item else item.setObjVal! "constants" (Json.mkObj a.reads)
   let mut defaults := #[]
   if args.any omitted then
@@ -3161,7 +3166,8 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     let env := linkBindings links.get
     let source := Frame.DeclarationFamily.tokenText cursor (cursor.tokens.size-1)
     let written := if owner?.isNone then source else original.tokens[original.pos]!.text
-    let row := Json.mkObj [("target",.str (substitute key env)),("operands",.str (substitute written env))]
+    let row := reportOperand (Json.mkObj [("target",.str (substitute key env))])
+      "operands" written (substitute written env)
     -- A caller's helper can name local static words as well as inputs.
     let paren := cursor.tokens[cursor.pos]?.any (·.text == "(")
     let operands := if paren then {shaped with pos := cursor.pos+1} else shaped

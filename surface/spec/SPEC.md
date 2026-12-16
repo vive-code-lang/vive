@@ -793,8 +793,9 @@ later. A literal `..` in that list contributes to `forwarded`.
 For lists passed on by name, `operandLists` gives each list with
 reached roles, types or catalog reads. Its `operands`, `forwarded`,
 `references` and `constants` belong to the list’s own scope.
-`source` gives the call’s operands before substitution. Two lists
-with equal text can bind different names at the same positions.
+`source` gives the call’s operands before substitution when it
+forwards a list or substitution changes their spelling. Two
+operands with equal text can bind names in different scopes.
 Each known target’s entry lists `inputs` in declaration order with
 their `mode` and optional `type`. Fixed syntax arguments substitute
 into the annotation. A required input
@@ -806,7 +807,9 @@ substitution changes the spelling, the input includes the original
 alongside the expression in `defaults`.
 For an explicit operand passed to a typed value parameter,
 `argument` shows the expression that must fit the type. It also
-identifies operands used in a type or an applied default. If a helper
+identifies operands used in a type or an applied default. A reported
+syntax `argument` with a different spelling before substitution
+also shows its `source`. If a helper
 requires a caller’s operand to be a place or a static word, the reader
 identifies the operand that must meet this requirement. A public
 input with the same mode already meets it.

@@ -4688,6 +4688,11 @@ A caller can receive several lists at once. If `tail` holds
 can change which file supplies `Cell::Base`. Both lists still have
 the same expanded spelling. Compare `source` for the order and
 `constants` on the call and in `operandLists` for each price.
+Likewise, `expand put(dst,arg,Cell)` can pass two names spelled
+`Cell` with different types for a worker input. When `arg` comes
+from an earlier call, follow `source` on the call and on each
+substituted syntax `argument` back to its supplier’s `roles`.
+Review that order before replacing an older draft pin.
 With `syntax gap=..`, check which inputs precede `gap` and the
 defaults applied by `expand put(dst,gap)`. For example, an earlier
 `Key:word=23` can supply the name `Key` in `sizeof<{Key}>()`.

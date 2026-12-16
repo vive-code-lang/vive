@@ -723,6 +723,9 @@ the helper asks for `sizeof<{ty}>()`, check the type `Key` in
 An unknown `put` can receive two lists in `expand put(tail,(dst,..))`
 and pass either one to another helper. Check `source` for their order.
 `operandLists` shows the roles and reads that came from `tail`.
+If a helper receives two names spelled `Cell`, their `roles` can
+give different types to a worker input. When `argument` is the
+same for both, check `source` for the name before substitution.
 If the helper reads `{book}::{item}`, either input can keep its
 lexical name while the other selects a column. Check `constants`
 for those prices too.

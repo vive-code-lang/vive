@@ -1114,6 +1114,33 @@ pub fn run() -> dst:word
             self.assertEqual(actual['observation']['result'], price)
         self.assertNotEqual(*reports)
 
+    def test_substituted_worker_inputs_keep_their_role_scopes(self):
+        lib = """places: u8
+pub fragment Use(place dst,syntax put)
+  expand Relay(dst,put,Cell)
+signature: Cell:u16
+fragment Relay(place dst,syntax put,syntax arg)
+  expand put(dst,arg,Cell)
+"""
+        wrapped = lib.replace('put(dst,arg,Cell)', 'Via(dst,put,arg,Cell)') + """
+fragment Via(place dst,syntax put,syntax a,syntax b)
+  expand put(dst,a,b)
+"""
+        app = """import lib (Use)
+fragment Deliver(place dst,syntax left,syntax right)
+  f := fn({left}):word => word({left} -% 1)
+  dst = f(0)?
+pub fn run() -> dst:word
+  expand Use(dst,Deliver)
+"""
+        for provider in (lib, wrapped):
+            pins = []
+            for source, result in [(provider, 255), (provider.replace(',arg,Cell)', ',Cell,arg)'), 65535)]:
+                pins.append(request('api', path='lib.vive', source=source)['fingerprint'])
+                run = request('run', path='app.vive', source=app, files={'lib.vive': source}, entry='run')
+                self.assertEqual(run['observation']['result'], result)
+            self.assertNotEqual(*pins)
+
     def test_fragment_defaults_can_supply_a_marker_or_a_live_name(self):
         lib = """type Box<T> = T
 type Key = u16
