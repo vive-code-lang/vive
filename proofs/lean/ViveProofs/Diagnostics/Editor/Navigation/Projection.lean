@@ -2,8 +2,8 @@
 import ViveProofs.Diagnostics.Editor.Navigation.Scope
 
 /-! A complete visible name wins. For each remaining component, a visible field
-    takes precedence, then a selected child or resident, then a qualified name.
-    Byte layouts can supply the receiver of the next component. -/
+    takes precedence, then a selected child or resident, then a byte layout,
+    then a qualified name. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
@@ -63,7 +63,7 @@ theorem layout_no_site {s : Symbol} (hit : s.layoutReceiver? key = some layout) 
 
 /-- A built-in layout supplies a receiver only when another name follows. -/
 def receiver (idx : Index) (visible : SymbolLookup) (path : String) (owner : Option Symbol) (key : String) (rest : List String) :=
-  visible path <|> idx.packetLayout? owner key <|> if !rest.isEmpty then owner.bind (·.layoutReceiver? key) else none
+  idx.packetLayout? owner key <|> (if !rest.isEmpty then owner.bind (·.layoutReceiver? key) else none) <|> visible path
 
 inductive Projection (idx : Index) (visible : SymbolLookup) : String → Option Symbol → List String → Symbol → Prop
   | self : Projection idx visible path (some s) [] s

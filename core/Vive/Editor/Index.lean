@@ -431,7 +431,8 @@ def Index.packetLayout? (i : Index) (owner : Option Symbol) (field : String) : O
   (← i.fields["bytes"]?)[field]?
 
 def Index.dotted? (i : Index) (visible : SymbolLookup) (name : String) (receiver : Bool) : Option Symbol := do
-  if let some s := visible name then return s
+  unless receiver do
+    if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
   walk base (visible base) fields
 where
@@ -440,8 +441,8 @@ where
     | f :: rest =>
       let path := path ++ "." ++ f
       let member := (owner.bind fun s => i.directField? s.placeType? s.typeName f) <|>
-        (owner.bind (·.placeType?)).bind (i.selectedField? · f) <|> visible path <|> i.packetLayout? owner f <|>
-        if receiver || !rest.isEmpty then owner.bind (·.layoutReceiver? f) else none
+        (owner.bind (·.placeType?)).bind (i.selectedField? · f) <|> i.packetLayout? owner f <|>
+        (if receiver || !rest.isEmpty then owner.bind (·.layoutReceiver? f) else none) <|> visible path
       walk path member rest
 
 def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol :=

@@ -148,6 +148,9 @@ after `data.u16le.` or `raw.Packet.samples.bytes.` offers visible
 layouts when `samples` is a packed sequence. At `raw.Packet.`, completion
 includes `len`, `stride`, available layouts and the packet's fields.
 A declared field takes precedence over a layout with the same name.
+If the same name `data` refers to an import and a byte view,
+`data.BE[0]` can select the visible layout `BE`. The call
+`data.BE(2)?` selects the imported procedure.
 
 For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data)?.` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout. In a file or package, `type View = bytes<Packet>` also exposes those fields under `raw.View.`. If you import `View as ColumnView`, `raw.ColumnView` links to `View` and each field links to `Packet`.
 

@@ -201,13 +201,18 @@ def session(work):
     ask("packet-layout", "definition", "cells", 4, result.index("LE32", result.index("Packet")))
     ask("packet-stream", "definition", "cells", 4, result.index("samples"))
     ask("layout-payload", "definition", "cells", 4, result.rindex("LE32"))
-    open_file("formats", "pub fn u16le(n:word):word => n\npub fn u24(n:word):word => n\n")
+    open_file("formats", "pub fn u16le(n:word):word => n\npub fn u24(n:word):word => n\n"
+              "pub fn BE(n:word):word => n\n")
     selections = ">):word => src.u16le[0] ^ data.u16le[0] ^ data.u24(1)[0] ^ data.u24(2)?"
+    inspect = "fn inspect(data:bytes<Packet>):word => data.BE.u16le.BE[0] ^ data.BE(2)?"
     open_file("layout", "import formats as data\ntype u16le = bytes<u32be>\npacked Packet cell:u16le\n"
-              "fn read(src:u16le, data:bytes<\n  u16le\n" + selections + "\n")
+              "fn read(src:u16le, data:bytes<\n  u16le\n" + selections + "\ntype BE = bytes<u16be>\n" + inspect + "\n")
     ask("layout-uses", "references", "layout", 1, 5, context={"includeDeclaration": False})
     ask("order", "definition", "layout", 5, selections.index("u24"))
     ask("layout-call", "definition", "layout", 5, selections.rindex("u24"))
+    ask("view-alias", "references", "layout", 6, 5, context={"includeDeclaration": False})
+    ask("view-member", "completion", "layout", 7, inspect.index("u16le"))
+    ask("alias-call", "definition", "layout", 7, inspect.rindex("BE"))
     payload = "  write raw[0] u16le(u16le)"
     open_file("sequence", "type u16le = bytes<u32be>\nbytefields Header 4 tag:u16le@1\n"
               "fn read(edit raw:mutbytes, u16le:word):word\n" + payload +
@@ -458,6 +463,10 @@ pub fn main():word
     assert [r["range"]["start"] for r in values["layout-uses"]] == [at(3, len("fn read(src:"))]
     assert not values["order"], values["order"]
     assert values["layout-call"]["uri"] == doc("formats")["uri"]
+    assert [r["range"]["end"] for r in values["view-alias"]] == [
+        at(7, inspect.index("BE") + 2), at(7, inspect.index("BE[") + 2)]
+    assert "data.BE.BE" in [s["label"] for s in values["view-member"]]
+    assert values["alias-call"]["uri"] == doc("formats")["uri"]
     assert not values["formats"], values["formats"]
     assert [r["range"]["start"] for r in values["payload"]] == [at(3, payload.rindex("u16le"))]
     for key, lines in [("wire-name", [4, 7, 8]), ("wire-tag", [7, 8]), ("record-tag", [6, 9])]:

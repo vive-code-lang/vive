@@ -318,7 +318,7 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
         builtins := builtins.insert (i.doc.start member)
         continue
       unless i.doc.isCallee member do
-        if let some field := ty?.bind (i.typedField? · selector) then
+        if let some field := ty?.bind (i.typedField? · selector) <|> i.packetLayout? slot selector then
           sites := sites.push ⟨{field with name},i.doc.span (member,member)⟩
           continue
         let length := i.codes.names.contains name && i.extentReceiver (i.codes.offset member) name
