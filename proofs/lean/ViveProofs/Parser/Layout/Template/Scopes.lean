@@ -5,6 +5,26 @@ namespace ViveProofs.Parser.Layout.Template
 open Vive.Surface
 open Frame.RowBinding (remember InnerRows)
 
+open Frame Frame.RowBinding in
+/-- An issued address reads the value and site of the same source
+    column, including when multiple slots share a target. -/
+theorem issued_column (env : Substitution.Bindings) (sites : RowSites) (slots : List (String × String))
+    (chosen : slots.lookup name = some key) (cell : env[key]? = some value) :
+    let result := bindSlots env sites slots
+    result.1[name]? = some value ∧ result.2.get? name = sites.get? key := by
+  have used : slots.isEmpty = false := by cases slots <;> simp_all
+  simp only [bindSlots,used,Bool.false_eq_true,↓reduceIte]
+  constructor
+  · clear used
+    induction slots with
+    | nil => simp at chosen
+    | cons slot rest ih =>
+      obtain ⟨target,source⟩ := slot
+      simp only [List.lookup_cons,List.foldr_cons,Std.HashMap.getElem?_insert] at *
+      rw [BEq.comm (a := target)]
+      split at chosen <;> simp_all [Std.HashMap.getElem!_eq_get!_getElem?]
+  · cases sites <;> simp [RowSites.get?,chosen]
+
 private theorem inserted (env : Frame.Substitution.Bindings) (cells : List (String × String)) (k : String) :
     (env.insertMany cells)[k]? = ((({} : Frame.Substitution.Bindings).insertMany cells)[k]? <|> env[k]?) := by
   simp only [Vive.Analysis.insertMany_foldl]

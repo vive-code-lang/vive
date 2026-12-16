@@ -1461,31 +1461,37 @@ private def Context.hidden (p : Context) (i : Nat) (names : Array String)
       if p.env.contains slot then slot else key
   -- A binder may hide a different spelling of its role. Save each
   -- physical key once, with its original site and brace distinction.
-  let keys := if !statement then names else
+  let keys := if !statement then names else Analysis.withMembers names.size names.toList fun contains =>
     p.lexical.headers.foldl (fun keys (outer,_) =>
       outer.foldl (fun keys k =>
-        if hasColumn names.contains k && !keys.any (fun name => selected name == k)
+        if !contains k && hasColumn contains k && !keys.any (fun name => selected name == k)
         then keys.push k else keys) keys) names
-  keys.foldl (init := []) fun kept name => Id.run do
+  Analysis.Indexed.foldlArray keys [] fun kept j name => Id.run do
     let key := selected name
-    let some (_,line) := p.lexical.headers.find? (·.1.contains key) | return kept
-    let own := names.contains name
+    let some value := p.env[key]? | return kept
+    let some line := columnLine? key p.lexical.headers | return kept
+    let own : Bool := j < names.size
     let formal := if own then inputs.lookup name <|> quotes.lookup name else none
-    unless (p.env[key]?).any (fun value => value != key || formal.isSome) do return kept
+    if value == key && formal.isNone then return kept
     let parameterOnly := !own || !(name.front == '{' || privateName name || formal.isSome)
     if parameterOnly && !statement then return kept
-    let kind := if key.front == '{' then "C" else "B"
-    let address := Identifier.privatePrefix ++ kind ++ toString p.lexical.headers.length ++ "_"
-    return (key,⟨line,delayedSymbol address (Family.unbraced key),formal,parameterOnly⟩) :: kept
+    return (key,⟨line,slotId line key,formal,parameterOnly⟩) :: kept
+
+/-- The same source column supplies an address's value and lexical site. -/
+def bindSlots (env : Substitution.Bindings) (sites : RowSites) (slots : List (String × String)) :=
+  if slots.isEmpty then (env,sites) else
+    let bound := slots.foldr (fun (slot,key) acc => acc.insert slot env[key]!) env
+    let cells := sites.map fun read k => read ((slots.lookup k).getD k)
+    (bound,cells)
 
 /-- Save both the value and its site before the nested columns take effect. -/
 def Context.enter (c : Context) (i : Nat) (names : Array String) (inputs : List (String × String)) :=
   let p := c.inside i
   let reused := p.hidden i names inputs
-  let aliases := reused.map fun (key,col) => ("{" ++ col.symbol ++ "}",key)
-  let env := aliases.foldl (fun env (slot,key) => env.insert slot p.env[key]!) p.env
-  let cells := if aliases.isEmpty then p.sites else
-    p.sites.map fun read k => read ((aliases.lookup k).getD k)
+  let aliases := reused.filterMap fun (key,col) =>
+    let id := slotKey col.symbol
+    if p.env.contains id then none else some (id,key)
+  let (env,cells) := bindSlots p.env p.sites aliases
   {p with env,reused,lexical := {p.lexical with cells}}
 
 /-- An operand inserted into a later directive can still name that
@@ -1792,9 +1798,7 @@ def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowS
     let column := fun k => env.contains k && (columnLine? k lex.headers).isSome
     let alias := if column raw then slotKey raw else raw
     return if column alias then issued else (alias,key) :: issued
-  let bound := aliases.foldl (fun acc (id,key) => acc.insert id env[key]!) env
-  let cells := sites.map fun read k => read ((aliases.lookup k).getD k)
-  return (bound,cells)
+  return bindSlots env sites aliases
 
 private def Lexical.priorInput? (lex : Lexical) (env : Substitution.Bindings)
     (t : Token) (width : Nat) (marked := 0) : Option LocalMark := do
