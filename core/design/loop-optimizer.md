@@ -1856,7 +1856,9 @@ consecutive initialized cells of a buffer or fixed array. Each exchange puts the
 carried value into one cell and picks up its resident. The matcher proves that
 the successful path increments the cursor by one and returns to the same test
 with an independent limit. For a complete nonempty interval, the worker
-checks the range once. It exchanges the first resident with the carrier directly
+checks the range once. For a fixed array it takes the address of the declared
+member at the starting index, as in [`selected_shift`](../tests/integration/objects/storage.vive).
+It exchanges the first resident with the carrier directly
 for a singleton. Its short loop forwards each displaced resident to the
 next cell, then publishes the tail to the carrier. Each following exchange
 charges at least one address-sized register against the common 64-byte

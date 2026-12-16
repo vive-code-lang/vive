@@ -98,6 +98,19 @@ pub fn selected_write(i:word):word
   fill_next(edit items, i)?
   return items[1]
 
+fn shift_next(edit items:word[2], val j:word)
+  cursor := next_index(edit j)?
+  item := j + 1
+  stop := cursor + 1
+  while cursor < stop
+    array.exchange items cursor item ?
+    cursor = cursor +% 1
+
+pub fn selected_shift(i:word):word
+  items:word[2] := ..0
+  shift_next(edit items, i)?
+  return items[1]
+
 pub fn selected(i) -> out
   using groups := buffer.init<Group>(1)?
   let cells:word[2]

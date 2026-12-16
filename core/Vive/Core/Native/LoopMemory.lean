@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Operands
+import Vive.Core.Native.Instructions.Storage
 import Vive.Core.CByteIO
-import Vive.Core.Native.Target
 import Vive.Core.Optimize.ByteMoveRuns
 import Vive.Core.Optimize.ExchangeRuns
 import Vive.Core.Optimize.RepeatedStores
@@ -107,20 +106,20 @@ def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) : Statement
 /-- Rotate the carrier through a complete interval. Its last resident goes
     back into the carrier while the overlapping move advances the prefix. -/
 def Emitter.exchangeRun (e : Emitter) (run : ExchangeRuns.Loop p head) : Statement := Id.run do
-  let storage := e.place run.store
-  let some (len,ty) := (match (e.slots[run.store]!).ty with
-    | .buf t => some (storage ++ ".len",t)
-    | .array n t => some (toString n,t)
+  let .ok store := e.indexedStore run.store | return ""
+  let some extent := (match store.ty with
+    | .buf _ => some ""
+    | .array n _ => some s!" && j < {n}"
     | _ => none) | return ""
+  let len := storageLength store.ty store.place
   let pos := e.place run.cursor
   let limit := e.arg run.limit
   let item := e.place run.item
-  let tyName := e.layout.ctype ty
-  let first := e.layout.typedCell ty storage pos
-  let copy := e.layout.transfer ty
+  let tyName := e.layout.ctype store.elem
+  let copy := store.transfer
   let finish : Statement := s!"{pos} = {limit}; " ++ go run.finish
   let work : List Statement := [
-    s!"{tyName} *p = &({first});",
+    s!"{tyName} *p = &({store.cell pos});",
     s!"const size_t n = {limit} - {pos} - 1;",
     s!"{tyName} carry;",
     "if (!n) {",
@@ -132,7 +131,7 @@ def Emitter.exchangeRun (e : Emitter) (run : ExchangeRuns.Loop p head) : Stateme
     "(memmove)(p+1, p, n * sizeof(*p));",
     copy "*p" "carry", finish, "}",
     copy "carry" "*p", copy "*p" item,
-    "for (size_t j = 1; j <= cells; ++j) {",
+    "for (size_t j = 1; j <= cells" ++ extent ++ "; ++j) {",
     s!"{tyName} next;",
     copy "next" "p[j]", copy "p[j]" "carry",
     "if (j == n) {", copy item "next", "break; }",

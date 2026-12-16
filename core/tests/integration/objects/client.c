@@ -32,6 +32,7 @@ extern bool vive_nested(uint64_t, uint64_t *);
 extern bool vive_reuse_tag(uint64_t, uint64_t *);
 extern bool vive_advance(uint64_t, uint64_t *);
 extern bool vive_selected_write(uint64_t, uint64_t *);
+extern bool vive_selected_shift(uint64_t, uint64_t *);
 extern bool vive_selected(uint64_t, uint64_t *);
 extern bool vive_replace_twice(uint64_t, uint64_t *);
 extern bool vive_fan(uint64_t *);
@@ -130,6 +131,8 @@ int main(void) {
     assert(vive_edit_entry(&value) && value == 31);
     assert(vive_selected_write(0, &value) && value == 2);
     assert(!vive_selected_write(1, &value) && value == 2);
+    assert(vive_selected_shift(0, &value) && value == 2);
+    assert(!vive_selected_shift(1, &value) && value == 2);
     assert(vive_selected(1, &value) && value == 28);
     assert(!vive_selected(2, &value) && value == 28);
     assert(vive_nested(1, &value) && value == 17);
