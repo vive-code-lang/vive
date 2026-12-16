@@ -4901,7 +4901,7 @@ private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
   let read := fun (args : Thunk Captured) term => (fixedArgument b site args.get true term).toList
   for arg in fromLoops read inputs loops ty do
     let some (file,name) := arg.refs.head? | continue
-    let keys := choices (Source.labelPath name) fun _ => (b.names file).protocols.keys.toArray
+    let keys := choices (renderedPattern (Source.labelPath name)) fun _ => (b.names file).protocols.keys.toArray
     let methods := (keys.qsort (· < ·)).map (file,·)
     let types := Thunk.mk fun _ => nominalMatches b.providers arg
     modify fun r => {r with methods := r.methods ++ methods,types := types :: r.types}

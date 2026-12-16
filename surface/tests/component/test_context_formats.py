@@ -700,6 +700,11 @@ pub fragment Build(place dst, syntax bind, syntax tag=A) local f
             offer = review_build(fixed)
             self.assertEqual(offer['templates']['Build']['methods'], methods[:1])
             self.assertEqual(review_build(fixed.replace('u8', 'u16')), offer)
+            quoted = fixed.replace('bind, A)', 'bind, `B`)')
+            selection = review_build(quoted)
+            self.assertEqual(selection['templates']['Build']['methods'], methods[1:])
+            self.assertNotEqual(review_build(quoted.replace('u8', 'u16'))['fingerprint'],
+                                selection['fingerprint'])
 
         supplied = named.replace('Build(', 'Run(').replace(':Read_{tag}', ':{tag}')
         client = """import owner (Run)

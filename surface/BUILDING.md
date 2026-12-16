@@ -618,7 +618,8 @@ caller selects part of a name such as `..Hue_{shade}`, look for
 that supplies `B` can use the inputs and defaults of `Hue_B`.
 A loop over `[B]` fixes that choice.
 For a stored closure such as `using f:Read_{tag} := fn`, check
-`methods`. Passing `A` to the helper selects `Read_A`. If callers can
+`methods`. A fixed suffix `A` selects `Read_A`. The quoted literal
+`` `B` `` selects `Read_B` and its input and result types. If callers can
 override `tag=A`, the report also includes the other matching interfaces.
 [Closure examples](tests/component/test_context_formats.py)
 In `static for Args in [Blue]`, a worker using `..Args` gets the
