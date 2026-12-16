@@ -2183,6 +2183,8 @@ def _type_reads(files):
     for src in files.values():
         declarations, binders = _type_scope(src)
         catalogs = set(src.trace("catalog_read"))
+        catalogs.difference_update((pos, (site, name)) for pos, (site, (name, (_, product)))
+                                   in src.trace("row_collection") if product)
         for read in chain(src.trace("syntax_read"), src.trace("type_part")):
             pos, ((path, index), value) = read
             name = value.partition("<")[0].partition(".")[0]
@@ -2571,6 +2573,8 @@ def _linked_names(files, declared, casts):
     def rename_type(src, name, origin, target, site):
         if isinstance(site, list):
             src.hidden_catalogs.setdefault(name, origin)
+            if target and site == [origin, target]:
+                src.private_codes[name, origin] = target
         here = str(src.path)
         if (here, name) in renamed:
             return
