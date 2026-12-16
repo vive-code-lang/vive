@@ -4507,6 +4507,9 @@ a procedure or a fragment, including one from another module.
 If the fragment takes `syntax {T}` and receives a quoted type
 `` `T` ``, `{T}` still selects the loop’s `u16` on this row.
 Rename the column to `Q` to forward the caller’s type with `{T}`.
+If the helper requires `n:key`, pass a value of the same type the
+default reads. Two nominal domains remain distinct even when their
+ranges match.
 If only the private columns `i` and `{i}` exist, a backticked
 `` `i` `` can fall back to `{i}` in an interpolation. Both
 `Tag::{key}` and `Book_{key}` then use that column. A whole

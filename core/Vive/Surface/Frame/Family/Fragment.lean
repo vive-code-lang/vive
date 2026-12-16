@@ -192,7 +192,8 @@ def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) :
     (base ++ ":" ++ annotation.1 ++ " := ",
      { marks := mark :: annotation.2.marks.map fun (i,m) => (offset+i,m)
        holes := annotation.2.holes.map fun (i,m) => (offset+i,m)
-       modules := annotation.2.modules.map fun (i,s) => (offset+i,s) })
+       modules := annotation.2.modules.map fun (i,s) => (offset+i,s)
+       parameters := annotation.2.parameters.map fun (i,u) => (offset+i,u) })
   | .place => (base ++ " = ",{marks := [mark]})
   | _ => (base ++ " := ",{marks := [mark]})
 

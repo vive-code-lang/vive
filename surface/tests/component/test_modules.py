@@ -3544,6 +3544,33 @@ pub family Both
             fn, = request('signature', **user, entry='count_rows')['signatures']
             self.assertEqual(fn['parameters'], pair['parameters'])
 
+    def test_a_required_type_and_default_select_the_same_nominal(self):
+        provider = """type Nest<U> = U
+domain Small = 1..=31
+pub type Y = Small
+fragment Assign(place dst, syntax key, n:key, bound:word=word({key}.max))
+  dst = bound +% word(n)
+pub fragment Inner(place dst, place arg, syntax {T})
+  static for {T} in [Y]
+    expand Assign(dst,{T},arg)
+"""
+        app = """import lib (Inner,Y)
+domain T = 1..=31
+fragment Outer(place dst, place arg)
+  static for T in [u8]
+    expand Inner(dst,arg,`T`)
+pub fn get(x:%s) -> dst:word
+  expand Outer(dst,x)
+"""
+        for ty in ("key", "Nest<{key}>"):
+            files = {"lib.vive": provider.replace("n:key", "n:" + ty)}
+            def run(name):
+                return request("run", path="app.vive", source=app % name, files=files, entry="get", inputs=[11])
+            self.assertEqual(run("Y")["observation"]["result"], 42)
+            with self.assertRaises(Diagnostic) as caught:
+                run("T")
+            self.assertEqual(caught.exception.code, "S_TYPE")
+
     def test_shared_nominal_survives_a_same_named_generic_parameter(self):
         source = """module firm
 type T = u16

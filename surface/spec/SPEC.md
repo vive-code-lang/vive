@@ -965,6 +965,9 @@ Suppose a fragment binds `static for T in [X]` and passes
 `{T}` to its own helper as `key`. Inside `static for {Other} in [Y]`,
 the helper’s default `sizeof<{key}>()` reads the caller’s type `T`.
 Inside `static for {T} in [Y]`, it reads `Y` from the new binding.
+A required operand such as `n:key` MUST use the same selected type
+and declaring module, including when the type is an argument of
+another type such as `Nest<{key}>`.
 Passing `` `T` `` to the helper in either loop reads `T` in the
 helper’s module. The public template records the layout used by the
 default in its defining scope.

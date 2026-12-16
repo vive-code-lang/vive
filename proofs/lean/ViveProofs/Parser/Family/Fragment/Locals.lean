@@ -360,6 +360,22 @@ theorem supplied_scope {row : RowOrigin} {id : String × Nat} {e : LocalKey}
     (row.token col).uses row = (id,.supplied key) :: (e.parameters.lookup 0).getD [] := by
   simp [read, TokenOrigin.uses, Id.run, site, whole, input]
 
+/-- Putting an annotation after the formal name preserves each
+    operand selection at its new column. -/
+theorem annotation_input (name : String) (inputs : FamilyFragment.Inputs)
+    (v : DeclarationFamily.Capture) (typed : v.binding = .value (some ty)) (col : Nat) :
+    (FamilyFragment.bindingHead name inputs v).2.parameters.lookup
+      ((Family.unbraced name).length+1+col) = (inputs.annotation ty.val).2.parameters.lookup col := by
+  simp only [FamilyFragment.bindingHead,typed]
+  generalize (inputs.annotation ty.val).2.parameters = history
+  induction history with
+  | nil => rfl
+  | cons p ps ih =>
+    rcases p with ⟨i,m⟩
+    have shift (n : Nat) : (n+col == n+i) = (col == i) :=
+      Bool.eq_iff_iff.mpr (by simp)
+    simp [List.lookup,shift,ih]
+
 /-- The first part supplies the token's module. Each private root,
     supplied piece and interior module retains its relative column. -/
 theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.Surface.Token) (n : Nat) :
