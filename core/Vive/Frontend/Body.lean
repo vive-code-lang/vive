@@ -284,10 +284,7 @@ def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     let line ← if fields.isEmpty then pure ln else
       ByteFields.resolveLine fields (extents.val records p) ln
     appendLine resolve records p sourceLabels line
-  -- Parallel cuts can append private captures to the declaration.
-  let extents := if fields.isEmpty || withPtrEq declared next.locals
-      (fun _ => declared.length == next.locals.length) (by intro h; rw [h,beq_self_eq_true]) then
-    extents else FieldProjection.extentIndex next
+  let extents := if fields.isEmpty then extents else extents.afterLine declared next
   return ⟨next,names,locals,labels,[],extents⟩
 
 def finish (loc : String) (p : Proc) : Result Proc := do

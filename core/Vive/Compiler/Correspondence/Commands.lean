@@ -171,10 +171,10 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
       appendCall s d {raw with effectLimit := some limit} args
     else return emit d raw
 
-private def appendLine (s : Source) (input : Checked) (priorities : List (List Nat))
-    (d : Proc) (line : Vive.Source.Line) : Result Proc := do
+private def appendLine (s : Source) (input : Checked) (extents : FieldProjection.ExtentIndex)
+    (priorities : List (List Nat)) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
   let line := Frontend.locatedLine d.origin line
-  let line ← ByteFields.resolveLine s.byteFields (FieldProjection.extentReceiver input.records d) line
+  let line ← ByteFields.resolveLine s.byteFields (extents.val input.records d) line
   let (label,words) := Vive.Source.statement line.words
   let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
   appendStatement s input d line.location words priorities
@@ -215,11 +215,12 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
   let starts := Std.HashSet.ofArray (o.calculations.map (·.start) ++
     o.reads.map (·.start) ++ o.reads.map (·.stop) ++ o.predicates.map (·.site))
   let stops := Std.HashSet.ofArray (o.calculations.map (·.stop))
+  let mut extents := FieldProjection.extentIndex d
   let mut d := {d with issuedIn := expanded.issuedIn origin}
   let mut priority := []
   for i in [:lines.size+1] do
     if stops.contains i then d := {d with labels := (markAt false i,d.body.size) :: d.labels}
-    if let some guards := matchGuards[i]? then d ← guards.foldlM (appendLine s input []) d
+    if let some guards := matchGuards[i]? then d ← guards.foldlM (appendLine s input extents []) d
     if starts.contains i then d := {d with labels := (markAt true i,d.body.size) :: d.labels}
     if let some line := lines[i]? then
       if let .text ("unwind" :: names) := line.content then
@@ -227,7 +228,9 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
         d := {d with priorityFields? := fields?}
         priority := groups
       else
-        d ← appendLine s input priority d line
+        let locals := d.locals
+        d ← appendLine s input extents priority d line
+        extents := extents.afterLine locals d
         priority := []
   return ← ValueInputs.expand d
 

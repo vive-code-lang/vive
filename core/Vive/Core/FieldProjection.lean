@@ -120,4 +120,9 @@ def extentIndex (p : Proc) : ExtentIndex :=
       funext records d
       simp only [args.property,locals.property,slotType,extentReceiver,declaredSlot?,Option.map_orElse]⟩
 
+/-- Parallel cuts can append private captures to the declaration. -/
+def ExtentIndex.afterLine (idx : ExtentIndex) (locals : List Slot) (p : Proc) : ExtentIndex :=
+  if withPtrEq locals p.locals (fun _ => locals.length == p.locals.length)
+      (by intro h; rw [h,beq_self_eq_true]) then idx else extentIndex p
+
 end Vive.Core.FieldProjection
