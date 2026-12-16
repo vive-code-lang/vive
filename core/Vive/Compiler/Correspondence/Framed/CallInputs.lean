@@ -633,6 +633,11 @@ def NamedInput.window? (x : NamedInput) (term : Expr) : Option Surface.Frame.Sib
   let (a,n) ← g.extent?
   return ⟨a.saved,n.saved,term⟩
 
+private def NamedInput.issued (x : NamedInput) (dst : String) : NamedInput :=
+  if x.slot == dst then x else
+  let grant := x.grant?.getD {indices := []}
+  {x with grant? := some {grant with opened? := some dst}}
+
 def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array NamedInput)
     (residents : Array Surface.Frame.ResidentRow) (terms : Array Expr) (required := true) : Read (Array NamedInput) := do
   let calls := (← read).calls
@@ -641,12 +646,9 @@ def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array Nam
     let x := actual[k]!
     guard (!f.type.any child && !residents.any (fun r => (r.paths.lookup x.formal).isSome))
     x.window? terms[k]!
-  let slots := fields.zip (actual.toList.map NamedInput.actual)
+  let slots := fields.zip (actual.toList.map NamedInput.slot)
   let issued ← issueArguments site slots window? (if required then .grant else .call)
-  return actual.zipWith (fun x dst =>
-    if x.actual == dst then x else
-    let grant := x.grant?.getD {indices := []}
-    {x with grant? := some {grant with opened? := some dst}}) issued
+  return actual.zipWith NamedInput.issued issued
 
 /-- Keep the current loans and their cleanup obligations in one frame.
     The fold calls the reader once before advancing to the next operand. -/
@@ -741,9 +743,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       if retained || (computed && c.signature.mode f == .take) then
         unless (← typeOf v.actual).any (ctx.calls.canSkipDrop scope.shapes reader) do
           discard <| keepInput arg.term.site ["drop",v.actual] retained
-      if v.grant?.isNone then
-        let s ← get
-        let target := s.choiceLenders?.bind (·.slots.lookup (.view arg.term.site f.name))
+      let s ← get
+      let target := s.choiceLenders?.bind (·.slots.lookup (.view arg.term.site f.name))
+      if v.grant?.isNone || (target.isSome && arg.window?.isNone) then
         reads := reads.add ctx.calls scope.shapes c.signature f s.types v.actual actual.size target
       unless st.uses.outer.isEmpty do request v.actual (c.signature.captureMode f)
       return ⟨pending,scan,views,next,actual.push v,reads,residents,owed⟩
@@ -758,7 +760,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           return {r with lent? := step}
         return {r with middle? := step}
       effect c.target.toSite op [dst,v.actual]
-      actual := actual.set! pos {v with actual := dst, read?}
+      actual := actual.set! pos (if v.grant?.isSome then v.issued dst else {v with actual := dst, read?})
     let extent? : String → Option (String × String) := fun name => do
       let x ← actual.find? (·.formal == name)
       let (a,n) ← x.grant?.bind Grant.extent?
@@ -809,7 +811,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         effect site "le" [d,a] .propagate
         mark site pass
     let separate := separate || !residents.isEmpty || (← get).choiceLenders?.any fun p =>
-      (actual.toList.zip original).any fun (a,e) => a.grant?.isSome && (p.slots.lookup (.view e.site a.formal)).isSome
+      (actual.toList.zip original).any fun (a,e) =>
+        (a.grant?.bind Grant.extent?).isSome && (p.slots.lookup (.view e.site a.formal)).isSome
     if separate || (cuts?.isNone && actual.size ≥ 2 && original.any Surface.Frame.Sibling.namedCut) then
       actual ← lend site fields actual residents original.toArray separate
     consumes held.reads.toList

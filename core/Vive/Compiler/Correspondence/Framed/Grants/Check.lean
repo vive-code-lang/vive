@@ -79,7 +79,7 @@ structure Supply (uses : Nat → Prop) (g : Checked) (q : CheckedProc) (actuals 
   method : Option Method
   projection : Option Method
   owner : Carrier g q actuals slot path full dst method ∨
-    ∃ holder a n, method = some (.slice a n) ∧ (Route.mk ⟨slot,path,holder⟩ full (.slice a n)).Selected g q uses
+    ∃ holder m, m.encoding? = none ∧ method = some m ∧ (Route.mk ⟨slot,path,holder⟩ full m).Selected g q uses
   cut : Carrier g q actuals full {} dst dst projection
   shape : typedProjection g q slot full path method projection
 
@@ -109,15 +109,18 @@ private def supply (sites : Indexed.Sites p q) (label : Nat) (actuals : List Nat
       return Supply.direct proof.down
     -- Another arm may open the same descriptor from different storage.
     -- Check every physical call reached by this source invocation.
-    if let some (.slice a n) := method then
-      let r : Route := ⟨⟨slot,path,full⟩,dst,.slice a n⟩
-      if small : dst < q.decl.slots.length then
+    if let some m := method then
+      let r : Route := ⟨⟨slot,path,full⟩,dst,m⟩
+      if h : (m matches .whole | .slice ..) ∧ dst < q.decl.slots.length then
+        have plain : m.encoding? = none := by
+          have := h.1
+          cases m <;> first | rfl | contradiction
         let pcs := sites.pcs.lookup label
-        let ready ← ((r.flow g q dst).checkAt g q pcs.contains "missing selected slice").toOption
+        let ready ← ((r.flow g q dst).checkAt g q pcs.contains "missing selected loan").toOption
         have selected : r.Selected g q (Frame.Order.Reached p q label) :=
-          ⟨small, fun pc state seen at_ =>
+          ⟨h.2, fun pc state seen at_ =>
             ready.down pc state seen (List.contains_iff_mem.mpr ((sites.pcs.reached label pc).mpr at_))⟩
-        return ⟨dst,some (.slice a n),none,.inr ⟨full,a,n,rfl,selected⟩,.same rfl rfl,rfl⟩
+        return ⟨dst,some m,none,.inr ⟨full,m,plain,rfl,selected⟩,.same rfl rfl,rfl⟩
     unless method matches some (.view ..) | some (.bytes ..) | none do none
     q.code.findSome? fun loan => do
       let (base,holder,initial) ← source? loan

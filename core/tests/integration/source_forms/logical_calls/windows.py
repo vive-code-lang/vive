@@ -200,6 +200,18 @@ pub fn caller(edit src:mutview<u8>) -> old count next:word
         assert (a.value, b.value, d.value) == (51, 52, 53)
         self.check_framed("renderedViews")
 
+    def test_conditional_calls_lend_whole_array_fields(self):
+        fn = self.export("""record Pair a b:word[2] derive copy forget
+fn stay(s:word[]) -> part:word[]@s => s[..]
+pub fn caller(first:bool):word
+  row := Pair([11,13],[21,23])
+  xs := if first then stay(row.a)? else stay(row.b)?
+  return xs[0]
+""", [c.c_bool], outputs=1)
+        assert observe(fn, True) == (11,)
+        assert observe(fn, False) == (21,)
+        self.check_framed("sourceProgram")
+
     def test_local_slices_share_the_selected_call_lenders(self):
         source = """fn stay(s:word[]) -> part:word[]@s => s[..]
 pub fn caller(first:bool, i:word):word
