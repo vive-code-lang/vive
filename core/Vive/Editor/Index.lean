@@ -98,9 +98,14 @@ private def Document.wireSites (d : Document) (row : Array Token) (j : Nat)
     let some (args,_) := (read.finish {path := d.path,tokens,pos := 3}).toOption | return sites
     let words := op :: args.toList.map fun a => a.bareName?.elim "" (·.text)
     for (a,k) in args.toList.zipIdx do
-      let some t := a.bareName? | continue
-      if Source.operandRole words (k+1) == .selector && (Core.PackedFormat.scalar? t.unquoted.text).isSome then
-        sites := sites.insert (d.start t)
+      unless Source.operandRole words (k+1) == .selector do continue
+      match a with
+      | .field (.name t) _ | .field (.field _ t) _ =>
+        -- Mark the selector after the layout name. Both names have declarations.
+        sites := sites.insert (d.stop t)
+      | _ =>
+        if let some t := a.bareName? then
+          if (Core.PackedFormat.scalar? t.unquoted.text).isSome then sites := sites.insert (d.start t)
   return sites
 
 open Surface.Frame.Logical Surface.Frame.Logical.Layout in

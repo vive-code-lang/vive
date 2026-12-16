@@ -127,6 +127,12 @@ Fixed layouts and storage properties have no source declaration. In
 and width. **Find References** on a word parameter called `u16le`
 includes the value inside the parentheses and skips the format.
 
+After `bytefields Header 2 tag:u16le@0`, **Go to Definition** on
+either part of `Header.tag` in `bytes.write raw Header.tag tag ?`
+selects the layout or its field. The last `tag` names the value to
+write. A local record named `Header` keeps its own fields and
+references even when they have the same names.
+
 For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data)?.` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout. In a file or package, `type View = bytes<Packet>` also exposes those fields under `raw.View.`. If you import `View as ColumnView`, `raw.ColumnView` links to `View` and each field links to `Packet`.
 
 Use **Go to Definition** on `chosen` after `place chosen = src.Cell`, on an opened name such as `Cell` in `fn read(src.Cell:bytes)`, or on `item` inside `for place item in chosen`. The link selects the local declaration. For names introduced by `src(..)` it selects `..`. For names supplied by `..Read` or `:Read` it selects `Read` in the function header. Follow `Read` there to open the signature or hover to read it. References to `Read2` include `Read{k}` in the headers that use it with `k = 2`. When `signature: src.Cell:bytes` supplies the opening in `fn read(src)`, the link selects `src`. Hover uses the type supplied by the signature, even when a local layout has the same name.

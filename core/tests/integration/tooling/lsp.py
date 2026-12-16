@@ -209,6 +209,16 @@ def session(work):
               "\n  read raw[0] u16le(v)\n  if try bytes.read x raw 0 u16le\n    return v +% x\n  return v\n")
     ask("formats", "references", "sequence", 0, 5, context={"includeDeclaration": False})
     ask("payload", "references", "sequence", 3, payload.rindex("u16le"), context={"includeDeclaration": False})
+    open_file("wire_methods", "pub fn tag(n:word):word => n\n")
+    wire_call = "  return Header.tag +% x +% Header.tag(0)?\n"
+    open_file("named_wire", "import wire_methods as Header\nbytefields Header 2 tag:u16le@0\n"
+              "record Local tag:word extent:word derive copy forget\n"
+              "pub fn read(edit raw:mutbytes, tag:word):word\n  set n Header.extent\n  Header:Local := ..0\n"
+              "  Header.tag = n\n  bytes.write raw Header.tag tag ?\n  bytes.read(x, raw, Header.tag)?\n" + wire_call)
+    ask("wire-name", "references", "named_wire", 1, 11, context={"includeDeclaration": False})
+    ask("wire-tag", "references", "named_wire", 1, 20, context={"includeDeclaration": False})
+    ask("record-tag", "references", "named_wire", 2, 13, context={"includeDeclaration": False})
+    ask("wire-call", "definition", "named_wire", 9, wire_call.rindex("tag"))
     open_file("boxes", "pub record `my-box`<T> data:T\n")
     props = ("import boxes (`my-box` as Box)\nvariant Flag = Idle | Active\n"
              "fn size(input:bytes, box:&Box<buffer<u8>>, state:&Flag): word\n")
@@ -417,6 +427,9 @@ pub fn main(i3:word,other:word):word
     assert values["layout-call"]["uri"] == doc("formats")["uri"]
     assert not values["formats"], values["formats"]
     assert [r["range"]["start"] for r in values["payload"]] == [at(3, payload.rindex("u16le"))]
+    for key, lines in [("wire-name", [4, 7, 8]), ("wire-tag", [7, 8]), ("record-tag", [6, 9])]:
+        assert [r["range"]["start"]["line"] for r in values[key]] == lines, (key, values[key])
+    assert values["wire-call"]["uri"] == doc("wire_methods")["uri"]
     assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
     assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
     assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]

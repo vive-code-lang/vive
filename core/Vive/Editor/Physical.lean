@@ -271,12 +271,23 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
       let target := i.globals[name]?
       let endpoint := Surface.NumericMember.named? selector
       let scalar := member.text == "from_bits" || (endpoint.isSome && (Core.primitiveConversion key || p.params.contains key))
-      unless scalar || target.isSome do continue
+      let wire := !i.calls.byteLayouts.isEmpty && (selector == "extent" || i.syntaxSites.get.contains (i.doc.stop owner))
+      unless scalar || target.isSome || wire do continue
       let pos := i.doc.start owner
       let slot := (i.visible? pos key).filter (·.kind == .variable)
+      let live (_ : Unit) := slot.any fun s => header.contains key ||
+        (Surface.Authoring.continuedRow i.doc.rows s.range.start.line).2 ≤ pos.line
+      if wire && (selector != "extent" || !(live () || i.doc.isCallee member)) then
+        let (layout,start) := i.doc.nameAt owner
+        if let some s := i.hiddenTypes[layout]? <|> i.globals[layout]? then
+          if i.calls.byteLayouts.contains s.typeName then
+            sites := sites.push ⟨{s with name := layout},⟨start,i.doc.stop member⟩⟩
+            if let some f := i.fields[s.typeName]?.bind (·[selector]?) then
+              sites := sites.push ⟨{f with name := layout ++ "." ++ selector},i.doc.span (member,member)⟩
+            else builtins := builtins.insert (i.doc.start member)
+            continue
       if scalar then
-        let place := slot.any fun s => header.contains key ||
-          (Surface.Authoring.continuedRow i.doc.rows s.range.start.line).2 ≤ pos.line
+        let place := live ()
         let shapes : Surface.Frame.RecordShapes := {procedure? := some ⟨p.name,p.params,p.bounds⟩}
         let builtin := match endpoint with
           | some op => !place && (shapes.scalarEndpoint? i.calls (some owner) key op).isSome && !i.doc.isCallee member
@@ -1049,12 +1060,18 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let (_,tokens,refs) := fieldSites doc site substitutions
         if doc.uri == idx.doc.uri then
           for ref in refs do annotations := annotations.push {ref with role := .intrinsic}
-        if let "type" :: _ :: "packed" :: cells := words then
-          let .ok (id,entries) := Core.packedDeclaration n cells | continue
-          let s := {symbol with typeName := id.val}
-          if inScope then idx := idx.presentType visible s
-          idx := idx.declaredFields doc id.val (packetSymbols doc site entries tokens owner) env.get.isSome
-          continue
+        let layout : Option (String × Core.PackedFields) := do
+          if let "type" :: _ :: "packed" :: cells := words then
+            let (id,fields) ← (Core.packedDeclaration n cells).toOption
+            return (id.val,fields)
+          let wire ← (Core.ByteFields.parse words).toOption
+          let fields := wire.fields.foldl (fun (fields : Core.PackedFields) f =>
+            fields.insert f.name ⟨.integer f.layout,some f.offset.toNat⟩) {}
+          return (name,fields)
+        let some (key,entries) := layout | continue
+        if inScope then idx := idx.presentType visible {symbol with typeName := key}
+        idx := idx.declaredFields doc key (packetSymbols doc site entries tokens owner) env.get.isSome
+        continue
       if inScope then idx := idx.presentType visible symbol
       if kind == "type" && doc.uri == idx.doc.uri then
         let (row,_) := Surface.Authoring.continuedRow doc.rows (t.line-1)
