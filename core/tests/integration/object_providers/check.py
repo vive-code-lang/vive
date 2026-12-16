@@ -42,6 +42,12 @@ def frame_symbols(root):
     source = root / 'frames.vive'
     source.write_text("""pub extern c proc receive = vive_reserve_private in x?:word ok x err -
 pub extern c proc offset = vv_loop_offset in x:word down:bool y:word z?:word ok x down y z err x down y
+record Cell allocator c vv_object_allocate vv_workspace_free value:word
+pub fn storage() -> n:word
+  let data:buffer<Cell>
+  buffer.init(data, 1)?
+  n = data.capacity
+  drop data
 pub proc read in data:owner x?:word ok data x err data x
   call receive x else refused
   return ok
@@ -61,13 +67,22 @@ end
     # Neither the copied owner nor the branch can take names from the provider
     # or another public entry in the same translation unit.
     unit = subprocess.check_output([NATIVE, 'export-local', source, 'receive', 'vive_pair_first',
-                                    'read', 'vive_init', 'flip', 'vive_allocation_policy', 'offset', 'vive_offset',
+                                    'read', 'vive_init', 'flip', 'vive_allocation_policy',
+                                    'offset', 'vive_offset', 'storage', 'vive_storage',
                                     '--trust-foreign-module', source], text=True)
-    # The owner pulls in the loop guards. A matching external signature
-    # must still reach the provider in the other translation unit.
-    provider = root / 'offset.c'
+    # The owner and custom allocator select runtime headers whose private
+    # functions once took these calls away from the linked providers.
+    provider = root / 'providers.c'
     provider.write_text("""#include <stdint.h>
 #include <stdbool.h>
+#include <stdlib.h>
+unsigned releases;
+void *vv_object_allocate(size_t bytes, size_t alignment) {
+    static unsigned calls;
+    (void)alignment;
+    return ++calls == 1 ? NULL : malloc(bytes);
+}
+void vv_workspace_free(void *p) { ++releases; free(p); }
 bool vv_loop_offset(uint64_t x, bool down, uint64_t y, uint64_t *out) {
     *out = 100 + (down ? x - y : x + y);
     return true;
@@ -75,12 +90,15 @@ bool vv_loop_offset(uint64_t x, bool down, uint64_t y, uint64_t *out) {
 """)
     caller = root / 'mixed.c'
     caller.write_text(unit + """
+extern unsigned releases;
 bool vive_reserve_private(uint64_t *out) { *out = 41; return true; }
 int main(void) {
     uint64_t out;
     return !(vive_pair_first(&out) && out == 41 && vive_init(NULL, 0, &out) && out == 41
              && vive_allocation_policy(&out) && out == 1
-             && vive_offset(1, false, 2, &out) && out == 103);
+             && vive_offset(1, false, 2, &out) && out == 103
+             && !vive_storage(&out) && out == 103
+             && vive_storage(&out) && out == 1 && releases == 1);
 }
 """)
     subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-pthread', '-I', CORE / 'runtime',

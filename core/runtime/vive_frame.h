@@ -19,7 +19,7 @@ static inline void vv_issue_owner(struct vive_row *row, vv_owner *owner) {
     vv_rt_issue(row);
 }
 
-static inline void vv_workspace_free(void *data) { VV_FREE(data); }
+static inline void vv_rt_workspace_free(void *data) { VV_FREE(data); }
 
 #if defined(__GNUC__)
 __attribute__((cold))
@@ -28,7 +28,7 @@ static inline uint64_t *vv_workspace_grow(vv_word_workspace *workspace, size_t c
     uint64_t *next = vv_allocation_result(VV_MALLOC(count * sizeof *next));
     if (next) {
         vv_word_workspace_dispose(workspace);
-        *workspace = (vv_word_workspace){.data = next, .capacity = count, .release = vv_workspace_free};
+        *workspace = (vv_word_workspace){.data = next, .capacity = count, .release = vv_rt_workspace_free};
     }
     return next;
 }

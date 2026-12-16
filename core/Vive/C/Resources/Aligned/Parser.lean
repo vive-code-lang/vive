@@ -31,7 +31,7 @@ private def layout : Read (Field × Field × UInt64 × Field) := do
   return (gap,mask,low,save)
 
 private def allocate (header : String) : Option Allocate :=
-  Read.function header "void" "*vv_object_allocate" "size_t bytes, size_t alignment" do
+  Read.function header "void" "*vv_rt_object_allocate" "size_t bytes, size_t alignment" do
     let base ← term "if (alignment <= _Alignof(max_align_t)) return vv_allocation_result(VV_REALLOC(NULL,"
     let more ← term ")); size_t extra = sizeof(void *) +"
     let sub ← reduction
@@ -43,7 +43,7 @@ private def allocate (header : String) : Option Allocate :=
     return ⟨base,more,sub,size,available,n,addend,gap,mask,low,save⟩
 
 private def deallocate (header : String) : Option Deallocate :=
-  Read.function header "void" "vv_object_deallocate" "void *data, size_t bytes, size_t alignment" do
+  Read.function header "void" "vv_rt_object_deallocate" "void *data, size_t bytes, size_t alignment" do
     let tested ← term "(void)bytes; void *base = data; if ("
     let before ← term "> _Alignof(max_align_t)) memcpy(&base, (unsigned char *)data -"
     skip ", sizeof base); VV_FREE(base);"

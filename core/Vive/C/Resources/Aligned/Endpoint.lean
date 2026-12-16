@@ -42,7 +42,7 @@ private def readType (ts : Tokens) : Option (String × Tokens) := do
   let .name name :: ts ← consume ", sizeof(" ts | none
   let .name align :: ts ← consume "), _Alignof(" ts | none
   guard (name = align)
-  return (name,← consume "), (vv_storage_allocator){vv_object_allocate, vv_object_deallocate});" ts)
+  return (name,← consume "), (vv_storage_allocator){vv_rt_object_allocate, vv_rt_object_deallocate});" ts)
 
 private def header : Tokens → Option (Site × Tokens)
   | .name "vv_host_buffer_free" :: .symbol "(" :: .name "p" :: rest => some (.store .buffer,rest)

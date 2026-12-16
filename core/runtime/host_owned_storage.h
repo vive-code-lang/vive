@@ -17,7 +17,7 @@ typedef struct {
 
 /* Preserve the ordinary allocator hooks, including their refusal policy.
    Only allocations wider than max_align_t need the saved base pointer. */
-static inline void *vv_object_allocate(size_t bytes, size_t alignment) {
+static inline void *vv_rt_object_allocate(size_t bytes, size_t alignment) {
     if (alignment <= _Alignof(max_align_t))
         return vv_allocation_result(VV_REALLOC(NULL, bytes));
     size_t extra = sizeof(void *) + alignment - 1;
@@ -30,7 +30,7 @@ static inline void *vv_object_allocate(size_t bytes, size_t alignment) {
     return data;
 }
 
-static inline void vv_object_deallocate(void *data, size_t bytes, size_t alignment) {
+static inline void vv_rt_object_deallocate(void *data, size_t bytes, size_t alignment) {
     (void)bytes;
     void *base = data;
     if (alignment > _Alignof(max_align_t))

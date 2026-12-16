@@ -321,7 +321,7 @@ def Layout.storeArgs (l : Layout) (elem : Ty) : String :=
   let allocator := match l.allocator? elem with
     | some a => l.allocatorName a
     | none =>
-      let symbols := if (l.hostBinding elem).isSome then "vive_host_" else "vv_object_"
+      let symbols := if (l.hostBinding elem).isSome then "vive_host_" else "vv_rt_object_"
       "(vv_storage_allocator){" ++ symbols ++ "allocate, " ++ symbols ++ "deallocate}"
   ", sizeof(" ++ l.ctype elem ++ ")" ++
     (if l.layoutAllocator elem then ", _Alignof(" ++ l.ctype elem ++ "), " ++ allocator else "")
