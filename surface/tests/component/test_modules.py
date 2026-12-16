@@ -49,6 +49,43 @@ pub fn probe(lane:word):word
         for name in ('Use', 'Head'):
             self.assertNotEqual(reports[0][name], reports[2][name])
 
+    def test_worker_role_selected_from_a_collection_keeps_its_origin(self):
+        reader = """signature: lane_b:u32
+pub fragment Read(place dst, syntax keys)
+  static for key in keys
+    step := fn({key}):word => word({key} -% 1)
+    dst = step(0)?
+"""
+        provider = """import reader (Read)
+signature: lane_a:u8 lane_b:u8
+static table Keys
+  lane_b
+pub fragment Fixed(place dst)
+  expand Read(dst,Keys)
+pub fragment Choose(place dst, syntax job, syntax tag=a, syntax roles=[lane_{tag}])
+  expand job(dst,roles)
+"""
+        caller = """import lib (Fixed,Choose)
+import reader (Read)
+pub fn probe():word
+  x := 0
+  y := 0
+  expand Fixed(x)
+  expand Choose(y,Read,b)
+  return x + y
+"""
+        reports = []
+        for lib, helper, expected in [(provider, reader, 510), (provider, reader.replace('u32', 'u64'), 510),
+                                      (provider.replace('lane_b:u8', 'lane_b:u16'), reader, 131070)]:
+            files = {'reader.vive': helper}
+            reports.append(request('api', path='lib.vive', files=files, source=lib)['templates'])
+            files['lib.vive'] = lib
+            run = request('run', path='main.vive', files=files, source=caller, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+        self.assertEqual(reports[0], reports[1])
+        for name in ('Fixed', 'Choose'):
+            self.assertNotEqual(reports[0][name], reports[2][name])
+
     def test_fragment_reports_the_setting_used_by_a_literal_worker_input(self):
         provider = """signature: lane:u8 spare:u8
 pub fragment Use(place dst, syntax lane)

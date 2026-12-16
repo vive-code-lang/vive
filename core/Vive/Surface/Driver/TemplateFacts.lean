@@ -236,6 +236,19 @@ private def boundTypes (args : Captured) (text : String) (lookup : String → Op
   (typeRoots [text] args.contains).flatMap fun n =>
     (lookup n).toList.flatMap Fixed.refs
 
+/-- A supplied whole cell reads its default. A name composed with
+    an overridable component still selects other lexical declarations. -/
+private def selectedCells (site : Origin) (args : Captured) (text : String) (known : Keys) : String := Id.run do
+  let .ok ts := lex site.1 text site.2 | return Frame.Substitution.text text known
+  let tokens := Frame.rowTemplate ts
+  let fixed := Thunk.mk fun _ => args.filterMap fun _ v => (v.filter (·.literal)).map (·.text)
+  let (out,rest) := Frame.DeclarationFamily.tokenSpan {path := site.1,tokens} (tokens.size-1) ("","") fun (out,rest) t gap =>
+    let rest := if gap then rest.push ' ' else rest
+    if t.text.contains '{' && !Frame.Family.bracedName t.text then
+      (out ++ Frame.Substitution.text rest known ++ Frame.Substitution.text t.text fixed.get,"")
+    else (out,rest ++ t.text)
+  return out ++ Frame.Substitution.text rest known
+
 /-- In `Cell<Item>`, the constructor and its argument can come from
     different files. Keep each type's scope when forwarding the expression. -/
 private def fixedName (site : Origin) (args : Captured) (text : String) : Option Fixed :=
@@ -244,7 +257,9 @@ private def fixedName (site : Origin) (args : Captured) (text : String) : Option
   if !compoundType text then lookup text else
   let known := args.filterMap fun _ value => value.map (·.text)
   let refs := boundTypes args text lookup
-  some {site,text := Frame.Substitution.text text known,refs? := some refs}
+  let text := if text.front == '[' && text.contains '{' then selectedCells site args text known
+    else Frame.Substitution.text text known
+  some {site,text,refs? := some refs}
 
 private structure Review extends Source.HeaderBindings where
   tables : String → Frame.TableScope
@@ -2190,23 +2205,23 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     layouts := layoutTypes b f [] inputs text {} :: layouts
   return {catalog with direct := reads,columnTypes,layouts := layouts.reverse.flatten ++ catalog.layouts}
 
-private def groupedOperand (assembly : Bool) (text : String) :=
-  text.front == '(' && text.back == ')' || assembly && text.front == '[' && text.back == ']'
+private def groupedOperand (text : String) :=
+  text.front == '(' && text.back == ')' || text.front == '[' && text.back == ']'
 
 /-- An assembly loop can select a bracketed list's members. A
     parenthesized list or a marker can supply a whole call's operands. -/
-private def suppliedList? (assembly : Bool) (link : Link) :=
-  link.tuple?.filter fun (_,text) => assembly || text.front == '(' || text == ".."
+private def suppliedList? (link : Link) :=
+  link.tuple?.filter fun (_,text) => text.front == '(' || text == ".."
 
-private def suppliedTuple (assembly : Bool) (p : Operand) :=
-  !p.input.captured && !omitted p && groupedOperand assembly p.text
+private def suppliedTuple (p : Operand) :=
+  !p.input.captured && !omitted p && groupedOperand p.text
 
 /-- A list written in a default sees only the preceding inputs. -/
 private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured)
     (links : Thunk Links) : StateM Reads (Thunk Links) := do
   let default? := fun (p : Frame.TemplateFormal) =>
     p.default?.filter fun text => !p.input.captured &&
-      (text == ".." || groupedOperand (f.assembly || !f.statements) text) && !passed.contains p.key
+      (text == ".." || groupedOperand text) && !passed.contains p.key
   unless f.parameters.any (fun p => (default? p).isSome) do return links
   let mut earlier : Captured := {}
   let mut names : Links := {}
@@ -2251,7 +2266,7 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
       -- Resolve a supplied expression at its original type sites. Later
       -- helpers may forward it verbatim or embed it in another expression.
       let layouts := if omitted p then [] else queries text expressions.get
-      let tuple? := tuple?.bind fun i => if suppliedTuple true p then some (i,text) else none
+      let tuple? := tuple?.bind fun i => if suppliedTuple p then some (i,text) else none
       {text := raw,reads,layouts,tuple?,kind := if argument then .caller else .fixed}
     let given := !omitted p && !p.input.captured
     let values? := if direct && !p.text.isEmpty then some observed else none
@@ -2555,20 +2570,43 @@ private def recordRole (b : Review) (role : Fixed) : StateM Reads Unit := do
     let value := {source with named,defaultType}
     modify fun r => {r with workerRoles := r.workerRoles.insert role.site value}
 
+/-- A table or list passed to a helper keeps its supplier's settings. -/
+private def columnSite? (rows : Scopes) (line : Nat) (inputs : Captured) (word : String) : Option Origin := Id.run do
+  let mut column := Frame.Family.roleKey word
+  let mut index := rows.sites[line]?.getD 0
+  for _ in [:index] do
+    if index == 0 then break
+    let group := rows.groups[index]!
+    index := group.parent
+    if group.dependency.isEmpty then continue
+    let some loop := group.loops.head? | continue
+    unless loop.names.any (fun key => Frame.Family.roleKey key == column) do continue
+    if let some arg := argument? inputs group.dependency then return some arg.site
+    column := Frame.Family.roleKey group.dependency
+  return none
+
 /-- Review omitted roles where the worker obtained their names.
     A readable literal role shadows any identically named syntax input. -/
 private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : Thunk Captured)
-    (ts : Array Token) (bound : Bool) (shape : Option Frame.Logical.Header) : StateM Reads Unit := do
+    (ts : Array Token) (bound : Bool) (shape : Option Frame.Logical.Header)
+    (scopes : Thunk Scopes := .pure {}) (line := 0) : StateM Reads Unit := do
   let omitted := fun (t : Token) => Id.run do
     let some i := ts.findIdx? (fun u => u.line == t.line && u.column == t.column) | return none
     return if ts[i+1]?.any (·.text == ":") then none else some (selectorName t)
   let names := shape.elim ((Frame.Logical.workerNames ts 2).roles.filterMap omitted) fun h =>
     (h.inputs ++ h.outputs).filterMap (·.typeRole?)
   for key in names do
-    let some role := (if key.front == '{' then catalogName f.definitionId known.get key
-      else if bound && shape.isSome then some {site := f.definitionId,text := key}
-      else fixedSelection f known.get key) | continue
-    recordRole b role
+    if key.contains '{' then
+      let rows := scopes.get
+      let loops := (rows.at? line).elim [] (·.loops)
+      let (args,selected) := loopRows (symbolic known) known loops key
+      let site := (columnSite? rows line known.get (leadingName key)).getD f.definitionId
+      for name in selected do
+        if let some role := catalogName site args.get name then recordRole b role
+    else
+      let role? := if bound && shape.isSome then some {site := f.definitionId,text := key}
+        else fixedSelection f known.get key
+      if let some role := role? then recordRole b role
 
 private def matchingTemplates
     (names : String → Array String) (find? : Origin → String → Option Frame.DeclarationFamily)
@@ -2619,6 +2657,9 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
     next := stop
     if root == ".." && stop == i+1 then
       spread := true
+      continue
+    if !assembly && root == "[" && c.tokens[stop-1]!.text == "]" then
+      names := Frame.DeclarationFamily.tokenText {c with pos := i} stop :: names
       continue
     if root.front.isDigit || stop == i+1 && !possible root then continue
     unless Identifier.valid (Frame.Family.roleKey root) true || root.contains '{' do continue
@@ -3090,7 +3131,7 @@ private def retainedLists (b : Review) (tuples : Array OperandScope) (route : Th
     StateM ListOffers (List ListOffer) := do
   if tuples.isEmpty then return []
   let lists := fun (links : Thunk Links) (names : List String) =>
-    names.filterMap fun name => (input? links.get name).bind (suppliedList? assembly)
+    names.filterMap fun name => (input? links.get name).bind Link.tuple?
   let roots := lists route names
   if roots.isEmpty then return []
   let key := (assembly,roots)
@@ -3099,8 +3140,9 @@ private def retainedLists (b : Review) (tuples : Array OperandScope) (route : Th
     let view := if !c.tokens.any (·.text == "<") then c else
       let sites := openAngles owner.early owner.loops c (applicationShape c)
       sites.get.groups.foldl comparisonView c
-    let (words,range) := if key.2 == ".." then ([],true) else
-      fragmentOperands owner.family true {view with pos := 1} (assembly := assembly) (args := owner.early)
+    let (words,range) := if key.2 == ".." then ([],true)
+      else if !assembly && key.2.front == '[' then ([key.2],false)
+      else fragmentOperands owner.family true {view with pos := 1} (assembly := assembly) (args := owner.early)
     let slots := if !range then [] else
       let visible := owner.family.locals.visible owner.line (inputKeys owner.family owner.early)
       rangeSlots visible.keys owner.loops
@@ -3131,7 +3173,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let key := selectorName (target?.getD {token with role := .spelling root.text})
   let cursor ← get
   let copied? := if tuples.isEmpty || cursor.pos+2 != cursor.tokens.size then none else
-    ((input? links.get cursor.tokens[cursor.pos]!.text).bind (suppliedList? false)).bind (listOperand? tuples)
+    ((input? links.get cursor.tokens[cursor.pos]!.text).bind suppliedList?).bind (listOperand? tuples)
   let original := cursor
   let cursor := copied?.elim cursor Prod.snd
   let owner? := copied?.map Prod.fst
@@ -3340,6 +3382,28 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     headingTypes owner b (Thunk.mk fun _ => markers inputs) inputs none (fun _ => false) ⟨text,.pure text⟩ name types
   modify fun r => {r with signatures := r.signatures ++ uses.getD #[], types := refs :: r.types}
 
+/-- A caller can select a worker role from any column of a
+    supplied list, table or code family. -/
+private def collectionRoles (b : Review) (args : Captured) (value : Fixed) : StateM Reads Unit := do
+  let site := value.site
+  if value.text.front == '[' && value.text.back == ']' then
+    let tokens := Frame.rowTemplate (codeTokens site ((value.text.drop 1).dropRight 1))
+    let .ok (rows,_) := Pass.finish (Frame.Family.tableLine Frame.DeclarationFamily.textual) {path := site.1,tokens} | return
+    for (_,row) in rows do
+      for key in row do
+        if let some arg := catalogName site args key then recordRole b arg
+  else
+    let some defaults := b.roles.get[site]? | return
+    let .ok roles := defaults.get | return
+    if roles.named.isEmpty && roles.defaultType.isNone then return
+    let codes := b.books site.1
+    for name in catalogNames b {} value (fun v => v.codes.keys.toArray ++ v.tables.keys.toArray) do
+      if let some (.table t) := codes.namedRows? name then
+        for row in t.rows do
+          for key in row do recordRole b {site,text := key}
+      if let some group := codes.group? name then
+        for (key,_) in group.members do recordRole b {site,text := key}
+
 private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (assembly : Bool)
     (o : OperandScope) (names : List String) : StateM Reads (List Selection) := do
   -- Fragment lookup precedes statement selection. The caller
@@ -3350,11 +3414,16 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
   unless assembly do
     for args in rows do
       for key in names do
+        if key.front == '[' then
+          collectionRoles b args {site := f.definitionId,text := key}
+          continue
         let role? := if key.contains '(' || key.contains ':' then fixedArgument b f.definitionId args false key
           else catalogName f.definitionId args key
         if let some role := role? then
           if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role
-          else recordRole b role
+          else
+            recordRole b role
+            collectionRoles b args role
   return rows.toList.flatMap fun args =>
     names.flatMap (fragmentChoices templates.get f true assembly (.pure args))
 
@@ -3994,7 +4063,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           -- spelling here could select a namesake in the relay.
           let read := fun (o : OperandScope) (names : List String) =>
             let words := if lists.isEmpty then names else
-              names.filter fun name => ((input? o.route.get name).bind (suppliedList? assembly)).isNone
+              names.filter fun name => ((input? o.route.get name).bind Link.tuple?).isNone
             if words.isEmpty then pure [] else reviewOffers templates b assembly o words
           let direct ← read operands call.fragments
           let extra ← lists.mapM fun list => read list.owner list.words
@@ -4047,7 +4116,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           (Thunk.mk fun _ => relevantNames f loops call)
           (fun words => jointInputs b templates available.get call words) (some target) alternatives else (#[[]],.pure [],[])
         let declared := local_
-        let tuple? := if target.operands.any (suppliedTuple assembly) then some r.tuples.size else none
+        let tuple? := if target.operands.any suppliedTuple then some r.tuples.size else none
         if tuple?.isSome then
           let owner : OperandScope := {family := f,line,early := keys,route,local_,links,inputs,loops,dispatch,procedural}
           r := {r with tuples := r.tuples.push owner}
@@ -4256,7 +4325,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       else if (typed || emitted || settings) && !(emitted && symbolic) then
         let header := Frame.Logical.parseTokens f.file none ts env.signatures defaults
         shape := (if assembly then header.bind (Source.Headers.assemblyHeader ts) else header).toOption
-      if settings && closure then workerSettings f b known ts (literal || words[op]!.text == ":=") shape
+      if settings && closure then
+        workerSettings f b known ts (literal || words[op]!.text == ":=") shape headerRows j
       let mut applied := false
       let mut settings? := some []
       if let some h := shape then

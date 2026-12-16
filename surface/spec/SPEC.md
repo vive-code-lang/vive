@@ -1541,7 +1541,10 @@ retain the same settings. The public template report includes
 the worker's selected settings, even for a private helper. When the
 caller selects the helper, an operand that supplies a role name or
 a worker heading can supply those settings. The report includes them
-at the site that supplied the name.
+at the site that supplied the name. A column selected from a list,
+static table or code family can also supply a worker input. A cell
+such as `lane_{tag}` uses the settings in the file that supplied
+`lane_`. The report follows the names a caller can select with `tag`.
 See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.

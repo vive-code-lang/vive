@@ -5161,6 +5161,11 @@ passes `lane` to a helper that the caller selects, the helper can
 use it to name a worker input. Review the settings for `lane` even
 if the fragment leaves the input list to the helper. A whole heading
 such as `syntax intro=fn(lane):word` can inherit them too.
+A helper can select a role from a list, static table or code family.
+For `syntax tag=a, syntax keys=[lane_{tag}]`, check the settings of
+other matching names such as `lane_b` if callers can supply `b`.
+The file that wrote `lane_` supplies those settings, even when the
+helper declares its own `lane_b`.
 
 Within a template or its selection, expansion and input rows, `constants`,
 `columnTypes`, `referencedTypes` and `referencedFrames` can gain names.
