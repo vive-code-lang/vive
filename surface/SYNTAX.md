@@ -4493,6 +4493,10 @@ If only the private columns `i` and `{i}` exist, a backticked
 `` `i` `` can fall back to `{i}` in an interpolation. Both
 `Tag::{key}` and `Book_{key}` then use that column. A whole
 catalog name such as `{key}::Price` can still use the literal name.
+A helper keeps the binding of each field name. Pass `tag` to both
+`syntax {K}` and `syntax target`. Inside `static for {K} in [marker]`,
+a helper receiving `Packet.{K}` and `Packet.{target}` gets
+`Packet.marker` and `Packet.tag` even if it declares its own `{tag}` column.
 If an inner loop gets its column name from a syntax input, a
 private `{col}` still selects its own column. Passing that
 selection to a helper gives `Tag::{key}` and `Book_{key}` the

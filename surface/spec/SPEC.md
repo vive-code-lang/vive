@@ -5531,9 +5531,9 @@ explicitly forwards the column MUST select that declaration. Later
 helpers MUST retain the selection until another explicit use selects
 a column declared through its own input. A literal binder with the
 same spelling as the supplied type MUST NOT redirect the input.
-If two inputs supply the same layout, a protected declaration
-through one input MUST preserve the other input’s layout and
-defining module.
+If two inputs supply the same layout or field name, a protected
+declaration through one input MUST preserve the other input’s
+binding and defining module even when a later helper shadows that name.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual

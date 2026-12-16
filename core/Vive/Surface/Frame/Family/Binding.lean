@@ -1206,6 +1206,8 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
     if earlier && recipient.any (fun site => formal?.any (lex.namesInput arg site)) then
       return (i,{width,spelling? := some (slotId header.sourceLine key)}) :: out
     if parameterOnly && !earlier then return out
+    -- Saving a hidden column cannot grant a component access to its binding.
+    if !unfilled && lex.excludes t i ((t.text.drop i).take width) key then return out
     let kept := (i,{width,spelling? := some symbol}) :: out
     -- A private input may have been declared in this same statement.
     if earlier && privateName key then return kept

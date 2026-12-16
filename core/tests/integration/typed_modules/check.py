@@ -849,6 +849,34 @@ end
     subprocess.run([BIN / 'vive', 'check', app], check=True)
 
 
+def relayed_fields(work):
+    (work / 'packet.vive').write_text("""pub bytefields Packet 8 marker:u16le@1 tag:u8@4
+pub fragment Stage(place data, syntax next, syntax {K}, syntax target)
+  static for {K} in [marker]
+    expand next(data,Packet.{K},Packet.{target})
+""")
+    app, saved = work / 'mark.vive', work / 'saved-mark.vive'
+    source = """import packet (Stage)
+fragment Put(place data, syntax first, syntax second)
+  static for {tag} in [unused]
+    bytes.write data first 513 ?
+    bytes.write data second 45 ?
+pub fn put(edit data:mutbytes):word
+  expand Stage(data,Put,tag,TARGET)
+  return 1
+"""
+    for actual, expected in [
+        ('tag', dict(status='err', result=None, mutableBytes=[[255, 1, 2]])),
+        ('{tag}', dict(status='ok', result=1, mutableBytes=[[255, 45, 0]])),
+    ]:
+        app.write_text(source.replace('TARGET', actual))
+        subprocess.run([BIN / 'surfaceCompiler', 'emit-core-export', app, '--entry', 'put',
+                        '--export-name', 'put', '-o', saved], check=True)
+        for path in (app, saved):
+            reply = subprocess.check_output([BIN / 'vive', 'run', path, 'put', 'hex:ffffff'])
+            assert json.loads(reply) == expected, reply
+
+
 def field_markers(work):
     source = work / 'fields.vive'
     source.write_text("""record Cell<T> else:T derive copy forget
@@ -1053,6 +1081,7 @@ if __name__ == '__main__':
         typed_catalogs(work)
         imported_marker_names(work)
         field_markers(work)
+        relayed_fields(work)
         ordinary(work)
         iteration(work)
         consumed_anchors(work)
