@@ -1227,8 +1227,7 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
   let marked := marks.foldl (init := []) fun out (i,m) =>
     let key := (t.text.drop i).take m.width
     let request := choice lex p.env m key
-    let slot := if key.front == '{' then (lex.protectedKey? p.env request).getD key else cellKey p.env request
-    carry out i m.width slot false
+    carry out i m.width (cellKey p.env request) false
   let input := if !assembled t then
       let key := firstKey p.env t lex
       let slot := cellKey p.env key

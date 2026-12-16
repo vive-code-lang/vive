@@ -5431,8 +5431,9 @@ such as `key::Fee`, `key.field`, `key[0]` or `key(1)?`.
 For `` syntax `col` ``, if one of `{col}` or `` {`col`} `` is a
 column and the other names a supplied worker signature, forwarding
 that other spelling MUST retain the signature's fields and modes.
-Quoting the actual argument MUST NOT change which spelling refers
-to the column. This also applies to operands inside selectors.
+Quoting the actual argument or selecting it from a caller's static
+row MUST NOT change which spelling refers to the column. This also
+applies to operands inside selectors.
 A required role at `expand Read(..)` also uses the nearest worker that
 binds it. If a selected contract omits the role, the fragment MUST
 retain any binding supplied by an enclosing worker. A selection inside

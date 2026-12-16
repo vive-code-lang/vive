@@ -2082,7 +2082,10 @@ pub fn caller() -> result:word
 
     def test_quoted_worker_input_keeps_its_field_and_edit_mode(self):
         spellings = (("{col}", "{`col`}"), ("{`col`}", "{col}"))
-        for (column, key), actual in product(spellings, ("target", "`target`")):
+        calls = ("expand Select(result,Change,target)",
+                 "expand Select(result,Change,`target`)",
+                 "static for T in [target]\n    expand Select(result,Change,{T})")
+        for (column, key), call in product(spellings, calls):
             source = f"""record Item value:word derive copy forget
 record Pair left:Item right:Item derive copy forget
 signature edit: decoy.left.value:Pair
@@ -2100,7 +2103,7 @@ fragment Change(place dst,syntax head)
   done := worker(edit pair)?
   dst = pair.left.value *% 10 +% pair.right.value +% done
 pub fn caller() -> result:word
-  expand Select(result,Change,{actual})
+  {call}
 """
             self.assertEqual(observe(self.export(source, [], outputs=1)), (19,))
             self.check_framed("sourceProgram")
