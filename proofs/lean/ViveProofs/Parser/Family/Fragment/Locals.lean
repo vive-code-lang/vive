@@ -343,10 +343,10 @@ private theorem shifted_holes (parts : LocalMarks) (r : RowOrigin) (col n : Nat)
       cases q : (r.token (col+i)).uses r <;>
         simp [pieceSite,pieceScopes,List.filterMap_cons,first,h,q]
 
-/-- Defaults retain every earlier selection. A braced name or a whole
-    input alias also records the input slot. -/
-theorem default_scope {row : RowOrigin} {id : String × Nat} (site : row.statement? = some id)
-    (parameter : row.role = .parameter) (read : row.token column = .bound key entry i) :
+/-- Defaults and annotations retain earlier selections. A braced name or
+    a whole input alias also records the slot. -/
+theorem parameter_scope {row : RowOrigin} {id : String × Nat} (site : row.statement? = some id)
+    (parameter : row.role.isParameter = true) (read : row.token column = .bound key entry i) :
     let slot? := if key.front == '{' || (i == 0 && row.fragment.any (·.source == key))
       then some key else none
     (row.token column).uses row = (id,.selected slot?) :: ((entry.bind fun k => k.parameters.lookup i).getD []) := by

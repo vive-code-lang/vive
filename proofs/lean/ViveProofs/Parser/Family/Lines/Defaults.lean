@@ -20,9 +20,9 @@ theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
 open Diagnostics.Substitution in
 /-- Default operands use the statement's private keys during substitution. -/
 theorem default_spelling (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :
-    (DeclarationFamily.markedDefault src env keys family).1 = String.mk
+    (DeclarationFamily.markedText src env keys family .default).1 = String.mk
       ((parts env src.toList .bare (family.statement?.map fun _ => {source:=src,keys})).flatMap Segment.output) := by
-  unfold DeclarationFamily.markedDefault DeclarationFamily.markedText
+  unfold DeclarationFamily.markedText
   dsimp only
   rw [scan_eq]
   apply String.ext
@@ -30,11 +30,12 @@ theorem default_spelling (src : String) (env : Substitution.Bindings) (keys : Lo
 
 theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily)
     (decl : family.statements = false) :
-    (DeclarationFamily.markedDefault src env keys family).1 = Substitution.text src env := by
-  simp [DeclarationFamily.markedDefault,DeclarationFamily.markedText,DeclarationFamily.statement?,decl,Substitution.text]
+    (DeclarationFamily.markedText src env keys family .default).1 = Substitution.text src env := by
+  simp [DeclarationFamily.markedText,DeclarationFamily.statement?,decl,Substitution.text]
 
-theorem default_single (keys : LocalKeys) (family : DeclarationFamily) (clean : Single src) (scope : Environment env) :
-    Single (DeclarationFamily.markedDefault src env keys family).1 := scanned _ clean scope
+theorem marked_single (keys : LocalKeys) (family : DeclarationFamily) (role : RowRole)
+    (clean : Single src) (scope : Environment env) :
+    Single (DeclarationFamily.markedText src env keys family role).1 := scanned _ clean scope
 
 open DeclarationFamily (exposeInput selectedKey)
 open Std (HashMap)
@@ -110,9 +111,9 @@ theorem completed {projected : Bool} (env : Environment u.bindings) (sources : O
       · exact env
       · exact preceding env
     · rintro s ⟨current,seen,saved⟩ arg mem
-      have line := default_single s.keys u.family (sources arg mem) seen
+      have line := marked_single s.keys u.family .default (sources arg mem) seen
       unfold DefaultScope.fill
-      generalize DeclarationFamily.markedDefault arg.source s.visible s.keys u.family = v at *
+      generalize DeclarationFamily.markedText arg.source s.visible s.keys u.family .default = v at *
       rcases v with ⟨text,roles⟩
       cases arg.captureIndex?
       · exact ⟨current.insert _ line,seen.insert _ line,saved⟩

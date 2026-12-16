@@ -3589,6 +3589,31 @@ pub fn get(x:%s) -> dst:word
                 run("T")
             self.assertEqual(caught.exception.code, "S_TYPE")
 
+    def test_a_quoted_type_rebound_in_a_provider_uses_the_written_selection(self):
+        provider = """domain Other = 1..=47
+pub type T = Other
+domain Small = 1..=31
+pub type Y = Small
+fragment Assign(place dst, syntax key, n:{key}, bound:word=word({key}.max))
+  dst = bound +% word(n)
+pub fragment Inner(place dst, place arg, syntax T)
+  static for T in [Y]
+    expand Assign(dst,`T`,arg)
+"""
+        app = """import lib (Inner,T,Y)
+pub fn get(x:%s) -> dst:word
+  static for T in [u8]
+    expand Inner(dst,x,{`T`})
+"""
+        for key, accepted, refused, result in (("{key}", "Y", "T", 42), ("key", "T", "Y", 58)):
+            files = {"lib.vive": provider.replace("{key}", key)}
+            def run(name):
+                return request("run", path="app.vive", source=app % name, files=files, entry="get", inputs=[11])
+            self.assertEqual(run(accepted)["observation"]["result"], result)
+            with self.assertRaises(Diagnostic) as caught:
+                run(refused)
+            self.assertEqual(caught.exception.code, "S_TYPE")
+
     def test_shared_nominal_survives_a_same_named_generic_parameter(self):
         source = """module firm
 type T = u16

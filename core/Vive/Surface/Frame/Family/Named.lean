@@ -7,23 +7,20 @@ import Vive.Surface.Frame.Family.Block
 namespace Vive.Surface.Frame.DeclarationFamily
 
 /-- Substitute text and preserve the scope of each selected token. -/
-def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String)
-    (statement? : Option (String × Nat) := none) :=
+def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys)
+    (family : DeclarationFamily) (role : RowRole) :=
+  let file := family.file
+  let statement? := family.statement?
   let scope := {source:=src,keys : LocalRow}
   let row := Substitution.scan src env 0 0 ⟨"",{number := 0,fragment := statement?.map fun _ => scope}⟩
   -- A body-local key cannot supply the origin of an earlier input,
   -- even when a wrapped name would otherwise match both.
   let scope := if row.origin.changes.isEmpty then scope else
     {scope with keys := keys.filter fun key _ => env.contains key}
-  let origin := {row.origin with file := some file, statement?, caller := env, fragment := some scope, role := .parameter}
+  let origin := {row.origin with file := some file, statement?, caller := env, fragment := some scope, role}
   let ts := (lex "" row.text 0).toOption.getD #[]
   let roles := ts.foldl (fun k t => tokenOrigin file k origin t (t.column-1)) {}
   (row.text,roles)
-
-/-- Expand a default under the preceding parameters' final bindings, retaining
-    the same private-name marks as an explicitly forwarded operand. -/
-def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :=
-  markedText src env keys family.file family.statement?
 
 def selectedKey (name : String) := "{" ++ Family.unbraced name ++ "}"
 
@@ -47,7 +44,7 @@ structure DefaultScope where
   visible : Substitution.Bindings
 
 def DefaultScope.fill (family : DeclarationFamily) (projected : Bool) (s : DefaultScope) (arg : DefaultInput) : DefaultScope :=
-  let (value,roles) := markedDefault arg.source s.visible s.keys family
+  let (value,roles) := markedText arg.source s.visible s.keys family .default
   match arg.captureIndex? with
   | none =>
     {s with

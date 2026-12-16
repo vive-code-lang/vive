@@ -178,7 +178,7 @@ def Inputs.annotation (env : Inputs) (ty : String) : String × LocalKey :=
   else if Identifier.valid ty then
     let roles? := env.family.statement?.map fun name => RoleScope.statement ⟨name,none,(fun _ => none),true⟩
     (ty,{modules := [(0,{file := env.family.file,roles?})]})
-  else DeclarationFamily.markedDefault ty env.types.get env.keys env.family
+  else DeclarationFamily.markedText ty env.types.get env.keys env.family .annotation
 
 def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String × LocalKey :=
   let name := Family.unbraced name

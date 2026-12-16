@@ -154,9 +154,12 @@ inductive RowRole where
   | joined (args : ArgumentRows)
   /-- Catalog operands keep their suppliers when projection rewrites a row. -/
   | columns (owners : Thunk ColumnOrigins)
-  /-- An annotation or default can request an enclosing selection explicitly. -/
-  | parameter
+  | default
+  | annotation
   deriving Inhabited
+
+/-- Both read earlier inputs before the body introduces new bindings. -/
+def RowRole.isParameter (role : RowRole) := role matches .default | .annotation
 
 def RowRole.isHead (role : RowRole) := role matches .head _
 
@@ -338,7 +341,7 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
   else arg.front == '[' || mark.any (·.pending?.isSome) || (arg.toSubstring.drop i).front == '{'
 
 def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKey) (i : Nat) :=
-  row.role matches .parameter ||
+  row.role.isParameter ||
     (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any fun arg =>
       selectedPart (entry.bind (·.holes.lookup i)) i arg ||
         i == 0 && (entry.bind (·.marks.lookup 0)).any (·.width < arg.length)
@@ -353,9 +356,9 @@ def TokenOrigin.uses (source : TokenOrigin) (row : RowOrigin) :
   let issued := if i == 0 && entry.any (!·.declared) then
       (site,OperandUse.supplied name)::inherited else inherited
   if row.selected name entry i then
-    let key? := if name.front == '{' || (i == 0 && row.role matches .parameter && row.fragment.any (·.source == name))
+    let key? := if name.front == '{' || (i == 0 && row.role.isParameter && row.fragment.any (·.source == name))
       then some name else none
-    return (site,.selected key?)::(if row.role matches .parameter then inherited else issued)
+    return (site,.selected key?)::(if row.role.isParameter then inherited else issued)
   return issued
 
 def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) :=
@@ -436,7 +439,7 @@ def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : Str
 /-- A default can copy a supplied name whole or into a list. Its
     braces interpolate the input, without changing its binding. -/
 def LocalRow.copiesInput (origin : LocalRow) (row : RowOrigin) :=
-  row.role matches .parameter && (origin.source.front == '[' || Family.bracedName origin.source)
+  row.role matches .default && (origin.source.front == '[' || Family.bracedName origin.source)
 
 /-- Keep the origin of each hole when a caller supplies its name.
     An exact syntax key consumes the braces. Its mark still identifies
@@ -562,7 +565,7 @@ def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source :
 
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file =>
-    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.privateRoots.selected?.map (·.address),o.input?,o.role matches .parameter⟩
+    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.privateRoots.selected?.map (·.address),o.input?,o.role.isParameter⟩
     {file,instance? := o.instance?,roles? : ModuleSite}
 
 /-- The lexical module of a token at its first column. A literal or

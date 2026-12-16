@@ -976,6 +976,9 @@ another type such as `Nest<{key}>`.
 Passing `` `T` `` to the helper in either loop reads `T` in the
 helper’s module. The public template records the layout used by the
 default in its defining scope.
+An annotation `n:{key}` MUST select the same type as `{key}` in
+`word({key}.max)`, even if a loop binds the quoted name again.
+In that case `n:key` and `word(key.max)` can select a different type.
 A slot can remain open across several calls. Inside
 `static for {T} in [X]`, an applied `sizeof<{T}>()` default
 with no input binding `{T}` reads the caller’s `X` even if

@@ -80,7 +80,7 @@ private theorem binder {u : DeclarationFamily.Use} (env : Environment u.bindings
     · exact binding env written
     split
     · exact written
-    · apply default_single _ _ written
+    · apply marked_single _ _ .annotation written
       exact List.foldlRecOn (motive := Environment) _ _ env (fun _ prev _ _ => prev.erase _)
 
 open Vive.Surface.Frame.FamilyFragment in
