@@ -720,6 +720,11 @@ or declaration family can read its own private codes and static tables.
 This includes a `static for` that emits procedures or contributes rows
 to a projected catalog. Pass a
 family or table name as an argument to use the client's selection.
+If `syntax a` and `syntax b` both supply the name `Index`, a row under
+`static for {a} in [Index]` can read three different catalogs.
+`a::A` reads the first input, `{b}::A` reads the second, and
+`{a}::A` reads the catalog selected by the loop. Each keeps its
+selection when you pass it to a helper that writes the row.
 A generated procedure can read a sibling code family or table from its
 own `instantiate` even if the provider has a declaration of the same name.
 Inside `static for kind in [codes]`, the heading `{kind} Keys = x`

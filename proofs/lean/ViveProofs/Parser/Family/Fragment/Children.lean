@@ -119,8 +119,10 @@ theorem Provided.member {j : Nat} (h : Provided u pad kids) (at_ : kids[j]? = so
     rw [Nat.zero_add] at row
     exact ⟨j,live,.direct plain row⟩
 
-def SuppliedRows (u : Use) (site : ExpandedRow) (kids : List ExpandedRow) :=
-  ∃ rows, Provided u (indentation site) rows ∧ kids = initializers u site ++ Invocation.grouped u.family.file rows (fun _ => false)
+def SuppliedRows (u : Use) (site : ExpandedRow) (active : Active) (kids : List ExpandedRow) :=
+  ∃ rows, Provided u (indentation site) rows ∧
+    kids = initializers u site ++ Invocation.grouped u.family.file
+      (if active.statements then rows else projectInputs u rows active) (fun _ => false)
 
 private theorem provided_iff {u : Use} :
     (if u.family.assembly then FamilyAssembly.render u pad else prepend u pad u.family.body.size []) = .ok rows ↔
@@ -131,11 +133,14 @@ private theorem provided_iff {u : Use} :
   · simp [prepend_iff]
 
 theorem suppliedRows_iff : inserted u site active stack = .ok pending ↔
-    ∃ kids, SuppliedRows u site kids ∧ pending = under active kids ++ stack := by
+    ∃ kids, SuppliedRows u site active kids ∧ pending = under active kids ++ stack := by
+  have grouped (r : Except String (List ExpandedRow)) (body : List ExpandedRow → List ExpandedRow) :
+      (r >>= fun rows => pure (under active (body rows) ++ stack)) = .ok pending ↔
+        ∃ kids, (∃ rows, r = .ok rows ∧ kids = body rows) ∧ pending = under active kids ++ stack := by
+    cases r <;> simp [bind,Except.bind,pure,Except.pure,eq_comm]
   simp only [inserted,SuppliedRows,←provided_iff]
-  split
-  · cases FamilyAssembly.render u (indentation site) <;> simp [bind,Except.bind,pure,Except.pure,under,eq_comm]
-  · cases prepend u (indentation site) u.family.body.size [] <;> simp [bind,Except.bind,pure,Except.pure,under,eq_comm]
+  split <;> exact grouped _ (fun rows => initializers u site ++ Invocation.grouped u.family.file
+    (if active.statements then rows else projectInputs u rows active) (fun _ => false))
 
 theorem suppliedFailed_iff : inserted u site active stack = .error msg ↔ ProvisionFailed u (indentation site) msg := by
   unfold inserted ProvisionFailed
@@ -146,7 +151,7 @@ theorem suppliedFailed_iff : inserted u site active stack = .error msg ↔ Provi
   · rw [←failed_iff (stack:=[])]
     cases prepend u (indentation site) u.family.body.size [] <;> simp [bind,Except.bind,pure,Except.pure]
 
-theorem SuppliedRows.unique (a : SuppliedRows u site xs) (b : SuppliedRows u site ys) : xs = ys := by
+theorem SuppliedRows.unique (a : SuppliedRows u site active xs) (b : SuppliedRows u site active ys) : xs = ys := by
   obtain ⟨_,h,rfl⟩ := a
   obtain ⟨_,k,rfl⟩ := b
   rw [h.unique k]

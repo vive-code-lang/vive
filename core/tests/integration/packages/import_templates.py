@@ -847,6 +847,35 @@ pub fn selected() -> size runtime staticValue pair spelling:word
     assert invoke(app, "run", "--entry", "selected", cache="cold")["result"] == [7, 10, 32, 311, 843]
 
 
+def supplied_columns(work):
+    lib = package(work, "writer", """import rows (Pair)
+codes Index = A=2
+pub family Make(name,book)
+  static codes Cell columns x y z:u8
+    expand Pair({book}, Index)
+  static for (_,u,v,w) in Cell
+    pub fn {name}(edit out:mutbytes,i:word):word
+      out.u8[@u] = 71
+      out.u8[@v] = 83
+      out.u8[@w] = 97
+      return 100 *% Cell::x[i] +% 10 *% Cell::y[i] +% Cell::z[i]
+""")
+    (lib / "rows.vive").write_text("""codes Index = A=3
+pub fragment Pair(syntax a,syntax b)
+  static for {a} in [Index]
+    static for {a} in [{a}]
+      expand Row(a::A,{b}::A,{a}::A)
+fragment Row(syntax x,syntax y,syntax z)
+  First x y z
+""")
+    app = package(work, "client", "import writer (Make)\ncodes Index = A=1\ninstantiate Make(probe, Index)\n", lib.name)
+    args = ("run", "--entry", "probe", "--inputs", "hex:aabbccdd", "0")
+    expected = {"status": "ok", "result": 123, "mutableBytes": [[170, 71, 83, 97]]}
+    assert invoke(app, *args) == expected
+    pack_dependency(lib, app)
+    assert invoke(app, *args, cache="cold") == expected
+
+
 def column_dimensions(work):
     source = """codes Shape columns cells:u8
   Pair 2
@@ -933,4 +962,4 @@ if __name__ == "__main__":
     run(static_types)
     run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
         grouped_imports, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
-        generated_columns, column_dimensions, first_publication, table_dependencies)
+        generated_columns, supplied_columns, column_dimensions, first_publication, table_dependencies)

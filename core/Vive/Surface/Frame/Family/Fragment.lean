@@ -238,10 +238,90 @@ def initializers (u : Use) (site : ExpandedRow) :=
   let env := captureInputs u
   u.values.toList.map (captured site env)
 
+private structure ColumnSlot where
+  indent : Nat
+  role : String
+  name : String
+  symbol : String
+  literal : Bool
+
+private def ColumnSlot.selects (s : ColumnSlot) (role value : String) :=
+  role == s.role || (Family.unbraced role == s.role ||
+    s.literal && Family.roleKey role == Family.roleKey s.role) && Family.unbraced value == s.name
+
+/-- Record the new slot in the same edits and private marks that carry
+    operands through nested expansions. Earlier inputs keep their sites. -/
+private def projectRow (row : ExpandedRow) (outer inner : List ColumnSlot)
+    (separator := 0) : ExpandedRow := Id.run do
+  let some src := row.origin.fragment | return row
+  if row.origin.changes.isEmpty then return row
+  let positions := SourcePositions.build row.text
+  let mut keys := src.keys
+  let mut copy : ExpandedRow := ⟨"",row.origin.withChanges []⟩
+  let mut start := 0
+  for edit in row.origin.changes.reverse do
+    copy := {copy with text := copy.text ++ sourceSlice row.text start (edit.start-start) positions}
+    let mut value := sourceSlice row.text edit.start edit.inserted positions
+    if let .bound role entry 0 := row.origin.token (edit.start+1) then
+      let roles := if edit.start+1 < separator then inner else outer
+      if let some s := roles.find? (·.selects role value) then
+        let wrap := value.front == '{' || role.front == '{'
+        value := if wrap then "{" ++ s.symbol ++ "}" else s.symbol
+        let mark := {width := s.symbol.length : LocalMark}
+        keys := keys.insert role {entry.getD {} with marks := [(wrap.toNat,mark)]}
+    copy := copy.replace edit.removed value
+    start := edit.start + edit.inserted
+  return {text := copy.text ++ row.text.drop start, origin := {copy.origin with fragment := some {src with keys}}}
+
+/-- A projected catalog reads source after the fragment calls expand.
+    Assign each supplied binder before a helper receives the same text
+    as an unrelated operand. The selector still sees the outer scope. -/
+def projectInputs (u : Use) (rows : List ExpandedRow) (active : Active) : List ExpandedRow := Id.run do
+  unless rows.any (fun r => FamilyDirective.control? r.text.toSubstring.trimLeft == some "for") do return rows
+  let src := rows.toArray
+  let lines := src.map (·.text)
+  let sites := src.map (·.origin)
+  let privateKeys := u.privateKeys
+  let mut scope : List ColumnSlot := []
+  let mut out := Array.emptyWithCapacity src.size
+  let mut depth := 0
+  for i in [:src.size] do
+    if i < out.size then continue
+    let row := src[i]!
+    let margin := FamilyBody.padding row.text
+    if depth == 0 && FamilyBody.content row.text then
+      scope := scope.dropWhile (·.indent >= margin)
+      if FamilyDirective.control? row.text.toSubstring.trimLeft == some "for" then
+        let .ok (ts,stop) := StaticBlock.header u.family.file lines i | out := out.push row; continue
+        let .ok (b,c) := FamilyDirective.loopInput u.family.file (rowTemplate ts) | out := out.push row; continue
+        let sep := c.tokens[c.pos-1]!
+        let mut inner := scope
+        let addr := String.intercalate "_" ((active.address i).map toString)
+        let mut labels : Std.HashMap String Nat := {}
+        for (name,key) in RowBinding.inputSlots sites c.tokens 0 b.names c.tokens do
+          let literal := privateKeys.contains key
+          let label := Family.roleKey (if literal then key else name)
+          if label == "_" then continue
+          -- Give duplicate spellings the same name for the catalog check.
+          let n := labels.getD label labels.size
+          labels := labels.insert label n
+          let symbol := privateStem ++ "P_" ++ addr ++ "_" ++ toString n
+          inner := ⟨margin,key,name,symbol,literal⟩ :: inner
+        for j in [i:stop] do
+          let r := src[j]!
+          let split := if j+1 < sep.line then r.text.length+1 else if j+1 == sep.line then sep.column else 0
+          out := out.push (if inner.isEmpty then r else projectRow r scope inner split)
+        scope := inner
+        continue
+    depth := Source.Rows.nesting row.text.toSubstring depth
+    out := out.push (if scope.isEmpty then row else projectRow row scope scope)
+  return out.toList
+
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do
   let pad := indentation site
   let rows ← if u.family.assembly then FamilyAssembly.render u pad else prepend u pad u.family.body.size []
+  let rows := if active.statements then rows else projectInputs u rows active
   let body := Invocation.grouped u.family.file rows (fun _ => false)
   return (initializers u site ++ body).map (·,active) ++ tail
 

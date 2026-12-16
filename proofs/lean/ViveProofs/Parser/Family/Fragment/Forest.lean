@@ -33,7 +33,7 @@ theorem leaves_append (xs ys : List Tree) : leaves (xs++ys) = leaves xs ++ leave
 
 def Ready (path : String) (fs : Context) (r : ExpandedRow) (active : Active) (u : Use)
     (kids : List ExpandedRow) :=
-  Invokes r ∧ Call path fs r active u ∧ SuppliedRows u r kids
+  Invokes r ∧ Call path fs r active u ∧ SuppliedRows u r (active.enter r u) kids
 
 theorem Ready.unique (h : Ready path fs r a u xs) (k : Ready path fs r a v ys) : u = v ∧ xs = ys := by
   have eq := h.2.1.unique k.2.1
