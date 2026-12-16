@@ -1672,8 +1672,11 @@ name, in a list or in a heading. An exact field or input keeps its
 binding when the helper interpolates the argument or places it in a list.
 In a supplied heading such as `fn(part)`, a bare input name comes
 from an earlier syntax input of that spelling or from the issuing
-file. Write `fn({part})` to use a column named `part`. When a heading
-comes from a default, the earlier inputs keep their original bindings.
+file. Supply `fn({part})` inside a loop to use a column named `part`.
+In a default issued before the loop, `{part}` keeps its earlier
+input binding through the loop and nested calls.
+Explicit annotations also keep separate bindings for a bare
+input and its marked column when both occur in a supplied heading.
 See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.

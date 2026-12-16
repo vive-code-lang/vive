@@ -3631,11 +3631,13 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
       if supplied?.isSome && key.front == '{' && key.back == '}' then
         let raw := Frame.Family.unbraced key
         let alias := marker (Source.memberName raw)
-        -- Resolve a default's unmarked input before a later column can
-        -- supply another spelling. An explicit column still binds the hole.
         let declared := [raw,"`" ++ raw ++ "`"]
-        let prior? := if defaulted then declared.find? known.get.contains else none
-        let slots := [key] ++ (if column alias then [alias] else []) ++ prior?.toList ++ declared
+        -- A default binds an earlier input before the call's columns enter scope.
+        if defaulted then
+          if let some slot := (key :: declared).find? known.get.contains then
+            if let some role := argument? known.get slot then read role
+            continue
+        let slots := key :: declared ++ (if column alias then [alias] else [])
         if let some slot := slots.find? (fun k => column k || known.get.contains k) then
           let role? := if column slot then cells[slot]?.join else argument? known.get slot
           if let some role := role? then
@@ -4472,7 +4474,19 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   let cells : Captured := .ofList <| head.cells.map fun (k,v) => (k,v.map fun t => {toBinding := t})
   workerSettings owner b (.pure inputs) ts false none
     (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line)) (some (cells,head.defaulted))
-  let inputs := inputs.insertMany cells.toList
+  let inputs := if !head.defaulted then inputs.insertMany cells.toList else
+    cells.fold (init := inputs) fun env k v =>
+      if k.front == '{' && (input? inputs k).isNone then env.insert k v
+      else if k.front == '`' && !inputs.contains k then
+        inputs[Source.memberName k]?.elim env (env.insert k)
+      else env
+  let (text,inputs) := if head.defaulted || cells.isEmpty then (text,inputs) else
+    -- Keep a bare annotation and a hole distinct even in a heading with both.
+    let (env,marks) := inputs.fold (init := (inputs,({} : Keys))) fun (env,marks) k v =>
+      if k.front != '{' || !inputs.contains (Frame.Family.unbraced k) then (env,marks) else
+      let slot := marker (toString marks.size)
+      ((env.erase k).insert slot v, marks.insert k slot)
+    (if marks.isEmpty then text else substitute text marks,env)
   let uses := readSignatures owner scope inputs (.pure []) text 1 (.pure ts) (ts.extract 0 2) ts
   let refs := Thunk.mk fun _ =>
     let (name,types) := patternTypes text {}

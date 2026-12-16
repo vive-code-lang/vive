@@ -5441,9 +5441,14 @@ chosen name. Both uses keep that binding.
 Inside a complete heading, `fn(part):word` declares a role named
 `part`. If an earlier syntax input supplies that name, check its
 settings. Otherwise check the role declared in the issuing file.
-To use the column in the heading, write `fn({part}):word`. The same
-rules apply when a helper receives a default such as
-`syntax intro=fn(part):word`.
+To select the column, supply `fn({part}):word` inside the loop.
+In `syntax part=prior, syntax intro=fn({part}):word`, the default
+binds `prior` before the loop begins. Passing `intro` inside the
+loop keeps that binding. Annotations also retain their scope. With
+`syntax T=Base` and a later `static for {T} in [Lane]`, the heading
+`fn(left:T, right:{T}):word` supplied in the loop uses `Base`
+and `Lane` respectively. If that same heading is a syntax default
+after `T=Base`, both annotations use `Base`.
 
 Within a template or its selection, expansion and input rows, `constants`,
 `columnTypes`, `rowTypes`, `referencedTypes` and `referencedFrames` can gain names.

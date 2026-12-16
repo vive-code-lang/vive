@@ -275,6 +275,34 @@ pub fragment Relay(syntax mid, place dst)
 
         self.assertNotEqual(observe("mid,Cell", 192), observe("Cell,mid", 336))
 
+    def test_supplied_heading_distinguishes_two_annotations_of_the_same_name(self):
+        wire = """pub fragment Take(place dst, syntax head)
+  step := {head} => word(left -% 1) +% word(right -% 1)
+  dst = step(0,0)?
+"""
+        app = "import lib (Give)\npub fn probe() -> dst:word\n  expand Give(dst)\n"
+        heading = "fn(left:T, right:{T}):word"
+        for default in (False, True):
+            inputs = ", syntax intro=" + heading if default else ""
+            operand = "intro" if default else heading
+
+            def observe(base, lane):
+                lib = f"""import wire (Take)
+type Base = u{base}
+type Lane = u{lane}
+pub fragment Give(place dst, syntax T=Base{inputs})
+  static for {{T}} in [Lane]
+    expand Take(dst,{operand})
+"""
+                files = {"wire.vive": wire, "lib.vive": lib}
+                run = request("run", path="main.vive", source=app, files=files, entry="probe")
+                self.assertEqual(run["observation"]["result"], 2**base + 2**(base if default else lane) - 2)
+                return request("api", path="lib.vive", source=lib, files={"wire.vive": wire})["aliases"]
+
+            current = observe(16, 8)
+            self.assertNotEqual(current, observe(32, 8))
+            self.assertEqual(current == observe(16, 32), default)
+
     def test_supplied_heading_distinguishes_an_earlier_input_from_a_column(self):
         source = """import wire (Take)
 signature: part:u32 prior:u16 lane:u8
@@ -290,10 +318,13 @@ pub fragment Choose(place dst, FORMALS)
         for formals, role, bits in [
             ('syntax part=prior, syntax intro=fn(part):word', 'prior', 16),
             ('syntax intro=fn(part):word, syntax part=prior', 'part', 32),
-            ('syntax part=prior, syntax intro=fn({part}):word', 'lane', 8),
+            ('syntax part=prior, syntax intro=fn({part}):word', 'prior', 16),
+            ('syntax part=prior', 'lane', 8),
             ('syntax `part`=prior, syntax intro=fn({part}):word', 'prior', 16),
         ]:
             lib = source.replace('FORMALS', formals)
+            if 'intro' not in formals:
+                lib = lib.replace('Take(dst,intro)', 'Take(dst,fn({part}):word)')
             wire = {'wire.vive': take.replace('NAME', role)}
             def observe(width):
                 code = lib.replace(f'{role}:u{bits}', f'{role}:u{width}')
