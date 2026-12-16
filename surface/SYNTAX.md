@@ -4580,6 +4580,9 @@ If that loop contains `static for {key} in [middle]`, passing
 These choices also apply when the caller selects `right` by passing
 ``{`T`}`` from ``static for `T` in [right]``. An edit through
 `key` requires access to `left` in the inner loop.
+Even `static for right in [right]` selects a column. If the caller
+passes `{right}` for both inputs, editing `peer` requires access to
+`right` after the helper binds `key`.
 A helper receiving `peer` also reads `right` in its defaults. To make
 `peer` follow the bare column, declare `syntax peer=key` and omit
 that argument. Passing it explicitly keeps the two inputs independent,

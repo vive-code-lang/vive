@@ -4223,6 +4223,21 @@ pub fragment Store(place src,syntax key,syntax live=key)
                               entry="editCell", inputs=["hex:2233445566778899"])
                 self.assertEqual(run["observation"]["mutableBytes"], [[1, 2, 68, 85, 102, 119, 136, 153]])
 
+    def test_a_column_named_for_its_value_keeps_independent_edits(self):
+        source = """fragment Write(place x,syntax col,syntax peer)
+  static expand col in [x]
+    peer[0] = col[0] +% 1
+pub fn run(left:bytes,edit right:mutbytes)
+  static for right in [right]
+    expand Write(left,{right},{right})
+"""
+        args = ["hex:11", "hex:44"]
+        run = request("run", path="main.vive", source=source, entry="run", inputs=args)
+        self.assertEqual(run["observation"]["mutableBytes"], [[18]])
+        other = source.replace("left:bytes,edit right:mutbytes", "edit left:mutbytes,right:bytes")
+        with self.assertRaisesRegex(Diagnostic, "'right': expected mutbytes"):
+            request("run", path="main.vive", source=other, entry="run", inputs=args)
+
     def test_a_quoted_actual_keeps_bare_and_protected_edit_slots_distinct(self):
         source = """fragment Update(place x, place y, syntax key)
   static expand key in [x]

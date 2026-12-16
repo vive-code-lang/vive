@@ -1237,10 +1237,10 @@ private def Context.hidden (p : Context) (i : Nat) (names : Array String)
         then keys.push k else keys) keys) names
   keys.foldl (init := []) fun kept name => Id.run do
     let key := cellKey p.env name
-    unless (p.env[key]?).any (· != key) do return kept
     let some (_,line) := p.lexical.headers.find? (·.1.contains key) | return kept
     let own := names.contains name
     let formal := if own then inputs.lookup name <|> quotes.lookup name else none
+    unless (p.env[key]?).any (fun value => value != key || formal.isSome) do return kept
     let parameterOnly := !own || !(name.front == '{' || privateName name || formal.isSome)
     if parameterOnly && !statement then return kept
     let kind := if key.front == '{' then "C" else "B"
