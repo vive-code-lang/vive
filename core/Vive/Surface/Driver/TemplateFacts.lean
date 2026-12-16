@@ -7855,6 +7855,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let roots := alternatives.map (role ·.1)
           joint.get.filter (fun names => roots.all names.contains)
         let mut provided : Std.HashSet (Array (List String) × Option (List Actual) × List String × Bool) := {}
+        let mut relays : Std.HashSet UseId := {}
         let mut delivered : Std.HashSet (List (String × Option Spelling) × Option (List Actual)) := {}
         for pairs in choices_ do
           -- A supplied operand can select a different name, or an
@@ -8028,7 +8029,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let key := if aliases[p.text]? == some name then name else marker name
                 (argument? bound key).elim hint? fun a =>
                   some {hint?.getD {} with whole? := some (a.site,a.text),exact := true}
-              for carried in readings do
+              for carried in readings, i in [:readings.size] do
                 let (supplied,links,actuals) := callInputs available_
                   args apply read (fun p text values =>
                     -- An unfilled syntax hole first acquires a layout
@@ -8055,6 +8056,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 -- declarations even when the supplied arguments agree.
                 let issuers := callPath?.elim [] (·.issuers)
                 let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuers,b.pending)
+                -- Every closed row supplies the same slots. The first use
+                -- also identifies the remaining inputs and enclosing scope,
+                -- so an equal use would repeat this entire batch.
+                if i == 0 && readings.size > 1 && callPath?.any (·.closed) then
+                  let (repeated,next) := relays.containsThenInsert use
+                  relays := next
+                  if repeated then break
                 let r ← get
                 let cached? := r.reports[use]?
                 let seen := cached?.any (·.1 == b.subject)
