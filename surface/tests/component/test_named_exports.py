@@ -473,6 +473,27 @@ pub fn sum(x:word):word
         result = request('run', path=self.output, source=client, entry='sum', inputs=[7])
         self.assertEqual(result['observation']['result'], 72)
 
+    def test_export_keeps_nominal_overrides_ahead_of_defaults(self):
+        provider = self.base / 'ops.vive'
+        override = """pub record Box n:word derive copy forget
+fn chosen(x:Box):word => x.n +% 19
+bind price<Box> chosen
+"""
+        for modifier in ('policy ', ''):
+            default = f"""pub {modifier}proc price<T>(read x:T, out?:word) ok = out err =
+  set out 13
+  return ok
+end
+"""
+            provider.write_text(default if modifier else default + override)
+            result = request('emit-core-export', path=provider, entry='price',
+                             exportName='quote', outputDir=self.base)
+            (self.base / 'saved.vive').write_text(result['core'])
+            owner = 'import ops (price)\n' + override if modifier else 'import ops (Box)\n'
+            client = 'import saved (quote)\n' + owner + 'pub fn ask(n:word):word => quote(Box(n))?\n'
+            run = request('run', path=self.output, source=client, entry='ask', inputs=[11])
+            self.assertEqual(run['observation']['result'], 30)
+
     def test_peer_access_stays_with_the_original_file(self):
         owner = self.base / 'owner.vive'
         owner.write_text('fn adjust open in peer.vive(x:word):word\n  return x + 1\n')

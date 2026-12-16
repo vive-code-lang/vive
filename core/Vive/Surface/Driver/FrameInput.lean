@@ -137,11 +137,13 @@ private def physicalModule (files : Source.Files) (root : Source.Module) (module
   let factories := grants.fold (fun m ty worker => m.insert worker ty) ({} : Source.Symbols)
   let mut retainSource := bound || program.records.any (·.peer == some origin) || needsScope files root modules factories
   let mut members := false
+  let mut generic := false
   for p in program.procs do
     if p.origin == origin then
       locals := locals.insert p.name p
-      -- A caller binds its own receiver to the original public method.
-      if p.isMethod && !p.isPrivate then retainSource := true
+      generic := generic || (!p.isPrivate && !p.params.isEmpty)
+      -- A caller binds its own receiver to the original method or policy.
+      if !p.isPrivate && (p.isMethod || p.policyDefault) then retainSource := true
       else if p.interfaceMember.isSome then
         members := true
         -- A plain method cannot infer a parameter absent from every slot.
@@ -151,11 +153,13 @@ private def physicalModule (files : Source.Files) (root : Source.Module) (module
           !(p.sourceSlots.lookup a.name).any (·.contains '.')) then retainSource := true
     else if !p.isPrivate then imported := imported.insert p.name
     else if p.peer? == some origin then retainSource := true
-  -- A plain method omits the interface identity required by generic
-  -- implementations and indirect calls through a dynamic receiver.
-  if members then
-    retainSource := retainSource || program.bindings.any (fun b => b.origin == origin && !b.params.isEmpty) ||
-      program.records.any (fun r => r.origin == origin && !r.vtable.isEmpty)
+  -- An original receiver cannot select an override for a copied nominal.
+  -- Plain methods also lose generic implementations and dynamic dispatch.
+  let nominal := fun (t : Core.Ty) => t.anyTerm fun | .named .. => true | _ => false
+  if members || generic then
+    retainSource := retainSource || program.bindings.any (fun b => b.origin == origin &&
+      (!b.params.isEmpty || (generic && b.types.any nominal))) ||
+      (members && program.records.any (fun r => r.origin == origin && !r.vtable.isEmpty))
   let declarations := root.declarations.map fun d => Id.run do
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
