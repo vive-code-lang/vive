@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Navigation.Scope
 
-/-! A complete visible name wins. For each remaining component, a stored field
+/-! A complete visible name wins. For each remaining component, a visible field
     wins over the qualified name visible at that prefix. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
@@ -17,14 +17,18 @@ theorem field_site (idx : Index) (receiver : Option Vive.Core.Ty) (field : Symbo
   dsimp only
   split <;> exact ⟨rfl,rfl⟩
 
+def visibleField (s : Symbol) (key : String) :=
+  s.typeName != "bytes" || !builtinByteMember (s.placeType?.getD .bytes) key
+
 def stored (idx : Index) (owner : Option Symbol) (key : String) : Option Symbol := do
   let s ← owner
   let field ← (← idx.fields[s.typeName]?)[key]?
+  guard (visibleField s key)
   return idx.memberView s.placeType? field
 
 inductive Projection (idx : Index) (visible : SymbolLookup) : String → Option Symbol → List String → Symbol → Prop
   | self : Projection idx visible path (some s) [] s
-  | field (type : idx.fields[s.typeName]? = some record_) (member : record_[key]? = some n)
+  | field (allowed : visibleField s key) (type : idx.fields[s.typeName]? = some record_) (member : record_[key]? = some n)
       (more : Projection idx visible (path ++ "." ++ key) (some (idx.memberView s.placeType? n)) rest result) :
       Projection idx visible path (some s) (key :: rest) result
   | lexical (missing : stored idx owner key = none)
@@ -57,11 +61,13 @@ private theorem chain (idx : Index) (env : SymbolLookup) (keys : List String) (p
         obtain ⟨s,rfl,lookup⟩ := Option.bind_eq_some.mp hit
         obtain ⟨record_,ty,found⟩ := Option.bind_eq_some.mp lookup
         obtain ⟨field,member,view⟩ := Option.bind_eq_some.mp found
+        obtain ⟨_,passed,view⟩ := Option.bind_eq_some.mp view
+        have allowed : visibleField s key := by simpa [guard, failure] using passed
         cases Option.some.inj view
-        exact .field ty member more
+        exact .field allowed ty member more
     · intro h
       cases h with
-      | field ty member more => simpa [stored,ty,member] using more
+      | field allowed ty member more => simpa [stored,allowed,ty,member] using more
       | lexical missing more => simpa [missing] using more
 
 def Member (i : Index) (visible : SymbolLookup) (name : String) (s : Symbol) :=
