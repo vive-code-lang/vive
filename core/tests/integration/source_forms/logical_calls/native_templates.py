@@ -534,6 +534,16 @@ pub fn caller() -> answer:word
                 self.source.write_text(caller.replace("@{a}", "@{b}"))
                 self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
 
+        for column in ("`first`", "{`first`}"):
+            with self.subTest(column=column):
+                selected = source.replace(
+                    "  expand Read(answer,i,j)",
+                    f"  static for {column} in [Same]\n    expand Read(answer,i,j,`first`,{column})",
+                )
+                self.assertEqual(observe(self.export(selected, [], outputs=1)), (11,))
+                self.source.write_text(selected.replace("&{first}.value", "&second.value"))
+                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
+
     def test_equal_defaults_keep_independent_edits_and_loans(self):
         source = """record Row left right third:word derive copy forget
 fragment Store(place row,syntax outer=right,syntax inner=right)

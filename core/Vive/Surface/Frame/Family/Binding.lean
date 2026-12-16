@@ -360,8 +360,11 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
       -- another input issues the same name or its protected form,
       -- each keeps its own address in either declaration order.
       let shared := fun key => lex.supplied.any (fun (i,other) => i != line &&
-        other.any (fun (issued,peer) => (issued == key || issued == slotKey key) &&
-          !(lex.rows[i-1]?.bind (fun h => h.fragment.bind (·.keys.find? peer))).any (·.declared)))
+        other.any (fun (issued,peer) =>
+          let header := lex.rows[i-1]?
+          let same := fun actual => actual == key || actual == slotKey key
+          (same issued || header.any (fun h => h.statement? == some owner && (h.caller[peer]?).any same)) &&
+            !(header.bind (fun h => h.fragment.bind (·.keys.find? peer))).any (·.declared)))
       if input.front != '{' && name.front == '`' && header.caller[input]? == some name &&
           env.contains (slotKey name) then
         guard (selected name || shared name)
@@ -1041,6 +1044,14 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
   -- A matching name in the caller alone cannot rename a private column.
   let supplied := row.caller.contains key
   guard (!arg.declared || supplied || site?.isSome)
+  -- Two inputs can share a quoted name. In a new header, reuse
+  -- the name the first input received before it selected a value.
+  if supplied && t.text.front == '`' then
+    let alias := Family.roleKey t.text
+    if key != alias && row.caller[alias]? == some t.text then
+      let m : LocalMark := {width := t.text.length, pending? := some (.via none [(recipient,alias)])}
+      if let some (_,issued,_) := lex.addressSite? scope.outer m t then
+        return (issued,key.front != '{')
   return (value,key.front != '{' && supplied)
 
 @[inline] def Lexical.declaration (lex : Lexical) (live : List Scope) (env : Substitution.Bindings)

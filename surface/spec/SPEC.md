@@ -5817,6 +5817,9 @@ earlier aliases of the same input. Forwarding a name selected in an
 outer row through a helper MUST preserve these readings for written
 and inherited worker roles. An independently supplied column,
 even with the same spelling, MUST leave the earlier input separate.
+A caller's selected quote MUST keep its name when it supplies more
+than one column. A worker's result loan MUST follow the record
+selected by the input used for the returned field.
 Type operands and member names, including byte layout selectors, keep
 their supplier.
 If a cell selects the contract, each copy inherits the roles of that

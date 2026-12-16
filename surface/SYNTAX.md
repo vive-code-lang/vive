@@ -4628,7 +4628,11 @@ If that loop contains `static for {key} in [middle]`, passing
 If the inner loop declares `peer` or `{peer}` instead, `{key}`
 keeps selecting `left` and `{peer}` selects `middle`. Reversing
 the two declarations preserves both choices, even if the caller
-passes the same quoted name twice.
+passes the same quoted name twice. For example, inside
+`` static for `key` in [Same] ``, you can pass `` `key` ``
+for both inputs. If `left` and `middle` are records, `&{key}.value`
+borrows from `left` and `&peer.value` borrows from `middle`. Name
+the matching lender in the worker’s result.
 These choices also apply when the caller selects `right` by passing
 ``{`T`}`` from ``static for `T` in [right]``. An edit through
 `key` requires access to `left` in the inner loop.
