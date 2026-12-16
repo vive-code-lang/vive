@@ -4349,7 +4349,11 @@ each selectable table name. For iteration over `Price_{key}.rows[i]`,
 check `rowTypes` for an entry such as `Price_A.rows`.
 The same entry applies when syntax inputs supply `for` or `rows`.
 Removing the offsets removes that entry. A worker place can
-hide a flat table with the same name. An explicit `Name::field[i]`
+hide a table with the same name. If a fragment binds a local record `T`
+and passes `T.rows` to a helper's syntax input, the helper iterates
+over the record field. This read makes no promise about the private table `T`.
+If the fragment omits that input and the helper defaults to its own
+`T.rows` table, check the expansion's `rowTypes`. An explicit `Name::field[i]`
 can still select a table column. If the family generates that
 column, check the table declaration in `patterns`.
 A default such as `amount:word=Prices::fee[0]` also records

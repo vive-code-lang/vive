@@ -69,6 +69,8 @@ private structure Fixed extends Binding where
   column? : Option MemberName := none
   /-- This spelling reaches a private column in the supplying fragment. -/
   privateColumn? : Option String := none
+  /-- A sequence supplied by a lexical place hides the table at this name. -/
+  place? : Option String := none
   /-- A whole local heading binds in the issuing scope, before later defaults. -/
   worker? : Option (Origin × String × List (String × Option Binding)) := none
   deriving BEq, Hashable
@@ -232,7 +234,7 @@ private def suppliedPath? (args : Captured) (root name : String) :=
   (input? args root).map fun supplied => supplied.map fun a =>
     if name == root then a else
     let text := if root.front == '{' then name.replace root a.text else a.text ++ name.drop root.length
-    {site := a.site,text,siblings := a.siblings,spelling? := a.spelling?.filter (·.caller)}
+    {site := a.site,text,siblings := a.siblings,place? := a.place?,spelling? := a.spelling?.filter (·.caller)}
 
 private def compoundType (text : String) :=
   text.front == '&' || text.contains '[' || text.contains '<'
@@ -447,7 +449,8 @@ private def indexedWord (path : String) (ref : Fixed) (parts : Thunk Keys) : Mem
 /-- Each type root in a supplied array or application keeps its own
     scope even if a later helper refers to the whole type by name. -/
 private def fixedArgument (b : Review) (site : Origin) (args : Captured)
-    (closed : Bool) (word : String) (reads? : Option Observed := none) : Option Fixed :=
+    (closed : Bool) (word : String) (reads? : Option Observed := none)
+    (isLocal : String → Bool := fun _ => false) : Option Fixed :=
   let slots := closed && word.contains '{'
   -- Forwarding an exact slot passes the quoted name in its original
   -- file. Interpolation in a longer name can still use the column.
@@ -500,6 +503,9 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
       let earlier := args.toList.map fun (key,arg) => (key,arg.map (·.toBinding))
       let arg := value.getD {site,text := word}
       some {arg with worker? := some (site,text,earlier)}
+  let root := (leadingName (columnName site word)).takeWhile (· != '[')
+  let place? := if isLocal root then some root else (argument? args root).bind (·.place?)
+  let value := if place?.isSome then value.map fun a => {a with place?} else value
   if closed && !args.contains key && (Identifier.valid (Source.labelName key) true || fixedList args key) then
     value.map fun a => {a with literal := true}
   else value
@@ -513,7 +519,7 @@ private def lexicalInputs (f : Frame.DeclarationFamily) (loops : List Frame.Fami
   let types := Thunk.mk fun _ => f.parameters.foldl (init := known.get) fun args p =>
     if !live p || !args.contains p.key then args else
     let name := Frame.Family.roleKey p.key
-    let lexical : Fixed := {site,text := name,literal := true}
+    let lexical : Fixed := {site,text := name,literal := true,place? := some name}
     if loops.isEmpty || p.key.front == '{' then args.insert p.key (some lexical) else
     -- An open column can own a hole while the bare name stays lexical.
     let args := args.insert p.key (some {lexical with literal := false})
@@ -676,7 +682,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
       if label?.isNone then
         if let some item := symbols[catalog]?.bind (tables.worker? ts[i]!) then
           let row := bare || !label.isEmpty
-          if (!row || item.kind matches .rows _) && !b.place root catalog then
+          if (!row || item.kind matches .rows _) && target.place? != some catalog && !b.place root catalog then
             let read : IndexedRead := if !row then {name,ty := item.valueType} else
               let site := whole?.elim origin (·.site)
               {name := name ++ ".rows",ty := item.valueType,traversal? := some ⟨family.back == '}',site,catalog⟩}
@@ -4272,6 +4278,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let supply := if g.assembly || outer?.isSome || fields?.isSome then fun text _ =>
             rowArgument b f.definitionId local_ siblings text else fun text observed =>
             fixedArgument b f.definitionId (syntaxBindings local_ bindings text) true text observed
+              fun root => f.statements && f.locals.keys.contains root
           let read := operandCodes b f.definitionId bindings
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
             {origin := f.definitionId,fields,inputs := local_.toList,siblings}

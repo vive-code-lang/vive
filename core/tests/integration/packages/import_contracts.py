@@ -1848,6 +1848,15 @@ pub fragment Quote(place out, syntax i=0)
     total = capture(rows)["templates"]["Total"]
     assert total["rowTypes"] == {"T.rows": "word"}
     assert capture(rows.replace(" offsets start u8", ""))["templates"]["Total"] != total
+    scoped = rows.replace("pub fragment", "fragment") + """record Grid rows:word[2][1] derive copy forget
+pub fragment Sum(place out)
+  T := Grid([[2,7]])
+  expand Total(out, T.rows)
+"""
+    assert capture(scoped) == capture(scoped.replace(" offsets start u8", ""))
+    defaulted = scoped.replace("expand Total(out, T.rows)", "expand Total(out)")
+    offered, = capture(defaulted)["templates"]["Sum"]["expansions"]
+    assert offered["rowTypes"] == {"T.rows": "word"}
     (work / "rates.vive").write_text("pub table rows u16\n  3\n")
     both = 'import "rates.vive" as T\n' + rows.replace("sum := 0", "sum := list[0]")
     mixed = capture(both)["templates"]["Total"]

@@ -3198,6 +3198,9 @@ module, including slots that remain open across helper calls.
 When a hole can only read one column, an unrelated private layout
 in either the supplying or receiving module MUST remain outside
 that selection’s contract.
+For an unqualified sequence read, a place in the supplying scope
+can hide a private table. That table contributes no row or column
+promise for this read.
 A worker’s `frame.logical.slotTypes` preserves applications of
 parameterized aliases in its inputs and results, including indirect uses.
 The worker’s `referencedTypes` includes the aliases and argument types
