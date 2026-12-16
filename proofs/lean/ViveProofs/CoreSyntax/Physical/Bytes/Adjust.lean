@@ -21,19 +21,35 @@ def Adjust (ls : List ByteFields) (record : String → Bool) (cmd : String) (arg
     match cmd,args with
     | "field", _ => args = out
     | "set", [dst,src] => ∃ x, Extent ls record src x ∧ [dst,x] = out
-    | _,_ => Each (Extent ls record) args out
+    | _,_ =>
+      let targets := Vive.Source.Targets.indices (cmd :: args)
+      if targets.isEmpty then Each (Extent ls record) args out else
+        Each (fun t x => if t.2 ∈ targets then t.1 = x else Extent ls record t.1 x) (args.zipIdx 1) out
 
 theorem extents_iff {xs : List String} :
     xs.mapM (ByteFields.extentWord ls record) = .ok ys ↔ Each (Extent ls record) xs ys := by
   rw [each_iff]
   exact ⟨fun h => h.imp fun _ _ _ e => extent e,fun h => h.imp fun _ _ _ e => e.read⟩
 
+private theorem indexed_iff (ids : List Nat) (xs : List (String × Nat)) :
+    xs.mapM (fun t => if ids.contains t.2 then pure t.1 else ByteFields.extentWord ls record t.1) = .ok ys ↔
+      Each (fun t x => if t.2 ∈ ids then t.1 = x else Extent ls record t.1 x) xs ys := by
+  rw [each_iff]
+  apply Iff.of_eq
+  congr 1
+  funext t x
+  by_cases target : t.2 ∈ ids <;> simp [target,extent_iff,pure,Except.pure]
+
 theorem adjust_iff : ByteFields.extentArgs ls record cmd args = .ok out ↔ Adjust ls record cmd args out := by
   unfold ByteFields.extentArgs Adjust
   dsimp only
   split
   · cases args <;> simp [CallInputs,span_eq,bind_iff,extents_iff,actual,pure,Except.pure] <;> rfl
-  · split <;> simp_all [bind_iff,extent_iff,extents_iff,pure,Except.pure]
+  · split
+    · simp [bind_iff,pure,Except.pure]
+    · simp [bind_iff,extent_iff,pure,Except.pure]
+    · simp only [pure_bind]
+      split <;> first | exact extents_iff | exact indexed_iff _ _
 
 def Needed (args : List String) := ∃ arg ∈ args, Ending arg
 

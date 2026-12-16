@@ -1663,6 +1663,18 @@ pub fn caller(val `else` right:word):word
         assert [observe(fn, 42, k)[0] for k in (0, 1)] == [42, 42]
         self.check_framed()
 
+    def test_parallel_targets_keep_their_imported_name(self):
+        (self.work / "wire.vive").write_text("pub fn extent(n:word):word => n +% 1\n")
+        text = """import "wire.vive"
+bytefields wire 7 tag:u8@0
+pub fn caller(n:word):word !{spawn}
+  let a b:word
+  invoke parallel wire.extent(wire.extent,a) | wire.extent(n,b)?
+  return a +% b
+"""
+        fn = self.export(text, [WORD], outputs=1)
+        assert observe(fn, 3) == (12,)
+        self.check_framed("sourceProgram")
     def test_handler_and_group_input_with_the_same_name(self):
         (self.work / "wire.vive").write_text("""pub record Slot width:word derive copy forget
 pub fn extent(edit self:Slot, stamp:word)

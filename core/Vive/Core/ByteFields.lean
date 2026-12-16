@@ -86,7 +86,10 @@ def extentArgs (layouts : List ByteFields) (bound : String → Bool)
   match command, args with
   | "field", _ => pure args
   | "set", [dst, src] => pure [dst, ← resolve src]
-  | _, _ => args.mapM resolve
+  | _, _ =>
+    let targets := Vive.Source.Targets.indices (command :: args)
+    if targets.isEmpty then args.mapM resolve else
+      (args.zipIdx 1).mapM fun t => if targets.contains t.2 then pure t.1 else resolve t.1
 
 /-- The fourth operand distinguishes a typed offset from a named field. -/
 def fieldArgs? (layouts : List ByteFields) (command : String) (args : List String) :
