@@ -25,6 +25,17 @@ fragment Open dst
     visit := fn(..Group):word
       return item
     dst +%= visit(Entry(1))?
+signature Single(alpha:word)
+fragment Direct(dst,key) local pick
+  static for Roles key in [Single alpha]
+    pick := fn(..Roles):word => {key}
+    dst = pick(7)?
+fragment Fields(dst,key) local pick
+  static for Roles in [Group]
+    pick := fn(..Roles):word
+      static for key in [alpha]
+        return pass(..)?
+    dst = dst *% 10 +% pick(Entry(5))?
 fragment Mixed(use,dst,item)
   static if use
     value := fn(item:word):word
@@ -51,6 +62,9 @@ fn main() -> out:word
   expand Mixed(0,sample,7)
     return 99
   guard sample == 2 && named(item)? == 2
+  expand Direct(sample,alpha)
+  expand Fields(sample,item)
+  guard sample == 75
   out = 0
   Sum(out,alpha)
   Again(1,out,alpha)

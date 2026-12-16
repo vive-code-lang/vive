@@ -204,6 +204,10 @@ def operands(op):
     return {n for arg in arguments for n in re.split(r"[\[\],]", arg)}
 
 
+def _selected_contracts(src):
+    return {(at, name) for at, (_, (_, name, _, _)) in src.trace("signature_read")}
+
+
 def _shared_worker_labels(files, owner, borrowed, replaced):
     """Make worker binders visible where the draft captured a supplied name."""
     @cache
@@ -212,6 +216,7 @@ def _shared_worker_labels(files, owner, borrowed, replaced):
         return lambda read: "{" + read(start, end).strip("{}") + "}"
 
     for src in files.values():
+        selected = _selected_contracts(src)
         plain = ((at, head, name, name, name)
                  for at, (head, (_, name)) in src.trace("worker_label"))
         opened = ((at, head, name, slot, field)
@@ -221,8 +226,12 @@ def _shared_worker_labels(files, owner, borrowed, replaced):
             calls = src.invocations.get(tuple(head))
             if not home or not calls:
                 continue
-            if slot in borrowed[home] and any(field in row for row, *_ in home.worker_rows):
-                home.share({field})
+            if slot in borrowed[home]:
+                if any(field in row for row, *_ in home.worker_rows):
+                    home.share({field})
+                # The selected signature gives a supplied field its worker scope.
+                if field in home.syntax and (at, name) in selected:
+                    home.share({name})
             inputs = replaced[home, slot]
             if slot not in borrowed[home] and not any(
                     key in inputs and field in syntax_names(value) for key, value in calls[0][1]):
@@ -3239,12 +3248,13 @@ def _inherited_columns(src, owner, exposed, protected):
     contracts = defaultdict(set)
     workers = defaultdict(set)
     active = set()
-    for pos, (site, (name, (role, label))) in src.trace("worker_open"):
+    signatures = _selected_contracts(src)
+    for pos, (site, (name, (_, field))) in src.trace("worker_open"):
         home = owner.get(f"{src.path}:{src.position(pos)[0]}")
-        if home in exposed and role == label and name != role:
+        if home in exposed and (pos, name) in signatures:
             contracts[home, pos].add(name)
-            if role in protected:
-                workers[tuple(site)].add(role)
+            if field in protected:
+                workers[tuple(site)].add(field)
                 active.add((home, pos))
     if not active:
         return {}
