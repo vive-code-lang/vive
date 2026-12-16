@@ -1762,6 +1762,13 @@ both `extent(Key<u8,word>(1), 0)?` and
 `extent(Key<u8,f32>(1.0), 0)?` yield 1. To choose the eight-byte
 argument, write `extent<word,f32>(Key<u8,f32>(1.0), 0)?`.
 
+The operands and result of `sqrt` or `fma` share one precision.
+An inferred result keeps the first written application at that
+precision. Given `type Sample<I> = f32`, `x:Sample<u8>`,
+`y:Sample<u16>` and `z:f32`, the results of `sqrt(x)` and
+`fma(z,x,y)` supply `Sample<u8>`. Reversing the last two operands
+to `fma(z,y,x)` supplies `Sample<u16>`.
+
 At each corresponding field, element or loan, match written
 applications before using the fully expanded storage. Follow
 transparent aliases to the nearest application they share. For

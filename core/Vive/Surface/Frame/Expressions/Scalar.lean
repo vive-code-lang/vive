@@ -310,7 +310,7 @@ private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Op
   return out
 
 def floatArithmetic (site : Site) (ty op : String) (args : List String) (dest : Option String) : Compile String := do
-  if (← get).ambientArithmetic then return ← ambient site ty op args ty dest
+  if (← get).ambientArithmetic then return ← ambient site ((← floatName? ty).getD ty) op args ty dest
   floatResult site ty dest ("fp." ++ op) args
 
 def arithmetic (t : Token) (x y : String) (dest : Option String := none)

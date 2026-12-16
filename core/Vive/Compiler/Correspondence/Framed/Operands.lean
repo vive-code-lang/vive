@@ -201,7 +201,10 @@ def typeFor : Expr → Read String
     if t.intrinsic "static" then return "f64"
     let target ← liftM (ctx.targetAt t)
     let resolved := {t with text := target}
-    if t.floatIntrinsic?.isSome then return ← floatFor args
+    if t.floatIntrinsic?.isSome then
+      let hints : Surface.Frame.OperandHints Read (Expr × Read String) :=
+        ⟨operandContext ctx (← get),Prod.fst,Prod.snd⟩
+      return ← hints.floatInputType (floatFor args)
     if t.intrinsic "nameof" then return "bytes"
     if t.isIntrinsic then
       if let some kind := Surface.ResidentRead.ofName? target then return (← residentSource kind args.head?).2
@@ -219,12 +222,9 @@ def typeFor : Expr → Read String
     return "word"
   | _ => pure "word"
 where
-  floatFor : List Expr → Read String
-    | [] => pure "f64"
-    | a :: args => do
-      unless Surface.Frame.contextualFloat a || (← (operandContext (← read) (← get)).contextualCall a) do
-        if let some ty ← floatName? (← numberHint (typeFor a)) then return ty
-      floatFor args
+  floatFor : List Expr → List (Expr × Read String)
+    | [] => []
+    | x :: xs => (x,typeFor x) :: floatFor xs
 
 def boolPlace (place : String) : Read Bool := do
   return (← typeOf place).any (← read).source.environment.shapes.boolean

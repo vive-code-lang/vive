@@ -78,7 +78,7 @@ def ambient (site : Site) (ty op : String) (args : List String) (out : String) (
   return dest
 
 def floatArithmetic (site : Site) (ty op : String) (args : List String) (dst : Option String) : Read String := do
-  if (← get).scope.ambient then return ← ambient site ty op args ty dst
+  if (← get).scope.ambient then return ← ambient site ((← floatName? ty).getD ty) op args ty dst
   typed site dst ty ("fp." ++ op) args
 
 def integerOperands (site : Site) (a b : String) : Read (String × String) := do

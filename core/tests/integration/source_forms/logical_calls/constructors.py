@@ -788,6 +788,21 @@ pub fn caller() -> scalar row fixed:word
         assert observe(fn) == (1, 1, 2)
         self.check_framed("sourceProgram")
 
+    def test_float_intrinsics_keep_the_first_application_at_their_precision(self):
+        fn = self.export("""type Tag<I> = f32
+fn extent<I>(x:Tag<I>):word => sizeof<I>()
+pub fn caller(bits:word) -> root first second square fused:word
+  x:Tag<u8> := f32.from_bits(bits)?
+  y:Tag<u16> := 4
+  z:f32 := 2
+  r := sqrt(x)
+  f := fma(z,y,x)
+  return extent(sqrt(x))?, extent(fma(z,x,y))?, extent(f)?, r.bits, f.bits
+""", [WORD], outputs=5)
+        assert observe(fn, 0x41100000) == (1, 1, 2, 0x40400000, 0x41880000)
+        assert observe(fn, 0x80000000) == (1, 1, 2, 0x80000000, 0x41000000)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_numeric_conversions_supply_the_selected_type_arguments(self):
         fn = self.export("""type Mark<I,V> = V
 type Key = Mark<u8,word>

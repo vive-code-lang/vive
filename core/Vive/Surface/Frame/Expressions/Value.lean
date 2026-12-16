@@ -283,7 +283,8 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       return out
   if let some op := t.floatIntrinsic? then
     unless args.size == op.arity do problem t s!"wrong operand count for {t.text} (expected {op.arity}, got {args.size})"
-    let context := (← dest.mapM floatType?).join <|> (← expected.mapM floatName?).join
+    let shapes := (← get).shapes
+    let context := (← dest.mapM floatType?).join <|> expected.filter (fun ty => (shapes.floatName? ty).isSome)
     let ty ← context.elim (floatInputType (bindingHint true) args) pure
     let inputs ← eval.operands args fun _ arg => eval.input arg (some ty) (some ty)
     return ← floatArithmetic t.toSite ty t.text inputs.toList dest

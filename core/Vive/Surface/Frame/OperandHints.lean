@@ -412,16 +412,28 @@ private def OperandContext.writtenTypes (peers : List β) (parameter : β → Op
     return raw.map (x,·)
   return (typed,kind)
 
+/-- The first typed input fixes the precision. An application with that
+    precision supplies arguments that the storage can omit. -/
+private def OperandContext.floatOperands (args : List β) (query : β → m OperandType) : m OperandType := do
+  let mut selected : Option String := none
+  let mut kind := Evidence.floating
+  for x in args do
+    let item ← query x
+    unless item.kind matches .typed do continue
+    kind := .typed
+    let some t := item.spelling? | return ⟨none,kind⟩
+    let ty := h.shapes.numberType h.calls.storageType? t
+    let some fp := h.shapes.floatName? ty | continue
+    unless h.calls.erasesArguments do return fixedType fp
+    if selected.isNone then selected := some fp
+    if selected == some fp && h.calls.hasArguments ty then return fixedType ty
+  return ⟨selected,kind⟩
+
 private def OperandContext.writtenInput? (t : Token) (args : List Expr) (expected : Option String)
     (input : Option String → {x // x ∈ args} → m OperandType) : m OperandType := do
   let unknown := fun (k : Evidence) => (⟨none,k⟩ : OperandType)
   if t.intrinsic "static" then return unknown .floating
-  if t.floatIntrinsic?.isSome then
-    let mut k := Evidence.floating
-    for x in args.attach do
-      k := k.join (← input none x).kind
-      if k matches .typed then break
-    return unknown k
+  if t.floatIntrinsic?.isSome then return ← h.floatOperands args.attach (input none)
   if contextualConstructor t.text then
     let elem := expected.bind fun ty => (h.calls.indexedElement? h.shapes ty).map Prod.snd
     if t.text == "[]" || elem.isSome then
@@ -807,6 +819,14 @@ private structure Peers (α : Type) where
 private def Peers.defaults (p : Peers α) := p.floats ++ p.signed ++ p.literals
 
 variable {α : Type} (h : OperandHints m α)
+
+def OperandHints.floatInputType (args : List α) : m String := do
+  let source := h.toOperandContext
+  let item ← source.floatOperands args fun x => do
+    let arg := h.term x
+    if contextualFloat arg || (← source.contextualCall arg) then return ⟨none,.floating⟩
+    return fixedType (← h.ordinary x)
+  return item.spelling?.getD "f64"
 
 private def OperandHints.addPeer (p : Peers β) (x : α) (v : β) : m (Peers β) := do
   match ← h.toOperandContext.evidence (h.term x) with

@@ -1463,7 +1463,7 @@ In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := fo
 
 ### Size the domain for the largest intermediate
 
-`type` preserves identity. Numeric conversions retain their alias arguments. Inputs, borrowed temporaries, fields and arithmetic keep the first type arguments matching storage. Loan choices keep the first referent type. Borrowed literals inherit input width. Integers can widen to a field, element or loan’s width. Structural integers admitting 0 and 1 accept bool. `domain Octet = u8` needs `Octet(x > 0)`. `~Octet(0)` yields 255.
+`type` preserves identity. Numeric conversions retain their alias arguments. Inputs, borrowed temporaries, fields and arithmetic (including `sqrt` and `fma`) keep the first type arguments matching storage. Loan choices keep the first referent type. Borrowed literals inherit input width. Integers can widen to a field, element or loan’s width. Structural integers admitting 0 and 1 accept bool. `domain Octet = u8` needs `Octet(x > 0)`. `~Octet(0)` yields 255.
 
 `squares.vive`
 
@@ -1484,7 +1484,7 @@ pub fn squares(raw:word):word
 
 ### Choose between an exit and a stored result
 
-Use `!` for roles returned on refusal. A variant stores a choice as one value. The call can refuse independently.
+A variant stores one choice. `!` lists independent refusal outputs.
 
 `fractions.vive`
 

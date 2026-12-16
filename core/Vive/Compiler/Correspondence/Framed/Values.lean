@@ -13,10 +13,7 @@ open Surface (Expr Token Site Comparison)
 open Surface.Frame (clipped)
 
 private def floatInputType (args : List Input) : Read String := do
-  for arg in args do
-    unless Surface.Frame.contextualFloat arg.term || (← (operandContext (← read) (← get)).contextualCall arg.term) do
-      if let some ty ← floatName? (← arg.numberType) then return ty
-  return "f64"
+  (operandHints (← read) (← get)).floatInputType args
 
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
   let out ← result dst
@@ -291,7 +288,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       return out
   if let some op := token.floatIntrinsic? then
     unless args.length == op.arity do throw "incorrect floating operand count"
-    let context := (← dst.mapM floatPlace?).join <|> (← expected.mapM floatName?).join
+    let context := (← dst.mapM floatPlace?).join <|> expected.filter (fun ty => (ctx.source.environment.shapes.floatName? ty).isSome)
     let ty ← context.elim (floatInputType args) pure
     let inputs ← inputValues args fun _ arg => arg.pass ty (some ty)
     return ← floatArithmetic token.toSite ty target inputs dst

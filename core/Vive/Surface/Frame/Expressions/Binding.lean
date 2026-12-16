@@ -95,10 +95,7 @@ private def numberHint (hint : Compile String) : Compile String := do
   return s.shapes.numberType s.calls.storageType? ty
 
 def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compile String := do
-  for arg in args do
-    unless contextualFloat arg || (← (operandContext (← get)).contextualCall arg) do
-      if let some ty ← floatName? (← numberHint (hint arg)) then return ty
-  return "f64"
+  (operandHints (← get) hint).floatInputType args.toList
 
 def numericConstructor? (t : Token) : Compile (Option String) := do
   let s ← get
