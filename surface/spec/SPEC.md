@@ -503,7 +503,9 @@ column count in `columns`. These shapes contribute to the module
 fingerprint. The query omits literal cell values.
 
 The `codes` object lists the ordered `members` of each public code
-family. Each member has a `name` and its integer `value`, using the
+family, even when a separate type has the same visible name. A variant
+publishes its cases only through its nominal. Each code member has a
+`name` and its integer `value`, using the
 same exact encoding as domain bounds. A family with attributes also
 lists its typed `columns`. The `protocols` object maps each public
 interface to its method names in declaration order. Both orders

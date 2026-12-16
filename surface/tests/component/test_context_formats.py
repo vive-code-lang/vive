@@ -208,6 +208,18 @@ pub fn caller():word
             fingerprints.append(api['fingerprint'])
         self.assertNotEqual(*fingerprints)
 
+    def test_code_values_share_a_label_with_a_type(self):
+        client = 'pub import rates (Key as Price, Result)\npub fn cost():word => Price::Fee\n'
+        fingerprints = []
+        for fee in (17, 27):
+            rates = f'pub variant Result = Paid | Due\npub type Key = Result\npub codes Key = Fee={fee}\n'
+            query = dict(path='entry.vive', source=client, files={'rates.vive': rates})
+            self.assertEqual(request('run', entry='cost', **query)['observation']['result'], fee)
+            api = request('api', **query)
+            self.assertEqual(api['codes'], {'Price': {'members': [{'name': 'Fee', 'value': fee}]}})
+            fingerprints.append(api['fingerprint'])
+        self.assertNotEqual(*fingerprints)
+
     def test_fingerprint_tracks_ordered_public_shapes_through_sealed_cases(self):
         types = """pub domain Wide = 0..=9007199254740993
 pub record Pair left:Wide right:Wide derive copy forget

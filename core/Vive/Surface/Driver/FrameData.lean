@@ -42,9 +42,11 @@ def exportedData (i : Input) (types : Frame.TypeNames) (qualified : Frame.TypeBi
     result := ("protocols",json ordered) :: result
   unless names.codes.isEmpty do
     let catalog := (i.files.frameImports.getD file {}).codes
+    let variants := Std.HashSet.ofList (i.checked.records.filterMap fun r =>
+      if r.cases.isEmpty then none else some r.name)
     let codes := names.codes.toList.filterMap fun (label,symbol) => do
       -- A variant already publishes its readable alternatives as a nominal.
-      guard (!names.nominals.contains label)
+      guard (!variants.contains symbol)
       let group ← catalog.group? label <|> catalog.provider? symbol
       return (label,Compiler.codeFamily group)
     unless codes.isEmpty do result := ("codes",json codes) :: result
