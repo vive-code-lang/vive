@@ -1583,6 +1583,32 @@ pub fn run() -> dst:word
             after = request('api', path='lib.vive', source=source)
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_protected_syntax_keeps_its_column_in_composed_defaults(self):
+        source = """codes i_Fee = Amount=7
+codes j_Fee = Amount=9
+type Cell_i = u8
+type Cell_j = u16
+fragment Apply(place dst,syntax {key},
+    n:word=word({key}_Fee::Amount),m:word=Cell_{key}.bit_width)
+  dst = n +% m
+fragment Relay(place dst,syntax name)
+  expand Apply(dst,name)
+pub fragment Give(place dst)
+  static for col in [i]
+    static for {col} in [j]
+      expand Relay(dst,col)
+"""
+        def review(text):
+            return request('api', path='lib.vive', source=text)['fingerprint']
+
+        base = review(source)
+        self.assertEqual(review(source.replace('=9', '=8').replace('= u16', '= u32')), base)
+        self.assertNotEqual(review(source.replace('=7', '=8')), base)
+        self.assertNotEqual(review(source.replace('= u8', '= u16')), base)
+
+        quoted = source.replace('Relay(dst,col)', 'Apply(dst,`col`)').replace('Cell_{key}.bit_width', '0')
+        self.assertNotEqual(review(quoted), review(quoted.replace('=9', '=8')))
+
     def test_a_rebound_name_keeps_its_type_scope_and_the_helpers_catalog(self):
         cells = """type Right = u8[64]
 codes Fees = Right=2

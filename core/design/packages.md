@@ -4675,6 +4675,11 @@ In a consumer with input `syntax rate`, `rate::Fee` can name `bill::Fee`
 and `{rate}::Fee` can name `Sale::Fee`. Review both fees in the call's
 `constants`. The same choices can supply types and indexed columns.
 
+Suppose `col` holds `i` and `{col}` holds `j`. Pass `col` to a helper
+with `syntax {key}`. For defaults `{key}_Fee::Amount` and
+`Cell_{key}.bit_width`, look for `i_Fee::Amount` in `constants`
+and `Cell_i` in `references`. Passing `{col}` selects `j`.
+
 To pin a lexical type, catalog, worker or fragment, pass its complete name.
 If you pass `Rate` and the caller alone appends `_price`, the provider's
 contract can omit `Rate_price`. The application still has to check the

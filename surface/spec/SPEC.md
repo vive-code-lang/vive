@@ -629,6 +629,10 @@ such as `Alias<Lane>` together and spaces comparison operators.
 The review binds each written type argument before removing quotes.
 A protected input and an explicitly braced column with the same
 name can supply different types in one expression.
+In defaults like `{key}_Fee::Amount` and `Cell_{key}.bit_width`,
+the review MUST follow the column supplied to `syntax {key}` through
+each helper. If the argument is a quoted literal, an interpolated
+component can still select a column of the same name.
 A literal array length is a value. When a syntax input supplies
 a two-parameter record, both arguments name types, even when
 the input is named `array`.

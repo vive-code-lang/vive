@@ -398,7 +398,9 @@ private def rangeKey? (args : Captured) (text : String) : Option String := do
 private def nameParts (args : Captured) (fixed : Keys) :=
   args.fold (init := fixed) fun names k value =>
     (value.bind (·.spelling?)).elim names fun hint =>
-      if hint.component then names.insert k (marker k) else hint.whole?.elim names (names.insert k ·.2)
+      if hint.component then names.insert k (marker k)
+      else if k.front == '{' && value.any (·.text.front != '`') then names
+      else hint.whole?.elim names (names.insert k ·.2)
 
 private def hasSpelling (args : Captured) :=
   args.fold (init := false) fun found _ v => found || v.any (·.spelling?.isSome)
@@ -420,9 +422,9 @@ private def catalogName (site : Origin) (inputs : Captured) (name : String) : Op
     return {arg with text := Source.labelPath arg.text}
   let root := leadingName name
   let arg ← argument? inputs root
-  -- An explicitly named slot supplies the whole name verbatim. A
-  -- larger name can interpolate a separately selected component.
-  let selected? := arg.spelling?.bind fun s => if inputs.contains name then none else s.whole?
+  -- An exact syntax slot consumes its braces even inside a larger name.
+  let selected? := arg.spelling?.bind fun s =>
+    if inputs.contains root && (name == root || arg.text.front != '`') then none else s.whole?
   let (owner,text) := selected?.getD (arg.site,arg.text)
   let rest := name.drop root.length
   let suffix := if rest.contains '{' then
@@ -2877,6 +2879,7 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
       if leading then t.text.front == '{' && !Frame.Family.bracedName t.text
       else t.text.front != '{' && t.text.contains '{')
   let suffix := Thunk.mk fun _ => inspect (joined false)
+  let leading := Thunk.mk fun _ => inspect (joined true)
   let names := loops.flatMap (·.names.toList)
   let role := Frame.Family.roleKey
   let closed := privateColumns f
@@ -2909,7 +2912,8 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
       let bare := f.locals.keys.contains key
       let protected_ := f.locals.keys.contains quoted
       if n == key && !bare && protected_ then continue
-      if Frame.Family.bracedName p.key && !(suffix.get && (bare || protected_)) then continue
+      if Frame.Family.bracedName p.key && !((bare || protected_) &&
+          (suffix.get || n.front == '`' && leading.get)) then continue
       let name := if n == quoted && bare && !protected_ then key else n
       let holes := if !bare && protected_ then related.filter (·.front == '{') else [marker name]
       if let some k := (holes ++ [name,quoted]).find? related.contains then
@@ -2968,7 +2972,7 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     let term := alias?.getD (if named && n.front != '{' then marker n else n)
     if term != n then members := members.push {p with text := term}
 
-  let columns := if !inspect (joined true) then [] else names.filterMap fun k =>
+  let columns := if !leading.get then [] else names.filterMap fun k =>
     if !Identifier.valid k true || f.statements && !known.contains k ||
         words.all (fun a => Frame.Family.roleKey (operandText a) == k) then none else
       some {word with text := k,key := k}
