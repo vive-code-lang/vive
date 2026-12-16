@@ -68,12 +68,14 @@ private def switchPlan (link : Link) (types : List (List String)) (arms : List A
 def Registry.active (r : Registry) (method : String) (key : Nat) :=
   r.walker.any fun (name,count) => name == method && key < count
 
+/-- The original declaration named by a local typedef. -/
+abbrev Registry.original (r : Registry) (name : String) := (r.aliases.lookup name).getD name
+
 def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
   | _, "vv_owner","vv_owner_drop" => some .owner
   | n+1,ty,callee => do
     let (f,_) ← r.find? callee
-    let original := fun name => (r.aliases.lookup name).getD name
-    guard (f.pointee == ty || original f.pointee == original ty)
+    guard (f.pointee == ty || r.original f.pointee == r.original ty)
     if let [.walk method index param] := f.body then
       guard (param = f.parameter ∧ r.active method index)
       return .link index

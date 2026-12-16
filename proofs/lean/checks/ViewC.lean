@@ -120,7 +120,12 @@ pub variant Reply = Err | Good value:Header derive copy forget
 pub fn pick(edit src:mutbytes, i:At):Reply
   src[0]? = 42
   value := src[i]?
-  return Reply.Good(Header(value,true))")
+  return Reply.Good(Header(value,true))
+pub fn field(edit src:mutbytes, i:At):Header
+  reply := pick(edit src,i)?
+  match reply
+    Err => return Header(0,false)
+    Good(value) => return value")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "pick")
   let r := request false
   let u ← IO.ofExcept (r.emit src "pick")
@@ -143,6 +148,18 @@ pub fn pick(edit src:mutbytes, i:At):Reply
     let definitions := u.unit.definitions.map (·.replace before after_)
     if (read {u with unit := {u.unit with definitions}}).isOk then
       throwError "accepted a changed snapshot at {before}"
+  -- The private variant refers to the public result through a local typedef.
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "field")
+  let u ← IO.ofExcept (r.emit src "field")
+  let read := fun unit => (Views.Snapshots.header graph "field" r.symbol unit).bind fun e =>
+    Views.Snapshots.inspect e (r.candidate graph "field")
+  let _ ← IO.ofExcept (read u)
+  let some (alias,_) := (Vive.C.Resources.read u.unit.declarations).aliases.head?
+    | throwError "missing alias for the returned record"
+  let declarations := "typedef struct { uint64_t f0; bool f1; } vv_other;" ::
+    u.unit.declarations.map (·.replace (alias ++ " f0;") "vv_other f0;")
+  if (read {u with unit := {u.unit with declarations}}).isOk then
+    throwError "accepted an unrelated record with the same fields"
 
 run_cmd
   -- The common prefix compares two local windows in each group.

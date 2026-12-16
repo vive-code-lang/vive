@@ -2620,6 +2620,8 @@ worker, the [wrapper reader](../Vive/C/Views/Public/Snapshots.lean)
 checks the destination’s declared snapshot type, its full `sizeof`
 range and the ready byte. The [proof](../../proofs/lean/ViveProofs/Renderer/Views/Snapshots.lean)
 observes the variant tag and active fields in declaration order.
+A nested record may use a local typedef of the same declaration.
+A separate record with identical fields is a different type.
 For an admitted caller with valid operands, `Snapshots.source_iff`
 proves that a given C status, result cell and byte heap are possible
 exactly when a completed worker run and its publication match them.

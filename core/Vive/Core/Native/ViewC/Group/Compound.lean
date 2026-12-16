@@ -12,39 +12,41 @@ open Reference FrameOccupancy FrameOccupancy.Composition
 open C.Views (Worker aggregate? field?)
 variable {p : Checked} {texts : List String}
 
-private def members (names : List (Ty × String)) (ts : List Ty) : Option (List String) :=
-  ts.mapM fun
-    | t@(.named ..) => names.lookup t
-    | .boolean => some "bool"
-    | .word => some "uint64_t"
-    | .integer d => if d.storage.rep == IntDomain.word.rep then some "uint64_t" else none
-    | _ => none
+private def members (reg : C.Resources.Registry) (names : List (Ty × String))
+    (ts : List Ty) (fields : List String) :=
+  ts.length == fields.length && Analysis.Zipped.all ts fields fun t field =>
+    match t with
+    | .named .. => names.lookup t == some (reg.original field)
+    | .boolean => field == "bool"
+    | .word => field == "uint64_t"
+    | .integer d => d.storage.rep == IntDomain.word.rep && field == "uint64_t"
+    | _ => false
 
-private def shape (names : List (Ty × String)) (rs : List Record) (t : Ty) : Option C.Resources.Layout :=
-  match Composition.layout rs t with
-  | .product ts => (members names ts).map .product
-  | .choice arms => do
-    guard (arms.length ≤ 256)
-    let names ← arms.mapM (members names)
-    return .tagged "uint8_t" (names.filter (!·.isEmpty))
-  | _ => none
+private def shape (reg : C.Resources.Registry) (names : List (Ty × String))
+    (rs : List Record) (t : Ty) (layout : C.Resources.Layout) :=
+  let fits := members reg names
+  match Composition.layout rs t, layout with
+  | .product ts, .product fields => fits ts fields
+  | .choice arms, .tagged tag fields =>
+    let payloads := arms.filter (fun ts : List Ty => !ts.isEmpty)
+    tag == "uint8_t" && arms.length ≤ 256 && payloads.length == fields.length &&
+      Analysis.Zipped.all payloads fields fits
+  | _,_ => false
 
 def empty (reg : C.Resources.Registry) (w : Worker) (symbol : String) (arg : C.Scalar.Place) :=
   (reg.find? symbol).any fun (drop_,_) => drop_.body.isEmpty &&
     ((aggregate? w.vars arg).bind (w.vars[·]?)).bind (·.alias) == some drop_.pointee
 
-private def canonical (reg : C.Resources.Registry) (v : C.Views.Variable) :=
-  v.alias.map fun name => (reg.aliases.lookup name).getD name
-
-/-- One nominal source type keeps the same C type across nested calls.
-    A member can use its original typedef while a local uses an alias. -/
+/-- A slot and every nominal member must name the same C declaration
+    across calls, including local aliases of public records. -/
 def linked (reg : C.Resources.Registry) (all : List (Member p texts)) :=
+  let canonical := fun (v : C.Views.Variable) => v.alias.map reg.original
   let slots := all.flatMap fun f =>
     (f.proc.decl.slots.zip f.worker.vars).filter (·.2.mode.kind == .aggregate)
-  let names := slots.filterMap fun (src,v) => (canonical reg v).map (src.ty,·)
+  let names := slots.filterMap fun (src,v) => (canonical v).map (src.ty,·)
   slots.all (fun (src,v) =>
-    names.lookup src.ty == canonical reg v && (shape names p.records src.ty).any fun ty =>
-      v.alias.bind reg.types.lookup == some ty) &&
+    names.lookup src.ty == canonical v &&
+      (v.alias.bind reg.types.lookup).any (shape reg names p.records src.ty)) &&
   all.all fun f => f.worker.blocks.all fun (_,b) => match b with
     | .compound (.clean key arg _) => empty reg f.worker key arg
     | _ => true
