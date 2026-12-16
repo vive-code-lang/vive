@@ -771,6 +771,31 @@ private def sameWidth (lhs rhs : Expr) :=
       | .binary op _ last => negativeAtom last && commonArithmetic op.text
       | _ => false)
 
+/-- Collect right operands of one numeric width, innermost stage first.
+    A terminal literal can inherit its peer's width. An interior literal
+    can supply shift data, so its default word width must agree. -/
+def OperandContext.scalarTail? (lhs rhs : Expr) (receiver : Option String)
+    (name : Token → α) (literal : Token → Nat → α) : Option (α × List (Token × α)) := do
+  let (ty,_) ← atom "word" lhs
+  guard (receiver.getD ty == ty && h.shapes.isScalar ty && !h.shapes.boolean ty)
+  walk ty rhs []
+where
+  atom (width : String) : Expr → Option (String × α)
+    | e@(.name n) => do return (← h.declared e,name n)
+    | .literal n v => if v <= wordMax then some (width,literal n v) else none
+    | _ => none
+  walk (ty : String) (e : Expr) (pending : List (Token × α)) : Option (α × List (Token × α)) :=
+    match e with
+    | .binary t a b => do
+      guard (arithmeticOperator t.text)
+      let (width,x) ← atom "word" a
+      guard (width == ty)
+      walk ty b ((t,x)::pending)
+    | _ => do
+      let (width,y) ← atom ty e
+      guard (width == ty)
+      return (y,pending)
+
 private def selectionPrefix : Expr → Bool
   | .binary op .. => extremum op.text
   | _ => false

@@ -532,6 +532,10 @@ private structure InfixOp where
   right : Input
 
 private def InfixOp.hint (s : InfixOp) (prev : List InfixOp) : Read String := do
+  if s.right.term matches .binary .. then
+    let h := operandContext (← read) (← get)
+    if (h.scalarTail? s.left.term s.right.term none Expr.name Expr.literal).isSome then
+      return ← s.left.numberType
   let stages := (s :: prev).reverse
   let first := stages.head?.getD s
   stages.foldlM (fun ty k =>
@@ -561,6 +565,21 @@ private def InfixOp.issue (s : InfixOp) (target : Surface.Frame.InfixReceiver) (
 /-- Allocate contextual receivers outside-in. Complete each prefix and
     account for its read before issuing the next arithmetic operation. -/
 private def InfixOp.receive (s : InfixOp) (prev : List InfixOp) (expected dst : Option String) : Read String := do
+  if s.right.term matches .binary .. then
+    let receiver := (← dst.mapM typeOf).join <|> expected
+    let h := operandContext (← read) (← get)
+    if let some (last,ops) := h.scalarTail? s.left.term s.right.term receiver named numeral then
+      -- Each left slot must survive every command in its right operand.
+      let start := (← get).program.commands.size
+      let issue := fun (child : InfixOp) dst ty => do
+        if let .name n := child.left.term then
+          let place ← name n.text
+          consumes [{place,saved := place,start}]
+        child.issue (.number dst ty) none
+      let y ← ops.foldlM (fun y (t,x) => do
+        let slot ← issue ⟨t,x.toInput,y⟩ none none
+        return (named (t.toSite.token slot)).toInput) last.toInput
+      return ← issue {s with right := y} dst expected
   if ← s.isXor dst then
     receiveNumber s.op.toSite "bool" dst expected fun out =>
       discard <| descend false s prev none (.xor out) []
@@ -589,6 +608,19 @@ private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : 
   let stage : InfixOp := ⟨op,x.1.toInput,y.1.toInput⟩
   let value := contextualScalar (.binary op a b) (stage.receive x.2)
   ({value with hint? := some fun _ => stage.hint x.2},stage :: x.2)
+
+/-- Keep the original syntax for each stage while constructing its reader. -/
+@[specialize] private def rightSteps {top : Expr} (read_ : (e : Expr) → sizeOf e < sizeOf top → Term)
+    (e : Expr) (small : sizeOf e < sizeOf top) (rest : List (Term → Term)) : Term :=
+  let start := fun () => rest.foldl (fun v next => next v) (read_ e small)
+  match e with
+  | .binary op lhs rhs =>
+    if Surface.Frame.arithmeticOperator op.text && (lhs matches .name .. | .literal ..) then
+      let x := read_ lhs (Nat.lt_trans (by simp_wf; omega) small)
+      let finish := fun y => (numberTerm op lhs rhs (x,[]) (y,[])).1
+      rightSteps read_ rhs (Nat.lt_trans (by simp_wf; omega) small) (finish :: rest)
+    else start ()
+  | _ => start ()
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if let some cmp := Surface.comparison? t.text then
@@ -689,7 +721,8 @@ private def fold (e : Expr) : Term :=
       {shortCircuit e sequence.1 sequence.2 with hint? := some fun _ => pure "bool"}
     else if Surface.Frame.arithmeticOperator t.text then
       (Expr.foldInfix (m := Id) Surface.Frame.arithmeticOperator
-        t lhs rhs (fun arg _ => (fold arg,[])) numberTerm).1
+        t lhs rhs (fun arg small =>
+          (rightSteps (top := .binary t lhs rhs) (fun a _ => fold a) arg small [],[])) numberTerm).1
     else
       let a := fold lhs
       let b := fold rhs

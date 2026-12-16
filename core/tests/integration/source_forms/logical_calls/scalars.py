@@ -1219,6 +1219,13 @@ pub fn caller(x:i8) -> total high bits:word
         output = subprocess.check_output([VIVE, "run", self.source, "caller", "4294967295", "1"])
         self.assertEqual(json.loads(output), {"status": "ok", "result": 4096})
 
+    def test_deep_right_arithmetic(self):
+        body = "x -% min(cap, y -% (" * 1024 + "1" + "))" * 1024
+        self.source.write_text(f"pub fn caller(x y cap:word):word\n  n := {body}\n  return n\n")
+        for x, y, cap, expected in [(5, 3, 2**64 - 1, 2049), (95, 71, 38, 81)]:
+            output = subprocess.check_output([VIVE, "run", self.source, "caller", str(x), str(y), str(cap)])
+            self.assertEqual(json.loads(output), {"status": "ok", "result": expected})
+
     def test_generic_extremum_float_precision(self):
         fn = self.export("""fn id<T>(n:T):T => n
 pub fn caller(x:f32) -> low high:word

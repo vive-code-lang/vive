@@ -152,6 +152,23 @@ private def booleanXor (op : Token) (lhs rhs : Expr) (dest : Option String)
 
 private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
+  if rhs matches .binary .. then
+    let receiver := (← dest.mapM placeType).join <|> expected
+    if let some (last,ops) := (operandContext (← get)).scalarTail? lhs rhs receiver Expr.name Expr.literal then
+      -- Each left operand is read before the suffix emits any commands.
+      let start := (← get).lines.size
+      let issue := fun t x y dst ty => do
+        let st ← get
+        if st.observed.isSome && start < st.lines.size then
+          if let .name n := x then
+            let place ← resolveOperand n
+            let held : ScalarRead := {place,saved := place,start,stop := st.lines.size}
+            modify fun s => {s with observed := s.observed.map fun o => {o with reads := o.reads.push held}}
+        step t x y (.number dst ty) none
+      let y ← ops.foldlM (fun y (t,x) => do
+        let slot ← issue t x y none none
+        return Expr.name (t.toSite.token slot)) last
+      return ← issue op lhs y dest expected
   if ← booleanXor op lhs rhs dest then
     scalarResult op.toSite "bool" dest expected fun out =>
       discard <| walk false none [] op lhs rhs (.xor out)
