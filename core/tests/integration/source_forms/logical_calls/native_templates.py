@@ -235,6 +235,20 @@ pub fn caller() -> answer:word
         self.source.write_text(source.replace("(T,`T`)", "(T,{T})"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "duplicate family parameter")
 
+    def test_a_forwarded_name_keeps_its_quoted_column_and_separate_input(self):
+        source = """bytefields Pair_Outer_Peer 12 tag:u8@0
+fragment Give(place dst,syntax left,syntax right,n:word=Pair_{left}_{right}.extent)
+  dst = n
+fragment Select(place a,place b,syntax T,syntax prior)
+  static for (T,`T`) in [(Inner,Peer)]
+    expand Give(a,prior,`T`)
+    expand Give(b,prior,{`T`})
+pub fn caller() -> x y:word
+  static for {`T`} in [Outer]
+    expand Select(x,y,{`T`},{`T`})
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=2)), (12, 12))
+
     def test_selected_loop_keeps_bare_and_braced_columns_distinct(self):
         fn = self.export("""fragment Pick(place dst, syntax {left}, syntax {right})
   dst = {left} *% 100 +% {right}

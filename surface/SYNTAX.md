@@ -4615,6 +4615,10 @@ If `syntax T` receives the caller’s quoted column `` `T` `` selecting
 `u8`, the header `(T,{T})` also repeats `u8`. In `` (T,`T`) ``,
 the first name is `u8`. The second is a separate quoted column.
 Inside that row, use `T` for the first value and `` `T` `` for the second.
+If the caller passes its protected `` {`T`} `` to both `T` and
+a separate `prior`, pass `prior` to keep the original value.
+In this row, forwarding `` `T` `` or `` {`T`} `` selects the
+second column, even in a name built from both inputs.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

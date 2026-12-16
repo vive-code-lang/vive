@@ -372,10 +372,22 @@ private def choice (lex : Lexical) (env : Substitution.Bindings) (mark : LocalMa
     let slot := lex.rows[line-1]?.bind (fun row => row.caller[label]?)
     return if slot.map privateSymbol == some key then wrapped else requested
 
+/-- A component can read its own column beside a protected name from
+    another scope. A self-binding still masks the enclosing column. -/
+private def Lexical.localPeer? (lex : Lexical) (env : Substitution.Bindings) (t : Token)
+    (i : Nat) (key : String) : Option String := do
+  guard (!lex.headers.isEmpty && key.front == '{' && (env[key]?).any (· != key))
+  let bare := Family.unbraced key
+  guard (env.contains bare)
+  let part := if i == 0 then t else component t i
+  guard (lex.free part key i && !lex.free part bare i)
+  return bare
+
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex : Lexical := {}) :=
   let value := compose t holes (fun part => if part.contains '{' then bindName env part else part)
     fun i mark key =>
       let binder := cellKey env (choice lex env mark key)
+      let binder := (lex.localPeer? env t i binder).getD binder
       match lex.binding? env t i key binder with
       | none =>
         -- Keep the written offsets for suffixes of a newly private root.
@@ -580,7 +592,10 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
     let select := fun (env : Substitution.Bindings) (i : Nat) (key : String) =>
       let chosen := cellKey env key
       let part := if i == 0 then t else component t i
-      if key.front != '{' || !env.contains chosen || !lex.unsupplied part chosen then env else
+      if key.front != '{' || !env.contains chosen || !lex.unsupplied part chosen then
+        if i == 0 && (lex.localPeer? env t 0 chosen).any (fun k => t.text == key || t.text == k) then
+          env.erase chosen else env
+      else
         let bare := Family.unbraced chosen
         if bare != chosen && env.contains bare && !lex.free part bare ||
             (explicitKey? env part).any (· != chosen) then env.erase chosen else {}

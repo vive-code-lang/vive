@@ -5492,6 +5492,10 @@ the declaration MUST use the same name. When a bare input receives
 its own quoted spelling as a column, passing that spelling in
 braces to a helper MUST select the
 new selection unless the header declares a separate quoted column.
+A protected column supplied from the caller MUST leave that separate
+column accessible by its quoted spelling, including inside a hole.
+In a name built from several inputs, each component MUST keep its
+own binding.
 A braced declaration keeps its braces, including when an exact
 protected input supplies the selected name. References to
 the binder by its authored or resolved braced name MUST read
