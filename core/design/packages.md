@@ -5569,6 +5569,11 @@ after the budgeted choices. An edit that moves an input copy across
 a branch can change a whole group's placement, even if the body stays
 the same size. [Native edit tests](../tests/integration/packages/plan_calls.py)
 
+Both calls in `invoke parallel next(n, a) | next(7, b)?` stay named
+workers even if the next instruction compares `a` with `b`. The same
+package can inline an [ordinary call](../tests/integration/packages/plan_calls.py)
+to `next` elsewhere in the procedure.
+
 In a speed build, Vive can inline a one-call adapter that prepares local
 slots and passes an aggregate or slot storage. It searches from the entry
 and its direct callees, stopping at an inner loop with multiple calls.

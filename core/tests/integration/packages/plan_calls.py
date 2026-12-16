@@ -4,8 +4,27 @@ from contextlib import closing
 import sqlite3
 import subprocess
 
-from check import run
+from check import invoke, run
 from edit_plans import build, driver, emit, value
+
+
+def parallel_results(work):
+    """A comparison can invite inlining both dispatch arms and an ordinary call."""
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="pair"\nversion="1"\n'
+                                    '[exports]\npair="vive_pair"\n')
+    (work / "lib.vive").write_text("""fn next(x:word):word => x +% 1
+pub fn pair(n:word):word !{spawn}
+  let a b:word
+  invoke parallel next(n, a) | next(7, b)?
+  guard a == b
+  c := next(a)?
+  guard c > a
+  return c
+""")
+    result = invoke(work, work / "cache", "build", "--profile", "release")
+    lib = ctypes.CDLL(result["output"])
+    assert value(lib, "pair", 7) == (True, 9)
+    assert value(lib, "pair", 8) == (False, 99)
 
 
 def repeated_calls(work):
@@ -301,6 +320,7 @@ fn fetch(src:bytes i) -> n => src.u8[i] ^ {mask}
 
 
 if __name__ == "__main__":
+    run(parallel_results)
     run(repeated_calls)
     run(grouped_workers, prepared_group)
     run(copied_definition)

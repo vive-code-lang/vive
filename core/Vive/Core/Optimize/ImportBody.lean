@@ -7,6 +7,7 @@ import Vive.Core.Difference.Plan
 import Vive.Core.Check.Flow
 import Vive.Core.ValueInputs
 import Vive.Core.DeferredIndex
+import Vive.Core.Parallel.Site
 import Vive.Core.StoredWord.Transfer
 import Vive.Core.Optimize.ImportBody.Callees
 import Vive.Core.Optimize.TableScans.Lookup
@@ -91,6 +92,7 @@ private def Site.publish? (site : Site) (caller : CheckedProc) (slots : Array Sl
 private def collect (p : Sources) (caller : CheckedProc) (first : Nat) (slots : Thunk (Array Slot))
     (external : CheckedProc → Bool) (table? : CheckedProc → Option WordTable) :
     Array Instr × List String × Array Site := Id.run do
+  let arms := deferredIndex fun _ => Parallel.workerCalls caller
   let uses := deferredIndex fun _ => scalarUses caller
   let mut leaves : Std.HashMap String (Option (CheckedProc × Leaf)) := {}
   let mut sites := #[]
@@ -106,6 +108,7 @@ private def collect (p : Sources) (caller : CheckedProc) (first : Nat) (slots : 
         leaves := leaves.insert n found
         pure found
     let some (q,leaf) := candidate | continue
+    if arms.get.contains pc then continue
     let accepts (lengths : Bool) := allDistinct args && Analysis.Zipped.all args q.decl.args fun i s =>
       let ty := slots.get[i]!.ty
       ty == s.ty || (lengths && s.live && ty == .mutbytes && s.ty == .bytes)
