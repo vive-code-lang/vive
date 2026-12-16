@@ -6459,7 +6459,7 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
       for t in choices.getD (value.sourceLine,value.sourceColumn) [value] do
         let some origin := (Frame.ownerAt? sites t.toSite).bind (·.inputs?) | continue
         let name := Frame.Family.roleKey t.text
-        unless Identifier.valid name true do continue
+        unless Identifier.valid name true || name.contains '{' do continue
         let supplier? := receiver?.bind fun b =>
           let get? := fun k => b.roles.get[k]?.map fun r => r.get.map (·.toHeaderRoles)
           (Frame.Logical.roleSupplier? name origin.definition (some step.target) get?).toOption.join

@@ -679,6 +679,15 @@ fragment Pass(place dst,syntax job,syntax next)
         self.assertEqual((run(chosen), run(changed)), (709, 917))
         self.assertNotEqual(pin(chosen), pin(changed))
 
+        client = app.replace("  expand Give(dst,Take)", "  static for `slot` in [lane]\n    expand Give(dst,Take)")
+        ambient = default.replace("lane.aa", "pre_lane.aa").replace("fn({slot})", "fn(pre_{`slot`})")
+        files["picker.vive"] = ambient
+        before = pin(fixed)
+        self.assertEqual(run(fixed, client), 917)
+        files["picker.vive"] = ambient.replace("pre_lane.aa", "pre_lane.bb")
+        self.assertEqual(run(fixed, client), 709)
+        self.assertNotEqual(before, pin(fixed))
+
         receiver = app.split("pub fn run()")[0].replace("import lib", "import picker")
         receiver = receiver.replace("lane.aa", "pre_q.bb") + """pub fragment Read(place dst)
   static for {slot} in [q]
