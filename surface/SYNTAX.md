@@ -3085,6 +3085,8 @@ Write `` {`key`}_Tag `` to use the protected input when `{key}`
 selects a nearer column.
 A static list `[Lane_{key}]` makes one selection. To select `Lane_`
 and the value of `key` separately, write `[Lane_, {key}]`.
+You can also use an assembled code name in a static expression,
+as in `static n := Check_{key}::N`.
 
 If nested loops bind both `item` and `` `item` ``, `..` uses the bare `item` for
 a role called `item`. Write `` `item` `` to select the quoted column.

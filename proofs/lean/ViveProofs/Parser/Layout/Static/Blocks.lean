@@ -60,20 +60,22 @@ theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p r
 /-- A local binding copies its suffix exactly once, with the selected
     literal, word or member and no additional indentation shift. -/
 theorem Selected.binding (s : Selected codes path ts i (.family f) first body) (local_ : Frame.FamilyDirective.operation ts i = "let") :
-    ∃ key t text, BindingPrefix path ts i key t ∧
-      Initializer codes.constants path (ts.extract t.pos first) ts[i]!.toSite text ∧
+    let terms := Frame.Logical.selectorTokens ts i
+    ∃ key t text stop, BindingPrefix path terms i key t ∧
+      Initializer codes.constants path (terms.extract t.pos stop) terms[i]!.toSite text ∧
+      first = stop + (ts.size-terms.size) ∧
       f = {names := #[key], rows := #[#[text]]} ∧
       Interval ts (bindingColumn codes ts i first) first body.stop ∧ body.shift = 0 := by
   have h := s.header
   rw [Header,if_pos local_] at h
-  obtain ⟨_,_,⟨_,bind,_,value⟩,eq⟩ := h
-  refine ⟨_,_,_,bind,value,Frame.Logical.Static.Directive.family.inj eq,?_⟩
+  obtain ⟨_,_,_,⟨_,bind,_,value⟩,eq,end_⟩ := h
+  refine ⟨_,_,_,_,bind,value,end_,Frame.Logical.Static.Directive.family.inj eq,?_⟩
   simpa [Extent,local_] using s.interval
 
 theorem Selected.width (s : Selected codes path ts i (.family f) first body) (mem : row ∈ f.rows.toList) :
     row.size = f.names.size := by
   by_cases local_ : Frame.FamilyDirective.operation ts i = "let"
-  · obtain ⟨_,_,_,_,_,rfl,_⟩ := s.binding local_
+  · obtain ⟨_,_,_,_,_,_,_,rfl,_⟩ := s.binding local_
     simp_all
   obtain ⟨_,h,_⟩ := s.header.family local_
   exact h.width mem

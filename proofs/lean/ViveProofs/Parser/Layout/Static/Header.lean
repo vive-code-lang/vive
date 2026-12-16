@@ -19,15 +19,18 @@ private theorem selectionSpan_iff : (ts[last]!.text == "]" || Frame.Logical.Rows
   simp only [Bool.or_eq_true,reaches_iff,beq_iff_eq,SelectionSpan]
 
 def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (kind : Directive) (first : Nat) :=
+  let terms := Frame.Logical.selectorTokens ts i
+  let offset := ts.size-terms.size
   if Frame.FamilyDirective.operation ts i = "let" then
-    ∃ key text, Binding codes.constants path ts i key text first ∧ kind = .family {names := #[key], rows := #[#[text]]}
+    ∃ key text stop, Binding codes.constants path terms i key text stop ∧
+      kind = .family {names := #[key], rows := #[#[text]]} ∧ first = stop+offset
   else if ts[i+1]!.text = "if" then
-    ∃ n, LineValue codes.constants path ts ts[i]!.toSite (i+2) n first ∧
-      n.boolean ∧ kind = .condition (some (n.number != 0))
+    ∃ n stop, LineValue codes.constants path terms ts[i]!.toSite (i+2) n stop ∧
+      n.boolean ∧ kind = .condition (some (n.number != 0)) ∧ first = stop+offset
   else if ts[i+1]!.text = "else" then
     kind = .condition none ∧ first = i+2
-  else ∃ selection t, Family.Header (some codes) {path,tokens:=Frame.Logical.selectorTokens ts i,pos:=i} selection t (ts[i+1]!.text == "expand") ∧
-    SelectionSpan ts i (t.pos + (ts.size-(Frame.Logical.selectorTokens ts i).size)-1) ∧ kind = .family selection ∧ first = t.pos + (ts.size-(Frame.Logical.selectorTokens ts i).size)
+  else ∃ selection t, Family.Header (some codes) {path,tokens:=terms,pos:=i} selection t (ts[i+1]!.text == "expand") ∧
+    SelectionSpan ts i (t.pos+offset-1) ∧ kind = .family selection ∧ first = t.pos+offset
 
 theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes path ts i kind first := by
   unfold Frame.Logical.Static.read Header
@@ -35,15 +38,15 @@ theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes pa
   · simp only [beq_iff_eq,bind_,↓reduceIte,bind_result,Prod.exists,binding_iff,pure,Except.pure,
       Except.ok.injEq,Prod.mk.injEq]
     constructor
-    · rintro ⟨key,text,_,b,rfl,rfl⟩; exact ⟨key,text,b,rfl⟩
-    · rintro ⟨key,text,b,rfl⟩; exact ⟨key,text,_,b,rfl,rfl⟩
+    · rintro ⟨key,text,n,b,rfl,rfl⟩; exact ⟨key,text,n,b,rfl,rfl⟩
+    · rintro ⟨key,text,n,b,rfl,rfl⟩; exact ⟨key,text,n,b,rfl,rfl⟩
   simp only [if_neg (mt beq_iff_eq.mp bind_),if_neg bind_,pure_bind]
   by_cases cond : ts[i+1]!.text = "if"
   · simp only [beq_iff_eq,cond,↓reduceIte,bind_result,Prod.exists,atLine_iff,pure,Except.pure,
       condition_iff,Except.ok.injEq,Prod.mk.injEq]
     constructor
-    · rintro ⟨n,_,v,_,⟨b,rfl⟩,rfl,rfl⟩; exact ⟨n,v,b,rfl⟩
-    · rintro ⟨n,v,b,rfl⟩; exact ⟨n,_,v,_,⟨b,rfl⟩,rfl,rfl⟩
+    · rintro ⟨n,j,v,_,⟨b,rfl⟩,rfl,rfl⟩; exact ⟨n,j,v,b,rfl,rfl⟩
+    · rintro ⟨n,j,v,b,rfl,rfl⟩; exact ⟨n,j,v,_,⟨b,rfl⟩,rfl,rfl⟩
   simp only [beq_iff_eq,cond,↓reduceIte,pure_bind]
   by_cases alt : ts[i+1]!.text = "else"
   · simp only [if_pos alt,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
@@ -67,10 +70,11 @@ theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes pa
 theorem Header.progress (h : Header codes path ts i kind first) : i < first := by
   unfold Header at h
   split at h
-  · obtain ⟨_,_,val,_⟩ := h; exact val.progress
+  · obtain ⟨_,_,_,val,_,rfl⟩ := h; exact Nat.lt_of_lt_of_le val.progress (Nat.le_add_right ..)
   split at h
-  · obtain ⟨_,v,_⟩ := h
-    exact Nat.lt_of_lt_of_le (by omega) v.1.forward
+  · obtain ⟨_,_,v,_,_,rfl⟩ := h
+    have bound := v.1.forward
+    omega
   split at h
   · rw [h.2]; omega
   · obtain ⟨_,t,got,_,_,rfl⟩ := h

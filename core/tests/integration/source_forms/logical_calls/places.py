@@ -65,14 +65,17 @@ pub fn caller(edit src:mutbytes):word
         self.assert_rejected([VIVE, "check", self.source], "unknown byte field 'Left_Tag.tag'")
 
     def test_quoted_static_cell_selects_exactly_one_layout(self):
-        fn = self.export("""bytefields Lane_ 2 tag:u8@0
+        fn = self.export("""codes Check_Beta = N=3
+bytefields Lane_ 2 tag:u8@0
 bytefields Beta 4 tag:u8@0
 bytefields Lane_Beta 3 tag:u8@0
 fragment Write(place data, place width, syntax key)
   static for {item} in [Lane_{key}]
     data.u8[{item}.extent] = 71
   sizes:word[1] := [static for {item} in [Lane_{key}] => {item}.extent]
-  width = sizes[0]
+  static n := Check_{key}::N
+  static if n == 3 && n in [Check_{key}::N]
+    width = sizes[0]
 pub fn caller(edit src:mutbytes):word
   size := 0
   expand Write(src,size,`Beta`)

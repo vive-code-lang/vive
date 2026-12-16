@@ -29,15 +29,23 @@ def renderedNames (ts : Array Token) :=
     | some marker => ((rowTemplate ts.pop).map renderedName).push marker
   else ts
 
-/-- Scalar and inline selectors read the same literal list after the
-    enclosing rows have supplied its inputs. Each adjacent composed
-    name occupies one cell. Brackets and the remaining tokens retain
-    their positions relative to the end of the stream. -/
-def selectorTokens (ts : Array Token) (i : Nat) : Array Token := Id.run do
-  let some sep := Family.loopSeparator? ts (i+2) (fun _ => false) | return ts
-  unless ts[sep+1]?.any (·.text == "[") do return ts
+private def selectorRange (ts : Array Token) (i : Nat) : Option (Nat × Nat) := do
+  let op := FamilyDirective.operation ts i
+  if op == "let" || op == "if" then
+    let first := if op == "if" then i+2 else
+      let k := FamilyDirective.binderHead ts i
+      k + FamilyDirective.markerIndex ts[k+1]!.text + 1
+    return (first,StaticWord.lineEnd ts ts[i]!.line first)
+  let sep ← Family.loopSeparator? ts (i+2) (fun _ => false)
+  guard (ts[sep+1]?.any (·.text == "["))
   let first := sep+2
-  let last := Template.bracketEnd ts first 1 - 1
+  return (first,Template.bracketEnd ts first 1 - 1)
+
+/-- Evaluate the selected expression or list after the enclosing rows
+    have supplied its inputs. The binder and the rest of the body keep
+    their spelling. Each assembled name occupies a single token. -/
+def selectorTokens (ts : Array Token) (i : Nat) : Array Token := Id.run do
+  let some (first,last) := selectorRange ts i | return ts
   unless ts.any quotedName first last do return ts
   let some marker := ts.back? | return ts
   let values := (rowTemplate (ts.extract first last)).map renderedName

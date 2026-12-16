@@ -31,7 +31,7 @@ theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static
   unfold Frame.Logical.Static.read
   dsimp only
   split
-  · exact (bindingResult _ path ts i).bind (by rintro ⟨_,_,_⟩ _; trivial)
+  · exact (bindingResult _ path (Frame.Logical.selectorTokens ts i) i).bind (by rintro ⟨_,_,_⟩ _; trivial)
   simp only [pure_bind]
   split
   · apply (atLineResult ..).bind
