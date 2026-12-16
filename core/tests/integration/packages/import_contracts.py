@@ -2160,11 +2160,18 @@ pub fragment Cost(place dst, syntax charge, syntax id=1)
     assert capture(applied) != capture(applied.replace("Fee=6", "Fee=4"))
     private = applied.replace("{book}::Fee", "3")
     assert capture(private) == capture(private.replace("Paid=1 Spare=2", "Paid=2 Spare=1"))
-    external = names.replace("id=1", "labels").replace("Names,id", "labels,1")
+    external = names.replace("syntax id=1", "syntax labels").replace("Names,id", "labels,1")
     external += "type Rate = u8\n"
-    review = capture(external)
-    assert capture(external.replace("Rate = u8", "Rate = u16")) != review
-    assert capture(external.replace("Fee=6", "Fee=9")) != review
+    protected = external.replace("labels", "{labels}").replace("outer in [2]", "labels in [Names]")
+    quoted = external.replace("syntax labels", "syntax `labels`").replace("labels,1", "{labels},1")
+    for offered in (external, protected, quoted):
+        review = capture(offered)
+        assert capture(offered.replace("Rate = u8", "Rate = u16")) != review
+        assert capture(offered.replace("Fee=6", "Fee=9")) != review
+    local = "codes labels = Paid=1\n" + external.replace("labels,1", "`labels`,1")
+    review = capture(local)
+    assert capture(local.replace("Rate = u8", "Rate = u16")) == review
+    assert capture(local.replace("Fee=6", "Fee=9")) != review
     worker = """codes Names = Paid=1 Spare=2
 type Paid = u8
 type Spare = u16

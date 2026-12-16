@@ -778,6 +778,12 @@ place of `1`, either name can reach the helper. The template's
 If `syntax labels` supplies the catalog in `nameof(labels,1)`,
 the caller can make that member spell a name in your file. Check
 the available types and catalog reads on the template itself.
+The same review applies if you declare `syntax {labels}` or
+`` syntax `labels` `` and write `nameof({labels},1)`. A bare
+`labels` column leaves a declared `{labels}` input in scope.
+With a plain `syntax labels` input, `` nameof(`labels`,1) ``
+can still read a local catalog called `labels`. Check only the
+selected member in that case.
 In a declaration family, check **where you bind the name**.
 With `static book := nameof(Names,1)` inside an emitted
 `pub fn name()`, an operand `book` can select your file’s

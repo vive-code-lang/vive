@@ -6710,6 +6710,10 @@ binds the spelling of the member with that value. The expression must
 be a static word. A tag absent from the family is an expansion error.
 The binding has the same scope as a numeric binding. This form also
 applies in assembly fragments and projected code rows.
+When a caller supplies the catalog and the fragment passes the member
+name to a helper, the review MUST include the types and catalogs that
+name can select in the fragment's file. This includes a quoted or
+protected catalog parameter.
 
 `static if` requires a Boolean constant expression. A true value selects its indented body. A false value selects the optional `static else` body, which must be the next sibling at the same indentation. Only the selected statements enter the enclosing scope and undergo type checking. A plain `else` pairs with a run-time `if` after expansion. A Boolean binding such as `static wide := n > 1` substitutes `true` or `false`, so both `static if wide` and `if wide` can use it directly.
 

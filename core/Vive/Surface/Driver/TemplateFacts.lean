@@ -3574,15 +3574,24 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
       -- A name from a word binds like a row at its declaration depth.
       let rank := loops.length - depth i
       let outer := selected.drop rank
-      let replace := fun (xs : Array String) keys => xs.map (Frame.bindName keys ·)
+      let replace := fun (xs : Array String) (keys : Keys) => xs.map fun name =>
+        if Frame.Family.bracedName name && !keys.contains name && (input? env name).isSome &&
+            (env.contains name || !keys.contains (Frame.Family.unbraced name)) then name
+        else Frame.bindName keys name
       let (args,rows) := loopRows replace (.pure env) outer (ts.map (·.text))
       let fixed := literals args.get
       let mut choices := #[]
       for row in rows do
         let terms := ts.mapIdx fun k t => Frame.RowBinding.token fixed {t with text := row[k]!}
-        if let some (catalog,ordinal) := Frame.StaticWord.nameOf? terms then
-          if (input? args.get catalog.text).any (fun a => !a.any (·.literal)) then
+        -- In nameof(catalog,ordinal), look up the input before parsing its
+        -- spelling as a catalog name. Quoted and protected slots can differ.
+        let open_ := row[2]?.filter fun k => (input? args.get k).any (fun a => !a.any (·.literal))
+        let query := open_.elim terms fun k => terms.modify 2 fun t => t.toSite.token (Frame.Family.roleKey k)
+        if let some (catalog,ordinal) := Frame.StaticWord.nameOf? query then
+          if open_.any (fun k => Frame.Family.roleKey k == catalog.text) then
             openNames := Frame.Family.unbraced key :: openNames
+          let source := row[2]!
+          let catalog := if Frame.Family.roleKey source == catalog.text then {catalog with text := source} else catalog
           let some (name,members,all) := memberChoices f b args.get catalog ordinal site | continue
           choices := choices ++ members.map fun (n,_) => #[n]
           if all || rows.size > 1 then
