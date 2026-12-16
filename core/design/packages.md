@@ -4833,6 +4833,10 @@ width on the same operand. If an iteration supplies the catalog for
 and fee from each row together. Even a fixed code value must fit
 the helper’s input type. Within a scope, identical expansion
 entries appear once, in order of first use.
+If a syntax input supplies `(Book,Other)` as the loop’s columns,
+look for both names in the selector. With the row `(Pick,Spare)`,
+a typed argument `{Book}::Fee` reports `Pick::Fee`. An independent
+input that supplied `Book` still reports `Book::Fee`.
 Both `static for` and `static expand` show rows that constrain a call.
 The review reads a bracketed list across line breaks as one selector
 and keeps its row order. If an outer row supplies the keywords of

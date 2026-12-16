@@ -188,7 +188,8 @@ private structure WrittenLoop where
 def literalRows (arity : Nat) (c : Cursor) :=
   (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
 
-private def writtenLoop (path : String) (original : Array Token) (bound : String → Bool) : Option WrittenLoop := do
+private def writtenLoop (path : String) (original : Array Token) (bound : String → Bool)
+    (operand : String → Option String := fun _ => none) : Option WrittenLoop := do
   let pos ← iterationSeparator? original bound
   let op := original[1]!.text
   let mark := original[pos]!
@@ -199,6 +200,17 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
   -- Composed binders are checked after substitution. Keep their written keys.
   let b ← head fields <|> head (fields.map fun t => if t.text.contains '{' then
     {t with text := "_",role := .privateWord t.text} else t)
+  -- A single syntax input can supply the whole tuple. Its fields
+  -- determine how many cells to read from each row.
+  let tuple? : Option Frame.Family.Binders := do
+    guard (!b.tuple && b.fields.size == 1)
+    let key := b.fields[0]!
+    guard (bound key || bound (Frame.Family.unbraced key))
+    let value ← (operand key).filter (·.front == '(')
+    let ts ← (lex path value 1).toOption
+    let names ← head ((Frame.rowTemplate ts).pop.push {mark with text := "in"})
+    return {names with index? := b.index?}
+  let b := tuple?.getD b
   let tokens := original
   let c : Cursor := {path,tokens,pos := pos+1}
   -- Consume the same opening as the checker. The root itself may still
@@ -252,7 +264,8 @@ def projectedText (rows : Array String) : String := Id.run do
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
     (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
-  let ⟨b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens g.bindings.contains
+  let operand := fun k => (catalog k false).map (·.name)
+  let ⟨b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens g.bindings.contains operand
   let tokens := c.tokens
   let arity := b.fields.size
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
