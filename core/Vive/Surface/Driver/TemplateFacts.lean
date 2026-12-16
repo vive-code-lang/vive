@@ -4279,7 +4279,6 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
   -- Reissuing the same selectors adds no other readings.
   guard (!open_ || words.any (fun p => (operandText p).startsWith "{`") || !(words.all fun p => paths.any fun ms =>
     ms.any fun m => m.keepsHole && marker m.operand == operandText p))
-  let file := path.root.file
   -- A name supplied through a whole quote can select a different cell
   -- at an explicit hole in the receiver. Keep that role and its marks.
   let explicit := words.all fun p =>
@@ -4305,6 +4304,39 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
          caller := u.bindings,privateRoots := u.privateRoots,fragment := Frame.LocalRow.authored? row u.keys}
       let site ← (Frame.expandLine u.family.file origin row 0 u.bindings call.pad).toOption
       pure (site,params)
+    collect call site params projections lexical component symbol? prior
+  let supply := fun (slots : List IssuedCell) =>
+    slots.foldl (init := carried) fun values (k,value) =>
+      let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
+      values.insert k (.supplied ⟨false,value,link⟩)
+  if path.closed then return pure ((← read (← path.issue true) none {}).1.map supply)
+  let offers := columnOffers path words loops bound
+  -- The same issued call can occur under several enclosing selections.
+  -- Only its named cells are shared. Other operands belong to this row.
+  let cells := words.map fun p => (p.key,operandText p,lexical p)
+  let issue : OperandIssue := (path.root.definitionId,subject,path.steps,offers,cells,explicit)
+  return do
+    let choices ← match (← get).operandIssues[issue]? with
+      | some rows => pure rows
+      | none => do
+        let mut seen : Seen := {}
+        let mut rows := #[]
+        if let some root := (CallPath.start path.root subject templates).call?.get then
+          for (args,header?,symbol?) in offers do
+            let ambient? := header?.map fun text => Frame.ExpandedRow.mk text {number := path.root.firstLine}
+            let some call := path.reissue root args ambient? | continue
+            let some (fresh,all) := read call symbol? seen | continue
+            seen := all
+            rows := rows ++ fresh
+        modify fun r => {r with operandIssues := r.operandIssues.insert issue rows}
+        pure rows
+    return #[carried] ++ choices.map supply
+where
+  collect (call : IssuedCall) (site : Frame.ExpandedRow)
+      (params : Array Frame.TemplateFormal) (projections : List (Operand × Option Nat))
+      (lexical component : Operand → Bool) (symbol? : Option String)
+      (prior : Std.HashSet (List IssuedCell)) := do
+    let file := path.root.file
     let (sites,tokens) ← (issuedTokens file (call.headers.push site)).toOption
     let mut rows := #[]
     let mut seen := prior
@@ -4338,34 +4370,8 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
       seen := all
       rows := rows.push slots
     -- A closed branch can omit the invocation in every row.
-    guard (!rows.isEmpty || !open_ && !tokens.pop.any (fun t => t.toSite.sourceLine == sites.size))
+    guard (!rows.isEmpty || path.closed && !tokens.pop.any (fun t => t.toSite.sourceLine == sites.size))
     return (rows,seen)
-  let supply := fun (slots : List IssuedCell) =>
-    slots.foldl (init := carried) fun values (k,value) =>
-      let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
-      values.insert k (.supplied ⟨false,value,link⟩)
-  if path.closed then return pure ((← read (← path.issue true) none {}).1.map supply)
-  let offers := columnOffers path words loops bound
-  -- The same issued call can occur under several enclosing selections.
-  -- Only its named cells are shared. Other operands belong to this row.
-  let cells := words.map fun p => (p.key,operandText p,lexical p)
-  let issue : OperandIssue := (path.root.definitionId,subject,path.steps,offers,cells,explicit)
-  return do
-    let choices ← match (← get).operandIssues[issue]? with
-      | some rows => pure rows
-      | none => do
-        let mut seen : Seen := {}
-        let mut rows := #[]
-        if let some root := (CallPath.start path.root subject templates).call?.get then
-          for (args,header?,symbol?) in offers do
-            let ambient? := header?.map fun text => Frame.ExpandedRow.mk text {number := path.root.firstLine}
-            let some call := path.reissue root args ambient? | continue
-            let some (fresh,all) := read call symbol? seen | continue
-            seen := all
-            rows := rows ++ fresh
-        modify fun r => {r with operandIssues := r.operandIssues.insert issue rows}
-        pure rows
-    return #[carried] ++ choices.map supply
 
 /-- A protected column in the caller can fill a hole in a lexical
     name. An explicit slot bound in a separate row hides that spelling. -/
