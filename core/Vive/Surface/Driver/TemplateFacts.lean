@@ -1336,6 +1336,13 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
         let products := visible.nominals.keys.filter fun n => !visible.codes.contains n
         codes ++ visible.tables.keys.toArray ++ products.toArray
     let openKey := label?.isSome && b.syntaxInput key
+    -- A bound syntax member can include the field. A bare member
+    -- keeps its literal spelling even if an input has the same name.
+    let (key,attr) := if openKey || !attr.isEmpty then (key,attr) else
+      let word := if Frame.Family.bracedName key then (argument? args.get key).elim key (·.text) else key
+      let column? := (Identifier.qualified word).map fun (k,a) => (Source.labelName k.trim,a.trim)
+      (column?.filter fun (k,a) => (k == "*" || Identifier.valid k true) &&
+        Identifier.valid (Source.labelName a) true).getD (key,attr)
     for catalog in catalogNames b keys target sources do
       let hidden := (bare || label?.isSome) && b.sibling root catalog
       if hidden && !indexed then continue

@@ -5773,6 +5773,24 @@ pub fn main() -> n:word
         self.assertNotEqual(review(11, "choice"), review(13, "choice"))
         self.assertEqual(review(11, "Item"), review(13, "Item"))
 
+    def test_a_fixed_member_keeps_the_stored_column_spelling(self):
+        def review(value, field):
+            src = f"""codes Fee columns mask:word
+  Item {value}
+fragment Step(place dst, syntax key)
+  dst = word(Fee::{{key}})
+pub fragment Read(place dst)
+  static for cell in [Item.{field}]
+    expand Step(dst,{{cell}})
+"""
+            main = "import lib (Read)\npub fn main() -> n:word\n  expand Read(n)\n"
+            result = request("run", path="main.vive", source=main, files={"lib.vive": src}, entry="main")
+            self.assertEqual(result["observation"]["result"], 1 if field == "mask" else value)
+            return request("api", path="lib.vive", source=src)["fingerprint"]
+
+        self.assertNotEqual(review(11, "`mask`"), review(13, "`mask`"))
+        self.assertEqual(review(11, "mask"), review(13, "mask"))
+
     def test_a_forwarded_static_input_keeps_an_omitted_price_open(self):
         def observe(price):
             lib = f"codes Prices1 = slot3=11 slot4={price}\n"

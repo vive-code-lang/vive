@@ -872,6 +872,8 @@ the decimal spelling of an unsigned word without leading zeros.
 A public syntax input in `Fee::{key}` can supply a column along
 with the member. Review MUST include selectable unsigned cells
 such as `Fee::Item.rank` even if the default supplies just `Item`.
+A fixed argument or a row supplying `` Item.`mask` `` MUST select the
+stored column. With `Item.mask`, only the built-in bit mask applies.
 Passing a public `static` input to a helper MUST leave its selectable
 values open, including when the helper reads it in a default.
 If `static for cell in [key]` reads an enclosing column `key`,
