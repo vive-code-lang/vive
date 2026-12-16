@@ -75,6 +75,34 @@ private def qualifiedVerb (ts : Array Token) (j : Nat) :=
   ts[j+1]?.any (·.text == ".") && ts[j+3]?.any (fun t => t.text == "(" || nameToken t) &&
     Surface.Frame.primitiveName (ts[j]!.text ++ "." ++ ts[j+2]!.text)
 
+open Surface.Frame in
+private def Document.wireSites (d : Document) (row : Array Token) (j : Nat)
+    (sites : Std.HashSet Position) : Std.HashSet Position := Id.run do
+  let mut sites := sites
+  let verb := row[j]!.text
+  if verb == "read" || verb == "write" then
+    -- A layout follows the offset or the preceding group of fields.
+    let mut next := j+1
+    for k in [j+1:row.size] do
+      if k < next || !(row[k]!.text matches "[" | "(") then continue
+      next := (elementEnd? row k []).getD row.size + 1
+      if let some t := row[next]? then
+        if row[next+1]?.any (·.text == "(") && (Core.PackedFormat.scalar? t.unquoted.text).isSome then
+          sites := sites.insert (d.start t)
+  else if verb == "bytes" || verb == "slice" then
+    unless j+2 < row.size && row[j+1]!.text == "." do return sites
+    let op := verb ++ "." ++ row[j+2]!.text
+    unless Callables.byteAccess op || op == "slice.read" do return sites
+    let tokens := Logical.placeCalls ((row.extract j row.size).push (row.back!.toSite.token "<eof>"))
+    let read := Surface.Parser.parens Surface.Parser.argument
+    let some (args,_) := (read.finish {path := d.path,tokens,pos := 3}).toOption | return sites
+    let words := op :: args.toList.map fun a => a.bareName?.elim "" (·.text)
+    for (a,k) in args.toList.zipIdx do
+      let some t := a.bareName? | continue
+      if Source.operandRole words (k+1) == .selector && (Core.PackedFormat.scalar? t.unquoted.text).isSome then
+        sites := sites.insert (d.start t)
+  return sites
+
 open Surface.Frame.Logical Surface.Frame.Logical.Layout in
 /-- Syntax can share its spelling with a declaration. Read complete
     authored statements, including fragments and inline success branches. -/
@@ -100,6 +128,7 @@ private def Document.syntaxSites (d : Document) : Std.HashSet Position := Id.run
     for j in k :: (Calls.testHead? row first).toList do
       if qualifiedVerb row j then
         sites := (sites.insert (d.start row[j]!)).insert (d.start row[j+2]!)
+      if j < row.size then sites := d.wireSites row j sites
     let start := if Line.word row k "pub" then k+1 else k
     if row[start]?.any (fun t => t.text matches "type" | "let" | "locals") then
       for c in Surface.Frame.Dimension.uses row false do
@@ -285,7 +314,7 @@ def Index.valueOperation (i : Index) (t : Token) (name : String)
   if !i.builtinSites.isEmpty && i.builtinSites.contains (i.doc.start t) then return true
   let row := i.doc.row t.line
   let j := Analysis.partitionPoint row (fun next => next.column < t.column)
-  if (name == "prefix" || t.text matches "if" | "then" | "else" ||
+  if (name == "prefix" || (Core.PackedFormat.scalar? name).isSome || t.text matches "if" | "then" | "else" ||
       qualifiedVerb row j || (j ≥ 2 && qualifiedVerb row (j-2))) &&
       i.syntaxSites.get.contains (i.doc.start t) then return true
   unless row[j+1]?.any (fun next => next.text matches "(" | "<" | ".") do return false

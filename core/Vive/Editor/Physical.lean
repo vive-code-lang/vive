@@ -1043,15 +1043,16 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
           states := states.insert key (fieldSymbol doc owner key word detail)
         idx := idx.declaredFields doc name states env.get.isSome
         continue
-      if let "type" :: _ :: "packed" :: cells := words then
-        let .ok (id,entries) := Core.packedDeclaration n cells | continue
-        let s := {symbol with typeName := id.val}
-        if inScope then idx := idx.presentType visible s
+      if kind == "bytefields" || (words matches "type" :: _ :: "packed" :: _) then
         let (_,tokens,refs) := fieldSites doc site substitutions
         if doc.uri == idx.doc.uri then
           for ref in refs do annotations := annotations.push {ref with role := .intrinsic}
-        idx := idx.declaredFields doc id.val (packetSymbols doc site entries tokens owner) env.get.isSome
-        continue
+        if let "type" :: _ :: "packed" :: cells := words then
+          let .ok (id,entries) := Core.packedDeclaration n cells | continue
+          let s := {symbol with typeName := id.val}
+          if inScope then idx := idx.presentType visible s
+          idx := idx.declaredFields doc id.val (packetSymbols doc site entries tokens owner) env.get.isSome
+          continue
       if inScope then idx := idx.presentType visible symbol
       if kind == "type" && doc.uri == idx.doc.uri then
         let (row,_) := Surface.Authoring.continuedRow doc.rows (t.line-1)
