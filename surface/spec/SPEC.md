@@ -608,7 +608,12 @@ property selects the completed name in the scope of its first part.
 The item alone need not be a type. For `{part}_{item}`, if a
 private row supplies `part` and the caller supplies `item`, the
 review MUST use the private row's spelling and scope. Reading the
-completed name in a later row retains the same scope.
+completed name in a later row retains the same scope. Columns from a
+closed list of tuples MUST keep each row's spelling and supplier together,
+even when two cells from different files have the same name. A
+later row can choose between a supplied component and a private
+literal. The review MUST retain both when another input completes
+the name.
 The provider's review covers complete names available in its scope.
 When a literal binder and its selected value can both reach the caller,
 the review includes each available type, catalog and indexed column.

@@ -1250,11 +1250,12 @@ private def suppliedTypes (b : Review) (a : Fixed) :=
   nominalMatches b.providers {a with refs? := some names}
 
 private abbrev TypeOperands := Std.HashMap String (List Fixed)
+private abbrev TypeRows := List (List (String × Array (List Fixed)))
 
 /-- Keep the selected spelling and its supplier together until a use
     completes the name. A literal prefix belongs to the reader. -/
 private def typeWords (site : Origin) (inputs : TypeOperands) (name : String)
-    (columns? : Option (Keys × List Frame.Family) := none) : List Fixed :=
+    (columns? : Option (Keys × List Frame.Family × TypeOperands × TypeRows)) : List Fixed :=
   if let some values := input? inputs name then values else
   if !name.contains '{' then [] else
   let holes := name.dropWhile (· != '{')
@@ -1269,7 +1270,30 @@ private def typeWords (site : Origin) (inputs : TypeOperands) (name : String)
   if values.isEmpty && parts.isEmpty then [] else
   -- Resolve private columns by their row slots. Keep the supplied
   -- markers intact until the first part determines the scope.
-  let names := columns?.elim [name] fun (words,rows) =>
+  let paired? : Option (List Fixed) := columns?.bind fun (words,rows,early,groups) => do
+    let rows := rows.filter (·.argument?.isNone)
+    guard (parts.values.any Option.isNone || rows.any (·.rows.size > 1))
+    let args : Captured := early.filterMap fun _ xs => if let [a] := xs then some (some a) else none
+    let names := (loopRows (symbolic (.pure args)) (.pure {}) rows (bound words name)).2
+    let mut paired := []
+    for term in names do
+      -- A row with no supplied component stays private.
+      unless term.contains '{' do continue
+      let mut choices := [args]
+      for group in groups do
+        let fields := group.filter fun (k,_) => (term.splitOn k).length > 1
+        let some (_,first) := fields.head? | continue
+        let selected ← (List.range first.size).mapM fun i => fields.mapM fun (k,cells) => do
+          let [a] := cells[i]! | none
+          return (k,a)
+        choices := selected.eraseDups.flatMap fun row => choices.map fun env =>
+          row.foldl (init := env) fun env (k,a) => env.insert k (some a)
+      for env in choices do
+        let a ← composedName site env term
+        paired := a :: paired
+    return paired.reverse
+  if let some paired := paired? then paired else
+  let names := columns?.elim [name] fun (words,rows,_) =>
     let slots := words.map fun k slot => if (inputs.getD k []).isEmpty then slot else marker k
     let slots := if values.isEmpty then slots else slots.insert key key
     let rows := rows.filter (·.argument?.isNone)
@@ -3217,20 +3241,23 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         return ⟨column,key,none⟩
       let (words,regions,_) := if let some columns := statementRows f scope.get loops then columns copies [] else
         indexColumns loops (markers scope.get) id id copies
-      let read := fun (env : TypeOperands) (term operand : String) =>
+      let read := fun (env : TypeOperands) (paired : TypeRows) (term operand : String) =>
         (typeRoots [(bitsOwner? term).getD term] env.contains).flatMap fun name =>
           -- An input's column can supply a lexical type. An unrelated
           -- private column alone does not expose its literal cells.
           if !name.contains '{' && !env.contains name && !scope.get.contains name &&
               (input? inputs.get operand).isSome then
             [({site := f.definitionId,text := name,literal := true} : Fixed)]
-          else typeWords f.definitionId env name (some ({},regions))
+          else typeWords f.definitionId env name (some ({},regions,env,paired))
       let selected := selectedSlot? f.definitionId scope.get loops
       let mut bindings := issued.get.filterMap fun key values =>
         if let some a := argument? scope.get key then some ((selected {} a.text).getD values) else
         if values.any (·.emitted) then some values else none
+      let mut paired : TypeRows := []
       for l in regions.reverse, group in groups.reverse do
         let prior := bindings
+        let earlier := paired
+        let mut cells := []
         let source? := l.argument?.bind (argument? scope.get)
         let mixed? := source?.bind fun _ => do
           let (i,text) ← (input? owners.get.1.get group.dependency).bind Link.tuple?
@@ -3247,11 +3274,13 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
                 then selected o.early text else none
               each?.getD (fixedArgument b o.family.definitionId o.early true text).toList
             else if let some arg := source? then [({site := arg.site,text := cell,literal := arg.literal} : Fixed)]
-            else read prior cell (group.loops.headD l).names[j]!
+            else read prior earlier cell (group.loops.headD l).names[j]!
+          if key != "_" && source?.isSome then cells := (key,values) :: cells
           bindings := bindings.insert key values.toList.flatten.eraseDups
-      let typed := words.map fun operand key => read bindings key operand
+        unless cells.isEmpty do paired := cells :: paired
+      let typed := words.map fun operand key => read bindings paired key operand
       if typed.values.all List.isEmpty then return none
-      return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed,some (words,regions))
+      return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed,some (words,regions,bindings,paired))
     let active := Core.deferredIndex fun _ => scopes.groups.mapIdx fun k _ => Thunk.mk fun _ => visible scope k
     let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
     let mut seen : Std.HashSet (Nat × String) := {}

@@ -5468,6 +5468,31 @@ pub fn run() -> dst:word
                 run = request("run", path="main.vive", source=text, entry="run")
                 self.assertEqual(run["observation"]["result"], original)
 
+    def test_composed_widths_keep_each_pair_and_supplier(self):
+        source = """import issuer (Enter)
+type Lane_Book = u32
+type Lane_Extra = u64
+pub fragment Read(place dst)
+  expand Enter(dst,Lane)
+"""
+        files = {"issuer.vive": """type Lane_Book = u8
+type Lane_Extra = u16
+type Edge_Book = u8
+type Edge_Extra = u16
+fragment Add(place dst,syntax list)
+  static for (stem,part) in list
+    static for key in [stem,Edge]
+      dst +%= {key}_{part}.bit_width
+pub fragment Enter(place dst,syntax item)
+  dst = 0
+  expand Add(dst,[(item,Book),(Lane,Extra)])
+"""}
+        api = request("api", path="user.vive", source=source, files=files)
+        self.assertEqual(set(api["aliases"]), {"Lane_Book", "issuer.Lane_Extra", "issuer.Edge_Book", "issuer.Edge_Extra"})
+        client = "import user (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
+        run = request("run", path="main.vive", source=client, files={**files, "user.vive": source}, entry="run")
+        self.assertEqual(run["observation"]["result"], 72)
+
     def test_composed_widths_keep_the_supplier_of_the_first_part(self):
         source = """import issuer (Store)
 type Lane_Width = u8

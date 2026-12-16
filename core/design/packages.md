@@ -5744,6 +5744,13 @@ You need no type named `Lane`. The pin follows the completed name for properties
 such as `bit_width` and `extent`. Reading a field of a local record with
 that name leaves the unrelated type out of the pin.
 
+If the helper makes `[(item,Book),(Lane,Extra)]` and your `item`
+is `Lane`, `{stem}_{part}.bit_width` in a loop over `(stem,part)`
+reads your `Lane_Book` and the helper's `Lane_Extra`. Your own
+`Lane_Extra` stays out of the pin. Suppose the helper also loops
+over `key in [stem,Edge]` and uses `{key}_{part}`. The pin also
+includes the helper's `Edge_Book` and `Edge_Extra`.
+
 Suppose `expand Choose(data,{Beta})` passes a layout to `syntax {T}`.
 A loop binding `{Beta}` inside `Choose` leaves that layout in place.
 A loop binding `{T}` there selects its own cell. The pin follows the
