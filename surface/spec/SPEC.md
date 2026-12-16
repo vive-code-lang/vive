@@ -1919,6 +1919,10 @@ in that scope, the report MUST cover the worker settings of the
 selected cell, including its opened fields and edit permission.
 A helper forwarding the selection MUST keep its supplier.
 A fixed hole narrows this selection to its column.
+If a caller supplies a column name matching a quoted worker operand,
+the report MUST cover the selected cell. When a helper receives an
+earlier selection, a later binding of the same column MUST preserve
+that selection's value and supplier.
 When a joined quote selects a column, the worker role MUST keep
 the selected cell’s supplier and the rest of the name.
 A heading supplied by a default before the loop keeps its earlier

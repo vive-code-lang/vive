@@ -245,6 +245,21 @@ pub fn probe() -> dst:word
             self.assertEqual(run['observation']['result'], expected)
             return report
 
+        renamed = """signature: lane:u16
+fragment Relay(place dst,syntax job,syntax key)
+  expand job(dst,fn({key}):word)
+pub fragment Pick(place dst,syntax job,syntax name,syntax first,syntax rows=[first])
+  static for {name} in rows
+    expand Relay(dst,job,`role`)
+"""
+        sender = provider.replace("syntax job)", "syntax job,syntax name)").replace(
+            "Pick(dst,job,lane)", "Pick(dst,job,{name},lane)")
+        consumer = caller.replace("Send(dst,Take)", "Send(dst,Take,`role`)").replace(
+            "BODY", "step := {term} => word(lane -% 1)\n  dst = step(0)?")
+        pin = observe(sender, renamed, consumer, 255)
+        self.assertEqual(pin, observe(sender, renamed.replace("u16", "u32"), consumer, 255))
+        self.assertNotEqual(pin, observe(sender.replace("u8", "u32"), renamed, consumer, 4294967295))
+
         read = 'step := fn({term}):word => word({term} -% 1)\n  dst = step(0)?'
         for column, operand, body in [
             ('part', '`part`', read),
@@ -325,8 +340,8 @@ pub fn run() -> result:word
         def report(source):
             return request("api", path="lib.vive", source=source)["templates"]["Give"]
 
-        def run(source):
-            return request("run", path="app.vive", source=client, files={"lib.vive": source},
+        def run(source, app):
+            return request("run", path="app.vive", source=app, files={"lib.vive": source},
                            entry="run")["observation"]["result"]
 
         relay = provider.replace("apply(dst,fn({`key`}):word)", "Relay(dst,apply,`key`)")
@@ -345,13 +360,28 @@ pub fragment Give(place dst, syntax apply, syntax ignored)
             "direct": provider, "relay": relay, "bare": bare, "marked": marked,
             "joined": joined, "peer": peer, "suffix": suffix, "quote": quote, "fixed": fixed,
         }
-        for form, readonly in forms.items():
+        named = provider.replace("syntax `key`=Other,syntax name=Open", "syntax name")
+        repeated = named.partition("pub fragment Give")[0] + """\
+pub fragment Give(place dst,syntax apply,syntax {`key`})
+  static for {`key`} in [first]
+    static for {`key`} in [last]
+      expand Relay(dst,apply,`key`)
+"""
+        cases = [(form, source, "{Open}") for form, source in forms.items()]
+        cases += [
+            ("named", named, "`key`"),
+            ("named relay", named.replace("apply(dst,fn({`key`}):word)", "Relay(dst,apply,`key`)"), "`key`"),
+            ("literal", repeated.replace("syntax role", "syntax {role}").replace("[first]", "[part]"), "`key`"),
+            ("hole", repeated.replace("[last]", "[part]"), "{`key`}"),
+        ]
+        for form, readonly, argument in cases:
             with self.subTest(form=form):
+                app = client.replace("{Open}", argument)
                 edit = readonly.replace("signature: ", "signature edit: ", 1)
                 swap = edit.replace(".right.", ".left.")
                 with self.assertRaisesRegex(Diagnostic, "assignment requires an edit"):
-                    run(readonly)
-                self.assertEqual((run(edit), run(swap)), (19, 92))
+                    run(readonly, app)
+                self.assertEqual((run(edit, app), run(swap, app)), (19, 92))
                 active = report(edit)
                 self.assertNotEqual(report(readonly), active)
                 self.assertNotEqual(report(swap), active)

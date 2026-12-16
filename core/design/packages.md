@@ -5771,6 +5771,14 @@ supplied the cell. A helper can receive the same selection through
 a bare, quoted or braced input. Changing which field `lane` opens
 or whether the worker may edit it requires a new template approval.
 A fixed hole leaves unrelated roles private.
+The caller can also name the column. Pass `` `role` `` to
+`syntax name` and bind `static for {name} in [lane]`.
+The heading `` fn({`role`}):word `` now reads `lane`. Review
+its settings even when a private helper receives the separate
+operand `` `role` `` and supplies the heading.
+If that row comes from `syntax rows=[first]` and another file
+supplies `lane` for `first`, review that file’s `lane` settings.
+The helper’s own `lane` settings can differ.
 For example, with `syntax {key}` and `static for key in [lane]`,
 the quoted column in `` fn(`key`_Tag):word `` supplies the first
 part of `lane_Tag`. Review that whole role in the supplying file.

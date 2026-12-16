@@ -2377,6 +2377,21 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
             call?.all (fun c => c.operands.any (fun p => ((operandText p).splitOn n).length > 1)))
         if !supplied && !overlap && (f.locals.keys.contains name || known.contains name ||
             loops.any (·.names.contains name)) then continue
+        -- A caller can give the column the name of a literal operand.
+        -- The literal can keep its first protected binding while
+        -- the supplied hole selects the most recent row.
+        let declared := key == column && key.front == '{'
+        let quoted := n.front == '`' && !known.contains n
+        if f.statements && varies key && !hasPeer l column root &&
+            (quoted || key == marker n || declared && key.startsWith "{`" && n == marker root) then
+          let held := quoted && declared && !known.contains (role n) && outer.any (·.names.contains (role n))
+          let first := declared && !outer.any (·.names.contains column)
+          let latest := (nearest.get[column]?).any (·.2 == outer.length)
+          let marked := !braced && (!declared || first || n.front == '{')
+          if !held && (first || latest) && call?.any (fun c => c.operands.any fun p =>
+              !omitted p && (marked || p.key.front != '{') && operandText p == n) then
+            active := true
+            varying := addColumn varying {column,operand := n,depth? := some outer.length}
         -- An open input can supply another column's hole. Preserve the
         -- chosen row even if both spellings resolve to the same input.
         -- A bare input can name an independent protected hole when
@@ -3909,15 +3924,18 @@ private def selectedOperands (known bound : Captured) (aliases : Keys)
     {q with text := word}) supplied
 
 private def selectedRole? (home : Origin) (inputs : Thunk Keys) (known bound : Captured) (written : List Operand)
-    (aliases : Keys) (pairs : ColumnPath) (p : Operand) : Option RoleSource := do
+    (aliases : Keys) (pairs : ColumnPath) (issued : Captured) (p : Operand) : Option RoleSource := do
   let slot ← written.find? (·.key == p.key)
   let raw := Source.Targets.name (operandText slot)
   guard (raw.front != '{' && !p.input.captured && !omitted p)
   let matched? := pairs.find? fun m =>
-    m.operand == raw && m.depth?.isSome && (p.key.front != '{' || m.column != marker raw)
+    m.operand == raw && m.depth?.isSome &&
+      (p.key.front != '{' || m.column != marker raw || known.contains m.column)
   let field ← matched?.map (·.column) <|> aliases[raw]?
   guard (field.front != '{' || raw == operandText slot)
-  let a ← bound[field]?.join
+  -- An exact selection already issued its own value. Looking up the
+  -- column again by name could reach a later binding.
+  let a ← (matched?.bind fun _ => issued[raw]?.join) <|> bound[field]?.join
   let literal := (home,Source.memberName raw)
   let selected := (a.site,a.text)
   let chosen :=
@@ -3962,6 +3980,28 @@ private def ColumnSites.forward (sites : ColumnSites) (line : Nat)
         let paths := table.getD key []
         unless paths.contains path do table := table.insert key (path :: paths)
       readers := (fun env => (table.getD (words env) defaults).reverse) :: readers
+  return readers
+
+/-- Read an issued operand in the row where it was selected. Its
+    spelling and supplier can both differ from the current column. -/
+private def ColumnSites.forwardSelections (sites : ColumnSites) (line : Nat)
+    (selections : ColumnPath) : List (Keys → List Suppliers) := Id.run do
+  let mut offset := line
+  let mut pending := selections
+  let mut readers := []
+  for _ in [:sites.rows.sites[line]?.getD 0] do
+    if pending.isEmpty then break
+    let some scope := sites.rows.at? offset | break
+    let (here,outer) := pending.partition (fun m => m.depth? == some (scope.loops.length - 1))
+    pending := outer
+    unless here.isEmpty do
+      for query in sites.forward offset (here.map (·.column)) do
+        let read := fun (env : Keys) =>
+          let cells := here.foldl (init := env) fun acc m => acc.insert m.column (env.getD m.operand m.operand)
+          (query cells).map fun homes => here.filterMap fun m =>
+            (homes.find? (·.1 == m.column)).map fun p => (m.operand,p.2)
+        readers := read :: readers
+    offset := scope.site
   return readers
 
 /-- A protected use can name a bare column unless it has its own binder. -/
@@ -4166,7 +4206,9 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
               if !Frame.Family.bracedName slot && !known.get.contains slot then continue
               let same := Frame.Family.roleKey slot == Frame.Family.roleKey root
               if same && raw == root && (root.front == '`' || slot == marker root) then continue
-              if open_ || same && (links.get[slot]?).any (·.kind == .caller) then pick slot
+              -- The caller can also supply the column's name.
+              let free := same || (input? known.get root).isNone
+              if open_ || free && (input? links.get slot).any (·.kind == .caller) then pick slot
         if let some role := argument? known.get root then
           if role.workerRole?.isNone && Frame.Family.bracedName role.text && column role.text then
             pick role.text
@@ -6079,6 +6121,19 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let mut provided : Std.HashSet (Array (List String) × Option (List Actual) × List String × Bool) := {}
         let mut delivered : Std.HashSet (List (String × Option Spelling) × Option (List Actual)) := {}
         for pairs in choices_ do
+          -- A supplied operand can select a different name, or an
+          -- earlier declaration hidden by a later column of that name.
+          let chosen := pairs.filter fun m => m.operand.front != '{' &&
+            (m.operand.front == '`' || m.column == marker m.operand) &&
+            !captures.contains m.operand && m.depth?.any (fun depth =>
+              !captures.contains m.column || (loops.take (loops.length - depth - 1)).any fun l =>
+                l.names.any fun k => role k == role m.column) &&
+            target.operands.any (fun p => !omitted p && operandText p == m.operand)
+          let forward := if chosen.isEmpty then forward else Core.deferredIndex fun _ =>
+            forward.get ++ sites.get.forwardSelections line chosen
+          let projected := chosen.map (·.operand)
+          let captures := captures ++ projected
+          let fixed := fixed && chosen.isEmpty
           let use? := pairedSlots loops slots? pairs earlier
           let (local_,rows) := operandRows local_ loops all use? (holes ++ captures)
           -- A nearer row gets the first chance to bind each name.
@@ -6154,9 +6209,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let mut available_ := if g.assembly then lexical.get else links.get
               let mut tuple? := tuple?
               let mut bound : Captured := {}
+              let mut issued : Captured := {}
               for k in captures, v in values.drop holes.length do
                 let site? := (homes.find? (·.1 == k)).map Prod.snd
                 let value := issue (site?.getD f.definitionId) local_ bindings v none
+                if projected.contains k then
+                  issued := issued.insert k value
+                  continue
                 bound := bound.insert k value
                 if retain then available_ := available_.insert k {text := v}
               let keys := if retain then bound.toList else []
@@ -6172,8 +6231,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     let cells := keys.map fun (k,v) => (k,v.map (·.toBinding))
                     {a with worker? := some {head with earlier,cells}}
                   | none => a
-              let roles := if bound.isEmpty then (fun _ => none) else
-                selectedRole? f.definitionId inputs declared bound target.operands aliases pairs
+              let roles := if bound.isEmpty && issued.isEmpty then (fun _ => none) else
+                selectedRole? f.definitionId inputs declared bound target.operands aliases pairs issued
               let args := if !retain then operands else
                 selectedOperands local_ bound renamed target.operands operands
               if retain then
