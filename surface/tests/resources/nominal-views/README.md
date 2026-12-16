@@ -15,11 +15,9 @@ diagnostic. It names `d.clear` and locates the read-only input in
 ./vive check surface/tests/resources/nominal-views/observe.vive
 python3 -m unittest surface.tests.component.test_resource_view_adapter
 python3 surface/tests/resources/nominal-views/check.py
-python3 surface/tests/resources/nominal-views/check.py --migrated
 ```
 
-The last command [migrates](../../../../docs/migration.md) the draft
-workers against the current SDK. Each replay checks the eight original
+The replay checks the eight original
 [cases](CASES.json) for both workers. Reference records the returned
 words, allocation attempts and held elements. The C observer records
 allocations and releases at O0 and O2. A test that reads the wrong

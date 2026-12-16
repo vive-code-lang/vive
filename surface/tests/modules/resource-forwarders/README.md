@@ -23,14 +23,12 @@ Run the examples from the repository root.
 ./vive check surface/tests/modules/resource-forwarders/observe.vive
 python3 -m unittest surface.tests.component.test_resource_forwarders
 python3 surface/tests/modules/resource-forwarders/replay.py
-python3 surface/tests/modules/resource-forwarders/replay.py --migrated
 ```
 
-The last command [migrates](../../../../docs/migration.md) the draft clients,
-bridges, workers and file provider. Both replays select from the original
+The replay selects from the original
 [42 histories](../../resources/nested/cases.json) plus a [case](corpus.json)
 where fixing flow zero or three changes the outcome at the same input.
-Each replay checks 304 scripted Reference calls and 912 native calls at O0,
+It checks 304 scripted Reference calls and 912 native calls at O0,
 O2 and with address and undefined-behavior sanitizers. The unchanged native
 observer uses real files and records events and releases. For a one-input
 entry, the C adapter drops only the fixed input. The default replay also

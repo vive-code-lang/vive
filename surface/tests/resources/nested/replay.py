@@ -4,7 +4,6 @@ import argparse
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
 
@@ -18,25 +17,16 @@ CASES = {'program.vive': 'cases.json', 'joins.vive': 'join-cases.json',
          'transitions/program.vive': 'transitions/cases.json'}
 
 
-def stage(work, client, draft=None):
+def stage(work, client):
     relative = HERE.relative_to(ROOT)
     directory = work / relative
     provider = directory / 'library.vive'
     source = directory / client
-    if draft is None:
-        files.stage(work)
-        (directory / 'transitions').mkdir()
-        for name in (*CASES, 'transitions/library.vive'):
-            shutil.copyfile(HERE / name, directory / name)
-    else:
-        from scripts.migrate491.build import REVISION
-        from scripts.migrate491.driver import main as migrate
-        archive = subprocess.check_output(['git', 'archive', REVISION, relative], cwd=ROOT)
-        subprocess.run(['tar', '-xf', '-'], input=archive, cwd=work, check=True)
-        library = source.with_name('library.vive')
-        if migrate(['--write', str(source), '--core-library', str(library)], draft=draft, vive=ROOT / 'vive'):
-            raise RuntimeError(f'{client} needs review')
-    # The draft domains and Report are private. Observe them inside their module.
+    files.stage(work)
+    (directory / 'transitions').mkdir()
+    for name in (*CASES, 'transitions/library.vive'):
+        shutil.copyfile(HERE / name, directory / name)
+    # The domains and Report are private. Observe them inside their module.
     shutil.copyfile(files.HERE / 'words.vive', source.with_name('words.vive'))
     first, _, rest = source.read_text().partition('\n')
     source.write_text(first + '\nimport words (ReportWords)\n' + rest + """
@@ -66,22 +56,18 @@ def control(work):
     print('PASS forced transfer, 1 Reference / 1 native')
 
 
-def replay(work, draft=None):
+def replay(work):
     for i, client in enumerate(CASES):
         path = work / str(i)
         path.mkdir()
-        program, provider, cases = stage(path, client, draft)
+        program, provider, cases = stage(path, client)
         files.check_native(path, program, provider, 'observe', cases)
         scripted(program, provider, cases)
         print(f'PASS {client}, {len(cases)} Reference / {len(cases) * len(files.PROFILES)} native')
-    if draft is None:
-        control(work / 'mutated')
+    control(work / 'mutated')
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--migrated', action='store_true', help='migrate the original draft programs')
-    args = parser.parse_args()
-    from scripts.migrate491.build import observer
+    argparse.ArgumentParser(description=__doc__).parse_args()
     with tempfile.TemporaryDirectory() as temp:
-        replay(Path(temp), observer() if args.migrated else None)
+        replay(Path(temp))

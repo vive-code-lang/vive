@@ -15,4 +15,4 @@ The [independent oracle](oracle.py) covers 337 calls. The runner adapts the orig
 
 The report includes Reference, C at O0 and O2, and a sanitizer build. It checks that an altered tag and an edited expression change the observed results. The scalar caller also runs through 24 fixed executable inputs.
 
-The [draft value examples](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/propagation) used `?` to unwrap a stored result. Their [rejection controls](rejected.json) describe that retired syntax. The [migration suite](../../../tests/migration/run.py) checks the rewrite of those callers.
+The [draft value examples](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/propagation) used `?` to unwrap a stored result. Their [rejection controls](rejected.json) describe that retired syntax.

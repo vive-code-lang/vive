@@ -48,11 +48,11 @@ def controls(work):
     print('PASS bound flow and changed owner, 2 Reference / 2 native')
 
 
-def replay(work, draft=None):
+def replay(work):
     for root in CORPUS['roots']:
         path = work / root
         path.mkdir()
-        program, provider = fixture(path, root, draft)
+        program, provider = fixture(path, root)
         trials = []
         for entry, flow in CORPUS['entries'].items():
             cases = cases_for(entry)
@@ -61,14 +61,10 @@ def replay(work, draft=None):
         scripted(program, provider, trials)
         count = len(trials)
         print(f'PASS {root}, {count} Reference / {count * len(PROFILES)} native')
-    if draft is None:
-        controls(work / 'mutated')
+    controls(work / 'mutated')
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--migrated', action='store_true', help='migrate the original clients and provider')
-    args = parser.parse_args()
-    from scripts.migrate491.build import observer
+    argparse.ArgumentParser(description=__doc__).parse_args()
     with tempfile.TemporaryDirectory() as directory:
-        replay(Path(directory), observer() if args.migrated else None)
+        replay(Path(directory))

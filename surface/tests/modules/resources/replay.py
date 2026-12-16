@@ -23,26 +23,14 @@ MATRIX = json.loads((HERE / 'corpus.json').read_text())
 CASES = json.loads((ROOT / MATRIX['oracle']).read_text())['cases']
 
 
-def stage(work, draft=None):
+def stage(work):
     directory = work / HERE.relative_to(ROOT)
     provider = work / MATRIX['provider']
-    if draft is None:
-        directory.mkdir(parents=True)
-        provider.parent.mkdir(parents=True)
-        for path in HERE.glob('*.vive'):
-            shutil.copyfile(path, directory / path.name)
-        shutil.copyfile(ROOT / MATRIX['provider'], provider)
-    else:
-        from scripts.migrate491.build import REVISION
-        from scripts.migrate491.driver import main as migrate
-        archive = subprocess.check_output(['git', 'archive', REVISION, HERE.relative_to(ROOT),
-                                            MATRIX['provider']], cwd=ROOT)
-        subprocess.run(['tar', '-xf', '-'], cwd=work, input=archive, check=True)
-        paths = [str(directory / root) for root in MATRIX['roots']]
-        if migrate(['--write', *paths, '--core-library', str(provider)], draft=draft, vive=ROOT / 'vive'):
-            raise RuntimeError('draft private workers need review')
-        for name in ('observe.vive', 'words.vive'):
-            shutil.copyfile(HERE / name, directory / name)
+    directory.mkdir(parents=True)
+    provider.parent.mkdir(parents=True)
+    for path in HERE.glob('*.vive'):
+        shutil.copyfile(path, directory / path.name)
+    shutil.copyfile(ROOT / MATRIX['provider'], provider)
     return directory / 'observe.vive', provider
 
 
@@ -78,8 +66,8 @@ def check_model(program, provider, cases):
                                  for entry in MATRIX['entries'] for case in cases))
 
 
-def replay(work, draft=None):
-    program, provider = stage(work, draft)
+def replay(work):
+    program, provider = stage(work)
     physical = provider.read_bytes()
     roots = {name: program.with_name(name).read_bytes() for name in MATRIX['roots']}
     for root, client in roots.items():
@@ -93,9 +81,6 @@ def replay(work, draft=None):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--migrated', action='store_true', help='migrate the original clients and physical provider')
-    args = parser.parse_args()
-    from scripts.migrate491.build import observer
+    argparse.ArgumentParser(description=__doc__).parse_args()
     with tempfile.TemporaryDirectory() as directory:
-        replay(Path(directory), observer() if args.migrated else None)
+        replay(Path(directory))

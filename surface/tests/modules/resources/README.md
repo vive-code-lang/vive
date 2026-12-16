@@ -8,20 +8,18 @@ If a conversion refuses before transfer, the worker still settles the live
 lease. The caller’s unrelated `read` and `finish` functions cannot intercept
 that work. [The other client](clean.vive) omits the local namesakes.
 
-From the repository root, run the checked example and the two replays.
+From the repository root, run the checked example and the replay.
 
 ```sh
 ./vive check surface/tests/modules/resources/observe.vive
 python3 -m unittest surface.tests.component.test_resource_modules
 python3 surface/tests/modules/resources/replay.py
-python3 surface/tests/modules/resources/replay.py --migrated
 ```
 
-The default replay uses the hand-authored workers. The last command
-[migrates](../../../../docs/migration.md) the draft clients and provider
-before running the same [42 histories](../../resources/nested/cases.json).
-Each replay covers both roots and both exported entries. The scripted
-provider checks modeled outcomes and release. The original
+The replay runs the hand-authored workers through all
+[42 histories](../../resources/nested/cases.json) for both roots and both
+exported entries. The scripted provider checks modeled outcomes and
+release. The original
 [C observer](../../resources/nested/observer.c) opens two temporary files
 and checks events, finalizations, live handles and untouched words on
 refusal at O0, O2 and with address and undefined-behavior sanitizers.

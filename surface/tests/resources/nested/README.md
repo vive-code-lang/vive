@@ -7,17 +7,15 @@ The [transition](transitions/README.md) can replace the inner lease or
 return it to the caller. In each case the failure handler refers to the
 owner that is still live.
 
-From the repository root, run the component tests and the two replays.
+From the repository root, run the component tests and the replay.
 
 ```sh
 ./vive check surface/tests/resources/nested/program.vive
 python3 -m unittest surface.tests.component.test_nested_owners
 python3 surface/tests/resources/nested/replay.py
-python3 surface/tests/resources/nested/replay.py --migrated
 ```
 
-The last command [migrates](../../../../docs/migration.md) the original
-draft programs and providers. Each replay checks 42 nested, 6 joined and
+The replay checks 42 nested, 6 joined and
 14 transition histories. The scripted Reference provider checks results.
 The native observer records file operations and releases at O0, O2 and
 with address and undefined-behavior sanitizers. Forcing a retained

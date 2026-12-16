@@ -20,12 +20,9 @@ Run from the repository root with the Core tools built.
 ./vive check surface/tests/resources/failure-scope/modules/observe.vive
 python3 -m unittest surface.tests.component.test_module_failure_scopes
 python3 surface/tests/resources/failure-scope/modules/check.py
-python3 surface/tests/resources/failure-scope/modules/check.py --migrated
 ```
 
-The last command runs the [draft migration](../../../../../docs/migration.md)
-on the original imported clients and their archived provider. Each replay
-compares 35 replacement and 14 preservation histories with the same
+The replay compares 35 replacement and 14 preservation histories with the same
 [frozen expectations](cases.json). The scripted Reference provider checks
 events, results, carrier allocations and release. The C observer measures
 real descriptor order, allocation sizes and untouched outputs at O0, O2

@@ -19,29 +19,18 @@ scopes = import_module('surface.tests.resources.failure-scope.check')
 native, reference, BASE = scopes.native, scopes.reference, scopes.BASE
 
 
-def stage(work, draft=None):
+def stage(work):
     """Keep source imports relative to their declaring file in an isolated tree."""
     client = work / HERE.relative_to(ROOT)
     client.mkdir(parents=True)
     provider = work / BASE.relative_to(ROOT) / 'provider.vive'
     peer = work / native.PEER.relative_to(ROOT)
     nodes = [provider, peer / 'choice.vive', peer / 'handles.vive']
-    if draft is None:
-        for target in nodes:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / target.relative_to(work), target)
-        for file in HERE.glob('*.vive'):
-            shutil.copyfile(file, client / file.name)
-    else:
-        from scripts.migrate491.build import REVISION
-        from scripts.migrate491.driver import main as migrate
-        archive = subprocess.check_output(['git', 'archive', REVISION, *(p.relative_to(work) for p in nodes)],
-                                          cwd=ROOT)
-        subprocess.run(['tar', '-xf', '-'], input=archive, cwd=work, check=True)
-        entry = fixtures.write(client)
-        if migrate(['--write', str(entry), '--core-library', str(provider)], draft=draft, vive=ROOT / 'vive'):
-            raise RuntimeError('draft resource modules need review')
-        shutil.copyfile(HERE / 'observe.vive', client / 'observe.vive')
+    for target in nodes:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / target.relative_to(work), target)
+    for file in HERE.glob('*.vive'):
+        shutil.copyfile(file, client / file.name)
     return client / 'observe.vive', provider, peer
 
 
@@ -90,8 +79,8 @@ def check_reference(source, provider, peer, policy, malformed, rows):
             assert actual == want, (policy, 'Reference', row['id'], actual, want)
 
 
-def replay(work, draft=None):
-    source, provider, peer = stage(work, draft)
+def replay(work):
+    source, provider, peer = stage(work)
     physical = provider.read_text()
     for policy, cases in scopes.histories().items():
         groups = defaultdict(list)
@@ -105,9 +94,6 @@ def replay(work, draft=None):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--migrated', action='store_true', help='migrate the draft library and both scoped clients')
-    options = parser.parse_args()
-    from scripts.migrate491.build import observer
+    argparse.ArgumentParser(description=__doc__).parse_args()
     with tempfile.TemporaryDirectory() as directory:
-        replay(Path(directory), observer() if options.migrated else None)
+        replay(Path(directory))
