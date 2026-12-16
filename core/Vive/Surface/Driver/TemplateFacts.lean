@@ -3694,8 +3694,8 @@ private def ColumnSites.active (s : ColumnSites) (line : Nat) :=
   s.rows.sites[line]?.all fun i => s.margins.get[i]!.isSome
 
 private def ColumnSites.assign (s : ColumnSites) (line : Nat) (holes : Array String)
-    (exact : Array String := #[]) : ColumnSites :=
-  let assignment? := (s.rows.at? line).bind fun g => (g.matching? holes true exact).bind List.head?
+    (exact : Array String := #[]) (inherited : Keys := {}) : ColumnSites :=
+  let assignment? := (s.rows.at? line).bind fun g => (g.matching? holes true exact inherited).bind List.head?
   {s with assignment?}
 
 private def ColumnSites.origins (sites : ColumnSites) (line : Nat) (text : String)
@@ -7286,6 +7286,7 @@ private structure ColumnDemand where
   holes : Array String
   exact : Array String := #[]
   settled : List String := []
+  hidden : Keys := {}
 
 /-- A whole syntax operand reads its matching tuple field or stays
     lexical. All uses of its spelling in a requirement choose together. -/
@@ -7330,6 +7331,24 @@ private def wholeCalls (scope : TemplateDeclarations.Scope) (call : NestedUse)
     if !omitted p && !p.input.captured && shared.any (fun k => role k == role (operandText p))
     then some p.key else none
   return picks.map fun chosen => {holes := mandatory,exact := chosen.toArray,settled}
+
+/-- An unclaimed hole in a nested default reads the row even if a local
+    input owns the same spelling in the explicit operands of this call. -/
+private def inheritedColumns (b : Review) (templates : Thunk Source.FamilyMap)
+    (available : Std.HashSet Origin) (call : NestedUse) (site : Option TemplateDeclarations.Scope)
+    (inputs : Captured) (groups : Array (Array String)) : Keys := Id.run do
+  let some scope := site | return {}
+  let some picks := scope.inherited? | return {}
+  unless groups.any (fun keys => keys.any fun name => (input? inputs (marker name)).isSome) do return {}
+  let keys := (picks (groups.flatMap id)).toList.map Prod.fst
+  if keys.isEmpty then return {}
+  let implicit_ := (inputRequirements b templates available call none true).finish []
+  let start := scope.loops.foldl (fun n loop => n + loop.names.size) 0
+  let mut names : Keys := {}
+  for key in keys do
+    if implicit_.any (·.contains key) && !names.contains key then
+      names := names.insert key (marker (toString (start + names.size)))
+  return names
 
 private structure WorkerOffer where
   scope : OperandScope
@@ -8386,6 +8405,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let group? := plan?.map (·.holes)
         let picked := plan?.elim #[] (·.exact)
         let settled := plan?.elim [] (·.settled)
+        let hidden := plan?.elim {} (·.hidden)
         let b := if pending.isEmpty then b else {b with pending := pending ++ b.pending}
         let g := target.family
         let enclosing? := target.enclosing?
@@ -8400,7 +8420,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if !picked.isEmpty && assigned.isNone then return []
         let loops := if enclosing?.isSome then loops.take (loops.length-dispatch.length)
           else if let some fields := assigned then fields
-          else if let some group := group? then site.elim loops (·.select group)
+          else if let some group := group? then site.elim loops (·.select group false hidden)
           else loops
         let callPath? := if !procedural || !g.statements then none else
           b.callPath?.bind fun p => p.enter g.definitionId selectors j loops
@@ -8447,8 +8467,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let exact := precise || loops.isEmpty || (!interpolated && exactColumns loops &&
           !target.operands.any (fun p => p.supplied?.isSome && !omitted p))
         let slots? := if exact || g.assembly || target.row?.isSome then none else
-          -- Cached slots precede any bindings restored from a list default.
-          if rebound || enclosing?.isSome || owner?.isSome || dynamic || site.any (·.selected?.isSome) then statementRows f local_ loops else
+          -- Reissue slots for columns exposed by the callee and restored list bindings.
+          if !hidden.isEmpty || rebound || enclosing?.isSome || owner?.isSome || dynamic || site.any (·.selected?.isSome) then statementRows f local_ loops else
           (columns.get[selectors.get.sites[j]!]?).bind Thunk.get
         let late := procedural && !g.assembly && !loops.isEmpty && !precise
         let nested := procedural && !g.assembly && (late || early?.isSome) &&
@@ -8463,8 +8483,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         -- by a helper. Select that hole from the same row as its inputs.
         let projected := outer?.isSome || fields?.isSome
         let free := if let some group := group? then
-          (group.toList.map marker).filter fun k =>
-            (input? names.get k).isNone && loops.any (·.names.contains k)
+          (group.toList.map marker).filterMap fun name =>
+            let k := hidden.getD name name
+            if (input? names.get name).isNone && loops.any (·.names.contains k) then some k else none
           else if !late || !g.statements ||
             !loops.any (fun l => l.names.any (fun k => (input? route.get k).any (·.argument))) then [] else
           let reads := (inputRequirements b templates available.get target none).finish []
@@ -8506,7 +8527,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             if text.front == '[' || text.front == '{' && composed text then mentions open_ seen text else seen
           slots.filter used.contains
         let holes := if free.isEmpty then holes else (holes ++ free).eraseDups
-        let sites := group?.elim sites fun group => sites.map (·.assign line group picked)
+        let sites := group?.elim sites fun group => sites.map (·.assign line group picked hidden)
         let (captures,retain) := if fieldChoices?.isSome then ([],false) else
           captureColumns sites inputs line f.definitionId target loops b declared choices_
         -- A later helper may read a selected name even if this call has no operands.
@@ -8712,6 +8733,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let types := names.filter fun key values =>
                   key.contains '{' && values.all (fun a => !(nominalMatches b.providers a).isEmpty)
                 return .pure {types}
+              -- Restore the callee's names after capturing the explicit operands.
+              let slots := hidden.fold (init := slots) fun slots name privateKey =>
+                (slots[privateKey]?).elim slots fun value => (slots.erase privateKey).insert name value
               for carried in readings, i in [:readings.size] do
                 let (supplied,links,actuals) := callInputs available_
                   args apply read (fun p text values =>
@@ -8800,6 +8824,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if !projected then #[(t,none,[])] else
         let whole := f.statements && outer?.isNone && site.any (·.selected?.isSome)
         let groups := projectedGroups b templates available.get t whole
+        let hidden := if whole then {} else inheritedColumns b templates available.get t site local_ groups
         let possible := if groups.size == 1 then [] else
           let names := groups.flatMap id
           let aliases := (site.bind (·.selected?)).elim [] fun matches_ =>
@@ -8807,11 +8832,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           -- A fixed column still belongs to its own group when a helper
           -- carries independent defaults through a parameterless call.
           let fixed := (names.toList.map marker).filter fun k => loops.any (·.names.contains k)
-          (aliases ++ fixed).eraseDups
+          (aliases ++ fixed ++ hidden.keys).eraseDups
         groups.flatMap fun keys =>
           let pending := possible.filter fun key => !keys.contains (Frame.Family.unbraced key)
           let rows : Array ColumnDemand := if let some scope := site.filter (fun _ => whole)
-            then wholeCalls scope t keys else #[{holes := keys}]
+            then wholeCalls scope t keys else #[{holes := keys,hidden}]
           rows.map fun plan => (t,some plan,pending)
       for (target,plan?,pending) in choices do
         if h : target.family.definitionId ∈ available.get then guards := (← review target h plan? pending) ++ guards

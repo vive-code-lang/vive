@@ -6133,6 +6133,38 @@ fragment Row(syntax `a`,syntax `b`)
                 pin = request("api", files={**files, path: changed}, **api)["fingerprint"]
                 self.assertEqual(pin != approval, path == "lib.vive")
 
+    def test_a_private_default_and_explicit_operand_can_use_different_books(self):
+        helper = """codes Low = Fee=7
+codes Low_Code columns text:bytes
+  Fee "X"
+pub fragment Visit(syntax names,syntax rows,syntax Book=Low)
+  static for names in rows
+    expand Row({Book}::{Kind})
+fragment Row(syntax price,syntax piece={Book}_Code::{Kind})
+  Entry price (piece.text)
+"""
+        lib = """import helper (Visit)
+codes Low = Fee=2
+codes Low_Code columns text:bytes
+  Fee "A"
+pub family Make(name)
+  static codes Cell columns amount:u8 data:bytes
+    expand Visit((Book,Kind),[(Low,Fee)])
+  pub fn {name}(i:word):word
+    return 256 *% Cell::amount[i] +% Cell::Entry.data[0]
+"""
+        for column in ("Book", "`Book`"):
+            files = {"lib.vive": lib.replace("(Book,", "(" + column + ","), "helper.vive": helper}
+            call = "import lib (Make)\ninstantiate Make(probe)"
+            run = request("run", path="app.vive", source=call, files=files, entry="probe", inputs=[0])
+            self.assertEqual(run["observation"]["result"], 256 * 7 + ord("A"))
+            api = dict(path="app.vive", source="pub import lib (Make)")
+            before = request("api", files=files, **api)["fingerprint"]
+            for path, old in (("helper.vive", "=7"), ("helper.vive", '"X"'), ("lib.vive", "=2"), ("lib.vive", '"A"')):
+                edit = files[path].replace(old, "=4" if old.startswith("=") else '"Y"')
+                pin = request("api", files={**files, path: edit}, **api)["fingerprint"]
+                self.assertEqual(pin != before, old in ("=7", '"A"'))
+
     def test_forwarded_byte_piece_keeps_the_omitted_member(self):
         source = """codes Low columns text:bytes
   High "A"

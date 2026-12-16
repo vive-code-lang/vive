@@ -877,6 +877,12 @@ applies if a later argument or default uses `piece.text`.
 If the helper also declares `syntax Book=Cost`, its input already
 owns `{Book}`. Passing `(Book,Kind)` as the tuple leaves that
 input bound to `Cost` when the caller omits it.
+That input belongs to this helper. Suppose it calls
+`expand Row({Book}::{Kind})`. The explicit price comes from
+`Cost`. If `Row` has no `Book` input of its own, an omitted
+`syntax piece={Book}_Code::{Kind}` in `Row` uses the enclosing
+row’s `Book` column and its supplier. The approval includes
+both selections.
 
 Suppose `Quote` passes `Fee` and `Labels` as `book` and `keys`
 to a helper in another file. Its `static for item in keys` selects

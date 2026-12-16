@@ -695,6 +695,9 @@ to a member or another helper receives `piece.text` as an argument.
 When a helper default reads a member through an exact column in a
 row, the review MUST include that member even if a quoted input
 supplied the column’s name.
+The same name can refer to the caller’s syntax input in an explicit
+operand and to an enclosing column in a callee’s omitted default.
+The review MUST include both selected members.
 The same rule applies to an input substituted into a larger operand
 such as `Fees::X{key}`. A byte view `src.{Layout}` retains the
 selected layout and byte order through explicit and named forwarding.

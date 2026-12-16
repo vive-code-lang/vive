@@ -55,6 +55,9 @@ structure Scope where
   /-- Original positions of the extra names issued by this header.
       A supplied tuple with no additional names has an empty map. -/
   aliases? : Option (Array Nat) := none
+  /-- Columns hidden by this fragment's inputs can still supply
+      unclaimed holes in a helper expanded in the row. -/
+  inherited? : Option (Array String → Array (String × ColumnChoice)) := none
 
 def holeNames (term : String) : Array String := Id.run do
   unless term.contains '{' do return #[]
@@ -1154,10 +1157,14 @@ private def selectedPart? (text name : String) : Option (String × String) := do
 /-- Select one assignment for the whole requirement, even if its
     columns came from separate headers. -/
 def Scope.matching? (g : Scope) (holes : Array String) (split := false)
-    (exact : Array String := #[]) : Option (List Frame.Family) := do
-  let select ← g.selected?
+    (exact : Array String := #[])
+    (inherited : Frame.Substitution.Bindings := {}) : Option (List Frame.Family) := do
+  let selected ← if inherited.isEmpty then g.selected?.map (· holes exact) else
+    let own := g.selected?.elim #[] (· holes exact)
+    let extra := g.inherited?.elim #[] (· holes)
+    some (own ++ extra.filter fun (name,_) => inherited.contains name)
   let mut picks : Std.HashMap String (Array ColumnChoice) := {}
-  for (name,choice) in select holes exact do
+  for (name,choice) in selected do
     let old := if let some found := picks[name]? then found else
       if g.loops.any (·.names.contains name) then #[⟨name,"",0,none⟩] else #[]
     unless old.contains choice do picks := picks.insert name (old.push choice)
@@ -1173,7 +1180,9 @@ def Scope.matching? (g : Scope) (holes : Array String) (split := false)
         if let (some (a,x),some (b,y)) := (prev.input?,owner.input?) then guard (a != b || x == y)
       return plan.push owner
   guard (!plans.isEmpty)
-  let names := columns.map (·.1)
+  -- Keep the caller's own spelling until its explicit operands are bound.
+  let names := if inherited.isEmpty then columns.map (·.1) else
+    columns.map fun (name,_) => inherited.getD name name
   -- A split assignment keeps original keys available for looking up suppliers.
   if let [loop] := (if split then [] else g.loops) then
     let indexes := plans.map fun plan => plan.map fun choice => loop.names.idxOf choice.key
@@ -1187,8 +1196,9 @@ def Scope.scalarRowsFor (g : Scope) (holes : Array String) : List Frame.Family :
   g.scalarRows.foldl (init := g.loops) fun rows (i,row) =>
     if holes.contains (Frame.Family.unbraced row.names.back!) then rows.set (rows.length-i-1) row else rows
 
-def Scope.select (g : Scope) (holes : Array String) (split := false) : List Frame.Family :=
-  (g.matching? holes split).getD (g.scalarRowsFor holes)
+def Scope.select (g : Scope) (holes : Array String) (split := false)
+    (inherited : Frame.Substitution.Bindings := {}) : List Frame.Family :=
+  (g.matching? holes split #[] inherited).getD (g.scalarRowsFor holes)
 
 def Scope.forTerm (g : Scope) (term : String) : List Frame.Family :=
   if g.selected?.isNone || !term.contains '{' then g.loops else g.select (holeNames term)
@@ -1196,7 +1206,7 @@ def Scope.forTerm (g : Scope) (term : String) : List Frame.Family :=
 /-- Commit fixed aliases at the header. A schematic input selects only
     names consumed by one requirement. -/
 private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index? : Option String)
-    (row : Frame.Family) : Frame.Family × Option ColumnMatches × Option (Array Nat) :=
+    (row : Frame.Family) : Frame.Family × Option ColumnMatches × Option (Array String → Array (String × ColumnChoice)) × Option (Array Nat) :=
   let fields := row.names.map fun key => c.field (if index? == some key then none else tuple?) key
   let loop := if tuple?.isNone then row else
     -- A statement can read a literal field beside an earlier input.
@@ -1211,7 +1221,7 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
     fields.filterMap fun (name,open_) => if open_ || name == "_" then none else some (Frame.Family.roleKey name)
   let prior := Core.deferredIndex fun _ => g.loops.foldl (init := ({} : Frame.Substitution.Bindings)) fun m l =>
     l.names.foldl (fun env n => env.insert n n) m
-  let resolve := fun (varying : Bool) (holes : Array String) (exact : Array String) => Id.run do
+  let resolve := fun (hidden varying : Bool) (holes : Array String) (exact : Array String) => Id.run do
     let keys := holes ++ exact
     let mut picks := #[]
     for key in loop.names, (text,open_) in fields do
@@ -1232,17 +1242,21 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
           picks := picks.push (name,choice)
         for (_,alias) in Frame.CodeProjection.selectedAliases prior.get key name name [] do
           if exact.contains name && !holes.contains (Frame.Family.unbraced alias) then continue
-          if c.parameter alias || loop.names.contains alias ||
+          if c.parameter alias != hidden || hidden && !holes.contains (Frame.Family.unbraced alias) ||
+              loop.names.contains alias ||
               (Frame.Family.explicit? prior.get (Frame.Family.unbraced alias)).isSome then continue
           picks := picks.push (alias,choice)
     return picks
-  let columns := resolve false #[] #[]
+  let columns := resolve false false #[] #[]
   let slots := columns.map fun (_,choice) => loop.names.idxOf choice.key
   let aliases? := if tuple?.isSome || !slots.isEmpty then some slots else none
   let loop := if columns.isEmpty then loop else
     {names := loop.names ++ columns.map (·.1),argument? := loop.argument?,
      rows := loop.rows.map fun row => row ++ slots.map fun i => row[i]!}
-  (loop, if fields.any (·.2) then some (resolve true) else none, aliases?)
+  let dynamic := fields.any (·.2)
+  let inherited? := if c.tupleOnly then none else some fun names =>
+    resolve true false names #[] ++ (if dynamic then resolve true true names #[] else #[])
+  (loop, if dynamic then some (resolve false true) else none, inherited?, aliases?)
 
 private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Option ColumnResolver)
     (path : String) (tokens : Array Token)
@@ -1314,7 +1328,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
     let cells ← literalRows 1 list <|> loop.argument?.map fun _ => #[]
     return {binder.family cells with argument? := loop.argument?, sites := .common site? b.index?}
   let issue? := issue?.filter fun r => !r.tupleOnly || tupleKey?.isSome
-  let (loop,resolve?,aliases?) := issue?.elim (loop,none,none) (·.issue g tupleKey? b.index? loop)
+  let (loop,resolve?,inherited?,aliases?) := issue?.elim (loop,none,none,none) (·.issue g tupleKey? b.index? loop)
   let selected? := if let some outer := g.selected? then some fun names exact =>
     resolve?.elim #[] (· names exact) ++ (outer names exact).filter fun (name,_) =>
       -- A protected column supplies the plain form only if no earlier
@@ -1323,7 +1337,11 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
         loop.names.contains (marker ("`" ++ Frame.Family.roleKey name ++ "`"))
     else resolve?
   let scalarRows := scalar?.elim g.scalarRows fun row => (g.loops.length,row) :: g.scalarRows
-  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,aliases?,scalarRows,loops := loop :: g.loops,dependency := input,literalList,rows?,collections},range)
+  let inherited? := if let some outer := g.inherited? then some fun names =>
+    let near := inherited?.elim #[] (· names)
+    near ++ (outer names).filter fun (key,_) => !near.any (·.1 == key)
+    else inherited?
+  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,inherited?,aliases?,scalarRows,loops := loop :: g.loops,dependency := input,literalList,rows?,collections},range)
 
 /-- A splice with an interpolated member or field remains a pattern
     until its declaration or fragment is instantiated. -/
@@ -1933,7 +1951,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let scope : Scope :=
       {parent,indent,selector,site := i,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,
-       bindings := g.bindings,loops := g.loops,selected? := g.selected?,scalarRows := g.scalarRows,
+       bindings := g.bindings,loops := g.loops,selected? := g.selected?,inherited? := g.inherited?,scalarRows := g.scalarRows,
        fields? := fields? <|> g.fields?}
     let previous := earlier
     let siblings := fun product =>
