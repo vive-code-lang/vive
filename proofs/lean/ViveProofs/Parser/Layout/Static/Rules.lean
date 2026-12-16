@@ -90,6 +90,16 @@ theorem indexed_copy (xs : Array α) (read : Nat → α → β) :
   change [] ++ xs.toList.mapIdx (fun i => read (0+i)) = _
   simp
 
+/-- A singleton visits its row at index zero. -/
+theorem one_row (rows : Array α) (start : β) (step : β → Nat → α → Except String β) :
+    (if one : rows.size = 1 then step start 0 rows[0] else Vive.Analysis.Indexed.foldlArrayM rows start step) =
+      Vive.Analysis.Indexed.foldlArrayM rows start step := by
+  split
+  · rename_i one
+    obtain ⟨row,rfl⟩ := Array.size_eq_one_iff.mp one
+    simp [Vive.Analysis.Indexed.foldlArrayM]
+  · rfl
+
 theorem Pattern.length (p : Pattern) : p.raw.size = p.source.size := by
   unfold raw
   cases p.parent <;>

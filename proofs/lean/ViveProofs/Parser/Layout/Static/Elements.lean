@@ -111,7 +111,7 @@ private theorem step (outer codes path ts i acc) :
   rw [Frame.Logical.Static.Elements.walk.eq_1]
   split
   · rename_i h
-    simp only [operand,getElem!_pos ts (i+1) h]
+    simp (config := {zeta := false}) only [operand,getElem!_pos ts (i+1) h,Frame.RowBinding.foldM,one_row]
     rfl
   · rfl
 

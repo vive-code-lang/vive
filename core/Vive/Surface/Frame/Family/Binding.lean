@@ -1085,9 +1085,12 @@ def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
   let raw := parent.elim source fun p => p.body first source f.names tables.sites
   let template := dedent (rowTemplate raw) removed
   let lex := lexical parent tables f.names line
-  Analysis.Indexed.foldlArrayM f.rows out fun acc index row =>
+  let step := fun acc index row =>
     let (bound,context) := apply parent f (row,index) template lex
     visit acc index bound context
+  -- A singleton can release the enclosing template before visiting its only copy.
+  if one : f.rows.size = 1 then step out 0 f.rows[0]
+  else Analysis.Indexed.foldlArrayM f.rows out step
 
 end RowBinding
 end Vive.Surface.Frame

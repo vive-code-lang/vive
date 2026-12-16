@@ -32,6 +32,19 @@ private theorem ordinary_iff : ordinary ts i ↔ ¬At ts i := by
   by_cases key : ts[i]!.text = "static" <;>
     simp [ordinary,Frame.Logical.Static.alternative,At,key,and_assoc,-Bool.not_and]
 
+theorem finish (stop : ts.size ≤ i+1) :
+    walk pending codes path ts i levels acc = .ok (acc.push ts.back!) := by
+  rw [Frame.Logical.Static.walk.eq_1,if_pos stop]
+  rfl
+
+private theorem resume_end (pending codes path ts i levels acc) :
+    let rest := if i+1 ≥ ts.size then none else some (pending,ts)
+    rest.elim (.ok (acc.push ts.back!)) (fun next => walk next.1 codes path next.2 i levels acc) =
+      walk pending codes path ts i levels acc := by
+  by_cases done : ts.size ≤ i+1
+  · simp [done,finish done]
+  · simp [done]
+
 private theorem unpack (codes path ts i levels acc) :
     walk pending codes path ts i levels acc =
       if ts.size ≤ i+1 then .ok (acc.push ts.back!)
@@ -43,10 +56,9 @@ private theorem unpack (codes path ts i levels acc) :
         let body ← area codes path ts i first
         resume pending codes path ts i levels acc first body kind) := by
   rw [Vive.Surface.Frame.Logical.Static.walk.eq_1]
+  simp (config := {zeta := false}) only [Frame.RowBinding.foldM,one_row]
+  simp only [resume_end]
   rfl
-
-theorem finish (stop : ts.size ≤ i+1) :
-    walk pending codes path ts i levels acc = .ok (acc.push ts.back!) := by rw [unpack,if_pos stop]
 
 theorem plain (live : i+1 < ts.size) (no : ¬At ts i) :
     walk pending codes path ts i levels acc = (do
