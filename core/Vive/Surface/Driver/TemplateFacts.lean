@@ -2176,9 +2176,6 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
     let name := role (a.privateColumn?.getD a.text)
     guard (Identifier.valid name true && (a.privateColumn?.isSome || name != a.text))
     return (role input,name)
-  let holes := Thunk.mk fun _ =>
-    loops.foldl (init := markers syntax_) fun names l =>
-      l.names.foldl (fun keys k => keys.insert k (marker k)) names
   -- A caller can supply the name of a hole that no local input
   -- spells. Read its written key before selecting the earlier row.
   let parts := fun (xs : Array String) => if !xs.any composed then xs else xs.flatMap fun n => Id.run do
@@ -2187,8 +2184,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
     let mut keys := #[]
     for i in [:ts.size] do
       if Frame.Template.hole ts i then
-        let k := marker ts[i+1]!.text
-        keys := keys.push ((input? holes.get k).getD k)
+        keys := keys.push (marker ts[i+1]!.text)
     return keys
   let mut embedded := Thunk.mk fun _ => words.foldl (fun out xs => out ++ parts (xs.filter composed)) #[]
   let words := words.map parts
@@ -2198,9 +2194,9 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
   let varies := fun k => (links.get[k]?).any (·.argument)
   -- Count only written operands. The extra markers used to read
   -- their members do not introduce independent choices.
+  let original := call?.elim words fun c => words.take c.operands.length
   let shared := if !f.statements || syntax_.isEmpty then {} else
     let columns := loops.flatMap fun l => l.names.toList.map role
-    let original := call?.elim words fun c => words.take c.operands.length
     let spellings := (original.flatMap Array.toList).eraseDups.map role
     let public_ := syntax_.fold (init := ({} : Std.HashMap String Bool)) fun names k _ =>
       let root := role k
@@ -2302,8 +2298,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         let bare := marker root
         let quoted := Frame.Family.unbraced column
         let other := if column == quoted then marker quoted else quoted
-        if varies quoted && outer.any (·.names.contains other) &&
-            call?.any (fun c => (words.take c.operands.length).any (·.contains bare)) then
+        if varies quoted && outer.any (·.names.contains other) && original.any (·.contains bare) then
           varying := addColumn varying {column,operand := bare,depth? := some outer.length}
       -- A forwarded input can give a braced column a bare name.
       if call?.isSome && key?.any (fun k => k.front != '{' &&
@@ -2354,7 +2349,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
       let braced := column.front == '{' && key.front != '{'
       for n in used do
         let name := (input? (if braced then lexical.get else syntax_) n).getD n
-        let peer := call?.isSome && name == key && n.front == '{' && varies key &&
+        let peer := name == key && n.front == '{' && varies key &&
           (column.front == '{' && key.front != '`' && n != column || column.front == '`' && n != marker column)
         if name == key && !peer then
           -- Another spelling of this column can hide the explicit
@@ -3114,17 +3109,14 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       -- left after row substitution can open a body selection.
       let choose := fun args (word : String) =>
         if supplied.get || word.contains '{' then [select (.body supplied.get) view args word] else []
-      let rows := if loops.tail.isEmpty then fromLoops choose scope loops text else
+      let rows := if loops.isEmpty then choose scope text else
         let slots? := statementRows f scope.get loops
-        let read := fun slots? =>
-          let (args,terms) := selectedRows scope.get loops slots? none [text] String.join
+        let (paths,_,earlier) := matchingColumns f scope.get links inputs loops
+          (.mk fun _ => operandGroups text true) (·.map (·.toList.map Frame.Family.roleKey)) none
+        paths.toList.flatMap fun pairs =>
+          let bound? := pairedSlots loops slots? pairs earlier
+          let (args,terms) := selectedRows scope.get loops bound? none [text] String.join
           terms.toList.flatMap (choose (.pure args))
-        match slots? with
-        | none => read none
-        | some slots =>
-          let (paths,_,earlier) := matchingColumns f scope.get links inputs loops
-            (.mk fun _ => operandGroups text true) (·.map (·.toList.map Frame.Family.roleKey)) none
-          paths.toList.flatMap fun pairs => read (some (slots pairs earlier))
       for (values,fields) in rows do
         if outer?.isNone then reads := values ++ reads
         columnTypes := fields ++ columnTypes

@@ -766,6 +766,14 @@ generated worker, `constants` also records the selectable reads.
 If `static for cell in [key]` reads an enclosing column `key`,
 the review MUST use its value for `{cell}_Pos::{member}`. This
 also applies when a helper reads the selected catalog in a default.
+A syntax input can give a column the name of a later list item.
+If `key` receives `Right` in `static for key in [Left]`,
+a nested `static for item in [Right]` selects `Left`. With
+`` `Right` `` the list still selects `Right`. An approval
+for `{item}_Fee::{member}` MUST include both catalogs.
+Keep the authored spelling of each hole inside a longer name.
+For example, `{key}_Fee` can select the inner cell when an
+explicit override binds a nested protected column.
 For an indexed selection such as `Rates::{field}[i]`, the optional
 `columnTypes` object maps each selectable qualified field name
 to the type of the indexed value. It also gives the types of byte

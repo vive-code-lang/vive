@@ -4829,6 +4829,35 @@ pub fragment Relay(place dst,syntax put,syntax arg,syntax tail)
                           files={"wire.vive": relay})
             self.assertEqual(run["observation"]["result"], expected)
 
+    def test_review_follows_columns_in_composed_catalog_names(self):
+        def check(source, name, expected):
+            client = f"import wire (Quote)\npub fn probe() -> out:word\n  expand Quote(out,{name},Extra)\n"
+            result = request("run", path="app.vive", source=client, files={"wire.vive": source}, entry="probe")
+            self.assertEqual(result["observation"]["result"], expected)
+            pin = request("api", path="wire.vive", source=source)["fingerprint"]
+            for fee in (expected, 7):
+                edited = source.replace(f"Extra={fee}", "Extra=9")
+                self.assertEqual(request("api", path="wire.vive", source=edited)["fingerprint"] != pin, fee == expected)
+
+        catalogs = """codes Left_Fee = At=0 Extra=3
+codes Right_Fee = At=0 Extra=5
+codes Spare_Fee = At=0 Extra=7
+"""
+        named = catalogs + """pub fragment Quote(place out,syntax key=First,syntax member=At)
+  static for key in [Left]
+    static for item in [Right]
+      out = word({item}_Fee::{member})
+"""
+        check(named, "Right", 3)
+        check(named, "`Right`", 5)
+        for column in ("`key`", "{`key`}"):
+            quoted = catalogs + f"""pub fragment Quote(place out,syntax `key`=First,syntax member=At)
+  static for `key` in [Left]
+    static for {column} in [Right]
+      out = word({{key}}_Fee::{{member}})
+"""
+            check(quoted, "{First}", 5)
+
     def test_nested_list_selects_the_private_offsets_that_reach_a_write(self):
         wire = """codes Left_Pos = At=0 Last=1
 codes Right_Pos = At=2 Last=3

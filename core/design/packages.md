@@ -1511,6 +1511,17 @@ With `static for key in [Left,Right]` and a nested
 offsets in `constants` before updating a saved contract. The same
 rule applies when the catalog name goes to a helper.
 
+A caller can also choose the outer column's name. Suppose
+`syntax key=First` names a column with value `Left`, and an
+inner loop reads `item in [Right]`. Passing `Right` for `key`
+makes the list read `Left` from that column. Passing the literal
+`` `Right` `` keeps `[Right]` unchanged. Review both catalogs
+when the inner loop reads `{item}_Fee::{member}`.
+For `` syntax `key` ``, nested `` `key` `` and `` {`key`} ``
+columns can expose the inner cell when the caller passes a hole.
+If that cell contains `Right` and the body reads `{key}_Fee::{member}`,
+review the private members of `Right_Fee` too.
+
 Use `lookup action by label` to search a `bytes` column. Each key must
 be nonempty and distinct after decoding escapes. This example uses
 member names for lookup because the first two labels are identical.
