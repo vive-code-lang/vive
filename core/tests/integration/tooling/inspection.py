@@ -119,6 +119,7 @@ def provider_clients():
     saved, = query("coverage", "tests/integration/linked_calls/banks.vive", "main")["exports"]
     for key in ("nativeTransfers", "selectedExecution"):
         assert saved["proofs"][key]["status"] == "proved", saved["proofs"][key]
+    assert saved["proofs"]["serviceWorker"]["targetProfiles"] == 18, saved["proofs"]["serviceWorker"]
 
     for source, name, claim in (("bench/native/allocation-edges.vive", "probe", "renderedRelease"),
                                 ("bench/slice-edit/exception.vive", "fault_case", "renderedRelease"),

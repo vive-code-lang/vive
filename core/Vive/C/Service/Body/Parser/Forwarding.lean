@@ -80,10 +80,10 @@ def forwarding (w : Function) (ts : Tokens) : Option Function := do
   let frame := String.intercalate ", " (public_++private_)
   let args := String.intercalate ", " ("frame" :: h.params.map Variable.name)
   let init := if h.reserved then s!"vv_rt_init_private_at(locals, {n}, first);" else s!"vv_rt_init_private(locals, {n});"
-  let cleanup := if w.catalog.observed then s!"vv_rt_dispose(locals, {n});" else ""
-  let required := s!"struct vive_row locals[{n}]" ++ " = {0};" ++ init ++
-    "struct vive_row *frame[] = {" ++ frame ++ "};" ++ s!"int status = {w.symbol}({args});" ++ cleanup ++ "return status;}"
-  let rest ← consume required ts
+  let ts ← consume (s!"struct vive_row locals[{n}]" ++ " = {0};" ++ init ++
+    "struct vive_row *frame[] = {" ++ frame ++ "};" ++ s!"int status = {w.symbol}({args});") ts
+  let dispose := w.catalog.observed || ts.head? == some (.name "vv_rt_dispose")
+  let rest ← consume ((if dispose then s!"vv_rt_dispose(locals, {n});" else "") ++ "return status;}") ts
   if h.reserved then
     let (entry,tail) ← header rest
     guard (!entry.reserved && entry.name == symbol && matchesHeader w entry)

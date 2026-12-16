@@ -2022,7 +2022,10 @@ and **`launchProfiles`** separately. The [target reader](../Vive/Compiler/Servic
 checks the caller and workers under 18 combinations of observation,
 optimization and word helpers. If only the observed portable target
 is proved, `targetProfiles` is 1, `targetFailure` explains the gap
-and only the label schedule is reported.
+and only the label schedule is reported. In [banks.vive](../tests/integration/linked_calls/banks.vive),
+one helper disposes its private rows even without observation because
+they can hold saved words. The [worker reader](../Vive/C/Service/Body/Parser/Forwarding.lean)
+checks the array and count on that call in all 18 targets.
 The little-endian LP64 model assumes successful configuration and IEEE
 preflight. The C compiler, runtime helpers and OS are trusted.
 
