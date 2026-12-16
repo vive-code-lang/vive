@@ -5007,9 +5007,11 @@ type Lane_Top_First = bytes<u16be>
 type Lane_Top_Left = bytes<u32le>
 type Left = bytes<u32be>
 type Left_Tail = bytes<u16be>
+type Left_Top = bytes<u8>
 fragment Store(place data,syntax {pick},syntax tag,v:word=word(Fee::{pick}))
   data.Lane_{tag}_{pick}[0] = v
   data.{pick}_Tail[@4] = v
+  data.{pick}_{tag}[@6] = v
 fragment Choose(place data,syntax T)
   static for T in [Left]
     expand Store(data,T,Top)
@@ -5021,7 +5023,7 @@ pub fn caller(edit src:mutbytes):word
         data = (c.c_uint8 * 8)(*range(11, 19))
         self.assertFalse(fn(data, 2, c.byref(WORD())))
         self.assertEqual(observe(fn, data, len(data)), (8,))
-        self.assertEqual(bytes(data), b"\x08\0\0\0\0\x08\x11\x12")
+        self.assertEqual(bytes(data), b"\x08\0\0\0\0\x08\x08\x12")
 
     def test_rebound_input_keeps_the_other_byte_layout(self):
         fn = self.export("""type Lane_Left = bytes<u16le>
