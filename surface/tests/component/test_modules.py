@@ -2821,7 +2821,14 @@ pub fragment Get(place dst)
   static for Side in [left]
     expand Read(dst,[A_{Side}])
 """
-        for body in (default, supplied):
+        delayed = """fragment Choose(place dst,syntax rows=[A_{Side}],syntax side=left)
+  static for {Side} in [side]
+    static for item in rows
+      expand Width(dst,{item})
+pub fragment Get(place dst)
+  expand Choose(dst)
+"""
+        for body in (default, supplied, delayed):
             source = header + body + 'pub fn run() -> dst:word\n  expand Get(dst)'
             view = request('api', path='lib.vive', source=source)
             self.assertEqual(set(view['aliases']), {'A_left'})

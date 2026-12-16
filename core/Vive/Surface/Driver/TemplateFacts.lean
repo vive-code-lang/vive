@@ -1845,7 +1845,10 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
   let mut indexed := []
   -- When each column has one fixed cell, index its value instead of
   -- a name to restore. Read all cells before installing the new row.
-  let fixed := earlier.isEmpty && heading?.isNone && loops.all (fun l => l.argument?.isNone && l.rows.size == 1)
+  -- An open name in a supplied list can still use an earlier input
+  -- through a column. Keep its slots until all components are bound.
+  let fixed := earlier.isEmpty && heading?.isNone && loops.all fun l =>
+    l.argument?.isNone && l.rows.size == 1 && (!suppliedList l || !l.rows[0]!.any composed)
   for l in loops.reverse, depth in [:loops.length] do
     let rows := if depth == 0 then l.rows else
       let names := resolve (prior?.getD marks) selected

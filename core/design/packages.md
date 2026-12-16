@@ -5005,6 +5005,9 @@ before replacing an earlier draft pin. For `[{stem}_{Side}]`, if
 `stem` is `A` and a marked column fills `{Side}` with `left`,
 the helper reads `A_left` even inside its own `Side` loop. In a
 closed call, changing only `A_right` leaves this selection intact.
+The column can also read an input. With `syntax rows=[A_{Side}],
+syntax side=left`, iterate `rows` inside `static for {Side} in [side]`.
+Check `A_left` in the template pin even when the list has just one item.
 
 Suppose the caller supplies `[Blue]` and the fragment passes
 `{item}_Rate` from that list to a helper. Check the caller's
