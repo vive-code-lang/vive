@@ -1251,6 +1251,16 @@ instantiate Build(caller, else)
         self.source.write_text(source.replace("  pub fn", " pub fn"))
         self.assert_rejected([VIVE, "check", self.source], ":14:1: S_SYNTAX", "indentation")
 
+    def test_computed_calls_keep_explicit_type_arguments_beside_a_closure(self):
+        source = """fn read1<T>(v:word):word => v +% sizeof<T>()
+pub fn caller(x:word) -> first:word second:word
+  read1 := fn(v:word) -> y:word
+    return v +% 100
+  first = read{(1)}<u16>(x)?
+  second = read{(1)}(x)?
+"""
+        assert observe(self.export(source, [WORD], outputs=2), 7) == (9, 107)
+
     def test_multiline_operand_boundaries(self):
         source = """places: word
 signature Input x
