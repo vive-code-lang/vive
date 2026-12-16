@@ -2086,6 +2086,22 @@ pub fragment Give(place dst,syntax K=Key)
             result = request('run', path='app.vive', source=app, files={**files, 'wire.vive': wire}, entry='main')
             self.assertEqual(result['observation']['result'], bits)
 
+    def test_list_types_follow_the_written_argument(self):
+        source = """type Base = u16
+type Picked = u8
+fragment Width(place dst,syntax types)
+  static for item in types
+    dst = item.bit_width
+pub fragment Read(place dst,syntax K=Base,syntax selected=Picked)
+  static for {K} in [selected]
+"""
+        for cell, alias, bits in (('K', 'Base', 16), ('{K}', 'Picked', 8)):
+            text = source + f'    expand Width(dst,[{cell}])\npub fn run() -> dst:word\n  expand Read(dst)'
+            view = request('api', path='lib.vive', source=text)
+            self.assertEqual(set(view.get('aliases', {})), {alias})
+            run = request('run', path='lib.vive', source=text, entry='run')
+            self.assertEqual(run['observation']['result'], bits)
+
     def test_numeric_syntax_defaults_keep_their_suppliers(self):
         cast = """type Local = f64
 type Box<T> = T

@@ -861,7 +861,8 @@ an unused name, or a field label alone does not select it.
 An annotation matches the quoted or plain spelling of its syntax input.
 A typed use of a statement column follows the inputs selected by its
 cells, including cells in nested loops and argument or default lists.
-Each such cell keeps the bindings of its supplier. A list default
+Each such cell keeps the bindings of its supplier. A type in a list
+argument keeps its plain, quoted or braced spelling. A list default
 selects earlier inputs at the declaration, before any statement column
 can reuse their names. A spelling constructed only in the private body
 does not by itself select a type.

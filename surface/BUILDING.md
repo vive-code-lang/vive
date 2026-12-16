@@ -764,6 +764,8 @@ for column `v` selects the alias in the file that supplied `K`.
 A default such as `syntax batch=[K]` reads `K` at its declaration.
 Even if a helper binds a column named `Key` before iterating
 `batch`, the API still reports the original alias.
+Inside `static for {K} in [selected]`, pass `[K]` to give the helper
+your input. Pass `[{K}]` to give it the selected column.
 For a forwarded list, `expand pick(dst,{t}.from_bits,{p}::Item.cells)`
 can read a type and a catalog from different files. Look for the type
 in `aliases` and the catalog cell in `constants`. A name such as

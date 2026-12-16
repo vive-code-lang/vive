@@ -4844,7 +4844,9 @@ An unused default or a field label alone does not select that type.
 Quoted and plain syntax inputs remain distinct in a local annotation.
 If a statement loop uses a column as a type, follow the supplying
 input through each row. A caller-supplied list or a list default
-retains each cell’s original file. A list default reads earlier
+retains each cell’s original file and spelling. For a bare input
+`T` beside a `{T}` column, `[T]` supplies the input and `[{T}]`
+supplies the column. A list default reads earlier
 inputs at its declaration. Check their types even when a later
 column reuses the input or type name. A literal type used only
 in a private statement row stays private.

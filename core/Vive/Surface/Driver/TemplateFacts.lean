@@ -3480,7 +3480,8 @@ private def selectedOperands (known bound : Captured) (aliases : Keys)
   written.zipWith (fun p q =>
     if p.input.captured || omitted p then q else
     let raw := operandText p
-    if (aliases[raw]?).any (·.front == '{') || (workerText? known raw).isSome then {q with text := raw} else
+    if raw.front == '[' || (aliases[raw]?).any (·.front == '{') || (workerText? known raw).isSome then
+      {q with text := raw} else
     let word := substitute raw aliases
     if (mentions marks {} word).isEmpty then q else
     {q with text := word}) supplied
