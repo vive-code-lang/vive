@@ -457,6 +457,25 @@ structure Collection where
 
 abbrev Catalogs := List Frame.Family → String → Bool → List Collection
 
+/-- Consume each slot and the literal after it. A delimiter can also
+    occur in the supplied name, so try each split until the repeats agree. -/
+private def matchPieces (parts : List (String × String)) (name : String)
+    (known : List (String × String)) : Bool :=
+  match parts with
+  | [] => name.isEmpty
+  | (key,sep) :: tail =>
+    if let some value := known.lookup key then
+      let part := value ++ sep
+      name.startsWith part && matchPieces tail (name.drop part.length) known
+    else if tail.isEmpty then name.endsWith sep else Id.run do
+      let remaining := tail.countP (·.1 == key)
+      for width in [:(name.length - sep.length) / (remaining + 1) + 1] do
+        let rest := name.drop width
+        if !rest.startsWith sep then continue
+        let next := if remaining == 0 then known else (key,name.take width) :: known
+        if matchPieces tail (rest.drop sep.length) next then return true
+      return false
+
 /-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
 def choices (key : String) (names : Unit → Array String) : Array String :=
   if !key.contains '{' then #[key] else
@@ -472,7 +491,13 @@ def choices (key : String) (names : Unit → Array String) : Array String :=
     let width := (n.length - literal.length) / (parts.length - 1)
     key.replace slot ((n.drop left.length).take width) == n
   else
-    let middle := (parts.tail.dropLast.map fun p => p.takeWhile (· != '{')).filter (!·.isEmpty)
+    let keys := parts.dropLast.map fun p => p.dropWhile (· != '{')
+    let literals := parts.tail.map fun p => p.takeWhile (· != '{')
+    if keys.eraseDups.length != keys.length then
+      let columns := keys.zip literals
+      candidates.filter fun n => matchPieces columns (n.drop left.length) []
+    else
+    let middle := literals.dropLast.filter (!·.isEmpty)
     if middle.isEmpty then candidates else candidates.filter fun n => Id.run do
       let mut rest := (n.drop left.length).dropRight right.length
       for part in middle do

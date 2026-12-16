@@ -2125,7 +2125,9 @@ input and its marked column when both occur in a supplied heading.
 For a joined name such as `` Price_`T` ``, a quoted input supplies
 that piece even inside a loop with a bare `T` column. A fixed piece
 narrows the review to the resulting name. Repeated occurrences of
-the same piece retain a single selection.
+the same piece retain a single selection. This also applies when other
+pieces remain open. A delimiter in the name may be part of a supplied
+piece. Review MUST retain each name with a consistent assignment.
 See the [selection grammar](../../proofs/lean/ViveProofs/Parser/Headers/Selection.lean).
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.

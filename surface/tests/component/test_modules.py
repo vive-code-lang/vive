@@ -3229,6 +3229,24 @@ pub fragment Read(place dst, syntax member)
                 reviews.append(request('api', path='lib.vive', source=body)['fingerprint'])
             self.assertNotEqual(*reviews)
 
+    def test_joined_catalog_repeats_a_piece_beside_another_open_input(self):
+        lib = """codes Book_north_west_dark_blue_dark_blue = N=7
+pub fragment Read(place dst,syntax area,syntax tag,n:word=word(Book_{area}_{tag}_{tag}::N))
+  dst = n
+"""
+        app = """import lib (Read)
+pub fn run() -> dst:word
+  expand Read(dst,north_west,dark_blue)
+"""
+
+        def review(source):
+            return request("api", path="lib.vive", source=source)["fingerprint"]
+
+        seen = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+        self.assertEqual(seen["observation"]["result"], 7)
+        self.assertNotEqual(review(lib), review(lib.replace("N=7", "N=8")))
+        self.assertEqual(review(lib), review("codes Book_north_west_dark_blue_light_blue = N=9\n" + lib))
+
     def test_repeated_input_stays_one_choice_through_a_helper(self):
         lib = """type Cost_Left_Left = u8
 type Cost_Left_Right = u16

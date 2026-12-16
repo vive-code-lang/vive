@@ -3392,7 +3392,9 @@ Passing `{i}` to a nested fragment preserves that selection. Given
 `syntax key`, both `key` and `{key}` read the supplied `{i}`. A loop
 `static for {key} in [A]` changes only `{key}` and resolves `A` where
 the loop was written. Inside that loop, `get_{key}_{key}()?` calls
-`get_A_A` even if you passed the bare name `B` for `key`. If a
+`get_A_A` even if you passed the bare name `B` for `key`. For `Book_{area}_{tag}_{tag}`, supplying
+`north_west` and `dark_blue` selects `Book_north_west_dark_blue_dark_blue`.
+Adding `Book_north_west_dark_blue_light_blue` leaves that review unchanged. If a
 helper takes `syntax key=eft`, its `L{key}` means `Left` when you
 omit `key`. Pass a column explicitly to use its value in that name. If
 a fragment takes `syntax mid=e, syntax side=L{mid}ft`, then
