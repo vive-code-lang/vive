@@ -609,6 +609,14 @@ pub fn run() -> dst:word
             grants.append(request("api", path="lib.vive", source=source)["fingerprint"])
         self.assertNotEqual(*grants)
 
+        untyped = "signature: `view`:u16 tag:u16\n" + provider.replace("tag:u8", "view tag")
+        changed = untyped.replace("`view`:u16", "`view`:u8")
+        caller = client.replace("Box(0),0", "Box(0),300")
+        run = request("run", path="app.vive", source=caller, files={"lib.vive": changed}, entry="run")
+        self.assertEqual(run["observation"]["result"], 65535)
+        self.assertEqual(request("api", path="lib.vive", source=untyped)["fingerprint"],
+                         request("api", path="lib.vive", source=changed)["fingerprint"])
+
     def test_review_keeps_the_edit_issued_to_an_open_worker(self):
         records = """pub record Cell work:word derive copy forget
 pub record Holder aa:Cell bb:Cell derive copy forget

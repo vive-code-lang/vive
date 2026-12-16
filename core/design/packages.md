@@ -6317,7 +6317,9 @@ from a public syntax input, the approval follows `pre_q` for
 
 In `fn(owner(size) tag:u8):word`, the opening of `size` completes
 the first group. The second input alone has type `u8`. Review
-the declared type of `owner`.
+the declared type of `owner`. In `fn(owner(size) view tag):word`,
+review both `owner` and `tag`. The mode `view` requests no type
+of its own.
 
 An ordinary `syntax slot` can leave the protected hole in
 `` fn(pre_{`slot`}):word `` open. A caller’s

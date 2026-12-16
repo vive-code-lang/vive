@@ -190,7 +190,7 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
     if prev == "." then continue
     if t.text == "->" then inputs := false
     if t.text == ".." then inherits := true
-    if inputs && (i == first || prev == "(" || prev == ",") then
+    if inputs && (i == stop || prev == "(" || prev == ",") then
       if ts[i+1]?.any (fun u => parameterModifier t u true) then continue
     if (prev == ".." && !ts[i+1]?.any (·.text == ":")) || prev == "=" then
       annotations := i :: annotations
