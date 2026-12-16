@@ -57,13 +57,15 @@ structure Route (s : Path o) (q : CheckedProc) (idx : Nat) (src : Line) where
   edge : Check.Continuation
   plan : Prepared s.prepared preparedPC (annotated choice.decl src) choice.op edge
   pc : Nat
-  row : Line
-  same : metadata row = metadata (annotated choice.decl src)
-  site : Passage s preparedPC pc row choice.op
+  resolved : Line
+  same : metadata resolved = metadata (annotated choice.decl src)
+  site : Passage s preparedPC pc resolved choice.op
   reads : ReadMap
   typed : reads.Typed q.decl.slots.toArray
-  output : StepAt q.decl q.code pc row (.call choice.target.name choice.types (choice.actuals.map Prod.fst)
+  output : StepAt q.decl q.code pc (ordered s choice.op resolved) (.call choice.target.name choice.types (choice.actuals.map Prod.fst)
     ((choice.actuals.filterMap Prod.snd).map reads.window))
+
+def Route.row (r : Route s q i src) : Line := ordered s r.choice.op r.resolved
 
 theorem Route.authority (r : Route s q i src) :
     r.row.requiresSpawn = (src.requiresSpawn || r.choice.decl.spawn? == some true) :=

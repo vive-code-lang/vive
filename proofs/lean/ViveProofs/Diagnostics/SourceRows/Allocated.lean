@@ -33,7 +33,7 @@ private theorem field (assignment : Fields.Origin plan scope d code i item) : So
   | parameter op _ eq => rw [eq]; exact .header (transfer ..)
   | instruction pc ins row _ at_ _ written =>
     rcases written with rfl|⟨op,rfl⟩
-    · exact .body pc at_ (.refl _)
+    · exact .body pc at_ ⟨rfl,fun _ => rfl⟩
     · exact .body pc at_ (.new (transfer ..))
 
 private theorem visible {b : Admission.Body} (ok : Carries d b.decl) : Carries d b.input := by
@@ -98,18 +98,22 @@ theorem allocated (selected : Allocated o q i ins) :
   obtain ⟨s,frame,prior,line,_,written,origin,_⟩ := selected
   exact ⟨s,frame,line,written,route origin⟩
 
-/-- A fault in the published graph has its entire source row in the
-    selected input signature before dispatch and call elaboration. -/
+/-- Each published fault retains its input signature row with the physical
+    release order. Sites.finished traces that order to field placement. -/
 theorem fault {o : Admission.Origin} {pc : Nat} (accepted : o.Produces input concrete graph)
     (member : q ∈ graph.procs) (at_ : q.code[pc]? = some .fault) :
     ∃ s : Path o, o.Frame q s.candidate ∧ ∃ (idx : Nat) (row : Line),
-      s.input.body[idx]? = some row ∧ row.words = ["fault"] ∧ q.decl.body[pc]? = some row := by
+      (∃ original, s.input.body[idx]? = some original ∧ row = {original with priorities := row.priorities}) ∧
+      row.words = ["fault"] ∧ q.decl.body[pc]? = some row := by
   obtain ⟨s,frame,j,row,src,_,words,found,_⟩ := finished accepted member at_ rfl
-  obtain ⟨idx,hit⟩ := ((resolver s).rows row (Array.mem_of_getElem? src)).fault words
-  exact ⟨s,frame,idx,row,hit,words,found⟩
+  have prior := (resolver s).rows row (Array.mem_of_getElem? src)
+  have ordered : Follows row (s.placedLine .fault row) := ⟨rfl,fun _ => rfl⟩
+  obtain ⟨idx,hit⟩ := (prior.follows ordered).fault words
+  exact ⟨s,frame,idx,_,hit,words,found⟩
 
 theorem signature (site : Sites.FaultRow input root target pc) :
-    ∃ idx : Nat, site.path.input.body[idx]? = some site.line :=
+    ∃ (idx : Nat) (original : Line), site.path.input.body[idx]? = some original ∧
+      site.line = {original with priorities := site.line.priorities} :=
   ((resolver site.path).rows site.line (Array.mem_of_getElem? site.original)).fault site.words
 
 end ViveProofs.Diagnostics.SourceRows

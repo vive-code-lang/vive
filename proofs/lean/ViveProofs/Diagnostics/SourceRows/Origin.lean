@@ -6,10 +6,10 @@ namespace ViveProofs.Diagnostics.SourceRows
 open Vive.Core Check
 
 /-- Inserted lines retain the location of their parent. Every emitted
-    fault is an exact copy of its parent, including all line metadata. -/
+    fault preserves its parent row up to expansion of unwind priorities. -/
 structure Follows (source target : Line) : Prop where
   location : target.location = source.location
-  fault : target.words = ["fault"] → target = source
+  fault : target.words = ["fault"] → target = {source with priorities := target.priorities}
 
 structure Generated (loc : String) (line : Line) : Prop where
   location : line.location = loc
@@ -22,18 +22,19 @@ theorem Follows.new (g : Generated line.location output) : Follows line output :
 
 theorem Follows.trans (a : Follows x y) (b : Follows y z) : Follows x z := by
   refine ⟨b.location.trans a.location,fun fault => ?_⟩
-  cases b.fault fault
-  exact a.fault fault
+  have h := b.fault fault
+  have same := congrArg Line.words h
+  exact h.trans (congrArg (fun row : Line => {row with priorities := z.priorities}) (a.fault (same.symm.trans fault)))
 
 inductive Source (d : Proc) : Line → Prop
   | header (made : Generated d.location line) : Source d line
   | body (pc : Nat) (at_ : d.body[pc]? = some line) (from_ : Follows line target) : Source d target
 
 theorem Source.fault (s : Source d line) (fault : line.words = ["fault"]) :
-    ∃ pc : Nat, d.body[pc]? = some line := by
+    ∃ (pc : Nat) (original : Line), d.body[pc]? = some original ∧ line = {original with priorities := line.priorities} := by
   cases s with
   | header g => exact (g.ordinary fault).elim
-  | body pc at_ from_ => rw [from_.fault fault]; exact ⟨pc,at_⟩
+  | body pc at_ from_ => exact ⟨pc,_,at_,from_.fault fault⟩
 
 theorem Source.original (member : line ∈ d.body) : Source d line := by
   obtain ⟨i,h⟩ := Array.mem_iff_getElem?.mp member
@@ -43,7 +44,7 @@ theorem Source.follows (s : Source d line) (from_ : Follows line next) : Source 
   cases s with
   | header g =>
     refine .header ⟨from_.location.trans g.location,fun h => g.ordinary ?_⟩
-    rwa [from_.fault h] at h
+    exact (congrArg Line.words (from_.fault h)).symm.trans h
   | body pc at_ prior => exact .body pc at_ (prior.trans from_)
 
 theorem Source.new (s : Source d line) (made : Generated line.location next) : Source d next :=

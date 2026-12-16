@@ -44,7 +44,8 @@ private theorem placed (from_ : s.fromField idx item) (copy : RetainsText item.1
   | parameter op _ eq => rw [eq]; exact transfer _ _ _
   | instruction pc ins src hit row _ written =>
     rcases written with rfl|⟨op,rfl⟩
-    · exact decoded hit row (text_action.mp copy)
+    · change Ground (WordSlot s.resolver.input.slots) (raw src)
+      exact decoded hit row (text_action.mp copy)
     · exact transfer _ _ _
 
 theorem routed (route : Route s idx item) (copy : RetainsText item.1) : Ground (WordSlot s.resolver.input.slots) (raw item.2) := by

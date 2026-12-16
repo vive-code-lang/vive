@@ -23,9 +23,9 @@ structure FaultRow (program : Checked) (root : String) (target : CheckedProc) (p
   original : path.resolver.decl.body[index]? = some line
   cause : path.code[index]? = some .fault
   words : line.words = ["fault"]
-  current : target.decl.body[pc]? = some line
+  current : target.decl.body[pc]? = some (path.placedLine .fault line)
   position : At (Fields.entry path.prepared.places path.resolver.decl)
-    (Fields.steps path.prepared.places origin.scope path.resolver.decl path.code) index pc (pair .fault line)
+    (Fields.steps path.prepared.places origin.scope path.resolver.decl path.code) index pc (pair .fault (path.placedLine .fault line))
 
 /-- Each explicit fault has a row and the exact resolver position
     that supplied it, even on inputs constructed programmatically. -/

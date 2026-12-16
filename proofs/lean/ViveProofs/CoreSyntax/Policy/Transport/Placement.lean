@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.Sites.Issued
 import Vive.Core.IR.ReadTypes
 
-/-! Every resolved operation and its complete row occur in the
+/-! Every resolved operation and its row, with expanded unwind priorities, occur in the
     same span of the field placement. Lifetime insertion keeps
     that operation at its position. SSA rewrites its reads. -/
 namespace ViveProofs.CoreSyntax.Policy.Transport
@@ -30,12 +30,15 @@ theorem step_iff : StepAt d code pc ln op ↔ (view code d.body)[pc]? = some (ro
 
 variable {o : Admission.Origin}
 
+def ordered (s : Path o) (op : Op) (ln : Line) : Line :=
+  s.placedLine (.step op 0 0) ln
+
 structure Passage (s : Path o) (pc i : Nat) (ln : Line) (op : Op) : Prop where
   resolved : StepAt s.resolver.decl s.code pc ln op
   span : At (Fields.entry s.prepared.places s.resolver.decl)
-    (Fields.steps s.prepared.places o.scope s.resolver.decl s.code) pc i (row op ln)
-  placed : StepAt s.placed.decl s.placed.code i ln op
-  candidate : StepAt s.candidate.decl s.candidate.code i ln op
+    (Fields.steps s.prepared.places o.scope s.resolver.decl s.code) pc i (row op (ordered s op ln))
+  placed : StepAt s.placed.decl s.placed.code i (ordered s op ln) op
+  candidate : StepAt s.candidate.decl s.candidate.code i (ordered s op ln) op
 
 private theorem lifetime (s : Path o) (h : StepAt s.placed.decl s.placed.code i ln op) :
     StepAt s.candidate.decl s.candidate.code i ln op := by
@@ -47,11 +50,14 @@ private theorem lifetime (s : Path o) (h : StepAt s.placed.decl s.placed.code i 
 theorem step (s : Path o) (h : StepAt s.resolver.decl s.code pc ln op) : ∃ i, Passage s pc i ln op := by
   obtain ⟨y,n,at_⟩ := h.2
   obtain ⟨i,range_,view_⟩ := Fields.retained (plan := s.prepared.places) (scope := o.scope) s.decoded.length at_ h.1
-  have lower : StepAt s.placed.decl s.placed.code i ln op := step_iff.mpr view_
+  have eq : Fields.placedLine s.prepared.places s.resolver.decl (.step op y n) ln = ordered s op ln := by
+    cases op <;> rfl
+  rw [eq] at range_ view_
+  have lower : StepAt s.placed.decl s.placed.code i (ordered s op ln) op := step_iff.mpr view_
   exact ⟨i,h,range_,lower,lifetime s lower⟩
 
 theorem Passage.emitted {s : Path o} (h : Passage s pc i ln op) (f : o.Frame q s.candidate) :
-    ∃ r : ReadMap, r.Typed q.decl.slots.toArray ∧ StepAt q.decl q.code i ln (r.operation op) := by
+    ∃ r : ReadMap, r.Typed q.decl.slots.toArray ∧ StepAt q.decl q.code i (ordered s op ln) (r.operation op) := by
   obtain ⟨row,y,n,code⟩ := h.candidate
   obtain ⟨r,typed,issued⟩ := f.typed_reads i
   have keep := congrArg Proc.body f.decl

@@ -38,7 +38,8 @@ theorem spelling (found : CoreSyntax.Decode.Decoded r pc line ins) (done : termi
     contradiction
 
 theorem Route.terminal {s : Path o} (r : Route s index item) (done : terminal item.1 = some words) :
-    ∃ pc, s.resolver.decl.body[pc]? = some item.2 ∧ s.code[pc]? = some item.1 ∧
+    ∃ pc row, s.resolver.decl.body[pc]? = some row ∧ s.code[pc]? = some item.1 ∧
+      item.2 = s.placedLine item.1 row ∧
       At (Fields.entry s.prepared.places s.resolver.decl)
         (Fields.steps s.prepared.places o.scope s.resolver.decl s.code) pc index item := by
   cases r with
@@ -51,7 +52,8 @@ theorem Route.terminal {s : Path o} (r : Route s index item) (done : terminal it
     | parameter _ _ written => rw [written] at done; contradiction
     | instruction pc orig row hit loc at_ written =>
       rcases written with rfl|⟨_,rfl⟩
-      · exact ⟨pc,loc,by rw [←take_action done rfl]; exact hit,at_⟩
+      · have orig_ := take_action done rfl
+        exact ⟨pc,row,loc,by rw [←orig_]; exact hit,by rw [←orig_]; rfl,at_⟩
       · contradiction
 
 /-- Identify the exact resolver PC and body row whose terminal
@@ -61,18 +63,20 @@ theorem finished {o : Admission.Origin} {i : Nat} (accepted : o.Produces p concr
     (member : q ∈ checked.procs) (present : q.code[i]? = some ins) (done : terminal ins = some words) :
     ∃ s : Path o, o.Frame q s.candidate ∧ ∃ (pc : Nat) (row : Line),
       s.resolver.decl.body[pc]? = some row ∧ s.code[pc]? = some ins ∧
-      row.words = words ∧ q.decl.body[i]? = some row ∧
+      row.words = words ∧ q.decl.body[i]? = some (s.placedLine ins row) ∧
       At (Fields.entry s.prepared.places s.resolver.decl)
-        (Fields.steps s.prepared.places o.scope s.resolver.decl s.code) pc i (pair ins row) := by
+        (Fields.steps s.prepared.places o.scope s.resolver.decl s.code) pc i (pair ins (s.placedLine ins row)) := by
   obtain ⟨s,frame,prior,line,_,let_,route,r,same⟩ := issued accepted member present
   have eq := take_read done same
   subst prior
   have t : terminal (pair ins line).1 = some words := by simpa [pair,same_action done] using done
-  obtain ⟨pc,source,action_,at_⟩ := route.terminal t
+  obtain ⟨pc,row,source,action_,ordered,at_⟩ := route.terminal t
   have old : s.code[pc]? = some ins := by simpa [pair,same_action done] using action_
   obtain ⟨_,used,decoded⟩ := (Resolution.code_result s.resolver s.resolved).2 pc ins old
-  have orig : s.resolver.decl.body[pc]? = some line := source
-  cases Option.some.inj (used.symm.trans orig)
-  exact ⟨s,frame,pc,line,orig,old,spelling ((CoreSyntax.Decode.instruction_iff _).mp decoded) done,let_,at_⟩
+  have placed : line = s.placedLine ins row := by
+    simpa [pair,same_action done] using ordered
+  subst line
+  cases Option.some.inj (used.symm.trans source)
+  exact ⟨s,frame,pc,row,source,old,spelling ((CoreSyntax.Decode.instruction_iff _).mp decoded) done,let_,at_⟩
 
 end ViveProofs.Diagnostics.Sites

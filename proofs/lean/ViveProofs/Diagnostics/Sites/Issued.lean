@@ -11,6 +11,9 @@ open Vive.Core Check
 
 variable {o : Admission.Origin}
 
+def Path.placedLine (s : Path o) (ins : Instr) (row : Line) :=
+  Fields.placedLine s.prepared.places s.resolver.decl ins row
+
 def Path.fromField (s : Path o) := Fields.Origin s.prepared.places o.scope s.resolver.decl s.code
 
 def Path.loanPlan (s : Path o) := LoanLiveness.plan o.batch.callees o.batch.withoutErr s.placed.decl s.placed.code

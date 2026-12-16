@@ -309,15 +309,17 @@ and its distinct `return ok`, `return err` or `fault` tokens.
 `SourceRows.allocated` traces any allocated row to the header or a
 body position of the selected signature before dispatch expansion,
 matching calls, operand elaboration and refusal suffixes.
-`SourceRows.fault` proves an allocated fault has its identical row
-there, including metadata. `SourceRows.signature` identifies this
-position for the issuing activation of `hostSite`.
+`SourceRows.fault` recovers the original fault row there. Field
+placement expands the unwind priorities and preserves every other
+field. `Sites.finished` gives the exact expansion from the resolver
+row. `SourceRows.signature` recovers the input position of the
+issuing activation of `hostSite`.
 
 `Signatures.checked` and `Signatures.rechecked` trace each explicit
 fault all the way to a declaration and PC in the checker's **input
 program**. `Signatures.FaultAt` retrieves its lexical name, origin,
-header and complete row, allowing specialization of type arguments in
-the row's call metadata. The proof follows value slots, staged results,
+header and lexical row. It accounts for specialized call and issuer
+metadata and expanded unwind priorities. The proof follows value slots, staged results,
 joined providers, exclusive slice workers, generated adapters, private
 renaming and float widths. `Signatures.concrete` applies directly to a
 `hostSite` witness and identifies the fault in its concrete image.

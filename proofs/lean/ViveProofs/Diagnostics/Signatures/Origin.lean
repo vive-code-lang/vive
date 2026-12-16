@@ -9,9 +9,10 @@ open Vive.Core Check
 open SourceRows (All)
 
 /-- Specialization resolves call type arguments and private targets.
-    Compare every other field of the fault row, including its full
+    Field placement expands unwind priorities. Compare the remaining
+    fields of the fault row, including its full
     instruction and original source location. -/
-def lexical (line : Line) := {line with resolvedCall := none, issuers := #[]}
+def lexical (line : Line) := {line with resolvedCall := none, issuers := #[], priorities := []}
 
 def Match (base : Proc) (line : Line) :=
   ∃ (i : Nat) (source : Line), base.body[i]? = some source ∧ lexical source = lexical line
@@ -73,8 +74,8 @@ theorem Retains.carried (header : Clone.Header d p) (old : All (SourceRows.Sourc
   refine ⟨header,?_⟩
   intro row found
   refine ⟨.source (old _ found),fun fault => ?_⟩
-  obtain ⟨i,h⟩ := (old _ found).fault fault
-  exact ⟨i,_,h,rfl⟩
+  obtain ⟨i,src,h,same⟩ := (old _ found).fault fault
+  exact ⟨i,src,h,(congrArg lexical same).symm⟩
 
 theorem Retains.position (r : Retains d q) (found : Position q loc) : Position d loc := by
   rcases found with rfl|⟨i,row,hit,rfl⟩

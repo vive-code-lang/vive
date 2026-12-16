@@ -41,7 +41,7 @@ theorem Prepared.decoded (h : Prepared s.prepared pc ln op edge) :
 
 theorem Prepared.allocated (h : Prepared s.prepared pc ln (.call name ts args ws) edge) (f : o.Frame q s.candidate) :
     ∃ i line, ∃ reads : ReadMap, metadata line = metadata ln ∧ Passage s pc i line (.call name ts args ws) ∧
-      reads.Typed q.decl.slots.toArray ∧ StepAt q.decl q.code i line (.call name ts args (ws.map reads.window)) := by
+      reads.Typed q.decl.slots.toArray ∧ StepAt q.decl q.code i (ordered s (.call name ts args ws) line) (.call name ts args (ws.map reads.window)) := by
   obtain ⟨line,keep,ready⟩ := h.decoded
   obtain ⟨i,path⟩ := step s ready
   obtain ⟨reads,typed,made⟩ := path.emitted f
