@@ -576,6 +576,10 @@ This includes type arguments and names formed by substitution.
 A field read on the live value or place does not add that type.
 A numeric property in a static selector or binding reads the type
 even if a live input has the same name.
+A list default keeps an earlier replaceable input symbolic. For example,
+with `tag=A,items=[H_{tag}]`, a loop that uses the item as a generated
+parameter type can select `H_B` when the caller passes `B`. The template
+reports the selectable types. An unused column adds no type dependency.
 In `bindings` and `selections`, the report keeps an applied type
 such as `Alias<Lane>` together and spaces comparison operators.
 The review binds each written type argument before removing quotes.

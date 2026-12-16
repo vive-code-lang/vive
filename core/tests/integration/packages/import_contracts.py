@@ -146,10 +146,17 @@ pub family Layout name
 type Width = u16
 pub family Make name Amount=35
   pub fn name(n:Width):word => Amount + word(n)
+host H_A item:word
+host H_B item:word
+type Hint = word
+pub family Inspect(Name,tag=A,items=[(H_{tag},Hint)])
+  static for (T,unused) in items
+    pub fn Name(h:T):word => h.item
 """
     provider = package(work, "fees", source)
-    lib = package(work, "invoice", "pub import fees (SetFee as Set, Make, Bind, Layout, Send)\n", "fees")
-    app = package(work, "client_fees", """import invoice (Set, Make, Send)
+    lib = package(work, "invoice", "pub import fees (SetFee as Set, Make, Bind, Layout, Send, Inspect)\n", "fees")
+    app = package(work, "client_fees", """import invoice (Set, Make, Send, Inspect)
+instantiate Inspect(read,B)
 fragment Local(place dst)
   dst = 99
 fragment Deliver(syntax request)
@@ -168,6 +175,7 @@ pub fn main() -> value:word
     (lib / "api.json").write_text(json.dumps(promise))
     manifest = lib / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    assert invoke(app, "run", "--entry", "read", "--inputs", '{"item":17}')["result"] == 17
     assert invoke(app, "run", "--entry", "main")["result"] == 42
     body = provider / "lib.vive"
     body.write_text(source.replace("limit:word=3", "limit:word=5"))
@@ -177,15 +185,16 @@ pub fn main() -> value:word
                             ("LocalFee=0", "LocalFee=1", "Send"),
                             ("dst = n", "dst = n\n  if n == 0 return n", "Set"),
                             ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
+                            ("H_B item:word", "H_B item:word flag:bool", "Inspect"),
                             ("Wire n:word", "Wire n:word m:word", "Layout"),
                             ("ready n data", "ready n", "Layout"),
                             ("edit worker:Self", "edit state:Self", "Bind")]:
         body.write_text(source.replace(old, new))
         invoke(app, error=name + ".template changed")
-    body.write_text("type Spare = u8\n" + source)
+    body.write_text("type Spare = u8\n" + source.replace("Hint = word", "Hint = u8"))
     archive = work / "invoice.vpkg"
     invoke(lib, "pack", "-o", archive)
-    for name in ("Set", "Send"):
+    for name in ("Set", "Send", "Inspect"):
         assert invoke(archive, "contract", "--entry", name) == {name: promise[name]}
 
 
