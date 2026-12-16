@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Defaults
+import ViveProofs.Wire.Component
 
 /-! Projecting a catalog can insert a private column name at an
     operand. The replacement and its surrounding slices stay on one row. -/
@@ -60,30 +61,23 @@ private theorem emitted (h : Single row.text) (left : Symbols outer) (right : Sy
   · exact h
   · exact projectRow_single h left right
 
-private theorem symbol {label : String} (known : Environment labels) (outer : Symbols scope) (address : List Nat) :
-    Single ((labels[label]? <|> (scope.find? pred).map ColumnSlot.symbol).getD
-      (privateStem ++ "P_" ++ String.intercalate "_" (address.map toString) ++ "_" ++ toString labels.size)) := by
-  cases hit : labels[label]? with
-  | some s => exact known _ _ hit
-  | none =>
-    cases found : scope.find? pred with
-    | some s => exact outer s (List.mem_of_find?_eq_some found)
-    | none =>
-      have ns : Written (address.map toString) := by
-        intro _ mem
-        obtain ⟨j,_,rfl⟩ := List.mem_map.mp mem
-        exact number j
-      exact ((((by decide : Single (privateStem ++ "P_")).append (ns.join (by decide : Single "_"))).append
-        (by decide : Single "_")).append (number _))
+private theorem Symbols.cons (known : Symbols slots) (value : Single slot.symbol) : Symbols (slot :: slots) :=
+  List.forall_mem_cons.mpr ⟨value,known⟩
 
-private def Labels (v : MProd (List ColumnSlot) (Std.HashMap String String)) :=
-  Symbols v.fst ∧ Environment v.snd
-
-private theorem Labels.inner (h : Labels v) : Symbols v.fst := h.1
-
-private theorem Labels.insert (h : Labels v) (valid : Single slot.symbol) :
-    Labels ⟨slot :: v.fst,v.snd.insert key slot.symbol⟩ :=
-  ⟨List.forall_mem_cons.mpr ⟨valid,h.1⟩,h.2.insert key valid⟩
+private theorem symbol (addr : List Nat) (braced quoted : Bool) (key : String) :
+    Single (privateStem ++ "P_" ++ String.intercalate "_" (addr.map toString) ++ "_" ++
+      (if braced then "H" else "N") ++ (if quoted then "Q" else "S") ++ Vive.Identifier.component key) := by
+  have ns : Written (addr.map toString) := by
+    intro _ mem
+    obtain ⟨j,_,rfl⟩ := List.mem_map.mp mem
+    exact number j
+  have stem := ((by decide : Single (privateStem ++ "P_")).append (ns.join (by decide : Single "_"))).append
+    (by decide : Single "_")
+  refine ((stem.append ?_).append ?_).append ?_
+  · split <;> decide
+  · split <;> decide
+  · have absent : ¬Wire.Component.NameChar '\n' := by unfold Wire.Component.NameChar; decide
+    exact fun h => absent (Wire.Component.alphabet h)
 
 private abbrev State := MProd Nat (MProd (Array ExpandedRow) (List ColumnSlot))
 
@@ -117,18 +111,16 @@ theorem projectInputs_single (h : OutputRows rows) : OutputRows (projectInputs u
         · split
           · apply Good.header
             · dsimp only
-              apply Labels.inner
-              apply List.foldlRecOn (motive := fun st : ForInStep (MProd _ _) => Labels st.value)
-              · exact ⟨prior,by intro k x eq; simp at eq⟩
+              apply List.foldlRecOn (motive := fun st : ForInStep (List ColumnSlot) => Symbols st.value)
+              · exact prior
               intro st known pair _
               cases st with
               | done => exact known
               | yield st =>
                 dsimp only
-                generalize Family.roleKey _ = label
-                split
-                · exact known
-                · exact known.insert (symbol known.2 prior _)
+                split <;> try exact known
+                split <;> try exact known
+                exact known.cons (symbol _ _ _ _)
             · intro inner
               dsimp only
               apply List.foldlRecOn (motive := fun out : ForInStep (Array ExpandedRow) => OutputRows out.value.toList)
