@@ -81,6 +81,14 @@ def Builder.loanReturns (b : Builder) (d : Proc) (starts : Array Nat) (pc : Nat)
   let roots := b.initializers.filterMap b.loanRoot?
   let labels := Std.HashMap.ofList d.labels
   let target (label : String) : List Nat := (labels[label]?.bind (starts[·]?)).toList
+  -- Past the last field use and back edge, no renewed address can be read.
+  let mut throughPc := b.lines.size
+  for _ in [:b.lines.size] do
+    let pc := throughPc - 1
+    let needed := b.lines[pc]!.words.any fun word =>
+      FieldProjection.isActual word || (labels[word]?.bind (starts[·]?)).any (· ≤ pc)
+    if needed then break
+    throughPc := pc
   let mut pcs : Std.TreeMap Nat (List Nat) := {}
   for (i,(op,edge)) in b.calls do
     if let .call _ _ args _ := op then
@@ -91,7 +99,8 @@ def Builder.loanReturns (b : Builder) (d : Proc) (starts : Array Nat) (pc : Nat)
           | .target yes => target yes
           | .otherwise no => (i + 1) :: target no
           | .next | .propagate => [i + 1]
-        for j in edges do pcs := pcs.insert j (renew ++ pcs[j]?.getD [])
+        for j in edges do
+          if j < throughPc then pcs := pcs.insert j (renew ++ pcs[j]?.getD [])
   return pcs.toList.reverse
 
 def Builder.fieldLoans (b : Builder) (roots : List Nat) : Array Line :=

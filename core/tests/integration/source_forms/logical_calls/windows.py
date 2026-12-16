@@ -148,7 +148,10 @@ fn observe(view row:Pair, i n:word):word
   else
     value = 1
     rows = if i == 0 then row.right[..] else row.left[..]
-  return rows[0] +% value
+  answer := rows[0] +% value
+  drop rows
+  peek(row,0)?
+  return answer
 pub fn caller(i n:word):word
   row := Pair([11,13],[21,23])
   return observe(row,i,n)?
