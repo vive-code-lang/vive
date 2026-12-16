@@ -1149,6 +1149,12 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
     if let some view := selection.view? false then
       at_ := i+2
       next := view
+      -- Each intervening window retains this view's field layout.
+      for _ in [i+1:ts.size] do
+        unless ts[at_-1]?.any (·.text == "[") do break
+        let cut := Vive.Surface.Parser.subscript (Vive.Surface.expression 1) <* expect "]"
+        let .ok (.window ..,c) := Pass.finish cut {path := f.file,tokens := ts,pos := at_} | break
+        at_ := c.pos+1
     if intrinsic then continue
     -- An offset or stream in a declared packet belongs to that packet.
     if let some (.packet id) := ty.packedFormat? then
