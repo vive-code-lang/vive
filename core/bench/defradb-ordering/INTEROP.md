@@ -140,10 +140,17 @@ cannot spell receive an encoding. Accessors with colliding lowercase
 names encode the record and field separately. Ordinary names keep their
 spelling. The generated trait lists every accessor the caller must implement.
 
-`host_check.py` compares original-name cases using local structural fixtures
-and port sources from `./benchmarks/bench inputs defradb`. It runs
-[`vive migrate`](../../../docs/migration.md) on temporary copies of the
-ordering and key procedures before compiling their Rust bindings.
+[Host comparison](host_check.py) builds Rust bindings directly from the
+[order and key procedures](host_order.vive) and [member map](members.txt),
+adapted from [DefraDB’s index-order prefix](https://github.com/vive-code-lang/defradb/tree/2003d646972e561ca0f04167f3d849affe341455/ports/defradb/index_order_prefix).
+It runs the [original-name corpus](README.md#checks-and-timings) against local
+structural fixtures. From `core/`, using the same checkout and corpus, run
+
+```sh
+python3 bench/defradb-ordering/host_check.py --rust-repo "$DEFRADB_REPO" \
+  --corpus "$out/cases.jsonl" --output "$out/ordering-host.json"
+```
+
 `host_admission_check.py` exercises type, bounds-edge, write and borrow-escape
 rejections. Actual query-crate integration and root/child planner measurements
 are maintained separately by the DefraDB workstream. Prepared-input timing

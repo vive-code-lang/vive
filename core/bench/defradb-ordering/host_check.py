@@ -22,21 +22,15 @@ def build_host(core, rust_repo, output, rustc="rustc"):
     source = subprocess.check_output(["git", "show", f"{PIN}:{SOURCE}"], cwd=rust_repo, text=True)
     helper = source[source.index("pub fn can_be_ordered_by_index("):source.index("/// Equality-fixed scalar fields")]
     prelude = (HERE / "borrowed_harness.rs").read_text().split("fn main() {")[0].replace("__RUST_HELPER__", helper)
-    root = HERE.parents[2]
-    port = root / "ports/defradb/index_order_prefix"
-    programs = [output.parent / name for name in ("ordering.vive", "keys.vive")]
-    for path in programs:
-        path.write_bytes((port / path.name).read_bytes())
-    subprocess.run([root / "vive", "migrate", "--write", *programs], check=True)
     libraries = output.parent / "rust-bindings"
     env = os.environ | {"RUSTC": str(rustc), "VIVE_RUST_LIB_DIR": str(libraries)}
-    def emit(module, file, entry, *options):
-        binding = subprocess.check_output([core / "tools/rust_host.py", "export", output.parent / file, entry, *options],
+    def emit(module, entry, *options):
+        binding = subprocess.check_output([core / "tools/rust_host.py", "export", HERE / "host_order.vive", entry, *options],
                                           env=env, text=True)
         return f"mod {module} {{\n{binding}\n}}\n"
-    modules = [emit(name, "ordering.vive", "ordering_host", "--host", f"super::DirectHost<{policy}>",
-                    "--members", port / "members.txt") for name, policy in (("plain", "false"), ("short", "true"))]
-    modules.append(emit("keys", "keys.vive", "ordering_keys"))
+    modules = [emit(name, "ordering_host", "--host", f"super::DirectHost<{policy}>",
+                    "--members", HERE / "members.txt") for name, policy in (("plain", "false"), ("short", "true"))]
+    modules.append(emit("keys", "ordering_keys"))
     program = output.with_suffix(".rs")
     program.write_text(prelude + "".join(modules) + (HERE / "host_harness.rs").read_text())
     flags = ["--edition=2021", "-Awarnings", "-Copt-level=3", "-Ccodegen-units=1", "-Clto=off"]

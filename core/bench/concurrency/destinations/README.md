@@ -6,19 +6,16 @@ published through a retrying sparse insertion while holding the job lock.
 The new queue claims a single-use destination while holding the lock, writes
 the result after unlock, and counts completed slots after joining.
 
-Start in the repository root. [Migrate](../../../../docs/migration.md) the earlier
-queue and its draft synchronization import, then use the installed synchronization
-provider for both queues.
+The [baseline queue](queue.vive) preserves the task group from
+[`850b6252e4`](https://github.com/vive-code-lang/vive/blob/850b6252e4ab08abf4c84918c3355d48e8a9a6e1/core/std/tasks.vive)
+in current source syntax. The runner substitutes it for `std.tasks` in the
+baseline only. To try another implementation, pass `--before path/to/tasks.vive`.
+
+From the repository root, run
 
 ```sh
-work=$(mktemp -d)
-git show 850b6252e4:core/std/tasks.vive > "$work/tasks.vive"
-git show 909abda2:core/std/sync.vive > "$work/sync.vive"
-./vive migrate "$work/tasks.vive" --write
-sed 's/^import "sync\.vive"/import std.sync/' "$work/tasks.vive" > "$work/queue.vive"
 (cd core && lake build nativeC)
-python3 core/bench/concurrency/destinations/run.py \
-  --before "$work/queue.vive" --out /tmp/task-times.json
+python3 core/bench/concurrency/destinations/run.py --out /tmp/task-times.json
 ```
 
 Both builds use the same package-independent Core frontend, optimizer,

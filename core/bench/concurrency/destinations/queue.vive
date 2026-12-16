@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.sync (Cancellation, Shared, cancel_check, cancel_clone, cancel_release, cancel_request, cancel_requested, shared_clone, shared_close, shared_lock, shared_new, shared_release, shared_unlock)
+
+pub variant TaskResult<A,E> = Finished value:A | Failed error:E
+
+pub interface IndependentTask<Value, Error>
+  fn run(take job:Self) -> value:Value ! error:Error
+
+# Both the unclaimed prefix and the result slots stay behind one lock.
+mobile record TaskQueue<J,A,E> jobs:buffer<J> results:slots<TaskResult<A,E>>
+
+fn claim<J,A,E>(edit queue:TaskQueue<J,A,E>) -> job:J, index:word
+  with edit queue as jobs results
+    buffer.take jobs job ?
+    index = jobs.len
+
+fn publish<J,A,E>(edit queue:TaskQueue<J,A,E>, index:word, take result:TaskResult<A,E>)
+  with edit queue as jobs results
+    retry
+      slots.put results index result or retry
+
+fn task_lane<J,A,E>(edit share:Shared<TaskQueue<J,A,E>>, edit token:Cancellation)
+  let job:J, index:word, value:A, error:E, result:TaskResult<A,E>
+  invoke shared_lock share held queue either
+  again:
+  if try invoke cancel_check(token)
+    if try invoke claim<J,A,E>(queue,job,index)
+      invoke shared_unlock held queue share either
+      if try isolated invoke IndependentTask.run(job,value,error)
+        result = Finished(move value)
+      else
+        invoke cancel_request token either
+        result = Failed(move error)
+      invoke shared_lock share held queue either
+      # Publish and claim the next job under the same guard.
+      invoke publish<J,A,E> queue index result either
+      drop index
+      goto again
+  invoke shared_unlock held queue share either
+
+fn task_workers<J,A,E>(edit share:Shared<TaskQueue<J,A,E>>, edit token:Cancellation, count:word)
+  if count > 1
+    invoke shared_clone share other either
+    invoke cancel_clone token child either
+    left := count >> 1
+    right := count -% left
+    if try invoke parallel task_workers<J,A,E>(share,token,left) | task_workers<J,A,E>(other,child,right)
+      invoke cancel_release child either
+      invoke shared_release other either
+      return
+    invoke cancel_release child either
+    invoke shared_release other either
+  invoke task_lane<J,A,E> share token either
+
+pub fn task_group<J,A,E>(edit token:Cancellation, edit jobs:buffer<J>, workers:word) -> results:slots<TaskResult<A,E>> !{spawn}
+  guard workers > 0
+  total := jobs.len
+  slots.init results total ?
+  if total == 0 return
+  invoke cancel_requested token stopped either
+  if stopped != 0 return
+  let queue:TaskQueue<J,A,E>
+  pack queue jobs results
+  if try invoke shared_new(queue,root,share)
+    count := min(total, workers)
+    invoke task_workers<J,A,E> share token count either
+    invoke shared_release share either
+    retry
+      invoke shared_close root queue or retry
+    unpack queue jobs results
+    return
+  unpack queue jobs results
+  retry
+    slots.release_empty results or retry
+  fail
