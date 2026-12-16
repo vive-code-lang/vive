@@ -65,7 +65,7 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
     selected place, with the scope of the cell that supplied it. -/
 @[inline] def Token.receiverKey (t : Token) : Token :=
   match t.role with
-  | .catalog place cell _ => {t with text := place, role := .rowPlace t.text cell}
+  | .catalog place cell _ => {t with text := place, role := .rowPlace (some t.text) cell}
   | _ => t.placeKey
 
 /-- Resolve a backtick spelling only after recognizing the token's role.
@@ -98,7 +98,7 @@ private def receiverPath (t : Token) : Token :=
 /-- A forwarded cell retains a literal declaration at the original site. -/
 @[inline] def Token.literalRoot (t : Token) : Token :=
   match t.role with
-  | .rowPlace key _ => Token.unquoted {t with text := key}
+  | .rowPlace (some key) _ => Token.unquoted {t with text := key}
   | _ => t
 
 /-- Field labels, vacant arguments and generated private names can
@@ -392,7 +392,7 @@ def Parser.applicationName (root : Token) : Parse Token := do
   set {c with pos}
   let name := root.callKey
   let role := match name.role with
-    | .rowPlace key cell => TokenRole.rowPlace (key ++ suffix) cell
+    | .rowPlace (some key) cell => TokenRole.rowPlace (some (key ++ suffix)) cell
     | other => other
   return {name with text := name.text ++ suffix,role}
 

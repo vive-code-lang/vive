@@ -202,7 +202,7 @@ def suffixAt (s : Cursor) (stop : Nat) :=
 def nameAt (root : Token) (suffix : String) :=
   let key := root.callKey
   let role := match key.role with
-    | .rowPlace name site => TokenRole.rowPlace (name ++ suffix) site
+    | .rowPlace (some name) site => TokenRole.rowPlace (some (name ++ suffix)) site
     | other => other
   {key with text := key.text ++ suffix,role}
 

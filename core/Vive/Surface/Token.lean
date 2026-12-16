@@ -144,7 +144,8 @@ inductive TokenRole where
   | privateWord (name : String) (formal : Option Frame.WorkerRead := none)
   /-- A quoted row key keeps its catalog here and its place in the selecting cell. -/
   | catalog (place : String) (cell : Site) (indices : List Site)
-  | rowPlace (key : String) (cell : Site)
+  /-- A computed name has a place site without a separate lexical key. -/
+  | rowPlace (key? : Option String) (cell : Site)
   /-- A quoted callee selects a lexical declaration. A template may bind it to a type. -/
   | declared (name : String) (nominal : Bool)
   /-- Implicit punctuation for a whitespace-separated operand group. -/
@@ -213,7 +214,8 @@ def Token.through (t last : Token) : Token :=
 /-- Authored spelling after call qualification or place projection. -/
 @[inline] def Token.constructorName (t : Token) : Option String :=
   match t.role with
-  | .spelling name | .fieldAlias name .. | .sumTag name | .declared name _ | .rowPlace name _ => some name
+  | .spelling name | .fieldAlias name .. | .sumTag name | .declared name _ => some name
+  | .rowPlace name? _ => name?
   | _ => none
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text

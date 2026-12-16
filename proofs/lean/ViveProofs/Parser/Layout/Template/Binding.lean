@@ -212,7 +212,7 @@ theorem protected_declaration (role : t.role = .spelling name) (quoted : Frame.R
     let got := locatedCopy sources sites env ts i t
     let chosen := Frame.RowBinding.locate sites (envAt sources env ts i) t {t with text := value, role := .ordinary}
     got.operandName.text = name ∧ got.toSite = t.toSite ∧ got.receiverKey.text = chosen.receiverKey.text ∧
-      got.receiverKey.role = .rowPlace name (Frame.RowBinding.placeSite chosen) := by
+      got.receiverKey.role = .rowPlace (some name) (Frame.RowBinding.placeSite chosen) := by
   simp [locatedCopy,bound,copy,role,supply,Frame.RowBinding.selected,quoted,changed,lexical,
     Token.receiverKey,Token.operandName,Token.privateSpelling?,Id.run]
 

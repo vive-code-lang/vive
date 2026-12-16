@@ -67,7 +67,8 @@ private theorem emitted (codes : Frame.Codes) (ts out : Array Token) (i : Nat)
       simp only [Array.push_toList]
       exact prior.append (by
         simp [Traced]
-        exact ⟨_,mem,rfl,rfl,Nat.le_refl _,.inr rfl⟩)
+        refine ⟨_,mem,rfl,rfl,Nat.le_refl _,.inr ?_⟩
+        by_cases numeric : ts[i].text = "{" <;> simp [Token.constructorName,Token.through,numeric])
   · cases ok
     exact Traced.finish nonempty prior
 termination_by ts.size-i

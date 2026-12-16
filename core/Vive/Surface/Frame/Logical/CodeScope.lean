@@ -56,7 +56,7 @@ def spell (codes : Codes) (ts : Array Token) (i : Nat) (out : Array Token) (dept
       if Rows.reaches ts i (i+extra) depth then
         -- The prefix chooses nominal scope. The suffix can belong to
         -- a fragment that never received the assembled caller place.
-        let role := if t.text == "{" then .ordinary else TokenRole.rowPlace word ts[i+1]!.toSite
+        let role := if t.text == "{" then .ordinary else TokenRole.rowPlace none ts[i+1]!.toSite
         let computed := {t with text := word,role}
         spell codes ts (i+1+extra) (out.push (computed.through ts[i+extra]!)) depth
       else .error (t.toSite,"keep the line break in the computed word inside parentheses")
