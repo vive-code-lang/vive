@@ -145,7 +145,7 @@ To make progress part of a checked contract, declare `fn run [deadlock_free](...
 ./dev coverage core/std/tests/sync/results.vive outcomes --waits
 ```
 
-For a promised entry, `projectedProgress` describes the admission model and `progress` reports the independent verifier’s result. The verifier follows checked instructions and actual provider arguments through both exits, transfers, callbacks, forks and joins. It can report unsupported opaque waits or recursive calls. [Instruction verifier](../Vive/Core/Effects/Control.lean) · [Coverage fields](../design/checked-declarations.md#check-proof-coverage)
+For a promised entry, `projectedProgress` describes the admission model and `progress` reports the independent verifier’s result. The verifier follows checked instructions and actual provider arguments through both exits, transfers, callbacks, forks and joins. When the checked graph has no native provider, the verifier forgets identities in the slots an instruction writes and still follows each possible exit. It can report unsupported opaque waits or recursive calls. [Instruction verifier](../Vive/Core/Effects/Control.lean) · [Coverage fields](../design/checked-declarations.md#check-proof-coverage)
 
 When no worker can advance in the interaction model, `--waits` reports a [local cycle](../design/protocol-obligations/fifo-progress/busy.vive) if a worker’s local steps have no path to an interaction, fork or return. A local loop with a path to a return can still pass.
 

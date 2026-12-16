@@ -312,14 +312,18 @@ private theorem Matches.transport (h : Matches env s v) (shape : Shaped op v)
 
 theorem primitive_step (h : Matches env t.active.slots s)
     (shape : Shaped op s) (raw : Reference.runOp policy s mem op = .ok out) :
-    ∃ choices next, primitive t op y z = .silent choices ∧ next ∈ choices ∧
+    ∃ choices next, primitive t op y z track = .silent choices ∧ next ∈ choices ∧
       next = t.move (if out.ok then y else z) next.active.slots ∧
       Matches env next.active.slots out.slots := by
   cases built : transport t.active.slots op with
   | some next =>
     obtain ⟨ok,match_⟩ := h.transport shape raw built
     rw [ok,primitive,built]
-    exact ⟨_,_,rfl,List.mem_cons_self,rfl,match_⟩
+    refine ⟨_,_,rfl,List.mem_cons_self,rfl,?_⟩
+    change Matches env (if track then next else keep _ _ true) _
+    split
+    · exact match_
+    · simpa [ok] using h.keep raw
   | none =>
     have rest := h.keep raw
     simp only [primitive,built]

@@ -122,6 +122,7 @@ def issued (t : Thread) : Identity := .fresh (t.sites.map Prod.snd)
 structure Contracts where
   effect : Proc → Option Provider
   batches : Option (List (String × Name)) := none
+  trackNames : Bool := true
 
 instance : Coe (Proc → Option Provider) Contracts := ⟨fun effect => {effect}⟩
 instance : CoeFun Contracts (fun _ => Proc → Option Provider) := ⟨Contracts.effect⟩
@@ -180,10 +181,10 @@ def provider (p : Checked) (q : Proc) (t : Thread) (contracts : Contracts := Pro
     return .silent [t.callback (← t.target p name),t.move 1]
   | _, _ => issue q c t contracts
 
-def primitive (t : Thread) (op : Op) (yes no : Nat) : Action Thread :=
+def primitive (t : Thread) (op : Op) (yes no : Nat) (track : Bool) : Action Thread :=
   let slots := t.active.slots
   match transport slots op with
-  | some result => .silent [t.move yes result]
+  | some result => .silent [t.move yes (if track then result else keep slots op true)]
   | none => .silent [t.move yes (keep slots op true),t.move no (keep slots op false)]
 
 /-- When a channel carries another endpoint, track identities
@@ -208,7 +209,7 @@ def batch (t : Thread) (op : Op) (yes no : Nat) : Option (List Thread) :=
 def transfer (t : Thread) (op : Op) (yes no : Nat) (contracts : Contracts) :=
   match if contracts.batches.isNone then none else batch t op yes no with
   | some choices => Action.silent choices
-  | none => primitive t op yes no
+  | none => primitive t op yes no contracts.trackNames
 
 def instruction (p : Checked) (q : CheckedProc) (t : Thread) (ins : Instr) (contracts : Contracts := Proc.providerEffect) : Result (Action Thread) :=
   match ins with

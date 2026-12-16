@@ -580,6 +580,8 @@ def check():
     assert query("inspect", file, "deque_wrap", "0")["procedure"] == wrap["procedure"]
     assert query("coverage", file, wrap["procedure"])["exports"] == [wrap]
     assert query("coverage", "std.owned_deque", "deque_wrap", "--waits") == query("coverage", file, "deque_wrap", "--waits")
+    split = query("coverage", "spec/examples/utf8-split-outlives-pattern.vive", "main", "--waits")
+    assert split["status"] == "proved", split
     chunks, = query("coverage", "bench/slice-chunks/mutable/measure.vive", "chunk_words")["exports"]
     assert chunks["proofs"]["selectedExecution"]["status"] == "proved", chunks["proofs"]["optimizedGraph"]
     bitmap, = query("coverage", "tests/integration/integers/kernels.vive", "shared_seat")["exports"]

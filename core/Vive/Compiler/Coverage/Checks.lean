@@ -11,7 +11,9 @@ open Core ProofReport JsonOutput
 /-- Replay the checked instructions independently of the admission analysis.
     Imported wait summaries may suffice for admission without proving a body. -/
 def interaction (graph : Checked) (root : String) : Value :=
-  match Core.Effects.Control.certify graph root with
+  -- Without providers, identity histories cannot distinguish any waits.
+  let trackNames := graph.procs.any (·.decl.nativeLeaf.isSome)
+  match Core.Effects.Control.certify graph root {effect := Proc.providerEffect, trackNames} with
   | .error reason => unsupported graph root none reason
   | .ok _ => proved
       ["Vive.Core.Effects.Control.Execution.start","Vive.Core.Effects.Control.Execution.checkedStep",

@@ -107,7 +107,7 @@ theorem batch_step (h : Matches env t.active.slots s) (yes : batch t op y z = so
 
 theorem transfer_step (h : Matches env t.active.slots s) (shape : Shaped op s) (raw : Reference.runOp policy s mem op = .ok out) :
     ∃ choices, transfer t op y z contracts = .silent choices ∧ Arrives env t y z out choices := by
-  obtain ⟨_,_,step,arr⟩ := primitive_step h shape raw (y := y) (z := z)
+  obtain ⟨_,_,step,arr⟩ := primitive_step h shape raw (y := y) (z := z) (track := contracts.trackNames)
   unfold transfer
   split
   · rename_i eq
