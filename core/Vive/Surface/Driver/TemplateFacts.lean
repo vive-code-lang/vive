@@ -760,7 +760,10 @@ private def catalogName (site : Origin) (inputs : Captured) (name : String) : Op
     bound (parts.insert root text) rest
     else rest
   let (site,text) := (assembled? arg.spelling? text suffix).getD (owner,text ++ suffix)
-  return {arg with site,text := Source.labelPath text}
+  let workerRole? := if suffix.isEmpty then arg.workerRole? else arg.workerRole?.map fun w =>
+    let append := fun (p : MemberName) => (p.1,p.2 ++ suffix)
+    {w with chosen := append w.chosen,literal := append w.literal}
+  return {arg with site,text := Source.labelPath text,workerRole?}
 
 private def rowSources (product : Bool) (pattern : String) (earlier : Bool → Array String)
     (visible : Source.FileExports) :=
@@ -1579,10 +1582,11 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
 
 /-- A byte selector beginning with a supplied name follows its issuer.
     A literal prefix keeps the field writer's scope. -/
-private def layoutInputs (inputs : Thunk Captured) : Thunk Captured :=
-  inputs.map fun args => args.map fun _ v => v.map fun a =>
-    a.workerRole?.elim a fun src =>
-      {a with site := src.chosen.1,text := src.chosen.2,spelling? := none}
+private def layoutInputs (inputs : Thunk Captured) (links : Thunk Links := .pure {}) : Thunk Captured :=
+  inputs.map fun args => args.map fun k v => v.map fun a =>
+    match a.workerRole? with
+    | some src => {a with site := src.chosen.1,text := src.chosen.2,spelling? := none}
+    | none => if a.literal && (links.get[k]?).any (·.argument) then {a with literal := false} else a
 
 private def slotValue (site : Origin) (known : Captured) (word : String) :=
   (argument? known word).getD {site,text := word,literal := true}
@@ -2503,18 +2507,25 @@ private def pairedSlots (loops : List Frame.Family) (read? : Option ColumnReader
 
 /-- A quoted component of a name can select a private column.
     Keep a whole quoted catalog and an explicit hole unchanged. -/
-private def readPieces (known : Captured) (loops : List Frame.Family) (text : String) (env : Keys) :=
+private def readPieces (known : Captured) (supplied : Links) (loops : List Frame.Family) (text : String) (env : Keys) :=
   if !text.contains '`' then substitute text env else Id.run do
     let names := loops.flatMap (·.names.toList)
-    let read := fun (k : String) =>
-      if k.front != '`' || known.contains k then k else
+    let read := fun (first k : String) =>
+      if k.front == '{' then substitute k env else
+      if k.front != '`' then k else
+      -- A leading column selects the supplier. After a fixed prefix,
+      -- the caller's quoted part can select another name in that file.
+      if known.contains k then
+        if (supplied[k]?).any (!·.argument) then substitute k env else
+        if first == k && names.contains k then env.getD k (marker k) else marker k
+      else
       let explicit := marker k
       if names.contains k && names.contains explicit && !known.contains explicit then
         env.getD explicit k
       else
       let root := marker (Frame.Family.roleKey k)
       let input := if known.contains (marker k) then marker k else if known.contains root then root else ""
-      ((privatePiece? names input k).bind (env[·]?)).getD k
+      ((privatePiece? names input k).bind (env[·]?)).getD (substitute k env)
     let ts := (codeTokens ("",1) text).map fun t =>
       if t.text.front == '`' then {t with role := .composed []} else t
     let mut start := 1
@@ -2522,16 +2533,16 @@ private def readPieces (known : Captured) (loops : List Frame.Family) (text : St
     for i in [:ts.size] do
       let head := ts[i]!.column
       if head < start || !Frame.Template.starts ts i then continue
-      let (next,name) := Frame.Template.gather ts i "" read
+      let (next,name) := Frame.Template.gather ts i "" (read ts[i]!.text)
       if next == i+1 then continue
-      out := out ++ ((text.drop (start-1)).take (head-start)) ++ name
+      out := out ++ substitute ((text.drop (start-1)).take (head-start)) env ++ name
       start := ts[next-1]!.endColumn
-    return substitute (out ++ text.drop (start-1)) env
+    return out ++ substitute (text.drop (start-1)) env
 
 /-- A selector and its operands must come from the same declaration row. -/
 private def selectedRows (known : Captured) (loops : List Frame.Family)
     (slots? : Option ColumnScope) (row? : Option (String × String)) (values : List String)
-    (emit : List String → α) : Captured × Array α :=
+    (emit : List String → α) (supplied : Links := {}) : Captured × Array α :=
   -- A nested list can supply part of a name. Bind its cells before
   -- inserting that part, even when no two columns share a spelling.
   let slots? := slots? <|>
@@ -2543,12 +2554,14 @@ private def selectedRows (known : Captured) (loops : List Frame.Family)
       let hole := marker key
       if (key == hole || !words.contains hole) && known.contains value && Frame.Family.inputName value then
         env.insert hole (marker value) else env
-    let read := fun text => readPieces known loops text (if indexed.isEmpty && composed text then holes.get else words)
+    let read := fun text => readPieces known supplied loops text (if indexed.isEmpty && composed text then holes.get else words)
     (values.map read,indexed)
   let part := symbolicColumns (.pure known) loops
   let bind := fun (row : Option String × List String) env =>
     let argument := fun text => if composed text && !env.contains text then
-      part text env else substitute text env
+      part text env else
+      if slots?.isNone && text.contains '`' && !Identifier.valid (Frame.Family.roleKey text) true then
+        readPieces known supplied loops text env else substitute text env
     (row.1.map (symbolic (.pure known) · env),row.2.map argument)
   let live := slots?.isNone || !loops.any (·.rows.size > 1) || values.any (rowReads loops)
   let (scope,rows) := loopRows bind (.pure known) (if live then loops else []) (row?.map (·.1),values)
@@ -3372,7 +3385,7 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
         supplied.values.filter fun k => k.front == '`' && words.get.any (fun g => g[0]? == some k)
       let select := fun pairs =>
         let slots? := pairedSlots loops slots? pairs earlier
-        let read := fun slots? => selectedRows known loops slots? none [source] String.join
+        let read := fun slots? => selectedRows known loops slots? none [source] String.join b.supplied
         let primary := read slots?
         if held.isEmpty then primary else
           let more := slots?.map fun (names,idx,ks) =>
@@ -3872,7 +3885,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             (.mk fun _ => operandGroups text true) (·.map (·.toList.map Frame.Family.roleKey)) none
           paths.toList.flatMap fun pairs =>
             let bound? := pairedSlots loops slots? pairs earlier
-            let (args,terms) := selectedRows scope.get loops bound? none [text] String.join
+            let (args,terms) := selectedRows scope.get loops bound? none [text] String.join b.supplied
             terms.toList.flatMap (choose (.pure args))
       let groups : List TemplateDeclarations.Scope := if loops.isEmpty || !text.contains '{' then [] else
         loopScopes scopes (scopes.sites[i]?.getD 0)
@@ -7602,7 +7615,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   unless layoutLines.isEmpty do
     let choices := (passed?.bind (·.fieldChoices?)).elim (Core.deferredIndex fun _ =>
       (b.callPath?.bind fun path => issuedFields? path layoutLines).getD {}) Thunk.pure
-    let known := layoutInputs known
+    let known := layoutInputs known links
     let selection := selectorSlots f known copies headerRows
     let workers := layoutScopes f b known outer? (← get).headers
     for j in layoutLines do

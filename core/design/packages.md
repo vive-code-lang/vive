@@ -5857,6 +5857,20 @@ A helper with `syntax p, syntax ty=p`
 can use `dst.{ty}` for the same field. Omitting `ty` preserves the
 selected layout and its supplier.
 
+For `` E`tail` ``, `syntax {tail}=arly` keeps the column private. Declaring
+`` syntax `tail`=arly `` lets the caller choose the quoted part of
+`` E`tail` ``. The default selects `Early`. Passing `tail` selects
+`Etail`. A helper that forwards an open `{tail}` to a field
+`dst.E{name}` can read those same layouts. Review all matching
+layouts in the file that wrote `E` before renewing the pin.
+If a private column supplies `Ex` as `q`, a helper that passes
+`{q}tra` selects `Extra` in the column’s file.
+
+This also applies to a catalog such as `` Fee_`Key`::{field} ``.
+If a public wrapper fixes the quoted column to `Right` and lets
+the caller select `field`, review the members of `Fee_Right`.
+Changing a private `Fee_Spare` leaves that pin unchanged.
+
 An argument can fill part of a selector. With public `syntax key=left`
 and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`
 can select `A_left` by default or `A_right` when the caller supplies

@@ -6958,6 +6958,19 @@ pub fragment Edit(place data)
   static for tail in [arly, xtra]
     expand Apply(data,E`tail`)
 """
+        private = joined.replace("Edit(place data)", "Edit(place data, syntax {tail}=arly)")
+        argument = joined.replace("Edit(place data)", "Edit(place data, syntax `tail`=arly)")
+        forwarded = """fragment Prefix(place dst, syntax name)
+  dst.E{name}[@0] = 513
+fragment Relay(place dst, syntax q)
+  expand Prefix(dst,{q})
+""" + private.replace("Apply(data,E`tail`)", "Relay(data,{tail})")
+        suffix = """fragment Relay(place dst, syntax q)
+  expand Apply(dst,{q}tra)
+pub fragment Edit(place data, syntax {key}=Ex)
+  static for key in [Ex]
+    expand Relay(data,`key`)
+"""
         copied = """type T = bytes<u16be>
 fragment Write(place dst, syntax p, syntax ty=p)
   dst.{ty}[@0] = 513
@@ -6976,12 +6989,21 @@ pub fragment Edit(place data)
             (named, [2, 1, 0, 85], {"Early", "Extra", "key"}),
             (inline, [1, 2, 0, 85], {"Early", "Extra"}),
             (joined, [1, 2, 0, 85], {"Early", "Extra"}),
+            (private, [1, 2, 0, 85], {"Early", "Extra"}),
+            (argument, [1, 2, 68, 85], {"Early", "Extra", "Etail"}),
+            (argument.replace("for tail", "for `tail`"), [1, 2, 68, 85], {"Early", "Extra", "Etail"}),
+            (forwarded, [1, 2, 68, 85], {"Early", "Extra", "Etail"}),
+            (suffix, [1, 2, 0, 85], {"Extra"}),
             (copied, [0, 0, 2, 1], {"Late"}),
         ):
             module = dict(path="lib.vive", source=prefix + body + probe)
             run = request("run", **module, entry="editCell", inputs=["hex:22334455"])
             self.assertEqual(run["observation"]["mutableBytes"], [expected])
             self.assertEqual(set(request("api", **module)["aliases"]), aliases)
+        client = "import lib (Edit)\n" + probe.replace("Edit(src)", "Edit(src,tail)")
+        run = request("run", path="app.vive", source=client, files={"lib.vive": prefix + argument},
+                      entry="editCell", inputs=["hex:22334455"])
+        self.assertEqual(run["observation"]["mutableBytes"], [[2, 1, 68, 85]])
         app = "import lib (Edit)\npub fragment Outer(place data)\n  expand Edit(data)\n"
         view = request("api", path="app.vive", source=app, files={"lib.vive": prefix + named})
         self.assertEqual(view["templates"]["Outer"]["references"], ["lib.Early", "lib.Extra", "lib.key"])
@@ -6994,6 +7016,25 @@ pub fragment Edit(place data)
         run = request("run", path="app.vive", source=client + probe.replace("Edit(src)", "Outer(src)"),
                       files=files, entry="editCell", inputs=["hex:22334455"])
         self.assertEqual(run["observation"]["mutableBytes"], [[1, 2, 0, 85]])
+
+    def test_fixed_quoted_book_stays_private_beside_an_open_member(self):
+        rates = """codes Fee_Right = At=0 Last=4
+codes Fee_Spare = At=0 Last=7
+fragment Issue(place dst, syntax `Key`=First, syntax field=At)
+  static for Key in [Left]
+    static for `Key` in [Right]
+      dst = word(Fee_`Key`::{field})
+"""
+        fixed = rates + "pub fragment Get(place dst, syntax member=At)\n  expand Issue(dst,{First},{member})\n"
+        opened = rates.replace("fragment Issue", "pub fragment Get")
+        for lib, arg, answers in [(fixed, "Last", [4, 4]), (opened, "Spare,Last", [7, 9])]:
+            app = f"import lib (Get)\npub fn probe() -> dst:word\n  expand Get(dst,{arg})\n"
+            pins = []
+            for body, expected in zip((lib, lib.replace("Last=7", "Last=9")), answers):
+                run = request("run", path="app.vive", source=app, files={"lib.vive": body}, entry="probe")
+                self.assertEqual(run["observation"]["result"], expected)
+                pins.append(request("api", path="lib.vive", source=body)["fingerprint"])
+            self.assertEqual(pins[0] == pins[1], answers[0] == answers[1])
 
     def test_quoted_layout_keeps_its_selection_through_a_helper(self):
         app = """import lib (Read)

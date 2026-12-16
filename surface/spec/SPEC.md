@@ -1166,6 +1166,12 @@ This includes a column named by a quoted argument of an imported
 fragment. A literal prefix or suffix remains part of each layout name.
 A syntax default that copies an earlier input carries that selection
 through to the field. An unused alias with the column’s name stays private.
+In `` E`tail` `` beside `static for tail in [arly, xtra]`,
+`syntax {tail}=arly` leaves the selected column private. With
+`` syntax `tail`=arly `` the caller can supply the quoted component.
+The literal prefix keeps the layout in the file that wrote `E`.
+Likewise, a caller can choose a catalog member without reopening a
+quoted catalog component fixed by the supplying column.
 For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default
 `word({key}.bit_width)` reads the lexical `T` if the caller
