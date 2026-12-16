@@ -201,14 +201,12 @@ private def selectedProviders (i : Input) (out : FilePath) : String → Array So
 
 /-- Prefer names visible from the generated file. An inferred slot can
     mention a constructor the source never imported by name. -/
-private def Input.outputTypes (i : Input) (out : FilePath) (linked : Bool) : Frame.TypeNames := Id.run do
+private def Input.outputTypes (i : Input) (out : FilePath) : Frame.TypeNames := Id.run do
   let root := i.root.file.get!
-  let mut types := if linked then
-      (Source.preferredNames (i.files.exports.getD root {}).nominals).map fun _ name => "_source." ++ name
-    else i.typeNames.bindings
+  let mut types := i.typeNames.bindings
   let prefixes := i.files.modulePrefixes out
   for (file,ns) in i.files.names do
-    if ns.own.nominals.isEmpty || (!linked && file == root) then continue
+    if ns.own.nominals.isEmpty || file == root then continue
     let stem := prefixes.get file
     for (name,symbol) in ns.own.nominals do
       if !types.contains symbol then types := types.insert symbol (stem ++ name)
@@ -233,6 +231,42 @@ private def Input.launchImports (i : Input) (out : FilePath) (d : Source.Declara
       if needed then ds := ds.push (dep lib.name)
   return ds
 
+/-- A launcher can name a scalar domain through its issuer or a public alias.
+    The entry file may itself select just the procedure. -/
+private def Input.launch (i : Input) (out : FilePath) (d : Source.Declaration) (p : Core.Proc)
+    (main : Source.Declaration) : Except String Export.Product := do
+  let mut ds := i.launchImports out d p
+  let mut types : Source.Symbols := {}
+  let domains := p.args.filterMap fun s => match s.ty with
+    | .integer dom => dom.name?.map (fun key => (key,s.name))
+    | _ => none
+  if !domains.isEmpty then
+    let scope := i.files.publicCalls.typeScope
+    for (file,_) in i.files.texts do
+      let root := file == i.root.file.get!
+      let ns := if root then "_source" else s!"_type{ds.size}"
+      let names := (i.files.exports.getD file {}).nominals
+      let labels := names.fold (init := ({} : Source.Symbols)) fun acc name key =>
+        let (key,label) := match scope.alias? key with
+          | some (params,.integer dom) =>
+            (dom.name?.getD key, Frame.Interface.applied name (params.map fun _ => "word"))
+          | _ => (key,name)
+        acc.insert key (Source.preferredSpelling label acc[key]?)
+      let before := types.size
+      for (key,_) in domains do
+        if let some label := labels[key]? then
+          types := types.insertIfNew key (ns ++ "." ++ label)
+      if !root && types.size != before then
+        let installed := i.files.texts.findSome? fun (path,src) =>
+          (i.files.importsAt path src).findSome? fun (dep,target) =>
+            if file == target && dep.standard then some dep.name else none
+        let path := installed.getD (Source.relativeImport file out)
+        ds := ds.push {header := {d.header with content := ["import",path,"as",ns]}}
+      if domains.all (fun (key,_) => types.contains key) then break
+    if let some (_,slot) := domains.find? (!types.contains ·.1) then
+      return ← entryInput d (.error s!"A linked launcher needs a public name for the domain of '{slot}'. Publish the domain or a type alias.")
+  return ⟨"main",ds.push ((types : Frame.TypeNames).coreBody main)⟩
+
 private def importWords (dep : Source.FileImport) (label : String) : List String :=
   let installed := !dep.relative && dep.name.startsWith "std."
   let path := if installed then dep.name else label
@@ -252,7 +286,7 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
   let factories := i.physical.get.factories
   if imported.isEmpty && factories.isEmpty && i.root.frameNames.isEmpty then return ds
   let names := i.files.names.getD file {}
-  let types := i.outputTypes out false
+  let types := i.outputTypes out
   let qualified := Thunk.mk fun _ => Source.preferredNames (names.nominals.filter fun n _ => n.contains '.')
   let spellings : SignatureNames := {visible := names.nominals,qualified}
   let procedures := Source.preferredNames (names.tables.insertMany names.procedures)
@@ -421,8 +455,7 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
   let captured := ds.push ((main (if symbol == "main" then inner else symbol)).renameProcedure launch)
   return (launch,{i.root with declarations := captured}, fun out =>
     if physical.retainSource || symbol != name || reserved then
-      let wrapper := (i.outputTypes out true).coreBody (main ("_source." ++ name))
-      .ok ⟨"main",(i.launchImports out root d).push wrapper⟩
+      i.launch out root d (main ("_source." ++ name))
     else render i out "main" captured)
 
 private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do

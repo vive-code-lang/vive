@@ -362,6 +362,20 @@ pub fn client(n:word):word => run(n)? +% 2
             with self.assertRaisesRegex(Diagnostic, 'S_DUPLICATE'):
                 request('emit-core-export', exportName=alias, **opts)
 
+    def test_scalar_launcher_finds_public_domains_behind_a_relay(self):
+        source = ('import std.byte_width (Width)\ndomain Weight = 1..=15\n'
+                  'pub fn due(q:Weight,n:Width):word => word(q) +% word(n)\n')
+        owner = self.base / 'price.vive'
+        owner.write_text(source)
+        relay = self.base / 'relay.vive'
+        relay.write_text('pub import "price.vive" (due)\n')
+        opts = dict(path=relay, entry='due', inputs=[7, 3], outputDir=self.base)
+        with self.assertRaisesRegex(Diagnostic, "public name for the domain of 'q'"):
+            request('emit-core', **opts)
+        owner.write_text(source + 'pub type Units<Tag> = Weight\n')
+        unit = request('emit-core', **opts)
+        self.assertEqual(self.replay(unit)['result'], 10)
+
     def test_generated_main_preserves_types_and_tables(self):
         path = self.base / 'price.vive'
         opts = dict(path=path, entry='price', outputDir=self.base)

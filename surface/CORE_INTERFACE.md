@@ -83,7 +83,9 @@ Both `fn` and `proc` resolve the schema in the declaring module.
 A literal `Row.extent` in an imported fragment uses its own module’s
 `Row`. See the [typed import example](../core/tests/integration/typed_modules/check.py).
 
-A match on an imported result can infer a temporary whose type has no visible name in the caller. The emitter writes its defining module's identity relative to the output directory. Use `-o` at the intended destination so the next reader resolves the same nominal type.
+If a match infers a temporary whose type has no visible name in the caller, the emitted entry imports the original procedure. Set `-o` to the intended destination because the import path is relative to that directory.
+
+When `emit-core` generates a `main` that imports the requested entry, it also imports any modules needed to name the entry’s scalar domains. For a private `domain Weight = 1..=15`, you can publish `pub type Units = Weight`. A relay may publish just the procedure. See [fixed-input builds](spec/SPEC.md#s-build-001).
 
 An emitted code family or positional table keeps its column schema and source cells. If a family and a table share a name, the file keeps both declarations in source order. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
 
