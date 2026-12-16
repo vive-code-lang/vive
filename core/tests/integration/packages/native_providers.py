@@ -4,6 +4,7 @@ import shutil
 import subprocess
 
 from check import HERE, ROOT, invoke, run
+from scoped_imports import package
 
 
 def native_services(work):
@@ -42,6 +43,29 @@ def ambient_calls(work):
     family.write_text(family.read_text().replace("wrapping ambient", "wrapping"))
     api = invoke(project, work / "cache", "interface")
     assert api["requires_default_fp"] == ["double_sum", "family_sum"]
+
+
+def callback_edits(work):
+    release = """opaque record Quiet dispose c release_quiet data:word
+opaque record Loud dispose clobbers_fp c release_loud data:word
+pub fn spend(n:word)
+  item := Quiet(n)
+  using item
+"""
+    lib = package(work, "items", release)
+    client = package(work, "buyer", """import items (spend)
+opaque record Cursor pos:word derive copy forget
+fn use(p:Cursor, n:word)
+  spend(n)?
+extern c noescape ambient fn visit(p:Cursor, n:word) = run_scope via use
+""", "items")
+    with (client / "vive.toml").open("a") as f:
+        f.write('[native]\ntrust=["items@1/lib.vive","buyer@1/lib.vive"]\n')
+    for call in ("Loud(n)", "Quiet((f64(n) + f64(n)).bits)"):
+        (lib / "lib.vive").write_text(release)
+        invoke(client, work / "cache", "check")
+        (lib / "lib.vive").write_text(release.replace("Quiet(n)", call))
+        invoke(client, work / "cache", "check", error="floating-point controls")
 
 
 def linked_fp_controls(work):
@@ -249,4 +273,4 @@ def held_callback(work):
 
 
 if __name__ == "__main__":
-    run(masked_calls, ambient_calls, native_services, linked_fp_controls, host_grants, held_callback)
+    run(masked_calls, ambient_calls, callback_edits, native_services, linked_fp_controls, host_grants, held_callback)

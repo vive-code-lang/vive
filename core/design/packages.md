@@ -1586,8 +1586,13 @@ rounding mode and observe changes made by the host. See the
 [two-call example](../tests/integration/packages/linked-controls.c).
 
 A linked worker reports two independent facts. It can require default
-controls, and a call it reaches can change those controls. When a
-worker only has the second property, a strict caller selects a
+controls, and a call or disposer it reaches can change those controls.
+Changing either fact in an imported worker makes `vive package check`
+recheck its callers. For example, an [ambient callback](../tests/integration/packages/native_providers.py)
+can no longer call a worker that starts releasing storage marked
+`clobbers_fp` or starts doing arithmetic that needs default controls.
+
+When a worker only has the second property, a strict caller selects a
 protected version at link time. The versions share the same frame and
 calculations that cannot reach a host call or assembly. Changing a
 caller can add or remove a protected worker without rechecking the

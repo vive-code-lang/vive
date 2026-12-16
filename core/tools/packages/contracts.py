@@ -103,7 +103,7 @@ def contract_index(image):
         index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
                                      m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"],
                                      m["abi"]["resourceFlow"], m["abi"]["grants"], m["abi"]["ownerReads"],
-                                     m["abi"]["withoutDestinations"]]
+                                     m["abi"]["withoutDestinations"], m["abi"]["fp"], m["abi"]["clobbersFP"]]
         if checks := m["abi"].get("conditionalReads"):
             index[kind + s["name"]].append(checks)
     for r in image["records"]:
