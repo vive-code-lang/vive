@@ -4615,7 +4615,9 @@ declares `Emit_A` and `Emit_B`, a caller can choose either even when
 the list is a default and `tag` defaults to `A`.
 If you pass `Emit_B` as `first` to an imported helper with the default
 `items=[(first,Emit_B)]`, the `first` cell names your emitter. The
-second names the helper’s emitter. Review follows the selected cell.
+second names the helper’s emitter. If the helper selects the first
+field as `key` and calls `expand Render([key])`, the next helper
+still sees your emitter.
 If `quote` defaults to the provider's private `Local` fragment, look
 for `Local` and its defaults in `offeredFragments` on the public
 template. The numbers in `fragmentOperands` index this list from zero.
@@ -5233,6 +5235,10 @@ passes `lane` to a helper that the caller selects, the helper can
 use it to name a worker input. Review the settings for `lane` even
 if the fragment leaves the input list to the helper. A whole heading
 such as `syntax intro=fn(lane):word` can inherit them too.
+A known helper can use the same argument in two ways. Suppose
+`static for {part} in [lane]` passes `part` to `syntax key`.
+Then `fn({key})` uses the settings for `lane` and a loop over
+`[key]` reads the literal `part`. Review follows both uses.
 A helper can select a role from a list, static table or code family.
 For `syntax tag=a, syntax keys=[lane_{tag}]`, check the settings of
 other matching names such as `lane_b` if callers can supply `b`.

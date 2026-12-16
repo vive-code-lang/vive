@@ -571,6 +571,8 @@ An assembly loop can select a name from a supplied list before dispatch.
 Its review includes lexical fragments in list elements and tuple fields.
 A selected cell retains the scope that supplied its leading name and
 all choices of earlier inputs, including those the caller can override.
+Passing the selection through another helper’s list or argument
+group preserves the supplier of each name and its row.
 The provider's review covers complete names available in its scope.
 If only a caller builds a new type, catalog or fragment name by appending
 text to an operand, the provider may be unable to name that dependency.

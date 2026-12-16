@@ -2673,9 +2673,12 @@ pub asm fragment Give(put, tag=A, items=[(Emit_{tag},1)])
     wire = work / "emitter.vive"
     relay = """asm fragment Emit_B(price=97)
   movq ${price}, %[width]
+asm fragment Render(keys)
+  static for selected in keys
+    expand selected
 asm fragment Apply(items)
   static for (key,other) in items
-    expand key
+    expand Render([key])
 pub asm fragment Relay(first, items=[(first,Emit_B)])
   expand Apply(items)
 """

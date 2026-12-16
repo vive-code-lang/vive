@@ -94,6 +94,39 @@ pub fn probe():word
         for name in ('Fixed', 'Choose'):
             self.assertNotEqual(reports[0][name], reports[2][name])
 
+    def test_one_operand_can_supply_both_a_marked_and_a_literal_worker_role(self):
+        helper = """signature: part:u16 lane:u64
+fragment Read(place dst,syntax key)
+  value := fn({key}):word => word({key} -% 1)
+  dst = value(0)?
+  static for item in [key]
+    next := fn({item}):word => word({item} -% 1)
+    dst +%= next(0)?
+pub fragment Pick(place dst,syntax rows)
+  static for {part} in rows
+    expand Read(dst,part)
+"""
+        provider = """import pick (Pick)
+signature: lane:u8
+pub fragment Send(place dst)
+  expand Pick(dst,[lane])
+"""
+        client = """import lib (Send)
+pub fn probe() -> dst:word
+  expand Send(dst)
+"""
+        files = {'pick.vive': helper, 'lib.vive': provider}
+        run = request('run', path='main.vive', files=files, source=client, entry='probe')
+        self.assertEqual(run['observation']['result'], 255 + 65535)
+
+        def report(lib, pick):
+            return request('api', path='lib.vive', source=lib, files={'pick.vive': pick})['templates']['Send']
+
+        old = report(provider, helper)
+        self.assertNotEqual(report(provider.replace('u8', 'u32'), helper), old)
+        self.assertNotEqual(report(provider, helper.replace('u16', 'u32')), old)
+        self.assertEqual(report(provider, helper.replace('u64', 'u8')), old)
+
     def test_selected_operand_keeps_its_worker_settings(self):
         selector = """signature: lane:u16
 pub fragment Pick(place dst, syntax job, syntax first, syntax rows=[(first,lane)])
