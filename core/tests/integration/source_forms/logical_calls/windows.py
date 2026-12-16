@@ -440,6 +440,20 @@ pub fn caller(n:word) -> read_result layout_result slice_result write_result:wor
                          [(510, 510, 511, 8), (386, 386, 1985, 8), (130, 256, 640, 8)])
         self.check_framed("sourceProgram")
 
+    def test_saved_word_on_a_whole_window(self):
+        fn = self.export("""pub fn caller(src:bytes):word
+  window := src[..]
+  first := window[0]
+  save window first
+  let n:word
+  restore n window ?
+  return n
+""", [BYTE, c.c_size_t], outputs=1)
+        self.check_framed("selectedExecution")
+        assert observe(fn, (c.c_uint8 * 2)(37, 51), 2) == (37,)
+        out = WORD(81)
+        assert not fn(None, 0, c.byref(out)) and out.value == 81
+
     def test_octet_choice_sets_the_write_width(self):
         source = """pub fn caller(edit a:mutbytes, edit b d:mutview<u8>, n:word)
   row := if n < 2 then (if n == 0 then b else d) else a

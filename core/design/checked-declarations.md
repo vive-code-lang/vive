@@ -3068,6 +3068,9 @@ For scheduled collection runs, `selectedExecution` can use the
 An allocation size can become a constant if both operands read the
 same word. The destination, denial decision and both successors must
 agree. Copying a range preserves the bank identities and saved words.
+Opening a whole window such as `window := src[..]` preserves them too.
+The reader can certify folding `save window first` followed by
+`restore n window ?` to an assignment of `first`.
 Moving between two empty stacks leaves both empty. Try
 `./dev coverage core/bench/collections/vector.vive main` or the
 [map example](../bench/collections/map.vive).

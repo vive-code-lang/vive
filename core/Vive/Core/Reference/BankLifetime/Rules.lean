@@ -36,7 +36,8 @@ def ordinary (op : Op) := sameSlot op || structural op
     these destinations. A typed result rules that out for other layouts. -/
 def destinations : Op → Option (List Nat)
   | .unpack _ fields | .caseOf _ _ fields _ => some fields
-  | .scalar d _ | .take _ d | .stake _ _ d | .exchangeField _ _ _ d | .compactNext _ d | .compactNextBack _ d => some [d]
+  | .object (.reborrow d _) | .scalar d _ | .take _ d | .stake _ _ d
+  | .exchangeField _ _ _ d | .compactNext _ d | .compactNextBack _ d => some [d]
   | _ => none
 
 def nonOwning (p : Checked) (q : CheckedProc) (i : Nat) :=

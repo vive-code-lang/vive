@@ -37,7 +37,9 @@ private theorem fields (base : ExceptAt ids ss us) (xs : List Value) (f : Value 
 
 theorem results (places : destinations op = some ids) (raw : runOp policy ss m op = .ok out) :
     ExceptAt ids ss out.slots := by
-  cases op <;> cases places
+  cases op
+  case' object action => cases action
+  all_goals cases places
   case unpack =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
     split at done <;> try contradiction
