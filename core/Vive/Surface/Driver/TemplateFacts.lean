@@ -1869,7 +1869,8 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured)
   guard (names.any fun n => n.front == '{' || n.front == '`')
   let keys := Std.HashSet.ofList names
   let role := Frame.Family.roleKey
-  guard (!Vive.allDistinct (keys.toList.map role))
+  guard (!Vive.allDistinct (keys.toList.map role) ||
+    f.statements && loops.any fun l => l.names.any fun n => n.front == '`' && known.contains n)
   let raw := inputKeys f known
   let aliases := fun (visible : Keys) =>
     visible.fold (init := visible) fun words key _ =>
@@ -1879,7 +1880,8 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured)
         let value? := (input? raw hole).bind fun k =>
           let mark := marker k
           let separate := f.statements && k.front == '`' && n != k && known.contains k
-          (if known.contains mark || separate then none else visible[mark]?) <|> visible[k]?
+          if separate then some hole else
+          (if known.contains mark then none else visible[mark]?) <|> visible[k]?
         -- Preserve the hole in Bits{T} when T can still be supplied.
         value?.elim m fun value => m.insert hole (if value.front == '{' then value else marker value)
       supply (supply words (Frame.Family.unbraced key)) (role key)
@@ -3851,7 +3853,7 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
           name := slot
       selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) () fun _ _ role => recordRole b role
     else
-      if supplied?.isSome && !defaulted && key.front != '`' && column key && known.get.contains key then
+      if supplied?.isSome && !defaulted && column key && known.get.contains key then
         if let some role := cells[key]?.join then read role
         else selectedRoles b f.definitionId boundNames loops.get key (sites.get.select line key) () fun _ _ role => read role
         continue
@@ -4726,6 +4728,10 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     some (k,v.map fun t => {toBinding := t})
   let operand? := operand?.filter (fun o => o.procedural && !o.loops.isEmpty && o.family.definitionId == site)
   let cells : Captured := .ofList <| head.cells.map fun (k,v) => (k,v.map fun t => {toBinding := t})
+  let inputs := if head.defaulted then inputs else inputs.fold (init := inputs) fun acc k value =>
+    if k.front == '`' && (cells.contains k || operand?.any (fun o => o.loops.any (·.names.contains k))) then
+      acc.insertIfNew (marker (Source.memberName k)) value
+    else acc
   workerSettings owner b (.pure inputs) ts false none
     (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line)) (some (cells,head.defaulted))
   let prior := inputs

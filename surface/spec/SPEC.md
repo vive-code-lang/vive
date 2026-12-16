@@ -1785,6 +1785,10 @@ file. Supply `fn({part})` inside a loop to use a column named `part`.
 If that earlier input supplies the name of a bare `static for part`
 column, passing `fn(part)` in the loop also selects its current cell.
 Quoting the default value of `part` MUST preserve this selection.
+A quoted input can also name a quoted column. When
+`` syntax `part`=prior `` supplies `` static for `part` in [lane] ``,
+`` fn({part},{`part`}) `` uses `prior` and `lane` in that order.
+The same roles travel through separate helper inputs.
 A heading supplied by a default before the loop keeps its earlier
 input binding through the loop and nested calls.
 Explicit annotations also keep separate bindings for a bare

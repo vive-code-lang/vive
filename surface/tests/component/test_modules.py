@@ -336,6 +336,31 @@ pub fragment Give(place dst, syntax `T`=Base)
         self.assertEqual(original, observe(16, 32))
         self.assertNotEqual(original, observe(32, 8))
 
+    def test_quoted_column_and_earlier_input_supply_distinct_worker_roles(self):
+        library = """signature: base:u16 lane:u8
+fragment Relay(place dst,syntax job,syntax first,syntax second)
+  expand job(dst,fn({first},{second}):word)
+pub fragment Give(place dst,syntax job,syntax `part`=base)
+  static for `part` in [lane]
+    expand CALL
+"""
+        app = """import lib (Give)
+fragment Take(place dst,syntax head)
+  step := {head} => 2 *% word(base -% 1) +% word(lane -% 1)
+  dst = step(0,0)?
+pub fn run() -> dst:word
+  expand Give(dst,Take)
+"""
+        for call in ("job(dst,fn({part},`part`):word)", "job(dst,fn({part},{`part`}):word)",
+                     "Relay(dst,job,{part},{`part`})"):
+            src = library.replace("CALL", call)
+            run = request("run", path="main.vive", source=app, files={"lib.vive": src}, entry="run")
+            self.assertEqual(run["observation"]["result"], 2 * 65535 + 255)
+            template = request("api", path="lib.vive", source=src)["templates"]
+            for width in ("u16", "u8"):
+                changed = src.replace(width, "u32")
+                self.assertNotEqual(template, request("api", path="lib.vive", source=changed)["templates"])
+
     def test_supplied_heading_distinguishes_two_annotations_of_the_same_name(self):
         wire = """pub fragment Take(place dst, syntax head)
   step := {head} => word(left -% 1) +% word(right -% 1)
