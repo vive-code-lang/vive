@@ -108,6 +108,7 @@ inductive Separator where
 inductive Prefix where
   | start | value | head (mode : Access) | tail (mode : Access)
   | packed (cuts : List Nat)
+  | worker (stop : Nat)
   deriving Inhabited
 
 structure Scope where
@@ -166,12 +167,26 @@ def step (p : Prefix) (ts : Array Token) (i : Nat) (word : String) : Prefix × S
     else (.value,.none)
   | _ => (.value,.none)
 
+/-- A local worker can also have an indented body. A call named `fn`
+    keeps the ordinary argument rules. -/
+private def workerEnd? (ts : Array Token) (i : Nat) : Option Nat := do
+  guard (ts[i]!.text == "fn" && i > 0 && ["=",":=","move"].contains ts[i-1]!.text)
+  let stop := Rows.stop ts i
+  let follows := ts[stop]?.any fun t => t.text != "<eof>" && ts[Rows.start ts i]!.column < t.column
+  guard (Layout.Line.functionBody (ts.extract i stop) 0 follows)
+  return stop
+
 def enter (ts : Array Token) (i : Nat) (s : Scope) (outer : List Scope) :
     Scope × List Scope × Separator :=
   let word := ts[i]!.text
   let s := current ts i s
   let mark := Rows.singleByte word
-  if mark == Lexer.ascii '(' then
+  -- The declaration reader groups names and opened fields in this header.
+  if let .worker stop := s.head then
+    ((if i+1 ≥ stop || word == "=>" || word == "<indent>" then {} else s),outer,.none)
+  else if let some stop := workerEnd? ts i then
+    ({head := .worker stop},outer,.none)
+  else if mark == Lexer.ascii '(' then
     let call := s.selection == 0 && called ts[i-1]!.text
     let scope := if call then beginning .arguments ts (i+1) else {}
     (scope, {s with head := .value}::outer, .none)

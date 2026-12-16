@@ -87,6 +87,20 @@ pub fn caller(n:word) -> saved updated current:word
             self.source.write_text(source.replace(mode + "q)", mode + " q)"))
             self.assert_rejected([VIVE, "check", self.source], "procedure signature for 'set'")
 
+    def test_worker_opens_named_fields_and_calls_fn(self):
+        fn = self.export("""record Row width height spare:word derive copy forget
+signature: row:&Row
+fn pack(x y:word):word => x * 10 + y
+fn fn(n:word):word => n
+pub fn caller(x:word):word
+  read := fn(row(width height)):word
+    v := fn(pack(width height)?)?
+    return v
+  input := Row(x, 2, 0)
+  return read(&input)?
+""", [WORD])
+        assert observe(fn, 9)[0] == 92
+
     def test_quoted_worker_and_task(self):
         fn = self.export("""fn `plus-one`(edit n:word)
   n +%= 1

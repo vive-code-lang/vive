@@ -2094,7 +2094,9 @@ such as `edit` and `take` name places in these declarations. For instance, `fn c
 can still declare a word named `row` inside its body.
 
 With the same signature, `fn area(row(width height)) -> size:word`
-opens two fields of the shared row. Write `row(..)` to open every field.
+opens two fields of the shared row. A local worker can use
+`area := fn(row(width height)):word => width * height`.
+Write `row(..)` to open every field.
 Leading `..` in a header always selects an input signature.
 Each opening keeps `row` available, so you can pass it to another
 reader. The named input supplies the type. A general default like
