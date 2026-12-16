@@ -211,12 +211,13 @@ def declaration_query(packages, images, entry, *, contract):
     logical = images.logical_interfaces(packages)
     request = dict(identity=root.identity, logical=logical, entry=entry)
 
-    def symbols(field):
-        return {s for n, s in public_names(root.identity, logical, field) if entry is None or entry == n}
+    def symbols(field, key=entry):
+        return {s for n, s in public_names(root.identity, logical, field) if key is None or key == n}
 
     needed = symbols("core")
     selected_types = symbols("nominals") if contract else set()
-    nominals = bool(selected_types)
+    table = entry.partition("::")[0] if entry is not None else None
+    nominals = contract and bool(selected_types or symbols("tables", table))
     if selected_types:
         needed.update(worker for m in logical.values() if m["package"] == root.identity
                       for key, methods in m["inherent"].items() if key in selected_types

@@ -102,7 +102,7 @@ theorem checkNeeds : Promises.checkNeeds old cur msg = .ok () ↔ Relaxes old cu
     rfl
 
 def WorkerField (key : String) (old cur : Json) : Prop := match key with
-  | "frame" | "type" | "signature" | "referencedTypes" => Frame.Agree cur old
+  | "frame" | "type" | "table" | "signature" | "referencedTypes" => Frame.Agree cur old
   | "template" => Template.Preserved old cur
   | "requires" => Relaxes old cur
   | "ownerReads" => OwnerRows old cur

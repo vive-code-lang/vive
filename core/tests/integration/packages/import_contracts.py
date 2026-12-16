@@ -756,6 +756,33 @@ def loan_clients(work, name, member, client, *, native=False):
     return verify, pin
 
 
+def table_promises(work):
+    source = """pub table Amounts
+  columns rate:u16
+  7
+pub table Rows u8 offsets starts u16
+  "ABC"
+"""
+    lib = package(work, "prices", source)
+    facade = package(work, "stats", "pub import prices (Amounts as Totals, Rows)\n", "prices")
+    offers = invoke(facade, "contract")
+    archive = work / "stats.vpkg"
+    invoke(facade, "pack", "--no-summaries", "-o", archive)
+    for key in ["Totals::rate", "Rows"]:
+        assert invoke(archive, "contract", "--entry", key) == {key: offers[key]}
+    (facade / "api.json").write_text(json.dumps(offers))
+    manifest = facade / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    body = lib / "lib.vive"
+    body.write_text(source.replace("rate:u16\n  7", "rate:u16 rebate:u8\n  9 1"))
+    invoke(facade)
+    for before, after, error in [("rate:u16", "rate:u32", "Totals::rate.table changed"),
+                                 ("starts u16", "starts u32", "Rows.table changed"),
+                                 ("rate", "fee", "no public contract for Totals::rate")]:
+        body.write_text(source.replace(before, after))
+        invoke(facade, error=error)
+
+
 def receiver_promises(work):
     source = """pub type Key<I> = word
 pub record Box n:word derive copy forget
@@ -2973,5 +3000,5 @@ if __name__ == "__main__":
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         export_promises, exposed_frame, review_shapes, nominal_promises, opaque_type_permissions, referenced_promises, applied_workers,
-        receiver_promises,
+        receiver_promises, table_promises,
         template_promises, saved_template_dependencies)

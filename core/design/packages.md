@@ -5095,6 +5095,13 @@ and referenced types. Saving only `Item.type` leaves those promises open.
 A replacement can add methods, require less or provide more guarantees.
 The bridge does not need to export `Box_read` as a standalone name.
 
+For a public numeric table, pin `table` under the scalar name or
+each column you read. For example, after `pub import prices (Amounts as Totals)`,
+`vive package contract . --entry 'Totals::rate'` describes the
+type of `Totals::rate[i]`. A row table also reports its offsets
+table and the type of its offsets. These pins allow cell values
+to change and the provider to add other columns.
+
 If only `price` is exported, a client can still pass its result to `charge(..row)`. Renaming the returned record’s `amount` field breaks that call. The procedure’s `referencedTypes` lists types reachable from slots whose type has no public name in this package. Pin this field to preserve those layouts. A later reexport of the type gives it a separate `type` row and keeps the earlier procedure pin valid.
 
 Pin `signature` to keep a public input group, such as `pub signature Quantity(..Defaults)`. If a private group supplies `fee:word=7`, a change to that default can silently change every caller that omits the argument. Use the public name `Quantity` to inspect and pin it. A fragment with the same name has its own `template` field.

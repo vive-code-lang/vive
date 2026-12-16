@@ -8977,6 +8977,10 @@ A pinned `methods` MUST preserve every saved label and its selected
 worker promises. An additional method is permitted. Pinning only
 `type` leaves the method promises unselected.
 
+A pinned `table` MUST preserve the selected numeric table’s element type
+and any offsets table and offset type. Scalar names and `Table::column`
+labels select separate promises. Cell values are outside this promise.
+
 Within a pinned template and its selection, expansion and input rows,
 `constants`, `columnTypes`, `referencedTypes` and `referencedFrames`
 may gain names. Every saved name MUST retain its complete value in

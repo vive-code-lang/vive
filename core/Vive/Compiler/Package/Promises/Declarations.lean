@@ -69,6 +69,26 @@ def slotIndex (written : WrittenTypes) (frames : List Source.Declaration) : Slot
     guard (!slots.isEmpty)
     return (Source.Targets.name p.name,slots))
 
+def dataLabels (identity : String) (modules : List Surface.Package.Interface)
+    (field : Source.FileExports → Source.Symbols) : Source.LabelIndex :=
+  let entries := Surface.Package.exportedNames identity modules fun m => field m.exports
+  Analysis.groupRows entries fun e => (e.symbol,e.name)
+
+/-- Lookup workers carry a word index. Their source headers give the result
+    type and any offsets table a caller needs to iterate individual rows. -/
+private def tableRows (labels : Source.LabelIndex) (frames : List Source.Declaration)
+    (wanted : String → Bool) : List (String × String × Json) :=
+  if labels.isEmpty then [] else frames.flatMap fun d =>
+    match d.tableHeader with
+    | "table" :: key :: ty :: rest =>
+      let names := (labels.getD key [] ++ labels.columnNames key).filter wanted
+      let offsets := match rest with
+        | ["offsets",index,width] => [("offsets",Json.mkObj [("table",toJson index),("type",toJson width)])]
+        | _ => []
+      let row := Json.mkObj (("type",toJson ty) :: offsets)
+      names.map fun name => (name,"table",row)
+    | _ => []
+
 /-- Admission and inspection use the same retained definitions, even at a reexport. -/
 def published (identity : String) (modules : List Surface.Package.Interface) (units : List Unit)
     (templates : Surface.Package.Templates) (bindings : Surface.Package.TemplateBindings)
@@ -122,7 +142,8 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
         let facts := offer w.worker w.shape
         return (label,facts.mergeObj (Json.mkObj (params w claim?)))
       (e.name,"methods",Json.mkObj methods) :: row
-    let types := inputs ++ types
+    let tables := tableRows (dataLabels identity modules (·.tables)) frames wanted
+    let types := inputs ++ types ++ tables
     if selected.isEmpty then return types
     let (shapes,_) ← Surface.Driver.templateFacts files (.ofList (selected.map fun e => (e.1,e.1)))
       (close := includeTypes {layouts := files.publicCalls.frames} refs)
