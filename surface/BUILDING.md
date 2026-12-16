@@ -412,10 +412,12 @@ For a linked entry the source map points to the declaration in the
 defining file. To inspect instruction locations in a closed program,
 use `emit-core --inputs` with the same arguments as `run`.
 
-If you call the request API with self-contained `source` text and no
-`outputDir`, a single-entry snapshot can declare its own types. For
-named callables that share types, save the issuer and pass the actual
-destination as `outputDir`. The CLI gets this directory from `-o`.
+With the request API, an explicit `source` buffer can produce a
+single-entry snapshot with its own local types. To share types, save
+the issuer and request it by path. If an emitted import needs an edited
+file, save the edit or pass its text at that path in `files` on replay.
+Supply the actual destination as `outputDir` to relocate imports. The CLI
+gets this directory from `-o`.
 
 For `pub fn pass<K:key>(x:word):word => x`, use `--entry pass --export-name keep`.
 The declaration still has `<K:key>`. Select it with `--entry keep` in the generated file.

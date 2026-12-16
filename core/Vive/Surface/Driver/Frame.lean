@@ -470,7 +470,7 @@ private def Input.reference (i : Input) (entry : String) (r : Json) : Except Str
   Compiler.HostCall.runTyped host bound
 
 private inductive GroupOutput where
-  | source (out : FilePath) (bundled mapped : Bool)
+  | source (out : FilePath) (bundled mapped snapshot : Bool)
   | contracts
   | native (symbols : Array String) (emit : Compiler.Exporter)
 
@@ -496,7 +496,7 @@ private def groupEntries (i : Input) (entries : Array String) (output : GroupOut
       let some header := unit.header | throw s!"missing value-root header for {symbol}"
       let row := json [("code",toJson unit.code),("header",toJson header),("runtime",toJson unit.runtime)]
       return describe row name pos
-  | .source out bundled mapped =>
+  | .source out bundled mapped snapshot =>
     let linked := bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource
     let shared := i.sharesTypes
     let publish := i.linked out
@@ -505,7 +505,7 @@ private def groupEntries (i : Input) (entries : Array String) (output : GroupOut
       (render i out first i.physical.get.root.declarations).map (productJson · mapped)
     roots.mapIdxM fun idx (n,pos) => do
       let d := authored.declarations[pos]!
-      if linked || shared d then
+      if linked || (!snapshot && shared d) then
         let name := if bundled then s!"bundle_entry_{idx}" else n
         return describe (productJson (publish d name) mapped) n pos
       return describe ((← copy.get).setObjVal! "core_entry" (toJson n)) n pos
@@ -513,6 +513,8 @@ private def groupEntries (i : Input) (entries : Array String) (output : GroupOut
 def handle (op : String) (req : FileRequest) : IO Json := do
   let r := req.options
   let mapped := field? r "includeMap" != some (.bool false)
+  -- Supplied text can differ from the file used to resolve its imports.
+  let snapshot := (string? r "source").isSome
   let whole := op == "api" && (field? r "entry").isNone
   let i ← load req (retainReaderTypes := whole)
   match op with
@@ -527,7 +529,8 @@ def handle (op : String) (req : FileRequest) : IO Json := do
       | "api-group" => pure .contracts
       | _ => do
         let bundled := (r.getObjValAs? Bool "bundle").toOption.getD false
-        pure (.source (← outputDir r) bundled mapped)
+        -- Separate sibling files need one issuer for their shared types.
+        pure (.source (← outputDir r) bundled mapped (snapshot && entries.size == 1))
     let rows ← IO.ofExcept <| groupEntries i entries output
     let group := json [("entries",.arr rows),("profile","frame"),("core_admission","checked")]
     unless field? r "includeSources" == some (.bool true) do return group
@@ -540,12 +543,10 @@ def handle (op : String) (req : FileRequest) : IO Json := do
     let entry ← callEntry r
     let result ← IO.ofExcept <| i.reference entry r
     if field? r "observationOnly" == some (.bool false) then
-      let p ← IO.ofExcept <| product i (← outputDir r) entry none
+      let p ← IO.ofExcept <| product i (← outputDir r) entry none snapshot
       return (productJson p mapped).setObjVal! "observation" result
     return json [("observation",result)]
   | "emit-core-export" =>
-    -- A self-contained text request has no saved issuer for an import to name.
-    let snapshot := (string? r "source").isSome && (string? r "outputDir").isNone && i.dependencies.isEmpty
     return productJson (← IO.ofExcept <| product i (← outputDir r) (← callEntry r) (string? r "exportName") snapshot) mapped
   | "emit-core" | "build" =>
     let entry ← callEntry r
@@ -555,7 +556,7 @@ def handle (op : String) (req : FileRequest) : IO Json := do
     let root := i.symbol entry
     let direct := entry == "main" && inputs.toOption.any (·.isEmpty) &&
       (Compiler.checkExecutable i.checked root).isOk
-    let (launch,unit,print) ← if direct then pure (root,i.root,fun dir => product i dir entry none)
+    let (launch,unit,print) ← if direct then pure (root,i.root,fun dir => product i dir entry none snapshot)
       else IO.ofExcept (i.caller entry inputs)
     let report ← if op == "emit-core" || field? r "observationOnly" != some (.bool true) then do
         pure <| productJson (← IO.ofExcept (print (← outputDir r))) mapped

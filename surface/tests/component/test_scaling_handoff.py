@@ -16,7 +16,7 @@ class ScalingHandoff(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'graph.vive'
             graph = request('emit-core-export', path=SOURCE, source=source,
-                            entry='run', exportName='handoff_run')
+                            entry='run', exportName='handoff_run', outputDir=tmp)
             path.write_text(graph['core'])
             lib = workers(Path(tmp), path, ['handoff_run'])
             for inputs, words in cases:

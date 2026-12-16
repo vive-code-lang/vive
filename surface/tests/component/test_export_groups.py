@@ -24,6 +24,20 @@ class ExportGroups(unittest.TestCase):
         self.source = self.base / 'program.vive'
         shutil.copyfile(HERE / 'program.vive', self.source)
 
+    def test_single_entry_uses_the_edited_buffer_after_relocation(self):
+        (self.base / 'helper.vive').write_text('pub fn plus(n:word):word => n +% 11\n')
+        original = ('import "helper.vive" (plus)\npub domain Key = 1..=15\n'
+                    'pub fn get(n:Key):word => plus(word(n))?\n')
+        self.source.write_text(original)
+        edited = original.replace('plus(word(n))?', 'plus(plus(word(n))?)?')
+        target = self.base / 'child'
+        target.mkdir()
+        entry, = request('export-group', entries=['get'], source=edited,
+                         path=self.source, outputDir=target)['entries']
+        result = request('run', path=target / 'saved.vive', source=entry['core'],
+                         entry=entry['core_entry'], inputs=[7])
+        self.assertEqual(result['observation']['result'], 29)
+
     def test_separate_and_bundled_entries_replay_the_independent_histories(self):
         cohorts = [('program.vive', 'cases.json', ENTRIES),
                    ('modules/entry.vive', 'modules/cases.json', ['square', 'next']),
