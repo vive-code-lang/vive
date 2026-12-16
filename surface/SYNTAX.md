@@ -4595,7 +4595,9 @@ If that loop contains `static for {key} in [middle]`, passing
 `key` to a helper selects `left`, passing `{key}` selects
 `middle`, and passing `{peer}` still selects `right`.
 If the inner loop declares `peer` or `{peer}` instead, `{key}`
-keeps selecting `left` and `{peer}` selects `middle`.
+keeps selecting `left` and `{peer}` selects `middle`. Reversing
+the two declarations preserves both choices, even if the caller
+passes the same quoted name twice.
 These choices also apply when the caller selects `right` by passing
 ``{`T`}`` from ``static for `T` in [right]``. An edit through
 `key` requires access to `left` in the inner loop.

@@ -1795,22 +1795,26 @@ pub fn run() -> dst:word
         choices = request("api", path="lib.vive", source=source)["templates"]["Give"]["expansions"]
         self.assertEqual([c["operands"] for c in choices], ["(dst,1)", "(dst,3)"])
 
-    def test_two_inputs_from_the_same_column_keep_their_own_edits(self):
-        source = """fragment Write(place x,place y,syntax a,syntax b)
-  static expand a in [x]
-    static expand b in [y]
-      {a}[0] = 71
-pub fn run(edit left:mutbytes,middle:bytes,right:bytes)
-  static for T in [right]
-    expand Write(left,middle,{T},{T})
-"""
+    def test_inputs_given_the_same_name_keep_their_own_edits(self):
+        arms = ("a in [x]", "{b} in [y]")
+        calls = (
+            "static for T in [right]\n    expand Write(left,middle,{T},{T})",
+            "static for `T` in [right]\n    expand Write(left,middle,{T},{T})",
+            "expand Write(left,middle,`middle`,`middle`)",
+        )
         args = ["hex:11", "hex:22", "hex:44"]
-        for first in ("T", "`T`"):
-            for second in ("b", "{b}"):
-                selected = source.replace("for T", "for " + first).replace("expand b", "expand " + second)
-                run = request("run", path="main.vive", source=selected, entry="run", inputs=args)
+        for call in calls:
+            for first, second in ((arms[0], "b in [y]"), arms, arms[::-1]):
+                source = f"""fragment Write(place x,place y,syntax a,syntax b)
+  static expand {first}
+    static expand {second}
+      {{a}}[0] = 71
+pub fn run(edit left:mutbytes,middle:bytes,right:bytes)
+  {call}
+"""
+                run = request("run", path="main.vive", source=source, entry="run", inputs=args)
                 self.assertEqual(run["observation"]["mutableBytes"], [[71]])
-                other = selected.replace("edit left:mutbytes,middle:bytes", "left:bytes,edit middle:mutbytes")
+                other = source.replace("edit left:mutbytes,middle:bytes", "left:bytes,edit middle:mutbytes")
                 with self.assertRaisesRegex(Diagnostic, "'left': expected mutbytes"):
                     request("run", path="main.vive", source=other, entry="run", inputs=args)
 

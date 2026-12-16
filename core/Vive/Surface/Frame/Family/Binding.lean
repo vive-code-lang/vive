@@ -338,23 +338,22 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
       guard (input == formal || !header.caller.contains formal)
       let (name,_) ← slots.find? fun (_,key) => key == input
       let selected := fun key => lex.headers.any (fun (keys,i) => i < line && keys.contains key)
-      -- Only an unbound quote that the caller wrote can fall back to
-      -- its protected spelling. A column can supply the same text.
+      -- A literal declaration can fill an open quote or hole. If
+      -- another input issues the same name or its protected form,
+      -- each keeps its own address in either declaration order.
+      let shared := fun key => lex.supplied.any (fun (i,other) => i != line &&
+        other.any (fun (issued,_) => issued == key || issued == slotKey key))
       if input.front != '{' && name.front == '`' && header.caller[input]? == some name &&
           env.contains (slotKey name) then
-        guard (selected name)
+        guard (selected name || shared name)
       if stored && input.front != '{' && ((Family.unbraced name).front == '`' ||
           input != formal && name.front == '{' && header.caller[input]? == some name) then
-        -- A literal binder can fill an open quote or hole. An input
-        -- that issues the same name or its protected form binds its
-        -- own slot and leaves this operand at its earlier address.
         let actual := (header.caller[input]?).getD name
         let row ← lex.rows[t.sourceLine-1]?
         guard (selected actual ||
           ((row.token t.sourceColumn).parameters row).contains (owner,some input) ||
           input == formal && input.front != '`' && (header.input? input).bind (·.supplier?) == some owner ||
-          lex.supplied.any (fun (i,other) => i > line &&
-            other.any (fun (key,_) => key == name || key == slotKey name)))
+          shared name)
       let id := slotId line name
       guard (env.contains (slotKey id))
       return (line,name,id)
