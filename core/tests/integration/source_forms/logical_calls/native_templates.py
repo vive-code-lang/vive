@@ -2062,6 +2062,33 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn), (88,))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_quoted_worker_input_keeps_its_field_and_edit_mode(self):
+        for column, key in (("{col}", "{`col`}"), ("{`col`}", "{col}")):
+            source = f"""record Item value:word derive copy forget
+record Pair left:Item right:Item derive copy forget
+signature edit: decoy.left.value:Pair
+signature edit: target.right.value:Pair
+fragment Relay(place dst,syntax apply,syntax key)
+  expand apply(dst,fn({{key}}):word)
+fragment Select(place dst,syntax apply,syntax `col`)
+  static for {column} in [decoy]
+    expand Relay(dst,apply,{key})
+fragment Change(place dst,syntax head)
+  worker := {{head}}
+    value = 9
+    return word(0)
+  pair := Pair(Item(1),Item(2))
+  done := worker(edit pair)?
+  dst = pair.left.value *% 10 +% pair.right.value +% done
+pub fn caller() -> result:word
+  expand Select(result,Change,target)
+"""
+            self.assertEqual(observe(self.export(source, [], outputs=1)), (19,))
+            self.check_framed("sourceProgram")
+            self.source.write_text(source.replace("signature edit: target", "signature: target"))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                                 "assignment requires an edit parameter")
+
     def test_relayed_worker_input_selects_the_original_column(self):
         source = """record Item value:word derive copy forget
 record Pair left:Item right:Item derive copy forget

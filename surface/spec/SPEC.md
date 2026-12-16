@@ -5417,6 +5417,9 @@ braced operands inside it. For example, substituting `{head}`
 for `syntax head` supplied as `fn(..key):word` selects bare `key`.
 The same rule applies to the first operand of a supplied expression
 such as `key::Fee`, `key.field`, `key[0]` or `key(1)?`.
+For `` syntax `col` ``, if one of `{col}` or `` {`col`} `` is a
+column and the other names a supplied worker signature, forwarding
+that other spelling MUST retain the signature's fields and modes.
 A required role at `expand Read(..)` also uses the nearest worker that
 binds it. If a selected contract omits the role, the fragment MUST
 retain any binding supplied by an enclosing worker. A selection inside

@@ -266,13 +266,16 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     let some (_,bound) := lex.headers.find? (·.1.contains name) | return false
     if header.statement? != (lex.rows[bound-1]?.bind (·.statement?)) then return false
   let slot := (lex.supplied.lookup line).bind (·.lookup selected)
-  -- A bare declaration and its nested explicit selection can share
-  -- their supplied name. A lone explicit declaration needs its own input.
-  if slot.isSome && header.statement? == some site && (value == wrapped || env.contains name) then return false
   if let some (.via _ uses) := mark.pending? then
-    return !uses.any fun (owner,key) => header.statement? == some owner &&
-      (slot == some key || slot == some (Family.unbraced key) ||
-       key.front == '{' && slot.any (fun input => input.front == '{' && Family.roleKey key == Family.roleKey input))
+    let some input := slot | return true
+    if let some (_,key) := uses.find? (fun u => header.statement? == some u.1) then
+      if input == key || input == Family.unbraced key then return false
+      if input.front == '{' && key.front == '{' && Family.roleKey input == Family.roleKey key then
+        -- A quoted input supplies both spellings. Only the one written
+        -- in this header names the selected column.
+        let quoted := "`" ++ Family.roleKey key ++ "`"
+        return header.fragment.any (fun r => r.keys[quoted]?.any (!·.declared))
+    return header.statement? != some site || !(value == wrapped || env.contains name)
   return header.statement? != some site
 
 private def slotId (line : Nat) (key : String) :=

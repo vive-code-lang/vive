@@ -1589,7 +1589,7 @@ pub fragment Read(place dst,syntax {params})
              '{S}_{T}::*.len', None),
             ('codes First_First = Price={n}', '`T`=First', '{S} in [`T`]',
              '{S}_{`T`}::Price', None),
-            ('codes T = T={n}', 'T=First,syntax `S`=Second',
+            ('codes T = T=7\ncodes Second = T={n}', 'T=First,syntax `S`=Second',
              '(`T`,{T},{S}) in [(Front,Left,{`T`})]', '{`S`}::T', None),
             ('type S = u{n}', 'T=`S`',
              '({`T`},T) in [(Front,Left)]\n    static for S in [End]', '`S`.bit_width', None),
