@@ -1317,13 +1317,13 @@ type LeftBits = u16
 type RightBits = u8
 pub fragment Read(place dst,syntax put,syntax T=First)
 """
-        rows = """  static for (T,`T`) in [(Left,Middle)]
-    static for {`T`} in [Right]
+        rows = """  static for T in [Left]
+    static for ({`M`},{`T`}) in [(Middle,Right)]
       static n := T.bit_width
       expand put(dst,word(n))
 """
-        repeated = """  static for {T} in [Left]
-    static for (T,{T}) in [(Middle,Right)]
+        casts = """  static for T in [Left]
+    static for (word,{Other}) in [(Middle,Right)]
       static for ty in [{T}]
         expand put(dst,word(ty.bit_width))
 """
@@ -1345,9 +1345,9 @@ pub fn run() -> dst:word
         default = '  expand Read(dst,Assign)'
         loop = '  static for `T` in [Left]\n    expand Read(dst,Assign,%s)'
         for body, aliases, calls in [
-            (rows, {'Left', 'Middle', 'Right'}, [(default, 8), (loop % '`T`', 16), (loop % '{`T`}', 32)]),
-            (repeated, {'Left', 'Middle', 'Right'},
-             [(default, 8), ('  expand Read(dst,Assign,{T})', 32), ('  expand Read(dst,Size,word)', 2)]),
+            (rows, {'Left', 'Middle', 'Right'}, [(default, 8), (loop % '{`M`}', 16), (loop % '{`T`}', 32)]),
+            (casts, {'Left', 'Middle', 'Right'},
+             [(default, 8), ('  expand Read(dst,Assign,{Other})', 32), ('  expand Read(dst,Size,word)', 2)]),
             (nested, {'Middle', 'Right', 'LeftBits', 'RightBits'},
              [(default, 24), ('  expand Read(dst,Assign,`T`)', 48)]),
         ]:
@@ -1369,8 +1369,8 @@ fragment Give(place dst,syntax key,n:word=word({key}.bit_width))
   static for {T} in [Right]
     expand Give(dst,T)
 """
-        row = """pub fragment Read(place dst,syntax T=First)
-  static for (T,`T`) in [(First,Right)]
+        row = """pub fragment Read(place dst,syntax T=`T`)
+  static for (Key,{T}) in [(First,Right)]
     expand Give(dst,`T`)
 """
         app = 'import lib (Read)\npub fn run() -> dst:word\n'
@@ -1392,9 +1392,9 @@ codes Fees = Item=3 Mail=4
 fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
   dst = n
 """
-        pairs = """pub fragment Read(place dst,syntax Book=Base,syntax Item=Label)
-  static for (Book,`Book`) in [(Base,Fees)]
-    static for (Item,`Item`) in [(Label,Mail)]
+        pairs = """pub fragment Read(place dst,syntax Book=`Book`,syntax Item=`Item`)
+  static for (Ledger,{Book}) in [(Base,Fees)]
+    static for (Label,{Item}) in [(Label,Mail)]
       expand Give(dst,`Book`,`Item`)
 """
         single = """pub fragment Read(place dst,syntax Book=Base,syntax `Item`=Label)
@@ -1490,7 +1490,7 @@ fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
   dst = n
 pub fragment Read(place dst)
   static for {`T`} in [Right]
-    static for ({`S`},S) in [(Alt,First)]
+    static for ({`AltKey`},S) in [(Alt,First)]
       expand Give(dst,S,T)
 """
         earlier = """codes Fees = First=7 Right=81
@@ -1498,7 +1498,7 @@ fragment Give(place dst,n:word)
   dst = n
 pub fragment Read(place dst)
   static for {T} in [First]
-    static for (T,{T}) in [(Left,Right)]
+    static for (T,{Other}) in [(Left,Right)]
       static count := Fees::{T}
       expand Give(dst,word(count))
 """
@@ -1538,7 +1538,7 @@ pub fragment Read(place dst)
             (plain, 'codes Ink_Chosen = Left=7', 'T=First,syntax {S}=Second',
              '{`T`} in [Left]\n    static for ({S},{`S`}) in [(End,Ink_{T})]', '`S`,`T`', 'Chosen,Pick'),
             (plain, 'codes Left = Price=3\ncodes End = Price=7', 'T=First,syntax S=Second',
-             '{T} in [Left]\n    static for (S,{S}) in [(End,Right)]', 'S,Price', 'Pick,Pick'),
+             '{T} in [Left]\n    static for (S,{Other}) in [(End,Right)]', 'S,Price', 'Pick,Pick'),
             (plain, 'codes Left = Right=7', '{S}=Second', '({S},{`S`}) in [(Left,Right)]', '{S},`S`', 'Right'),
             (slots, 'codes Left = End=7', 'T=First,syntax {S}=Second',
              '{`T`} in [Left]\n    static for ({S},S) in [(End,T)]', 'S,T', '{`T`},{`T`}'),
@@ -1574,14 +1574,14 @@ pub fragment Read(place dst,syntax {params})
 
         for definition, params, rows, term, call in [
             ('type Bytes_First_Left = u{n}', 'T=First',
-             '(`T`,{T}) in [(Front,Left)]\n    static for ({`S`},S) in [(End,T)]',
+             '(`Alt`,{T}) in [(Front,Left)]\n    static for ({`Key`},S) in [(End,T)]',
              'Bytes_{S}_{T}.bit_width', None),
             ('codes End = T={n}', '`T`=First,syntax `S`=Second',
              '(`T`,T) in [(Front,Left)]\n    static for ({`S`},{S}) in [(End,T)]', '{`S`}::`T`',
              '  static for (`T`,`S`) in [(First,Second)]\n    expand Read(dst,`S`,`T`)'),
             ('type First_First = range<0,{n},u16>', 'T=First', '{S} in [T]',
              '{T}_{S}.max.bits', None),
-            ('type Bytes_Second_Second = u{n}', 'T=First', '(T,{`S`}) in [(Left,Pick)]',
+            ('type Bytes_Second_Second = u{n}', 'T=First', '(`T`,{`S`}) in [(Left,Pick)]',
              'Bytes_{T}_{S}.bit_width', '  static for (T,S) in [(First,Second)]\n    expand Read(dst,S)'),
             ('type Pick = u{n}', '`T`=First', '(`T`,T,`S`) in [(Front,Left,Pick)]',
              '`T`.bit_width', '  static for `S` in [Second]\n    expand Read(dst,`S`)'),
@@ -1594,13 +1594,13 @@ pub fragment Read(place dst,syntax {params})
             ('type S = u{n}', 'T=`S`',
              '({`T`},T) in [(Front,Left)]\n    static for S in [End]', '`S`.bit_width', None),
             ('type Bytes_T_Left = u{n}', '`T`=T,syntax `S`=S',
-             '({`T`},T) in [(Front,Left)]\n    static for ({`S`},S) in [(End,`T`)]',
+             '({`Alt`},T) in [(Front,Left)]\n    static for ({`Other`},S) in [(End,`T`)]',
              'Bytes_{S}_{T}.bit_width', None),
             ('type Front = u{n}', 'T=Right,syntax S=Right',
-             '({T},{`T`}) in [(Front,Left)]\n    static for (S,{S}) in [(End,`First`)]',
+             '({T},{`Alt`}) in [(Front,Left)]\n    static for (S,{Other}) in [(End,`First`)]',
              '{T}.bit_width', None),
             ('codes Front = Front={n}', 'T=Right,syntax S=Right',
-             '({T},{`T`}) in [(Front,Left)]\n    static for (S,{S}) in [(End,`First`)]',
+             '({T},{`Alt`}) in [(Front,Left)]\n    static for (S,{Other}) in [(End,`First`)]',
              '{T}::{S}', None),
         ]:
             body = f"""
@@ -1652,11 +1652,11 @@ pub family Read name T=First
 fragment Count(place out,syntax a,syntax b,syntax c,syntax d,
     w:word=word(Fees::{a}),x:word=word(Fees::{b}),y:word=word(Fees::{c}),z:word=word(Fees::{d}))
   out = w +% x +% y +% z
-pub fragment Read(place out,syntax A=E,syntax B=W,syntax C=N,syntax D=S)
-  static for (A,`A`) in [(E,East)]
-    static for (B,`B`) in [(W,West)]
-      static for (C,`C`) in [(N,North)]
-        static for (D,`D`) in [(S,South)]
+pub fragment Read(place out,syntax A=`A`,syntax B=`B`,syntax C=`C`,syntax D=`D`)
+  static for (Alpha,{A}) in [(E,East)]
+    static for (Beta,{B}) in [(W,West)]
+      static for (Gamma,{C}) in [(N,North)]
+        static for (Delta,{D}) in [(S,South)]
           expand Count(out,`A`,`B`,`C`,`D`)
 """
         report = request('api', source=source, path='lib.vive')['templates']['Read']
@@ -1664,11 +1664,15 @@ pub fragment Read(place out,syntax A=E,syntax B=W,syntax C=N,syntax D=S)
             report = report['selections'][0]
         prices = {v for use in report['expansions'] for v in use.get('constants', {}).values()}
         self.assertEqual(prices, {1, 2, 3, 4, 10, 11, 12, 13})
+        for inputs, expected in [('', 46), (',A,B,C,D', 10)]:
+            app = f'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst{inputs})'
+            run = request('run', path='app.vive', source=app, files={'lib.vive': source}, entry='run')
+            self.assertEqual(run['observation']['result'], expected)
 
     def test_review_keeps_columns_that_are_distinct_after_substitution(self):
         for row, term, aliases, result in [
-            ('(T,`T`) in [(Left,Right)]', 'T.bit_width + `T`.bit_width', {'Left', 'Right'}, 24),
-            ('T, `T` in [Right]', '`T`.bit_width', {'Right'}, 16),
+            ('(Key,`T`) in [(Left,Right)]', 'Key.bit_width + `T`.bit_width', {'Left', 'Right'}, 24),
+            ('Key, `T` in [Right]', '`T`.bit_width', {'Right'}, 16),
         ]:
             source = f"""type Left = u8
 type Right = u16
