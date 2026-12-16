@@ -770,7 +770,9 @@ pub fn run() -> dst:word
         pair = receiver.replace("f(edit owner)", "f(0,edit owner)")
         mode = "signature: tag_q:u8\n" + tagged.replace("val tag_{slot}:u8", "{mode} tag_{slot}")
         issued = pair.replace("{slot} in [q]", "({mode},{slot}) in [(val,q)]")
+        captured = heading.replace("dst", "pre_q").replace("pre_{slot}", "pre_q")
         for offer, reader in ((heading, receiver), (heading.replace("pre_{slot}", "pre_q"), direct),
+                              (captured, direct.replace("dst", "pre_q")),
                               (tagged, pair), (tagged.replace(":u8,", ":u8 "), pair), (mode, issued),
                               (keyed, receiver.replace("Give(dst,Take)", "Give(dst,Take,{slot})"))):
             changed = reader.replace("pre_q.bb", "pre_q.aa")

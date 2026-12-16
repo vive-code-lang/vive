@@ -2191,8 +2191,10 @@ cells that supply the same spelling from different declarations each
 contribute their settings. When the heading's supplier declares
 neither the selected role nor a default type, a receiving worker's
 declaration of that role applies. Importing this worker MUST preserve
-its selected settings. A mode before a template name belongs to
-that input. Omitting the comma after a typed input or a
+its selected settings. If the spelling also names a captured
+place, review MUST use the authored name for the role lookup.
+A mode before a template name belongs to that input.
+Omitting the comma after a typed input or a
 parenthesized opening keeps the next role and its mode separate
 from the preceding group. The mode itself MUST NOT select a
 signature role. Review follows the inputs of the selected heading

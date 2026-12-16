@@ -7006,7 +7006,7 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
     for value in headingRoles (Frame.rowTemplate (bound.extract i stop)) do
       for t in choices.getD (value.sourceLine,value.sourceColumn) [value] do
         let some origin := (Frame.ownerAt? sites t.toSite).bind (·.inputs?) | continue
-        let name := Frame.Family.roleKey t.text
+        let name := Frame.Family.roleKey t.operandName.text
         if projection?.isSome && Frame.Family.bracedName name then continue
         unless Identifier.valid name true || name.contains '{' do continue
         roles := ({site := origin.definition,text := name} : Fixed) :: roles

@@ -6355,6 +6355,11 @@ supplies the role. Review the receiver's public fragment to pin
 same edit even if it declares its own `pre_q`. If the supplier
 declares `pre_q`, its settings take precedence.
 
+A sender that captures `place dst` can also supply `fn(dst):word`.
+Review the worker role named `dst` in the same order. The role
+uses the authored name even though the captured place has a
+private identity inside the expansion.
+
 In `fn(val tag_{slot}:u8,pre_{slot}):word`, the first input has a
 written type. Review the second input’s `pre_q` role. The spelling
 `fn(val tag_{slot}:u8 pre_{slot}):word` has the same two inputs.
