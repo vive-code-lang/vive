@@ -27,8 +27,8 @@ def nominalShape (records : List Record) (r : Record) (h : Option Source.Declara
 private def nominalIndex (records : List Record) (frames : List Source.Declaration) :=
   let headers := Std.HashMap.ofList (frames.filterMap fun d =>
     if d.procedure.isSome then none else (Surface.Frame.TypeNames.declared? d).map (·,d))
-  let disposal := disposalFacts records
-  Analysis.toMap records fun r => (r.name,Thunk.mk fun _ => disposal r (nominalShape records r headers[r.name]?))
+  let effects := DropEffects.headers records
+  Analysis.toMap records fun r => (r.name,Thunk.mk fun _ => disposalFacts effects r (nominalShape records r headers[r.name]?))
 
 /-- Pass the lazy indexes into the lookup so each captured name shares the same scope. -/
 private def lookupShape (index : Thunk (Std.HashMap String (Thunk Json))) (scope : Thunk TypeScope)

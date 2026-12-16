@@ -198,10 +198,10 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let records := Analysis.toMap u.records fun r => (r.name,r)
   let declaration := fun (headers : Std.HashMap String Source.Declaration) symbol => headers[symbol]?.map fun d =>
     Json.mkObj [("header",toJson d.words),("type",toJson d.tableType?),("rows",toJson (d.body.map (·.words)))]
-  let disposal := disposalFacts u.records
+  let effects := DropEffects.headers u.records
   let typeContract := fun symbol =>
     match records[symbol]? with
-    | some r => some (written.addTo symbol (disposal r (view.nominal r declarations[symbol]?)))
+    | some r => some (written.addTo symbol (disposalFacts effects r (view.nominal r declarations[symbol]?)))
     | none => (declaration declarations symbol).map fun schema =>
       (scope.alias? symbol).elim schema fun (_,ty) =>
         schema.setObjVal! "resolved" (toJson (Declarations.typeJson ty))

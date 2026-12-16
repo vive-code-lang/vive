@@ -58,14 +58,18 @@ def index (records : List Record) : Option (Ty → Bool) :=
   | .ok rows => some fun ty => (project rows (fun _ => 0) ty).testBit 0
   | .error _ => some (fun _ => true)
 
+structure Headers where
+  provider : Thunk Bool
+  masks : Thunk (Option Rows)
+
+def headers (records : List Record) : Headers :=
+  ⟨Thunk.mk fun _ => hasProvider records, Thunk.mk fun _ => (summarize records).toOption⟩
+
 /-- A downstream argument can introduce an effect even without a local provider. -/
-def headers (records : List Record) : Record → Option (List String) :=
-  let localEffect := Thunk.mk fun _ => hasProvider records
-  let rows := Thunk.mk fun _ => (summarize records).toOption
-  fun r =>
-    if r.params.isEmpty && !localEffect.get then none else
-    let mask := (rows.get.map (·.getD r.name 0)).getD 1
-    if mask == 0 then none else if mask.testBit 0 then some [] else
-      some (r.params.zipIdx.filterMap fun (p,i) => if mask.testBit (i+1) then some p else none)
+def Headers.parameters? (h : Headers) (r : Record) : Option (List String) :=
+  if r.params.isEmpty && !h.provider.get then none else
+  let mask := (h.masks.get.map (·.getD r.name 0)).getD 1
+  if mask == 0 then none else if mask.testBit 0 then some [] else
+    some (r.params.zipIdx.filterMap fun (p,i) => if mask.testBit (i+1) then some p else none)
 
 end Vive.Core.DropEffects

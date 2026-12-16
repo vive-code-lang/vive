@@ -146,9 +146,8 @@ def nominalPermissions (records : List Core.Record) (r : Core.Record) : Json :=
   Json.mkObj (layout.toList ++ uses)
 
 /-- Report the effective disposal contract without naming private storage. -/
-def disposalFacts (records : List Core.Record) : Core.Record → Json → Json :=
-  let effects := Core.DropEffects.headers records
-  fun r row => (effects r).elim row fun params => row.setObjVal! "dropClobbersFP" (toJson params)
+def disposalFacts (h : Core.DropEffects.Headers) (r : Core.Record) (row : Json) : Json :=
+  (h.parameters? r).elim row fun params => row.setObjVal! "dropClobbersFP" (toJson params)
 
 def staticTableShape (d : Source.Declaration) : Json :=
   Json.mkObj [("columns",toJson d.body[0]!.words.length),("length",toJson d.body.size)]
