@@ -5644,6 +5644,11 @@ in that caller's loop. Passing `stem` and `{(1+1)}` separately still
 leaves the fragment without access to `right2`. Selecting the name
 from a list or forwarding it preserves this rule.
 
+A fragment with `syntax stem` can declare a fresh place with
+`{stem}_count:word := 0`. Supply `row` to expose `row_count` in the
+caller. The expansion can read or update it and pass its complete name
+to a helper. A later expansion needs the complete name to reuse it.
+
 To call a local function, pass its complete name as a `syntax` input.
 For example, suppose both a module procedure and a local function are
 called `row_read`. A fragment that adds `_read` to the caller's `row`

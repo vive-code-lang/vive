@@ -123,9 +123,12 @@ theorem Pattern.bind_iff (p : Pattern) : (p.bind row).1 = out ↔ p.Binds row ou
 def Pattern.outer (p : Pattern) (codes : Frame.Family.Scope) :=
   if p.selection.rows.size > 1 then Frame.Logical.Static.copyScope codes p.anchor.line p.source else none
 
+def Pattern.repeated (p : Pattern) :=
+  Frame.Logical.Static.repeatsCalls p.scope p.anchor.line p.source (p.splice && p.selection.rows.size > 1)
+
 def Pattern.block (p : Pattern) (codes : Frame.Family.Scope) (n : Nat) (ts : Array Token) :=
   let ts := Frame.Logical.Static.copiedBody (p.outer codes) p.anchor.line n ts
-  if p.splice then ts.toList.dropLast ++ [p.anchor.toSite.token "\n"]
+  if p.splice then ts.toList.dropLast ++ [p.anchor.toSite.token (if p.repeated then "<splice>" else "\n")]
   else p.anchor.toSite.token "<indent>" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "<dedent>"])
 
 theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)

@@ -292,7 +292,7 @@ private def State.openingName? (s : State) (place : NamedPlace) : Option String 
     return (slot, name)
   return (place.capture fun slot => (names.lookup slot).getD slot).spelling
 
-/-- Only an explicit input may introduce a name into the caller's scope. -/
+/-- Check the destination before giving this invocation its new place. -/
 def State.checkLocal (s : State) (t : Token) (opening : Option NamedPlace := none) : Compile Unit := do
   if s.scope.contains t.text || s.logical.inputGroups.widths.contains t.text then
     let message := s!"duplicate local '{t.operandName.text}'"
@@ -304,8 +304,12 @@ def State.checkLocal (s : State) (t : Token) (opening : Option NamedPlace := non
           problem t s!"{message}. Remove the conflicting openings and use '{a}' or '{b}'."
         | _, _ => problem t s!"{message}. Give each place a distinct alias."
     problem t message
-  unless s.calls.bodySites.isEmpty || t.role matches .forwarded do
+  if s.calls.bodySites.isEmpty || privateName t.text then return
+  let supplier? := s.calls.assembler? t
+  unless supplier?.isSome && !s.cursor.hasPlace t.text do
     syntaxP (s.checkDestination t)
+  if let some calls := s.calls.introduce? t supplier? then
+    modify fun st => {st with calls, cursor := {st.cursor with placeVisible := calls.placeVisible}}
 
 def State.binding? (s : State) (key : String) := s.bindings[key]?
 

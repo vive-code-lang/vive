@@ -267,7 +267,11 @@ mutual
     while !(← accept "<dedent>") do
       let t ← peek
       if t.text == "<eof>" then problem t "expected the end of the block"
-      statement
+      if t.text == "<splice>" then
+        discard take
+        let calls := (← get).calls.atSelector t.line
+        modify fun s => {s with calls,cursor := {s.cursor with placeVisible := calls.placeVisible}}
+      else statement
 
   private partial def itemBody (fields : List PlaceBinding) : Compile Unit := scopedBody do
     fields.forM namePlace

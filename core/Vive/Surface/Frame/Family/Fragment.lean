@@ -400,11 +400,15 @@ def projectInputs (u : Use) (rows : List ExpandedRow) (active : Active) : List E
     out := out.push (if scope.isEmpty then row else projectRow row scope scope)
   return out.toList
 
+def issuedRows (active : Active) (rows : List ExpandedRow) :=
+  let scope := GroupBoundary.fragment active.root active.parents
+  rows.map fun r => {r with origin := {r.origin with boundary := scope}}
+
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do
   let pad := indentation site
   let rows ← if u.family.assembly then FamilyAssembly.render u pad else prepend u pad u.family.body.size []
-  let rows := if active.statements then rows else projectInputs u rows active
+  let rows := if active.statements then issuedRows active rows else projectInputs u rows active
   let body := Invocation.grouped u.family.file rows (fun _ => false)
   return (initializers u site ++ body).map (·,active) ++ tail
 

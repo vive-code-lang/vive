@@ -42,6 +42,7 @@ structure Implementation where
 inductive WorkerOwner where
   | statement (id : String × Nat)
   | declaration (file : Option String) (instance? : Option FamilyInstance)
+  | invocation (root : Nat) (calls : List ((String × Nat) × Nat))
   deriving DecidableEq
 
 structure WorkerSlot where
@@ -264,6 +265,35 @@ def workerTokens (s : Callables) (places : Std.HashSet String) (tokens : Array T
   if s.workerFormals.isEmpty then tokens else tokens.mapIdx fun i t =>
     if i > 0 && [".","::"].contains tokens[i-1]!.text then t else s.workerToken t places
 
+/-- Nested forwarding keeps the activation that supplied the whole root. -/
+def invocation? (s : Callables) (line : Nat) (owner? : Option (String × Nat) := none) : Option WorkerOwner := do
+  let .fragment root calls := GroupBoundary.at s.bodySites line | none
+  let calls := owner?.elim calls fun id => calls.dropWhile (·.1 != id)
+  guard (!calls.isEmpty)
+  return .invocation root calls
+
+def assembler? (s : Callables) (t : Token) : Option (String × Nat) :=
+  match t.role with
+  | .rowPlace _ cell => (s.fragment? cell).map (·.definition) <|> assemblyAt? s.bodySites cell
+  | _ => assemblyAt? s.bodySites t.toSite
+
+def introduce? (s : Callables) (t : Token) (supplier? : Option (String × Nat)) : Option Callables := do
+  let owner ← s.invocation? t.line
+  let slot := WorkerSlot.mk t.text t.line
+  let slots := (owner,slot) :: s.workerFormals.getD t.text []
+  let issuer? := supplier?.bind fun issuer => s.invocation? t.line (some issuer)
+  let slots := (issuer?.filter (· != owner)).elim slots fun issuer => (issuer,slot) :: slots
+  return {s with workerFormals := s.workerFormals.insert t.text slots}
+
+/-- A splice preserves the activations enclosing its selector. -/
+def atSelector (s : Callables) (line : Nat) : Callables :=
+  let workerFormals := s.workerFormals.filterMap fun _ slots =>
+    let keep := slots.filter fun slot => match slot.1 with
+      | .invocation _ ((issuer,_) :: _) => s.invocation? line (some issuer) == some slot.1
+      | _ => true
+    if keep.isEmpty then none else some keep
+  {s with workerFormals}
+
 /-- A fragment can bind a worker formal even if its label is assembled.
     Access to an existing caller place requires a complete name. -/
 def freeInput? (s : Callables) (t : Token) : Option String := do
@@ -275,7 +305,11 @@ def freeInput? (s : Callables) (t : Token) : Option String := do
   let owner := if home.isNone || (t.role matches .rowPlace ..) then
     (s.bodySites[t.line-1]?.bind (·.statement?)).getD issuer else issuer
   let root := t.text.takeWhile (· != '.')
-  guard (s.workerSlot? owner root != some root)
+  if !s.workerFormals.isEmpty then
+    guard (s.workerSlot? owner root != some root)
+    if let some supplier := s.assembler? t then
+      let local_ := (s.invocation? t.line (some supplier)).bind fun scope => s.workerBinding? scope root
+      guard local_.isNone
   return root
 
 def placeVisible (s : Callables) (t : Token) := (s.freeInput? t).isNone

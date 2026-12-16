@@ -132,12 +132,19 @@ def copiedBody (outer : Option PrivateRoots) (line n : Nat) (body : Array Token)
   if n == 0 || outer.isNone then body
   else body.map (copyToken (outer.getD (.pure {})) line s!"s{line}_{n}_")
 
+/-- A repeated invocation loses access to its new places before
+    the next copy. A splice within one invocation keeps its places. -/
+def repeatsCalls (tables : Family.Scope) (line : Nat) (body : Array Token) (repeated : Bool) :=
+  let issuer := fun n => tables.sites[n-1]?.bind (·.statement?)
+  repeated && !tables.sites.isEmpty &&
+    body.any (fun t => (issuer t.line).any (fun id => issuer line != some id))
+
 /-- A splice ends a logical line, even when the next copy of a single
     statement has the same source line number. Only `for` opens a scope. -/
 def enclose (out : Array Token) (anchor : Token) (splice : Bool) (body : Array Token)
-    (outer : Option PrivateRoots) (n : Nat) :=
+    (outer : Option PrivateRoots) (n : Nat) (repeated : Bool) :=
   let body := copiedBody outer anchor.line n body
-  if splice then (out ++ body.pop).push (anchor.toSite.token "\n")
+  if splice then (out ++ body.pop).push (anchor.toSite.token (if repeated then "<splice>" else "\n"))
   else ((out.push (anchor.toSite.token "<indent>")) ++ body.pop).push (anchor.toSite.token "<dedent>")
 
 /-- Parentheses can place an ordinary value named `static` on a fresh
@@ -178,13 +185,14 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
     | .family selection =>
       let source := tokens.extract first body.stop
       let splice := tokens[i+1]!.text != "for"
+      let repeated := repeatsCalls tables anchor.line source (splice && selection.rows.size > 1)
       let outer := if selection.rows.size > 1 then copyScope tables anchor.line source else none
       -- A selector consuming the suffix needs only its closing token after expansion.
       let marker := tokens.back!
       let rest := if body.stop+1 ≥ tokens.size then none else some (pending,tokens)
       let rows ← RowBinding.foldM pending i anchor.line first source (body.shift+removed) selection tables out tokens fun acc index bound context => do
         let nested ← expand (some context) tables path (bound.push marker)
-        return enclose acc anchor splice nested outer index
+        return enclose acc anchor splice nested outer index repeated
       rest.elim (.ok (rows.push marker)) fun next => walk next.1 tables path next.2 body.stop active rows
 partial_fixpoint monotonicity by
   unfold RowBinding.foldM

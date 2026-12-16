@@ -10,7 +10,7 @@ open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout
 open Grammar.Layout (Dedents indent dedent)
 
-def Delimiter (t : Token) := t.text = "<indent>" ∨ t.text = "<dedent>" ∨ t.text = "\n"
+def Delimiter (t : Token) := t.text = "<indent>" ∨ t.text = "<dedent>" ∨ t.text = "\n" ∨ t.text = "<splice>"
 instance : Decidable (Delimiter t) := by unfold Delimiter; infer_instance
 
 def separator (t : Token) : List Token := if t.text = "\n" then [] else [t]
@@ -59,7 +59,7 @@ inductive Rows (path : String) (ts : Array Token) (codes : Frame.Codes) :
       (rest : Rows path ts codes j (levelAt ts i j e) (parentsAt ts i e stack) (valuesAt ts i j e values) suffix) :
       Rows path ts codes i level parents values (closes ts[i]! k ++ spelling e ++ suffix)
 
-private theorem delimiter_iff : (x.text == "<indent>" || x.text == "<dedent>" || x.text == "\n") = true ↔ Delimiter x := by
+private theorem delimiter_iff : (x.text == "<indent>" || x.text == "<dedent>" || x.text == "\n" || x.text == "<splice>") = true ↔ Delimiter x := by
   simp [Delimiter,or_assoc]
 
 private theorem armsAt_eq (c : Nat) (cs : MatchStack) :

@@ -5979,6 +5979,10 @@ A composed declaration such as `cell_{i}:word := i` makes
 its literal prefix `cell_` private. With `i = 0`, `{cell_}0` refers
 to that place. To expose names under a caller-chosen prefix, declare
 `syntax cell_` and supply the prefix at each expansion.
+The invocation can use the place it declares, including when it supplies
+the composed name to a helper that declares the place. Each static copy
+of an invocation has its own bindings. To access a place created by an
+earlier invocation, pass the whole name.
 If a selector supplies the beginning of a declaration name, it must
 select a private binding or receive the name through an input.
 For example, `static expand k in names` can declare `{k}:word := 0`

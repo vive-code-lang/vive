@@ -53,7 +53,7 @@ private theorem enclosed {p : Pattern} (more : Traced p.origins (body : Array To
   unfold Pattern.block
   dsimp only
   split
-  · exact fresh.append (last "\n")
+  · exact fresh.append (last _)
   · exact Traced.cons (scopeMarker p "<indent>") (fresh.append (last "<dedent>"))
 
 private theorem rooted (h : Expansion pending codes path ts out) :

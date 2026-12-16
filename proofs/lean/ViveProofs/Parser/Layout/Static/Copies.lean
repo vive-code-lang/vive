@@ -22,15 +22,15 @@ theorem Selected.ready (h : Selected codes path ts i (.family f) first body) (pr
 def copy (codes : Frame.Family.Scope) (path : String) (p : Pattern) (out : Array Token) (row : Array String × Nat) := do
   let bound := (p.bind row).1
   let nested ← expand (some (p.bind row).2) codes path (bound.push p.marker)
-  return enclose out p.anchor p.splice nested (p.outer codes) row.2
+  return enclose out p.anchor p.splice nested (p.outer codes) row.2 p.repeated
 
 private theorem enclosed (codes : Frame.Family.Scope) (p : Pattern) (acc body : Array Token) :
-    (enclose acc p.anchor p.splice body (p.outer codes) n).toList = acc.toList ++ p.block codes n body := by
+    (enclose acc p.anchor p.splice body (p.outer codes) n p.repeated).toList = acc.toList ++ p.block codes n body := by
   cases h : p.splice <;> simp [enclose,Pattern.block,h]
 
 private theorem copy_iff (ready : Pattern.Ready p codes path) :
     copy codes path p acc row = .ok result ↔ ∃ bound body,
-      p.Binds row bound ∧ Expansion (some (p.bind row).2) codes path (bound.push p.marker) body ∧ enclose acc p.anchor p.splice body (p.outer codes) row.2 = result := by
+      p.Binds row bound ∧ Expansion (some (p.bind row).2) codes path (bound.push p.marker) body ∧ enclose acc p.anchor p.splice body (p.outer codes) row.2 p.repeated = result := by
   unfold copy
   rw [bind_result]
   constructor

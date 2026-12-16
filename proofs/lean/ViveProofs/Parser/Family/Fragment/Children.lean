@@ -122,7 +122,7 @@ theorem Provided.member {j : Nat} (h : Provided u pad kids) (at_ : kids[j]? = so
 def SuppliedRows (u : Use) (site : ExpandedRow) (active : Active) (kids : List ExpandedRow) :=
   ∃ rows, Provided u (indentation site) rows ∧
     kids = initializers u site ++ Invocation.grouped u.family.file
-      (if active.statements then rows else projectInputs u rows active) (fun _ => false)
+      (if active.statements then issuedRows active rows else projectInputs u rows active) (fun _ => false)
 
 private theorem provided_iff {u : Use} :
     (if u.family.assembly then FamilyAssembly.render u pad else prepend u pad u.family.body.size []) = .ok rows ↔
@@ -140,7 +140,7 @@ theorem suppliedRows_iff : inserted u site active stack = .ok pending ↔
     cases r <;> simp [bind,Except.bind,pure,Except.pure,eq_comm]
   simp only [inserted,SuppliedRows,←provided_iff]
   split <;> exact grouped _ (fun rows => initializers u site ++ Invocation.grouped u.family.file
-    (if active.statements then rows else projectInputs u rows active) (fun _ => false))
+    (if active.statements then issuedRows active rows else projectInputs u rows active) (fun _ => false))
 
 theorem suppliedFailed_iff : inserted u site active stack = .error msg ↔ ProvisionFailed u (indentation site) msg := by
   unfold inserted ProvisionFailed

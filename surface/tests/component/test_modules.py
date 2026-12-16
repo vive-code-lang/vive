@@ -3924,6 +3924,29 @@ pub fn main() -> answer:word
             run = request('run', source=app % (',' + actual), **args)
             self.assertEqual(run['observation']['result'], want)
 
+    def test_a_static_copy_can_use_the_new_place_its_helper_declares(self):
+        lib = """fragment Issue(syntax name)
+  using name := owner.new(1)?
+  name[0] = 3
+pub fragment Make(syntax stem, syntax other, syntax target={other}{(0)})
+  expand Issue({stem}{(0)})
+  target[0] = target[0] +% 1
+"""
+        app = """import lib (Make)
+pub fn main() -> answer:word
+  static expand key in [root next]
+    expand Make({key},ARG)
+  return root0[0] *% 10 +% next0[0]
+"""
+        def run(arg):
+            return request('run', source=app.replace('ARG', arg), path='app.vive',
+                           files={'lib.vive': lib}, entry='main')['observation']['result']
+
+        self.assertEqual(run('{key}'), 44)
+        self.assertEqual(run('root,root0'), 53)
+        with self.assertRaisesRegex(Diagnostic, "needs an input for 'root0'"):
+            run('root')
+
     def test_a_fragment_needs_the_whole_name_of_a_lexical_worker(self):
         lib = """pub fragment Run(place dst,syntax stem,syntax call={stem}_read)
   dst = call(0)?

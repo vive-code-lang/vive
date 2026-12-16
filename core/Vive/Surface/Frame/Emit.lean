@@ -412,14 +412,14 @@ private def State.closeNames (s : State) : List Source.ScopedPlace :=
   s.scopeNames.foldl (fun places p => {p with stop} :: places) s.scopedPlaces
 
 def withScope (action : Compile α) : Compile α := do
-  let {toScope,editor?,cursor := {toLexical,..},..} ← get
+  let {toScope,editor?,cursor := {toLexical,placeVisible,..},..} ← get
   modify fun s => {s with scope := {},scopeNames := [],nested := true}
   let result ← action
   modify fun s => {s with
     toScope
     editor? := s.resumeEditor editor?
     scopedPlaces := s.closeNames
-    cursor := {s.cursor with toLexical}}
+    cursor := {s.cursor with toLexical,placeVisible}}
   return result
 
 def scopedBody (body : Compile Unit) : Compile Unit := withScope do

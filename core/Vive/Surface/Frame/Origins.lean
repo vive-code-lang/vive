@@ -187,6 +187,7 @@ inductive GroupBoundary where
   | ordinary
   | family (arithmetic : Source.ArithmeticMode) (definition : String × Nat) (roles : RoleDirectives)
   | dedent
+  | fragment (root : Nat) (calls : List ((String × Nat) × Nat))
   deriving Inhabited
 
 def GroupBoundary.closes (g : GroupBoundary) := g matches .dedent

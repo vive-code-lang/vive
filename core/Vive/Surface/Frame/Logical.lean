@@ -103,7 +103,7 @@ def walk (path : String) (tokens : Array Token) (codes : Codes)
     let head := tokens[pos]
     let (out,parents) ← align path head level parents out
     let arms := armsAt head.column arms
-    if head.text == "<indent>" || head.text == "<dedent>" || head.text == "\n" then
+    if head.text == "<indent>" || head.text == "<dedent>" || head.text == "\n" || head.text == "<splice>" then
       walk path tokens codes (pos+1) head.column parents arms (boundary head out)
     else
       have progress : pos < (scan tokens tokens[pos].line true pos false).1 := scan_progress active

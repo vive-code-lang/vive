@@ -60,7 +60,7 @@ def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
   ts[i]?.all fun t => t.text == "," ||
     match g with
     | .arguments => t.text == ")" && !ts[i+1]?.any (·.text == ":=")
-    | .results => Rows.breakBefore ts i || [";","<dedent>","\n","<eof>","else"].contains t.text ||
+    | .results => Rows.breakBefore ts i || [";","<dedent>","\n","<splice>","<eof>","else"].contains t.text ||
         Layout.Line.refusalExit ts i t
 
 /-- Logical places use contextual names. The static row grammar supplies
