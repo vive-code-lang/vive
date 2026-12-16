@@ -5689,7 +5689,9 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
     let (token,extra) := Frame.Logical.signatureAt c.tokens i
     unless i+1+extra == stop do
       let applied := c.tokens[i+1+extra]!.text == "<" && c.tokens[stop-1]!.text.back == '>'
-      if applied || !assembly && (c.tokens[i+1]!.text matches "(" | ":") && (selectedForm? args root #["fn"] args.contains).isSome then
+      let computed := c.tokens[stop-1]!.text == "}" &&
+        Frame.Logical.CodeScope.Formula.opener c.tokens (i+1+extra)
+      if computed || applied || !assembly && (c.tokens[i+1]!.text matches "(" | ":") && (selectedForm? args root #["fn"] args.contains).isSome then
         names := Frame.DeclarationFamily.tokenText {c with pos := i} stop :: names
       continue
     let key := selectorName token
@@ -6685,7 +6687,11 @@ private def namedOperand (b : Review) (role : Fixed) : StateM Reads Unit := do
   let site := role.site
   let scope := b.names site.1
   let name := Source.labelPath (renderedPattern role.text)
-  if scope.codes.contains name || scope.tables.contains name || scope.nominals.contains name then
+  if name.endsWith ")}" || name.back.isDigit && name.contains '{' then
+    let keys := choices name fun _ =>
+      scope.codes.keys.toArray ++ scope.tables.keys.toArray ++ scope.nominals.keys.toArray
+    for k in keys do modify fun r => {r with alternateNames := (site,k) :: r.alternateNames}
+  else if scope.codes.contains name || scope.tables.contains name || scope.nominals.contains name then
     modify fun r => {r with alternateNames := (site,name) :: r.alternateNames}
   let procedures := scope.procedures
   if procedures.isEmpty then return
@@ -6746,6 +6752,14 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
       let simple := !assembly && name.front != '[' && !name.contains '(' && !name.contains ':'
       unless assembly || simple do
         if name.front == '[' then collectionRoles b args {site := f.definitionId,text := name} (some o)
+        else if name.endsWith ")}" then
+          if let some role := fixedArgument b f.definitionId args true name then
+            if inScope && rowReads o.loops role.text then
+              targets ← select targets role.text true true
+            else
+              receive args name role
+              targets := targets.push role
+          continue
         else if let some role := fixedArgument b f.definitionId args false name then receive args name role
       -- A specialization such as f<T> supplies the whole input and names f.
       for raw in (if simple && name != stem then [name,stem] else [stem]) do

@@ -339,6 +339,36 @@ pub fragment Relay(syntax mid, place dst)
         ]:
             self.assertNotEqual(observe(action, "mid,Cell", left), observe(action, "Cell,mid", right))
 
+    def test_computed_names_passed_whole_to_an_open_callback(self):
+        provider = """codes Index = Step=2
+codes Fee3 = Total=7
+type Rate3 = u16
+bytefields BookX3 4 tag:u8@0
+bytefields BookY3 4 tag:u8@0
+fragment Forward(place dst,syntax F,syntax fee,syntax n)
+  static for side in [X]
+    expand F(dst,fee,Rate{(n+2)},Book{side}{(1+2)})
+pub fragment Offer(place dst,syntax F,syntax n)
+  expand Forward(dst,F,Fee{(n+Index::Step)},n)
+"""
+        caller = """import owner (Offer)
+fragment Read(place dst,syntax fee,syntax rate,syntax book)
+  dst = word({fee}::Total) +% sizeof<{rate}>() +% {book}.extent
+pub fn run() -> dst:word
+  expand Offer(dst,Read,1)
+"""
+
+        def observe(source, value):
+            options = dict(path="client.vive", files={"owner.vive": source})
+            result = request("run", source=caller, entry="run", **options)["observation"]
+            self.assertEqual(result["result"], value)
+            return request("api", source="pub import owner (Offer)", **options)["fingerprint"]
+
+        before = observe(provider, 13)
+        for old, new, result in (("Total=7", "Total=8", 14), ("u16", "u32", 15), ("BookX3 4", "BookX3 7", 16)):
+            self.assertNotEqual(before, observe(provider.replace(old, new), result))
+        self.assertEqual(before, observe(provider.replace("BookY3 4", "BookY3 7"), 13))
+
     def test_an_open_worker_input_reviews_the_column_that_fills_it(self):
         provider = """pub record Cell value:word derive copy forget
 pub record Pair left:Cell right:Cell derive copy forget

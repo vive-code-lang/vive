@@ -629,6 +629,9 @@ later row can choose between a supplied component and a private
 literal. The review MUST retain both when another input completes
 the name.
 The provider's review covers complete names available in its scope.
+In `expand F(dst,Lane{(n+2)})`, the provider selects a name even when
+the caller supplies `F`. The review MUST include the reachable types,
+layouts and catalogs for that name, including through a private helper.
 When a literal binder and its selected value can both reach the caller,
 the review includes each available type, catalog and indexed column.
 If only a caller builds a new type, catalog or fragment name by appending

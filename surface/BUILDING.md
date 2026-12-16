@@ -795,6 +795,9 @@ in `aliases` and the catalog cell in `constants`. A name such as
 `` `batch.0.1` `` refers to row 0, column 1 of the supplied `batch`.
 An unknown `put` can receive two lists in `expand put(tail,(dst,..))`
 and pass either one to another helper. Check `source` for their order.
+If the provider passes `Lane{(n+2)}` to `put`, inspect the matching
+type, byte layout or catalog in the entry's contract. A fixed `n=1`
+selects `Lane3`. An open input can select other decimal suffixes.
 `operandLists` shows the roles and reads that came from `tail`.
 If a helper receives two names spelled `Cell`, their `roles` can
 give different types to a worker input. When `argument` is the
