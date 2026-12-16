@@ -380,6 +380,11 @@ def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : Str
       guard (!(owner.parameter && owner.definition == definition))
     return MarkScope.syntaxInput definition
 
+/-- A default can copy a supplied name whole or into a list. Its
+    braces interpolate the input, without changing its binding. -/
+def LocalRow.copiesInput (origin : LocalRow) (row : RowOrigin) :=
+  row.role matches .parameter && (origin.source.front == '[' || Family.bracedName origin.source)
+
 /-- Keep the origin of each hole when a caller supplies its name.
     An exact syntax key consumes the braces. Its mark still identifies
     the supplied member inside a larger operand. -/
@@ -395,7 +400,8 @@ def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : Str
     text.take name.length == name.toSubstring &&
       (Family.inputName name || (row.privateRoots.selected?.isSome && name.front.isDigit)))
   let pending? := input.bind fun k => origin.argumentScope row k name
-  return row.deferMark hole {pending?, width := name.length, spelling? := input.map fun _ => key}
+  let spelling? := if pending?.isSome && origin.copiesInput row then none else input.map fun _ => key
+  return row.deferMark hole {pending?, width := name.length, spelling?}
 
 @[inline] def holeStart (text : String) (byte := 0) :=
   let first := Lexer.byteAt text byte

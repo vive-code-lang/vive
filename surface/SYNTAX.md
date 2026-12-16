@@ -3054,6 +3054,9 @@ the fragment leaves that item unchanged. If `Visit` requires `dst` and
 `rows`, both `expand Visit(dst,rows)` and `expand Visit(..)` let it
 [iterate the original list](../core/tests/integration/source_forms/logical_calls/native_templates.py),
 even when the caller supplies `rows` explicitly.
+If the caller binds only `` {`Local`} ``, pass `` {`Local`} `` for
+`T` to select that column. Passing `` `Local` `` keeps the lexical
+name even when the default writes `[{T}]`.
 Passing `Fees::X{key}` keeps the caller's selection of `key`
 through a helper that binds that name. In a byte view such as
 `src.{Layout}`, the selected layout still determines which bytes a

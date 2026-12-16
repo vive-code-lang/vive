@@ -167,7 +167,9 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
        (i = e.start ∧ Frame.Family.inBraces hole ∧ ∃ name,
          (∃ input, InputKey origin row.caller hole input ∧
             Frame.Family.explicit? row.caller input = some name ∧
-            m = row.deferMark hole {pending? := origin.argumentScope row input name, width := name.length, spelling? := some key}) ∨
+            let pending? := origin.argumentScope row input name
+            let spelling? := if pending?.isSome && origin.copiesInput row then none else some key
+            m = row.deferMark hole {pending?,width := name.length,spelling?}) ∨
          (origin.holeInput? row.caller hole = none ∧
             Frame.Family.explicit? row.caller (if row.caller.contains hole then hole else key) = some name ∧
             m = {width:=name.length} ∧ off+m.width ≤ t.text.length))) := by
@@ -199,7 +201,8 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
     cases h : origin.holeInput? row.caller _ with
     | some input =>
       simp only [h,Option.map_some,Option.getD_some] at called value
-      exact .inl ⟨input,input_key h,called,value.symm⟩
+      refine .inl ⟨input,input_key h,called,?_⟩
+      simpa using value.symm
     | none =>
       simp only [h,Option.map_none,Option.getD_none] at called value
       have exactMark (key) : row.deferMark key {width:=name.length} = {width:=name.length} := by

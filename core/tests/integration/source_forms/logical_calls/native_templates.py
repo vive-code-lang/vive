@@ -3233,17 +3233,20 @@ fragment Visit(place dst,syntax rows)
 fragment Work(place dst,syntax T=Local,syntax rows=[{T}],syntax dot=.)
   static for T in [u16]
     expand Visit(..)
-pub fn caller() -> a b c d:word
+pub fn caller() -> a b c d literal selected:word
   expand Work(a)
   static for Local in [u8]
     expand Work(b,Local)
     expand Work(d,{Local},[{Local}])
   expand Work(c,Local,[Local])
+  static for {`Local`} in [u8]
+    expand Work(literal,`Local`)
+    expand Work(selected,{`Local`})
 """
         for args in ("dst,rows", "..", "{dot}{dot}"):
             with self.subTest(args=args):
-                fn = self.export(source.replace("Visit(..)", f"Visit({args})"), [], outputs=4)
-                self.assertEqual(observe(fn), (32, 8, 32, 8))
+                fn = self.export(source.replace("Visit(..)", f"Visit({args})"), [], outputs=6)
+                self.assertEqual(observe(fn), (32, 8, 32, 8, 32, 8))
                 self.check_framed("sourceProgram")
 
     def test_a_body_tuple_cannot_replace_prior_operand_components(self):
