@@ -6142,7 +6142,8 @@ private def projectedGroups (b : Review) (templates : Thunk Source.FamilyMap)
 
 private structure WorkerOffer where
   scope : OperandScope
-  target : String
+  /-- An open callback, or none at the assignment that consumes the heading. -/
+  target? : Option String
   word : String
 
 /-- Supplied headings can contain a synthetic worker name before
@@ -6154,7 +6155,7 @@ private def headingRoles (ts : Array Token) : List Token :=
 /-- Bind the heading with the selecting call's columns. Distinct
     suppliers can issue the same role name in different rows. -/
 private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
-    (keys : List (Option String)) : Option WorkerBindings := do
+    (keys : List (Option String)) (receiver? : Option Review) : Option WorkerBindings := do
   let call ← path.issue true
   let headers ← if step.columns.isEmpty then some call.headers else (call.rows step.columns #[]).toOption
   let pad := call.pad ++ String.mk (List.replicate (2*step.columns.length) ' ')
@@ -6174,7 +6175,11 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
       let some key := key? | continue
       for t in choices.getD (value.sourceLine,value.sourceColumn) [value] do
         let some origin := (Frame.ownerAt? sites t.toSite).bind (·.inputs?) | continue
-        let role : Fixed := {site := origin.definition,text := Frame.Family.roleKey t.text}
+        let name := Frame.Family.roleKey t.text
+        let supplier? := receiver?.bind fun b =>
+          let get? := fun k => b.roles.get[k]?.map fun r => r.get.map (·.toHeaderRoles)
+          (Frame.Logical.roleSupplier? name origin.definition (some step.target) get?).toOption.join
+        let role : Fixed := {site := supplier?.elim origin.definition Prod.fst,text := name}
         selected := selected.insert key (role :: selected.getD key [])
   -- A false static arm leaves only indentation and empty rows.
   -- Its operands are closed, with no role to review.
@@ -6189,19 +6194,21 @@ private def relayedRoles (b : Review) (h : SuppliedHeading) (inputs : Captured) 
   let some offer := offer? | return {}
   let some path := b.callPath? | return {}
   let o := offer.scope
-  unless path.selected && o.procedural && path.steps.head?.any (·.target == o.family.definitionId) do return {}
-  let target := offer.target
-  unless path.used.all (fun k => k == target || marker k == target) do return {}
+  let receiving := offer.target?.isNone
+  unless (path.selected || receiving) && o.procedural &&
+      path.steps.head?.any (·.target == o.family.definitionId) do return {}
+  unless path.used.all (fun k => offer.target?.any (fun target => k == target || marker k == target)) do return {}
   let keys := (headingRoles ts).map fun t =>
     (workerRoleKey? ts t).filter fun key =>
-      (Frame.Family.bracedName key || inputs.contains key) && !(input? o.links.get key).any (·.kind == .caller)
+      (key.contains '{' || inputs.contains key || receiving && Identifier.valid (Frame.Family.roleKey key) true) &&
+        !(input? o.links.get key).any (·.kind == .caller)
   unless keys.any (·.isSome) do return {}
-  let word := if o.family.definitionId == h.site then h.defaultKey?.getD h.text else offer.word
+  let word := if !receiving && o.family.definitionId == h.site then h.defaultKey?.getD h.text else offer.word
   let some columns := Scopes.columnLines? (o.sites.map (·.rows)) o.line o.loops true | return {}
   let step : CallStep := ⟨o.family.definitionId,o.line,columns⟩
   let key := (step :: path.steps,word,keys)
   if let some saved := (← get).workerCalls[key]? then return saved
-  let some picked := workerBindings? path step word keys | return {}
+  let some picked := workerBindings? path step word keys (if receiving then some b else none) | return {}
   modify fun r => {r with workerCalls := r.workerCalls.insert key picked}
   return picked
 
@@ -6222,7 +6229,6 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     if owner.parameters.any (fun p => p.input.captured && p.key == k) then none else
     some (k,v.map fun t => {toBinding := t})
   let cells : Captured := .ofList <| head.cells.map fun (k,v) => (k,v.map fun t => {toBinding := t})
-  let selected ← relayedRoles b head inputs ts offer?
   let operand? := (offer?.map (·.scope)).filter (fun o => o.procedural && !o.loops.isEmpty && o.family.definitionId == site)
   let inputs := if head.defaulted then inputs else inputs.fold (init := inputs) fun acc k value =>
     if k.front == '`' && (cells.contains k || operand?.any (fun o => o.loops.any (·.names.contains k))) then
@@ -6265,6 +6271,7 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   let arms := operand?.elim {} workerArms
   if arms.values.any (·.isEmpty) then return
   let issued := Thunk.mk fun _ => operand?.elim {} (fun o => (issuedWorkerRoles arms o head prior ts).getD {})
+  let selected ← relayedRoles b head prior heading offer?
   workerSettings owner b (.pure earlier) heading false none
     (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line))
     (some (cells,head.defaulted)) (operand?.elim (.pure {}) (·.links)) issued
@@ -6340,7 +6347,7 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
     (workerRows b f.definitionId (.pure o.early) o.route.get o.dispatch).map Prod.fst
   let workers := if o.procedural && o.dispatch.isEmpty then #[o.local_] else rows
   let receive := fun (args : Captured) (word : String) (role : Fixed) => do
-    if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role (some ⟨o,target,word⟩)
+    if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role (some ⟨o,some target,word⟩)
     else
       recordRole b role
       collectionRoles b args role
@@ -7517,8 +7524,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let (op,i,words) := if closure then workers[n]! else (0,n,ts)
       let head := words[i]!
       if closure then
-        if let some arg := argument? local_ (selectorName head) then
-          reviewWorkerValue templates b scope arg
+        let word := selectorName head
+        if let some arg := argument? local_ word then
+          let offer? := if arg.worker?.isNone || b.callPath?.isNone then none else
+            let loops := headerLoops j
+            let o : OperandScope := ⟨f,j,local_,links,local_,links,inputs,loops,loops,true,sites⟩
+            some (⟨o,none,word⟩ : WorkerOffer)
+          reviewWorkerValue templates b scope arg offer?
       let modifier := openHead && i != keyword &&
         ((i == 1 && (choose 0 #["pub","asm"]).isSome) ||
           (i == 2 && (choose 0 #["pub"]).isSome && (choose 1 #["policy"]).isSome)) &&

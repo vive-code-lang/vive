@@ -320,6 +320,17 @@ def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : He
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and binding without a body or cold marker"
   return asForeign provider h
 
+/-- A complete worker role belongs to its supplier. When a supplied
+    heading leaves it unset, its lexical receiver can provide it. -/
+def roleSupplier? (name : String) (author : String × Nat) (receiver? : Option (String × Nat))
+    (get? : String × Nat → Option (Except String HeaderRoles)) :
+    Except String (Option ((String × Nat) × HeaderRoles)) := do
+  for site in author :: (receiver?.filter (· != author)).toList do
+    if let some source := get? site then
+      let roles ← source
+      if (roles.lookup name).isSome then return some (site,roles)
+  return none
+
 /-- Type, edit permission and field selection belong to the same role. -/
 def bindRole (roles : HeaderRoles) (d : PlaceTypes) (name : String) :=
   match roles.lookup name with

@@ -655,6 +655,44 @@ fragment Pass(place dst,syntax job,syntax next)
         files["picker.vive"] = guarded.replace("other.bb", "other.aa").replace("lane.aa", "lane.bb")
         self.assertEqual(prior, pin(fixed.replace("lane.bb", "lane.aa")))
 
+        suffix = relay.replace("fn({slot})", "fn({slot}_post)")
+        files["picker.vive"] = suffix.replace("lane.aa", "lane_post.aa").replace("other.bb", "other_post.bb")
+        chosen = fixed.replace("lane.bb", "lane_post.bb")
+        changed = chosen.replace("lane_post.bb", "lane_post.aa")
+        self.assertEqual((run(chosen), run(changed)), (709, 917))
+        self.assertNotEqual(pin(chosen), pin(changed))
+
+        receiver = app.split("pub fn run()")[0].replace("import lib", "import picker")
+        receiver = receiver.replace("lane.aa", "pre_q.bb") + """pub fragment Read(place dst)
+  static for {slot} in [q]
+    expand Give(dst,Take)
+"""
+        outside = """import picker (Cell,Holder)
+import lib (Read)
+signature edit: pre_q.aa.work:Holder
+pub fn run() -> dst:word
+  dst = 0
+  expand Read(dst)
+"""
+        heading = """pub fragment Give(place dst,syntax job,syntax term=fn(pre_{slot}):word)
+  expand job(dst,term)
+"""
+        direct = receiver.replace("  static for {slot} in [q]\n  ", "")
+        keyed = """pub fragment Give(place dst,syntax job,syntax `suffix`)
+  expand job(dst,fn(pre_`suffix`):word)
+"""
+        for offer, reader in ((heading, receiver), (heading.replace("pre_{slot}", "pre_q"), direct),
+                              (keyed, receiver.replace("Give(dst,Take)", "Give(dst,Take,{slot})"))):
+            changed = reader.replace("pre_q.bb", "pre_q.aa")
+            files["picker.vive"] = records + offer
+            self.assertEqual((run(reader, outside), run(changed, outside)), (709, 917))
+            self.assertNotEqual(pin(reader), pin(changed))
+            with self.assertRaisesRegex(Diagnostic, "assignment requires an edit"):
+                run(reader.replace("signature edit:", "signature:"), outside)
+            files["picker.vive"] = records + "signature edit: pre_q.aa.work:Holder\n" + offer
+            self.assertEqual(run(reader, outside), 917)
+            self.assertEqual(pin(reader), pin(changed))
+
     def test_quoted_column_and_earlier_input_supply_distinct_worker_roles(self):
         library = """signature: base:u16 lane:u8
 fragment Relay(place dst,syntax job,syntax first,syntax second)

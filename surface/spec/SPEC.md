@@ -2067,7 +2067,10 @@ settings at the declaration that supplied the name. A private
 chain with a fixed selection exposes that role to a caller-supplied
 worker. A forwarded heading default retains that binding. Distinct
 cells that supply the same spelling from different declarations each
-contribute their settings. Unused role declarations remain private.
+contribute their settings. When the heading's supplier declares
+neither the selected role nor a default type, a receiving worker's
+declaration of that role applies. Importing this worker MUST preserve
+its selected settings. Unused role declarations remain private.
 
 If a public syntax input can supply the hole of a different column
 in that scope, the report MUST cover the worker settings of the

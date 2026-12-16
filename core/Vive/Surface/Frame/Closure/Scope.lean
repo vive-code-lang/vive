@@ -356,8 +356,10 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     for t in b.roleOperands written do
       let name := t.operandName.unquoted.text
       if let some author := calls.fragment? t.toSite then
-        if let some source := d.issuer?.bind (·.roles? author.definition) then
-          selected := Logical.bindRole (← source) selected name
+        if let some issuer := d.issuer? then
+          let receiver? := if b.issuedInput calls t then calls.bodySites[b.fn.line-1]?.bind (·.statement?) else none
+          if let some (_,source) ← Logical.roleSupplier? name author.definition receiver? issuer.roles? then
+            selected := Logical.bindRole source selected name
       let openings := selected.inputOpenings.modify name fun r => {r with target := t.toSite.forwarded r.target.text}
       selected := {selected with inputOpenings := openings}
     return selected

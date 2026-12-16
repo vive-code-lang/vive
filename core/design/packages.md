@@ -6096,6 +6096,15 @@ names the helper’s own `lane`, review both declarations. If a
 static condition selects one row, review the declaration for that
 row. An unused public input does not change the selection.
 
+For a supplied heading such as `fn(pre_{slot}):word`, suppose
+the receiving module sets `{slot}` to `q` and declares
+`signature edit: pre_q.bb.work:Holder`. If the file that wrote
+`pre_` has neither a `pre_q` role nor a default type, the receiver
+supplies the role. Review the receiver's public fragment to pin
+`bb.work`. A third module that imports this fragment keeps the
+same edit even if it declares its own `pre_q`. If the supplier
+declares `pre_q`, its settings take precedence.
+
 A caller can also pass `{Open}` to a separate syntax input such
 as `` syntax `key` ``. Inside `static for {Open} in [lane]`,
 `` fn({`key`}):word `` then uses `lane` from the file that
