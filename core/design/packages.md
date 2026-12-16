@@ -4705,7 +4705,10 @@ Both callers now pass the price.
 
 In `expand op(dst,n<6,Worker,4>(3))`, supplying `4` for `n`
 lets the caller’s helper `op` receive `Worker` as a separate
-argument. Review that private fragment in `offeredFragments`
+argument. The same choice can reach `op` through a list. For example,
+a relay that receives `(dst,n<6,Worker,4>(3))` as `syntax request`
+can call `expand op(0,request)`. The caller’s helper can unpack
+`request` and use `Worker`. Review that fragment in `offeredFragments`
 before updating an older pin.
 
 A default such as `syntax start=Name<6` can supply the opener

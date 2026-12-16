@@ -901,7 +901,10 @@ fills an input. The review uses both readings of other open angles
 in that call. Separate inputs with the same default can receive
 different overrides. When the caller selects the helper, a comparison
 can expose a complete lexical fragment name as a separate argument.
-The review includes that fragment in `offeredFragments`.
+The review includes that fragment in `offeredFragments`. Each argument
+list keeps its original input choices and lexical scope, even when
+a relay puts it inside another list. One call can share the fragment
+entries for repeated uses of the same bound list.
 Punctuation introduced only by a later caller
 can form an argument list absent from the report.
 When caller syntax can give a column and an operand the same name,

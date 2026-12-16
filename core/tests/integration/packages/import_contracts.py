@@ -2107,7 +2107,21 @@ pub fragment Use(place dst,syntax op,syntax n=Name)
 """
     fixed = offered.replace("n<6", "Name<6")
     assert capture(fixed.replace("Base=7", "Base=8")) == capture(fixed)
-    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered):
+    # Across two relays, the list still supplies Worker through the input
+    # cmd. The private fragment named cmd has an unrelated price.
+    relayed = """codes Fee = Base=7 Spare=9
+fragment Worker(place dst,price:word=word(Fee::Base))
+  dst = price
+fragment cmd(place dst,price:word=word(Fee::Spare))
+  dst = price
+pub fragment Use(place dst,syntax op,syntax n=Name<6,syntax cmd=Worker)
+  expand Pass(op,(dst,n,cmd,4>(3)))
+fragment Pass(syntax op,syntax request)
+  expand Wrap(op,(0,request))
+fragment Wrap(syntax op,syntax nested)
+  expand op(0,nested)
+"""
+    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered, relayed):
         old = capture(current)
         assert capture(current.replace("Base=7", "Base=8")) != old
         assert capture(current.replace("Spare=9", "Spare=10")) == old

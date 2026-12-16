@@ -3002,6 +3002,47 @@ private def suppliedAngles (parts : Keys) (cursor : Cursor) :
   guard substituted
   return ({cursor with tokens,pos := 0},index)
 
+private def applicationHole (t : Token) := t.text.contains '{' && t.text.contains '}' && !(t.text.back matches '"' | '`')
+
+private def applicationShape (c : Cursor) :=
+  {c with tokens := c.tokens.map fun t => if applicationHole t then {t with text := "T"} else t}
+
+private def openAngles (args : Captured) (loops : List Frame.Family) (source shaped : Cursor) :=
+  Thunk.mk fun _ => comparisonSites source shaped fun t =>
+    applicationHole t || args.contains t.text || loops.any (·.names.contains t.text)
+
+private def listOperand? (tuples : Array OperandScope) (list : Nat × String) : Option (OperandScope × Cursor) := do
+  let owner ← tuples[list.1]?
+  let tokens := Frame.rowTemplate (codeTokens owner.family.definitionId list.2)
+  return (owner,{path := owner.family.file,tokens})
+
+private abbrev ListOffer := OperandScope × Cursor × List String
+private abbrev ListOffers := Std.HashMap (Bool × List (Nat × String)) (List ListOffer)
+
+/-- A relay can wrap an earlier list among other operands. Visit each
+    written list once with its own input spellings and declaration scope. -/
+private def retainedLists (tuples : Array OperandScope) (route : Thunk Links) (names : List String) (assembly : Bool) :
+    StateM ListOffers (List ListOffer) := do
+  if tuples.isEmpty then return []
+  let lists := fun (links : Thunk Links) (names : List String) =>
+    names.filterMap fun name => (input? links.get name).bind Link.tuple?
+  let roots := lists route names
+  if roots.isEmpty then return []
+  let key := (assembly,roots)
+  if let some found := (← get)[key]? then return found
+  let inspect := fun key => (listOperand? tuples key).map fun (owner,c) =>
+    let view := if !c.tokens.any (·.text == "<") then c else
+      let sites := openAngles owner.early owner.loops c (applicationShape c)
+      sites.get.groups.foldl comparisonView c
+    let words := fragmentOperands owner.family true {view with pos := 1} (assembly := assembly) (args := owner.early)
+    (owner,c,words)
+  let next := fun (row : Option ListOffer) =>
+    row.elim [] fun (owner,_,words) => lists owner.route words
+  let found := (Analysis.Reachable.collectFromRoots roots inspect (fun row => .ok (next row))
+    Option.toList).toOption.getD []
+  modify (·.insert key found)
+  return found
+
 /-- Review the caller's choice and read each known helper's own parameters. -/
 private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (b : Review)
     (given : HelperInputs) (links : Thunk Links) (target? : Option Token)
@@ -3014,12 +3055,8 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let token ← if target?.isSome then take else reference
   let key := selectorName (target?.getD {token with role := .spelling root.text})
   let cursor ← get
-  let copied? := if tuples.isEmpty || cursor.pos+2 != cursor.tokens.size then none else do
-    let input ← input? links.get cursor.tokens[cursor.pos]!.text
-    let (i,text) ← input.tuple?
-    let owner ← tuples[i]?
-    let tokens := Frame.rowTemplate (codeTokens owner.family.definitionId text)
-    return (owner,({path := owner.family.file,tokens} : Cursor))
+  let copied? := if tuples.isEmpty || cursor.pos+2 != cursor.tokens.size then none else
+    ((input? links.get cursor.tokens[cursor.pos]!.text).bind Link.tuple?).bind (listOperand? tuples)
   let original := cursor
   let cursor := copied?.elim cursor Prod.snd
   let owner? := copied?.map Prod.fst
@@ -3033,12 +3070,9 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   -- During expansion the type reader sees completed names. Give it
   -- that shape to delimit commas in an application, then recover
   -- the authored operands from the same token positions.
-  let hole := fun (t : Token) => t.text.contains '{' && t.text.contains '}' && !(t.text.back matches '"' | '`')
   let angles := cursor.tokens.any (·.text == "<") cursor.pos
-  let openTypes := angles && cursor.tokens.any hole cursor.pos
-  let shape := fun (c : Cursor) =>
-    {c with tokens := c.tokens.map fun t => if hole t then {t with text := "T"} else t}
-  let shaped := if openTypes then shape cursor else cursor
+  let openTypes := angles && cursor.tokens.any applicationHole cursor.pos
+  let shaped := if openTypes then applicationShape cursor else cursor
   let recover := fun (p : Operand) =>
     if omitted p || p.supplied?.isSome then p else
     let begin_ := {cursor with pos := p.begin_.pos}
@@ -3047,8 +3081,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let bound := rowReads selectors key
   let known := Thunk.pure args
   let (scope,rows) := if bound then loopRows (symbolic known) known selectors key else (known,#[key])
-  let choices := fun (source c : Cursor) => Thunk.mk fun _ => comparisonSites source c fun t =>
-    hole t || bindings.values.contains t.text || columns.any (·.names.contains t.text)
+  let choices := openAngles bindings.values columns
   let sites := choices cursor shaped
   let caller? : Option CallerUse := do
     guard (bound || key.contains '{' || args.contains (if target?.isSome then leadingName key else root.text))
@@ -3090,7 +3123,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
       fragmentOperands issuer paren {view with pos := operands.pos} possible assembly bindings.values ++ slots
     return {suppliedRoot,row,names,source,fragments,operands := cursor}
   let supplied := Thunk.mk fun _ => (suppliedAngles bindings.angles.get cursor).map fun (source,index) =>
-    let c := shape source
+    let c := applicationShape source
     -- Equal defaults can come from independently overridable inputs.
     let written := {source with tokens := index.map (cursor.tokens[·]!)}
     (c,index,choices written c)
@@ -3224,6 +3257,24 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     let (name,types) := patternTypes text {}
     headingTypes owner b (Thunk.mk fun _ => markers inputs) inputs none (fun _ => false) ⟨text,.pure text⟩ name types
   modify fun r => {r with signatures := r.signatures ++ uses.getD #[], types := refs :: r.types}
+
+private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (assembly : Bool)
+    (o : OperandScope) (names : List String) : StateM Reads (List Selection) := do
+  -- Fragment lookup precedes statement selection. The caller
+  -- can use an operand as a target at this same phase.
+  let f := o.family
+  let rows := if o.dispatch.isEmpty then #[o.early] else
+    (workerRows b f.definitionId (.pure o.early) o.route.get o.dispatch).map Prod.fst
+  unless assembly do
+    for args in rows do
+      for key in names do
+        let role? := if key.contains '(' || key.contains ':' then fixedArgument b f.definitionId args false key
+          else catalogName f.definitionId args key
+        if let some role := role? then
+          if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role
+          else recordRole b role
+  return rows.toList.flatMap fun args =>
+    names.flatMap (fragmentChoices templates.get f true assembly (.pure args))
 
 /-- A stored worker can inherit both exits from its single-method interface. -/
 private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
@@ -3626,6 +3677,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let mut regions : Array Region := #[{inputs := {values := local_},env := {defaults,arithmetic := f.arithmetic}}]
   let shadows? := placeShadows? f
   let mut callerRows : ExpressionRows := {}
+  let mut listOffers : ListOffers := {}
   let mut iterations := f.locals.selected?.isSome
   let mut unread : Std.TreeSet Nat := {}
   let mut marked : Std.HashSet Nat := {}
@@ -3841,8 +3893,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         (assembly := assembly) fun _ =>
           if branch then (selectors.get.at? j).elim [] (·.bindings.keys) else []
       let .ok ((owner?,caller?,targets),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
-      let ⟨f,line,keys,route,local_,links,inputs,loops,dispatch,procedural⟩ :=
-        owner?.getD ⟨f,j,keys,route,local_,links,inputs,loops,dispatch,procedural⟩
+      let operands := owner?.getD ⟨f,j,keys,route,local_,links,inputs,loops,dispatch,procedural⟩
+      let ⟨f,line,keys,route,local_,links,inputs,loops,dispatch,procedural⟩ := operands
       let record (row : Json) (reads? : Option (List String)) (pos : Nat) (calls : List GuardCall) :
           StateM Reads (List GuardCall) := do
         let reads? := reads? <|> if plan?.isSome && passed?.isSome then some [] else none
@@ -3853,21 +3905,18 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             r.expansions.insertIdx! pos row}
         return reads?.elim calls fun names => {site := j,inputs := names,row? := if nested then some row else none} :: calls
       if let some call := caller? then
+        let (lists,next) := (retainedLists (← get).tuples route call.fragments assembly).run listOffers
+        listOffers := next
         unless call.fragments.isEmpty do
-          -- Fragment lookup precedes statement selection. The caller
-          -- can use an operand as a target at this same phase.
-          let rows := if dispatch.isEmpty then #[keys] else
-            (workerRows b f.definitionId (.pure keys) route.get dispatch).map Prod.fst
-          unless assembly do
-            for args in rows do
-              for key in call.fragments do
-                let role? := if key.contains '(' || key.contains ':' then fixedArgument b f.definitionId args false key
-                  else catalogName f.definitionId args key
-                if let some role := role? then
-                  if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role
-                  else recordRole b role
-          let offers := rows.toList.flatMap fun args =>
-            call.fragments.flatMap (fragmentChoices templates.get f true assembly (.pure args))
+          -- A forwarded list belongs to its author. Reading its completed
+          -- spelling here could select a namesake in the relay.
+          let read := fun (o : OperandScope) (names : List String) =>
+            let words := if lists.isEmpty then names else
+              names.filter fun name => ((input? o.route.get name).bind Link.tuple?).isNone
+            if words.isEmpty then pure [] else reviewOffers templates b assembly o words
+          let direct ← read operands call.fragments
+          let extra ← lists.mapM fun (owner,_,words) => read owner words
+          let offers := direct ++ extra.flatten
           unless offers.isEmpty do modify fun r => {r with offers := offers.reverse ++ r.offers}
         let operands? := if call.suppliedRoot then some call.operands else none
         let read := fun text => expressionReads f b local_ links inputs loops procedural text (operands? := operands?)
