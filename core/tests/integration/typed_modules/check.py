@@ -367,19 +367,25 @@ pub fn select_item(x:word):word
     proof = json.loads(report)["exports"][0]["proofs"]["sourceFramed"]
     assert proof["status"] == "proved", proof
 
-    (work / "schema.vive").write_text("pub host Row value:word\n")
-    app.write_text("""import schema as s (Row as Item)
+    (work / "schema.vive").write_text("""pub host Row extent:word
+pub fragment Read(place dst, place src)
+  field dst src Row.extent
+""")
+    app.write_text("""import schema as s (Row as Item, Read)
+bytefields Row 8 id:u8@0
 pub proc first in rows:slice<Item> value?:word ok = value err =
   locals row:Item
   get row rows 0 ?
-  field value row s.Row.value
+  field value row s.Row.extent
   return ok
 end
 pub fn amount(val row:Item) -> value:word
-  field value row s.Row.value
+  expand Read(value, row)
   return
 """)
     subprocess.run([BIN / "vive", "check", app], check=True, capture_output=True)
+    reply = subprocess.check_output([BIN / "vive", "run", app, "amount", '{"extent":3}'])
+    assert json.loads(reply)["result"] == 3
     report = subprocess.check_output([BIN / "vive", "coverage", app, "amount"])
     proof = json.loads(report)["exports"][0]["proofs"]["sourceFramed"]
     assert proof["status"] == "proved", proof

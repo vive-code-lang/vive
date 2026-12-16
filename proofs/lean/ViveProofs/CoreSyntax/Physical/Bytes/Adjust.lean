@@ -19,6 +19,7 @@ def CallInputs (ls : List ByteFields) (record : String → Bool) (args out : Lis
 def Adjust (ls : List ByteFields) (record : String → Bool) (cmd : String) (args out : List String) :=
   if Vive.Source.Call.direct cmd then CallInputs ls record args out else
     match cmd,args with
+    | "field", _ => args = out
     | "set", [dst,src] => ∃ x, Extent ls record src x ∧ [dst,x] = out
     | _,_ => Each (Extent ls record) args out
 

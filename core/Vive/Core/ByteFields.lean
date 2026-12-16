@@ -84,6 +84,7 @@ def extentArgs (layouts : List ByteFields) (bound : String → Bool)
     let (actuals, edges) := rest.span Vive.Source.Call.argument
     return callee :: ((← actuals.mapM resolve) ++ edges)
   match command, args with
+  | "field", _ => pure args
   | "set", [dst, src] => pure [dst, ← resolve src]
   | _, _ => args.mapM resolve
 

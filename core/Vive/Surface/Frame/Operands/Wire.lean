@@ -58,6 +58,15 @@ def fieldArgs (s : Callables) (op : String) (args : List Token) : Except String 
 def primitiveArguments (s : Callables) (op : String) (operand : Parse String) :
     Parse (List String × List Token) := do
   let place := primitiveOperand op operand
+  if op == "field" then
+    Surface.expect "("
+    let dst ← place <* Surface.expect ","
+    let src ← place <* Surface.expect ","
+    let site ← Surface.peek
+    let selector ← declaredWord [",",")"] <* Surface.expect ")"
+    let some (owner,member) := Identifier.qualified selector | return ([dst,src,selector],[])
+    let name ← typeSpelling (TypeLookup.bindAt {name? := s.typeAt?} site.toSite owner)
+    return ([dst,src,name ++ "." ++ member],[])
   let first := (← get).pos+1
   let bare : Parse String := if (Source.LayoutQuery.fromOp? op).isSome then do
     if (← get).pos == first then place else

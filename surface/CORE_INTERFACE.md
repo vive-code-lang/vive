@@ -77,9 +77,11 @@ domain keeps its visible spelling, even when the provider’s definition
 is private.
 
 With `import schema as s (Row as Item)`, the host selector in
-`field value row s.Row.value` refers to the same record as `row:Item`.
-Both `fn` and `proc` resolve the schema in the declaring module. See
-the [typed import example](../core/tests/integration/typed_modules/check.py).
+`field value row s.Row.extent` selects the member named `extent` of
+the same record as `row:Item`, even in a module with byte layouts.
+Both `fn` and `proc` resolve the schema in the declaring module.
+A literal `Row.extent` in an imported fragment uses its own module’s
+`Row`. See the [typed import example](../core/tests/integration/typed_modules/check.py).
 
 A match on an imported result can infer a temporary whose type has no visible name in the caller. The emitter writes its defining module's identity relative to the output directory. Use `-o` at the intended destination so the next reader resolves the same nominal type.
 
