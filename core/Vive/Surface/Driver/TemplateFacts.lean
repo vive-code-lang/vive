@@ -413,6 +413,12 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
         found := initializerPairs call.use.family sites found ty (group.extract (colon+1) split) true
     if let some d := d? then
       let actual := group.extract (split+1) group.size
+      -- A catalog reads the authored name of a marked cell. An
+      -- indexed place with that name still uses its private slot.
+      let actual := actual.mapIdx fun i t =>
+        if t.role matches .ordinary then t else
+          let root := t.operandName
+          if (Frame.CodeLabel.written? root.text actual (i+1) 2).isSome then root else t
       found := initializerPairs call.use.family sites found d actual
       if actual.any (fun t => t.text == "::" || t.text == "[") then
         defaults := defaults.insert d (actual :: defaults.getD d [])

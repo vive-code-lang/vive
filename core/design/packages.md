@@ -1528,6 +1528,9 @@ different catalogs at the same selector. For example, if the
 public input defaults to `` `Left` ``, look for
 `{book}_Book=Left_Book::Buy` even when the caller supplies a
 second catalog for another part of the price.
+When a marked column supplies `item` to `{key}::Fee`, check
+`item::Fee` even if an inner column binds the bare name `item`
+to `Other`.
 
 Suppose you pass `apple` to `syntax col`. The fragment binds `col`
 to `First` and then to `Second` in a nested row. Passing `apple`

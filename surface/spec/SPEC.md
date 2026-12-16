@@ -5958,6 +5958,9 @@ different catalog at the same helper selector, review MUST retain
 both prices. An unbound caller input alone MUST NOT identify a
 same-named private catalog in the helper. An unused syntax input
 MUST NOT widen review of a fixed helper call.
+A marked cell used as a catalog qualifier MUST retain the price
+under its authored name. Using that cell as an indexed place
+MUST preserve its local binding.
 A literal code member prefix MUST stay fixed. With `k = X`,
 `Rates::k{k}` selects `Rates::kX`.
 Distinct roots MUST stay distinct even when the completed names have

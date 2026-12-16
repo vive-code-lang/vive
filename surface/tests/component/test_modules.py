@@ -4714,6 +4714,31 @@ pub fragment Quote(place dst)
         self.assertNotEqual(pin(lib.replace("Price_Left", "Spare")), pin(lib))
         self.assertEqual(pin(lib.replace("Price_Right", "Spare")), pin(lib))
 
+    def test_marked_column_prices_the_catalog_named_by_its_cell(self):
+        lib = """codes item = Fee=17
+codes Other = Fee=12
+fragment Get(place dst, syntax key, n:word=word({key}::Fee))
+  dst = n
+pub fragment Quote(place dst, place item)
+  static for {item} in [item]
+    static for item in [Other]
+      expand Get(dst,{item})
+"""
+        app = "import lib (Quote)\npub fn main(src:bytes) -> n:word\n  expand Quote(n,src)\n"
+
+        def observe(body, value):
+            result = request("run", path="app.vive", source=app, files={"lib.vive": body},
+                             entry="main", inputs=["hex:02"])
+            self.assertEqual(result["observation"]["result"], value)
+            return request("api", path="lib.vive", source=body)["fingerprint"]
+
+        pin = observe(lib, 17)
+        self.assertNotEqual(observe(lib.replace("Fee=17", "Fee=8"), 8), pin)
+        self.assertEqual(observe(lib.replace("Fee=12", "Fee=8"), 17), pin)
+
+        buf = lib.replace("codes item = Fee=17", "table item u8\n  17").replace("{key}::Fee", "{key}[0]")
+        self.assertEqual(observe(buf, 2), observe(buf.replace("table item", "table Spare"), 2))
+
     def test_public_defaults_preserve_another_callers_selection(self):
         helper = """codes rate = Local=6
 pub fragment Price(place dst, syntax plan, syntax book, n:word=(word({book}_Book::Buy) +% word({plan}::Local)))
