@@ -5297,6 +5297,11 @@ this approval intact. Even when a helper forwards an unfilled hole like
 The same applies to `{unused}` when no column binds `unused`.
 If your earlier pin omitted these layouts, review them before renewing it.
 
+With a literal list `` [(Fresh,`L`),(Spare,`R`)] ``, a call like
+`` expand Price(dst,tag,`side`) `` also keeps the pair on each row.
+If `Price` reads `Fee_{tag}_{lane}::N`, review `Fee_Fresh_L::N`
+and `Fee_Spare_R::N`.
+
 If the first pair is `(Fresh,0x1)`, review `Fee_Fresh_0x1`.
 A syntax cell keeps its spelling in a name, including quoted letters
 and leading digits. Passing `{(0x1+1)}` for `lane` selects

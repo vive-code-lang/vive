@@ -5950,6 +5950,19 @@ pub fragment Choose(place dst)
             self.assertNotEqual(selected, review(source.replace('Fee_Fresh_L 2', 'Fee_Fresh_L 1'), 11))
             self.assertEqual(selected, review(source.replace('Fee_Fresh_R 2', 'Fee_Fresh_R 3'), 21))
 
+        direct = """codes Fee_Fresh_L = N=1
+codes Fee_Spare_R = N=2
+codes Fee_Spare_L = N=3
+fragment Price(place dst, syntax tag, syntax lane)
+  dst = dst *% 10 +% word(Fee_{tag}_{lane}::N)
+pub fragment Enter(place dst)
+  static for (tag,side) in [(Fresh,`L`),(Spare,`R`)]
+    expand Price(dst,tag,`side`)
+"""
+        selected = review(direct, 12)
+        self.assertNotEqual(selected, review(direct.replace('N=2', 'N=4'), 14))
+        self.assertEqual(selected, review(direct.replace('N=3', 'N=4'), 12))
+
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget
 record T_R b:word a:word derive copy forget

@@ -4337,10 +4337,11 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   let formula := fun (text : String) => text.contains '(' &&
     Frame.Logical.CodeScope.Formula.present (codeTokens f.definitionId text)
   let computed := !open_ && given.any (formula ∘ operandText)
-  guard (computed || !lists.isEmpty || loops.any fun l => l.names.any (fun k => (input? inputs.get k).isSome))
   -- All columns of a closed tuple belong to one row, including a
   -- digit or quoted label supplied by an enclosing literal list.
   let paired := computed || !open_ && path.multiple && given.any (fun p => rowReads loops (operandText p))
+  guard (computed || !lists.isEmpty || loops.any fun l =>
+    paired && l.names.size > 1 || l.names.any (fun k => (input? inputs.get k).isSome))
   let columns := if paired then headers else lists
   let component := fun (p : Operand) =>
     let word := operandText p
