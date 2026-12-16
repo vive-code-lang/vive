@@ -130,16 +130,20 @@ pub fn caller():word
         source = """fn part(row:&word[2]) -> cells:word[]@row => row[..]
 pub fn caller():word
   items:word[2] := [11,12]
+  other:word[2] := [21,22]
   cells := part(&items)?
   held := cells[..]
   saved := held[0]
   items[0] = 77
-  cells = items[..]
-  return saved *% 100 +% cells[0]
+  cells = part(&other)?
+  second := cells[0]
+  held = items[..]
+  other[0] = 88
+  return saved *% 10000 +% second *% 100 +% held[0]
 """
-        assert observe(self.export(source, [], outputs=1)) == (1177,)
+        assert observe(self.export(source, [], outputs=1)) == (112177,)
         self.check_framed("sourceProgram", "sourceOwnership")
-        self.source.write_text(source.replace("cells = items", "saved = held[0]\n  cells = items"))
+        self.source.write_text(source.replace("held = items[..]", "saved = held[0]\n  held = items[..]"))
         self.assert_rejected([VIVE, "check", self.source], "live read")
 
     def test_whole_field_choice_lends_the_selected_extent(self):

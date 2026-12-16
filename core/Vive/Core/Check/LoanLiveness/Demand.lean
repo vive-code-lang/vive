@@ -159,14 +159,6 @@ private structure Bindings where
   mask : BitMask
   deriving Inhabited
 
-private def Bindings.visit (table : Array Bindings) (todo : BitMask)
-    (step : Bindings → Nat → Uses → Uses) (u : Uses) : Uses :=
-  if todo == 0 then u else
-    let b := Analysis.BitClosure.lowest todo
-    let i := b.log2
-    Bindings.visit table (todo - b) step (step table[i]! i u)
-partial_fixpoint
-
 /-- Give each changing lender link one bit. A write replaces a binding,
     while an update can retain the previous lenders. -/
 private def Bindings.update (u : Uses) (c : Bindings) (child : Nat) (issued : Uses) : Uses :=
@@ -177,6 +169,26 @@ private def Bindings.update (u : Uses) (c : Bindings) (child : Nat) (issued : Us
       issued.written ||| c.mask else issued.written
     live := if e.live.contains child then issued.live ||| binds else issued.live : Edge}
   {yes := add u.yes issued.yes, no := add u.no issued.no}
+
+private def Bindings.project (table : Array Bindings) (u : Uses)
+    (todo : BitMask) (issued : Uses) : Uses :=
+  if todo == 0 then issued else
+    let b := Analysis.BitClosure.lowest todo
+    let i := b.log2
+    Bindings.project table u (todo - b) (Bindings.update u table[i]! i issued)
+partial_fixpoint
+
+/-- Extend a demand closed under fixed links by the changing links active
+    at this site. Newly required parents can have their own parents. -/
+private def Bindings.close (table : Array Bindings) (fixed : Analysis.Links)
+    (active varying seen todo : BitMask) : BitMask :=
+  if todo == 0 then seen else
+    let b := Analysis.BitClosure.lowest todo
+    let seed := table[b.log2]!.edges.foldl (init:=seen) fun m (p,link) =>
+      if active &&& link == 0 then m else m ||| bit p
+    let next := Analysis.BitClosure.walk fixed ⟨seed,seed ^^^ seen⟩
+    Bindings.close table fixed active varying next ((todo - b) ||| ((next ^^^ seen) &&& varying))
+partial_fixpoint
 
 /-- For a reassigned child, each read keeps the parents of the reaching
     bindings. Move just these links out of the fixed dependency graph. -/
@@ -202,20 +214,12 @@ def loanDemand (can : Op → Bool) (code : Array Instr) (info : Array Uses)
   if bindings.isEmpty then return liveBefore can code info parents children
   let updates := info.map fun u =>
     let affected : BitMask := varying &&& (u.yes.written ||| u.no.written ||| u.no.live)
-    Bindings.visit bindings affected (Bindings.update u) {}
+    Bindings.project bindings u affected {}
   let mask := BitMask.full count
   let active := (Positions.Projection.mk can mask code updates).walk
     [(0,mask)] (Array.replicate code.size none)
-  let readers := close children varying
-  let dependencies := restrictParents readers parents
-  let uses := info.mapIdx fun i u =>
-    if u.read &&& readers == 0 then u else
-      let live := active[i]!.getD 0
-      let needed := close dependencies (u.read &&& readers) &&& varying
-      Bindings.visit bindings needed (fun c _ u =>
-        let read := c.edges.foldl (init:=u.read) fun r (p,b) =>
-          if live &&& b == 0 then r else r ||| bit p
-        {u with read}) u
-  return liveBefore can code uses fixed children
+  return backwardBits code fun pc live =>
+    let seed := transfer can code info fixed children pc live
+    Bindings.close bindings fixed (active[pc]!.getD 0) varying seed (seed &&& varying)
 
 end Vive.Core.Check.LoanLiveness
