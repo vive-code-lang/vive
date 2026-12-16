@@ -468,9 +468,18 @@ private def rowSources (product : Bool) (pattern : String) (earlier : Bool → A
   else visible.codes.keys.toArray ++ visible.tables.keys.toArray ++
     (earlier false).filter fun n => !visible.codes.contains n && !visible.tables.contains n
 
+/-- A quoted component contributes its letters. Keep each open slot's
+    spelling so repeated slots still choose the same name. -/
+private def renderedPattern (text : String) :=
+  if !text.contains '`' then text
+  else if !text.contains '{' then (Frame.Logical.renderedName (Site.token default text)).text
+  else "}".intercalate <| (text.splitOn "}").map fun part =>
+    let literal := part.takeWhile (· != '{')
+    literal.replace "`" "" ++ part.drop literal.length
+
 private def catalogNames (b : Review) (fixed : Frame.Substitution.Bindings) (ref : Fixed)
     (sources : Source.FileExports → Array String := fun v => v.codes.keys.toArray) :=
-  let names := choices (bound fixed ref.text) fun _ => sources (b.names ref.site.1)
+  let names := choices (renderedPattern (bound fixed ref.text)) fun _ => sources (b.names ref.site.1)
   if ref.siblings.isEmpty then names else names.filter (!ref.siblings.contains ·)
 
 /-- An operand can select several caller catalogs whose names also
@@ -3143,8 +3152,10 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
           continue
     let wrapped := n.front == '`' && related.contains (marker key) && related.contains (marker n)
     -- A private column keeps its identity even when another input is open.
-    if !supplied && n.front == '`' && related == [key] && syntax?.any (·.key.front == '{') then
-      members := members.push {p with text := key}
+    if !supplied && n.front == '`' && related.contains key && !related.contains n &&
+        syntax?.any (·.key.front == '{') then
+      let slot := if syntax?.any (·.key == marker n) && related.getLast? == some (marker key) then marker key else key
+      members := members.push {p with text := slot}
       continue
     if syntax?.isNone && !supplied && !related.isEmpty then
       if n.front == '{' then continue

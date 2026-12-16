@@ -2872,6 +2872,25 @@ pub fragment Quote(place out, syntax `col`=First)
             changed = request("api", path="lib.vive", source=text.replace(f"Buy={price}", "Buy=19"))
             self.assertEqual(changed["fingerprint"] != pin, price != 9)
 
+    def test_review_joins_a_quoted_component_with_an_open_catalog_slot(self):
+        text = """codes Book_apple_b_b = Buy=7
+codes Book_apple_c_c = Buy=8
+codes Book_apple_b_c = Buy=9
+fragment Price(place out, syntax book, syntax {`side`}, n:word=word(Book_{book}_{`side`}_{`side`}::Buy))
+  out = n
+pub fragment Quote(place out, syntax flavor=b)
+  expand Price(out,`apple`,flavor)
+"""
+        app = "import lib (Quote)\npub fn main()-> n:word\n  expand Quote(n,c)\n"
+        fixed = text.replace("`apple`,flavor", "`apple`,b")
+        for src, answer in ((text, 8), (fixed, 7)):
+            run = request("run", source=app, path="app.vive", files={"lib.vive": src}, entry="main")
+            self.assertEqual(run["observation"]["result"], answer)
+            pin = request("api", path="lib.vive", source=src)["fingerprint"]
+            for price in (7, 8, 9):
+                changed = request("api", path="lib.vive", source=src.replace(f"Buy={price}", "Buy=19"))
+                self.assertEqual(changed["fingerprint"] != pin, price in (7, answer))
+
     def test_forwarded_column_keeps_its_catalog(self):
         reader = """codes Rates columns fee:f32
   fee 11

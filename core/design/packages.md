@@ -1399,6 +1399,9 @@ helper call. Suppose `{name}` is passed to `syntax col`. Inside
 supplies `pear` when the caller passes `apple`. If the helper has a
 default such as `word(Book_{key}::Buy)`, look for the `Book_pear`
 price in `constants` even if the public default selects `Book_apple`.
+A quoted part contributes its letters to a longer catalog name.
+Passing the literal `` `pear` `` to this helper also selects
+`Book_pear::Buy`.
 Review prices reachable through overrides before updating an explicit
 template pin.
 

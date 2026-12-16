@@ -5545,6 +5545,10 @@ If `{name}` supplies `apple` to `syntax col`, a subsequent
 `static for {col} in [pear]` can make the bare operand `apple`
 select `pear`. Template review MUST include a helper default reached
 through that override.
+A quoted component contributes its letters to a composed catalog
+name. If a helper receives literal `` `apple` `` for `book` and defaults
+to `word(Book_{book}::Buy)`, template review MUST include
+`Book_apple::Buy`.
 A literal code member prefix MUST stay fixed. With `k = X`,
 `Rates::k{k}` selects `Rates::kX`.
 Distinct roots MUST stay distinct even when the completed names have
