@@ -1808,11 +1808,13 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         -- An exact hole in the call reads the named column. A hole
         -- added to review another spelling can still read its lexical name.
         let alias := rebound n
-        let direct := alias && Frame.Family.bracedName n && !supplied && role pattern == role n &&
-          !(argument? known key).any (·.privateColumn? == some n) &&
+        let term := if supplied then value name else Frame.Family.unbraced name
+        let slot := alias && (if supplied then Frame.Family.bracedName term && term == column else
+          Frame.Family.bracedName n && role pattern == role n &&
+            !(argument? known key).any (·.privateColumn? == some n))
+        let direct := slot &&
           call?.any (fun c => c.operands.any (fun p => !omitted p && operandText p == n))
         let open_ := varies key || varies name || alias && !direct
-        let term := if supplied then value name else Frame.Family.unbraced name
         if open_ || key?.isNone && composed column && pattern.contains '{' &&
             (choices pattern fun _ => #[term]).contains term then
           active := true
@@ -2280,7 +2282,7 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
 /-- An explicit operand hides the helper's parameter name. A range
     supplying a required operand uses the name as a caller lookup. -/
 private def callInputs (available : Links) (args : List Operand) (supply : String → Option Observed → Option Fixed)
-    (read : String → Bool × Observed) (queries : String → Links → List String)
+    (read : String → Bool × Observed) (queries : Frame.TemplateInput → String → Links → List String)
     (spelled : Operand → Option Spelling := fun _ => none) (tuple? : Option Nat := none)
     (privateSlots : Keys := {}) :
     Captured × Links × List Actual :=
@@ -2302,7 +2304,7 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
       let argument := !omitted p && !(mentions parameters.get {} text).isEmpty
       -- Resolve a supplied expression at its original type sites. Later
       -- helpers may forward it verbatim or embed it in another expression.
-      let layouts := if omitted p then [] else queries text expressions.get
+      let layouts := if omitted p then [] else queries p.input text expressions.get
       let tuple? := tuple?.bind fun i => if suppliedTuple p then some (i,text) else none
       {text := raw,reads,layouts,tuple?,kind := if argument then .caller else .fixed}
     let given := !omitted p && !p.input.captured
@@ -4284,7 +4286,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let text := Frame.Family.roleKey column
               known.insert operand (some {site := f.definitionId,text,literal := true,spelling? := some {caller := true}})
             let (args,inputs,ids) := callInputs route.get target.operands
-              (fixedArgument b f.definitionId keys true · ·) (fun _ => (false,[])) (fun _ _ => []) (tuple? := tuple?)
+              (fixedArgument b f.definitionId keys true · ·) (fun _ => (false,[])) (fun _ _ _ => []) (tuple? := tuple?)
             some ((fixedInputs g b args true,inputs),ids)
           else none
           let spellings := if both && !pairs.isEmpty then
@@ -4316,7 +4318,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 delivered := frames
                 if seen then continue
               let (supplied,links,actuals) := callInputs (if g.assembly then lexical.get else links.get)
-                operands supply read (fun text values =>
+                operands supply read (fun input text values =>
+                  -- An unfilled syntax hole first acquires a layout
+                  -- when the receiving declaration uses it as a type.
+                  if g.statements && !input.captured && Frame.Family.bracedName text &&
+                      (input? local_ text).isNone then [] else
                   layoutTypes b f loops (.pure local_) text values (caller := true)) spelled tuple? privateSlots
               let slots := if !g.statements then {} else
                 (holes.zip values).foldl (init := inherited) fun slots (k,v) => slots.insert k (supply v none)

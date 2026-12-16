@@ -876,6 +876,10 @@ Supply `` `T` `` for a helper’s `syntax T` and
 let that helper bind `static for T in [Y]`. With no competing
 caller slot, forwarding `` {`T`} `` selects `Y`. Editing
 an unrelated private type leaves that layout promise intact.
+The caller can itself supply `` {`T`} `` to `syntax Q`.
+If the helper binds `` static for {`T`} in [Y] `` and forwards
+`Q`, the default reads `Y`. The unfilled hole in the caller
+contributes no other type to that read.
 If an earlier input supplied the suffix of a name whose prefix
 is still open, an unrelated row leaves the suffix intact. A
 later row can bind the complete name.

@@ -2032,13 +2032,15 @@ pub fragment Decide(place dst)
         ("{T}", "T", "{`T`}", "Q", "{T}", "u16"),
         ("{`T`}", "`T`", "T", "{`T`}", "T", "u8"),
         ("R", "T", "Q", "{`T`}", "Q", "u64"),
+        ("R", "{`T`}", "Q", "{`T`}", "Q", "u8"),
     ):
         provider = inner % (formal, column, forwarded)
         client = outer % (caller, supplied)
         slots.write_text(provider)
-        old = capture(client)["referencedTypes"]
+        old = capture(client)
+        assert capture(client + "type Spare = u64\n") == old
         slots.write_text(provider.replace(layout, "array<u8,9>"))
-        assert capture(client.replace(layout, "array<u8,9>"))["referencedTypes"] != old
+        assert capture(client.replace(layout, "array<u8,9>"))["referencedTypes"] != old["referencedTypes"]
     # An exact hole can be spelled differently from the formal it
     # selects. Unknown private names in that file are still unreachable.
     for caller, key, hole in (("R", "T", "{`T`}"), ("{`T`}", "Q", "{T}")):
