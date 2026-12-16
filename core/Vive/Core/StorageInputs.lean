@@ -2,6 +2,7 @@
 import Vive.Core.ScalarInputs.Uses
 import Vive.Core.IR.Operands
 import Vive.Core.IR.StoredTypes
+import Vive.Core.Check.PlaceKeys
 import Vive.Core.Requirements.Structural
 import Vive.Core.IR.TypeTraversal
 import Vive.Core.DeferredIndex
@@ -41,10 +42,7 @@ def Arenas.contains (a : Arenas) (t : Ty) : Bool :=
     (explicit || a.fields.get) && a.stored t
   else explicit
 
-abbrev LoanTypes := Thunk (Array Slot × Arenas)
-
-def loans (p : Checked) (d : Proc) (shared := Arenas.forLoans p) : LoanTypes :=
-  deferredIndex fun _ => (d.slots.toArray,shared)
+abbrev Targets := Thunk (Array Slot × Arenas)
 
 @[inline] def withLoan? (grant : Nat → Nat → Option α) : Op → Option α
   | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .compactLast dst src
@@ -53,17 +51,87 @@ def loans (p : Checked) (d : Proc) (shared := Arenas.forLoans p) : LoanTypes :=
   | .openWindow ⟨dst,src,_,_,_⟩ => grant dst src
   | _ => none
 
-private def writableLoan (grants : LoanTypes) := withLoan? fun dst src =>
+private def writableLoan (grants : Targets) := withLoan? fun dst src =>
   let (slots,shared) := grants.get
   let writable := match slots[dst]!.ty with
     | .ref t | .slice t => shared.contains t
     | t => t.isExclusiveView
   if writable then some src else none
 
+def directWrites (g : Targets) (op : Op) :=
+  op.foldOperands (writableLoan g op).toList (fun changed role slot =>
+    if role matches .write | .update | .take | .clear then slot :: changed else changed) (fun x _ => x)
+
+@[inline] def exclusive (d : Proc) (s : Slot) :=
+  (s.binding matches some (.edit _)) || d.takenInputs?.any (·.contains s.name)
+
+/-- Forwarding a stored loan also forwards its auxiliary bank. Review
+    both effects, including overrides and calls through unmarked inputs. -/
+private def retainedMember (ctx : Forwarding p) (shared : Arenas) (name : String) (i : Nat) := Id.run do
+  let some q := ctx.find? name | return false
+  if q.decl.args[i]!.ty.isScalar then return ScalarInputs.preserves p q i ctx
+  return (forwardingPlan p (name,i) ctx).all fun (n,j) =>
+    (ctx.find? n).any fun worker =>
+      let d := worker.decl
+      let s := d.args[j]!
+      let targets := deferredIndex fun _ => (d.slots.toArray,shared)
+      s.live && s.ty.isLoan && !s.ty.isExclusiveView && !exclusive d s &&
+        !d.isMethod && d.nativeLeaf.isNone && worker.code.all fun
+        | .step (.call ..) .. => true
+        | .step (.bank bank) .. => ScalarInputs.bankKeeps d bank j
+        | .step op .. => !(directWrites targets op).contains j
+        | _ => true
+
+structure Scoped where
+  owners : Array (Option Nat)
+  retains : String → Nat → Bool
+
+/-- Retain the original slot of a stored loan and of each sibling
+    exposed with it. Parent slots precede their children. -/
+def Scoped.member? (s : Scoped) (i : Nat) : Option Nat := do
+  let owner ← s.owners[i]!
+  guard (owner != i)
+  return owner
+
+def Scoped.forwarded (s : Scoped) (name : String) (args : List Nat) :=
+  Analysis.Indexed.filterMap args fun pos i => do
+    let owner ← s.member? i
+    guard (!s.retains name pos)
+    return owner
+
+def Scoped.partition (s : Scoped) (g : Targets) : Op → Bool
+  | .pack r ids | .unpack r ids =>
+    s.owners[r]!.isSome && Check.partition (g.get.1[·]!) r ids
+  | _ => false
+
+structure LoanTypes where
+  targets : Targets
+  members : Option Scoped
+
+abbrev LoanTypes.get (g : LoanTypes) := g.targets.get
+
+def loans (p : Checked) (d : Proc) (shared := Arenas.forLoans p) : LoanTypes :=
+  let targets := deferredIndex fun _ => (d.slots.toArray,shared)
+  let members : Option Scoped := if !d.args.any (fun s => s.origins.isSome && s.ty.owns) then none else
+    let slots := targets.get.1
+    let owners := Slot.indexHomes slots
+      (fun i => if slots[i]!.origins.isSome && slots[i]!.ty.owns then some i else none)
+      (fun xs parent _ => xs[parent]!)
+    some ⟨owners,retainedMember (.indexed p) shared⟩
+  ⟨targets,members⟩
+
 def writes (grants : LoanTypes) : Instr → List Nat
-  | .step (.call ..) .. => []
-  | .step op .. => op.foldOperands (writableLoan grants op).toList (fun changed role slot =>
-      if role matches .write | .update | .take | .clear then slot :: changed else changed) (fun x _ => x)
+  | .step (.call name _ args _) .. => grants.members.elim [] (·.forwarded name args)
+  | .step op .. =>
+    let direct := directWrites grants.targets op
+    match grants.members with
+    | none => direct
+    | some s =>
+      if s.partition grants.targets op then [] else
+      let effects := match op with
+        | .bank (.save k _) | .bank (.restore _ k) => k :: direct
+        | _ => direct
+      direct ++ effects.filterMap s.member?
   | _ => []
 
 /-- Every declared read gets its own check. Forwarding to a physical
@@ -71,12 +139,10 @@ def writes (grants : LoanTypes) : Instr → List Nat
 def uses (ctx : Forwarding p) (grants : LoanTypes) : Instr → List Nat
   | .step (.call name _ args _) .. =>
     let promised := ((ctx.find? name).map (·.decl.requiredReadOnly)).getD []
-    Analysis.withMembers args.length promised fun read =>
+    let possible := Analysis.withMembers args.length promised fun read =>
       Analysis.Indexed.filterMap args fun j slot => if read j then none else some slot
+    grants.members.elim possible fun s => s.forwarded name args ++ possible
   | ins => writes grants ins
-
-@[inline] def exclusive (d : Proc) (s : Slot) :=
-  (s.binding matches some (.edit _)) || d.takenInputs?.any (·.contains s.name)
 
 def headerRead (d : Proc) (s : Slot) (i : Nat) :=
   d.requiredReadOnly.contains i || d.valueInputs.contains s.name ||

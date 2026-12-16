@@ -302,7 +302,8 @@ def bodyUses (p : Checked) (q : CheckedProc) (arenas : Arenas) : FormalPlan.Uses
     if exclusive d s || (d.nativeLeaf.isSome && !headerRead d s i)
     then none else some []
   q.code.foldl (fun rows ins => match ins with
-    | .step (.call ..) .. => ScalarInputs.retain d ProcInstance.mk rows ins
+    | .step (.call ..) .. =>
+      FormalPlan.clearWritten (ScalarInputs.retain d ProcInstance.mk rows ins) (writes grants ins)
     | _ => FormalPlan.clearWritten rows (writes grants ins)) inputs
 
 end Vive.Core.StorageInputs

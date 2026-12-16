@@ -61,7 +61,9 @@ private def changes (g : StorageInputs.LoanTypes) (dst src : Nat) :=
 
 private theorem writes (g : StorageInputs.LoanTypes)
     (loan : StorageInputs.withLoan? (fun d i => some (d,i)) op = some (dst,src)) :
-    StorageInputs.writes g (.step op y n) = dst :: changes g dst src := by
+    StorageInputs.writes g (.step op y n) = match g.members with
+      | none => dst :: changes g dst src
+      | some s => (dst :: changes g dst src) ++ (dst :: changes g dst src).filterMap s.member? := by
   unfold StorageInputs.withLoan? at loan
   split at loan <;> cases loan
   all_goals try rfl
@@ -69,11 +71,41 @@ private theorem writes (g : StorageInputs.LoanTypes)
   rename_i series
   cases series <;> rfl
 
-private theorem used {p : Checked} (ctx : ScalarInputs.Forwarding p) (g)
-    (loan : StorageInputs.withLoan? (fun d i => some (d,i)) op = some (dst,src)) :
-    StorageInputs.uses ctx g (.step op y n) = StorageInputs.writes g (.step op y n) := by
-  unfold StorageInputs.withLoan? at loan
-  split at loan <;> cases loan <;> rfl
+private theorem localWrites (ctx : ScalarInputs.Forwarding p) (g : StorageInputs.LoanTypes) (ins : Instr) :
+    StorageInputs.writes g ins ⊆ StorageInputs.uses ctx g ins := by
+  unfold StorageInputs.uses
+  split
+  · simp only [StorageInputs.writes]
+    cases g.members <;> simp
+  · exact fun _ h => h
+
+private theorem preserved {p : Checked} {q : CheckedProc}
+    (found : p.findProc? q.decl.name = some q) (body : !q.decl.isMethod && q.decl.nativeLeaf.isNone)
+    (plan : StorageInputs.ReadPlan (.indexed p) q i) (slot : i < q.decl.args.length) (here : ins ∈ q.code) :
+    i ∉ StorageInputs.writes (StorageInputs.loans p q.decl) ins := by
+  rcases plan with local_ | followed
+  · exact fun changed => local_ _ here (localWrites (.indexed p) _ _ changed)
+  have pos : Inputs.Scalar.Position p (q.decl.name,i) := ⟨q,found,slot⟩
+  have seen := pos.visited
+  rw [←Inputs.Scalar.indexed p] at seen
+  have hit : (ScalarInputs.Forwarding.indexed p).find? q.decl.name = some q :=
+    (p.proceduresByName_eq _).trans found
+  exact followed _ _ _ seen hit body _ here
+
+/-- A call from an exposed member of a verified read passes the
+    forwarded-position check even if its receiver declares a read. -/
+theorem retained {p : Checked} {q : CheckedProc}
+    (found : p.findProc? q.decl.name = some q) (body : !q.decl.isMethod && q.decl.nativeLeaf.isNone)
+    (plan : StorageInputs.ReadPlan (.indexed p) q i) (slot : i < q.decl.args.length)
+    (members : (StorageInputs.loans p q.decl).members = some s)
+    (here : .step (.call name types args windows) y n ∈ q.code)
+    (actual : args[j]? = some a) (field : s.member? a = some i) : s.retains name j := by
+  have no := preserved found body plan slot here
+  cases changed : s.retains name j <;> try rfl
+  exact False.elim <| no (by
+    simp only [StorageInputs.writes,members,Option.elim,StorageInputs.Scoped.forwarded]
+    apply List.mem_filterMap.mpr
+    exact ⟨(a,j),List.mk_mem_zipIdx_iff_getElem?.mpr actual,by simp [field,changed,guard]⟩)
 
 /-- Successful review of an ordinary body excludes writable destination
     storage from direct loans at the reviewed type. -/
@@ -84,23 +116,21 @@ theorem Shared.safe {p : Checked} {q : CheckedProc} (layouts : Records.Valid p.r
   obtain ⟨src,dst,target,op,y,n,input,_,_,slot,kind,member,loan⟩ := shared
   let g := StorageInputs.loans p q.decl
   have here : IR.Instruction.step op y n ∈ q.code := Array.mem_toList.mp member
-  have no : i ∉ StorageInputs.writes g (.step op y n) := by
-    rcases plan with local_ | followed
-    · rw [← used (.indexed p) _ loan]
-      exact local_ _ here
-    have pos : Inputs.Scalar.Position p (q.decl.name,i) := ⟨q,found,(List.getElem?_eq_some_iff.mp input).1⟩
-    have seen := pos.visited
-    rw [←Inputs.Scalar.indexed p] at seen
-    have hit : (ScalarInputs.Forwarding.indexed p).find? q.decl.name = some q :=
-      (p.proceduresByName_eq _).trans found
-    exact followed _ _ _ seen hit body _ here
+  have no : i ∉ StorageInputs.writes g (.step op y n) :=
+    preserved found body plan (List.getElem?_eq_some_iff.mp input).1 here
   rw [writes g loan] at no
+  have kept : i ∉ dst :: changes g dst i := by
+    intro present
+    apply no
+    cases g.members with
+    | none => exact present
+    | some _ => exact List.mem_append_left _ present
   apply (Storage.forLoans_iff layouts ty).mp
   apply Bool.eq_false_iff.mpr
   intro yes
   have atDst := slotAt _ slot
   rcases kind with kind | kind
-  all_goals simp [g,StorageInputs.loans,deferredIndex,Thunk.get,changes,atDst,kind,yes] at no
+  all_goals simp [g,StorageInputs.LoanTypes.get,StorageInputs.loans,deferredIndex,Thunk.get,changes,atDst,kind,yes] at kept
 
 theorem seed (b : Borrows q i ty) (exposed : k ∈ StorageInputs.exposed layouts q.decl ty) :
     ((q.decl.name,some i),k) ∈ StorageInputs.openLoans layouts q := by

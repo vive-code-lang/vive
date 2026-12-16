@@ -322,6 +322,7 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   [`Storage.stored_subst`](ViveProofs/Packages/Storage/Substitution.lean) follows instantiated fields, so a phantom argument adds no storage.
   For validated records, `Storage.ofChecked_iff` and `forLoans_iff` show that both compiler queries return true exactly when a type’s representation includes a destination arena.
   In an ordinary body, [`Loans.Shared.safe`](ViveProofs/Packages/Loans.lean) rules out a destination in the declared target of a shared reference or slice loan taken directly from a reviewed owner.
+  Opening or rejoining an anchored record in its original field slots changes the partition. A write to an exposed member counts against the enclosing input. [`Loans.retained`](ViveProofs/Packages/Loans.lean) shows that a verified read checks the receiving position when a call forwards such a member. This includes the auxiliary stack of a stored loan.
   [`Loans.Substitution.exact`](ViveProofs/Packages/Loans/Arguments.lean) characterizes the conditions for one shared loan.
   For a formed type, [`Substitution.ofChecked` and `ofRechecked`](ViveProofs/Packages/Loans/Layouts.lean) derive the layout, termination and scope facts from the Core checker.
   Type arguments must match the procedure’s arity and be scalar wherever a numeric parameter requires it.

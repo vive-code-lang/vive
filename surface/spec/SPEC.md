@@ -3597,6 +3597,12 @@ A typed child in a place record may name projections of its direct fields. Paren
 
 A borrow can be bound or returned as a value. In `needle := &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag := bucket.hash` reads the scalar value. A writable field can receive that value directly. For example, `p.serial = other.serial` reads through `other:&Packet` and updates `edit p:Packet`. To assign a borrow such as `dst.loan = &src.value` to an anchored record, the source must satisfy the field’s declared origin. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
 
+Given `opaque record Row anchored bytes at:word data:bytes`, a function
+with inputs `src:bytes, row:Row@src` can read `row.data.u16be[@row.at]`.
+The offset is in bytes within the stored window. The window keeps its
+original backing even if the record is nested inside another position.
+See [positions tied to views](../../core/spec/SPEC.md#positions-tied-to-one-or-two-views).
+
 When a destination has scalar type `T` and the source has type
 `&T`, an assignment copies the value of the referent and retains
 the reference. A bare shared scalar name supplies this value type to

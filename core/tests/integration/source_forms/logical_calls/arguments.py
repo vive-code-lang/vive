@@ -358,6 +358,32 @@ pub fn caller(n:word):word
 """)
         self.assert_rejected([VIVE, "check", self.source], "duplicate slot")
 
+    def test_stored_window_keeps_its_origin_and_bank(self):
+        source = """opaque record Row anchored bytes at:word data:bytes
+proc look(read v:bytes, offset:word, n?:word) ok = n err =
+  bytes.read n v offset u16be ?
+  return ok
+end
+proc pick(src:bytes, read row:Row@src, n?:word) ok = n err =
+  locals size:word
+  bytes.len size row.data
+  call look row.data row.at n ?
+  add n n size
+  return ok
+end
+pub fn caller(i:word):word
+  src := b"abcd"
+  row:Row@src := Row(i,src[1..])
+  using row
+  on fail return 99
+  return pick(src,row)?
+"""
+        fn = self.export(source, [WORD], outputs=1)
+        assert [observe(fn, i)[0] for i in range(3)] == [0x6263 + 3, 0x6364 + 3, 99]
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("bytes.read n v offset u16be ?", "save v 7\n  restore n v ?"))
+        self.assert_rejected([VIVE, "check", self.source], "edit row")
+
     def test_a_reference_to_a_field_value_keeps_the_earlier_snapshot(self):
         source = """record Row x:word derive copy forget
 record Box inner:Row derive copy forget

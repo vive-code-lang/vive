@@ -150,13 +150,16 @@ def Builder.borrow (b : Builder) (site : Line) (token : String) (ty : Ty) : Buil
   let line : Line := {location := site.location, content := ["ref.local",temp,token]}
   ({b.push loan with before := b.before.push line},temp)
 
-/-- Opening leaves requires a writable product at every step. -/
-private def canOpen (records : List Record) (origin : LayoutSite) (ty : Ty) (fields : List String) :=
-  !(ty matches .ref _) && (fields.foldlM (m := Option) (init := ty) fun t f => do
+/-- A stored loan keeps its original anchored home. Other shared
+    operands take snapshots or borrow the field directly. -/
+private def canOpen (records : List Record) (origin : LayoutSite)
+    (root : Slot) (shared : Bool) (fields : List String) :=
+  (!shared || root.origins.isSome) && !(root.ty matches .ref _) &&
+    (fields.foldlM (m := Option) (init := root.ty) fun t f => do
     let .named n args := t | none
     let r ← records.find? (·.name == n)
     guard (r.canOpenAt origin && r.cases.isEmpty)
-    return (← r.fieldType? args f).2).isSome
+    return (← r.fieldType? args f).2).any fun t => !shared || t.isLoan
 
 /-- Clearing a place or changing its auxiliary stack needs its original slot. -/
 private def needsHome (site : Line) (token : String) := match site.words with
@@ -175,9 +178,7 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   -- An opened product binds all its children. A later operand can
   -- reuse one of those slots without walking the layout again.
   if usePlace && (b.position? token).isSome then return (b,token)
-  -- Unpacking writes the parent. Shared roots lend or copy their
-  -- fields through the same checked projections as shared references.
-  if usePlace && !d.requiredReadOnly.contains root && canOpen records d.layoutSite ty fields then
+  if usePlace && canOpen records d.layoutSite b.slots[root]! (d.requiredReadOnly.contains root) fields then
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields
