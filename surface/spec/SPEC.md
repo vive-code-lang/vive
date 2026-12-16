@@ -393,8 +393,9 @@ only these checks request the read. On either entry `checkedBy` lists
 alternative paths. Each uses the same conditions as `ifChecked`.
 
 A `readOnly` duty covers a scalar. An `ownerRead` duty covers a stored
-owner. `ifReadOnly` names the caller input and `position` names the
-selected method’s input, both in source slots. When the caller needs
+owner, including its saved-word stack. `ifReadOnly` names the caller
+input and `position` names the selected method’s input, both in source
+slots. When the caller needs
 its input preserved, the method must preserve the indicated position. An
 `ownerRead` duty without `ifReadOnly` comes from a declared read. If
 the duty is executable, it applies to every call of that body, including

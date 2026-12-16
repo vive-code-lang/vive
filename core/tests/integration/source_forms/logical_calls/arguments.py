@@ -386,6 +386,22 @@ pub fn caller(i:word):word
         self.source.write_text(source.replace("bytes.read n v offset u16be ?", "save v 7\n  restore n v ?"))
         self.assert_rejected([VIVE, "check", self.source], "edit row")
 
+    def test_a_read_only_callee_cannot_change_a_record_stack(self):
+        for op in ("save item 7", "restore v item ?"):
+            self.source.write_text(f"""record Item key:word derive copy forget
+record Row item:Item derive copy forget
+proc cache(read item:Item) ok = err =
+  locals v:word
+  {op}
+  return ok
+end
+proc inspect(read row:Row) ok = err =
+  call cache row.item ?
+  return ok
+end
+""")
+            self.assert_rejected([VIVE, "check", self.source], "input 'item' requires edit")
+
     def test_a_reference_to_a_field_value_keeps_the_earlier_snapshot(self):
         source = """record Row x:word derive copy forget
 record Box inner:Row derive copy forget

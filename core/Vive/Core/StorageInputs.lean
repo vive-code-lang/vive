@@ -125,14 +125,13 @@ def writes (grants : LoanTypes) : Instr → List Nat
   | .step (.call name _ args _) .. => grants.members.elim [] (·.forwarded name args)
   | .step op .. =>
     let direct := directWrites grants.targets op
+    let effects := match op with
+      | .bank (.save k _) | .bank (.restore _ k) => k :: direct
+      | _ => direct
     match grants.members with
-    | none => direct
+    | none => effects
     | some s =>
-      if s.partition grants.targets op then [] else
-      let effects := match op with
-        | .bank (.save k _) | .bank (.restore _ k) => k :: direct
-        | _ => direct
-      direct ++ effects.filterMap s.member?
+      if s.partition grants.targets op then [] else effects ++ effects.filterMap s.member?
   | _ => []
 
 /-- Every declared read gets its own check. Forwarding to a physical

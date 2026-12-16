@@ -2260,7 +2260,7 @@ Byte loads can replace only their successful destination, and byte stores change
 
 A live record or a shared reference to it can supply a `word` field. For example, `set dst row.header.size` reads the current size. With `read row:Row`, calls and arithmetic such as `add dst row.header.size 1` read the field without unpacking `row`. A write or `clear` of the field requires access to the original place. Every field on the path must be readable from the caller's module. The checker applies the usual ownership and shared-borrow rules, and the temporary references end at the read. [Native cases](../tests/integration/source_forms/logical_calls/arguments.py)
 
-An auxiliary stack belongs to a particular slot. You can `save stack row.header.size` through a shared record. Both `save row.header.size value` and `restore dst row.header.size` require writable access to the field.
+An auxiliary stack belongs to a particular slot. Saving to or restoring from the stack of an owning input requires write access to that input, including through forwarded calls. You can `save stack row.header.size` through a shared record. Both `save row.header.size value` and `restore dst row.header.size` require writable access to the field.
 
 Storage queries borrow their source. For example, `buffer.len n row.data` and `buffer.borrow r row.data i ?` can read an initialized buffer in a read-only record. The buffer stays in place, and `r` keeps it borrowed until last use. Array and cursor lengths, buffer capacity, `cell.borrow` and `span.open` can use a shared field the same way. On a shared owner field, `owner.len` and `owner.load` read through a loan with the usual bounds and failure rules.
 
