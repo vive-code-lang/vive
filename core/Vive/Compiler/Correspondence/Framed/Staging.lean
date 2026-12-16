@@ -8,21 +8,21 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
 open Frame.Order (Phase Phases)
 
-def labelPosition (s : Frame.Script) (key : String) := (Capture.lookup s key).toOption.getD 0
+def labelPosition (s : Frame.Script) (key : String) := (Capture.operationAt s key).toOption.getD 0
 
-private theorem positioned {s : Frame.Script} (h : (Capture.lookup s key).isOk = true) :
-    Capture.lookup s key = .ok (labelPosition s key) := by
-  cases l : Capture.lookup s key <;> simp [labelPosition,l,Except.toOption,Except.isOk,Except.toBool] at *
+private theorem positioned {s : Frame.Script} (h : (Capture.operationAt s key).isOk = true) :
+    Capture.operationAt s key = .ok (labelPosition s key) := by
+  cases l : Capture.operationAt s key <;> simp [labelPosition,l,Except.toOption,Except.isOk,Except.toBool] at *
 
 def NamedInput.phase (x : NamedInput) (s : Frame.Script) : Phase :=
   ⟨labelPosition s x.first,labelPosition s x.ready⟩
 
 abbrev NamedInput.Scoped (x : NamedInput) (s : Frame.Script) :=
-  (Capture.lookup s x.first).isOk = true ∧ (Capture.lookup s x.ready).isOk = true ∧
+  (Capture.operationAt s x.first).isOk = true ∧ (Capture.operationAt s x.ready).isOk = true ∧
     x.read?.all (fun r => decide ((x.phase s).first ≤ labelPosition s r.first ∧ labelPosition s r.first ≤ (x.phase s).ready)) = true
 
 theorem NamedInput.Scoped.located {x : NamedInput} (h : x.Scoped s) :
-    Capture.lookup s x.first = .ok (x.phase s).first ∧ Capture.lookup s x.ready = .ok (x.phase s).ready ∧
+    Capture.operationAt s x.first = .ok (x.phase s).first ∧ Capture.operationAt s x.ready = .ok (x.phase s).ready ∧
       ∀ r, x.read? = some r → (x.phase s).first ≤ labelPosition s r.first ∧ labelPosition s r.first ≤ (x.phase s).ready := by
   refine ⟨positioned h.1,positioned h.2.1,?_⟩
   intro r present
@@ -57,7 +57,7 @@ def Occurs (s : Frame.Script) (label : String) (p : Frame.Order.Program) (q : Ch
     (start out : Slots) (log : List Frame.Order.Event) (pc : Nat) (seen : Nat → Frame.Order.Visit)
     (trail : Frame.Order.Trail) :=
   let place := labelPosition s label
-  Capture.lookup s label = .ok place ∧
+  Capture.operationAt s label = .ok place ∧
     Frame.Order.Projected p q policy start place (seen place).slots (seen place).events ∧
     (seen place).events <+: log ∧ (place,seen place) ∈ (pc,Frame.Order.Visit.mk out log)::trail ∧
     (pc :: trail.map Prod.fst).count place = 1
@@ -73,7 +73,7 @@ theorem Staged.visits {plan : InvocationPlan} (h : plan.Staged p q inv policy st
         (seen (x.phase p.script).first).events <+: (seen (x.phase p.script).ready).events := by
   obtain ⟨t,path,marked⟩ := h.2.once
   let phases := plan.stages p.script inv.pc
-  have helper (label) (site : Capture.lookup p.script label = .ok (labelPosition p.script label))
+  have helper (label) (site : Capture.operationAt p.script label = .ok (labelPosition p.script label))
       (point : phases.Marker (labelPosition p.script label)) :
       Occurs p.script label p q policy start out log inv.pc seen t := by
     obtain ⟨actual,before⟩ := h.2.at_ _ point

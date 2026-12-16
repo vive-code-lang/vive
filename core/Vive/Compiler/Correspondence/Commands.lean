@@ -267,11 +267,18 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
   let labels := Std.HashMap.ofList d.labels
   let propagated := refusalExit? forms
   let pc := fun n => (labels[n]?).elim (throw s!"missing source label '{n}'") pure
-  let mut reads ← o.reads.toList.filterMapM fun r => do
-    let u : ReadUse := ⟨← operands.index r.place,← operands.index r.saved,
-      ← pc (markAt true r.start),← pc (markAt true r.stop)⟩
-    -- Distinct source markers can resolve to the same instruction.
-    return if u.start == u.stop && u.place == u.saved then none else some u
+  let mut reads := []
+  for r in o.reads do
+    let place ← operands.index r.place
+    let saved ← operands.index r.saved
+    let first ← pc (markAt true r.start)
+    -- An unchanged register must survive setup too. A snapshot begins
+    -- at the copy itself, after the renewed field loans.
+    let start := if place == saved then first else operationStart d first
+    let u : ReadUse := ⟨place,saved,start,operationStart d (← pc (markAt true r.stop))⟩
+    if first < start then reads := ⟨place,place,first,start⟩ :: reads
+    if u.start != u.stop || u.place != u.saved then reads := u :: reads
+  reads := reads.reverse
   let binary (site : Nat) (x y : String) (uses : List ReadUse) : Result (Nat × Arg × Arg × List ReadUse) := do
     let first ← pc (markAt true site)
     let pos := operationStart d first

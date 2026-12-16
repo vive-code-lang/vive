@@ -181,6 +181,28 @@ pub fn caller(i:word):word
         assert [observe(fn, i)[0] for i in (0, 1)] == [42, 99]
         self.check_framed("sourceProgram", "sourceSlicePair")
 
+    def test_renewed_fields_preserve_earlier_scalar_reads(self):
+        fn = self.export("""record Box a b:word[2] derive copy forget
+fn peek(view row:Box):word => row.a[0]
+fn change(edit n:word, by:word):word
+  n +%= by
+  return n
+fn pair(x y:word):word => 100 *% x +% y
+fn read(row:Box, by:word):word
+  old := peek(row)?
+  items := if old < change(edit old,by)? then row.a[..] else row.b[..]
+  prior := old +% items[1]
+  drop items
+  base := peek(row)?
+  return pair(prior,(if base < old then row.a[..] else row.b[..])[0])?
+pub fn caller(by:word):word
+  row := Box([65,67],[66,69])
+  return read(row,by)?
+""", [WORD], outputs=1)
+        assert observe(fn, 0) == (13466,)
+        assert observe(fn, 1) == (13365,)
+        self.check_framed("sourceProgram", "sourceSafety")
+
     def test_tuple_uses_renewed_fields_after_an_earlier_result(self):
         fn = self.export("""record Box a b:word[2] derive copy forget
 fn peek(view row:Box):word => row.a[0]

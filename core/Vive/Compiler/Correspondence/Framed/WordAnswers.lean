@@ -63,7 +63,8 @@ def operands (w : Words) (e : Surface.Expr) :=
 
 abbrev Preserved (s : Frame.Script) (first test_ : Nat) (src held : Arg) :=
   (src = held ∧ (first = test_ ∨ (src matches .lit _) = true)) ∨
-    ∃ r ∈ s.reads, r.start = first ∧ first < test_ ∧ test_ ≤ r.stop ∧ src = .reg r.place ∧ held = .reg r.saved
+    ∃ r ∈ s.reads, src = .reg r.place ∧ held = .reg r.saved ∧ r.start < test_ ∧ test_ ≤ r.stop ∧
+      (r.start = first ∨ (first < r.start ∧ ⟨r.place,r.place,first,r.start⟩ ∈ s.reads))
 
 def Before (w : Words) (s : Frame.Script) (first test_ : Nat) (name : String) :=
   match Capture.operand s name,Capture.operand s w.left with

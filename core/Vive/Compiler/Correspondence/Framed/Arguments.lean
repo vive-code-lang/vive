@@ -24,7 +24,7 @@ namespace InvocationPlan
 
 def SampleAt (plan : InvocationPlan) (script : Frame.Script) (i : Nat) (place : String) (fields : InputAccess) (pc : Nat) :=
   ∃ arg read_, plan.arguments.inputs[i]? = some arg ∧ arg.read? = some read_ ∧ read_.origin = (place,fields) ∧
-    Capture.lookup script read_.first = .ok pc
+    Capture.operationAt script read_.first = .ok pc
 
 def reads (plan : InvocationPlan) :=
   plan.arguments.inputs.filterMap (fun x => x.read?.map (x,·))
@@ -35,7 +35,7 @@ private theorem member {plan : InvocationPlan} (h : pair ∈ plan.reads) :
   obtain ⟨r,found,rfl⟩ := Option.map_eq_some'.mp hit
   exact ⟨mem,found⟩
 
-def position (s : Frame.Script) (r : InputRead) := (Capture.lookup s r.first).toOption.getD 0
+def position (s : Frame.Script) (r : InputRead) := (Capture.operationAt s r.first).toOption.getD 0
 
 private theorem position_eq (got : Invocation.resolve s i arg r actual = .ok (c,mode)) :
     position s.script r = c.time false := by
@@ -196,7 +196,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
         x.formal = f.name ∧ i.Argument plan.signature x.formal pos slot ∧ ∀ r, x.read? = some r →
           ∃ src mode, Custody.Owned p q i.pc slot r.place r.access ∧ Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
             let at_ := position p.script r
-            Capture.lookup p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
+            Capture.operationAt p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
               (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧
               liveAt out slot = Invocation.deliver (Invocation.byReference p.script slot r.place r.access) (mode.load (seen at_).slots src) ∧
               ∀ w ∈ i.windows, w.position ≠ pos

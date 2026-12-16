@@ -30,7 +30,7 @@ structure ReadUse where
   saved : Nat
   start : Nat
   stop : Nat
-  deriving Inhabited
+  deriving Inhabited, DecidableEq
 
 structure Lifetime where
   source : Arg

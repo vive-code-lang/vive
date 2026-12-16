@@ -79,12 +79,12 @@ def resolve (s : Frame.Order.Program) (i : Invocation) (arg : NamedInput) (r : I
     (actual : Nat) : Result (Capture × Lifetime.Mode) := do
   let (src,mode) ← input s r.place r.access
   let saved ← Capture.operand s.script (r.saved arg)
-  let first ← Capture.lookup s.script r.first
+  let first ← Capture.operationAt s.script r.first
   let (held,storage,offset,commit) ← staging r s i first saved actual
   return (⟨src,held,actual,storage,offset,first,commit⟩,mode)
 
 theorem resolve_source (h : resolve s i arg r actual = .ok (c,mode)) :
-    input s r.place r.access = .ok (c.value,mode) ∧ Capture.lookup s.script r.first = .ok c.readAt ∧ c.destination = actual := by
+    input s r.place r.access = .ok (c.value,mode) ∧ Capture.operationAt s.script r.first = .ok c.readAt ∧ c.destination = actual := by
   obtain ⟨⟨_,_⟩,src,rest⟩ := Result.bind_ok h
   obtain ⟨_,_,rest⟩ := Result.bind_ok rest
   obtain ⟨_,at_,rest⟩ := Result.bind_ok rest

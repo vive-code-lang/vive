@@ -1548,6 +1548,12 @@ For an explicit `&x` or `&row.field` input, the
 follows the acquired loan to every consuming instruction aligned with
 that source call. Another arm can lend a different place through the
 same slot. Each call has its own proof of the value received.
+If a later operand edits an earlier scalar, the
+[condition proof](../Vive/Compiler/Correspondence/Framed/ConditionReads.lean)
+follows the original value across any renewed field loans to its snapshot,
+then follows the snapshot to the comparison. The
+[call proof](../Vive/Compiler/Correspondence/Framed/Staging.lean)
+uses the same operand positions to verify evaluation order.
 
 For a [generic input](../tests/integration/object_views/README.md), the
 caller can infer the element type from a copied selection. The reader

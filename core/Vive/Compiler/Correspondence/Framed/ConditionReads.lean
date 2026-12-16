@@ -32,13 +32,14 @@ private theorem Leaf.Inside.start {l : Leaf} (trace : Inside c l a b) :
 /-- Recover a checkpoint within this particular operand visit, even
     when the worker evaluated the same condition in an earlier loop. -/
 theorem Leaf.Inside.earlier {c : Context} {l : Leaf} {mark : Checkpoint} (trace : Inside c l a b)
-    (first : mark.first = l.term.2.first) (known : mark.Valid c.proc.decl.slots.length (edge c))
+    (first : l.term.2.first ≤ mark.first) (known : mark.Valid c.proc.decl.slots.length (edge c))
     (live : mark.live b.index) :
     ∃ v, Inside c l a v ∧ v.index = mark.first ∧ v.events <+: b.events ∧
       mark.value b.index b.slots = mark.value mark.first v.slots := by
   induction trace with
   | entry h i inside =>
-    exact ⟨_,.entry h i inside,i.trans first.symm,by simp,by rw [i,first]⟩
+    have at_ := Nat.le_antisymm (i ▸ first) live.1
+    exact ⟨_,.entry h i inside,at_,by simp,by rw [at_]⟩
   | @next past now prior step loc ih =>
     by_cases eq : now.index = mark.first
     · exact ⟨_,.next prior step loc,eq,by simp,by rw [eq]⟩
@@ -51,20 +52,30 @@ theorem Leaf.Inside.earlier {c : Context} {l : Leaf} {mark : Checkpoint} (trace 
     obtain ⟨v,was,pos,pref,eq⟩ := ih h.1
     exact ⟨v,was,pos,pref.trans pre,h.2.trans eq⟩
 
+private theorem Leaf.Inside.readBefore {c : Context} {r : Frame.ReadUse} (trace : Inside c l a b)
+    (member : r ∈ c.program.script.reads) (first : l.term.2.first ≤ r.start)
+    (passed : r.start < b.index) (last : b.index ≤ r.stop) :
+    ∃ v, Inside c l a v ∧ v.index = r.start ∧ v.events <+: b.events ∧
+      readArg v.slots (.reg r.place) = readArg b.slots (.reg r.saved) := by
+  have valid : r.lifetime.point.Valid c.proc.decl.slots.length (edge c) :=
+    (c.held r member).point (dec := c.proc.decl) (policy := c.policy) member
+  obtain ⟨v,at_,pos,pref,eq⟩ := trace.earlier (mark := r.lifetime.point) first valid ⟨Nat.le_of_lt passed,last⟩
+  refine ⟨v,at_,pos,pref,?_⟩
+  have prev : b.index ≠ r.start := Nat.ne_of_gt passed
+  simp only [Frame.Lifetime.point,Frame.ReadUse.lifetime,prev,↓reduceIte,Frame.Lifetime.Mode.loaded,Frame.Lifetime.content] at eq
+  simp only [readArg,eq]
+
 private theorem Words.Preserved.read {c : Context} (trace : Inside c l a b)
     (h : Preserved c.program.script l.term.2.first b.index src held) :
     ∃ v, Inside c l a v ∧ v.index = l.term.2.first ∧ v.events <+: b.events ∧ readArg v.slots src = readArg b.slots held := by
-  rcases h with ⟨rfl,same | lit⟩ | ⟨r,member,i,passed,last,rfl,rfl⟩
+  rcases h with ⟨rfl,same | lit⟩ | ⟨r,member,rfl,rfl,passed,last,start | ⟨early,setup⟩⟩
   · exact ⟨b,trace,same.symm,by simp,rfl⟩
   · obtain ⟨old,first,pre⟩ := trace.start
     exact ⟨_,old,first,pre,by cases src with | lit _ => rfl | reg _ => contradiction⟩
-  · have valid : r.lifetime.point.Valid c.proc.decl.slots.length (edge c) := (c.held r member).point (dec := c.proc.decl) (policy := c.policy) member
-    have live : r.lifetime.point.live b.index := ⟨(show r.start ≤ b.index by omega),last⟩
-    obtain ⟨v,at_,pos,pref,eq⟩ := trace.earlier (mark := r.lifetime.point) i valid live
-    refine ⟨v,at_,pos.trans i,pref,?_⟩
-    have prev : b.index ≠ r.start := by omega
-    simp only [Frame.Lifetime.point,Frame.ReadUse.lifetime,prev,↓reduceIte,Frame.Lifetime.Mode.loaded,Frame.Lifetime.content] at eq
-    simp only [readArg,eq]
+  · simpa only [start] using trace.readBefore member (Nat.le_of_eq start.symm) passed last
+  · obtain ⟨u,past,pos,pref,val⟩ := trace.readBefore member (Nat.le_of_lt early) passed last
+    obtain ⟨v,seen,loc,pre,eq⟩ := past.readBefore setup (Nat.le_refl _) (pos ▸ early) (Nat.le_of_eq pos)
+    exact ⟨v,seen,loc,pre.trans pref,eq.trans val⟩
 
 def Words.Original (w : Words) (c : Context) (l : Leaf) (start at_ : Position) :=
   (∀ key, (w.operands l.term.1).1 = some key →
