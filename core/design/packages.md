@@ -6067,6 +6067,12 @@ The same order applies if a helper uses `static for K in rows`
 with `syntax rows=[K,R]` and the call keeps that default.
 When the list is a public input, review the fields selected by
 its default even if some callers supply their own list.
+For example, if `static if ready == 1` guards the call, supplying
+`1` for `syntax ready=0` can activate both fields while keeping
+`rows=[K,R]`. Follow that input through helper arguments and
+earlier `static` word bindings when you review the grant. In
+`static for (go,K) in [(ready,K),(0,R)]`, only the first row
+can activate a field guarded by `static if go == 1`.
 If the helper uses `static for i,K in rows` and `static if i == 0`,
 check the first row’s call and the calls in `static else` for
 the remaining rows. If a row supplies `dst` as a layout name,

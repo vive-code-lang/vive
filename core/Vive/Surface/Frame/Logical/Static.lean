@@ -157,13 +157,14 @@ open scoped Vive.Analysis.ResultOrder Lean.Order
 
 mutual
 
-def expand (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String (Array Token) :=
+def expand (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token)
+    (offer : Option (Token → Bool) := none) : Except String (Array Token) :=
   let (pending,tokens) := RowBinding.rebind pending tables tokens
-  if tokens.any (·.text == "static") then walk pending tables path tokens 0 [] #[] else .ok tokens
+  if tokens.any (·.text == "static") then walk pending tables path tokens 0 [] #[] offer else .ok tokens
 partial_fixpoint
 
 def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
-    (levels : List Level) (out : Array Token) : Except String (Array Token) := do
+    (levels : List Level) (out : Array Token) (offer : Option (Token → Bool) := none) : Except String (Array Token) := do
   if i+1 ≥ tokens.size then return out.push tokens.back!
   let head := tokens[i]!
   let active := scope i levels
@@ -172,16 +173,24 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
   if head.text != "static" || !(["for","expand","if","let"].contains (FamilyDirective.operation tokens i) || alternative tokens i) then
     let last := Rows.stop tokens i
     let row ← Elements.row pending i removed tables path (written tokens i last removed)
-    walk pending tables path tokens last active (out ++ row)
+    walk pending tables path tokens last active (out ++ row) offer
   else
-    let (kind,first) ← read tables path tokens i
+    let parsed := read tables path tokens i
+    -- A supplied slot may bind another value in the caller. Keep both
+    -- arms for that row and evaluate its fixed neighbours normally.
+    let both := offer.any fun supplied =>
+      let control := FamilyDirective.operation tokens i
+      parsed.toOption.isNone ||
+        (control == "let" || control == "if") &&
+          (tokens.extract (i+2) (Rows.stop tokens i)).any supplied
+    let (kind,first) ← if both then pure (Directive.condition (some true),Rows.stop tokens i) else parsed
     let body ← area tables path tokens i first
     match kind with
     | .condition test =>
       let enabled ← choose path head i levels test
-      let level := Level.mk head.column (removed+body.shift) body.stop test
+      let level := Level.mk head.column (removed+body.shift) body.stop (if both then some false else test)
       let pos := if enabled then first else body.stop
-      walk pending tables path tokens pos (level :: active) out
+      walk pending tables path tokens pos (level :: active) out offer
     | .family selection =>
       let source := tokens.extract first body.stop
       let splice := tokens[i+1]!.text != "for"
@@ -191,13 +200,13 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
       let marker := tokens.back!
       let rest := if body.stop+1 ≥ tokens.size then none else some (pending,tokens)
       let rows ← RowBinding.foldM pending i anchor.line first source (body.shift+removed) selection tables out tokens fun acc index bound context => do
-        let nested ← expand (some context) tables path (bound.push marker)
+        let nested ← expand (some context) tables path (bound.push marker) offer
         return enclose acc anchor splice nested outer index repeated
-      rest.elim (.ok (rows.push marker)) fun next => walk next.1 tables path next.2 body.stop active rows
+      rest.elim (.ok (rows.push marker)) fun next => walk next.1 tables path next.2 body.stop active rows offer
 partial_fixpoint monotonicity by
   unfold RowBinding.foldM
   repeat' monotonicity
-  cases rest <;> dsimp only [Option.elim] <;> repeat' monotonicity
+  all_goals cases rest <;> dsimp only [Option.elim] <;> repeat' monotonicity
 
 end
 

@@ -1085,6 +1085,11 @@ its label shares a spelling with a captured place or with an
 input to an enclosing invocation.
 If a public input defaults to a row list, its approval includes
 the ordered selections made when the caller omits that input.
+A caller can independently select an arm by supplying a different
+control input. The template’s approval MUST include the reachable
+provider fields of that arm, including when earlier static words or
+helper parameters convey the control value. A fixed condition
+on another row still selects only its enabled arm.
 A caller's separate syntax input can select a different field
 and MUST retain its choices in the same promise.
 A private use of the same spelling independent of the binding,

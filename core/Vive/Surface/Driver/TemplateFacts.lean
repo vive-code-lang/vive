@@ -235,7 +235,8 @@ private def fieldsOn (books : String → Frame.Codes) (path : CallPath) (call : 
 private def issuedFields? (books : String → Frame.Codes) (path : CallPath) (lines : Array Nat)
     (compact := false) (columns : List Nat := []) : Option IssuedFields := do
   guard ((path.selected || !columns.isEmpty) && path.closed)
-  fieldsOn books path (← path.issue true) lines compact columns
+  let invoked ← path.call?.get
+  fieldsOn books path (invoked.withConstants path.root) lines compact columns
 
 /-- A protected caller column can pass through a syntax argument even
     when a loop normally shadows that input. Bind a symbolic cell with
@@ -2103,10 +2104,10 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
 /-- Follow complete field paths on the same rows that bind the
     invocation. An open operand still needs its symbolic choices. -/
 private def issuedLayouts? (b : Review) (path : CallPath)
-    (previous : List TypeSelection) (rows? : IssuedCall → Option (Array Frame.ExpandedRow)) : Option (List TypeSelection) := do
+    (previous : List TypeSelection) (mixed : Bool) (rows? : IssuedCall → Option (Array Frame.ExpandedRow)) : Option (List TypeSelection) := do
   let file := path.root.file
-  let call ← path.issue true
-  let rows ← rows? call
+  let invoked ← (path.guarded?.getD path.call?).get
+  let rows ← rows? (invoked.withConstants path.root)
   let inputs := path.root.parameters.filterMap fun p =>
     if p.input.captured then none else some (Frame.Family.roleKey p.key)
   let openName := fun (sites : Array Frame.RowOrigin) (t : Token) =>
@@ -2114,7 +2115,8 @@ private def issuedLayouts? (b : Review) (path : CallPath)
       (Frame.ownerAt? sites t.toSite).all fun o => o.inputs?.all (·.definition == path.root.definitionId)
   for row in rows.pop do
     guard (!(← (lex file row.text 1).toOption).any (openName #[row.origin]))
-  let (sites,ts) ← (issuedTokens file rows).toOption
+  let guarded? := if mixed || path.guarded?.isSome then some path.root else none
+  let (sites,ts,_,_) ← (issuedSpelling file rows 0 true (guarded? := guarded?)).toOption
   let layouts := b.headers.get.calls.byteLayouts
   let mut start := 0
   let mut keys := []
@@ -2150,7 +2152,7 @@ private def inputLayouts (b : Review) (path? : Option CallPath)
     (key : String) (previous : List TypeSelection) : List TypeSelection :=
   if !previous.any (fun ref => b.headers.get.calls.byteLayouts.contains ref.key) then previous else
   let selected? := (path?.filter (·.selected)).bind fun path =>
-    issuedLayouts? b path previous fun call => (call.inputRow? key).map call.headers.push
+    issuedLayouts? b path previous false fun call => (call.inputRow? key).map call.headers.push
   selected?.getD previous
 
 /-- Follow the types of layouts and conversions in source order. A forwarded
@@ -8270,9 +8272,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               unless item.layouts.any (·.key == t) do item := {item with layouts := {key := t} :: item.layouts}
         if call.suppliedRoot && !b.headers.get.calls.byteLayouts.isEmpty then
           if let some path := b.callPath?.filter fun path => path.selected || !loops.isEmpty then
-            if let some columns := Scopes.columnLines? selectors j loops true path.optional then
-              let rows? := fun (c : IssuedCall) => (c.rows columns #[j]).toOption
-              if let some keys := issuedLayouts? b path item.layouts rows? then
+            if let some (columns,mixed) := Scopes.projection? selectors j loops true path.optional (path? := some path) then
+              let cols := if mixed.isEmpty then columns else (mixed ++ columns).eraseDups.mergeSort (· <= ·)
+              let rows? := fun (c : IssuedCall) => (c.rows cols #[j]).toOption
+              if let some keys := issuedLayouts? b path item.layouts (!mixed.isEmpty) rows? then
                 item := {item with layouts := keys}
         let layouts := lists.flatMap (·.layouts) ++ item.layouts
         unless layouts.isEmpty do modify fun r => {r with layouts := layouts.reverseAux r.layouts}
@@ -8306,7 +8309,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           else if let some group := group? then site.elim loops (·.select group)
           else loops
         let callPath? := if !procedural || !g.statements then none else
-          b.callPath?.bind fun p => CallPath.enter p g.definitionId selectors j loops
+          b.callPath?.bind fun p => p.enter g.definitionId selectors j loops
+            (if wordSites.isEmpty && (loops.isEmpty || p.closed) then "" else written)
         let mut calls := []
         -- A literal column passed straight from the public fragment
         -- to ordinary syntax formals already has exact operand slots.

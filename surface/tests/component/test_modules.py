@@ -8450,12 +8450,15 @@ pub fn put(edit dst:mutbytes):word
   expand Send(dst,Write)
   return 1
 """
-        def observe(lib, expected):
-            files = {"wire.vive": wire}
-            run = request("run", path="app.vive", source=app, files={**files, "lib.vive": lib},
+        def review(lib, caller, layout, expected):
+            files = {"wire.vive": layout}
+            run = request("run", path="app.vive", source=caller, files={**files, "lib.vive": lib},
                           entry="put", inputs=["hex:ffffffff"])
             self.assertEqual(run["observation"]["mutableBytes"], [expected])
-            api = request("api", path="lib.vive", source=lib, files=files)
+            return request("api", path="lib.vive", source=lib, files=files)
+
+        def observe(lib, expected):
+            api = review(lib, app, wire, expected)
             self.assertEqual({item["fields"][0]["offsetBytes"] for item in api["byteLayouts"]}, {1, 2})
             return api["fingerprint"]
 
@@ -8470,14 +8473,38 @@ pub fn put(edit dst:mutbytes):word
         shared = named.replace("A as K, B as R", "A as dst, B as call").replace("[K,R]", "[dst,call]")
         observe(shared, [255, 1, 1, 2])
         public = named.partition("pub fragment Send")[0].replace("fragment Pick", "pub fragment Send")
-        pins = []
-        for order, byte in (("le", 1), ("be", 2)):
-            files = {"wire.vive": wire.replace("u16le@1", f"u16{order}@1")}
-            run = request("run", path="app.vive", source=app, files={**files, "lib.vive": public},
-                          entry="put", inputs=["hex:ffffffff"])
-            self.assertEqual(run["observation"]["mutableBytes"], [[255, byte, 1, 2]])
-            pins.append(request("api", path="lib.vive", source=public, files=files)["fingerprint"])
-        self.assertNotEqual(*pins)
+        enabled = public.replace("syntax label", "syntax ready=0, syntax label")
+        enabled = enabled.replace("      expand Give", "      static if ready == 1\n        expand Give")
+        forwarded = public.partition("pub fragment Send")[0] + """\
+fragment Pick(place dst, syntax next, static ready, syntax via={ready}, static active={via}, syntax label=K, syntax rows=[K,R])
+  static chosen := active
+  static for label in [Other]
+    static for K in rows
+      static if `chosen` == 1
+        expand Give(dst,next,{K}.tag)
+fragment Relay(place data, syntax call, syntax control)
+  expand Pick(data,call,control)
+pub fragment Send(place data, syntax call, static flag)
+  static saved := flag
+  expand Relay(data,call,(0 + saved))
+"""
+        override = app.replace("Send(dst,Write)", "Send(dst,Write,1)")
+        changed = wire.replace("u16le@1", "u16be@1")
+        for provider, caller in ((public, app), (enabled, override), (forwarded, override)):
+            little = review(provider, caller, wire, [255, 1, 1, 2])
+            big = review(provider, caller, changed, [255, 2, 1, 2])
+            self.assertNotEqual(little["fingerprint"], big["fingerprint"])
+
+        # Only the first tuple can activate its field.
+        pairs = named.replace("syntax label", "static ready, syntax label")
+        pairs = pairs.replace("syntax call)", "syntax call, static flag)").replace("Pick(data,call)", "Pick(data,call,flag)")
+        pairs = pairs.replace("for K in rows", "for (enabled,K) in [(ready,K),(0,R)]")
+        pairs = pairs.replace("      expand Give", "      static selected := enabled\n      static if selected == 1\n        expand Give")
+        little = review(pairs, override, wire, [255, 1, 2, 255])
+        big = review(pairs, override, changed, [255, 2, 1, 255])
+        dormant = review(pairs, override, wire.replace("u16le@2", "u16be@2"), [255, 1, 2, 255])
+        self.assertNotEqual(little["fingerprint"], big["fingerprint"])
+        self.assertEqual(little["fingerprint"], dormant["fingerprint"])
         for original in (source, named, guarded, unused):
             swapped = original.replace("A as K, B as R", "B as K, A as R")
             self.assertNotEqual(observe(original, [255, 1, 1, 2]), observe(swapped, [255, 1, 2, 2]))
