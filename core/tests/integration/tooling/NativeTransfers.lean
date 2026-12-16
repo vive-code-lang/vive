@@ -108,6 +108,14 @@ def ProgramTests.transfers : IO Unit := do
       "bool ok = provider(" ++ xs ++ "a.data, " ++ len ++ ", b.data, b.len, &stage);" ++
       "if (!ok) return false; *dst = stage; return true; }")
   let args := String.join (inputs.map fun v => s!"{v.name}, ")
+  let pairs := inputs.map fun v => s!"const uint64_t *p{v.name}, size_t n{v.name}, "
+  let decls := inputs.map fun v => "vv_slice " ++ v.name ++ " = { p" ++ v.name ++ ", n" ++ v.name ++ " };"
+  let typed := "bool entry(uint64_t first, " ++ String.join pairs ++ "uint64_t *dst) {" ++
+    String.join decls ++ "bool stage; if (!worker(first, " ++ args ++ "&stage)) return false;" ++
+    "*dst = stage; return true; }"
+  let some w := C.Objects.Public.Parser.parse [] typed | throw (IO.userError "lost typed export")
+  unless w.slices == List.range' 1 inputs.length && w.flags == [inputs.length+1] do
+    throw (IO.userError "moved a slice or Boolean stage past another argument")
   let some h := provider words args "a.len" | throw (IO.userError "lost a wide borrowed provider")
   let dst := inputs.length + 2
   unless h.body.operands == (List.range dst).map some ++ [none] && h.body.success == [(dst,dst)] do

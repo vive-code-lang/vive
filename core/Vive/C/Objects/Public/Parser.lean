@@ -45,17 +45,23 @@ private def cast (edit : Bool) (elem : String) : Tokens → Option Tokens
   | .symbol "(" :: .name "const" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: tail => if edit then none else some tail
   | ts => if elem == "uint8_t" then some ts else none
 
+private def descriptor (edit : Bool) (elem ptr len : String) : Read (String × Bool) := fun ts => do
+  let .name kind :: .name id :: .symbol "=" :: .symbol "{" :: ts := ts | none
+  let slice := kind == "vv_slice"
+  let ts ← if slice then some ts else cast edit elem ts
+  let .name p :: .symbol "," :: .name n :: .symbol "}" :: .symbol ";" :: ts := ts | none
+  guard (if edit then kind == "vv_mutbytes" else kind == "vv_bytes" || slice)
+  guard (Scalar.Lexer.identifier id && p == ptr && n == len)
+  return ((id,slice),ts)
+
 private def readLocals (i : Nat) (operands defs : List String) (slices : List Nat) :
     List Formal → Tokens → Option (List String × List String × List Nat × Tokens)
   | [],ts => some (operands.reverse,defs.reverse,slices.reverse,ts)
   | ⟨.reference ..,name,none⟩::more,ts
   | ⟨.number _,name,_⟩::more,ts => readLocals (i+1) (name::operands) defs slices more ts
-  | ⟨.span edit elem ..,ptr,some len⟩::more,
-      .name kind :: .name id :: .symbol "=" :: .symbol "{" :: ts => do
-    let .name p :: .symbol "," :: .name n :: .symbol "}" :: .symbol ";" :: ts ← if kind == "vv_slice" then some ts else cast edit elem ts | none
-    guard (if edit then kind == "vv_mutbytes" else kind == "vv_bytes" || kind == "vv_slice")
-    guard (Scalar.Lexer.identifier id && p == ptr && n == len)
-    readLocals (i+1) (id::operands) (id::defs) (if kind == "vv_slice" then i::slices else slices) more ts
+  | ⟨.span edit elem ..,ptr,some len⟩::more,ts => do
+    let ((id,slice),ts) ← descriptor edit elem ptr len ts
+    readLocals (i+1) (id::operands) (id::defs) (if slice then i::slices else slices) more ts
   | _,_ => none
 
 def locals (i : Nat) := readLocals i [] [] []
