@@ -346,6 +346,30 @@ pub fn caller(n:word):word
             self.source.write_text(program.replace("&row.left", "&row.right"))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
+    def test_open_defaults_keep_their_own_result_lenders(self):
+        source = """record Job value:word derive copy forget
+fragment Read(place dst,place a,place b,syntax first={peer},syntax second={peer})
+  static for first in [a]
+    static for second in [b]
+      f := fn(x:word) -> r:&word@{a}
+        return &{first}.value
+      q := f(0)?
+      ref.word(dst,q)
+      drop(q)
+pub fn caller() -> answer:word
+  x := Job(11)
+  y := Job(23)
+  i:&Job := &x
+  j:&Job := &y
+  expand Read(answer,i,j)
+"""
+        for default in ("{peer}", "{`peer`}"):
+            with self.subTest(default=default):
+                caller = source.replace("{peer}", default)
+                self.assertEqual(observe(self.export(caller, [], outputs=1)), (11,))
+                self.source.write_text(caller.replace("@{a}", "@{b}"))
+                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
+
     def test_equal_defaults_keep_independent_edits_and_loans(self):
         source = """record Row left right third:word derive copy forget
 fragment Store(place row,syntax outer=right,syntax inner=right)
