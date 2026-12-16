@@ -43,23 +43,6 @@ private def referencedTypes (scope : Thunk TypeScope) (edges : Thunk Source.Reac
   let facts := (own.elim used used.erase).toList.filterMap fun name => (shape name).map (name,·)
   if facts.isEmpty then [] else [("referencedTypes",Json.mkObj facts)]
 
-/-- A public layout reveals its states and exposed labels. Private fields
-    keep their positions and types without publishing their names. -/
-private def frameRows (exports : List Surface.Package.ExportedName) (frames : List Source.Declaration)
-    (refs : List String → Option String → List (String × Json)) : Result (List (String × String × Json)) := do
-  if exports.isEmpty then return []
-  let labels := Thunk.mk fun _ => Analysis.groupRows exports fun e => (e.symbol,e.name)
-  let mut rows := []
-  for d in frames do
-    let "frame" :: key :: _ := d.words | continue
-    let some names := labels.get[key]? | continue
-    let parsed ← Frontend.Layouts.schema (d.header.file.getD "") {} d
-    for f in parsed.rev do
-      let roots := Surface.Driver.typeRoots (f.fields.filterMap (·.type))
-      let shape := (frameLayout f).mergeObj (Json.mkObj (refs roots none))
-      rows := names.map (fun name => (name,"type",shape)) ++ rows
-  return rows
-
 private def includeTypes (frames : FrameNames) (refs : List String → Option String → List (String × Json)) :
     Json → List String → Json := fun row types =>
   let roots := Surface.Driver.typeRoots types
@@ -79,42 +62,45 @@ def slotIndex (written : WrittenTypes) (frames : List Source.Declaration) : Slot
     guard (!slots.isEmpty)
     return (Source.Targets.name p.name,slots))
 
-def dataLabels (identity : String) (modules : List Surface.Package.Interface)
-    (field : Source.FileExports → Source.Symbols) : Source.LabelIndex :=
-  let entries := Surface.Package.exportedNames identity modules fun m => field m.exports
-  Analysis.groupRows entries fun e => (e.symbol,e.name)
-
-/-- Lookup workers carry a word index. Their source headers give the result
-    type and any offsets table a caller needs to iterate individual rows. -/
-private def tableRows (labels : Source.LabelIndex) (frames : List Source.Declaration)
-    (wanted : String → Bool) : List (String × String × Json) :=
-  if labels.isEmpty then [] else frames.flatMap fun d =>
-    match d.tableHeader with
-    | ["static","table",key] =>
-      let names := (labels.getD key []).filter wanted
-      names.map fun name => (name,"table",staticTableShape d)
-    | "table" :: key :: ty :: rest =>
-      let names := (labels.getD key [] ++ labels.columnNames key).filter wanted
-      let offsets := match rest with
-        | ["offsets",index,width] => [("offsets",Json.mkObj [("table",toJson index),("type",toJson width)])]
-        | _ => []
-      let row := Json.mkObj (("type",toJson ty) :: offsets)
-      names.map fun name => (name,"table",row)
-    | _ => []
-
-/-- Code members are constants. Attribute columns expose their types. -/
-private def codeRows (labels : Source.LabelIndex) (frames : List Source.Declaration)
-    (wanted : String → Bool) : Result (List (String × String × Json)) := do
-  if labels.isEmpty then return []
+/-- A frame, code family or table keeps its owner at a reexport. Only
+    selected labels need the checked header or its reachable slot types. -/
+private def dataRows (identity : String) (modules : List Surface.Package.Interface)
+    (exports : List Surface.Package.ExportedName) (frames : List Source.Declaration)
+    (refs : List String → Option String → List (String × Json)) : DeclarationRows := fun wanted => do
+  let labels := fun (es : List Surface.Package.ExportedName) =>
+    Analysis.groupRows es fun e => (e.symbol,e.name)
+  let tables := labels (Surface.Package.exportedNames identity modules (·.exports.tables))
+  let codes := labels (Surface.Package.exportedNames identity modules (·.exports.codes))
+  if exports.isEmpty && tables.isEmpty && codes.isEmpty then return []
+  let layouts := Thunk.mk fun _ => labels exports
   let mut rows := []
   for d in frames do
-    let "codes" :: key :: _ := d.header.words | continue
-    let names := (labels.getD key []).filter wanted
-    if names.isEmpty then continue
-    let columns := Surface.Frame.CodeColumns.schema? d
-    let group ← Surface.Frame.CodeGroup.read d columns.isSome
-    let row := codeFamily group columns
-    for name in names do rows := (name,"codes",row) :: rows
+    let (names,field,row) ← match d.words with
+      | "frame" :: key :: _ => do
+        let some names := layouts.get[key]? | continue
+        let f :: _ := (← Frontend.Layouts.schema (d.header.file.getD "") {} d).rev | continue
+        let roots := Surface.Driver.typeRoots (f.fields.filterMap (·.type))
+        pure (names,"type",(frameLayout f).mergeObj (Json.mkObj (refs roots none)))
+      | "codes" :: key :: _ => do
+        let names := (codes.getD key []).filter wanted
+        if names.isEmpty then continue
+        let columns := Surface.Frame.CodeColumns.schema? d
+        let group ← Surface.Frame.CodeGroup.read d columns.isSome
+        pure (names,"codes",codeFamily group columns)
+      | ["static","table",key] => do
+        let names := (tables.getD key []).filter wanted
+        if names.isEmpty then continue
+        pure (names,"table",staticTableShape d)
+      | "table" :: key :: _ => do
+        let names := (tables.getD key [] ++ Source.LabelIndex.columnNames tables key).filter wanted
+        if names.isEmpty then continue
+        let _ :: _ :: ty :: rest := d.tableHeader | continue
+        let offsets := match rest with
+          | ["offsets",index,width] => [("offsets",Json.mkObj [("table",toJson index),("type",toJson width)])]
+          | _ => []
+        pure (names,"table",Json.mkObj (("type",toJson ty) :: offsets))
+      | _ => continue
+    for name in names do rows := (name,field,row) :: rows
   return rows
 
 /-- Admission and inspection use the same retained definitions, even at a reexport. -/
@@ -163,7 +149,6 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       if !wanted w.name then [] else
         (params w (saved pinned? w.name)).map fun (k,v) => (w.name,k,v)
     let visible := exports.filter fun e => wanted e.name
-    let inputs := inputs ++ (← frameRows visible frames refs)
     let types := visible.flatMap fun e =>
       let row := (shape e.symbol).toList.map fun self =>
         (e.name,"type",self.mergeObj (Json.mkObj (refs [e.symbol] (some e.symbol))))
@@ -177,9 +162,8 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
         let facts := offer w.worker w.shape
         return (label,facts.mergeObj (Json.mkObj (params w claim?)))
       (e.name,"methods",Json.mkObj methods) :: row
-    let tables := tableRows (dataLabels identity modules (·.tables)) frames wanted
-    let codes ← codeRows (dataLabels identity modules (·.codes)) frames wanted
-    let types := inputs ++ types ++ tables ++ codes
+    let headers ← dataRows identity modules visible frames refs wanted
+    let types := inputs ++ headers ++ types
     if selected.isEmpty then return types
     let (shapes,_) ← Surface.Driver.templateFacts files (.ofList (selected.map fun e => (e.1,e.1)))
       (close := includeTypes {layouts := files.publicCalls.frames} refs)
