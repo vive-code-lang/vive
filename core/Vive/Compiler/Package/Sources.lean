@@ -78,7 +78,7 @@ def reviewInputs (units : List Unit) (templates : Surface.Package.Templates)
     if f.signature?.isSome && !archived.contains f.file then
       let ns := scopes.getD f.file {}
       scopes := scopes.insert f.file {ns with templates := ns.templates.insert key key}
-  let calls ← dependencyCalls units true
+  let calls := (← dependencyCalls units true).bindAliases
   -- Bound targets look up public workers in shared and private workers by their linker ID.
   let calls := {calls with shared := calls.own,definitions := archived,frames := data.frames,tables.workers := data.tables}
   let codes := {data.codes with products := Thunk.mk fun _ => Source.Headers.Products.index ⟨data.shapes,calls⟩}

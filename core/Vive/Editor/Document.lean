@@ -93,7 +93,7 @@ def Document.findProcedure (d : Document) (name : String) (line column : Nat) : 
 
 def Document.atSpan (d : Document) (ts : Token × Token) : Location := ⟨d.uri,d.span ts⟩
 
-def nameToken (t : Token) := t.text.front == '`' || Identifier.valid t.text
+def nameToken (t : Token) := Surface.Frame.Logical.Calls.nameToken t
 
 /-- Find the first component of a dotted name. A leading dot after
     an indexed or call receiver belongs to the selected suffix. -/
@@ -117,26 +117,7 @@ def Document.nameAt (d : Document) (t : Token) (part := t.unquoted.text) (row :=
   let (name,j) := pathName row n part
   (name,d.start (if j == n then t else row[j]!))
 
-open Surface.Frame.Logical in
-/-- A parenthesized value can itself receive a selector. -/
-def receiverStart? (row : Array Token) (stop : Nat) : Option Nat := do
-  let mut depth := 0
-  for k in [:stop] do
-    let j := stop-1-k
-    let text := row[j]!.text
-    if text == ")" || text == "]" then depth := depth + 1
-    else if depth > 0 then
-      if text == "(" || text == "[" then depth := depth - 1
-      if depth == 0 && text == "(" then
-        if j == 0 then return j
-        let prev := row[j-1]!
-        if !nameToken prev && !(prev.text matches ">" | ">>") then return j
-        if Calls.reserved.contains prev.text && (j == 1 || Calls.inlineStart row 0 stop == j-1) then return j
-    else if text != "?" && text != "." then
-      guard (nameToken row[j]!)
-      if j > 0 && row[j-1]!.text == "." then continue
-      return j
-  none
+def receiverStart? (row : Array Token) (stop : Nat) := Surface.Frame.Logical.Calls.receiverStart? row stop
 
 /-- Token bounds of the same-line receiver preceding a dotted suffix. -/
 def Document.receiverBounds? (doc : Document) (dot : Position) : Option (Nat × Nat) := do

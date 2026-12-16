@@ -5221,6 +5221,18 @@ is exposed as `pub type Words = bytes<P>`, pin `Words.type` to cover the
 layout of `P` in `referencedTypes`. This catches an endianness change to
 a field selected by `xs.key[0]`.
 
+If a fragment defaults to `syntax e=src.Cell[0]`, its `template` entry
+includes the selected byte layout in `referencedTypes`. The same applies
+to `syntax {T}=Cell` used in `src.{T}[0]`. Changing a private
+`type Cell = bytes<u16le>` to `bytes<u16be>` changes that promise.
+On bytes `01 02` the read changes from 513 to 258. A declared packet
+field, a built-in format or a measurement can hide a layout of the
+same name. An untyped receiver can select the layout if the caller
+supplies bytes. A literal field used only in the private body stays
+private. If an earlier [template promise](../tests/integration/packages/import_contracts.py)
+omits a selected layout, inspect `vive package contract DIR --entry Read`
+and update the saved `Read.template` after reviewing the byte order.
+
 For a public numeric table, pin `table` under the scalar name or
 each column you read. For example, after `pub import prices (Amounts as Totals)`,
 `vive package contract . --entry 'Totals::rate'` describes the

@@ -195,6 +195,28 @@ def inlineStart (ts : Array Token) (i limit : Nat) : Nat :=
     | none => i
   else i
 
+def nameToken (t : Token) := t.text.front == '`' || Identifier.valid t.text
+
+/-- A parenthesized value can itself receive a selector. -/
+def receiverStart? (row : Array Token) (stop : Nat) : Option Nat := do
+  let mut depth := 0
+  for k in [:stop] do
+    let j := stop-1-k
+    let text := row[j]!.text
+    if text == ")" || text == "]" then depth := depth + 1
+    else if depth > 0 then
+      if text == "(" || text == "[" then depth := depth - 1
+      if depth == 0 && text == "(" then
+        if j == 0 then return j
+        let prev := row[j-1]!
+        if !nameToken prev && !(prev.text matches ">" | ">>") then return j
+        if reserved.contains prev.text && (j == 1 || inlineStart row 0 stop == j-1) then return j
+    else if text != "?" && text != "." then
+      guard (nameToken row[j]!)
+      if j > 0 && row[j-1]!.text == "." then continue
+      return j
+  none
+
 def statement (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Nat :=
   let k := if ts[i]!.text == "then" && i != 0 && sameLine ts (i-1) i then i+1 else test.getD i
   if i < k && k < limit then k else inlineStart ts i limit

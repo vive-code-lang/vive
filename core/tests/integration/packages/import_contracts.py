@@ -166,6 +166,10 @@ pub family Layout name
 type Width = u16
 pub family Make name Amount=35
   pub fn name(n:Width):word => Amount + word(n)
+type Little = bytes<u16le>
+type Big = bytes<u16be>
+pub fragment Read(place dst, place src, syntax {T}=Little, syntax other=src.Big[0])
+  dst = src.{T}[0] ^ other
 host H_A item:word
 host H_B item:word
 type Lane_A = u8
@@ -176,9 +180,13 @@ pub family Inspect(Name,tag=A,items=[(H_{tag},Lane_{tag}[2],Hint)])
     pub fn Name(h:T, lanes:U):word => h.item +% word(lanes[0])
 """
     provider = package(work, "fees", source)
-    lib = package(work, "invoice", "pub import fees (SetFee as Set, Make, Bind, Layout, Send, Inspect)\n", "fees")
-    app = package(work, "client_fees", """import invoice (Set, Make, Send, Inspect)
+    lib = package(work, "invoice", "pub import fees (SetFee as Set, Make, Bind, Layout, Send, Inspect, Read)\n", "fees")
+    app = package(work, "client_fees", """import invoice (Set, Make, Send, Inspect, Read)
 instantiate Inspect(read,B)
+pub fn decode(data:bytes):word
+  x := 0
+  expand Read(x, data)
+  return x
 fragment Local(place dst)
   dst = 99
 fragment Deliver(syntax request)
@@ -200,6 +208,7 @@ pub fn main() -> value:word
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     assert invoke(app, "run", "--entry", "read", "--inputs", '[{"item":17},[3,4]]')["result"] == 20
     assert invoke(app, "run", "--entry", "main")["result"] == 42
+    assert invoke(app, "run", "--entry", "decode", "--inputs", "hex:0102")["result"] == 0x0303
     body = provider / "lib.vive"
     body.write_text(source.replace("=> handling", "=> handling +% 1"))
     assert invoke(app, "run", "--entry", "main")["result"] == 43
@@ -214,6 +223,7 @@ pub fn main() -> value:word
                             ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
                             ("H_B item:word", "H_B item:word flag:bool", "Inspect"),
                             ("Lane_B = u16", "Lane_B = u32", "Inspect"),
+                            ("u16le", "u16be", "Read"), ("u16be", "u16le", "Read"),
                             ("Wire n:word", "Wire n:word m:word", "Layout"),
                             ("ready n data", "ready n", "Layout"),
                             ("edit worker:Self", "edit state:Self", "Bind")]:
@@ -222,7 +232,7 @@ pub fn main() -> value:word
     body.write_text("type Spare = u8\n" + source.replace("Hint = word", "Hint = u8"))
     archive = work / "invoice.vpkg"
     invoke(lib, "pack", "-o", archive)
-    for name in ("Set", "Send", "Inspect"):
+    for name in ("Set", "Send", "Inspect", "Read"):
         assert invoke(archive, "contract", "--entry", name) == {name: promise[name]}
 
 
@@ -2782,6 +2792,32 @@ pub asm fragment Give
     assert capture(packet + "packed Scratch x:u32be\n") == old
     new = capture(packet.replace("u16le", "u16be"))
     assert old["referencedTypes"] != new["referencedTypes"]
+
+    # The cut keeps Packet's key. A private implementation read stays private.
+    shadows = """type key = bytes<u24be>
+type u16le = bytes<u24be>
+type Local = bytes<u24be>
+packed Packet key:u16be
+fn cells(data:bytes) -> result:bytes<Packet>@data
+  return data.Packet
+pub fragment Read(place dst, place src, syntax {T}=u16le, syntax e=cells(src)?[1..].key[0])
+  dst = src.{T}[0] ^ e ^ src.Local[0]
+"""
+    pinned = capture(shadows)
+    assert pinned == capture(shadows.replace("u24be", "u32le"))
+    assert pinned["referencedTypes"] != capture(shadows.replace("key:u16be", "key:u16le"))["referencedTypes"]
+
+    (work / "impl.vive").write_text("""type Cell = bytes<u16be>
+pub fragment Read(place dst, place src, syntax items)
+  static for {T} in items
+    dst = src.{T}[0]
+""")
+    rows = """import "impl.vive" (Read)
+type Cell = bytes<u16le>
+pub fragment Decode(place dst, place src, syntax items=[Cell])
+  expand Read(dst, src, items)
+"""
+    assert {t["resolved"]["kind"] for t in capture(rows)["referencedTypes"].values()} == {"bytes<u16le>"}
 
     (work / "impl.vive").write_text(source)
     forwarded = capture('pub import "impl.vive" (choose as pick, Schema as Box)\n')

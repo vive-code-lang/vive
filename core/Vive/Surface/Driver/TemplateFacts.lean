@@ -1030,6 +1030,74 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
     let item := if ty.front == '&' then ty.drop 1 else ty
     (fixedArgument b f.definitionId inputs.get closed item).toList.flatMap (nominalRefs b.providers)
 
+private def layoutField (b : Review) (site : Origin) (inputs : Thunk Captured) (t : Token) : Token := Id.run do
+  let some arg := if t.text.contains '{' then fixedArgument b site inputs.get true t.text
+    else some ({site,text := t.text} : Fixed) | return t
+  let text := if arg.text.contains '{' then
+    bound (inputs.get.filterMap fun _ v => v.map (·.text)) arg.text else arg.text
+  let name := Source.labelName text
+  let some key := (b.providers arg.site.1).nominal? name | return {t with text}
+  return {t with text,role := .signatureType key}
+
+/-- Read a possible field collision in the same layout as the caller.
+    A declared packet retains its fields through cuts. -/
+private def layoutOwner? (f : Frame.DeclarationFamily) (b : Review) (ts : Array Token) (stop : Nat) :
+    Option Core.Ty := do
+  let first ← Frame.Logical.Calls.receiverStart? ts stop
+  let tokens := (ts.extract first stop).push {ts[stop]! with text := "<eof>"}
+  let (e,_) ← (Pass.finish (Vive.Surface.expression 1 <* expect "<eof>") {path := f.file,tokens}).toOption
+  let calls := b.headers.get.calls
+  let declared := fun (e : Vive.Surface.Expr) => do
+    let base := match e with
+      | .propagate _ x => x
+      | x => x
+    if let .call t _ := base then
+      let name ← (calls.definitions.getD f.file {}).procedures[t.text]?
+      let c ← calls.find? (Source.Targets.bound name)
+      let [out] := c.successResults | none
+      guard c.typeParams.isEmpty
+      return ← calls.storageType? (← out.type)
+    let (.name t,keys) := base.members Token.text | none
+    let some p := f.parameters.find? (·.key == t.text) | return Core.Ty.bytes
+    let .capture (.value (some ty)) := p.input | return Core.Ty.bytes
+    let root := (b.providers f.file).resolve ty.val
+    let name ← if keys.isEmpty then some root else (b.shapes.project root keys).toOption
+    calls.storageType? name
+  let view := Id.run (calls.byteReceiver? (fun e => pure (declared e)) e)
+  view.map Prod.snd <|> declared e
+
+/-- Carry the selected view into the next selector. Parsing every prefix
+    of a long typed selector chain would be quadratic. -/
+private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : Thunk Captured) (ts : Array Token)
+    (home : Nat → Origin) : Array (Option String) := Id.run do
+  let fields := Core.deferredIndex fun _ => ts.mapIdx fun i t => layoutField b (home i) types t
+  let calls := b.headers.get.calls
+  let typed := f.parameters.any (·.input matches .capture (.value (some _)))
+  let mut at_ := 0
+  let mut next := Core.Ty.bytes
+  let mut result := Array.replicate ts.size (none : Option String)
+  for i in [1:ts.size] do
+    unless ts[i-1]!.text == "." && !ts[i+1]?.any (·.text == "(") do continue
+    let t := layoutField b (home i) types ts[i]!
+    let t := {t with text := Source.labelName t.text}
+    let intrinsic := t.text == "bytes" || (Core.PackedFormat.scalar? t.text).isSome
+    let packet := calls.packetKeys.contains t.text
+    unless t.fieldOrigin.2.isSome || packet || intrinsic do continue
+    let ty := if i == at_ then next else if typed || packet then
+      (layoutOwner? f b fields.get (i-1)).getD .bytes else .bytes
+    let some selection := calls.byteSelection? ty t | continue
+    if let some view := selection.view? false then
+      at_ := i+2
+      next := view
+    if intrinsic then continue
+    -- An offset or stream in a declared packet belongs to that packet.
+    if let some (.packet id) := ty.packedFormat? then
+      if (calls.packets[id.val]?).any (·.contains t.text) then
+        result := result.set! i (some id.val)
+        continue
+    result := result.set! i t.fieldOrigin.2
+  return result
+
 /-- Follow the types of layouts and conversions in source order. A forwarded
     expression and its type operands can come from different files. -/
 private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List Frame.Family)
@@ -1096,8 +1164,12 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
   let flat := caller && ts[0]?.all (·.text != "(")
   let mut through := 0
   let mut out := []
+  let field := Core.deferredIndex fun _ => layoutSelectors f b types ts fun _ => f.definitionId
   for i in [:ts.size] do
-    if i > 0 && (ts[i-1]!.text matches "." | "::") then continue
+    if i > 0 && (ts[i-1]!.text matches "." | "::") then
+      if ts[i-1]!.text == "." then
+        if let some ty := field.get[i]! then out := [ty] :: out
+      continue
     let linked := if expressions.isEmpty then none else input? expressions ts[i]!.text
     if let some a := linked then out := a.layouts :: out
     let operand := caller && linked.isNone && through ≤ i && (i == 0 ||
@@ -2897,6 +2969,37 @@ private def selectedRoles (home : Origin) (known : Thunk Captured) (loops : List
       let role? := role? <|> catalogName site args.get name
       if let some role := role? then use args.get role
 
+private def layoutSlot (b : Review) (text : String) := text.contains '{' && text.contains '.' && b.hasTypes.get
+
+/-- A supplied field can select a layout from another file. Keep each
+    receiver with its row and leave literal private body fields alone. -/
+private def suppliedLayouts (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
+    (sites : Thunk ColumnSites) (line : Nat) : List String := Id.run do
+  let ts := Frame.rowTemplate (codeTokens f.definitionId f.body[line]!)
+  let slots := (List.range ts.size).filter fun i => i > 0 && ts[i-1]!.text == "." && ts[i]!.text.contains '{'
+  if slots.isEmpty then return []
+  let loops := (sites.get.rows.at? line).elim [] (·.loops)
+  if loops.isEmpty then
+    let field := layoutSelectors f b args ts fun _ => f.definitionId
+    return slots.filterMap fun i => field[i]!
+  let column : Token → CellSites := fun t =>
+    if !t.text.contains '{' then fun _ => [] else
+    let read := sites.get.select line (t.text.dropWhile (· != '{'))
+    if t.text.front == '{' then read else
+    fun name => if (read name).isEmpty then [] else [f.definitionId]
+  let suppliers := ts.map column
+  let columns := Thunk.mk fun _ => loops.tail.foldl openColumns args.get
+  let (known,rows) := loopRows (fun (xs : Array String) env => xs.map (symbolic columns · env)) args loops (ts.map Token.text)
+  return rows.toList.flatMap fun row =>
+    let tokens := ts.mapIdx fun i t => {t with text := row[i]!}
+    let homes := suppliers.mapIdx fun i read => read row[i]!
+    let home := fun i => homes[i]!.headD f.definitionId
+    let first := layoutSelectors f b known tokens home
+    slots.flatMap fun i =>
+      if homes[i]!.isEmpty && !row[i]!.contains '{' then [] else
+      first[i]!.toList ++ homes[i]!.tail.filterMap fun site =>
+        (layoutSelectors f b known tokens (fun j => if j == i then site else home j))[i]!
+
 /-- Review omitted roles where the worker obtained their names.
     A readable literal role shadows any identically named syntax input. -/
 private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : Thunk Captured)
@@ -4116,7 +4219,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       modify fun r => {r with types := args :: r.types}
   let settings := f.statements && !(roles.named.isEmpty && roles.defaultType.isNone)
   unless plan?.isSome || f.assembly || groups || typed || settings || products || f.body.any (fun s =>
-      candidate s.toSubstring || projecting && f.statements && outer?.isNone && transfer s.toSubstring) do return none
+      layoutSlot b s || candidate s.toSubstring || projecting && f.statements && outer?.isNone && transfer s.toSubstring) do return none
   -- A caller can override a public default. A nested invocation fixes omitted arguments.
   let local_ := known.get
   let links ← defaultTuples f passed local_ links
@@ -4221,6 +4324,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       guards := {site := j,inputs := [f.body[j]!]} :: guards
     let region := regions[k]!
     let env := region.env
+    if layoutSlot b f.body[j]! then
+      let layouts := suppliedLayouts f b known sites j
+      unless layouts.isEmpty do modify fun r => {r with layouts := layouts ++ r.layouts}
     let local_ := shadows?.elim region.inputs.values fun shadow => shadow j region.inputs.values
     let group := selected.groups[k]?
     let fields? := group.bind (·.fields?)

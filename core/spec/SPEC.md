@@ -3298,6 +3298,12 @@ extent, field names, offsets and byte formats. For a `packed` declaration
 reachable through the pin, `packet` records each field’s format and
 any fixed offset.
 
+A pinned `template` MUST retain the byte layouts selected by its
+defaults, including a default that supplies a field name. The
+referenced layout comes from the scope that supplied the name.
+An alias hidden by a byte measurement, fixed format or declared
+packet field MUST remain outside that selection's promise.
+
 A pinned `table` MUST preserve the selected numeric table’s element type
 and any offsets table and offset type. Scalar names and `Table::column`
 labels select separate promises. A code family’s attributes belong to its

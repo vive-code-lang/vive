@@ -6058,6 +6058,12 @@ byte view. On a buffer,
 `bytes<u16le>` and `src.u16le[i]`, `u16le` always selects the fixed
 little-endian layout. Use a distinct alias to select a different layout.
 
+The [package template contract](../../core/design/packages.md#pin-a-public-promise)
+keeps the layout selected by a default such as `syntax e=src.Samples[0]`
+or `syntax {T}=Samples` used in `src.{T}[0]`. A cut of a named packet
+keeps its declared fields, so `src.Packet[1..].Samples` still selects
+the packet's `Samples` field if it has one.
+
 For a scalar byte layout, `@` at the start of a single index
 selects a byte offset for the whole expression. With `LE32` visible,
 `src.LE32[@pos + stride]` reads at byte `pos + stride`. With
