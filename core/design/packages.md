@@ -4883,6 +4883,12 @@ default. A public template whose caller can override `b` may
 report both widths. Review the selected widths and catalog members
 before renewing affected pins.
 
+If a caller supplies `apple` for `a` and `{apple}` for `b`,
+`static for {a} in [Right]` can fill that hole when the helper
+reads `b`. It can also replace an enclosing `{apple}` column.
+Check `Right::Width` in the template's `expansions` alongside
+the width selected by the default call.
+
 Another column can supply the member in
 `b::{tag}`. If the caller supplies `op` in `expand op(dst,b::{tag})`,
 check `constants` on that call for each catalog and member the columns

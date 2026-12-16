@@ -3219,15 +3219,30 @@ codes Second = Buy=8
 codes Spare = Buy=9
 fragment Price(place out, syntax book, n:word=word({book}::Buy))
   out = n
-pub fragment Quote(place out, syntax `col`=First)
+"""
+        marked = """pub fragment Quote(place out, syntax `col`=First)
   static for `col` in [First]
     static for {`col`} in [Second]
       expand Price(out,{col})
 """
-        other = text.replace("for `col` in [First]", "for {`col`} in [First]")
+        other = marked.replace("for `col` in [First]", "for {`col`} in [First]")
         other = other.replace("for {`col`} in [Second]", "for `col` in [Second]")
-        for source in (text, other):
-            for arg, value in (("n", 7), ("n, {col}", 8)):
+        peer = """fragment Choose(place dst, syntax col, syntax name)
+  static for {col} in [Second]
+    expand Price(dst,name)
+pub fragment Quote(place out,syntax left=pear,syntax right=First)
+  expand Choose(out,left,right)
+"""
+        outer = """pub fragment Quote(place out,syntax col=pear)
+  static for {apple} in [First]
+    static for {col} in [Second]
+      expand Price(out,{apple})
+"""
+        cases = ((marked, "{col}"), (other, "{col}"),
+                 (peer, "apple,{apple}"), (outer, "apple"))
+        for body, override in cases:
+            source = text + body
+            for arg, value in (("n", 7), (f"n,{override}", 8)):
                 client = f"import lib (Quote)\npub fn main() -> n:word\n  expand Quote({arg})\n"
                 run = request("run", source=client, path="app.vive", files={"lib.vive": source}, entry="main")
                 self.assertEqual(run["observation"]["result"], value)

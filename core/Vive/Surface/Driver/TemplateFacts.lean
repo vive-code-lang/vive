@@ -2312,7 +2312,8 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         if f.statements && (input? links.get name).any (·.text.front == '[') then continue
         let supplied := syntax_.contains name
         if !supplied && key?.isNone && !composed column then continue
-        let overlap := key?.isSome && varies key && n.front == '{' && role key == role n
+        let overlap := key?.isSome && varies key && n.front == '{' &&
+          (role key == role n || !supplied && outer.any (·.names.contains n))
         if !supplied && !overlap && (f.locals.keys.contains name || known.contains name ||
             loops.any (·.names.contains name)) then continue
         -- An open input can supply another column's hole. Preserve the
@@ -2322,7 +2323,11 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           active := true
           varying := addColumn varying {column,operand := n,depth? := some outer.length}
           continue
-        if braced && (n.front != '{' || supplied && name.front == '{') then continue
+        if braced && (n.front != '{' || supplied && name.front == '{') then
+          -- A caller can supply a hole as another input's whole spelling.
+          if f.statements && supplied && varies name && !loops.any (·.names.contains n) then
+            varying := addColumn varying {column,operand := n}
+          continue
         let exact := key?.isNone && (f.statements || Frame.Family.bracedName column) && root == role n
         let pair : ColumnMatch := {column,operand := if braced || exact || overlap then n else name}
         if key?.isNone && named column && varies name && !call?.all (namesHelper · name column) then continue
