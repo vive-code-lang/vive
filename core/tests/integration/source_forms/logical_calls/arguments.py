@@ -176,6 +176,22 @@ pub fn caller(val n:word) -> saved key result:word
         assert observe(fn, 2) == (17, 2, 19)
         self.check_framed()
 
+    def test_recursive_variant_result(self):
+        fn = self.export("""variant Sum = Total value:word | Empty derive copy forget
+fn descend(val n:word):Sum
+  if n == 0
+    return Sum.Empty()
+  match descend(n - 1)?
+    Empty => return Sum.Total(n)
+    Total(v) => return Sum.Total(v + n)
+
+pub fn caller(val x:word):word
+  match descend(x)?
+    Empty => return 0
+    Total(v) => return v
+""", [WORD], outputs=1)
+        assert observe(fn, 5) == (15,)
+
     def test_return_taken_owner(self):
         fn = self.export("""resource Packet id:word
 fn process(take msg:Packet) -> msg ! msg

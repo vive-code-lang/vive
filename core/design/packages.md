@@ -5351,11 +5351,13 @@ after the budgeted choices. An edit that moves an input copy across
 a branch can change a whole group's placement, even if the body stays
 the same size. [Native edit tests](../tests/integration/packages/plan_calls.py)
 
-An adapter can pass its own scalar copy to a worker that consumes it on
-success. When the adapter immediately returns on both exits and is that
-worker's sole caller, a speed build can inline the worker. The native
-compiler can then discard writes to the copy on refusal. Edits to the
-caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls/arguments.py)
+A speed build can inline an adapter that prepares local slots and forwards
+one call. A library adapter can also construct a fresh aggregate from a call
+with aggregate operands. Vive can follow further single-use calls, stopping
+at recursion, a natural loop or dispatch to shared workers. This lets the C compiler
+construct the result in place and discard writes to a dead scalar copy on
+refusal. Edits to the caller's own places remain observable.
+[Examples](../tests/integration/source_forms/logical_calls/arguments.py)
 
 For an unchanged package graph, the driver can reuse admission without
 loading each declaration and its imported contracts. It compares the ordered

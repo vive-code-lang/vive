@@ -316,8 +316,10 @@ The output directory must be new, with an existing parent. It contains `libvive.
 The C compiler sees the selected entries and any required frame runtime in
 one translation unit. Under speed optimization, Vive requests inlining for
 a private worker at the end of a single-use call chain that returns a fresh
-record, variant or array. This lets the C compiler assemble the result in the
-caller's storage. Only the public entry points are visible outside `libvive.so`. The [saved-word example](../core/tests/integration/linked_calls/banks.vive) restores a word saved by a nested call. Its [C caller](tests/build/library-group/saved.c) links against the bundle alone.
+record, variant or array. It can also inline [adapters that prepare local
+slots](../core/design/packages.md#what-the-compiler-reuses) and their single-use
+callees. This lets the C compiler assemble the result in the caller's storage.
+Only the public entry points are visible outside `libvive.so`. The [saved-word example](../core/tests/integration/linked_calls/banks.vive) restores a word saved by a nested call. Its [C caller](tests/build/library-group/saved.c) links against the bundle alone.
 
 On Linux, the linker retains the system math library (`libm`) when a generated operation needs it. The [floating-point caller](tests/build/library-group/math.c) combines [fused multiply-add and square root](../core/tests/integration/typed_lanes/maps.vive) through `libvive.so`.
 
