@@ -303,7 +303,9 @@ private def initializerNames (text : String) (ts : Array Token) (used : String �
   if !text.contains '{' then ts else
   computedSuffixes ts fun i stop =>
     let first := ts[i-1]!.column
-    let key := (text.drop (first-1)).take (ts[stop]!.endColumn-first)
+    let key := if text.contains '\n' then
+        Frame.DeclarationFamily.tokenText {path := "",tokens := ts,pos := i-1} (stop+1)
+      else (text.drop (first-1)).take (ts[stop]!.endColumn-first)
     if used key then some key else none
 
 private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin)
@@ -779,7 +781,7 @@ private def assembled? (hint? : Option Spelling) (value rest : String) : Option 
     key == name || hint.openPart && key.endsWith (leadingName rest)
   return (site,replacement ++ text.drop name.length)
 
-private def slotPrefix (inputs : Captured) (name : String) :=
+private def slotPrefix (inputs : Std.HashMap String α) (name : String) :=
   if name.front == '{' || name.back != '}' then name else
   let head := name.takeWhile (· != '{')
   if inputs.contains head then marker head ++ name.drop head.length else name
@@ -1635,6 +1637,7 @@ private def typeWords (site : Origin) (inputs : TypeOperands) (name : String)
     (columns? : Option (Keys × List Frame.Family × TypeOperands × TypeRows)) : List Fixed :=
   if let some values := input? inputs name then values else
   if !name.contains '{' then [] else
+  let name := slotPrefix inputs name
   let holes := name.dropWhile (· != '{')
   let key := leadingName holes
   let values := (input? inputs key).getD []
@@ -1695,7 +1698,7 @@ private def syntaxOperands (f : Frame.DeclarationFamily) (b : Review) (scope : T
 
 private def readsType (issued : Thunk TypeOperands) (text : String) :=
   (text.contains '(' || text.contains '.' || text.contains ':') &&
-    !Frame.FamilyDirective.starts text.toSubstring.trimLeft "expand" && !issued.get.isEmpty
+    !Frame.FamilyDirective.starts text.toSubstring.trimLeft "expand" && (text.contains '{' || !issued.get.isEmpty)
 
 private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thunk Captured)
     (closed : Bool) (ty : String)
@@ -2020,8 +2023,13 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
   let .ok raw := lex site.1 text site.2 | return []
   let ts := if caller then rejoinedTokens text raw else Frame.rowTemplate raw
   let ts := b.initializerChoices?.elim ts fun names => initializerNames text ts fun key => names.get.types.contains key
+  let ts := if issued.isEmpty then ts else initializerNames text ts issued.contains
   let ts := if text.contains '{' && Frame.Logical.CodeScope.Formula.present ts then
-      computedNames (b.books f.file) (literals known.get) (fun k => known.get.contains k || issued.contains k) ts
+      let keys := loops.reverse.foldl (init := literals known.get) fun keys l =>
+        if l.argument?.isNone && l.rows.size == 1 then
+          keys.insertMany (Frame.Substitution.environment l.names l.rows[0]!) else
+          l.names.foldl (fun m n => m.erase n) keys
+      computedNames (b.books f.file) keys (fun k => known.get.contains k || issued.contains k) ts
     else ts
   let inputs := known.map fun keys => keys.map fun _ _ => "_"
   let shape := Thunk.mk fun _ =>
@@ -3938,25 +3946,43 @@ private def layoutScopes (f : Frame.DeclarationFamily) (b : Review) (args : Thun
       active := active.insert k ((margin,next) :: stack.dropWhile (·.1 == margin))
   return inputs
 
+-- A grouped statement retains its line numbers throughout static expansion.
+-- Header tokens separate iterations even when an operand changes width.
+-- No emitted statement means the guard excludes every operand on this row.
+private def statementTypes (f : Frame.DeclarationFamily) (text : String)
+    (sites : Array Frame.RowOrigin) (tokens : Array Token) (headers : Nat) : Option TypeOperands := Id.run do
+  let mut known : Option TypeOperands := none
+  let mut row := #[]
+  for t in tokens do
+    if t.line ≤ headers || t.text == "<eof>" then
+      unless row.isEmpty do
+        known := some (initializerPairs f sites (known.getD {}) text row)
+        row := #[]
+    else if t.text != "\n" then row := row.push t
+  return known
+
 /-- Bind a computed body selector with its invocation's static operands.
     The header sites keep a forwarded label in its original file. -/
 private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
-    (loops : List Frame.Family) : Option (Observed × List IndexedRead) := do
+    (loops : List Frame.Family) (scalar typed : Bool) :
+    Option (Observed × List IndexedRead × Option TypeOperands) := do
   let path ← b.callPath?
   guard path.closed
   let invoked ← path.call?.get
   let call := invoked.inputCall
   let family := call.use.family
   let (stop,source) := Frame.FamilyBody.group family.body line true
-  guard (call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
+  guard (typed || call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
     Frame.Logical.CodeScope.Formula.present (codeTokens family.definitionId source))
-  let columns ← Scopes.columnLines? (.pure scopes) line loops true
+  let columns ← Scopes.columnLines? (.pure scopes) line loops true (conditions := typed)
   let lines := (List.range' line (stop-line)).toArray
   let rows ← (call.rows (scopes.inputColumns family line columns) lines).toOption
   let file := path.root.file
   let books := b.issuedBooks file
   let headers := rows.size - lines.size
   let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books)).toOption
+  let names := if typed then statementTypes family source sites ts headers else some {}
+  unless scalar do return ([],[],names)
   guard (!ts.any fun t => t.line > headers && t.text.contains '{')
   let use := SelectorUse.initializer sites #[]
   let (values,fields) := openSelections b family.definitionId {} (.pure {}) ts use
@@ -3969,7 +3995,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
       let stop := Frame.Logical.Calls.through raw.size (fun j => raw[j]!.text != "}") (i+1)
       let amount := raw.extract (i+1) stop
       prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
-  return (prices,fields)
+  return (prices,fields,names)
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
@@ -4092,6 +4118,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let active := Core.deferredIndex fun _ => scopes.groups.mapIdx fun k _ => Thunk.mk fun _ => visible scope k
     let marked := Core.deferredIndex fun _ => priceHoles f scopes
     let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
+    let guarded := scopes.groups.any (fun g => Frame.FamilyDirective.control? g.selector.toSubstring == some "if")
     let mut seen : Std.HashSet (Nat × String) := {}
     for text in f.body, i in [:f.body.size] do
       let site := scopes.at? i
@@ -4101,16 +4128,17 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let indexed := computed || hasSelector text || text.contains '[' && site.any (!·.loops.isEmpty)
       let scope := shadows?.elim scope fun shadow => scope.map (shadow i)
       let loops := site.elim [] (·.loops)
-      let active? := if !bodyTypes || !readsType issued text then none else if loops.isEmpty && shadows?.isNone then some (scope,issued.get,none)
+      let selected := bodyTypes && readsType issued grouped && b.hasTypes.get
+      let active? := if !selected || issued.get.isEmpty then none else if loops.isEmpty && shadows?.isNone then some (scope,issued.get,none)
         else if shadows?.isSome then visible scope (scopes.sites[i]?.getD 0) else active.get[scopes.sites[i]!]?.bind Thunk.get
-      unless indexed || active?.isSome do continue
+      unless indexed || selected do continue
       unless f.statements || site.any (·.body?.isSome) ||
           Source.Bodies.logicalHead text.toSubstring.trimLeft do continue
       unless scopes.sites[i]?.all (fun k => margins[k]!.isSome) do continue
       -- Fragment places are fixed across the block. Without local
       -- declarations the row scope determines the entire lookup.
       if stable then
-        let (known,terms) := seen.containsThenInsert (scopes.sites[i]?.getD 0,text)
+        let (known,terms) := seen.containsThenInsert (scopes.sites[i]?.getD 0,grouped)
         seen := terms
         if known then continue
       let view := b.withSiblings scope fun name =>
@@ -4122,14 +4150,37 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         let names := places.get[i]!
         names.contains root || names.contains (leadingName name)
       let view := {view with place := shadow,tableSibling}
-      if let some (args,typed,columns?) := active? then
-        for name in layoutTypes view f loops args text {} (issued := typed) do
-          for a in typeWords f.definitionId typed name.key columns? do
-            for ref in suppliedTypes view a do
-              reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
+      let assembled := selected && grouped.contains '{'
+      let typeRow := selected && f.statements &&
+        (computed || guarded || assembled && (!scopes.words.isEmpty || loops.isEmpty && view.callPath?.any (fun p => !p.multiple && !p.steps.isEmpty)))
+      let statement? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow else none
+      let names? := statement?.elim (some ({} : TypeOperands)) fun (_,_,names) => names
+      if let some names := names? then
+        let (args,typed,columns?) := active?.getD (scope,{},none)
+        let mut typed := typed
+        if assembled then
+          let tokens := initializerNames grouped (Frame.rowTemplate (codeTokens f.definitionId grouped).pop)
+          for t in tokens do
+            let name := t.text
+            let stem := name.takeWhile (· != '{')
+            if stem == name then continue
+            if let some values := names[name]? then
+              if values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
+                typed := typed.insert name values
+                continue
+            unless Identifier.valid stem && !scope.get.contains stem && !loops.any (·.names.contains stem) do continue
+            -- A supplied column can complete this name together with a copy.
+            if !name.contains '(' && !(typeWords f.definitionId typed name columns?).isEmpty then continue
+            let read := fun (env : Thunk Captured) term => (fixedArgument view f.definitionId env.get true term).toList
+            typed := typed.insert name (fromLoops read scope loops name)
+        unless typed.isEmpty do
+          for name in layoutTypes view f loops args grouped {} (issued := typed) do
+            for a in typeWords f.definitionId typed name.key columns? do
+              for ref in suppliedTypes view a do
+                reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
       unless indexed do continue
       if computed then
-        if let some (values,fields) := issuedBody? view scopes i loops then
+        if let some (values,fields,_) := statement? then
           reads := values ++ reads
           columnTypes := fields ++ columnTypes
           -- A public static input can still vary when all syntax is fixed.
@@ -8032,6 +8083,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let key := if aliases[p.text]? == some name then name else marker name
                 (argument? bound key).elim hint? fun a =>
                   some {hint?.getD {} with whole? := some (a.site,a.text),exact := true}
+              -- An explicit operand reads earlier static words in the caller.
+              let operandTypes : Thunk (Option (Thunk IssuedDefaults)) := Thunk.mk fun _ => do
+                guard (!selectors.get.words.isEmpty && b.callPath?.any (·.closed))
+                let (_,_,names?) ← issuedBody? b selectors.get j loops false true
+                let names ← names?
+                let types := names.filter fun key values =>
+                  key.contains '{' && values.all (fun a => !(nominalMatches b.providers a).isEmpty)
+                return .pure {types}
               for carried in readings, i in [:readings.size] do
                 let (supplied,links,actuals) := callInputs available_
                   args apply read (fun p text values =>
@@ -8039,7 +8098,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     -- when the receiving declaration uses it as a type.
                     if g.statements && !p.input.captured && Frame.Family.bracedName text &&
                         (input? local_ text).isNone then [] else
-                    let keys := layoutTypes b f loops (.pure current) text values (caller := true)
+                    let choices? := if p.input.captured && text.contains '{' then operandTypes.get else none
+                    let view := if choices?.isSome then {b with initializerChoices? := choices?} else b
+                    let keys := layoutTypes view f loops (.pure current) text values (caller := true) (initializer := choices?.isSome)
                     if p.input.captured then keys else inputLayouts b callPath? p.key keys)
                   spelled tuple? privateSlots roles target.marker? (sources := carried)
                 let mut links := links

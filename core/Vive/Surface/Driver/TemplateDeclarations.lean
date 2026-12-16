@@ -194,8 +194,8 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
 
 /-- Keep the controls that filter each literal column, in lexical order. -/
 def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
-    (allRows := false) (defaults := false) : Option (List Nat) := do
-  if loops.isEmpty then return []
+    (allRows := false) (defaults := false) (conditions := false) : Option (List Nat) := do
+  if loops.isEmpty && !conditions then return []
   guard (loops.all fun l => (defaults || l.argument?.isNone) && (l.rows.size == 1 || (allRows && l.rows.size > 1)))
   let s := scopes.get
   let mut i := s.sites[line]?.getD 0

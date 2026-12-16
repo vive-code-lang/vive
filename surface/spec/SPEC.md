@@ -784,6 +784,13 @@ keeps its supplying module.
 If the caller can change `idx`, the review MUST also cover the other
 imports selectable by a decimal suffix, even when the helper declares
 a default for `idx`. A fixed `0x3` selects the same name as `3`.
+When an assembled name selects a type in a statement, the review MUST include that type.
+For example, a private helper can iterate over `K` in `[0 1]` and
+read `sizeof<Gate_{(K+1)}>()` under `static if K == 0`. Only
+`Gate_1` is selected. A separate literal read of `Gate_2.bit_width`
+in the same private statement stays private. An explicit layout argument
+MUST use earlier static bindings in its caller. After `static K := 0x1`,
+passing `sizeof<Gate_{(K+1)}>()` selects `Gate_2`.
 
 When a loop supplies a computed index, review MUST use the position
 of each row in the original list. In `static for i,key in [A,A,B]`,

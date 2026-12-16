@@ -2173,6 +2173,51 @@ pub fn main():word
         self.assertEqual(request('run', entry='main', **fields)['observation']['result'], 16)
         self.assertEqual(request('api', **fields)['templates']['Read']['references'], ['types.A'])
 
+    def test_layout_amount_uses_the_supplied_catalog(self):
+        calc = """codes A = N=2
+type Gate_1 = u8
+type Gate_2 = u16
+pub fragment Calculate(place dst,syntax book)
+  static for K in [0]
+    dst = Gate_{({book}::N+K)}.bit_width
+"""
+        source = """import calc (Calculate)
+codes A = N=1
+pub fragment Build(place dst)
+  expand Calculate(dst,A)
+pub fn main() -> dst:word
+  expand Build(dst)
+"""
+        fields = dict(path="app.vive", source=source, files={"calc.vive": calc})
+        self.assertEqual(request("run", entry="main", **fields)["observation"]["result"], 8)
+        self.assertEqual(set(request("api", **fields)["aliases"]), {"calc.Gate_1"})
+
+    def test_guarded_layout_query_in_a_private_helper(self):
+        files = {"types.vive": "pub type A = u16\npub type B = u32\n"}
+        source = """import types (A as Gate_1, B as Gate_2)
+fragment Measure(place dst)
+  static for K in [0 1]
+    static if K == 0
+      dst = sizeof<Gate_{(K+1)}>() +% Gate_2.bit_width
+pub fragment Read(place dst)
+  expand Measure(dst)
+fragment Apply(place dst,n:word)
+  dst = n
+pub fragment FromWord(place dst)
+  static K := 0x1
+  expand Apply(dst,sizeof<Gate_{(K+1)}>())
+pub fn probe():word
+  let out other:word
+  expand Read(out)
+  expand FromWord(other)
+  return out +% other
+"""
+        fields = dict(path="app.vive", source=source, files=files)
+        self.assertEqual(request("run", entry="probe", **fields)["observation"]["result"], 38)
+        rows = request("api", **fields)["templates"]
+        self.assertEqual(rows["Read"]["references"], ["types.A"])
+        self.assertEqual(rows["FromWord"]["references"], ["types.B"])
+
     def test_default_and_byte_selectors_keep_their_imported_names(self):
         files = {'types.vive': """pub type Big = bytes<u16be>
 pub type Little = bytes<u16le>

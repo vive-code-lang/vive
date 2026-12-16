@@ -5551,6 +5551,10 @@ of import can switch the byte order for the same key.
 For `stem{(idx)}.bit_width`, supplying `W_` and a replaceable
 index can select imports named `W_3` and `W_4`. A fixed `0x3`
 selects only `W_3`. Neither case selects `W_spare`.
+Follow a computed name through the controls that select its row.
+If a private helper reads `sizeof<Gate_{(K+1)}>()` only for
+`K == 0`, the approval includes the layout of `Gate_1`. A separate
+literal read of `Gate_2` in that statement stays private.
 When a fragment delegates a width query, look for selected import
 pairs on the public fragment too. A helper’s omitted `syntax prior=T`
 can follow a later `T` column. `syntax prior={T}` keeps the earlier
