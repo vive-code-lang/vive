@@ -4445,7 +4445,9 @@ The worker binds `item` even if an input supplies the expression arrow. If a fra
 syntax input. Use a literal `fn`
 for an indented `using` worker with no result signature when a static
 column supplies its keyword. Written and inherited worker roles
-shadow bare syntax inputs. In `expand Read(..)`, a required `item`
+shadow bare syntax inputs and enclosing static columns. In a stored
+worker declared with `using` or `using on fail`, `item` reads the method
+input and `{item}` can select the enclosing column. In `expand Read(..)`, a required `item`
 comes from the nearest worker with that role. An inner static
 column can select a different place. Use `expand Read({item})`
 to pass the surrounding template input explicitly.

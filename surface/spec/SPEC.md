@@ -1239,7 +1239,8 @@ A static column shadows an enclosing local or worker input of the same name
 until the row ends. This holds for inherited roles and for a fragment
 that receives the selected place and forwards it. The worker binds its
 own input again outside that row. A column surrounding the worker
-declaration cannot override that input.
+declaration cannot override that input, including when the declaration
+starts with `using` or `using on fail`.
 For a qualified input such as `price.base`, the caller
 can supply that path through an input group or a record named `price`.
 Generated slot names do not participate in lookup. An argument label

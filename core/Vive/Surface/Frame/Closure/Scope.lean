@@ -412,7 +412,9 @@ private def Binding.suppliers (b : Binding) (calls : Callables) (owners : List W
 def inheritedRoles (parent : Logical.Header) (calls : Callables) (shapes : RecordShapes)
     (codes : Codes) (row : Array Token) : List (String × String) := Id.run do
   let typeName? := calls.typeName? (Dimension.declared codes)
-  let .ok b _ := binding {path := "", tokens := row, typeName?} | return []
+  let pos := if Logical.Layout.Line.word row 0 "using" && Logical.Layout.Line.usingBlock row then
+      Logical.Layout.Line.usingName row 0 else 0
+  let .ok b _ := binding {path := "", tokens := row, pos, typeName?} | return []
   let site := parent.declaration.header
   let .ok env := b.spec.mapM (Environment.resolve calls site · "worker" calls.parameters) | return []
   let .ok (h,aliases) := b.header "" site calls typeName? parent.headers.defaults parent.exits none env "worker" | return []

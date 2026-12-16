@@ -1133,7 +1133,8 @@ signature Pair ..left:Inner ..right:Loan
 interface Pick
   fn get(self:ref<Self>, ..Pair) -> view:ref<word>@left.box.data
 fragment Init(syntax target)
-  using target:Pick := fn => &left.box.data
+  static expand left in [right]
+    using target:Pick := fn => &left.box.data
 pub fn caller(..left:Base) -> observed original other:word
   using pick:Pick := fn
     return &left.box.data
@@ -1151,6 +1152,21 @@ pub fn caller(..left:Base) -> observed original other:word
             self.check_framed("sourceProgram", "sourceOwnership")
             self.source.write_text(variant.replace("=> &left.box.data", "=> &right.data"))
             self.assert_rejected([VIVE, "check", self.source], "must derive")
+
+    def test_cleanup_keeps_the_method_input_and_the_outer_column(self):
+        fn = self.export("""interface Reader
+  fn read(self:&Self, item:word):word
+fragment Build(syntax target, place alt)
+  static expand item in [alt]
+    using on fail target:Reader := fn => item *% 10 +% {item}
+pub fn caller(n:word):word
+  expand Build(ask,n)
+  total := ask.read(3)?
+  drop(ask)
+  return total
+""", [WORD], outputs=1)
+        assert observe(fn, 7) == (37,)
+        self.check_framed("sourceProgram", "sourceOwnership")
 
     def test_lexical_loans_use_the_captured_storage(self):
         source = """pub fn caller(n:word) -> saved current spare:word
