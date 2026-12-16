@@ -316,19 +316,21 @@ pub fn caller(prefix:word) -> n:word
 """)
     ask(114, "references", "roles", 0, 5, context={"includeDeclaration": False})
     ask(115, "references", "roles", 10, 14, context={"includeDeclaration": False})
-    open_file("capture", """fragment Sum(place out, place i3, syntax K=3)
-  f := fn(i3:word):word
-    g := fn(i3:word):word => {i3} +% i3 +% i{K}
-    return g(i{K}:9)?
-  out = f(i{K}:2)?
+    open_file("capture", """record Row v3:word derive copy forget
+fragment Sum(place out, place i3, syntax K=3)
+  f := fn(i3:word, row(v3):Row):word
+    g := fn(i3:word, row(v3):Row):word => {i3} +% i3 +% i{K} +% v{K}
+    return g(i{K}:9,row:Row(1))? +% v{K}
+  out = f(i{K}:2,row:Row(3))?
 pub fn main(i3:word,other:word):word
   out := 0
   expand Sum(out, other)
   expand Sum(out, i3)
   return out
 """)
-    ask("outer", "references", "capture", 4, 10, context={"includeDeclaration": False})
-    ask("inner", "references", "capture", 3, 13, context={"includeDeclaration": False})
+    ask("outer", "references", "capture", 5, 10, context={"includeDeclaration": False})
+    ask("inner", "references", "capture", 4, 13, context={"includeDeclaration": False})
+    ask("outerField", "references", "capture", 2, 23, context={"includeDeclaration": False})
     open_file("selected", """record Sample n:word derive copy forget
 record Row n:word derive copy forget
 fragment Pick(place out, place i, syntax key, syntax n=2)
@@ -365,8 +367,9 @@ pub fn main():word
     assert values[112]["range"]["start"] == at(2, 12)
     assert [r["range"]["start"] for r in values[114]] == [at(1, 26), at(3, 22), at(12, 21)]
     assert [r["range"]["start"] for r in values[115]] == [at(12, 48)]
-    assert [r["range"]["start"] for r in values["outer"]] == [at(4, 10)]
-    assert [r["range"]["start"] for r in values["inner"]] == [at(2, 37), at(2, 43), at(3, 13)]
+    assert [r["range"]["start"] for r in values["outer"]] == [at(5, 10)]
+    assert [r["range"]["start"] for r in values["inner"]] == [at(3, 50), at(3, 56), at(4, 13)]
+    assert [r["range"]["start"] for r in values["outerField"]] == [at(4, 36)]
     assert [r["range"]["start"] for r in values["worker"]] == [at(3, 32), at(4, 10)]
     assert [r["range"]["start"] for r in values["operand"]] == [at(3, 43), at(3, 50)]
     assert values["workerField"]["range"]["start"] == at(1, 11)

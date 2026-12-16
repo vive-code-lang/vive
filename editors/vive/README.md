@@ -93,7 +93,9 @@ In `{key}.n +% item.n`, `{key}` leads to the worker input and
 `item` leads to the fragment’s captured `place item`. Each `n` leads
 to the field of its own record. A call label written `{key}:` also
 leads to the worker input. If the header opens the field with
-`fn({key}(n):Row)`, bare `n` leads to the opening.
+`fn({key}(n):Row)`, bare `n` leads to the opening. If nested workers
+both open `v3`, a generated `v{K}` with `K=3` appears only in the
+nearest opening’s references.
 
 In a project file with `import west (value)` and `import east as d`, `d.value` leads to the definition in `east`. The short name `value` leads to the caller’s own manifest module if it declares that name, otherwise to `west`. If a record parameter is also named `d`, the first `d.value` in `d.value(d.value)` selects the imported procedure. The argument selects the parameter’s field. With a packed dependency, hovering over the qualifier shows the module name. There is no source location for the module.
 

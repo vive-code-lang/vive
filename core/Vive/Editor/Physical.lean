@@ -152,8 +152,17 @@ def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
     Explicit call labels take precedence over both. -/
 private def Index.scopedSlots (idx : Index) (p : Core.Proc) (ts : Array Token)
     (body : Nat) (header : Spellings) (inputs : Option InputSites) (lifted : Bool)
-    (fragment? : Option Source.ScopedPlace := none) : Array Binding := Id.run do
-  let some places := fragment?.map (fun x => [x]) <|> idx.lowered.get.places[(p.origin,p.sourceName)]? | return #[]
+    (fragment? : Option Source.ScopedPlace := none) (boundFields := false) : Array Binding := Id.run do
+  -- Install an opening with its declaring worker. Reinstalling it in
+  -- the body would shadow the fields of a nested worker.
+  let opened? (x : Source.ScopedPlace) : Option Source.ScopedPlace := do
+    guard x.projectionType?.isSome
+    let name := Surface.Frame.Closure.workerLabel x.name
+    guard (name != x.name)
+    return {x with name}
+  let xs := idx.lowered.get.places.getD (p.origin,p.sourceName) []
+  let places := fragment?.elim xs fun owner => xs.filterMap opened? ++ [owner]
+  if places.isEmpty then return #[]
   let slots := memoize fun _ => Std.HashMap.ofList (p.slots.map fun s => (s.name,s.ty))
   let awaits := Std.HashMap.ofList (p.sourceSlots.filter (·.2.startsWith "await "))
   let calls := {idx.calls with parameters := p.params}
@@ -163,8 +172,9 @@ private def Index.scopedSlots (idx : Index) (p : Core.Proc) (ts : Array Token)
     -- The enclosing procedure already bound the nested workers.
     let hidden := Identifier.privateName x.name
     if x.call?.isSome && (lifted || hidden != fragment?.isSome) then continue
-    let x := if lifted && hidden && x.projectionType?.isSome then
-      {x with name := Surface.Frame.Closure.workerLabel x.name} else x
+    let opened := if lifted && hidden then opened? x else none
+    if boundFields && opened.isSome then continue
+    let x := opened.getD x
     let some (t,last,explicit) := idx.doc.scopedSite? ts body header x | continue
     let start := (Surface.Site.atPosition x.start.1 x.start.2).token ""
     let stop := (Surface.Site.atPosition x.stop.1 x.stop.2).token ""
@@ -190,6 +200,7 @@ private def Index.scopedSlots (idx : Index) (p : Core.Proc) (ts : Array Token)
           let spelling := if explicit && t.unquoted.text == name then t.text else name
           typedPlace types name (idx.doc.atSpan (t,last)) ty spelling
     let some sym := sym? | continue
+    let sym := if fragment?.isSome && x.projectionType?.isSome then {sym with worker? := some p.name} else sym
     if let some c := sym.lexical? then
       let names := Surface.Frame.inputLabels c.frame.logical
       let body : Range := ⟨idx.doc.stop t,idx.doc.start start⟩
@@ -515,7 +526,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
   let mut skipThrough := 0
   -- Labels and their values can span lines inside a call.
   let tokens := source.tokens
-  let inner := if tail then #[] else worker.scopedSlots p tokens body header inputs lifted
+  let inner := if tail then #[] else worker.scopedSlots p tokens body header inputs lifted (boundFields := fragment)
   let lexical := inner.filter (·.symbol.worker?.isSome)
   let nested := lifted || fragment || !lexical.isEmpty
   let scope := if lifted || fragment then {worker with sites := index.sites} else worker
@@ -1269,11 +1280,14 @@ private def Document.fragmentNames (d : Document) (first : Nat) : Symbols := Id.
 
 /-- A whole name supplied by a fragment binds its placeholder inside the
     worker. An independently captured place retains its lexical name. -/
-private def Index.suppliedRoles (i : Index) (owner : Symbol) (inside : Range) : Index := Id.run do
-  let some info := i.supplied? owner | return i
-  let i := info.fragment.get.fold (init := i) fun idx name arg =>
+private def Index.bindWorker (i : Index) (owner : Symbol) (inside : Range)
+    (inner : Array Binding) : Index := Id.run do
+  let bind := fun i : Index => i.withLocals (inner.foldl Bindings.push i.locals)
+  let some info := i.supplied? owner | return bind i
+  let operands := info.fragment.get.fold (init := i) fun idx name arg =>
     if arg.placeType?.isSome && (idx.localKind? .variable inside.start name).isNone then
       idx.bind arg inside else idx
+  let i := bind operands
   let mut idx := i
   for (name,placeholder) in info.binders do
     let key := Surface.Frame.Family.roleKey placeholder
@@ -1324,12 +1338,11 @@ private def Index.workerSites (indexed headers : Index) (ordered : List (Core.Pr
     for x in xs do
       let some (child,inside) := body? issuer x | continue
       let vars := (idx.supplied.get[(doc.uri,x.site.1,child.name)]?).bind (·.caller?)
-      let row := doc.row x.site.1
+      let row := (Surface.Authoring.continuedRow doc.rows (x.site.1-1)).1
       let ts := vars.elim row fun env => (workerTerms env row).map (fun t => expandPlace env t true)
       let inner := headers.scopedSlots child ts 0 {} none false (some x)
       let some w := inner.back? | continue
-      idx := idx.withLocals (inner.foldl Bindings.push idx.locals)
-      idx := idx.suppliedRoles w.symbol inside
+      idx := idx.bindWorker w.symbol inside inner
       idx := (doc.wordIn? w.symbol.range).elim idx fun t => idx.authored doc w.symbol t w.symbol.range
       bodies := bodies.push (w,child,inside)
   -- Bind call labels before indexing the bodies that contain those calls.
