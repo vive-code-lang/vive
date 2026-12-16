@@ -162,6 +162,7 @@ private theorem blockRows_all {enter : α → List String → α × α} (ok : α
     exact ⟨List.forall_mem_cons.mpr ⟨inner,still⟩,append _ head⟩
   exact all.2
 
+open Vive.Surface.Frame.Family (explicit? unbraced) in
 private theorem Environment.row (h : Environment env) :
     ∀ line ∈ bindingRows slots plan env, Environment line := by
   unfold bindingRows
@@ -175,12 +176,23 @@ private theorem Environment.row (h : Environment env) :
     · exact old
     · exact old.insert k (h k v (Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem))
   intro outer valid ks
-  have inner : Environment (ks.foldl (fun scope key => env[key]?.elim scope (scope.insert key)) outer) := by
+  have inner : Environment (ks.foldl (fun scope key =>
+      let slot := env[key]? <|> if key.front == '{' then explicit? outer (unbraced key) else none
+      slot.elim scope (scope.insert key)) outer) := by
     apply List.foldlRecOn (motive := Environment) _ _ valid
     intro scope good key _
     cases hit : env[key]? with
-    | none => exact good
     | some v => exact good.insert key (h _ _ hit)
+    | none =>
+      split
+      · unfold explicit?
+        cases bare : outer[unbraced key]? with
+        | some v => exact good.insert key (valid _ _ bare)
+        | none =>
+          cases quoted : outer["`" ++ unbraced key ++ "`"]? with
+          | some v => exact good.insert key (valid _ _ quoted)
+          | none => exact good
+      · exact good
   refine ⟨?_,inner⟩
   apply List.foldlRecOn (motive := Environment) _ _ inner
   intro scope good key _

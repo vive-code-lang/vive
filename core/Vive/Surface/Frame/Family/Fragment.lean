@@ -35,7 +35,10 @@ def bindingRows (slots : Std.HashSet String) (plan : Array (Nat × List String))
   let fixed := env.fold (init := {}) fun (out : Std.HashMap String α) key value =>
     if slots.contains key then out else out.insert key value
   blockRows plan fixed fun outer keys =>
-    let inner := keys.foldl (fun scope key => env[key]?.elim scope (scope.insert key)) outer
+    -- A supplied hole keeps the name chosen on its opening row.
+    let inner := keys.foldl (fun scope key =>
+      let slot := env[key]? <|> if key.front == '{' then Family.explicit? outer (Family.unbraced key) else none
+      slot.elim scope (scope.insert key)) outer
     -- On the header the slot names the new binder. Its initializer
     -- still sees an earlier input when the bare name was inactive.
     let heading := keys.foldl (fun scope key =>

@@ -247,7 +247,11 @@ private def lifetimes (reserved : Std.HashMap String Bool) (size : Nat)
           ts.extract 2 ((Family.loopSeparator? ts 2 (·.text == "in")).getD 2)
         raw.filterMap fun t =>
           let bare := Family.unbraced t.text
-          if !privateKey bare || keys.contains bare || (Family.explicit? reserved bare).isSome then none else some bare
+          -- A bare private column can shadow a quoted input inside
+          -- this block. Give its supplied hole a lifetime of its own.
+          if t.text.front == '{' && reserved.contains ("`" ++ bare ++ "`") &&
+              (keys.contains bare || (ranges.getD bare []).head?.any (·.1 < stop)) then some t.text
+          else if !privateKey bare || keys.contains bare || (Family.explicit? reserved bare).isSome then none else some bare
       for k in keys ++ wrapped do
         if k != "_" && !fixed.contains k then ranges := ranges.insert k ((i,stop)::ranges.getD k [])
     else
