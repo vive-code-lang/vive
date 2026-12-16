@@ -4848,8 +4848,11 @@ retains each cell’s original file and spelling. For a bare input
 `T` beside a `{T}` column, `[T]` supplies the input and `[{T}]`
 supplies the column. A list default reads earlier
 inputs at its declaration. Check their types even when a later
-column reuses the input or type name. A literal type used only
-in a private statement row stays private.
+column reuses the input or type name. For `[{stem}_{Side}]`, if
+`stem` is `A` and a marked column fills `{Side}` with `left`,
+the helper reads `A_left` even inside its own `Side` loop. In a
+closed call, changing only `A_right` leaves this selection intact.
+A literal type used only in a private statement row stays private.
 When a loop offers a conversion or catalog field to a caller, follow
 each cell back to its supplier. For a forwarded list, a constant like
 `` `batch.0.1`::Item.cells `` identifies the first row’s second cell.

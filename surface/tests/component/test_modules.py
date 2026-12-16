@@ -2086,6 +2086,33 @@ pub fragment Give(place dst,syntax K=Key)
             result = request('run', path='app.vive', source=app, files={**files, 'wire.vive': wire}, entry='main')
             self.assertEqual(result['observation']['result'], bits)
 
+    def test_forwarded_list_keeps_a_completed_name(self):
+        header = """type A_left = u8
+type A_right = u16
+fragment Width(place dst,syntax T,n:word=({T}.bit_width))
+  dst = n
+fragment Read(place dst,syntax rows)
+  static for Side in [right]
+    static for item in rows
+      expand Width(dst,{item})
+"""
+        default = """fragment Choose(place dst,syntax stem=A,syntax rows=[{stem}_{Side}])
+  static for {Side} in [left]
+    expand Read(..)
+pub fragment Get(place dst)
+  expand Choose(dst)
+"""
+        supplied = """pub fragment Get(place dst)
+  static for Side in [left]
+    expand Read(dst,[A_{Side}])
+"""
+        for body in (default, supplied):
+            source = header + body + 'pub fn run() -> dst:word\n  expand Get(dst)'
+            view = request('api', path='lib.vive', source=source)
+            self.assertEqual(set(view['aliases']), {'A_left'})
+            run = request('run', path='lib.vive', source=source, entry='run')
+            self.assertEqual(run['observation']['result'], 8)
+
     def test_list_types_follow_the_written_argument(self):
         source = """type Base = u16
 type Picked = u8

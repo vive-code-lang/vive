@@ -5500,8 +5500,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 bound := bound.insert k value
                 if retain then available_ := available_.insert k {text := v}
               let keys := if retain then bound.toList else []
+              let current := local_.insertMany keys
               let apply := if !retain then supply else
-                let give := issue (local_.insertMany keys) (bindings.map (·.insertMany keys))
+                let give := issue current (bindings.map (·.insertMany keys))
                 fun text values => (give text values).map fun a =>
                   match a.worker? with
                   | some head =>
@@ -5522,16 +5523,22 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     route := .pure available_, links := .pure available_, loops := [], dispatch := []}
                   tuple? := some r.tuples.size
                   r := {r with tuples := r.tuples.push owner}
+              let slots := if !g.statements then {} else
+                (holes.zip values).foldl (init := inherited) fun slots (k,v) => slots.insert k (supply v none)
+              -- Bind a list's remaining holes on the way out of this row.
+              let fixed := Thunk.mk fun _ => literals slots
+              let apply := if slots.isEmpty then apply else fun text values =>
+                (apply text values).map fun a =>
+                  if a.text.front == '[' && a.text.contains '{' then
+                    {a with text := Frame.Substitution.text a.text fixed.get} else a
               let (supplied,links,actuals) := callInputs available_
                 args apply read (fun input text values =>
                   -- An unfilled syntax hole first acquires a layout
                   -- when the receiving declaration uses it as a type.
                   if g.statements && !input.captured && Frame.Family.bracedName text &&
                       (input? local_ text).isNone then [] else
-                  layoutTypes b f loops (.pure local_) text values (caller := true))
+                  layoutTypes b f loops (.pure current) text values (caller := true))
                 spelled tuple? privateSlots roles target.marker? (sources := carried)
-              let slots := if !g.statements then {} else
-                (holes.zip values).foldl (init := inherited) fun slots (k,v) => slots.insert k (supply v none)
               let enclosing := slots.filter fun k _ => (input? names.get k).isNone
               -- Each sequence has the helper's declared arity.
               let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids

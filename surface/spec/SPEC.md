@@ -864,8 +864,10 @@ cells, including cells in nested loops and argument or default lists.
 Each such cell keeps the bindings of its supplier. A type in a list
 argument keeps its plain, quoted or braced spelling. A list default
 selects earlier inputs at the declaration, before any statement column
-can reuse their names. A spelling constructed only in the private body
-does not by itself select a type.
+can reuse their names. If a marked column fills an open part of a
+name in the list, forwarding the list MUST keep that selection.
+A spelling constructed only in the private body does not by itself
+select a type.
 An operation or catalog selector offered through a list keeps the
 supplier of each operand. If the list comes from another template,
 a catalog read can use the list input and the zero-based row and
