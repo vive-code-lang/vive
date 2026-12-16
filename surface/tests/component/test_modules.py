@@ -1548,6 +1548,50 @@ pub fragment Read(place dst,syntax names,syntax op=ops.sizeof,syntax name=sizeof
             client = source.replace('Hidden = u8', 'Hidden = ' + kind) + call
             self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], result)
 
+    def test_copied_type_queries_keep_each_selected_import(self):
+        fields = dict(path='app.vive', files={'widths.vive': 'pub type A = u8\npub type B = u32'})
+        reports = []
+        for left, right, expected in [('A', 'B', 48), ('B', 'A', 24)]:
+            source = f'import widths (A,B,{left} as L,{right} as R)\n' + """type Local = u16
+pub fragment Read(place dst, syntax T, syntax prior=T)
+  static for T in [A,B,L,R]
+    static for hidden in [Local]
+      dst = {prior}.bit_width +% hidden.bit_width
+pub fn run() -> dst:word
+  expand Read(dst,u64)
+"""
+            self.assertEqual(request('run', entry='run', source=source, **fields)['observation']['result'], expected)
+            reports.append(request('api', source=source, **fields))
+            self.assertNotIn('Local', reports[-1]['aliases'])
+        self.assertEqual(reports[0]['aliases'], reports[1]['aliases'])
+        self.assertNotEqual(reports[0]['fingerprint'], reports[1]['fingerprint'])
+
+    def test_byte_field_selection_keeps_the_imports_of_a_nested_helper(self):
+        files = {'formats.vive': 'pub type A = bytes<u16be>\npub type B = bytes<u16le>'}
+        app = """import lib (Read)
+pub fragment Load(place dst, place src)
+  expand Read(dst,src)
+pub fn run():word
+  raw:u8[2] := [3,5]
+  dst := 0
+  expand Load(dst,raw)
+  return dst
+"""
+        reports = []
+        for first, last, expected in [('A', 'B', 1283), ('B', 'A', 773)]:
+            files['lib.vive'] = f'import formats ({first} as L,{last} as R)\n' + """fragment Take(place dst, place src, syntax T)
+  tmp:bytes := src[..]
+  dst = tmp.{T}[0]
+pub fragment Read(place dst, place src)
+  static for T in [L,R]
+    expand Take(dst,src,{T})
+"""
+            fields = dict(path='app.vive', source=app, files=files)
+            self.assertEqual(request('run', entry='run', **fields)['observation']['result'], expected)
+            reports.append(request('api', **fields))
+        self.assertEqual(reports[0]['aliases'], reports[1]['aliases'])
+        self.assertNotEqual(reports[0]['fingerprint'], reports[1]['fingerprint'])
+
     def test_projected_rows_preserve_ordered_statement_type_selections(self):
         fields = dict(path='app.vive', files={'widths.vive': 'pub type A = u8\npub type B = u32'})
         reports = []

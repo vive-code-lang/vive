@@ -991,6 +991,11 @@ own `references` field preserves those ordered selections. For example,
 `static for T in [L,R]` followed by `expand Read({dst},{prior})`
 can select both imported widths through `syntax prior=T`. Swapping
 the imports changes which width `Read` writes last.
+The same rule applies if the loop reads `{prior}.bit_width` directly.
+An earlier use of both types leaves the selections through `L` and
+`R` distinct. The template’s ordered `references` also cover imports
+selected by helpers, including a byte format in `data.{T}[0]` that
+only the helper’s module imports.
 For an explicit operand passed to a typed value parameter,
 `argument` shows the expression that must fit the type. It also
 identifies operands used in a type or an applied default. A reported
