@@ -4266,7 +4266,8 @@ If a fragment declares a bare `item` alongside `` syntax `item` ``,
 `{item}` reads the private place and `` {`item`} `` selects the input.
 Quote a hyphenated input in an interpolation, as in `` {`first-name`} ``.
 A forwarding range `..` selects by role name across bare, quoted and
-braced inputs.
+braced inputs. With `` syntax {`item`} ``, `next(..)?` can pass the
+supplied place to `next(item:word)`.
 With `` fragment Read(syntax `item`) ``, both `expand Read(..)` and
 `expand Read(item)` in `static for item in [source]` supply `source`.
 If the helper reads `` `item`::One ``, the catalog is `source`.

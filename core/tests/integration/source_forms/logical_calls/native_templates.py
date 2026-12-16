@@ -346,6 +346,23 @@ pub fn caller():word
         self.assertEqual(observe(self.export(source, []))[0], 231)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_range_forwards_a_braced_quoted_input(self):
+        source = """fn amount(price:word):word => price
+fragment Read(place dst, syntax {`price`})
+  dst +%= amount(..)?
+fragment Send(place dst, syntax {`price`}, syntax dot=.)
+  expand Read(..)
+  expand Read({dot}{dot})
+pub fn caller():word
+  dst := word(0)
+  price := word(3)
+  billed := word(17)
+  expand Send(dst,billed)
+  return price +% dst
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 37)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_protected_declaration_binds_the_supplied_destination(self):
         source = """fn add(left right:word):word => left *% 10 +% right
 fragment Put(place dst, syntax `left`, syntax right, syntax {middle})

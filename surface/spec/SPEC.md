@@ -5679,6 +5679,8 @@ same spelling rules. A protected key such as `` `else` `` leaves bare
 selects the ordinal. With `` static for `Args` in [Blue] ``,
 `` fn(..`Args`) `` selects `Blue`. The bare `Args` remains lexical.
 An omitted role in `..` uses the public label of a selected column.
+If the only matching input is `` syntax {`item`} ``, `..` supplies
+its argument to the `item` role.
 A written operand keeps the distinction between quoted and bare names.
 A braced binder selects only a hole. Names must
 be distinct after removing their braces and backticks. Quote Boolean

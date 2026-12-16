@@ -245,7 +245,8 @@ def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
 @[inline] def supplied? (lookup : String → Option α) (key : String) : Option α :=
   lookup key <|>
     let name := Source.memberName key
-    lookup (if name == key then "`" ++ name ++ "`" else name) <|> lookup ("{" ++ name ++ "}")
+    lookup (if name == key then "`" ++ name ++ "`" else name) <|>
+      lookup ("{" ++ name ++ "}") <|> lookup ("{`" ++ name ++ "`}")
 
 /-- A protected column can have a private root even when a syntax
     input already occupies its bare spelling. -/
