@@ -126,11 +126,33 @@ def visible (rows : Array RowOrigin) (headers : RowHeaders) (id : String × Nat)
     cannot supply that argument's occurrence in a later default. -/
 def Lexical.precedes (lex : Lexical) (t : Token) (site? : Option (String × Nat)) :=
   site?.any fun site => lex.rows[t.sourceLine-1]?.any fun row =>
-    ((row.token t.sourceColumn).parameters row).contains site
+    ((row.token t.sourceColumn).parameters row).any (fun arg => arg.1 == site)
+
+/-- A column body reads the input that names it. Follow whole bare
+    aliases to that input, stopping at an earlier selection. -/
+def Lexical.namesInput (lex : Lexical) (t : Token) (site : String × Nat) (slot : String) : Bool := Id.run do
+  let some row := lex.rows[t.sourceLine-1]? | return false
+  let source := row.token t.sourceColumn
+  let prior := source.parameters row
+  if row.statement? == some site then
+    if let .bound input _ 0 := source then
+      if input == slot then return true
+  else if source.receivers.lookup site == some slot &&
+      !prior.any (fun (owner,input?) => owner == site && input?.all (· == slot)) then return true
+  for (owner,input?) in prior do
+    if owner == site then
+      let some input := input? | return false
+      if input.front == '{' then return false
+      if input == slot then return true
+  return false
+
+def Lexical.namesColumn (lex : Lexical) (t : Token) (line : Nat) (key : String) :=
+  (lex.rows[line-1]?.bind (·.statement?)).any fun site =>
+    ((lex.supplied.lookup line).bind (·.lookup key)).any (lex.namesInput t site)
 
 def Lexical.before (lex : Lexical) (t : Token) (key : String) :=
-  let head := lex.headers.find? (·.1.contains key)
-  lex.precedes t (head.bind fun (_,line) => lex.rows[line-1]?.bind (·.statement?))
+  (lex.headers.find? (·.1.contains key)).any fun (_,line) =>
+    lex.precedes t (lex.rows[line-1]?.bind (·.statement?)) && !lex.namesColumn t line key
 
 /-- A supplied column cannot reinterpret an independent operand
     merely because the two inputs contain the same word. -/
@@ -1156,12 +1178,15 @@ def Context.carried? (p : Context) (header t : Token) (scopes : List Scope) : Op
           if m.pending? matches some (.via ..) then return (i,m) :: out
         return (i,{width,spelling? := some (Family.unbraced formal)}) :: out
     let some ⟨line,symbol,formal?,parameterOnly⟩ := p.reused.lookup key | return out
+    if earlier && recipient.any (fun site => formal?.any (lex.namesInput arg site)) then
+      return (i,{width,spelling? := some (slotId header.sourceLine key)}) :: out
     if parameterOnly && !earlier then return out
     let kept := (i,{width,spelling? := some symbol}) :: out
     -- A private input may have been declared in this same statement.
     if earlier && privateName key then return kept
     let issuer := (lex.rows[line-1]?).bind (·.statement?)
-    if !unfilled && lex.precedes arg issuer then return out
+    if !unfilled && lex.precedes arg issuer then
+      return if lex.namesColumn arg line key then kept else out
     let here := (lex.rows[arg.sourceLine-1]?).bind (·.statement?)
     if let some use := (lex.inputSlot? arg).filter (fun _ => !earlier) then
       if here == recipient && formal? == some use then return out

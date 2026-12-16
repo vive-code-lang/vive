@@ -204,24 +204,42 @@ theorem lexical_header (scope : Lexical) (t : Token)
     (supplier : (Frame.ownerAt? scope.rows t.toSite).bind (·.inputs?) = some s)
     (first : scope.headers.find? (·.1.contains key) = some (names,line))
     (header : scope.rows[line-1]? = some row) :
-    scope.free t key = (scope.sibling t 0 key || scope.precedes t row.statement? || !receives row s.definition) := by
+    scope.free t key =
+      (scope.sibling t 0 key || scope.precedes t row.statement? && !scope.namesColumn t line key ||
+        !receives row s.definition) := by
   simp only [Lexical.free,Lexical.before,first]
   simp [supplier,header,visible_header scope first header]
+
+/-- A use of the very input that supplies the nearest column can
+    override an earlier selection of that input. -/
+theorem declared_column (scope : Lexical) (t : Token) {id : String × Nat}
+    (first : scope.headers.find? (·.1.contains key) = some (names,line))
+    (binder : scope.rows[line-1]?.bind (·.statement?) = some id)
+    (slot : (scope.supplied.lookup line).bind (·.lookup key) = some name)
+    (written : scope.rows[t.sourceLine-1]? = some r)
+    (same : r.statement? = some id) (use : r.token t.sourceColumn = .bound name entry 0) :
+    scope.before t key = false := by
+  simp only [Lexical.before,first]
+  simp [Lexical.namesColumn,Lexical.namesInput,slot,written,binder,same,use,Id.run]
 
 theorem earlier_input (scope : Lexical) (t : Token) {id : String × Nat}
     (first : scope.headers.find? (·.1.contains key) = some (names,line))
     (header : scope.rows[line-1]? = some row)
     (site : row.statement? = some id) (input : scope.rows[t.sourceLine-1]? = some r)
-    (read : id ∈ (r.token t.sourceColumn).parameters r) :
+    (read : (id,slot) ∈ (r.token t.sourceColumn).parameters r)
+    (distinct : scope.namesColumn t line key = false) :
     scope.free t key = true := by
   simp only [Lexical.free,Lexical.before,first]
-  simp [Lexical.precedes,header,site,input,read]
+  have found : ((r.token t.sourceColumn).parameters r).any (fun arg => arg.1 == id) = true :=
+    List.any_eq_true.mpr ⟨(id,slot),read,by simp⟩
+  simp [Lexical.precedes,header,site,input,found,distinct]
 
 /-- A selected operand keeps the entire token and its site when the
-    matching column belongs to a body entered after the selection. -/
+    later column belongs to a different input. -/
 theorem earlier_operand (scope : Lexical) (t : Token)
     (first : scope.headers.find? (·.1.contains key) = some (names,line))
     (header : scope.rows[line-1]? = some row) (earlier : scope.precedes t row.statement?)
+    (distinct : scope.namesColumn t line key = false)
     (name : (t.role = .ordinary ∧ t.text.contains '{' = false ∧ t.text = key) ∨
       ((∃ s, t.role = .spelling s) ∨ (∃ s w, t.role = .privateWord s w)) ∧
         firstKey (envAt scope env ts i) t scope = key ∨
@@ -232,7 +250,7 @@ theorem earlier_operand (scope : Lexical) (t : Token)
     cases hs : scope.headers <;> simp_all
   have before : scope.before t key := by
     simp only [Lexical.before,first]
-    simp [header,earlier]
+    simp [header,earlier,distinct]
   have free : scope.free t key := by simp [Lexical.free,before]
   apply if_pos
   rcases name with ⟨role,bare,rfl⟩ | ⟨⟨s,role⟩ | ⟨s,w,role⟩,rfl⟩ | ⟨m,role,width,bare,rfl⟩

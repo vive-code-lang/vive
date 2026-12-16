@@ -827,7 +827,13 @@ their `mode` and optional `type`. Fixed syntax arguments substitute
 into the annotation. A required input
 supplied by `..` also gives its `name`. Omitted inputs appear as
 `defaults` pairs of zero-based argument position and expression.
-Only earlier syntax arguments substitute into a default. When
+Only earlier syntax arguments substitute into a default.
+If a body uses that input to name a static column, references to the
+same input select the column, including when forwarded to a helper.
+A whole bare name in a syntax default aliases the bare input, even
+through a chain of defaults. A protected column leaves that bare
+input unchanged. A braced selection or a name inside a list retains
+its earlier value. When
 substitution changes the spelling, the input includes the original
 `annotation` alongside its `type`, or the substituted `default`
 alongside the expression in `defaults`.

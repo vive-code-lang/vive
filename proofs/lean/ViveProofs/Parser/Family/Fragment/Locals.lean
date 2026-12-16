@@ -343,11 +343,13 @@ private theorem shifted_holes (parts : LocalMarks) (r : RowOrigin) (col n : Nat)
       cases q : (r.token (col+i)).parameters r <;>
         simp [pieceSite,pieceScopes,List.filterMap_cons,first,h,q]
 
-/-- A default’s substituted operand retains every preceding scope
-    and records the body that follows the declaration. -/
+/-- Defaults retain every earlier selection. A braced name or a whole
+    input alias also records the input slot. -/
 theorem default_scope {row : RowOrigin} {id : String × Nat} (site : row.statement? = some id)
     (parameter : row.role = .parameter) (read : row.token column = .bound key entry i) :
-    (row.token column).parameters row = id :: ((entry.bind fun k => k.parameters.lookup i).getD []) := by
+    let slot? := if key.front == '{' || (i == 0 && row.fragment.any (·.source == key))
+      then some key else none
+    (row.token column).parameters row = (id,slot?) :: ((entry.bind fun k => k.parameters.lookup i).getD []) := by
   simp [read,TokenOrigin.parameters,RowOrigin.selected,parameter,site]
 
 /-- The first part supplies the token's module. Each private root,

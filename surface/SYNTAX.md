@@ -3046,6 +3046,15 @@ give it a `syntax T` input. Passing `prefix` alone leaves
 `{T}` unbound even in a caller’s `static for T` loop.
 A default such as `syntax key={T}` requests that column for
 `key`. Use `{prefix}_{key}` to read it.
+With `syntax key, syntax via={key}, syntax saved={via}`, pass `right`
+for `key`. Inside `static expand {via} in [left]`, `row.{via}` selects
+`row.left` and `row.{saved}` selects `row.right`. Those selections
+survive [a call to another fragment](../core/tests/integration/source_forms/logical_calls/native_templates.py).
+A whole bare default such as `syntax alias=column` follows that input.
+Inside `static for column in [3]`, `alias` reads 3. Defaults of
+`{column}` and `[column]` keep the earlier selection. Inside
+`static for {column} in [3]`, use `{column}` to read 3.
+The bare alias still reads the supplied value.
 Later defaults such as `n:u8={book}::Width` follow the scope of
 `book`, even if the helper comes from another file. With
 `syntax T=u32, syntax rows=[{T}]`, passing `u8` for `T`

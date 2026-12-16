@@ -333,7 +333,7 @@ def rangeKey (origin : Option RowOrigin) (roles : LocalKey) (text : String) (s :
   if !selector && roles.holes.isEmpty && !text.contains '{' then return roles
   let some site := origin.bind (·.statement?) | return roles
   let prior := Std.HashMap.ofList roles.parameters
-  let scopes := fun i => site :: prior.getD i []
+  let scopes := fun i => (site,none) :: prior.getD i []
   let mut parameters := prior
   let first := if selectedPart none 0 text then 0 else 1
   for t in s.tokens[first:s.pos] do

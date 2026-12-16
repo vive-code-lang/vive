@@ -153,6 +153,44 @@ pub fn caller():word
         self.assertEqual(observe(self.export(exposed, []))[0], 7)
         self.check_framed("sourceProgram")
 
+    def test_bare_column_alias_keeps_list_and_braced_defaults_distinct(self):
+        source = """record Pair left:word right:word derive copy forget
+fragment Pick(place row, syntax column, syntax alias=column, syntax now=alias, syntax saved=[column], syntax old={column})
+  static for column in [left]
+    static for {entry} in saved
+      static for {right} in [left]
+        row.{now} = row.{entry} +% row.{old}
+pub fn caller(value:word):word
+  row := Pair(3,value)
+  expand Pick(row,right)
+  return row.left *% 10 +% row.right
+"""
+        for name, result in (("column", 147), ("{column}", 44)):
+            fn = self.export(source.replace("for column in", f"for {name} in"), [WORD])
+            self.assertEqual(observe(fn, 7)[0], result)
+            self.check_framed("sourceProgram")
+
+    def test_default_naming_a_column_selects_its_new_binding(self):
+        source = """record Pair left:word right:word derive copy forget
+fragment Add(place row, syntax target, syntax source)
+  row.{target} += row.{source}
+fragment Store(place row, syntax key, syntax via={key}, syntax saved={via})
+  static expand {via} in [left]
+    row.{via} = 5
+    expand Add(row,{via},{saved})
+pub fn caller(n:word):word
+  row := Pair(1,n)
+  held := &row.right
+  expand Store(row,right)
+  return row.left +% word(held)
+"""
+        for actual in ("right", "right,right"):
+            fn = self.export(source.replace("Store(row,right)", f"Store(row,{actual})"), [WORD])
+            self.assertEqual(observe(fn, 7)[0], 19)
+            self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("&row.right", "&row.left"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_projected_defaults_follow_the_declared_input_order(self):
         source = """fragment Emit(syntax {n}, static {width}=7, syntax cell={n}, syntax tag={width})
   static n := 11

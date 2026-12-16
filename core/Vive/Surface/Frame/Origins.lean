@@ -40,7 +40,7 @@ structure SuppliedInput (roles : Type) where
   owner? : Nat → Option (ModuleOrigin roles)
   holes : LocalMarks
   workers : List WorkerSource := []
-  parameters : List (Nat × List (String × Nat)) := []
+  parameters : List (Nat × List ((String × Nat) × Option String)) := []
 
 structure InputBindings (roles : Type) where
   definition : String × Nat
@@ -81,8 +81,9 @@ structure LocalKey where
       token starts refer to the instantiating module. -/
   modules : List (Nat × ModuleSite) := []
   workers : List (Nat × List WorkerSource) := []
-  /-- The bodies entered after selecting this operand. -/
-  parameters : List (Nat × List (String × Nat)) := []
+  /-- A whole default name or an explicit hole keeps the input's key.
+      A selected component or range records only the enclosing body. -/
+  parameters : List (Nat × List ((String × Nat) × Option String)) := []
 
 private def within (start width : Nat) (items : List (Nat × α)) :=
   items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
@@ -335,11 +336,15 @@ def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKe
     (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any
       (selectedPart (entry.bind (·.holes.lookup i)) i)
 
-def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) : List (String × Nat) :=
+def TokenOrigin.parameters (source : TokenOrigin) (row : RowOrigin) : List ((String × Nat) × Option String) :=
   if let .bound name entry i := source then
     let inherited := ((entry.bind fun k => k.parameters.lookup i)).getD []
     let selected := row.selected name entry i
-    if selected then row.statement?.elim inherited (· :: inherited) else inherited
+    if selected then row.statement?.elim inherited fun site =>
+      let key? := if name.front == '{' || (i == 0 && row.role matches .parameter && row.fragment.any (·.source == name))
+        then some name else none
+      (site,key?) :: inherited
+    else inherited
   else []
 
 def TokenOrigin.workers (source : TokenOrigin) (row : RowOrigin) (column : Nat) : List WorkerSource := Id.run do
