@@ -180,7 +180,7 @@ The plan addresses declarations in loaded files. Make import or manifest changes
 | --- | --- |
 | `files`, `checked` | The files selected for replacement and the broader set of admitted files and procedures |
 | `moved`, `arithmetic` | Destination selectors and resolved arithmetic modes |
-| `changed_contracts` | Before and after values for changed fields such as slot occupancy, loan origins, ordered exits, effects and permissions |
+| `changed_contracts` | Before and after values for changed fields such as named slot types in `logical.slotTypes`, slot occupancy, loan origins, ordered exits, effects and permissions |
 | `changed_calls`, `affected_callers` | Changed call targets and transitive callers found across both graphs, including possible dispatch targets |
 | `proofs` | The `./dev coverage` reports for edited bodies and affected public procedures. Read the selected graph, assumptions and unsupported sites. With `--no-coverage` on preview or apply, this field is `null`. The editor still admits the program and runs every Reference check. |
 | `tests.reference` | Expected and actual Reference observations. A mismatch or unsupported input rejects the plan. An empty list means the plan supplied no behavioral checks. |

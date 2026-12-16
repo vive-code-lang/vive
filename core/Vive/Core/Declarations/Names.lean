@@ -61,8 +61,9 @@ def typeClosure (edges : Source.Reachable.Imports) (scope : TypeScope) (names : 
   let aliases := names.filterMap fun key => (scope.alias? key).map Prod.snd
   Source.Reachable.visit edges {} (names ++ typeReferences aliases)
 
-def Interface.reachableTypes (i : Interface) (names : List String) (scope : TypeScope) :=
-  typeClosure (typeEdges i.nominals) scope (names ++ i.procedures.flatMap Procedure.references)
+def Interface.reachableTypes (i : Interface) (names : List String) (scope : TypeScope)
+    (edges : Source.Reachable.Imports := typeEdges i.nominals) :=
+  typeClosure edges scope (names ++ i.procedures.flatMap Procedure.references)
 
 /-- Expose the selected declarations and the shapes needed to read their
     signatures. An unrelated sibling in the same file adds no new type. -/

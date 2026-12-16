@@ -8876,6 +8876,11 @@ Set `contract = "api.json"` under `[package]` to pin selected public promises. A
 A reviewed type includes parameterized alias applications in readable
 fields and reachable aliases. Inference can depend on the application
 even when it expands to the same storage type.
+A worker’s `frame.logical.slotTypes` preserves applications of
+parameterized aliases in its inputs and results, including indirect uses.
+The worker’s `referencedTypes` includes the aliases and argument types
+needed to interpret those slots. A pinned `frame` MUST also detect
+the first such application in a previously plain slot.
 
 Within a pinned template and its selection, expansion and input rows,
 `constants`, `columnTypes`, `referencedTypes` and `referencedFrames`

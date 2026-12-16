@@ -5027,6 +5027,15 @@ Renaming `rank` keeps it.
 
 Suppose `charge` defaults `fee` to 7 and `row` supplies only `amount`. Adding `fee:word=9` to `Row` makes `charge(..row)` select 9. Pinning `Row.type` catches that addition. Pinning `charge.frame` alone preserves the callee's default but leaves the caller's fields free to change.
 
+With `pub type Key<I> = word`, changing `pub fn pick():Key<u8> => 1`
+to return `Key<u16>` can change an inferred type argument at a call
+even though both results occupy a word. Pin `frame` to preserve
+the application in `frame.logical.slotTypes`. This map records
+input and result types under their slot names. For a result declared
+as `Small` with `type Small = Key<u8>`, pin `referencedTypes` too
+to preserve the private alias target. Review existing worker pins
+that use parameterized aliases and save the new offers.
+
 If only `price` is exported, a client can still pass its result to `charge(..row)`. Renaming the returned record’s `amount` field breaks that call. The procedure’s `referencedTypes` lists types reachable from slots whose type has no public name in this package. Pin this field to preserve those layouts. A later reexport of the type gives it a separate `type` row and keeps the earlier procedure pin valid.
 
 Pin `signature` to keep a public input group, such as `pub signature Quantity(..Defaults)`. If a private group supplies `fee:word=7`, a change to that default can silently change every caller that omits the argument. Use the public name `Quantity` to inspect and pin it. A fragment with the same name has its own `template` field.

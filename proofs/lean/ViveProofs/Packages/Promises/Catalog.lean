@@ -17,10 +17,10 @@ theorem selected : want keys n ↔ Selected keys n := by cases keys <;> simp [wa
 /-- Reexports project the requirements of the original worker and preserve
     its other facts and checked header. Private workers stay private. -/
 theorem published_iff (p : Promises.Published) :
-    p ∈ Promises.publish pkg modules members frames slices ↔
+    p ∈ Promises.publish pkg modules members frames slices slots ↔
       ∃ e ∈ exportedNames pkg modules, ∃ m : Member,
         (Std.HashMap.ofList ((sliceMembers slices members ++ members).map fun x => (x.signature.name,x)))[e.symbol]? = some m ∧
-        m.signature.isPrivate = false ∧ p.name = e.name ∧ p.shape = (Promises.shapes frames)[e.symbol]? ∧
+        m.signature.isPrivate = false ∧ p.name = e.name ∧ p.shape = (Promises.shapes frames slots)[e.symbol]? ∧
         p.worker = {m with requirements := Promises.sourceRequirements (childFrames slices members) m.requirements} := by
   simp only [Promises.publish,List.mem_filterMap]
   constructor

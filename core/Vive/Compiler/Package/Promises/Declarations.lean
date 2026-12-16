@@ -58,13 +58,26 @@ private def includeTypes (frames : FrameNames) (refs : List String → Option St
   let frames := layouts.map fun (_,v) => ("referencedFrames",v)
   row.mergeObj (Json.mkObj (frames ++ refs (roots ++ Surface.Driver.typeRoots slots) none))
 
+def slotIndex (written : WrittenTypes) (frames : List Source.Declaration) : SlotTypes :=
+  if written.relevant.isEmpty then {} else .ofList (frames.filterMap fun d => do
+    let p ← d.procedure
+    let types := slotTypes p.frame written.relevant.contains
+    guard (!types.isEmpty)
+    return (Source.Targets.name p.name,types))
+
 /-- Admission and inspection use the same retained definitions, even at a reexport. -/
 def published (identity : String) (modules : List Surface.Package.Interface) (units : List Unit)
     (templates : Surface.Package.Templates) (bindings : Surface.Package.TemplateBindings)
     (pinned? : Option Json := none) :
     List Published × DeclarationRows :=
   let frames := units.flatMap fun u => u.headers.flatMap (·.declarations.toList)
-  let workers := publish identity modules (units.flatMap (·.members)) frames (units.flatMap (·.slices))
+  let calls := (frames.foldl Surface.Frame.Callables.withType {}).bindAliases
+  let records := units.flatMap (·.records)
+  let written := Thunk.mk fun _ =>
+    let shapes := Thunk.mk fun _ => frames.foldl Surface.Frame.RecordShapes.declare {}
+    writtenTypes (records.map (Declarations.nominal records none)) calls shapes
+  let slots := if calls.aliasScope.isNone then {} else slotIndex written.get frames
+  let workers := publish identity modules (units.flatMap (·.members)) frames (units.flatMap (·.slices)) slots
   (workers,fun wanted => do
     let forms := Surface.Package.exportedNames identity modules (·.exports.templates)
     let selected := forms.filterMap fun e => do
@@ -73,15 +86,8 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       guard (wanted name)
       return (e.symbol,name,if group?.isSome then "signature" else "template")
     let files ← if selected.isEmpty then pure {} else reviewInputs units templates bindings
-    let calls := Thunk.mk fun _ =>
-      let all := if selected.isEmpty then frames.foldl Surface.Frame.Callables.withType {} else files.publicCalls
-      all.bindAliases
-    let scope := Thunk.mk fun _ => calls.get.typeScope
-    let records := units.flatMap (·.records)
+    let scope := Thunk.mk fun _ => calls.typeScope
     let index := Thunk.mk fun _ => nominalIndex records frames
-    let written := Thunk.mk fun _ =>
-      let shapes := Thunk.mk fun _ => frames.foldl Surface.Frame.RecordShapes.declare {}
-      writtenTypes (records.map (Declarations.nominal records none)) calls.get shapes
     let shape := fun key => (lookupShape index scope key).map (written.get.addTo key)
     let edges := Thunk.mk fun _ => written.get.edges
     let refs := referencedTypes scope edges shape
@@ -93,7 +99,8 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       let saved := pinned?.bind fun p => ((p.getObjVal? w.name).bind (·.getObjVal? "referencedTypes")).toOption
       let roots := (Declarations.typeReferences (w.worker.signature.args.map (·.ty))).filter fun n =>
         !named.contains n || saved.any fun s => (s.getObjVal? n).isOk
-      (refs roots none).map fun (k,v) => (w.name,k,v)
+      let args := (slots.getD w.worker.signature.name []).map Prod.snd
+      (refs (Declarations.typeReferences args ++ roots) none).map fun (k,v) => (w.name,k,v)
     let types := exports.filterMap fun e => do
       guard (wanted e.name)
       let self ← shape e.symbol

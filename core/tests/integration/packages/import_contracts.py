@@ -735,6 +735,36 @@ def loan_clients(work, name, member, client, *, native=False):
     return verify, pin
 
 
+def applied_workers(work):
+    header = "pub type Key<I> = word\ntype Small = Key<u8>\n"
+    client = """import sizes as m
+fn extent<I>(x:m.Key<I>,n:I):word => sizeof<I>()
+pub fn main():word => extent(m.pick()?,0)?
+"""
+    verify, pin = loan_clients(work, "sizes", "pick", client)
+    lib = work / "sizes"
+    for result, field in [("Key<u8>", "frame"), ("Small", "referencedTypes"), ("word", "frame")]:
+        source = header + f"pub fn pick():{result} => 1\n"
+        (lib / "lib.vive").write_text(source)
+        if result == "Key<u8>":
+            assert invoke(work / "watcher", "run", "--entry", "main")["result"] == 1
+        offer = invoke(lib, "contract", "--entry", "pick")["pick"]
+        pin({field: offer[field]})
+        verify(source)
+        changed = source.replace("():word", "():Key<u8>").replace("u8", "u16")
+        verify(changed, f"pick.{field} changed")
+
+    # A shared declaration can get the applied alias from a different package.
+    keys = package(work, "keys", "pub type Key<I> = word\n")
+    lib = package(work, "sizes", "implements pick() => 1\n", keys.name, module="api")
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("sources=", 'interface="api.vive"\nsources='))
+    app = package(work, "useSizes", client.replace("import sizes as", "import sizes.api as"), "sizes")
+    for width, size in [("u8", 1), ("u16", 2)]:
+        (lib / "api.vive").write_text(f"pub import keys (Key)\npub fn pick():Key<{width}>\n")
+        assert invoke(app, "run", "--entry", "main")["result"] == size
+
+
 def dormant_binding(work):
     provider = """method keep<T>(x:T) ok = err =
 proc exact(x:word) ok = err =
@@ -1168,6 +1198,11 @@ pub fragment Copy(v, place dest)
         old = capture(typed)
         assert old == capture(typed.replace("n data", "data n"))
         assert old["referencedTypes"] != capture(typed.replace("u8", "u16"))["referencedTypes"]
+
+    typed = "type Key<I> = word\ntype Small = Key<u8>\n"
+    for decl in ["pub fn size():Small => 1", "pub record Row key:Small derive copy forget"]:
+        public = typed + decl + "\n"
+        assert capture(public)["referencedTypes"] != capture(public.replace("u8", "u16"))["referencedTypes"]
 
     labels = 'pub family Labels name\n  table {name} u8 offsets starts u8\n    "a b"\n    ""\n'
     old = capture(labels)
@@ -2850,5 +2885,5 @@ if __name__ == "__main__":
         forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
-        export_promises, exposed_frame, review_shapes, nominal_promises, opaque_type_permissions, referenced_promises,
+        export_promises, exposed_frame, review_shapes, nominal_promises, opaque_type_permissions, referenced_promises, applied_workers,
         template_promises, saved_template_dependencies)

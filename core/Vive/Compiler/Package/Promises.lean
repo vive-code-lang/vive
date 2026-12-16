@@ -3,6 +3,7 @@ import Vive.Compiler.Package.Promises.Types
 import Vive.Compiler.Package.Codec.Provider
 import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Promises.Frame
+import Vive.Core.Declarations.Names
 import Vive.Core.Requirements.Predicate
 import Vive.Surface.Package.Signature
 
@@ -68,22 +69,34 @@ def offer (m : Member) (logical : Option Json) : Json :=
     ("bankWrites",toJson m.abi.byteBankWrites),("trust",toJson m.abi.grants)]
   (effects m).elim row (row.setObjVal! "effects")
 
+/-- Shared declarations and edits may name aliases from an external scope.
+    A whole package can restrict these facts to applications that affect inference. -/
+def slotTypes (frame : Source.Signature) (keep : String → Bool := fun _ => true) :
+    List (String × Core.Ty) :=
+  frame.withTypes fun typeOf =>
+    frame.formals.filterMap fun f => do
+      let ty ← (({} : Core.TypeScope).resolve [] (Surface.Frame.unanchored (← typeOf f))).toOption
+      guard ((Core.Declarations.typeReferences [ty]).any keep)
+      return (f.name,ty)
+
 /-- The implementation may rename its physical slots. Callers use the labels
     and permissions of the published declaration, even for an unwritten edit. -/
-def sourceShape (frame : Source.Signature) : Json :=
+def sourceShape (frame : Source.Signature) (types : List (String × Core.Ty) := slotTypes frame) : Json :=
   let call := frame.logical.elim (Json.mkObj []) toJson
   let roles := frame.entry.filterMap fun
     | .slot f => some (f.name,f.mode)
     | .group marker => some (marker,.place)
     | .capability _ => none
-  call.setObjVal! "formals" (toJson roles)
+  let call := call.setObjVal! "formals" (toJson roles)
+  if types.isEmpty then call else
+    call.setObjVal! "slotTypes" (Json.mkObj (types.map fun (k,t) => (k,toJson (t.spell {}))))
 
-def shapes (frames : List Source.Declaration) : Std.HashMap String Json :=
+abbrev SlotTypes := Std.HashMap String (List (String × Core.Ty))
+
+def shapes (frames : List Source.Declaration) (slots : SlotTypes) : Std.HashMap String Json :=
   .ofList (frames.filterMap fun d => d.procedure.map fun proc =>
-    (Source.Targets.name proc.name,sourceShape proc.frame))
-
-def headerShapes (u : Compiler.Package.Unit) : Std.HashMap String Json :=
-  shapes (u.headers.flatMap (·.declarations.toList))
+    let key := Source.Targets.name proc.name
+    (key,sourceShape proc.frame (slots.getD key [])))
 
 /-- A reexport offers the defining worker's facts under the caller's spelling. -/
 structure Published where
@@ -100,10 +113,11 @@ def sourceRequirements (children : Std.HashMap String (Core.Proc × Core.Exclusi
     uses.map fun u => (Core.ExclusiveSlices.frameUse frame u).rename name
 
 def publish (identity : String) (modules : List Surface.Package.Interface)
-    (members : List Member) (frames : List Source.Declaration) (slices : List Core.SliceInterface) : List Published :=
+    (members : List Member) (frames : List Source.Declaration) (slices : List Core.SliceInterface)
+    (slots : SlotTypes) : List Published :=
   let exposed := sliceMembers slices members ++ members
   let workers := Analysis.toMap exposed fun m => (m.signature.name,m)
-  let headers := shapes frames
+  let headers := shapes frames slots
   let children := childFrames slices members
   (Surface.Package.exportedNames identity modules).filterMap fun e => do
     let m ← workers[e.symbol]?

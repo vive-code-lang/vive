@@ -11,6 +11,7 @@ open Lean
 structure WrittenTypes where
   edges : Source.Reachable.Imports
   facts : Std.HashMap String (String × Json) := {}
+  relevant : Std.HashSet String := {}
 
 def WrittenTypes.addTo (info : WrittenTypes) (key : String) (row : Json) : Json :=
   (info.facts[key]?).elim row fun (k,v) => row.setObjVal! k v
@@ -60,7 +61,7 @@ def writtenTypes (declared : List Core.Declarations.Nominal) (calls : Surface.Fr
         fields := (k,toJson (spell ty)) :: fields
         edges := edges.insert r.name (exposed refs ++ edges.getD r.name [])
     unless fields.isEmpty do facts := facts.insert r.name ("fieldTypes",Json.mkObj fields)
-  return {edges,facts}
+  return {edges,facts,relevant}
 
 /-- A client can name the exposed fields and every declared state.
     Ordinals describe the storage without revealing private field names. -/

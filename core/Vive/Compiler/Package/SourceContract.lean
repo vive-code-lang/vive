@@ -20,6 +20,7 @@ private structure View where
   members : Std.HashMap String Member
   selections : Declarations.MethodSelections
   restrictions : CallPolicies (Std.HashSet String)
+  slots : Promises.SlotTypes
 
 /-- Equal source names in distinct files can carry separate obligations. -/
 private def reference (d : Proc) :=
@@ -98,7 +99,7 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let m := slice?.elim worker (sliceMember · worker)
   let d := m.signature
   let frame := h.bind (·.procedure) |>.map (·.frame)
-  let shape := frame.map Promises.sourceShape
+  let shape := frame.map fun f => Promises.sourceShape f (v.slots.getD d.name [])
   let name := reference d
   let methods := v.declarations.methods[worker.signature.name]?.map (v.bindings name)
   let facts := Promises.offer {m with requirements := []} shape
@@ -169,7 +170,12 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let restrictions ← if u.methods.isEmpty then pure ⟨{},{},{}⟩ else do
     let blocked := checked.filter fun q => !members[q.decl.name]!.abi.isolated
     Declarations.bodyRestrictions blocked u.methods u.records
-  let view : View := ⟨duties,members,selections,restrictions⟩
+  let exposed := ids.filterMap fun k => frames[k]?
+  let shapes := u.records.map (Declarations.nominal u.records none)
+  let written := writtenTypes shapes files.publicCalls (Thunk.mk fun _ =>
+    declarations.values.foldl Surface.Frame.RecordShapes.declare {})
+  let apps := Promises.slotIndex written exposed
+  let view : View := ⟨duties,members,selections,restrictions,apps⟩
   let member : String → Option Json := fun symbol => do
     let m ← view.members[symbol]?
     let h := frames[symbol]?
@@ -184,7 +190,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     Json.mkObj [("header",toJson d.words),("type",toJson d.tableType?),("rows",toJson (d.body.map (·.words)))]
   let typeContract := fun symbol =>
     match records[symbol]? with
-    | some r => some (view.nominal r declarations[symbol]?)
+    | some r => some (written.addTo symbol (view.nominal r declarations[symbol]?))
     | none => (declaration symbol).map fun schema =>
       (scope.alias? symbol).elim schema fun (_,ty) =>
         schema.setObjVal! "resolved" (toJson (Declarations.typeJson ty))
@@ -192,12 +198,13 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     let d ← (workers[key]?.map (·.source)) <|> procs[key]?
     guard (!d.isPrivate)
     return Declarations.procedure key d view.declarations false
-  let shapes := u.records.map (Declarations.nominal u.records none)
   let api : Declarations.Interface := ⟨procedures,shapes,[]⟩
   let published := Std.HashSet.ofList visible.nominals.values
   let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
-  let (layouts,slots) := layouts.section (ids.filterMap fun k => frames[k]?) roots
-  let reachable := api.reachableTypes (published.toList ++ roots ++ Surface.Driver.typeRoots slots) scope
+  let (layouts,slots) := layouts.section exposed roots
+  let arguments := Declarations.typeReferences (apps.values.flatMap (·.map Prod.snd))
+  let roots := published.toList ++ roots ++ Surface.Driver.typeRoots slots ++ arguments
+  let reachable := api.reachableTypes roots scope written.edges
   let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable selections (.ofList entries)
   let bindings := required.map fun (d,b) =>
     let name := reference d
@@ -209,7 +216,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     let targets := calls.flatMap fun n => view.declarations.methods[n]?.elim [] (·.implementations)
     let apps := (calls ++ targets).flatMap view.applications
     let roots := Declarations.typeReferences (apps.flatMap (·.types))
-    ({api with procedures := policies} : Declarations.Interface).reachableTypes (roots ++ reachable.toList) scope
+    ({api with procedures := policies} : Declarations.Interface).reachableTypes (roots ++ reachable.toList) scope written.edges
   let referenced := reachable.toList.filterMap fun symbol => do
     guard (!published.contains symbol)
     return (symbol,← typeContract symbol)

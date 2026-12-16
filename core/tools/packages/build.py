@@ -149,10 +149,14 @@ def frame_annotations(frame):
     yield from frame["err"]["fields"]
 
 
+def annotated_names(procedures):
+    return {n for proc in procedures for ty in frame_annotations(proc["frame"])
+            if ty and "#" in ty for n in LINKED_TYPE.findall(ty)}
+
+
 def hidden_type_names(packages, images, request):
     """Find defining labels for linked types with no published spelling."""
-    wanted = {n for _, rows in request["headers"] for d in rows
-              for ty in frame_annotations(d["procedure"]["frame"]) if ty and "#" in ty for n in LINKED_TYPE.findall(ty)}
+    wanted = annotated_names(d["procedure"] for _, rows in request["headers"] for d in rows)
     wanted.update(key for bindings, _ in request["headers"] for _, key in bindings)
     for _, family in request["templates"]:
         if signature := family.get("signature"):
@@ -289,7 +293,11 @@ def declaration_query(packages, images, entry, *, contract):
             if names and not nominals:
                 declarations = [m["signature"] for m in selected] + [s["source"] for s in slices]
                 slots = [a["ty"] for d in declarations for a in d["args"]]
-                nominals = any(n not in visible for n in LINKED_TYPE.findall(json.dumps(slots)))
+                physical = set(LINKED_TYPE.findall(json.dumps(slots)))
+                written = (p for file in image["headers"] for d in file["declarations"]
+                           if (p := d["procedure"]) and declaration_name(p["name"]) in names)
+                # Storage expansion can hide even a public alias from the checked slots.
+                nominals = not physical <= visible or not annotated_names(written) <= physical
             if nominals:
                 unit["records"] = image["records"]
         else:

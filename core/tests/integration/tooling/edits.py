@@ -69,6 +69,18 @@ def scalar(directory):
     rejected(root, 'E_ENTRY', plan)
 
 
+def applied_result(directory):
+    root = directory/'sizes.vive'
+    root.write_text('type Key<I> = word\npub fn pick():Key<u8> => 1\n'
+                    'fn measure<I>(x:Key<I>,n:I):word => sizeof<I>()\n'
+                    'pub fn main():word => measure(pick()?,0)?\n')
+    plan = batch.inspect(root, ['pick'])
+    plan['edits']['sizes.vive::pick']['declaration'] = 'pub fn pick():Key<u16> => 1'
+    plan['checks'] = [case('main', [], 2)]
+    result = batch.apply(root, plan, preview=True, coverage=False)
+    assert 'logical' in result['changed_contracts']['sizes.vive::pick']
+
+
 def logical_bodies(directory):
     root = directory/'defaults.vive'
     root.write_text('places: word\nfn step(x:word, bump:word=1) -> r:word\n'
@@ -238,6 +250,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp).resolve()
         scalar(directory)
+        applied_result(directory)
         json_values(directory)
         logical_bodies(directory)
         callee_permission(directory)
