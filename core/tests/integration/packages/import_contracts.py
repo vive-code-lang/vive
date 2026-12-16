@@ -2037,7 +2037,8 @@ pub fragment Decide(place dst)
 """
     for caller, supplied, formal, column, forwarded, layout in (
         ("T", "`T`", "{T}", "{T}", "`T`", "u32"),
-        ("T", "`T`", "{T}", "{T}", "{T}", "u64"),
+        ("T", "`T`", "{T}", "{Other}", "{T}", "u64"),
+        ("T", "`T`", "{T}", "{T}", "{T}", "u8"),
         ("{T}", "T", "{`T`}", "Q", "{T}", "u16"),
         ("{`T`}", "`T`", "T", "{`T`}", "T", "u8"),
         ("R", "T", "Q", "{`T`}", "Q", "u64"),

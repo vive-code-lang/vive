@@ -887,12 +887,13 @@ through a helper default. A nested hole in an unfilled default can
 still read a nearer column. An enclosing row
 that binds none of the spellings does not change the choice.
 Suppose a fragment binds `static for T in [X]` and passes
-`` `T` `` to `syntax {T}` in another module. Inside that module’s
-`static for {T} in [Y]`, pass either `{T}` or `` `T` `` to a
-helper as `key`. In the default `sizeof<{key}>()`, the first
-spelling reads the caller’s type `T`. The second reads `T` in
-the helper’s module. The public template records the layout
-used by the default in its defining scope.
+`` `T` `` to `syntax {T}` in another module. That module passes
+`{T}` to its own helper as `key`. Inside `static for {Other} in [Y]`,
+the helper’s default `sizeof<{key}>()` reads the caller’s type `T`.
+Inside `static for {T} in [Y]`, it reads `Y` from the new binding.
+Passing `` `T` `` to the helper in either loop reads `T` in the
+helper’s module. The public template records the layout used by the
+default in its defining scope.
 A slot can remain open across several calls. Inside
 `static for {T} in [X]`, an applied `sizeof<{T}>()` default
 with no input binding `{T}` reads the caller’s `X` even if

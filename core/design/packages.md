@@ -676,7 +676,9 @@ a private place named `catalog` leaves scope, `expand use(..)` can
 again supply the input declared as `syntax {catalog}`.
 When a helper binds the same name as a private column in the calling
 fragment, its defaults can read types and code members from either
-module. Before pinning the public fragment, review the `references`
+module. If the helper declares a column through a supplied name
+and forwards that column, the next default reads its newly selected
+value. Before pinning the public fragment, review the `references`
 and `constants` in its nested `expansions` and their layouts in
 `referencedTypes`. The [name selection examples](../../surface/spec/SPEC.md#expand-declarations-at-compile-time)
 show which file supplies a quoted type.
