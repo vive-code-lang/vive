@@ -1,4 +1,5 @@
 """Check the build dependencies and warm export of embedded Vive sources."""
+import os
 from pathlib import Path
 import re
 import shutil
@@ -16,15 +17,16 @@ def includes(core):
             yield name, module.parent / path
 
 
-def build(core, target, *, check_fresh=False):
+def build(core, target, *, check_fresh=False, capture=False):
     options = ["--no-build"] if check_fresh else []
-    return subprocess.run(["lake", *options, "build", f"+{target}:olean"], cwd=core)
+    return subprocess.run(["lake", *options, "build", f"+{target}:olean"],
+                          cwd=core, capture_output=capture, text=True)
 
 
 def export(core, fixture="spec/examples/utf8-octet-search.vive", entry="main"):
-    return subprocess.run(["lake", "env", "lean", "--run", "NativeMain.lean", "export",
-                           CORE / fixture, entry, "vive_lookup"],
-                          cwd=core, capture_output=True, text=True)
+    return subprocess.check_output(["lake", "env", "lean", "--run", "NativeMain.lean", "export",
+                                    CORE / fixture, entry, "vive_lookup"],
+                                   cwd=core, env={**os.environ, "VIVE_LIBRARY_ROOT": str(CORE.parent)})
 
 
 def main():
@@ -36,8 +38,8 @@ def main():
             shutil.copyfile(source, core / source.name)
 
         build(core, "NativeMain").check_returncode()
-        export(core).check_returncode()
-        export(core, "bench/optimizer/finite-fma/accumulate.vive", "repeat_rows").check_returncode()
+        baseline = export(core)
+        export(core, "bench/optimizer/finite-fma/accumulate.vive", "repeat_rows")
         for module, source in includes(core):
             build(core, module, check_fresh=True).check_returncode()
             original = source.read_bytes()
@@ -48,13 +50,19 @@ def main():
             source.write_bytes(original)
             build(core, module).check_returncode()
 
-        with (core / "std/word_byte_lanes.vive").open("a") as out:
-            out.write("\ninvalid_embedded_lane_source\n")
+        # Scan kernels check their bundled helpers during Lean elaboration.
+        helper = core / "std/word_byte_lanes.vive"
+        original = helper.read_bytes()
+        helper.write_bytes(original + b"\ninvalid_embedded_lane_source\n")
         build(core, "Vive.Core.Keys.Generation", check_fresh=True).check_returncode()
+        rejected = build(core, "NativeMain", capture=True)
+        diagnostic = rejected.stdout + rejected.stderr
+        if rejected.returncode == 0 or helper.name not in diagnostic:
+            raise AssertionError(f"Warm build missed the invalid embedded helper.\n{diagnostic}")
+        helper.write_bytes(original)
         build(core, "NativeMain").check_returncode()
-        edited = export(core)
-        if edited.returncode == 0 or "word_byte_lanes.vive" not in edited.stderr:
-            raise AssertionError(f"Warm exporter missed the invalid embedded source: {edited.stderr}")
+        if export(core) != baseline:
+            raise AssertionError("Restoring the embedded helper changed the warm export.")
 
 
 if __name__ == "__main__":
