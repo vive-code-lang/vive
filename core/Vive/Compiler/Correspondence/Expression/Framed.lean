@@ -17,6 +17,7 @@ private def expressionRows (places : List String) (frame : Surface.Frame.Body) :
   let mut body := []
   let some rows := Framed.block frame.tokens | throw "expected a straight-line body"
   for row in rows do
+    if row matches .splice .. then continue
     let .statement words _ := row | throw "expected a straight-line statement"
     let stmt ← Framed.Statement.parse ctx words
     if let .assign token _ _ := stmt then
