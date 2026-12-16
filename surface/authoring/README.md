@@ -24,6 +24,22 @@ changing one, identify the new inputs and report the new run separately. The
 to restore raw observations by study. For the current language and editing
 commands, use the [Surface guide](../README.md) and [editor guide](../EDITING.md).
 
+## Check current source before a lock
+
+Run `python3 surface/authoring/prelock.py --vive "$compiler"` with an
+installed Vive launcher and a C compiler. The [direct checks](prelock.py)
+distinguish duplicate tuple names from repeated discards and nested
+shadowing at the point of use. Plain, braced and quoted duplicates must
+be rejected within a single tuple. A second check forwards a caller's
+byte layout through two fragments. The caller, relay and reader use
+different layouts under the same name. A short view must refuse even
+when the relay's narrower layout would fit. A second caller changes
+the byte order without changing either fragment.
+
+The report identifies the tested compiler. Inspect both Reference and
+native results against the independent expectations. These cases cover
+specific source paths, not every expansion or the entire release suite.
+
 ## Compare pre-lock spellings
 
 With the [authoring dependencies](requirements.txt) and a Linux Vive wheel,
