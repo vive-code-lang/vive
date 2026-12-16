@@ -5422,6 +5422,9 @@ The spellings `i`, `{i}`, `` `i` `` and `` {`i`} `` can each
 declare an independent column, even for a contextual keyword.
 Their bindings MUST survive nesting and forwarding in either order.
 Declaring only `{i}` and `` `i` `` leaves bare `i` in its lexical scope.
+If `i` is a fragment input, forwarding bare `i` MUST preserve the
+value or place supplied by the caller, even if the caller also has a
+local named `i`.
 An unqualified signature selected with `fn(..{args})`
 or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads

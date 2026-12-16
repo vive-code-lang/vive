@@ -3072,6 +3072,24 @@ pub fragment Relay(place dst,syntax put,syntax arg,syntax tail)
                           files={"wire.vive": relay})
             self.assertEqual(run["observation"]["result"], expected)
 
+    def test_nested_columns_preserve_the_callers_output_place(self):
+        source = """codes Book_first = Fee=3
+codes Book_second = Fee=5
+fragment Write(place dst, syntax {n})
+  dst = Book_{n}::Fee
+fragment Select(place dst)
+  static for {dst} in [first]
+    static for `dst` in [second]
+      expand Write(dst,{dst})
+pub fn probe():word
+  dst := 7
+  out := 0
+  expand Select(out)
+  return out *% 10 +% dst
+"""
+        run = request("run", path="main.vive", source=source, entry="probe")
+        self.assertEqual(run["observation"]["result"], 37)
+
     def test_quoted_column_leaves_the_braced_column_and_bare_name_in_scope(self):
         source = """codes Book_first = Fee=1
 codes Book_second = Fee=2

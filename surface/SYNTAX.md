@@ -3231,6 +3231,9 @@ Inside another static loop,
 `static for {i} in [0, {i}]` uses the outer `{i}` to choose the
 second value. Within the inner body, `{i}` refers to the selected
 value and a bare `i` keeps its outer meaning.
+For example, if you pass `out` to `place dst` and nest loops over
+`{dst}` and `` `dst` ``, `expand Write(dst,{dst})` passes `out` and
+the value of the braced column. A caller local named `dst` stays untouched.
 Passing `{i}` to a nested fragment preserves that selection. Given
 `syntax key`, both `key` and `{key}` read the supplied `{i}`. A loop
 `static for {key} in [A]` changes only `{key}` and resolves `A` where

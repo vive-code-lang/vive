@@ -96,8 +96,11 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
       let address := privateSymbol (stem ++ toString names.size)
       -- A known column outside its lifetime keeps its original
       -- address when it opens. Only new names need delayed slots.
-      let select := fun args => (FragmentLocals.select heads args).filter fun key =>
-        args.contains key || !bindings.contains key
+      -- A selected command still sees the fragment's fixed input places.
+      let captured := u.values.map (·.formal)
+      let select := fun args =>
+        let chosen := (FragmentLocals.select heads args).filter fun key => args.contains key || !bindings.contains key
+        chosen ++ captured
       {address, names := select, commands := heads.commands : CommandScope}
     let parent := active.privateRoots
     let symbols := Thunk.mk fun _ =>
