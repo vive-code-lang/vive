@@ -767,7 +767,9 @@ A default heading retains its earlier inputs and the types and
 signatures from the file that supplied them.
 For stored closures, `methods` lists each selected interface method
 once in order of first use. An open selector includes its matching
-interfaces in name order. The method’s roles and declarations referenced
+interfaces in name order. If a helper receives a fixed tag, both
+`f:Read_{tag}` and an annotation default such as `syntax method=:Read_{tag}`
+select the corresponding interface. The method’s roles and declarations referenced
 by interface type arguments contribute to the fingerprint.
 A generated worker that inherits a whole signature distinguishes
 declared types from parameters using the same names as the signature.

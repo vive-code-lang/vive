@@ -693,6 +693,25 @@ pub fragment Build(place dst, syntax bind, syntax tag=A) local f
         self.assertNotEqual(review_build(source.replace('u8', 'u16'))['fingerprint'], api['fingerprint'])
         self.assertEqual(review_build(source.replace('x +% 1', 'x +% 2')), api)
 
+        for helper in (source, named):
+            fixed = helper.replace('pub fragment Build', 'fragment Run') + """pub fragment Build(place dst, syntax bind)
+  expand Run(dst, bind, A)
+"""
+            offer = review_build(fixed)
+            self.assertEqual(offer['templates']['Build']['methods'], methods[:1])
+            self.assertEqual(review_build(fixed.replace('u8', 'u16')), offer)
+
+        supplied = named.replace('Build(', 'Run(').replace(':Read_{tag}', ':{tag}')
+        client = """import owner (Run)
+interface Read_B
+  fn get(self:&Self,x:word):word
+pub fragment Build(place dst)
+  expand Run(dst, :=, Read_B)
+"""
+        method, = request("api", path="entry.vive", source=client,
+                          files={"owner.vive": supplied})["templates"]["Build"]["methods"]
+        self.assertEqual(method["parameters"][1]["type"], "word")
+
     def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
         owner = """type Hidden = u8
 frame State value:Hidden

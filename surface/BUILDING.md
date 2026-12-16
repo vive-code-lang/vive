@@ -617,6 +617,10 @@ caller selects part of a name such as `..Hue_{shade}`, look for
 `name` on each matching signature. Even with `shade=R`, a caller
 that supplies `B` can use the inputs and defaults of `Hue_B`.
 A loop over `[B]` fixes that choice.
+For a stored closure such as `using f:Read_{tag} := fn`, check
+`methods`. Passing `A` to the helper selects `Read_A`. If callers can
+override `tag=A`, the report also includes the other matching interfaces.
+[Closure examples](tests/component/test_context_formats.py)
 In `static for Args in [Blue]`, a worker using `..Args` gets the
 inputs of `Blue`. A private signature called `Args` contributes
 only if the worker uses it. In a fragment with `` syntax `Args`=Blue ``,

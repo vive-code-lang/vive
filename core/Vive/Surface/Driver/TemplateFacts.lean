@@ -546,21 +546,23 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
   let key := bound fixed word
   -- In Box<{lib}.Item>[Count::N], the item type and the size can
   -- come from different files. Keep the type's scope as we fold sizes.
+  let annotation := word.front == ':' && word != ":="
+  let ty := if annotation then word.drop 1 else word
   let value := if key == word then
     let text := match reads? with
-      | none => codeValues b site (.pure args) word
-      | some values => codeValuesAt word values
+      | none => codeValues b site (.pure args) ty
+      | some values => codeValuesAt ty values
     fixedName site args text
   else
-    (fixedName site args word).map fun a =>
+    (fixedName site args ty).map fun a =>
       let refs? := a.refs?.map (·.map fun (file,ty) => (file,bound fixed ty))
       {a with text := codeValues b a.site (.pure args) (bound fixed a.text),refs?}
-  let value := if usesScopes && compoundType word then value.map fun a =>
-      let refs := boundTypes args word fun n =>
+  let value := if usesScopes && compoundType ty then value.map fun a =>
+      let refs := boundTypes args ty fun n =>
         if n.contains '{' then composedName site args n else fixedName site args n
       {a with refs? := some refs} else value
-  let value := if word.front == ':' && word != ":=" then
-    (fixedName site args (word.drop 1)).map fun a => {a with text := ":" ++ a.text,refs? := some a.refs}
+  let value := if annotation then
+    value.map fun a => {a with text := ":" ++ a.text,refs? := some a.refs}
     else value
   let value := if !word.contains ':' && !word.contains '{' || word.back == ')' then value else
     match catalogName site args word with
@@ -4851,7 +4853,7 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
 /-- A stored worker can inherit both exits from its single-method interface. -/
 private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
     (loops : List Frame.Family) (ty : String) : StateM Reads Unit := do
-  let read := fun (args : Thunk Captured) term => (fixedArgument b site args.get false term).toList
+  let read := fun (args : Thunk Captured) term => (fixedArgument b site args.get true term).toList
   for arg in fromLoops read inputs loops ty do
     let some (file,name) := arg.refs.head? | continue
     let keys := choices (Source.labelPath name) fun _ => (b.names file).protocols.keys.toArray
