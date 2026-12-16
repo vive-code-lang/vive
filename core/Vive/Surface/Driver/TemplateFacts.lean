@@ -2153,6 +2153,10 @@ private def readPieces (known : Captured) (loops : List Frame.Family) (text : St
     let names := loops.flatMap (·.names.toList)
     let read := fun (k : String) =>
       if k.front != '`' || known.contains k then k else
+      let explicit := marker k
+      if names.contains k && names.contains explicit && !known.contains explicit then
+        env.getD explicit k
+      else
       let root := marker (Frame.Family.roleKey k)
       let input := if known.contains (marker k) then marker k else if known.contains root then root else ""
       ((privatePiece? names input k).bind (env[·]?)).getD k

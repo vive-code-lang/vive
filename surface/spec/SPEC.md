@@ -5557,6 +5557,10 @@ where the quote was written. `static for k in U` iterates that same
 catalog. A place operand `U` reads the selected cell with the scope
 of each index. If the supplying fragment bound the quoted key itself,
 each operand uses the selected cell.
+When a bare syntax input leaves both `` `key` `` and
+`` {`key`} `` private, the whole `` `key` `` catalog
+uses the quoted column. A component such as `` `key`_Fee ``
+uses the braced column regardless of header order.
 The same rule applies to a type argument supplied by a braced column.
 With a bare `T` column and `` static for {U} in [`T`] ``,
 `sizeof<{U}>()` reads the type `T` where the quote was written. In

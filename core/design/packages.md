@@ -1554,6 +1554,12 @@ expression can read both `` `key`::{member} `` and
 `key`. The second reads `Right_Fee`. Review both catalogs in
 `constants` before renewing the approval.
 
+With a bare input `syntax key`, the two private columns
+`` `key` `` and `` {`key`} `` can each supply a fee.
+The whole catalog uses the quoted column. The component
+in `` `key`_Fee `` uses the braced column, even when the
+two headers occur in reverse order.
+
 Use `lookup action by label` to search a `bytes` column. Each key must
 be nonempty and distinct after decoding escapes. This example uses
 member names for lookup because the first two labels are identical.
