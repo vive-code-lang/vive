@@ -1041,9 +1041,10 @@ When a fixed quote supplies the bare input, template review MUST
 retain its earlier selection in a helper’s catalog default. If the
 quote supplies a literal in a joined member name, the review MUST
 include the member spelled by that literal.
-When a caller can replace the list supplying a quoted column,
-the review MUST include the members and types the replacement
-can select through a helper.
+When a caller can replace a list, the review MUST include the
+members and types a helper can select with the replacement.
+This holds for quoted columns and when a fixed row forwards
+a public default through `{rows}` and `{cells}`.
 When substitution changes the spelling, the input includes the original
 `annotation` alongside its `type`, or the substituted `default`
 alongside the expression in `defaults`. A syntax default can

@@ -5076,7 +5076,10 @@ An unused default or a field label alone does not select that type.
 Quoted and plain syntax inputs remain distinct in a local annotation.
 If a statement loop uses a column as a type, follow the supplying
 input through each row. A caller-supplied list or a list default
-retains each cell’s original file and spelling. For a bare input
+retains each cell’s original file and spelling. With `syntax rows=[left]`,
+a fixed row can pass `{rows}` to a helper that forwards it as `{cells}`.
+A caller can still pass `[right]`. If the next loop selects a fee
+from that list, check both member prices. For a bare input
 `T` beside a `{T}` column, `[T]` supplies the input and `[{T}]`
 supplies the column. A list default reads earlier
 inputs at its declaration. Check their types even when a later

@@ -5421,24 +5421,35 @@ pub fn probe():word
         self.assertEqual(run["observation"]["result"], 37)
 
     def test_a_supplied_list_can_select_a_quoted_helper_price(self):
-        template = """codes Fee = left=8 right=16
+        price = """codes Fee = left=8 right=16
 fragment Give(place dst,syntax field,n:word=word(Fee::{field}))
   dst = n
-fragment Relay(place dst,syntax tag)
+"""
+        quoted = """fragment Relay(place dst,syntax tag)
   static for %s in [left]
     expand Give(dst,tag)
 pub fragment Read(place dst,syntax rows=[left])
   static for %s in rows
     expand Relay(dst,`K`)
 """
+        forwarded = """fragment Rows(place dst,syntax xs)
+  static for field in {xs}
+    expand Give(dst,field)
+fragment Relay(place dst,syntax cells)
+  expand Rows(dst,{cells})
+pub fragment Read(place dst,syntax rows=[left])
+  static for unused in [0]
+    expand Relay(dst,{rows})
+"""
         app = 'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,[right])'
-        for local, sender in [('{tag}', 'K'), ('tag', '{`K`}')]:
-            lib = template % (local, sender)
+        for path in (quoted % ('{tag}', 'K'), quoted % ('tag', '{`K`}'), forwarded):
+            lib = price + path
             changed = lib.replace('right=16', 'right=42')
             value = request('run', path='app.vive', source=app, files={'lib.vive': changed}, entry='run')
             self.assertEqual(value['observation']['result'], 42)
             before = request('api', path='lib.vive', source=lib)
             after = request('api', path='lib.vive', source=changed)
+            self.assertNotEqual(before['templates']['Read'], after['templates']['Read'])
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
     def test_a_fixed_quote_keeps_its_member_beside_a_protected_column(self):

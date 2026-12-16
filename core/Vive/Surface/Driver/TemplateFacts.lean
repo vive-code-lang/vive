@@ -1125,7 +1125,8 @@ private def columnResolver (known : Captured) (links : Links) (outer? : Option P
     (links? : Option (Thunk Links) := none) (tuples : Array OperandScope := #[]) : Thunk Scopes :=
   let scope := fun file =>
     ({codes := b.books file,record? := fun n => ((b.names file).nominals[n]?).bind b.shapes.lookup?} : Frame.Family.Scope)
-  let argument := fun key => (argument? local_ key).any fun a => !a.literal
+  let argument := fun key => (argument? local_ key).any fun a =>
+    !a.literal || a.text.front == '[' && (input? (links?.elim b.supplied Thunk.get) key).any (·.argument)
   let catalog : String → Option Collection := fun key => do
     let arg ← catalogName f.definitionId local_ key
     guard (!arg.siblings.contains arg.text)
