@@ -952,6 +952,26 @@ pub fn caller(row) -> high low size
         self.source.write_text(source.replace("u8.max", "i8.min"))
         self.assert_rejected([VIVE, "check", self.source], "negative in an unsigned column")
 
+    def test_fragment_target_precedes_local_row_selection(self):
+        source = """fragment Add(place dst, syntax step)
+  dst += step
+fragment TimesTen(place dst, syntax step)
+  dst += 10 * step
+family Make(Add)
+  fn selected():word
+    x := 9
+    static for Add in [2 3]
+      expand Add(x, Add)
+    return x
+instantiate Make(TimesTen)
+pub fn caller() -> literal supplied:word
+  x := 9
+  static for Add in [2 3]
+    expand Add(x, Add)
+  return x, selected()?
+"""
+        assert observe(self.export(source, [], outputs=2)) == (14, 59)
+
     def test_static_code_inputs_keep_their_type_until_numbering(self):
         source = """fragment Step(syntax input)
   static wrapped := input +% 1

@@ -5419,14 +5419,25 @@ arithmetic apply through that body. Dedenting restores the instantiating
 scope. [Example](../SYNTAX.md#pass-a-mixed-input-list-through-a-template) ·
 [Order and source maps](../../proofs/lean/ViveProofs/Parser/Family/Expansion/Stages.lean)
 
-A family parameter, a fragment's `syntax` input or a local static loop
-binder can supply a keyword or an operator. If `issue` is `expand`, then `issue Add(n)`
-invokes the fragment `Add`. Inside `static for {tail} in [n]`,
+A family argument, a fragment’s `syntax` input or a declaration-level
+loop binder can select the keyword and target of a fragment call. For
+example, with `issue` set to `expand`, `issue Add(n)` invokes `Add`.
+
+The compiler expands statement fragments before it reads procedure-local
+`static for` and `static expand` rows. A local row can supply a statement
+keyword or operator during lowering. It cannot select `expand` or choose
+its target. Given `fragment Add(place dst, syntax step)` with body
+`dst += step`, the call `expand Add(x, Add)` inside
+`static for Add in [2 3]` adds 2 then 3 to `x`. The first `Add`
+selects the fragment. The second becomes the operand in each copy.
+[Fragment selection examples](../../core/tests/integration/source_forms/logical_calls/families.py)
+
+Inside `static for {tail} in [n]`,
 `f := f{tail}(x:word):word => x` binds a local function. A braced
 binder requires braces at each use. Keep joined pieces adjacent.
 A loop binder is visible only in its indented body. The [paired grammar reader](../../proofs/lean/ViveProofs/Grammar/Layout/Template.lean)
 tracks each selection in the authored source and rechecks the source after
-declaration expansion. Procedure-local loops expand later during lowering.
+declaration expansion.
 
 A family can also supply `type`, `proc` or `method`. For example,
 `pr{tail} read(x:word out?:word) ok = out err =` introduces a physical
