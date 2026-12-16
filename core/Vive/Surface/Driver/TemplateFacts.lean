@@ -6368,8 +6368,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             target.operands.any (fun p => !omitted p && operandText p == m.operand)
           let forward := if chosen.isEmpty then forward else Core.deferredIndex fun _ =>
             forward.get ++ sites.get.forwardSelections line chosen
-          let projected := chosen.map (·.operand)
-          let captures := captures ++ projected
+          let chosenOperands := chosen.map (·.operand)
+          let captures := captures ++ chosenOperands
           let fixed := fixed && chosen.isEmpty
           let use? := pairedSlots loops slots? pairs earlier
           let (local_,rows) := operandRows local_ loops all use? (holes ++ captures)
@@ -6450,7 +6450,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               for k in captures, v in values.drop holes.length do
                 let site? := (homes.find? (·.1 == k)).map Prod.snd
                 let value := issue (site?.getD f.definitionId) local_ bindings v none
-                if projected.contains k then
+                if chosenOperands.contains k then
                   issued := issued.insert k value
                   continue
                 bound := bound.insert k value
