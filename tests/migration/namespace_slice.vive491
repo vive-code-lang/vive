@@ -1,6 +1,8 @@
 import std/mutable_slice.vive
 import std/owned_vector.vive
 
+fn reverse_mut(edit child:mutslice<word>)
+  child[1] = 41
 namespace slice
 private fn flip(edit child sibling:mutslice<word>)
   reverse_mut(edit child)?
