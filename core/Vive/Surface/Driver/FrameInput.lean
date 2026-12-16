@@ -134,7 +134,9 @@ private def physicalModule (files : Source.Files) (root : Source.Module) (progra
   for p in program.procs do
     if p.origin == origin then
       locals := locals.insert p.name p
-      if p.interfaceMember.isSome then
+      -- A caller binds its own receiver to the original public method.
+      if p.isMethod && !p.isPrivate then retainSource := true
+      else if p.interfaceMember.isSome then
         members := true
         -- A plain method cannot infer a parameter absent from every slot.
         retainSource := retainSource ||

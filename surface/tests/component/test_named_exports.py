@@ -439,6 +439,27 @@ pub fn client(n:word):word => run(n)? +% 2
                                entry=entry, exportName=alias, outputDir=self.base)
                 self.assertEqual(self.replay(unit, 12)['result'], expected)
 
+    def test_generic_export_uses_the_callers_receiver(self):
+        unit = request('emit-core-export', path=ROOT / 'core/std/accumulate.vive',
+                       entry='accumulate_bytes', exportName='fold', outputDir=self.base)
+        (self.base / 'fold.vive').write_text(unit['core'])
+        client = """import std.accumulate (Accumulate)
+import fold (fold)
+record Total n:word derive copy forget
+fn push(edit s:Total, v:word)
+  s.n = s.n + v
+fn current(s:&Total) -> value:&word@s => &s.n
+impl Accumulate<word> for Total
+  push = push
+  current = current
+pub fn sum(x:word):word
+  state := Total(x)
+  fold(edit state, "A")?
+  return state.n
+"""
+        result = request('run', path=self.output, source=client, entry='sum', inputs=[7])
+        self.assertEqual(result['observation']['result'], 72)
+
     def test_peer_access_stays_with_the_original_file(self):
         owner = self.base / 'owner.vive'
         owner.write_text('fn adjust open in peer.vive(x:word):word\n  return x + 1\n')
