@@ -5070,6 +5070,21 @@ still belongs to the module that wrote the statement.
 This distinction also applies to an explicit typed argument such as
 `expand Put(dst,{Book}::{Item})` or a default `fee:u8={Book}::{Item}`.
 Review the selected members before renewing an older template pin.
+
+Suppose a statement reads `Book::Fee` under that same header.
+Supplying `(Book,Item)` selects `A::Fee`. Supplying `(Item,Book)`
+selects `B::Fee`. With `({Book},Item)`, only the marked name
+is bound, so the bare read uses the lexical `Book::Fee`.
+This also applies to `expand Put(dst,Book::Fee)`. If `Put` declares
+`price:u8=Book::Fee` and has no input named `Book`, omitting the
+price uses the helper’s own catalog. If other reads in the same
+scope require two distinct column names, the pair has no third
+slot for a separate `Book` column.
+
+Two separate headers can supply the parts of one name. With
+`static for {x} in [Low]` and then `static for {y} in [High]`,
+check `Bid_Low_High::Fee` for a statement that reads `Bid_{x}_{y}::Fee`.
+
 Both `static for` and `static expand` show rows that constrain a call.
 The review reads a bracketed list across line breaks as one selector
 and keeps its row order. If an outer row supplies the keywords of

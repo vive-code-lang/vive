@@ -2643,6 +2643,61 @@ pub fragment Quote(place dst,syntax fields)
             changed = request("api", path="lib.vive", source=source.replace(old, new))["fingerprint"]
             self.assertEqual(changed == pin, old == "High 7")
 
+    def test_bare_catalog_can_select_a_column_or_keep_its_lexical_name(self):
+        header = """codes Book = Fee=1
+codes A = Fee=7
+codes B = Fee=8
+fragment Charge(place dst,price:u8=Book::Fee)
+  dst = word(price)
+pub fragment Quote(place dst,syntax fields)
+  static for {fields} in [(A,B)]
+"""
+        def run(source, pair):
+            app = f"import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst,({pair}))"
+            result = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": source})
+            return result["observation"]["result"]
+
+        def pin(source):
+            return request("api", path="lib.vive", source=source)["fingerprint"]
+
+        for body in ("dst = word(Book::Fee)", "expand Charge(dst,Book::Fee)", "expand Charge(dst)"):
+            source = header + "    " + body
+            omitted = body == "expand Charge(dst)"
+            for pair, price in (("Book,Item", 7), ("Item,Book", 8), ("{Book},Item", 1)):
+                self.assertEqual(run(source, pair), 1 if omitted else price)
+            old = pin(source)
+            for price in (7, 8):
+                self.assertEqual(pin(source.replace(f"Fee={price}", "Fee=9")) == old, omitted)
+
+        # Both positions are needed by the second statement.
+        source = "codes Cost_A_B = N=4\ncodes Cost_B_A = N=5\n" + header + """    dst = word(Book::Fee)
+    dst +%= word(Cost_{Left}_{Right}::N)
+"""
+        self.assertEqual(run(source, "Left,Right"), 5)
+        self.assertEqual(pin(source), pin(source.replace("Fee=7", "Fee=6").replace("Fee=8", "Fee=9")))
+
+        # An earlier column for Right frees a position for Book.
+        source = source.replace("  static for {fields}", "  static for {Right} in [B]\n    static for {fields}")
+        source = source.replace("\n    dst", "\n      dst")
+        self.assertEqual(run(source, "Left,Book"), 12)
+        self.assertNotEqual(pin(source), pin(source.replace("Fee=8", "Fee=9")))
+
+    def test_statement_prices_use_the_values_of_two_named_columns(self):
+        source = """codes Bid_Low_High = Fee=7
+codes Bid_Other_High = Fee=8
+pub fragment Quote(place dst,syntax x,syntax y)
+  static for {x} in [Low]
+    static for {y} in [High]
+      dst = word(Bid_{x}_{y}::Fee)
+"""
+        app = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst,First,Second)"
+        run = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": source})
+        self.assertEqual(run["observation"]["result"], 7)
+        pin = request("api", path="lib.vive", source=source)["fingerprint"]
+        for price in (7, 8):
+            after = request("api", path="lib.vive", source=source.replace(f"={price}", "=9"))
+            self.assertEqual(after["fingerprint"] != pin, price == 7)
+
     def test_supplied_tuple_selects_statement_prices_before_substitution(self):
         source = """codes A = A=3 B=0
 codes B = A=1 B=4

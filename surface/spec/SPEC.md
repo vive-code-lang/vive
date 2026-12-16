@@ -6314,6 +6314,12 @@ of the names to the row’s columns.
 This applies to direct reads in the statement as well. Review MUST
 keep each selected column’s original supplier when binding the
 catalog name, even when two modules declare the same name.
+For a bare catalog name in a statement or explicit typed argument,
+review MUST include prices selected by columns that can bind its exact
+spelling. Each required name still unbound in the statement scope
+needs a distinct slot. An omitted argument follows the helper’s default
+in its own scope. A composed catalog name can read separate
+supplied columns, including through an intervening list.
 For `{Book}::{Kind}[i]`, review MUST retain the selected field’s
 result type. A scalar read in the index expression
 MUST retain its own selected value.

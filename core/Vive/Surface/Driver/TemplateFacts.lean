@@ -3726,6 +3726,50 @@ private def layoutLocals (f : Frame.DeclarationFamily) (b : Review) (args : Thun
     cursor := next
   return ctx
 
+/-- A list inside a loop can forward a column under a new name. -/
+private def issuedColumn (scalar : String → Bool) : List TemplateDeclarations.Scope → String → Bool
+  | [], _ => false
+  | g :: outer, name =>
+    let slot? := g.loops.head?.bind fun loop =>
+      (loop.names.findIdx? fun k => k == name || k == marker name).map (loop,·)
+    if let some (loop,j) := slot? then
+      g.aliases?.isSome || scalar loop.names[j]! || g.literalList && loop.rows.any fun row =>
+        let cell := row[j]!
+        if cell.contains '{' then (holeNames cell).any (issuedColumn scalar outer)
+        else issuedColumn scalar outer cell
+    else issuedColumn scalar outer name
+
+/-- Marked reads in one statement scope share the same column names. -/
+private def priceHoles (f : Frame.DeclarationFamily) (scopes : Scopes) :
+    Std.HashMap Nat (Array String) := Id.run do
+  let mut required : Std.HashMap Nat (List String) := {}
+  for text in f.body, k in scopes.sites do
+    if !text.contains '{' || !Vive.Text.hasPair text ':' then continue
+    let row := text.toSubstring.trimLeft
+    if Frame.FamilyDirective.starts row "expand" || Frame.FamilyDirective.starts row "static" then continue
+    required := required.insert k ((holeNames text).toList ++ required.getD k [])
+  return required.map fun _ names => (Std.HashSet.ofList names).toArray
+
+/-- The written catalog stays lexical when the caller supplies a
+    different name. A matching field can also select this operand. -/
+private def bareColumn? (scope : TemplateDeclarations.Scope) (required : Thunk (Array String))
+    (text : String) : Option String := do
+  let matches_ ← scope.selected?
+  let key := leadingName text
+  guard (key.front != '{' && Frame.Family.inputName key)
+  let hole := marker key
+  let matchesKey := (matches_ #[key]).filter fun (name,choice) =>
+    name == hole && Frame.Family.unbraced choice.spelling == key
+  guard (!matchesKey.isEmpty)
+  -- Mandatory names can exhaust the slots in a supplied tuple.
+  if !required.get.isEmpty then
+    let unbound := required.get.filter fun name => !scope.loops.any (·.names.contains (marker name))
+    let choices := matches_ unbound ++ matchesKey
+    let names := Std.HashSet.ofArray (choices.map fun (name,_) => Frame.Family.roleKey name)
+    let fields := Std.HashSet.ofArray (choices.map fun (_,c) => (c.header,c.key))
+    guard (names.size <= fields.size)
+  return hole ++ text.drop key.length
+
 /-- Workers have separate local places. A static selection inherits the
     places visible on entering its enclosing scope. -/
 private def layoutScopes (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
@@ -3886,6 +3930,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       if typed.values.all List.isEmpty then return none
       return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed,some (words,regions,bindings,paired))
     let active := Core.deferredIndex fun _ => scopes.groups.mapIdx fun k _ => Thunk.mk fun _ => visible scope k
+    let marked := Core.deferredIndex fun _ => priceHoles f scopes
     let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
     let mut seen : Std.HashSet (Nat × String) := {}
     for text in f.body, i in [:f.body.size] do
@@ -3932,7 +3977,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           (sites.get.assign i (holeNames text)).select i text
         let choose := fun args (word : String) =>
           if selected then
-            let homes := if text.front == '{' then origins.get.read word else []
+            let fromColumn := text.front == '{' || loops.any (·.names.contains (leadingName text))
+            let homes := if fromColumn then origins.get.read word else []
             let homes := if homes.isEmpty then [f.definitionId] else homes
             homes.map fun home => selectAt home .input view args word
           else
@@ -3945,26 +3991,33 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             let bound? := pairedSlots loops slots? pairs earlier
             let (args,terms) := selectedRows scope.get loops bound? none [text] String.join b.supplied
             terms.toList.flatMap (choose (.pure args))
-      let groups : List TemplateDeclarations.Scope := if loops.isEmpty || !text.contains '{' then [] else
+      let statement := f.statements && outer?.isNone
+      let scalar := fun (key : String) => statement && key.front == '{' && (input? inputs.get key).isSome
+      let groups : List TemplateDeclarations.Scope := if loops.isEmpty then [] else
         loopScopes scopes (scopes.sites[i]?.getD 0)
       let rows := if let some group := site.filter (fun g =>
-          text.contains '{' && (g.selected?.isSome || groups.any (·.aliases?.isSome))) then
+          (text.contains '{' || statement) && (g.selected?.isSome || groups.any (·.aliases?.isSome) ||
+            loops.any (fun (l : Frame.Family) => l.names.any scalar))) then
         -- Keep the bracket on an indexed selector. Its offset and
         -- neighboring prices each use their own column assignment.
         let catalog := Vive.Text.hasPair text ':'
         let indexed := text.contains '['
         let values := if catalog then [] else read (group.forTerm text) text false
         let operands := if !catalog && !indexed then [] else operandGroups text true (spelled := true) (indexed := indexed)
+        let required := Core.deferredIndex fun _ =>
+          marked.get.getD (scopes.sites[i]?.getD 0) #[] ++ holeNames text
         values ++ operands.flatMap fun (parts : Array String) =>
           if !parts.contains "::" && parts.back? != some "[]" then [] else
           let term := String.join parts.toList
-          let holes := holeNames term
-          let rows? := group.matching? holes
-          let selected := rows?.isSome || holes.any fun name =>
-            let owns := fun (g : TemplateDeclarations.Scope) => g.loops.head?.any fun (loop : Frame.Family) =>
-              loop.names.contains name || loop.names.contains (marker name)
-            (groups.find? owns).any (fun (g : TemplateDeclarations.Scope) => g.aliases?.isSome)
-          read (rows?.getD loops) term selected
+          let bare? := if statement then bareColumn? group required term else none
+          (term :: bare?.toList).flatMap fun (word : String) =>
+            let holes := holeNames word
+            let rows? := group.matching? holes
+            let root := leadingName word
+            let direct := statement && root.front != '{' && loops.any (·.names.contains root) &&
+              issuedColumn scalar groups root
+            let selected := rows?.isSome || direct || holes.any (issuedColumn scalar groups)
+            read (rows?.getD (group.scalarRowsFor holes)) word selected
       else read loops text false
       for (values,fields) in rows do
         if outer?.isNone then reads := values ++ reads
