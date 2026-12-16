@@ -2119,7 +2119,7 @@ pub fn run() -> dst:word
             return run['observation']['result'], report['fingerprint']
 
         literal = lib.replace('Relay(dst,S)', 'Relay(dst,`S`)')
-        self.assertEqual(observe(literal, cells.replace('for {item}', 'for item'))[0], 26)
+        self.assertEqual(observe(literal, cells)[0], 26)
 
         value, review = observe(lib, cells)
         self.assertEqual(value, 6)
