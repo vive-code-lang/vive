@@ -140,6 +140,13 @@ def zeroFactory (calls : Callables) (ty : String) : String :=
   let name := Source.Targets.name ty
   Source.Targets.withName ty name calls.emptyOwners[name]!
 
+/-- Native disposal belongs to the nominal record even through a type alias. -/
+def hasDisposer (calls : Callables) (ty : String) : Bool := Id.run do
+  let some (.named n _) := calls.storageType? ty | return false
+  let some (d :: _) := calls.typeOrigins[n]? | return false
+  let (_,_, "record" :: _ :: fields) := Source.recordModifiers d.words | return false
+  return (Source.recordMembers fields).disposer.isSome
+
 /-- The grant names its worker. Its arguments keep the caller's
     parameters distinct from nominals reached through an alias. -/
 def emptyWorker? (calls : Callables) (ty : String) (explicit : Bool) : Option String := do
