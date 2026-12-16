@@ -6257,6 +6257,14 @@ name, a matching choice MUST keep the other arguments’ independent
 values in the same row. When the caller can supply the whole tuple,
 review MUST consider each position a matching name can occupy,
 including positions other than the one in the default.
+If the same list admits a single column and a tuple, a requirement
+that reads the supplying binder as one name MUST retain the scalar
+rows and the bindings in scope at each subsequent selector.
+This includes lists passed as inputs whose defaults name pairs.
+When a later selection names a field of another tuple, review MUST
+follow that field back to its cell and its earlier bindings.
+An unused syntax input MUST NOT select columns for an
+independent requirement.
 For a tuple passed to another fragment, review MUST resolve the
 field names in the invocation that supplied it. A catalog and member read
 together by a typed argument or its default MUST use one assignment

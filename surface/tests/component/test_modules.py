@@ -2654,6 +2654,34 @@ fragment Pass(place dst,syntax x,syntax y)
                 after = request("api", path="lib.vive", source=source.replace(f"={fee}", "=256"))
                 self.assertEqual(after["fingerprint"] != review, fee in prices)
 
+    def test_later_columns_follow_the_selected_scalar_binder(self):
+        lib = """type Bid_Now_Then = u16
+type Bid_Then_Then = u32
+fragment Read(place dst, syntax kind, n:word=word({kind}.max))
+  dst +%= n
+pub fragment Quote(place dst, syntax {x}, syntax {y}, syntax prior={x})
+  static for {x} in [Then prior]
+    static for {y} in [Now]
+      expand Read(dst,Bid_{y}_{x})
+"""
+        app = "import lib (Quote)\npub fn run() -> dst:word\n  dst = 0\n  expand Quote(dst,Now,"
+        rev = lib.replace("{x} in [Then prior]\n    static for {y} in [Now]",
+                          "{y} in [Now]\n    static for {x} in [Then prior]")
+        listed = lib.replace("prior={x})", "prior={x}, syntax words=[(Then,Then)])")
+        listed = listed.replace("in [Then prior]", "in words")
+        fields = lib.replace("syntax {y}", "syntax {fields}").replace("[Then prior]", "[prior]")
+        fields = fields.replace("{y} in [Now]", "{fields} in [(Now,Zero)]")
+        for source, args, expected in ((lib, "Tag,Then", [8589934590, 510]),
+                                       (rev, "Tag,Then", [131070, 131070]),
+                                       (listed, "Tag,Then,[Then Then]", [8589934590, 510]),
+                                       (fields, "(y,z),Then", [4294967295, 255])):
+            versions = (source, source.replace("u32", "u8"))
+            values = [request("run", path="app.vive", source=app + args + ")", files={"lib.vive": s},
+                              entry="run")["observation"]["result"] for s in versions]
+            self.assertEqual(values, expected)
+            before, after = (request("api", path="lib.vive", source=s)["fingerprint"] for s in versions)
+            self.assertEqual(before != after, values[0] != values[1])
+
     def test_supplied_tuple_preserves_an_earlier_syntax_default(self):
         lib = """codes Original = Fee=11
 codes Pick = Fee=13
@@ -2667,7 +2695,11 @@ pub fragment Read(place dst)
 """
         quoted = lib.replace("(Original,Other)", "(`Original`,Other)").replace("{Original}::", "`Original`::")
         app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
-        for source, active in ((lib, 11), (quoted, 13)):
+        unread = lib.replace("n:word)", "n:word, syntax unused)").replace("::Fee)", "::Fee,{fields})")
+        unread = unread.replace("[(Pick,Spare)]", "[Pick Spare]")
+        unread = unread.replace("Read(place dst)", "Read(place dst, syntax slots=Original)")
+        unread = unread.replace("Quote(dst,(Original,Other))", "Quote(dst,slots)")
+        for source, active in ((lib, 11), (quoted, 13), (unread, 11)):
             before = request("api", path="lib.vive", source=source)
             for fee in (11, 13):
                 edited = source.replace(f"Fee={fee}", "Fee=17")

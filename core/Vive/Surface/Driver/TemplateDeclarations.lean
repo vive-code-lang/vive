@@ -48,6 +48,8 @@ structure Scope where
   collections : List (String × Array (Array String)) := []
   definitions : Array (String × String) := #[]
   loops : List Frame.Family := []
+  /-- Alternative scalar rows by header depth, starting at the outermost loop. -/
+  scalarRows : List (Nat × Frame.Family) := []
   selected? : Option ColumnMatches := none
   /-- Original positions of the extra names issued by this header.
       A supplied tuple with no additional names has an empty map. -/
@@ -477,6 +479,7 @@ private structure WrittenLoop where
   literal? : Option (Array (Array String))
   input : String
   selector : String
+  scalar? : Option Frame.Family.Binders
 
 def literalRows (arity : Nat) (c : Cursor) :=
   (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
@@ -563,7 +566,8 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
   let selector := if supplied then expression (selectorTokens original original bound) else
     "static " ++ op ++ " " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input ++
       (if product then "(..)" else "")
-  return ⟨tupleKey?,b,c,product,literal?,input,selector⟩
+  let scalar? := variable?.map fun _ => written
+  return ⟨tupleKey?,b,c,product,literal?,input,selector,scalar?⟩
 
 /-- Preserve branch nesting and token adjacency, without comments or
     incidental spacing from the source file. -/
@@ -635,8 +639,13 @@ def Scope.matching? (g : Scope) (holes : Array String) (split := false) : Option
   let rows := plans.map fun plan => plan.map (·.key)
   return {names,rows} :: g.loops
 
+/-- Reading the binder itself selects scalar rows and their own indexes. -/
+def Scope.scalarRowsFor (g : Scope) (holes : Array String) : List Frame.Family :=
+  g.scalarRows.foldl (init := g.loops) fun rows (i,row) =>
+    if holes.contains (Frame.Family.unbraced row.names.back!) then rows.set (rows.length-i-1) row else rows
+
 def Scope.select (g : Scope) (holes : Array String) (split := false) : List Frame.Family :=
-  (g.matching? holes split).getD g.loops
+  (g.matching? holes split).getD (g.scalarRowsFor holes)
 
 def Scope.forTerm (g : Scope) (term : String) : List Frame.Family :=
   if g.selected?.isNone || !term.contains '{' then g.loops else g.select (holeNames term)
@@ -690,7 +699,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
     (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
     (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
   let operand := fun k => catalog k false
-  let ⟨tupleKey?,b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens g.bindings.contains operand publicName
+  let ⟨tupleKey?,b,c,product,literal?,input,selector,scalar?⟩ ← writtenLoop path tokens g.bindings.contains operand publicName
   let tokens := c.tokens
   let arity := b.fields.size
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
@@ -727,9 +736,9 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
   let alternatives := if choices.tail.isEmpty then [] else choices
   let namedList := target?.any (fun k => k.name.front == '[')
   let literalList := input.front == '[' || namedList
+  let site? : Option Frame.CellSite := if namedList && !g.loops.isEmpty then some {toSite := c.tokens[c.pos]!.toSite} else none
   let loop := {first with
-    sites := if !g.loops.isEmpty && namedList then
-      .common (some {toSite := c.tokens[c.pos]!.toSite}) b.index? else first.sites
+    sites := site?.elim first.sites fun site => .common (some site) b.index?
     rows := choices.tail.foldl (fun acc l => acc ++ l.rows) first.rows
     argument? := if sources.any (·.argument) || more.any Option.isNone then some input else none}
   let bindings := loop.names.foldl (init := g.bindings) fun args n =>
@@ -750,6 +759,10 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
           return Frame.Substitution.addColumns cleared loop.names (b.family #[#[toString lo]]).rows[0]!
     return cleared
   let range := g.body?.isSome && literal?.isNone && tokens.any fun t => t.text == ".." || t.text == "..="
+  let scalar? := scalar?.bind fun binder => do
+    let list ← if namedList then target?.bind fun a => listArgument path a.name else some c
+    let cells ← literalRows 1 list <|> loop.argument?.map fun _ => #[]
+    return {binder.family cells with argument? := loop.argument?, sites := .common site? b.index?}
   let issue? := issue?.filter fun r => !r.tupleOnly || tupleKey?.isSome
   let (loop,resolve?,aliases?) := issue?.elim (loop,none,none) (·.issue g tupleKey? b.index? loop)
   let selected? := if let some outer := g.selected? then some fun names =>
@@ -759,7 +772,8 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
       !loop.names.contains name || !name.contains '`' &&
         loop.names.contains (marker ("`" ++ Frame.Family.roleKey name ++ "`"))
     else resolve?
-  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,aliases?,loops := loop :: g.loops,dependency := input,literalList,rows?,collections},range)
+  let scalarRows := scalar?.elim g.scalarRows fun row => (g.loops.length,row) :: g.scalarRows
+  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,aliases?,scalarRows,loops := loop :: g.loops,dependency := input,literalList,rows?,collections},range)
 
 /-- A splice with an interpolated member or field remains a pattern
     until its declaration or fragment is instantiated. -/
@@ -1364,7 +1378,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let scope : Scope :=
       {parent,indent,selector,site := i,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,
-       bindings := g.bindings,loops := g.loops,selected? := g.selected?,fields? := fields? <|> g.fields?}
+       bindings := g.bindings,loops := g.loops,selected? := g.selected?,scalarRows := g.scalarRows,
+       fields? := fields? <|> g.fields?}
     let previous := earlier
     let siblings := fun product =>
       let names := previous.get.definite.fold (init := #[]) fun out (k,fields) d =>

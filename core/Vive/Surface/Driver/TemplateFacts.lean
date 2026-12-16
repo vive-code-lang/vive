@@ -3002,8 +3002,10 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
     if !outer.isEmpty && (active || operands.any selected) then
       for row in l.rows do
         for column in l.names, cell in row do
+          -- An assigned tuple slot can be an internal key such as
+          -- {1}. Its own earlier selector still supplies the cell.
           let names := operandNames cell
-          let keys := parts names
+          let keys := if outer.any (·.names.contains cell) then #[cell] else parts names
           operands := operands ++ keys
           selectors := selectors.push (role column,keys.toList.map role,names.any (fun k => k.contains '{' || syntax_.contains k))
           if names.any composed then
@@ -6053,6 +6055,12 @@ private def unclaimed (f : Frame.DeclarationFamily) :=
         if (input? names.get key).isNone then keys := key :: keys
     return keys
 
+/-- A syntax operand selects columns when the fragment reads it.
+    Captured values and places already use their operands at the call. -/
+private def directInputs (call : NestedUse) (inputs : Dependencies) (projected : Bool) :=
+  if !projected then inputs.values else
+  call.operands.filterMap fun p => if p.input.captured then inputs[p.key]? else none
+
 /-- Find the unclaimed holes of a call. With operand groups, project
     each joint requirement back to the inputs that satisfy it. -/
 private def inputRequirements (b : Review) (templates : Thunk Source.FamilyMap)
@@ -6069,7 +6077,7 @@ private def inputRequirements (b : Review) (templates : Thunk Source.FamilyMap)
       if projected then row.toList else row.toList.map Frame.Family.roleKey
     inputs := inputs.insert p.key (inputs.getD p.key [] ++ names)
   let read := if words?.isSome then readNames inputs else unclaimed f
-  modify (inputs.values ++ ·)
+  modify (directInputs call inputs projected ++ ·)
   for p in call.operands do
     if words?.isNone && omitted p then modify (read p.text :: ·)
     if let .capture (.value (some ty)) := p.input then modify (read ty.val :: ·)

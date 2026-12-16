@@ -836,6 +836,18 @@ in its body or in a default that the call omits.
 If the helper also declares `syntax Book=Cost`, its input already
 owns `{Book}`. Passing `(Book,Kind)` as the tuple leaves that
 input bound to `Cost` when the caller omits it.
+An adjacent list such as `[Then prior]` can supply two scalar
+rows or one pair. Suppose `syntax {x}` receives `Now` and
+`syntax prior` receives `Then`. Inside `static for {x} in [Then prior]`,
+a later `static for {y} in [Now]` can read the current value of `x`.
+`Bid_{y}_{x}` can therefore select `Bid_Then_Then`. With the loops
+reversed, the outer `[Now]` is read before `x` binds a column.
+This order also applies when `syntax words=[Then prior]` supplies
+the list to `static for {x} in words`. If the later loop binds
+`(y,z)` to `[(Now,Zero)]`, its first field still reads `Now` in
+the scope of the earlier scalar column.
+Passing a binder to an unused syntax input leaves the
+other arguments’ suppliers unchanged.
 If the helper binds a tuple, the names it receives must still be
 distinct after the enclosing loop selects its row. This also applies
 when one syntax input supplies the whole tuple, including names
