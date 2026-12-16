@@ -60,7 +60,7 @@
    let ⟨places,windows,residents,owners,cells⟩ ← eval.captureInputs t callee args hints
 -  reportOrder t callee args cells (.inl call.args) test?.isSome (test?.any fun test => !test.outputs.isEmpty)
 +  reportOrder residents t callee args cells (.inl call.args) test?.isSome (test?.any fun test => !test.outputs.isEmpty)
-   residents.reportSelection t callee test?.isSome (.inl (call.args,args))
+   residents.reportSelection t callee places test?.isSome (.inl (call.args,args))
 @@ -751,3 +797,3 @@
        | .resident e => e
 -    reportOrder target c exprs cells (.inr written) ((← peek).text != "?")

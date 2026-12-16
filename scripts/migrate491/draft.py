@@ -123,10 +123,10 @@ class Draft(Source):
     @cached_property
     def forwarded_places(self):
         places = {}
-        for at, (kind, roles) in self.trace("forwarding"):
-            if kind in ("scope", "frame"):
-                for name, value in roles:
-                    places.setdefault((at, name), set()).add(name if value is None else value)
+        for at, (_, roles) in self.trace("forwarding"):
+            for name, value in roles:
+                if value != "":
+                    places.setdefault((at, name), set()).add(value)
         return places
 
     @cached_property
@@ -821,8 +821,6 @@ def worker_calls(events):
         file, (line, column) = site
         yield "worker_target", file, (line, (column, (name, rows)))
         yield "worker_access", site, ((name, rows, local, mode, order), windows)
-        if order:
-            yield "call_order", site, order
 
 
 def locate_site(site, locate):

@@ -41,8 +41,40 @@ private fn negative(edit xs:word[2], edit ys:slots<word>)
   if try increment(edit xs[2], edit ys[below], 1)
     fail
 
+private fn remember(edit cell:word, left right:word)
+  cell = left + right
+
+private fn reverse(edit cell:word, right:word, left:word=9)
+  cell = left + right
+
 fn run(i accept:word):word
   let dense:word[2] = ..0
+  let tally:Pair = ..0
+  static for key expected in [right 8, left 1]
+    tally.left = 7
+    if try dense[i].remember(..tally, {key}: reset(edit tally.left)?)
+      guard dense[i] == expected
+      dense[i] = 0
+    else
+      guard i >= 2
+    guard tally.left == 0
+  place left = tally.left
+  static for action in [remember, reverse]
+    tally.left = 7
+    if try invoke action(edit dense[i], .., right: reset(edit tally.left)?)
+      guard dense[i] == 1
+      dense[i] = 0
+  tally.left = 7
+  static for row action in [0 remember, 1 reverse, 2 reverse]
+    if try dense[row].{action} .. right:left
+      guard dense[row] == 14
+      dense[row] = 0
+  tally.left = 7
+  if try remember(edit dense[0], tally.left, reset(edit tally.left)?)
+    guard dense[0] == 1
+    dense[0] = 0
+  else
+    fail
   let sparse:slots<word>
   slots.init sparse 2 ?
   using sparse

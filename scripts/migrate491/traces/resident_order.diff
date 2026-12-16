@@ -18,7 +18,7 @@
 +        let ref := (rs.size,residentKind ((← get).calls.storageType? ty),index.site.line,index.site.column)
 +        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "resident_index",Lean.toJson site,Lean.toJson (t.migrationRows,ref)]).compress)
        rs := rs.push {parent?,store,ty,coordinate := coord,index := saved,elem}
-@@ -189,2 +201,73 @@
+@@ -189,2 +201,77 @@
    | _ => (a,"")
 +
 +private abbrev WrittenCall := Array Expr ⊕ List FrameActual
@@ -44,7 +44,8 @@
 +  return assigned
 +
 +private def Residents.reportSelection (inputs : Residents) (t : Token) (c : Callable)
-+    (tested : Bool) (actuals : (Array Expr × Array Expr) ⊕ (List FrameActual × List FrameActual)) : Compile Unit := do
++    (places : Std.HashMap String String) (tested : Bool)
++    (actuals : (Array Expr × Array Expr) ⊕ (List FrameActual × List FrameActual)) : Compile Unit := do
 +  if inputs.rows.isEmpty || (!tested && c.retainsOnRefusal) then return
 +  let state ← get
 +  let labels := inputLabels state.signature.logical
@@ -67,40 +68,43 @@
 +  -- Keep even an in-bounds expansion. It can edit a different operand.
 +  let active := !inputs.windows.suffixes.isEmpty || checks.any (·.2[0]! != "valid")
 +  let site := (state.cursor.path,t.line,t.column)
-+  let behavior := fun (e : Expr) =>
-+    let arg := (inputOperand e).1
++  let behavior := fun (f : Source.Formal) (e : Expr) =>
++    let (arg,mode) := inputOperand e
 +    if (fieldPath (residentRoot arg)).1 matches .index .. then "read"
 +    else if arg matches .literal .. | .boolean .. then "place"
-+    else if (placePath arg).isSome then "value" else "computed"
-+  let (fields,raw,kinds) : List Source.Formal × WrittenCall × List String := match actuals with
-+    | .inl (raw,args) => (c.inputs,.inl raw,args.toList.map behavior)
++    else if let some (root,fields) := placePath arg then
++      let place := state.path (".".intercalate (root.text :: fields))
++      if mode.isEmpty && places[f.name]? != some place then "read" else "place"
++    else "computed"
++  let (fields,raw,operands) : List Source.Formal × WrittenCall × List (Option Expr) := match actuals with
++    | .inl (raw,args) => (c.inputs,.inl raw,args.toList.map some)
 +    | .inr (raw,args) => (c.frame.formals,.inr raw,args.map fun (a : FrameActual) =>
-+        match a.value with | .resident e => behavior e | _ => "place")
++        match a.value with | .resident e => some e | _ => none)
 +  let assigned ← suppliedPositions t c fields (operandSites raw)
 +  let names := inputLabels c.frame.logical
-+  let roles := ((fields.zip (assigned.getD [])).zip kinds).filterMap fun ((f,(label,pos)),kind) =>
++  let roles := ((fields.zip (assigned.getD [])).zip operands).filterMap fun ((f,(label,pos)),operand) =>
 +    if !f.live && pos.isNone then none else
 +      let slot := (pos.map (Lean.toJson ∘ Prod.fst)).getD (Lean.Json.str (inputLabel names f.name))
 +      let origin := label <|> if f.live then none else pos.bind Prod.snd
 +      let address := origin.map fun t => (t.line,t.column)
 +      let row := inputs.rows.findIdx? fun r => (r.paths.lookup f.name).isSome
-+      let kind := if f.live then kind else "out"
++      let kind := if f.live then operand.elim "place" (behavior f) else "out"
 +      let hint := (c.inputHint f).filter fun ty => kind == "computed" && ty != "word" && state.isScalar ty
 +      some (Lean.Json.arr #[slot,Lean.toJson address,Lean.toJson row,.str kind,Lean.toJson hint])
-+  simple := simple && assigned.isSome && fields.length == kinds.length
++  simple := simple && assigned.isSome && fields.length == operands.length
 +  let payload := Lean.Json.arr #[Lean.toJson active,Lean.toJson simple,Lean.toJson checks,Lean.toJson roles,Lean.toJson state.procedure]
 +  let event := Lean.Json.arr #[Lean.Json.str "resident_order",Lean.toJson site,Lean.toJson (t.migrationRows,payload)]
 +  dbg_trace ("VIVE491 " ++ event.compress)
  
-@@ -360,2 +443,3 @@
+@@ -360,2 +447,3 @@
    let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
-+  residents.reportSelection t callee test?.isSome (.inl (call.args,args))
++  residents.reportSelection t callee places test?.isSome (.inl (call.args,args))
    let mut names := places
-@@ -459,2 +543,3 @@
+@@ -459,2 +547,3 @@
    let mut args ← syntaxP (scopedCallOperands (← get).operand)
 +  let written := args
    let mut callee? := none
-@@ -541,2 +626,3 @@
+@@ -541,2 +630,3 @@
    let bound ← places.mapM resolveArgument
-+  residents.reportSelection target c ((← peek).text != "?") (.inr (written,args))
++  residents.reportSelection target c names ((← peek).text != "?") (.inr (written,args))
    return .editor (← residents.operation target c bound)

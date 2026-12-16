@@ -10,6 +10,10 @@ from .methods import receiver_call, select_receiver
 from .values import fresh
 
 
+def _field_source(arg):
+    return "".join(t.text for t in arg[1:] if t.text != "..")
+
+
 def _expanded(args, forwards):
     """Pair each draft input with its written override or the field range supplying it."""
     pending = iter(args)
@@ -19,7 +23,7 @@ def _expanded(args, forwards):
         if roles is None:
             written.append((arg, None))
             continue
-        root = "".join(t.text for t in arg[1:] if t.text != "..")
+        root = _field_source(arg)
         for name, value in roles:
             if value == "":
                 written.append((next(pending), None))
@@ -379,7 +383,7 @@ def _resident_orders(src):
         yield at, (site, expansion, active, simple, observed, roles)
 
 
-def _resident_stages(src, saved):
+def _resident_stages(src, saved, pending):
     groups = {}
     for at, (site, expansion, active, simple, rows, roles) in _resident_orders(src):
         # Grouped operands may lose their separating space when a row
@@ -389,16 +393,24 @@ def _resident_stages(src, saved):
                 before, label = src.tokens[i - 1:i + 1]
                 if before.text not in ("(", ",") and before.end < label.start:
                     src.separators.setdefault(label.start, "")
+        active = active or (simple and (at, _instance(site, expansion)) in pending)
         event = simple, tuple(rows), tuple(map(tuple, roles))
         groups.setdefault(at, []).append((site, expansion, active, event))
     for at, uses in groups.items():
         needed = {e for _, _, active, e in uses if active}
+        # A range can bind different defaulted roles even on valid rows.
+        ranges = {e for _, _, _, e in uses if e[0] and any(isinstance(r[0], str) for r in e[2])}
+        if len(ranges) > 1:
+            needed.update(ranges)
         if needed:
             uses = [(site, rows, e if e in needed else None) for site, rows, _, e in uses]
+            for site, rows, plan in uses:
+                if plan:
+                    pending.pop((at, _instance(site, rows)), None)
             yield at, _residents, (at, uses, saved)
 
 
-def _residents(src, group, args, names, _receiver, frame):
+def _residents(src, group, args, names, parens, frame):
     at, uses, saved = group
     # Valid rows may use a different worker. Calls without a resident
     # emit no selection at all. Neither should inherit another worker's edits.
@@ -408,16 +420,20 @@ def _residents(src, group, args, names, _receiver, frame):
                     if _instance(site, rows) not in issued)
     events = {}
     choices = [(site, rows, events.setdefault(e, len(events))) for site, rows, e in uses]
-    sites = [at, *(arg[0].start for arg in args if arg and arg[0].text == "..")] if len(events) == 1 else []
-    plans = [_resident_inputs(src, e, args, names, sites, saved) if e else ([], [], []) for e in events]
+    sites = {a[0].start: a for a in args if a and a[0].text == ".."}
+    # Physical forwarding reports the target, lexical forwarding the range.
+    sites[at] = next((gap for gap in sites.values() if len(gap) == 1), ())
+    syntax = ", {}: {}" if parens else " {}:{}"
+    plans = [_resident_inputs(src, e, args, names, sites, saved, events, syntax)
+             if e else ([], [], []) for e in events]
     return plans, choices if len(plans) > 1 else ()
 
 
-def _resident_inputs(src, event, args, names, sites, saved):
+def _resident_inputs(src, event, args, names, sites, saved, events, syntax):
     simple, rows, roles = event
     if not simple:
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
-    steps, moves, coordinates = [], [], {}
+    steps, moves, coordinates, overrides = [], [], {}, {}
 
     def save(tokens, base, name=None, convert=False, hint=None):
         a, b = tokens[0].start, tokens[-1].end
@@ -448,17 +464,37 @@ def _resident_inputs(src, event, args, names, sites, saved):
         actuals.append((row, kind, arg, hint, call))
     last = max((i for i, (*_, call) in enumerate(actuals) if call), default=-1)
     shared = {}
+    previous_end = 0
     for j, (row, kind, arg, hint, call) in enumerate(actuals):
-        if isinstance(arg, str) and row is None:
+        if not isinstance(arg, str):
+            previous_end = arg[-1].end
+        elif row is None:
+            sources = set()
+            explicit = False
+            for at, gap in sites.items():
+                root = _field_source(gap)
+                for value in src.forwarded_places.get((at, arg), ()):
+                    explicit |= bool(value)
+                    sources.add((at, value or (f"{root}.{arg}" if root else arg)))
+            if kind != "read" and not (explicit and len(events) > 1 and None not in events):
+                continue
+            if len(sources) != 1:
+                raise ValueError("spell out the forwarded input before testing this resident")
+            at, value = sources.pop()
+            name = value
             if kind == "read":
-                places = [(at, value) for at in sites for value in src.forwarded_places.get((at, arg), ())]
-                if len(places) != 1 or not places[0][1]:
-                    raise ValueError("spell out the forwarded read before testing this resident")
-                at, value = places[0]
-                name = src.saved_fields[at, arg] = fresh(names, "arg")
+                name = fresh(names, "arg")
                 steps.append((f"{name} := {value}", None, ""))
-            elif kind == "value" and j < last:
-                raise ValueError("preserve the forwarded input before evaluating a later argument")
+            if (gap := sites[at]) and (not explicit or None not in events):
+                # The declaration order and defaulted roles can differ by arm.
+                end = max(gap[-1].end, previous_end)
+                overrides[end] = overrides.get(end, "") + syntax.format(arg, name)
+                if explicit:
+                    src.saved_fields[at, arg] = None
+            elif len(events) == 1:
+                src.saved_fields[at, arg] = name
+            else:
+                raise ValueError("spell out the forwarded read before testing this resident")
             continue
         if row is None:
             if call or kind in ("read", "computed") or any(t.text == "[" for t in arg):
@@ -466,8 +502,6 @@ def _resident_inputs(src, event, args, names, sites, saved):
                     raise ValueError("preserve this argument's mode while testing the resident")
                 save(arg, "arg", hint=hint)
                 shared.clear()
-            elif kind == "value" and j < last:
-                raise ValueError("evaluate the arguments before checking the selected resident")
             continue
         # Each written selector supplies the corresponding child coordinate.
         # A named place can replace the parent, or the entire selection.
@@ -503,6 +537,7 @@ def _resident_inputs(src, event, args, names, sites, saved):
             if previous is None:
                 shared[index] = coordinates[row]
 
+    moves.extend((at, at, text) for at, text in overrides.items())
     checks, parents = [], []
     tables = {r.parent for r in rows if r.kind == "sparse"}
     for row, r in enumerate(rows):
@@ -668,7 +703,7 @@ def _arguments(src, at, receivers, separators):
     suffix = row[end:]
     if receiver:
         args.insert(0, receiver)
-    return at, args, receiver, suffix
+    return at, args, receiver, suffix, i < len(row) and row[i].text == "("
 
 
 def _separate_windows(src, receivers, separators):
@@ -683,7 +718,7 @@ def _separate_windows(src, receivers, separators):
                            "Save the index and check the row before the edit. Read that row's updated array afterward.")
             continue
         try:
-            _, args, _, _ = _arguments(src, at, receivers, separators)
+            _, args, _, _, _ = _arguments(src, at, receivers, separators)
             for slot, (labeled, tag) in reads:
                 if slot is None:
                     raise ValueError("supply the selected array explicitly")
@@ -712,12 +747,19 @@ def rewrite(src):
     for at, (word, (seen, stored)) in src.trace("window_stride"):
         src.review(at, f"draft 491 used {seen}-byte units for a window on {word!r}. "
                        f"Its cells are {stored} bytes wide. Select the intended byte range or rename the inner binding.")
-    events = [(at, _rewrite, e) for at, e in src.trace("call_order")]
+    # Residents can stage the bound arguments of the same call, even if
+    # every index is in bounds. Windows still need their own extent test.
+    events, pending = [], {}
+    for at, (site, (_, rows, _, _, order)) in src.trace("worker_access"):
+        if not order:
+            continue
+        if any(k == "window" for k, _ in order["inputs"]):
+            events.append((at, _rewrite, order))
+        else:
+            pending.setdefault((at, _instance(site, rows)), []).append(order)
     saved = {}
-    covered = {}
-    for at, stage, group in _resident_stages(src, saved):
-        events.append((at, stage, group))
-        covered[at] = {_instance(site, rows) for site, rows, plan in group[1] if plan}
+    events.extend(_resident_stages(src, saved, pending))
+    events.extend((at, _rewrite, e) for (at, _), orders in pending.items() for e in orders)
     if not events and not src.separate_windows:
         return
     receivers = {at: method.partition("<")[0] for at, (method, *_) in src.trace("methods")}
@@ -732,13 +774,6 @@ def rewrite(src):
     for offset, stage, event in sorted(events, key=lambda e: e[0]):
         at = offset
         frame = frames.get(at)
-        # The resident plan already lifts the editing operands. Frame
-        # places are still read at dispatch, including forwarded ones.
-        if stage is _rewrite and at in covered and event["late"] and not event["tested"]:
-            if all(k in ("place", "selected", "value") for k, _ in event["inputs"]) and (
-                not frame or all(not order or _instance(site, rows) in covered[at] for site, rows, order in frame.calls)
-            ):
-                continue
         if stage is _rewrite and frame and frame.copy_order:
             event = frame.copy_order
         inline = stage is _rewrite and not event["late"] and not event["tested"] and at in src.direct_receivers
@@ -748,23 +783,27 @@ def rewrite(src):
             continue
         seen[at] = event
         try:
-            at, args, receiver, suffix = _arguments(src, at, receivers, separators)
-            if stage is _rewrite:
+            at, args, receiver, suffix, parens = _arguments(src, at, receivers, separators)
+            if stage is _residents:
+                planned = _residents(src, event, args, names, parens, frame)
+            else:
                 args = _expanded(args, forwards)
                 # A full receiver frame also names the output places.
                 if offset in src.physical_receivers:
                     args = args[:len(event["inputs"])]
-            if inline:
-                fields = src.receiver_copies.setdefault(offset, {})
-                for j, (kind, _) in enumerate(event["inputs"][1:], 1):
-                    if kind != "snapshot":
-                        continue
-                    tokens, forwarded = args[j]
-                    if forwarded:
-                        raise ValueError("supply the field to copy explicitly")
-                    tokens = _unlabel(src, tokens)
-                    fields[j] = tokens[0].start, tokens[-1].end
-            elif planned := stage(src, event, args, names, receiver, frame):
+                if inline:
+                    fields = src.receiver_copies.setdefault(offset, {})
+                    for j, (kind, _) in enumerate(event["inputs"][1:], 1):
+                        if kind != "snapshot":
+                            continue
+                        tokens, forwarded = args[j]
+                        if forwarded:
+                            raise ValueError("supply the field to copy explicitly")
+                        tokens = _unlabel(src, tokens)
+                        fields[j] = tokens[0].start, tokens[-1].end
+                    continue
+                planned = _rewrite(src, event, args, names, receiver, frame)
+            if planned:
                 _stage(src, at, suffix, names, frame, nested, *planned)
         except (IndexError, StopIteration):
             src.review(at, "locate each computed operand before this call")

@@ -300,9 +300,11 @@ def _shadowed(src):
 
 
 def _operand(src, role, value):
+    if value == "":
+        return value
     if role in src.saved_fields:
         return src.saved_fields[role]
-    if value != "" and (names := src.protected_inputs.get(role)):
+    if names := src.protected_inputs.get(role):
         prefix, root, suffix = _place(value or role[1])
         return prefix + names.get(root, root) + suffix
     return value
