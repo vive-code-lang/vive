@@ -11,7 +11,8 @@ open Vive.Surface
 open Frame.Logical.Arguments
 
 def Payload (s t : Cursor) :=
-  ¬Frame.Logical.Arguments.reserved (token s).text ∧
+  (Frame.Logical.Arguments.reserved (token s).text →
+    transferWord (token s).text ∧ (token s 1).text = ".") ∧
     ∃ value u fields, Family.Value s value u ∧ DeclaredFields u fields t
 
 def Content (g : Group) (s t : Cursor) :=
