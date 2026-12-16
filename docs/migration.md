@@ -79,6 +79,13 @@ Test boundary inputs, including zero, the largest value and the first
 out-of-range index. Compare the return status, outputs, writes made
 before failure and ownership on each exit.
 
+If the host supplies disposers, compare their call order too. Suppose
+you register `using first` then `using second` and open `first` with
+`with edit`. On a fault, draft 491 could release a field of `first`
+before `second`. Vive 1 keeps the [reverse registration order](../surface/spec/SPEC.md#scoped-disposal)
+for plain `using` owners still in the caller. A faulting callee releases
+the owners transferred to it first.
+
 ## Keep packed offsets in the same units
 
 In draft 491, `src.u16le[i]` reads at byte offset `i`. In Vive 1 that
