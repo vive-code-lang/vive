@@ -3048,6 +3048,30 @@ pub fn probe() -> out:word
             run = request("run", path="main.vive", source=program, entry="probe")
             self.assertEqual(run["observation"]["result"], expected)
 
+    def test_joined_name_keeps_each_column_and_the_leading_module(self):
+        source = """import wire (Relay)
+codes LeftKid = Price=1
+codes Tag_Left = N=10
+codes Tag_Right = N=20
+fragment Read(place out,syntax {a},syntax {b})
+  out = word({a}{b}::Price) +% Tag_{a}::N
+pub fn probe() -> out:word
+  static for label in [Kid]
+    expand Relay(out,Read,Left,{label})
+"""
+        wire = """codes LeftKid = Price=2
+codes RightKid = Price=4
+pub fragment Relay(place dst,syntax put,syntax arg,syntax tail)
+  static for key in [{arg}]
+    static for {key} in [Right]
+      expand put(dst,key,tail)
+"""
+        for key, expected in (("key", 11), ("{key}", 24)):
+            relay = wire.replace("dst,key,tail", "dst," + key + ",tail")
+            run = request("run", path="main.vive", source=source, entry="probe",
+                          files={"wire.vive": relay})
+            self.assertEqual(run["observation"]["result"], expected)
+
     def test_generated_worker_keeps_the_callers_selected_roles(self):
         source = """import factory (Pick)
 type T = u16

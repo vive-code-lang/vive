@@ -170,10 +170,10 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
             m = row.deferMark hole {width:=name.length,spelling?:=some key}) ∨
          (origin.holeInput? row.caller hole = none ∧
             Frame.Family.explicit? row.caller hole = some name ∧
-            m = {width:=name.length} ∧ m.width < t.text.length))) := by
+            m = {width:=name.length} ∧ off+m.width ≤ t.text.length))) := by
   obtain ⟨row,site,hit⟩ : ∃ row : RowOrigin, sites[t.sourceLine-1]? = some row ∧
       (off,m) ∈ (row.holesAt t.sourceColumn t.text (row.token t.sourceColumn)).filter
-        (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.2.width < t.text.length) := by
+        (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.1+p.2.width ≤ t.text.length) := by
     cases site : sites[t.sourceLine-1]? with
     | none => simp [suppliedParts,Id.run,site] at hit
     | some row =>
@@ -216,8 +216,8 @@ theorem supplied_mark (changed : suppliedHole sites t ≠ t) :
     suppliedHole sites t = {t with role := .composed (suppliedParts sites t)} := by
   cases eq : suppliedParts sites t <;> simp_all [suppliedHole]
 
-private theorem attach_site (t raw holes) :
-    (Frame.Logical.withParts t raw holes).toSite = t.toSite := by
+private theorem attach_site (t raw holes sites) :
+    (Frame.Logical.withParts t raw holes sites).toSite = t.toSite := by
   unfold Frame.Logical.withParts
   split <;> rfl
 

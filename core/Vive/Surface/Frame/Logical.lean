@@ -322,7 +322,7 @@ def suppliedParts (sites : Array RowOrigin) (t : Token) : LocalMarks := Id.run d
   let some row := sites[t.sourceLine-1]? | return []
   if row.fragment.isNone || row.changes.isEmpty || !holeStart t.text then return []
   let parts := row.holesAt t.sourceColumn t.text (row.token t.sourceColumn)
-  return parts.filter (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.2.width < t.text.length)
+  return parts.filter (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.1+p.2.width ≤ t.text.length)
 
 def suppliedHole (sites : Array RowOrigin) (t : Token) :=
   let parts := suppliedParts sites t
@@ -330,31 +330,34 @@ def suppliedHole (sites : Array RowOrigin) (t : Token) :=
 
 /-- Rendering a private root can change its width. Carry intervening
     supplied pieces to the corresponding positions in the result. -/
-private def mix (raw made holes : LocalMarks) (old new : Nat) : LocalMarks :=
+private def mix (literal : Nat → String → Bool) (raw made holes : LocalMarks) (old new : Nat) : LocalMarks :=
   let shift := fun (p : Nat × LocalMark) => (new+(p.1-old),p.2)
   match raw, made with
   | (i,m)::before, (j,n)::after_ =>
     let left := holes.takeWhile fun (p,s) => p+s.width <= i
     let right := holes.dropWhile fun (p,_) => p < i+m.width
     -- A private mark and a forwarded hole can cover the same span.
-    -- Keep the pending binder when rendering changes the mark's width.
-    let n := match (holes.lookup i).bind (·.pending?) with
-      | some pending => {n with pending? := some pending}
+    -- Keep a bare exact input bare. A quoted input retains its spelling.
+    let n := match holes.lookup i with
+      | some h => {n with pending? := h.pending? <|> n.pending?,
+                           spelling? := n.spelling?.filter fun k => h.spelling?.isSome || literal i k}
       | none => n
-    left.map shift ++ (j,n) :: mix before after_ right (i+m.width) (j+n.width)
+    left.map shift ++ (j,n) :: mix literal before after_ right (i+m.width) (j+n.width)
   | _,_ => holes.map shift
 
-def withParts (t : Token) (raw holes : LocalMarks) :=
+def withParts (t : Token) (raw holes : LocalMarks) (sites : Array RowOrigin := #[]) :=
   if holes.isEmpty then t else
     let parts := match t.role with
-      | .composed pending => mix raw pending holes 0 0
+      | .composed pending =>
+        let literal := fun i => RowBinding.protectedLiteral sites {t with sourceColumn := t.sourceColumn+i}
+        mix literal raw pending holes 0 0
       | _ => holes
     {t with role := .composed parts}
 
 def markedName (t : Token) (marks : LocalMarks) (sites : Array RowOrigin := #[]) : Token := Id.run do
   if marks.isEmpty then return suppliedHole sites t
   let compose := fun (_ : Unit) =>
-    withParts (RowBinding.compose t marks id fun _ _ name => (privateSymbol name,true)) marks (suppliedParts sites t)
+    withParts (RowBinding.compose t marks id fun _ _ name => (privateSymbol name,true)) marks (suppliedParts sites t) sites
   if let [(0,mark)] := marks then
     let whole := mark.width == t.text.length && (mark.spelling?.isNone || !RowBinding.interpolated sites t)
     let place := if whole then mark.token t else compose ()

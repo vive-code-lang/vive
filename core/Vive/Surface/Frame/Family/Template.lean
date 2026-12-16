@@ -115,6 +115,8 @@ private def joinedMarks (ts : Array Token) (i stop : Nat) : LocalMarks := Id.run
     let t := ts[j]!
     if let .composed parts := t.role then
       for (p,m) in parts do marks := (offset+p,m) :: marks
+    else if t.role matches .spelling _ then
+      marks := (offset,⟨t.text.length,none,none⟩) :: marks
     else if let .privateWord key _ := t.role then
       if suppliedQuote t then marks := (offset,⟨t.text.length,some key,none⟩) :: marks
     offset := offset + t.text.length

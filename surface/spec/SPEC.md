@@ -5407,6 +5407,8 @@ worker input in `fn({key}:word)`, the label in `f({key}: 7)?`
 and the member in `Book::{key}` MUST use the selected cell.
 A separate protected column `{column}` MUST leave those names
 unchanged when the caller supplies bare `column`.
+A component of a joined name such as `Tag_{key}` or `{key}{suffix}`
+MUST keep that selection. The leading component supplies the module.
 An unqualified signature selected with `fn(..{args})`
 or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads

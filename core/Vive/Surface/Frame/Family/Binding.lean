@@ -81,7 +81,9 @@ def interpolated (sources : Array RowOrigin) (t : Token) :=
     still supply a bare column in a worker header or a label. -/
 private def suppliedName (sources : Array RowOrigin) (t : Token) :=
   interpolated sources t || sources[t.sourceLine-1]?.any fun row =>
-    if let .bound key (some arg) 0 := row.token t.sourceColumn then key.front == '{' && !arg.declared else false
+    if let .bound key (some arg) offset := row.token t.sourceColumn then
+      offset == 0 && key.front == '{' && !arg.declared || (arg.holes.lookup offset).isSome
+    else false
 
 /-- A static value can cross many later workers. Read the full
     signature only if the row can shadow one of its names. -/
@@ -186,7 +188,7 @@ def Lexical.binding? (lex : Lexical) (env : Substitution.Bindings) (t : Token)
 /-- An exact wrapped input supplies the key itself. An interpolation
     of a plain input can select a separate brace binding. -/
 def markedKey (mark : LocalMark) (name : String) :=
-  if mark.spelling?.isNone && !privateName name then name
+  if mark.spelling?.isNone then name
   else "{" ++ (mark.spelling?.filter privateName).getD name ++ "}"
 
 /-- An inferred column can share the written prefix of a loop keyword.
