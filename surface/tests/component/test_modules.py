@@ -6681,6 +6681,15 @@ pub fragment Edit(place data)
         app = "import lib (Edit)\npub fragment Outer(place data)\n  expand Edit(data)\n"
         view = request("api", path="app.vive", source=app, files={"lib.vive": prefix + named})
         self.assertEqual(view["templates"]["Outer"]["references"], ["lib.Early", "lib.Extra", "lib.key"])
+        lib = prefix + joined.replace("Edit(place data)", "Edit(place data, syntax tail=arly)").replace(
+            "E`tail`", "E{tail}")
+        client = app.replace("Edit(data)", "Edit(data,`key`)")
+        files = {"lib.vive": lib}
+        view = request("api", path="app.vive", source=client, files=files)
+        self.assertEqual(set(view["templates"]["Outer"]["references"]), {"lib.Early", "lib.Extra"})
+        run = request("run", path="app.vive", source=client + probe.replace("Edit(src)", "Outer(src)"),
+                      files=files, entry="editCell", inputs=["hex:22334455"])
+        self.assertEqual(run["observation"]["mutableBytes"], [[1, 2, 0, 85]])
 
     def test_quoted_layout_keeps_its_selection_through_a_helper(self):
         app = """import lib (Read)

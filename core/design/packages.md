@@ -5785,7 +5785,11 @@ check imported layouts in the template’s ordered `references`.
 With `static for tail in [arly, xtra]`, passing `` E`tail` `` selects
 `Early` and `Extra` in the file that wrote the prefix `E`.
 Changing either layout requires review. A private `Etail` can still
-change without renewing that pin. A helper with `syntax p, syntax ty=p`
+change without renewing that pin. If the provider declares
+`syntax tail=arly` and writes `E{tail}`, your fragment can pass a
+quoted key to name the column. Check that its `references` include
+both `Early` and `Extra` from the provider before renewing its pin.
+A helper with `syntax p, syntax ty=p`
 can use `dst.{ty}` for the same field. Omitting `ty` preserves the
 selected layout and its supplier.
 

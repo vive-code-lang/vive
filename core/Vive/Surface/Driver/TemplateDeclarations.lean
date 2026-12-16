@@ -238,6 +238,10 @@ private def compactCells (headers : Nat) (sites : Array Frame.RowOrigin) (raw : 
     -- after the invocation consumed the braces around the column.
     if let .composed marks := t.role then
       if marks.any (fun (_,m) => m.width != t.text.length) then return (raw,{})
+    -- A forwarded quote can keep adjacent pieces in separate tokens.
+    -- Alternatives for the cell alone do not name the joined layout.
+    if !sameOnly && Frame.Template.starts raw i &&
+        Frame.Template.follows raw (Frame.Template.piece raw i "" id).1 then return (raw,{})
     if t.sourceLine ≤ headers && t.text == "[" && i > 0 && raw[i-1]!.text == "in" then
       let stride := if sameOnly && !raw[i+2]?.any (·.text == ",") then 1 else 2
       let mut stop := i+1

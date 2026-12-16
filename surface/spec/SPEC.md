@@ -1139,6 +1139,8 @@ layout or code value even beside a same-spelled quoted column.
 A static binding in the body can name the selected type or supply
 part of a longer name. When a helper uses that name as a byte layout,
 the review MUST include the assembled layout for each selected row.
+This includes a column named by a quoted argument of an imported
+fragment. A literal prefix or suffix remains part of each layout name.
 A syntax default that copies an earlier input carries that selection
 through to the field. An unused alias with the column’s name stays private.
 For `syntax {T}=First` and `static for {T} in [Right]`,
