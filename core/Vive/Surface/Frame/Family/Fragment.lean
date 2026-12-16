@@ -9,9 +9,50 @@ import Vive.Surface.Frame.Family.Assembly
     pending row remembers the names on its own enclosing path. -/
 namespace Vive.Surface.Frame.DeclarationFamily
 
+/-- Each private scope opens at one row and ends before the next
+enclosing row. All slots of a tuple share the same endpoint. -/
+private def openings (s : FragmentLocals) (size : Nat) :=
+  s.spans.foldl (init := Array.replicate size (0,[])) fun rows (key,spans) =>
+    spans.foldl (fun plan (first,stop) => plan.modify first fun row => (stop,key :: row.2)) rows
+
+/-- A body row inherits the innermost block that has not yet ended.
+The opening row can have a different environment from its children. -/
+def blockRows (plan : Array (Nat × List String)) (fixed : α)
+    (enter : α → List String → α × α) : Array α :=
+  (plan.foldl push ([],Array.emptyWithCapacity plan.size)).2
+where
+  push (state : List (Nat × α) × Array α) (site : Nat × List String) :=
+    let (stack,rows) := state
+    let (stop,keys) := site
+    let stack := stack.dropWhile (·.1 <= rows.size)
+    let outer := (stack.head?.map Prod.snd).getD fixed
+    if keys.isEmpty then (stack,rows.push outer) else
+      let (heading,inner) := enter outer keys
+      ((stop,inner)::stack,rows.push heading)
+
+def bindingRows (slots : Std.HashSet String) (plan : Array (Nat × List String))
+    (env : Std.HashMap String α) :=
+  let fixed := env.fold (init := {}) fun (out : Std.HashMap String α) key value =>
+    if slots.contains key then out else out.insert key value
+  blockRows plan fixed fun outer keys =>
+    let inner := keys.foldl (fun scope key => env[key]?.elim scope (scope.insert key)) outer
+    -- On the header the slot names the new binder. Its initializer
+    -- still sees an earlier input when the bare name was inactive.
+    let heading := keys.foldl (fun scope key =>
+      if outer.contains key then scope else
+        scope["`" ++ key ++ "`"]?.elim scope (scope.insertIfNew ("{" ++ key ++ "}"))) inner
+    (heading,inner)
+
+def Use.rows (u : Use) :=
+  let locals := FragmentLocals.atCall u.family u.bindings
+  if locals.spans.isEmpty then (#[],#[]) else
+    let slots := locals.spans.foldl (init := {}) fun (slots : Std.HashSet String) p => slots.insert p.1
+    let plan := openings locals u.family.body.size
+    (bindingRows slots plan u.bindings,bindingRows slots plan u.keys)
+
 /-- The declaration and its nested expansions share the same lexical inputs. -/
-@[inline] def Use.atLine (u : Use) (i : Nat) (locals := FragmentLocals.atCall u.family u.bindings) :=
-  {u with bindings := locals.visible i u.bindings, keys := locals.visible i u.keys}
+@[inline] def Use.atLine (u : Use) (i : Nat) (scopes := u.rows) :=
+  {u with bindings := scopes.1[i]?.getD u.bindings, keys := scopes.2[i]?.getD u.keys}
 
 def Use.privateKeys (u : Use) :=
   let locals := u.family.locals
@@ -81,9 +122,9 @@ def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (acti
 /-- Rendering from the last row to the first puts them in source
     order at the head of the pending work. -/
 def prepend (use : Use) (pad : String) :=
-  rows (FragmentLocals.atCall use.family use.bindings)
+  rows use.rows
 where
-  rows (locals : FragmentLocals) : Nat → List ExpandedRow → Except String (List ExpandedRow)
+  rows (locals : Array Substitution.Bindings × Array LocalKeys) : Nat → List ExpandedRow → Except String (List ExpandedRow)
     | 0, stack => .ok stack
     | k+1, stack => do
       let call := use.atLine k locals

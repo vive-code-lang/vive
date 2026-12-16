@@ -130,27 +130,84 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
           rw [Composed.row_values]
           exact selectedColumns _ (good row.1 (List.fst_mem_of_mem_zipIdx mem)) valid
 
-theorem Environment.visible (h : Environment env) (s : Vive.Surface.Frame.FragmentLocals) (i : Nat) :
-    Environment (s.visible i env) := by
-  unfold Vive.Surface.Frame.FragmentLocals.visible
-  rw [←Array.foldl_toList]
-  generalize s.spans.toList = xs
-  induction xs generalizing env with
-  | nil => exact h
-  | cons x xs ih =>
-    rw [List.foldl_cons]
-    apply ih
-    obtain ⟨k,intervals⟩ := x
+open Vive.Surface.Frame.DeclarationFamily (Use blockRows bindingRows)
+
+private theorem blockRows_all {enter : α → List String → α × α} (ok : α → Prop) (initial : ok fixed)
+    (open_ : ∀ env, ok env → ∀ ks, ok (enter env ks).1 ∧ ok (enter env ks).2) :
+    ∀ env ∈ blockRows plan fixed enter, ok env := by
+  let valid (s : List (Nat × α) × Array α) := (∀ x ∈ s.1, ok x.2) ∧ ∀ x ∈ s.2, ok x
+  have all : valid (plan.foldl (blockRows.push fixed enter) ([],Array.emptyWithCapacity plan.size)) := by
+    rw [←Array.foldl_toList]
+    apply List.foldlRecOn (motive := valid)
+    · simp [valid]
+    rintro ⟨stack,rows⟩ ⟨bound,written⟩ ⟨stop,keys⟩ _
+    let live := stack.dropWhile (·.1 <= rows.size)
+    have still : ∀ slot ∈ live, ok slot.2 := fun slot h => bound slot ((List.dropWhile_sublist _).subset h)
+    let parent := (live.head?.map Prod.snd).getD fixed
+    have allowed : ok parent := by
+      unfold parent
+      cases h : live.head? with
+      | none => exact initial
+      | some slot => exact still slot (List.mem_of_mem_head? h)
+    have append : ∀ a, ok a → ∀ x ∈ rows.push a, ok x := by
+      intro a h x mem
+      rcases Array.mem_push.mp mem with before | rfl
+      · exact written _ before
+      · exact h
+    unfold blockRows.push
     dsimp only
     split
-    · exact h
+    · exact ⟨still,append parent allowed⟩
+    obtain ⟨head,inner⟩ := open_ parent allowed keys
+    exact ⟨List.forall_mem_cons.mpr ⟨inner,still⟩,append _ head⟩
+  exact all.2
+
+private theorem Environment.row (h : Environment env) :
+    ∀ line ∈ bindingRows slots plan env, Environment line := by
+  unfold bindingRows
+  apply blockRows_all Environment
+  · rw [Std.HashMap.fold_eq_foldl_toList]
+    apply List.foldlRecOn (motive := Environment)
+    · intro k v hit; simp at hit
+    rintro out old ⟨k,v⟩ mem
+    dsimp only
     split
-    · exact h.erase k
-    split
-    · exact h
-    cases hit : env["`" ++ k ++ "`"]? with
-    | none => exact h
-    | some v => exact h.insert _ (h _ _ hit)
+    · exact old
+    · exact old.insert k (h k v (Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem))
+  intro outer valid ks
+  have inner : Environment (ks.foldl (fun scope key => env[key]?.elim scope (scope.insert key)) outer) := by
+    apply List.foldlRecOn (motive := Environment) _ _ valid
+    intro scope good key _
+    cases hit : env[key]? with
+    | none => exact good
+    | some v => exact good.insert key (h _ _ hit)
+  refine ⟨?_,inner⟩
+  apply List.foldlRecOn (motive := Environment) _ _ inner
+  intro scope good key _
+  split
+  · exact good
+  cases hit : scope["`" ++ key ++ "`"]? with
+  | none => exact good
+  | some v =>
+    intro k w found
+    dsimp only [Option.elim] at found
+    rw [Std.HashMap.getElem?_insertIfNew] at found
+    split at found
+    · cases Option.some.inj found; exact good _ _ hit
+    · exact good _ _ found
+
+theorem Environment.atLine {u : Use} (h : Environment u.bindings) (i : Nat) :
+    Environment (u.atLine i).bindings := by
+  change Environment (u.rows.1[i]?.getD u.bindings)
+  cases hit : u.rows.1[i]? with
+  | none => exact h
+  | some env =>
+    have mem := Array.mem_of_getElem? hit
+    unfold Use.rows at mem
+    dsimp only at mem
+    split at mem
+    · simp at mem
+    · exact h.row env mem
 
 theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.family.body.toList)
     (bindings : Environment u.bindings) (available : Projection.Available u.books) (padding_ : Single pad) : OutputRows out := by
@@ -168,7 +225,7 @@ theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.fam
   · intro r mem
     obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp mem
     obtain ⟨_,src⟩ := copy.member hit
-    exact substituted src (template_.at_ _) padding_ (bindings.visible _ _).scoped_
+    exact substituted src (template_.at_ _) padding_ (bindings.atLine _).scoped_
 
 theorem leafRows (emits : Staged.Output (Vive.Surface.Frame.FamilyAssembly.leafUse path lines i stop codes first indent env) "" out)
     (input : Written lines.toList) (scope : Environment env.values) (books : Projection.Books codes) : OutputRows out := by

@@ -143,7 +143,7 @@ def suppliedHead (reserved commands : Std.HashMap String Bool) (ts : Array Token
     name == "{" || commands.getD name false ||
       (word (j+1) == "{" && keywords.any (·.startsWith name))
   !(second matches "=" | ":=" | ":" | "<eof>") &&
-    (supplied i bindingCommands || (head == "static" && supplied (i+1) ["for","expand","bytes"]) ||
+    (supplied i bindingCommands || (head == "static" && word (i+2) != ":=" && supplied (i+1) ["for","expand","bytes"]) ||
       (head == "static" && second == "bytes" && supplied (i+3) ["as"]) ||
       ((head == "for" || (head == "static" && (second == "for" || second == "expand"))) &&
         -- A selector cell may itself be named `in`.
