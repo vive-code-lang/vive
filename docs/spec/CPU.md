@@ -26,7 +26,7 @@ The [Python wheel guide](../../python/README.md) lists the hosts on which you ca
 
 **A later Vive 1.x compiler and matching standard library must build every valid program from every earlier 1.x release unchanged.** With the same supported target, application dependencies, grants and inputs, the program's observable behavior must satisfy the earlier contract. This covers features introduced after 1.0 too. For example, a program first accepted in 1.2 must keep working in 1.3.
 
-The promise covers documented CPU source in Surface and handwritten Core, standard imports, package declarations and supported host interfaces. A [package](../../core/design/packages.md#choose-a-language-and-compiler-release) declares `language = "1"` independently of its version and optional minimum compiler release. Standalone files use major 1. [Migrate draft sources](../migration.md) before adopting 1.x.
+The promise covers documented CPU source in Surface and handwritten Core, standard imports, package declarations and supported host interfaces. A [package](../../core/design/packages.md#choose-a-language-and-compiler-release) declares `language = "1"` independently of its version and optional minimum compiler release. Standalone files use major 1. [Update draft sources by hand](../migration.md) before adopting 1.x.
 
 - **Patch releases** correct bugs within the documented contract. For a soundness fix, name the violated rule. A fix that rejects valid source is breaking.
 - **Minor releases** may extend the language and library while preserving earlier programs. Deprecation cannot require a source edit.

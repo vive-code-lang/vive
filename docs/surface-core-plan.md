@@ -13,7 +13,7 @@ is [draft 492, contract 504](spec/CHANGES.md) at `b56b9b0000`, not a stable
 ### Order of work
 
 1. **Stabilize the development build.** Keep deployed consumers pinned.
-   On copies, run the [491 migration](migration.md) and compare original
+   [Update a copy by hand](migration.md) and compare the original
    results, writes, selected places, widths, refusal versus trap and cleanup.
    Include shadowed indices, mixed offset units, inclusive writable windows,
    bound evaluation after refusal, caller-block exits and saved Core reload.

@@ -2,7 +2,7 @@
 
 Use `./vive build` to turn a call with known inputs into a standalone executable. To supply arguments at runtime, build a package or export a callable function. The examples below follow [the same sum function](spec/examples/sum.vive) through all three representations, from Surface source to checked Core to native code.
 
-The examples use files from the repository. Run `./dev build` and follow the [Surface quick start](README.md#start-here), or install the [Python wheel](../python/README.md) and use `vive` in place of `./vive`. Native builds need a C compiler and linker. Run `vive build-lib --help`, `vive core-api --help` or `vive emit-core-exports --help` for their options. External Lake queries and [migration from draft 491](../docs/migration.md) require a checkout. See the [CPU target matrix](../docs/spec/CPU.md#supported-targets) for deployment.
+The examples use files from the repository. Run `./dev build` and follow the [Surface quick start](README.md#start-here), or install the [Python wheel](../python/README.md) and use `vive` in place of `./vive`. Native builds need a C compiler and linker. Run `vive build-lib --help`, `vive core-api --help` or `vive emit-core-exports --help` for their options. External Lake queries require a checkout. [Update draft programs by hand](../docs/migration.md) before building them. See the [CPU target matrix](../docs/spec/CPU.md#supported-targets) for deployment.
 
 Use the generated owner when a host method
 [takes](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method)

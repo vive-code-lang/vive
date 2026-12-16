@@ -5117,9 +5117,9 @@ older fragment whose last loop or branch continued into the caller,
 put `..body` inside that loop or branch. Forwarding also needs an
 explicit splice, as in [EachBit](../core/std/bit_indices.vive).
 If some calls used to omit the block, supply the work they should
-do there or give those callers a separate fragment. The
-[491 migration](../docs/migration.md) uses known callers to place
-each splice.
+do there or give those callers a separate fragment. When
+[updating a draft](../docs/migration.md), check where each caller’s
+block ran before choosing the splice position.
 
 The block sees the caller’s names. Its `break` or `continue` targets
 the innermost loop at the splice without crossing a worker or

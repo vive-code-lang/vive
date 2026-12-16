@@ -63,7 +63,7 @@ Every source package, including each dependency, declares `language = "1"` under
 
 To require a minimum compiler release, set `min_compiler` to a 1.x version with all three components, such as `"1.0.0"`. Run `vive --version` to see the installed version. The driver compares the numeric release, ignoring wheel build suffixes. It checks every source manifest before reusing any compiled package. The [1.x compatibility policy](../../docs/spec/CPU.md#compatibility-policy) tells you what to expect when upgrading.
 
-For a [draft project](../../docs/migration.md), translate and check its sources before adding the language declaration. Repack draft `.vpkg` dependencies from migrated sources.
+For a [draft project](../../docs/migration.md), update each dependency’s sources and manifest, check the package and rebuild its `.vpkg` archive. Then update and check the dependent project.
 
 ## Declare dependencies and exports
 

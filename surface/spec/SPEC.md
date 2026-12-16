@@ -7399,7 +7399,7 @@ If the inferred type is a borrowed reference, slice or window, the expression ca
 <a id="s-infer-009"></a>
 **S-INFER-009 - Results of a borrowing call.** A returned view must have a valid origin on the selected exit. A result that transfers ownership must satisfy the declared custody rules. A result with no loan or owner, such as a collection length, can be copied after the borrow ends. [Loan origins](#vc-005) · [Returning an owner](#following-an-owner-through-a-call)
 
-The [draft 491 rules](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#inferring-a-private-signature) described inference from calls in the same file. The [migration tool](../../docs/migration.md) preserves those checked input types in the new headers.
+The [draft 491 rules](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#inferring-a-private-signature) described inference from calls in the same file. When [updating a draft program](../../docs/migration.md), declare each formerly inferred input type in the function header.
 
 #### Specializing an integer procedure
 
@@ -9871,7 +9871,7 @@ The research target is to solve equivalent tasks with at most half the tokens of
 
 Each Vive 1.x compiler and matching standard library MUST build every valid program from every earlier 1.x release unchanged. On the same supported target with the same application dependencies, grants and inputs, observable behavior MUST satisfy the earlier contract. This applies to Surface, handwritten Core and their supported host interfaces.
 
-Standalone files use language 1. Each source [package](../../core/design/packages.md#choose-a-language-and-compiler-release) MUST declare `language = "1"`. The package's own version and optional `min_compiler` have separate meanings. See the [source migration guide](../../docs/migration.md) for draft programs and the [CPU compatibility policy](../../docs/spec/CPU.md#compatibility-policy) for release obligations and the separate rules for native artifacts, archives and persistent data.
+Standalone files use language 1. Each source [package](../../core/design/packages.md#choose-a-language-and-compiler-release) MUST declare `language = "1"`. The package's own version and optional `min_compiler` have separate meanings. See the [manual update guide](../../docs/migration.md) for draft programs and the [CPU compatibility policy](../../docs/spec/CPU.md#compatibility-policy) for release obligations and the separate rules for native artifacts, archives and persistent data.
 
 This specification, its Core companion and the shared compatibility manifest form one reviewed edition. A change to meaning, outcomes, access, custody, ABI, admission or supported lowering updates both sides in the same logical change. A change affecting one side only records why the companion contract remains compatible. No implementation may claim an unavailable connector on the strength of matching document versions.
 
