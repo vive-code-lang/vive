@@ -9918,6 +9918,10 @@ Use `emit-core-export` to produce Core source for one entry, or `emit-core-expor
 
 A linked product selects the original procedure with `pub import`. Its import qualifiers leave the selected name available. Linking preserves the identity of public methods and policies. It also lets a generic entry select an override for the original nominal type. For example, a renamed `accumulate_bytes` from `std.accumulate` still calls the receiver’s implementation of `Accumulate.push`. Linking keeps row offsets in scope for loops over imported tables. It also preserves a typed `..0` when the importer sees an alias but cannot name the product that grants `derive zero` or one of its type arguments.
 
+An imported signature can supply a private type in an entry slot or
+either physical exit mask. If the procedure’s file has no name for
+that type, the emitted module imports the original procedure.
+
 A callable export also links to its defining file if the selected signature uses a type, alias or named frame from that file. This includes type arguments erased by storage expansion. If the file declares types, its callable exports and launchers also link when an import refers back to the file or supplies a public method or policy. A private helper can use a local type to select an override without naming it in the public signature. Separate products in a group keep that identity for each signature that needs it. A record returned by one entry can then be passed to another, and a caller’s override for that record still applies.
 
 An explicit `source` buffer in a single-entry request or unbundled one-entry group can yield a snapshot if no other linking rule applies. Its local types belong to the snapshot. `outputDir` relocates imports. To share types across separately saved callables, request the defining file by path. A required link to an anonymous buffer reports `S_IMPORT`. Give its source a `.vive` path and save the edit or supply its text again in `files` when reading the product.

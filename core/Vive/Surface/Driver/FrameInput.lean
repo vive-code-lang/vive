@@ -105,6 +105,8 @@ private def needsScope (files : Source.Files) (root : Source.Module) (modules : 
   let names : Thunk Frame.TypeNames := Thunk.mk fun _ =>
     Source.preferredNames (files.names.getD file {}).nominals
   let hidden := fun (ty : String) => ty.contains '#' && (names.get.resolve ty).contains '#'
+  let imported := !modules.tail.isEmpty
+  let hiddenSlot := fun (s : String) => s.contains '#' && (Source.annotation? s).any (hidden ·.2)
   let tables := hiddenTables files file modules
   -- An alias can conceal the product that grants `..0` or one of its type arguments.
   let inaccessible := fun (l : Source.Line) =>
@@ -117,14 +119,14 @@ private def needsScope (files : Source.Files) (root : Source.Module) (modules : 
     ((!tables.isEmpty || !factories.isEmpty) && d.body.any inaccessible) ||
     d.procedure.any (fun p =>
       -- Raw headers cannot publish protected labels or rename fields owned by a frame.
-      (p.frame.logical.isNone && !(Frontend.Layouts.protectedRoles d.sourceSlots).isEmpty) ||
+      (p.frame.logical.isNone && (!(Frontend.Layouts.protectedRoles d.sourceSlots).isEmpty ||
+        (imported && (p.frame.ok.fields.any hiddenSlot || p.frame.err.fields.any hiddenSlot)))) ||
       p.frame.entry.any fun
       | .slot f => f.type.any hidden
       | .group w => w.contains '#' && (Source.frameMarker names.get.bindings w).contains '#'
       | _ => false) ||
     d.body[0]?.any fun l => match l.content with
-      | .text ("locals" :: slots) => slots.any fun s =>
-        s.contains '#' && hidden ((s.dropWhile (· != ':')).drop 1)
+      | .text ("locals" :: slots) => slots.any hiddenSlot
       | _ => false
 
 /-- Export input access modes and the loans inferred from logical

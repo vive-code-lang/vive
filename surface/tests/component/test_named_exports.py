@@ -362,6 +362,16 @@ pub fn client(n:word):word => run(n)? +% 2
             with self.assertRaisesRegex(Diagnostic, 'S_DUPLICATE'):
                 request('emit-core-export', exportName=alias, **opts)
 
+    def test_imported_signature_can_type_either_exit_privately(self):
+        defs = self.base / 'layout.vive'
+        path = self.base / 'quote.vive'
+        for ok, err, body, field in [('x,out:Key', 'x', '', 'result'),
+                                     ('x', 'x,out:Key', '  fail\n', 'error')]:
+            defs.write_text(f'domain Key = 1..=8\npub signature Read(x:word,out) ok({ok}) err({err})\n')
+            path.write_text('import "layout.vive" (Read)\npub proc get:Read\n  out = 7\n' + body)
+            unit = request('emit-core-export', path=path, entry='get', outputDir=self.base)
+            self.assertEqual(self.replay(unit, 1)[field], 7)
+
     def test_scalar_launcher_finds_public_domains_behind_a_relay(self):
         source = ('import std.byte_width (Width)\ndomain Weight = 1..=15\n'
                   'pub fn due(q:Weight,n:Width):word => word(q) +% word(n)\n')
