@@ -94,8 +94,16 @@ theorem Makes.child [Resources] (m : Makes op i j path) (frame : Realizes g f s)
   | slice => exact slice_read ran ok held
   | tag => exact payload ran empty held
   | compact =>
-    have col := shape.1
-    cases h : g.ty j <;> rw [h] at col read <;> contradiction
+    obtain ⟨⟨_,c⟩,read_,next⟩ := Result.bind_ok ran
+    dsimp only at next
+    split at next <;> cases next
+    · rename_i last selected
+      cases written_value held
+      obtain ⟨parent,live,cursor⟩ := Result.bind_ok read_
+      split at cursor <;> cases cursor
+      rename_i state
+      exact ⟨parent,source_slot live,.kept state selected⟩
+    · contradiction
 
 theorem Makes.derived [Resources] (m : Makes op i j path) (rule : Rule g f op)
     (frame : Realizes g f s) (kind : readType (g.ty i)) (empty : s[i]! = none)
