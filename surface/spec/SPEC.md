@@ -5387,6 +5387,9 @@ preserves the selected root, even if the capture and group both
 have that field. A static column supplying a worker label retains its
 cell identity in literal lists and syntax defaults. Inside that worker,
 `{column}` names the input even when the cell spells a captured place.
+When a helper taking `syntax {key}` receives bare `column`, the
+worker input in `fn({key}:word)`, the label in `f({key}: 7)?`
+and the member in `Book::{key}` MUST use the selected cell.
 An unqualified signature selected with `fn(..{args})`
 or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads

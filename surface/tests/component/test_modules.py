@@ -3010,6 +3010,23 @@ pub fn get:Sig
         view["source"] = 'import "old/app.vive" as old\n' + view["source"]
         self.assertEqual(unshadowed, request("api", **view))
 
+    def test_protected_worker_input_uses_the_supplied_column(self):
+        source = """codes Values = role=7
+fragment Bind(place dst, syntax {outer}, syntax {inner})
+  calc := fn({outer}:word):word
+    nested := fn({inner}:word):word
+      return {outer} *% 10 +% {inner}
+    return nested({inner}: Values::{inner})?
+  dst = calc({outer}: 3)?
+fragment Relay(place out)
+  static for (left,right) in [(role,role)]
+    expand Bind(out,left,right)
+pub fn probe() -> out:word
+  expand Relay(out)
+"""
+        run = request("run", path="main.vive", source=source, entry="probe")
+        self.assertEqual(run["observation"]["result"], 77)
+
     def test_generated_worker_keeps_the_callers_selected_roles(self):
         source = """import factory (Pick)
 type T = u16

@@ -4365,6 +4365,9 @@ In `fn(..{key}:Data)`, `{key}.value` selects the group member,
 bare `read` even when both fields have the same type.
 In `static for key in [read]`, a worker input declared with `{key}`
 uses that cell. `{read}` still selects the captured place.
+If you pass bare `key` to a helper taking `syntax {label}`,
+`fn({label}:word)` names its input `read`. A call such as
+`f({label}: Book::{label})?` passes `Book::read` to that input.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.
