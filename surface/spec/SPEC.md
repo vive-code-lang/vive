@@ -5563,7 +5563,9 @@ column and the other names a supplied worker signature, forwarding
 that other spelling MUST retain the signature's fields and modes.
 Quoting the actual argument or selecting it from a caller's static
 row MUST NOT change which spelling refers to the column. This also
-applies to operands inside selectors.
+applies to operands inside selectors and to each component
+of an assembled name. If the selected column supplies the first
+component, its source determines where the completed name resolves.
 A required role at `expand Read(..)` also uses the nearest worker that
 binds it. If a selected contract omits the role, the fragment MUST
 retain any binding supplied by an enclosing worker. A selection inside

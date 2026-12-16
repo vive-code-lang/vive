@@ -1,6 +1,7 @@
 """Native template substitution and table lookup."""
 import ctypes as c
 from itertools import product
+from textwrap import indent
 import subprocess
 import unittest
 
@@ -2106,20 +2107,18 @@ pub fn caller() -> result:word
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_quoted_worker_input_keeps_its_field_and_edit_mode(self):
-        spellings = (("{col}", "{`col`}"), ("{`col`}", "{col}"))
-        calls = ("expand Select(result,Change,target)",
-                 "expand Select(result,Change,`target`)",
-                 "static for T in [target]\n    expand Select(result,Change,{T})")
-        for (column, key), call in product(spellings, calls):
+        def check(column, key, call, suffix, role, result):
+            selection = f"  static for {column} in [decoy]\n    expand Relay(dst,apply,{key})"
+            if suffix:
+                selection = "  static for {target} in [decoy]\n" + indent(selection, "  ")
             source = f"""record Item value:word derive copy forget
 record Pair left:Item right:Item derive copy forget
-signature edit: decoy.left.value:Pair
-signature edit: target.right.value:Pair
+signature edit: decoy{suffix}.left.value:Pair
+signature edit: target{suffix}.right.value:Pair
 fragment Relay(place dst,syntax apply,syntax key)
-  expand apply(dst,fn({{key}}):word)
+  expand apply(dst,fn({{key}}{suffix}):word)
 fragment Select(place dst,syntax apply,syntax `col`)
-  static for {column} in [decoy]
-    expand Relay(dst,apply,{key})
+{selection}
 fragment Change(place dst,syntax head)
   worker := {{head}}
     value = 9
@@ -2130,11 +2129,22 @@ fragment Change(place dst,syntax head)
 pub fn caller() -> result:word
   {call}
 """
-            self.assertEqual(observe(self.export(source, [], outputs=1)), (19,))
+            self.assertEqual(observe(self.export(source, [], outputs=1)), (result,))
             self.check_framed("sourceProgram")
-            self.source.write_text(source.replace("signature edit: target", "signature: target"))
+            self.source.write_text(source.replace(f"signature edit: {role}", f"signature: {role}"))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  "assignment requires an edit parameter")
+
+        spellings = (("{col}", "{`col`}"), ("{`col`}", "{col}"))
+        calls = ("expand Select(result,Change,target)",
+                 "expand Select(result,Change,`target`)",
+                 "static for T in [target]\n    expand Select(result,Change,{T})")
+        for (column, key), call in product(spellings, calls):
+            check(column, key, call, "", "target", 19)
+        for column, key in spellings:
+            call = "static for {T} in [target]\n    expand Select(result,Change,{T})"
+            check(column, column, call, "_Tag", "decoy_Tag", 92)
+            check(column, key, call, "_Tag", "target_Tag", 19)
 
     def test_relayed_worker_input_selects_the_original_column(self):
         source = """record Item value:word derive copy forget

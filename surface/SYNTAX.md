@@ -4588,6 +4588,9 @@ pass `` {`col`} `` to use the caller's worker signature, including
 its fields and edit permissions. The caller can pass `target`,
 `` `target` `` or `{T}` under `static for T in [target]`.
 Pass `{col}` to use `decoy`.
+If a helper takes this column as `syntax key` and forms
+`fn({key}_Tag):word`, the worker uses `decoy_Tag` from the module
+that supplied `decoy`.
 If you pass `key::Fee` as `syntax amount`, reading `{amount}`
 keeps the same bare `key`. Pass `{key}::Fee` to use the other column.
 A fragment can write `f {Op} Prefix Head:Whole => item` with

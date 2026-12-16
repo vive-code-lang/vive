@@ -226,7 +226,14 @@ def Lexical.binding? (lex : Lexical) (env : Substitution.Bindings) (t : Token)
     let src := t.text.toSubstring.drop pos
     text := text ++ plain (src.take (start-pos)).toString
     let (value,keep) := slot start mark (((src.drop (start-pos)).take mark.width).toString)
-    if keep then pending := (text.length,{mark with width := value.length}) :: pending
+    -- A later header may bind the very input that supplied this
+    -- component. Keep the first supplier and the new bounds together.
+    let carried? := if keep then some mark else do
+      guard (mark.width < t.text.length)
+      let some (.via issuer uses) := mark.pending? | none
+      let site ← issuer <|> uses.getLast?.map Prod.fst
+      return {mark with pending? := some (.via (some site) uses)}
+    if let some m := carried? then pending := (text.length,{m with width := value.length}) :: pending
     text := text ++ value
     pos := start+mark.width
   let role := if pending.isEmpty then .ordinary else .composed pending.reverse
@@ -1491,7 +1498,7 @@ def Lexical.selectedWord (lex : Lexical) (env : Substitution.Bindings) (t : Toke
     let marks := marks.map fun (i,m) =>
       let part := if i == 0 then t else component t i
       let id? := lex.address? env m part <|>
-        if i == 0 then none else (lex.priorInput? env part m.width).bind (·.spelling?)
+        if m.width == t.text.length then none else (lex.priorInput? env part m.width).bind (·.spelling?)
       (i,id?.elim m (fun id => {m with spelling? := some id}))
     {t with role := .composed marks}
   else t
