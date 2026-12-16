@@ -367,11 +367,21 @@ private def Input.freshWorker (i : Input) (stem : String) : String := Id.run do
   while physical.occupied n || scope.contains n do n := n.push '_'
   return n
 
+/-- A copied nominal or alias acquires a fresh identity. Sibling products
+    must agree even on written type arguments erased by storage expansion. -/
+private def Input.sharesTypes (i : Input) : Source.Declaration → Bool :=
+  let own := (i.files.names.getD i.root.file.get! {}).own.nominals
+  let group := fun k => Source.hasMarker k '%' && (Source.frameLabel? (own[·]?) (k.drop 1)).isSome
+  fun d => !own.isEmpty && d.procedure.any fun p =>
+    let params := Frame.TypeNames.parameters p.name
+    let shared := fun k => group k || (own.contains (Core.TypeExpr.nominalKey k) && !params.contains k)
+    (typeRoots (frameTypes p.frame true)).any shared || p.frame.ok.fields.any group || p.frame.err.fields.any group
+
 /-- Emit a portable frame or publish one name from its original file. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String) : Except String Export.Product := do
   let root ← entryDecl i.entries.get name
   let alias ← alias.elim (pure name) (exportName root)
-  if i.symbol name != name || i.physical.get.retainSource then return i.linked out root alias
+  if i.symbol name != name || i.sharesTypes root || i.physical.get.retainSource then return i.linked out root alias
   let physical := i.physical.get
   let declarations := physical.root.declarations
   if alias == name then return ← render i out name declarations
@@ -448,15 +458,18 @@ private def groupEntries (i : Input) (entries : Array String) (output : GroupOut
       let row := json [("code",toJson unit.code),("header",toJson header),("runtime",toJson unit.runtime)]
       return describe row name pos
   | .source out bundled mapped =>
-    unless bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource do
-      -- Separate exports select different entries in the same relocated module.
-      let doc := productJson (← product i out first none) mapped
-      return roots.map fun (n,pos) => describe (doc.setObjVal! "core_entry" (toJson n)) n pos
+    let linked := bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource
+    let shared := i.sharesTypes
     let publish := i.linked out
-    return roots.mapIdx fun idx (n,pos) =>
-      let name := if bundled then s!"bundle_entry_{idx}" else n
-      let p := publish authored.declarations[pos]! name
-      describe (productJson p mapped) n pos
+    -- All portable entries share one rendering of the relocated module.
+    let copy := Thunk.mk fun _ =>
+      (render i out first i.physical.get.root.declarations).map (productJson · mapped)
+    roots.mapIdxM fun idx (n,pos) => do
+      let d := authored.declarations[pos]!
+      if linked || shared d then
+        let name := if bundled then s!"bundle_entry_{idx}" else n
+        return describe (productJson (publish d name) mapped) n pos
+      return describe ((← copy.get).setObjVal! "core_entry" (toJson n)) n pos
 
 def handle (op : String) (req : FileRequest) : IO Json := do
   let r := req.options

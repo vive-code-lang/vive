@@ -494,6 +494,53 @@ end
             run = request('run', path=self.output, source=client, entry='ask', inputs=[11])
             self.assertEqual(run['observation']['result'], 30)
 
+    def test_saved_frames_share_nominals_and_written_alias_arguments(self):
+        provider = self.base / 'ops.vive'
+        provider.write_text("""pub record Box n:word derive copy forget
+pub type Key<I> = word
+pub fn make(n:word):Box => Box(n)
+pub fn key(n:word):Key<u8> => n
+pub fn extent<T>(k:Key<T>, fallback:T):word => sizeof<T>()
+""")
+        unit = request('emit-core-export', path=provider, entry='make',
+                       exportName='build', outputDir=self.base)
+        (self.base / 'box.vive').write_text(unit['core'])
+        rows = request('export-group', path=provider, entries=['key', 'extent'],
+                       outputDir=self.base)['entries']
+        for row in rows:
+            (self.base / (row['entry'] + '.vive')).write_text(row['core'])
+        client = """import ops (Box)
+import box (build)
+import key (key)
+import extent (extent)
+fn rank<T>(x:T):word => 13
+fn price(x:Box):word => x.n +% 19
+bind rank<Box> price
+pub fn cost(n:word):word => rank(build(n)?)?
+pub fn width(n:word):word => extent(key(n)?, 0)?
+"""
+        for entry, expected in [('cost', 30), ('width', 1)]:
+            with self.subTest(entry=entry):
+                result = request('run', path=self.output, source=client, entry=entry, inputs=[11])
+                self.assertEqual(result['observation']['result'], expected)
+
+    def test_saved_frame_accepts_the_original_packet(self):
+        provider = self.base / 'packet.vive'
+        provider.write_text("""pub frame Packet x:word
+  expose x
+pub proc step(%Packet) ok(=) err(=)
+  x = x +% 7
+""")
+        unit = request('emit-core-export', path=provider, entry='step',
+                       exportName='advance', outputDir=self.base)
+        (self.base / 'saved.vive').write_text(unit['core'])
+        client = """import packet (Packet)
+import saved (advance)
+pub proc forward(%Packet) ok(=) err(=)
+  invoke advance(..)?
+"""
+        request('check', path=self.output, source=client)
+
     def test_peer_access_stays_with_the_original_file(self):
         owner = self.base / 'owner.vive'
         owner.write_text('fn adjust open in peer.vive(x:word):word\n  return x + 1\n')

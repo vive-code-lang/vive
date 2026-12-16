@@ -397,6 +397,12 @@ If the generated module imports the defining file, keep that file and
 its dependencies available. A [column read](tests/component/test_named_exports.py)
 such as `Rate::fee[i]` can require a worker only the defining file can name.
 
+A signature that uses a local type, alias or named frame also keeps its
+defining file. For example, given `type Key<I> = word`, an exported
+`make():Key<u8>` and `width<T>(x:Key<T>):word` still share the same
+`Key`. Calling `width(make()?)?` infers `T = u8` even though the stored
+value is a word. [Executable examples](tests/component/test_named_exports.py)
+
 For `pub fn pass<K:key>(x:word):word => x`, use `--entry pass --export-name keep`.
 The declaration still has `<K:key>`. Select it with `--entry keep` in the generated file.
 
