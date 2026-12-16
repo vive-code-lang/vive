@@ -4679,16 +4679,28 @@ family. Review both workers’ inputs, defaults
 and exits in `offeredWorkers`. These facts don’t include worker bodies
 or headings used only inside the provider’s implementation.
 
-The same operand can supply two catalogs. For example, a loop over
-`bill in [Sale]` can pass `` `bill` `` through a helper's default list.
-In a consumer with input `syntax rate`, `rate::Fee` can name `bill::Fee`
-and `{rate}::Fee` can name `Sale::Fee`. Review both fees in the call's
-`constants`. The same choices can supply types and indexed columns.
+To pass both a literal catalog and a selected catalog through a list,
+supply each name. Inside `static for bill in [Sale]`, pass
+`` `bill` `` and `{bill}`. A helper can forward them to a consumer in
+a default list such as `(dst,price,pick)`. Review `bill::Fee` and
+`Sale::Fee` in the call's `constants`. Lists can also supply types
+and indexed columns.
 
-Suppose `col` holds `i` and `{col}` holds `j`. Pass `col` to a helper
-with `syntax {key}`. For defaults `{key}_Fee::Amount` and
-`Cell_{key}.bit_width`, look for `i_Fee::Amount` in `constants`
-and `Cell_i` in `references`. Passing `{col}` selects `j`.
+Suppose separate loops bind `col` to `i` and `{col}` to `j`.
+If a helper takes `syntax key` or `syntax {key}`, pass `col` to select
+`i` or `{col}` to select `j`. With `col` supplied, the defaults
+`{key}_Fee::Amount` and `Cell_{key}.bit_width` contribute
+`i_Fee::Amount` to `constants` and `Cell_i` to `references`.
+If you pass `` `col` `` without declaring that quoted column,
+`{key}::Amount` reads the catalog `col`, while `{key}_Fee::Amount`
+reads `j_Fee`. If you name the first column `` `col` ``, pass
+`` {`col`} `` to select `i`. The two columns stay distinct in either
+loop order.
+
+Suppose `col` is a public input with default `i`. Passing `col` to the
+helper still selects `i` by default. If the caller supplies `j`,
+`{key}_Fee` names the caller's `j_Fee` and `Cell_{key}` names the
+helper's `Cell_j`. Review both `Cell_i` and `Cell_j` in the provider.
 
 To pin a lexical type, catalog, worker or fragment, pass its complete name.
 If you pass `Rate` and the caller alone appends `_price`, the provider's

@@ -157,15 +157,15 @@ pub asm fragment Relay(job,entry,rows=[(job,entry),(Bill,Fee)])
         provider = """codes Sale = Fee=7
 codes bill = Fee=11
 codes Future = Fee=61
-fragment Relay(place dst, syntax render, syntax price, syntax pair=(dst,price))
+fragment Relay(place dst, syntax render, syntax price, syntax pick, syntax pair=(dst,price,pick))
   expand render pair
 pub fragment Send(place out, syntax render)
   static for bill in [Sale]
-    expand Relay(out,render,`bill`)
+    expand Relay(out,render,`bill`,{bill})
 """
         caller = """import lib (Send)
-fragment Total(place dst, syntax rate)
-  dst = word(rate::Fee) +% word({rate}::Fee)
+fragment Total(place dst, syntax rate, syntax pick)
+  dst = word(rate::Fee) +% word(pick::Fee)
 pub fn test() -> dst:word
   expand Send(dst,Total)
 """
@@ -1681,13 +1681,39 @@ pub fragment Give(place dst)
         def review(text):
             return request('api', path='lib.vive', source=text)['fingerprint']
 
-        base = review(source)
-        self.assertEqual(review(source.replace('=9', '=8').replace('= u16', '= u32')), base)
-        self.assertNotEqual(review(source.replace('=7', '=8')), base)
-        self.assertNotEqual(review(source.replace('= u8', '= u16')), base)
+        distinct = source.replace('for col in', 'for `col` in').replace('Relay(dst,col)', 'Relay(dst,{`col`})')
+        plain = source.replace('syntax {key}', 'syntax key')
+        protected = plain.replace('syntax name)', 'syntax {name})').replace('Apply(dst,name)', 'Apply(dst,{name})')
+        caller = "import lib (Give)\npub fn probe() -> dst:word\n  expand Give(dst)\n"
+        for lib in (source, distinct, plain, protected):
+            result = request('run', path='main.vive', source=caller, files={'lib.vive': lib}, entry='probe')
+            self.assertEqual(result['observation']['result'], 15)
+            base = review(lib)
+            self.assertEqual(review(lib.replace('=9', '=8').replace('= u16', '= u32')), base)
+            self.assertNotEqual(review(lib.replace('=7', '=8')), base)
+            self.assertNotEqual(review(lib.replace('= u8', '= u16')), base)
 
-        quoted = source.replace('Relay(dst,col)', 'Apply(dst,`col`)').replace('Cell_{key}.bit_width', '0')
-        self.assertNotEqual(review(quoted), review(quoted.replace('=9', '=8')))
+        public = plain.split('pub fragment Give')[0] + """pub fragment Give(place dst,syntax col=i)
+  static for {col} in [j]
+    expand Relay(dst,col)
+"""
+        base = review(public)
+        self.assertNotEqual(review(public.replace('=7', '=8')), base)
+        self.assertEqual(review(public.replace('=9', '=8')), base)
+        self.assertNotEqual(review(public.replace('= u16', '= u32')), base)
+        override = caller.replace('pub fn', 'codes j_Fee = Amount=13\npub fn').replace('Give(dst)', 'Give(dst,j)')
+        result = request('run', path='main.vive', source=override, files={'lib.vive': public}, entry='probe')
+        self.assertEqual(result['observation']['result'], 29)
+
+        quoted = 'codes col = Amount=11\n' + source.replace('Relay(dst,col)', 'Apply(dst,`col`)')
+        quoted = quoted.replace('Cell_{key}.bit_width', 'word({key}::Amount)')
+        row = request('api', path='lib.vive', source=quoted)['templates']['Give']
+        while 'selections' in row:
+            row = row['selections'][0]
+        defaults = row['expansions'][0]['inputs'][-2:]
+        self.assertEqual([x['default'] for x in defaults], ['word(j_Fee::Amount)', 'word(`col`::Amount)'])
+        for edit in ['=9', '=11']:
+            self.assertNotEqual(review(quoted), review(quoted.replace(edit, '=8')))
 
     def test_a_rebound_name_keeps_its_type_scope_and_the_helpers_catalog(self):
         cells = """type Right = u8[64]
@@ -2111,9 +2137,10 @@ pub fragment Build(place dst, syntax tag=High)
         for formal, reached in [('T', 'T'), ('`T`', 'Other')]:
             with self.subTest(formal=formal):
                 source = model.replace('syntax T,', f'syntax {formal},')
-                view = request('api', path='model.vive', source=source)
-                self.assertIn('LowBits', view['aliases'])
-                self.assertEqual({'T', 'Other'} & view['aliases'].keys(), {reached})
+                marked = source.replace('Other, tag)', 'Other, {tag})')
+                for lib, bits in [(source, 'HighBits'), (marked, 'LowBits')]:
+                    view = request('api', path='model.vive', source=lib)
+                    self.assertEqual(set(view['aliases']), {reached, bits})
 
     def test_a_selected_constructor_and_a_literal_loan_keep_their_positions(self):
         header = 'type Item<T> = T\npub family Build name slice=Item\n  pub type name = '
