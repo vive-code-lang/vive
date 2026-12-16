@@ -5364,7 +5364,8 @@ reads `row` after the caller changes it.
 You can also splice a signature in the list. If `Pair` supplies
 `left.data` and `right.data`, write `fn(..Pair) => &left.data`.
 If the method already takes `..Pair`, you can omit the input list
-and use `left.data` in either an expression or a block.
+and use `left.data` in either an expression or a block. A fragment
+can declare `using target:Pick := fn => &left.data` this way.
 An input group of the method shadows the enclosing group of the same name.
 For example, the method can borrow `left.box.data` while its caller uses
 `left.box` as a word.

@@ -1132,19 +1132,25 @@ signature Inner ..box:Loan
 signature Pair ..left:Inner ..right:Loan
 interface Pick
   fn get(self:ref<Self>, ..Pair) -> view:ref<word>@left.box.data
+fragment Init(syntax target)
+  using target:Pick := fn => &left.box.data
 pub fn caller(..left:Base) -> observed original other:word
   using pick:Pick := fn
     return &left.box.data
   fn:word := 3
   m := fn +% left.box
-  borrowed := pick.get(&left.box, &m)?
-  ref.word(observed, borrowed)
-  drop(borrowed)
-  return observed left.box m
+  using borrowed := pick.get(&left.box, &m)?
+  expand Init(second)
+  using alternate := second.get(&m, &left.box)?
+  return word(borrowed), left.box, word(alternate)
 """
-        fn = self.export(source, [WORD])
-        assert observe(fn, 7) == (7, 7, 10)
-        self.check_framed()
+        for header in ("fn", "fn(..Pair):&word@left.box.data"):
+            variant = source.replace("fn =>", header + " =>")
+            fn = self.export(variant, [WORD])
+            assert observe(fn, 7) == (7, 7, 10)
+            self.check_framed("sourceProgram", "sourceOwnership")
+            self.source.write_text(variant.replace("=> &left.box.data", "=> &right.data"))
+            self.assert_rejected([VIVE, "check", self.source], "must derive")
 
     def test_lexical_loans_use_the_captured_storage(self):
         source = """pub fn caller(n:word) -> saved current spare:word

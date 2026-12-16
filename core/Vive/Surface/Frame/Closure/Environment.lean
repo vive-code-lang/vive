@@ -102,9 +102,11 @@ def header (e : Environment) (site : Source.Line) (name : String)
     logical := some logical
     ok := {f.ok with fields := rest f.ok.fields}
     err := {f.err with fields := rest f.err.fields}}
+  let inputGroups := m.inputGroups
   let param := fun (a : Source.Formal) =>
-    ({name := key a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
-  {declaration := Source.Declaration.worker site name frame #[]
+    ({name := key a.name, ty := a.type.get!, mode := (e.call.mode a).parameter,
+      inputPath := inputGroups.paths.getD a.name []} : Logical.Parameter)
+  {inputGroups, declaration := Source.Declaration.worker site name frame #[]
    inputs := e.call.inputs.tail!.map param
    outputs := outputs.map param
    failure := logical.failure, expression := expression?.getD #[]}

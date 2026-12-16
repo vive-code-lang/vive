@@ -180,9 +180,10 @@ private def Binding.contractRoles (b : Binding) (calls : Callables) (scope : Hea
     if written.lenders.isEmpty && (calls.fragment? name.toSite).isSome then continue
     let some sig := Logical.signatureFor? scope.signatures scope.defaults name | continue
     let mut names := sig.names
-    if sig.tokens[1]?.any (·.text == "<captured>") then
-      if let some (.ok ps) := scope.defaults.groups.at? sig.tokens[2]! then
-        names := ps.val.map (·.name) ++ names
+    let slots := Logical.InputGroup.slots sig.tokens
+    if slots[1]?.any (·.text == "<captured>") then
+      if let some (.ok ps) := scope.defaults.groups.at? slots[2]! then
+        names := ps.val.map (fun p => p.inputPath.headD p.name) ++ names
     inherited := names.map name.toSite.token ++ inherited
   return inherited
 

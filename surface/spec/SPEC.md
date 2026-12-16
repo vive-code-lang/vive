@@ -9629,7 +9629,10 @@ lenders. Given `signature Loan data:&word` and
 `signature Pair ..left:Loan ..right:Loan`, write
 `fn(..Pair) => &left.data` or put `return &left.data` in a block
 under `fn`. If the method takes `..Pair`, its inherited
-input names include the same qualified paths in both body forms.
+inputs retain the same qualified paths in both body forms, including
+when a fragment declares the worker. A written lender such as
+`@left.data` can name a path supplied by `..Pair`, including when
+`Pair` declares type parameters.
 An input group of the method shadows the enclosing group of the same name.
 For example, the method can borrow `left.box.data` while its caller uses
 `left.box` as a word.
