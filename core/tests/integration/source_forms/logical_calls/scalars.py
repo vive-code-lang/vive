@@ -167,6 +167,25 @@ pub fn caller(n:word) -> computed bound wide:word
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram")
 
+    def test_endpoints_keep_their_type_arguments(self):
+        fn = self.export("""type Mark<I,V> = V
+fn extent<I,V>(x:Mark<I,V>):word => sizeof<I>()
+fn lower<T:integer>(n:T):word
+  peer:Mark<u32,T> := n
+  return extent(Mark<u8,T>.min +% peer)?
+pub fn caller(n:u16) -> direct ordered reversed item special generic:word
+  b:Mark<u32,u16> := n
+  static top := Mark<u8,u16>.max
+  bound := extent(Mark<u8,word>.max)?
+  first := extent(top +% b)?
+  second := extent(b +% top)?
+  element := extent([Mark<u8,u16>.max,b][1])?
+  floating := extent(Mark<u8,f32>.nan)?
+  return bound, first, second, element, floating, lower(n)?
+""", [c.c_uint16], outputs=6)
+        assert observe(fn, 1) == (1, 1, 4, 1, 1, 1)
+        self.check_framed("sourceProgram")
+
     def test_layout_words_bound_guards_and_branches(self):
         fn = self.export("""pub fn caller(n:word):word
   on fail return 0

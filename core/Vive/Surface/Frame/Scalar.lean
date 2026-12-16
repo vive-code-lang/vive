@@ -13,15 +13,17 @@ export Core.TypeLayout (encodingWidth?)
 def specialBits (p : IEEE.Precision) (nan : Bool) : Nat :=
   (if nan then IEEE.quietNaN p else IEEE.infinity p false).toNat
 
-/-- A raw endpoint selects its type before asking the current scope to resolve it. -/
+/-- The storage gives the value. The scoped type keeps arguments erased by that storage. -/
 def scalarMember? (resolve : String → Option Core.Ty)
-    (ty : String) (member : NumericMember) : Option ScalarEndpoint := do
+    (ty : String) (member : NumericMember) (scope : String → Option String := some) :
+    Option ScalarEndpoint := do
   let raw := member matches .bits
   let (ty,member) ← if !raw then some (ty,member) else do
     let key := Identifier.short ty
     let selected ← NumericMember.named? key
     guard (selected matches .infinity | .nan | .lower | .upper)
     pure (ty.dropRight (key.length + 1), selected)
+  let ty ← scope ty
   let scalar ← resolve ty
   if raw then guard (encodingWidth? scalar).isSome
   if let .query kind := member then
@@ -31,18 +33,18 @@ def scalarMember? (resolve : String → Option Core.Ty)
     let nan := member matches .nan
     let key := if nan then "nan" else "inf"
     match scalar with
-    | .fp p => return if raw then .encoding (specialBits p nan) else .typed p.spelling key
-    | .var n => return .typed n key
+    | .fp p => return if raw then .encoding (specialBits p nan) else .typed ty key
+    | .var _ => return .typed ty key
     | _ => none
-  if let .var n := scalar then
+  if let .var _ := scalar then
     guard (!raw)
     match member with
-    | .lower => return .typed n "min"
-    | .upper => return .typed n "max"
+    | .lower => return .typed ty "min"
+    | .upper => return .typed ty "max"
     | _ => none
   let d ← scalar.intDomain?
   let n ← member.bound? d.lo d.hi
-  return if raw then .encoding (Core.intWord n).toNat else .integer scalar.spelling n
+  return if raw then .encoding (Core.intWord n).toNat else .integer ty n
 
 /-- Declarations can select an integer-valued property of a built-in type
     before there is a local scope or a typed expression. -/

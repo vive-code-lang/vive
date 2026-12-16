@@ -71,15 +71,15 @@ def Scope.atToken? (s : Scope) (t : Token) (name : String) (use : NameUse) : Opt
 def Scope.encoding? (s : Scope) (token : Token) (owner : String) (_ : Bool) :=
   (s.atToken? token owner .annotation).filter s.shapes.acceptsBits
 
-def Scope.scalarAt? (s : Scope) (origin? : Option Token) (name : String) : Option Core.Ty := do
-  let some t := origin? | s.shapes.scalar? name
-  s.shapes.scalar? (← s.atToken? t name .annotation)
-
 def Scope.types? (s : Scope) : Option TypeLookup :=
   s.lexical?.map fun f => {name? := fun site name => f site name .annotation}
 
 def Scope.scalarEndpoint? (scope : Scope) (origin? : Option Token) (ty : String) (key : NumericMember) :=
-  scalarMember? (scope.scalarAt? origin?) ty key
+  scalarMember? scope.shapes.scalar? ty key fun name => do
+    let name ← if let some t := origin? then scope.atToken? t name .annotation else some name
+    -- A static floating endpoint only supplies its representation.
+    if key matches .infinity | .nan then return (← scope.shapes.scalar? name).spelling
+    return name
 
 def property (owner : Expr) (key : Token) : Core.Result Int := do
   let some n ← byteLiteralProperty? owner key.text | throw "expected a constant word expression"

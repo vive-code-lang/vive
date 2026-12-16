@@ -243,9 +243,9 @@ def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
     let origin ← origin?
     let .ok (some layout) := calls.byteLayoutAt? origin.toSite name true | none
     return .encoding layout.extent.toNat
-  scalarMember? (fun ty => do
-    let some origin := origin? | shapes.scalar? (calls.nominals.annotation ty)
-    shapes.scalar? (← calls.appliedAt? origin ty)) name member
+  scalarMember? shapes.scalar? name member fun ty => do
+    let some origin := origin? | return calls.nominals.annotation ty
+    calls.appliedAt? origin ty
 
 /-- Set members are closed expressions in the current lexical environment. -/
 def Callables.memberScope (calls : Callables) (shapes : RecordShapes) (local_ : String → Bool)

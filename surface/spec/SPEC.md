@@ -6619,8 +6619,9 @@ parameters use their declared storage. See [integer tool JSON](#s-tool-001)
 for exact CLI values.
 
 In an expression, `T.min` and `T.max` give the first and last legal
-values of type `T`. For a [generic integer parameter](#s-infer-003),
-they use the caller’s domain. `u8.max +% 1` yields 0 and
+values of type `T`, including its type arguments. For a
+[generic integer parameter](#s-infer-003), they use the caller’s
+domain. `u8.max +% 1` yields 0 and
 `word(u8.max) + 1` yields 256. A standalone match label or numeric
 declaration uses the mathematical value of a known endpoint. An import can supply
 the type, as in `clock.Tick.max`. A local place named `clock` takes
@@ -6628,6 +6629,13 @@ precedence at that path. If a local named `T` is introduced after
 a read of `T.max`, that read still uses the type's upper bound.
 Later reads select the local's `max` field.
 [Endpoint and shadowing cases](../tests/component/test_integer_domains.py)
+
+With `type Mark<P> = u16`, the endpoint `Mark<u8>.max` carries
+`P = u8` through an inferred call or a static binding. Given
+`b:Mark<u32>`, `Mark<u8>.max +% b` keeps `P = u8` because the first
+application has the result's storage. Reversing the operands keeps
+`P = u32`. Reading `.bits` yields a word.
+[Applied endpoint examples](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 #### Checking arithmetic and intermediate results
 
@@ -6910,6 +6918,7 @@ short-circuit rules and possible failures.
 
 In a logical function, `T.inf` is positive infinity and `T.nan` is a positive
 quiet NaN for `f32`, `f64`, a `float` parameter or a transparent alias.
+Both keep the type arguments of `T`.
 For a parameter, specialization selects the precision of both the typed
 value and its encoding. Use `-T.inf` for negative infinity.
 `f32.nan.bits` is `0x7fc00000` and `f64.nan.bits` is

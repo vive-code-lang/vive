@@ -249,7 +249,9 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
           let some ps := (← read).source.environment.shapes.floatPrecisions? ty | throw "expected a floating type"
           let bits := ps.map fun p => toString (Surface.Frame.specialBits p (key.text == "nan"))
           effect key.toSite "fp.from_bits" (out :: bits)
-        else effect key.toSite "int.set" [out,ty ++ "." ++ key.text]
+        else
+          let some (.var p) := (← read).source.environment.shapes.scalar? ty | throw "expected an integer parameter"
+          effect key.toSite "int.set" [out,p ++ "." ++ key.text]
     if let some (src,fmt,offset) ← (← read).calls.fixedMember? declaredType? e then
       return ← readPackedField affects e.site src base (.ofFormat fmt) 1 (wordLiteral e.site offset) none dst
     let st ← get
