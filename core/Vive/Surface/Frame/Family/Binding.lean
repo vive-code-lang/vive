@@ -980,7 +980,9 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
           earlier == some (Family.unbraced key) &&
           lex.headers.any (fun (names,outer) => outer < line && names.contains bare) then
         return (name,false)
-    return (bare,key.front != '{' && name.front != '{')
+    -- A plain input keeps its first supplied alias. A quoted input
+    -- can bind a fresh bare column with the same rendered text.
+    return (bare,key.front != '{' && name.front != '{' && (key.front == '`' || bare != t.text))
   if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
     return (t.text,false)
   let value ← selected?
