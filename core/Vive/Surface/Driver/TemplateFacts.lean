@@ -2274,6 +2274,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           if first?.isSome then varying := addColumn varying {pair with depth? := first?}
           varying := addColumn varying pair (if varies name then marker name else term)
         else if direct || pattern == term then
+          if f.statements && supplied && loops.any (·.names.contains n) then continue
           if f.statements && anchoredOperand known links n column &&
               (key?.isNone || followedColumn? links loops n != some column) then continue
           active := true

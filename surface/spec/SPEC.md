@@ -5606,9 +5606,10 @@ For example, pass `apple` to `syntax col` and bind `col` to
 `First`, then to `Second` in a nested row. Forwarding `apple`
 supplies `First`. Forwarding `{apple}` supplies `Second`.
 An independent input supplied with the same name MUST keep its own
-column when the helper selects that input explicitly. If
-the first column binds `{col}`, the exact slot `{apple}` keeps that
-binding when the other input binds a plain column.
+column when the helper selects that input explicitly, even when both
+arguments spell the same unfilled hole. If the first column binds
+`{col}`, the exact slot `{apple}` keeps that binding when the other
+input binds a plain column.
 Template review MUST follow the spelling in the call.
 A public input can supply a column name through a private fragment.
 If `{name}` supplies `apple` to `syntax col`, a subsequent

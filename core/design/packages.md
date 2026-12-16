@@ -1435,6 +1435,9 @@ With two distinct inputs, passing `apple` to both does not merge
 their selections. For `col` then `second`, a helper that takes either
 `second` or literal `apple` reads `Second`. If the outer row instead
 binds `{col}`, passing `{apple}` selects its `First` cell.
+If you pass the unfilled `{apple}` to both `col` and `second`,
+binding each in a separate row keeps both choices. Forwarding
+`col` selects `First`, and forwarding `second` selects `Second`.
 Before updating the pin, check the helper default against the catalog
 selected by that spelling.
 
