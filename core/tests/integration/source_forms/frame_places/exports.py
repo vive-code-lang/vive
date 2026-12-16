@@ -63,9 +63,14 @@ def emitted_edit(work):
     for source, entry in [(SOURCE.with_name('logical_calls.vive'), 'bump'), (CORE/'std/bit_reader_le.vive', 'bits_ones_le')]:
         subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', entry,
                         '--output', physical], check=True)
-        direct, exported = (subprocess.run([BIN/'nativeC', 'export', p, entry, 'vive_edit'],
-                                          capture_output=True) for p in (source, physical))
-        assert direct.returncode == exported.returncode == 0 and direct.stdout == exported.stdout
+        # Imported opaque handles carry their declaring module's name.
+        # Compare the two providers from the same caller's scope.
+        caller = work / 'reader.vive'
+        code = []
+        for provider in (source, physical):
+            caller.write_text(f'pub import "{os.path.relpath(provider, work)}" ({entry})\n')
+            code.append(subprocess.check_output([BIN/'nativeC', 'export', caller, entry, 'vive_edit']))
+        assert code[0] == code[1]
 
     source = work/'role.vive'
     source.write_text("""pub proc bump(edit `true`:u8, `else`) ok(=,`else`) err(=)
