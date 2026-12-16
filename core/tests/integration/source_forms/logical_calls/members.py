@@ -356,6 +356,22 @@ pub fn caller(n:word) -> tag paid length:word
 """, [WORD])
         assert observe(fn, 23) == (2, 25, 9)
 
+    def test_stored_worker_borrows_a_protected_input(self):
+        source = """interface Pick
+  fn get(self:&Self, `else` `false`:&owner):&owner@`else`
+pub fn caller():word
+  using f:Pick := fn => &`else`
+  using a := owner.from(11)?
+  using b := owner.from(19)?
+  using loan := f.get(`else`: &a, `false`: &b)?
+  return loan[0]?
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (11,))
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.assertEqual(observe(self.export(self.saved(source), [], outputs=1)), (11,))
+        self.source.write_text(source.replace("fn => &`else`", "fn => &`false`"))
+        self.assert_rejected([VIVE, "check", self.source], "must derive")
+
     def test_protected_signature_hints_keep_defaults(self):
         (self.work / "layout.vive").write_text("""pub signature `input-pair`(n:word, bias:word=3)
 pub signature `sum-words`(..`input-pair`):word

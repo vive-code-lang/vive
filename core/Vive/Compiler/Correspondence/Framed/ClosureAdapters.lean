@@ -35,6 +35,7 @@ private def complete (e : Receiver) (captures : List Capture) (places : List Str
   .label target :: restore ++ [.finish yes]
 
 def adapter (e : Receiver) (site : Site) (target : String) (captures : List Capture) : Program := Id.run do
+  let e := e.forAdapter.1
   let self := e.self
   let signature := {e.call.frame with member := none}
   let args := (signature.formals.map (·.name)).filter (· != self.name)

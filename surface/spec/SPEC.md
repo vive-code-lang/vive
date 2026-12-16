@@ -9978,6 +9978,10 @@ until it finishes using the result.
 
 A stored `f:Transform<word> := fn` with an indented body constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A fragment’s private local or captured backing place keeps its lexical identity and a distinct environment field, even when a method result has the same name. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
 
+A stored function can inherit an input such as `` `else`:&owner ``.
+The method's `` @`else` `` grant names that input in the generated
+worker and the saved Core procedure. Named calls use the method's labels.
+
 In a logical procedure, `using task:Read := fn` declares a stored
 function and registers `using task` after construction. The variant
 `using on fail task:Read := fn` registers cleanup only on refusal.

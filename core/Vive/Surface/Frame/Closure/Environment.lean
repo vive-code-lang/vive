@@ -111,10 +111,19 @@ def header (e : Environment) (site : Source.Line) (name : String)
    outputs := outputs.map param
    failure := logical.failure, expression := expression?.getD #[]}
 
+/-- A method keeps its public labels. The worker uses physical names
+    in its call, including the receiver, exits and lender roots. -/
+@[inline] def forAdapter (e : Environment) : Environment × List (String × String) :=
+  let aliases := e.call.frame.protectedSlots
+  if aliases.isEmpty then (e,[]) else
+  let frame := e.call.frame.relabel SourceSlots.operandName
+  ({e with call := {e.call with frame}},aliases.map Prod.swap)
+
 /-- The adapter lends fields for a reusable call and opens a consuming
     environment exactly once. Refusal may restore it if the method says so. -/
 private def adapter (e : Environment) (site : Source.Line) (target : String) (captures : List Capture) :
     Source.Declaration := Id.run do
+  let (e,labels) := e.forAdapter
   let self := e.self
   let f := e.call.frame
   let args := (f.formals.filter (·.name != self.name)).map (·.name)
@@ -137,7 +146,8 @@ private def adapter (e : Environment) (site : Source.Line) (target : String) (ca
         for (slot,c) in fields.zip captures do
           if c.mode != .take then body := body.push (emit ["drop",slot])
       body := body.push (emit ["return",outcome])
-  return Source.Declaration.worker site worker {f with member := none} body
+  let worker := Source.Declaration.worker site worker {f with member := none} body
+  return {worker with sourceSlots := labels}
 
 private def captureLabel (name : String) : Compile String := do
   let s ← get

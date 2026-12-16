@@ -5575,7 +5575,10 @@ indentation to call `task.get()?`. Use `using on fail` when success
 transfers the callable and refusal leaves it live for cleanup.
 [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
 For one expression, use `using task:Read := fn => saved`. The method
-supplies the input names and result type. A single fresh result stays
+supplies the input names and result type. Keep the backticks on a
+keyword input in the body and in a named call, as in
+`` fn => &`else` `` and `` task.get(`else`: &data)? ``.
+A single fresh result stays
 anonymous, so a method result named `saved` cannot hide the capture.
 To rename the inputs of a method with one fresh result, write
 `fn(x, y) => expression`. Their types follow the method's input order.
