@@ -213,10 +213,10 @@ def named (t : Token) (root : String) : Token :=
   let text := if t.text == root then root else "`" ++ root ++ "`"
   {t with text, role := .groupInput root}
 
-/-- Preserve a supplied receiver mark. Ordinary and whole-place tokens
-    need the grouped member path for layout selectors. -/
+/-- A grouped slot replaces the qualifier and member. A whole-place mark
+    or splice offsets into the qualifier would misname that longer path. -/
 private def keepsReceiver (t : Token) :=
-  !Identifier.privateName t.text && !(t.role matches .ordinary | .privateWord ..)
+  !Identifier.privateName t.text && !(t.role matches .ordinary | .privateWord .. | .composed ..)
 
 /-- The last body token is the parser's end marker. -/
 def write (path : String) (available : Token → Bool) (scopes : Nat → Source.InputGroups) (ts : Array Token) (i : Nat)

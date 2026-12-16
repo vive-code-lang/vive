@@ -502,11 +502,14 @@ pub fn caller(edit data:mutbytes, i:word):word
         text = """import wire as stock
 record Bid byte:word derive copy forget
 signature Offer edit bid:Bid
+fragment Read syntax scope place src place selected
+  bytes.read selected src {scope}.bid.byte ?
 fn write(..stock:Offer, edit data:mutbytes):word
-  let answer:word
+  let answer selected:word
   bytes.write data stock.bid.byte 77 ?
   bytes.read answer data stock.bid.byte u8 ?
-  return answer
+  expand Read stock data selected
+  return selected *% 100 +% answer
 pub fn caller(edit data:mutbytes, i:word):word
   bid := Bid(i)
   return write(edit bid, edit data)?
@@ -514,7 +517,7 @@ pub fn caller(edit data:mutbytes, i:word):word
         for source in (text, self.saved(text)):
             fn = self.export(source, [BYTE, c.c_size_t, WORD], outputs=1)
             data = (c.c_uint8 * 3)(11, 13, 17)
-            assert observe(fn, data, 3, 1) == (13,)
+            assert observe(fn, data, 3, 1) == (7713,)
             assert list(data) == [11, 13, 77]
 
     def test_group_extent_after_export(self):
