@@ -43,6 +43,13 @@ For a width from 1 through 8 and a stored byte view, a short view takes
 priority over overflow. Either refusal preserves all memory. A successful
 write leaves the suffix untouched.
 
+A caller can accept a word count and publish a tag and payload.
+Run `./vive coverage surface/tests/stdlib/wire.vive write_big` to
+check all widths. The conversion `Width(count)?` refuses outside
+1 through 8 before any byte edit or result publication. For an
+admitted width, tag 0 carries the number of bytes written. Tag 1
+carries 0 for a short view or 1 for overflow.
+
 The [byte reader examples](../tests/integration/tooling/byte_readers.vive)
 return a named field result, a UTF-8 verdict, a Boolean and a comparison
 code. Run `./vive coverage core/tests/integration/tooling/byte_readers.vive scan`

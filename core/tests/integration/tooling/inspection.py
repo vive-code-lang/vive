@@ -966,6 +966,8 @@ def byte_readers():
     expected = {
         "std/byte_width.vive": {"read_be": "be.read", "read_le": "le.read",
                                 "write_be": "be.write", "write_le": "le.write"},
+        "../surface/tests/stdlib/wire.vive": {"read_big": "be.read", "read_little": "le.read",
+                                              "write_big": "be.write", "write_little": "le.write"},
         "tests/integration/tooling/byte_readers.vive": {
             "field": "be.read", "wrong_error": None, "scan": "utf8.validate", "lost_step": None,
             "matches": "equal", "order": "compare", "swapped": None,

@@ -69,9 +69,31 @@ private def recode (s : Format) (t : Route) (f : Frame) (m dst i : Nat) (src : I
     | _ => none
   else none
 
+private def widths : IntDomain := ⟨IntDomain.word.rep,1,8⟩
+
+-- Valid routes carry a literal width. The other two carry an input
+-- word whose checked conversion must refuse before any byte access.
+private theorem invalidWidth (x : Input t) (bad : t = .zero ∨ t = .large) :
+    (IntOp.mk .cast IntDomain.word.rep widths).eval x.val.width 0 = none := by
+  have outside : x.val.width.toNat = 0 ∨ x.val.width.toNat > 8 := by
+    rcases bad with rfl | rfl
+    · exact .inl (path x)
+    · exact .inr (path x)
+  have rejected : widths.contains (IntDomain.word.rep.decode x.val.width) = false := by
+    simp [widths,IntDomain.contains,IntDomain.decode_word] <;> omega
+  simp [IntOp.eval,IntFn.checked,rejected]
+
 def primitive (s : Format) (t : Route) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env s t) op f m) :=
   match t,op,m with
   | t,.scalar dst (.integer ⟨.bits,src,dom⟩ (.reg i) (.lit 0)),m => recode s t f m dst i src dom
+  | t,.scalar dst (.integer ⟨.cast,src,dom⟩ (.reg i) (.lit 0)),m =>
+    if h : src = IntDomain.word.rep ∧ dom = widths ∧
+        (t = .zero ∨ t = .large) ∧ f.number? (.reg i) = some (.ref .input) then
+      some ⟨false,f,m,fun x => by
+        have v : readInteger ((env s t x).slots f) (.reg i) = .ok x.val.width := Env.integer _ h.2.2.2
+        simp only [h.1,h.2.1,runOp,scalarResult,v,bind,Except.bind,pure,Except.pure]
+        simp [readInteger,pure,Except.pure,invalidWidth x h.2.2.1]⟩
+    else none
   | _,.len ..,_ => f.length? (.atom none) .len fun x => ⟨x.val.view.length,rfl,rfl⟩
   | .run w _,.byteLoad dst i j .u8,0 =>
     match a : f.number? j with
