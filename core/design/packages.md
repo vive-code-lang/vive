@@ -707,6 +707,10 @@ With `static book := nameof(Names,1)` inside an emitted
 name belongs to the file that instantiates the family. Review
 `Names::Paid` for that binding and the selected type or
 catalog in the instantiating file.
+In that position, `{book}` and `{book}_rate` use the same
+file as `book`. With `Local_{book}`, your file supplies
+`Local_`. With a fixed catalog and ordinal, check the
+provider's selected name, such as `Local_Paid`.
 Review changed dependencies before replacing a draft pin.
 In `static for op in [read callback]`, the two calls to `op(x)`
 use the template's `read` and the supplied `callback` respectively.

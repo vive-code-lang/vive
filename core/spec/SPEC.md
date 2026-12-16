@@ -3269,6 +3269,8 @@ The same rule applies inside an emitted worker. Review MUST also
 retain the selector values of a published `nameof` binding in the
 surrounding declaration family. A complete name emitted by that
 binding belongs to the instantiation.
+Review MUST keep this scope when the binding leads a longer
+name. A literal prefix keeps the provider's scope.
 When a hole can only read one column, an unrelated private layout
 in either the supplying or receiving module MUST remain outside
 that selection’s contract.

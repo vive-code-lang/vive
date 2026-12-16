@@ -73,6 +73,8 @@ private structure Binding where
   deriving BEq, Hashable
 
 private structure Fixed extends Binding where
+  /-- A known interpolation whose complete name belongs to the instantiation. -/
+  emitted := false
   /-- An indexed use keeps the whole selector even if its bare spelling
       resolves to a scalar member of the same catalog. -/
   column? : Option MemberName := none
@@ -265,7 +267,7 @@ private def bitsOwner? (name : String) :=
 /-- A known input can still have no fixed argument. Keep it distinct
     from an unbound name in the lexical file. -/
 private def suppliedPath? (args : Captured) (root name : String) :=
-  (input? args root).map fun supplied => supplied.map fun a =>
+  (input? args root).map fun supplied => (supplied.filter (!·.emitted)).map fun a =>
     if name == root then a else
     let text := if root.front == '{' then name.replace root a.text else a.text ++ name.drop root.length
     let refs? := if bitsOwner? name == some root then a.refs? else none
@@ -295,7 +297,7 @@ private def selectedCells (site : Origin) (args : Captured) (text : String) (kno
     different files. Keep each type's scope when forwarding the expression. -/
 private def fixedName (site : Origin) (args : Captured) (text : String) : Option Fixed :=
   let lookup := fun (name : String) =>
-    (args[name]? <|> suppliedPath? args (leadingName name) name).getD (some {site,text := name})
+    ((args[name]? <|> suppliedPath? args (leadingName name) name).getD (some {site,text := name})).filter (!·.emitted)
   if !compoundType text then lookup text else
   let known := args.filterMap fun _ value => value.map (·.text)
   let refs := boundTypes args text lookup
@@ -373,7 +375,7 @@ private def fixedList (args : Captured) (key : String) : Bool :=
     (Frame.Substitution.scan key slots 0 0 ⟨"",{number := 0}⟩).origin.changes.isEmpty
 
 private def argument? (args : Captured) (key : String) :=
-  (input? args key).join
+  (input? args key).join.filter (!·.emitted)
 
 private def nameParts (args : Captured) (fixed : Keys) :=
   args.fold (init := fixed) fun names k value =>
@@ -4707,12 +4709,21 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       nests := nests.dropWhile (fun x => depth ≤ x.1)
       wordSites := wordSites.dropWhile (fun (i,_) => depth < Frame.FamilyBody.padding f.body[i]!)
     let branch := branches || group.any (·.body?.isSome)
-    if branch then
+    if branch || !f.statements && !f.assembly then
       if let some op := TemplateDeclarations.control? raw.trimLeft then
         if op == "let" then
           if let (_, .ok ts) := f.selector j then
-            if let .ok (key,_) := Frame.StaticWord.binder f.file (Frame.rowTemplate ts) 0 then
-              wordSites := (j,Frame.Family.roleKey key) :: wordSites
+            if let .ok (key,c) := Frame.StaticWord.binder f.file (Frame.rowTemplate ts) 0 then
+              if branch then wordSites := (j,Frame.Family.roleKey key) :: wordSites
+              else
+                let end_ := Frame.StaticWord.lineEnd c.tokens c.tokens[0]!.line c.pos
+                if let some (catalog,ordinal) := Frame.StaticWord.nameOf? (c.tokens.extract c.pos end_) then
+                  let part : Option Fixed := do
+                    guard (!bound catalog.text && ordinal.all (fun t => !bound t.text))
+                    let (_,#[(text,_)],false) ← memberChoices f b local_ catalog ordinal catalog.toSite | none
+                    return {site := f.definitionId,text,literal := true,emitted := true}
+                  callerRows := {}
+                  regions := regions.set! k {region with inputs := {values := local_.insert key part}}
         if branches then
           iterations := iterations || op == "for"
           stop := Frame.FamilyBody.groupEnd f.body j 0 true

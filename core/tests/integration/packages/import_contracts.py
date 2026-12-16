@@ -2061,6 +2061,11 @@ pub family Bill(name,apply)
     emitted = emitted.replace("  pub fn", "  static key := nameof(Names,1)\n  pub fn")
     assert capture(emitted.replace("Paid = u8", "Paid = u32")) == capture(emitted)
     assert capture(emitted.replace("Paid=1 Spare=2", "Spare=1 Paid=2")) != capture(emitted)
+    marked = emitted.replace("out,key", "out,{key}")
+    assert capture(marked.replace("Paid = u8", "Paid = u32")) == capture(marked)
+    prefixed = marked.replace("out,{key}", "out,Fee_{key}") + "type Fee_Paid = u8\n"
+    assert capture(prefixed.replace("Fee_Paid = u8", "Fee_Paid = u32")) != capture(prefixed)
+    assert capture(prefixed + "type Fee_Spare = u16\n") == capture(prefixed)
     two = """table X u8 offsets XEnd u8
   4 8
 table Y u16 offsets YEnd u8

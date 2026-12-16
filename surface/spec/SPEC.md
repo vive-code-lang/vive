@@ -5426,6 +5426,8 @@ This rule also applies inside a generated worker. For a declarative
 `nameof` binding before the heading, review MUST retain the member
 values behind the emitted name. A complete name emitted there binds
 in the file that instantiates the family.
+If that binding leads a longer name, the review MUST keep
+the same scope. A literal prefix keeps the provider's scope.
 [Package template scopes](../../core/design/packages.md#publish-source-templates)
 
 A family argument, fragment syntax input or static binder can supply a
