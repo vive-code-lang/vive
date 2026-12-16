@@ -6122,6 +6122,10 @@ for a method or layout assembled in the helper body.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.
+If a protected caller column determines a component of a private
+name, review MUST retain the possible declarations with that
+component. A column that replaces the supplied name keeps its own
+selection.
 When one syntax input supplies the name of another input as a
 column, that column MUST preserve the other input’s independent
 argument, including an explicit hole forwarded to a helper.

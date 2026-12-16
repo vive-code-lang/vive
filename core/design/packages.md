@@ -6042,8 +6042,11 @@ for the cells each argument can select. For example, a call through
 `syntax X=third` can reach a different private fee if the caller
 supplies `first`. An omitted `syntax X={seed}` can take its name from
 the caller’s `seed`. A name from the caller’s enclosing column
-can also select a private cell. Check each of these prices before
-renewing the approval.
+can also select a private cell. For example, a protected column
+`` static for {`T`} in [m] `` can supply a helper’s `{key}` through
+`` {`T`} ``. If the helper uses `Book_{key}::Value`, check the
+price of `Book_m::Value` in the file that supplies `Book_`. When
+another column replaces `m`, check the replacement's price.
 
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from

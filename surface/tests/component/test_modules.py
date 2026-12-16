@@ -3342,6 +3342,30 @@ pub fragment Quote(place dst)
             self.assertNotEqual(base, promise(lib.replace(f'N={selected}', 'N=9')))
             self.assertEqual(base, promise(lib.replace(f'N={unused}', 'N=9')))
 
+    def test_a_marked_caller_column_can_choose_a_private_catalog(self):
+        lib = """codes Book_j = Value=2
+codes Book_k = Value=3
+codes Book_m = Value=4
+fragment Step(place dst,syntax key,n:word=word(Book_{key}::Value))
+  dst = n
+fragment Select(place dst,syntax S)
+  static for `T` in [j]
+    static for S in [k]
+      expand Step(dst,{`T`})
+pub fragment Read(place dst,syntax choice=Z)
+  expand Select(dst,choice)
+"""
+        app = """import lib (Read)
+pub fn probe() -> dst:word
+  static for {`T`} in [m]
+    expand Read(dst,`T`)
+"""
+        run = request('run', path='app.vive', source=app, files={'lib.vive': lib}, entry='probe')
+        self.assertEqual(run['observation']['result'], 4)
+        first = request('api', path='lib.vive', source=lib)['fingerprint']
+        changed = request('api', path='lib.vive', source=lib.replace('Value=4', 'Value=5'))
+        self.assertNotEqual(first, changed['fingerprint'])
+
     def test_a_public_input_can_select_a_helper_through_a_private_column(self):
         lib = """codes Fee = first=2 left=3 third=4 unused=5
 fragment Read(place dst,syntax key,n:word=word(Fee::{key}))

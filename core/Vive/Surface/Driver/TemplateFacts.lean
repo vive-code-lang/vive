@@ -531,10 +531,11 @@ private structure OperandScope where
 
 private abbrev WorkerBindings := Std.HashMap String (List Fixed)
 
-private abbrev ColumnOffer := List String × Option String
+private abbrev ColumnOffer := List String × Option String × Option String
 private abbrev OperandIssue := Origin × String × List CallStep × Array ColumnOffer ×
   List (String × String × Bool) × Bool
-private abbrev IssuedSlots := Array (List (String × Fixed))
+private abbrev IssuedCell := String × Option Fixed
+private abbrev IssuedSlots := Array (List IssuedCell)
 
 private structure Reads extends Generated where
   operandIssues : Std.HashMap OperandIssue IssuedSlots := {}
@@ -4183,8 +4184,18 @@ private def columnOffers (path : CallPath) (words : List Operand)
       slots ++ loops.flatMap fun l => l.rows.toList.flatMap fun r =>
         r.toList.filter (fun cell => Identifier.valid cell)
     let args := fun term => actuals.map fun q => if p.key == q.key then term else q.key
-    for term in slots.eraseDups do offers := offers.push (args term,none)
-    for (role,header) in headers do offers := offers.push (args role,some header)
+    for term in slots.eraseDups do offers := offers.push (args term,none,none)
+    for (role,header) in headers do offers := offers.push (args role,some header,none)
+    -- If the caller’s cell survives both calls, leave that input
+    -- open. A protected inner column can still supply a fixed name.
+    let cell := "`" ++ marker (Frame.Family.roleKey p.key) ++ "`"
+    for word in words do
+      let slot := operandText word
+      let quote := Frame.Family.unbraced slot
+      if slot.front != '{' || quote.front != '`' then continue
+      for (h,arg) in [(slot,quote),(quote,slot),(slot,slot)] do
+        let header := "  static for " ++ h ++ " in [" ++ cell ++ "]"
+        offers := offers.push (args arg,some header,some cell)
   return offers
 
 /-- In a closed call a column can receive the spelling of a lexical
@@ -4236,7 +4247,7 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
     guard (!given.any fun p => needed.contains p.key)
   -- Each inherited hole already projects its independent cell.
   -- Reissuing the same selectors adds no other readings.
-  guard (!open_ || !(words.all fun p => paths.any fun ms =>
+  guard (!open_ || words.any (fun p => (operandText p).startsWith "{`") || !(words.all fun p => paths.any fun ms =>
     ms.any fun m => m.keepsHole && marker m.operand == operandText p))
   let file := path.root.file
   -- A name supplied through a whole quote can select a different cell
@@ -4252,8 +4263,8 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
     let used := target.family.parameters.foldl (init := used) fun acc q =>
       q.default?.elim acc (mentions keys acc)
     used.contains slot && !used.contains p.key
-  let Seen := Std.HashSet (List (String × Fixed))
-  let read : IssuedCall → Seen → Option (IssuedSlots × Seen) := fun call prior => do
+  let Seen := Std.HashSet (List IssuedCell)
+  let read : IssuedCall → Option String → Seen → Option (IssuedSlots × Seen) := fun call symbol? prior => do
     let site ← call.site?
     let u := call.use
     let (site,params) ← if !explicit then pure (site,u.family.parameters) else do
@@ -4274,6 +4285,7 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
       let (args,_) ← (Pass.finish (Frame.DeclarationFamily.operands params) cursor).toOption
       let slots ← words.mapM fun p => do
         let arg ← args.find? (·.key == p.key)
+        if symbol? == some arg.text then return (p.key,none)
         let key := if arg.text.front == '`' && lexical p then Source.memberName arg.text else arg.text
         guard (Identifier.valid key)
         let token := arg.site
@@ -4287,17 +4299,18 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
             {site := f.definitionId,text := operandText p,literal := true,
              spelling? := some {whole? := some (site,arg.text),exact := true}}
           else {site,text := key,literal := true}
-        return (p.key,value)
+        return (p.key,some value)
       let (repeat_,all) := seen.containsThenInsert slots
       if repeat_ then continue
       seen := all
       rows := rows.push slots
     guard (!rows.isEmpty)
     return (rows,seen)
-  let supply := fun (slots : List (String × Fixed)) =>
-    slots.foldl (init := carried) fun values (k,a) =>
-      values.insert k (.supplied ⟨false,some a,{text := a.text}⟩)
-  if path.closed then return pure ((← read (← path.issue true) {}).1.map supply)
+  let supply := fun (slots : List IssuedCell) =>
+    slots.foldl (init := carried) fun values (k,value) =>
+      let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
+      values.insert k (.supplied ⟨false,value,link⟩)
+  if path.closed then return pure ((← read (← path.issue true) none {}).1.map supply)
   let offers := columnOffers path words loops bound
   -- The same issued call can occur under several enclosing selections.
   -- Only its named cells are shared. Other operands belong to this row.
@@ -4310,10 +4323,10 @@ private def issuedOperands (path : CallPath) (subject : String) (templates : Thu
         let mut seen : Seen := {}
         let mut rows := #[]
         if let some root := (CallPath.start path.root subject templates).call?.get then
-          for (args,header?) in offers do
+          for (args,header?,symbol?) in offers do
             let ambient? := header?.map fun text => Frame.ExpandedRow.mk text {number := path.root.firstLine}
             let some call := path.reissue root args ambient? | continue
-            let some (fresh,all) := read call seen | continue
+            let some (fresh,all) := read call symbol? seen | continue
             seen := all
             rows := rows ++ fresh
         modify fun r => {r with operandIssues := r.operandIssues.insert issue rows}
