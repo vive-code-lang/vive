@@ -603,6 +603,9 @@ For a byte read or write, the review records the layouts selected
 where each row obtained the field's leading name.
 The review of a type or layout in a forwarded list joins the letters of
 a quoted component to the adjacent parts of the same cell.
+When a provider sends a completed operand to a caller-selected
+helper, the review MUST join quoted components the same way for
+lexical types, catalogs, workers and named worker inputs.
 For a composed name such as `{item}_Width`, a numeric or layout
 property selects the completed name in the scope of its first part.
 The item alone need not be a type. For `{part}_{item}`, if a

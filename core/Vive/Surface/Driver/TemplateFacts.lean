@@ -1574,6 +1574,13 @@ private def inputLayouts (b : Review) (path? : Option CallPath) (templates : Thu
     issuedLayouts? b path templates previous fun call => (call.inputRow? key).map call.headers.push
   selected?.getD previous
 
+/-- Rejoin quoted pieces after row substitution. A whole quoted
+    name keeps its protection. -/
+private def rejoinedTokens (text : String) (ts : Array Token) :=
+  if !text.contains '`' then Frame.rowTemplate ts else
+  let marked := ts.map fun t => if t.text.front == '`' then {t with role := .composed []} else t
+  (Frame.rowTemplate marked).map Frame.Logical.renderedName
+
 /-- Follow the types of layouts and conversions in source order. A forwarded
     expression and its type operands can come from different files. -/
 private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List Frame.Family)
@@ -1614,7 +1621,7 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
     if Identifier.valid root && query root && !count && !app.any (fun c => c == '(' || c.isWhitespace) then
       if let .ok [ty] := Core.TypeExpr.applicationArgs app root then return refs ty
   let .ok raw := lex site.1 text site.2 | return []
-  let ts := Frame.rowTemplate raw
+  let ts := if caller then rejoinedTokens text raw else Frame.rowTemplate raw
   let inputs := known.map fun keys => keys.map fun _ _ => "_"
   let shape := Thunk.mk fun _ =>
     -- Recognize a supplied array head before identifying computed counts.
@@ -2863,7 +2870,7 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
     let offered := if !indexed then [] else terms.toList.map fun word =>
       -- A caller-selected fragment can use the same name as a
       -- scalar and as an offset row, even if it supplies the index.
-      let ts := Frame.rowTemplate (codeTokens f.definitionId word)
+      let ts := rejoinedTokens word (codeTokens f.definitionId word)
       let view := {b with place := fun root catalog => live root || b.place root catalog}
       let select := openSelections view f.definitionId (literals lexical.get) lexical ts
       let (cells,rows) := select (.offer true)
@@ -3229,12 +3236,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let mut columnTypes := available.columnTypes ++ (decls?.elim [] (·.rowInputs)).filter (·.traversal?.any (·.site == f.definitionId))
   let select := fun use view (args : Thunk Captured) text =>
     let ts := codeTokens f.definitionId text
-    -- The substituted text still quotes supplied pieces. Rejoin them
-    -- before resolving a catalog. Whole quoted names stay protected.
-    let terms := if !text.contains '`' then Frame.rowTemplate ts else
-      let marked := ts.map fun t =>
-        if t.text.front == '`' then {t with role := .composed []} else t
-      (Frame.rowTemplate marked).map Frame.Logical.renderedName
+    let terms := rejoinedTokens text ts
     openSelections view f.definitionId (literals args.get) args terms use
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
@@ -3960,7 +3962,7 @@ private def reviewedSettings (f : Frame.DeclarationFamily) : Frame.RoleDirective
       f.body.any (fun s => s.contains ':' || Frame.FamilyDirective.invokes s.toSubstring) then f.roles else #[]
 
 private def recordRole (b : Review) (role : Fixed) : StateM Reads Unit := do
-  let name := Source.labelName role.text
+  let name := renderedPattern (Source.labelName role.text)
   let some entry := b.roles.get[role.site]? | return
   let .ok source := entry.get | return
   let unknown := !source.named.contains name
@@ -5536,7 +5538,7 @@ private def namedOperand (b : Review) (role : Fixed) : StateM Reads Unit := do
     modify fun r => {r with alternateNames := (site,name) :: r.alternateNames}
   let procedures := scope.procedures
   if procedures.isEmpty then return
-  let key := Source.labelPath (Source.Targets.name role.text)
+  let key := renderedPattern (Source.labelPath (Source.Targets.name role.text))
   let candidates := choices key fun _ => procedures.keys.toArray
   for k in candidates.qsort (· < ·) do
     if procedures.contains k then modify fun r => {r with workers := r.workers.push (site.1,k)}

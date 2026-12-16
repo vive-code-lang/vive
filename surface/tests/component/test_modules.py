@@ -5696,6 +5696,33 @@ pub fragment Store(place data,syntax fields,syntax suffix=Size)
                       entry="main", inputs=["hex:" + "aa" * 10])
         self.assertEqual(run["observation"]["mutableBytes"], [[8, 0, 16, 0, 3, 0, 16, 0, 4, 0]])
 
+    def test_a_caller_selected_helper_receives_completed_quoted_names(self):
+        issuer = """bytefields Cover_Page 7 tag:u8@0
+bytefields Edge_Page 8 tag:u8@0
+fn Tally_Page(x:word=2):word
+  return x
+signature: Weight_Page:u8
+pub fragment Give(place dst,syntax F,syntax part=Page)
+  static for (title,worker,param) in [(`Cover`,`Tally`,`Weight`)]
+    expand F(dst,{title}_{part},{worker}_{part},{param}_{part})
+"""
+        client = """import issuer (Give)
+bytefields Cover_Page 9 tag:u8@0
+fragment Size(place dst,syntax layout,syntax score,syntax key)
+  step := fn({key}):word => word({key} -% 1)
+  dst = step(0)? +% {layout}.extent +% {score}()
+pub fn run() -> dst:word
+  expand Give(dst,Size)
+"""
+        api = request("api", path="issuer.vive", source=issuer)
+        self.assertEqual([layout["name"] for layout in api["byteLayouts"]], ["Cover_Page"])
+        give = api["templates"]["Give"]
+        self.assertEqual(give["roles"]["named"]["Weight_Page"]["type"], "u8")
+        worker, = give["offeredWorkers"]
+        self.assertEqual((worker["name"], worker["parameters"][0]["default"]), ("Tally_Page", "2"))
+        run = request("run", path="main.vive", source=client, files={"issuer.vive": issuer}, entry="run")
+        self.assertEqual(run["observation"]["result"], 264)
+
     def test_review_keeps_a_quoted_part_in_one_forwarded_cell(self):
         user = """import issuer (Store)
 pub fragment Edit(place data)

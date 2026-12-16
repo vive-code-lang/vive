@@ -5760,6 +5760,12 @@ Using `` [`A`,other] `` also selects the fragment's `A_left` in
 the first row. If the list goes to another helper, the composed name
 stays in one cell. A type or byte layout read there keeps its supplier.
 
+Suppose a provider binds `stem` from `` [`A`] `` and passes
+`{stem}_left` to a helper you choose. The provider’s pin includes
+its `A_left` layout. If the operand names a worker, look for its
+heading in `offeredWorkers`. A worker input can also use the
+completed name to select a type from `signature:`.
+
 An item can supply just part of a type name. If you pass `[Lane]`,
 a helper that reads `{item}_Width.bit_width` selects your `Lane_Width`.
 It selects its own `Width_Lane` with `Width_{item}.bit_width` or
