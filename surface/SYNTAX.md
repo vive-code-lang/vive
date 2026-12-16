@@ -3620,6 +3620,9 @@ the row, bind `saved := row.items` first and lend `saved`.
 For a shared reference input such as `&word[2]`, a local array
 name also lends the original array. A bare field such as `row.items`
 lends a snapshot to this input. Pass `&row.items` to lend the field.
+If `cells := part(&items)?` borrows `items`, finish using `cells`
+and any slices borrowed from it. You can then edit `items` and
+assign `cells = items[..]` to read the updated array.
 With `held := items[..]`, you can still pass `items` to a reader or to
 a helper that edits a private `val` copy. Neither changes `held`.
 Array counts can use parentheses and members of an imported code family.

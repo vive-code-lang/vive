@@ -3783,6 +3783,8 @@ argument lends its evaluated value at call entry. If a later argument
 edits that scalar, the call uses its saved value. A bare record or
 array name passed to a shared reference input lends its storage at
 call entry. An edit by a later argument is visible to the callee.
+After the last use of a returned loan and its descendants, the caller
+can edit the lender and bind a new loan to the same local name.
 If several inputs borrow the same array name, including a shared
 reference and a slice, each borrows the original array. A bare array
 field passed to a shared reference input lends its evaluated value.

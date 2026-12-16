@@ -1024,7 +1024,7 @@ The same study's later `JoinPlan` prototype at `08ad40e` checks heap-only worker
 
 Each reference retains its immediate parent. A live descendant therefore prevents moving, dropping, overwriting, reallocating or passing an ancestor for mutation. This includes scalar writes and callee outputs. Drop descendants before their parents; dropping a local reference releases the loan, not its referent. Multiple local readers are supported, but a `ref<T>` actual cannot be repeated in one call. Unannotated borrowed parameters remain live on both returns and cannot be rebound or dropped. A [single-anchor record or variant](#positions-tied-to-one-or-two-views) may store a `ref<T>` or `slice<T>` field derived from its named view. The checker rejects either loan type in an unanchored field, as a container element or as a generic type argument. A borrowed reference must end within the lifetime of its backing.
 
-A local loan ends after its last reachable use on each control-flow edge. A surviving child or returned loan keeps every required parent live. An explicit `drop` still specifies a use. These rules apply across branches, loops and ordinary refusal.
+A local loan ends after its last reachable use on each control-flow edge. For a loan with inferred parents, a read keeps the parents of each binding that can reach it. Rebinding the same slot does not extend the previous binding's lifetime. A surviving child or returned loan keeps every required parent live. An explicit `drop` still specifies a use. These rules apply across branches, loops and ordinary refusal.
 
 With a reference as its source and no field names,
 `borrow.place selected parent` lends the same referent through the

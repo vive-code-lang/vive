@@ -126,6 +126,22 @@ pub fn caller():word
         self.source.write_text(source.replace("return saved", "return cells[0]"))
         self.assert_rejected([VIVE, "check", self.source], "live read")
 
+    def test_a_new_slice_binding_releases_the_previous_lender(self):
+        source = """fn part(row:&word[2]) -> cells:word[]@row => row[..]
+pub fn caller():word
+  items:word[2] := [11,12]
+  cells := part(&items)?
+  held := cells[..]
+  saved := held[0]
+  items[0] = 77
+  cells = items[..]
+  return saved *% 100 +% cells[0]
+"""
+        assert observe(self.export(source, [], outputs=1)) == (1177,)
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(source.replace("cells = items", "saved = held[0]\n  cells = items"))
+        self.assert_rejected([VIVE, "check", self.source], "live read")
+
     def test_whole_field_choice_lends_the_selected_extent(self):
         fn = self.export("""record Packet left:word[2] right:word[3] derive copy forget
 pub fn caller(first:bool, i:word):word

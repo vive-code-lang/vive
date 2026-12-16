@@ -61,7 +61,7 @@ def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (
   let canRefuse := canRefuse withoutErr
   let raw := code.map (uses callees body slots)
   let (info,parents,children) := dependencies canRefuse d slots mask code raw
-  let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents children)
+  let (live,first) := holdUntilJoin code info (loanDemand canRefuse code info parents children)
   {slots,mask,lenders,canRefuse,info,live,first}
 
 /-- Prepend a release at the end of the current graph, pointing to
