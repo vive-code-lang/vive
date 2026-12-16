@@ -5455,6 +5455,11 @@ loop keeps that binding. Annotations also retain their scope. With
 `fn(left:T, right:{T}):word` supplied in the loop uses `Base`
 and `Lane` respectively. If that same heading is a syntax default
 after `T=Base`, both annotations use `Base`.
+A quoted piece can also name a type. With `` syntax `T`=Base ``,
+`` fn(src:Price_`T`):word `` selects `Price_Base` inside
+`static for T in [Lane]`. Check `Price_Base` in `referencedTypes`.
+If callers can supply the piece, review the other matching names too.
+In `` Price_`T`_`T` ``, both occurrences select the same piece.
 
 Within a template or its selection, expansion and input rows, `constants`,
 `columnTypes`, `rowTypes`, `referencedTypes` and `referencedFrames` can gain names.

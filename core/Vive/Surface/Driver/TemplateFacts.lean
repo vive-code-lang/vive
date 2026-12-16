@@ -4486,16 +4486,36 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   let cells : Captured := .ofList <| head.cells.map fun (k,v) => (k,v.map fun t => {toBinding := t})
   workerSettings owner b (.pure inputs) ts false none
     (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line)) (some (cells,head.defaulted))
+  let prior := inputs
   let inputs := if !head.defaulted then inputs.insertMany cells.toList else
     cells.fold (init := inputs) fun env k v =>
       if k.front == '{' && (input? inputs k).isNone then env.insert k v
       else if k.front == '`' && !inputs.contains k then
         inputs[Source.memberName k]?.elim env (env.insert k)
       else env
+  let (text,inputs) := if !text.contains '`' then (text,inputs) else
+    let part := Frame.Template.namePart (·.toSubstring.all Frame.Template.nameChar)
+    let (_,pieces,slots,env) := Frame.DeclarationFamily.tokenSpan {path := owner.file,tokens := ts} (ts.size-1)
+      (0,"",({} : Keys),inputs) fun (i,out,slots,env) t gap =>
+        let out := if gap then out.push ' ' else out
+        let joined := t.text.front == '`' &&
+          (i > 0 && !gap && part ts[i-1]! || Frame.Template.adjacent ts i && part ts[i+1]!)
+        if !joined then (i+1,out ++ t.text,slots,env) else
+        let key := Source.memberName t.text
+        let supplier? := prior[t.text]? <|> inputs[t.text]? <|> inputs[key]?
+        match supplier? with
+        | none => (i+1,out ++ t.text,slots,env)
+        | some a =>
+          let shared := inputs.contains t.text && !inputs.contains (marker t.text) &&
+            (head.defaulted || !prior.contains t.text || !cells.contains t.text)
+          let slot := if shared then marker t.text else (slots[t.text]?).getD (marker (toString env.size))
+          (i+1,out ++ slot,slots.insert t.text slot,if shared then env else env.insert slot a)
+    if slots.isEmpty then (text,inputs) else (pieces,env)
   let (text,inputs) := if head.defaulted || cells.isEmpty then (text,inputs) else
     -- Keep a bare annotation and a hole distinct even in a heading with both.
     let (env,marks) := inputs.fold (init := (inputs,({} : Keys))) fun (env,marks) k v =>
-      if k.front != '{' || !inputs.contains (Frame.Family.unbraced k) then (env,marks) else
+      let key := Frame.Family.unbraced k
+      if !(k.front == '{' && inputs.contains key || inputs.contains ("`" ++ key ++ "`")) then (env,marks) else
       let slot := marker (toString marks.size)
       ((env.erase k).insert slot v, marks.insert k slot)
     (if marks.isEmpty then text else substitute text marks,env)

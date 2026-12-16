@@ -275,6 +275,30 @@ pub fragment Relay(syntax mid, place dst)
 
         self.assertNotEqual(observe("mid,Cell", 192), observe("Cell,mid", 336))
 
+    def test_supplied_heading_distinguishes_a_quoted_piece_from_a_column(self):
+        wire = """pub fragment Take(place dst, syntax head)
+  step := {head} => word(src -% 1)
+  dst = step(0)?
+"""
+        app = "import lib (Give)\npub fn probe() -> dst:word\n  expand Give(dst)\n"
+
+        def observe(base, lane):
+            lib = f"""import wire (Take)
+type Price_Base_Base = u{base}
+type Price_Base_Lane = u{lane}
+pub fragment Give(place dst, syntax `T`=Base)
+  static for T in [Lane]
+    expand Take(dst,fn(src:Price_`T`_`T`):word)
+"""
+            files = {"wire.vive": wire, "lib.vive": lib}
+            run = request("run", path="main.vive", source=app, files=files, entry="probe")
+            self.assertEqual(run["observation"]["result"], 2**base - 1)
+            return request("api", path="lib.vive", source=lib, files={"wire.vive": wire})
+
+        original = observe(16, 8)
+        self.assertEqual(original, observe(16, 32))
+        self.assertNotEqual(original, observe(32, 8))
+
     def test_supplied_heading_distinguishes_two_annotations_of_the_same_name(self):
         wire = """pub fragment Take(place dst, syntax head)
   step := {head} => word(left -% 1) +% word(right -% 1)
