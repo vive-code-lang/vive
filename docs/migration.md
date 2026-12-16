@@ -59,8 +59,15 @@ Bounds checks still refuse. Use `fail` for an intentional refusal.
 
 Test boundary inputs, including zero, the largest value and the first
 out-of-range index. Compare the return status, outputs, writes made
-before failure and ownership on each exit. For buffers and slices, check
-whether each offset and length counts bytes or elements.
+before failure and ownership on each exit.
+
+## Keep packed offsets in the same units
+
+In draft 491, `src.u16le[i]` reads at byte offset `i`. In Vive 1 that
+spelling reads at byte offset `2*i`. Write `src.u16le[@i]` to keep a
+byte offset. On `hex:00010203`, `src.u16le[@1]` returns 513 and
+`src.u16le[1]` returns 770. Check [the units of each window and
+index](agent-guide.md#know-the-unit-of-every-index) on reads and writes.
 
 ## Check native input modes
 
