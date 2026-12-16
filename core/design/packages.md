@@ -4947,7 +4947,9 @@ look under the family’s `constants`. Two files can give that same
 selection different values.
 For `expand Member(Ink)` with inputs `syntax book, syntax label=Red`,
 a row using `book::{label}` reads only the caller’s `Ink::Red`.
-The catalog keeps its scope through another fragment call.
+The catalog keeps its scope through a chain of private fragment calls.
+If the last helper reads only `Red`, changing another label leaves that
+requirement intact.
 If the family passes an overridable label, check the other members too.
 For `expand Member(Ink_{shade})`, a key such as `book=Ink_B::Red`
 identifies a caller’s choice. The fragment can also read its own

@@ -2491,7 +2491,14 @@ pub fragment Use(place dst,syntax op,syntax c=Local,syntax pair=(.))
   expand Read({first}{last})
 fragment Bill(""").replace("gap=..", "dot=.").replace("Read(gap)", "Relay(dst,Local,dot)")
     assert capture(assembled.replace("Base=17", "Base=18")) == capture(assembled)
-    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered, relayed, forwarded, assembled):
+    deep = """codes Fee = Base=7 Spare=9
+fragment Hop0(place dst,syntax c,price:word=word({c}::Base))
+  dst = price
+"""
+    deep += "".join(f"fragment Hop{i}(place dst,syntax c)\n  expand Hop{i-1}(dst,c)\n"
+                    for i in range(1, 513))
+    deep += "pub fragment Use(place dst)\n  expand Hop512(dst,Fee)\n"
+    for current in (choices, bare, counted, nested, partial, ranged, mixed, paired, offered, relayed, forwarded, assembled, deep):
         old = capture(current)
         assert capture(current.replace("Base=7", "Base=8")) != old
         assert capture(current.replace("Spare=9", "Spare=10")) == old

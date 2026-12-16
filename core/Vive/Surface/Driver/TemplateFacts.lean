@@ -4445,20 +4445,66 @@ private def throughRow (inputs : Dependencies) (l : Frame.Family) :=
     let cells := l.argument?.toList ++ l.rows.toList.filterMap (·[i]?)
     values.insert key (cells.flatMap read).eraseDups
 
+/-- Return to the review loop when entering a helper and resuming its
+    caller. A continuation keeps the remaining rows and sibling inputs. -/
+private inductive ReviewStep (σ : Type) where
+  | done (result : σ)
+  | more (resume : Unit → ReviewStep σ)
+
+private def ReviewStep.finish : ReviewStep σ → σ
+  | .done result => result
+  | .more resume => ReviewStep.finish (resume ())
+
+private inductive ReviewVisit (σ α : Type) where
+  | ready (value : α) (state : σ)
+  | call (visit : (α → σ → ReviewStep σ) → ReviewStep σ)
+
+@[inline] private def ReviewVisit.resume (visit : ReviewVisit σ α) (k : α → σ → ReviewStep σ) :=
+  match visit with
+  | .ready x s => k x s
+  | .call run => run k
+
+private def ReviewScan (σ α : Type) := σ → ReviewVisit σ α
+
+private instance : Monad (ReviewScan σ) where
+  pure := .ready
+  bind visit f s := match visit s with
+    | .ready x s => f x s
+    | .call run => .call fun k => run fun x s => (f x s).resume k
+
+private instance : MonadStateOf σ (ReviewScan σ) where
+  get s := .ready s s
+  set s _ := .ready () s
+  modifyGet f s :=
+    let (x,s) := f s
+    .ready x s
+
+private instance : MonadLift (StateM σ) (ReviewScan σ) where
+  monadLift m := modifyGet m
+
+@[inline] private def ReviewScan.call (child : Unit → ReviewScan σ α) : ReviewScan σ α :=
+  fun state => .call fun k => .more fun _ =>
+    (child () state).resume fun x next => .more fun _ => k x next
+
+private def ReviewScan.finish (scan : ReviewScan σ α) (initial : σ) :=
+  ((scan initial).resume fun _ => ReviewStep.done).finish
+
+private abbrev HeaderScan := ReviewScan Reads
+
 /-- Independent requirements can use separate rows. Combine names
     that one annotation, default or downstream call can read together. -/
 private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
     (available : Std.HashSet Origin) (call : NestedUse) (words : List (Array String)) :
-    List (List String) := Id.run do
+    ReviewScan (List (List String)) Unit := do
   let f := call.family
   let mut inputs : Dependencies := {}
   for (p,row) in call.operands.zip words do
     let names := if omitted p then readsFrom inputs p.text else row.toList.map Frame.Family.roleKey
     inputs := inputs.insert p.key (inputs.getD p.key [] ++ names)
   let read := readsFrom inputs
-  let mut groups := inputs.values
+  modify (inputs.values ++ ·)
   for p in call.operands do
-    if let .capture (.value (some ty)) := p.input then groups := read ty.val :: groups
+    if let .capture (.value (some ty)) := p.input then modify (read ty.val :: ·)
   let scope := Thunk.mk fun _ =>
     let given := call.operands.foldl (init := ({} : Captured)) fun m p =>
       if omitted p then m else m.insert p.key none
@@ -4475,7 +4521,7 @@ private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
       let inlineBody := source.contains '>' && (lex f.file source 1).toOption.any Frame.Logical.hasBodyMarker
       if !f.statements || inlineBody || Frame.FamilyDirective.starts source.toSubstring.trimLeft "static" ||
           f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!) then
-        groups := read source :: groups
+        modify (read source :: ·)
       continue
     let loops := (selectors.get.at? j).elim [] (·.loops)
     let together := if loops.isEmpty then read else readsFrom (loops.reverse.foldl throughRow inputs)
@@ -4486,12 +4532,11 @@ private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
     if let .ok ((_,none,[child]),_) := Pass.finish parse {path := f.file,tokens := ts} then
       if _found : child.family.definitionId ∈ available then
         let supplied := child.operands.map fun p => if omitted p then #[] else (together (operandText p)).toArray
-        groups := jointInputs b templates (available.erase child.family.definitionId) child supplied ++ groups
+        ReviewScan.call fun _ => jointInputs b templates (available.erase child.family.definitionId) child supplied
         continue
     -- A helper selected by the caller can request several roles with `..`.
     let roles := if ts.any (·.text == "..") then inputs.values.flatten else together source
-    groups := roles :: groups
-  return groups
+    modify (roles :: ·)
 termination_by available.size
 decreasing_by exact fewerFamilies _found
 
@@ -4877,6 +4922,13 @@ private def statementWord (keys bindings : Thunk Keys)
 private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token) (indented interpolated : Bool)
     (j : Nat) (site? : Option TemplateDeclarations.Scope) (scope : ReturnScope) (keys bindings : Thunk Keys)
     (links : Thunk Links) (known : Thunk Captured) : List GuardCall := Id.run do
+  -- A literal call delegates its exits to the helper. A selected
+  -- head or an 'or' clause can also consume the caller's exit.
+  if site?.isNone && !interpolated && ts[0]!.text == "expand" && selectorName ts[0]! == "expand" &&
+      !ts.any (fun t => t.text == "or" || t.text.contains '{') &&
+      !f.parameters.any (fun p => !p.input.captured && (p.key == "expand" ||
+        p.default? == some "or" || links.get[p.key]?.any (·.text == "or"))) then
+    return []
   let column? := statementColumn? site? known
   let word := statementWord keys bindings column?
   let unknown := fun (t : Token) =>
@@ -4906,22 +4958,29 @@ private def tableMembers (names : Source.LocalNames.Inventory) : Source.LocalNam
     return fields.keys.toArray.map fun field =>
       (name ++ "::" ++ field.drop (name.length + 1),public_,row)
 
+/-- Share the continuation across a helper's alternative input rows. -/
+@[nospecialize, noinline] private def visitChoices (rows : Array α) (init : β)
+    (visit : α → β → HeaderScan (ForInStep β)) : HeaderScan β :=
+  forIn rows init visit
+
+private instance : ForIn HeaderScan (Array α) α := ⟨visitChoices⟩
+
 /-- Finish one statement before advancing. Specializing the loop into
     the whole stateful visitor retains its continuations across sites. -/
 private structure HeaderSites where
   size : Nat
 
 @[nospecialize, noinline] private def visitHeaders (h : HeaderSites) (init : α)
-    (visit : Nat → α → StateM Reads (ForInStep α)) : StateM Reads α :=
+    (visit : Nat → α → HeaderScan (ForInStep α)) : HeaderScan α :=
   forIn ([:h.size] : Std.Range) init visit
 
-private instance : ForIn (StateM Reads) HeaderSites Nat := ⟨visitHeaders⟩
+private instance : ForIn HeaderScan HeaderSites Nat := ⟨visitHeaders⟩
 
 private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
     (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection)
-    (follow : (g : Frame.DeclarationFamily) → Passed → Option Projection → g.definitionId ∈ available.get → StateM Reads (Option Scopes)) :
-    StateM Reads (Option Scopes) := do
+    (follow : (g : Frame.DeclarationFamily) → Passed → Option Projection → g.definitionId ∈ available.get → HeaderScan (Option Scopes)) :
+    HeaderScan (Option Scopes) := do
   if f.signature?.isSome then return none
   if f.assembly then
     if let some ready := (← get).clauses[f.definitionId]? then
@@ -4945,8 +5004,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let scope := b.inputs?.getD {}
   let b := passed?.elim b fun args => {b with supplied := args.links}
   let passed := passed?.elim {} (·.arguments)
-  let links : Thunk Links := Thunk.mk fun _ => passed?.elim
-    (argumentLinks f) (·.links)
+  let links : Thunk Links := match passed? with
+    | some args => .pure args.links
+    | none => Thunk.mk fun _ => argumentLinks f
   let early? := passed?.bind (·.dispatch?)
   let groups := b.inputs?.isSome && (!passed.isEmpty || !(scope.imports.definitions.getD f.file {}).isEmpty)
   let annotated := f.body.any (·.contains ':') || f.parameters.any (fun p => p.default?.any (·.contains ':'))
@@ -5162,6 +5222,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           previous := ""
           continue
     let clause := Thunk.mk fun _ => Frame.FamilyBody.group f.body j symbolic
+    -- Identical adjacent statements outside an ordered plan have
+    -- the same requirements. Avoid rescanning their control words.
+    if !previous.isEmpty && plan?.isNone && j == stop && previous == clause.get.2 then
+      stop := clause.get.1
+      continue
     let nestedAfter := fun last =>
       let next := Frame.FamilyBody.next f.body Frame.FamilyBody.content last
       f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!)
@@ -5182,10 +5247,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           unread := (unread.insert j).insertMany region.specific
           continue
     let (last,written) := clause.get
-    -- Adjacent identical statement calls impose the same requirements.
-    if plan?.isNone && j == stop && previous == written then
-      stop := last
-      continue
     previous := ""
     let interpolated := written.contains '{'
     let text := if !interpolated then written else
@@ -5378,10 +5439,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           if supplied.isEmpty then row else row.setObjVal! "operandLists" (toJson supplied)
         let row := scope_.use (item.report row b.display)
         guards ← record row (if branch then some call.names else none) (← get).expansions.size guards
-      -- Iterate choices with one review state. A chain of StateM
-      -- actions here keeps a call frame for each matching row.
-      let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) : StateM Reads (List GuardCall) := fun r => Id.run do
-        let mut r := r
+      let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) : HeaderScan (List GuardCall) := do
         let g := target.family
         let enclosing? := target.enclosing?
         let local_ := enclosing?.elim local_ (·.1)
@@ -5404,18 +5462,19 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let all := if columns.isEmpty then call else {call with operands := call.operands ++ columns}
         let (choices_,joint,earlier) := if late then matchingColumns f local_ links inputs loops
           (Thunk.mk fun _ => relevantNames f loops call)
-          (fun words => jointInputs b templates available.get call words) (some target) alternatives else (#[[]],.pure [],[])
+          (fun words => (jointInputs b templates available.get call words).finish []) (some target) alternatives else (#[[]],.pure [],[])
         let declared := local_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
-        let tuple? := if target.operands.any suppliedTuple then some r.tuples.size else none
+        let count := (← get).tuples.size
+        let tuple? := if target.operands.any suppliedTuple then some count else none
         if tuple?.isSome then
           let owner : OperandScope := {family := f,line,early := keys,route,local_,links,inputs,loops,dispatch,procedural,sites}
-          r := {r with tuples := r.tuples.push owner}
+          modify fun r => {r with tuples := r.tuples.push owner}
         let spellingPaths := memberPaths alternatives joint
         -- A caller can match either the component or the assembled name.
         let both := !columns.isEmpty && (columns.any (fun c => (route.get[c.key]?).any (·.argument)) ||
           target.operands.any (fun p => !omitted p && !p.input.captured && (input? route.get (operandText p)).any (·.argument)))
-        if delegates && fragmentContent g == .members then r := {r with delegated := true}
+        if delegates && fragmentContent g == .members then modify fun r => {r with delegated := true}
         let name? := if target.varies then some target.name else none
         let siblings := if g.assembly then selected.catalogs f.body.size true
           else if fields?.isNone || outer?.isSome then [] else selected.catalogs j
@@ -5544,12 +5603,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let args := if !retain then operands else
                 selectedOperands local_ bound renamed target.operands operands
               if retain then
+                let r ← get
                 if let some scope := tuple?.bind (r.tuples[·]?) then
                   let owner := {scope with
                     early := scope.early.insertMany keys, local_ := scope.local_.insertMany keys,
                     route := .pure available_, links := .pure available_, loops := [], dispatch := []}
                   tuple? := some r.tuples.size
-                  r := {r with tuples := r.tuples.push owner}
+                  modify fun r => {r with tuples := r.tuples.push owner}
               let slots := if !g.statements then {} else
                 (holes.zip values).foldl (init := inherited) fun slots (k,v) => slots.insert k (supply v none)
               -- Bind a list's remaining holes on the way out of this row.
@@ -5570,36 +5630,39 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               -- Each sequence has the helper's declared arity.
               let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids
               let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_)
+              let r ← get
               let cached? := r.reports[use]?
               let seen := cached?.any (·.1 == b.subject)
               if seen && !branch && plan?.isNone then
-                r := {r with rowInputs := cached?.elim r.rowInputs fun (_,item) => item.rowInputs ++ r.rowInputs}
+                modify fun r => {r with rowInputs := cached?.elim r.rowInputs fun (_,item) => item.rowInputs ++ r.rowInputs}
                 continue
               let pos := r.expansions.size
               let child? := if seen || !projecting then none else blockSteps? g scope_.ordered
               let previous := r.rowInputs
-              let (selectors?,next) := if seen then (none,r) else
-                follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst,slots⟩ project? _found {r with rowInputs := []}
+              let selectors? ← if seen then pure none else do
+                set {r with rowInputs := []}
+                follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst,slots⟩ project? _found
+              let next ← get
               let item := match cached? with
                 | some (_,item) => item
                 | none =>
                   let item := expansion g b operands supplied links project? selectors? child? enclosing next
                   let (row,layouts) := reportRoles item.row item.layouts b.display next.workerRoles[g.definitionId]?
                   {item with row,layouts}
-              let next := {next with rowInputs := item.rowInputs ++ previous}
+              set {next with rowInputs := item.rowInputs ++ previous}
               let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
               -- Each branch has its own input requirements and instructions.
               let required? := if branch then item.required? else none
               let names? := required?.map fun refs => target.operands.filterMap fun p =>
                 if !omitted p && refs.contains (Frame.Family.unbraced p.key) then some (operandText p) else none
-              (calls,r) := record row names? pos calls next
+              calls ← record row names? pos calls
               if seen then continue
-              r := {r with
+              modify fun r => {r with
                 reports := r.reports.insert use (b.subject,item)
                 cells := item.cells ++ r.cells
                 layouts := item.layouts ++ r.layouts}
-        return (calls,r)
-      for target in targets do
+        return calls
+      for target in targets.toArray do
         if h : target.family.definitionId ∈ available.get then guards := (← review target h) ++ guards
       continue
     let keyword := if !top then 0 else if ts[0]?.any (·.text == "asm") then 1 else Frame.Logical.nameIndex ts - 1
@@ -5763,14 +5826,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     calls across sibling paths. -/
 private def headerReads (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
-    (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection) : StateM Reads (Option Scopes) :=
+    (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection) : HeaderScan (Option Scopes) :=
   scanHeaders f b roles needed templates available passed? outer? fun g supplied project? _found =>
     -- Once every nominal in this file was reached, only crossing into
     -- another scope can introduce types a local helper still needs.
     let own := if (reviewedSettings g).isEmpty then roles else
       ((b.roles.get[g.definitionId]?).bind (·.get.toOption)).getD roles
-    headerReads g b own (needed || g.file != f.file) templates
-      (.pure (available.get.erase g.definitionId)) (some supplied) project?
+    ReviewScan.call fun _ =>
+      headerReads g b own (needed || g.file != f.file) templates
+        (.pure (available.get.erase g.definitionId)) (some supplied) project?
 termination_by available.get.size
 decreasing_by exact fewerFamilies _found
 
@@ -5836,8 +5900,9 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
       let visit := fun (project? : Option Projection) =>
         let initial := project?.elim {} fun _ =>
           memberBody f bindings known.get project?
-        ((headerReads f bindings roles (f.file != file || !pending.isEmpty)
-          templates available none project?).run {initial with reports,clauses,tuples}).2
+        let scan := headerReads f bindings roles (f.file != file || !pending.isEmpty)
+          templates available none project?
+        ReviewScan.finish scan {initial with reports,clauses,tuples}
       let content := fragmentContent f
       let projection : Projection := {origin := f.definitionId,fields := [],inputs := []}
       let mut project? := if content == .members then some projection else none
