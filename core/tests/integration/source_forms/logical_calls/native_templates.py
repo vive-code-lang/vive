@@ -126,6 +126,25 @@ pub fn caller() -> answer:word
         self.source.write_text(source.replace("@{a}", "@{b}"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
 
+    def test_a_literal_input_keeps_its_field_beside_another_column(self):
+        source = """record Pair Cost_One:u8[1] Cost_Three:u8[1] derive copy forget
+fragment Wrap(place dst, syntax f, syntax prior)
+  static for f in [Fresh]
+    dst.Cost_{prior}[0] = 71
+fragment Choose(place pair)
+  static for key in [One]
+    static for {key} in [Three]
+      expand Wrap(pair,key,One)
+pub fn caller():word
+  pair := Pair([11],[9])
+  held:bytes := pair.Cost_Three[..]
+  expand Choose(pair)
+  return word(pair.Cost_One[0]) *% 100 +% word(held[0])
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (7109,))
+        self.source.write_text(source.replace("Cost_Three[..]", "Cost_One[..]"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read")
+
     def test_repeated_braced_index_keeps_the_inner_place(self):
         fn = self.export("""fragment Edit(place dst, place left, place right)
   static for {slot} in [left]

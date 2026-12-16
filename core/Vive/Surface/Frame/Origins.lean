@@ -91,11 +91,6 @@ structure LocalKey where
   /-- Preserve the roles of individual components across applications. -/
   parameters : List (Nat × List ((String × Nat) × OperandUse)) := []
 
-/-- Declaring the bare local can mark its braced alias as declared too.
-    That alias still identifies its own supplied column. -/
-@[inline] def LocalKey.suppliesName (entry : LocalKey) (name : String) :=
-  !entry.declared || Family.inBraces name
-
 private def within (start width : Nat) (items : List (Nat × α)) :=
   items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
 
@@ -353,6 +348,12 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
       mark.any (fun m => m.pending?.isSome && m.width < arg.length)
   else arg.front == '[' || mark.any (·.pending?.isSome) || (arg.toSubstring.drop i).front == '{'
 
+/-- A bare local can mark its braced alias as declared. Only a distinct
+    supplied name still identifies a separate column. -/
+@[inline] def RowOrigin.suppliesName (row : RowOrigin) (name : String) (entry : LocalKey) :=
+  !entry.declared || Family.inBraces name && row.caller[name]?.any fun arg =>
+    row.caller[Family.unbraced name]? != some arg
+
 def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKey) (i : Nat) :=
   row.role.isParameter ||
     (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any fun arg =>
@@ -366,7 +367,7 @@ def TokenOrigin.uses (source : TokenOrigin) (row : RowOrigin) :
   let some site := row.statement? | return inherited
   -- A part may already be selected when the complete name supplies
   -- a new binder. A parameter was read before the receiving body.
-  let issued := if i == 0 && entry.any (·.suppliesName name) then
+  let issued := if i == 0 && entry.any (row.suppliesName name) then
       (site,OperandUse.supplied name)::inherited else inherited
   if row.selected name entry i then
     let key? := if name.front == '{' || (i == 0 && row.role.isParameter && row.fragment.any (·.source == name))
