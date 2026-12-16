@@ -3117,7 +3117,9 @@ nested loops, a bare local `col` leaves both choices intact.
 Passing `{col}` to a helper still selects `a`.
 If you supply the literal `One` for a separate input `prior`,
 `dst.Cost_{prior}` selects `dst.Cost_One` even when a local
-column also selects `One`.
+column also selects `One`. If a nested `{key}` selects `Three`
+and you pass it as `tag`, a helper default `prior={tag}` reads
+`Three`. Forwarding that default selects `dst.Cost_Three`.
 See the [relay examples](../core/tests/integration/source_forms/logical_calls/native_templates.py).
 
 If a caller binds `` `T` `` to `u16` and passes `` `T` `` for `syntax T`,

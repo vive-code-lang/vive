@@ -348,11 +348,10 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
       mark.any (fun m => m.pending?.isSome && m.width < arg.length)
   else arg.front == '[' || mark.any (·.pending?.isSome) || (arg.toSubstring.drop i).front == '{'
 
-/-- A bare local can mark its braced alias as declared. Only a distinct
-    supplied name still identifies a separate column. -/
-@[inline] def RowOrigin.suppliesName (row : RowOrigin) (name : String) (entry : LocalKey) :=
-  !entry.declared || Family.inBraces name && row.caller[name]?.any fun arg =>
-    row.caller[Family.unbraced name]? != some arg
+/-- Declaring the bare local can mark its braced alias as declared too.
+    That alias still identifies its own supplied column. -/
+@[inline] def LocalKey.suppliesName (entry : LocalKey) (name : String) :=
+  !entry.declared || Family.inBraces name
 
 @[inline] private def RowOrigin.argument? (row : RowOrigin) (name : String) :=
   row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)
@@ -370,7 +369,7 @@ def TokenOrigin.uses (source : TokenOrigin) (row : RowOrigin) :
   let some site := row.statement? | return inherited
   -- A part may already be selected when the complete name supplies
   -- a new binder. A parameter was read before the receiving body.
-  let issued := if i == 0 && entry.any (row.suppliesName name) then
+  let issued := if i == 0 && entry.any (·.suppliesName name) then
       (site,OperandUse.supplied name)::inherited else inherited
   if row.selected name entry i then
     let key? := if name.front == '{' || (i == 0 && row.role.isParameter && row.fragment.any (·.source == name))

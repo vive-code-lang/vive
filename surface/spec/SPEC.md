@@ -5505,8 +5505,9 @@ caller’s column and the name it supplies have the same spelling.
 If nested headers bind distinct braced roles `{col}` and `` {`col`} ``,
 declaring a bare local `col` MUST preserve each role’s own selection,
 including when a helper uses it to return a reference.
-A hole that repeats a private local’s name MUST NOT introduce a
-separate supplied role. That requires a distinct name from the caller.
+A helper default that forwards a braced column MUST preserve its
+selection even when a local has the same name. Using a separate
+literal input MUST preserve that input’s own selection.
 The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.

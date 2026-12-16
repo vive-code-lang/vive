@@ -337,7 +337,11 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
     let read := fun input => lex.supplied.findSome? fun (line,slots) => do
       let header ← lex.rows[line-1]?
       guard (header.statement? == some owner)
-      guard (input == formal || !header.caller.contains formal)
+      -- A stored hole can refer to a supplied bare input. A declared
+      -- local leaves that hole available to inner columns.
+      if input != formal then
+        guard (!header.caller.contains formal)
+        guard (!stored || !(header.fragment.bind (·.keys[input]?)).any (·.declared))
       let (name,_) ← slots.find? fun (_,key) => key == input
       let selected := fun key => lex.headers.any (fun (keys,i) => i < line && keys.contains key)
       -- A literal declaration can fill an open quote or hole. If
@@ -957,12 +961,12 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
   let prior := if value?.isSome then t.text else Family.parameterKey t
   let row ← lex.rows[t.sourceLine-1]?
   let .bound key (some arg) 0 := row.token t.sourceColumn | none
-  guard (row.suppliesName key arg)
+  guard (arg.suppliesName key)
   -- A syntax default can carry a declared input's private name.
   -- Binding that name leaves the constant available to expressions.
   if privateName prior then
     let captured := row.fragment.any fun f => f.keys.fold (init:=false) fun found name input =>
-      found || !row.suppliesName name input && (row.caller[name]?).map privateSymbol == some prior
+      found || !input.suppliesName name && (row.caller[name]?).map privateSymbol == some prior
     guard (!captured)
   let recipient ← row.statement?
   let site? := match t.role with

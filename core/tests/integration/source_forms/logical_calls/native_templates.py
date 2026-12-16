@@ -151,19 +151,31 @@ pub fn caller() -> answer:word
 fragment Wrap(place dst, syntax f, syntax prior)
   static for f in [Fresh]
     dst.Cost_{prior}[0] = 71
+fragment Relay(place dst, syntax tag, syntax prior={tag})
+  expand Wrap(dst,tag,prior)
 fragment Choose(place pair)
   static for key in [One]
     static for {key} in [Three]
-      expand Wrap(pair,key,One)
-pub fn caller():word
+      expand CALL
+pub fn caller() -> first second kept:word
   pair := Pair([11],[9])
-  held:bytes := pair.Cost_Three[..]
+  held:bytes := pair.Cost_HELD[..]
   expand Choose(pair)
-  return word(pair.Cost_One[0]) *% 100 +% word(held[0])
+  x := word(pair.Cost_One[0])
+  y := word(pair.Cost_Three[0])
+  kept = word(held[0])
+  first = x
+  second = y
 """
-        self.assertEqual(observe(self.export(source, [], outputs=1)), (7109,))
-        self.source.write_text(source.replace("Cost_Three[..]", "Cost_One[..]"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read")
+        for call, held, edited, expected in [
+            ("Wrap(pair,key,One)", "Three", "One", (71, 9, 9)),
+            ("Relay(pair,{key})", "One", "Three", (11, 71, 11)),
+        ]:
+            with self.subTest(call=call):
+                caller = source.replace("CALL", call)
+                self.assertEqual(observe(self.export(caller.replace("HELD", held), [], outputs=3)), expected)
+                self.source.write_text(caller.replace("HELD", edited))
+                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read")
 
     def test_repeated_braced_index_keeps_the_inner_place(self):
         fn = self.export("""fragment Edit(place dst, place left, place right)
