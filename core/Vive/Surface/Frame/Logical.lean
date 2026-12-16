@@ -362,7 +362,8 @@ def markedName (t : Token) (marks : LocalMarks) (sites : Array RowOrigin := #[])
     let whole := mark.width == t.text.length && (mark.spelling?.isNone || !RowBinding.interpolated sites t)
     let place := if whole then mark.token t else compose ()
     if let some key := mark.word? t.text then
-      if contextual key then return {t with text := key,role := .privateWord place.text}
+      if contextual key && (mark.width != t.text.length || whole && (suppliedParts sites t).isEmpty) then
+        return {t with text := key,role := .privateWord place.text}
     return place
   return compose ()
 

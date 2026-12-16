@@ -3072,6 +3072,25 @@ pub fragment Relay(place dst,syntax put,syntax arg,syntax tail)
                           files={"wire.vive": relay})
             self.assertEqual(run["observation"]["result"], expected)
 
+    def test_quoted_column_leaves_the_braced_column_and_bare_name_in_scope(self):
+        source = """codes Book_first = Fee=1
+codes Book_second = Fee=2
+codes Book_read = Fee=3
+fragment Pick(place dst, syntax {key}, n:word=Book_{key}::Fee)
+  dst = dst *% 10 +% n
+fragment Select(place dst)
+  static for {read} in [first]
+    static for `read` in [second]
+      expand Pick(dst,{read})
+      expand Pick(dst,`read`)
+      expand Pick(dst,read)
+pub fn probe() -> out:word
+  out = 0
+  expand Select(out)
+"""
+        run = request("run", path="main.vive", source=source, entry="probe")
+        self.assertEqual(run["observation"]["result"], 123)
+
     def test_generated_worker_keeps_the_callers_selected_roles(self):
         source = """import factory (Pick)
 type T = u16

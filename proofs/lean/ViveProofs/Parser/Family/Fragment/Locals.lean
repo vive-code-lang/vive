@@ -409,7 +409,7 @@ theorem private_label (t : Vive.Surface.Token) (name : String) :
     have tail : Text.Suffix (privateSymbol t.text) (Text.width stem) ['i'] := ⟨stem,rfl,rfl⟩
     rw [String.back,String.endPos,←tail.tail.empty,tail.prev,tail.char]
   by_cases word : Logical.contextual name <;>
-    simp [Logical.markedName,RowBinding.interpolated,LocalMark.word?,LocalMark.token,Id.run,word,Vive.Surface.Token.placeKey,
+    simp [Logical.markedName,Logical.suppliedParts,RowBinding.interpolated,LocalMark.word?,LocalMark.token,Id.run,word,Vive.Surface.Token.placeKey,
       Vive.Surface.Token.operandName,Vive.Surface.Token.privateSpelling?,hidden,last]
 
 /-- An inferred index keeps the module, instance and captured inputs

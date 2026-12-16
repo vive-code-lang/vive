@@ -4381,6 +4381,9 @@ With a second column `static for {key} in [saved]`, pass
 The same selection gives `Tag_read` in `Tag_{label}`. In
 `{label}{suffix}`, each hole supplies its own text and `{label}`
 determines which module owns the name.
+If you bind `{read}` and `` `read` `` in nested loops, pass
+the spelling of the column you want. Neither declaration binds
+bare `read`. This also holds if you reverse the loops.
 Inside a procedure’s `static expand key in [previous]`, write
 `edit buffer[0] as key -> key:word?` to call the resident `key`
 inside the edit and save the yielded word in `previous`.

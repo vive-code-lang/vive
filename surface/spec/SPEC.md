@@ -5413,6 +5413,10 @@ A separate protected column `{column}` MUST leave those names
 unchanged when the caller supplies bare `column`.
 A component of a joined name such as `Tag_{key}` or `{key}{suffix}`
 MUST keep that selection. The leading component supplies the module.
+The spellings `i`, `{i}`, `` `i` `` and `` {`i`} `` can each
+declare an independent column, even for a contextual keyword.
+Their bindings MUST survive nesting and forwarding in either order.
+Declaring only `{i}` and `` `i` `` leaves bare `i` in its lexical scope.
 An unqualified signature selected with `fn(..{args})`
 or `fn:{contract}` supplies its roles, including fields it opens
 individually or with `(..)`. For an inherited `i`, bare `i` reads

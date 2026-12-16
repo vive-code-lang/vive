@@ -39,16 +39,27 @@ def bindingRows (slots : Std.HashSet String) (plan : Array (Nat × List String))
     -- On the header the slot names the new binder. Its initializer
     -- still sees an earlier input when the bare name was inactive.
     let heading := keys.foldl (fun scope key =>
-      if outer.contains key then scope else
+      if outer.contains key || slots.contains ("`" ++ key ++ "`") then scope else
         scope["`" ++ key ++ "`"]?.elim scope (scope.insertIfNew ("{" ++ key ++ "}"))) inner
     (heading,inner)
+
+/-- A wrapped column can share a spelling with an independent quoted
+    column. Without a bare input, keep the name in its own module and
+    let the wrapped column select it only within the declared scope. -/
+def Use.columnNames (u : Use) (slots : Std.HashSet String) :=
+  slots.fold (init := (u.bindings,u.keys)) fun env key =>
+    if !u.bindings.contains key && slots.contains ("`" ++ key ++ "`") &&
+        !u.bindings.contains ("{" ++ key ++ "}") && Identifier.valid key true then
+      (env.1.insert key key,env.2.insert key {declared := true})
+    else env
 
 def Use.rows (u : Use) :=
   let locals := FragmentLocals.atCall u.family u.bindings
   if locals.spans.isEmpty then (#[],#[]) else
     let slots := locals.spans.foldl (init := {}) fun (slots : Std.HashSet String) p => slots.insert p.1
     let plan := openings locals u.family.body.size
-    (bindingRows slots plan u.bindings,bindingRows slots plan u.keys)
+    let (names,keys) := u.columnNames slots
+    (bindingRows slots plan names,bindingRows slots plan keys)
 
 /-- The declaration and its nested expansions share the same lexical inputs. -/
 @[inline] def Use.atLine (u : Use) (i : Nat) (scopes := u.rows) :=
@@ -69,10 +80,6 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
   let names := u.privateKeys
   if names.isEmpty && heads?.isNone then {u with privateRoots := .issue active.privateRoots.symbols none} else
     let stem := privateStem ++ String.intercalate "_" ((active.address first).map toString) ++ "_"
-    -- Later selections share the first slot after the fixed locals.
-    let selected? := heads?.map fun heads =>
-      let address := privateSymbol (stem ++ toString names.size)
-      {address, names := FragmentLocals.select heads, commands := heads.commands : CommandScope}
     let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
       let value := stem ++ toString i
       let spelling? := if active.statements then some (Family.unbraced key) else none
@@ -84,6 +91,14 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
         let hole := selectedKey key
         if hole != key && u.bindings.contains hole then (env,local_) else
           (env.insert hole ("{" ++ value ++ "}"),local_.insert hole {marks := [(1,{width := value.length})]})
+    -- Later selections share the first slot after the fixed locals.
+    let selected? := heads?.map fun heads =>
+      let address := privateSymbol (stem ++ toString names.size)
+      -- A known column outside its lifetime keeps its original
+      -- address when it opens. Only new names need delayed slots.
+      let select := fun args => (FragmentLocals.select heads args).filter fun key =>
+        args.contains key || !bindings.contains key
+      {address, names := select, commands := heads.commands : CommandScope}
     let parent := active.privateRoots
     let symbols := Thunk.mk fun _ =>
       names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get

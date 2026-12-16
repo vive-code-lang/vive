@@ -196,6 +196,19 @@ private theorem Environment.row (h : Environment env) :
     · cases Option.some.inj found; exact good _ _ hit
     · exact good _ _ found
 
+private theorem Environment.columnNames {u : Use} (h : Environment u.bindings) (slots) :
+    Environment (u.columnNames slots).1 := by
+  unfold Use.columnNames
+  rw [Std.HashSet.fold_eq_foldl_toList]
+  apply List.foldlRecOn (motive := fun (env : Vive.Surface.Frame.Substitution.Bindings × Vive.Surface.Frame.LocalKeys) => Environment env.1)
+  · exact h
+  intro env good k _
+  split
+  · rename_i bare
+    simp only [Bool.and_eq_true] at bare
+    exact good.insert k (name ((Grammar.Lexical.name_iff k true).mp bare.2))
+  · exact good
+
 theorem Environment.atLine {u : Use} (h : Environment u.bindings) (i : Nat) :
     Environment (u.atLine i).bindings := by
   change Environment (u.rows.1[i]?.getD u.bindings)
@@ -207,7 +220,7 @@ theorem Environment.atLine {u : Use} (h : Environment u.bindings) (i : Nat) :
     dsimp only at mem
     split at mem
     · simp at mem
-    · exact h.row env mem
+    · exact (h.columnNames _).row env mem
 
 theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.family.body.toList)
     (bindings : Environment u.bindings) (available : Projection.Available u.books) (padding_ : Single pad) : OutputRows out := by
