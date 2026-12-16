@@ -1107,7 +1107,7 @@ private def selectsHead (row : RowOrigin) (names : Array String) (fallback : Str
 private def Context.openColumn (p : Context) (first : Nat) (names : Array String)
     (origins : Array RowOrigin) (t : Token) : Bool := Id.run do
   let key := firstKey p.env t
-  if p.env.contains key || key == t.text && assembled t then return true
+  if p.env.contains key || assembled t then return true
   unless key.front == '{' do return false
   let fallback := cellKey p.env key
   let some value := p.env[fallback]? | return false

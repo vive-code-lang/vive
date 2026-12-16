@@ -4479,7 +4479,8 @@ With a second column `static for {key} in [saved]`, pass
 The same selection gives `Tag_read` in `Tag_{label}`, including when
 you pass the name to another helper with `expand Pick(dst,Tag_{label})`. If
 `` `key` `` and `` {`key`} `` are both in scope, passing `` `key` `` for
-`{label}` selects the quoted column in either nesting order. In
+`{label}` selects the quoted column in either nesting order. This also
+applies to `expand Pick(dst,{prefix}_{label})` with `syntax prefix=Tag`. In
 `{label}{suffix}`, each hole supplies its own text and `{label}`
 determines which module owns the name.
 Suppose you pass `{key}` as `syntax label` while `{key}` is 16.

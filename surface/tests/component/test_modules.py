@@ -3682,7 +3682,8 @@ pub fragment Relay(place dst,syntax put,syntax arg,syntax tail)
 codes Tag_Left = N=1
 fragment Put(place out,syntax slot)
   out[word({slot}::N)] = 9
-fragment Send(place dst,syntax a)
+fragment Send(place dst,syntax a,syntax prefix=Tag)
+  expand Put(dst,{prefix}_{a})
   expand Put(dst,Tag_{a})
 pub fn probe(edit buf:mutbytes)
   static for key in [Left]
