@@ -2062,6 +2062,15 @@ If the supplied name makes a later bare cell select an earlier
 column, the review MUST include the worker settings from that
 earlier column. A hole forwarded in a heading default MUST keep
 its selected column when the helper consumes the heading.
+A fixed `static if` or `static else` arm MUST preserve the enclosing
+columns. Settings supplied only by a heading in the inactive arm
+MUST remain private.
+If a row ordinal alone determines the arm, only its selected rows
+contribute worker settings. A separate syntax input such as
+`{idx}` keeps its own binding beside a bare ordinal `idx`.
+When a heading default receives a hole for another column in
+the tuple or an enclosing row, the review MUST include that
+column’s settings.
 When a joined quote selects a column, the worker role MUST keep
 the selected cell’s supplier and the rest of the name.
 A heading supplied by a default before the loop keeps its earlier

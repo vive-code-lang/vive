@@ -1316,6 +1316,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     if op == "worker" && !workerBodies &&
         !f.body.any (fun row => (control? row.toSubstring.trimLeft).isSome) first stop then continue
     let test? : Thunk (Option Bool) := if op != "if" then .pure none else g.fixed.map fun env =>
+      -- A fixed local can shadow a bare name while its caller hole stays open.
+      let env := identity.get.insertMany env.toList
       match Frame.FamilyDirective.readTokens f.file tokens env (.pure (.ok {})) none #[] with
       | .ok (.rows _ value) => value
       | _ => none

@@ -413,6 +413,12 @@ pub fragment Give(place dst,syntax apply,syntax {`key`})
             ("hole", repeated.replace("[last]", "[part]"), "{`key`}"),
         ]
         roles = provider.partition("fragment Relay")[0]
+        indexed = roles + """\
+pub fragment Give(place dst,syntax apply,syntax {idx}=2,syntax key=base)
+  static for idx,key in [part,part]
+    static if {idx} == 2
+      expand apply(dst,fn({key}):word)
+"""
         cases += [
             ("quoted offer", roles + """\
 pub fragment Give(place dst,syntax apply,syntax key=base)
@@ -420,6 +426,35 @@ pub fragment Give(place dst,syntax apply,syntax key=base)
     static for `key` in [spare]
       expand apply(dst,fn({`base`}):word)
 """, "{`base`}"),
+            ("guarded offer", roles + """\
+pub fragment Give(place dst,syntax apply,syntax key=base)
+  static for key in [part]
+    static if 1 == 0
+      expand apply(dst,fn(spare):word)
+    static else
+      static for `key` in [spare]
+        expand apply(dst,fn({`base`}):word)
+""", "{`base`}"),
+            ("indexed offer", roles + """\
+pub fragment Give(place dst,syntax apply,syntax key=base)
+  static for idx,key in [spare,part]
+    static if idx == 1
+      static for `key` in [spare]
+        expand apply(dst,fn({`base`}):word)
+""", "{`base`}"),
+            ("independent index input", indexed, "2"),
+            ("independent singleton index", indexed.replace("[part,part]", "[part]"), "2"),
+            ("tuple peer in default", roles + """\
+pub fragment Give(place dst,syntax apply,syntax outer=base,syntax `inner`=base,syntax head=fn({inner}):word)
+  static for (outer,inner) in [(part,spare)]
+    expand apply(dst,head)
+""", "outer,{outer}"),
+            ("earlier column in default", roles + """\
+pub fragment Give(place dst,syntax apply,syntax outer=base,syntax `inner`=base,syntax head=fn({inner}):word)
+  static for outer in [part]
+    static for inner in [spare]
+      expand apply(dst,head)
+""", "outer,{outer}"),
             ("separate tuple columns", roles + """\
 pub fragment Give(place dst,syntax apply,syntax `key`=base)
   static for `key` in [other]

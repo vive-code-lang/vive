@@ -502,6 +502,7 @@ private structure ColumnSites where
   rows : Scopes := {}
   inputs : Captured := {}
   cells : Array (Thunk (Option (Array (Thunk CellSource)))) := #[]
+  margins : Thunk (Array (Option Nat)) := .pure #[]
 
 /-- Dispatch belongs to the invoking fragment. A forwarded argument
     list uses bindings at the site that supplied it. -/
@@ -4844,10 +4845,57 @@ private def plainWorkerColumn? (loops : List Frame.Family) (inputs : Captured) :
 /-- Keep the line in scope and the column that supplied each selected role. -/
 private abbrev IssuedHeadings := Std.HashMap String (Nat × String)
 
-private def workerHeading? (use : Frame.DeclarationFamily.Use) (line : Nat) (heading pad : String)
+/-- Keep the original ordinal of each reachable row. A condition which
+    still needs a caller input does not narrow the column. -/
+private abbrev WorkerArms := Std.HashMap Nat (Array Nat)
+
+private def workerArms (o : OperandScope) : WorkerArms := Id.run do
+  if o.loops.all (·.rows.size ≤ 1) then return {}
+  let scopes := o.sites.get.rows
+  let some path := Scopes.columnLines? (.pure scopes) o.line o.loops true | return {}
+  if path.length == o.loops.length then return {}
+  let f := o.family
+  let inputs := placeholders f
+  let kind := fun (i : Nat) => Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft
+  let mut arms : WorkerArms := {}
+  for i in path, j in [:path.length] do
+    unless kind i == some "if" do continue
+    let parent := scopes.sites[i]!
+    let yes := (path[j+1]?.bind kind) != some "else"
+    let (_, .ok raw) := f.selector i | continue
+    let ts := Frame.rowTemplate raw
+    let fixed := scopes.groups[parent]!.fixed.get
+    -- A separate public hole stays open beside the bare ordinal.
+    let bindings := inputs.get.insertMany fixed.toList
+    let mut inner : Std.HashSet String := {}
+    for g in loopScopes scopes parent do
+      let some l := g.loops.head? | continue
+      let hidden := inner
+      inner := inner.insertMany l.names.toList
+      if l.rows.size ≤ 1 then continue
+      let (_, .ok header) := f.selector g.site | continue
+      let .ok (head,_) := Frame.FamilyDirective.loopInput f.file (Frame.rowTemplate header) | continue
+      let some key := head.index? | continue
+      if hidden.contains key || fixed.contains key then continue
+      let enabled := fun (n : Nat) =>
+        let env := bindings.insert key l.rows[n]![0]!
+        match Frame.FamilyDirective.readTokens f.file ts env (.pure (.ok {})) none #[] with
+        | .ok (.rows _ test) => test.all (· == yes)
+        | _ => true
+      let depth := g.loops.length
+      let keep := (arms.getD depth (Array.range l.rows.size)).filter enabled
+      if keep.size < l.rows.size then arms := arms.insert depth keep
+  return arms
+
+private def WorkerArms.visible (arms : WorkerArms) (ls : List Frame.Family) :=
+  if arms.isEmpty then ls else ls.zipIdx.map fun (l,i) =>
+    (arms[ls.length-i]?).elim l (fun rows => {l with rows := rows.map (l.rows[·]!)})
+
+private def workerHeading? (call : IssuedCall) (line : Nat) (heading pad : String)
     (defaulted := false) : Option Frame.ExpandedRow :=
+  let use := call.use
   let f := use.family
-  let term := use.atLine line use.rows
+  let term := use.atLine line call.scopes.get
   let body := #[heading]
   -- A default supplies an earlier heading to the worker at the call.
   -- A heading written directly here belongs to the declaration.
@@ -4898,17 +4946,13 @@ private def boundWorkerRoles (f : Frame.DeclarationFamily) (sites : Array Frame.
 
 /-- Project a supplied heading in just its enclosing declaration rows.
     Omitted syntax enters the lexical scope at its own default. -/
-private def issuedWorkerRoles (o : OperandScope) (h : SuppliedHeading)
+private def issuedWorkerRoles (arms : WorkerArms) (o : OperandScope) (h : SuppliedHeading)
     (inputs : Captured) (ts : Array Token) (pending? : Option String := none)
     (row? : Option (Nat × Nat) := none) : Option IssuedHeadings := do
   let f := o.family
   let scopes := o.sites.get.rows
-  let mut i ← scopes.sites[o.line]?
-  let mut columns := []
-  for _ in o.loops do
-    let group := scopes.groups[i]!
-    columns := group.site :: columns
-    i := group.parent
+  let i ← scopes.sites[o.line]?
+  let columns := (loopScopes scopes i).reverse.map (·.site)
   let bindings := f.parameters.foldl (init := ({} : Keys)) fun m p =>
     m.insert p.key ((inputs[p.key]?.join.map (·.text)).getD p.key)
   let keys := bindings.map fun name text =>
@@ -4921,17 +4965,19 @@ private def issuedWorkerRoles (o : OperandScope) (h : SuppliedHeading)
   let call : IssuedCall := {use}
   let rows ← (call.rows columns #[]).toOption
   let pad := String.mk (List.replicate (2*rows.size+2) ' ')
-  let heading ← workerHeading? use o.line (h.defaultKey?.getD h.text) pad h.defaulted
+  let heading ← workerHeading? call o.line (h.defaultKey?.getD h.text) pad h.defaulted
   let e := Frame.Expansion.pack (rows.push heading)
   let raw ← (lex f.file e.source 1).toOption
   let input := Frame.Logical.privateTokens e.sites raw
-  let pick := fun i => row?.elim 0 (fun (j,r) => if i == j then r else 0)
+  let pick := fun i =>
+    let selected := row?.elim 0 (fun (j,r) => if i == j then r else 0)
+    (arms[columns.length-i]?).elim selected (·[selected]!)
   let bound ← (firstWorker rows.size {sites := e.sites} f.file input pick).toOption
   boundWorkerRoles f e.sites columns o.loops ts input (Frame.Logical.renderedNames bound) pick
 
 /-- Reopen a public column binder at its call. The same name can be
     supplied directly or forwarded as a hole from an earlier operand. -/
-private def offeredWorkerRoles (o : OperandScope) (h : SuppliedHeading)
+private def offeredWorkerRoles (arms : WorkerArms) (o : OperandScope) (h : SuppliedHeading)
     (inputs : Captured) (ts : Array Token) (key : String) : Option (List (Nat × String)) := Id.run do
   let name := Frame.Family.roleKey key
   if !Identifier.valid name then return none
@@ -4943,7 +4989,7 @@ private def offeredWorkerRoles (o : OperandScope) (h : SuppliedHeading)
     let target := Frame.Family.roleKey p.key
     unless key.front == '{' || key == p.key do continue
     let named := fun n => Frame.Family.roleKey n == target
-    let columns := o.loops.zipIdx.reverse.dropWhile fun (l,_) => !l.names.any named
+    let columns := (arms.visible o.loops).zipIdx.reverse.dropWhile fun (l,_) => !l.names.any named
     if columns.isEmpty then continue
     let quote := "`" ++ name ++ "`"
     let spellings :=
@@ -4951,9 +4997,17 @@ private def offeredWorkerRoles (o : OperandScope) (h : SuppliedHeading)
       else if key.front == '{' then [quote,name,marker name,marker quote]
       else [marker name,marker quote]
     let mut offers : List (String × Option (Nat × Nat)) := spellings.map fun s => (s,none)
-    -- A supplied hole can distinguish two identically spelled binders
-    -- in a tuple. Use a cell name distinct from their common role.
     if name == target then
+      -- A default can name a peer's column before either one binds.
+      if h.defaulted then
+        for q in o.family.parameters do
+          if q.input.captured || q.key == p.key then continue
+          let peer := Frame.Family.roleKey q.key
+          unless o.loops.any (fun l => l.names.any (fun n => Frame.Family.roleKey n == peer)) do continue
+          let text := (inputs[q.key]?.join.map (·.text)).getD q.key
+          offers := (marker text,none) :: offers
+      -- For two identically spelled binders in a tuple, a supplied
+      -- hole can give one binder the distinct name of a cell.
       for (l,_) in columns do
         if (l.names.filter named).size < 2 then continue
         let cells := l.rows[0]?.getD #[]
@@ -4970,7 +5024,7 @@ private def offeredWorkerRoles (o : OperandScope) (h : SuppliedHeading)
       let args := inputs.insert p.key (some {site := o.family.definitionId,text})
       let origins := if text.front == '{' then [none] else [none,some p.key]
       for pending? in origins do
-        let some roles := issuedWorkerRoles o h args ts pending? row? | continue
+        let some roles := issuedWorkerRoles arms o h args ts pending? row? | continue
         issued := true
         let some slot := roles[key]? | continue
         unless chosen.contains slot do
@@ -4991,12 +5045,13 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     (supplied? : Option (Captured × Bool) := none) (links : Thunk Links := .pure {})
     (issued : Thunk IssuedHeadings := .pure {})
     (offers : String → Option (List (Nat × String)) := fun _ => none)
-    (selected : WorkerBindings := {}) : StateM Reads Unit := do
+    (selected : WorkerBindings := {}) (arms : WorkerArms := {}) : StateM Reads Unit := do
   let omitted := workerRoleKey? ts
   let read := fun (a : Fixed) => recordRole b (if supplied?.isSome then a.workerRole?.elim a RoleSource.role else a)
   let names := shape.elim ((Frame.Logical.workerNames ts 2).roles.filterMap omitted) fun h =>
     (h.inputs ++ h.outputs).filterMap (·.typeRole?)
-  let loops := Thunk.mk fun _ => (sites.get.rows.at? line).elim [] (·.loops)
+  let live := fun (j : Nat) => arms.visible ((sites.get.rows.at? j).elim [] (·.loops))
+  let loops := Thunk.mk fun _ => live line
   let (cells,defaulted) := supplied?.getD ({},false)
   let column := fun k => cells.contains k || loops.get.any (·.names.contains k)
   let boundNames := if cells.isEmpty then known else known.map (·.insertMany cells.toList)
@@ -5005,7 +5060,7 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     selectedRoles b f.definitionId boundNames loops.get name (sites.get.select line name) ()
       (fun _ _ role => recordRole b role) (issued := supplied?.isSome && column name)
   let follow := fun (atLine : Nat) slot =>
-    let ls := (sites.get.rows.at? atLine).elim [] (·.loops)
+    let ls := live atLine
     selectedRoles b f.definitionId known ls slot (sites.get.select atLine slot) ()
       (fun _ _ role => recordRole b role) (issued := true)
   for key in names do
@@ -5980,7 +6035,7 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
   let call ← path.issue true
   let headers ← if step.columns.isEmpty then some call.headers else (call.rows step.columns #[]).toOption
   let pad := call.pad ++ String.mk (List.replicate (2*step.columns.length) ' ')
-  let heading ← workerHeading? call.use step.line word pad
+  let heading ← workerHeading? call step.line word pad
   let compact := if path.multiple || !step.columns.isEmpty then headers.size else 0
   let (sites,bound,choices) ← (issuedCells path.root.file (headers.push heading) compact).toOption
   let mut selected : WorkerBindings := {}
@@ -6038,6 +6093,10 @@ private def relayedRoles (b : Review) (h : SuppliedHeading) (inputs : Captured) 
 private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     (scope : Source.InputTemplates) (arg : Fixed) (offer? : Option WorkerOffer := none) : StateM Reads Unit := do
   let some head := arg.worker? | return
+  if let some offer := offer? then
+    let o := offer.scope
+    let sites := o.sites.get
+    if sites.rows.sites[o.line]?.any (fun i => sites.margins.get[i]!.isNone) then return
   let (site,text,earlier) := (head.site,head.text,head.earlier)
   let some owner := (templates.get.getD site.1 {}).values.find? (·.definitionId == site) | return
   let .ok ts := lex owner.file text owner.firstLine | return
@@ -6086,11 +6145,13 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   let (earlier,heading) := if text == head.text then (prior,ts) else
     let roles := prior.insertMany ((inputs.filter fun k _ => !cells.contains k && !prior.contains k).toList)
     (roles,(lex owner.file text owner.firstLine).toOption.elim ts Frame.rowTemplate)
-  let issued := Thunk.mk fun _ => operand?.elim {} (fun o => (issuedWorkerRoles o head prior ts).getD {})
+  let arms := operand?.elim {} workerArms
+  if arms.values.any (·.isEmpty) then return
+  let issued := Thunk.mk fun _ => operand?.elim {} (fun o => (issuedWorkerRoles arms o head prior ts).getD {})
   workerSettings owner b (.pure earlier) heading false none
     (operand?.elim (.pure {}) (·.sites)) (operand?.elim 0 (·.line))
     (some (cells,head.defaulted)) (operand?.elim (.pure {}) (·.links)) issued
-    (operand?.elim (fun _ => none) (fun o => offeredWorkerRoles o head prior ts)) selected
+    (operand?.elim (fun _ => none) (fun o => offeredWorkerRoles arms o head prior ts)) selected arms
   let (text,inputs) := if head.defaulted || cells.isEmpty then (text,inputs) else
     -- Keep a bare annotation and a hole distinct even in a heading with both.
     let (env,marks) := inputs.fold (init := (inputs,({} : Keys))) fun (env,marks) k v =>
@@ -6602,7 +6663,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let sites : Thunk ColumnSites := Core.deferredIndex fun _ =>
     let rows := headerRows.get
     let cells := rows.groups.map fun g => Core.deferredIndex fun _ => suppliedSites? g links owners f.definitionId known.get
-    {home := f.definitionId,rows,inputs := known.get,cells}
+    {home := f.definitionId,rows,inputs := known.get,cells,margins := Thunk.mk fun _ => workerMargins f rows}
   let headerLoops := fun j => if j == 0 then [] else (headerRows.get.at? j).elim [] (·.loops)
   let mut nests : List (Nat × ReturnScope) := []
   let mut guards := []

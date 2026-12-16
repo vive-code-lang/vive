@@ -6049,6 +6049,16 @@ the default selects `lane`. Passing `lane` for `key` gives the
 outer column that name, so the inner bare cell now reads `first`.
 Changing either role’s edit permission or opened field requires
 new approval.
+A `static if` between the loops leaves both columns in scope.
+When its condition is fixed, check the heading offered by the
+selected arm. Settings used only in the other arm stay private.
+For `static for idx,key in [first,lane]`, a heading offered under
+`static if idx == 1` uses only the second row. If you declare a
+separate `syntax {idx}`, then `static if {idx} == 1` tests that
+input. A heading default can name another column in the tuple
+or an enclosing loop. If `syntax outer` receives
+`outer` and `` syntax `inner` `` receives `{outer}`, the default
+`fn({inner}):word` reads `first` in `(outer,inner) in [(first,lane)]`.
 For example, with `syntax {key}` and `static for key in [lane]`,
 the quoted column in `` fn(`key`_Tag):word `` supplies the first
 part of `lane_Tag`. Review that whole role in the supplying file.
