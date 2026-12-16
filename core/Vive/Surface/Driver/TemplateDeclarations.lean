@@ -320,7 +320,7 @@ private def Invocation.enter (parent : Invocation) (file : String) (step : CallS
 
 def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
     (loops : List Frame.Family) : Option CallPath := do
-  let columns ← Scopes.columnLines? scopes line loops true path.optional
+  let columns ← Scopes.columnLines? scopes line loops true (path.closed || path.optional)
   let multiple := path.multiple || loops.any (·.rows.size > 1)
   let site := path.steps.head?.elim path.root.definitionId (·.target)
   let issuers := if columns.isEmpty then path.issuers else (site.1,site.2+line) :: path.issuers

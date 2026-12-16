@@ -1081,7 +1081,9 @@ When a tuple supplies multiple helper inputs, review keeps their
 names together in each row, including quoted literal names. A
 closed condition can select just some rows or skip the call entirely.
 A syntax default used as a whole column can declare the enclosing
-hole it copies. An explicit operand at the call reads that hole
+hole it copies. In a closed call, a list input copied from that
+column retains the selected cells and their original positions.
+An explicit operand at the call reads that hole
 in the caller’s scope. When an enclosing column name is a public
 input, review also covers the names a caller can select by filling
 that slot before a helper applies and forwards a braced default.

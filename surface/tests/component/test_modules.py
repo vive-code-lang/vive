@@ -6206,19 +6206,28 @@ pub family Build(name)
         self.assertNotEqual(original, fingerprint(source.replace('=4', '=5')))
 
     def test_a_closed_list_does_not_rebind_a_cell_that_spells_an_input(self):
-        source = """type Book_T = u8
+        reader = """type Book_T = u8
 type Book_Fresh = u32
 fragment Get(place dst,syntax key)
   dst = Book_{key}.bit_width
-fragment Enter(place dst,syntax T,syntax key,syntax items=[key])
+"""
+        source = reader + """fragment Enter(place dst,syntax T,syntax key,syntax items=[key])
   static for item in items
     expand Get(dst,item)
 pub fragment Choose(place dst)
   expand Enter(dst,Fresh,T)
 """
+        marked = reader + """fragment Enter(place dst,syntax key={`T`},syntax items=[key])
+  static for key in [Fresh]
+    static for item in items
+      expand Get(dst,item)
+pub fragment Choose(place dst)
+  expand Enter(dst)
+"""
         call = "import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)\n"
         for lib, used, unused in [
             (source, 8, 32),
+            (marked, 32, 8),
             (source.replace('Fresh,T)', 'Fresh,Fresh,[T])'), 8, 32),
             (source.replace('items=[key]', 'items=[T]'), 32, 8),
         ]:

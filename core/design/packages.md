@@ -5318,6 +5318,12 @@ If `Enter` forwards each item as `key` to a helper that reads
 gives the same result. Changing the default in `Enter` to
 `items=[T]` selects `Book_Fresh`.
 
+A private syntax input can also name a column. Suppose `Enter`
+declares ``syntax key={`T`}, syntax items=[key]`` and places
+`static for item in items` inside `static for key in [Fresh]`.
+With those defaults, the nested helper reads `Book_Fresh.bit_width`.
+Editing `Book_T` leaves this approval intact.
+
 A closed `static if` can pass only some rows to a helper.
 For the tuple list default ``[(0,{T},`T`),(1,Spare,Spare)]``,
 suppose `{T}` selects `Old` and `` `T` `` names the literal catalog
