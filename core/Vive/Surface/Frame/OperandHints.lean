@@ -556,7 +556,7 @@ private def OperandContext.inspect (h : OperandContext m) (expected : Option Str
     if let .endpoint ty := field.role then return fixedType ty
     if let some ty := h.declared e then return fixedType ty
     let v ← h.inspect none parent
-    let ty := v.spelling?.bind fun t => (h.shapes.project t [field.text]).toOption
+    let ty := v.spelling?.bind fun t => h.calls.byteFieldType? t field <|> (h.shapes.project t [field.text]).toOption
     return ⟨h.projectedType? expected ty,.typed⟩
   | e@(.index parent ..) => do
     if let some ty := h.declared e then return fixedType ty

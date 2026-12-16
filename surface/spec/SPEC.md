@@ -2027,7 +2027,9 @@ the referent's arguments.
 
 A choice between named windows keeps the first arm’s written type
 when it matches the selected storage. A cut constructs a fresh
-window with the parent’s element arguments. Given
+window with the parent’s element arguments. A byte selector supplies
+its own layout, so `data.u16be.bytes` yields a fresh raw `bytes`
+view even if the source has a generic alias. Given
 `type Tag<F> = word`, `left:Tag<f32>[2]` and `right:Tag<f32>[2]`,
 `if first then left[..] else right[..]` borrows the selected array
 with element type `Tag<f32>`. A generic input `row:Tag<F>[]` infers

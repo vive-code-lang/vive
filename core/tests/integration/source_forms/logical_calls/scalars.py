@@ -526,14 +526,15 @@ pub fn caller(first:bool) -> bound direct:word
     def test_choice_keeps_a_named_descriptor_type(self):
         fn = self.export("""type Tag<F> = bytes
 fn bits<F:float>(tag:Tag<F>, n:F):word => tag[0] +% n.bits
-pub fn caller(first:bool) -> whole cut:word
+pub fn caller(first:bool) -> whole cut field:word
   a:Tag<f32> := "A"
   b:Tag<f64> := "B"
   chosen := if first then a else b
-  return bits(chosen,1.25)?, bits(if first then b[..] else a,1.25)?
-""", [c.c_bool], outputs=2)
-        assert observe(fn, True) == (65 + 0x3fa00000, 66 + 0x3ff4000000000000)
-        assert observe(fn, False) == (66 + 0x3fa00000, 65 + 0x3ff4000000000000)
+  return bits(chosen,1.25)?, bits(if first then b[..] else a,1.25)?, bits(if first then b.u8.bytes else a,1.25)?
+""", [c.c_bool])
+        for flag, left, right in [(True, 65, 66), (False, 66, 65)]:
+            fresh = right + 0x3ff4000000000000
+            assert observe(fn, flag) == (left + 0x3fa00000, fresh, fresh)
         self.check_framed("sourceProgram")
 
     def test_reference_choices_pair_lenders_without_reordering_arguments(self):
