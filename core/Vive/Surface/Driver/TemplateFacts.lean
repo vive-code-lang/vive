@@ -3895,8 +3895,14 @@ private def issuedOperands (path : CallPath)
   let given := target.operands.filter fun p => !omitted p && !p.input.captured
   -- A relay consumes its selected list input on this row. Keep any
   -- other varying operands on the same row when forwarding the call.
-  let columns := if path.multiple && given.any (fun p => rowReads lists (operandText p))
-    then lists ++ loops else lists
+  let paired := path.multiple && given.any (fun p => rowReads lists (operandText p))
+  let columns := if paired then lists ++ loops else lists
+  let component := fun (p : Operand) =>
+    let word := operandText p
+    let name := Source.memberName word
+    paired && word.front == '`' && Identifier.valid name &&
+      loops.any (fun l => l.names.contains name) &&
+      !loops.any (fun l => l.names.contains word || l.names.contains (marker word))
   let lexical := fun (p : Operand) =>
     let key := Frame.Family.roleKey (operandText p)
     Identifier.valid key &&
@@ -3911,7 +3917,7 @@ private def issuedOperands (path : CallPath)
       if !rowReads [l] word then false else if composed word then true else
       let column? := l.names.findIdx? (· == word) <|> l.names.findIdx? (· == key)
       !column?.any (fun i => l.rows.any (fun row => row[i]!.front == '`'))
-    p.supplied?.isNone && (selected || lexical p)
+    p.supplied?.isNone && (selected || component p || lexical p)
   -- Never pair a projected cell with another row's inferred operand.
   guard (!words.isEmpty && (!path.multiple || words.length == given.length))
   let file := path.root.file
@@ -3956,7 +3962,12 @@ private def issuedOperands (path : CallPath)
       let line := sites[token.toSite.sourceLine-1]!.number
       let site := (Frame.ownerAt? sites token.toSite).elim (file,line) fun owner =>
         owner.inputs?.elim (owner.file,line) (·.definition)
-      let value : Fixed := {site,text := key,literal := true}
+      -- A quote can name its literal catalog whole and supply the
+      -- selected column inside a composed name.
+      let value : Fixed := if component p then
+          {site := f.definitionId,text := operandText p,literal := true,
+           spelling? := some {whole? := some (site,arg.text),exact := true}}
+        else {site,text := key,literal := true}
       return (p.key,value)
     let (repeat_,all) := seen.containsThenInsert slots
     if repeat_ then continue

@@ -654,6 +654,8 @@ When a list item and another column reach a helper on the same row,
 the review MUST keep that pair together through further helper calls.
 This applies when a later helper forms the complete layout name.
 A worker input uses the signature of the declaration that supplied its name.
+When a quoted input names a declaration literally and also supplies a
+column in a composed name, the review MUST retain both selections.
 A default such as `syntax prior={price}` reads the earlier input
 when the fragment is called. If a row binds `price` to `Fresh`,
 `prior` keeps the original catalog or type. The bare alias

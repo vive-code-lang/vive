@@ -5358,6 +5358,13 @@ pub fragment Choose(place dst)
         self.assertEqual(original, review(provider.replace('Fee_Fresh_R 2', 'Fee_Fresh_R 3'), 21))
         self.assertNotEqual(original, review(provider.replace('Fee_Fresh_L 2', 'Fee_Fresh_L 1'), 11))
 
+        quoted = 'bytefields side 7 tag:u8@0\n' + provider.replace('{item},side)', '{item},`side`)')
+        quoted = quoted.replace('  expand Read(dst,Fee', '  expand Read(dst,{lane})\n  expand Read(dst,Fee')
+        both = review(quoted, 7271)
+        self.assertNotEqual(both, review(quoted.replace('side 7', 'side 8'), 8281))
+        self.assertNotEqual(both, review(quoted.replace('Fee_Fresh_L 2', 'Fee_Fresh_L 1'), 7171))
+        self.assertEqual(both, review(quoted.replace('Fee_Fresh_R 2', 'Fee_Fresh_R 3'), 7271))
+
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget
 record T_R b:word a:word derive copy forget

@@ -5179,6 +5179,11 @@ helper that forms `Fee_{tag}_{lane}`. If the selected pairs are
 in the file that supplies `Fee_`. Editing `Fee_Fresh_R` leaves
 this approval intact.
 
+Suppose the second column is `side` and the caller passes
+`` `side` `` for `lane`. A helper can read the literal layout
+`side` with `{lane}.extent` and still read `Fee_Fresh_L` and
+`Fee_Spare_R` with `Fee_{tag}_{lane}.extent`. Review all three.
+
 The first segment can itself be open. Suppose a caller supplies
 `[{Slot}_left]`. The nearest marked column at the read or forwarding
 call supplies `{Slot}`. Suppose that column iterates `[A,key]`, with `key`
