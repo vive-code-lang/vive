@@ -2969,6 +2969,19 @@ pub fn caller() -> size code tag:word
         self.source.write_text(source.replace("in Modes", "in Hidden"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Hidden")
 
+    def test_nested_binder_can_take_its_name_from_the_caller(self):
+        source = """type First = u32
+fragment Read(place dst, place base, syntax `target`)
+  static for (Left,{`target`}) in [(u8,u16)]
+    dst = sizeof<Left>() *% 100 +% sizeof<{First}>()
+    base = sizeof<First>()
+pub fn caller() -> result fixed:word
+  static for K in [First]
+    expand Read(result,fixed,K)
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=2)), (102, 4))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_supplied_column_does_not_capture_a_nested_header(self):
         source = """fragment Read(place dst, syntax K=u32)
   static for K in [u8]

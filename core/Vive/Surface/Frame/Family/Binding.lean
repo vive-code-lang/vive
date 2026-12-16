@@ -214,11 +214,13 @@ private def loopWord? (t value : Token) (holes : LocalMarks) : Option String := 
 private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     (mark : LocalMark) (wrapped : String) : Bool := Id.run do
   let some (.syntaxInput site) := mark.pending? | return false
-  -- An identity entry shields a nested binder until its selector runs.
-  unless env[wrapped]?.any (· != wrapped) do return false
+  let some value := env[wrapped]? | return false
   let name := Family.unbraced wrapped
   if name.front == '`' && !env.contains name then return false
-  let some (_,line) := lex.headers.find? (·.1.contains wrapped) | return true
+  -- A nested binder has an identity entry. Its bare supplier can
+  -- already belong to an earlier invocation.
+  let selected := if value == wrapped then name else wrapped
+  let some (_,line) := lex.headers.find? (·.1.contains selected) | return true
   let some header := lex.rows[line-1]? | return true
   if name.front == '`' then
     let some (_,bound) := lex.headers.find? (·.1.contains name) | return false
@@ -301,7 +303,10 @@ def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
     -- An inner directive can bind the complete name built by an outer row.
     let key := (requestedKey? lex env t).getD t.text
     match lex.binding? env t 0 t.text key with
-    | some text => if key != t.text && key == text then t else {t with text,role := .ordinary}
+    | some text =>
+      if key != t.text && key == text then t else
+      let masked := key == t.text && (explicitKey? env t).any (fun k => env[k]? == some k)
+      {t with text := if masked then "{" ++ text ++ "}" else text,role := .ordinary}
     | none => composed env t parts lex
   | _ => (bound? env t lex).getD t
 

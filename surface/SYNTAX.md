@@ -3260,7 +3260,10 @@ second value. Within the inner body, `{i}` refers to the selected
 value and a bare `i` keeps its outer meaning.
 For `syntax K=u32`, nest `static for {K} in [u16]` inside
 `static for K in [u8]`. The inner `sizeof<{K}>()` is 2 whether
-you omit the argument or pass `u32`.
+you omit the argument or pass `u32`. If the caller selects
+`K` in `[First]` and passes `K` to `` syntax `target` ``,
+a declaration of `` {`target`} `` binds `{First}`. Bare `First`
+keeps its earlier meaning.
 For example, if you pass `out` to `place dst` and nest loops over
 `{dst}` and `` `dst` ``, `expand Write(dst,{dst})` passes `out` and
 the value of the braced column. A caller local named `dst` stays untouched.

@@ -112,7 +112,10 @@ def copy (sources : Frame.RowBinding.Lexical) (env : Std.HashMap String String) 
   | .composed parts =>
     let key := (Frame.RowBinding.requestedKey? sources bound t).getD t.text
     match sources.binding? bound t 0 t.text key with
-    | some text => if key != t.text && key == text then t else {t with text,role := .ordinary}
+    | some text =>
+      if key != t.text && key == text then t else
+      let masked := key == t.text && (Frame.RowBinding.explicitKey? bound t).any (fun k => bound[k]? == some k)
+      {t with text := if masked then "{" ++ text ++ "}" else text,role := .ordinary}
     | none => Frame.RowBinding.composed bound t parts sources
   | .privateWord .. => match bound[Frame.RowBinding.firstKey bound t sources]? with
       | some text => {t with text,role := .ordinary}
@@ -264,12 +267,12 @@ theorem explicit_hole (role : t.role = .composed holes)
     (explicit : Frame.RowBinding.requestedKey? sources (envAt sources env ts i) t = some hole)
     (bind : (envAt sources env ts i)[hole]? = some value) (different : hole ≠ value) :
     (locatedCopy sources sites env ts i t).text = value := by
+  have written : Frame.RowBinding.explicitKey? (envAt sources env ts i) t = some hole := by
+    unfold Frame.RowBinding.requestedKey? at explicit
+    cases key : Frame.RowBinding.explicitKey? (envAt sources env ts i) t <;>
+      simp [key,Option.filter] at explicit
+    split at explicit <;> simp_all
   have first : Frame.RowBinding.firstKey (envAt sources env ts i) t = hole := by
-    have written : Frame.RowBinding.explicitKey? (envAt sources env ts i) t = some hole := by
-      unfold Frame.RowBinding.requestedKey? at explicit
-      cases key : Frame.RowBinding.explicitKey? (envAt sources env ts i) t <;>
-        simp [key,Option.filter] at explicit
-      split at explicit <;> simp_all
     have raw := written
     unfold Frame.RowBinding.explicitKey? Frame.Family.wholeHole? at raw
     split at raw
@@ -279,7 +282,7 @@ theorem explicit_hole (role : t.role = .composed holes)
   have ok := usable sources visible first bind
   have match_ : sources.literal (envAt sources env ts i) ts i t = false := supplied role visible
   simp [locatedCopy,match_,Id.run,Frame.RowBinding.selected,role,copy,
-    explicit,bind,Frame.RowBinding.Lexical.binding?,ok,Option.filter,different,keeps]
+    explicit,written,bind,Frame.RowBinding.Lexical.binding?,ok,Option.filter,different,Ne.symm different,keeps]
 
 /-- Each selected cell has a binder on or after the worker declaration.
     A read without an alias selects only its slot or its written name. -/
