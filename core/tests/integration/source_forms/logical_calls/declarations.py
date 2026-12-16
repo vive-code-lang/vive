@@ -99,6 +99,20 @@ fn second(n:u8) => first(n)?
 """)
         self.assert_rejected([VIVE, "check", self.source], "S_INFERENCE")
 
+    def test_captured_worker_releases_grouped_input(self):
+        fn = self.export("""signature Row take data:owner
+fn readAt(src:&owner, i:word):word => src[i]
+pub fn caller(i:word):word
+  readRow := fn(..item:Row):word
+    using item.data
+    return readAt(item.data,i)?
+  data := owner.from(7)?
+  return readRow(move data)?
+""", [WORD], outputs=1)
+        self.check_framed()
+        assert observe(fn, 0) == (7,)
+        assert not fn(1, c.byref(WORD()))
+
     def test_private_loan_origins_follow_grouped_inputs(self):
         fn = self.export("""signature Pair l r:bytes
 type Span = bytes

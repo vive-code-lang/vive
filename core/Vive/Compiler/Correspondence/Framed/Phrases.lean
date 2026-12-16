@@ -356,7 +356,8 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     discard take
     let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
     if failureOnly then discard take; discard take
-    let place ← named
+    let mut place ← named
+    while ← accept "." do place := {place with text := place.text ++ "." ++ (← named).text}
     if let some ty ← Frame.localAnnotation then
       expect ":="
       return .usingPlace ⟨place,[],some ty,some (← Frame.valueExpression),false⟩ failureOnly true
