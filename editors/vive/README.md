@@ -154,6 +154,9 @@ either part of `Header.tag` in `bytes.write raw Header.tag tag ?`
 selects the layout or its field. The last `tag` names the value to
 write. A local record named `Header` keeps its own fields and
 references even when they have the same names.
+In `Header.row.extent`, navigation follows each field of a visible
+record path. If the path names an imported byte layout, select `row`
+to find its declaration. The layout's `extent` is built in.
 
 In `data.u16le.LE32[0]`, **Go to Definition** on `LE32` follows
 the layout alias. The built-in `u16le` has no declaration. Completion

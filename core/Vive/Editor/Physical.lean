@@ -288,19 +288,21 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
       unless scalar || target.isSome || wire do continue
       let pos := i.doc.start owner
       let slot := (i.visible? pos key).filter (·.kind == .variable)
-      let live (_ : Unit) := slot.any fun s => header.contains key ||
+      let live (name : String) (s : Symbol) := header.contains name ||
         (Surface.Authoring.continuedRow i.doc.rows s.range.start.line).2 ≤ pos.line
-      if wire && (selector != "extent" || !(live () || i.doc.isCallee member)) then
+      if wire && (selector != "extent" || !i.doc.isCallee member) then
         let (layout,start) := i.doc.nameAt owner
         if let some s := i.hiddenTypes[layout]? <|> i.globals[layout]? then
           if i.calls.byteLayouts.contains s.typeName then
+            let names := fun n => (i.localKind? .variable pos n).filter (live n)
+            if selector == "extent" && (i.lookup? names (layout ++ ".extent")).isSome then continue
             sites := sites.push ⟨{s with name := layout},⟨start,i.doc.stop member⟩⟩
             if let some f := i.fields[s.typeName]?.bind (·[selector]?) then
               sites := sites.push ⟨{f with name := layout ++ "." ++ selector},i.doc.span (member,member)⟩
             else builtins := builtins.insert (i.doc.start member)
             continue
       if scalar then
-        let place := live ()
+        let place := slot.any (live key)
         let shapes : Surface.Frame.RecordShapes := {procedure? := some ⟨p.name,p.params,p.bounds⟩}
         let builtin := match endpoint with
           | some op => !place && (shapes.scalarEndpoint? i.calls (some owner) key op).isSome && !i.doc.isCallee member
