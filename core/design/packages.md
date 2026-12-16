@@ -4821,12 +4821,17 @@ Writing `[book]` selects `Right`. If a helper uses `item` to
 size an array, its expansion shows that catalog’s width.
 A binder such as `slot_{part}` supplies its cell when the operand
 uses the same composed name.
-Different parameters can supply the same column name. With
+Two inputs can receive the same name independently. With
 `syntax a=Left,syntax b=Left`, a row `static for a in [Right]`
-makes an operand `b` read `Right` by default. A caller that supplies
-`Spare` for `a` leaves `b` bound to `Left`. The review includes both
-widths. If a private call fixes both names to `Left`, only the width
-from `Right` applies. Another column can supply the member in
+leaves `b` at `Left`. If a nested helper reads `b::Width`,
+a private call omitting both inputs selects `Left::Width`.
+Use `syntax b=a` to follow the new column and select `Right::Width`.
+Passing `Left,Left` explicitly selects `Left::Width` with either
+default. A public template whose caller can override `b` may
+report both widths. Review the selected widths and catalog members
+before renewing affected pins.
+
+Another column can supply the member in
 `b::{tag}`. If the caller supplies `op` in `expand op(dst,b::{tag})`,
 check `constants` on that call for each catalog and member the columns
 can select together. If the helper requires `u8`, each selected
