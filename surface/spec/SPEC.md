@@ -1243,6 +1243,19 @@ In `` E`tail` `` beside `static for tail in [arly, xtra]`,
 The literal prefix keeps the layout in the file that wrote `E`.
 Likewise, a caller can choose a catalog member without reopening a
 quoted catalog component fixed by the supplying column.
+A protected caller column can keep a field component open through
+a same-named loop. If a helper receives `{tail}_{part}` as `key`
+and writes `dst.E{key}`, the chosen layout belongs to the helper,
+including when `tail` comes from the caller and `part` varies independently.
+An input can supply a column’s spelling even when the parameter and
+column have different names. A literal prefix retains its issuer.
+A leading input can instead select the declaration of its default
+or of the protected column passed by the caller.
+A protected input can select an arm or change a loop bound
+through an interpolated cell, even if a same-named local
+column supplies a single value. A statically false statement arm
+suppresses field selections inside its helpers.
+Each call still binds before the arm discards its statements.
 For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default
 `word({key}.bit_width)` reads the lexical `T` if the caller

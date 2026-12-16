@@ -6041,6 +6041,37 @@ If a public wrapper fixes the quoted column to `Right` and lets
 the caller select `field`, review the members of `Fee_Right`.
 Changing a private `Fee_Spare` leaves that pin unchanged.
 
+A caller’s own column can also supply a component. For example,
+an imported `Edit` takes `syntax tail=arly, syntax part=i` and
+passes `{tail}_{part}` to a helper inside `static for tail in [arly, nd]`.
+Here the caller chooses both components.
+
+```vive
+static for {`tail`} in [xtra]
+  expand Edit(raw,`tail`,k)
+```
+
+If the helper writes `dst.E{key}[@0]`, this call selects `Extra_k`
+in the helper’s file. Review that layout along with the default
+selections `Early_i` and `End_i`. Changing a private `Late_k`
+leaves the approval unchanged. A statically false arm contributes
+no byte selectors, even if it calls a helper that contains the
+write. Its arguments must still bind to the helper.
+If a public input controls the arm, the caller can select it.
+With `syntax gate=0` and `static for gate in [0]`, a caller can
+pass `` `gate` `` from `` static for {`gate`} in [1] ``.
+Then `static if {gate} == 1` selects the arm. With
+`static for count in [{gate}]`, a nested
+`static for slot in ..{count}` runs once.
+
+The parameter and column can have different names. If `Edit` takes
+`syntax name=i` and uses `` F_{`U`} `` inside `static for U in [i,j]`,
+passing `U` from `` static for `U` in [k] `` selects `F_k`.
+The input supplies a spelling even if the body never mentions `name`.
+For a leading quoted input in `` `name`_F ``, review the default
+and any private column the caller can select. Passing `{U}` can
+select `i_F` and `j_F` from `static for {U} in [i,j]`.
+
 An argument can fill part of a selector. With public `syntax key=left`
 and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`
 can select `A_left` by default or `A_right` when the caller supplies

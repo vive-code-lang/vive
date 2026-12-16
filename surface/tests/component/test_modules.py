@@ -8045,6 +8045,104 @@ pub fn run() -> dst:word
         self.assertEqual(observe(lib), 2)
         self.assertEqual(observe(lib.replace("N=2", "N=8")), 8)
 
+    def test_a_caller_column_and_an_argument_select_an_imported_layout(self):
+        lib = """type Early_i = bytes<u16le>
+type End_i = bytes<u16le>
+type Extra_k = bytes<u16be>
+type Late_k = bytes<u16be>
+pub fragment Write(place dst, syntax key, syntax armed)
+  static for slot in [0, 2]
+    static if {armed} == 1
+      dst.E{key}[@{slot}] = 513
+"""
+        owner = """import lib (Write)
+pub fragment Edit(place data, syntax tail=arly, syntax part=i, syntax armed=1)
+  static for tail in [arly, nd]
+    expand Write(data,{tail}_{part},{armed})
+"""
+        app = """import limits (Edit)
+pub fn probe(edit raw:mutbytes):word
+  static for {`tail`} in [xtra]
+    expand Edit(raw,`tail`,k)
+  return 0
+"""
+        def read(body):
+            pin = request("api", path="limits.vive", source=owner, files={"lib.vive": body})["fingerprint"]
+            run = request("run", path="app.vive", source=app, files={"lib.vive": body, "limits.vive": owner},
+                          entry="probe", inputs=["hex:22334455"])
+            return pin, run["observation"]["mutableBytes"]
+
+        changed = lib.replace("Extra_k = bytes<u16be>", "Extra_k = bytes<u16le>")
+        old, original = read(lib)
+        new, edited = read(changed)
+        self.assertEqual((original, edited), ([[2, 1, 2, 1]], [[1, 2, 1, 2]]))
+        self.assertNotEqual(old, new)
+        self.assertEqual(read(lib.replace("Late_k = bytes<u16be>", "Late_k = bytes<u16le>")), (old, original))
+        inactive = [read(body.replace("{armed} == 1", "1 == 2")) for body in (lib, changed)]
+        self.assertEqual(inactive[0], inactive[1])
+        self.assertEqual(inactive[0][1], [[34, 51, 68, 85]])
+
+        owner = owner.replace("    expand Write", "    static if 1 == 2\n      expand Write")
+        held = read(lib)
+        self.assertEqual(held[1], [[34, 51, 68, 85]])
+        self.assertEqual(read(lib.replace("End_i = bytes<u16le>", "End_i = bytes<u16be>")), held)
+        # The invocation still binds before the guard discards the write.
+        extra = lib.replace("syntax armed)", "syntax armed, syntax count)")
+        pin = request("api", path="limits.vive", source=owner, files={"lib.vive": extra})["fingerprint"]
+        self.assertNotEqual(held[0], pin)
+        with self.assertRaises(Diagnostic):
+            read(extra)
+        owner += "    expand Write(data,{tail}_{part},{armed})\n"
+        self.assertNotEqual(read(lib)[0], read(changed)[0])
+
+    def test_a_protected_input_can_reopen_a_singleton_guard(self):
+        app = """import limits (Edit)
+pub fn probe(edit raw:mutbytes):word
+  static for {`gate`} in [1]
+    expand Edit(raw,`gate`,xtra)
+  return 0
+"""
+        owner = """type Extra = bytes<u16be>
+pub fragment Edit(place dst, syntax gate=0, syntax tail=arly)
+  static for gate in [0]
+    static for count in [{gate}]
+      static if {count} == 1
+        dst.E{tail}[@0] = 513
+"""
+        for selected in (owner, owner.replace("static if {count} == 1", "static for slot in ..{count}")):
+            pins = []
+            for body, pair in [(selected, [2, 1]), (selected.replace("u16be", "u16le"), [1, 2])]:
+                pins.append(request("api", path="limits.vive", source=body)["fingerprint"])
+                run = request("run", path="app.vive", source=app, files={"limits.vive": body},
+                              entry="probe", inputs=["hex:2233"])
+                self.assertEqual(run["observation"]["mutableBytes"], [pair])
+            self.assertNotEqual(*pins)
+
+    def test_a_supplied_name_can_select_a_differently_named_column(self):
+        lib = """pub fragment Write(place dst, syntax key)
+  dst.{key}[@0] = 513
+"""
+        for selected, body, call in [
+            ("F_k", """pub fragment Edit(place data, syntax name=i)
+  static for U in [i,j]
+    expand Write(data,F_{`U`})
+""", "  static for `U` in [k]\n    expand Edit(raw,U)"),
+            ("j_F", """type i_F = bytes<u16le>
+pub fragment Edit(place data, syntax `name`=i)
+  static for {U} in [i,j]
+    expand Write(data,`name`_F)
+""", "  expand Edit(raw,{U})"),
+        ]:
+            app = f"import limits (Edit)\npub fn probe(edit raw:mutbytes):word\n{call}\n  return 0\n"
+            pins = []
+            for fmt, prefix in [("u16be", [2, 1]), ("u16le", [1, 2])]:
+                owner = f"import lib (Write)\ntype {selected} = bytes<{fmt}>\n" + body
+                pins.append(request("api", path="limits.vive", source=owner, files={"lib.vive": lib})["fingerprint"])
+                run = request("run", path="app.vive", source=app, files={"lib.vive": lib, "limits.vive": owner},
+                              entry="probe", inputs=["hex:22334455"])
+                self.assertEqual(run["observation"]["mutableBytes"], [prefix + [68, 85]])
+            self.assertNotEqual(*pins)
+
     def test_fixed_quoted_book_stays_private_beside_an_open_member(self):
         rates = """codes Fee_Right = At=0 Last=4
 codes Fee_Spare = At=0 Last=7
