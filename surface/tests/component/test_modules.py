@@ -3775,6 +3775,37 @@ pub fragment Pick(place dst,syntax `key`=Left)
             self.assertNotEqual(review, request("api", path="lib.vive", source=source.replace("Tag 2", "Tag 3")))
             self.assertEqual(review, request("api", path="lib.vive", source=source.replace("Tag 5", "Tag 6")))
 
+    def test_an_earlier_override_can_enable_a_later_default(self):
+        lib = """codes i_Book = Buy=11
+codes j_Book = Buy=12
+fragment Price(place dst, syntax book, n:word=word({book}_Book::Buy))
+  dst = n
+fragment Relay(place dst, syntax go, syntax col)
+  static for {col} in [j]
+    static if go == 1
+      expand Price(dst,col)
+pub fragment Quote(place dst, syntax ready=0, syntax name=`i`)
+  dst = 0
+  expand Relay(dst,ready,name)
+"""
+        app = "import lib (Quote)\npub fn main() -> n:word\n  expand Quote(n,1)\n"
+
+        def pin(body, expected):
+            run = request("run", source=app, path="app.vive", files={"lib.vive": body}, entry="main")
+            self.assertEqual(run["observation"]["result"], expected)
+            return request("api", source=body, path="lib.vive")["fingerprint"]
+
+        shadowed = (lib.replace("syntax go", "syntax {go}")
+                    .replace("for {col} in [j]", "for go in [0]")
+                    .replace("static if go", "static if {go}"))
+        for guarded in (lib, shadowed):
+            self.assertNotEqual(pin(guarded, 11), pin(guarded.replace("Buy=11", "Buy=21"), 21))
+        fixed = lib.replace("dst,ready,name", "dst,0,name")
+        dormant = pin(fixed, 0)
+        self.assertEqual(dormant, pin(fixed.replace("Buy=1", "Buy=2"), 0))
+        # Even a skipped expansion must resolve its receiver's signature.
+        self.assertNotEqual(dormant, pin(fixed.replace("n:word=", "n:u8="), 0))
+
     def test_a_fixed_protected_hole_keeps_its_layout_through_a_helper(self):
         lib = """bytefields Left_Tag 2 id:u8@0
 bytefields Right_Tag 3 id:u8@0

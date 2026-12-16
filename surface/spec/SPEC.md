@@ -6198,6 +6198,9 @@ different catalog at the same helper selector, review MUST retain
 both prices. An unbound caller input alone MUST NOT identify a
 same-named private catalog in the helper. An unused syntax input
 MUST NOT widen review of a fixed helper call.
+A guard that no permitted call can enable excludes prices read only
+by its helper’s defaults. Review MUST still record the helper’s
+inputs. An overridden flag or a longer list can enable the call.
 A marked cell used as a catalog qualifier MUST retain the price
 under its authored name. Using that cell as an indexed place
 MUST preserve its local binding.

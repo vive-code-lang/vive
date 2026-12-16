@@ -498,7 +498,39 @@ private def openSyntax (path : CallPath) :=
   path.optional || !path.closed && path.root.parameters.any fun p =>
     !p.input.captured && path.used.contains p.key
 
+/-- An override can lengthen a default list. To exclude every call,
+    replay retained tests and their static words without column values. -/
+private def inactiveHeaders (root : Frame.DeclarationFamily) (rows : Array Frame.ExpandedRow) : Bool := Id.run do
+  let file := root.file
+  let mut values := {}
+  for row in rows, i in [:rows.size] do
+    let text := row.text.trim
+    match Frame.FamilyDirective.control? text.toSubstring with
+    | some "if" | some "let" | some "for" =>
+      let code := lex file row.text 1
+      -- An override can change the test or rename a column to shadow
+      -- an earlier word. The substituted spelling alone cannot settle it.
+      let open_ := code.toOption.any fun ts => ts.any fun t =>
+        ((row.origin.token t.column).operandUses row.origin t.column).any (suppliedOperand root)
+      if open_ then
+        values := {}
+        continue
+      match Frame.FamilyDirective.read file code values (.pure (.ok {})) none with
+      | .ok (.binding k v) => values := values.insert k v
+      | .ok (.rows _ (some enabled)) =>
+        -- IssuedCall.rows puts an empty body between paired controls.
+        let alt := rows[i+2]?.any fun r =>
+          Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "else"
+        if enabled == alt then return true
+      | .ok (.rows list none) =>
+        let bound := list.names.map Frame.Family.roleKey
+        values := values.filter fun key _ => !bound.contains (Frame.Family.roleKey key)
+      | .error _ => values := {}
+    | _ => pure ()
+  return false
+
 private structure IssuedDefaults where
+  inactive := false
   types : TypeOperands := {}
   fixed? : Option (Thunk TypeOperands) := none
   sites : Array Frame.RowOrigin := #[]
@@ -577,7 +609,10 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
     if amount.any (fun t => t.text == "::" || t.text == "[") then
       defaults := defaults.insert d (amount.map (residualToken words) :: defaults.getD d [])
   let types := if path.multiple then found.map fun _ values => values.reverse else found
-  return {types,defaults,sites := if defaults.isEmpty then #[] else sites}
+  let inactive := !operands.isEmpty &&
+    !ts.any (fun t => t.line >= offset && t.text == ":=") &&
+    (path.closed || inactiveHeaders path.root call.headers)
+  return {types,defaults,inactive,sites := if defaults.isEmpty then #[] else sites}
 
 /-- When annotations and defaults consume all syntax, their issued
     types settle the layout. A catalog or body use can read another name. -/
@@ -4803,6 +4838,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       unless literalName f ty.val do reads := types ty.val ++ reads
     let some text := p.default? | continue
     if !usesDefault i || text.toNat?.isSome || literalName f text then continue
+    -- A skipped expansion must still resolve its callee and signature.
+    if b.initializerChoices?.any (·.get.inactive) then continue
     for j in [next:i] do
       let param := f.parameters[j]!
       let value := passed[param.key]?.getD (if param.default?.isNone then none else scope.get[param.key]!)
@@ -8720,7 +8757,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let headings? := callPath?.filter fun path =>
           (g.parameters.any fun p => (p.input matches .capture (.value (some _))) || p.default?.isSome) &&
           (g.parameters.any fun p =>
-            (path.selected && (path.closed || path.optional) && !p.input.captured) || p.default?.any (·.contains '{') || match p.input with
+            (path.selected && (path.closed || path.optional) && !p.input.captured) ||
+              p.default?.any (fun text => text.contains '{' || path.selected && Vive.Text.hasPair text ':') || match p.input with
               | .capture (.value (some ty)) => ty.val.contains '{'
               | _ => false) &&
           !(straight && path.steps.head?.any (·.columns.length == 1) &&

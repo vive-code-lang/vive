@@ -845,6 +845,13 @@ can supply that member, since `Book` and `Kind` are distinct names.
 The same review applies when another helper reads the two names
 in its body or in a default that the call omits.
 
+A skipped call still resolves its helper and input types. For example,
+`static if go == 1` can guard a call with an omitted price. Passing
+a fixed `0` keeps the price private. If the public fragment instead
+forwards `syntax ready=0`, the caller can supply `1`. Check the price
+in that case, even if your own call omits `ready`. A longer list
+can likewise enable a test on a later row index.
+
 A name in a supplied row keeps its original scope. For example,
 if an imported helper receives `[(prior,Low)]`, the argument
 `prior` and the literal `Low` can name different private catalogs
