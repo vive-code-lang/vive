@@ -1799,6 +1799,10 @@ pub fragment Read(place dst,syntax repr=Local)
             self.assertEqual(value['observation']['result'], want)
         private = head + '  dst = sizeof<Local>()\n'
         self.assertFalse(request('api', path='lib.vive', source=private, files={'cast.vive': cast}).get('aliases'))
+        typed = "type name = f64\ntype Local = f32\npub fragment F(place dst,syntax {}=Local)\n"
+        for key in ('name', '`name`'):
+            src = typed.format(key) + '  x:`name` := 1.0\n  dst = x.bits\n'
+            self.assertEqual('Local' in request('api', path='lib.vive', source=src).get('aliases', {}), key == '`name`')
 
     def test_live_input_can_own_a_numeric_member_name(self):
         source = """type Lane = u8

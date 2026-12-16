@@ -757,6 +757,8 @@ If `syntax repr=Local` supplies the type in `x:repr := 1.0`,
 `Local` in `aliases`. Check the same alias for
 `syntax op=Local.from_bits` used as `op(raw)?` or offered to a
 caller. An unrelated field label or private calculation stays private.
+Use the same spelling for the input and the annotation. For example,
+`` syntax `repr`=Local `` supplies the type in `` x:`repr` := 1.0 ``.
 An unknown `put` can receive two lists in `expand put(tail,(dst,..))`
 and pass either one to another helper. Check `source` for their order.
 `operandLists` shows the roles and reads that came from `tail`.

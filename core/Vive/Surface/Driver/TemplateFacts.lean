@@ -1222,8 +1222,9 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
         if let some ty := field.get[i]! then out := [ty] :: out
       continue
     if !issued.isEmpty && ts[i]!.text == ":" then
-      if let .ok (some ty,_) := Pass.finish Frame.localAnnotation {path := site.1,tokens := ts,pos := i} then
-        out := refs ty :: out
+      -- Type normalization erases quoting. Match the input's original spelling.
+      if let .ok (some _,c) := Pass.finish Frame.localAnnotation {path := site.1,tokens := ts,pos := i} then
+        out := refs (spelling (i+1) c.pos) :: out
     let linked := if expressions.isEmpty then none else input? expressions ts[i]!.text
     if let some a := linked then out := a.layouts :: out
     let operand := caller && linked.isNone && through ≤ i && (i == 0 ||

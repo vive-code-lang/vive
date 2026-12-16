@@ -4779,6 +4779,7 @@ A syntax default can supply a type inside a statement. With
 `referencedTypes`. A conversion such as `{repr}.from_bits(raw)?`
 and an offered `Local.from_bits` operation also depend on `Local`.
 An unused default or a field label alone does not select that type.
+Quoted and plain syntax inputs remain distinct in a local annotation.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in
