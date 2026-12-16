@@ -496,18 +496,17 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
 private def selectNumber (token : Token) (a b : Input) (expected dst ready : Option String) : Read String := do
   let ctx ← read
   let target := token.text
-  let first := ready.elim a.numberType fun x => do return (← typeOf x).getD "word"
+  let readyType ← ready.mapM fun x => do return (x, (← typeOf x).getD "word")
   let inputs := fun ty (input : Input → Read String) => do
-    let some x := ready | inputValues [a,b] fun _ t => input t
-    let x ← match ctx.source.environment.shapes.integerFit (← typeOf x) (some ty) with
+    let some (x, source) := readyType | inputValues [a,b] fun _ t => input t
+    let x ← match ctx.source.environment.shapes.integerFit (some source) (some ty) with
       | .wider d => promoteInteger a.term.site x ty d
       | _ => pure x
     let reads := [← hold a.term (x,false), ← hold b.term (← input b,false)]
     consumes reads
     return reads.map (·.saved)
   let receiver := (← dst.mapM typeOf).join <|> expected
-  let selected := ready.elim a.term fun x => Expr.name (a.term.site.token x)
-  if let some ty ← (operandContext ctx (← get)).selection? selected b.term first b.numberType receiver then
+  if let some ty ← (operandContext ctx (← get)).selection? a.term b.term a.numberType b.numberType receiver readyType then
     let s := token.toSite
     let pick := fun x y out => do
       let (op,l,r) ← operands (.binary token a.term b.term) ⟨.lt,target == "min",false⟩ x y
@@ -689,7 +688,7 @@ private def fold (e : Expr) : Term :=
         (fun arg _ => (fold arg,[])) (fun op _ _ x y => (x.1,(op,y.1) :: x.2))
       {shortCircuit e sequence.1 sequence.2 with hint? := some fun _ => pure "bool"}
     else if Surface.Frame.arithmeticOperator t.text then
-      (Expr.foldInfix (m := Id) (Surface.Frame.infixPrefix t.text)
+      (Expr.foldInfix (m := Id) Surface.Frame.arithmeticOperator
         t lhs rhs (fun arg _ => (fold arg,[])) numberTerm).1
     else
       let a := fold lhs
@@ -875,7 +874,7 @@ private theorem written (e : Expr) : (Forwarded.fold reader hint e).term = e := 
     first | unfold binary | unfold invokeTerm
     dsimp only
     repeat' first | rfl | rw [(extendPath_inputs _).1] | split
-  all_goals simp_all only [Expr.foldInfix,↓reduceIte]; first | rfl | split <;> rfl
+  all_goals simp_all only [Expr.foldInfix,↓reduceIte]; rfl
 
 theorem term_written (e : Expr) : (term e).term = e := written e
 

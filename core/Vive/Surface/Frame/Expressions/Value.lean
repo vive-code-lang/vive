@@ -115,17 +115,15 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
 private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
     (dest expected ready : Option String) : Compile String := do
   let s ← get
-  let first := ready.elim (numberType a) fun x => do return (← placeType x).getD "word"
+  let readyType ← ready.mapM fun x => do return (x, (← placeType x).getD "word")
   let inputs := fun ty (input : Expr → Compile String) => do
-    let some x := ready | eval.operands #[a,b] fun _ e => input e
-    let x ← match s.shapes.integerFit (← placeType x) (some ty) with
+    let some (x, source) := readyType | eval.operands #[a,b] fun _ e => input e
+    let x ← match s.shapes.integerFit (some source) (some ty) with
       | .wider d => promoteInteger a.site x ty d
       | _ => pure x
     Observe.group do return #[← hold a (x,false), ← hold b (← input b,false)]
   let target := (← dest.mapM placeType).join <|> expected
-  -- A completed selection has a fixed width, even if it began with a literal.
-  let selected := ready.elim a fun x => Expr.name (a.site.token x)
-  if let some ty ← (operandContext s).selection? selected b first (numberType b) target then
+  if let some ty ← (operandContext s).selection? a b (numberType a) (numberType b) target readyType then
     let pick := fun x y out => do
       let (op,l,r) ← predicateOperands (.binary t a b) ⟨.lt,t.text == "min",false⟩ x y
       choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
@@ -195,7 +193,7 @@ where
           walk false none (next::rest) child a b (.xor (← freshSlot "bool"))
       | .number dest expected => do
         let peer := if op.text == "^" then some rhs else none
-        if !infixPrefix op.text child.text || (← booleanXor child a b none peer) then start
+        if !arithmeticOperator child.text || (← booleanXor child a b none peer) then start
         else if !contextual then walk false none (next::rest) child a b (.number none none)
         else
           let (ty,width) ← (operandContext (← get)).infixReceiver width op lhs rhs

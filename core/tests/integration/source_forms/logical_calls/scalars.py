@@ -1213,6 +1213,12 @@ pub fn caller(x:i8) -> total high bits:word
             output = subprocess.check_output([VIVE, "run", self.source, "caller", "11", str(n)])
             self.assertEqual(json.loads(output), {"status": "ok", "result": expected})
 
+    def test_wide_mixed_extremum(self):
+        body = "min(" * 4096 + "(true <<% 0) +% x" + ", 4294967296) +% n" * 4096
+        self.source.write_text(f"pub fn caller(x:u32, n:word):word => {body}\n")
+        output = subprocess.check_output([VIVE, "run", self.source, "caller", "4294967295", "1"])
+        self.assertEqual(json.loads(output), {"status": "ok", "result": 4096})
+
     def test_generic_extremum_float_precision(self):
         fn = self.export("""fn id<T>(n:T):T => n
 pub fn caller(x:f32) -> low high:word

@@ -771,31 +771,14 @@ private def sameWidth (lhs rhs : Expr) :=
       | .binary op _ last => negativeAtom last && commonArithmetic op.text
       | _ => false)
 
-/-- A selection can widen a completed arithmetic value. Only adjacent
-    selections or adjacent arithmetic operations share their receiver walk. -/
-@[inline] def infixPrefix (op child : String) :=
-  if extremum op then extremum child else (IntegerOp.parse? child).isSome
+private def selectionPrefix : Expr → Bool
+  | .binary op .. => extremum op.text
+  | _ => false
 
 private def widthSource : Expr → Expr
   | e@(.binary op a@(.binary ..) b) =>
     if sameWidth a b && arithmeticOperator op.text then widthSource a else e
   | e => e
-
-/-- A shift's count has its own width. Carry a width through a
-    literal suffix only while the prefix keeps the same domain. -/
-@[inline] def OperandContext.infixReceiver (width : Option Expr) (op : Token) (lhs rhs : Expr)
-    (left right : m String) (target : m (Option String))
-    (expected : Option String := none) : m (Option String × Option Expr) := do
-  -- A float selection supplies its precision to open calls in both operands.
-  if extremum op.text then
-    if let some ty := ((← target) <|> expected).bind h.shapes.floatName? then return (some ty,none)
-    let y ← right
-    if (h.shapes.floatName? y).isSome then return (h.shapes.floatPair? (← left) y,none)
-  let source := match width with | some e => e | none => widthSource lhs
-  let (other,peer) := if (IntegerOp.shift? op.text).isSome then (lhs,left) else (rhs,right)
-  let ty ← h.peerType? source other peer target
-  let keep := match lhs with | .binary _ a b => sameWidth a b | _ => false
-  return (ty,if keep then some source else none)
 
 private def OperandContext.integerContext?
     (a b : Expr) (x y : String) (target : Option String := none) : m (Option String) := do
@@ -806,12 +789,42 @@ private def OperandContext.integerContext?
   return none
 
 def OperandContext.selection?
-    (a b : Expr) (left right : m String) (target : Option String := none) : m (Option String) := do
+    (a b : Expr) (left right : m String) (target : Option String := none)
+    (ready : Option (String × String) := none) : m (Option String) := do
   if let some ty := target.bind h.shapes.floatName? then return some ty
-  let x ← left
+  -- A selection has a fixed width. Arithmetic can still widen at this boundary.
+  let (a,x) ← match ready with
+    | some (name,ty) =>
+      if selectionPrefix a then pure (Expr.name (a.site.token name), ty)
+      else if ty == "word" then pure (a, ty) else pure (a, ← left)
+    | none => pure (a, ← left)
   let y ← right
   if let some ty ← h.integerContext? a b x y target then return (some ty).filter h.shapes.fixedInteger
   return h.shapes.selectionType? a b x y target
+
+/-- A shift's count has its own width. Carry a width through a
+    literal suffix only while the prefix keeps the same domain. -/
+@[inline] def OperandContext.infixReceiver (width : Option Expr) (op : Token) (lhs rhs : Expr)
+    (left right : m String) (target : m (Option String))
+    (expected : Option String := none) : m (Option String × Option Expr) := do
+  if extremum op.text then
+    let receiver := (← target) <|> expected
+    -- Preserve the arithmetic input's own receiver before selection or widening.
+    if !selectionPrefix lhs then
+      unless takesPrecision lhs do return (none,none)
+      let some ty ← h.selection? lhs rhs left right receiver | return (none,none)
+      if (h.shapes.floatName? ty).isSome then
+        return (if ← h.needsInputSlot lhs ty then some ty else none,none)
+      return (← h.peerType? lhs rhs right (pure (some ty)),none)
+    -- Adjacent float selections pass their precision through open calls.
+    if let some ty := receiver.bind h.shapes.floatName? then return (some ty,none)
+    let y ← right
+    if (h.shapes.floatName? y).isSome then return (h.shapes.floatPair? (← left) y,none)
+  let source := match width with | some e => e | none => widthSource lhs
+  let (other,peer) := if (IntegerOp.shift? op.text).isSome then (lhs,left) else (rhs,right)
+  let ty ← h.peerType? source other peer target
+  let keep := match lhs with | .binary _ a b => sameWidth a b | _ => false
+  return (ty,if keep then some source else none)
 
 @[inline] def OperandContext.binaryType (op : String) (a b : Expr) (x y : String) : m String := do
   -- Matching hints or a plain literal need no widening, even for min and max.
