@@ -1,0 +1,21 @@
+import Vive.Compiler.Load
+import Vive.Core.Run
+
+open Vive.Core
+
+def main (sources : List String) : IO Unit := do
+  for file in sources do
+    let graph ← Vive.Compiler.load file
+    for direct in [0, 1] do
+      for mode in [0, 1] do
+        for raw in [0, 1, 8] do
+          let (r, _) ← IO.ofExcept (runHostObserved graph "run" [.word raw, .word mode, .word direct])
+          let retained := if mode == 0 then [1, 0] else [0, 1]
+          -- Only the direct trap leaves owner 2 for residual cleanup.
+          let order := if direct == 1 && raw == 0 then retained ++ [2] else 2 :: retained
+          let value := if raw == 0 then none else some (if raw == 1 then 1 else 9)
+          unless r.ok == value.isSome && r.fault.isSome == value.isNone && r.word == value &&
+              r.ownersReleased.toList == order && r.elementsHeld == 0 do
+            throw (IO.userError s!"{file} run({raw}, {mode}, {direct}) expected {order}, observed {repr r}")
+          let trace := String.intercalate " " (r.ownersReleased.toList.map toString)
+          IO.println s!"{trace} {r.ok.toNat} {r.word.getD 73}"

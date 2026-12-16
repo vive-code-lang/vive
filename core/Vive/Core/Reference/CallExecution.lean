@@ -60,7 +60,7 @@ def CallExecution (program : Checked) (policy : RunPolicy) (caller : Frame)
       exec program policy (fuel + 1 + extra) caller stack mem =
         exec program policy (unused + extra) (saved.resume ok slots) stack after
   | .fault why =>
-      let suspended := saved.caller :: stack.map (·.caller)
+      let suspended := saved.unwinding :: stack.map (·.unwinding)
       exec program policy (fuel + 1) caller stack mem = .ok (.fault why,
         (Destruction.unwindValues suspended).foldl (fun state value => release value state) after)
 

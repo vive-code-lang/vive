@@ -1,5 +1,6 @@
 """Compare Surface execution with exported procedures and their native entries."""
 import json
+import os
 import subprocess
 
 from caller import BIN, CORE, SOURCE, run, run_cases
@@ -106,5 +107,21 @@ def packed_words(work):
     assert refused.returncode and b"width" in refused.stderr
 
 
+def emitted_unwind(work):
+    fixtures = SOURCE.with_suffix('')
+    source, flat = fixtures / 'unwind.vive', work / 'flat.vive'
+    subprocess.run([BIN / 'surfaceCompiler', 'emit-core-export', source, '--entry', 'run', '-o', flat], check=True)
+    reference = subprocess.check_output(['lake', 'env', 'lean', '--run', fixtures / 'Unwind.lean',
+                                         source, flat], cwd=CORE, text=True)
+    native = ''
+    for path in (source, flat):
+        with (work / 'generated.c').open('w') as out:
+            subprocess.run([BIN / 'nativeC', 'export', path, 'run', 'vive_run'], check=True, stdout=out)
+        subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-I', CORE / 'runtime',
+                        '-I', work, fixtures / 'unwind.c', '-o', work / 'host'], check=True)
+        native += subprocess.check_output([work / 'host'], text=True)
+    assert native == reference, (native, reference)
+
+
 if __name__ == '__main__':
-    run(emitted_result, emitted_method, emitted_edit, mixed_calls, packed_words)
+    run(emitted_result, emitted_method, emitted_edit, mixed_calls, packed_words, emitted_unwind)

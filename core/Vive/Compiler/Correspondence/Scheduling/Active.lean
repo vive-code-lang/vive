@@ -84,7 +84,7 @@ theorem activeReady (cert : Certificate p q root pace) (pair : Activations p cer
     rw [jump l,jump r]
     cases pair with | at_ _ saved => exact ⟨.active (.at_ next saved),rfl⟩
   | ret l r => exact ret pair l r
-  | fault l r => exact fault pair l r
+  | fault l r priority => exact fault pair l r priority
   | work l r ordinary call y n => exact work cert pair l r ordinary call y n
   | fork l r one two slots no joins => exact fork cert pair l r one two slots no joins
 

@@ -25,7 +25,7 @@ private theorem prepend (steps : Nat)
 inductive Stack (p q : Checked) (names : List String) :
     CheckedProc → CheckedProc → List Continuation → List Continuation → Prop
   | nil : Stack p q names a b [] []
-  | push (yes : Site p q names a b y y')
+  | push (priority : a.prioritiesAt i = b.prioritiesAt j) (yes : Site p q names a b y y')
       (no : canFail c d → Site p q names a b z z') (tail : Stack p q names a b ks ls) :
       Stack p q names c d
         (⟨⟨a,i,slots⟩,args,parents,y,z⟩::ks) (⟨⟨b,j,slots⟩,args,parents,y',z'⟩::ls)
@@ -34,7 +34,9 @@ private theorem Stack.unwind (saved : Stack p q names a b ks ls) (m : Memory) :
     Machine.unwindStack ks m = Machine.unwindStack ls m := by
   induction saved generalizing m with
   | nil => rfl
-  | push _ _ _ ih => exact ih _
+  | push priority _ _ _ ih =>
+    simp only [Machine.unwindStack,List.foldl_cons,Continuation.unwinding,Machine.Frame.unwinding,priority]
+    exact ih _
 
 inductive Related (p q : Checked) (names : List String) : Next → Next → Prop
   | stop (same : Link.outcome out = Link.outcome final) : Related p q names (.stop out m) (.stop final m)
@@ -83,6 +85,7 @@ private theorem matched (lookup : ∀ n ∈ names, Covered p q names n)
         refine ⟨_,.ordinary (by simp only [advance,hit,pure,Except.pure];rfl),?_⟩
         change Related p q names (.stop _ (Machine.unwindStack ks _)) (.stop _ (Machine.unwindStack ls _))
         rw [stack.unwind]
+        simp only [Machine.Frame.unwinding,site.faultPriority h]
         exact .stop rfl
       | ret ok =>
         have hit := site.exit h (.inr ⟨ok,rfl⟩)
@@ -91,7 +94,7 @@ private theorem matched (lookup : ∀ n ∈ names, Covered p q names n)
           simp only [advance,h,pure,Except.pure,Except.ok.injEq] at ran
           subst left
           exact .inr ⟨_, .ordinary (by simp only [advance,hit,pure,Except.pure]),.stop rfl⟩
-        | push yes no tail =>
+        | push _ yes no tail =>
           simp only [advance,h,pure,Except.pure,Except.ok.injEq] at ran
           subst left
           refine .inr ⟨_,.ordinary (by simp only [advance,hit,pure,Except.pure];rfl),.next ?_ tail⟩
@@ -136,7 +139,7 @@ private theorem matched (lookup : ∀ n ∈ names, Covered p q names n)
                 rfl),?_⟩
               unfold frame
               rw [Link.entrySlots_eq pair.header.1 inputs]
-              exact .next (pair.enter local_) (.push yes (fun may => no (may.refusal lhs rhs)) stack)
+              exact .next (pair.enter local_) (.push (site.priority h) yes (fun may => no (may.refusal lhs rhs)) stack)
             · simp [Option.isSome_iff_ne_none,local_,throw] at step
 
 /-- Only an unconditional jump can disappear. Every other step performs

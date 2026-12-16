@@ -4010,6 +4010,14 @@ A return evaluates its results first.
 An explicit `fail` also closes active scopes. `break`, `continue` and
 `or retry` close only the scopes the transfer leaves.
 
+An escaping fault also closes plain `using` registrations, including
+those in suspended callers. Suppose you acquire `one` and `two`, then
+register `using two` and `using one`. If both remain in the caller, a
+fault releases `one` before `two`. Moving the operation into a helper
+preserves that order. Each callee settles the values transferred to it
+first. A fault skips `using on fail` handlers. Any owners still live
+after the registered drops undergo [Core fault cleanup](../../core/spec/SPEC.md#disposal-and-fault-cleanup).
+
 ```vive
 fn pair(page:word) -> found:word
   using first := claim(page)?
@@ -7709,7 +7717,7 @@ For `n = 2`, success gives `accepted` to the caller and the result is 2. For `n 
 <a id="s-owner-014"></a>
 <a id="s-owner-015"></a>
 <a id="s-owner-016"></a>
-**S-OWNER-012 through S-OWNER-016 - Lexical cleanup.** `using` registers disposal when initialization succeeds. `using on fail` registers disposal only on the refusal path. A scope exit closes the affected registrations in reverse order. A loop transfer leaves only the scopes between the current statement and its target. End conflicting loans before releasing their backing. [Scoped disposal](#scoped-disposal) · [Refusal handlers](#release-owners-on-refusal)
+**S-OWNER-012 through S-OWNER-016 - Lexical cleanup.** `using` registers disposal when initialization succeeds. `using on fail` registers disposal only on the refusal path. A scope exit closes the affected registrations in reverse order. An escaping fault closes plain registrations in each suspended caller before releasing its other retained owners. A loop transfer leaves only the scopes between the current statement and its target. End conflicting loans before releasing their backing. [Scoped disposal](#scoped-disposal) · [Refusal handlers](#release-owners-on-refusal)
 
 When cleanup can itself fail, handle its outcomes explicitly. Choose which error to return and who owns any retry value. The [two-lease example](examples/scoped-duty-matches.vive) shows both choices. `run_keep` preserves an earlier error. `run_replace` lets a later close error replace it. Both close the inner lease first. The [recursive version](examples/ordinary-duty-matches.vive) can refuse with every lease live, after one close, or after the last close. The [record example](examples/resource-record-site.vive) keeps an independent copy across a match and closes the lease even if a selected field refuses.
 

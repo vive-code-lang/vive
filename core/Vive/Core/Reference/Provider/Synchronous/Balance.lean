@@ -12,13 +12,13 @@ open Ownership Machine Destruction
 open FrameOccupancy.Composition (Certificate Inputs)
 variable {s : Service σ} {req : Replay.Request p f}
 
-theorem retired (entries : Accounts (retained req :: ks.map (·.caller)) taken_) :
+theorem retired (entries : Accounts ((retained req).unwinding :: ks.map (·.unwinding)) taken_) :
     disposed req ks m = (total taken_).apply m :=
-  (unwind_active (retained req) ks m).trans (unwind_inventory entries m)
+  (unwind_active (retained req).unwinding ks m).trans (unwind_inventory entries m)
 
 theorem disposal (funds : assets (retained req) ks .capacity ≤ m.held) :
     Balance (assets (retained req) ks) m (fun _ => 0) (disposed req ks m) := by
-  obtain ⟨es,ok⟩ := stack_accounts (retained req :: ks.map (·.caller))
+  obtain ⟨es,ok⟩ := stack_accounts ((retained req).unwinding :: ks.map (·.unwinding))
   rw [retired ok]
   have enough : (total es).capacity ≤ m.held := by
     change Asset.capacity.units (total es) ≤ _

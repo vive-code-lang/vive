@@ -23,7 +23,12 @@ inductive Effect (p : Checked) (keys : List Pair) : Result Next → Result Next 
 private theorem Stack.release (h : Stack keys ks ls) (m : Memory) : Machine.unwindStack ks m = Machine.unwindStack ls m := by
   induction h generalizing m with
   | nil => rfl
-  | cons cur _ ih => cases cur; exact ih _
+  | cons cur _ ih =>
+    cases cur with
+    | here same =>
+      simp only [Machine.unwindStack,List.foldl_cons,Continuation.unwinding,Machine.Frame.unwinding]
+      rw [CheckedProc.samePriority same.body.2.2.2.2.2]
+      exact ih _
 
 theorem Active.enter (h : Related keys a b) (args : Slots) : Active keys (frame a args) (frame b args) := by
   simp only [frame,h.body.entries]
@@ -65,6 +70,7 @@ theorem Valid.advance (v : Valid p q keys) (cur : Active keys x y) (stk : Stack 
           change Effect p keys (.ok (.stop (.fault (diagnostic a pc)) (Machine.unwindStack ks _)))
             (.ok (.stop (.fault (diagnostic b pc)) (Machine.unwindStack ls _)))
           rw [stk.release,location first]
+          simp only [Machine.Frame.unwinding,CheckedProc.samePriority h.body.2.2.2.2.2]
           exact .done
         | step op y z => exact plain h stk first second (by rw [first] at noncall; exact noncall)
     | @invoke left ts args windows yes no right ts' first second called =>

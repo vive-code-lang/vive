@@ -19,7 +19,7 @@ theorem carried (frame_ : FrameOK c args f) (held : x.stored m)
     x.stored (memory next) ∨ ∃ g n, next = .next g ks n ∧ x.recovery f g m n := by
   cases InstructionStep.observed run with
   | fault site =>
-    obtain ⟨entries,valid⟩ := Destruction.stack_accounts (f :: ks.map Continuation.caller)
+    obtain ⟨entries,valid⟩ := Destruction.stack_accounts (f.unwinding :: ks.map Continuation.unwinding)
     obtain ⟨_,done⟩ := Destruction.fault_inventory p policy f ks m site valid
     cases Except.ok.inj (run.symm.trans done)
     exact .inl (Payload.keep held ⟨rfl,rfl⟩)

@@ -85,8 +85,9 @@ theorem parked (selected : g.findProc? p.name = some q) (fits : Fits g p.stack k
         (Visibility.restore visible (fun _ _ => rfl)).symm]
     exact .patch (ok.yesNo b)
   · intro m
-    simp only [Machine.unwindStack,List.foldl_cons,Machine.Frame.save]
-    rw [show moveArgs (d.slots p.owner s) args = d.slots p.owner (moveArgs s args) from Visibility.move.symm,d.unwind]
+    simp only [Machine.unwindStack,List.foldl_cons,Machine.Continuation.unwinding,Machine.Frame.unwinding,Machine.Frame.save]
+    rw [show moveArgs (d.slots p.owner s) args = d.slots p.owner (moveArgs s args) from Visibility.move.symm,
+      d.unwind (priority := q.prioritiesAt p.pc)]
 
 inductive CallPath (g : Checked) (p : Site) (d : Patch)
     (name : String) (ts : List Ty) (args : List Nat) (y n : Nat) : List CallWindow → Prop

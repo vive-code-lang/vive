@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Concurrency.Bridge
-import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Optimization
+import Vive.Core.KeyLower
+import Vive.Core.Native.Prepare
 import Vive.Compiler.Load
 
 /-! Eliminating unreachable dependencies can switch the selected
@@ -30,3 +32,22 @@ run_cmd
       let target ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false (boundary := .host))
       let all := name != "active_right" && file != "examples/dispatch-miss.vive"
       discard <| IO.ofExcept (verify target.graph name all)
+
+-- Removing either order changes the disposal trace without changing the worker code.
+run_cmd
+  let body := "proc trap in a:owner b:owner ok = err =
+  unwind a b
+  fault
+end
+proc caller in c:owner d:owner x:owner y:owner ok = err =
+  unwind c d
+  call trap x y ?
+  return ok
+end"
+  let p ← IO.ofExcept (Vive.Compiler.fromSource body)
+  for row in ["","unwind a b","unwind c d"] do
+    let q ← IO.ofExcept (Vive.Compiler.fromSource (if row.isEmpty then body else body.replace row ""))
+    let exact_ := Vive.Compiler.Optimization.align p q "caller"
+    let projected := Vive.Compiler.Optimization.checkProjection ⟨p.declarations,.frame⟩ p q "caller"
+    unless exact_.isOk == row.isEmpty && projected.isOk == row.isEmpty do
+      throwError "unexpected optimization decision after removing '{row}'"

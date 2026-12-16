@@ -16,8 +16,8 @@ theorem Compatible.reverse (h : Compatible a b pc x y) : Compatible b a pc y x :
     · exact ⟨rfl,local_,fun fault => (located fault).symm⟩
 
 theorem Body.reverse (h : Body a b) : Body b a := by
-  obtain ⟨leaf,args,init,size,body⟩ := h
-  exact ⟨leaf.symm,args.symm,init.symm,size.symm,fun i seen => (body i (size ▸ seen)).reverse⟩
+  obtain ⟨leaf,args,init,size,body,priority⟩ := h
+  exact ⟨leaf.symm,args.symm,init.symm,size.symm,fun i seen => (body i (size ▸ seen)).reverse,priority.symm⟩
 
 private theorem calls_reverse (size : a.code.size = b.code.size) (h : (y,x) ∈ calls b a) :
     (x,y) ∈ calls a b := by

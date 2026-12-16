@@ -82,8 +82,8 @@ theorem write (m : Hidden) (new : release v = id) (old : Inert s[i]!) (hit : i �
     m.view (s.set! i (some v)) = m.view s :=
   m.overwrite (by simp [Inert,forget,new]) old hit
 
-theorem unwind (m : Hidden) (s : Slots) (mem : Memory) :
-    releaseSlots (m.view s) mem = releaseSlots s mem := by
+theorem unwind (m : Hidden) (s : Slots) (mem : Memory) (priority : List Nat := []) :
+    releaseSlots (Cleanup.orderedSlots priority (m.view s)) mem = releaseSlots (Cleanup.orderedSlots priority s) mem := by
   apply Visibility.project_unwind
   intro i v _ _
   unfold forget
@@ -144,8 +144,9 @@ theorem Agree.public_ (eq : Agree m s t) (ok : ∀ i ∈ m, count ≤ i) : Visib
   simp only [Hidden.view,Visibility.get yes] at both
   rw [CallInventory.value_eq_join,CallInventory.value_eq_join,both]
 
-theorem Agree.unwind (eq : Agree m s t) : releaseSlots s mem = releaseSlots t mem := by
-  rw [←m.unwind s mem,eq,m.unwind]
+theorem Agree.unwind (eq : Agree m s t) (priority : List Nat := []) :
+    releaseSlots (Cleanup.orderedSlots priority s) mem = releaseSlots (Cleanup.orderedSlots priority t) mem := by
+  rw [←m.unwind s mem priority,eq,m.unwind t mem priority]
 
 theorem Agree.move (eq : Agree m s t) (args : List Nat) : Agree m (moveArgs s args) (moveArgs t args) := by
   simpa only [Agree,Hidden.view,Visibility.move] using congrArg (fun slots => moveArgs slots args) eq

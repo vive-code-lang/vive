@@ -68,7 +68,7 @@ From the repository root, run `./dev check source --test core/tests/integration/
 | Additive exit declarations | [check.py](check.py) reads two results on success, takes a clean refusal and checks invalid names or missing initialization. |
 | Propagated refusals | [propagate.py](propagate.py) follows owner transfer, cleanup, native faults and a long chain of guards. |
 | Calling a procedure with separate output sets | The [logical callers](logical_calls.py) read tuple or partial results inside the caller before crossing the C ABI. |
-| Generics and loans across the Surface–Core boundary | [frame_places.py](frame_places.py) checks split outputs, owner transfer and borrow origins across calls and packages. |
+| Generics and loans across the Surface–Core boundary | [frame_places.py](frame_places.py) checks split outputs, owner transfer and borrow origins across calls and packages. The [unwind fixture](frame_places/unwind.vive) checks disposal order before and after Core export on success, refusal and fault. |
 | Hexadecimal literals | [hex.py](hex.py) exercises masks, maximum-word arithmetic and invalid literals. |
 | Bitwise union | [word_or.py](word_or.py) compares Reference with compiled C and its Rust binding. |
 

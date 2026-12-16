@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Cleanup.Order
 import Vive.Core.Reference.Visibility.Calls
 
-/-! Eliminating a private write also removes the slot from fault unwinding.
-The value at every hidden slot must have no release effect. -/
+/-! Omitting a private write must preserve the slot's release effect.
+Slotwise equality works for any common unwind order. -/
 
 namespace Vive.Core.Reference.Visibility
 
@@ -57,8 +58,10 @@ theorem Clean.inert (clean : Clean m s) (hidden : m i = false) (slot : s[i]? = s
 
 /-- Unwinding the projected frame releases exactly the same owners, in
 the same order. This also holds for a caller parked across a nested call. -/
-theorem project_unwind {m : Mask} {s : Slots} {edit : Value → Option Value} (safe : ∀ i v, m i = false → s[i]? = some (some v) → releaseSlot (edit v) = release v) (mem : Memory) :
-    releaseSlots (project m edit s) mem = releaseSlots s mem := by
+theorem project_unwind {m : Mask} {s : Slots} {edit : Value → Option Value}
+    (safe : ∀ i v, m i = false → s[i]? = some (some v) → releaseSlot (edit v) = release v)
+    (mem : Memory) (priority : List Nat := []) :
+    releaseSlots (Cleanup.orderedSlots priority (project m edit s)) mem = releaseSlots (Cleanup.orderedSlots priority s) mem := by
   have same : (project m edit s).map releaseSlot = s.map releaseSlot := by
     apply Array.ext_getElem?
     intro i
@@ -73,7 +76,8 @@ theorem project_unwind {m : Mask} {s : Slots} {edit : Value → Option Value} (s
         | none => rfl
         | some v => exact congrArg some (safe i v visible h)
   simpa only [releaseSlots,Array.foldr_map] using
-    congrArg (fun (effects : Array (Memory → Memory)) => effects.foldr (fun f v => f v) mem) same
+    congrArg (fun (effects : Array (Memory → Memory)) => effects.foldr (fun f v => f v) mem)
+      (Cleanup.orderedSlots_map_eq priority same)
 
 theorem Clean.unwind (clean : Clean m s) (mem : Memory) :
     releaseSlots (erase m s) mem = releaseSlots s mem :=

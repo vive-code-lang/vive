@@ -31,7 +31,7 @@ def retained (q : Request p f) : Frame :=
   | receiver :: _ => {f with slots := f.slots.set! receiver none}
 
 def disposed (q : Request p f) (stack : List Continuation) (m : Memory) :=
-  unwindStack stack (releaseSlots (retained q).slots m)
+  unwindStack stack (releaseSlots (retained q).unwinding.slots m)
 
 def respond (q : Request p f) (ks : List Continuation) (reply : Stop) (m : Memory) : Next :=
   match reply with

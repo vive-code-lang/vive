@@ -12,7 +12,7 @@ open Ownership (Asset Balance)
     in machine order. No host invocation or worker can follow it. -/
 inductive Terminal (p : Checked) (policy : RunPolicy) (a : Activation) (w : World) : Task → World → Prop
   | fault (site : a.frame.proc.code[a.frame.pc]? = some .fault)
-      (inventory : Destruction.Accounts (a.frame :: a.stack.map (·.caller)) entries)
+      (inventory : Destruction.Accounts (a.frame.unwinding :: a.stack.map (·.unwinding)) entries)
       (ran : Machine.advance p policy a.frame a.stack w.memory = .ok (.stop (.fault msg) ((Destruction.total entries).apply w.memory))) :
       Terminal p policy a w (.returned (.fault msg) a.held a.banks)
         {w with memory := (Destruction.total entries).apply w.memory}
@@ -32,7 +32,7 @@ private theorem fault {a : Activation}
     (site : a.frame.proc.code[a.frame.pc]? = some .fault)
     (ran : step driver p cfg policy tick (w,h) (.active a) allow = .ok (last,v,h')) :
     Terminal p policy a w last v ∧ h' = h := by
-  obtain ⟨inv,entries⟩ := Destruction.stack_accounts (a.frame :: a.stack.map Machine.Continuation.caller)
+  obtain ⟨inv,entries⟩ := Destruction.stack_accounts (a.frame.unwinding :: a.stack.map Machine.Continuation.unwinding)
   obtain ⟨msg,released⟩ := Destruction.fault_inventory p policy a.frame a.stack w.memory site entries
   have final := Terminal.fault site entries released
   let result := Task.returned (.fault msg) a.held a.banks

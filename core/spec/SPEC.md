@@ -2732,6 +2732,13 @@ checks these resize providers separately from the Surface adapters.
 
 #### Disposal and fault cleanup
 
+When a callee faults, it settles the owners transferred to it. The suspended
+callers then unwind from nearest to oldest. An `unwind first second` row
+immediately before a call or `fault` gives the named places priority, in
+the written order. Only live owners retained by that frame participate. Remaining
+owners keep their checked destruction order. The row adds no instruction
+and leaves both ordinary continuations unchanged.
+
 `drop` requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. An opaque host value gains its disposer only through the matching host grant. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers.
 
 After an enabled disposal check and its restriction inference succeed, the declared type at a selected reachable drop, or at a caller slot retained in the recorded unwind inventory outside the transfer list, has a defined `dropParams` summary. Lean proves that no finite path from that slot’s declared type through owned record fields, buffer elements, slots or compact storage ends at a declared resource. The path may revisit the same record with the same type arguments. The checker substitutes the actual arguments into the field types.

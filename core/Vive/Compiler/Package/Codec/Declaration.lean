@@ -13,6 +13,7 @@ deriving instance ToJson, FromJson for Core.Effects.Permit, Core.Effects.Policy
 instance : ToJson Core.Line where
   toJson x := Json.mkObj <|
     (if x.issuers.isEmpty then [] else [("issuers",toJson x.issuers)]) ++
+    (if x.priorities.isEmpty then [] else [("priorities",toJson x.priorities)]) ++
     Json.opt "resolvedCall" x.resolvedCall ++
     Json.opt "literalTable" x.literalTable ++
     Json.opt "grantCut" x.grantCut ++
@@ -31,6 +32,7 @@ instance : FromJson Core.Line where
       keySnapshot := (← j.getObjValAs? (Option Bool) "keySnapshot").getD false,
       requiresSpawn := (← j.getObjValAs? (Option Bool) "requiresSpawn").getD false,
       issuers := (← j.getObjValAs? (Option (Array (Option String))) "issuers").getD #[],
+      priorities := (← j.getObjValAs? (Option (List Nat)) "priorities").getD [],
       resolvedCall := ← j.getObjValAs? _ "resolvedCall",
       literalTable := ← j.getObjValAs? _ "literalTable",
       grantCut := ← j.getObjValAs? _ "grantCut",

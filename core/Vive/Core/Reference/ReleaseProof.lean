@@ -24,7 +24,7 @@ theorem Separated.returned (sep : Separated m t) :
     at a fault. The specified capacities are returned in full. -/
 theorem fault_exactly_once (p : Checked) (policy : RunPolicy) (f : Machine.Frame)
     (stack : List Machine.Continuation) (m : Memory) (fault : f.proc.code[f.pc]? = some .fault)
-    (held : Accounts (f :: stack.map (·.caller)) entries) (sep : Separated m (total entries)) :
+    (held : Accounts (f.unwinding :: stack.map (·.unwinding)) entries) (sep : Separated m (total entries)) :
     ∃ message final, Machine.advance p policy f stack m = .ok (.stop (.fault message) final) ∧
       final = (total entries).apply m ∧
       (∀ id ∈ (total entries).owners, final.released.toList.count id = 1) ∧

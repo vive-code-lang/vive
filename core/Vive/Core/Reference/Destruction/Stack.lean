@@ -20,7 +20,7 @@ theorem unwind_inventory {frames : List Machine.Frame} (held : Accounts frames e
     returns the recorded capacity and preserves the rest of memory. -/
 theorem fault_inventory (p : Checked) (policy : RunPolicy) (f : Machine.Frame)
     (stack : List Machine.Continuation) (m : Memory) (fault : f.proc.code[f.pc]? = some .fault)
-    (held : Accounts (f :: stack.map (·.caller)) entries) :
+    (held : Accounts (f.unwinding :: stack.map (·.unwinding)) entries) :
     ∃ message, Machine.advance p policy f stack m = .ok (.stop (.fault message) ((total entries).apply m)) := by
   obtain ⟨message,ran⟩ := fault_unwind p policy f stack m fault
   exact ⟨message, by rw [ran,unwind_inventory held]⟩

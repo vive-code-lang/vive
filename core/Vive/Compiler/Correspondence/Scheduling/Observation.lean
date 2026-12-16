@@ -40,7 +40,7 @@ def snapshot : Scheduler.Task → Snapshot
 theorem Stack.callers (h : Stack p ns a b ks ls) : ks.map caller = ls.map caller := by
   induction h with
   | nil => rfl
-  | push yes _ _ ih => simp only [List.map_cons,caller,yes.header.2.1,ih]
+  | push _ yes _ _ ih => simp only [List.map_cons,caller,yes.header.2.1,ih]
 
 theorem Activations.worker_eq (h : Activations p ns a b) : worker a = worker b := by
   cases h with | at_ site saved => simp only [worker,site.header.2.1,saved.callers]

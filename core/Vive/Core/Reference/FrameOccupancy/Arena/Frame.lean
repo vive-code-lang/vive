@@ -157,7 +157,7 @@ theorem Current.advance (current : Current c q input f stack) (world : Valid p.r
   cases InstructionStep.observed ran with
   | @fault why after site =>
     have kept : Unchanged m after := by
-      obtain ⟨entries,valid⟩ := Destruction.stack_accounts (f :: stack.map Continuation.caller)
+      obtain ⟨entries,valid⟩ := Destruction.stack_accounts (f.unwinding :: stack.map Continuation.unwinding)
       obtain ⟨_,done⟩ := Destruction.fault_inventory p policy f stack m site valid
       cases Except.ok.inj (ran.symm.trans done)
       exact ⟨rfl,rfl⟩

@@ -2,6 +2,7 @@
 import Vive.Source.TypeGroups
 import Vive.Frontend.Header
 import Vive.Source.Call
+import Vive.Source.Targets
 import Vive.Source.LayoutQuery
 import Vive.Source.Syntax
 import Vive.Core.ByteFields
@@ -168,9 +169,10 @@ structure Reader where
   names : Std.HashSet String
   locals : Array Slot
   sourceLabels : Std.HashSet String
+  priorities : List Nat := []
 
 def start (p : Proc) : Reader :=
-  ⟨p, Std.HashSet.ofList (p.slots.map (·.name)), p.locals.toArray, {}⟩
+  ⟨p, Std.HashSet.ofList (p.slots.map (·.name)), p.locals.toArray, {}, []⟩
 
 def localSlot (resolve : Resolve) (params : List String) (loc token : String) : Result Slot := do
   if token.contains '=' then
@@ -207,13 +209,21 @@ def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)
   if r.sourceLabels.isEmpty && p.body.isEmpty then
     if let "locals" :: ws := ln.words then return ← declare resolve r ln.location ws
     p := {p with locals := r.locals.toList}
+  if let .text ("unwind" :: homes) := ln.content then
+    if homes.isEmpty || !r.priorities.isEmpty then throw s!"{ln.location}: expected one unwind list before a call or fault"
+    let slots := p.slots.map (·.name)
+    let priorities ← problemAt ln.location <| homes.mapM fun n => nameIndex "unwind place" (SourceSlots.operandName n) slots
+    return {r with proc := p, priorities}
   -- Drop the reader’s reference to p.body so appendLine can extend it in place.
-  let ⟨_,names,locals,sourceLabels⟩ := r
+  let ⟨_,names,locals,sourceLabels,priorities⟩ := r
   let (next,labels) ← problemAt ln.location do
+    let ln ← if priorities.isEmpty then pure ln else do
+      unless Source.Targets.unwindSite ln.content do throw "unwind must immediately precede a call or fault"
+      pure {ln with priorities}
     let line ← if fields.isEmpty then pure ln else
       ByteFields.resolveLine fields (FieldProjection.recordReceiver p) ln
     appendLine resolve records p sourceLabels line
-  return ⟨next,names,locals,labels⟩
+  return ⟨next,names,locals,labels,[]⟩
 
 def finish (loc : String) (p : Proc) : Result Proc := do
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
@@ -223,6 +233,7 @@ def finish (loc : String) (p : Proc) : Result Proc := do
 def read (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     (loc : String) (p : Proc) (body : Array Line) : Result Proc := do
   let r ← body.foldlM (step resolve records fields) (start p)
+  unless r.priorities.isEmpty do throw s!"{loc}: unwind must immediately precede a call or fault"
   finish loc r.proc
 
 end Body

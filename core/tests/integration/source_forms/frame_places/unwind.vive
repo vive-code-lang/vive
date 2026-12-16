@@ -1,0 +1,46 @@
+domain Count = 1..=7
+
+fn setup() -> first second third:owner
+  using on fail a := owner.new(1)?
+  using on fail b := owner.new(1)?
+  using on fail c := owner.new(1)?
+  a[0] = 0
+  b[0] = 1
+  c[0] = 2
+  return move a, move b, move c
+
+fn consume [trap] (take src:owner, read:&owner, x:word):Count
+  using src
+  guard x < 8
+  guard read[0] == 0
+  return Count(x)?
+
+fn probe [trap] (raw mode direct:word):word
+  one, two, send := setup()?
+  if mode == 0
+    using one
+    using two
+    if direct == 1
+      using on fail send
+      guard raw < 8
+      n := Count(raw)?
+      drop send
+      return word(n)
+    n := consume(move send, one, raw)?
+    return word(n)
+  using two
+  using one
+  if direct == 1
+    using on fail send
+    guard raw < 8
+    n := Count(raw)?
+    drop send
+    return word(n)
+  n := consume(move send, one, raw)?
+  return word(n)
+
+pub fn run(raw mode direct:word):word
+  let out:word
+  if try invoke probe(raw, mode, direct, out)
+    return out
+  return 9

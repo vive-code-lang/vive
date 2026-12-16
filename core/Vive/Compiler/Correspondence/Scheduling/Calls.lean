@@ -16,20 +16,23 @@ private theorem Stack.unwind_eq (s : Stack p scope a b ks ls) (m : Memory) :
     Machine.unwindStack ks m = Machine.unwindStack ls m := by
   induction s generalizing m with
   | nil => rfl
-  | push _ _ _ ih => exact ih _
+  | push priority _ _ _ ih =>
+    simp only [Machine.unwindStack,List.foldl_cons,Machine.Continuation.unwinding,Machine.Frame.unwinding,priority]
+    exact ih _
 
 theorem fault (s : Activations p scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some .fault)
-    (right : b.frame.proc.code[b.frame.pc]? = some .fault) :
+    (right : b.frame.proc.code[b.frame.pc]? = some .fault)
+    (priority : a.frame.proc.prioritiesAt a.frame.pc = b.frame.proc.prioritiesAt b.frame.pc) :
     Advance p scope Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
   cases s with
   | @at_ _ _ _ _ ks ls _ _ _ _ _ saved =>
-    dsimp only at left right
+    dsimp only at left right priority
     simp only [Scheduler.active,Scheduler.advanceFrame,hit left,hit right,
       Scheduler.allocation?,Machine.advance,left,right,pure,Except.pure,bind,Except.bind]
     refine ⟨.fault,?_⟩
     change {w with memory := Machine.unwindStack ks _} = {w with memory := Machine.unwindStack ls _}
-    rw [saved.unwind_eq]
+    simp only [Machine.Frame.unwinding,priority,saved.unwind_eq]
 
 theorem ret (s : Activations p scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some (.ret ok))
@@ -42,7 +45,7 @@ theorem ret (s : Activations p scope a b)
       Scheduler.allocation?,Machine.advance,left,right,pure_bind]
     cases saved with
     | nil => exact ⟨.ret,rfl⟩
-    | push yes no tail =>
+    | push _ yes no tail =>
       cases callers with
       | nil => rfl
       | cons caller rest =>
@@ -60,7 +63,7 @@ theorem call (cert : Certificate p q root pace) (s : Activations p cert.scope a 
     (no : cert.scope.refusal (.call name ts args windows) → Site p cert.scope a.frame.proc b.frame.proc k l)
     (attributes : Call cert.names a.frame.proc b.frame.proc a.frame.pc b.frame.pc (.call name ts args windows)) :
     Advance p cert.scope Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
-  obtain ⟨member,grant,tail⟩ := attributes
+  obtain ⟨member,grant,tail,priority⟩ := attributes
   obtain ⟨c,d,x,y,body⟩ := cert.lookup name member
   have cut : Capabilities.callCut a.frame.proc a.frame.pc c.decl = Capabilities.callCut b.frame.proc b.frame.pc d.decl := by
     rw [Capabilities.callCut,Capabilities.callCut,metadata_eq,metadata_eq,grant,body.header.capabilities]
@@ -94,7 +97,7 @@ theorem call (cert : Certificate p q root pace) (s : Activations p cert.scope a 
           simp only [pushed,Bool.and_false,Bool.false_eq_true,if_false]
           split
           · rfl
-          · exact ⟨.active (.at_ entered (.push yes (fun r => no (cert.returning x y r)) saved)),rfl⟩
+          · exact ⟨.active (.at_ entered (.push priority yes (fun r => no (cert.returning x y r)) saved)),rfl⟩
         · rfl
 
 end Vive.Compiler.Correspondence.Scheduling

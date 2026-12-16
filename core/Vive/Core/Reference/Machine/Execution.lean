@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Operations
+import Vive.Core.Cleanup.Order
 
 /-! Step and execute checked procedure frames, including calls, returns, and fault unwinding. -/
 namespace Vive.Core
@@ -42,9 +43,16 @@ inductive Stop where
   | returned (ok : Bool) (slots : Slots)
   | fault (message : String)
 
+/-- A fault skips both continuations. Only this descent uses the registered
+    destruction order. Slots transferred to the callee are already vacant. -/
+def Frame.unwinding (f : Frame) : Frame :=
+  {f with slots := Cleanup.orderedSlots (f.proc.prioritiesAt f.pc) f.slots}
+
+abbrev Continuation.unwinding (k : Continuation) := k.caller.unwinding
+
 /-- After the current frame, a fault visits saved callers from nearest to oldest. -/
 @[inline] abbrev unwindStack (stack : List Continuation) (mem : Memory) : Memory :=
-  stack.foldl (fun m k => releaseSlots k.caller.slots m) mem
+  stack.foldl (fun m k => releaseSlots k.unwinding.slots m) mem
 
 inductive Next where
   | stop (out : Stop) (mem : Memory)
@@ -62,7 +70,7 @@ inductive Next where
   let some instr := f.proc.code[f.pc]? | throw s!"reference: missing instruction at {f.pc}"
   match instr with
   | .fault =>
-    let mem := unwindStack stack (releaseSlots f.slots mem)
+    let mem := unwindStack stack (releaseSlots f.unwinding.slots mem)
     let loc := (f.proc.decl.body[f.pc]?.map (·.location)).getD f.proc.decl.location
     return .stop (.fault s!"{loc}: fault in procedure '{f.proc.decl.sourceName}'") mem
   | .ret ok =>

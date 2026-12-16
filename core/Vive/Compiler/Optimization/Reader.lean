@@ -123,22 +123,23 @@ private def Pairing.check (pair : Pairing) (graph : Checked) (proc selectedProc 
     Option (PLift (Rule exit graph proc selectedProc workers pair.positions views pc pair.relation i j)) :=
   match i, j with
   | .ret x, .ret y => if h : x = y ∧ exit x then some ⟨by rw [←h.1]; exact .ret x h.2⟩ else none
-  | .fault, .fault => some ⟨.fault⟩
+  | .fault, .fault =>
+    if order : proc.prioritiesAt pc = selectedProc.prioritiesAt pc then some ⟨.fault order⟩ else none
   | .step (.call name ts args ws) y n, .step (.call target other actual windows) yes no => do
     match found : workers.find? (·.name == target) with
     | none => none
     | some w =>
-      if h : w.source = name ∧ other = ts ∧ actual = args then
+      if h : w.source = name ∧ other = ts ∧ actual = args ∧ proc.prioritiesAt pc = selectedProc.prioritiesAt pc then
         let src := Arm.mk ws y n
         let dst := Arm.mk windows yes no
         let valid ← invocation? graph hints read workers (pair.positions pc) pair.positions (views pc)
           w (List.mem_of_find?_eq_some found) src dst ts args
         let resume ← pair.resumes? pc args dst
         return ⟨by
-          have selected := Rule.call (target := selectedProc) (exit := exit) (proc := proc) (views := views) (pc := pc) w src dst valid.down resume.down
+          obtain ⟨left,rfl,rfl,order⟩ := h
+          have selected := Rule.call (exit := exit) (views := views) w src dst valid.down resume.down order
           have named := List.find?_some found
           simp only [beq_iff_eq] at named
-          obtain ⟨left,rfl,rfl⟩ := h
           simpa only [left,named,Arm.ins,src,dst] using selected⟩
       none
   | i,j => match pair with

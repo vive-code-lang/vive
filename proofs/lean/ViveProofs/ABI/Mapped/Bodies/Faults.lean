@@ -82,8 +82,8 @@ private theorem forward (valid : Composition.Inputs graph.records c.group.root.p
       · cases bad
         have trap : traps w.worker := List.any_eq_true.mpr ⟨_,label_mem read,rfl⟩
         have resolved := (Inventory.contains c.group.selected).1
-        have here : releaseSlots s mem = mem :=
-          cleared c.frame resolved valid current size (passive_worker c stack trap) [] mem
+        have here : releaseSlots (Frame.mk w.proc pc s).unwinding.slots mem = mem :=
+          cleared c.frame resolved valid current size (passive_worker c stack trap) [] mem (w.proc.prioritiesAt pc)
         obtain ⟨ret,all⟩ := parents c stack trap
         obtain ⟨_,saved,_⟩ := current
         have prior := suspended c.frame resolved valid saved all mem

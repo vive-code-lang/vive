@@ -38,10 +38,12 @@ include cert resolved input_
 
 theorem cleared (now : Provider.Current p policy (Supply p.records) q (entrySlots q args) f stack)
     (fits : f.slots.size = f.proc.decl.slots.length) (plain : passive p.records f.proc)
-    (xs : List Nat) (m : Memory) : releaseSlots (moveArgs f.slots xs) m = m := by
+    (xs : List Nat) (m : Memory) (priority : List Nat := []) :
+    releaseSlots (Cleanup.orderedSlots priority (moveArgs f.slots xs)) m = m := by
   rw [releaseSlots,←Array.foldr_toList]
   apply drain
-  intro v hv
+  intro v moved
+  have hv := (Cleanup.orderedSlots_perm priority (moveArgs f.slots xs)).mem_iff.mp moved
   obtain ⟨i,hi⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp hv)
   have held : f.slots[i]?.join = some v := by
     have seen := congrArg Option.join hi
@@ -64,8 +66,8 @@ theorem suspended (saved : Provider.SavedPath p policy (Supply p.records) q (ent
   | @push proc start tail pc slots name types xs ws y n values parents callee prev prior site prep found leaf ih =>
     obtain ⟨⟨width,quiet⟩,rest⟩ := List.forall_mem_cons.mp plain
     have fit : slots.size = proc.decl.slots.length := by simpa [Frame.save,moveArgs_size] using width
-    have clean := cleared cert resolved input_ (f := ⟨proc,pc,slots⟩) ⟨_,prev,prior⟩ fit quiet xs m
-    change unwindStack tail (releaseSlots (moveArgs slots xs) m) = m
+    have clean := cleared cert resolved input_ (f := ⟨proc,pc,slots⟩) ⟨_,prev,prior⟩ fit quiet xs m (proc.prioritiesAt pc)
+    change unwindStack tail (releaseSlots (Cleanup.orderedSlots (proc.prioritiesAt pc) (moveArgs slots xs)) m) = m
     rw [clean]
     exact ih rest
 

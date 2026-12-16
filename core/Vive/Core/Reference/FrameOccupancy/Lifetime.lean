@@ -9,7 +9,7 @@ open Machine Destruction
 theorem advance_receipts (ran : advance p policy f stack m = .ok next) : Appends m (memory next) := by
   cases InstructionStep.observed ran with
   | fault site =>
-    obtain ⟨entries,valid⟩ := stack_accounts (f :: stack.map Continuation.caller)
+    obtain ⟨entries,valid⟩ := stack_accounts (f.unwinding :: stack.map Continuation.unwinding)
     obtain ⟨_,done⟩ := fault_inventory p policy f stack m site valid
     cases Except.ok.inj (ran.symm.trans done)
     exact .dispose _ _
@@ -68,7 +68,7 @@ theorem Balance.valid (h : Balance s m t n) (initial : Valid m s) : Valid n t :=
   omega
 
 theorem Valid.separated (valid : Valid m (assets f stack))
-    (actual : Accounts (f :: stack.map Continuation.caller) es) : Separated m (total es) := by
+    (actual : Accounts (f.unwinding :: stack.map Continuation.unwinding) es) : Separated m (total es) := by
   have owners (i : Nat) : (total es).owners.count i + m.released.toList.count i ≤ 1 := by
     have h := valid.owners i
     rw [← Asset.stack _ actual] at h
@@ -118,7 +118,7 @@ theorem Certificate.separated {root : CheckedProc} (cert : Certificate source p 
     (resolved : p.findProc? name = some root) (inputs : Inputs p.records root.decl args)
     (initial : Valid m (fun a => a.frame args)) (host : Accounted p oracle) (durable : Durable oracle)
     (ran : Provider.Prefix p policy oracle root args m start f stack mem last)
-    (account : Destruction.Accounts (f :: stack.map Continuation.caller) es) :
+    (account : Destruction.Accounts (f.unwinding :: stack.map Continuation.unwinding) es) :
     Destruction.Separated mem (Destruction.total es) :=
   ((cert.lifetime resolved inputs initial.capacity host durable ran).1.valid initial).separated account
 

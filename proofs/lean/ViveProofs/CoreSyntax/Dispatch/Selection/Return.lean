@@ -13,7 +13,7 @@ open Machine (Frame exec frame Continuation)
 open SlotTransfer (restored)
 
 def unwind (caller : Frame) (args : List Nat) (stack : List Continuation) (mem : Memory) :=
-  let suspended := {caller with slots := moveArgs caller.slots args} :: stack.map (·.caller)
+  let suspended := Frame.unwinding {caller with slots := moveArgs caller.slots args} :: stack.map (·.unwinding)
   (Destruction.unwindValues suspended).foldl (fun state value => release value state) mem
 
 theorem Layout.argument {j : Nat} {s : Slots} {worker : CheckedProc} (l : Layout q f d pc first) (given : d.transfer = .call args y n miss)
@@ -52,11 +52,15 @@ theorem returned (done : exec p policy fuel (frame worker (gatherArgs s f.args))
   rw [show fuel + v.toNat + 3 + extra = (fuel+1+extra) + (v.toNat+2) by omega,way.executes]
   exact resume extra
 
+/-- The selected call site determines how the suspended frame releases its retained slots. -/
 theorem faulted (done : exec p policy fuel (frame worker (gatherArgs s f.args)) [] m = .ok (.fault why,after))
     (stack : List Continuation) :
-    exec p policy (fuel + v.toNat + 3) ⟨q,entry,s⟩ stack m =
-      .ok (.fault why,unwind ⟨q,entry,s⟩ f.args stack after) := by
-  obtain ⟨dest,⟨_,call⟩,way⟩ := l.selected (p := p) (policy := policy) (ks := stack) (m := m) value target
+    ∃ dest, Invokes q f dest name ∧ Travel p policy q s stack m entry dest (v.toNat+2) ∧
+      exec p policy (fuel + v.toNat + 3) ⟨q,entry,s⟩ stack m =
+        .ok (.fault why,unwind ⟨q,dest,s⟩ f.args stack after) := by
+  obtain ⟨dest,inv,way⟩ := l.selected (p := p) (policy := policy) (ks := stack) (m := m) value target
+  refine ⟨dest,inv,way,?_⟩
+  obtain ⟨_,call⟩ := inv
   rw [show fuel + v.toNat + 3 = (fuel+1) + (v.toNat+2) by omega,way.executes]
   exact Machine.prepared_call_exec ⟨q,dest,s⟩ call (prepare_empty ..) known ordinary done stack
 

@@ -42,7 +42,7 @@ abbrev Fork (p : Checked) (names : List String) (a b : CheckedProc) (i j : Nat)
 
 def Call (names : List String) (a b : CheckedProc) (i j : Nat) : Op → Prop
   | .call n .. => n ∈ names ∧ (metadata a i).grantCut = (metadata b j).grantCut ∧
-      (metadata a i).tailCall = (metadata b j).tailCall
+      (metadata a i).tailCall = (metadata b j).tailCall ∧ a.prioritiesAt i = b.prioritiesAt j
   | _ => True
 
 instance : Decidable (Call names a b i j op) := by unfold Call; split <;> infer_instance
@@ -83,6 +83,7 @@ inductive Rule (p : Checked) (scope : Scope) (a b : CheckedProc) (i j : Nat)
       (next : R dst dst')
   | ret (left : a.code[i]? = some (.ret ok)) (right : b.code[j]? = some (.ret ok))
   | fault (left : a.code[i]? = some .fault) (right : b.code[j]? = some .fault)
+      (priority : a.prioritiesAt i = b.prioritiesAt j)
   | work (left : a.code[i]? = some (.step op y n)) (right : b.code[j]? = some (.step op y' n'))
       (ordinary : op ≠ .joinStart) (call : Call scope.names a b i j op) (yes : R y y') (no : scope.refusal op → R n n')
   | fork (left : a.code[i]? = some (.step .joinStart x n))
@@ -105,7 +106,9 @@ private def synchronize (p : Checked) (scope : Scope) (a b : CheckedProc) (i j :
   | some (.ret x),some (.ret y) =>
     if h : x = y then return ⟨[],fun _ => .ret left (by rwa [←h] at right)⟩
     throw (mismatch "returns")
-  | some .fault,some .fault => return ⟨[],fun _ => .fault left right⟩
+  | some .fault,some .fault =>
+    if priority : a.prioritiesAt i = b.prioritiesAt j then return ⟨[],fun _ => .fault left right priority⟩
+    throw (mismatch "fault cleanup orders")
   | some (.step op y n),some (.step op' y' n') =>
     if same : op = op' then
       have paired : b.code[j]? = some (.step op y' n') := by rwa [same]
@@ -126,7 +129,7 @@ private def synchronize (p : Checked) (scope : Scope) (a b : CheckedProc) (i j :
           let exits := (y,y') :: (if scope.refusal op then [(n,n')] else [])
           return ⟨exits,fun k => .work left paired join call
             (k (y,y') (by simp [exits])) (fun fail => k (n,n') (by simp [exits,fail]))⟩
-        throw (mismatch "call grants")
+        throw (mismatch "call grants, tail positions or cleanup orders")
     throw (mismatch "operations")
   | _,_ => throw (mismatch "instructions")
 

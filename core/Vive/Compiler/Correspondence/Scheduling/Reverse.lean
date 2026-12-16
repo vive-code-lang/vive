@@ -34,7 +34,7 @@ private theorem Rule.reverse (h : Rule p cert.scope a b i j R) :
   cases h with
   | jump l r next => exact .jump r l next
   | ret l r => exact .ret r l
-  | fault l r => exact .fault r l
+  | fault l r priority => exact .fault r l priority.symm
   | work l r op call yes no => exact .work r l op call.reverse yes no
   | fork l r one two workers no joins =>
     exact .fork r l two one (workers.reverse cert) (fun h => no (workers.2.2.2.2.2.2.1.trans h)) joins

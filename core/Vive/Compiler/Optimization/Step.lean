@@ -27,11 +27,9 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
     generalize kind : body.relation = rel at rule paired
     have related {pc s t} (h : rel pc s t) : body.relation pc s t := kind.symm ▸ h
     cases rule with
-    | fault =>
-      simp only [Machine.advance,l,r,pure,Except.pure]
-      change Steps source p workers n policy (.ok (.stop _ (Machine.unwindStack ks (releaseSlots s m))))
-        (.ok (.stop _ (Machine.unwindStack ls (releaseSlots t m))))
-      rw [agree.unwind,saved.unwind_eq]
+    | fault order =>
+      simp only [Machine.advance,l,r,pure,Except.pure,Machine.Frame.unwinding]
+      rw [order,agree.unwind (b.prioritiesAt pc),saved.unwind_eq]
       exact .ok (.done rfl)
     | ret ok accept =>
       rw [at_return (f := f) l,at_return (f := g) r]
@@ -79,7 +77,7 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
       have frames := replay.agree (safe post.pc taken) known frames
       rw [open_, performed (f := g) r matched.right, target]
       exact .ok (.later path (.pair body local_ (reached.performed r target) (related frames) saved))
-    | @call ts xs _ w from_ into transfer resume =>
+    | @call ts xs _ w from_ into transfer resume order =>
       obtain ⟨c,d,src,dst,⟨callee⟩⟩ := table w transfer.member
       have len := arity_eq transfer.count src
       have same := transfer.inputs (along .nil) agree
@@ -104,7 +102,7 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
             simp only [bind,Except.bind,←callee.leaf,foreign,Bool.false_eq_true,↓reduceIte,pure,Except.pure]
             refine .ok (.next (.enter callee internal ?_))
             rw [len]
-            refine .cons body local_ (agree.move _) transfer.actual ?_ (passing l transfer.input) saved
+            refine .cons body local_ (agree.move _) transfer.actual ?_ order (passing l transfer.input) saved
             intro ok can
             have allowed := allows_return (ws := from_.ws) src can
             exact ⟨transfer.route ok allowed,reached.branch l r allowed,fun h =>
@@ -130,10 +128,10 @@ private theorem Rule.called {instr : Instr} (site : instr = .step (.call name ts
       have no : external p name = false := plan.internal
       simp only [no,Bool.false_eq_true] at foreign
     · have := step.right; contradiction
-  | call w src dst valid resume =>
+  | call w src dst valid resume _ =>
     rcases one with ⟨hit,_⟩|hit <;> simp only [Arm.ins] at hit <;> cases hit <;> exact ⟨w,src,dst,rfl,rfl,resume,valid⟩
   | demanded need _ _ _ => cases need <;> rcases one with ⟨h,_⟩|h <;> cases h
-  | converged _ | ret _ _ | fault => rcases one with ⟨h,_⟩|h <;> cases h
+  | converged _ | ret _ _ | fault _ => rcases one with ⟨h,_⟩|h <;> cases h
 
 private theorem Active.invocation (table : ∀ w ∈ workers, Covered source p q workers w)
     (active : Active source p workers n f ks g ls) (ready : Ready source p workers n f ks ls policy m)

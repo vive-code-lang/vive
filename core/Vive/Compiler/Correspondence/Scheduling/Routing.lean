@@ -89,7 +89,7 @@ def action (tick : Nat) : Task → Option Action
 theorem Ready.operation_eq (h : Ready p scope a b) (pair : Activations p scope a b) :
     operation a = operation b := by
   cases h with
-  | jump l r _ | work l r _ _ _ _ | fault l r | ret l r | fork l r _ _ _ _ _ =>
+  | jump l r _ | work l r _ _ _ _ | fault l r _ | ret l r | fork l r _ _ _ _ _ =>
     simp only [operation,l,r,pair.site.header.2.1]
 
 /-- A parent and its unselected sibling. Selection of a given child

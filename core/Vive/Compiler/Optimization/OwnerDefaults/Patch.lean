@@ -161,8 +161,8 @@ theorem readArg (d : Patch) (s : Slots) (i : Nat) (a : Arg) :
       simp only [Reference.readArg,before,after]; rfl
     · exact Visibility.reg (by simp [eq])
 
-theorem unwind (d : Patch) (s : Slots) (i : Nat) (m : Memory) :
-    releaseSlots (d.slots i s) m = releaseSlots s m := by
+theorem unwind (d : Patch) (s : Slots) (i : Nat) (m : Memory) (priority : List Nat := []) :
+    releaseSlots (Cleanup.orderedSlots priority (d.slots i s)) m = releaseSlots (Cleanup.orderedSlots priority s) m := by
   apply Visibility.project_unwind
   intro j v _ _
   funext mem

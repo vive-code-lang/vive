@@ -41,7 +41,7 @@ private theorem Evidence.parameters
   | root => cases pair; simp [Homes.Holds]
   | push prior path site prepared _ _ ih =>
     cases pair with
-    | cons body _ _ _ _ pass rest =>
+    | cons body _ _ _ _ _ pass rest =>
       have held := WordFlow.onVisit (visited path) (cert.basis.arity left inputs prior) (ih rest)
       exact pass site held prepared
 

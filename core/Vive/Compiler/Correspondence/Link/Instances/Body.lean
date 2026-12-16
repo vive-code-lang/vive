@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link.Observation
+import Vive.Compiler.Correspondence.Link.Orders
 import Vive.Compiler.Correspondence.ProviderEquality
 
 /-! Multiple instances can have one named body. Compare calls by
@@ -24,7 +25,8 @@ instance : Decidable (Compatible a b pc x y) := by unfold Compatible; split <;> 
 def Body (a b : CheckedProc) :=
   a.decl.nativeLeaf = b.decl.nativeLeaf ∧ a.decl.args.length = b.decl.args.length ∧
   a.decl.locals.toArray.map Slot.byteSource = b.decl.locals.toArray.map Slot.byteSource ∧
-  a.code.size = b.code.size ∧ ∀ pc ∈ List.range a.code.size, Compatible a b pc a.code[pc]? b.code[pc]?
+  a.code.size = b.code.size ∧ (∀ pc ∈ List.range a.code.size, Compatible a b pc a.code[pc]? b.code[pc]?) ∧
+  a.priorityRows = b.priorityRows
 
 instance : Decidable (Body a b) := by unfold Body; infer_instance
 
@@ -45,7 +47,7 @@ inductive Point (a b : CheckedProc) (pc : Nat) : Prop where
       (called : (left,right) ∈ calls a b)
 
 theorem Body.point (h : Body a b) (pc : Nat) : Point a b pc := by
-  obtain ⟨_,_,_,size,covered⟩ := h
+  obtain ⟨_,_,_,size,covered,_⟩ := h
   by_cases inside : pc < a.code.size
   · have ok := covered pc (List.mem_range.mpr inside)
     unfold Compatible at ok

@@ -109,7 +109,7 @@ private theorem retry (pair : Activations p cert.scope a b) (rule : Ready p cert
     · exact call_reply pair hosts replies missL missR l r attrs.1 y n
     · apply simple <;> simp only [l,r,ordinary]
       all_goals rintro _ _ _ _ _ _ found; cases found; exact plain _ _ _ _ rfl
-  | jump l r _ | ret l r | fault l r | fork l r _ _ _ _ _ =>
+  | jump l r _ | ret l r | fault l r _ | fork l r _ _ _ _ _ =>
     apply simple <;> simp only [l,r,ordinary] <;> rintro _ _ _ _ _ _ found <;> cases found
 
 theorem advanceReady (pair : Activations p cert.scope a b) (rule : Ready p cert.scope a b) (hosts : rel s t)
@@ -141,7 +141,7 @@ private theorem conditional_eq (rule : Ready p scope a b) : conditional a = cond
   | @work op _ _ _ _ l r notFork _ _ _ =>
     rw [conditional,conditional,l,r]
     cases op <;> first | rfl | contradiction
-  | jump l r _ | ret l r | fault l r => simp [conditional,l,r]
+  | jump l r _ | ret l r | fault l r _ => simp [conditional,l,r]
 
 private theorem deny_eq (pair : Activations p cert.scope a b) (rule : Ready p cert.scope a b) (admit : Policies cert f g) :
     (conditional a && !(f a)) = (conditional b && !(g b)) := by

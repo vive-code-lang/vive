@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.CallOperands
+import Vive.Core.Cleanup.Order
 import Vive.Core.Native.Mask
 import Vive.Core.Check.Refusals
 import Vive.Core.CallEffects.Faults
@@ -14,7 +15,7 @@ open Vive.C (Statement go)
     other live owners, in checker-defined unwind order, are its responsibility. -/
 def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Result (List Nat) := do
   let some live := e.proc.unwindAt? pc | throw s!"missing checked unwind plan at {e.proc.decl.name}:{pc}"
-  return live.filter fun i => !passed.contains i
+  return Cleanup.prioritize (e.proc.prioritiesAt pc) (live.filter fun i => !passed.contains i)
 
 def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result (List (List Nat)) :=
   code.foldlM add []

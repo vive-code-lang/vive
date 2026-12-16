@@ -122,9 +122,7 @@ theorem patch_advance (selected : g.findProc? p.name = some q) (fits : Fits g p.
         exact .ok (.next aligned)
     | fault =>
       have run : advance g policy ⟨q,p.pc,d.slots p.owner s⟩ ks m = advance g policy ⟨q,p.pc,s⟩ ks m := by
-        simp only [advance,site]
-        have eq := d.unwind s p.owner m
-        congr 3
+        simp only [advance,site,Machine.Frame.unwinding,d.unwind (priority := q.prioritiesAt p.pc)]
       rw [run]; exact Together.same Matching.same _
 
 theorem Aligned.advance (rel : Aligned g f ks f' ks') :

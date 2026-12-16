@@ -163,9 +163,32 @@ private def lexicalInstruction (ins : Source.Instruction) : Compile Source.Instr
   | _ => pure ()
   return ins
 
+/-- Faults skip both lexical return paths. Preserve registered drops
+    when the frame's descending homes need reordering. -/
+private def State.unwind (st : State) (ins : Source.Instruction) : List String := Id.run do
+  if st.closing.isEmpty || !Source.Targets.unwindSite ins then return []
+  -- A source operand can lend a reference while its owner remains in
+  -- the caller. Only the physical call identifies transferred slots.
+  let owned := fun n =>
+    ((st.types[n]?.bind st.calls.storageType?).map Core.Ty.owns).getD true
+  let homes := st.closing.filterMap fun c =>
+    match c.words with
+    | ["drop",n] => if owned n then some n else none
+    | _ => none
+  let mut pending := homes
+  for i in [:st.localSlots.size] do
+    let next :: rest := pending | return []
+    let n := st.localSlots[st.localSlots.size-1-i]!.1
+    if n == next then pending := rest
+    else if owned n then return homes
+  return if pending.isEmpty then [] else homes
+
 private def append (site : Site) (content : Source.Instruction) : Compile Unit := do
   let st ← get
   let content ← if st.outer.isEmpty && st.localCalls.isEmpty then pure content else lexicalInstruction content
+  let priorities := st.unwind content
+  unless priorities.isEmpty do
+    modify fun s => {s with lines := s.lines.push ⟨site.line,.text ("unwind" :: priorities),s.file,site.column⟩}
   modify fun s => {s with newlyDeclared := [], lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
 
 def emitCall (site : Site) (target : String) (args : List String) (edge : Core.Check.Continuation) : Compile Unit := do

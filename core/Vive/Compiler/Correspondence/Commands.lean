@@ -100,9 +100,9 @@ private def emit (d : Proc) (line : Core.Line) : Proc :=
   {d with body := d.body.push line}
 
 private def appendStatement (s : Source) (input : Checked) (d : Proc) (location : String)
-    (words : List String) : Result Proc := do
+    (words : List String) (priorities : List Nat) : Result Proc := do
   let op :: args := words | return d
-  let raw : Core.Line := {location,content := .text words}
+  let raw : Core.Line := {location,content := .text words,priorities}
   match op with
   | "int.set" =>
     let dst :: src :: edge := args | return emit d raw
@@ -171,12 +171,13 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
       appendCall s d {raw with effectLimit := some limit} args
     else return emit d raw
 
-private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
+private def appendLine (s : Source) (input : Checked) (priorities : List Nat)
+    (d : Proc) (line : Vive.Source.Line) : Result Proc := do
   let line := Frontend.locatedLine d.origin line
   let line ← ByteFields.resolveLine s.byteFields (FieldProjection.recordReceiver d) line
   let (label,words) := Vive.Source.statement line.words
   let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
-  appendStatement s input d line.location words
+  appendStatement s input d line.location words priorities
 
 private def markAt (start : Bool) (i : Nat) := s!"(expression {start} {i})"
 
@@ -215,11 +216,18 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     o.reads.map (·.start) ++ o.reads.map (·.stop) ++ o.predicates.map (·.site))
   let stops := Std.HashSet.ofArray (o.calculations.map (·.stop))
   let mut d := {d with issuedIn := expanded.issuedIn origin}
+  let mut priority := []
   for i in [:lines.size+1] do
     if stops.contains i then d := {d with labels := (markAt false i,d.body.size) :: d.labels}
-    if let some guards := matchGuards[i]? then d ← guards.foldlM (appendLine s input) d
+    if let some guards := matchGuards[i]? then d ← guards.foldlM (appendLine s input []) d
     if starts.contains i then d := {d with labels := (markAt true i,d.body.size) :: d.labels}
-    if let some line := lines[i]? then d ← appendLine s input d line
+    if let some line := lines[i]? then
+      if let .text ("unwind" :: names) := line.content then
+        let places := d.slots.map (·.name)
+        priority ← names.mapM fun n => Frontend.nameIndex "unwind place" (SourceSlots.operandName n) places
+      else
+        d ← appendLine s input priority d line
+        priority := []
   return ← ValueInputs.expand d
 
 private def control? : List String → Option Statement

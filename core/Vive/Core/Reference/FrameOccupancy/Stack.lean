@@ -35,15 +35,17 @@ private theorem Asset.frames (a : Asset) (fs : List Frame) :
     rw [weight.append,ih,weight.cons,weight.perm _ (List.reverse_perm _),filter]
     rfl
 
-theorem Asset.stack {stack : List Continuation} (a : Asset) (valid : Accounts (f :: stack.map Continuation.caller) es) :
+theorem Asset.stack {stack : List Continuation} (a : Asset) (valid : Accounts (f.unwinding :: stack.map Continuation.unwinding) es) :
     a.units (total es) = assets f stack a := by
   rw [total,entries _ _ _ valid.2,empty,Nat.zero_add,valid.1,frames,weight.cons]
-  simp [assets,weight,List.map_map,Function.comp_def]
+  have same (g : Frame) : a.frame g.unwinding.slots = a.frame g.slots :=
+    weight.perm a.slot (Cleanup.orderedSlots_perm _ _)
+  simp [assets,weight,List.map_map,Function.comp_def,Continuation.unwinding,same]
 
 theorem fault (site : f.proc.code[f.pc]? = some .fault) (funds : assets f stack .capacity ≤ m.held)
     (ran : advance p policy f stack m = .ok out) :
     Balance (assets f stack) m (remaining out) (memory out) := by
-  obtain ⟨entries,valid⟩ := stack_accounts (f :: stack.map Continuation.caller)
+  obtain ⟨entries,valid⟩ := stack_accounts (f.unwinding :: stack.map Continuation.unwinding)
   obtain ⟨_,done⟩ := fault_inventory p policy f stack m site valid
   cases Except.ok.inj (ran.symm.trans done)
   have enough : (total entries).capacity ≤ m.held := by

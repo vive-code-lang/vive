@@ -38,7 +38,7 @@ theorem Session.machine (here : Session p outside post base f ks m) (plan : Plan
   obtain ⟨_,pos,_⟩ := state.position
   cases InstructionStep.observed ran with
   | fault site =>
-    obtain ⟨_,records⟩ := Destruction.stack_accounts (f :: ks.map Continuation.caller)
+    obtain ⟨_,records⟩ := Destruction.stack_accounts (f.unwinding :: ks.map Continuation.unwinding)
     obtain ⟨_,done⟩ := Destruction.fault_inventory p policy f ks m site records
     cases Except.ok.inj (ran.symm.trans done)
     exact ⟨held,inv.preserve (.ofRegions rfl rfl)⟩

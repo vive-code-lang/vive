@@ -38,10 +38,10 @@ def edges (left right : Checked) (a b : CheckedProc) (pc : Nat × Nat) :
   | some (.jump dst) => return [(dst,pc.2)]
   | some (.step op yes no) =>
     let some (.step other y z) := b.code[head b pc.2]? | throw (error ())
-    unless op = other do throw (error ())
+    unless op = other ∧ a.prioritiesAt pc.1 = b.prioritiesAt (head b pc.2) do throw (error ())
     return branches left right op yes no y z
   | some instr =>
-    unless b.code[head b pc.2]? = some instr do throw (error ())
+    unless b.code[head b pc.2]? = some instr ∧ a.prioritiesAt pc.1 = b.prioritiesAt (head b pc.2) do throw (error ())
     return []
   | none => throw (error ())
 
@@ -207,7 +207,15 @@ theorem Site.exit (s : Site p q names a b i j) (hit : a.code[i]? = some ins)
     b.code[head b j]? = some ins := by
   obtain ⟨_,h,_⟩ := s.valid
   rcases terminal with rfl|⟨_,rfl⟩ <;> simp only [edges,hit] at h <;> split at h <;>
-    first | assumption | contradiction
+    first | (rename_i same; exact same.1) | contradiction
+
+theorem Site.faultPriority (s : Site p q names a b i j) (hit : a.code[i]? = some .fault) :
+    a.prioritiesAt i = b.prioritiesAt (head b j) := by
+  obtain ⟨_,h,_⟩ := s.valid
+  simp only [edges,hit] at h
+  split at h <;> try contradiction
+  rename_i same
+  exact same.2
 
 theorem Site.step (s : Site p q names a b i j) (hit : a.code[i]? = some (.step op y z)) :
     ∃ l r, b.code[head b j]? = some (.step op l r) ∧ Site p q names a b y l ∧
@@ -218,11 +226,20 @@ theorem Site.step (s : Site p q names a b i j) (hit : a.code[i]? = some (.step o
   rename_i op' l r target
   split at h <;> try contradiction
   rename_i same
-  subst op'
+  obtain ⟨rfl,_⟩ := same
   cases h
   refine ⟨l,r,target,here (y,l) ?_,fun no => here (z,r) ?_⟩
   · unfold branches; split <;> simp
   · unfold branches; split <;> simp_all
+
+theorem Site.priority (s : Site p q names a b i j) (hit : a.code[i]? = some (.step op y z)) :
+    a.prioritiesAt i = b.prioritiesAt (head b j) := by
+  obtain ⟨_,h,_⟩ := s.valid
+  simp only [edges,hit] at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  rename_i same
+  exact same.2
 
 theorem Body.calls {pc : Nat} (pair : Body p q names a b)
     (fetch : a.code[pc]? = some (.step (.call n ts xs ws) y z)) : n ∈ names :=

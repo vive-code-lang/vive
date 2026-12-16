@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link.Observation
+import Vive.Compiler.Correspondence.Link.Orders
 import Vive.Compiler.Correspondence.Link.Pairs
 import Vive.Analysis.Membership.Decide
 import Vive.Compiler.Correspondence.ProviderEquality
@@ -25,7 +26,7 @@ abbrev Agrees (rename : Renaming) (names : List String) (a b : CheckedProc) (fix
     ∀ cb ∈ a.decl.callback, cb.1 ∈ names) ∧
   SameFrame a.decl b.decl ∧
   b.code = a.code.map (instruction rename) ∧
-  Closed a.code names
+  Closed a.code names ∧ a.priorityRows = b.priorityRows
 
 instance (rename : Renaming) (names : List String) (a b : CheckedProc) (fixedNativeNames : Bool)
     [DecidablePred (· ∈ names)] : Decidable (Agrees rename names a b fixedNativeNames) := by
@@ -61,7 +62,7 @@ theorem Agrees.fetch (same : Agrees rename names a b fixedNativeNames) (pc : Nat
 
 theorem Agrees.called {pc : Nat} (h : Agrees rename names a b fixedNativeNames)
     (found : a.code[pc]? = some (.step (.call n ts args windows) yes no)) : n ∈ names :=
-  h.2.2.2.2.2.called found
+  h.2.2.2.2.2.1.called found
 
 inductive Frames (rename : Renaming) (names : List String) : Frame → Frame → (fixedNativeNames : Bool := true) → Prop
   | here (same : Agrees rename names a b fixedNativeNames) : Frames rename names ⟨a,pc,s⟩ ⟨b,pc,s⟩ fixedNativeNames
@@ -82,7 +83,12 @@ private theorem Saves.unwind_eq (s : Saves rename names ks ls fixedNativeNames) 
     Machine.unwindStack ks mem = Machine.unwindStack ls mem := by
   induction s generalizing mem with
   | empty => rfl
-  | push h _ ih => cases h; exact ih _
+  | push h _ ih =>
+    cases h with
+    | here same =>
+      simp only [Machine.unwindStack,List.foldl_cons,Continuation.unwinding,Machine.Frame.unwinding]
+      rw [CheckedProc.samePriority same.2.2.2.2.2.2]
+      exact ih _
 
 inductive Steps (rename : Renaming) (names : List String) : Result Next → Result Next → (fixedNativeNames : Bool := true) → Prop
   | error : Steps rename names (.error msg) (.error msg) fixedNativeNames
@@ -115,6 +121,7 @@ theorem advance_related (valid : Valid p q rename names fixedNativeNames)
         change Steps rename names (.ok (.stop (.fault _) (Machine.unwindStack ks _)))
           (.ok (.stop (.fault _) (Machine.unwindStack ls _))) fixedNativeNames
         rw [saved.unwind_eq]
+        simp only [Machine.Frame.unwinding,CheckedProc.samePriority h.2.2.2.2.2.2]
         exact .fault
       | jump dst =>
         simp only [instruction] at fetched

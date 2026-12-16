@@ -35,7 +35,7 @@ theorem fault (st : Stack im notes policy base m f init ks ls) (signed : f.worke
       Together im notes policy base next (unwind c m.regions ls) := by
   obtain ⟨top,_,end_⟩ := st.unwinds signed c
   let frame := Machine.Frame.mk f.proc pc s
-  obtain ⟨entries,account⟩ := Destruction.stack_accounts (frame :: ks.map (·.caller))
+  obtain ⟨entries,account⟩ := Destruction.stack_accounts (frame.unwinding :: ks.map (·.unwinding))
   obtain ⟨message,actual⟩ := Destruction.fault_inventory p policy frame ks m ins account
   exact ⟨_,actual,by rw [end_]; exact .fault top⟩
 

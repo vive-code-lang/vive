@@ -54,7 +54,7 @@ theorem Watch.advance {p : Checked} {k : Watch p.records} (authority : k.carries
     (ran : Machine.advance p policy f stack m = .ok next) : k.after post m next := by
   cases InstructionStep.observed ran with
   | fault site =>
-    obtain ⟨_,records⟩ := Destruction.stack_accounts (f :: stack.map Machine.Continuation.caller)
+    obtain ⟨_,records⟩ := Destruction.stack_accounts (f.unwinding :: stack.map Machine.Continuation.unwinding)
     obtain ⟨_,done⟩ := Destruction.fault_inventory p policy f stack m site records
     cases Except.ok.inj (ran.symm.trans done)
     exact ⟨valid,fun _ _ => rfl⟩

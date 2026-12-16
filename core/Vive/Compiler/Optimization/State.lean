@@ -5,7 +5,8 @@ import Vive.Core.Reference.Provider.Prefix
 
 /-! Relate activations and parked callers through their own projections.
 Only the caller's actual arguments reappear on return. The invariant
-keeps all public slots, even those marked vacant on an exit. -/
+keeps all public slots, even those marked vacant on an exit. Parked
+frames agree on the call site's release order in case a callee faults. -/
 
 namespace Vive.Compiler.Optimization
 open Core Reference Reference.Machine Visibility Correspondence Correspondence.Frame
@@ -46,6 +47,7 @@ inductive Saved (source : Scope) (p : Checked) (workers : List Worker) (n : Nat)
         (if ok then y else z) = (if ok then yes else no) ∧ Reached p a b (if ok then yes else no) ∧
           (∀ {a b}, Agree (body.positions pc) (restoreArgs s args a) (restoreArgs t args b) →
             body.relation (if ok then yes else no) (restoreArgs s args a) (restoreArgs t args b)))
+      (order : a.prioritiesAt pc = b.prioritiesAt pc)
       (pass : Passing a.code[pc]? (shapes source p a pc params) seed)
       (tail : Saved source p workers n a.decl.args.length params (exits p a) ks ls) :
       Saved source p workers n args.length seed permitted
@@ -88,8 +90,8 @@ theorem Saved.unwind_eq (s : Saved source p workers n arity params permitted ks 
     Machine.unwindStack ls mem = Machine.unwindStack ks mem := by
   induction s generalizing mem with
   | nil => rfl
-  | cons _ _ same _ _ _ _ ih =>
-    simp only [Machine.unwindStack,List.foldl_cons,←same.unwind]
+  | cons _ _ same _ _ order _ _ ih =>
+    simp only [Machine.unwindStack,List.foldl_cons,Continuation.unwinding,Frame.unwinding,←order,←same.unwind _]
     exact ih _
 
 def resume (stack : List Continuation) (ok : Bool) (s : Slots) (mem : Memory) : Next :=
@@ -102,7 +104,7 @@ theorem Saved.resume_eq (saved : Saved source p workers n arity params permitted
     Related source p workers n policy (resume ks ok s mem) (resume ls ok t mem) := by
   cases saved with
   | nil => exact .done (seen equal)
-  | cons body local_ agree visible targets _ tail =>
+  | cons body local_ agree visible targets _ _ tail =>
     dsimp only [resume,Continuation.resume]
     obtain ⟨same,visit,wider⟩ := targets ok reached
     rw [same]

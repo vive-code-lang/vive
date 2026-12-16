@@ -38,7 +38,7 @@ private theorem Rule.map {R T : Location} (h : Rule p ns a b i j R)
   cases h with
   | jump l r h => exact .jump l r (f h)
   | ret l r => exact .ret l r
-  | fault l r => exact .fault l r
+  | fault l r priority => exact .fault l r priority
   | work l r op call y n => exact .work l r op call (f y) (fun reason => f (n reason))
   | fork l r u v workers no cases_ =>
     exact .fork l r u v workers (fun h => f (no h)) (fun x y => f (cases_ x y))
@@ -101,7 +101,8 @@ theorem Certificate.external (c : Certificate p q name pace)
 inductive Stack (p : Checked) (scope : Scope) :
     CheckedProc → CheckedProc → List Continuation → List Continuation → Prop where
   | nil : Stack p scope a b [] []
-  | push (yes : Site p scope a b y y') (no : BothRefuse c d → Site p scope a b n n')
+  | push (priority : a.prioritiesAt i = b.prioritiesAt j)
+      (yes : Site p scope a b y y') (no : BothRefuse c d → Site p scope a b n n')
       (rest : Stack p scope a b ks ls) :
       Stack p scope c d
         (⟨⟨a,i,slots⟩,args,parents,y,n⟩::ks) (⟨⟨b,j,slots⟩,args,parents,y',n'⟩::ls)

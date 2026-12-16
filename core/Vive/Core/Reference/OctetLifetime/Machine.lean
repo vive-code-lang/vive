@@ -27,7 +27,7 @@ theorem Session.machine (here : Session p post base f ks m) (plan : Covers p)
   obtain ⟨held,state,inv⟩ := here
   cases InstructionStep.observed did with
   | fault site =>
-    obtain ⟨_,records⟩ := Destruction.stack_accounts (f :: ks.map Continuation.caller)
+    obtain ⟨_,records⟩ := Destruction.stack_accounts (f.unwinding :: ks.map Continuation.unwinding)
     obtain ⟨_,done⟩ := Destruction.fault_inventory p policy f ks m site records
     cases Except.ok.inj (did.symm.trans done)
     exact ⟨held,inv.preserve (.ofRegions rfl rfl)⟩

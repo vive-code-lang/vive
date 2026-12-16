@@ -70,7 +70,10 @@ theorem Grant.fault (t : Grant w x) (m : Memory) : Machine.unwindStack [t.saved]
   apply dispose
   intro v present
   have mem : v ∈ (moveArgs t.frame.slots t.site.args).toList.filterMap id := by
-    simpa [Destruction.unwindValues,Grant.saved,Machine.Frame.save] using present
+    have order : t.saved.unwinding.slots.toList.Perm t.saved.caller.slots.toList :=
+      Cleanup.orderedSlots_perm _ _
+    apply (order.filterMap id).mem_iff.mp
+    simpa [Destruction.unwindValues] using present
   change v ∈ (moveArgs (e.slots t.slots) t.site.args).toList.filterMap id at mem
   rw [←Adapter.Env.clear] at mem
   obtain ⟨_,a,eq⟩ := List.mem_filterMap.mp mem

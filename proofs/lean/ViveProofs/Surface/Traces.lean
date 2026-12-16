@@ -113,7 +113,7 @@ private theorem callers_eq (s : Alignment.Stack p q names a b ks ls) :
     ks.map caller = ls.map caller := by
   induction s with
   | nil => rfl
-  | push _ _ _ ih => simp [caller, ih]
+  | push _ _ _ _ ih => simp [caller, ih]
 
 theorem snapshot_eq (h : Alignment.Related p q names left right) :
     snapshot left = snapshot right := by

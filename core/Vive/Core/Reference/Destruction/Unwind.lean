@@ -28,19 +28,19 @@ private theorem frames_in_order (frames : List Machine.Frame) (m : Memory) :
 
 /-- The suspended stack has the same effect as its ordered inventory. -/
 theorem unwind_in_order (stack : List Machine.Continuation) (m : Memory) :
-    Machine.unwindStack stack m = (unwindValues (stack.map (·.caller))).foldl (fun state v => release v state) m := by
+    Machine.unwindStack stack m = (unwindValues (stack.map (·.unwinding))).foldl (fun state v => release v state) m := by
   rw [←frames_in_order,List.foldl_map]
 
 theorem unwind_active (f : Machine.Frame) (stack : List Machine.Continuation) (m : Memory) :
     Machine.unwindStack stack (releaseSlots f.slots m) =
-      (unwindValues (f :: stack.map (·.caller))).foldl (fun state v => release v state) m := by
+      (unwindValues (f :: stack.map (·.unwinding))).foldl (fun state v => release v state) m := by
   rw [←frames_in_order,List.foldl_cons,List.foldl_map]
 
 /-- Unwinding these frames applies their entire destruction inventory. -/
 theorem fault_unwind (p : Checked) (policy : RunPolicy) (f : Machine.Frame)
     (stack : List Machine.Continuation) (m : Memory) (fault : f.proc.code[f.pc]? = some .fault) :
     ∃ message, Machine.advance p policy f stack m = .ok (.stop (.fault message)
-      ((unwindValues (f :: stack.map (·.caller))).foldl (fun state v => release v state) m)) := by
+      ((unwindValues (f.unwinding :: stack.map (·.unwinding))).foldl (fun state v => release v state) m)) := by
   rw [←unwind_active]
   simp only [Machine.advance,fault]
   exact ⟨_,rfl⟩
@@ -52,7 +52,7 @@ theorem fault_with_callers (p : Checked) (policy : RunPolicy) (f : Machine.Frame
     (fault : f.proc.code[f.pc]? = some .fault)
     (step : Machine.advance p policy f stack m = .ok (.stop (.fault why) after)) :
     Machine.advance p policy f (stack ++ extra) m = .ok (.stop (.fault why)
-      ((unwindValues (extra.map (·.caller))).foldl (fun state value => release value state) after)) := by
+      ((unwindValues (extra.map (·.unwinding))).foldl (fun state value => release value state) after)) := by
   simp only [Machine.advance,Machine.unwindStack,fault,pure,Except.pure] at step ⊢
   cases step
   rw [List.foldl_append, ← frames_in_order, List.foldl_map]
