@@ -1612,7 +1612,7 @@ private def Lexical.wordInput? (lex : Lexical) (env : Substitution.Bindings)
     (t : Token) : Option LocalMark := do
   match t.role with
   | .composed marks => guard (!(marks.lookup 0).any (·.width < t.text.length))
-  | .ordinary => guard (t.text.contains '{' || env.contains t.text)
+  | .ordinary => guard (Family.bracedName t.text || env.contains t.text)
   | .spelling _ | .privateWord .. => pure ()
   | _ => none
   lex.priorInput? env t t.text.length
