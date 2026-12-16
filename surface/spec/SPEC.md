@@ -6243,6 +6243,9 @@ For a tuple passed to another fragment, review MUST resolve the
 field names in the invocation that supplied it. A catalog and member read
 together by a typed argument or its default MUST use one assignment
 of the names to the row’s columns.
+This applies to direct reads in the statement as well. Review MUST
+keep each selected column’s original supplier when binding the
+catalog name, even when two modules declare the same name.
 When a default supplies the name of a new column, a later operand
 that selects that column MUST retain its value and site through
 helper calls. This applies to complete names and to individual

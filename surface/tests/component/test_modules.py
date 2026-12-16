@@ -2536,6 +2536,63 @@ pub fn run() -> dst:word
         choices = request("api", path="lib.vive", source=source)["templates"]["Give"]["expansions"]
         self.assertEqual([c["operands"] for c in choices], ["(dst,1)", "(dst,3)"])
 
+    def test_supplied_tuple_selects_statement_prices_before_substitution(self):
+        source = """codes A = A=3 B=0
+codes B = A=1 B=4
+codes Fee = A=7 B=8 Other=5
+fragment Quote(place dst,syntax names)
+  static for {names} in [(A,B)]
+    dst.u8[word({Book}::{Item})] = word(Fee::{Book})
+pub fragment Use(place dst,syntax fields)
+  expand Quote(dst,fields)
+"""
+        for names, expected in (("Book,Item", [7, 0]), ("Item,Book", [0, 8])):
+            app = f"""import issuer (Use)
+pub fn run(edit dst:mutbytes)
+  expand Use(dst,({names}))
+"""
+            run = request("run", path="app.vive", source=app, files={"issuer.vive": source},
+                          entry="run", inputs=["hex:0000"])
+            self.assertEqual(run["observation"]["mutableBytes"], [expected])
+
+        def review(text):
+            return request("api", path="issuer.vive", source=text)["fingerprint"]
+
+        pin = review(source)
+        for n in (0, 1, 3, 4, 5, 7, 8):
+            after = review(source.replace(f"={n}", "=2"))
+            self.assertEqual(after != pin, n in (0, 1, 7, 8))
+
+    def test_selected_catalog_comes_from_the_module_supplying_the_row(self):
+        inner = """codes A = B=1
+codes B = A=2
+fragment Cost(place dst,fee:u8={Book}::{Item})
+  dst = word(fee)
+pub fragment Quote(place dst,syntax names,syntax rows)
+  static for names in rows
+"""
+        prices = """import inner (Quote)
+codes A = B=7
+codes B = A=8
+pub fragment Read(place dst,syntax columns)
+  expand Quote(dst,columns,[(A,B)])
+"""
+
+        def review(source, helper):
+            return request("api", path="prices.vive", source=source, files={"inner.vive": helper})["fingerprint"]
+
+        for body in ("expand Cost(dst,0)\n    dst = word({Book}::{Item})",
+                     "expand Cost(dst,{Book}::{Item})", "expand Cost(dst)"):
+            helper = inner + "    " + body + "\n"
+            pin = review(prices, helper)
+            for pair, cost in (("Book,Item", 7), ("Item,Book", 8)):
+                app = f"import prices (Read)\npub fn run() -> dst:word\n  expand Read(dst,({pair}))"
+                run = request("run", path="app.vive", source=app, entry="run",
+                              files={"prices.vive": prices, "inner.vive": helper})
+                self.assertEqual(run["observation"]["result"], cost)
+                self.assertNotEqual(pin, review(prices.replace(f"={cost}", "=256"), helper))
+            self.assertEqual(pin, review(prices, helper.replace("=1", "=10").replace("=2", "=20")))
+
     def test_two_selected_default_members_keep_unrelated_prices_private(self):
         source = """codes Price = Pick=17 Spare=29 Other=31
 fragment Cost(place dst,x:u8=Price::{First},y:u8=Price::{Second})

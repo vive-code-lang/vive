@@ -498,6 +498,7 @@ private structure CellSource where
   varying : Array Origin := #[]
 
 private structure ColumnSites where
+  assignment? : Option Frame.Family := none
   home : Origin := ("",0)
   rows : Scopes := {}
   inputs : Captured := {}
@@ -3123,10 +3124,10 @@ private def ColumnSites.source? (sites : ColumnSites) (line : Nat) (word : Strin
     same supplied row. An open cell can also read an earlier column. -/
 private def ColumnSites.projections (sites : ColumnSites) (line : Nat) (names : List String) :
     List Nat := Id.run do
-  if sites.inputs.isEmpty || (sites.rows.at? line).all (fun g => g.loops.tail.isEmpty) then return []
+  if sites.inputs.isEmpty || sites.assignment?.isNone && (sites.rows.at? line).all (fun g => g.loops.tail.isEmpty) then return []
   let mut i := sites.rows.sites[line]?.getD 0
   let mut groups := []
-  let mut inline_ := false
+  let mut inline_ := sites.assignment?.isSome
   let mut supplied := false
   for _ in [:i] do
     if i == 0 then break
@@ -3158,6 +3159,10 @@ private abbrev BoundRow := List (String × Option CellOrigin)
 private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
     (names : List String) : Array Suppliers := Id.run do
   let mut rows : Array BoundRow := #[names.map fun k => (k,none)]
+  if let some a := sites.assignment? then
+    rows := a.rows.map fun row =>
+      let env := Frame.Substitution.environment a.names row
+      names.map fun k => (substitute k env,none)
   for i in groups do
     let g := sites.rows.groups[i]!
     let some loop := g.loops.head? | continue
@@ -3209,6 +3214,16 @@ private def ColumnSites.select (sites : ColumnSites) (line : Nat) (word : String
     let seen := cells.getD name []
     unless seen.contains site do cells := cells.insert name (site :: seen)
   return {defaults := [source.home],cells}
+
+private def ColumnSites.assign (s : ColumnSites) (line : Nat) (holes : Array String) : ColumnSites :=
+  let assignment? := (s.rows.at? line).bind fun g => (g.matching? holes true).bind List.head?
+  {s with assignment?}
+
+private def columnSources (home : Origin) (rows : Scopes) (inputs : Captured)
+    (links : Thunk Links) (owners : Array OperandScope) : ColumnSites :=
+  let rows := {rows with groups := rows.sourceRows?.getD rows.groups}
+  let cells := rows.groups.map fun g => Core.deferredIndex fun _ => suppliedSites? g links owners home inputs
+  {home,rows,inputs,cells}
 
 /-- A supplied collection can contain the same spelling from several
     files. Interpret its written cells in the scope that supplied them. -/
@@ -3692,10 +3707,11 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     expressionReads f b {} (.pure {}) (.pure {}) [] true source (operands? := some {path := f.file,tokens})
   let mut reads := available.direct ++ catalog.direct
   let mut columnTypes := available.columnTypes ++ (decls?.elim [] (·.rowInputs)).filter (·.traversal?.any (·.site == f.definitionId))
-  let select := fun use view (args : Thunk Captured) text =>
-    let ts := codeTokens f.definitionId text
+  let selectAt := fun origin use view (args : Thunk Captured) text =>
+    let ts := codeTokens origin text
     let terms := rejoinedTokens text ts
-    openSelections view f.definitionId (literals args.get) args terms use
+    openSelections view origin (literals args.get) args terms use
+  let select := selectAt f.definitionId
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
   let hasSelector := hasSelector f (indexedInputs b f scope) scope
@@ -3706,6 +3722,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
       (scopedSelectors f b scope.get (placeholders f) outer? (workerBodies := true)
         (links? := some links) (tuples := owners.get.2)).get
+    let sites := Core.deferredIndex fun _ =>
+      columnSources f.definitionId scopes scope.get owners.get.1 owners.get.2
     let margins := workerMargins f scopes
     let places := Core.deferredIndex fun _ => workerPlaces f scopes margins
     let supplied := Core.deferredIndex fun _ => scope.get.values.any (·.isSome)
@@ -3808,9 +3826,16 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           columnTypes := fields ++ columnTypes
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
-      let choose := fun args (word : String) =>
-        if supplied.get || word.contains '{' then [select (.body supplied.get) view args word] else []
-      let read := fun (loops : List Frame.Family) (text : String) =>
+      let read := fun (loops : List Frame.Family) (text : String) (selected : Bool) =>
+        let origins := Core.deferredIndex fun _ =>
+          (sites.get.assign i (holeNames text)).select i text
+        let choose := fun args (word : String) =>
+          if selected then
+            let homes := if text.front == '{' then origins.get.read word else []
+            let homes := if homes.isEmpty then [f.definitionId] else homes
+            homes.map fun home => selectAt home .input view args word
+          else
+          if supplied.get || word.contains '{' then [select (.body supplied.get) view args word] else []
         if loops.isEmpty then choose scope text else
           let slots? := statementRows f scope.get loops
           let (paths,_,earlier) := matchingColumns f scope.get links inputs loops
@@ -3819,14 +3844,26 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             let bound? := pairedSlots loops slots? pairs earlier
             let (args,terms) := selectedRows scope.get loops bound? none [text] String.join
             terms.toList.flatMap (choose (.pure args))
-      let rows := if let some group := site.filter (fun g => g.selected?.isSome && text.contains '{') then
-        -- Catalog operands have independent prices. Resolve only the
-        -- holes of a single catalog, member and field at a time.
-        let terms := if text.contains '[' || !Vive.Text.hasPair text ':' then [text] else
-          (operandGroups text true (spelled := true)).filterMap fun (parts : Array String) =>
-            if parts.contains "::" then some (String.join parts.toList) else none
-        terms.flatMap fun term => read (group.forTerm term) term
-      else read loops text
+      let groups : List TemplateDeclarations.Scope := if loops.isEmpty || !text.contains '{' then [] else
+        loopScopes scopes (scopes.sites[i]?.getD 0)
+      let rows := if let some group := site.filter (fun g =>
+          text.contains '{' && (g.selected?.isSome || groups.any (·.aliases?.isSome))) then
+        -- Preserve indexed reads. Select each independent catalog
+        -- operand before row substitution erases its input names.
+        let indexed := text.contains '[' || !Vive.Text.hasPair text ':'
+        let values := if indexed then read (group.forTerm text) text false else []
+        let operands := if !Vive.Text.hasPair text ':' then [] else operandGroups text true (spelled := true)
+        values ++ operands.flatMap fun (parts : Array String) =>
+          if !parts.contains "::" then [] else
+          let term := String.join parts.toList
+          let holes := holeNames term
+          let rows? := group.matching? holes
+          let selected := rows?.isSome || holes.any fun name =>
+            let owns := fun (g : TemplateDeclarations.Scope) => g.loops.head?.any fun (loop : Frame.Family) =>
+              loop.names.contains name || loop.names.contains (marker name)
+            (groups.find? owns).any (fun (g : TemplateDeclarations.Scope) => g.aliases?.isSome)
+          if indexed && !selected then [] else read (rows?.getD loops) term selected
+      else read loops text false
       for (values,fields) in rows do
         if outer?.isNone then reads := values ++ reads
         columnTypes := fields ++ columnTypes
@@ -4576,8 +4613,12 @@ private def mayNameRole (lexical : Source.FileExports) (roles : Frame.PlaceTypes
 private def captureColumns (sites : Thunk ColumnSites) (inputs : Thunk Keys) (line : Nat) (home : Origin)
     (target : NestedUse) (loops : List Frame.Family) (b : Review) (known : Captured) : List String × Bool := Id.run do
   if loops.isEmpty then return ([],false)
+  let foreign := Core.deferredIndex fun _ => sites.get.inputs.values.any (fun v => v.any (fun a => a.site.1 != home.1))
   let terms := target.operands.filterMap fun p =>
-    if omitted p || p.input.captured then none else some (operandText p)
+    if !omitted p && !p.input.captured then some (operandText p) else
+    if !foreign.get then none else
+    let text := operandText p
+    if Vive.Text.hasPair text ':' then some text else none
   if terms.isEmpty then return ([],false)
   let fields := (loops.flatMap (·.names.toList)).eraseDups
   let keys := operandAliases fields inputs
@@ -4620,8 +4661,9 @@ private def selectedOperands (known bound : Captured) (aliases : Keys)
     (written supplied : List Operand) : List Operand :=
   let marks := markers bound
   written.zipWith (fun p q =>
-    if p.input.captured || omitted p then q else
+    if omitted p then q else
     let raw := operandText p
+    if p.input.captured && !Vive.Text.hasPair raw ':' then q else
     let alias? := aliases[raw]?
     if raw.front == '[' || alias?.any (·.front == '{') || (workerText? known raw).isSome then
       {q with text := if raw.front == '{' then alias?.getD raw else raw} else
@@ -6663,9 +6705,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     if rowsOf.statements && selectors.get.sites.isEmpty then
       (scopedSelectors {f with statements := false} b local_ identity outer?).get else selectors.get
   let sites : Thunk ColumnSites := Core.deferredIndex fun _ =>
-    let rows := headerRows.get
-    let cells := rows.groups.map fun g => Core.deferredIndex fun _ => suppliedSites? g links owners f.definitionId known.get
-    {home := f.definitionId,rows,inputs := known.get,cells,margins := Thunk.mk fun _ => workerMargins f rows}
+    let columns := columnSources f.definitionId headerRows.get known.get links owners
+    {columns with margins := Thunk.mk fun _ => workerMargins f columns.rows}
   let headerLoops := fun j => if j == 0 then [] else (headerRows.get.at? j).elim [] (·.loops)
   let mut nests : List (Nat × ReturnScope) := []
   let mut guards := []
@@ -7132,6 +7173,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             if text.front == '[' || text.front == '{' && composed text then mentions open_ seen text else seen
           slots.filter used.contains
         let holes := if free.isEmpty then holes else (holes ++ free).eraseDups
+        let sites := group?.elim sites fun group => sites.map (·.assign line group)
         let (captures,retain) := if fieldChoices?.isSome then ([],false) else
           captureColumns sites inputs line f.definitionId target loops b declared
         let forward := Core.deferredIndex fun _ => sites.get.forward line captures
@@ -7250,6 +7292,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 if retain then available_ := available_.insert k {text := v}
               let keys := if retain then bound.toList else []
               let current := local_.insertMany keys
+              let read := if !retain then read else operandCodes b f.definitionId (bindings.map (·.insertMany keys))
               let apply := if !retain then supply else
                 let give := issue f.definitionId current (bindings.map (·.insertMany keys))
                 fun text values => (give text values).map fun a =>
@@ -7277,7 +7320,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   modify fun r => {r with tuples := r.tuples.push owner}
               let slots := if !g.statements && !projected then {} else
                 (holes.zip values).foldl (init := inherited) fun slots (k,v) =>
-                  if v == k && free.contains k then slots else slots.insert k (supply v none)
+                  if v == k && free.contains k then slots else slots.insert k ((bound[k]?).getD (supply v none))
               -- A marked column can fill a list or supply a name's leading segment.
               let fixed := Thunk.mk fun _ => literals slots
               let apply := if slots.isEmpty then apply else fun text values =>

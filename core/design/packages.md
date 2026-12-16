@@ -5013,6 +5013,15 @@ If two inputs read `Price::{First}` and `Price::{Second}`
 from columns of that same row, each can select `Price::A` or
 `Price::B`. An unrelated member such as `Price::C` stays out
 of the review unless another input can select it.
+The same choices appear under `constants` for a direct statement
+such as `dst.u8[word({Book}::{Item})] = word(Price::{Book})`.
+Both the offset and the stored value can change with the column names.
+With a row list passed from another module, the list can supply the
+catalog in `{Book}::{Item}`. The literal catalog in `Price::{Book}`
+still belongs to the module that wrote the statement.
+This distinction also applies to an explicit typed argument such as
+`expand Put(dst,{Book}::{Item})` or a default `fee:u8={Book}::{Item}`.
+Review the selected members before renewing an older template pin.
 Both `static for` and `static expand` show rows that constrain a call.
 The review reads a bracketed list across line breaks as one selector
 and keeps its row order. If an outer row supplies the keywords of

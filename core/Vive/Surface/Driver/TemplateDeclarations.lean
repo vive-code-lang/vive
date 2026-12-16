@@ -102,6 +102,8 @@ structure Scopes where
   rebound : Std.HashSet String := {}
   clauses : List (Nat × Clause) := []
   products? : Option (Array String) := none
+  /-- Original row suppliers before guard review removes unused inputs. -/
+  sourceRows? : Option (Array Scope) := none
 
 /-- A child reuses the parent's prepared imports and active invocation.
     Sibling uses share the lexical scopes of the parent's body rows. -/
@@ -1264,7 +1266,7 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
           {shown with rows? := shown.rows?.map mask,collections := shown.collections.map (fun (n,rs) => (n,mask rs))}
         else shown
       out := out.set! i shown
-  return {all with groups := out,rebound,guards := needed[0]!.getD {},clauses := []}
+  return {all with groups := out,sourceRows? := some all.groups,rebound,guards := needed[0]!.getD {},clauses := []}
 
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
