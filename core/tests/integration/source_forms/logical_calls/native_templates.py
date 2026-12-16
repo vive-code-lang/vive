@@ -380,6 +380,26 @@ pub fn caller():word
         self.assertEqual(observe(self.export(source, []))[0], 37)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_range_selects_a_column_beside_a_quoted_namesake(self):
+        source = """codes c = Base=3
+codes First = Base=5
+codes Second = Base=7
+fragment Add(place dst, syntax c, n:word=word({c}::Base))
+  dst = dst *% 10 +% n
+fragment Choose(place dst)
+  static for {c} in [First]
+    static for `c` in [Second]
+      expand Add(..)
+      expand Add(dst,c)
+      expand Add(dst,`c`)
+pub fn caller():word
+  dst := word(0)
+  expand Choose(dst)
+  return dst
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 537)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_protected_declaration_binds_the_supplied_destination(self):
         source = """fn add(left right:word):word => left *% 10 +% right
 fragment Put(place dst, syntax `left`, syntax right, syntax {middle})

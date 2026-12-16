@@ -284,6 +284,9 @@ def binding (origin : Option RowOrigin) (gap : Operand) (formal : String) : Stri
   let marks := if quoted && role.declared then
       role.marks.map fun (i,m) => (i,m.atKey spelling)
     else role.marks
+  -- Use.columnNames keeps the public label of a wrapped column beside
+  -- a protected name. A range selects that column through its hole.
+  let text := if role.declared && text == key then "{" ++ key ++ "}" else text
   return (text,{role with marks,modules})
 
 /-- A default has no caller tokens. Evaluate its source under the

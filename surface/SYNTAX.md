@@ -4270,6 +4270,9 @@ Quote a hyphenated input in an interpolation, as in `` {`first-name`} ``.
 A forwarding range `..` selects by role name across bare, quoted and
 braced inputs. With `` syntax {`item`} ``, `next(..)?` can pass the
 supplied place to `next(item:word)`.
+If two nested loops bind `{item}` and `` `item` `` and there is no bare
+`item` input, `expand Read(..)` forwards `{item}` for the `item` role.
+Write `expand Read(item)` to supply a catalog named `item` from your file.
 With `` fragment Read(syntax `item`) ``, both `expand Read(..)` and
 `expand Read(item)` in `static for item in [source]` supply `source`.
 If the helper reads `` `item`::One ``, the catalog is `source`.
