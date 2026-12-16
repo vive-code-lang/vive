@@ -73,6 +73,10 @@ private def View.requirements (v : View) (m : Member) (offer : LinkedWorker) (na
       bodyReads inputs.ownerReads reads (v.selections.conditionalReads m.signature.name)) ++
     Json.opt "bodyEffects" (effects.map fun es => Promises.unique (bodyEffects (source?.getD m.signature) es))
 
+private def callbackFacts (m : Member) : List (String × Json) :=
+  [("retained",toJson m.retained.mergeSort),("defaultFP",toJson m.abi.fp),
+   ("clobbersFP",toJson m.abi.clobbersFP),("parallel",toJson m.abi.parallel)]
+
 /-- A re-export can expose a specialization without selecting its worker.
     Keep the obligations of each target, naming only public workers. -/
 private def View.target (v : View) (caller n : String) : Json :=
@@ -83,8 +87,8 @@ private def View.target (v : View) (caller n : String) : Json :=
   Json.mkObj <| Json.opt "definition" name ++ v.requirements worker m.abi caller (some d) ++ [
     ("ensures",toJson (Promises.guarantees m)),
     ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
-    ("readOnly",toJson m.abi.readOnly),("ownerReads",toJson m.abi.ownerReads),("bankWrites",toJson m.abi.byteBankWrites),
-    ("defaultFP",toJson m.abi.fp),("clobbersFP",toJson m.abi.clobbersFP)]
+    ("readOnly",toJson m.abi.readOnly),("ownerReads",toJson m.abi.ownerReads),("bankWrites",toJson m.abi.byteBankWrites)] ++
+    callbackFacts m
 
 private def View.bindings (v : View) (caller : String) (b : ProcedureBindings) : Json :=
   let target := v.target caller
@@ -107,9 +111,7 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
     v.requirements worker m.abi name slice? ++ Json.opt "bindings" methods ++ Json.opt "provider" (providerFacts? d) ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
-    [("definition",toJson (d.linkageOrigin.getD d.origin,d.sourceName)),
-     ("retained",toJson m.retained.mergeSort),("defaultFP",toJson m.abi.fp),
-     ("clobbersFP",toJson m.abi.clobbersFP)]
+    [("definition",toJson (d.linkageOrigin.getD d.origin,d.sourceName))] ++ callbackFacts m
 
 /-- The representation of a sealed record can affect its uses even when
     its fields are invisible. Reduce each permission to its type parameters. -/

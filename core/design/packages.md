@@ -4354,6 +4354,15 @@ fields and exits, loan origins, generic requirements, method bindings,
 effects, provider trust, static rows and template parameters. A `module`
 line records each selector. Public declarations have a kind and a name.
 
+On each procedure and binding target, `defaultFP` reports whether the
+worker needs default floating-point controls and `clobbersFP` whether
+it can change them. `parallel` reports whether it reaches a parallel
+region or a thread-safe foreign call. Check all three when reviewing
+[ambient callbacks](#use-the-callers-floating-point-rounding-mode).
+A new parallel region can affect callers even if the old worker already
+declared `!{spawn}`. For a captured loan, check that its zero-based
+input position still appears in `retained` on the selected worker.
+
 A re-export appears under the name callers import. Type and template
 facts retain their checked identities. Redirecting an alias to a different
 domain is visible even when its range stays the same. An alias reports its

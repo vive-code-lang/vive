@@ -1373,6 +1373,24 @@ pub fragment Copy(v, place dest)
     assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
     assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
 
+    serial = """fn value(n:word):word => n
+pub fn spend(weights:bytes, n:word) !{spawn}
+  guard n < 100
+pub fn step<T>(weights:bytes, n:word) !{spawn}
+  guard n < 100
+bind step<word> spend
+"""
+    def workers(body):
+        rows = capture(serial.replace("pub fn step", body + "pub fn step"))["procedures"]
+        return rows["spend"], rows["step"]["bindings"]["targets"][0][1]
+
+    for row in workers(""):
+        assert not row["parallel"] and 0 in row["retained"]
+    for row in workers("  invoke parallel value(n, a) | value(n, b) ?\n"):
+        assert row["parallel"]
+    for row in workers("  other:u8[5] := ..0\n  part:mutbytes := edit other[..]\n  save part 71\n"):
+        assert 0 not in row["retained"]
+
     frame = "pub frame Pool data:owner n:word old:vacant\n  expose n\n  state ready n data\npub fn spare():word => 0\n"
     layout = capture(frame)
     assert layout["frames"]["Pool"] == {
