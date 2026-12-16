@@ -537,6 +537,7 @@ private structure OperandScope where
 private structure WorkerBindings where
   operands : Std.HashSet String := {}
   roles : List Fixed := []
+  receiver? : Option Origin := none
 
 private abbrev ColumnOffer := List String × Option String × Option String
 private abbrev OperandIssue := Origin × String × List CallStep × Array ColumnOffer ×
@@ -4986,7 +4987,8 @@ private def reviewedSettings (f : Frame.DeclarationFamily) : Frame.RoleDirective
       f.parameters.any (fun p => p.input matches .text) ||
       f.body.any (fun s => s.contains ':' || Frame.FamilyDirective.invokes s.toSubstring) then f.roles else #[]
 
-private def recordRole (b : Review) (role : Fixed) : StateM Reads Unit := do
+private def recordRole (b : Review) (role : Fixed)
+    (selected : String → Bool := fun _ => true) : StateM Reads Unit := do
   let name := renderedPattern (Source.labelName role.text)
   let some entry := b.roles.get[role.site]? | return
   let .ok source := entry.get | return
@@ -4996,12 +4998,25 @@ private def recordRole (b : Review) (role : Fixed) : StateM Reads Unit := do
   let possible := choices name fun _ => source.named.keys.toArray
   let saved := (← get).workerRoles.getD role.site {}
   let named := possible.foldl (init := saved.named) fun acc n =>
-    (source.named[n]?).elim acc (acc.insert n)
-  let fallback := open_ || (unknown && Identifier.valid name true)
+    if selected n then (source.named[n]?).elim acc (acc.insert n) else acc
+  let fallback := (open_ || (unknown && Identifier.valid name true)) && selected name
   let defaultType := if fallback then source.defaultType else saved.defaultType
   unless named.isEmpty && defaultType.isNone do
     let value := {source with named,defaultType}
     modify fun r => {r with workerRoles := r.workerRoles.insert role.site value}
+
+/-- An issued name can still have an ambient hole. Assign each
+    matching role to the module that supplies it at execution. -/
+private def recordIssuedRole (b : Review) (receiver? : Option Origin) (role : Fixed) : StateM Reads Unit := do
+  let some receiver := receiver?.filter (· != role.site) | return ← recordRole b role
+  let get? := fun k => b.roles.get[k]?.map fun r => r.get.map (·.toHeaderRoles)
+  let supplier := fun k =>
+    ((Frame.Logical.roleSupplier? k role.site receiver? get?).toOption.join).elim role.site Prod.fst
+  if role.text.contains '{' then
+    recordRole b role
+    recordRole b {role with site := receiver} (fun k => supplier k == receiver)
+  else
+    recordRole b {role with site := supplier role.text}
 
 /-- Carry a newly filled part with its list when another row can shadow it. -/
 private def retainParts (slots : Captured) (links : Links) (owners : Array OperandScope)
@@ -5583,7 +5598,7 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     let ls := live atLine
     selectedRoles b f.definitionId known ls slot (sites.get.select atLine slot) ()
       (fun _ _ role => recordRole b role) (issued := true)
-  for role in selected.roles do recordRole b role
+  for role in selected.roles do recordIssuedRole b selected.receiver? role
   for key in names do
     if selected.operands.contains key then continue
     -- An input may arrive as another column's hole. Project that row
@@ -6559,7 +6574,7 @@ private def headingRoles (ts : Array Token) : List Token :=
 /-- Bind the heading with the selecting call's columns. Distinct
     suppliers can issue the same role name in different rows. -/
 private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
-    (keys : List String) (receiver? : Option Review) : Option WorkerBindings := do
+    (keys : List String) (receiver? : Option Origin) : Option WorkerBindings := do
   let call ← path.issue true
   let headers ← if step.columns.isEmpty then some call.headers else (call.rows step.columns #[]).toOption
   let pad := call.pad ++ String.mk (List.replicate (2*step.columns.length) ' ')
@@ -6576,19 +6591,15 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
       stop := j+1
     -- A supplied mode or annotation can change the number of slots.
     -- Read the names that the complete, issued heading binds.
-    for value in headingRoles (bound.extract i stop) do
+    for value in headingRoles (Frame.rowTemplate (bound.extract i stop)) do
       for t in choices.getD (value.sourceLine,value.sourceColumn) [value] do
         let some origin := (Frame.ownerAt? sites t.toSite).bind (·.inputs?) | continue
         let name := Frame.Family.roleKey t.text
         unless Identifier.valid name true || name.contains '{' do continue
-        let supplier? := receiver?.bind fun b =>
-          let get? := fun k => b.roles.get[k]?.map fun r => r.get.map (·.toHeaderRoles)
-          (Frame.Logical.roleSupplier? name origin.definition (some step.target) get?).toOption.join
-        let role : Fixed := {site := supplier?.elim origin.definition Prod.fst,text := name}
-        roles := role :: roles
+        roles := ({site := origin.definition,text := name} : Fixed) :: roles
   -- A false arm leaves only indentation and empty rows.
   guard (stop != 0 || bound.all (fun t => t.text matches "<indent>" | "<dedent>" | "<eof>" | "(" | ")"))
-  return ⟨.ofList keys, roles⟩
+  return {operands := .ofList keys, roles, receiver?}
 
 /-- Open alternatives can share the projection of a closed call. An
     additional consumer input can supply a column and needs open review. -/
@@ -6610,7 +6621,8 @@ private def relayedRoles (b : Review) (h : SuppliedHeading) (inputs : Captured) 
   let step : CallStep := ⟨o.family.definitionId,o.line,columns⟩
   let key := (step :: path.steps,word,keys)
   if let some saved := (← get).workerCalls[key]? then return saved
-  let some picked := workerBindings? path step word keys (if receiving then some b else none) | return {}
+  let receiver? := if receiving then some step.target else none
+  let some picked := workerBindings? path step word keys receiver? | return {}
   modify fun r => {r with workerCalls := r.workerCalls.insert key picked}
   return picked
 

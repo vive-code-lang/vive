@@ -2123,7 +2123,9 @@ that input. Omitting the comma after a typed input keeps the next
 role separate. Review follows the inputs of the selected heading
 even when a column supplies a mode. A protected hole in an issued
 name can remain open to a caller’s column. The report MUST retain
-the provider’s matching role settings. A written type covers all
+the provider’s matching role settings. For a complete heading,
+apply supplier and receiver precedence separately to each
+matching name, including defaults. A written type covers all
 names in its group or the root of a selected field. Unused role
 declarations remain private.
 

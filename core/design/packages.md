@@ -6225,6 +6225,13 @@ An ordinary `syntax slot` can leave the protected hole in
 `pre_lane` role. The provider approval covers the matching
 declared names while the hole remains open.
 
+Suppose the sender declares `pre_r` and the receiving worker’s
+module declares both `pre_q` and `pre_r`. A caller’s column
+`` static for `slot` in [q,r] `` then uses the receiver’s
+`pre_q` and the sender’s `pre_r`. Changing the receiver’s
+`pre_r` leaves this approval intact. A default type in the
+sender also takes precedence over the receiver’s settings.
+
 In `fn(val tag_{slot} other:u8,edit pre_{slot}.bb.work:Holder):word`,
 both `tag_q` and `other` have the written type `u8`. The last
 input explicitly selects `bb.work` for editing. Changing the

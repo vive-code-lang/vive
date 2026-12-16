@@ -754,6 +754,16 @@ pub fn run() -> dst:word
             self.assertEqual(run(reader, outside), 917)
             self.assertEqual(pin(reader), pin(changed))
 
+        term = heading.replace("syntax term", "syntax slot,syntax term").replace("{slot}", "{`slot`}")
+        files["picker.vive"] = records + "signature edit: pre_r.aa.work:Holder\n" + term
+        scoped = outside.replace("  expand Read(dst)", "  static for `slot` in [q,r]\n    expand Read(dst)")
+        mixed = direct.replace("Give(dst,Take)", "Give(dst,Take,prior)")
+        mixed = mixed.replace("pre_q.bb.work:Holder", "pre_q.bb.work:Holder pre_r.bb.work:Holder")
+        changed = mixed.replace("pre_q.bb", "pre_q.aa")
+        self.assertEqual((run(mixed, scoped), run(changed, scoped)), (1626, 1834))
+        self.assertNotEqual(pin(mixed), pin(changed))
+        self.assertEqual(pin(mixed), pin(mixed.replace("pre_r.bb", "pre_r.aa")))
+
         explicit = "val tag_{slot} other:u8,edit pre_{slot}.bb.work:Holder"
         files["picker.vive"] = records + heading.replace("pre_{slot}", explicit)
         reader = receiver.replace("signature edit:", "signature: tag_q:u16\nsignature edit:")
