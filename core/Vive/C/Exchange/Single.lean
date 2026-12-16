@@ -26,8 +26,8 @@ theorem Match.swap (cert : Match ts ⟨base,ty,.swap l r a⟩ b yes no) {xs : Ar
     (init : Backed (.indexed base) cert.words.paths project h (dense xs)) :
     Agrees (.indexed base) cert.words.paths project (touched i.toNat j.toNat) yes no (b.run s live h) h
       ((Core.IndexedBuffer.swap xs i.toNat j.toNat).map (fun ys => dense ys)) := by
-  obtain ⟨e,_,ok,rfl⟩ := cert
-  let op := (Plan.mk base ty (.swap l r a)).block e.leaves yes no
+  obtain ⟨e,_,ok,snap,rfl⟩ := cert
+  let op := (Plan.mk base ty (.swap l r a)).block e.leaves yes no snap
   have cond : op.guard_.eval s live = some (decide (i.toNat < xs.size ∧ j.toNat < xs.size)) := by
     change test s _ = _
     rw [pair size left right known,same]
@@ -57,8 +57,8 @@ theorem Match.exchange (cert : Match ts ⟨base,ty,.exchange index var fixed_⟩
     (read : Reads s index i) (init : Backed ⟨base,[],var⟩ cert.words.paths project h (dense xs (some val))) :
     Agrees ⟨base,[],var⟩ cert.words.paths project (touched i.toNat none) yes no (b.run s live h) h
       ((Core.IndexedBuffer.exchange xs i.toNat val).map fun (ys,v) => dense ys (some v)) := by
-  obtain ⟨e,_,ok,rfl⟩ := cert
-  let op := (Plan.mk base ty (.exchange index var fixed_)).block e.leaves yes no
+  obtain ⟨e,_,ok,snap,rfl⟩ := cert
+  let op := (Plan.mk base ty (.exchange index var fixed_)).block e.leaves yes no snap
   let t := Ports.mk base [] var
   have cond : op.guard_.eval s live = some (decide (i.toNat < xs.size)) := by
     change test s (lt index (extent base fixed_)) = _

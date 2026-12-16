@@ -218,6 +218,21 @@ run_cmd
     throwError "exchanged another word of the same width"
 
 run_cmd
+  let code := "record Key repr C a b:u16 derive copy forget\n" ++
+    "record Other repr C a b:u16 derive copy forget\n" ++
+    "pub fn swap(edit keys:Key[2], val key:Key, other:Other):u16\n" ++
+    "  array.exchange keys 0 key ?\n  return other.a + key.a\n"
+  let .ok source := Compiler.fromSource code | throwError "missing key procedure"
+  let (src,_) ← IO.ofExcept (source.prepareRoots "swap")
+  let l ← IO.ofExcept (Native.Lowering.prepare src "swap" "vv_" true)
+  let .ok v := Compiler.Optimization.Exchange.verify l "swap" | throwError "missing array snapshot"
+  let unit := v.product.unit
+  let wrong := unit.definitions.map fun t =>
+    (t.replace "vv_obj_Key old" "vv_obj_Other old").replace "vv_obj_Key item" "vv_obj_Other item"
+  if (Compiler.Optimization.Exchange.validate l {unit with definitions := wrong}).isOk then
+    throwError "accepted an array snapshot through another record with the same fields"
+
+run_cmd
   let source ← Compiler.load "../../core/tests/integration/linked_calls/exchange-owner.vive"
   let (src,_) ← IO.ofExcept (source.prepareRoots "main")
   let l ← IO.ofExcept (Native.Lowering.prepare src "main" "vv_" true)

@@ -26,7 +26,7 @@ def runtime (header : String) : Move → Prop
 
 private theorem guard_ok {e : Native.Emitter} (moved : Operands e pc m k a) (used : runtime header m)
     (cert : C.Exchange.Match ts ⟨obj,ty,a⟩ b yes no) : helper header b.guard_ := by
-  obtain ⟨_,_,_,rfl⟩ := cert
+  obtain ⟨_,_,_,_,rfl⟩ := cert
   cases moved <;> first | exact used | rfl
 
 theorem origin (d : Linked out f pc site profile) :

@@ -79,20 +79,28 @@ private structure At where
   index : Expr
   deriving DecidableEq
 
-private def element (readOnly : Bool) : Read At := do
-  skip "(("
-  if readOnly then skip "const"
-  let ty ← named
-  let source ← after "*)" (Objects.Parser.field "data")
-  let idx ← after ")[" operand
+private def element (c : Code) : Read At := do
+  let (ty,source) ← if ← accept "((const" then do
+    let ty ← named
+    let source ← after "*)" (Objects.Parser.field "data")
+    guard ((Locals.source c source).any (·.ty == "vv_slice"))
+    skip ")"
+    pure (ty,source)
+  else do
+    let source ← Objects.Parser.field "data"
+    let some base := Locals.source c source | failure
+    let some decl := Declarations.lookup c.registry base.ty | failure
+    let .array ty _ := decl.form | failure
+    pure (ty,source)
+  let idx ← after "[" operand
   skip "]"
   return ⟨ty,source,idx⟩
 
 /-- Both sides of the exchange designate the same typed element.
     The old value travels through a fresh, block-local temporary. -/
 private def IndexGuard.exchange (g : IndexGuard) (c : Code) (ty tmp : String) : Read Action := do
-  let src ← element false
-  let dst ← after ";" (element false)
+  let src ← element c
+  let dst ← after ";" (element c)
   let value ← after "=" exterior
   let target ← after ";" exterior
   let old ← after "=" named
@@ -106,7 +114,7 @@ private def IndexGuard.exchange (g : IndexGuard) (c : Code) (ty tmp : String) : 
   return .exchange seq g.index slot (← Scalar.Parser.jump) g.no
 
 private def item (c : Code) (dst : Place) (g : Option IndexGuard) : Read (Nat × Elements × Expr × String) := do
-  let src ← element true
+  let src ← element c
   skip ";"
   guard (g.all fun t => decide (src.index = t.index))
   let some seq := elements c src.source (g.map IndexGuard.limit) src.ty | failure

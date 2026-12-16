@@ -27,8 +27,9 @@ private def block (types : Resources.Types) : Read Block := do
   skip "if (!("
   let checked ← contains <|> Condition.compare <$> Scalar.Parser.expression {}
   let no ← after "))" jump
-  let ops ← product types <|> reverse <|> Body.single <$> parts
-  return ⟨checked,ops,← jump,no⟩
+  if let some (ty,ops) ← optional (product types) then return ⟨checked,ops,← jump,no,some ty⟩
+  let ops ← reverse <|> Body.single <$> parts
+  return ⟨checked,ops,← jump,no,none⟩
 
 def statement (ts : Tokens) (types : Resources.Types := []) := block types ts
 

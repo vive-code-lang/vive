@@ -53,7 +53,8 @@ def Plan.guard_ (p : Plan) : Condition :=
   | .reverse first count => .compare (rangeTest n first count)
 
 def Plan.places (p : Plan) : Home × Home :=
-  let cell := Home.cell p.element p.store
+  let cast := if p.action matches .exchange _ _ (some _) then none else some p.element
+  let cell := Home.cell cast p.store
   match p.action with
   | .exchange i other _ => (cell i,.var other)
   | .field i position other => ((cell i).extend [memberName position],.var other)
@@ -67,8 +68,8 @@ def Plan.body (p : Plan) (fields : List Leaf) : Body :=
   | .reverse i n => .reverse i n ops
   | _ => .single ops
 
-def Plan.block (p : Plan) (fields : List Leaf) (yes no : String) : Block :=
-  ⟨p.guard_,p.body fields,yes,no⟩
+def Plan.block (p : Plan) (fields : List Leaf) (yes no : String) (snapshot : Bool) : Block :=
+  ⟨p.guard_,p.body fields,yes,no,if snapshot then some p.element else none⟩
 
 def Plan.type? (p : Plan) (ts : Resources.Types) : Option String :=
   match p.action with
@@ -81,7 +82,7 @@ structure Match (types : Resources.Types) (p : Plan) (b : Block) (yes no : Strin
   words : Compaction.Rearrange.Exchange
   element : p.type? types = some words.element
   layout : words.Complete types
-  instruction : b = p.block words.leaves yes no
+  instruction : ∃ snapshot, b = p.block words.leaves yes no snapshot
 
 def Match.check (ts : Resources.Types) (p : Plan) (b : Block) (yes no : String) :
     Option (Match ts p b yes no) := do
@@ -89,8 +90,8 @@ def Match.check (ts : Resources.Types) (p : Plan) (b : Block) (yes no : String) 
   | none => none
   | some name =>
     let e ← Compaction.Rearrange.exchange? ts name
-    if ok : b = p.block e.val.leaves yes no then
-      return ⟨e.val,by rw [found,e.property.1],e.property.2,ok⟩
+    if ok : b = p.block e.val.leaves yes no b.snapshot.isSome then
+      return ⟨e.val,by rw [found,e.property.1],e.property.2,_,ok⟩
     none
 
 end Vive.C.Exchange

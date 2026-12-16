@@ -10,9 +10,14 @@ open Scalar (Tokens)
 open Read (skip after equal load)
 
 private def cell : Read Home := do
-  let ty ← after "((" Read.named
-  let .field obj "data" ← after "*)" load | failure
-  let i ← Read.arg ")["
+  let ty ← if ← Read.accept "((" then do
+    let ty ← Read.named
+    skip "*)"
+    pure (some ty)
+  else pure none
+  let .field obj "data" ← load | failure
+  if ty.isSome then skip ")"
+  let i ← Read.arg "["
   skip "]"
   return .cell ty obj i
 
@@ -20,16 +25,12 @@ private def fields (h : Home) : Tokens → Home × Tokens
   | .symbol "." :: .name label :: ts => fields (h.extend [label]) ts
   | ts => (h,ts)
 
-def home : Tokens → Option (Home × Tokens)
-  | .symbol "(" :: ts => do
-    let raw := .symbol "(" :: ts
-    if let some (obj,tail) := cell raw then return fields obj tail
-    if let some (var,tail) := load raw then return fields (.var var) tail
-    let (parent,ts) ← home ts
-    return fields parent (← Scalar.Header.consume ")" ts)
-  | ts => do
-    let (var,ts) ← load ts
-    return fields (.var var) ts
+def home (ts : Tokens) : Option (Home × Tokens) := do
+  if let some (obj,tail) := cell ts then return fields obj tail
+  if let some (var,tail) := load ts then return fields (.var var) tail
+  let .symbol "(" :: ts := ts | none
+  let (parent,ts) ← home ts
+  return fields parent (← Scalar.Header.consume ")" ts)
 
 private def typeName : Tokens → Option (String × Tokens)
   | .name "unsigned" :: .name "char" :: ts => some ("unsigned char",ts)
@@ -59,19 +60,19 @@ def part : Read Assignment := do
   return ⟨ty,ptr,left,right⟩
 
 /-- Recover the declared leaves of a whole product exchange. -/
-def product (types : Resources.Types) : Read Body := do
+def product (types : Resources.Types) : Read (String × Body) := do
   let (ty,false) ← temp | failure
   let some shape := types.lookup ty | failure
   guard (shape matches .product _ | .object _)
   let old ← home
   let .cell elem .. := old.root | failure
-  guard (ty == elem && old.path.isEmpty)
+  guard (elem.all (· == ty) && old.path.isEmpty)
   let (dst,src) ← after ";" (C.Storage.Parser.snapshot ty home home)
   guard (old == dst)
   equal home src
   skip "= old; }"
   let fields ← liftM (Compaction.Rearrange.fields types (types.length+1) ty [])
-  return .single (fields.map (assignment dst src))
+  return (ty,.single (fields.map (assignment dst src)))
 
 def parts := Read.many part
 

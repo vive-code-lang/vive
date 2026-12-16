@@ -27,9 +27,9 @@ private def limits : C.Exchange.Condition → Option (Place × Place × Place)
 
 private def extract (buf i j : Place) : C.Exchange.Body → Option Exchange
   | .single ps => do
-    let .cell ty .. := (← ps.head?).left.root | none
-    let from_ := C.Exchange.Root.cell ty buf (.load (.outer i))
-    let to_ := C.Exchange.Root.cell ty buf (.load (.outer j))
+    let .cell (some ty) .. := (← ps.head?).left.root | none
+    let from_ := C.Exchange.Root.cell (some ty) buf (.load (.outer i))
+    let to_ := C.Exchange.Root.cell (some ty) buf (.load (.outer j))
     let leaves ← ps.mapM fun p => do
       guard (p.left.root = from_ ∧ p.right.root = to_ ∧ p.left.path = p.right.path)
       return Leaf.mk p.left.path p.type_ p.pointer

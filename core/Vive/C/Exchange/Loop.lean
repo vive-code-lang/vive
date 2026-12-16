@@ -44,8 +44,8 @@ theorem Match.reverse (cert : Match ts ⟨base,ty,.reverse l width⟩ b yes no)
     (init : Backed (.indexed base) cert.words.paths project h (dense xs)) :
     Agrees (.indexed base) cert.words.paths project (span i.toNat r.toNat) yes no (b.run s live h) h
       ((Core.IndexedBuffer.reverseRange xs i.toNat r.toNat).map (fun ys => dense ys)) := by
-  obtain ⟨e,_,ok,rfl⟩ := cert
-  let op := (Plan.mk base ty (.reverse l width)).block e.leaves yes no
+  obtain ⟨e,_,ok,snap,rfl⟩ := cert
+  let op := (Plan.mk base ty (.reverse l width)).block e.leaves yes no snap
   have cond : op.guard_.eval s live = some (decide (i.toNat+r.toNat ≤ xs.size)) := by
     change test s (rangeTest _ _ _) = _
     rw [range size left count,same]

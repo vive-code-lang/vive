@@ -86,8 +86,8 @@ theorem Match.field (cert : Match ts ⟨base,ty,.field index f var⟩ b yes no) 
     (init : Backed (.row base var f) cert.words.paths project h (members rows f val)) :
     Agrees (.row base var f) cert.words.paths project (touched i.toNat none) yes no (b.run s live h) h
       ((edit rows i.toNat f val).map fun (rs,x) => members rs f x) := by
-  obtain ⟨e,_,ok,rfl⟩ := cert
-  let op := (Plan.mk base ty (.field index f var)).block e.leaves yes no
+  obtain ⟨e,_,ok,snap,rfl⟩ := cert
+  let op := (Plan.mk base ty (.field index f var)).block e.leaves yes no snap
   let t := Ports.row base var f
   have cond : op.guard_.eval s live = some rows[i.toNat]?.join.isSome := by
     change Condition.eval s live (.present "vv_slots_has" base index) = _

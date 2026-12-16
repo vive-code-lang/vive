@@ -3288,6 +3288,10 @@ For each service profile, the reader finds the emitted C function by
 its complete formal signature, locates the label and parses the whole
 statement. It checks the test, both continuations and each temporary
 and assignment against the Core operands and both type layouts.
+A fixed array uses a direct subscript. Its declaration supplies the
+element type and count. A pointer-backed store must cast to the expected
+element type. A whole record snapshot must use that record's declared type,
+even when another record has identical fields.
 For a `repr C` record, it follows each declared member name through
 nested products. Try `./dev coverage core/examples/collect_once.vive demo`
 to see whole jobs exchanged with their two-word keys.

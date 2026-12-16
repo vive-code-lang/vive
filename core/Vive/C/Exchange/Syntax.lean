@@ -11,7 +11,7 @@ open Compaction.Rearrange (Leaf Path)
 
 inductive Root where
   | object (p : Place)
-  | cell (ty : String) (store : Place) (index : Expr)
+  | cell (cast : Option String) (store : Place) (index : Expr)
   deriving DecidableEq,Repr
 
 structure Home where
@@ -25,7 +25,7 @@ def Home.var : Place → Home
   | .field p name => (var p).extend [name]
   | p => ⟨.object p,[]⟩
 
-def Home.cell (ty : String) (store : Place) (index : Expr) : Home := ⟨.cell ty store index,[]⟩
+def Home.cell (cast : Option String) (store : Place) (index : Expr) : Home := ⟨.cell cast store index,[]⟩
 
 structure Assignment where
   type_ : String
@@ -52,6 +52,8 @@ structure Block where
   body : Body
   yes : String
   no : String
+  /-- A whole product is copied through a temporary of this declared type. -/
+  snapshot : Option String
   deriving DecidableEq,Repr
 
 end Vive.C.Exchange
