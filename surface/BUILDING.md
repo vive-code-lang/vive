@@ -596,6 +596,9 @@ A key such as `book=Tint_B::Color` identifies a catalog selected
 through the caller’s `book` argument.
 For `static for key in items` with `items=Keys` or `items=[Red]`,
 `rows` shows the default. A caller can still replace it with `[Blue]`.
+In `using f:Pick<{key}> := fn`, the caller’s `[Blue]` uses the
+caller’s type `Blue`. A default list `[Red]` written in the fragment
+uses its module’s type `Red`.
 Check `signatures` for all matches of a splice such as `..Hue_{key}`.
 If a bare family input shares a catalog’s name, check whether the selector
 quotes its root. A quoted root selects the literal catalog.

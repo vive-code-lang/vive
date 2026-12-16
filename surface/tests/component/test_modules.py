@@ -4739,6 +4739,30 @@ pub family Build name
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_stored_worker_keeps_the_supplier_of_each_type_argument(self):
+        owner = """type Lane = u8
+interface Pick<T>
+  fn get(self:&Self,x:T):T
+pub fragment Build(place dst,syntax items=[Lane]) local f
+  static for key in items
+    using f:Pick<{key}> := fn => x -% 1
+    dst = word(f.get(0)?)
+"""
+        client = """import owner (Build)
+type Lane = u16
+pub fn run() -> dst:word
+  expand Build(dst,[Lane])
+"""
+        def run(source):
+            call = request("run", source=source, path="main.vive",
+                           files={"owner.vive": owner}, entry="run")
+            return call["observation"]["result"]
+
+        self.assertEqual(run(client), 65535)
+        self.assertEqual(run(client.replace(",[Lane]", "")), 255)
+        with self.assertRaises(Diagnostic):
+            run(client.replace("type Lane = u16", ""))
+
     def test_selected_workers_keep_their_names_and_private_types(self):
         source = """type Width = word
 pub family Build name

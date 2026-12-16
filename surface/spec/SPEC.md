@@ -599,6 +599,10 @@ Passing the selection through another helper’s list or argument
 group preserves the supplier of each name and its row. An inner
 list may reorder or repeat the selected fields. Each row keeps its
 own target and operands even when two suppliers use the same names.
+Each type argument of a stored closure retains the scope of the
+cell or literal that supplied its name. If a caller supplies all
+of that name, an identically named type in the interface’s module
+cannot replace it, even when the caller’s name is unresolved.
 For a byte read or write, the review records the layouts selected
 where each row obtained the field's leading name.
 The review of a type or layout in a forwarded list joins the letters of
