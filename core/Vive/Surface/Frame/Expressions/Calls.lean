@@ -277,7 +277,8 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
     return ← resolveOperand {n with text := ".".intercalate (n.text :: fields)}
   if grant.isSome then return ← eval.value a grant
   let s ← get
-  eval.input a (← (operandContext s).inputReceiver? callee a f hint) hint
+  let (ty,expected) ← (operandContext s).inputReceiver callee a f hint
+  eval.input a ty expected
 
 private def protect (owner : TemporaryOwner) : Compile Unit :=
   closeOnExit owner.site owner.words owner.onSuccess

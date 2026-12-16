@@ -343,6 +343,22 @@ pub fn caller():word => Tags::Tag
 """)
             self.assert_rejected([VIVE, "check", self.source], "nonnegative integer or scalar member")
 
+    def test_nested_computations_borrow_at_the_requested_width(self):
+        fn = self.export("""fn sample<F:float>(x:&F):F => x
+fn read_int<I:integer>(x:&I):I => x
+pub fn caller(convert:bool) -> direct fused number:word
+  a := f32(sample(sample(18014399583223809)?)?)
+  b := f32(sample(fma(1, sample(18014399583223809)?, 0))?)
+  if convert
+    w:word := read_int(read_int(-1)?)?
+    return a.bits, b.bits, w
+  n:u8 := read_int(read_int(255 +% 1)?)?
+  return a.bits, b.bits, n.bits
+""", [c.c_bool])
+        assert observe(fn, False) == (0x5a800001, 0x5a800001, 0)
+        assert not fn(True, WORD(), WORD(), WORD())
+        self.check_framed("sourceProgram")
+
     def test_shared_integer_operands(self):
         fn = self.export("""fn add<T:integer>(edit total:T, d:&T)
   total += d

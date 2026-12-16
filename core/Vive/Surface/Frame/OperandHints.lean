@@ -610,20 +610,22 @@ private def Evidence.width (k : Evidence) := if k matches .signed then "i64" els
 @[inline] def OperandContext.contextualCall (e : Expr) : m Bool := do
   return (← h.callEvidence e).floatContext e
 
-/-- The expected argument keeps its type spelling. A word receiver can
-    encode a Boolean result. Untyped arithmetic or a choice can initialize
-    a temporary at the precision of a borrowed scalar. -/
-@[inline] def OperandContext.inputReceiver? (c : Callable) (e : Expr) (f : Source.Formal)
-    (hint : Option String) : m (Option String) := do
+/-- Select a slot type and an expected result. An open scalar producer
+    computes the value before the callee borrows its temporary. -/
+@[inline] def OperandContext.inputReceiver (c : Callable) (e : Expr) (f : Source.Formal)
+    (hint : Option String) : m (Option String × Option String) := do
   let ty := c.inputType? h.calls h.shapes e f hint
   let choice := e matches .call {text := "if word", ..} _
-  if arithmeticInput e || choice then
+  if arithmeticInput e || (e matches .call .. | .propagate ..) then
     if let some target := ty <|> hint then
       let loan := h.scalarLoan? target
-      if choice && h.shapes.isWord (loan.getD target) then return some "word"
+      if choice && h.shapes.isWord (loan.getD target) then return (some "word",hint)
       if let some scalar := loan then
-        unless (← h.callEvidence e) matches .typed do return some scalar
-  return ty
+        unless (← h.callEvidence e) matches .typed do
+          if arithmeticInput e || choice then return (some scalar,hint)
+          if h.shapes.fixedInteger scalar || (h.shapes.floatName? scalar).isSome then
+            return (some scalar,some scalar)
+  return (ty,hint)
 
 /-- A scalar slot preserves the width and written arguments of a
     computed operand. A call can accept the result hint directly. -/

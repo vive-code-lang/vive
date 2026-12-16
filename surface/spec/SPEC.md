@@ -1966,6 +1966,13 @@ bind `x:Tag<u8> := 1`. Then `[bump(id(x)?, 255)?, u16(1)][0]`
 yields 0. The addition wraps at eight bits before the array element
 widens. Use `bump<u16>(id(x)?, 255)?` to compute 256.
 
+An open numeric call can take the fixed integer width or floating
+precision of the temporary lent to the next call. With
+`fn sample<I:integer>(v:&I):I => v`,
+`n:u8 := sample(sample(255 +% 1)?)?` yields 0. In checked arithmetic,
+`w:word := sample(sample(-1)?)?` refuses when the signed result must
+convert to a word. [Scalar arguments](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 A Boolean can share a bare generic read or value parameter with a
 structural integer that admits both 0 and 1. The same rule applies
 to inferred fields and array elements. Given

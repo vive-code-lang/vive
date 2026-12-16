@@ -299,8 +299,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let operand := if grant.isSome then arg.readAs grant
     else if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
     else do
-      let some ty ← (scope.operandContext ctx).inputReceiver? c arg.term f hint | arg.readAs none hint
-      arg.pass ty hint
+      let (ty,expected) ← (scope.operandContext ctx).inputReceiver c arg.term f hint
+      let some ty := ty | arg.readAs none expected
+      arg.pass ty expected
   let slot ← inputSlot operand (detach || later)
   let value := slot.1
   let actual ← typeOf value

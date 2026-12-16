@@ -4,7 +4,7 @@ Use `f32` or `f64` to select a floating precision. Import an encoding with `fp.f
 
 Logical procedures and ambient formulas accept decimal literals such as `9.6`, `159.0` and `5.89e-3`. A typed destination, operand or parameter supplies the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision.
 
-With `fn square<F:float>(y:F):F => y*y` and `x:f32`, `square(0.1)? + x` rounds the literal, product and sum at binary32 precision. The same precision reaches the inner call in `square(square(0.1)? * 2)? + x`. The conversion sets the precision of an open floating result. For example, `f32(square(0.1)?)`, `f32(square(7)?)` and `f32(1 + square(7)?)` use binary32 throughout. In `f32(square<f64>(0.1)?)`, the literal and product round at binary64 before the conversion.
+With `fn square<F:float>(y:F):F => y*y` and `x:f32`, `square(0.1)? + x` rounds the literal, product and sum at binary32 precision. The same precision reaches the inner call in `square(square(0.1)? * 2)? + x`. The conversion sets the precision of an open floating result. For example, `f32(square(0.1)?)`, `f32(square(7)?)` and `f32(1 + square(7)?)` use binary32 throughout. In `f32(square<f64>(0.1)?)`, the literal and product round at binary64 before the conversion. A parameter such as `x:&F` lets an open floating expression compute at the selected precision before borrowing the value.
 
 ```text
 fn scale(x:f32):f32 => x * 0.98
