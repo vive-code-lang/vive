@@ -1115,19 +1115,24 @@ pub fn run() -> dst:word
         self.assertNotEqual(*reports)
 
     def test_fragment_defaults_can_supply_a_marker_or_a_live_name(self):
-        lib = """type Key = u16
+        lib = """type Box<T> = T
+type Key = u16
 fragment Width(place dst,syntax Key,n:word=sizeof<{Key}>())
   dst = n
 pub fragment Give(place dst,syntax put=Width,Key:word=23,syntax gap=..)
   expand put(dst,gap)
 """
-        for word in ('..', 'Key', '{Key}'):
-            source = lib.replace('gap=..', 'gap=' + word)
+        nested = 'Box<Box<Key>>'
+        for word, arg in (('..', 'gap'), ('Key', 'gap'), ('{Key}', 'gap'), (nested, 'gap'), ('..', nested)):
+            source = lib.replace('gap=..', 'gap=' + word).replace('put(dst,gap)', f'put(dst,{arg})')
             api = request('api', path='lib.vive', source=source)
-            reads = [x['inputs'][2].get('default') for x in api['templates']['Give']['expansions']
-                     if 'defaults' in x]
-            self.assertIn('sizeof<Key>()', reads)
-            self.assertEqual(set(api['aliases']), {'Key'})
+            calls = api['templates']['Give']['expansions']
+            ty = nested if nested in (word, arg) else 'Key'
+            self.assertIn(f'sizeof<{ty}>()', [c['inputs'][2].get('default') for c in calls if 'defaults' in c])
+            self.assertEqual(set(api['aliases']), {'Box', 'Key'} if ty == nested else {'Key'})
+            if ty == nested:
+                caller = next(c for c in calls if c['target'] == 'put')
+                self.assertIn('Key', caller['references'])
             source += 'pub fn run() -> dst:word\n  expand Give(dst)'
             self.assertEqual(request('run', path='lib.vive', source=source, entry='run')['observation']['result'], 2)
 

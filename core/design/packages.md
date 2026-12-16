@@ -4691,7 +4691,9 @@ the same expanded spelling. Compare `source` for the order and
 With `syntax gap=..`, check which inputs precede `gap` and the
 defaults applied by `expand put(dst,gap)`. For example, an earlier
 `Key:word=23` can supply the name `Key` in `sizeof<{Key}>()`.
-Older draft pins can mistake the initializer for the type name.
+The same lexical name applies in `Box<Box<Key>>`, even if the
+caller supplies the whole type as a syntax argument. Older draft pins
+can miss the inner alias or mistake its initializer for the type name.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in

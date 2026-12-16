@@ -477,17 +477,36 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     value.map fun a => {a with literal := true}
   else value
 
-private def liveInput (p : Frame.TemplateFormal) :=
-  p.input matches .capture .place | .capture (.value _)
+/-- A live input keeps its lexical name in a type or catalog selector. -/
+private def lexicalInputs (f : Frame.DeclarationFamily) (loops : List Frame.Family)
+    (known : Thunk Captured) : Thunk Captured × (String → Bool) :=
+  let site := f.definitionId
+  let live := fun (p : Frame.TemplateFormal) =>
+    (p.input matches .capture .place | .capture (.value _)) && !loops.any (·.names.contains p.key)
+  let types := Thunk.mk fun _ => f.parameters.foldl (init := known.get) fun args p =>
+    if !live p || !args.contains p.key then args else
+    let name := Frame.Family.roleKey p.key
+    let lexical : Fixed := {site,text := name,literal := true}
+    if loops.isEmpty || p.key.front == '{' then args.insert p.key (some lexical) else
+    -- An open column can own a hole while the bare name stays lexical.
+    let args := args.insert p.key (some {lexical with literal := false})
+    let args := args.insertIfNew (marker p.key) (some lexical)
+    if args.contains name then args else args.insertIfNew (marker name) (some lexical)
+  let liveName := fun name => f.parameters.any (fun p => p.key == name && live p)
+  (types,liveName)
+
+/-- An operand or a syntax default can use a live name anywhere
+    within a type. A bare unrelated name needs no substitutions. -/
+private def syntaxBindings (f : Frame.DeclarationFamily) (loops : List Frame.Family) (known : Captured) :=
+  let names := (lexicalInputs f loops (.pure known)).1
+  fun text => if known.isEmpty || Identifier.valid text true && !known.contains text then known else names.get
 
 private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
     (passed : Captured) (closed := false) : Captured :=
   f.parameters.foldl (init := {}) fun earlier p =>
     let value := passed[p.key]?.getD <| p.default?.bind fun text =>
-      let key := if text.front == '{' && !earlier.contains text then Frame.Family.unbraced text else text
-      if !p.input.captured && earlier.contains key && f.parameters.any (fun prev => prev.key == key && liveInput prev) then
-        some {site := f.definitionId,text := Frame.Family.roleKey key,literal := true}
-      else fixedArgument b f.definitionId earlier closed text
+      let args := if p.input.captured then earlier else syntaxBindings f [] earlier text
+      fixedArgument b f.definitionId args closed text
     earlier.insert p.key value
 
 private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
@@ -964,24 +983,6 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
     let item := if ty.front == '&' then ty.drop 1 else ty
     (fixedArgument b f.definitionId inputs.get closed item).toList.flatMap (nominalRefs b.providers)
 
-/-- A live input keeps its lexical name in a type or catalog selector. -/
-private def lexicalInputs (f : Frame.DeclarationFamily) (loops : List Frame.Family)
-    (known : Thunk Captured) : Thunk Captured × (String → Bool) :=
-  let site := f.definitionId
-  let live := fun (p : Frame.TemplateFormal) =>
-    liveInput p && !loops.any (·.names.contains p.key)
-  let types := Thunk.mk fun _ => f.parameters.foldl (init := known.get) fun args p =>
-    if !live p || !args.contains p.key then args else
-    let name := Frame.Family.roleKey p.key
-    let lexical : Fixed := {site,text := name,literal := true}
-    if loops.isEmpty || p.key.front == '{' then args.insert p.key (some lexical) else
-    -- An open column can own a hole while the bare name stays lexical.
-    let args := args.insert p.key (some {lexical with literal := false})
-    let args := args.insertIfNew (marker p.key) (some lexical)
-    if args.contains name then args else args.insertIfNew (marker name) (some lexical)
-  let liveName := fun name => f.parameters.any (fun p => p.key == name && live p)
-  (types,liveName)
-
 /-- Follow the types of layouts and conversions in source order. A forwarded
     expression and its type operands can come from different files. -/
 private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List Frame.Family)
@@ -1064,7 +1065,9 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
     let some next := ts[pos]? | continue
     let root := ts[pos-1]!
     let stop? := if next.text != "<" then none else
-      Parser.applicationEnd ts pos root next <|> Parser.applicationEnd shape.get pos root next
+      Parser.applicationEnd ts pos root next <|> Parser.applicationEnd shape.get pos root next <|>
+        -- A whole type operand can close two applications with `>>`.
+        if operand then Frame.DeclarationFamily.valueEnd shape.get flat true i i 0 ts.size true else none
     let some stop := stop? |
       let direct := operand && ((next.text matches ")" | "," | "]" | ">" | "<" | "[" | "<eof>") ||
         flat && root.endColumn < next.column)
@@ -4064,13 +4067,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         for pairs in choices_ do
           let use? := pairedSlots loops slots? pairs earlier
           let (local_,rows) := operandRows local_ loops all use?
-          -- Live values used as syntax supply their lexical name. A
-          -- default initializer does not replace that name in a type.
-          let live := Thunk.mk fun _ => lexicalInputs f loops (.pure local_)
+          let bindings := syntaxBindings f loops local_
           let supply := if g.assembly || outer?.isSome || fields?.isSome then fun text _ =>
             rowArgument b f.definitionId local_ siblings text else fun text observed =>
-            let args := if local_.contains text && live.get.2 text then live.get.1.get else local_
-            fixedArgument b f.definitionId args true text observed
+            fixedArgument b f.definitionId (bindings text) true text observed
           let read := operandCodes b f.definitionId (.pure local_)
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
             {origin := f.definitionId,fields,inputs := local_.toList,siblings}
