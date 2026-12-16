@@ -3090,6 +3090,24 @@ pub fn probe():word
         run = request("run", path="main.vive", source=source, entry="probe")
         self.assertEqual(run["observation"]["result"], 37)
 
+    def test_a_quoted_input_selects_the_same_member_and_suffix(self):
+        source = """codes Tag = i=5 j=6
+codes Book_i = Price=5
+codes Book_j = Price=6
+fragment Read(place dst, syntax key, n:word=word(Tag::{key}))
+  dst = n *% 10 +% word(Book_{key}::Price)
+fragment Select(place dst)
+  static for col in [i]
+    static for {col} in [j]
+      expand Read(dst,`col`)
+pub fn run() -> dst:word
+  expand Select(dst)
+"""
+        for spelling, result in [("col", 66), ("`col`", 55)]:
+            text = source.replace("for col", "for " + spelling)
+            run = request("run", path="main.vive", source=text, entry="run")
+            self.assertEqual(run["observation"]["result"], result)
+
     def test_syntax_interpolation_keeps_the_column_supplied_by_each_caller(self):
         lib = """type T = u32
 pub fragment Read(place dst, syntax key, n:word=word({key}.bit_width))

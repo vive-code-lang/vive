@@ -641,11 +641,19 @@ def placeSite (t : Token) := match t.role with
   if let .spelling key := value.role then
     if source.text != value.text then
       let chosen := locate sites env source {value with role := .ordinary}
-      if protectedLiteral lex.rows source key && lexicalOperand env ts i value.text then
+      let quoted := protectedLiteral lex.rows source key
+      if quoted && lexicalOperand env ts i value.text then
         let indices := match chosen.role with
           | .indexed ks | .catalog _ _ ks => ks
           | _ => []
         return {source with text := key, role := .catalog chosen.receiverKey.text (placeSite chosen) indices}
+      -- An unbound quote keeps a whole catalog or type literal.
+      -- Its member suffix takes the same selection as a joined name.
+      if quoted && i > 0 && (ts[i-1]!.text matches "." | "::") then
+        let wrapped := "{" ++ source.text ++ "}"
+        if let some field := env[wrapped]? then
+          return locate sites env {source with text := wrapped, role := .ordinary}
+            {value with text := field, role := .ordinary}
       return chosen
   return locate sites env source value lex
 

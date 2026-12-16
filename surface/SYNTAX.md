@@ -4403,6 +4403,10 @@ For example, suppose `T` names `u32` and a loop binds `{T}` to `u16`.
 A helper taking `syntax key` can use `{key}.bit_width` in its defaults
 and body. Pass `T` to read 32 or `{T}` to read 16. This works inside
 a procedure or a fragment, including one from another module.
+If only the private columns `i` and `{i}` exist, a backticked
+`` `i` `` can fall back to `{i}` in an interpolation. Both
+`Tag::{key}` and `Book_{key}` then use that column. A whole
+catalog name such as `{key}::Price` can still use the literal name.
 A private tuple ``static for (`n`,{`n`}) in [(3,4)]`` can likewise
 bind two cells. Repeat the exact spelling to select either one.
 Inside a procedure’s `static expand key in [previous]`, write

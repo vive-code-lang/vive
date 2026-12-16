@@ -5447,6 +5447,10 @@ A fragment taking `syntax key` MUST preserve that distinction when
 its defaults or body read `{key}`. Passing `i` keeps the bare binding.
 Passing `{i}` selects the wrapped column. The fragment can still
 declare a separate `{key}` column inside its own scope.
+If the issuer binds private `i` and `{i}` and supplies `` `i` ``
+without a quoted column, `{key}` MUST use the `{i}` fallback in
+both a member and a joined name. An explicitly bound quoted column
+keeps its own selection.
 If `i` is a fragment input, forwarding bare `i` MUST preserve the
 value or place supplied by the caller, even if the caller also has a
 local named `i`.

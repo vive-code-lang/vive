@@ -62,12 +62,14 @@ private theorem located (sites env key t headers) : Located t (Frame.RowBinding.
 private theorem selected (sites env ts i) (src : Located a key) (val : Located a t) :
     Located a (Frame.RowBinding.selected sources sites env ts i key t) := by
   have clear : Located t {t with role := .ordinary} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  have renamed (text) : Located t {t with text, role := .ordinary} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
   unfold Frame.RowBinding.selected
   dsimp only
   repeat' first
     | split
     | exact val.trans (located ..)
     | exact (val.trans clear).trans (located ..)
+    | exact (val.trans (renamed _)).trans (located ..)
     | exact src.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
 private theorem resolved (env ts i) (h : Located a t) :
