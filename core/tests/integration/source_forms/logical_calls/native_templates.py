@@ -4347,6 +4347,26 @@ pub fn caller(i:word) -> first second third:word
         for i in (7, 8, 2**64 - 1):
             assert not fn(i, *(c.byref(WORD()) for _ in range(3)))
 
+    def test_rebound_input_keeps_the_other_byte_layout(self):
+        fn = self.export("""type Lane_Left = bytes<u16le>
+type Lane_Spare = bytes<u64be>
+fragment Write(place buf, syntax key)
+  buf.Lane_{key}[0] = 513
+fragment Read(place buf, place dst, syntax T, syntax old)
+  static for T in [Left]
+    expand Write(buf,T)
+    dst = buf.Lane_{old}[0]
+fragment Issue(place buf, place dst)
+  static for K in [Spare]
+    expand Read(buf,dst,K,K)
+pub fn caller(edit src:mutbytes) -> out:word
+  expand Issue(src,out)
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 8)(*b"abcdefgh")
+        expected = b"\x01\x02cdefgh"
+        self.assertEqual(observe(fn, data, len(data)), (int.from_bytes(expected, "big"),))
+        self.assertEqual(bytes(data), expected)
+
 
 if __name__ == "__main__":
     unittest.main()
