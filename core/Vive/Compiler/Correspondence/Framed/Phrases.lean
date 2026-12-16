@@ -166,13 +166,15 @@ structure Opening where
 def patternLabel : Parse Token := do
   if (← peek).text == ".." then take else named
 
+private def placeName : Parse Token := do
+  let first ← named
+  return {first with text := ← dottedFields named first.text}
+
 def Opening.parse : Parse Opening := do
   let consume ← accept "move"
   unless consume do expect "edit"
-  let first ← named
-  let mut path := first.text
-  while ← accept "." do path := path ++ "." ++ (← named).text
-  path := Frame.selectedPath (← get).values? path
+  let first ← placeName
+  let path := Frame.selectedPath (← get).values? first.text
   let base : Opening := {site := first.toSite,consume,path}
   unless ← accept "as" do return base
   if (← peekAt 1).text == "(" then
@@ -356,8 +358,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     discard take
     let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
     if failureOnly then discard take; discard take
-    let mut place ← named
-    while ← accept "." do place := {place with text := place.text ++ "." ++ (← named).text}
+    let place ← placeName
     if let some ty ← Frame.localAnnotation then
       expect ":="
       return .usingPlace ⟨place,[],some ty,some (← Frame.valueExpression),false⟩ failureOnly true
@@ -375,7 +376,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     return .guard (← commaList Frame.valueExpression) (← suffix true)
   if ["drop", "clear"].contains first && next != "(" then
     discard take
-    return .cleanup first ((← commaList named).map Token.text)
+    return .cleanup first ((← commaList placeName).map Token.text)
   if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
   if (← Frame.parallelHead).isSome then return ← parallelCall ctx
   return .operation (← operation ctx) (← suffix)

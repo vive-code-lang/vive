@@ -1302,8 +1302,9 @@ inputs and enclosing `using` registrations in the caller’s fault cleanup
 order. The caller skips slots already passed to the callee. An inner
 refusal handler or a tested call preserves the enclosing registrations.
 Inside a local function with a grouped input `..item:Row`,
-`using item.data` registers the owner in that member's slot. The
-[reader checks this order](../tests/integration/source_forms/logical_calls/declarations.py)
+`using item.data` registers that member for cleanup. A branch that
+releases it directly can write `drop item.data`. The
+[reader checks both paths](../tests/integration/source_forms/logical_calls/declarations.py)
 even when the function captures an outer place.
 A fresh result slot is vacant during its initializer. Along a straight
 path, successive `using` initializers in local declaration order need no

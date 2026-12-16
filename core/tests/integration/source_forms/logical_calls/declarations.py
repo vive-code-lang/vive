@@ -104,6 +104,9 @@ fn second(n:u8) => first(n)?
 fn readAt(src:&owner, i:word):word => src[i]
 pub fn caller(i:word):word
   readRow := fn(..item:Row):word
+    if i == 2
+      drop item.data
+      return i
     using item.data
     return readAt(item.data,i)?
   data := owner.from(7)?
@@ -111,6 +114,7 @@ pub fn caller(i:word):word
 """, [WORD], outputs=1)
         self.check_framed()
         assert observe(fn, 0) == (7,)
+        assert observe(fn, 2) == (2,)
         assert not fn(1, c.byref(WORD()))
 
     def test_private_loan_origins_follow_grouped_inputs(self):
