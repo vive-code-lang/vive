@@ -192,7 +192,7 @@ theorem Certificate.call {pc : Nat} (cert : Certificate src linked graph named r
   obtain ⟨impl,chosen,checked,_,roundtrip⟩ := target_selected picked
   obtain ⟨a,b,_,hb,same⟩ := cert.link.valid.pair inside
   cases Option.some.inj (hb.symm.trans compiled)
-  obtain ⟨_,_,_,_,assigned,closed⟩ := same
+  obtain ⟨_,_,_,_,assigned,closed,_⟩ := same
   simp only [identity,Array.map_id] at assigned
   refine ⟨impl,sym,chosen,checked,roundtrip,closed sym ?_,_,rfl,rfl⟩
   apply List.mem_filterMap.mpr
