@@ -5137,7 +5137,9 @@ input before its declaration and after its block. Given
 reads the catalog in its initializer. In subsequent rows of that
 block `{pick}` reads the private word. After a dedent out of the block,
 `{pick}` selects the protected input again, including in a nested
-expansion. [Package template scopes](../../core/design/packages.md#publish-source-templates)
+expansion. This rule also applies to an inferred place that shadows
+a protected spelling and to a binder introduced by a supplied command.
+[Package template scopes](../../core/design/packages.md#publish-source-templates)
 
 A family argument, fragment syntax input or static binder can supply a
 declaration name before its type. With `key` bound to `score`,

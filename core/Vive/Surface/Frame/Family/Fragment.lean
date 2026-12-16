@@ -10,8 +10,8 @@ import Vive.Surface.Frame.Family.Assembly
 namespace Vive.Surface.Frame.DeclarationFamily
 
 /-- The declaration and its nested expansions share the same lexical inputs. -/
-def Use.atLine (u : Use) (i : Nat) :=
-  {u with bindings := u.family.locals.visible i u.bindings, keys := u.family.locals.visible i u.keys}
+@[inline] def Use.atLine (u : Use) (i : Nat) (locals := FragmentLocals.atCall u.family u.bindings) :=
+  {u with bindings := locals.visible i u.bindings, keys := locals.visible i u.keys}
 
 def Use.privateKeys (u : Use) :=
   let locals := u.family.locals
@@ -80,12 +80,15 @@ def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (acti
 
 /-- Rendering from the last row to the first puts them in source
     order at the head of the pending work. -/
-def prepend (use : Use) (pad : String) : Nat → List ExpandedRow → Except String (List ExpandedRow)
-  | 0, stack => .ok stack
-  | k+1, stack => do
-    let call := use.atLine k
-    let row ← use.family.expandRow k call.bindings pad call.keys use.privateRoots
-    prepend use pad k (row::stack)
+def prepend (use : Use) (pad : String) :=
+  rows (FragmentLocals.atCall use.family use.bindings)
+where
+  rows (locals : FragmentLocals) : Nat → List ExpandedRow → Except String (List ExpandedRow)
+    | 0, stack => .ok stack
+    | k+1, stack => do
+      let call := use.atLine k locals
+      let row ← use.family.expandRow k call.bindings pad call.keys use.privateRoots
+      rows locals k (row::stack)
 
 /-- Syntax parameters and static counts can occur inside an annotation.
     Runtime inputs and locals cannot shadow a type's spelling. -/

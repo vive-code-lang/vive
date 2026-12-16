@@ -30,7 +30,7 @@ theorem prepend_iff :
     · intro eq; cases eq; exact ⟨[],.empty,rfl⟩
     · rintro ⟨_,ps,rfl⟩; cases ps; rfl
   | succ n ih =>
-    rw [prepend]
+    rw [prepend,prepend.rows]
     constructor
     · intro read
       obtain ⟨x,hit,rest⟩ := bind_ok read
@@ -55,9 +55,9 @@ def Failed (u : Use) (pad : String) (n : Nat) (msg : String) :=
 
 theorem failed_iff : prepend u pad n stack = .error msg ↔ Failed u pad n msg := by
   induction n generalizing stack with
-  | zero => simp [prepend,Failed]
+  | zero => simp [prepend,prepend.rows,Failed]
   | succ n ih =>
-    rw [prepend]
+    rw [prepend,prepend.rows]
     constructor
     · intro bad
       cases read : u.family.expandRow n (u.atLine n).bindings pad (u.atLine n).keys u.privateRoots with

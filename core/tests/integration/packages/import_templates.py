@@ -111,11 +111,16 @@ pub fragment Pair(place dst, syntax callback, syntax each=for, syntax sep=in)
       expand Add(dst, {op}_{part})
 codes pick = Low=5
 codes Fees = Low=6
-pub fragment Cost(place dst, syntax use, syntax `pick`=Fees)
+pub fragment Cost(place dst, syntax use, syntax `pick`=Fees, syntax mode=for)
   dst = {pick}::Low
   static for i in [1]
     static pick := {pick}::Low + 5
     dst +%= {pick}
+  static mode pick in [2]
+    dst +%= {pick}
+  if dst != 0
+    pick := 10
+    dst +%= pick
   expand use(dst, {pick})
 type Lane = u8
 type `byte-lane` = Lane
@@ -163,7 +168,7 @@ pub fn main() -> result:word
   expand counter.Pair(sum, read)
   guard sum == 86
   expand counter.Cost(sum, Charge)
-  guard sum == 23
+  guard sum == 35
   left:u8[1] := ..0
   right:Lane[1] := ..0
   left[0] = 7

@@ -670,7 +670,8 @@ inner `static pick := {pick}::Low + 5` reads the selected catalog.
 Inside that block `{pick}` supplies the computed word. After the block
 `expand use(dst, {pick})` passes the catalog to the helper again.
 The [source and archive example](../tests/integration/packages/import_templates.py)
-exercises all three reads.
+also uses a supplied loop keyword and a private place named `pick`.
+Each shadows the protected input only inside its own block.
 In `static for op in [read callback]`, the two calls to `op(x)`
 use the template's `read` and the supplied `callback` respectively.
 The first part of a generated name determines its scope. For

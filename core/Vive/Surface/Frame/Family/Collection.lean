@@ -185,12 +185,13 @@ def select (heads : FragmentHeads) (env : Substitution.Bindings) :=
   let found := heads.rows.flatMap (readHead heads.reserved env)
   heads.written ++ (infer heads.reserved found.toList).toArray
 
-/-- Only inferred static columns and words expire at a dedent. A
-literal place or an explicit local has one slot for the whole call.
-Walk backwards to find the next enclosing or sibling row. -/
+/-- Walk backwards to find each static binding’s next enclosing or
+sibling row. An inferred place can shadow a protected input in its
+own block. Explicit locals always keep their invocation-wide slots. -/
 private def lifetimes (reserved : Std.HashMap String Bool) (size : Nat)
     (entries : Array (Array Token × Array String)) : Array (String × List (Nat × Nat)) := Id.run do
-  if !entries.any (fun (ts,keys) => !keys.isEmpty && ts[0]?.any (·.text == "static")) then return #[]
+  if !entries.any (fun (ts,keys) => !keys.isEmpty && ts[0]?.any (·.text == "static")) &&
+      !reserved.keys.any (fun name => name.front == '`') then return #[]
   let mut next : List (Nat × Nat) := []
   let mut ranges : Std.HashMap String (List (Nat × Nat)) := {}
   let mut fixed := reserved
@@ -202,7 +203,7 @@ private def lifetimes (reserved : Std.HashMap String Bool) (size : Nat)
     let parent := sibling.dropWhile (·.1 == first.column)
     next := (first.column,i) :: parent
     if keys.isEmpty then continue
-    let kind := if first.text == "static" then FamilyDirective.operation ts 0 else ""
+    let kind := if first.text == "static" then FamilyDirective.operation (rowTemplate ts) 0 else ""
     if kind matches "let" | "for" | "expand" then
       let stop := ((if kind == "let" then parent else sibling).head?.map Prod.snd).getD size
       -- A wrapped column may use the fresh slot of a later bare
@@ -218,9 +219,25 @@ private def lifetimes (reserved : Std.HashMap String Bool) (size : Nat)
         if k != "_" && !fixed.contains k then ranges := ranges.insert k ((i,stop)::ranges.getD k [])
     else
       for k in keys do
-        fixed := fixed.insert k false
-        ranges := ranges.erase k
+        if !fixed.contains k && reserved.contains ("`" ++ k ++ "`") then
+          let stop := (parent.head?.map Prod.snd).getD size
+          ranges := ranges.insert k ((i,stop)::ranges.getD k [])
+        else
+          fixed := fixed.insert k false
+          ranges := ranges.erase k
   return ranges.toArray
+
+/-- A supplied grammatical head can introduce a private role that
+was unknown at collection. Locate those binders under the call’s
+inputs when one could shadow a protected spelling. -/
+def atCall (f : DeclarationFamily) (env : Substitution.Bindings) : FragmentLocals :=
+  match f.locals.selected? with
+  | none => f.locals
+  | some heads =>
+    if !f.parameters.any (fun p => p.key.front == '`' && env.contains (Source.memberName p.key)) then f.locals else
+      let entries := (logicalRows f.body).map fun ts =>
+        (selectedHeads env (rowTemplate ts),targets heads.reserved ts (some env))
+      {f.locals with spans := lifetimes heads.reserved f.body.size entries}
 
 /-- A formal can supply a name to the caller. Other literal
     roots of declarations in a statement fragment belong to this invocation. -/
