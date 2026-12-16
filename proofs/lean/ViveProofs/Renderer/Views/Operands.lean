@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Storage
+import ViveProofs.Renderer.Plain.Operations
 import Vive.C.Views.Worker.Width
 import ViveProofs.Renderer.Words.Algebra
 import ViveProofs.Renderer.ByteAccess.Parsing.Numbers
@@ -250,4 +251,32 @@ theorem Storage.cmp (h : Storage n m s c homes) [Named homes vars] (source : Vie
     exact condition (Words.cmp op (h.arg lhs l) (h.arg rhs r))
   · contradiction
 
+namespace Integer
+variable {v : UInt64}
+
+theorem decoded (r : IntRep) (v : UInt64) : Arithmetic.InRange r (r.decode v) := by
+  rw [Arithmetic.decode_eq]; exact Arithmetic.represent_range _ _
+
+theorem input (h : Eval get x ty v.toNat) (r : IntRep) :
+    Eval get (.cast (.fixed r) x) (.fixed r) (r.decode v) := by
+  simpa [Plain.representation,Arithmetic.decode_eq] using eval_cast h (.fixed r)
+
+theorem evalInput (h : Storage vars.length m s c homes) [Named homes vars]
+    (source : ViewC.Integer.operand vars r a e) (read : readInteger s a = .ok x) :
+    Eval (C.Views.lookup vars c) (.cast (.fixed r) e) (.fixed r) (r.decode x) := by
+  unfold ViewC.Integer.operand at source
+  split at source
+  · rename_i i p
+    rcases source with a | ⟨b,rep⟩
+    · exact input (numberCell a (h.integerSlot read (Named.named _ (C.Views.named_number a)))) r
+    obtain ⟨idx,num,flag⟩ := fixedSlot b
+    have got := h.integerSlot read (Named.named _ (C.Views.named_index idx))
+    have val : Eval (C.Views.lookup vars c) (.load (.outer p)) (.fixed r) (r.decode x) := by
+      cases p with
+      | field => cases idx
+      | name | deref => simp [Eval,C.Scalar.Expr.eval,C.Views.lookup,num,flag,b,got,rep]
+    exact eval_cast_eq val (decoded r x)
+  · exact input (h.integerArg read source) r
+
+end Integer
 end ViveProofs.Renderer.Views

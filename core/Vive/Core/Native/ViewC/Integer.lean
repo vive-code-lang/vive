@@ -14,14 +14,6 @@ abbrev domain (op : IntOp) := (Native.Integer.CheckedPlan.mk op.src op.dst .none
 abbrev interval (op : IntOp) (x : Expr) := Native.Integer.boundChecks true Expr.orElse
   (Native.ScalarC.boundTests (domain op) (.cast (.fixed op.src) x))
 
-def operand (vars : Vars) (r : IntRep) : Arg → Expr → Prop
-  | .lit w,e => e = .literal .u64 w.toNat
-  | .reg i,.load (.outer p) =>
-    C.Views.number? vars p = some i ∨ C.Views.fixed? vars p = some i ∧ C.Views.repAt vars i = r
-  | _,_ => False
-
-instance : Decidable (operand vars r a e) := by unfold operand; split <;> infer_instance
-
 def target (vars : Vars) (r : IntRep) (p : Place) (i : Nat) :=
   operand vars r (.reg i) (.load (.outer p)) ∧ (C.Views.word32 vars i → r = ⟨false,.u32⟩)
 

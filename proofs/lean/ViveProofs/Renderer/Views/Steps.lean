@@ -40,24 +40,19 @@ private theorem readFlag (h : Storage vars.length m s c homes) [Named homes vars
     WordVal (C.Views.lookup vars c) (.cast .u64 (.load (.outer p))) x :=
   eval_cast_eq (readBoolean h src read) (word_range x)
 
-private theorem readUnsigned (h : Storage vars.length m s c homes) [Named homes vars]
-    (src : ViewC.reads vars a e) (read : readInteger s a = .ok x) :
-    WordVal (C.Views.lookup vars c) (.cast .u64 e) x := by
-  exact eval_cast_eq (h.integerArg read src) (word_range _)
-
-private theorem intComparison (op : IntOp) (shape : op.src = IntDomain.word.rep) (out : op.dst = .word)
-    (cmp : ViewC.intCompare op.fn = some f) (x y : UInt64) :
-    op.eval x y = some (if f.eval x y then 1 else 0) := by
-  have source (v : UInt64) : op.src.decode v = (v.toNat : Int) := by rw [shape,IntDomain.decode_word]
+private theorem intComparison {get : C.Scalar.Lookup} (op : IntOp) (out : op.dst = .word) (cmp : ViewC.intCompare op.fn = some f)
+    (hx : Eval get a (.fixed op.src) (op.src.decode x)) (hy : Eval get b (.fixed op.src) (op.src.decode y)) :
+    ∃ flag, op.eval x y = some (if flag then 1 else 0) ∧ Renderer.Test get (.binary (ViewC.compare f) a b) flag := by
+  have promoted (v) := convert_id (fits_promote (Integer.decoded op.src v))
   have target (v : UInt64) : intWord (op.dst.rep.decode v) = v := by
     rw [out]
     exact IntRep.encode_decode64 false v
-  have same : (x.toNat : Int) = (y.toNat : Int) ↔ x = y := by rw [← UInt64.toNat_inj]; omega
   cases kind : op.fn <;> simp [kind,ViewC.intCompare] at cmp
   all_goals
     subst f
-    simp +decide [IntOp.eval,source,target,kind,IntFn.checked,IR.Cmp.eval,
-      UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,same] <;> split <;> rfl
+    simp only [Renderer.Test,eval_binary _ hx hy,ViewC.compare,C.Scalar.binary,common_self,promoted]
+    refine ⟨_,?_,rfl⟩
+    simp +decide [IntOp.eval,target,kind,IntFn.checked] <;> split <;> rfl
 
 private theorem assignFlag (h : Storage vars.length m s c homes)
     (target_ : C.Views.flag? vars target = some i) (result : Renderer.Test (C.Views.lookup vars c) expr b) :
@@ -107,15 +102,16 @@ private theorem boolean (h : Storage vars.length m s c homes) [Named homes vars]
     cases ok
     cases more
     exact assigned h dst (integer (readFlag h src live))
-  · obtain ⟨dst,shape,out,rel,rfl,rfl,aa,bb⟩ := source
+  · obtain ⟨dst,out,rel,rfl,rfl,aa,bb⟩ := source
     obtain ⟨cmp,r,c⟩ := Option.map_eq_some.mp rel
     cases c
     obtain ⟨x,left,next⟩ := Result.bind_ok read
     obtain ⟨y,right,eval⟩ := Result.bind_ok next
-    simp [intComparison _ shape out r,out,integerValue,show IntDomain.word ≠ .octet by decide] at eval
+    obtain ⟨_,result,test_⟩ := intComparison _ out r (Integer.evalInput h aa left) (Integer.evalInput h bb right)
+    simp [result,out,integerValue,show IntDomain.word ≠ .octet by decide] at eval
     cases eval
     cases more
-    exact assignFlag h dst (Words.cmp cmp (readUnsigned h aa left) (readUnsigned h bb right))
+    exact assignFlag h dst test_
   · contradiction
 
 theorem assignments (h : Storage vars.length m s c homes) [Named homes vars] (layout : Descriptors vars s) (source : ViewC.assignments vars target expr op)

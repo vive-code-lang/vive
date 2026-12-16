@@ -2647,7 +2647,11 @@ unchanged. A successful shift publishes the bitwise result. Changing
 the shift bound or overflow operation prevents certification. For a
 guarded cast into a narrower interval such as `range<0,1>`, the
 reader checks the source against the bounds before conversion and
-matches the destination’s physical width.
+matches the destination’s physical width. For a comparison that produces
+a Boolean, both operand casts must match the declared width and signedness.
+For example, `i8.from_bits(src[index]?) < 0` succeeds with true for a
+byte of value 255. An unsigned operand cast changes that answer and
+prevents certification.
 
 When a byte worker copies or moves a typed word, the reader checks its
 declaration and both C slots. A move can take a nominal integer with

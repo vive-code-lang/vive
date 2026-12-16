@@ -114,19 +114,30 @@ instance : Decidable (field projected bounds size vars t no op) := by
 abbrev packedWith (bounds size : Bool) (vars : Vars) (y n : Nat) (t : C.Views.Packed) (op : Op) (projected := false) :=
   t.success = C.label y ∧ t.displacement = 0 ∧ t.shift = 0 ∧ field projected bounds size vars t n op
 
+namespace Integer
+
+def operand (vars : Vars) (r : IntRep) : Arg → Expr → Prop
+  | .reg i,.load (.outer p) =>
+    C.Views.number? vars p = some i ∨ C.Views.fixed? vars p = some i ∧ C.Views.repAt vars i = r
+  | a,e => reads vars a e
+
+instance : Decidable (operand vars r a e) := by unfold operand; split <;> infer_instance
+
+end Integer
+
 def intCompare : IntFn → Option IR.Cmp
   | .eq => some .eq | .lt => some .lt | .le => some .le | _ => none
 
-/-- Literals and unsigned comparisons write Boolean objects. Only explicit
-    widening is a word operand. -/
+/-- A comparison casts both operands to the source representation.
+    Reading a Boolean as a word requires explicit widening. -/
 def boolean (vars : Vars) (target : Place) (i : Nat) : ScalarInstr → Expr → Prop
   | .boolSet b,.literal ty v =>
     C.Views.flag? vars target = some i ∧ ty = .int ∧ v = (if b then 1 else 0)
   | .wordOfBool j,.cast ty (.load (.outer p)) =>
     word? vars target = some i ∧ ty = .u64 ∧ C.Views.flag? vars p = some j
   | .integer op a b,.binary f (.cast t x) (.cast u y) =>
-    C.Views.flag? vars target = some i ∧ op.src = IntDomain.word.rep ∧ op.dst = .word ∧
-    (intCompare op.fn).map compare = some f ∧ t = .u64 ∧ u = .u64 ∧ reads vars a x ∧ reads vars b y
+    C.Views.flag? vars target = some i ∧ op.dst = .word ∧ (intCompare op.fn).map compare = some f ∧
+    t = .fixed op.src ∧ u = .fixed op.src ∧ Integer.operand vars op.src a x ∧ Integer.operand vars op.src b y
   | _,_ => False
 instance : Decidable (boolean vars dst i op e) := by unfold boolean; split <;> infer_instance
 

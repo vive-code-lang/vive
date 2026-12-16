@@ -90,6 +90,16 @@ end")
       throwError "accepted a different integer transfer at {before}"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn read(src:bytes, index:word):bool
+  return i8.from_bits(src[index]?) < 0")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "read")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "read" src)
+  let u := a.product.unit
+  let definitions := u.definitions.map (·.replace "((int8_t)(s4))" "((uint8_t)(s4))")
+  if (Native.ViewC.Group.readGroup a.graph "read" a.header.wrapper.target {u with definitions}).isOk then
+    throwError "accepted an unsigned cast in a signed comparison"
+
+run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Count = word
 fn read(src:bytes, val i:Count):Count
   return Count(word(src[word(i)]?))

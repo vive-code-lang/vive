@@ -9,15 +9,8 @@ open Vive Vive.Core Reference Native.ViewC.Integer
 open C.Scalar (Lookup Expr CType)
 variable {src : IntRep} {get : Lookup} {v : UInt64} {op : IntOp}
 
-theorem decoded (r : IntRep) (v : UInt64) : Arithmetic.InRange r (r.decode v) := by
-  rw [Arithmetic.decode_eq]; exact Arithmetic.represent_range _ _
-
 theorem canonical (r : IntRep) (v : UInt64) : r.canonical (r.canonical v) = r.canonical v := by
   simp only [IntRep.canonical,Arithmetic.decode_exact _ _ (decoded r v)]
-
-theorem input (h : Eval get x ty v.toNat) (r : IntRep) :
-    Eval get (.cast (.fixed r) x) (.fixed r) (r.decode v) := by
-  simpa [Plain.representation,Arithmetic.decode_eq] using eval_cast h (.fixed r)
 
 theorem bits (got : Eval get (.cast (.fixed src) x) (.fixed src) (src.decode v)) (dst : IntRep) :
     C.Views.value get (convert src dst x) = some (dst.canonical (src.canonical v)) := by
@@ -80,25 +73,6 @@ theorem execute (ran : runOp policy s m (.scalar i (.integer op lhs rhs)) = .ok 
     | ok v =>
       refine ⟨u,v,rfl,rfl,?_⟩
       cases hit : op.eval u v <;> simpa [runOp,scalarResult,bind,Except.bind,pure,Except.pure,a,b,hit,event] using ran.symm
-
-private theorem evalInput (h : Storage vars.length m s c homes) [Named homes vars]
-    (source : operand vars r a e) (read : readInteger s a = .ok x) :
-    Eval (C.Views.lookup vars c) (.cast (.fixed r) e) (.fixed r) (r.decode x) := by
-  unfold operand at source
-  split at source
-  · cases read; cases source
-    exact input (eval_literal (word_range _)) r
-  · rename_i i p
-    rcases source with a | ⟨b,rep⟩
-    · exact input (numberCell a (h.integerSlot read (Named.named _ (C.Views.named_number a)))) r
-    obtain ⟨idx,num,flag⟩ := fixedSlot b
-    have got := h.integerSlot read (Named.named _ (C.Views.named_index idx))
-    have val : Eval (C.Views.lookup vars c) (.load (.outer p)) (.fixed r) (r.decode x) := by
-      cases p with
-      | field => cases idx
-      | name | deref => simp [Eval,C.Scalar.Expr.eval,C.Views.lookup,num,flag,b,got,rep]
-    exact eval_cast_eq val (decoded r x)
-  · contradiction
 
 private theorem write (h : Storage vars.length m s c homes)
     (dst : target vars r p i) (x : UInt64)
