@@ -2010,6 +2010,29 @@ pub fn caller(seed:word):word
         self.assertEqual(observe(fn, 4)[0], 7)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_worker_group_labels_preserve_call_modes(self):
+        source = """fn Bump(edit dst:word,take n:word):word
+  dst = dst +% n
+  return dst
+signature Args(x:word)
+fragment Sum(place edit, place move, syntax a=edit, syntax b=move)
+  f := fn(..{a}:Args, ..{b}:Args):word
+    dst := edit.x
+    amount := move.x
+    let out:word
+    invoke Bump edit dst move amount out ?
+    return dst +% out
+  return f({edit},{move})?
+pub fn caller(seed:word):word
+  n := word(3)
+  expand Sum(seed,n)
+"""
+        self.assertEqual(observe(self.export(source, [WORD]), 4)[0], 14)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+        self.source.write_text(source.replace("Bump edit dst move amount out ?",
+                                              "Bump(edit dst,`move` amount,out)?"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"])
+
     def test_fragment_range_uses_the_nearest_worker_with_that_role(self):
         source = """signature First(i:word)
 signature Second(j:word)
