@@ -26,7 +26,7 @@ theorem actualRows (source : Accepts holds site.location) (start : All holds b.b
     (ok : PlaceOperands.actual records d site b token formal copy = .ok pair) :
     All holds pair.1.before := by
   cases actual_cases ok with
-  | same => exact start
+  | same | reuse => exact start
   | place hit => exact (placed hit).symm ▸ start
   | project _ _ _ loan =>
     cases loan <;> exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words,FieldProjection.words])⟩

@@ -52,6 +52,7 @@ structure Builder where
   positions : SlotNames slots := .ofSlots slots
   plan : Plan := {}
   before : Array Line := #[]
+  entryFields : Std.HashMap (List String) String := {}
   viewInputs : Bool := false
 
 @[inline] def Builder.push (b : Builder) (s : Slot) : Builder :=
@@ -169,6 +170,8 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields
   if wantsRef || readsSequence site token formal t then
+    if let some ref := b.entryFields[(FieldProjection.words "" name fields true).drop 2]? then
+      return (b,ref)
     return b.project site token name fields t true
   if (t matches .array ..) && formal.any (fun f => f.ty.isExclusiveView) then
     throw s!"cannot edit the inline array '{token}' through a shared place"

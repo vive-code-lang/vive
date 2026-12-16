@@ -134,7 +134,7 @@ theorem place {b out : PlaceOperands.Builder} (ok : b.place rs d root fields = .
 theorem actual (ok : PlaceOperands.actual rs d line b n formal byValue = .ok (out,k)) :
     Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
   cases PlaceOperands.actual_cases ok with
-  | same => exact .refl _
+  | same | reuse => exact .refl _
   | place hit => exact place hit
   | project | borrow => exact Appends.push _ _ rfl
 

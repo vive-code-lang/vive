@@ -1039,8 +1039,9 @@ The source place can include the field path, as in `read.place p.serial other.se
 With `values:slice<word>` and an array field `packet.samples:array<word,3>`,
 `borrow.place values packet.samples` lends all three elements. A whole
 field loan has no bounds refusal.
-The checker can bind references to read-only input fields at frame
-entry. Explicit ranges check their bounds at the original instruction.
+The checker can bind a read-only input field before a window choice.
+Repeated selections between calls can share the same field address.
+Each range checks its own bounds at the original instruction.
 
 A named input group can supply the record. If `lot.offer.bid` is an input,
 `set price lot.offer.bid.price` reads its `price` field and

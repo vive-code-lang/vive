@@ -45,6 +45,7 @@ theorem Builder.priorityPlaces_preserves {b : Builder} (ok : b.priorityPlaces rs
     temporary read or loan at the referring line. -/
 inductive Actual (rs : List Record) (d : Proc) (line : Line) (b : Builder) (key : String) : Builder × String → Prop
   | same : Actual rs d line b key (b,key)
+  | reuse {path : List String} (hit : b.entryFields[path]? = some ref) : Actual rs d line b key (b,ref)
   | place (hit : b.place rs d root fields = .ok (out,i)) : Actual rs d line b key (out,out.slots[i]!.name)
   | project (name fields ty borrow) : Actual rs d line b key (b.project line key name fields ty borrow)
   | borrow (ty) : Actual rs d line b key (b.borrow line key ty)
@@ -54,7 +55,7 @@ private theorem field_cases (ok : fieldActual rs d line b key formal snap = .ok 
   simp only [fieldActual,pure_bind] at ok
   repeat' first
     | (cases Except.ok.inj ok
-       first | exact .same | exact .project .. | exact .place work)
+       first | exact .same | exact .project .. | exact .place work | exact .reuse (by assumption))
     | obtain ⟨_,work,ok⟩ := Result.bind_ok ok
     | split at ok
     | contradiction

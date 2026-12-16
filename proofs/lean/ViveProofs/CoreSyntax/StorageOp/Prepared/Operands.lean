@@ -10,7 +10,7 @@ open Vive.Core Check
 theorem actual (env : FieldsNamed rs) (start : Frame b) (ok : PlaceOperands.actual rs d line b n formal byValue = .ok (out,k)) :
     Frame out := by
   cases PlaceOperands.actual_cases ok with
-  | same => exact start
+  | same | reuse => exact start
   | place hit => exact path env start hit
   | project => apply Inventory.push start; right; reserved_word "field"
   | borrow => apply Inventory.push start; right; reserved_word "borrow"

@@ -28,14 +28,25 @@ def needsPreparation (d : Proc) (results : MatchResults) :=
   results.originals?.isSome || d.priorityFields?.isSome || d.body.any (fun l => l.words.head? == some "call" || l.words.head? == some "view.open" ||
     PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty)
 
-/-- References into a read-only input stay valid throughout the frame.
-    Bind them at entry so a loan from either arm survives the join. -/
+/-- A continuation word can make the entire projected path one token.
+    Preserve the same declared receiver in either spelling. -/
+def Builder.loanRoot? (b : Builder) (line : Line) : Option String :=
+  match line.words with
+  | "borrow.place" :: _ :: root :: _ :: _ => some root
+  | ["borrow.place",_,path] => do
+    let (name,fields) ← FieldProjection.path? path
+    return (FieldProjection.receiver (fun n => (b.position? n).isSome) name fields).1
+  | _ => none
+
+/-- A shared field address bound before a choice can serve later
+    projections until a call transfers the input. -/
 def Builder.entryLoans (b : Builder) (d : Proc) : Builder :=
   let early := !b.before.isEmpty && b.before.all fun line =>
-    match line.words with
-    | "borrow.place" :: _ :: root :: _ :: _ => (b.position? root).any d.requiredReadOnly.contains
-    | _ => false
-  {b with initializers := if early then b.initializers ++ b.before else b.initializers
+    ((b.loanRoot? line).bind b.position?).any d.requiredReadOnly.contains
+  let remember (refs : Std.HashMap (List String) String) (l : Line) :=
+    refs.insert (l.words.drop 2) l.words[1]!
+  {b with entryFields := if early then b.before.foldl remember b.entryFields else b.entryFields
+          initializers := if early then b.initializers ++ b.before else b.initializers
           before := if early then #[] else b.before}
 
 /-- Elaborate the operands of one instruction against the declarations

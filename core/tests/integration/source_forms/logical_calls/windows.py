@@ -76,17 +76,19 @@ pub fn caller(first:bool, i:word):word
         self.check_framed("sourceProgram")
 
     def test_captured_field_choice_checks_only_the_selected_bounds(self):
-        fn = self.export("""record Pair left right:word[2] derive copy forget
+        fn = self.export("""record Pair else right:word[2] derive copy forget
 pub fn caller(first:bool, i:word):word
   pair := Pair([11,13],[19,21])
   pick := fn():word
-    rows := if first then pair.left[..] else pair.right[i,1]
-    return rows[0]
+    rows := if first then pair.else[..] else pair.right[i,1]
+    firstValue := rows[0]
+    rest := if first then pair.else[1,1] else pair.right[0,1]
+    return 100 *% firstValue +% rest[0]
   on fail return 99
   return pick()?
 """, [c.c_bool, WORD])
-        assert observe(fn, True, 5)[0] == 11
-        assert observe(fn, False, 1)[0] == 21
+        assert observe(fn, True, 5)[0] == 1113
+        assert observe(fn, False, 1)[0] == 2119
         assert observe(fn, False, 5)[0] == 99
         self.check_framed("sourceProgram")
 
