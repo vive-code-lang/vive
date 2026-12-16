@@ -38,6 +38,10 @@ private def openFields (place : String) (pick : Opening) : Read Context := do
       let old := s.scope.names.place key
       if s.hasPlace key && s.types.contains old then
         effect pick.site "clear" [old]
+        for (name,alias) in s.scope.fieldNames do
+          if alias.root == old then
+            let target := {alias with root := path.root,fields := path.fields ++ alias.fields}
+            modify fun st => {st with scope := st.scope.bindPlace name target}
         workers := workers.map fun _ fn =>
           {fn with actuals := fn.actuals.map fun (n,mode) =>
             (if n == old then path.spelling else n,mode)}

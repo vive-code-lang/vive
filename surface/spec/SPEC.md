@@ -3980,7 +3980,9 @@ An opened record or variant keeps its place in the `using` order on a
 fault. The caller releases its remaining owned fields in reverse declaration
 order. A record with `dispose c` or `dispose via` stays live during
 `with edit`. Its disposer receives the edited words even if a helper
-faults. The [page pin example](../../core/tests/integration/allocators/pins.vive)
+faults. When the opening binds a word to an existing slot, earlier
+aliases and closures of that slot see the current field.
+The [page pin example](../../core/tests/integration/allocators/pins.vive)
 exchanges page numbers before the fault.
 
 An optional `as` pattern binds the fields in declaration order. In `with edit tree as ..`, the block uses the declared field names. A name before or after `..` binds that position explicitly. For example, `as resident ..` gives the first field the local name `resident` and uses the declared names for the rest. The same pattern applies to `with move`.

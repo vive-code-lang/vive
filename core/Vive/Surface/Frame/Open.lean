@@ -58,10 +58,16 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
       let path : Surface.NamedPlace := {root, fields := [site.toSite.token field], ty := t}
       (← get).checkLocal label (some path)
       if let some old ← visiblePlace? label.text then
-        if (← get).types.contains old then
+        if let some prior := (← get).types[old]? then
+          let calls := (← get).calls
+          unless calls.storageType? prior == calls.storageType? t do
+            problem label s!"expected {t} for '{label.text}', found {prior}"
           emit site.toSite ["clear",old]
-          -- An opening uses the existing destination even for earlier
-          -- lexical workers that closed over its physical slot.
+          -- Earlier aliases and closures still name this destination.
+          for (key,alias) in (← get).cursor.fieldNames do
+            if alias.root == old then
+              let target := {alias with root := path.root,fields := path.fields ++ alias.fields}
+              modify (·.bindPlace key target)
           modify fun st => {st with localCalls := st.localCalls.map fun _ fn =>
             {fn with actuals := fn.actuals.map fun (n,mode) =>
               (if n == old then path.spelling else n,mode)}}

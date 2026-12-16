@@ -28,11 +28,12 @@ pub fn opened_pin [trap](x mode:word):word
       return advance_pin(x)?
   using first := claim(0)?
   using pair := Pair(claim(0)?,claim(1)?)
-  page := 1
+  page := 0
+  place current = page
   replace := fn()
     page = 0
   with edit pair.right as page
-    first.page = 1
+    first.page = current
     replace()?
     if mode == 1
       return x + 1
