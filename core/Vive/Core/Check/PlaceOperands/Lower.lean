@@ -105,26 +105,26 @@ def Block.emit (b : Block) (plan : Plan) (scope : ProcedureScope) (frame : Proc)
 
 /-- Live children of a partition occupy their parent's position in
     the fault order, in the order of an ordinary whole-record drop. -/
-private def releaseHomes (plan : Plan) (slots : Array Slot) (i : Nat) : List Nat :=
+private def releaseHomes (plan : Plan) (i : Nat) : List Nat :=
   match _found : plan.product? i with
   | none => [i]
-  | some p => i :: p.fields.attach.reverse.flatMap fun child =>
-      if slots[child.val]!.ty.owns then releaseHomes plan slots child.val else []
+  | some p => i :: p.fields.attach.reverse.flatMap (fun child => releaseHomes plan child.val)
 termination_by plan.remaining i
 decreasing_by exact Plan.child_lt _found child.property
 
+/-- Specialization can change which slots own storage. Keep the same
+    positions throughout and let the checked live set select disposals. -/
 private def releaseDefaults (plan : Plan) (slots : Array Slot) : List Nat := Id.run do
-  unless slots.any (fun s => s.placeHome.isSome && s.ty.owns) do return []
   let mut order := []
   for h : i in [:slots.size] do
-    if slots[i].placeHome.isNone && slots[i].ty.owns then
-      order := releaseHomes plan slots i ++ order
+    if slots[i].placeHome.isNone then
+      order := releaseHomes plan i ++ order
   return order
 
 def orderedLine (plan : Plan) (slots : Array Slot) (ins : Instr) (line : Line)
     (defaults : Thunk (List Nat) := Thunk.mk fun _ => releaseDefaults plan slots) : Line :=
-  if (ins matches .fault | .step (.call ..) ..) && !defaults.get.isEmpty then
-    {line with priorities := Cleanup.prioritize (line.priorities.flatMap (releaseHomes plan slots)) defaults.get}
+  if ins matches .fault | .step (.call ..) .. then
+    {line with priorities := Cleanup.prioritize (line.priorities.flatMap (releaseHomes plan)) defaults.get}
   else line
 
 def assemble (plan : Plan) (scope : ProcedureScope) (d : Proc) (code : Array Instr) : Block × Array Nat := Id.run do
