@@ -256,12 +256,23 @@ def roleAlias? (lookup : String → Option StatementInput) (name : String) :=
     guard (mark.width == arg.text.length && mark.spelling?.any (fun k => Family.roleKey k == name))
     return privateSymbol arg.text) name
 
+def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
+
 /-- Keep the marks and file of the argument that supplies the role. -/
-def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :=
+def binding (origin : Option RowOrigin) (gap : Operand) (formal : String) : String × LocalKey := Id.run do
   let formal := placeKey (Family.roleKey formal)
-  let supplied := origin.bind fun row => supplied? (fun k => row.caller[k]?.map (k,·)) formal
   let quoted := reserved formal
   let spelling := if quoted then spellName formal else formal
+  -- A copied marker belongs to the file or fragment that supplied it.
+  if let some row := origin then
+    unless row.token gap.site.column matches .literal do
+      let owner? := row.rangeOwner? gap.begin_.path gap.site.column
+      let found := (owner?.bind (·.roles?)).bind fun scope => supplied? scope.find? formal
+      let some arg := found | return (spelling,{modules := (owner?.map (0,·)).toList})
+      let modules := (List.range arg.text.length).filterMap fun i => (arg.owner? i).map (i,·)
+      let workers := if arg.workers.isEmpty then [] else [(0,arg.workers)]
+      return (arg.text,{marks := arg.marks.reverse,holes := arg.holes,modules,workers})
+  let supplied := origin.bind fun row => supplied? (fun k => row.caller[k]?.map (k,·)) formal
   let (key,text) := supplied.getD (formal,spelling)
   let entry := (origin.bind (·.fragment)).bind (·.keys[key]?)
   let role := entry.getD {}
@@ -272,9 +283,7 @@ def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :
   let marks := if quoted && role.declared then
       role.marks.map fun (i,m) => (i,m.atKey spelling)
     else role.marks
-  (text,{role with marks,modules})
-
-def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
+  return (text,{role with marks,modules})
 
 /-- A default has no caller tokens. Evaluate its source under the
     preceding bindings after this invocation has its private names. -/
@@ -295,10 +304,18 @@ def defaultOperand (s : Cursor) (f : TemplateFormal) : Option Operand := do
       roles.offer ⟨label,0,row.file,row.instance?,row.statement?,text.length,some alias⟩
     else roles
 
+/-- A bare range in a statement fragment supplies its own bindings.
+    A marker supplied as syntax keeps the scope of its author. -/
+def visibleRole (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Bool :=
+  if f.input.captured then true else
+  let scope? := (origin.bind fun row => row.rangeOwner? gap.begin_.path gap.site.column).bind (·.inputs?)
+  scope?.all fun inputs => (supplied? inputs.find? (placeKey (Family.roleKey f.key))).isSome
+
 /-- A required name occupies the range marker, including for a capture. -/
 def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
   if optional f then return ← defaultOperand gap.begin_ f
-  let (raw,roles) := binding origin f.key
+  guard (visibleRole origin gap f)
+  let (raw,roles) := binding origin gap f.key
   let text ← (readLine textual gap.begin_.path raw gap.site.line).toOption
   let roles := rangeRoles origin gap f text roles
   return {gap with toTemplateFormal := f, text, supplied? := some roles}
@@ -332,7 +349,11 @@ def readRange (origin : Option RowOrigin) (paren : Bool) (fields omitted : List 
     (i : Nat) : Parse (List Operand) := do
   let written := provided fields i omitted.length
   let args ← actuals paren false written.length written
-  let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
+  let some result := fill origin args i omitted |
+    let gap? := args[i]?
+    let key? := gap?.bind fun gap => omitted.find? fun f => !optional f && !visibleRole origin gap f
+    syntaxError (gap?.elim (← peek) Operand.site) (key?.elim "expected '..' as a complete template argument"
+      fun f => s!"no visible binding for syntax input '{f.key}' to forward. Pass it explicitly.")
   return result
 
 /-- Delimit a range and count bare captures in the same scan. The

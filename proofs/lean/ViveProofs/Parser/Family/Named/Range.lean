@@ -7,24 +7,26 @@ import ViveProofs.Parser.Family.Named.Document
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 open Frame (TemplateFormal RowOrigin)
-open Frame.DeclarationFamily (Operand readLine textual optional defaultOperand supply binding rangeRoles provided layout fill readRange arguments)
+open Frame.DeclarationFamily (Operand readLine textual optional defaultOperand supply binding visibleRole rangeRoles provided layout fill readRange arguments)
 
 namespace Declared
 
 def Inserted (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) (x : Operand) :=
   if optional f then Default gap.begin_ f x else
-    ∃ text, Document Textual gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
-      x = {gap with toTemplateFormal:=f, text, supplied?:=some (rangeRoles origin gap f text (binding origin f.key).2)}
+    visibleRole origin gap f ∧ ∃ text, Document Textual gap.begin_.path (binding origin gap f.key).1 gap.site.line text ∧
+      x = {gap with toTemplateFormal:=f, text, supplied?:=some (rangeRoles origin gap f text (binding origin gap f.key).2)}
 
 theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x := by
   unfold supply Inserted
   by_cases h : optional f
   · simp [h,default_iff]
   simp only [h,↓reduceIte]
-  cases hb : binding origin f.key with
+  cases hb : binding origin gap f.key with
   | mk raw roles =>
     simp only [←readLine_iff textual_iff]
-    cases got : readLine textual gap.begin_.path raw gap.site.line <;> simp [got,Except.toOption,eq_comm]
+    cases allowed : visibleRole origin gap f <;>
+      cases got : readLine textual gap.begin_.path raw gap.site.line <;>
+        simp [guard,failure,allowed,got,Except.toOption,eq_comm]
 
 inductive Inserts (origin : Option RowOrigin) (gap : Operand) : List TemplateFormal → List Operand → Prop
   | empty : Inserts origin gap [] []
@@ -59,11 +61,7 @@ theorem Inserts.keys (h : Inserts origin gap fs xs) : xs.map (·.key) = fs.map (
   | empty => rfl
   | more first _ ih =>
     unfold Inserted at first
-    split at first
-    · obtain ⟨_,_,_,rfl⟩ := first
-      simp [ih]
-    · obtain ⟨_,_,rfl⟩ := first
-      simp [ih]
+    split at first <;> obtain ⟨_,_,_,rfl⟩ := first <;> simp [ih]
 
 def Replaced (origin : Option RowOrigin) (args : List Operand) (i : Nat) (missing : List TemplateFormal)
     (xs : List Operand) :=

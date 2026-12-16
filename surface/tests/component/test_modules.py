@@ -966,6 +966,33 @@ pub fragment Size(place dst, n:word=(sizeof<L>() + 3*sizeof<R>()))
         self.assertEqual(reports[0]['aliases'], reports[1]['aliases'])
         self.assertNotEqual(reports[0]['fingerprint'], reports[1]['fingerprint'])
 
+    def test_fragment_range_requires_a_binding_for_a_syntax_input(self):
+        provider = """type Key = u8
+pub fragment Give(place dst,syntax put)
+  expand put(..)
+"""
+        app = """import lib (Give)
+type Key = u64
+fragment Size(place dst,syntax Key)
+  dst = sizeof<{Key}>()
+pub fn run() -> dst:word
+  expand Give(dst,Size)
+"""
+        def run(lib, client=app):
+            return request('run', path='app.vive', source=client, files={'lib.vive': lib},
+                           entry='run')['observation']['result']
+
+        with self.assertRaisesRegex(Diagnostic, "3:14: .*no visible binding for syntax input 'Key'"):
+            run(provider)
+        self.assertEqual(run(provider.replace('put(..)', 'put(dst,Key)')), 1)
+        self.assertEqual(run(provider, app.replace('syntax Key)', 'syntax Key=u16)')), 2)
+        self.assertEqual(run(provider.replace('syntax put)', 'syntax put,syntax Key=u32)')), 4)
+
+        relay = provider.replace('syntax put)', 'syntax put,syntax tail,syntax Key=u16)')
+        relay = relay.replace('expand put(..)', 'expand put tail')
+        client = app.replace('Give(dst,Size)', 'Give(dst,Size,(dst,..))')
+        self.assertEqual(run(relay, client), 8)
+
     def test_caller_selected_helper_can_require_a_forwarded_type(self):
         provider = """type Key = u8
 type Lane<T> = T

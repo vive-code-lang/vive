@@ -4605,11 +4605,19 @@ A statement fragment names each place it uses through an input or a
 private binding. This includes the root of an opened product or
 an element edit. A namespace or local function in the caller cannot
 redirect a literal call in the fragment. A bare forwarding range selects from
-those bindings, even on a later line inside parentheses. When a value
-capture cannot find its forwarded name, the diagnostic points to `..`.
+those bindings, even on a later line inside parentheses. This includes
+required `syntax` inputs. For example, if `put` takes `syntax Key`,
+`expand put(..)` needs a binding for `Key`. A private type, catalog
+or helper declaration with that name does not supply the binding. Pass
+it explicitly, as in `expand put(dst,Key)`, or bind the name in the
+fragment. An optional input keeps its default. A missing forwarded
+value or syntax binding points to `..`.
 If the caller supplies a range or an expression containing one as
 syntax, that range selects from the caller's scope.
 Passing the syntax on to another fragment preserves this choice.
+For example, a caller can supply `(dst,..)` for `syntax tail` in
+`expand put tail`. A `Key` input of the receiving fragment cannot
+redirect the caller’s range.
 When a static loop supplies a place name as syntax, each copy forwards
 the name selected for that row in the scope where it was supplied.
 
