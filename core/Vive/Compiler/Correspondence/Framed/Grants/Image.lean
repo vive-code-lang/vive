@@ -38,6 +38,7 @@ inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Re
       (projected : Core.Span.project cells i.toNat n.toNat = some view) :
       Image s raw m (.span a b) (.span view) m
   | whole : Image s raw m .whole raw.whole m
+  | reference : Image s raw m .reference (.reference raw) m
 
 private theorem slice {s : Slots} {policy : RunPolicy} {a b : Arg}
     (ran : runOp policy s m (.openSlice dst owner a b) = .ok out) (accept : out.ok = true) :
@@ -68,6 +69,13 @@ theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner
     obtain ⟨v,read,done⟩ := Result.bind_ok ran
     cases done
     exact ⟨v,_,read,.whole,rfl⟩
+  | reference =>
+    obtain ⟨item,get,done⟩ := Result.bind_ok ran
+    cases done
+    rw [Custody.read_select] at get
+    obtain ⟨raw,live,origin⟩ := Result.bind_ok get
+    cases origin
+    exact ⟨_,_,live,.reference,rfl⟩
   | span =>
     obtain ⟨cells,read,more⟩ := Result.bind_ok ran
     obtain ⟨i,start,more⟩ := Result.bind_ok more

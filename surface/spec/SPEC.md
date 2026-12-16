@@ -2057,7 +2057,7 @@ Edits, transfers and physical places without a read or value mode
 retain their storage identity. To read the updated scalar, evaluate the
 edit in a separate statement before the call.
 
-A field borrow becomes live when its argument is evaluated. In `inspect(&b.x, bump(edit b)?)?`, the second argument cannot edit `b` or `b.x` while `&b.x` is live. An edit confined to a disjoint sibling `b.y` is permitted. A formal whose type aliases `&word` can likewise receive `&rows[i].x` in a call that edits `rows[i].y`. To read after a conflicting edit, perform the edit in a separate statement, retain its result and then call `inspect`. [Argument cases](../../core/tests/integration/source_forms/frame_places.py)
+A field borrow becomes live when its argument is evaluated, except when it [shares an indexed selection with an edit](#open-records-and-borrow-their-fields). In `inspect(&b.x, bump(edit b)?)?`, the second argument cannot edit `b` or `b.x` while `&b.x` is live. An edit confined to a disjoint sibling `b.y` is permitted. A formal whose type aliases `&word` can likewise receive `&rows[i].x` in a call that edits `rows[i].y`. To read after a conflicting edit, perform the edit in a separate statement, retain its result and then call `inspect`. [Argument cases](../../core/tests/integration/source_forms/frame_places.py)
 
 ```vive
 places: word

@@ -1558,7 +1558,10 @@ the grant to apply.
 In `set_hi(rows[i].values, edit rows[j].values)?`, the first argument
 captures the array before the second selects a resident to edit. If
 `set_hi` takes a shared view, the [callback proof](../Vive/Compiler/Correspondence/Framed/EditCall/Serial.lean)
-ties the descriptor to that captured array at the call. For
+ties the descriptor to that captured array at the call. The same proof
+covers a reference to a [captured scalar](../tests/integration/source_forms/logical_calls/places.py).
+In `paint(rows[i].a, bump(edit i)?, edit rows[i].b)?`, the shared
+`&word` input refers to the saved value of `a`. For
 `set_hi(dst[..n], edit rows[j].values)?`, the reader checks the
 window opened by the caller before dispatch.
 

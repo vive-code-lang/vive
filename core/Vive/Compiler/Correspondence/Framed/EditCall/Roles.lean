@@ -58,13 +58,15 @@ structure Opening where
   key : Nat
   loans : List Grants.Route
 
-/-- Generated element grants precede the callback. Stop at the first
+/-- Implicit loans precede the callback. Stop at the first
     other statement, including any branch or unrelated call. -/
 def Plan.opening (w : Plan) (s : Frame.Script) : Result Opening := do
   let first ← Capture.lookup s w.key
   let mut loans := []
   for i in [first:s.forms.size] do
     match s.forms[i]? with
+    | some (.effect (.borrow dst src ⟨false,[]⟩) _) =>
+      loans := ⟨⟨src,{},src⟩,dst,.reference⟩ :: loans
     | some (.effect (.lend dst src n ty) _) =>
       loans := ⟨⟨src,{},src⟩,dst,.elements n ty⟩ :: loans
     | some (.effect (.host (.shareBytes dst src)) _) =>

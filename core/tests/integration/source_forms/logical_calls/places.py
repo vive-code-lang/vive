@@ -38,6 +38,7 @@ pub fn caller(edit rows:mutview<Row>, edit i:word):word
                 assert observe(fn, rows, 2, c.byref(i)) == (1,)
                 assert i.value == 1
                 assert list(rows) == ([7, 8, 9, 0] if shared else [7, 0, 9, 8])
+                self.check_framed("sourceOwnership")
 
     def test_selected_child_of_a_cell_resident(self):
         fn = self.export("""methods increment

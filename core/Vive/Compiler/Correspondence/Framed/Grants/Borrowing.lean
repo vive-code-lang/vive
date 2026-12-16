@@ -18,6 +18,7 @@ inductive Method where
   | bytes (first count : Arg)
   | span (first count : Arg)
   | whole
+  | reference
   deriving DecidableEq
 
 def Method.window (size : Nat) := Method.bytes (.lit 0) (.reg size)
@@ -30,6 +31,7 @@ def Method.operation (d h : Nat) : Method → Op
   | .view a b opening => .object (.view d h a b opening.val)
   | .bytes a b => .openWindow ⟨d,h,a,b,none⟩
   | .whole => .object (.reborrow d h)
+  | .reference => .borrow d h {}
 
 @[simp] def Method.bounds? : Method → Option (Arg × Arg)
   | .span a n | .slice a n | .view a n _ | .bytes a n => some (a,n)
