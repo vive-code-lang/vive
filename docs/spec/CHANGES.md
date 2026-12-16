@@ -24,6 +24,16 @@ When the first alternative in a window choice has the selected storage, its writ
 
 A contextual label such as `read` can name a captured place. In an expanded worker, the braced name of that capture still selects its original place on either exit. Use the worker input’s own bound name to borrow from that input.
 
+When a static list supplies the name of a worker’s input group, `{column}.value` reads the `value` member of that input. Use the capture’s own variable, such as `{i}.value`, to read a captured record with the same name. This also applies to a list in a syntax default.
+
+In Core, a dotted path such as `lot.offer.bid.price` selects the `price` field of the declared input `lot.offer.bid`. To start at a local named `lot`, use separate operands such as `read.place result lot offer bid price`. A declared input `g.extent` keeps its value even if `g` also names a byte layout.
+
+You can borrow either whole array field of a local record with `if first then row.left[..] else row.right[..]`. Each alternative has its own length. Selecting a byte layout supplies its own view type. For example, `data.u16be.bytes` yields raw `bytes`, even if `data` has generic arguments. Supply the worker’s type arguments explicitly if you need them after selecting a layout.
+
+If you choose between a `view<u8>` place and a `bytes` place, the result is raw `bytes` and an indexed read returns a `word`. This also applies when an inner choice selects the typed view. Convert the read to `u8` when you need eight-bit arithmetic. A procedure result with an exact typed view keeps that view type.
+
+Each worker row in `vive package interface PROJECT` now shows whether it requires default floating-point controls, can change them or can run in parallel. These flags precede conditional reads. If a previously cached ambient callback stops checking, move parallel work, strict arithmetic and calls to disposers marked `clobbers_fp` out of that callback.
+
 Use distinct item and index names in a traversal of a selected window. For example, change `for rows in &rows[..n]` to `for row in &rows[..n]` and use `row` for the item in the loop body.
 
 A property of a byte receiver keeps its meaning even if a layout alias has the same name. If a draft used `src.len[i]` for a little-endian 16-bit cell, write `src.u16le[i]` or choose a distinct alias. Each cut uses the preceding layout. In `data.u24le[1..].bytes[1..].u16be[1..][0]`, the cuts skip three, one and two bytes, so the read starts at byte six.
@@ -11817,3 +11827,5 @@ Interface review at `30bf53965376248e28b629432e04082d16e9f763`: Retire automatic
 Interface review at `d4493778f5acbae72756288bf6b33de4e4b65981`: Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.
 
 Interface review at `51ccc23f8628bbb2f463006ff2fd74703eaa0868`: Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.
+
+Interface review at `7ebf4e6574c52a44bea38db0bfa565e8a3985892`: Preserve inferred types and lexical bindings, carry the ordered release of live owners through calls and field placement, and recheck native worker and diagnostic proofs.

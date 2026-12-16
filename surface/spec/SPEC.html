@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.517 / contract 529<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/51ccc23f8628bbb2f463006ff2fd74703eaa0868">51ccc23</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.517 / contract 529<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/7ebf4e6574c52a44bea38db0bfa565e8a3985892">7ebf4e6</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -1885,7 +1885,9 @@ type spelling. A generic value input that reads this reference keeps
 the referent's arguments.</p>
 <p>A choice between named windows keeps the first arm’s written type
 when it matches the selected storage. A cut constructs a fresh
-window with the parent’s element arguments. Given
+window with the parent’s element arguments. A byte selector supplies
+its own layout, so <code>data.u16be.bytes</code> yields a fresh raw <code>bytes</code>
+view even if the source has a generic alias. Given
 <code>type Tag&lt;F&gt; = word</code>, <code>left:Tag&lt;f32&gt;[2]</code> and <code>right:Tag&lt;f32&gt;[2]</code>,
 <code>if first then left[..] else right[..]</code> borrows the selected array
 with element type <code>Tag&lt;f32&gt;</code>. A generic input <code>row:Tag&lt;F&gt;[]</code> infers
@@ -4826,6 +4828,12 @@ from either can declare both as <code>&amp;word@{key}|{i}</code>. A contextual
 keyword such as <code>read</code> follows the same rule in both positions.
 Nested inputs with the same spelling from the same supplier shadow
 each other. Both syntax names then select the nearer worker input.
+An explicit group qualifier in <code>fn(..{key}:Args)</code> follows the same
+binding rule. Selecting <code>.field</code> from <code>{key}</code>, <code>{i}</code> or bare <code>i</code>
+preserves the selected root, even if the capture and group both
+have that field. A static column supplying a worker label retains its
+cell identity in literal lists and syntax defaults. Inside that worker,
+<code>{column}</code> names the input even when the cell spells a captured place.
 An unqualified signature selected with <code>fn(..{args})</code>
 or <code>fn:{contract}</code> supplies its roles, including fields it opens
 individually or with <code>(..)</code>. For an inherited <code>i</code>, bare <code>i</code> reads
@@ -5307,6 +5315,9 @@ to share the layout. An imported alias such as <code>Packet</code> gives
 <code>bytes.read value src Packet.kind ?</code> the declared offset and byte order.
 In <code>bytes.write dst Packet.kind value ?</code>, a local named <code>Packet</code> leaves
 the field selector unchanged. <code>value</code> names the place visible at the write.
+A grouped input called <code>Packet.kind</code> also leaves the selector unchanged.
+To use that input as a byte offset, supply a layout as in
+<code>bytes.write dst Packet.kind u16be value ?</code>.
 A later local cannot change an earlier <code>set n Packet.extent</code>.
 In a template, each layout name uses the scope of the token that supplied it.
 This applies to every cut of a tuple. If a caller and a family both
@@ -7355,6 +7366,9 @@ is evaluated. If a later argument shortens the range, the saved cut
 can refuse before the callee runs.</p>
 <p>A visible field of a named record can lend any of these ranges.
 For example, <code>packet.flags</code> and <code>packet.flags[..]</code> lend the same array.
+A <a href="../../core/tests/integration/source_forms/logical_calls/windows.py">choice between whole field windows</a>
+such as <code>if first then packet.left[..] else packet.right[..]</code> borrows
+the selected array at its own length. The two lengths can differ.
 The <a href="examples/observations.vive">packet readers</a> use <code>packet:Packet</code>
 to pass the flags to a helper and <code>&amp;Packet</code> to return the field on
 either exit. An explicit <code>&amp;packet.flags</code> borrows the array before
@@ -7647,8 +7661,22 @@ When an arm calls a procedure, its returned view borrows from the
 actual inputs. For <code>tail(data:bytes) -&gt; part:bytes@data</code>, the choice
 <code>if first then tail(tail(src)?)? else data</code> can borrow from <code>src</code>
 or <code>data</code>. Returning this choice requires both possible lenders.
+A shared slice can also stay in the caller. For local word arrays and
+<code>stay(s:word[]) -&gt; part:word[]@s</code>, the choice
+<code>if first then stay(a[i..])? else stay(b[..])?</code> checks <code>i</code> only on the
+first arm. Both arrays stay borrowed until the slice's last use.
 If one arm cuts a slice of octets and the other returns a shared
 byte view, the choice uses the byte view’s layout in either order.
+For <code>type Data&lt;F&gt; = bytes</code>, <code>a:u8[4]</code> and <code>b:Data&lt;f32&gt;</code>,
+<code>if first then a[..] else b</code> has type <code>bytes</code>. Reversing the
+arms keeps <code>Data&lt;f32&gt;</code>. Binding the choice before a generic
+call gives the same type as passing it directly.
+For <code>type Raw&lt;F&gt; = view&lt;u8&gt;</code>, a choice between the places
+<code>left:Raw&lt;u32&gt;</code> and <code>right:bytes</code> also has type <code>bytes</code>.
+A nested <code>if first then left else left</code> still supplies a typed
+octet view. Its choice with <code>right</code> reads a byte as a <code>word</code>.
+If the first arm returns <code>Raw&lt;u32&gt;</code> from a procedure, that
+result requires its exact view type. The choice keeps <code>Raw&lt;u32&gt;</code>.
 <a href="../../core/tests/integration/source_forms/logical_calls/windows.py">Window choices</a></p>
 <p>In a frame, <code>data[first..stop]</code> excludes <code>stop</code> and has length
 <code>stop - first</code>. Omitting <code>stop</code> uses the immediate receiver’s <code>.len</code>.
@@ -10178,5 +10206,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 51ccc23f8628bbb2f463006ff2fd74703eaa0868 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 7ebf4e6574c52a44bea38db0bfa565e8a3985892 -->
 </body></html>
