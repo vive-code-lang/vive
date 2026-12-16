@@ -1299,6 +1299,26 @@ private def readOnce (site : Nat) (term : String) (read : String → CatalogRead
 
 private def composed (k : String) := k.contains '{' && !Frame.Family.bracedName k
 
+private def memberChoices (f : Frame.DeclarationFamily) (b : Review) (args : Captured)
+    (catalog : Token) (ordinal : Array Token) (site : Site) : Option (String × Array (String × Nat) × Bool) := do
+  let book ← catalogName f.definitionId args catalog.text
+  let g ← (b.books book.site.1).group? book.text
+  let scope : Frame.StaticWord.Scope := {codes := .pure (.ok (b.books f.file))}
+  if let .ok n := Frame.StaticWord.named scope f.file ordinal site then
+    let name ← g.spelling? (toString n.number)
+    return (book.text,#[(name,n.number.toNat)],false)
+  return (book.text,g.members,true)
+
+/-- A declarative name reaches the caller through the emitted heading.
+    Its numeric selector still belongs to the supplying catalog. -/
+private def emittedNames (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
+    (text : String) : Observed := Id.run do
+  let terms := Frame.rowTemplate (codeTokens f.definitionId text).pop
+  let terms := terms.map (Frame.RowBinding.token (literals args.get))
+  let some (catalog,ordinal) := Frame.StaticWord.nameOf? terms | return []
+  let some (key,members,_) := memberChoices f b args.get catalog ordinal catalog.toSite | return []
+  return members.toList.map fun (name,n) => (#[catalog.toSite.token (key ++ "::" ++ name)],Int.ofNat n)
+
 private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     (known : Thunk Captured) (outer? : Option Projection) (r : Reads)
     (statement : Review → List Frame.Family → String → CatalogReads) : CatalogReads := Id.run do
@@ -1353,6 +1373,10 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
           value.toList.flatMap (selectedCodes (before g.site) f.definitionId known parent.loops (cell := true))
       | _,_ => control.direct
     out := header ++ cells.flatMap (collect parent.loops) ++ terms.flatMap (·.direct) ++ out
+    if !f.statements && g.body?.isNone then
+      for (_,term) in g.definitions do
+        if term.startsWith "nameof" then
+          out := fromLoops (emittedNames f b) known g.loops term ++ out
   for (d,_) in r.data do
     let site := d.header.number-1
     out := (dataTypes d).2.flatMap (atSite site) ++ out
@@ -2369,15 +2393,10 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
         if let some (catalog,ordinal) := Frame.StaticWord.nameOf? terms then
           if (input? args.get catalog.text).any (fun a => !a.any (·.literal)) then
             openNames := Frame.Family.unbraced key :: openNames
-          let some book := catalogName f.definitionId args.get catalog.text | continue
-          let some g := (b.books book.site.1).group? book.text | continue
-          if let .ok n := Frame.StaticWord.named scope f.file ordinal site then
-            if let some name := g.spelling? (toString n.number) then
-              choices := choices.push #[name]
-              if rows.size > 1 then tags := (book.text ++ "::" ++ name,toJson n.number) :: tags
-          else
-            choices := choices ++ g.members.map fun (n,_) => #[n]
-            tags := g.members.toList.map (fun (name,n) => (book.text ++ "::" ++ name,toJson n)) ++ tags
+          let some (name,members,all) := memberChoices f b args.get catalog ordinal site | continue
+          choices := choices ++ members.map fun (n,_) => #[n]
+          if all || rows.size > 1 then
+            tags := members.toList.map (fun (k,n) => (name ++ "::" ++ k,toJson n)) ++ tags
         else if !f.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey key) then
           if let .ok value := Frame.StaticWord.initializer scope f.file terms site then
             if rows.size == 1 then env := env.insert key (literal value)
@@ -4526,16 +4545,18 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let depth := Frame.FamilyBody.padding f.body[j]!
       nests := nests.dropWhile (fun x => depth ≤ x.1)
       wordSites := wordSites.dropWhile (fun (i,_) => depth < Frame.FamilyBody.padding f.body[i]!)
-    if branches then
+    let branch := branches || group.any (·.body?.isSome)
+    if branch then
       if let some op := TemplateDeclarations.control? raw.trimLeft then
         if op == "let" then
           if let (_, .ok ts) := f.selector j then
             if let .ok (key,_) := Frame.StaticWord.binder f.file (Frame.rowTemplate ts) 0 then
               wordSites := (j,Frame.Family.roleKey key) :: wordSites
-        iterations := iterations || op == "for"
-        stop := Frame.FamilyBody.groupEnd f.body j 0 true
-        previous := ""
-        continue
+        if branches then
+          iterations := iterations || op == "for"
+          stop := Frame.FamilyBody.groupEnd f.body j 0 true
+          previous := ""
+          continue
     let clause := Thunk.mk fun _ => Frame.FamilyBody.group f.body j symbolic
     let nestedAfter := fun last =>
       let next := Frame.FamilyBody.next f.body Frame.FamilyBody.content last
@@ -4667,7 +4688,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       -- A row can supply the helper name, a count in an annotation
       -- or a value in a default, even through an intervening call.
       let loops := site.elim [] (·.loops)
-      let branch := branches || group.any (·.body?.isSome)
       -- A declaration or assembly selector runs before fragment dispatch.
       -- A procedure binds its statement columns after choosing helpers.
       let assembly := f.assembly || site.any (·.assembly)

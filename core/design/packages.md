@@ -700,6 +700,13 @@ place of `1`, either name can reach the helper. The template's
 If `syntax labels` supplies the catalog in `nameof(labels,1)`,
 the caller can make that member spell a name in your file. Check
 the available types and catalog reads on the template itself.
+In a declaration family, check **where you bind the name**.
+With `static book := nameof(Names,1)` inside an emitted
+`pub fn name()`, an operand `book` can select your file’s
+`Paid`. With that binding before the heading, the complete
+name belongs to the file that instantiates the family. Review
+`Names::Paid` for that binding and the selected type or
+catalog in the instantiating file.
 Review changed dependencies before replacing a draft pin.
 In `static for op in [read callback]`, the two calls to `op(x)`
 use the template's `read` and the supplied `callback` respectively.

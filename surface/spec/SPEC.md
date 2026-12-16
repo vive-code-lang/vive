@@ -5416,6 +5416,10 @@ For a known catalog, a fixed ordinal narrows the choices. An open
 ordinal also exposes the member values that determine the selection.
 If the caller can supply the catalog itself, the template MUST
 report the complete lexical types and catalogs its members can name.
+This rule also applies inside a generated worker. For a declarative
+`nameof` binding before the heading, review MUST retain the member
+values behind the emitted name. A complete name emitted there binds
+in the file that instantiates the family.
 [Package template scopes](../../core/design/packages.md#publish-source-templates)
 
 A family argument, fragment syntax input or static binder can supply a

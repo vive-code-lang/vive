@@ -3265,6 +3265,10 @@ review MUST include the declarations it can select and the member
 values of an open `nameof` selection.
 A caller-supplied catalog can name a type or catalog in the
 provider's file. Review these dependencies on the template.
+The same rule applies inside an emitted worker. Review MUST also
+retain the selector values of a published `nameof` binding in the
+surrounding declaration family. A complete name emitted by that
+binding belongs to the instantiation.
 When a hole can only read one column, an unrelated private layout
 in either the supplying or receiving module MUST remain outside
 that selection’s contract.

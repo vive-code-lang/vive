@@ -2043,6 +2043,21 @@ pub fragment Cost(place dst, syntax charge, syntax id=1)
     review = capture(external)
     assert capture(external.replace("Rate = u8", "Rate = u16")) != review
     assert capture(external.replace("Fee=6", "Fee=9")) != review
+    worker = """codes Names = Paid=1 Spare=2
+type Paid = u8
+type Spare = u16
+pub family Bill(name,apply)
+  pub fn name() -> out:word
+    static key := nameof(Names,1)
+    expand apply(out,key)
+"""
+    before = capture(worker)
+    assert capture(worker.replace("Paid = u8", "Paid = u32")) != before
+    assert capture(worker.replace("Spare = u16", "Spare = u64")) == before
+    emitted = worker.replace("    static key := nameof(Names,1)\n", "")
+    emitted = emitted.replace("  pub fn", "  static key := nameof(Names,1)\n  pub fn")
+    assert capture(emitted.replace("Paid = u8", "Paid = u32")) == capture(emitted)
+    assert capture(emitted.replace("Paid=1 Spare=2", "Spare=1 Paid=2")) != capture(emitted)
     two = """table X u8 offsets XEnd u8
   4 8
 table Y u16 offsets YEnd u8
