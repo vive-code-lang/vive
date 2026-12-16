@@ -217,6 +217,30 @@ theorem earlier_input (scope : Lexical) (t : Token) {id : String × Nat}
   simp only [Lexical.free,Lexical.before,first]
   simp [Lexical.precedes,header,site,input,read]
 
+/-- A selected operand keeps the entire token and its site when the
+    matching column belongs to a body entered after the selection. -/
+theorem earlier_operand (scope : Lexical) (t : Token)
+    (first : scope.headers.find? (·.1.contains key) = some (names,line))
+    (header : scope.rows[line-1]? = some row) (earlier : scope.precedes t row.statement?)
+    (name : (t.role = .ordinary ∧ t.text.contains '{' = false ∧ t.text = key) ∨
+      ((∃ s, t.role = .spelling s) ∨ (∃ s w, t.role = .privateWord s w)) ∧
+        firstKey (envAt scope env ts i) t scope = key ∨
+      ∃ m, t.role = .composed [(0,m)] ∧ m.width = t.text.length ∧ t.text.contains '{' = false ∧
+        cellKey (envAt scope env ts i) (firstKey (envAt scope env ts i) t) = key) :
+    resolvedCopy scope sites env ts i t = t := by
+  have active : scope.headers.isEmpty = false := by
+    cases hs : scope.headers <;> simp_all
+  have before : scope.before t key := by
+    simp only [Lexical.before,first]
+    simp [header,earlier]
+  have free : scope.free t key := by simp [Lexical.free,before]
+  apply if_pos
+  rcases name with ⟨role,bare,rfl⟩ | ⟨⟨s,role⟩ | ⟨s,w,role⟩,rfl⟩ | ⟨m,role,width,bare,rfl⟩
+  · simp [Lexical.literal,active,role,bare,free]
+  · simp [Lexical.literal,active,role,before]
+  · simp [Lexical.literal,active,role,before]
+  · simp [Lexical.literal,active,role,width,bare,before,free]
+
 /-- Neither a literal nor a whole supplied syntax name can acquire a
     cell or its site from another fragment's ambient row. -/
 theorem helper_literal (scope : Lexical) (t : Token)
