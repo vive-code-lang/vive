@@ -2588,13 +2588,10 @@ codes FrameTime columns seconds:f64
   video 1/60
 ```
 
-Use a named row to read one of its columns. For example,
-`IOAction::Scan.cost` reads 12. For a computed row, write
-`IOAction::cost[index]`.
-The index is evaluated once. A local place called `IOAction` takes
-precedence. The qualified member `IOAction::Scan.cost` always reads
-the declared cost. To index a local place called `IOAction_cost`, write
-`IOAction_cost[IOAction::Scan]`.
+For a named row, `IOAction::Scan.cost` reads 12. For a computed row,
+`IOAction::cost[index]` evaluates the index once and refuses if it is
+out of range. Both forms select the catalog even when a local place
+is also named `IOAction`.
 
 `Poll` and `Check` take the default mode and have distinct row
 numbers 0 and 1. `Scan` overrides `mode` in its declared position.
