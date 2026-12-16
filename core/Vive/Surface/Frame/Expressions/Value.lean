@@ -234,160 +234,167 @@ private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out 
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) (checked : Bool) : Compile String := do
   let context := (← dest.mapM placeType).join <|> expected
-  if let some x ← eval.contextual? t args context dest checked then return x
-  if t.intrinsic "static" then
-    let #[expr] := args | problem t "static expects one floating expression"
-    return ← floatConstant t expr dest
-  if t.text == "if word" then
-    let #[test,yes,no] := args | problem t "expected two conditional values"
-    let shapes := (← get).shapes
-    let direct := eval.directChoice test yes no
-    if let some out := dest then
-      if context.any shapes.isWord then
-        if ← direct out then return out
-    let receive := fun (arg : Expr) (out : String) => do
-      -- Open a selected typed view straight into its raw reborrow.
-      -- The cut still uses its own units and the reserved lender slot.
-      if arg matches .field .. then
-        let calls := (← get).calls
-        if (← placeType out).bind calls.storageType? == some .bytes then
-          if let some (_, .view false .octet) ← calls.byteReceiver? declaredByteType? e then
-            if let some (base,ty) ← byteProjection? arg then
-              return ← eval.openByteView arg base ty (some out)
-      eval.value arg (some out)
-    let select := fun result => do
-      if dest != some result && (← placeType result).any shapes.isWord then
-        if ← direct result then return
-      choose t.toSite (eval.branch test) (receive yes result) (receive no result)
-    if context.any shapes.isInteger && !contextualInteger e then
-      if let some ty ← (operandContext (← get)).selection? yes no (numberType yes) (numberType no) context then
-        return ← scalarResult t.toSite ty dest expected select
-    if let some ty := choiceHome? shapes (← get).calls context dest e then
-      let home ← freshSlot ty
-      select home
-      return ← lendTemporary t.toSite ty home dest
-    let result ← if let some slot := dest then pure slot
-      else if expected.any shapes.isScalar then freshSlot (← numberType e)
-      else freshSlot (← initialType (← bindingType e) e)
-    let kind ← if dest.isSome then pure context else placeType result
-    let calls := (← get).calls
-    if let some ty := kind.filter calls.selectsLender then
-      let st ← get
-      let prior := st.choiceLenders?
-      let lits ← calls.literalLenders st.path ty e (LocalCall.lender? st.localCalls) producerInputs?
-      for lit in lits do
-        let slot ← assignSlot t.toSite (some (← freshSlot "bytes")) lit
-        modify fun s => {s with bindings := s.bindings.insert lit slot}
-      let picked ← if lits.isEmpty then pure result else freshSlot (← initialType ty e)
-      let resolve := fun arm => do
-        let some c ← expressionCall? arm | return none
-        return some (c.callee,(← c.operands).toList)
-      let parent := fun ty => do
-        let slot ← freshSlot ty
-        let name := ((← get).slotLabels.lookup result).getD result
-        let name := if privateName name then "selected reference" else name
-        modify fun st => {st with slotLabels := (slot,name) :: st.slotLabels}
-        return slot
-      let hints := operandHints (← get) (bindingHint true)
-      if let some p ← hints.choiceLenders? prior e picked ty resolve parent then
-        let arm := fun (arg : Expr) => do
-          let some arm := p.arms.lookup arg.site | receive arg picked
-          unless arm.aliases.isEmpty do
-            modify fun st => {st with types := st.types.insertMany arm.aliases}
-          discard <| receive arg arm.target
-          for (src,dst) in arm.relays do emit arg.site ["borrow.place",dst,src]
+  let contextual : Compile (Option String) := do
+    if let some x ← eval.contextual? t args context dest checked then return x
+    if t.intrinsic "static" then
+      let #[expr] := args | problem t "static expects one floating expression"
+      return ← floatConstant t expr dest
+    if t.text == "if word" then
+      let #[test,yes,no] := args | problem t "expected two conditional values"
+      let shapes := (← get).shapes
+      let direct := eval.directChoice test yes no
+      if let some out := dest then
+        if context.any shapes.isWord then
+          if ← direct out then return out
+      let receive := fun (arg : Expr) (out : String) => do
+        -- Open a selected typed view straight into its raw reborrow.
+        -- The cut still uses its own units and the reserved lender slot.
+        if arg matches .field .. then
+          let calls := (← get).calls
+          if (← placeType out).bind calls.storageType? == some .bytes then
+            if let some (_, .view false .octet) ← calls.byteReceiver? declaredByteType? e then
+              if let some (base,ty) ← byteProjection? arg then
+                return ← eval.openByteView arg base ty (some out)
+        eval.value arg (some out)
+      let select := fun result => do
+        if dest != some result && (← placeType result).any shapes.isWord then
+          if ← direct result then return
+        choose t.toSite (eval.branch test) (receive yes result) (receive no result)
+      if context.any shapes.isInteger && !contextualInteger e then
+        if let some ty ← (operandContext (← get)).selection? yes no (numberType yes) (numberType no) context then
+          return ← scalarResult t.toSite ty dest expected select
+      if let some ty := choiceHome? shapes (← get).calls context dest e then
+        let home ← freshSlot ty
+        select home
+        return ← lendTemporary t.toSite ty home dest
+      let result ← if let some slot := dest then pure slot
+        else if expected.any shapes.isScalar then freshSlot (← numberType e)
+        else freshSlot (← initialType (← bindingType e) e)
+      let kind ← if dest.isSome then pure context else placeType result
+      let calls := (← get).calls
+      if let some ty := kind.filter calls.selectsLender then
+        let st ← get
+        let prior := st.choiceLenders?
+        let lits ← calls.literalLenders st.path ty e (LocalCall.lender? st.localCalls) producerInputs?
+        for lit in lits do
+          let slot ← assignSlot t.toSite (some (← freshSlot "bytes")) lit
+          modify fun s => {s with bindings := s.bindings.insert lit slot}
+        let picked ← if lits.isEmpty then pure result else freshSlot (← initialType ty e)
+        let resolve := fun arm => do
+          let some c ← expressionCall? arm | return none
+          return some (c.callee,(← c.operands).toList)
+        let parent := fun ty => do
+          let slot ← freshSlot ty
+          let name := ((← get).slotLabels.lookup result).getD result
+          let name := if privateName name then "selected reference" else name
+          modify fun st => {st with slotLabels := (slot,name) :: st.slotLabels}
+          return slot
+        let hints := operandHints (← get) (bindingHint true)
+        if let some p ← hints.choiceLenders? prior e picked ty resolve parent then
+          let arm := fun (arg : Expr) => do
+            let some arm := p.arms.lookup arg.site | receive arg picked
+            unless arm.aliases.isEmpty do
+              modify fun st => {st with types := st.types.insertMany arm.aliases}
+            discard <| receive arg arm.target
+            for (src,dst) in arm.relays do emit arg.site ["borrow.place",dst,src]
+            return result
+          modify fun st => {st with choiceLenders? := some p}
+          choose t.toSite (eval.branch test) (arm yes) (arm no)
+          modify fun st => {st with choiceLenders? := prior}
+          unless lits.isEmpty do
+            modify fun s => {s with bindings := lits.foldl (·.erase ·) s.bindings}
+            return ← assignSlot t.toSite (some result) picked
           return result
-        modify fun st => {st with choiceLenders? := some p}
-        choose t.toSite (eval.branch test) (arm yes) (arm no)
-        modify fun st => {st with choiceLenders? := prior}
-        unless lits.isEmpty do
-          modify fun s => {s with bindings := lits.foldl (·.erase ·) s.bindings}
-          return ← assignSlot t.toSite (some result) picked
-        return result
-    select result
-    return result
-  if let some root ← (← get).calls.byteWriter? t probe placeType then
-    let #[offset,source] := args | problem t "write expects an offset and a byte view"
-    let (pos,src) ← eval.pair offset source
-    return ← writeBytes t root pos src dest
-  if let some (ty,repr) := (← get).shapes.bitConstructor? t then
-    let #[arg] := args | problem t "from_bits expects one word"
-    let x ← if ← isFloatType ty then eval.wordInput arg else eval.numberInput arg
-    return ← fromRawBits t.toSite ty repr x dest expected
+      select result
+      return result
+    if let some root ← (← get).calls.byteWriter? t probe placeType then
+      let #[offset,source] := args | problem t "write expects an offset and a byte view"
+      let (pos,src) ← eval.pair offset source
+      return ← writeBytes t root pos src dest
+    if let some (ty,repr) := (← get).shapes.bitConstructor? t then
+      let #[arg] := args | problem t "from_bits expects one word"
+      let x ← if ← isFloatType ty then eval.wordInput arg else eval.numberInput arg
+      return ← fromRawBits t.toSite ty repr x dest expected
+    return none
+  if let some x ← contextual then return x
   let t := targetToken t (← callAt t)
-  if t.isIntrinsic && args.isEmpty then
-    let name := Source.Targets.name t.text
-    if let some query := Source.LayoutQuery.fromCall? name then
-      let (_, [ty]) ← liftM (Core.nameArg t.text)
-        | problem t s!"{name} expects one type argument"
-      let out ← resultPlace dest
-      emit t.toSite [query.op,out,ty]
-      return out
-  if let some op := t.floatIntrinsic? then
-    unless args.size == op.arity do problem t s!"wrong operand count for {t.text} (expected {op.arity}, got {args.size})"
-    let shapes := (← get).shapes
-    let context := (← dest.mapM floatType?).join <|> expected.filter (fun ty => (shapes.floatName? ty).isSome)
-    let ty ← context.elim (floatInputType (bindingHint true) args) pure
-    let inputs ← eval.operands args fun _ arg => eval.input arg (some ty) (some ty)
-    return ← floatArithmetic t.toSite ty t.text inputs.toList dest
-  if t.intrinsic "maskof" then return ← eval.value (← codeMask t args) dest expected
-  if t.intrinsic "nameof" then
-    if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
-    if args.size == 2 then
-      let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
-      return ← codeSpelling t book (← eval.wordInput args[1]!) dest
-    problem t "nameof expects a field or a code family and its numeric value"
-  if let some read := if t.isIntrinsic then ResidentRead.ofName? t.text else none then
-    let (src,ty) ← residentSource read t args
-    let inputs ← eval.operands (args.extract 1 args.size)
-    let fetch := fun out => emit t.toSite <|
-      if read matches .loan then [t.text,out,src,"?"] else t.text :: src :: (inputs.toList ++ [out,"?"])
-    let st ← get
-    if !st.shapes.isScalar ty then
-      let out ← dest.elim (freshSlot ty) pure
-      fetch out
-      return out
-    -- Preserve an earlier scalar until the destructive read succeeds.
-    let vacant := Callables.freshResults dest.toList [] st.newlyDeclared
-    return ← scalarResult t.toSite ty dest expected fun out => do
-      if dest != some out || (st.singleVisit && vacant.get out) then
-        beginResult t.toSite out ty
-        fetch out
-      else
-        let tmp ← resultSlot t.toSite ty
-        fetch tmp
-        discard <| assignSlot t.toSite (some out) tmp
-  if let some ty := (← get).calls.allocationResult? t expected then
-    let op := Source.Targets.name t.text
-    if op != "owner.from" && args.size != 1 then problem t s!"{op} expects one word count"
-    let inputs ← eval.operands args
-    let out ← match dest with | some d => pure d | none => freshSlot ty
-    if op != t.text && dest.isSome then
-      let actual ← placeType out
-      unless actual.any ((← get).calls.inlineResult ty) do
-        problem t s!"{t.text} requires a {ty} destination"
-    emit t.toSite (op :: out :: (inputs.toList ++ ["?"]))
-    return out
-  if t.wordBuiltin then
-    if extremum t.text then problem t "min and max require at least two operands"
-    let args ← eval.operands args
-    let r ← resultPlace dest
-    emit t.toSite (t.text :: r :: args.toList)
-    return r
-  if let some ty ← numericConstructor? t then
-    let #[a] := args | problem t "numeric conversion expects one argument"
-    let shapes := (← get).shapes
-    let kind := shapes.scalar? ty
-    if kind == some .word then
-      if let some dst := dest then
-        if let some target := (← placeType dst).filter shapes.narrowsWord then
-          let arg := if let .name n := a then n.text else "value"
-          conversionError t dst target s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})"
-    if let some precision := kind.bind shapes.floatSpelling? then
-      return ← scalarResult t.toSite ty dest expected fun dst => do
-        if ← (operandContext (← get)).untypedFloat a then discard <| eval.value a (some dst)
-        else discard <| toFloat t.toSite precision (← eval.numberInput a) (some dst)
-    return ← eval.convertInteger t.toSite a ty dest expected true
+  let intrinsic : Compile (Option String) := do
+    if t.isIntrinsic then
+      if args.isEmpty then
+        let name := Source.Targets.name t.text
+        if let some query := Source.LayoutQuery.fromCall? name then
+          let (_, [ty]) ← liftM (Core.nameArg t.text)
+            | problem t s!"{name} expects one type argument"
+          let out ← resultPlace dest
+          emit t.toSite [query.op,out,ty]
+          return out
+      if let some op := t.floatIntrinsic? then
+        unless args.size == op.arity do problem t s!"wrong operand count for {t.text} (expected {op.arity}, got {args.size})"
+        let shapes := (← get).shapes
+        let context := (← dest.mapM floatType?).join <|> expected.filter (fun ty => (shapes.floatName? ty).isSome)
+        let ty ← context.elim (floatInputType (bindingHint true) args) pure
+        let inputs ← eval.operands args fun _ arg => eval.input arg (some ty) (some ty)
+        return ← floatArithmetic t.toSite ty t.text inputs.toList dest
+      if t.text == "maskof" then return ← eval.value (← codeMask t args) dest expected
+      if t.text == "nameof" then
+        if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
+        if args.size == 2 then
+          let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
+          return ← codeSpelling t book (← eval.wordInput args[1]!) dest
+        problem t "nameof expects a field or a code family and its numeric value"
+      if let some read := ResidentRead.ofName? t.text then
+        let (src,ty) ← residentSource read t args
+        let inputs ← eval.operands (args.extract 1 args.size)
+        let fetch := fun out => emit t.toSite <|
+          if read matches .loan then [t.text,out,src,"?"] else t.text :: src :: (inputs.toList ++ [out,"?"])
+        let st ← get
+        if !st.shapes.isScalar ty then
+          let out ← dest.elim (freshSlot ty) pure
+          fetch out
+          return out
+        -- Preserve an earlier scalar until the destructive read succeeds.
+        let vacant := Callables.freshResults dest.toList [] st.newlyDeclared
+        return ← scalarResult t.toSite ty dest expected fun out => do
+          if dest != some out || (st.singleVisit && vacant.get out) then
+            beginResult t.toSite out ty
+            fetch out
+          else
+            let tmp ← resultSlot t.toSite ty
+            fetch tmp
+            discard <| assignSlot t.toSite (some out) tmp
+      if let some ty := (← get).calls.allocationResult? t expected then
+        let op := Source.Targets.name t.text
+        if op != "owner.from" && args.size != 1 then problem t s!"{op} expects one word count"
+        let inputs ← eval.operands args
+        let out ← match dest with | some d => pure d | none => freshSlot ty
+        if op != t.text && dest.isSome then
+          let actual ← placeType out
+          unless actual.any ((← get).calls.inlineResult ty) do
+            problem t s!"{t.text} requires a {ty} destination"
+        emit t.toSite (op :: out :: (inputs.toList ++ ["?"]))
+        return out
+      if t.wordBuiltin then
+        if extremum t.text then problem t "min and max require at least two operands"
+        let args ← eval.operands args
+        let r ← resultPlace dest
+        emit t.toSite (t.text :: r :: args.toList)
+        return r
+    if let some ty ← numericConstructor? t then
+      let #[a] := args | problem t "numeric conversion expects one argument"
+      let shapes := (← get).shapes
+      let kind := shapes.scalar? ty
+      if kind == some .word then
+        if let some dst := dest then
+          if let some target := (← placeType dst).filter shapes.narrowsWord then
+            let arg := if let .name n := a then n.text else "value"
+            conversionError t dst target s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})"
+      if let some precision := kind.bind shapes.floatSpelling? then
+        return ← scalarResult t.toSite ty dest expected fun dst => do
+          if ← (operandContext (← get)).untypedFloat a then discard <| eval.value a (some dst)
+          else discard <| toFloat t.toSite precision (← eval.numberInput a) (some dst)
+      return ← eval.convertInteger t.toSite a ty dest expected true
+    return none
+  if let some x ← intrinsic then return x
   if let some result ← eval.callResult? t args context dest checked (some t.text) then return result
   requireVisibleCall t
   let env ← get
@@ -409,6 +416,12 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
 
 def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := none)
     (expected : Option String := none) (checked := false) : Compile String := do
+  -- Ordinary calls need no place selection. Loans and membership tests
+  -- still go through the receiver and predicate rules below.
+  let call := if let .propagate _ arg := e then arg else e
+  if let .call t args := call then
+    if !scalarPlaceRead call && !predicateSyntax call then
+      return ← eval.callValue call t args dest expected (checked || e matches .propagate ..)
   let e ← eval.prepareSelection e
   if let some selected ← fixedPacket? e then return ← eval.value selected dest expected checked
   if let some (site,payload,start,count) ← bitField? bindingType e then

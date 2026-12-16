@@ -269,79 +269,85 @@ private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Opt
 
 private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do
   let args := terms.map Term.toInput
-  if let some out ← copyBytes? token args dst then return out
   let ctx ← read
-  let context := (← dst.mapM typeOf).join <|> expected
-  if Surface.Frame.contextualConstructor token.text ||
-      (Surface.Frame.contextualCase? ctx.source.environment.shapes token context).isSome then
-    if let some out ← construct? token terms context dst checked then return out
-  if token.intrinsic "static" then
-    let [arg] := args | throw "static expects one decimal expression"
-    return ← decimal token.toSite arg.term dst
+  let contextual : Read (Option String) := do
+    if let some out ← copyBytes? token args dst then return out
+    let context := (← dst.mapM typeOf).join <|> expected
+    if Surface.Frame.contextualConstructor token.text ||
+        (Surface.Frame.contextualCase? ctx.source.environment.shapes token context).isSome then
+      if let some out ← construct? token terms context dst checked then return out
+    if token.intrinsic "static" then
+      let [arg] := args | throw "static expects one decimal expression"
+      return ← decimal token.toSite arg.term dst
+    return none
+  if let some out ← contextual then return out
   let target ← liftM (ctx.targetAt token)
   let resolved := {token with text := target}
-  if token.isIntrinsic && args.isEmpty then
-    let name := Source.Targets.name target
-    if let some query := Source.LayoutQuery.fromCall? name then
-      let (_, [ty]) ← liftM (Core.nameArg target) | throw "expected a type argument"
-      let out ← result dst
-      effect token.toSite query.op [out,ty]
-      return out
-  if let some op := token.floatIntrinsic? then
-    unless args.length == op.arity do throw "incorrect floating operand count"
-    let context := (← dst.mapM floatPlace?).join <|> expected.filter (fun ty => (ctx.source.environment.shapes.floatName? ty).isSome)
-    let ty ← context.elim (floatInputType args) pure
-    let inputs ← inputValues args fun _ arg => arg.pass ty (some ty)
-    return ← floatArithmetic token.toSite ty target inputs dst
-  if token.intrinsic "maskof" then return ← flagMask token terms dst
-  if token.intrinsic "nameof" then
-    match args with
-    | [arg] => return ← fieldName token.toSite arg.term dst
-    | [family,tag] =>
-      let some book := Surface.Frame.catalogName? family.term | throw "expected a code family"
-      return ← codeName token.toSite book (← tag.wordInput) dst
-    | _ => throw "expected a field or a code family and its value"
-  if let some (ty,kind) := ctx.source.environment.shapes.bitConstructor? token then
-    let [arg] := args | throw "expected one bit payload"
-    let bits ← if ← floating ty then arg.wordInput else arg.numberInput
-    return ← fromRawBits token.toSite ty kind bits dst expected
-  if let some kind := if token.isIntrinsic then Surface.ResidentRead.ofName? target else none then
-    let (src,ty) ← residentSource kind (args.head?.map (·.term))
-    let inputs ← inputValues args.tail
-    let fetch := fun out =>
-      let args := if kind matches .loan then out :: src :: inputs else src :: inputs ++ [out]
-      effect token.toSite target args .propagate
-    let st ← get
-    if !ctx.source.environment.shapes.isScalar ty then
-      let out ← result dst ty
-      fetch out
-      return out
-    let vacant := Surface.Frame.Callables.freshResults dst.toList [] st.newlyDeclared
-    return ← receiveNumber token.toSite ty dst expected fun out => do
-      if dst != some out || (st.singleVisit && vacant.get out) then
-        beginResult token.toSite out ty
+  let intrinsic : Read (Option String) := do
+    if token.isIntrinsic && args.isEmpty then
+      let name := Source.Targets.name target
+      if let some query := Source.LayoutQuery.fromCall? name then
+        let (_, [ty]) ← liftM (Core.nameArg target) | throw "expected a type argument"
+        let out ← result dst
+        effect token.toSite query.op [out,ty]
+        return out
+    if let some op := token.floatIntrinsic? then
+      unless args.length == op.arity do throw "incorrect floating operand count"
+      let context := (← dst.mapM floatPlace?).join <|> expected.filter (fun ty => (ctx.source.environment.shapes.floatName? ty).isSome)
+      let ty ← context.elim (floatInputType args) pure
+      let inputs ← inputValues args fun _ arg => arg.pass ty (some ty)
+      return ← floatArithmetic token.toSite ty target inputs dst
+    if token.intrinsic "maskof" then return ← flagMask token terms dst
+    if token.intrinsic "nameof" then
+      match args with
+      | [arg] => return ← fieldName token.toSite arg.term dst
+      | [family,tag] =>
+        let some book := Surface.Frame.catalogName? family.term | throw "expected a code family"
+        return ← codeName token.toSite book (← tag.wordInput) dst
+      | _ => throw "expected a field or a code family and its value"
+    if let some (ty,kind) := ctx.source.environment.shapes.bitConstructor? token then
+      let [arg] := args | throw "expected one bit payload"
+      let bits ← if ← floating ty then arg.wordInput else arg.numberInput
+      return ← fromRawBits token.toSite ty kind bits dst expected
+    if let some kind := if token.isIntrinsic then Surface.ResidentRead.ofName? target else none then
+      let (src,ty) ← residentSource kind (args.head?.map (·.term))
+      let inputs ← inputValues args.tail
+      let fetch := fun out =>
+        let args := if kind matches .loan then out :: src :: inputs else src :: inputs ++ [out]
+        effect token.toSite target args .propagate
+      let st ← get
+      if !ctx.source.environment.shapes.isScalar ty then
+        let out ← result dst ty
         fetch out
-      else
-        let tmp ← resultSlot token.toSite ty
-        fetch tmp
-        discard <| put token.toSite (some out) tmp
-  if let some ty := ctx.calls.allocationResult? resolved expected then
-    let values ← inputValues args
-    let out ← result dst ty
-    effect token.toSite (Source.Targets.name target) (out :: values) .propagate
-    return out
-  if token.wordBuiltin then
-    return ← builtin token.toSite target (← inputValues args) dst
-  if let some ty := ctx.numericConstructor? resolved then
-    let [arg] := args | throw "expected one numeric conversion input"
-    let shapes := ctx.source.environment.shapes
-    let kind := shapes.scalar? ty
-    if kind == some .word && (← dst.mapM typeOf).join.any shapes.narrowsWord then
-      throw "word conversion needs an unsigned word destination"
-    if let some precision := kind.bind shapes.floatSpelling? then
-      return ← receiveNumber token.toSite ty dst expected fun out =>
-        discard (floatConversion token.toSite precision arg (some out))
-    return ← arg.convertInteger token.toSite ty dst expected true
+        return out
+      let vacant := Surface.Frame.Callables.freshResults dst.toList [] st.newlyDeclared
+      return ← receiveNumber token.toSite ty dst expected fun out => do
+        if dst != some out || (st.singleVisit && vacant.get out) then
+          beginResult token.toSite out ty
+          fetch out
+        else
+          let tmp ← resultSlot token.toSite ty
+          fetch tmp
+          discard <| put token.toSite (some out) tmp
+    if let some ty := ctx.calls.allocationResult? resolved expected then
+      let values ← inputValues args
+      let out ← result dst ty
+      effect token.toSite (Source.Targets.name target) (out :: values) .propagate
+      return out
+    if token.wordBuiltin then
+      return ← builtin token.toSite target (← inputValues args) dst
+    if let some ty := ctx.numericConstructor? resolved then
+      let [arg] := args | throw "expected one numeric conversion input"
+      let shapes := ctx.source.environment.shapes
+      let kind := shapes.scalar? ty
+      if kind == some .word && (← dst.mapM typeOf).join.any shapes.narrowsWord then
+        throw "word conversion needs an unsigned word destination"
+      if let some precision := kind.bind shapes.floatSpelling? then
+        return ← receiveNumber token.toSite ty dst expected fun out =>
+          discard (floatConversion token.toSite precision arg (some out))
+      return ← arg.convertInteger token.toSite ty dst expected true
+    return none
+  if let some result ← intrinsic then return result
   if let some callee ← callee? token (terms.head?.map (·.term)) then
     match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
     | [out] => return out

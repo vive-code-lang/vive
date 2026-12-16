@@ -281,28 +281,30 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held,saved)
   let grant := (← get).choiceLenders?.bind (·.slots.lookup (.input arg.term.site f.name))
-  if let .unary marker e := arg.term then
-    if ["edit", "move"].contains marker.text ||
-        (marker.text == "&" && (PlacePath.parse e matches some (.root ..))) then
-      let (base, fields) ← address e
-      if marker.text == "&" then
-        let ty ← (if c.typeParams.isEmpty then f.type else none).elim (borrowType e) pure
-        let first ← checkpoint marker.toSite
-        let dst ← grant.elim (temporary ty) pure
-        let loan ← borrow marker.toSite e (some dst)
-        return ← finish loan (some {place := base, first, access := some (.loan,fields)}) none
-      return ← finish (".".intercalate (base :: fields)) none none
-  let fields? := if arg.term matches .field .. then scope.path? arg.term else none
-  if c.mode f == .read then
-    if let some (root,fields) := fields? then
-      let path := ".".intercalate (root :: fields)
-      let ctx ← read
-      if ctx.calls.aggregatePlace scope.shapes (← get).types ctx.source.body.logical.readOnly c f path then
-        return ← finish path none none
-  let selected ← (fields?.filter scope.declaresWord).mapM fun (root,keys) => do
-    let pos ← checkpoint arg.term.site
-    return ({place := root, first := pos, access := some (.field,keys)} : InputRead)
   let ctx ← read
+  let acquire : Read (Option String × Option InputRead) := do
+    if let .unary marker e := arg.term then
+      if ["edit", "move"].contains marker.text ||
+          (marker.text == "&" && (PlacePath.parse e matches some (.root ..))) then
+        let (base, fields) ← address e
+        if marker.text == "&" then
+          let ty ← (if c.typeParams.isEmpty then f.type else none).elim (borrowType e) pure
+          let first ← checkpoint marker.toSite
+          let dst ← grant.elim (temporary ty) pure
+          let loan ← borrow marker.toSite e (some dst)
+          return (some loan,some {place := base, first, access := some (.loan,fields)})
+        return (some (".".intercalate (base :: fields)),none)
+    if arg.term matches .field .. then
+      if let some path@(root,fields) := scope.path? arg.term then
+        if c.mode f == .read then
+          let name := ".".intercalate (root :: fields)
+          if ctx.calls.aggregatePlace scope.shapes (← get).types ctx.source.body.logical.readOnly c f name then
+            return (some name,none)
+        if scope.declaresWord path then
+          return (none,some {place := root, first := ← checkpoint arg.term.site, access := some (.field,fields)})
+    return (none,none)
+  let (src?,selected) ← acquire
+  if let some src := src? then return ← finish src selected none
   let detach := c.detachesValue f && !(complete && (arg.term matches .name _))
   let operand := if grant.isSome then arg.readAs grant
     else if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
@@ -352,12 +354,14 @@ private def Selected.linked (p : Selected) (site : Surface.Site) (indices : Arra
 
 abbrev WorkerCaptures := Surface.Frame.WorkerWindows (String × String) NamedInput
 
-private def parameter (scope : PlaceScope)
-    (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker complete : Bool)
+/-- Issue a physical grant or return the checkpoint and adjusted operand
+    together. Recursive reads can then discard the window preparation stack. -/
+private def prepareArgument (scope : PlaceScope)
+    (c : Callable) (f : Source.Formal) (arg : Input) (later worker : Bool)
     (changes : Thunk (Core.Result InputEdits)) (terms : Array Expr) (i : Nat)
     (saved : Windows.Saved) (field? : Option (Surface.Frame.WorkerField NamedInput))
     (views : Array (Surface.Frame.WorkerField NamedInput)) :
-    Read (NamedInput × Windows.Saved × Bool) := do
+    Read (((String × Input) ⊕ NamedInput) × Windows.Saved) := do
   let first ← checkpoint arg.term.site
   let ctx ← read
   let selected := arg.window?.bind fun w =>
@@ -383,7 +387,7 @@ private def parameter (scope : PlaceScope)
     let input := NamedInput.mk f.name where_ none first ready (some {request with producer?,windowRoot?})
     if worker && projected then
       modify fun s => {s with program.workerProjections := s.program.workerProjections.push ⟨scope,arg.term,input⟩}
-    return (input,state,false)
+    return (Sum.inr input,state)
   let edit := arg.term matches .unary {text := "edit", ..} _
   let mut window? := arg.window?
   let root := window?.elim e (·.parent)
@@ -435,14 +439,13 @@ private def parameter (scope : PlaceScope)
       let place ← arg.eval none
       let ready ← checkpoint arg.term.site
       let operand := NamedInput.mk f.name place (some {place, first := ready}) first ready none
-      return (operand,next,false)
+      return (Sum.inr operand,next)
     return ← issued (← arg.eval none) {indices := []} next
   if let some read_ := arg.sequence? then
     let ty := f.type.bind (ctx.calls.formalType? c)
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
       if let some src ← read_ then return ← issued src.name {indices := src.indices} next
-  let (v,seen,captured) ← argument first scope c f arg hint later worker complete changes i
-  return (v,{next with reads := seen.elim next.reads next.reads.push},captured)
+  return (.inl (first,arg),next)
 
 abbrev Bindings := List (String × String)
 
@@ -673,23 +676,24 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
   | .error reason => throw reason
   | .ok ⟨supplied,formals,args⟩ =>
     let fields := c.signature.inputs
-    let hints ← if !c.signature.typeParams.isEmpty then do
-      let types ← results
-      (scope.operandHints (← read)).nestedHints c.signature args types complete
-    else pure {}
-    let ctx ← read
-    let edits := fun (x : Input) => ctx.editsInput x.term
-    let buffers := scope.inputViews ctx
     let authored := args.map Input.term
     let terms := authored.toArray
+    let shared := cuts?.getD {}
+    let ctx ← read
+    let prepare := do
+      let hints ← if c.signature.typeParams.isEmpty then pure {} else do
+        (scope.operandHints ctx).nestedHints c.signature args (← results) complete
+      let st ← get
+      let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place terms byteProjection?
+      return (hints,st,rows)
+    let (hints,st,rows) ← prepare
+    let edits := fun (x : Input) => ctx.editsInput x.term
+    let buffers := scope.inputViews ctx
     let original := bufferArguments buffers fields authored
     let grants := if complete then {} else
       InputEdits.editSlots scope.names.place terms ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
-    let st ← get
     let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
-    let shared := cuts?.getD {}
-    let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place terms byteProjection?
     let scan := cuts?.isNone && terms.size > 1
     let start : InputState :=
       ⟨args.countP edits,scan,shared.fields,{slots := shared.cuts,rows},#[],{},#[],{since := st.lastClose}⟩
@@ -731,8 +735,13 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         scan := false
       let field ← Surface.Frame.WorkerField.index? scope.names.place views arg.actual
         (arg.window?.bindM fun w => byteProjection? w.parent) byteProjection?
-      let (v,next,saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes terms actual.size held
+      let (supplied,next) ← prepareArgument scope c.signature f arg later cuts?.isSome changes terms actual.size held
         (field.bind (views[·]?)) views
+      let (v,next,saved) ← match supplied with
+        | .inr input => pure (input,next,false)
+        | .inl (first,a) => do
+          let (v,seen,captured) ← argument first scope c.signature f a hint later cuts?.isSome complete changes actual.size
+          pure (v,{next with reads := seen.elim next.reads next.reads.push},captured)
       if let some j := field then views := views.modify j (·.remember scope.names.place v next.rows)
       let computed := Surface.Frame.computedInput arg.term
       let reader := c.signature.mode f == .read

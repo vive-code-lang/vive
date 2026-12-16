@@ -366,7 +366,7 @@ private structure SuppliedInputs where
 private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Callable)
     (args : Array Expr) (hints : Std.HashMap String String)
     (separate : Bool) (complete := false)
-    (captures? : Option WorkerCaptures := none) : Compile SuppliedInputs := Observe.group do
+    (captures? : Option WorkerCaptures := none) : Compile SuppliedInputs := do
   let enclosing := (← get).closing
   let mut inputs : InputOwners := {since := (← get).lastClose}
   let mut residents : Residents := {}
@@ -391,119 +391,128 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut changes : Option InputEdits := none
   for h : i in [:args.size], f in callee.inputs do
     inputs := inputs.advance (← get).closing f.name
-    let mut a := args[i]
-    if let .window root site first count := a then
-      if let some selected := Callables.selectedWindow? root then
-        a := .window selected site first count
-    if let some producer := producer? a then
-      a ← eval.selectProducer a producer
-      -- The temporary denotes the result. Calling the producer may have
-      -- changed a cut captured by an earlier window argument.
-      saved := {}
-    a := ((← get).inputViews.cut? f.type a).getD a
-    let (arg,mode) := inputOperand a
-    -- A bare physical place lends storage. An immediate needs no snapshot.
-    if complete then
-      if let .name n := a then
-        if callee.mode f == .frame || immediateWord n.text then
-          let place ← resolveOperand n
-          unless (← get).outer.isEmpty do captureUse place (callee.captureMode f)
-          names := names.insert f.name place
-          continue
-    let bits := (← bitField? bindingType a).isSome
-    let range := if bits then none else some arg
-    let source := residentRoot arg
-    let row := (fieldPath source).1 matches .index ..
-    let cut := range matches some (.window ..)
-    let typed? ← byteProjection? (if cut then source else a)
-    let mut exchange := false
-    if row && args.size > 1 && (cut || typed?.isSome) then
-      let edits ← editors.elim (residentEdits peers.get byteProjection?) pure
-      editors := some edits
-      exchange := edits.any (sharesResident place arg · true)
-    let whole := !cut && typed?.isSome
-    let selected ← if row && (cut || whole) && !exchange then
-      indexedPath? ((typed?.map Prod.fst).getD source)
-      else pure none
-    let array? ← selected.bindM IndexedPath.arrayWindow?
-    let mut opened? := none
-    if array?.isSome || (!row && cut && typed?.isSome) then
-      let site := arg.site
-      let edits := mayEdit arg
-      if scan then
-        views := WorkerField.edits place args
-        scan := false
-      let shared? ← if whole then pure none else WorkerField.index? place views arg (pure typed?) byteProjection?
-      discard <| callInputPlace? t callee f site (array?.elim arg (·.path.base)) mode
-      let write := mode == "edit" || shared?.isSome
-      let prior := (shared?.bind (views[·]?)).bind WorkerField.view?
-      let view ← if let some src := prior then pure src
-      else if let some w := array? then do
-        let dst? ← typed?.mapM fun (_,layout) => freshSlot (Core.Ty.bytesOf write layout.packedFormat?).spelling
-        let pin := i < lastCut || edits
-        if let some link := WorkerField.row? place views arg args rows captures?.isSome shared?.isSome pin then
-          let link ← if link.pin && !edits && !link.grouped then do
-              let xs ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
-              changes := some xs
-              pure (link.after xs i)
-            else pure link
-          let (v,held) ← w.linked site eval.coordinateInput link rows write dst? f.type
-          rows := held
-          pure v
-        else w.openView site eval.coordinateInput write dst? f.type
-      else eval.valuePlace (if write then .unary (a.site.token "edit") source else source)
-      if let some j := shared? then views := views.modify j (·.remember place view rows)
-      let entire := match arg with
-        | .window _ _ first count => typed?.isNone && Callables.entireWindow first count
-        | _ => true
-      if entire then
-        if edits then saved := {}
-        names := names.insert f.name view
-        continue
-      opened? := some view
-    let indexed := row && (!whole || exchange) && opened?.isNone
-    let shared := mode == "&" && f.type.any (← get).calls.reborrows
-    let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
-      peers.get.any (editsResident place arg shared)
-    if (indexed && (mode == "edit" || whole)) || sibling then
-      let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < lastCut) saved typed?
-      residents := next
-      saved := bounds
-      names := names.insert f.name f.name
-      continue
-    if let some cut@(.window root site first count) := range then
-      unless mode.isEmpty || mode == "edit" do
-        problem (site.token "[") "expected a window argument with offset and count"
-      if opened?.isNone then discard <| callInputPlace? t callee f a.site cut mode
-      let projected ← if opened?.isSome || (root matches .window ..) then pure true
-        else Option.isSome <$> heldDescriptor? root
-      let name ← if let some src := opened? then pure src
-      else if projected then eval.valuePlace (if mode == "edit" then .unary (a.site.token "edit") root else root)
-      else if let some path ← sharedSequence? root (fun c => f.type.bind (c.formalType? callee)) eval.coordinateInput selected true then pure path else do
-        let place ← resolvePlace (site.token "[") root
-        captureUse place.root (callee.mode f)
-        pure place.path
-      if mayEdit root then saved := {}
-      let receiver := if projected then .name (root.site.token name) else root
-      let width := windowCount receiver name count
-      let child := (← get).inputViews.child
-      let isChild := f.type.any child
-      let endpoint := isChild && width.windowEnd?.isSome && callee.inputs[1]?.any (fun x => x.type.any child)
-      let stride := (← cellFormat? (← placeType name)).elim 1 (·.layout.bytes)
-      let (lo,n,next) ← windowBounds eval.coordinateInput first width (i < lastCut) saved stride endpoint
-      saved := next
-      names := names.insert f.name name
-      if isChild then
-        unless i == children.size && i < 2 do
-          problem t "supply one or two leading child windows together"
-        if i == 1 && name != names.get! callee.inputs.head!.name then
-          problem t "both mutable windows must come from the same buffer or child"
-        children := children.push ⟨lo,n,ChildLimit.select count endpoint (i < lastCut)⟩
-      else
-        windows := windows.insert f.name ⟨lo,n,a⟩
-        let s ← get
-        reads := reads.add s.calls s.shapes callee f s.types name i none (window := true)
-      continue
+    -- Finish the physical input checks before descending into an expression.
+    -- A nested call would otherwise keep each check on the stack.
+    let input := args[i]
+    let (a,arg,mode,bits,typed?) ←
+      if input matches .name .. | .field .. | .index .. | .window .. | .unary .. then do
+        let mut a := input
+        if let .window root site first count := a then
+          if let some selected := Callables.selectedWindow? root then
+            a := .window selected site first count
+        if let some producer := producer? a then
+          a ← eval.selectProducer a producer
+          -- The temporary denotes the result. Calling the producer may have
+          -- changed a cut captured by an earlier window argument.
+          saved := {}
+        a := ((← get).inputViews.cut? f.type a).getD a
+        let (arg,mode) := inputOperand a
+        -- A bare physical place lends storage. An immediate needs no snapshot.
+        if complete then
+          if let .name n := a then
+            if callee.mode f == .frame || immediateWord n.text then
+              let place ← resolveOperand n
+              unless (← get).outer.isEmpty do captureUse place (callee.captureMode f)
+              names := names.insert f.name place
+              continue
+        let bits := (← bitField? bindingType a).isSome
+        let range := if bits then none else some arg
+        let source := residentRoot arg
+        let row := (fieldPath source).1 matches .index ..
+        let cut := range matches some (.window ..)
+        let typed? ← byteProjection? (if cut then source else a)
+        if row || cut then
+          let selectedRow := row && (cut || typed?.isSome)
+          let mut exchange := false
+          if selectedRow && args.size > 1 then
+            let edits ← editors.elim (residentEdits peers.get byteProjection?) pure
+            editors := some edits
+            exchange := edits.any (sharesResident place arg · true)
+          let whole := !cut && typed?.isSome
+          let selected ← if selectedRow && !exchange then
+            indexedPath? ((typed?.map Prod.fst).getD source)
+            else pure none
+          let array? ← selected.bindM IndexedPath.arrayWindow?
+          let mut opened? := none
+          if array?.isSome || (!row && typed?.isSome) then
+            let site := arg.site
+            let edits := mayEdit arg
+            if scan then
+              views := WorkerField.edits place args
+              scan := false
+            let shared? ← if whole then pure none else WorkerField.index? place views arg (pure typed?) byteProjection?
+            discard <| callInputPlace? t callee f site (array?.elim arg (·.path.base)) mode
+            let write := mode == "edit" || shared?.isSome
+            let prior := (shared?.bind (views[·]?)).bind WorkerField.view?
+            let view ← if let some src := prior then pure src
+            else if let some w := array? then do
+              let dst? ← typed?.mapM fun (_,layout) => freshSlot (Core.Ty.bytesOf write layout.packedFormat?).spelling
+              let pin := i < lastCut || edits
+              if let some link := WorkerField.row? place views arg args rows captures?.isSome shared?.isSome pin then
+                let link ← if link.pin && !edits && !link.grouped then do
+                    let xs ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
+                    changes := some xs
+                    pure (link.after xs i)
+                  else pure link
+                let (v,held) ← w.linked site eval.coordinateInput link rows write dst? f.type
+                rows := held
+                pure v
+              else w.openView site eval.coordinateInput write dst? f.type
+            else eval.valuePlace (if write then .unary (a.site.token "edit") source else source)
+            if let some j := shared? then views := views.modify j (·.remember place view rows)
+            let entire := match arg with
+              | .window _ _ first count => typed?.isNone && Callables.entireWindow first count
+              | _ => true
+            if entire then
+              if edits then saved := {}
+              names := names.insert f.name view
+              continue
+            opened? := some view
+          if row && (!whole || exchange) && opened?.isNone then
+            let shared := mode == "&" && f.type.any (← get).calls.reborrows
+            let sibling := (shared || (mode.isEmpty && cut)) &&
+              peers.get.any (editsResident place arg shared)
+            if mode == "edit" || whole || sibling then
+              let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < lastCut) saved typed?
+              residents := next
+              saved := bounds
+              names := names.insert f.name f.name
+              continue
+          if let some cut@(.window root site first count) := range then
+            unless mode.isEmpty || mode == "edit" do
+              problem (site.token "[") "expected a window argument with offset and count"
+            if opened?.isNone then discard <| callInputPlace? t callee f a.site cut mode
+            let projected ← if opened?.isSome || (root matches .window ..) then pure true
+              else Option.isSome <$> heldDescriptor? root
+            let name ← if let some src := opened? then pure src
+            else if projected then eval.valuePlace (if mode == "edit" then .unary (a.site.token "edit") root else root)
+            else if let some path ← sharedSequence? root (fun c => f.type.bind (c.formalType? callee)) eval.coordinateInput selected true then pure path else do
+              let place ← resolvePlace (site.token "[") root
+              captureUse place.root (callee.mode f)
+              pure place.path
+            if mayEdit root then saved := {}
+            let receiver := if projected then .name (root.site.token name) else root
+            let width := windowCount receiver name count
+            let child := (← get).inputViews.child
+            let isChild := f.type.any child
+            let endpoint := isChild && width.windowEnd?.isSome && callee.inputs[1]?.any (fun x => x.type.any child)
+            let stride := (← cellFormat? (← placeType name)).elim 1 (·.layout.bytes)
+            let (lo,n,next) ← windowBounds eval.coordinateInput first width (i < lastCut) saved stride endpoint
+            saved := next
+            names := names.insert f.name name
+            if isChild then
+              unless i == children.size && i < 2 do
+                problem t "supply one or two leading child windows together"
+              if i == 1 && name != names.get! callee.inputs.head!.name then
+                problem t "both mutable windows must come from the same buffer or child"
+              children := children.push ⟨lo,n,ChildLimit.select count endpoint (i < lastCut)⟩
+            else
+              windows := windows.insert f.name ⟨lo,n,a⟩
+              let s ← get
+              reads := reads.add s.calls s.shapes callee f s.types name i none (window := true)
+            continue
+        pure (a,arg,mode,bits,typed?)
+      else pure (input,input,"",false,none)
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let prior ← get
     let slot := fun n => names[n]? <|> LocalCall.lender? prior.localCalls t.text n
@@ -676,7 +685,8 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   -- A result may borrow a later input, so evaluate all supplied actuals
   -- before allocating vacant result storage and substituting loan origins.
   let declared := (← get).newlyDeclared
-  let ⟨places,windows,residents,owners,cuts⟩ ← eval.captureInputs t callee args hints separate (captures? := captures?)
+  let ⟨places,windows,residents,owners,cuts⟩ ← inline <| Observe.group <|
+    eval.captureInputs t callee args hints separate (captures? := captures?)
   let mut names := places
   let callee ← inferResultStorage residents t callee names dests expected
   let formals := callee.frame.formals
@@ -959,7 +969,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     let results ← c.vacantHints outputs.toList nameType
     letI := operandLift target
     (operandHints (← get) (bindingHint true)).nestedHints c inputs.toList results (complete := true)
-  let p ← eval.captureInputs target c inputs hints separate true cuts?
+  let p ← Observe.group <| eval.captureInputs target c inputs hints separate true cuts?
   let names := outputs.foldl (fun m (k,v) => m.insert k v) p.names
   return .prepared c {p with names}
 
@@ -1085,7 +1095,7 @@ private def Evaluator.primitive (eval : Evaluator) (start name : Token) : Compil
     | .inr p =>
       let c := p.signature
       let offered := p.values.map fun (f,_,e) => c.frameInput start.toSite f (.input e)
-      let given ← eval.captureInputs name c offered.toArray {} true
+      let given ← Observe.group <| eval.captureInputs name c offered.toArray {} true
       let names := p.values.map fun (f,_) => given.names.get! f.name
       let tokens ← p.supply op names (fun x => captureWord start.toSite x)
       let words ← primitiveOperation start op (← liftM (s.calls.fieldArgs op tokens)) tokens

@@ -1226,6 +1226,15 @@ pub fn caller(x:i8) -> total high bits:word
             output = subprocess.check_output([VIVE, "run", self.source, "caller", str(x), str(y), str(cap)])
             self.assertEqual(json.loads(output), {"status": "ok", "result": expected})
 
+    def test_deep_nested_calls(self):
+        body = "bump(flip(" * 768 + "x" + ")?)" * 768
+        self.source.write_text("fn bump(x:word):word => x +% 1\n"
+                               "fn flip(x:word):word => x ^ 1\n"
+                               f"pub fn caller(x:word):word => {body}\n")
+        output = subprocess.check_output([VIVE, "run", self.source, "caller", "2"])
+        self.assertEqual(json.loads(output), {"status": "ok", "result": 1538})
+        self.check_framed()
+
     def test_generic_extremum_float_precision(self):
         fn = self.export("""fn id<T>(n:T):T => n
 pub fn caller(x:f32) -> low high:word
