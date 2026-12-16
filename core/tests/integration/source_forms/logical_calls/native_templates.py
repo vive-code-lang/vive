@@ -1898,6 +1898,25 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn), (88,))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_relayed_worker_input_selects_the_original_column(self):
+        source = """record Item value:word derive copy forget
+record Pair left:Item right:Item derive copy forget
+signature: sample.left.value:Pair choice.right.value:Pair
+fragment Relay(place dst, syntax apply, syntax key)
+  expand apply(dst,fn(key):word)
+fragment Select(place dst, syntax apply)
+  static for choice in [sample]
+    expand Relay(dst,apply,choice)
+fragment Take(place dst, syntax head)
+  worker := {head} => value
+  pair := Pair(Item(6),Item(8))
+  dst = worker(pair)?
+pub fn caller() -> result:word
+  expand Select(result,Take)
+"""
+        fn = self.export(source, [], outputs=1)
+        self.assertEqual(observe(fn), (6,))
+
     def test_worker_lender_needs_its_own_group_member(self):
         source = """signature Data slot:&owner
 fragment Bind(syntax g, syntax group, syntax key=loan)

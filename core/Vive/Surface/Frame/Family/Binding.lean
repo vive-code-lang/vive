@@ -673,9 +673,15 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
     let ⟨inputs,types,_,_⟩ := Logical.workerNames (row.extract 0 exits) 1
     some (Logical.WorkerNames.mk inputs (types ++ List.range' exits (stop-head-exits)) false [])
   else Logical.workerHeader? row 0 nested
-  let names := roles.filterMap fun t =>
+  let names := roles.filterMap fun t => do
     let name := t.placeKey.text
-    if outer.contains name && !name.contains '{' && !suppliedName lex.rows t && !lex.free t name then some name else none
+    guard (outer.contains name && !name.contains '{' && !suppliedName lex.rows t && !lex.free t name)
+    -- A role supplied inside a heading can still select its own column.
+    if let some row := lex.rows[t.sourceLine-1]? then
+      if let .bound _ (some arg) offset := row.token t.sourceColumn then
+        let home := fun i => ((arg.modules.lookup i).bind (·.inputs?)).map (·.definition)
+        guard (offset == 0 || home 0 == home offset)
+    return name
   let inherited := if !inherits then [] else
     let header := (ts.extract start head) ++ row
     lex.workerRoles <| header.mapIdx fun offset t =>
