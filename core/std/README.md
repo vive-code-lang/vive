@@ -337,7 +337,11 @@ row per selected column. Each row receives as many transposed cells as
 will fit, followed by zeros. A cell contains a square of items in row-major
 order. Transposition exchanges the two axes within that square as well.
 The first source column is `first` and the number of columns is
-`dst.len / layout.output_pitch`. Both providers use `ColumnPanelLayout`.
+`dst.len / layout.output_pitch`.
+[TransposedPanels](transpose_api.vive) passes `dst`, `src`, `first` and
+`layout` to its transfer fragment in that order. The remaining inputs
+of `CopyPanel` and `TryPackedPanel` are forwarded by name. Both providers
+use `ColumnPanelLayout`.
 
 | Field | Meaning |
 | --- | --- |

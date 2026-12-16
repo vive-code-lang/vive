@@ -50,4 +50,4 @@ pub family TransposedPanels Transfer
     guard first <= input_pitch / cell, columns <= input_pitch / cell - first
     rows := min((src.len / group_pitch) * group_rows, output_pitch / cell)
     used := rows * cell
-    expand Transfer ..
+    expand Transfer dst src first layout ..
