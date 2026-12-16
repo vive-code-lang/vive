@@ -405,6 +405,34 @@ pub fragment Give(place dst,syntax apply,syntax {`key`})
             ("literal", repeated.replace("syntax role", "syntax {role}").replace("[first]", "[part]"), "`key`"),
             ("hole", repeated.replace("[last]", "[part]"), "{`key`}"),
         ]
+        roles = provider.partition("fragment Relay")[0]
+        cases += [
+            ("quoted offer", roles + """\
+pub fragment Give(place dst,syntax apply,syntax key=base)
+  static for key in [part]
+    static for `key` in [spare]
+      expand apply(dst,fn({`base`}):word)
+""", "{`base`}"),
+            ("separate tuple columns", roles + """\
+pub fragment Give(place dst,syntax apply,syntax `key`=base)
+  static for `key` in [other]
+    static for (key,`key`) in [(spare,part)]
+      expand apply(dst,fn({key}):word)
+""", "{base}"),
+            ("later bare cell", roles + """\
+signature edit: other.left.value:Pair
+pub fragment Give(place dst,syntax apply,syntax key=base)
+  static for key in [part]
+    static for pick in [`other`,middle]
+      expand apply(dst,fn({pick}):word)
+""", "middle"),
+            ("forwarded default", roles + """\
+pub fragment Give(place dst,syntax apply,syntax key=base,syntax heading=fn({key}):word)
+  static for {key} in [middle]
+    static for {`key`} in [part]
+      expand apply(dst,heading)
+""", "{`key`}"),
+        ]
         for form, readonly, argument in cases:
             with self.subTest(form=form):
                 app = client.replace("{Open}", argument)

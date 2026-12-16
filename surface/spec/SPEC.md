@@ -1994,6 +1994,10 @@ If a caller supplies a column name matching a quoted worker operand,
 the report MUST cover the selected cell. When a helper receives an
 earlier selection, a later binding of the same column MUST preserve
 that selection's value and supplier.
+If the supplied name makes a later bare cell select an earlier
+column, the review MUST include the worker settings from that
+earlier column. A hole forwarded in a heading default MUST keep
+its selected column when the helper consumes the heading.
 When a joined quote selects a column, the worker role MUST keep
 the selected cell’s supplier and the rest of the name.
 A heading supplied by a default before the loop keeps its earlier

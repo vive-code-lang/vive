@@ -5946,6 +5946,13 @@ operand `` `role` `` and supplies the heading.
 If that row comes from `syntax rows=[first]` and another file
 supplies `lane` for `first`, review that file’s `lane` settings.
 The helper’s own `lane` settings can differ.
+The caller’s choice can affect a later cell. Nest
+`static for key in [lane]` inside `static for key in [first]`
+and pass `fn(key):word` to a helper. With `syntax key=base`,
+the default selects `lane`. Passing `lane` for `key` gives the
+outer column that name, so the inner bare cell now reads `first`.
+Changing either role’s edit permission or opened field requires
+new approval.
 For example, with `syntax {key}` and `static for key in [lane]`,
 the quoted column in `` fn(`key`_Tag):word `` supplies the first
 part of `lane_Tag`. Review that whole role in the supplying file.
