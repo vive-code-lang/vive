@@ -682,7 +682,8 @@ def computedSuffixes (ts : Array Token) (name : Nat → Nat → Option String) :
     input still determines which module supplies the selected name. -/
 def computedNames (codes : Frame.Codes) (keys : Frame.Substitution.Bindings) (input : String → Bool)
     (ts : Array Token) : Array Token :=
-  let resolved := if keys.isEmpty then ts else ts.map (Frame.RowBinding.token keys)
+  let resolved := if keys.isEmpty then ts else ts.mapIdx fun i t =>
+    if Frame.RowBinding.literal #[] keys ts i t then t else Frame.RowBinding.token keys t
   computedSuffixes ts fun i stop => do
     let head := ts[i-1]!.text
     guard (head.contains '{' || Identifier.valid head || input head)

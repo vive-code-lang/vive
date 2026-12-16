@@ -2397,17 +2397,19 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
 private def readTerms (text : String) (call? : Option Cursor := none) (types := false) : String := Id.run do
   if (!types && !text.contains ':') || text.contains '.' || text.contains '[' ||
       text.contains '<' && (call?.isSome || text.contains '>') then return text
+  let (ts,start) : Array Token × Nat := match call? with
+    | some c => (c.tokens,c.pos)
+    | none =>
+      let start := if text.startsWith "static if " then 2 else 0
+      (Frame.rowTemplate ((lex "" text 1).toOption.getD #[]),start)
+  -- Digits and operators determine the selected declaration.
+  if text.contains '{' && Frame.Logical.CodeScope.Formula.present ts then return text
   -- A caller may use a name as a type. Keep its operand boundaries
   -- and the call heads when sharing reads across scalar literals.
   if types then
     if let some c := call? then
       return Frame.DeclarationFamily.tokenSpan c (c.tokens.size-1) "" fun text t gap =>
         (if gap then text.push ' ' else text) ++ (if t.text.front.isDigit then "0" else t.text)
-  let (ts,start) : Array Token × Nat := match call? with
-    | some c => (c.tokens,c.pos)
-    | none =>
-      let start := if text.startsWith "static if " then 2 else 0
-      (Frame.rowTemplate ((lex "" text 1).toOption.getD #[]),start)
   let mut terms := []
   for i in [start:ts.size-1] do
     let t := ts[i]!.text
@@ -5926,6 +5928,9 @@ private def columnRoles? (b : Review) (home : Origin) (known : Thunk Captured)
 private def RoleSource.role (s : RoleSource) : Fixed :=
   {site := s.chosen.1,text := s.chosen.2}
 
+private def computedOffer (name : String) :=
+  name.back == '}' && name.contains '('
+
 /-- A selected role belongs to the cell that supplied its name, even
     when a caller chooses the worker that eventually reads it. -/
 private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) (loops : List Frame.Family)
@@ -5937,18 +5942,20 @@ private def selectedRoles (b : Review) (home : Origin) (known : Thunk Captured) 
   let (args,selected) := match columnRoles? b home known loops key origins with
     | some names => (known,names)
     | none =>
-      match slots.get with
-      | none => loopRows (symbolicColumns bare loops) known loops key
-      | some index =>
-        let (scope,names) := selectedRows bare.get loops (some index) none [key] (·.headD key)
+      let index? := slots.get
+      if index?.isSome || !loops.tail.isEmpty && computedOffer key then
+        let (scope,names) := selectedRows bare.get loops index? none [key] (·.headD key)
         (.pure (known.get.insertMany scope.toList),names)
+      else loopRows (symbolicColumns bare loops) known loops key
   let mut out := init
   for name in selected do
     let homes := origins.read name
     for site in (if homes.isEmpty then [home] else homes) do
       let picked? := (argument? args.get name).bind (·.workerRole?)
       let role? := picked?.map RoleSource.role
-      let role? := role? <|> catalogName site args.get name
+      -- Fold after row selection, while each supplied root still has its issuer.
+      let role? := role? <|> if computedOffer name then
+        fixedArgument b site args.get true name else catalogName site args.get name
       -- In an issued column an unbound protected cell names a lexical role.
       let role? := role? <|> if issued && Frame.Family.bracedName name then
         some {site,text := Source.memberName (Frame.Family.unbraced name)} else none
@@ -7566,13 +7573,12 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
       let simple := !assembly && name.front != '[' && !name.contains '(' && !name.contains ':'
       unless assembly || simple do
         if name.front == '[' then collectionRoles b args {site := f.definitionId,text := name} (some o)
-        else if name.endsWith ")}" then
-          if let some role := fixedArgument b f.definitionId args true name then
-            if inScope && rowReads o.loops role.text then
-              targets ← select targets role.text true true
-            else
-              receive args name role
-              targets := targets.push role
+        else if computedOffer name then
+          if inScope && rowReads o.loops name then
+            targets ← select targets name true true
+          else if let some role := fixedArgument b f.definitionId args true name then
+            receive args name role
+            targets := targets.push role
           continue
         else if let some role := fixedArgument b f.definitionId args false name then receive args name role
       -- A specialization such as f<T> supplies the whole input and names f.

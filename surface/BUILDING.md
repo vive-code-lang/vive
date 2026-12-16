@@ -798,6 +798,8 @@ and pass either one to another helper. Check `source` for their order.
 If the provider passes `Lane{(n+2)}` to `put`, inspect the matching
 type, byte layout or catalog in the entry's contract. A fixed `n=1`
 selects `Lane3`. An open input can select other decimal suffixes.
+For `Book{side}{(i+2)}` over `[(X,1),(Y,2)]`, check for `BookX3`
+and `BookY4`. A private `BookY3` is outside this selection.
 `operandLists` shows the roles and reads that came from `tail`.
 If a helper receives two names spelled `Cell`, their `roles` can
 give different types to a worker input. When `argument` is the
