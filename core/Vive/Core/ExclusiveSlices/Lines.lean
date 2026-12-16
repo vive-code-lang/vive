@@ -37,11 +37,11 @@ abbrev ChildTargets := Std.HashMap String String
 abbrev EditTargets := Std.HashMap (String × EditOwner) String
 
 def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
-  let slot := fun name => (d.slots.find? (·.name == name)).map (·.ty)
-  let ty := slot owner <|> do
+  let slot := FieldProjection.declaredSlot? d
+  let ty := (slot owner).map (·.ty) <|> do
     let (root,path) ← FieldProjection.path? owner
-    let (_,field) ← (FieldProjection.resolve records d.layoutSite (← slot root) path).toOption
-    pure field
+    let (root,path) := FieldProjection.receiver (fun n => (slot n).isSome) root path
+    (FieldProjection.resolve records d.layoutSite (← slot root).ty path).toOption.map Prod.snd
   match ty with
   | some (Ty.array count elem) =>
     if elem.useParams records .duplicate == some [] && elem.useParams records .forget == some []

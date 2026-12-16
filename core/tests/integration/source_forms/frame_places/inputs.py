@@ -139,6 +139,18 @@ fn grouped(..lot:Lot):word = core(result)
   return ok
 end
 pub fn discount(seed:word):word => grouped(Bid(seed,3))?
+record Bin items:array<word,2> derive copy forget
+signature Inventory edit bin:Bin
+fn restock(edit value:word)
+  value +%= 1
+fn top_up(..stock:Inventory, index:word) = core
+  edit.call restock stock.bin.items index ?
+  return ok
+end
+pub fn inventory(index:word):word
+  bin := Bin([5 6])
+  top_up(edit bin,index)?
+  return bin.items[index]
 fn count(x:word, y:u8) -> value:word => x +% word(y)
 fn consume(take a b:buffer<word>, x:word) -> total:word
   total = a.len +% b.len +% x
@@ -150,8 +162,9 @@ pub fn initialize(seed:word):word
   return n +% total
 """)
     run_cases(path, invoice=[(0, 84), (6, 26)], discount=[(9, 6)],
-              initialize=[(2, 9), (2**64 - 1, 99)])
+              inventory=[(0, 6), (1, 7), (2, None)], initialize=[(2, 9), (2**64 - 1, 99)])
     check_framed(path, "discount")
+    check_framed(path, "inventory")
     check_framed(path, "invoice")
     check_framed(path, "initialize")
 

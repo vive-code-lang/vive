@@ -1684,6 +1684,11 @@ The callback can read a child's length with `slice.len` and exchange a live repl
 
 A checked callback can edit an initialized resident through `edit.call handler child index state ...`. The index counts from the child's start. An index outside the child takes the refusal edge before calling the handler. The handler is an ordinary checked procedure. Its first parameter is the resident and MUST remain live on both ordinary exits. A vacant argument MUST remain vacant on refusal. If selection fails, the editor drops live inputs absent from the refusal exit in reverse parameter order without calling the handler. After dispatch the handler is responsible for those inputs. Success follows the handler's declared exit, so it can consume another input or publish a fresh result.
 
+A grouped record input can supply the collection. For example, with
+`stock.bin` an editable input and `items` an array field,
+`edit.call restock stock.bin.items index ?` edits that array's indexed
+resident. An out-of-range index refuses before calling `restock`.
+
 With a `buffer<T>` root, `edit.call handler root index ...` uses an absolute index into the live prefix. A root named `with` remains an operand in `edit.call`, `split.call` and `ranges.call`. The selected item returns to the buffer on either ordinary exit. An enclosing record can supply the buffer through a field. [Indexed fields and callback results](../tests/integration/objects/storage.vive)
 
 An [editor block](../../surface/spec/SPEC.md#edit-one-indexed-resident) yields local results on worker success and takes worker refusal on `yield fail`. If the block can also leave its enclosing function, a private variant carries the selected exit and its payload back on worker success. A yielding or bare exit that still needs a captured owner carries it in the variant if another arm consumes it. The caller matches the result after regaining its resident and puts each retained owner back in its original slot. Worker refusal and missing positions preserve captures consumed only in exit operands. This mask also retains any captured input named on the enclosing refusal.
