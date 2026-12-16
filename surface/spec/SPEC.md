@@ -1006,6 +1006,10 @@ input unchanged. A braced selection or a name inside a list retains
 its earlier value, including through a bare alias. Each column keeps
 the declaration site of its selected value even when both names have
 the same spelling.
+When a fixed quote supplies the bare input, template review MUST
+retain its earlier selection in a helper’s catalog default. If the
+quote supplies a literal in a joined member name, the review MUST
+include the member spelled by that literal.
 When substitution changes the spelling, the input includes the original
 `annotation` alongside its `type`, or the substituted `default`
 alongside the expression in `defaults`. A syntax default can

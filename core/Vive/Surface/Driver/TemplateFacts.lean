@@ -3401,12 +3401,16 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     -- it again. Keep both the supplied name and the selected cell.
     let arg? := argument? known n <|> if n.front != '{' then none else
       syntax?.bind fun a => (argument? known a.key).filter (·.privateColumn?.isSome)
+    let fixedQuote := n == key && arg?.any (·.text.front == '`') &&
+      related.contains (marker n) && !(input? links.get n).any (·.argument)
     let prior? := arg?.filter fun a => !related.isEmpty &&
       (a.privateColumn?.isSome && n.front == '{' || related.any (·.front != '{') || suffix.get)
     let selected? := prior?.bind fun a =>
       if a.privateColumn?.isSome && n.front == '{' && related.contains n && a.text.front == '`' then
         some (a.site,a.text)
-      else a.spelling?.bind Spelling.whole? <|> if a.literal then some (a.site,a.text) else none
+      else a.spelling?.bind Spelling.whole? <|>
+        if fixedQuote then some (a.site,role a.text)
+        else if a.literal then some (a.site,a.text) else none
     let forwarded := prior?.any (fun a => a.spelling?.any Spelling.component)
     if forwarded then components := p.key :: components
     else if let some a := syntax? then
@@ -3443,6 +3447,9 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
         let lexical := protected_ || wrapped && !related.contains n && !related.contains key
         alternatives := (n,if lexical then some (f.definitionId,key) else selected?) :: alternatives
       continue
+    -- A fixed quote sent bare keeps its earlier member.
+    -- The braced column supplies the explicit hole.
+    if fixedQuote then continue
     let value := arg?.elim key (·.text)
     let alias? := names.find? fun k =>
       (input? known k).isNone && (if supplied then
@@ -3492,7 +3499,8 @@ private def rowSpelling (f : Frame.DeclarationFamily) (args : List Operand) (kno
       return (owner, marker text)
     let text := if !rebound then text else
       ((argument? known text).filter (·.site.1 == owner.1)).elim text (·.text)
-    guard ((text != p.text || owner != site) && text.front != '{')
+    guard (text.front != '{' && (text != p.text || owner != site ||
+      (argument? known text).any (fun a => a.text.front == '`' && Source.memberName a.text == text)))
     return (owner,text)
   let openPart := open_ && p.text != raw && (input? links.get raw).any (·.argument)
   let late := columns.filterMap fun col => do

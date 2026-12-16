@@ -5157,6 +5157,11 @@ corresponding expansion’s `constants`.
 A protected column from the caller can supply a member or a suffix
 even when a statement row binds the same input. For `Toll_{item}::Rate`,
 compare the matching `Toll_` catalogs visible to the helper.
+Suppose a closed fragment binds `K` to `right` and passes `` `K` `` as
+`syntax tag`. Inside `static for {tag} in [left]`, passing bare
+`tag` to a helper with default `word(Fee::{field})` promises
+`Fee::right`. Passing `{tag}` promises `Fee::left`. Compare the
+selected price before renewing an older contract.
 If a forwarded name supplies the entire type in `sizeof<{item}>()`,
 look for the type from the file that supplied the name. An intervening
 row can select a second type by rebinding `item`.

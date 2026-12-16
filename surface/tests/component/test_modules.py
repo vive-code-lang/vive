@@ -4972,6 +4972,35 @@ pub fn probe():word
         run = request("run", path="main.vive", source=source, entry="probe")
         self.assertEqual(run["observation"]["result"], 37)
 
+    def test_a_fixed_quote_keeps_its_member_beside_a_protected_column(self):
+        template = """codes Fee = left=8 right=16 Pref_K=32
+fragment Give(place dst,syntax field,n:word=word(Fee::%s{field}))
+  dst = n
+fragment Relay(place dst,syntax K=`K`)
+  static for {K} in [left]
+    expand Give(dst,%s)
+pub fragment Read(place dst)
+%s
+"""
+        app = 'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)'
+
+        def pin(text):
+            return request('api', path='lib.vive', source=text)['fingerprint']
+
+        prior = '  static for K in [right]\n    expand Relay(dst,`K`)'
+        for prefix, operand, call, active, unused in [
+            ('', 'K', prior, 16, 8),
+            ('', '{K}', prior, 8, 16),
+            ('Pref_', 'K', '  expand Relay(dst)', 32, 8)
+        ]:
+            lib = template % (prefix, operand, call)
+            changed = lib.replace(f'={active}', '=71')
+            run = request('run', path='app.vive', source=app, files={'lib.vive': changed}, entry='run')
+            self.assertEqual(run['observation']['result'], 71)
+            original = pin(lib)
+            self.assertNotEqual(pin(changed), original)
+            self.assertEqual(pin(lib.replace(f'={unused}', '=71')), original)
+
     def test_a_quoted_input_selects_the_same_member_and_suffix(self):
         source = """codes Tag = i=5 j=6
 codes Book_i = Price=5
