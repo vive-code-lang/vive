@@ -1308,7 +1308,8 @@ A fresh result slot is vacant during its initializer. Successive
 In [`opened_pin`](../tests/integration/allocators/pins.vive), the reader
 follows the registered pair through its open fields. Editing the pin
 keeps its disposer attached. The earlier local worker writes the named
-field while the pin is open.
+field while the pin is open. For a checked arithmetic trap, the proof
+uses the registrations active at the failing operation.
 
 `sourceFramed` [resolves grouped inputs](../Vive/Compiler/Correspondence/Framed/Phrases.lean)
 inside a local function. In this [example](../tests/integration/source_forms/logical_calls/native_templates.py),

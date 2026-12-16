@@ -348,6 +348,13 @@ def Rescue.route (r : Rescue) : Read String := do
 
 def failure : Read String := do (← get).scope.rescue.route
 
+/-- The current rescue also protects computed inputs. Older scope
+    actions remain active past its refusal target. -/
+private def Scope.active (scope : Scope) : List Close :=
+  match scope.rescue.closing.getLast? with
+  | none => scope.closing
+  | some last => scope.rescue.closing ++ (scope.closing.dropWhile fun c => c.id >= last.id)
+
 /-- A checked integer action under [trap] unwinds to its own fault.
     Evaluating its operands still uses the enclosing refusal handler. -/
 def numericChecks (site : Site) (checked : Bool) (action : Read α) : Read α := do
@@ -355,7 +362,7 @@ def numericChecks (site : Site) (checked : Bool) (action : Read α) : Read α :=
   let outer := (← get).scope.rescue
   let target ← label
   modify fun s => {s with scope.rescue := ⟨some target, []⟩,
-                          faults := s.faults.push (site,target,s.scope.closing)}
+                          faults := s.faults.push (site,target,s.scope.active)}
   let result ← action
   modify fun s => {s with scope.rescue := outer}
   return result
@@ -396,14 +403,9 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
   let st ← get
   let scope := st.scope
   if !(scope.closing.isEmpty && scope.rescue.closing.isEmpty) && Source.Targets.unwindSite cmd.instruction then
-    -- Computed inputs enter the current rescue. Older scope actions
-    -- remain active even past its refusal target.
-    let closing := match scope.rescue.closing.getLast? with
-      | none => scope.closing
-      | some last => scope.rescue.closing ++ (scope.closing.dropWhile fun (c : Close) => c.id >= last.id)
     let owned := fun n => ((st.types[n]?.bind ctx.calls.storageType?).map Core.Ty.owns).getD true
     -- An open product or case is represented by its live field homes.
-    let drops := closing.foldr (init := []) fun c drops =>
+    let drops := scope.active.foldr (init := []) fun c drops =>
       match c.words with
       | ["drop",n] => if owned n then n :: drops else drops
       | "pack" :: n :: parts | "inject" :: n :: _ :: parts =>
@@ -468,12 +470,12 @@ def endBody (site : Site) : Read Unit := do
   if (← get).propagated then
     mark site "(ordinary refusal)"
     exit site false
-  let outer := (← get).scope.closing
+  let outer := (← get).scope
   for (at_, target, pending) in (← get).faults do
     mark at_ target
-    modify fun s => {s with scope.closing := pending}
+    modify fun s => {s with scope.closing := pending,scope.rescue.closing := []}
     effect at_ "fault" []
-  modify fun s => {s with scope.closing := outer}
+  modify fun s => {s with scope := outer}
 
 def Environment.inside (s : Environment) : Environment :=
   {s with scope := {s.scope with inner := true}}
