@@ -6115,6 +6115,9 @@ defaults MUST use the same name and issuing file as the expanded
 call in each row. If a helper reads a quoted name through an
 explicit hole, review MUST follow the hole’s selected cell, including
 for a method or layout assembled in the helper body.
+A public argument can select a private cell directly, by supplying
+a column from the caller, or through a later syntax default. Review
+MUST include those selections with the supplying file of each call.
 When one syntax input supplies the name of another input as a
 column, that column MUST preserve the other input’s independent
 argument, including an explicit hole forwarded to a helper.

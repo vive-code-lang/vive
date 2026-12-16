@@ -6035,6 +6035,14 @@ the helper uses it. A whole `` `first` `` can remain protected while
 that type in the template’s `referencedTypes`. If no row selects a
 private code or layout, editing it leaves this pin unchanged.
 
+When a caller can supply the column name, review the helper’s expansion
+for the cells each argument can select. For example, a call through
+`syntax X=third` can reach a different private fee if the caller
+supplies `first`. An omitted `syntax X={seed}` can take its name from
+the caller’s `seed`. A name from the caller’s enclosing column
+can also select a private cell. Check each of these prices before
+renewing the approval.
+
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
 the fragment's defining file. Look under `roles` in the template or

@@ -3334,6 +3334,33 @@ pub fragment Quote(place dst)
             self.assertNotEqual(base, promise(lib.replace(f'N={selected}', 'N=9')))
             self.assertEqual(base, promise(lib.replace(f'N={unused}', 'N=9')))
 
+    def test_a_public_input_can_select_a_helper_through_a_private_column(self):
+        lib = """codes Fee = first=2 left=3 third=4 unused=5
+fragment Read(place dst,syntax key,n:word=word(Fee::{key}))
+  dst = n
+fragment Choose(place dst,syntax T,syntax P)
+  static for {P} in [left]
+    static for T in [third]
+      expand Read(dst,first)
+pub fragment Quote(place dst,syntax X)
+  static for X in [first]
+    expand Choose(dst,`X`,X)
+"""
+        caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst,first)\n"
+        def review(source):
+            return request('api', path='lib.vive', source=source)['fingerprint']
+
+        copied = lib.replace('syntax X)', 'syntax seed, syntax X={seed})')
+        copied = copied.replace('for X in', 'for {X} in').replace('dst,`X`,X', 'dst,{X},X')
+        column = copied.replace('syntax seed, syntax X={seed}', 'syntax X')
+        marked = caller.replace('expand Quote(dst,first)', 'static for `P` in [third]\n    expand Quote(dst,{`P`})')
+        for source, app in ((lib, caller), (lib.replace('syntax X)', 'syntax X=third)'), caller),
+                            (copied, caller.replace('first', 'third')), (column, marked)):
+            run = request('run', path='app.vive', source=app, files={'lib.vive': source}, entry='probe')
+            self.assertEqual(run['observation']['result'], 3)
+            self.assertNotEqual(review(source), review(source.replace('left=3', 'left=9')))
+            self.assertEqual(review(source), review(source.replace('unused=5', 'unused=6')))
+
     def test_a_helper_reviews_the_cell_that_supplied_its_lexical_name(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  dst = 0\n  expand Quote(dst)\n"
         reader = """codes Fee = first=2 left=3 third=4
