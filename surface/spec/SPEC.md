@@ -5293,8 +5293,11 @@ of `row.left`. Appending `2` cannot select the caller's `row.left2`.
 Give the fragment the whole name, or pass `row` and select `.left2`.
 The same rule applies to aliases, indices, worker captures and `..`.
 The first component of a generated name can still select a type or
-other declaration in the caller's module. A namespace or local function in the caller cannot
-redirect a literal call in the fragment. A bare forwarding range selects from
+other declaration in the caller's module. A local function requires
+its complete name as an input. A partially supplied name can select a
+module procedure even when a local function has the same name. A
+namespace or local function in the caller cannot redirect a literal
+call in the fragment. A bare forwarding range selects from
 those bindings, even on a later line inside parentheses. This includes
 required `syntax` inputs. For example, if `put` takes `syntax Key`,
 `expand put(..)` needs a binding for `Key`. A private type, catalog

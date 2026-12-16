@@ -3838,6 +3838,30 @@ pub fn main() -> answer:word
             run = request('run', source=app % (',' + actual), **args)
             self.assertEqual(run['observation']['result'], want)
 
+    def test_a_fragment_needs_the_whole_name_of_a_lexical_worker(self):
+        lib = """pub fragment Run(place dst,syntax stem,syntax call={stem}_read)
+  dst = call(0)?
+"""
+        app = """import lib (Run)
+%s
+pub fn main() -> answer:word
+  held := 23
+  row_read := fn(x:word) -> value:word
+    return held
+  static for name in [row]
+    expand Run(answer,name%s)
+"""
+        def result(top, arg):
+            run = request('run', source=app % (top, arg), path='app.vive',
+                          files={'lib.vive': lib}, entry='main')
+            return run['observation']['result']
+
+        top = 'fn row_read(x:word):word => 7'
+        self.assertEqual(result(top, ''), 7)
+        self.assertEqual(result(top, ',{name}_read'), 23)
+        with self.assertRaisesRegex(Diagnostic, "pass the whole name 'row_read'"):
+            result('', '')
+
     def test_an_imported_write_respects_the_selected_field_loan(self):
         writer = """pub fragment Put(syntax dst)
   static for {key} in [second]

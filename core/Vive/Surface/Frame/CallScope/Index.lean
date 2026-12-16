@@ -399,6 +399,11 @@ def targetAt (s : Callables) (qualifier : String) (t : Token) (localWorker := fa
   if t.isConstructor && t.text.contains '.' then return (t.text,none)
   if t.isIntrinsic || t.isReceiver then return (s.nominals.call t.text,none)
   if let some target ← s.definitionTarget? qualifier t localWorker then return (target,none)
+  if localWorker && !s.placeVisible t then
+    let target ← s.resolveTarget qualifier t.text
+    unless s.contains target.1 do
+      throw s!"pass the whole name '{t.text}' as a syntax input to call this local function"
+    return target
   s.resolveTarget qualifier t.text localWorker
 
 def protocolMember? (scope? : Option Source.FileExports) (protocol member : String) :=

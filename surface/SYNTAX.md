@@ -5638,6 +5638,12 @@ Pass the whole name of an existing place. If `Store` writes a `place dst`,
 Passing `right` alone to a fragment that adds `2` gives it no access to
 `right2`. Selecting the name from a list or forwarding it preserves this rule.
 
+To call a local function, pass its complete name as a `syntax` input.
+For example, suppose both a module procedure and a local function are
+called `row_read`. A fragment that adds `_read` to the caller's `row`
+selects the module procedure. Supplying `row_read` selects the local
+function, including its captures.
+
 Private bindings include `:=` declarations, typed groups such as
 `a b:T := value`, all groups in a `let`, initialized `using` names,
 `place name = root` aliases, loop binders and `static name := value`.
