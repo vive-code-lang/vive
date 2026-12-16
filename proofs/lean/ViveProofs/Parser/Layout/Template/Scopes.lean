@@ -235,7 +235,7 @@ theorem earlier_input (scope : Lexical) (t : Token) {id : String × Nat}
   simp [Lexical.precedes,header,site,input,found,distinct]
 
 private theorem frozen_worker (scope : Lexical)
-    (stay : scope.before t (cellKey env (firstKey env t)) || scope.foreign t (cellKey env (firstKey env t))) :
+    (stay : scope.before t (cellKey env (firstKey env t scope)) || scope.foreign t (cellKey env (firstKey env t scope))) :
     scope.workerColumn live env ts i t (.composed [(0,m)]) bound = bound := by
   cases live <;> simp [Lexical.workerColumn,Id.run,stay]
 

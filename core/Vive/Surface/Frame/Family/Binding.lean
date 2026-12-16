@@ -1016,7 +1016,7 @@ def Lexical.workerColumn (lex : Lexical) (live : List Scope) (env : Substitution
   let s::_ := live | return bound
   unless i ≥ s.body && s.workerTypes?.any (!·.contains i) &&
       s.outer.contains t.text && !s.inner.contains t.text do return bound
-  let requested := cellKey env (firstKey env t)
+  let requested := cellKey env (firstKey env t lex)
   if lex.before t requested || lex.foreign t requested ||
       memberSite lex.rows env ts i || lexicalOperand env ts i t.text then return bound
   let some (.via id uses) := m.pending? | return bound
