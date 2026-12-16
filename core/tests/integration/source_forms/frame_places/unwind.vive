@@ -15,7 +15,24 @@ fn consume [trap] (take src:owner, read:&owner, x:word):Count
   guard read[0] == 0
   return Count(x)?
 
+record Pair left right:owner
+frame Packet pair:Pair tail:owner
+
+proc opened(%Packet, val raw:word, val mode:word)
+  with edit pair as left right
+    if raw == 0
+      if mode == 0
+        fault()
+      stop()
+    guard raw < 8
+
 fn probe [trap] (raw mode direct:word):word
+  if direct == 4
+    left, right, tail := setup()?
+    using pair := Pair(move left, move right)
+    using tail
+    invoke opened(pair, tail, raw, mode)?
+    return raw
   one, two, send := setup()?
   if direct == 2
     using send

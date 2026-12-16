@@ -13,7 +13,7 @@ static void release(void *p) {
 
 int main(void) {
     const unsigned inputs[] = {0, 1, 8};
-    for (unsigned direct = 0; direct < 4; direct++)
+    for (unsigned direct = 0; direct < 5; direct++)
         for (unsigned mode = 0; mode < 2; mode++)
             for (unsigned i = 0; i < 3; i++) {
                 uint64_t result = 73;
