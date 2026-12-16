@@ -1838,7 +1838,9 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
     if source.contains '[' || source.contains '.' then return true
     let names := b.names f.file
     let catalog := fun (word : String) (member : Bool) =>
-      let n := Source.labelName word
+      -- Whole inputs already contribute their known values and row cells.
+      -- A literal prefix can also construct a catalog name.
+      let n := if Frame.Family.bracedName word then Frame.Family.roleKey word else Source.labelName word
       n.contains '{' || names.tables.contains n || names.codes.contains n &&
         (!member || ((b.books f.file).group? n).any fun g => !(g.columns.get.val.toOption.getD #[]).isEmpty)
     let cell := fun (text : String) => !text.front.isDigit &&
