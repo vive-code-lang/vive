@@ -1015,6 +1015,32 @@ pub fn caller(edit rows:mutview<Row>, i a b mode:word):word
         self.source.write_text(source.replace("mutbytes<u16be>", "mutbytes<u16le>"))
         self.assert_rejected([VIVE, "check", self.source], "expected mutbytes<u16le>, found mutbytes<u16be>")
 
+    def test_reading_a_resident_window_length_precedes_a_later_edit(self):
+        source = """pub record Row repr C score:word data:u8[5] derive copy forget
+fn bump(edit i:word):word
+  i = 1
+  return 7
+fn paint(edit data:mutbytes<u16be>, n:word, edit score:word):word
+  data[0] = 258
+  score = n
+  guard n == 0
+  return data.len
+pub fn caller(edit rows:mutview<Row>, edit i:word):word
+  on fail return 99
+  if try invoke paint(edit rows[i].data.u16be[..], bump(edit i)?, edit rows[i].score, out)
+    return out
+  return 88
+"""
+        for cut, index in [("[..]", 2), ("[0,2]", 1)]:
+            fn = self.export(source.replace("[..]", cut), [OUT, c.c_size_t, OUT])
+            row, i = (WORD * 2)(10, 0), WORD(2)
+            assert observe(fn, row, 1, c.byref(i))[0] == 99
+            assert i.value == index and list(row) == [10, 0]
+            i.value = 0
+            assert observe(fn, row, 1, c.byref(i))[0] == 88
+            assert i.value == 1 and row[0] == 7 and bytes(row)[8:10] == bytes([1, 2])
+            self.check_framed("sourceOwnership")
+
     def test_whole_packed_projections_keep_trailing_bytes_in_an_edited_row(self):
         source = """type Cell = bytes<u16be>
 pub record Row repr C n:word body:u8[5] head:u8[3] derive copy forget

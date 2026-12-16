@@ -3550,8 +3550,8 @@ When `rows` is a typed view and `data` is a fixed array of `T`,
 The inferred type is `view<T>`, or `mutview<T>` with `edit` and a mutable parent.
 An array of `u8` also accepts a declared `bytes` or `mutbytes` destination.
 Each subscript in the path is evaluated once, from left to right.
-Core checks and opens each projection at that point, before evaluating
-the next subscript, cut or call argument. A call or parallel launch
+Core checks and opens each in-place projection before evaluating the
+next subscript, cut or call argument. A call or parallel launch
 can borrow several fields through the same view. Each edited field
 MUST be disjoint from every other borrowed field within a row. The indices may
 differ or have effects. Each selection still checks its entire row.
@@ -3568,6 +3568,17 @@ rule when another operand edits `rows[i].n`. For `data:u8[5]`,
 `data.u16be` exposes five bytes and `data.u16be[..]` exposes four.
 Both have two complete cells.
 [Both forms and their exits](../../core/tests/integration/object_views/access.vive)
+
+In a call that edits the row snapshot, the caller saves the index at
+its first use and opens the row after evaluating the arguments. Reading
+a bound can require access to the row sooner. For example, in
+`if try invoke paint(edit rows[i].data.u16be[..], bump(edit i)?, edit rows[i].score, out)`
+the omitted endpoint reads the length of the selected field. An invalid
+`i` skips `bump`. With `[0,2]`, both coordinates are literals, so
+`bump` runs before the caller checks the saved index. In both cases
+a bad row takes the caller's failure path. The
+[window example](../../core/tests/integration/source_forms/logical_calls/windows.py)
+also shows the edits retained on an entered refusal.
 
 A `cell<T>` has a single resident. `&box[0]` lends it and
 `visit(edit box[0])?` edits it. An index other than zero refuses.
