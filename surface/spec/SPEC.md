@@ -6472,6 +6472,10 @@ bare `Book` position. Each required name still unbound in the statement scope
 needs a distinct slot. An omitted argument follows the helper’s default
 in its own scope. A composed catalog name can read separate
 supplied columns, including through an intervening list.
+A whole syntax operand can retain its lexical name or select the
+field with that exact spelling. Review MUST keep each joint
+selection consistent within its header. Separate headers may
+supply distinct spellings of the same name.
 For `{Book}::{Kind}[i]`, review MUST retain the selected field’s
 result type from each supplying module, including identically named
 fields in a list of mixed origins. Passing the name and field through

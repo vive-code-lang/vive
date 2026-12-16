@@ -7155,8 +7155,11 @@ decreasing_by exact fewerFamilies _found
 /-- Each catalog requirement needs only its own joint choice of columns.
     Include the helper name whenever a row selects that helper. -/
 private def projectedGroups (b : Review) (templates : Thunk Source.FamilyMap)
-    (available : Std.HashSet Origin) (call : NestedUse) : Array (Array String) := Id.run do
-  let words := call.operands.map fun p => if omitted p then #[] else holeNames (operandText p)
+    (available : Std.HashSet Origin) (call : NestedUse) (whole : Bool) : Array (Array String) := Id.run do
+  let words := call.operands.map fun p =>
+    if omitted p then #[] else
+    let name := operandText p
+    if whole && call.family.statements && !p.input.captured && Frame.Family.inputName name then #[name] else holeNames name
   let target := holeNames (call.row?.elim call.target (·.1))
   let mut groups := #[target]
   for names in (inputRequirements b templates available call (some words) true).finish [] do
@@ -7164,6 +7167,55 @@ private def projectedGroups (b : Review) (templates : Thunk Source.FamilyMap)
     unless groups.any (fun larger => needs.all larger.contains) do
       groups := (groups.filter fun smaller => !smaller.all needs.contains).push needs
   return groups
+
+private structure ColumnDemand where
+  holes : Array String
+  exact : Array String := #[]
+  settled : List String := []
+
+/-- A whole syntax operand reads its matching tuple field or stays
+    lexical. All uses of its spelling in a requirement choose together. -/
+private def wholeCalls (scope : TemplateDeclarations.Scope) (call : NestedUse)
+    (keys : Array String) : Array ColumnDemand := Id.run do
+  if keys.isEmpty || scope.selected?.isNone || !call.family.statements then return #[{holes := keys}]
+  let required := Core.deferredIndex fun _ => call.operands.toArray.flatMap fun p =>
+    if omitted p then #[] else (holeNames (operandText p)).filter keys.contains
+  let names := (call.operands.filterMap fun p => do
+    let raw := operandText p
+    guard (!omitted p && !p.input.captured && Frame.Family.inputName raw && keys.contains raw)
+    return raw).eraseDups
+  if names.isEmpty then return #[{holes := keys}]
+  let mandatory := keys.filter fun n => !names.contains n || required.get.contains n
+  let selected := (scope.selected?.getD fun _ _ => #[]) mandatory names.toArray
+  -- A protected input may already supply the marked spelling.
+  let mandatory := mandatory.filter fun name =>
+    !names.any (fun raw => Frame.Family.roleKey raw == Frame.Family.roleKey name) ||
+      selected.any (·.1 == marker name) || scope.loops.any (·.names.contains (marker name))
+  let slots := Std.HashSet.ofArray (selected.map fun (_,choice) => (choice.header,choice.key))
+  let roles := Std.HashSet.ofArray (selected.filterMap fun (k,_) =>
+    if mandatory.contains (Frame.Family.unbraced k) && !scope.loops.any (·.names.contains k)
+    then some (Frame.Family.roleKey k) else none)
+  let mut picks : Array (List String) := #[[]]
+  for name in names do
+    if (bareColumn? scope required name).isNone then continue
+    let role := Frame.Family.roleKey name
+    let quoted := "`" ++ role ++ "`"
+    let chosen := picks.filterMap fun chosen => do
+      let distinct := (roles.insert role).insertMany (chosen.map Frame.Family.roleKey)
+      guard (distinct.size <= slots.size)
+      return name :: chosen
+    let forced := name == quoted && required.get.contains name && selected.any (·.1 == marker name)
+    picks := if forced then chosen else picks ++ chosen
+  -- Two spellings of one role have already been assigned together.
+  -- A later hint must not bind the other spelling to the same cell.
+  let role := Frame.Family.roleKey
+  let shared := names.filter fun n =>
+    required.get.any (fun k => role k == role n) ||
+      names.any (fun k => k != n && role k == role n)
+  let settled := if shared.isEmpty then [] else call.operands.filterMap fun p =>
+    if !omitted p && !p.input.captured && shared.any (fun k => role k == role (operandText p))
+    then some p.key else none
+  return picks.map fun chosen => {holes := mandatory,exact := chosen.toArray,settled}
 
 private structure WorkerOffer where
   scope : OperandScope
@@ -8215,7 +8267,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           if supplied.isEmpty then row else row.setObjVal! "operandLists" (toJson supplied)
         let row := scope_.use (item.report row b.display)
         guards ← record row (if branch then some call.names else none) (← get).expansions.size guards
-      let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) (group? : Option (Array String)) (pending : List String) : HeaderScan (List GuardCall) := do
+      let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) (plan? : Option ColumnDemand)
+          (pending : List String) : HeaderScan (List GuardCall) := do
+        let group? := plan?.map (·.holes)
+        let picked := plan?.elim #[] (·.exact)
+        let settled := plan?.elim [] (·.settled)
         let b := if pending.isEmpty then b else {b with pending := pending ++ b.pending}
         let g := target.family
         let enclosing? := target.enclosing?
@@ -8223,7 +8279,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let keys := enclosing?.elim keys (·.1)
         let links := enclosing?.elim links fun p => .pure p.2
         let route := if enclosing?.isNone then route else links
+        -- Different headers can select different spellings of the
+        -- same role. A single heading cannot claim it twice.
+        let assigned := if picked.isEmpty then none else group?.bind fun group =>
+          site.bind fun scope => scope.matching? group false picked
+        if !picked.isEmpty && assigned.isNone then return []
         let loops := if enclosing?.isSome then loops.take (loops.length-dispatch.length)
+          else if let some fields := assigned then fields
           else if let some group := group? then site.elim loops (·.select group)
           else loops
         let callPath? := if !procedural || !g.statements then none else
@@ -8329,7 +8391,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             if text.front == '[' || text.front == '{' && composed text then mentions open_ seen text else seen
           slots.filter used.contains
         let holes := if free.isEmpty then holes else (holes ++ free).eraseDups
-        let sites := group?.elim sites fun group => sites.map (·.assign line group)
+        let sites := group?.elim sites fun group => sites.map (·.assign line group picked)
         let (captures,retain) := if fieldChoices?.isSome then ([],false) else
           captureColumns sites inputs line f.definitionId target loops b declared choices_
         -- A later helper may read a selected name even if this call has no operands.
@@ -8430,8 +8492,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let (operands,hints) := if columns.isEmpty && members.isEmpty then (batch,[]) else
                 (batch.take target.operands.length,batch.drop target.operands.length)
               let spelled := if hints.isEmpty && components.isEmpty then fun _ => none else
-                rowSpelling f target.operands declared route joined alternatives path
+                let spelling := rowSpelling f target.operands declared route joined alternatives path
                   (hints.take members.length) (hints.drop members.length) components
+                if settled.isEmpty then spelling else
+                  fun p => if settled.contains p.key then none else spelling p
               if fixed && homes.isEmpty then
                 let args := values.map (fun t => (t,none)) ++ operands.map fun p =>
                   (p.text,if omitted p || p.input.captured then none else spelled p)
@@ -8619,7 +8683,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let projected := (outer?.isSome || fields?.isSome || site.any (·.selected?.isSome)) && !loops.isEmpty && owner?.isNone
       let choices := targets.toArray.flatMap fun t =>
         if !projected then #[(t,none,[])] else
-        let groups := projectedGroups b templates available.get t
+        let whole := f.statements && outer?.isNone && site.any (·.selected?.isSome)
+        let groups := projectedGroups b templates available.get t whole
         let possible := if groups.size == 1 then [] else
           let names := groups.flatMap id
           let aliases := (site.bind (·.selected?)).elim [] fun matches_ =>
@@ -8628,10 +8693,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           -- carries independent defaults through a parameterless call.
           let fixed := (names.toList.map marker).filter fun k => loops.any (·.names.contains k)
           (aliases ++ fixed).eraseDups
-        groups.map fun keys =>
-          (t,some keys,possible.filter fun key => !keys.contains (Frame.Family.unbraced key))
-      for (target,group?,pending) in choices do
-        if h : target.family.definitionId ∈ available.get then guards := (← review target h group? pending) ++ guards
+        groups.flatMap fun keys =>
+          let pending := possible.filter fun key => !keys.contains (Frame.Family.unbraced key)
+          let rows : Array ColumnDemand := if let some scope := site.filter (fun _ => whole)
+            then wholeCalls scope t keys else #[{holes := keys}]
+          rows.map fun plan => (t,some plan,pending)
+      for (target,plan?,pending) in choices do
+        if h : target.family.definitionId ∈ available.get then guards := (← review target h plan? pending) ++ guards
       continue
     let keyword := if !top then 0 else if ts[0]?.any (·.text == "asm") then 1 else Frame.Logical.nameIndex ts - 1
     let openHead := top && !ts[keyword]?.any (fun t => Frame.Substitution.procedureHead t.text)

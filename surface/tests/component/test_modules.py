@@ -3224,6 +3224,57 @@ pub fragment Read(place dst)
                 after = request("api", path="lib.vive", source=edited)
                 self.assertEqual(after["fingerprint"] != before["fingerprint"], fee == active)
 
+    def test_whole_tuple_operands_share_only_their_selected_spelling(self):
+        lib = """codes Name = Name=11 A=13 B=17
+codes A = Name=19 A=23 B=29
+codes B = Name=31
+fragment Price(place dst, syntax book, syntax member, n:word=book::{member})
+  dst = n
+pub fragment Read(place dst, syntax fields)
+  static for {fields} in [(A,B)]
+    expand Price(dst,Name,`Name`)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,(%s))"
+        prices = {"_,_": 11, "`Name`,_": 13, "_,`Name`": 17, "Name,_": 19, "_,Name": 31}
+        for fields, price in prices.items():
+            run = request("run", path="app.vive", source=app % fields, files={"lib.vive": lib}, entry="run")
+            self.assertEqual(run["observation"]["result"], price)
+        before = request("api", path="lib.vive", source=lib)["fingerprint"]
+        for price in (*prices.values(), 23, 29):
+            edited = lib.replace(f"={price}", "=41")
+            after = request("api", path="lib.vive", source=edited)["fingerprint"]
+            self.assertEqual(before != after, price in prices.values(), price)
+
+        # Another header can bind the other spelling.
+        nested = lib.replace("syntax fields)", "syntax fields, syntax inner)").replace(
+            "    expand Price", "    static for {inner} in [(B,C)]\n      expand Price")
+        client = app.replace("(%s)", "(Name,_),(`Name`,_)")
+        result = request("run", path="app.vive", source=client, files={"lib.vive": nested}, entry="run")
+        self.assertEqual(result["observation"]["result"], 29)
+        before = request("api", path="lib.vive", source=nested)["fingerprint"]
+        self.assertNotEqual(before, request("api", path="lib.vive", source=nested.replace("B=29", "B=37"))["fingerprint"])
+
+    def test_a_protected_default_keeps_a_sibling_component_lexical(self):
+        lib = """codes Bid_A_Name = Fee=7
+codes Bid_A_A = Fee=11
+fragment Read(place dst, syntax book, n:word=word({book}::Fee))
+  dst = n
+fragment Pair(place dst, syntax a, syntax b)
+  expand Read(dst,Bid_{a}_{b})
+fragment Keep(place dst, syntax fields, syntax {Name}=Other)
+  static for {fields} in [(A,B)]
+    expand Pair(dst,Name,`Name`)
+pub fragment Choose(place dst, syntax fields)
+  expand Keep(dst,fields)
+"""
+        app = "import lib (Choose)\npub fn run() -> dst:word\n  expand Choose(dst,(Name,_))"
+        result = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+        self.assertEqual(result["observation"]["result"], 7)
+        before = request("api", path="lib.vive", source=lib)["fingerprint"]
+        for price in (7, 11):
+            updated = request("api", path="lib.vive", source=lib.replace(f"Fee={price}", "Fee=13"))
+            self.assertEqual(before != updated["fingerprint"], price == 7, price)
+
     def test_typed_catalog_member_and_prefix_read_distinct_roles(self):
         lib = """codes Bid_name = name=3 Selected=5
 codes Bid_Selected = name=7 Selected=11

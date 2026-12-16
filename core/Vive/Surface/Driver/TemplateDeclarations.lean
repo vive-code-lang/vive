@@ -1031,8 +1031,8 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
         -- supplies the unmarked Book from its exact position.
         if exact.contains name && !c.parameter name && !loop.names.contains name then
           picks := picks.push (name,choice)
-          if !holes.contains name then continue
         for (_,alias) in Frame.CodeProjection.selectedAliases prior.get key name name [] do
+          if exact.contains name && !holes.contains (Frame.Family.unbraced alias) then continue
           if c.parameter alias || loop.names.contains alias ||
               (Frame.Family.explicit? prior.get (Frame.Family.unbraced alias)).isSome then continue
           picks := picks.push (alias,choice)

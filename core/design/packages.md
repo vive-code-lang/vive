@@ -5218,6 +5218,15 @@ If the fragment also takes `syntax {Book}=Cost`, the input supplies
 or `B::Fee` for the bare read. Check those entries alongside
 `Cost::Fee`.
 
+A bare syntax operand passed to a helper can also match a field exactly.
+For example, with `static for {fields} in [(A,B)]`, a call
+``expand Price(dst,Name,`Name`)`` supplies two spellings. Suppose
+`Price` reads `book::{member}` from those two arguments. With
+`(Name,_)` it reads `A::Name`. With ``(_,`Name`)`` it reads
+`Name::B`. The same header cannot bind both spellings as two
+different fields. A second header can bind the other spelling
+and make `A::B` reachable.
+
 Two separate headers can supply the parts of one name. With
 `static for {x} in [Low]` and then `static for {y} in [High]`,
 check `Bid_Low_High::Fee` for a statement that reads `Bid_{x}_{y}::Fee`.
