@@ -3079,6 +3079,9 @@ inside a private loop with the same name.
 For example, pass `saved` to a helper with `syntax field,syntax ref=field.value`.
 Both `change(..)?` and `change(edit ref)?` edit the saved record's field
 if `change` takes `edit ref:word`. A live reference to that field prevents the edit.
+Inside `` static for `r` in [left] ``, passing `{r}` supplies `left`.
+If the helper saves that selection before rebinding its input, both
+edits still use `left`. A saved index or field follows the same rule.
 If a helper binds `key` to its own `Cell`, `data.{key}` reads that
 layout even when the caller selected a different `Cell`. A separate
 `syntax {key}` input keeps its own binding.

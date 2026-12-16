@@ -746,6 +746,28 @@ pub fn caller() -> done seen held:word
         self.source.write_text(source.replace("saved={role}", "saved=role"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
+    def test_forwarded_indexed_edit_keeps_each_selected_quote(self):
+        fn = self.export("""record Box one two:word derive copy forget
+fn change(edit item:word)
+  item = 99
+fragment Act(syntax row,syntax pos,syntax key,syntax item=row[{pos}].{key})
+  change(..)?
+fragment Choose(syntax role,syntax index,syntax col,syntax other,syntax next,syntax saved={role},syntax at={index},syntax field={col})
+  static for (role,index,col) in [(other,next,two)]
+    expand Act(saved,at,field)
+pub fn caller():word
+  let left:Box[2], right:Box[2]
+  array.fill(left,Box(1,2))
+  array.fill(right,Box(3,4))
+  first := 0
+  last := 1
+  static for (`r`,`index`,`k`) in [(left,first,one)]
+    expand Choose({r},`index`,`k`,right,last)
+  return left[0].one
+""", [])
+        self.assertEqual(observe(fn)[0], 99)
+        self.check_framed("sourceProgram", "sourceOwnership")
+
     def test_projected_defaults_follow_the_declared_input_order(self):
         source = """fragment Emit(syntax {n}, static {width}=7, syntax cell={n}, syntax tag={width})
   static n := 11

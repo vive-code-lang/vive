@@ -1233,7 +1233,9 @@ The same rule applies to `..`. If a helper defaults `syntax ref=field.value`,
 then forwarding `ref` to `fn change(edit ref:word)` through `change(..)?`
 MUST select the same receiver and check the same live loans as
 `change(edit ref)?`. This holds through intervening fragments and
-when the receiver and field come from different columns.
+when the receiver, index and field come from different columns,
+including quoted columns. A saved selection MUST survive rebinding
+the input even if the caller's quoted column has the input's name.
 If a caller supplies `Cell` for both
 `syntax {first}` and `syntax {second}`, then `static for {second} in [Cell]`
 can select the local module's `Cell` for the second input. Inside the row,

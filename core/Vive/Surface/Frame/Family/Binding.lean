@@ -475,23 +475,28 @@ private def choice (lex : Lexical) (env : Substitution.Bindings) (t : Token) (i 
     return if slot.map privateSymbol == some key &&
       !lex.unsupplied (if i == 0 then t else component t i) wrapped then wrapped else requested
 
+private def columnLine? (key : String) : RowHeaders → Option Nat
+  | [] => none
+  | (names,line)::rest => if names.contains key then some line else columnLine? key rest
+
 /-- A component can read its own column beside a protected name from
     another scope. A self-binding still masks the enclosing column. -/
 private def Lexical.localPeer? (lex : Lexical) (env : Substitution.Bindings) (t : Token)
     (i : Nat) (key : String) : Option String := do
   guard (!lex.headers.isEmpty && key.front == '{' && (env[key]?).any (· != key))
   let bare := Family.unbraced key
-  guard (env.contains bare)
+  let peer := if env.contains bare then bare else "`" ++ bare ++ "`"
+  guard (env.contains peer)
   let part := if i == 0 then t else component t i
   -- Keep a stored selection of this exact protected column.
   if let .composed marks := t.role then
     guard (!(marks.lookup i).any fun m => m.spelling? == some bare && m.pending? matches some (.via none (_::_)))
-  guard (lex.free part key i && !lex.free part bare i)
+  guard (lex.free part key i && !lex.free part peer i)
   -- A supplied alias can spell the same name here. Only a local
   -- declaration can replace the inaccessible protected column.
-  if let some (_,line) := lex.headers.find? (·.1.contains bare) then
-    guard (((lex.supplied.lookup line).bind (·.lookup bare)).isNone)
-  return bare
+  if let some line := columnLine? peer lex.headers then
+    guard (((lex.supplied.lookup line).bind (·.lookup peer)).isNone)
+  return peer
 
 private def Lexical.selectedKey (lex : Lexical) (env : Substitution.Bindings) (t : Token) (i : Nat)
     (requested : String) :=
@@ -1769,7 +1774,11 @@ def Lexical.assigned (lex : Lexical) (env : Substitution.Bindings) (sites : RowS
     unless env.contains key do return []
     let issued := [(slotKey (slotId line key),key)]
     let some raw := quotedAlias? lex.rows[line-1]? names formal | return issued
-    return (raw,key) :: issued
+    -- Keep a selected quote available to earlier operands. Its hole
+    -- can follow the new input unless a row declares that hole too.
+    let column := fun k => env.contains k && (columnLine? k lex.headers).isSome
+    let alias := if column raw then slotKey raw else raw
+    return if column alias then issued else (alias,key) :: issued
   let bound := aliases.foldl (fun acc (id,key) => acc.insert id env[key]!) env
   let cells := sites.map fun read k => read ((aliases.lookup k).getD k)
   return (bound,cells)

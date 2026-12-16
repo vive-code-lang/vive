@@ -320,14 +320,17 @@ private def statementWords : Std.HashSet String :=
 
 def contextual (key : String) := Surface.reserved key || statementWords.contains key
 
+/-- A selection may fill a complete token after splitting an indexed path. -/
+def tokenParts (t : Token) (parts : LocalMarks) :=
+  parts.filter fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.1+p.2.width ≤ t.text.length
+
 /-- Preserve embedded selections when substitution has already
     combined the input and its neighbors in one token. -/
 def suppliedParts (sites : Array RowOrigin) (t : Token) : LocalMarks := Id.run do
   unless t.role matches .ordinary do return []
   let some row := sites[t.sourceLine-1]? | return []
   if row.fragment.isNone || row.changes.isEmpty || !holeStart t.text then return []
-  let parts := row.holesAt t.sourceColumn t.text (row.token t.sourceColumn)
-  return parts.filter (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.1+p.2.width ≤ t.text.length)
+  return tokenParts t (row.holesAt t.sourceColumn t.text (row.token t.sourceColumn))
 
 def suppliedHole (sites : Array RowOrigin) (t : Token) :=
   let parts := suppliedParts sites t
@@ -380,7 +383,7 @@ def markedInput (t : Token) (marks holes : LocalMarks) : Token := Id.run do
   if let some m := holes.lookup 0 then
     if m.spelling?.isSome && m.width == t.text.length then
       return {place with role := .composed [(0,{m with width := place.text.length})]}
-  let parts := holes.reverse.filter (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.2.width < t.text.length)
+  let parts := tokenParts t holes.reverse
   if parts.isEmpty then return name else return withParts place marks parts
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=

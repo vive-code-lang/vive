@@ -485,6 +485,18 @@ theorem index_scope (start : ModuleSite) (p : Vive.Surface.SourcePart) (input : 
   dsimp only [Id.run]
   repeat' first | rfl | split | contradiction
 
+/-- Replaying a complete selection at the range gives it the same
+    spelling and role as the component at its written location. -/
+theorem forwarded_component (a b : Vive.Surface.Token) (m : LocalMark)
+    (plain : a.role = .ordinary) (same : a.text = b.text) (width : m.width = b.text.length)
+    (written : Logical.suppliedParts sites b = [(0,m)]) :
+    let copied := Logical.markedInput a [] [(0,m)]
+    let given := Logical.markedName b [] sites
+    copied.text = given.text ∧ copied.role = given.role := by
+  have empty : Logical.suppliedParts #[] a = [] := by simp [Logical.suppliedParts, plain, Id.run]
+  simp [Logical.markedInput, Logical.markedName, Logical.suppliedHole, Vive.Surface.Token.placeKey,
+    Logical.withParts, Logical.tokenParts, plain, written, same, ←width, empty, Id.run]
+
 /-- A whole private input forwarded without a surrounding copy
     uses its physical place even when the formal spells a keyword. -/
 theorem forwarded_private (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
