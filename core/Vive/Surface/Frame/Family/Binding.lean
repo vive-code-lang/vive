@@ -199,7 +199,12 @@ def Lexical.suppliedColumn (lex : Lexical) (provider : StatementInputs) (key : S
   let target := Family.roleKey key
   provider.parameter || provider.caller.fold (init:=false) fun found name value =>
     found || Family.roleKey value == target && (provider.find? name).any fun arg =>
-      arg.supplier?.all (fun id => visible lex.rows lex.headers id key)
+      let issuer? := arg.supplier? <|> do
+        guard (Family.inBraces name)
+        let peer ← provider.find? ("`" ++ Family.unbraced name ++ "`")
+        guard (peer.text == value)
+        peer.supplier?
+      issuer?.all (fun id => visible lex.rows lex.headers id key)
 
 def Lexical.unsupplied (lex : Lexical) (t : Token) (key : String) :=
   ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
@@ -1081,7 +1086,7 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
     -- A plain input keeps its first supplied alias. A quoted input
     -- can bind a fresh bare column with the same rendered text.
     return (bare,key.front != '{' && name.front != '{' && (key.front == '`' || bare != t.text))
-  if !arg.declared && ((arg.modules.lookup 0).bind (·.inputs?)).any
+  if ((arg.modules.lookup 0).bind (·.inputs?)).any
       (fun source => !visible lex.rows lex.headers source.definition prior) then
     return (t.text,false)
   let value ← selected?

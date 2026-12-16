@@ -2214,11 +2214,13 @@ pub fn run(edit data:mutbytes):word
         for formal, outer, inner, relay, actual, operand, wide in (
             ("name", "name", "name", "item", "`role`", "{role}", True),
             ("`name`", "{name}", "`name`", "{item}", "role", "{role}", False),
+            ("`name`", "{name}", "name", "item", "`role`", "`role`", False),
             ("role", "role", "{role}", "item", "{`role`}", "`role`", True),
             ("role", "role", "{`role`}", "item", "`role`", "{`role`}", True),
             ("role", "role", "role", "{item}", "{`role`}", "{`role`}", True),
         ):
             lib = f"""type Left = bytes<u16le>
+type role = bytes<u16be>
 type Right = bytes<u32le>
 fragment Write(place dst,syntax slot)
   dst.{{slot}}[0] = 513
