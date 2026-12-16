@@ -2128,6 +2128,16 @@ pub family Bill(name,apply)
     prefixed = marked.replace("out,{key}", "out,Fee_{key}") + "type Fee_Paid = u8\n"
     assert capture(prefixed.replace("Fee_Paid = u8", "Fee_Paid = u32")) != capture(prefixed)
     assert capture(prefixed + "type Fee_Spare = u16\n") == capture(prefixed)
+    quoted_type = """type Fee_Paid = u16
+type Paid_Fee = u32
+fragment Read(place dst, syntax key, n:Fee_{key}, size:word=sizeof<{key}_Fee>())
+  dst = word(n) +% size
+pub fragment Pay(place dst, place n)
+  expand Read(dst,`Paid`,n)
+"""
+    before = capture(quoted_type)
+    assert capture(quoted_type.replace("u16", "u64")) != before
+    assert capture(quoted_type.replace("u32", "u64")) != before
     two = """table X u8 offsets XEnd u8
   4 8
 table Y u16 offsets YEnd u8

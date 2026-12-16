@@ -1094,7 +1094,7 @@ private def matched (names : Frame.TypeNames) (lookup : String → Option String
 private def nominalMatches (providers : String → Frame.TypeNames) (arg : Fixed) :=
   arg.refs.flatMap fun (file,ty) =>
     let names := providers file
-    matched names names.nominal? ty
+    matched names names.nominal? (renderedPattern ty)
 
 private def numericReceiver? (a : Fixed) :=
   (bitsOwner? a.text).map fun text => {a with text}

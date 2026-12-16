@@ -652,6 +652,9 @@ A quoted component contributes the name inside its backticks after
 selection. If `` {`key`} `` selects `` `Left` ``,
 `` {`key`}_Tag.tag `` uses `Left_Tag.tag` at the supplying site.
 A separate column named `Left` cannot capture that component.
+If a helper receives `` `Paid` `` for `syntax key`, a required
+`n:Fee_{key}` selects `Fee_Paid` and a default `sizeof<{key}_Fee>()`
+selects `Paid_Fee`. Both type bindings belong in the public template's review.
 In a statement or inline static selector, `[Lane_{key}]` MUST occupy
 one cell if `{key}` selects `` `Left` ``. It selects `Lane_Left` once
 even when the separate names `Lane_` and `Left` are also defined.
