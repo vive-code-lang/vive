@@ -2468,7 +2468,7 @@ private def pairedSlots (loops : List Frame.Family) (read? : Option ColumnReader
     (pairs : ColumnPath) (earlier : List String) :=
   if let some read := read? then some (read pairs earlier)
   else if pairs.isEmpty && earlier.isEmpty && (loops.tail.isEmpty ||
-      !loops.any (fun l => suppliedList l || l.argument?.isSome && l.rows.any (·.any composed))) then none
+      !loops.any (fun l => suppliedList l || l.rows.isEmpty || l.argument?.isSome)) then none
   else some (indexColumns loops {} id id pairs (earlier := earlier))
 
 /-- A quoted component of a name can select a private column.

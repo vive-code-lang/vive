@@ -1788,7 +1788,9 @@ pub fn run(edit buf:mutbytes) -> dst:word
 
         quoted = owner.replace("syntax tag", "syntax `tag`").replace("for {tag}", "for tag")
         marked = owner.replace("syntax tag", "syntax {`tag`}").replace("for {tag}", "for `tag`")
-        for source in (owner, quoted, marked):
+        nested = owner.replace("\n    ", "\n      ").replace(
+            "for {tag} in rows", "for tag in [A]\n    static for tag in rows")
+        for source in (owner, quoted, marked, nested):
             pin = observe(source, 65535, [1, 2])
             self.assertNotEqual(pin, observe(source.replace("Small_B = u16", "Small_B = u8"), 255, [1, 2]))
             self.assertNotEqual(pin, observe(source.replace("u16le", "u16be"), 65535, [2, 1]))

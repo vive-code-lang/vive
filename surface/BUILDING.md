@@ -630,6 +630,8 @@ selects `Read_B` at `f:Read_{copy}`. An annotation supplied earlier as
 `src.Lane_{copy}` in that row selects `Lane_B`. Check it in `aliases`.
 With `static for {tag} in rows` and a public `rows` input, the caller
 can select `Lane_B` through `src.Lane_{tag}` even with `tag=A`.
+The same holds if `static for tag in rows` is nested inside
+`static for tag in [A]`.
 [Closure examples](tests/component/test_context_formats.py)
 In `static for Args in [Blue]`, a worker using `..Args` gets the
 inputs of `Blue`. A private signature called `Args` contributes

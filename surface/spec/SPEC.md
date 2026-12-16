@@ -876,9 +876,10 @@ nearest rebound input. An exported input still offers caller overrides.
 When both `key` and `{key}` are columns,
 `{key}` reads the protected column in either declaration order.
 If callers supply that column in a list, its selections remain open
-even when the helper fixes the bare input. When a fixed quoted input
-offers both ``{`key`}`` and `{key}`, rebinding the quoted name keeps
-the earlier value of the plain hole.
+even when the helper fixes the bare input. An inner list supplied by
+the caller can also rebind the same column as an outer literal row.
+If a fixed quoted input offers both ``{`key`}`` and `{key}`, rebinding
+the quoted name keeps the earlier value of the plain hole.
 Copying a protected name or assembling an annotation in a default
 keeps the earlier value. The method’s roles and declarations
 referenced by interface type arguments contribute to the fingerprint.
