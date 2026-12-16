@@ -3944,6 +3944,31 @@ pub fn run() -> dst:word
             run = request("run", path="main.vive", source=text, entry="run")
             self.assertEqual(run["observation"]["result"], result)
 
+    def test_three_imported_layouts_with_one_spelling_keep_their_edit_widths(self):
+        app = """import mid (Store)
+type Cell = bytes<u64be>
+pub fn editCell(edit src:mutbytes):word
+  expand Store(src,Cell)
+  return 0
+"""
+        mid = """import last (Write)
+type Cell = bytes<u32be>
+pub fragment Store(place src,syntax key,syntax live=key,syntax saved={key})
+  static expand key in [Cell]
+    expand Write(src,{live},{saved})
+"""
+        last = """type Cell = bytes<u16le>
+pub fragment Write(place src,syntax first,syntax second,syntax third={first})
+  static expand third in [Cell]
+    src.{first}[@0] = 513
+    src.{second}[@8] = 513
+    src.{third}[@16] = 513
+"""
+        run = request("run", path="app.vive", source=app, files={"mid.vive": mid, "last.vive": last},
+                      entry="editCell", inputs=["hex:" + "aa" * 24])
+        expected = bytes.fromhex("00000201aaaaaaaa 0000000000000201 0102aaaaaaaaaaaa")
+        self.assertEqual(bytes(run["observation"]["mutableBytes"][0]), expected)
+
     def test_relay_selects_only_its_explicit_column(self):
         source = """type Small = u16
 type Large = u64
