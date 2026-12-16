@@ -2757,7 +2757,8 @@ than once in the resolved order, its first occurrence determines which
 drop it belongs to. For example, `unwind pair.right pair one` releases
 `pair.right`, the remaining live fields of `pair`, then `one`. A field
 path can cause the checker to partition a record, as it does for other
-field operands. The order row has no opcode and leaves both ordinary
+field operands. If field lookup fails during preparation, the error
+identifies the procedure declaration. The order row has no opcode and leaves both ordinary
 continuations unchanged.
 
 `drop` requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. An opaque host value gains its disposer only through the matching host grant. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers.

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.PlaceOperands.Plan
+import Vive.Core.Result.Location
 import Vive.Core.Check.Continuation
 import Vive.Core.DeferredIndex
 import Vive.Core.Requirements.Structural
@@ -95,7 +96,7 @@ def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Nat)
     through the same typed, permission-checked partition as a drop. -/
 def Builder.priorityPlaces (b : Builder) (rs : List Record) (d : Proc) : Result Builder := do
   let some (_,paths) := d.priorityFields? | return b
-  paths.toList.foldlM (init := b) fun state name => do
+  Check.atSource d.location <| paths.toList.foldlM (init := b) fun state name => do
     if (state.position? name).isSome then return state
     let some (root,fields) := FieldProjection.path? name | throw s!"invalid unwind place '{name}'"
     let (state,_) ← state.place rs d (← state.index root) fields

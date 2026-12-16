@@ -4,6 +4,7 @@ import ViveProofs.Diagnostics.SourceRows.Patterns
 import ViveProofs.Diagnostics.SourceRows.Elaborate
 import ViveProofs.Diagnostics.SourceRows.Refusals
 import ViveProofs.Diagnostics.Bindings
+import ViveProofs.Diagnostics.SliceIssues.Scan
 
 /-! Rejections during body expansion and resolution keep the location of their original signature. -/
 namespace ViveProofs.Diagnostics.SourceRows
@@ -86,8 +87,13 @@ theorem located (bad : Bodies.Failure p scope methods d phase msg) : Located d m
     exact position ((dispatched sent).rows site mem) here
   | operands sent bound err =>
     have keep := (dispatched sent).trans (matched bound)
-    rcases err.2 with ⟨_,l,_,_,h⟩|⟨_,_,_,_,_,rfl⟩
+    rcases err.2 with ⟨_,l,_,_,h⟩|⟨_,_,_,failed|⟨_,_,_,_,rfl⟩⟩
     · exact position (keep.rows _ (Array.mem_of_getElem? h.first.found)) h.located
+    · unfold PlaceOperands.Builder.priorityPlaces at failed
+      split at failed <;> try contradiction
+      obtain ⟨why,_,rfl⟩ := (SliceIssues.atSource_iff _).mp failed
+      rw [keep.location]
+      exact .inl (Preparation.prefixed ..)
     · rw [keep.location]
       exact .inl (Preparation.prefixed ..)
   | resolve sent bound ready err =>

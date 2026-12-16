@@ -26,7 +26,7 @@ theorem Builder.priorityPlaces_preserves {b : Builder} (ok : b.priorityPlaces rs
     p out := by
   unfold Builder.priorityPlaces at ok
   split at ok
-  · apply Result.foldlM_inv ok p start
+  · apply Result.foldlM_inv (Check.atSource_ok ok) p start
     intro name _ state target prior hit
     dsimp only at hit
     split at hit
