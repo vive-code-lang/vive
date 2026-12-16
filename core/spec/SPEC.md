@@ -1040,9 +1040,9 @@ With `values:slice<word>` and an array field `packet.samples:array<word,3>`,
 `borrow.place values packet.samples` lends all three elements. A whole
 field loan has no bounds refusal.
 The checker can bind a read-only input field before a window choice.
-Repeated selections between calls can share the same field address.
-If an earlier call passes the whole input, Core renews the field loan
-when the input returns to this frame.
+Repeated selections can use the same reference slot.
+If a call passes the whole input, Core renews the field loan on
+both the success and refusal paths back to this frame.
 Each range checks its own bounds at the original instruction.
 
 A named input group can supply the record. If `lot.offer.bid` is an input,

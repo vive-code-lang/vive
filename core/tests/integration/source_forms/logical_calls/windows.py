@@ -135,6 +135,28 @@ pub fn caller(i side:word):word
         assert observe(fn, 1, 5)[0] == 99
         self.check_framed("sourceProgram", "sourceSafety")
 
+    def test_both_call_exits_lend_fields_of_the_returned_input(self):
+        fn = self.export("""record Pair left right:word[2] derive copy forget
+fn peek(view row:Pair, n:word):word
+  guard n == 0
+  return row.left[1]
+fn observe(view row:Pair, i n:word):word
+  let value:word
+  let rows:word[]
+  if try invoke peek(row,n,value)
+    rows = if i == 0 then row.left[..] else row.right[..]
+  else
+    value = 1
+    rows = if i == 0 then row.right[..] else row.left[..]
+  return rows[0] +% value
+pub fn caller(i n:word):word
+  row := Pair([11,13],[21,23])
+  return observe(row,i,n)?
+""", [WORD, WORD], outputs=1)
+        assert observe(fn, 1, 0) == (34,)
+        assert observe(fn, 1, 1) == (12,)
+        self.check_framed("sourceProgram")
+
     def test_forwarded_window_skips_a_vacant_result(self):
         fn = self.export("""proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word) err(=)
   part[0] +%= key

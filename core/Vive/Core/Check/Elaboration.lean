@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.TreeSet.Basic
 import Vive.Source.Call
 import Vive.Core.Check.WorkingSlots
 import Vive.Core.Check.MatchCalls
@@ -31,19 +30,19 @@ def needsPreparation (d : Proc) (results : MatchResults) :=
 
 /-- A continuation word can make the entire projected path one token.
     Preserve the same declared receiver in either spelling. -/
-def Builder.loanRoot? (b : Builder) (line : Line) : Option String :=
+def Builder.loanRoot? (b : Builder) (line : Line) : Option Nat :=
   match line.words with
-  | "borrow.place" :: _ :: root :: _ :: _ => some root
+  | "borrow.place" :: _ :: root :: _ :: _ => b.position? root
   | ["borrow.place",_,path] => do
     let (name,fields) ← FieldProjection.path? path
-    return (FieldProjection.receiver (fun n => (b.position? n).isSome) name fields).1
+    b.position? (FieldProjection.receiver (fun n => (b.position? n).isSome) name fields).1
   | _ => none
 
 /-- A shared field address bound before a choice can serve later
     projections until a call transfers the input. -/
 def Builder.entryLoans (b : Builder) (d : Proc) : Builder :=
   let early := !b.before.isEmpty && b.before.all fun line =>
-    ((b.loanRoot? line).bind b.position?).any d.requiredReadOnly.contains
+    (b.loanRoot? line).any d.requiredReadOnly.contains
   let remember (refs : Std.HashMap (List String) String) (l : Line) :=
     refs.insert (l.words.drop 2) l.words[1]!
   {b with entryFields := if early then b.before.foldl remember b.entryFields else b.entryFields
@@ -73,27 +72,30 @@ def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
     current ← read current pc lines[pc]
   return current
 
-/-- Reissue immutable field addresses on return from an earlier
-    whole-input call. The ordinary lifetime pass ends the earlier loans
-    before the call and preserves them on a path that skips it. -/
-def Builder.loanReturns (b : Builder) (d : Proc) (starts : Array Nat) (n : Nat) : List Nat := Id.run do
-  if n == b.initializers.size || b.calls.isEmpty || b.initializers.back!.words.head? != some "borrow.place" then
-    return []
-  let roots := (b.initializers.extract n b.initializers.size).filterMap fun l =>
-    (b.loanRoot? l).bind b.position?
+/-- Once all continuation labels have positions, reissue each immutable
+    field address where a call returns its whole input. The ordinary
+    lifetime pass preserves the address on a path that skips the call. -/
+def Builder.loanReturns (b : Builder) (d : Proc) (starts : Array Nat) (pc : Nat) :
+    List (Nat × List Nat) := Id.run do
+  if pc + 1 != d.body.size || b.calls.isEmpty || b.entryFields.isEmpty then return []
+  let roots := b.initializers.filterMap b.loanRoot?
   let labels := Std.HashMap.ofList d.labels
   let target (label : String) : List Nat := (labels[label]?.bind (starts[·]?)).toList
-  let mut pcs : Std.TreeSet Nat := {}
-  for (pc,(op,edge)) in b.calls do
+  let mut pcs : Std.TreeMap Nat (List Nat) := {}
+  for (i,(op,edge)) in b.calls do
     if let .call _ _ args _ := op then
-      if args.any roots.contains then
+      let renew := args.filter fun j => roots.contains j && !(b.slots[j]!.ty matches .ref _)
+      unless renew.isEmpty do
         let edges := match edge with
           | .branch yes no => target yes ++ target no
           | .target yes => target yes
-          | .otherwise no => (pc + 1) :: target no
-          | .next | .propagate => [pc + 1]
-        for i in edges do pcs := pcs.insert i
+          | .otherwise no => (i + 1) :: target no
+          | .next | .propagate => [i + 1]
+        for j in edges do pcs := pcs.insert j (renew ++ pcs[j]?.getD [])
   return pcs.toList.reverse
+
+def Builder.fieldLoans (b : Builder) (roots : List Nat) : Array Line :=
+  b.initializers.filter fun l => (b.loanRoot? l).any roots.contains
 
 def shiftCalls (calls : Std.TreeMap Nat (Op × Continuation)) (cut size : Nat) : Std.TreeMap Nat (Op × Continuation) :=
   calls.foldl (init := ({} : Std.TreeMap Nat (Op × Continuation))) fun t i op =>
@@ -101,18 +103,18 @@ def shiftCalls (calls : Std.TreeMap Nat (Op × Continuation)) (cut size : Nat) :
 
 /-- A jump to the insertion point must enter the new prelude.
     The call at that point moves with its instruction. -/
-def Builder.reissue (b : Builder) (starts : Array Nat) (n pc : Nat) : Builder × Array Nat :=
-  let cut := min pc b.lines.size
-  let refs := b.initializers.extract n b.initializers.size
+def Builder.reissue (b : Builder) (starts : Array Nat) (point : Nat × List Nat) : Builder × Array Nat :=
+  let cut := min point.1 b.lines.size
+  let refs := b.fieldLoans point.2
   let lines := b.lines.extract 0 cut ++ refs ++ b.lines.extract cut b.lines.size
   let index := starts.map fun i => if i ≤ cut then i else i + refs.size
   ({b with lines, calls := shiftCalls b.calls cut refs.size},index)
 
-def Builder.schedule (b : Builder) (d : Proc) (starts : Array Nat) (n : Nat) : Builder × Array Nat :=
-  (b.loanReturns d starts n).foldl (fun pair pc => pair.1.reissue pair.2 n pc) (b,starts)
+def Builder.schedule (b : Builder) (d : Proc) (starts : Array Nat) (pc : Nat) : Builder × Array Nat :=
+  (b.loanReturns d starts pc).foldl (fun pair point => pair.1.reissue pair.2 point) (b,starts)
 
 theorem Builder.schedule_inv (P : Builder → Array Nat → Prop) (init : P b xs)
-    (step : ∀ b xs pc, P b xs → P (b.reissue xs n pc).1 (b.reissue xs n pc).2) :
+    (step : ∀ b xs pc, P b xs → P (b.reissue xs pc).1 (b.reissue xs pc).2) :
     P (b.schedule d xs n).1 (b.schedule d xs n).2 := by
   unfold Builder.schedule
   generalize b.loanReturns d xs n = edges
@@ -132,10 +134,9 @@ def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodLookup)
   let initial := Builder.initial visible
   let frames := Frames.ofBody d (.fromNames visible initial.slots initial.positions) rfl
   foldLines d.body (initial,#[]) fun (b,starts) pc line => do
-    let count := b.initializers.size
     let starts := starts.push b.lines.size
     let b ← problemAt line.location (prepareLine p scope methods d visible matchResults b pc line frames)
-    return b.schedule d starts count
+    return b.schedule d starts pc
 
 def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
   let reserved := fun (test : String → Bool) =>

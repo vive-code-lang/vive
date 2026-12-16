@@ -198,6 +198,6 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
   let placed := b.addLine {line with
     content := .invoke ⟨spec,source,edge⟩
     requiresSpawn := line.requiresSpawn || callee.spawn? == some true}
-  return {placed with calls := b.calls.insert atCall (op,edge), entryFields := {}}
+  return {placed with calls := b.calls.insert atCall (op,edge)}
 
 end Vive.Core.Check.Elaboration

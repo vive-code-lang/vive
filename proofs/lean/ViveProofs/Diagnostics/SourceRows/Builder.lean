@@ -31,7 +31,7 @@ theorem Ready.schedule (h : Ready d b holds) : Ready d (b.schedule d xs n).1 hol
   simp only [Builder.reissue]
   obtain ⟨before,rows,init,calls⟩ := h
   simp only [Ready,All.append]
-  refine ⟨before,⟨⟨rows.extract,init.extract⟩,rows.extract⟩,init,fun pc op hit => ?_⟩
+  refine ⟨before,⟨⟨rows.extract,fun x hx => init x (Array.mem_filter.mp hx).1⟩,rows.extract⟩,init,fun pc op hit => ?_⟩
   obtain ⟨i,_,ok⟩ := (CallTyping.shiftCalls_lookup ..).mp hit
   exact calls i op ok
 

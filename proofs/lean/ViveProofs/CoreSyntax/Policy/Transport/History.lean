@@ -48,8 +48,8 @@ theorem History.schedule {b : Builder} (h : History p scope methods d n (stream 
   apply Builder.schedule_inv (fun b xs => History p scope methods d n (stream b) xs) h
   intro b xs pc h
   simp only [Builder.reissue]
-  let cut := min pc b.lines.size
-  let refs := b.initializers.extract k b.initializers.size
+  let cut := min pc.1 b.lines.size
+  let refs := b.fieldLoans pc.2
   let addr := fun i => if i ≤ cut then i else i + refs.size
   refine ⟨by simp [h.count],fun j lt ln found request => ?_⟩
   obtain ⟨i,e,⟨base,read,lo,hi⟩,inv,read_,c,seen⟩ := h.calls j lt ln found request
