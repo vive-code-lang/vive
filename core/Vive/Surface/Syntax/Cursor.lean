@@ -391,6 +391,9 @@ def Parser.applicationName (root : Token) : Parse Token := do
   let suffix ← typeSpelling (typeArguments c.typeName? args)
   set {c with pos}
   let name := root.callKey
-  return {name with text := name.text ++ suffix}
+  let role := match name.role with
+    | .rowPlace key cell => TokenRole.rowPlace (key ++ suffix) cell
+    | other => other
+  return {name with text := name.text ++ suffix,role}
 
 end Vive.Surface

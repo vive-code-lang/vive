@@ -200,7 +200,11 @@ def suffixAt (s : Cursor) (stop : Nat) :=
   typeArguments s.typeName? ((s.tokens.toList.drop s.pos).take (stop-s.pos))
 
 def nameAt (root : Token) (suffix : String) :=
-  {root.callKey with text := root.callKey.text ++ suffix}
+  let key := root.callKey
+  let role := match key.role with
+    | .rowPlace name site => TokenRole.rowPlace (name ++ suffix) site
+    | other => other
+  {key with text := key.text ++ suffix,role}
 
 /-- Only a captured specialization can change the key. Its type names
     all come from the token that supplied it, and binding preserves its role. -/
