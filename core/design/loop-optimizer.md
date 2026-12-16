@@ -2736,6 +2736,19 @@ run the original loop, including its first failing conversion. Shorter bit
 recurrences, a live bit, a byte-dependent refusal and nonlinear feedback
 keep scalar execution.
 
+For a linear table, the [block identity](../Vive/Core/Optimize/LinearByteFold/Algebra.lean)
+proves that combining byte lookups gives the same state as successive
+updates. The C reader cannot yet verify the optimized loop. For `typed`,
+disabling derived folds selects the scalar worker and gives `proved` for
+`renderedViews` and `renderedExport`. Use the same pass selection when
+emitting that worker.
+
+```sh
+file=core/tests/integration/loop_qualification/linear_fold.vive
+core/.lake/build/bin/vive coverage "$file" typed --without derived-folds
+core/.lake/build/bin/nativeC export "$file" typed vive_typed --without derived-folds
+```
+
 For [affine transfers](../tests/integration/loop_affine/check.py), run
 `./dev check loops --test core/tests/integration/loop_affine/check.py`.
 The client compares Reference and C with independent byte images,
