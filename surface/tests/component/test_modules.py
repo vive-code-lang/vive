@@ -3246,6 +3246,27 @@ pub fn run() -> dst:word
                 run = request("run", path="main.vive", source=text, entry="run")
                 self.assertEqual(run["observation"]["result"], original)
 
+    def test_same_spelling_keeps_the_selected_layout_of_a_live_alias(self):
+        app = """import lib (Store)
+type Cell = bytes<u64be>
+pub fn editCell(edit src:mutbytes):word
+  expand Store(src,Cell)
+  return 0
+"""
+        library = """type Cell = bytes<u16le>
+pub fragment Store(place src,syntax key,syntax live=key)
+  static expand key in [Cell]
+    static for {Cell} in [u32be]
+      src.{live}[@0] = 513
+"""
+        picked = app.replace("expand Store(src,Cell)", "static for {name} in [Cell]\n    expand Store(src,{name})")
+        for source, selector in ((app, "{live}"), (picked, "{key}")):
+            for binder in ("{Cell}", "{other}"):
+                body = library.replace("{Cell}", binder).replace("{live}", selector)
+                run = request("run", path="app.vive", source=source, files={"lib.vive": body},
+                              entry="editCell", inputs=["hex:2233445566778899"])
+                self.assertEqual(run["observation"]["mutableBytes"], [[1, 2, 68, 85, 102, 119, 136, 153]])
+
     def test_equal_layout_inputs_keep_distinct_write_targets(self):
         app = """import lib (Store)
 type Cell = bytes<u16le>

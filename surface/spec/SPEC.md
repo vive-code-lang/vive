@@ -833,8 +833,9 @@ same input select the column, including when forwarded to a helper.
 A whole bare name in a syntax default aliases the bare input, even
 through a chain of defaults. A protected column leaves that bare
 input unchanged. A braced selection or a name inside a list retains
-its earlier value. When
-substitution changes the spelling, the input includes the original
+its earlier value. Each column keeps the declaration site of its
+selected value even when both names have the same spelling.
+When substitution changes the spelling, the input includes the original
 `annotation` alongside its `type`, or the substituted `default`
 alongside the expression in `defaults`.
 For an explicit operand passed to a typed value parameter,
