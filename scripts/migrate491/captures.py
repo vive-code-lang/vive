@@ -3040,6 +3040,14 @@ def _value_operations(files, scopes, pending, declared, siblings):
                         break
                     if closure and callee in parent.declared and callee != name:
                         break
+                    # A sibling stops the relay. Binding its short name to a
+                    # qualified worker here would also rename the heading.
+                    sibling, shadow = siblings.get((origin.locate(source[0]), callee, name), (None, False))
+                    if not closure and scopes.get(sibling) is parent:
+                        if not shadow:
+                            callee = name
+                            break
+                        workers.add((parent, name))
                     forwarded = selector(parent, name, closure, implicit=follows)
                     if follows and forwarded not in parent.bound:
                         parent.share({forwarded})

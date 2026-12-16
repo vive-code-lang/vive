@@ -1,7 +1,13 @@
+fragment Verify x found
+  guard next(x)? == found
+  guard expected(x)? == found
 family Bump delta
   private fn next x -> value
+    return x +% delta
+  private fn expected x -> value
     return x +% delta
   fn apply x -> y
     let value
     next .. ?
+    expand Verify x value
     return finish(value)?

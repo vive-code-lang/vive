@@ -1,5 +1,7 @@
 imports worker_family
 places: word
+private fn expected x -> y
+  return 0
 namespace left
 private fn finish x -> y
   return x *% 2
