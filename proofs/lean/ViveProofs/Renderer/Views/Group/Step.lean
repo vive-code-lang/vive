@@ -80,13 +80,13 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
       have eq : rawBlock = .calculation (.checked b) := by cases rawBlock <;> first | contradiction | exact same
       rw [eq] at fetch
       obtain ⟨next,go,rel⟩ := guardedStore .checked typed cur stack edits site fetch word pass fail rfl
-        (fun _ => Integer.checkedFragment cur.storage cur.normalized full common sel code)
+        (fun _ => Integer.checkedFragment cur.storage full common sel code)
       exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using rel⟩
-    | @interval _ g fn src range dst arg test_ value_ yes no =>
+    | @interval _ g fn range dst arg test_ value_ yes no =>
       have eq : rawBlock = .calculation (.guarded g) := by cases rawBlock <;> first | contradiction | exact same
       rw [eq] at fetch
       obtain ⟨next,go,rel⟩ := guardedStore .guarded typed cur stack edits site fetch (Integer.targetSlot dst) yes no rfl
-        (fun _ => Integer.guarded cur.storage fn src range arg dst test_ value_)
+        (fun _ => Integer.guarded cur.storage fn range arg dst test_ value_)
       exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using rel⟩
   | numeric h => exact numerical typed cur stack edits site fetch h
   | @table _ _ _ _ g spec =>

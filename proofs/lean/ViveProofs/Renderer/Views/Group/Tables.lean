@@ -62,8 +62,9 @@ private theorem normalized (h : C.Views.Normalized vars c) (fit : C.Views.Fits v
 inductive GuardResult (vars : C.Views.Vars) (s : Reference.Slots) (m : Memory) (c : C.Views.Slots)
     (i : Nat) (cmd : C.Views.Calculation) (done bad : String) : Effect → Prop where
   | refuse (hit : cmd.step vars c = some (bad,c)) : GuardResult vars s m c i cmd done bad ⟨false,s,m⟩
-  | accept (x : UInt64) (fit : C.Views.Fits vars i x) (hit : cmd.step vars c = some (done,c.set! i (some (.word x)))) :
-      GuardResult vars s m c i cmd done bad ⟨true,s.set! i (some (.word x)),m⟩
+  | accept (x : UInt64) {v : Reference.Value} (fit : C.Views.Fits vars i x) (encoded : Holds m v (.word x))
+      (hit : cmd.step vars c = some (done,c.set! i (some (.word x)))) :
+      GuardResult vars s m c i cmd done bad ⟨true,s.set! i (some v),m⟩
 
 theorem guardedStore (code : StoreCode cmd obj done bad) (typed : Core.Typing.WellTyped p root notes)
     (cur : Current im notes policy scope m f start pc s c loc) (stack : Stack im notes policy scope m f start ks ls)
@@ -84,12 +85,12 @@ theorem guardedStore (code : StoreCode cmd obj done bad) (typed : Core.Typing.We
     refine ⟨_,Library.advance_step site ran,?_⟩
     rw [calculate,step_]
     exact .next next stack edits
-  | accept x fit step_ =>
-    let changed := s.set! i (some (.word x))
+  | @accept x v fit encoded step_ =>
+    let changed := s.set! i (some v)
     let store := c.set! i (some (.word x))
     have next : Current im notes policy scope m f start yes changed store done :=
       ⟨cur.member,cur.gates,cur.received,dst,cur.trace.primitive site ran act,pinned code cur.pins fetch place,
-        normalized cur.normalized fit,cur.storage.updated (scalar_bound place) .word,
+        normalized cur.normalized fit,cur.storage.updated (scalar_bound place) encoded,
         fun r j h => cur.permits r j ((Effects.assign (m:=m) i x).permits r j h),cur.ordinals.more cur.live fetch code.pass rfl (fun _ => Renderer.Views.Iteration.Keeps.write (scalar_bound place)) (.op site ran),
         cur.keep fetch code.pass code.passive (Motion.changed (by cases code <;> simp [C.Views.Loans.touched,C.Views.Calculation.touched,place]))⟩
     refine ⟨_,Library.advance_step site ran,?_⟩
@@ -110,6 +111,6 @@ theorem subscripted (typed : Core.Typing.WellTyped p root notes)
     simp [runOp,input,value_,bind,Except.bind,pure,Except.pure] at raw <;>
     cases raw <;> rw [value_] at step_
   · exact .refuse step_
-  · exact .accept _ (by simp [C.Views.Fits,(wide spec.1).2]) step_
+  · exact .accept _ (by simp [C.Views.Fits,(wide spec.1).2]) .word step_
 
 end ViveProofs.Renderer.Views.Group

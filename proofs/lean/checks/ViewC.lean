@@ -100,6 +100,21 @@ run_cmd
     throwError "accepted an unsigned cast in a signed comparison"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn put(edit input:mutbytes, value:word):word
+  input[0]? = 17
+  next := i8.from_bits(u8(value)?)
+  sum := (i8.from_bits(input[1]?) + next)?
+  input[1]? = u8.from_bits(sum)
+  return word.from_bits(sum)")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "put")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "put" src)
+  let u := a.product.unit
+  for (before,after_) in [("uint8_t value;","uint16_t value;"),("overflow(((int8_t)","overflow(((uint8_t)")] do
+    let definitions := u.definitions.map (·.replace before after_)
+    if (Native.ViewC.Group.readGroup a.graph "put" a.header.wrapper.target {u with definitions}).isOk then
+      throwError "accepted a different checked byte operation at {before}"
+
+run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Count = word
 fn read(src:bytes, val i:Count):Count
   return Count(word(src[word(i)]?))

@@ -192,7 +192,7 @@ theorem targetSlot (dst : target vars r p i) : C.Views.scalar? vars p = some i :
   simp [C.Views.scalar?,num,flag,fixed]
 
 theorem guarded (h : Storage vars.length m s c homes) [Named homes vars]
-    (fn : op.fn = .cast) (word : op.dst ≠ IntDomain.octet) (range : (domain op).lo ≤ (domain op).hi)
+    (fn : op.fn = .cast) (range : (domain op).lo ≤ (domain op).hi)
     (src : operand vars op.src a e) (dst : target vars op.dst.rep g.dst i)
     (pred : interval op e = [g.condition]) (rhs : g.expr = convert op.src op.dst.rep e)
     (ran : runOp policy s m (.scalar i (.integer op a b)) = .ok out) :
@@ -214,41 +214,30 @@ theorem guarded (h : Storage vars.length m s c homes) [Named homes vars]
       unfold k
       rw [dst.2 low,narrow,UInt32.toNat_toUInt64]
       exact UInt32.toNat_lt _
-    simp only [↓reduceIte,event,integerValue,beq_iff_eq,word]
-    apply Group.GuardResult.accept k fit
+    simp only [↓reduceIte,event]
+    apply Group.GuardResult.accept k fit (holds op.dst _)
     simp [C.Views.Calculation.step,C.Views.Guarded.step,pass,outcome,val,put,k]
 
 open C.Views.Scoped
 
-private theorem dimensions (hit : vars[i]?.bind layout = some r) :
-    r = if C.Views.word32 vars i then ⟨false,.u32⟩ else ⟨r.signed,.u64⟩ := by
-  obtain ⟨v,seen,kind⟩ := Option.bind_eq_some.mp hit
-  unfold layout at kind
-  split at kind <;> cases w : v.word32 <;> simp_all [C.Views.word32]
-  all_goals cases kind; rfl
-
-private theorem imported (hit : vars[i]?.bind layout = some r) (fit : C.Views.Fits vars i x) :
-    intWord (r.decode x) = x := by
-  have shape := dimensions hit
-  cases low : C.Views.word32 vars i <;> simp only [low,Bool.false_eq_true,↓reduceIte] at shape
-  · rw [shape]; exact IntRep.encode_decode64 _ x
-  · rw [shape,←IntRep.canonical,narrow]
-    simpa [C.Views.convert,low] using fit.exact
+private theorem represented (fit : Arithmetic.InRange r x) :
+    r.canonical (intWord x) = intWord x :=
+  congrArg intWord (Arithmetic.decode_exact _ _ fit)
 
 private theorem published (hit : vars[i]?.bind layout = some r) (fit : Arithmetic.InRange r x) :
     C.Views.Fits vars i (intWord x) := by
   intro low
-  have shape := dimensions hit
-  simp only [low,↓reduceIte] at shape
-  rw [shape] at fit
-  have eq : (IntRep.mk false .u32).canonical (intWord x) = intWord x := by
-    rw [IntRep.canonical,Arithmetic.decode_encode,Arithmetic.represent_id _ _ fit]
-  rw [narrow] at eq
+  obtain ⟨v,seen,kind⟩ := Option.bind_eq_some.mp hit
+  have small : v.word32 := by simpa [C.Views.word32,seen] using low
+  have shape : r = ⟨false,.u32⟩ := by
+    unfold layout at kind
+    split at kind <;> simp_all
+  have eq := represented fit
+  rw [shape,narrow] at eq
   rw [←eq,UInt32.toNat_toUInt64]
   exact UInt32.toNat_lt _
 
-private theorem restored (norm : C.Views.Normalized vars c) :
-    C.Scalar.restore number c (project vars c) = c := by
+private theorem restored : C.Scalar.restore number c (project vars c) = c := by
   apply C.Scalar.restored
   intro i h
   unfold project
@@ -260,58 +249,63 @@ private theorem restored (norm : C.Views.Normalized vars c) :
     | none => rfl
     | some v =>
       cases v <;> try rfl
-      rename_i n
-      have fit := norm (show c[i]? = some (some (.word n)) by simp [h,cell])
-      simp [number,imported hit fit]
+      simp [number,IntRep.encode_decode64]
 
 private theorem located (hit : Located vars r i p) :
-    project vars c (C.Views.Scoped.address vars p) = some ⟨.fixed r,(C.Views.readWord c i).map r.decode,true⟩ := by
+    project vars c (C.Views.Scoped.address vars p) =
+      some ⟨.fixed r,(C.Views.readWord c i).map (IntRep.mk r.signed .u64).decode,true⟩ := by
   simp [C.Views.Scoped.address,hit.1,project,hit.2]
 
 private theorem atEntry (h : Storage vars.length m s c homes) [Named homes vars]
-    (norm : C.Views.Normalized vars c) (src : fromSlot vars r a e) (read : readInteger s a = .ok x) :
-    x = intWord (r.decode x) ∧
-      Eval ((initial (project vars c) dst).lookup (C.Views.Scoped.address vars)) (.cast (.fixed r) e) (.fixed r) (r.decode x) := by
+    (src : fromSlot vars r a e) (read : readInteger s a = .ok x) :
+    Eval ((initial (project vars c) dst).lookup (C.Views.Scoped.address vars)) (.cast (.fixed r) e) (.fixed r) (r.decode x) := by
   unfold fromSlot at src
   split at src
   · cases read
-    rw [src.1]
-    exact ⟨src.2.symm,input (eval_literal (word_range _)) r⟩
+    rw [src]
+    exact input (eval_literal (word_range _)) r
   · rename_i i p
     have got := h.integerSlot read (Named.named _ (C.Views.named_index src.1))
-    refine ⟨(imported src.2 (norm.read got)).symm,eval_cast_eq (src:=.fixed r) ?_ (decoded r x)⟩
-    simp [Eval,C.Scalar.Expr.eval,C.Scalar.State.lookup,C.Scalar.State.enter,initial,located src,got]
+    have slot : Eval ((initial (project vars c) dst).lookup (C.Views.Scoped.address vars)) (.load (.outer p))
+        (.fixed r) ((IntRep.mk r.signed .u64).decode x) := by
+      simp [Eval,C.Scalar.Expr.eval,C.Scalar.State.lookup,C.Scalar.State.enter,initial,located src,got]
+    simpa only [Plain.representation,←Arithmetic.decode_encode,IntRep.encode_decode64] using eval_cast slot (.fixed r)
   · contradiction
+
+private theorem checkedEval (sel : Native.Integer.checkedPlan? op = some p)
+    (valid : Native.ScalarC.Workers.ValidDomain op.dst) :
+    op.eval u v = (Arithmetic.meaning op (op.src.decode u) (op.rightRep.decode v)).map intWord := by
+  rw [←Arithmetic.eval_eq op _ _ valid (decoded _ u) (decoded _ v)]
+  change op.eval u v = op.eval (op.src.canonical u) (op.rightRep.canonical v)
+  have decode (r : IntRep) (w : UInt64) : r.decode (r.canonical w) = r.decode w :=
+    Arithmetic.decode_exact _ _ (decoded r w)
+  have count : IntDomain.word.rep.canonical v = v := IntRep.encode_decode64 false v
+  cases fn : op.fn <;> simp [Native.Integer.checkedPlan?,fn] at sel
+  all_goals simp [IntOp.eval,fn,IntOp.rightRep,IntFn.shifts,decode,count]
 
 theorem checkedFragment {op : IntOp} {args : Native.ScalarC.Operands} {body : C.Views.Scoped.Body}
     (h : Storage vars.length m s c homes) [Named homes vars]
-    (norm : C.Views.Normalized vars c) (full : TypedSlots vars op a b i args) (same : op.fn == .cast ∨ op.src = op.dst.rep)
+    (full : TypedSlots vars op a b i args) (same : op.fn == .cast ∨ op.src = op.dst.rep)
     (sel : Native.Integer.checkedPlan? op = some p) (code : body.code = Native.ScalarC.block p args body.code.next body.refusal)
     (ran : runOp policy s m (.scalar i (.integer op a b)) = .ok out) :
     Group.GuardResult vars s m c i (.checked body) body.code.next body.refusal out := by
-  have read {e arg r} (input : fromSlot vars r arg e) (v) (got : readInteger s arg = .ok v) :
-      ∃ a, v = intWord a ∧ Arithmetic.InRange r a ∧
-        Eval ((initial (project vars c) op.dst.rep).lookup (C.Views.Scoped.address vars)) (.cast (.fixed r) e) (.fixed r) a := by
-    obtain ⟨eq,expr⟩ := atEntry (dst:=op.dst.rep) h norm input got
-    exact ⟨_,eq,decoded _ _,expr⟩
-  obtain ⟨x,y,rfl,left,right⟩ := resolveInteger full.2.2.2 ran (read full.1) (read full.2.1)
+  obtain ⟨u,v,left,right,rfl⟩ := execute ran
+  rw [checkedEval sel full.2.2.2]
   have dst := full.2.2.1
-  have input : Reads (project vars c) (C.Views.Scoped.address vars) args op.src op.rightRep op.dst.rep x y :=
-    ⟨left,right,_,located dst⟩
-  have result := block_correct (yes:=body.code.next) (no:=body.refusal) sel (commonType same) full.2.2.2 input
+  have reads : Reads (project vars c) (C.Views.Scoped.address vars) args op.src op.rightRep op.dst.rep
+      (op.src.decode u) (op.rightRep.decode v) :=
+    ⟨atEntry h full.1 left,atEntry h full.2.1 right,_,located dst⟩
+  have result := block_correct (yes:=body.code.next) (no:=body.refusal) sel (commonType same) full.2.2.2 reads
   rw [←code] at result
-  have wide : op.dst ≠ IntDomain.octet := by
-    intro eq
-    have ok := dimensions dst.2
-    rw [eq] at ok
-    split at ok <;> contradiction
-  cases got : Arithmetic.meaning op x y with
+  cases got : Arithmetic.meaning op (op.src.decode u) (op.rightRep.decode v) with
   | none =>
     apply Group.GuardResult.refuse
-    simp [C.Views.Calculation.step,fragment,result,got,finish,restored norm]
+    simp [C.Views.Calculation.step,fragment,result,got,finish,restored]
   | some n =>
-    simp only [resultOf,integerValue,beq_iff_eq,if_neg wide]
-    apply Group.GuardResult.accept _ (published dst.2 (Arithmetic.meaning_range full.2.2.2 got))
-    simp [C.Views.Calculation.step,fragment,result,got,finish,written,C.Views.Scoped.address,dst.1,C.Scalar.inserted,restored norm,number]
+    have fit := Arithmetic.meaning_range full.2.2.2 got
+    have encoded := holds (m:=m) op.dst (intWord n)
+    rw [represented fit] at encoded
+    apply Group.GuardResult.accept _ (published dst.2 fit) encoded
+    simp [C.Views.Calculation.step,fragment,result,got,finish,written,C.Views.Scoped.address,dst.1,C.Scalar.inserted,restored,number]
 
 end ViveProofs.Renderer.Views.Integer

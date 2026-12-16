@@ -9,14 +9,17 @@ open Core (intWord IntRep)
 def layout (v : Variable) : Option IntRep :=
   match v.mode.kind with
   | .word => some (if v.word32 then ⟨false,.u32⟩ else ⟨false,.u64⟩)
-  | .fixed ⟨signed,.u64⟩ => if v.word32 then none else some ⟨signed,.u64⟩
+  | .fixed r => if v.word32 then none else some r
   | _ => none
 
 def address (vars : Vars) (p : Scalar.Place) := (index? vars p).getD vars.length
 
+/-- A worker holds integral values as sign- or zero-extended words.
+    Keep the entire word when entering and restoring a scoped fragment.
+    The declared C type governs its operand casts and stores. -/
 def project (vars : Vars) (s : Slots) : Scalar.Store := fun i => do
   let rep ← vars[i]?.bind layout
-  return ⟨.fixed rep,(readWord s i).map rep.decode,true⟩
+  return ⟨.fixed rep,(readWord s i).map (IntRep.mk rep.signed .u64).decode,true⟩
 
 abbrev number (n : Int) := Value.word (intWord n)
 

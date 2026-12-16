@@ -2680,9 +2680,11 @@ If `sourceProgram` is unsupported, the C comparison only establishes
 agreement with the selected Reference graph.
 
 In a byte worker, the [integer reader](../Vive/Core/Native/ScalarC/Checked.lean)
-can recognize a checked operation on 64-bit or unsigned 32-bit slots.
-It matches the operand casts, tests, refusal edge and final store
-against the Core operation. In the [left shift](../../proofs/lean/checks/ViewC.lean),
+matches the operand casts, tests, refusal edge and final store against
+the Core operation at its declared width and signedness. For example,
+`u8(value)?` refuses a word above 255. If you interpret the byte as
+an `i8` with `i8.from_bits`, checked addition refuses a sum below
+−128 or above 127. In the [left shift](../../proofs/lean/checks/ViewC.lean),
 a refused shift leaves the earlier byte edit visible and the result
 unchanged. A successful shift publishes the bitwise result. Changing
 the shift bound or overflow operation prevents certification. For a
