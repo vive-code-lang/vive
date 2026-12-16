@@ -502,8 +502,8 @@ pub fn run() -> dst:word
 
         files = {}
 
-        def run(src):
-            return request("run", path="app.vive", source=app, files={**files, "lib.vive": src},
+        def run(src, caller=app):
+            return request("run", path="app.vive", source=caller, files={**files, "lib.vive": src},
                            entry="run")["observation"]["result"]
 
         def pin(src):
@@ -539,14 +539,24 @@ signature edit: lane.bb.work:Holder
 pub fragment Give(place dst,syntax job,syntax arg)
   expand Pick(dst,job,{arg},lane)
 """
-        app = app.replace("Give(dst,Take)", "Give(dst,Take,`role`)")
-        files["picker.vive"] = picker
-        prior = pin(supplier)
-        changed = supplier.replace("lane.bb", "lane.aa")
-        self.assertEqual((run(supplier), run(changed)), (709, 917))
-        self.assertNotEqual(prior, pin(changed))
-        files["picker.vive"] = picker.replace("lane.aa", "lane.bb")
-        self.assertEqual(prior, pin(supplier))
+        relay = records + """signature edit: lane.aa.work:Holder other.bb.work:Holder
+fragment Relay(place dst,syntax job,syntax slot)
+  expand job(dst,fn({slot}):word)
+pub fragment Pick(place dst,syntax job,syntax name,syntax supplied)
+  static for name in [{supplied}]
+    static for {name} in [other]
+      expand Relay(dst,job,{role})
+"""
+        fixed = supplier.replace(",syntax arg", "").replace("{arg}", "`role`")
+        offered = app.replace("Give(dst,Take)", "Give(dst,Take,`role`)")
+        for src, helper, caller in ((supplier, picker, offered), (fixed, relay, app)):
+            files["picker.vive"] = helper
+            prior = pin(src)
+            changed = src.replace("lane.bb", "lane.aa")
+            self.assertEqual((run(src, caller), run(changed, caller)), (709, 917))
+            self.assertNotEqual(prior, pin(changed))
+            files["picker.vive"] = helper.replace("lane.aa", "lane.bb").replace("other.bb", "other.aa")
+            self.assertEqual(prior, pin(src))
 
     def test_quoted_column_and_earlier_input_supply_distinct_worker_roles(self):
         library = """signature: base:u16 lane:u8

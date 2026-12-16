@@ -1967,7 +1967,9 @@ as `fn({base}):word` in the inner row binds `lane`. A quoted default
 quoted column. For each selected cell, the public fragment’s
 contract includes the role’s settings and the field the worker
 may edit. If one provider passes a name to another, use the
-settings at the declaration that supplied the name.
+settings at the declaration that supplied the name. A private
+chain with a fixed selection exposes that role to a caller-supplied
+worker. Other role declarations unused by the chain remain private.
 
 If a public syntax input can supply the hole of a different column
 in that scope, the report MUST cover the worker settings of the

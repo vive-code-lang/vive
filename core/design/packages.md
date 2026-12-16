@@ -5904,7 +5904,11 @@ With `[first,lane]` in the inner column, review both roles’ types,
 edit permissions and fields even when the consumer supplies the worker.
 If a provider supplies `lane` to a helper in another module, changing
 that provider’s edit from `lane.bb` to `lane.aa` requires new approval.
-The helper’s unused `lane` can change without affecting approval.
+The same rule applies if that helper passes its selection to a
+private relay as `slot` and the relay offers `fn({slot}):word`
+to the consumer. When the provider fixes every input leading to
+`slot`, the helper’s unused `lane` can change without affecting
+approval.
 
 A caller can also pass `{Open}` to a separate syntax input such
 as `` syntax `key` ``. Inside `static for {Open} in [lane]`,

@@ -4417,6 +4417,14 @@ private def plainWorkerColumn? (loops : List Frame.Family) (inputs : Captured) :
 /-- Keep the line in scope and the column that supplied each selected role. -/
 private abbrev IssuedHeadings := Std.HashMap String (Nat × String)
 
+private def workerHeading? (use : Frame.DeclarationFamily.Use) (line : Nat) (heading pad : String) :
+    Option Frame.ExpandedRow :=
+  let f := use.family
+  let term := use.atLine line use.rows
+  let body := #[heading]
+  let leaf := {f with body,selectors := ⟨_,rfl⟩,literal := ⟨_,rfl⟩}
+  (leaf.expandRow 0 term.bindings pad term.keys use.privateRoots (indent := 0)).toOption
+
 /-- Bind one row per column to locate each declaration. Review reads all
     cells of the selected columns without expanding their product. -/
 private def firstWorker (depth : Nat) (tables : Frame.Family.Scope) (file : String)
@@ -4472,11 +4480,8 @@ private def issuedWorkerRoles (o : OperandScope) (h : SuppliedHeading)
   let use := (u.scoped f.firstLine {root := 0}).completed false
   let call : IssuedCall := {use}
   let rows ← (call.rows columns #[]).toOption
-  let term := use.atLine o.line use.rows
-  let body := #[h.defaultKey?.getD h.text]
-  let leaf := {f with body,selectors := ⟨_,rfl⟩,literal := ⟨_,rfl⟩}
   let pad := String.mk (List.replicate (2*rows.size+2) ' ')
-  let heading ← (leaf.expandRow 0 term.bindings pad term.keys use.privateRoots (indent := 0)).toOption
+  let heading ← workerHeading? use o.line (h.defaultKey?.getD h.text) pad
   let e := Frame.Expansion.pack (rows.push heading)
   let raw ← (lex f.file e.source 1).toOption
   let input := Frame.Logical.privateTokens e.sites raw
@@ -4912,6 +4917,7 @@ private def workerRows (b : Review) (site : Origin) (known : Thunk Captured) (li
     (args.insert k value,names.insert k link)
 
 private structure CallerUse where
+  target : String
   fragments : List String
   suppliedRoot : Bool
   row : Json
@@ -5209,7 +5215,8 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     let env := linkBindings links.get
     let source := Frame.DeclarationFamily.tokenText cursor (cursor.tokens.size-1)
     let written := if owner?.isNone then source else original.tokens[original.pos]!.text
-    let row := reportOperand (Json.mkObj [("target",.str (substitute key env))])
+    let target := substitute key env
+    let row := reportOperand (Json.mkObj [("target",.str target)])
       "operands" written (substitute written env)
     -- A caller's helper can name local static words as well as inputs.
     let paren := cursor.tokens[cursor.pos]?.any (·.text == "(")
@@ -5243,7 +5250,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
       rangeSlots visible.get.keys (copied?.elim columns (·.1.loops))
     let (row,source) := forwardedOperands row source slots
     let fragments := if anchored then [] else words ++ slots
-    return {suppliedRoot,row,names,source,fragments,operands := cursor}
+    return {target,suppliedRoot,row,names,source,fragments,operands := cursor}
   let supplied := Thunk.mk fun _ => (suppliedTokens bindings.delimiters.get cursor).map fun (source,index) =>
     let c := applicationShape source
     -- Equal defaults can come from independently overridable inputs.
@@ -5453,10 +5460,38 @@ private def projectedGroups (b : Review) (templates : Thunk Source.FamilyMap)
       groups := (groups.filter fun smaller => !smaller.all needs.contains).push needs
   return groups
 
+/-- A selected role can come from another declaration even when its
+    cell and the heading both appear in the helper's module. -/
+private def relayedRoles? (templates : Thunk Source.FamilyMap) (b : Review)
+    (h : SuppliedHeading) (ts : Array Token) (target : String) (o : OperandScope) : Option Captured := do
+  let path ← b.callPath?
+  guard (path.selected && o.procedural && o.loops.isEmpty && o.family.definitionId == h.site)
+  -- The consumer chooses this worker. An additional open input may
+  -- supply a column, so its possible bindings still need open review.
+  guard (path.root.parameters.all fun p => p.input.captured || p.key == target || marker p.key == target)
+  let file := path.root.file
+  let defs := templates.get
+  let call ← path.issue b.subject {direct := defs.getD file {},definitions := defs}
+  let use := call.use
+  guard (use.family.definitionId == h.site)
+  let heading ← workerHeading? use o.line (h.defaultKey?.getD h.text) call.pad
+  let (sites,bound) ← (issuedTokens file (call.headers.push heading)).toOption
+  let i ← bound.findIdx? (·.text == "fn")
+  let names := (Frame.Logical.workerNames ts 2).roles
+  let values := (Frame.Logical.workerNames bound (i+2)).roles
+  return .ofList <| (names.zip values).filterMap fun (a,t) =>
+    let key := selectorName a
+    let caller := (input? o.links.get key).any (·.kind == .caller)
+    if !Frame.Family.bracedName key || caller then none else
+    ((Frame.ownerAt? sites t.toSite).bind (·.inputs?)).map fun origin =>
+      let role : Fixed := {site := origin.definition,text := Frame.Family.roleKey t.text}
+      (key,some role)
+
 /-- A syntax default or nested call may supply an entire local heading.
     Its private types and signatures belong to the issuing file. -/
 private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
-    (scope : Source.InputTemplates) (arg : Fixed) (operand? : Option OperandScope := none) : StateM Reads Unit := do
+    (scope : Source.InputTemplates) (arg : Fixed) (operand? : Option OperandScope := none)
+    (target := "") : StateM Reads Unit := do
   let some head := arg.worker? | return
   let (site,text,earlier) := (head.site,head.text,head.earlier)
   let some owner := (templates.get.getD site.1 {}).values.find? (·.definitionId == site) | return
@@ -5465,8 +5500,9 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
   let inputs : Captured := .ofList <| earlier.filterMap fun (k,v) =>
     if owner.parameters.any (fun p => p.input.captured && p.key == k) then none else
     some (k,v.map fun t => {toBinding := t})
-  let operand? := operand?.filter (fun o => o.procedural && !o.loops.isEmpty && o.family.definitionId == site)
   let cells : Captured := .ofList <| head.cells.map fun (k,v) => (k,v.map fun t => {toBinding := t})
+  let cells := (operand?.bind (relayedRoles? templates b head ts target)).elim cells (fun cs => cells.insertMany cs.toList)
+  let operand? := operand?.filter (fun o => o.procedural && !o.loops.isEmpty && o.family.definitionId == site)
   let inputs := if head.defaulted then inputs else inputs.fold (init := inputs) fun acc k value =>
     if k.front == '`' && (cells.contains k || operand?.any (fun o => o.loops.any (·.names.contains k))) then
       acc.insertIfNew (marker (Source.memberName k)) value
@@ -5572,7 +5608,7 @@ private def collectionRoles (b : Review) (args : Captured) (value : Fixed) (oper
         for (key,_) in group.members do use {site,text := key}
 
 private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (assembly : Bool)
-    (o : OperandScope) (names : List String) : StateM Reads (List Selection) := do
+    (o : OperandScope) (target : String) (names : List String) : StateM Reads (List Selection) := do
   -- Fragment lookup precedes statement selection. The caller
   -- can use an operand as a target at this same phase.
   let f := o.family
@@ -5580,7 +5616,7 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
     (workerRows b f.definitionId (.pure o.early) o.route.get o.dispatch).map Prod.fst
   let workers := if o.procedural && o.dispatch.isEmpty then #[o.local_] else rows
   let receive := fun (args : Captured) (role : Fixed) => do
-    if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role (some o)
+    if role.worker?.isSome then reviewWorkerValue templates b (b.inputs?.getD {}) role (some o) target
     else
       recordRole b role
       collectionRoles b args role
@@ -6342,7 +6378,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let read := fun (o : OperandScope) (names : List String) =>
             let words := if lists.isEmpty then names else
               names.filter fun name => ((input? o.route.get name).bind Link.tuple?).isNone
-            if words.isEmpty then pure [] else reviewOffers templates b assembly o words
+            if words.isEmpty then pure [] else reviewOffers templates b assembly o call.target words
           let direct ← read operands call.fragments
           let extra ← lists.mapM fun list => read list.owner list.words
           let offers := direct ++ extra.flatten
@@ -6938,7 +6974,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
          shapes := scope.shapes,headers,tables := fun owner => (files.frameImports.getD owner {}).calls.tables,
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
-      let bindings := if f.statement?.isSome && (f.parameters.all (·.input.captured) || !scope.calls.byteLayouts.isEmpty) then
+      let bindings := if f.statement?.isSome then
         {bindings with callPath? := some {root := f}} else bindings
       let roles ← bindings.enter (.family f.arithmetic f.definitionId (reviewedSettings f)) {}
       let known := Thunk.mk fun _ => fixedInputs f bindings {}
