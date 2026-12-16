@@ -79,13 +79,14 @@ private theorem lines (alias_ : Aliases d) (rows : Grounded d) (ok : prepareLine
   rw [Preparation.read_eq, Instructions.fold_eq] at ok
   exact prior alias_ rows _ (Nat.le_refl _) ok
 
-private theorem finished (start : Issuing d b) : Grounded (b.finish d d.locals starts).decl := by
+private theorem finished {b : Elaboration.Builder} (values : All (Holds d) b.initializers)
+    (body : All (Holds d) b.lines) : Grounded (b.finish d d.locals starts).decl := by
   let out := (b.finish d d.locals starts).decl
   have roles : layout d ⊆ layout out := by
     simp only [out,Elaboration.Builder.finish,PlaceOperands.finish,Id.run,bind,pure,Id.instMonad,
       layout,List.map_append,←List.append_assoc]
     exact fun _ mem => List.mem_append_left _ mem
-  have found : All (Holds d) out.body := normalized (All.append.mpr ⟨start.2.2.1,start.2.1⟩)
+  have found : All (Holds d) out.body := normalized (All.append.mpr ⟨values,body⟩)
   intro ln mem
   exact (found ln mem).mono (fun _ word => visible_iff.mpr (roles (visible_iff.mp word)))
 
@@ -98,7 +99,8 @@ theorem prepared (alias_ : Aliases d) (source : Grounded d) (ok : Elaboration.pr
     obtain ⟨places,_,ok⟩ := bind_ok ok
     obtain ⟨_,_,ok⟩ := bind_ok ok
     cases Except.ok.inj ok
-    exact finished (b := {b with toBuilder := places}) (lines alias_ source prep)
+    have issued := lines alias_ source prep
+    exact finished (b := {b with toBuilder := places}) issued.2.2.1 issued.2.1
   cases ok
   exact source
 
