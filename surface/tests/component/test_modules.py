@@ -1534,13 +1534,19 @@ pub fragment Store(place data,syntax {first},syntax {second})
 """
         app = """import lib (Store)
 type Cell = bytes<u16le>
-pub fn run(edit data:mutbytes):word
+pub fragment Set(place data)
   expand Store(data,Cell,Cell)
+pub fn run(edit data:mutbytes):word
+  expand Set(data)
   return 0
 """
-        run = request("run", path="app.vive", source=app, files={"lib.vive": library},
-                      entry="run", inputs=["hex:ffffffffffffffff"])
-        self.assertEqual(run["observation"]["mutableBytes"], [[1, 2] + [255] * 6])
+        def store(order, head):
+            call = dict(path="app.vive", source=app.replace("u16le", order), files={"lib.vive": library})
+            run = request("run", entry="run", inputs=["hex:ffffffffffffffff"], **call)
+            self.assertEqual(run["observation"]["mutableBytes"], [head + [255] * 6])
+            return request("api", **call)["fingerprint"]
+
+        self.assertNotEqual(store("u16le", [1, 2]), store("u16be", [2, 1]))
 
     def test_external_range_exposes_lexical_types_through_bound_roles(self):
         provider = """type Lane = %s

@@ -2547,6 +2547,8 @@ pub fragment Choose(place dst,syntax book=Left,syntax tag=Width)
         assert selected["constants"] == {"Left::Width": 1, "Right::Width": 2, "Left::Fee": 3, "Right::Fee": 4}
         fixed = current.replace("Pick(dst,op,book,tag", "Pick(dst,op,Left,Width")
         selected, = capture(fixed)["templates"]["Choose"]["expansions"]
+        assert selected["constants"] == {"Right::Width": 2}
+        selected, = capture(fixed.replace("c::{d}", "c::{b}"))["templates"]["Choose"]["expansions"]
         assert selected["constants"] == {"Right::Fee": 4}
     # The same spelling can read different catalogs on either side of an input.
     scoped_defaults = """codes Book = Fee=7

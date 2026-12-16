@@ -1004,8 +1004,12 @@ name in `{T}_{S}::*.len` or in an emitted `word[Pair_{S}_{T}::Size]`.
 When a single row copies a bare input to a fresh column, the two
 holes can repeat the same supplied spelling. The review also keeps
 a protected member such as ``End::`T` `` literal. A helper
-can forward a supplied name before rebinding it. Two inputs with
-the same spelling can select one column. An operand such as
+can forward a supplied name before rebinding it. Two bare names with
+the same spelling can select one column. When a helper receives
+`Width` for both `b` and `d` and a row binds `{b}` to `Fee`,
+`Right::{d}` still reads `Right::Width`. Review the value of
+`Right::Fee` if the operand uses `Right::{b}` instead.
+An operand such as
 `` `S`.bit_width `` can retain the provider’s `S` under a bare `S`
 binder or read a column given that name by a forwarded input.
 The report can include choices that no single call uses together.
