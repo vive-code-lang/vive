@@ -23,6 +23,8 @@ impl Probe for word
         for name, read in [("Header", "lookup.extent"), ("Fee", "word(lookup[0])")]:
             (self.work / "bridge.vive").write_text(
                 f'pub import "provider.vive" (Probe as Reader, {name} as Reader_key)\n')
+            api = json.loads(subprocess.check_output([SURFACE, "api", self.work / "keys.vive"]))
+            assert [f["name"] for f in api["functions"]] == ["lookup"]
             source = f"""import "keys.vive" (lookup)
 pub fn caller(x:word):word => lookup(x)? +% {read}
 """

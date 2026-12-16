@@ -51,9 +51,15 @@ def capture (req : FileRequest) (retainReaderTypes := false) :
   let selected := ((files.dependencies.getD entry.toString []).take providers.length).reverse
   return (files,selected)
 
+/-- A reexported method can share its name with a table. Report the
+    method as a function and keep the table in the data section. -/
+private def frameNames (files : Source.Files) (file : String) :=
+  let names := files.exports.getD file {}
+  Source.FileExports.overlay names.tables names.procedures
+
 /-- The caller's lexical name and the checked worker can differ. -/
 def Input.symbol (i : Input) (name : String) :=
-  let root := Compiler.Entries.published i.files i.root.file.get!
+  let root := frameNames i.files i.root.file.get!
   let key := Source.Targets.name name
   match root[key]? with
   | some target => if name == key then target else target ++ name.drop key.length
@@ -64,7 +70,7 @@ def Input.symbol (i : Input) (name : String) :=
 private def publicView (files : Source.Files) (root : Source.Module) (deps : List Source.Module) :
     Source.Module := Id.run do
   if deps.isEmpty then return root
-  let aliases := (Compiler.Entries.published files root.file.get!).filter (· != ·)
+  let aliases := (frameNames files root.file.get!).filter (· != ·)
   if aliases.isEmpty then return root
   let names := Source.Symbols.labels aliases
   let mut declarations := root.declarations
@@ -197,7 +203,7 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
   let some root := modules.head? | throw (IO.userError "missing frame module")
   let (checked,workers,requirements) ← admitted files <| Core.withRequirements program fun scope methods checked workers rows =>
     (checked,workers,Thunk.mk fun _ =>
-      let symbols := Compiler.Entries.published files root.file.get!
+      let symbols := frameNames files root.file.get!
       -- A file of physical headers alone can omit the lexical procedure index.
       let names := if !symbols.isEmpty then Source.preferredNames symbols else
         Std.HashMap.ofList <| root.declarations.toList.filterMap fun d => do

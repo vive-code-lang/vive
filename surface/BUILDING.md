@@ -518,6 +518,8 @@ ordered interface methods in `protocols` and table dimensions. In the
 counts the row boundaries, including the end of the final row.
 For a numeric column such as `Price::count[i]`, look up
 `tables["Price::count"]` to get its storage type and length.
+If [a reexported method and a table share the name `lookup`](../core/tests/integration/source_forms/logical_calls/members.py),
+find the method in `functions` and the indexed reader in `tables.lookup`.
 If `pub type Price = word` shares its name with `pub codes Price = Fee=17`,
 find the type in `aliases.Price` and the value of `Price::Fee` in
 `codes.Price.members`. Editing `Fee` changes the module fingerprint.

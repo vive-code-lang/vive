@@ -1226,7 +1226,9 @@ Types reached through a method contribute to the module fingerprint.
 Re-exporting a receiver alone leaves its workers out of `functions`.
 
 A module query lists functions by public name and includes every
-exported type. Moving a function within its file preserves the
+exported type. An interface method re-exported under the same name
+as a table remains in `functions`. The table remains in `tables`.
+Moving a function within its file preserves the
 fingerprint. Order within each frame still matters. The API prefers an
 exported type name. For an unnamed dependency type, it uses the
 declared module or a chain of public re-exports. If neither is
