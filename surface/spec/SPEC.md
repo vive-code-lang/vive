@@ -5637,6 +5637,9 @@ With `` syntax `k` ``, a loop that binds one of `{k}` and
 This applies even if no other column binds the supplied name.
 If the input still contains an unresolved hole, passing the other
 spelling to a helper cannot authorize an edit through the bound column.
+An intermediate `syntax {item}` consumes its own braces. Forwarding
+`{item}` to another input MUST preserve this distinction, including
+when a separate column binds the supplied hole.
 Review of a helper default MUST follow the selected spelling.
 A bare input can carry an open name filled by an independently
 spelled protected column. When the input reaches a helper through

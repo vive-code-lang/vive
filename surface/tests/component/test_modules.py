@@ -1876,7 +1876,14 @@ pub fn run(edit data:mutbytes):word
         self.assertEqual(write(source), [[1, 2] + [255] * 6])
         unbound = source.replace("lane in [Narrow]", "other in [Narrow]")
         quoted = unbound.replace("syntax lane,", "syntax `lane`,")
-        for text, operand in ((unbound, "lane"), (quoted, "{`lane`}")):
+        relay = quoted.replace("expand Store(data,{slot})", "expand Issue(data,{slot})")
+        relay = relay.replace("pub fn run", """fragment Issue(place data,syntax {item})
+  expand Store(data,{item})
+pub fn run""")
+        separate = relay.replace("other in", "{slot} in")
+        self.assertEqual(write(separate.replace("{dot}{dot}", "data,{`lane`}")),
+                         [[1, 2] + [255] * 6])
+        for text, operand in ((unbound, "lane"), (quoted, "{`lane`}"), (relay, "{`lane`}")):
             with self.assertRaises(Diagnostic):
                 write(text.replace("{dot}{dot}", "data," + operand))
             self.assertEqual(write(text.replace("{dot}{dot}", "data,{lane}")),

@@ -205,7 +205,7 @@ theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
   split at found
   · rename_i mark carried
     cases found
-    exact Or.inl (Option.bind_eq_some.mp carried)
+    exact Or.inl (Option.bind_eq_some.mp (Option.filter_eq_some.mp carried).1)
   · simp [Option.bind_eq_some,guard] at found
     obtain ⟨⟨offset,braced⟩,name,called,_,value⟩ := found
     refine Or.inr ⟨by omega,braced,name,?_⟩

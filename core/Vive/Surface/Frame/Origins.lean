@@ -481,14 +481,20 @@ def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : Str
 @[inline] def TokenOrigin.hole? (row : RowOrigin) (origin : LocalRow) (text : Substring)
     (source : TokenOrigin) : Option LocalMark := do
   let .bound hole entry offset := source | none
-  if let some m := entry.bind (·.holes.lookup offset) then return m
+  -- An exact input consumes its own braces. If a new input interpolates
+  -- the entire open name, its authored hole supplies the new spelling.
+  let carried := entry.bind (·.holes.lookup offset)
+  let fresh := carried.any (fun m => m.spelling?.isNone && offset == 0 && Family.inBraces hole &&
+    !origin.keys.contains hole && !row.selected hole entry 0 &&
+    (row.argument? hole).any (fun s => s.length == m.width && Family.bracedName s))
+  if let some m := carried.filter (fun _ => !fresh) then return m
   guard (offset == 0 && Family.inBraces hole)
   let key := Family.unbraced hole
   let input := origin.holeInput? row.caller hole
   let name ← Family.explicit? row.caller (input.getD (if row.caller.contains hole then hole else key))
   -- A whole-name mark over a literal prefix would hide the input's interior marks.
   guard (if text == "{".toSubstring then Family.bracedName name else
-    entry.elim true (·.holes.isEmpty) && text.take name.length == name.toSubstring &&
+    (fresh || entry.elim true (·.holes.isEmpty)) && text.take name.length == name.toSubstring &&
       (Family.inputName name || (row.privateRoots.selected?.isSome && name.front.isDigit)))
   let pending? := input.bind fun k => origin.argumentScope row k name
   let spelling? := if pending?.isSome && origin.copiesInput row then none else input.map fun _ => key
