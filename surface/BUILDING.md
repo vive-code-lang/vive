@@ -403,6 +403,10 @@ defining file. For example, given `type Key<I> = word`, an exported
 `Key`. Calling `width(make()?)?` infers `T = u8` even though the stored
 value is a word. [Executable examples](tests/component/test_named_exports.py)
 
+Keep the defining file for callable exports and launchers if it declares
+local types and a dependency imports that file or supplies a public method
+or policy. A private helper can use a local type to select an override.
+
 For `pub fn pass<K:key>(x:word):word => x`, use `--entry pass --export-name keep`.
 The declaration still has `<K:key>`. Select it with `--entry keep` in the generated file.
 

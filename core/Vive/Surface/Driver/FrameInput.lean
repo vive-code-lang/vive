@@ -135,7 +135,11 @@ private def physicalModule (files : Source.Files) (root : Source.Module) (module
   let grants := (files.frameImports.getD origin {}).calls.emptyOwners.insertMany
     (files.preparedFrames.getD origin {}).scope.calls.emptyOwners
   let factories := grants.fold (fun m ty worker => m.insert worker ty) ({} : Source.Symbols)
-  let mut retainSource := bound || program.records.any (·.peer == some origin) || needsScope files root modules factories
+  -- A dependency can import an issuer type back and specialize on it.
+  let ownsTypes := !(files.names.getD origin {}).own.nominals.isEmpty
+  let returnsToRoot := fun (m : Source.Module) => (files.dependencies.getD (m.file.getD "") []).contains origin
+  let mut retainSource := bound || (ownsTypes && modules.any returnsToRoot) ||
+    program.records.any (·.peer == some origin) || needsScope files root modules factories
   let mut members := false
   let mut generic := false
   for p in program.procs do
@@ -151,7 +155,10 @@ private def physicalModule (files : Source.Files) (root : Source.Module) (module
           p.params.any (fun name => !p.args.any (fun s => s.ty.anyTerm (· == .var name)))
       if p.isPrivate && p.args.any (fun a => Identifier.privateName a.name &&
           !(p.sourceSlots.lookup a.name).any (·.contains '.')) then retainSource := true
-    else if !p.isPrivate then imported := imported.insert p.name
+    else if !p.isPrivate then
+      imported := imported.insert p.name
+      -- A caller may bind even a type that appears only in a helper body.
+      if ownsTypes && (p.isMethod || p.policyDefault) then retainSource := true
     else if p.peer? == some origin then retainSource := true
   -- An original receiver cannot select an override for a copied nominal.
   -- Plain methods also lose generic implementations and dynamic dispatch.

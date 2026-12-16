@@ -530,16 +530,61 @@ pub fn width(n:word):word => extent(key(n)?, 0)?
   expose x
 pub proc step(%Packet) ok(=) err(=)
   x = x +% 7
+pub signature Path(%Packet) ok(=) err(=)
+pub proc relay:Path
+  invoke step(..)?
 """)
-        unit = request('emit-core-export', path=provider, entry='step',
-                       exportName='advance', outputDir=self.base)
-        (self.base / 'saved.vive').write_text(unit['core'])
         client = """import packet (Packet)
 import saved (advance)
 pub proc forward(%Packet) ok(=) err(=)
   invoke advance(..)?
 """
-        request('check', path=self.output, source=client)
+        for entry in ('step', 'relay'):
+            with self.subTest(entry=entry):
+                unit = request('emit-core-export', path=provider, entry=entry,
+                               exportName='advance', outputDir=self.base)
+                (self.base / 'saved.vive').write_text(unit['core'])
+                request('check', path=self.output, source=client)
+
+    def test_caller_can_bind_an_imported_policy_on_a_helper_local_type(self):
+        (self.base / 'policy.vive').write_text("""pub policy proc rank<A,B>(read a:A, read b:B, out?:word) ok = out err =
+  set out 13
+  return ok
+end
+""")
+        path = self.base / 'issuer.vive'
+        path.write_text("""import policy (rank)
+pub record Box n:word derive copy forget
+fn quote<T>(x:T):word => rank(x, Box(19))?
+pub fn ask<T>(x:T):word => quote(x)?
+""")
+        unit = request('emit-core-export', path=path, entry='ask', outputDir=self.base)
+        (self.base / 'saved.vive').write_text(unit['core'])
+        client = """import policy (rank)
+import issuer (Box)
+import saved (ask)
+record Item n:word derive copy forget
+fn chosen(a:Item, b:Box):word => a.n +% b.n
+bind rank<Item,Box> chosen
+pub fn cost(n:word):word => ask(Item(n))?
+"""
+        result = request('run', path=self.output, source=client, entry='cost', inputs=[11])
+        self.assertEqual(result['observation']['result'], 30)
+
+    def test_bound_launcher_uses_the_original_type_in_an_import_cycle(self):
+        issuer = self.base / 'issuer.vive'
+        issuer.write_text("""import rates (rank)
+pub record Box n:word
+fn inside<T>(n:word):word => rank<T>(n)?
+pub fn ask(n:word):word => inside<Box>(n)?
+""")
+        (self.base / 'rates.vive').write_text("""import issuer (Box)
+pub fn rank<T>(n:word):word => 13
+fn chosen(n:word):word => n +% 19
+bind rank<Box> chosen
+""")
+        unit = request('emit-core', path=issuer, entry='ask', inputs=[11], outputDir=self.base)
+        self.assertEqual(self.replay(unit)['result'], 30)
 
     def test_peer_access_stays_with_the_original_file(self):
         owner = self.base / 'owner.vive'

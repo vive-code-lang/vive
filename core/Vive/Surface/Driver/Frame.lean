@@ -371,7 +371,10 @@ private def Input.freshWorker (i : Input) (stem : String) : String := Id.run do
     must agree even on written type arguments erased by storage expansion. -/
 private def Input.sharesTypes (i : Input) : Source.Declaration → Bool :=
   let own := (i.files.names.getD i.root.file.get! {}).own.nominals
-  let group := fun k => Source.hasMarker k '%' && (Source.frameLabel? (own[·]?) (k.drop 1)).isSome
+  -- Shared signatures can already carry the issuing frame's internal key.
+  let keys := Core.deferredIndex fun _ => Source.preferredNames own
+  let frame := fun n => own[n]? <|> keys.get[n]?
+  let group := fun k => Source.hasMarker k '%' && (Source.frameLabel? frame (k.drop 1)).isSome
   fun d => !own.isEmpty && d.procedure.any fun p =>
     let params := Frame.TypeNames.parameters p.name
     let shared := fun k => group k || (own.contains (Core.TypeExpr.nominalKey k) && !params.contains k)
