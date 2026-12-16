@@ -1862,13 +1862,38 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
       let n := if Frame.Family.bracedName word then Frame.Family.roleKey word else Source.labelName word
       n.contains '{' || names.tables.contains n || names.codes.contains n &&
         (!member || ((b.books f.file).group? n).any fun g => !(g.columns.get.val.toOption.getD #[]).isEmpty)
-    let cell := fun (text : String) => !text.front.isDigit &&
-      (text.contains '.' || text.contains ':' || text.contains '[' || text.front == '(' || catalog text false)
     for i in [c.pos:c.tokens.size] do
       if c.tokens[i-1]?.any (·.text == "::") then continue
       if catalog c.tokens[i]!.text (c.tokens[i+1]?.any (·.text == "::")) then return true
-    return known.values.any (·.any fun a => a.site.1 != f.file || a.column?.isSome || cell a.text) ||
-      loops.any fun l => l.rows.any fun row => row.any cell
+    let role := Frame.Family.roleKey
+    let offered := fun (member : Bool) =>
+      let cell := fun (text : String) =>
+        let word := if member then (Source.memberParts? text).elim text Prod.fst else text
+        !word.front.isDigit && (word.contains '.' || word.contains ':' || word.contains '[' ||
+          word.front == '(' || member && !Identifier.valid (role word) true || catalog word member)
+      known.values.any (·.any fun a =>
+        a.site.1 != f.file || a.column?.isSome || member && a.spelling?.isSome || cell a.text) ||
+        loops.any fun l => l.rows.any fun row => row.any cell
+    unless offered false do return false
+    if qualified || source.contains '{' || source.contains '`' then return true
+    -- A bare capture or private static word keeps its name. A matching
+    -- syntax slot or column can still offer a catalog. A row of scalar
+    -- members needs review only if a field can come from its scope.
+    let fields := Thunk.mk fun _ => offered true
+    for i in [c.pos:c.tokens.size] do
+      let word := c.tokens[i]!.text
+      unless Identifier.valid word true do continue
+      if !(known.contains word || f.locals.keys.contains word) ||
+          (argument? known word).isSome || inputs.get.keys.any (fun k => role k == word) then return true
+      for l in loops do
+        for j in [:l.names.size] do
+          if role l.names[j]! != word then continue
+          if l.names[j]! != word then return true
+          for row in l.rows do
+            let some text := row[j]? | continue
+            if !text.front.isDigit && (fields.get || !(Source.memberParts? text).any (fun (_,key) =>
+                Identifier.valid (role key) true)) then return true
+    return false
   if !indexed && !qualified && values.isEmpty && !((caller || source.contains '(') && b.hasTypes.get) then {} else
   let read := fun (scope : Thunk Captured) (terms : Array String) =>
     let direct := if qualified then terms.toList.flatMap (operandReads b f.definitionId scope) else []
