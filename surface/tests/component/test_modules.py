@@ -111,6 +111,14 @@ fragment Take(place dst, syntax term)
 pub fn probe() -> dst:word
   expand Send(dst,Take)
 """
+        def observe(lib, pick, source, expected):
+            files = {'select.vive': pick}
+            report = request('api', path='lib.vive', files=files, source=lib)['templates']['Send']
+            files['lib.vive'] = lib
+            run = request('run', path='main.vive', files=files, source=source, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            return report
+
         read = 'step := fn({term}):word => word({term} -% 1)\n  dst = step(0)?'
         for column, operand, body in [
             ('part', '`part`', read),
@@ -120,16 +128,15 @@ pub fn probe() -> dst:word
         ]:
             source = caller.replace('BODY', body)
             choose = selector.replace('COLUMN', column).replace('OPERAND', operand)
-            reports = []
-            for lib, pick, expected in [(provider, choose, 255), (provider, choose.replace('u16', 'u64'), 255),
-                                        (provider.replace('u8', 'u32'), choose, 4294967295)]:
-                files = {'select.vive': pick}
-                reports.append(request('api', path='lib.vive', files=files, source=lib)['templates']['Send'])
-                files['lib.vive'] = lib
-                run = request('run', path='main.vive', files=files, source=source, entry='probe')
-                self.assertEqual(run['observation']['result'], expected)
-            self.assertEqual(reports[0], reports[1])
-            self.assertNotEqual(reports[0], reports[2])
+            base = observe(provider, choose, source, 255)
+            self.assertEqual(base, observe(provider, choose.replace('u16', 'u64'), source, 255))
+            self.assertNotEqual(base, observe(provider.replace('u8', 'u32'), choose, source, 4294967295))
+
+        # Marking the receiver's syntax input can keep the literal column name.
+        pick = selector.replace('COLUMN', 'part').replace('OPERAND', 'part')
+        source = caller.replace('syntax term', 'syntax {term}').replace('BODY', read)
+        self.assertNotEqual(observe(provider, pick.replace('lane:u16', 'lane:u16 part:u8'), source, 255),
+                            observe(provider, pick.replace('lane:u16', 'lane:u16 part:u16'), source, 65535))
 
     def test_fragment_reports_the_setting_used_by_a_literal_worker_input(self):
         provider = """signature: lane:u8 spare:u8

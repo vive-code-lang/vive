@@ -5243,8 +5243,9 @@ to a caller's helper with `expand job(dst,part)`. Check `roles` for
 the names in that column. Passing `[part]` or `fn({part}):word`
 keeps the same settings.
 If the binder is `{part}`, a helper receiving `part` can use the
-literal name or wrap it in braces to select the column. The report
-includes the settings of both choices.
+literal name or wrap it in braces to select the column. A marked
+helper parameter such as `syntax {name}` can also keep a plain
+column name literal. The report includes both choices.
 A default such as `syntax intro=fn(part):word` keeps its literal
 role even if a later selector binds `part` where you pass `intro`.
 

@@ -3577,7 +3577,11 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
           operandRoles f.definitionId (some o) args key use
           -- A caller can wrap a whole operand in a worker input hole.
           if o.procedural && key.front != '{' && !o.loops.isEmpty then
-            let marked := marker (offeredKey o.loops key)
+            let bare := offeredKey o.loops key
+            -- An explicitly marked helper input can keep the literal name.
+            if o.loops.any (·.names.contains bare) then
+              if let some role := catalogName f.definitionId args key then use args role
+            let marked := marker bare
             if o.loops.any (·.names.contains marked) then operandRoles f.definitionId (some o) args marked use
   let issued := rows.toList.flatMap fun args => names.flatMap (operandChoices f assembly (.pure args))
   for (site,key) in issued do
