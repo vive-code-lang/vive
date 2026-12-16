@@ -47,23 +47,37 @@ theorem Chain.of_components {e : Expr} (read_ : components e = some ns) :
   | _ => cases read_
 termination_by e
 
+/-- Dots in a byte literal belong to its payload. Other roots may name
+    a grouped input, so resolve the complete spelling before splitting it. -/
+def PlaceScope.spelling (scope : PlaceScope) : List String → List String
+  | [] => []
+  | head :: tail =>
+    if Core.ByteLiterals.quoted head then scope.names.place head :: tail
+    else (scope.names.place (".".intercalate (head :: tail))).splitOn "."
+
 def PlaceScope.Spells (scope : PlaceScope) (e : Expr) (root : String) (keys : List String) :=
-  ∃ ts, Chain e ts ∧ (scope.names.place (".".intercalate (ts.map (·.text)))).splitOn "." = root::keys
+  ∃ ts, Chain e ts ∧ scope.spelling (ts.map (·.text)) = root :: keys
 
 theorem PlaceScope.path_iff {scope : PlaceScope} :
     scope.path? e = some (root,keys) ↔ scope.Spells e root keys := by
-  unfold path?
+  have read (ns : List String) (h : components e = some ns) :
+      scope.path? e = some (root,keys) ↔ scope.spelling ns = root :: keys := by
+    cases ns with
+    | nil => simp [path?,resolvedPath?,Id.run,h,spelling]
+    | cons hd tl =>
+      by_cases q : Core.ByteLiterals.quoted hd
+      · simp [path?,resolvedPath?,Id.run,h,spelling,q]
+      · cases s : (scope.names.place (".".intercalate (hd::tl))).splitOn "." <;>
+          simp [path?,resolvedPath?,Id.run,h,spelling,q,s]
   constructor
   · intro found
-    obtain ⟨ns,hit,next⟩ := Option.bind_eq_some.mp found
-    obtain ⟨ts,wrote,rfl⟩ := Chain.of_components hit
-    split at next
-    · rename_i key
-      cases next
-      exact ⟨ts,wrote,key⟩
-    · contradiction
+    cases h : components e with
+    | none => simp [path?,resolvedPath?,Id.run,h] at found
+    | some ns =>
+      obtain ⟨ts,wrote,rfl⟩ := Chain.of_components h
+      exact ⟨ts,wrote,(read _ h).mp found⟩
   · rintro ⟨ts,chain,key⟩
-    simp [chain.names,key]
+    exact (read _ chain.names).mpr key
 
 theorem PlaceScope.loan_iff {scope : PlaceScope} :
     scope.loan? e = some (base,fields) ↔
