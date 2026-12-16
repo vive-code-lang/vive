@@ -623,6 +623,10 @@ when the fragment is called. If a row binds `price` to `Fresh`,
 `prior` or `{prior}` to a helper preserves this choice. The review
 includes the selected constants in helper defaults and the layout of
 a field such as `data.{prior}[0]`.
+If a caller passes `key` for `price`, a separately bound `{key}`
+MUST leave the reviewed choice unchanged. A copy of a replaceable
+input MUST retain each selectable dependency, including through
+a name such as `Cost_{prior}`.
 A selector list supplied whole or by default keeps
 its cells' original scopes through nested calls, including a `..`
 that forwards a required list by name. For example, given

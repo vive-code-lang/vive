@@ -483,7 +483,7 @@ private def catalogKey (origin : Origin) (written : String) (ref : Fixed) (catal
     component later in the name keeps its lexical spelling. -/
 private def composedName (site : Origin) (args : Captured) (name : String) : Option Fixed := do
   let ref ← catalogName site args name
-  if Frame.Family.bracedName name && ref.spelling?.isNone then return ref
+  if Frame.Family.bracedName name && ref.spelling?.all (·.exact) then return ref
   let text := bound (nameParts args (literals args)) ref.text
   let literal := !text.contains '{'
   let spelling? := if Frame.Family.bracedName name then ref.spelling? else
@@ -1973,8 +1973,10 @@ private def namesHelper (call : NestedUse) (name column : String) :=
     name. A separate, closed input keeps its earlier value. -/
 private def anchoredOperand (known : Captured) (links : Thunk Links) (n column : String) : Bool :=
   n != column && (n != marker column || known.contains n) &&
-  (argument? known n).any (fun a => a.literal && a.spelling?.isNone && a.text.front != '{') &&
-  !(input? links.get n).any (·.argument)
+  (argument? known n).any fun a =>
+    a.literal && a.text.front != '{' &&
+    let link := input? links.get n
+    !link.any (·.argument) && (a.spelling?.isNone || link.any (·.follows?.isSome))
 
 /-- The closest copy in a chain of defaults takes precedence over
     an earlier input, even when the latter names an inner column. -/

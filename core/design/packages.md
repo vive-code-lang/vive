@@ -682,6 +682,11 @@ value. Before pinning the public fragment, review the `references`
 and `constants` in its nested `expansions` and their layouts in
 `referencedTypes`. The [name selection examples](../../surface/spec/SPEC.md#expand-declarations-at-compile-time)
 show which file supplies a quoted type.
+If `key` selects `One` and `{key}` selects `Fresh`, passing `key`
+for `price` gives `syntax prior={price}` the earlier `One`.
+Look for `Cost_One::N` in `constants` when a helper default reads
+`Cost_{prior}::N`. If the caller can replace `One`, check the
+member of each catalog that the caller can select.
 If an exact hole selects a column or a fixed quoted input selects
 the caller’s layout, the promise leaves unused layouts private in
 both files. The receiving fragment can fill a hole passed as syntax.

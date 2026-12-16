@@ -1302,6 +1302,33 @@ pub fragment Build(place dst)
             self.assertEqual(after['aliases']['hue.Lane']['resolved']['kind'], 'u16')
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_review_keeps_a_copied_column_beside_an_unused_hole(self):
+        provider = """codes Cost_One = N=1
+codes Cost_Spare = N=3
+codes Cost_Fresh = N=5
+fragment Give(place dst,syntax code,n:word=word({code}::N))
+  dst = n
+fragment Wrap(place dst,syntax price,syntax prior={price})
+  static for {price} in [Fresh]
+    expand Give(dst,Cost_{prior})
+pub fragment Choose(place dst,syntax label=One)
+  static for key in [label]
+    static for {key} in [Fresh]
+      expand Wrap(dst,key)
+"""
+        app = "import lib (Choose)\npub fn run() -> dst:word\n  expand Choose(dst,Spare)"
+
+        def review(text):
+            return request("api", path="lib.vive", source=text)["fingerprint"]
+
+        fixed = provider.replace("[label]", "[One]")
+        self.assertEqual(review(fixed), review(fixed.replace("N=5", "N=9")))
+        for lib, active in ((fixed, 1), (provider, 3)):
+            changed = lib.replace(f"N={active}", "N=9")
+            result = request("run", path="app.vive", source=app, files={"lib.vive": changed}, entry="run")
+            self.assertEqual(result["observation"]["result"], 9)
+            self.assertNotEqual(review(lib), review(changed))
+
     def test_review_follows_the_spelling_of_a_default_at_supply(self):
         source = """codes Old = N=1
 codes Fresh = N=2
