@@ -718,6 +718,50 @@ pub fn caller(n:word):word
         self.source.write_text(source.replace("&row.right", "&row.left"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
 
+    def test_a_rebound_input_cannot_redirect_a_forwarded_field(self):
+        program = """record Pair left right key:word derive copy forget
+fn change(edit ref:word)
+  ref +%= 1
+fragment Put(syntax row,syntax name,syntax ref=row.{name})
+  change(..)?
+fragment Each(syntax row,syntax key)
+  static for key in [left,right]
+    expand Put(row,`key`)
+fragment Both(syntax row,syntax key)
+  static for key in [left]
+    expand Each(row,`key`)
+pub fn caller():word
+  cell := Pair(1,2,3)
+  held := &cell.key
+  static for {`key`} in [right]
+    expand Both(cell,{`key`})
+  return cell.left *% 100 +% cell.right *% 10 +% word(held)
+"""
+        self.assertEqual(observe(self.export(program, []))[0], 233)
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(program.replace("held := &cell.key", "held := &cell.right"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
+    def test_a_private_field_keeps_the_supplied_receiver(self):
+        program = """record Pair left right:word derive copy forget
+fn change(edit ref:word)
+  ref = 9
+fragment Put(syntax row,syntax key,syntax ref=row.{key})
+  change(..)?
+fragment Update(syntax target)
+  static for field in [left]
+    expand Put(target,field)
+pub fn caller():word
+  cell := Pair(1,2)
+  held := &cell.right
+  expand Update(cell)
+  return cell.left *% 10 +% word(held)
+"""
+        self.assertEqual(observe(self.export(program, []))[0], 92)
+        self.check_framed("sourceProgram", "sourceOwnership")
+        self.source.write_text(program.replace("held := &cell.right", "held := &cell.left"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "live read span")
+
     def test_forwarded_field_reads_the_same_default_as_an_explicit_edit(self):
         source = """record Box first second:word derive copy forget
 fn change(edit ref:word):word

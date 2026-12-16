@@ -3082,6 +3082,9 @@ if `change` takes `edit ref:word`. A live reference to that field prevents the e
 Inside `` static for `r` in [left] ``, passing `{r}` supplies `left`.
 If the helper saves that selection before rebinding its input, both
 edits still use `left`. A saved index or field follows the same rule.
+Pass `cell` for `syntax row` and let a private loop select `left` for `key`.
+With `syntax ref=row.{key}`, `change(..)?` edits `cell.left`.
+You can still hold a read on `cell.right`.
 If a helper binds `key` to its own `Cell`, `data.{key}` reads that
 layout even when the caller selected a different `Cell`. A separate
 `syntax {key}` input keeps its own binding.

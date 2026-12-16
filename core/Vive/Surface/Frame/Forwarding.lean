@@ -118,7 +118,9 @@ def SuppliedInput.operand (arg : StatementInput) (site : Token) :=
 /-- Preserve explicitly protected names through static selections, then
     look up a whole quoted place or group by its unquoted name. -/
 def Callables.copyInput (calls : Callables) (label t : Token) (arg : StatementInput) : Token := Id.run do
-  let part := (arg.assembly? 0).elim t.part fun owner => .assembled owner.1 owner.2 t.ordinal
+  let part := match arg.assembly? 0 with
+    | some owner => .assembled owner.1 owner.2 t.ordinal
+    | none => arg.part t.part 0
   let t := if label.role matches .copiedRange _ then
       let place := {t with part := .argument t.part arg.key 0}
       let out := calls.copyRole label place

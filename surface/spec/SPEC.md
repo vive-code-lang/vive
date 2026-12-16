@@ -1312,6 +1312,12 @@ MUST select the same receiver and check the same live loans as
 when the receiver, index and field come from different columns,
 including quoted columns. A saved selection MUST survive rebinding
 the input even if the caller's quoted column has the input's name.
+When the caller supplies a complete receiver name and a helper's
+private column supplies the member, the receiver MUST keep the caller's
+scope. A forwarded member MUST use the same column as a written member,
+even if the caller supplied a protected name that a helper rebound.
+A helper that builds the receiver name from shorter inputs gains
+no access to a caller local by doing so.
 If a caller supplies `Cell` for both
 `syntax {first}` and `syntax {second}`, then `static for {second} in [Cell]`
 can select the local module's `Cell` for the second input. Inside the row,

@@ -220,17 +220,17 @@ private def Callables.copiedTokens (calls : Callables) (range : TokenRole) (ts :
       tokens.map (Logical.Static.copyToken (scope.privateRoots line) line stamp)) ts
   return selectOperands bound
 
-/-- Each token keeps its supplier even when hidden in an indexed role.
+/-- Each token keeps its supplier even in a forwarded field or index.
     Parse whitespace operands before restoring the range's printed site. -/
 private def Callables.roleTokens? (calls : Callables) (path : String) (codes : Codes)
     (groups : Source.InputGroups) (range place : Token) (source? : Option StatementInput) : Option (Array Token) := do
   let qualify := Logical.qualifyOperands path codes groups calls.placeVisible
-  let some arg := source?.filter (fun a => a.text.contains '[' || !groups.widths.isEmpty) |
+  let some arg := source?.filter (fun a => a.text.any (fun c => c == '[' || c == '.') || !groups.widths.isEmpty) |
     let ts := (selectorParts place).toArray
     if groups.widths.isEmpty then return ts
     return (← (qualify (ts.push (place.toSite.token "<eof>"))).toOption).pop
   -- The selected receiver may come from another row. Replay the
-  -- indices at the original range where the operand was supplied.
+  -- members and indices where the operand was supplied.
   let copying := range.role matches .copiedRange _
   let source := if copying then range else place
   let raw ← (lex path arg.text 1).toOption
