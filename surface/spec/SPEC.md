@@ -5259,7 +5259,8 @@ earlier selection supplied a name now bound as its own column,
 the default MUST keep that column distinct.
 When a quoted syntax input supplies the name of a braced column,
 references to that column MUST retain its binding through a nested
-declaration of the bare name.
+declaration of the bare name. The column MUST preserve its braces,
+leaving the literal name supplied by the input unchanged.
 A literal code member prefix MUST stay fixed. With `k = X`,
 `Rates::k{k}` selects `Rates::kX`.
 Distinct roots MUST stay distinct even when the completed names have

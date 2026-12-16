@@ -31,13 +31,13 @@ where
       ((stop,inner)::stack,rows.push heading)
 
 def bindingRows (slots : Std.HashSet String) (plan : Array (Nat × List String))
-    (env : Std.HashMap String α) :=
+    (env : Std.HashMap String α) (column : Option α → Option α := id) :=
   let fixed := env.fold (init := {}) fun (out : Std.HashMap String α) key value =>
     if slots.contains key then out else out.insert key value
   blockRows plan fixed fun outer keys =>
     -- A supplied hole keeps the name chosen on its opening row.
     let inner := keys.foldl (fun scope key =>
-      let slot := env[key]? <|> if key.front == '{' then Family.explicit? outer (Family.unbraced key) else none
+      let slot := env[key]? <|> if key.front == '{' then column (Family.explicit? outer (Family.unbraced key)) else none
       slot.elim scope (scope.insert key)) outer
     -- On the header the slot names the new binder. Its initializer
     -- still sees an earlier input when the bare name was inactive.
@@ -62,7 +62,10 @@ def Use.rows (u : Use) :=
     let slots := locals.spans.foldl (init := {}) fun (slots : Std.HashSet String) p => slots.insert p.1
     let plan := openings locals u.family.body.size
     let (names,keys) := u.columnNames slots
-    (bindingRows slots plan names,bindingRows slots plan keys)
+    -- An inferred hole declares a column. An exact syntax input would
+    -- consume its braces and shadow the literal argument name too.
+    let column := fun (entry : Option LocalKey) => some {entry.getD {} with declared := true}
+    (bindingRows slots plan names,bindingRows slots plan keys column)
 
 /-- The declaration and its nested expansions share the same lexical inputs. -/
 @[inline] def Use.atLine (u : Use) (i : Nat) (scopes := u.rows) :=

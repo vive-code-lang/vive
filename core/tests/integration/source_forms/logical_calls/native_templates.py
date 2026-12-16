@@ -2986,15 +2986,16 @@ pub fn caller() -> item count score:word
         assert observe(fn) == (2, 3, 7)
 
     def test_nested_bare_column_preserves_supplied_outer_hole(self):
-        source = """fragment Widths(place dst, syntax `Lane`=u32, syntax loop=for)
+        source = """fragment Widths(place dst, place fixed, syntax `Lane`=u32, syntax loop=for)
   static loop {Lane} in [u8]
     static loop Lane in [u16]
       dst = sizeof<{Lane}>() *% 100 +% sizeof<Lane>()
+      fixed = sizeof<u32>()
     dst +%= sizeof<{Lane}>() *% 1000
-pub fn caller() -> result:word
-  expand Widths(result)
+pub fn caller() -> result first:word
+  expand Widths(result,first)
 """
-        self.assertEqual(observe(self.export(source, [], outputs=1)), (1102,))
+        self.assertEqual(observe(self.export(source, [], outputs=2)), (1102, 4))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_nested_argument_selection_shadows_the_outer_column(self):
