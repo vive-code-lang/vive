@@ -121,6 +121,34 @@ pub fn caller() -> answer:word
                 self.source.write_text(caller.replace("@{b}", "@{a}"))
                 self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
 
+    def test_default_relay_keeps_the_quoted_result_lender(self):
+        source = """record Job value:word derive copy forget
+fragment Read(place out,syntax `slot`,place a,place b)
+  static for {slot} in [a]
+    f := fn(x:word) -> r:&word@{`slot`}
+      return &{b}.value
+    q := f(0)?
+    ref.word(out,q)
+    drop(q)
+fragment Issue(place out,place a,place b,syntax key,syntax next={key})
+  expand Read(out,{next},a,b)
+pub fn caller() -> answer:word
+  x := Job(11)
+  y := Job(17)
+  i:&Job := &x
+  j:&Job := &y
+  static for label in [j]
+    expand Issue(answer,i,j,{label})
+"""
+        for lender, accepted, denied, value in (("{`slot`}", "{b}", "{a}", 17), ("{slot}", "{a}", "{b}", 11)):
+            with self.subTest(lender=lender):
+                program = source.replace("{`slot`}", lender)
+                caller = program.replace("{b}.value", accepted + ".value")
+                self.assertEqual(observe(self.export(caller, [], outputs=1)), (value,))
+                self.check_framed("sourceProgram")
+                self.source.write_text(program.replace("{b}.value", denied + ".value"))
+                self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
+
     def test_forwarded_braced_role_keeps_its_lender_beside_a_bare_local(self):
         source = """record Job value:word derive copy forget
 fragment Read(place dst,syntax {key},place a,place b)

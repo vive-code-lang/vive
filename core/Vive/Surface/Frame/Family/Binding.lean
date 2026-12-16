@@ -1026,8 +1026,12 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
       if m.width != t.text.length then none else
         lex.addressSite? scope.outer m t (m.pending? matches some (.via none _))
     | _ => none
-  let (line,name,selected?) ← site?.map (fun (line,name,id) => (line,name,scope.outer[slotKey id]?)) <|>
-    (lex.headers.find? (·.1.contains prior)).map (fun (_,line) => (line,t.text,value?))
+  let some (line,name,selected?) := site?.map (fun (line,name,id) => (line,name,scope.outer[slotKey id]?)) <|>
+    (lex.headers.find? (·.1.contains prior)).map (fun (_,line) => (line,t.text,value?)) | do
+      -- The caller may have filled the hole through a bare column.
+      -- Its value cannot name the protected column around that hole.
+      guard (Family.inBraces key && Family.inBraces t.text && prior == slotKey t.text)
+      return (t.text,false)
   if (lex.rows[line-1]?.bind (·.statement?)) == some recipient then
     if name == Family.parameterKey t then return (t.text,false)
     let bare := Family.unbraced name
@@ -1290,6 +1294,7 @@ private def Context.openColumn (p : Context) (first : Nat) (names : Array String
     (origins : Array RowOrigin) (t : Token) : Bool := Id.run do
   let key := firstKey p.env t
   if p.env.contains key || assembled t then return true
+  if Family.inBraces t.text && names.contains (slotKey t.text) then return true
   unless key.front == '{' do return false
   let fallback := cellKey p.env key
   let some value := p.env[fallback]? | return false

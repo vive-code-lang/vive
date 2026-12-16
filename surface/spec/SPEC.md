@@ -5660,6 +5660,10 @@ literal name or the braced selection MUST preserve that choice
 even if the receiving helper declares its own column of that name.
 A caller's selection MUST NOT rename a fragment's private column
 solely because the names match.
+With `` syntax `slot` `` and `static for {slot} in [a]`,
+forwarding the caller’s `{label}` through a syntax default MUST
+leave `` {`slot`} `` on the caller’s selection, even if `label`
+is a bare or quoted column. `{slot}` MUST select `a`.
 With `` syntax `k` ``, a loop that binds one of `{k}` and
 `` {`k`} `` leaves the other spelling available for the input.
 This applies even if no other column binds the supplied name.

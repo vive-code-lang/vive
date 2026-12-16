@@ -3339,6 +3339,11 @@ Inside that row, `` {`target`} `` and `{First}` read the selected
 value. Bare `First` keeps its earlier meaning.
 If no input refers to `other`, a caller's `static for other in [1]`
 leaves the fragment's own `{other}` column name unchanged.
+Suppose `static for label in [j]` passes `{label}` to
+`syntax key, syntax next={key}`. Forwarding `{next}` to
+`` syntax `slot` `` preserves the selection. Inside
+`static for {slot} in [a]`, `` @{`slot`} `` promises a loan from `j`.
+Write `@{slot}` to promise a loan from `a`.
 
 A name can also come from several columns. Suppose a caller
 selects `head=Head` and `side=Left` and passes `{head}_{side}`
