@@ -85,19 +85,26 @@ private def reuse (fixed : Option Nat) : Read Nat := do
 private def middle (n : Nat) : Read Unit := do
   equal (after "const size_t skip =" number) n
   equal (after "- (((uintptr_t)dst / sizeof(*dst)) %" number) n
-  equal (after "); for(size_t k=skip; k<width-" number) n
-  equal (after "; k +=" number) n
-  skip ") {"
-  group n (skip "k")
-  skip "}"
+  if n == 8 then
+    equal (after "); for (size_t k = 0; k != (width-skip-1)/" number) (2*n)
+    equal (after "*" number) (2*n)
+    skip "; ++k) { dst[skip + k] = value; }"
+  else
+    equal (after "); for(size_t k=skip; k<width-" number) n
+    equal (after "; k +=" number) n
+    skip ") {"
+    group n (skip "k")
+    skip "}"
 
 private def window (n : Nat) : Read Nat := do
   equal (after ") { if (count >" number) (2*n)
   let k ← after ") {" width
   guard (2*n < k)
-  group n (equal (after "width -" number) n)
+  let tail := if n == 8 then 2*n else n
+  if n == 8 then lower n
+  group tail (equal (after "width -" number) tail)
   middle n
-  lower n
+  if n != 8 then lower n
   reuse (some k)
 
 private def bands : Read Order := do

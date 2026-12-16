@@ -163,23 +163,25 @@ private def fillWindow (bytes : Nat) (initial : Option Nat) (stores : String) : 
     "for (size_t k = width; k < count; ) {",chunk,
     "(memcpy)(dst+k, dst, n * sizeof value); k += n; }"]
 
-/-- Equal typed stores can overlap. Only a gap between the two end
-    groups needs a loop. Start its stores on a group boundary when
-    the destination is naturally aligned. -/
+/-- Align the middle to 64 bytes when possible. For eight-byte
+    elements, a fixed 128-byte tail lets the vectorizer combine
+    the aligned stores in one loop with a rounded bound. -/
 private def fillGroups (bytes : Nat) : String :=
   let step := 64 / bytes
+  let tail := 2*step
   let group := fun (start : String) (width : Nat) =>
-    s!"for (size_t j = 0; j < {width}; ++j) " ++ "{ " ++ s!"dst[{start} + j] = value; " ++ "}"
+    s!"for (size_t j = 0; j < {width}; ++j) " ++ "{ dst[" ++ start ++ " + j] = value; }"
   let lower := group "0"
   let upper := fun width => group s!"count - {width}" width
   let choose := fun (width : Nat) body rest =>
     String.intercalate "\n" [s!"if (count > {width}) " ++ "{",body,"} else {",rest,"}"]
-  let stores := String.intercalate "\n" [
-    group s!"width - {step}" step,
-    s!"const size_t skip = {step} - (((uintptr_t)dst / sizeof(*dst)) % {step});",
-    s!"for (size_t k = skip; k < width - {step}; k += {step}) " ++ "{",group "k" step,"}",
-    lower step]
-  let full := choose (2*step) (fillWindow bytes none stores) (upper step ++ "\n" ++ lower step)
+  let align := s!"const size_t skip = {step} - (((uintptr_t)dst / sizeof(*dst)) % {step});"
+  let stores := String.intercalate "\n" <| if bytes == 8 then [
+    lower step, group s!"width - {tail}" tail, align,
+    s!"for (size_t k = 0; k != (width-skip-1)/{tail}*{tail}; ++k) " ++ "{ dst[skip + k] = value; }"]
+  else [group s!"width - {step}" step, align,
+    s!"for (size_t k = skip; k < width - {step}; k += {step}) " ++ "{",group "k" step,"}",lower step]
+  let full := choose tail (fillWindow bytes none stores) (upper step ++ "\n" ++ lower step)
   let last := lower 4 ++ "\nif (count > 4) { " ++ upper 4 ++ " }"
   let short := (List.range (step.log2 - 3)).foldl (fun rest i =>
     let k := 2^(i+3)

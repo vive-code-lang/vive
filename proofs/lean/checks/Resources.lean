@@ -168,7 +168,8 @@ run_cmd
   let .ok _ := Compiler.Rendered.ObjectStorage.inspect src "main" v.product.unit (l.toModule.symbol "main") []
     | throwError "missing managed fill worker"
   for (before,after) in [("count = end - start","count = end"),(".len = end;",".cap = end;"),
-      ("dst[k + j] =","dst[j] ="),("count-k : 2048","count-k : 2049"),("*dst++ =","*dst =")] do
+      ("dst[skip + k] =","dst[k] ="),("(width-skip-1)/16*16","(width-skip-1)/16*8"),
+      ("count-k : 2048","count-k : 2049"),("*dst++ =","*dst =")] do
     let ds := v.product.unit.definitions.map (·.replace before after)
     if (survey.validate l {v.product.unit with definitions := ds}).isOk then
       throwError "accepted a fill with {after}"

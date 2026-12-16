@@ -13,48 +13,46 @@ def bands (step first last : Nat) : List Nat :=
 termination_by last - first
 decreasing_by omega
 
-private theorem band_cover (step first last i : Nat) (positive : 0 < step) :
-    (first ≤ i → i < last → i ∈ bands step first last) ∧
-      (i ∈ bands step first last → first ≤ i ∧ i < last+step) := by
+theorem bands_flat (step first n : Nat) (positive : 0 < step) :
+    bands step first (n-step) = List.range' first ((n-first-1)/step*step) := by
   rw [bands]
   split
-  · have ih := band_cover step (first+step) last i positive
-    rw [List.mem_append,List.mem_range'_1]
-    constructor
-    · intro lo hi
-      by_cases now : i < first+step
-      · exact .inl ⟨lo,now⟩
-      · exact .inr (ih.1 (by omega) hi)
-    · rintro (here | there)
-      · omega
-      · have := ih.2 there; omega
-  · simp;omega
-termination_by last - first
+  · rw [bands_flat step (first+step) n positive]
+    have width : n-first-1 = (n-(first+step)-1) + step := by omega
+    rw [width,Nat.add_div_right _ positive,Nat.add_mul]
+    rw [Nat.one_mul,Nat.add_comm (_ * step) step]
+    simp
+  · have small : n-first-1 < step := by omega
+    simp [Nat.div_eq_of_lt small]
+termination_by (n-step)-first
 decreasing_by omega
 
 def spans (n step phase : Nat) :=
-  let inner := if 2*step < n then bands step (step - phase%step) (n - step) else []
-  List.range' (n-step) step ++ inner ++ List.range step
+  let skip := step - phase%step
+  let k := 2*step
+  if k < n then
+    if step == 8 then
+      List.range step ++ List.range' (n-k) k ++ List.range' skip ((n-skip-1)/k*k)
+    else
+      List.range' (n-step) step ++ bands step skip (n-step) ++ List.range step
+  else List.range' (n-step) step ++ List.range step
+
+private theorem rounded (w k : Nat) (pos : 0 < k) :
+    w/k*k ≤ w ∧ w < w/k*k+k := by
+  have lower := Nat.mod_lt w pos
+  have upper := Nat.mod_add_div w k
+  rw [Nat.mul_comm k] at upper
+  omega
 
 theorem spans_cover (fit : step ≤ n) (positive : 0 < step) :
     i ∈ spans n step phase ↔ i < n := by
-  unfold spans
-  have bounded := Nat.mod_lt phase positive
-  simp only [List.mem_append,List.mem_range,List.mem_range'_1]
+  simp only [spans,bands_flat _ _ _ positive]
   split
-  · have ih := band_cover step (step-phase%step) (n-step) i positive
-    constructor
-    · rintro ((high | middle) | low)
-      · omega
-      · have := ih.2 middle; omega
-      · omega
-    · intro inside
-      by_cases low : i < step
-      · exact .inr low
-      by_cases high : n-step ≤ i
-      · exact .inl (.inl ⟨high,by omega⟩)
-      exact .inl (.inr (ih.1 (by omega) (by omega)))
-  · simp only [List.not_mem_nil,or_false];omega
+  · have small := rounded (n-(step-phase%step)-1) step positive
+    have wide := rounded (n-(step-phase%step)-1) (2*step) (by omega)
+    split <;> simp only [List.mem_append,List.mem_range,List.mem_range'_1] <;> omega
+  · simp only [List.mem_append,List.mem_range,List.mem_range'_1]
+    omega
 
 def short (n : Nat) : Nat → List Nat
   | 0 => List.range 4 ++ if 4 < n then List.range' (n-4) 4 else []

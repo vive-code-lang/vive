@@ -3290,6 +3290,15 @@ at any alignment and for disjoint [copies of an initialized prefix](../../proofs
 of whole residents. The speed plan for numeric elements wider than a
 byte reuses up to 16 KiB of source elements, or a single element if it
 is wider. Every copied element must already have been written.
+
+For 2-, 4- and 8-byte numeric elements, a short fill covers both ends.
+For a prefix longer than 128 bytes, the 2- and 4-byte loops write
+64-byte groups. The 8-byte loop writes the first 64 and last 128
+bytes, then fills the middle in multiples of 128 bytes.
+The first middle store is aligned to 64 bytes when the destination
+address is a multiple of the element size. The ranges can overlap
+because every store uses the same captured seed.
+
 The [managed C interpreter](../Vive/C/Storage/Parser/Filling.lean)
 uses abstract addresses. It runs a completely recognized fill in index
 order. [`run_ordered`](../../proofs/lean/ViveProofs/Renderer/Filling/Memory.lean)
