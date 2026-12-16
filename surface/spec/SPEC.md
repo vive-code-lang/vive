@@ -5761,7 +5761,9 @@ leaving the literal name supplied by the input unchanged. Passing the
 literal name or the braced selection MUST preserve that choice
 even if the receiving helper declares its own column of that name.
 A caller's selection MUST NOT rename a fragment's private column
-solely because the names match.
+solely because the names match. If the caller passes no input from
+that column, its bare or protected name MUST NOT hide a selection
+in the fragment, including one supplied through a private helper.
 With `` syntax `slot` `` and `static for {slot} in [a]`,
 forwarding the caller’s `{label}` through a syntax default MUST
 leave `` {`slot`} `` on the caller’s selection, even if `label`

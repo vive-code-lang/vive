@@ -297,6 +297,14 @@ private def Lexical.openUse? (lex : Lexical) (env : Substitution.Bindings)
 private def consumer? (row : RowOrigin) (column : Nat) :=
   ((row.token column).parameters row).head?.map Prod.fst
 
+/-- A visible column of this invocation survives an unrelated
+    enclosing declaration of its bare spelling. -/
+private def Lexical.localColumn (lex : Lexical) (t : Token) :=
+  let key := Family.parameterKey t
+  key != t.text && lex.unsupplied t t.text &&
+    (lex.headers.find? (·.1.contains key)).any fun (_,line) =>
+      (lex.rows[line-1]?.bind (·.statement?)) == (lex.rows[t.sourceLine-1]?.bind (·.statement?))
+
 private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     (t : Token) (i : Nat) (mark : LocalMark) (wrapped : String) : Bool := Id.run do
   if mark.spelling?.any privateName then return false
@@ -308,7 +316,7 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
         let name := Family.unbraced wrapped
         guard ((name.front == '{' || env[wrapped]? == some wrapped) &&
           !privateName name && lex.headers.any fun (names,line) =>
-            names.contains name || name.front == '{' && names.contains wrapped &&
+            names.contains name && !lex.unsupplied t name || name.front == '{' && names.contains wrapped &&
               (lex.rows[line-1]?.bind (·.statement?)).any (fun site => uses.any (·.1 == site)))
         -- The initializer can be printed in the caller's row.
         -- A selected input still reads where its body would.
@@ -332,6 +340,7 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
     let some (_,owner) := lex.headers.find? (·.1.contains address) | return true
     let some input := (lex.supplied.lookup owner).bind (·.lookup address) | return true
     if address != wrapped && input.front != '{' then return true
+  if value == wrapped && i == 0 && name == t.text && lex.localColumn t then return false
   let selected := if value == wrapped then name else address
   let some (_,line) := lex.headers.find? (·.1.contains selected) | return available
   let some header := lex.rows[line-1]? | return available
@@ -362,6 +371,13 @@ private def callerColumn (row : RowOrigin) (key name : String) :=
   if name.startsWith privateStem && (row.fragment.bind (·.keys[key]?)).any (fun r => !r.marks.isEmpty)
   then privateSymbol name else name
 
+/-- An enclosing declaration can fill this operand only if its
+    supplier could read that column before the current row. -/
+private def Lexical.earlierColumn (lex : Lexical) (row : RowOrigin) (input : String)
+    (line : Nat) (key : String) :=
+  (lex.headers.find? (fun (keys,i) => i < line && keys.contains key)).any fun h =>
+    ((row.input? input).bind (·.supplier?)).all (fun id => visible lex.rows [h] id key)
+
 /-- An operand names its most recent active declaration. Each use
     keeps the declaring invocation and the slot it wrote. -/
 @[inline] private def Lexical.addressSite? (lex : Lexical) (env : Substitution.Bindings)
@@ -377,7 +393,7 @@ private def callerColumn (row : RowOrigin) (key name : String) :=
         guard (!header.caller.contains formal)
         guard (!stored || !(header.fragment.bind (·.keys[input]?)).any (·.declared))
       let (name,_) ← slots.find? fun (_,key) => key == input
-      let selected := fun key => lex.headers.any (fun (keys,i) => i < line && keys.contains key)
+      let selected := lex.earlierColumn header input line
       -- A literal declaration can fill an open quote or hole. If
       -- another input issues the same name or its protected form,
       -- each keeps its own address in either declaration order.
@@ -388,7 +404,7 @@ private def callerColumn (row : RowOrigin) (key name : String) :=
           (same issued || header.any (fun h => h.statement? == some owner && (h.caller[peer]?).any same)) &&
             !(header.bind (fun h => h.fragment.bind (·.keys.find? peer))).any (·.declared)))
       if input.front != '{' && name.front == '`' && header.caller[input]? == some name &&
-          env.contains (slotKey name) then
+          env.contains (slotKey name) && !lex.unsupplied t (slotKey name) then
         guard (selected name || shared name)
       let mut declaration := line
       if stored && input.front != '{' && ((Family.unbraced name).front == '`' ||
@@ -674,8 +690,10 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
           env.erase chosen else env
       else
         let bare := Family.unbraced chosen
+        let quote := "`" ++ bare ++ "`"
         if bare != chosen && env.contains bare && !lex.free part bare ||
-            (explicitKey? env part).any (· != chosen) then env.erase chosen else {}
+            (explicitKey? env part).any (· != chosen) ||
+            env.contains quote && !lex.free part quote then env.erase chosen else {}
     if Family.bracedName t.text then select env 0 t.text
     else if t.text.contains '{' then
       let marks := match t.role with | .composed parts => parts | _ => []
@@ -1019,7 +1037,7 @@ private def selectsInput (entry : LocalKey) (site : String × Nat) (name : Strin
 /-- An earlier invocation can supply the name of a column. An
     enclosing row of the receiving invocation cannot rename its binder. -/
 private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : Option (String × Bool) := do
-  let value? := scope.outer[t.text]?
+  let value? := (scope.outer[t.text]?).filter (fun _ => !lex.localColumn t)
   let prior := if value?.isSome then t.text else Family.parameterKey t
   let row ← lex.rows[t.sourceLine-1]?
   let .bound key (some arg) 0 := row.token t.sourceColumn | none
@@ -1058,12 +1076,13 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
       -- spelling distinct when a second header names that input’s hole.
       if key.front == '{' && name != bare &&
           earlier == some (Family.unbraced key) &&
-          lex.headers.any (fun (names,outer) => outer < line && names.contains bare) then
+          lex.earlierColumn row (Family.unbraced key) line bare then
         return (name,false)
     -- A plain input keeps its first supplied alias. A quoted input
     -- can bind a fresh bare column with the same rendered text.
     return (bare,key.front != '{' && name.front != '{' && (key.front == '`' || bare != t.text))
-  if ((row.input? key).bind (·.supplier?)).any (fun id => !visible lex.rows lex.headers id prior) then
+  if !arg.declared && ((arg.modules.lookup 0).bind (·.inputs?)).any
+      (fun source => !visible lex.rows lex.headers source.definition prior) then
     return (t.text,false)
   let value ← selected?
   guard (value != t.text)
@@ -1085,7 +1104,8 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
   let s::_ := live | return bound
   unless s.binder ≤ i && i+1 < s.selector do return bound
   if (role matches .catalog ..) || lex.literal env ts i t then return bound
-  let some (text,bare) := lex.headerInput? s t | return bound
+  let some (text,bare) := lex.headerInput? s t |
+    return if Family.inBraces t.text && lex.unsupplied t t.text then t else bound
   if bare then return {t with text,role := .ordinary}
   if text == t.text then return t
   return {t with text,role := .composed [(0,{width := text.length,spelling? := some text})]}

@@ -2182,6 +2182,43 @@ pub fn run(edit data:mutbytes):word
                                  inputs=["hex:ffffffffffffffff"])
                 self.assertEqual(result["observation"]["mutableBytes"], [expected])
 
+    def test_a_callers_column_leaves_a_private_selection_in_scope(self):
+        for formal, outer, inner, relay, actual, operand, wide in (
+            ("name", "name", "name", "item", "`role`", "{role}", True),
+            ("`name`", "{name}", "`name`", "{item}", "role", "{role}", False),
+            ("role", "role", "{role}", "item", "{`role`}", "`role`", True),
+            ("role", "role", "{`role`}", "item", "`role`", "{`role`}", True),
+            ("role", "role", "role", "{item}", "{`role`}", "{`role`}", True),
+        ):
+            lib = f"""type Left = bytes<u16le>
+type Right = bytes<u32le>
+fragment Write(place dst,syntax slot)
+  dst.{{slot}}[0] = 513
+fragment Pick(place dst,syntax {formal})
+  static for {outer} in [Left]
+    static for {inner} in [Right]
+      expand Write(dst,{operand})
+fragment Send(place dst,syntax item)
+  expand Pick(dst,{relay})
+pub fragment Store(place dst)
+  expand Send(dst,{actual})
+"""
+            for name in ("other", "role", "{role}", "`role`", "{`role`}"):
+                app = f"""import lib (Store)
+pub fn run(edit dst:mutbytes):word
+  static for {name} in [First]
+    expand Store(dst)
+  return 0
+"""
+                def write(n):
+                    return request("run", path="app.vive", source=app, files={"lib.vive": lib},
+                                   entry="run", inputs=["hex:" + "aa" * n])["observation"]
+
+                self.assertEqual(write(4)["mutableBytes"], [[1, 2] + ([0, 0] if wide else [170, 170])])
+                if wide:
+                    short = write(2)
+                    self.assertEqual((short["status"], short["mutableBytes"]), ("err", [[170, 170]]))
+
     def test_external_range_exposes_lexical_types_through_bound_roles(self):
         provider = """type Lane = %s
 type Other = u64
