@@ -70,10 +70,16 @@ private structure CallLabels where
 
 /-- In `value: value`, the label selects the callee's formal. The
     second name can declare a fresh destination in the caller. -/
-private def Index.labelScope? (i : Index) (bounds : Range) (selected : Token → Option Callee) (t : Token) : Option CallLabels := do
+private def Index.labelScope? (i : Index) (bounds : Range) (selected : Token → Option Callee)
+    (worker : Option Symbol) (t : Token) : Option CallLabels := do
   let site ← if t.text == "(" then i.doc.openCall (i.doc.stop t) else i.doc.bareCall t
   guard (contains bounds (i.doc.start site.callee))
   let callee ← selected site.callee <|> i.resolveCall? site.callee site.name
+  -- Repeated fragment applications share a declaration site. Read the
+  -- worker for this application when indexing its calls.
+  let callee ← match worker with
+    | none => some callee
+    | some s => if callee.symbol.location == s.location then some {callee with symbol := s} else none
   let c ← callee.frame? i.calls
   let labels := Surface.Frame.inputLabels c.frame.logical
   let fields := Analysis.NameIndex.first (fun f => Surface.Frame.inputLabel labels f.name) c.frame.formals
@@ -317,7 +323,7 @@ private def Index.authored (i : Index) (d : Document) (s : Symbol) (word : Token
 /-- Resolve against the worker, but keep the spelling and range of
     each occurrence in the source that generated it. -/
 private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token)
-    (selected : Token → Option Callee) (finish : Position) : Index := Id.run do
+    (selected : Token → Option Callee) (finish : Position) (captures : Array (Token × Symbol)) : Index := Id.run do
   let mut idx := i
   for t in terms do
     let p := d.start t
@@ -332,6 +338,10 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
     let hit := if checked.any (·.receiver) then d.span (t,t) else hit
     let catalog := sym.kind matches .enumMember | .property | .constant
     idx := idx.authored d sym word hit (if checked.isSome || catalog then "" else name)
+  for (t,arg) in captures do
+    let span := d.span (t,t)
+    let some word := d.wordIn? span | continue
+    idx := (idx.bind arg arg.range).authored d arg word span
   return idx
 
 private structure FrameSource where
@@ -351,10 +361,13 @@ private def Document.frameSource (doc : Document) (bounds : Range)
 
 /-- Token widths keep the authored coordinates when a worker substitutes
     names. Reuse the ordinary slot, call and grant readers on those names. -/
-private def FrameSource.expand (src : FrameSource) (i : Index) (env : Option Surface.Frame.Substitution.Bindings)
-    (selected : Token → Option Callee) (literal : Bool) : Option Document × Array Token := Id.run do
+private def FrameSource.expand (src : FrameSource) (i : Index) (inputs : Option InputSites)
+    (selected : Token → Option Callee) (literal : Bool) :
+    Option Document × Array Token × Array (Token × Symbol) := Id.run do
   let d := i.doc
-  let some env := env | return (none,#[])
+  let some info := inputs | return (none,#[],#[])
+  let some env := info.caller? | return (none,#[],#[])
+  let mut captures := #[]
   let codes := !i.codes.isEmpty
   let mut rows : Option (Array (Array Token)) := none
   let mut changed := #[]
@@ -371,19 +384,25 @@ private def FrameSource.expand (src : FrameSource) (i : Index) (env : Option Sur
       if t.text == "." then continue
       let k := offset+j
       let member := (j > 0 && terms[j-1]!.text == ".") || (codes && k > 0 && selectors[k-1]!.text == "::")
-      let bound := env.contains t.text
+      let bound := !literal && env.contains t.text
       let label := literal || terms[j+1]?.any (·.text == ":") && bound &&
         !Surface.Frame.localLabel terms j (Surface.Frame.Substitution.keyword env none terms)
       let u := expandPlace env t (member || label)
       path := t.text != u.text || (member && path)
       if path then row := some ((row.getD terms).set! j u)
+      -- A worker's bare input is lexical. An explicit hole belongs to
+      -- the fragment even when the supplied place has that spelling.
+      if literal && t.text.front == '{' && t.text.back == '}' then
+        if let some arg := info.fragment.get[Surface.Frame.Family.roleKey t.text]? then
+          captures := captures.push (t,arg)
+          continue
       -- A literal selector can resolve to a different field in each worker.
       if path || member || bound || (selected u).isSome ||
           (codes && ((Catalogs.memberOwner? selectors k).isSome || selectors[k+1]?.any (·.text == "::"))) then
         changed := changed.push u
     offset := offset + terms.size
     if let some edited := row then rows := some ((rows.getD d.rows).set! (terms[0]!.line-1) edited)
-  return (rows.map (fun rows => {d with rows}),changed)
+  return (rows.map (fun rows => {d with rows}),changed,captures)
 
 /-- All lowered calls in this document can share the caller's import names. -/
 def Index.methodAliases (i : Index) : Thunk Source.Symbols :=
@@ -437,7 +456,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
         key == target || headers.calls.fileScope.any (fun f => f.procedures[key]? == some target)
       return {key,symbol := ← headers.globals[key]?}
     | _, _ => fun _ => none
-  let (updated,changed) := source.expand headers caller? selected fragment
+  let (updated,changed,captures) := source.expand headers inputs selected fragment
   let doc := updated.getD headers.doc
   let source := updated.elim source fun d => d.frameSource bounds source.start source.stop
   let codes := if changed.isEmpty || index.codes.isEmpty then index.codes
@@ -468,8 +487,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
   let nested := lifted || fragment || !lexical.isEmpty
   let scope := if lifted || fragment then {worker with sites := index.sites} else worker
   let scope := if lexical.isEmpty then scope else scope.withLocals (lexical.foldl Bindings.push scope.locals)
-  let labelsAt := scope.labelScope? bounds selected
-  let labelsAt := if !tail then labelsAt else fun t => (labelsAt t).filter (·.symbol.worker? == owner.worker?)
+  let labelsAt := scope.labelScope? bounds selected (if tail then some owner else none)
   -- Recognize type arguments across count expressions. Keep the original tokens for links.
   let shape := if tokens.any (fun t => Surface.Frame.Logical.Rows.arrayHead t.text) then
     Surface.Frame.RowBinding.typeShape tokens (Surface.Frame.RowBinding.typedCounts tokens false) else tokens
@@ -536,7 +554,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
   let bounds : Range := ⟨bounds.start,finish⟩
   if tail then
     let idx := index.withLocals (sites.foldl Bindings.push index.locals)
-    return (idx.computedPlaces headers.doc changed selected finish,bounds)
+    return (idx.computedPlaces headers.doc changed selected finish captures,bounds)
   let logical := if lifted then none else inputs.bind (·.logical)
   let labels := Surface.Frame.inputLabels (logical <|> (index.calls.find? p.sourceName).bind (·.frame.logical))
   let typeNames := index.typeNames
@@ -593,7 +611,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
   let idx := idx.withLocals (sites.foldl Bindings.push idx.locals)
   -- A substituted selector can differ from the name bound in the source.
   let idx := if methods.isEmpty then idx else {idx with lowered := .pure {idx.lowered.get with methods}}
-  let idx := (idx.annotate types idx.locals (idx.familyAt bounds.start)).computedPlaces headers.doc changed selected finish
+  let idx := (idx.annotate types idx.locals (idx.familyAt bounds.start)).computedPlaces headers.doc changed selected finish captures
   if !lifted && (owner.name.contains '{' || caller?.any (·.contains owner.name)) then
     if let some word := headers.doc.wordIn? owner.range then
       return (idx.authored headers.doc owner word owner.range,bounds)
@@ -1205,41 +1223,15 @@ private def Document.fragmentNames (d : Document) (first : Nat) : Symbols := Id.
     return Std.HashMap.ofList names.toList
   return {}
 
-/-- A worker input can shadow a fragment parameter. An explicit hole
-    still names the parameter in the fragment header. -/
-private def Index.fragmentInputs (i : Index) (s : Symbol) (body : FrameSource) : Index := Id.run do
-  let some info := i.supplied? s | return i
-  let mut idx := i
-  for row in body.rows.get do
-    for t in row do
-      if t.text.front != '{' || t.text.back != '}' then continue
-      if t.line == body.start.line && t.column < body.start.column then continue
-      let some arg := info.fragment.get[Surface.Frame.Family.roleKey t.text]? | continue
-      let span := i.doc.span (t,t)
-      let some word := i.doc.wordIn? span | continue
-      idx := (idx.bind arg arg.range).authored i.doc arg word span
-  return idx
-
 private def Index.workerSites (indexed headers : Index) (ordered : List (Core.Proc × Symbol))
     (lifted : Thunk (Std.HashMap BodyKey Core.Proc)) : FrameSites := Id.run do
   let doc := indexed.doc
-  let lift (issuer : String) (parent? : Option Symbol) (idx : Index) (x : Source.ScopedPlace) := Id.run do
-    let some ((line,column),_) := x.call? | return idx
-    if parent?.isSome && Identifier.privateName x.name then return idx
-    let some child := lifted.get[(issuer,x.slot)]? | return idx
+  let body? (issuer : String) (x : Source.ScopedPlace) : Option (Core.Proc × Range) := do
+    let ((line,column),_) ← x.call?
+    let child ← lifted.get[(issuer,x.slot)]?
     let inside : Range := ⟨doc.start ((Surface.Site.atPosition line column).token ""),
       doc.start ((Surface.Site.atPosition x.start.1 x.start.2).token "")⟩
-    let source := doc.frameSource inside
-    if let some parent := parent? then return (idx.frameSlots child inside source headers parent true).1
-    let vars := (idx.supplied.get[(doc.uri,x.site.1,child.name)]?).bind (·.caller?)
-    let row := doc.row x.site.1
-    let ts := vars.elim row fun env => (workerTerms env row).map (fun t => expandPlace env t true)
-    let inner := headers.scopedSlots child ts 0 {} none false (some x)
-    let some w := inner.back? | return idx
-    let idx := idx.withLocals (inner.foldl Bindings.push idx.locals)
-    let idx := (doc.wordIn? w.symbol.range).elim idx fun t => idx.authored doc w.symbol t w.symbol.range
-    let idx := (idx.frameSlots child inside source headers w.symbol true).1.fragmentInputs w.symbol source
-    return (idx.frameSlots child w.scope (doc.frameSource w.scope) headers w.symbol).1
+    return (child,inside)
   let mut idx := indexed
   let mut prior : Option (Range × Thunk FrameSource) := none
   let mut last := doc.map.position doc.map.source.endPos
@@ -1257,9 +1249,29 @@ private def Index.workerSites (indexed headers : Index) (ordered : List (Core.Pr
     idx := next
     prior := some (scope,if scope.end == slots.end then .pure source else .mk fun _ => doc.frameSource scope)
     let xs := headers.lowered.get.places.getD (p.origin,p.sourceName) []
-    idx := xs.foldl (lift p.origin (some s)) idx
+    for x in xs do
+      if Identifier.privateName x.name then continue
+      let some (child,inside) := body? p.origin x | continue
+      idx := (idx.frameSlots child inside (doc.frameSource inside) headers s true).1
+  -- Install all lexical scopes before resolving a generated name in any
+  -- body. Nested workers can shadow an enclosing worker's input.
+  let mut bodies := #[]
   for ((issuer,_),xs) in headers.lowered.get.fragments.get do
-    idx := xs.foldl (lift issuer none) idx
+    for x in xs do
+      let some (child,inside) := body? issuer x | continue
+      let vars := (idx.supplied.get[(doc.uri,x.site.1,child.name)]?).bind (·.caller?)
+      let row := doc.row x.site.1
+      let ts := vars.elim row fun env => (workerTerms env row).map (fun t => expandPlace env t true)
+      let inner := headers.scopedSlots child ts 0 {} none false (some x)
+      let some w := inner.back? | continue
+      idx := idx.withLocals (inner.foldl Bindings.push idx.locals)
+      idx := (doc.wordIn? w.symbol.range).elim idx fun t => idx.authored doc w.symbol t w.symbol.range
+      bodies := bodies.push (w,child,inside)
+  -- Bind call labels before indexing the bodies that contain those calls.
+  for (w,child,_) in bodies do
+    idx := (idx.frameSlots child w.scope (doc.frameSource w.scope) headers w.symbol).1
+  for (w,child,inside) in bodies do
+    idx := (idx.frameSlots child inside (doc.frameSource inside) headers w.symbol true).1
   return idx.sites.get
 
 /-- Validation and the outline use the headers. Share the checked body

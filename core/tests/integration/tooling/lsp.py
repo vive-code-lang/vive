@@ -300,6 +300,19 @@ pub fn caller(prefix:word) -> n:word
 """)
     ask(114, "references", "roles", 0, 5, context={"includeDeclaration": False})
     ask(115, "references", "roles", 10, 14, context={"includeDeclaration": False})
+    open_file("capture", """fragment Sum(place out, place i3, syntax K=3)
+  f := fn(i3:word):word
+    g := fn(i3:word):word => {i3} +% i3 +% i{K}
+    return g(i{K}:9)?
+  out = f(i{K}:2)?
+pub fn main(i3:word,other:word):word
+  out := 0
+  expand Sum(out, other)
+  expand Sum(out, i3)
+  return out
+""")
+    ask("outer", "references", "capture", 4, 10, context={"includeDeclaration": False})
+    ask("inner", "references", "capture", 3, 13, context={"includeDeclaration": False})
     source = "fn read(self:word):word => self.value()?"
     open_file("keyword", "fn fn(x:word):word => x\nmethods fn as value\n" + source)
     ask("keyword", "definition", "keyword", 2, source.index("value"))
@@ -320,6 +333,8 @@ pub fn caller(prefix:word) -> n:word
     assert values[112]["range"]["start"] == at(2, 12)
     assert [r["range"]["start"] for r in values[114]] == [at(1, 26), at(3, 22), at(12, 21)]
     assert [r["range"]["start"] for r in values[115]] == [at(12, 48)]
+    assert [r["range"]["start"] for r in values["outer"]] == [at(4, 10)]
+    assert [r["range"]["start"] for r in values["inner"]] == [at(2, 37), at(2, 43), at(3, 13)]
     assert values[66]["range"]["start"] == at(4, 4), values[66]
     assert "await first" in values[67]["contents"]["value"], values[67]
     assert values[37]["signatures"][0]["label"] == "h.keep(x: bool) -> bool !{spawn}", values[37]

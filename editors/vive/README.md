@@ -83,8 +83,10 @@ After `next := fn:Step`, calls to `next` in the same branch link to that local w
 
 When a fragment emits a local worker in the same file or project package,
 open the fragment to follow the worker and its arguments. In
-`item +% {item}`, a worker input named `item` and the fragment parameter
-selected by `{item}` have separate definitions and reference lists.
+`item +% {item}`, the nearest worker that declares `item` supplies the
+bare input. `{item}` selects the fragment parameter. Their definitions
+and reference lists stay separate even when the caller passes a place
+named `item`.
 
 In a project file with `import west (value)` and `import east as d`, `d.value` leads to the definition in `east`. The short name `value` leads to the caller’s own manifest module if it declares that name, otherwise to `west`. If a record parameter is also named `d`, the first `d.value` in `d.value(d.value)` selects the imported procedure. The argument selects the parameter’s field. With a packed dependency, hovering over the qualifier shows the module name. There is no source location for the module.
 
