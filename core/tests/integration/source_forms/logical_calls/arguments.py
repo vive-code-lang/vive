@@ -103,9 +103,30 @@ pub fn caller(x:word):word
         fn = self.export(source, [WORD], outputs=1)
         assert observe(fn, 23)[0] == 46
         self.check_framed("sourceProgram")
-        for write in ("clear row.item.key", "set row.item.key 0"):
+        for write in ("clear row.item.key", "set row.item.key 0",
+                      "save row.item.key 7", "restore n row.item.key ?"):
             self.source.write_text(source.replace("call value", f"{write}\n  call value"))
-            self.assert_rejected([VIVE, "check", self.source], "row.item.key")
+            self.assert_rejected([VIVE, "check", self.source], "row.item.key", "is read-only")
+
+    def test_read_only_parent_lends_buffer_for_queries(self):
+        fn = self.export("""record Bank rows:buffer<word>
+proc peek(read bank:Bank, n?:word) ok = n err =
+  locals r:ref<word> size:word
+  buffer.len size bank.rows
+  buffer.borrow r bank.rows 0 ?
+  ref.word n r
+  add n n size
+  return ok
+end
+pub fn caller(x:word):word
+  using bank := Bank(..0)
+  buffer.reserve bank.rows 1 ?
+  first := x
+  buffer.put bank.rows first ?
+  return peek(bank)?
+""", [WORD], outputs=1)
+        assert observe(fn, 23)[0] == 24
+        self.check_framed("sourceProgram")
 
     def test_a_mode_does_not_join_a_primitive_operand_name(self):
         source = """pub fn caller(moveq editq:word) -> a b total:word

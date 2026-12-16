@@ -116,12 +116,14 @@ private def sharedSequence (s : Slot) := s.ty.byteCarrier matches .bytes | .view
 private def sequenceInput (site : Line) (token : String) : Option Slot → Bool
   | some s => s.live && sharedSequence s
   | none => match site.words with
-    | op :: _ :: src :: _ => src == token && ["slice.open","view.open","array.get","borrow.place"].contains op
+    | op :: _ :: src :: _ => src == token &&
+        ["slice.open","view.open","borrow.place","array.get","array.len",
+         "buffer.borrow","buffer.len","buffer.capacity","compact.len","cell.borrow","span.open"].contains op
     | _ => false
 
 private def readsSequence (site : Line) (token : String) (formal : Option Slot) : Ty → Bool
   | .named .. => formal.any fun f => f.live && f.ty.isTypedView
-  | .array .. | .buf _ | .compact _ => sequenceInput site token formal
+  | .array .. | .buf _ | .compact _ | .cell _ | .owner => sequenceInput site token formal
   | .slots _ => formal.isNone && match site.words with
     | "slots.has" :: src :: _ => src == token
     | op :: _ :: src :: _ => src == token &&
@@ -151,6 +153,11 @@ private def canOpen (records : List Record) (origin : LayoutSite) (ty : Ty) (fie
     guard (r.canOpenAt origin && r.cases.isEmpty)
     return (← r.fieldType? args f).2).isSome
 
+/-- Clearing a place or changing its auxiliary stack needs its original slot. -/
+private def needsHome (site : Line) (token : String) := match site.words with
+  | "clear" :: home :: _ | "save" :: home :: _ | "restore" :: _ :: home :: _ => home == token
+  | _ => false
+
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool)
     (declared : DeclaredSlots d := .direct d) : Result (Builder × String) := do
@@ -169,6 +176,7 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields
+  if needsHome site token then throw s!"field '{token}' is read-only"
   if wantsRef || readsSequence site token formal t then
     if let some ref := b.entryFields[(FieldProjection.words "" name fields true).drop 2]? then
       return (b,ref)
@@ -211,9 +219,9 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
       if let some (root,fields) := unboundPath? declared arg then
         return (b,{line with content := FieldProjection.words dst root fields (op == "ref.local")})
   let cmd :: args := line.words | return (b,line)
-  -- A clear, like a projection's destination, needs the actual home.
-  -- A whole sequence loan with a dotted source follows the operand route.
-  if cmd == "clear" || cmd == "read.place" || cmd == "borrow.place" then
+  -- An explicit field projection opens only its destination. A whole
+  -- sequence loan with a dotted source follows the operand route below.
+  if cmd == "read.place" || cmd == "borrow.place" then
     if let some (root,fields) := unboundPath? declared args.head! then
       let (state,_) ← b.place records d (← b.index root) fields
       return (state,line)
