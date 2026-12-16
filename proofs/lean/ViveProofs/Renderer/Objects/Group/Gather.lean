@@ -15,18 +15,20 @@ open ObjectC.Machine (InitialCells)
 open C.Objects.Machine (inherit)
 open FrameOccupancy.Composition (Inputs)
 
-def sent (routes : List C.Objects.Group.Route) (i : Nat) := i ∈ routes.map (·.slot)
+def sent (tab : Plan) (routes : List C.Objects.Group.Route) (i : Nat) :=
+  ∃ j, needs tab 0 j ∧ (routes[j]?).map (·.slot) = some i
 
-theorem sent_arg : sent e.destinations i ↔ ∃ a ∈ e.plan, a.slot = i := by
-  simp [sent,Edge.destinations,route]
+theorem sent_arg : sent g.anchors e.destinations i ↔
+    ∃ j a, needs g.anchors 0 j ∧ e.plan[j]? = some a ∧ a.slot = i := by
+  simp [sent,Edge.destinations,route,Option.map_eq_some']
 
 theorem gather (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (ready : Windows s xs ws)
     (valid : Transfers.Guards s e.plan) (st : Match (f.scope req) base m s c)
     (held : ObjectC.Locals.Frozen upper (needs f.anchors pc) (f.scope req) c outer pins)
-    (read : receives (f.scope req) f.anchors pc e.plan) :
+    (read : receives (f.scope req) f.anchors g.anchors pc y n e.plan g.proc.code) :
     ∃ args, C.Objects.Group.gather f.worker.worker.vars c e.destinations = some args ∧
       InitialCells g.worker.worker.params.length (g.scope req) base m (Transfers.enter s e.plan) (inherit args) ∧
-      ObjectC.Locals.Frozen (sent e.destinations) (needs g.anchors 0) (g.scope req) (inherit args) (c :: outer) (guards g.anchors 0) := by
+      ObjectC.Locals.Frozen (sent g.anchors e.destinations) (needs g.anchors 0) (g.scope req) (inherit args) (c :: outer) (guards g.anchors 0) := by
   let transfer := C.Objects.Group.Route.pass (f.scope req).vars c
   let val := fun r => (transfer r).getD none
   let args := (e.destinations.map val).toArray
@@ -58,8 +60,9 @@ theorem gather (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (ready :
   simp only [args,Edge.destinations,List.getElem?_toArray,List.map_map,List.getElem?_map] at here
   obtain ⟨a,pos,hit⟩ := Option.map_eq_some'.mp here
   have supplied_ := (cells pos).2.2 _ hit
-  have mem := List.mem_of_getElem? pos
-  obtain ⟨ty,_,info⟩ := held.active (read a mem) supplied_
-  exact ⟨by rwa [←(e.fit pos).1],fun _ => ⟨.inherited supplied_ ((sent_arg e).mpr ⟨a,mem,rfl⟩),info⟩⟩
+  obtain ⟨ty,info⟩ := held _ _ supplied_
+  refine ⟨by rwa [←(e.fit pos).1],fun live => ?_⟩
+  have pass := (read (a,j) (List.mem_zipIdx_iff_getElem?.mpr pos) ty).1 live
+  exact ⟨.inherited supplied_ ((sent_arg e).mpr ⟨j,a,live,pos,rfl⟩),(info pass).2⟩
 
 end ViveProofs.Renderer.Objects.Group

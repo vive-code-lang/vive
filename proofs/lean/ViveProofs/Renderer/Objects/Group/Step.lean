@@ -67,7 +67,7 @@ private theorem indexed {b : C.Objects.Locals.Block}
     (read : b.eval (im.context f).vars c (ls.map C.Objects.Group.Saved.slots) base m.regions =
         some ⟨if out.ok then C.label y else C.label n,vals,m.regions⟩)
     (kept : ObjectC.Machine.Match (im.context f) base m out.slots vals)
-    (pass : ObjectC.Locals.Frozen (provided ls) (needs f.anchors (if out.ok then y else n)) (im.context f) vals (ls.map C.Objects.Group.Saved.slots) (guards f.anchors (if out.ok then y else n)))
+    (pass : ObjectC.Locals.Frozen (provided f.anchors ls) (needs f.anchors (if out.ok then y else n)) (im.context f) vals (ls.map C.Objects.Group.Saved.slots) (guards f.anchors (if out.ok then y else n)))
     (part : ObjectC.Partition.Ready (im.context f) (ObjectC.Partition.phase f.aliases (if out.ok then y else n)) out.slots vals) :
     ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧ Together im notes policy base next
       (((b.eval f.worker.worker.vars c (ls.map C.Objects.Group.Saved.slots) base m.regions).map

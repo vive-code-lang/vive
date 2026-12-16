@@ -10,7 +10,7 @@ variable {p : Checked}
 
 def Entry (im : Image p root sym u) (base : Bases) (m : Memory) (s : Slots) (c : Cells) :=
   Inputs p.records im.proc.decl s ∧ InitialCells im.worker.worker.params.length im.scope base m s c ∧
-    ObjectC.Locals.Frozen (provided []) (needs im.top.anchors 0) im.scope c [] (guards im.top.anchors 0)
+    ObjectC.Locals.Frozen (provided im.top.anchors []) (needs im.top.anchors 0) im.scope c [] (guards im.top.anchors 0)
 
 abbrev first (im : Image p root sym u) (s : Slots) (m : Memory) := Machine.Next.next (Machine.frame im.proc s) [] m
 

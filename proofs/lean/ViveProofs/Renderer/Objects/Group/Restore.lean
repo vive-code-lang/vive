@@ -76,14 +76,15 @@ private theorem preserve (safe : available (f.scope req) pins e.plan (g.scope re
   · rw [C.Objects.Group.restore,Array.getElem?_ofFn,dif_neg in_,getElem?_neg c i in_]
 
 /-- When the child returns, the homes pointed into by the caller
-    are intact. Every pointer written back has an owner already
+    are intact. Every needed pointer written back has an owner already
     protected by the suspended caller. -/
 theorem regainPointers (old : ObjectC.Locals.Frozen upper (needs f.anchors pc) (f.scope req) c outer (guards f.anchors pc))
-    (child : ObjectC.Locals.Frozen (sent e.destinations) (needs g.anchors ret) (g.scope req) out (c::outer) (guards g.anchors ret)) (ok : e.permits pc) (flag : Bool) :
+    (child : ObjectC.Locals.Frozen (sent g.anchors e.destinations) (needs g.anchors ret) (g.scope req) out (c::outer) (guards g.anchors ret)) (ok : e.permits pc)
+    (point : g.proc.code[ret]? = some (.ret flag)) :
     ObjectC.Locals.Frozen upper (needs f.anchors (if flag then y else n)) (f.scope req) (C.Objects.Group.restore c out (e.destinations)) outer
       (guards f.anchors (if flag then y else n)) := by
-  apply ObjectC.Group.carry (keep := ok.2.1 flag)
   intro i p present
+  have keep := ok.2.1 flag i
   have bound := (Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp present)).1
   simp only [C.Objects.Group.restore,Array.size_ofFn] at bound
   rw [target e bound] at present
@@ -91,7 +92,14 @@ theorem regainPointers (old : ObjectC.Locals.Frozen upper (needs f.anchors pc) (
   | none =>
     have prev : c[i]?.join = some (.loan p) := by simpa [find,bound] using present
     obtain ⟨ty,loc⟩ := old _ _ prev
-    exact ⟨ty,fun live => (loc live).retain (fun _ h => h) (preserve e ok.1)⟩
+    refine ⟨ty,fun live => ?_⟩
+    obtain ⟨sub,need⟩ := keep live
+    have miss : ¬e.grants flag i := by
+      intro take
+      obtain ⟨a,mem,hit⟩ := List.any_eq_true.mp (Bool.and_eq_true_iff.mp take).2
+      obtain ⟨j,h⟩ := List.mem_iff_getElem?.mp mem
+      exact List.find?_eq_none.mp find (a,j) (List.mem_zipIdx_iff_getElem?.mpr h) hit
+    exact (loc (need.resolve_right miss)).retain sub (preserve e ok.1)
   | some pair =>
     obtain ⟨a,j⟩ := pair
     have loc : e.plan[j]? = some a := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some find)
@@ -100,18 +108,22 @@ theorem regainPointers (old : ObjectC.Locals.Frozen upper (needs f.anchors pc) (
     obtain ⟨ptr,typed,rfl⟩ := ObjectC.Locals.lowered changed
     obtain ⟨ty,root⟩ := child _ _ typed
     rw [←(e.fit loc).1] at ty
+    refine ⟨dest.1 ▸ ty,fun live => ?_⟩
     have sources := (ok.1 a (List.mem_of_getElem? loc) dest.2).2 ty
     have external : ∀ i ∈ guards g.anchors ret, ((g.scope req).kind i).points := by
       cases at_ : g.anchors.homes[ret]? with
       | none => simp [guards,at_]
       | some homes =>
-        have row := Array.all_eq_true_iff_forall_mem.mp sources.2 homes (Array.mem_of_getElem? at_)
+        have row := Array.all_eq_true_iff_forall_mem.mp sources homes (Array.mem_of_getElem? at_)
         simpa [guards,at_,pointer,List.all_eq_true] using row
-    have visible i (h : sent e.destinations i) : ((f.scope req).kind i).points → needs f.anchors pc i := by
-      obtain ⟨a,mem,rfl⟩ := (sent_arg e).mp h
-      exact ok.2.2.2 a mem
-    have bound := (root (by simp [needs,sources.1])).returned old external visible
-    exact ⟨dest.1 ▸ ty,fun _ => bound.retain (fun _ h => h) (preserve e ok.1)⟩
+    have visible i (h : sent g.anchors e.destinations i) : ((f.scope req).kind i).points → needs f.anchors pc i := by
+      obtain ⟨j,a,read,pos,rfl⟩ := (sent_arg e).mp h
+      exact fun ty => (ok.2.2.2 (a,j) (List.mem_zipIdx_iff_getElem?.mpr pos) ty).1 read
+    have exit_ : (flag,ret) ∈ exits g.proc.code := by
+      apply List.mem_filterMap.mpr
+      exact ⟨(.ret flag,ret),List.mem_zipIdx_iff_getElem?.mpr (by simpa using point),rfl⟩
+    have required := (ok.2.2.2 (a,j) (List.mem_of_find?_eq_some find) ty).2 dest.2 _ exit_ (dest.1.symm ▸ live)
+    exact ((root required).returned old external visible).retain (keep live).1 (preserve e ok.1)
 
 open ObjectC.Partition (Ready phase)
 

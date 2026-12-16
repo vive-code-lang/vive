@@ -28,7 +28,9 @@ theorem call (e : Edge f g (alignments im.all) site xs ws y n) (ins : invocation
   · cases ws with
     | nil => cases no
     | cons w ws =>
-      have frozen := ObjectC.Group.carry cur.frozen (safe.2.1 false)
+      have hold : carries f.anchors pc n (guards f.anchors pc) := by
+        simpa [carries,Edge.grants] using safe.2.1 false
+      have frozen := ObjectC.Group.carry cur.frozen hold
       have fields := cur.fields
       obtain ⟨init,next⟩ := safe.2.2.1
       have keep : ObjectC.Partition.phase f.aliases pc = ObjectC.Partition.phase f.aliases n := init.trans (next false).symm
@@ -64,7 +66,7 @@ private theorem resume (e : Edge f g (alignments im.all) site xs ws y n) (ins : 
   let locals := restoreArgs (moveArgs s xs) xs (restoreParents parents out)
   have cont : Current im notes policy base m f init (if ok then y else n) locals
       (C.Objects.Group.restore c values (e.destinations)) ls :=
-    ⟨before.member,act,hist,st,regainPointers e before.frozen cur.frozen safe ok,
+    ⟨before.member,act,hist,st,regainPointers e before.frozen cur.frozen safe point,
       regainFields e open_ (e.retains cur.history) before.store before.fields safe ok⟩
   have at_ : site.exit ok = C.label (if ok then y else n) := by cases ok <;> first | exact e.failure | exact e.success
   simp only [leave,saved,at_]

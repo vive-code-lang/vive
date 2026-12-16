@@ -20,10 +20,10 @@ def needs (table : Plan) (pc i : Nat) : Prop :=
 
 instance : Decidable (needs t pc i) := by unfold needs; split <;> infer_instance
 
-def carries (tab : Plan) (pc dst : Nat) (pins : List Nat) (given : Option Nat := none) : Prop :=
-  ∀ i, needs tab dst i → pins ⊆ guards tab dst ∧ (needs tab pc i ∨ given = some i)
+def carries (tab : Plan) (pc dst : Nat) (pins : List Nat) (grant : Nat → Bool := fun _ => false) : Prop :=
+  ∀ i, needs tab dst i → pins ⊆ guards tab dst ∧ (needs tab pc i ∨ grant i)
 
-instance : Decidable (carries tab pc dst pins idx) := by
+instance : Decidable (carries tab pc dst pins grant) := by
   letI (a b : List Nat) : Decidable (a ⊆ b) :=
     decidable_of_iff (a.all b.contains) (by simp; rfl)
   unfold carries needs
@@ -32,18 +32,18 @@ instance : Decidable (carries tab pc dst pins idx) := by
   · infer_instance
 
 theorem advance (h : Locals.Frozen parent (needs tab pc) ctx c outer pins)
-    (keep : carries tab pc dst pins grant) (created : Locals.Signal parent ctx c outer pins grant) :
+    (keep : carries tab pc dst pins (grant == some ·)) (created : Locals.Signal parent ctx c outer pins grant) :
     Locals.Frozen parent (needs tab dst) ctx c outer (guards tab dst) := by
   intro i p hit
   obtain ⟨kind,old⟩ := h i p hit
   refine ⟨kind,fun read => ?_⟩
   obtain ⟨sub,source⟩ := keep i read
-  exact (source.elim old fun made => (created i made p hit).2).retain sub (fun _ _ => rfl)
+  exact (source.elim old fun made => (created i (beq_iff_eq.mp made) p hit).2).retain sub (fun _ _ => rfl)
 
 theorem carry (h : Locals.Frozen parent (needs tab pc) ctx c outer pins)
     (keep : carries tab pc dst pins) :
     Locals.Frozen parent (needs tab dst) ctx c outer (guards tab dst) :=
-  advance h keep (Locals.silent rfl)
+  advance (grant := none) h keep (Locals.silent rfl)
 
 private def next (q : CheckedProc) (entry : Nat × Nat) : Result (List (Nat × Nat)) :=
   let (pc,owner) := entry
@@ -68,25 +68,29 @@ def protect (q : CheckedProc) (aliases : Partition.Plan) : Result Plan := do
     (fun (table : Array (List Nat)) (pc,owner) => table.modify pc (owner :: ·)) (Array.replicate q.code.size [])
   return ⟨pins.value,none⟩
 
-/-- Use checked occupancy to propose a smaller pointer set only when a
-    home can be overwritten. Each use and edge is checked independently. -/
+/-- Use checked occupancy to propose shorter lifetimes for loans whose
+    homes can change and for initially vacant pointer results. The
+    verifier checks each use and edge independently. -/
 def Plan.restrict (t : Plan) (q : CheckedProc) (resolve : Unit → Machine.Scope) : Plan := Id.run do
+  let mut narrow := q.decl.args.any fun a => !a.live && a.ty.isLoanResult
   for ins in q.code, pc in [:q.code.size] do
     if let .step op .. := ins then
       if (Machine.writesSlot op).any ((guards t pc).contains ·) then
-        let ctx := resolve ()
-        let pointers := Analysis.Indexed.filterMapArray ctx.kinds fun i k =>
-          if k.points && (ctx.kind i).points then some i else none
-        let reads := q.occupancy.map fun mask => pointers.filter mask.contains
-        let kept := t.homes.mapIdx fun site xs => if (reads[site]?.getD []).isEmpty then [] else xs
-        return ⟨kept,some reads⟩
-  return t
+        narrow := true
+        break
+  unless narrow do return t
+  let ctx := resolve ()
+  let pointers := Analysis.Indexed.filterMapArray ctx.kinds fun i k =>
+    if k.points && (ctx.kind i).points then some i else none
+  let reads := q.occupancy.map fun mask => pointers.filter mask.contains
+  let kept := t.homes.mapIdx fun site xs => if (reads[site]?.getD []).isEmpty then [] else xs
+  return ⟨kept,some reads⟩
 
 def flow (table : Plan) (pc : Nat) (ins : Instr) (given : Bool → Option Nat := fun _ => none) : Prop :=
   match ins with
   | .jump y => carries table pc y (guards table pc)
   | .step op y n => Locals.free (guards table pc) (Machine.writesSlot op) ∧
-      ∀ ok : Bool, carries table pc (if ok then y else n) (after (guards table pc) op ok) (given ok)
+      ∀ ok : Bool, carries table pc (if ok then y else n) (after (guards table pc) op ok) (given ok == some ·)
   | _ => True
 
 instance : Decidable (flow tab pc ins given) := by unfold flow; split <;> infer_instance
@@ -96,14 +100,21 @@ instance : Decidable (Locals.readable ctx (needs tab pc) src) := by
   · exact .isTrue (by cases src <;> simp [Locals.readable,needs,h])
   cases src <;> unfold Locals.readable <;> infer_instance
 
-def receives (ctx : Machine.Scope) (tab : Plan) (pc : Nat) (args : List Argument) :=
-  ∀ a ∈ args, (ctx.kind a.slot).points → needs tab pc a.slot
+def exits (code : Array Instr) : List (Bool × Nat) := Analysis.Indexed.filterMapArray code fun pc ins =>
+  match ins with | .ret ok => some (ok,pc) | _ => none
 
-instance : Decidable (receives ctx tab pc args) := by
-  cases h : tab.reads
-  · exact .isTrue (by simp [receives,needs,h])
-  unfold receives
-  infer_instance
+/-- Require backing for the pointers the child needs at entry. Each returned
+    pointer needed on the selected edge must be live in the child. -/
+def receives (ctx : Machine.Scope) (tab child : Plan) (pc y n : Nat) (args : List Argument) (code : Array Instr) :=
+  ∀ pair ∈ args.zipIdx, (ctx.kind pair.1.slot).points →
+    (needs child 0 pair.2 → needs tab pc pair.1.slot) ∧
+    (pair.1.writes → ∀ r ∈ exits code,
+      needs tab (if r.1 then y else n) pair.1.slot → needs child r.2 pair.2)
+
+instance : Decidable (receives ctx tab child pc y n args code) := by
+  cases h : tab.reads <;> cases h' : child.reads
+  · exact .isTrue (by simp [receives,needs,h,h'])
+  all_goals unfold receives; infer_instance
 
 def pointer (ctx : Machine.Scope) (i : Nat) := (ctx.kind i).points
 
@@ -112,7 +123,7 @@ def pointer (ctx : Machine.Scope) (i : Nat) := (ctx.kind i).points
     direct local loan. -/
 def available (ctx : Machine.Scope) (pins : List Nat) (plan : List Argument) (callee : Machine.Scope) (tab : Plan) :=
   ∀ a ∈ plan, a.writes → a.slot ∉ pins ∧
-    (pointer ctx a.slot → tab.reads = none ∧ tab.homes.all (fun homes => homes.all (pointer callee)))
+    (pointer ctx a.slot → tab.homes.all (fun homes => homes.all (pointer callee)))
 
 instance : Decidable (available ctx pins plan g tab) := by unfold available; infer_instance
 

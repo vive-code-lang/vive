@@ -770,6 +770,13 @@ can receive the address of a temporary. The object reader checks
 that the source, temporary and parameter use the same scalar type.
 A write to the temporary leaves the source unchanged.
 
+In [reopen](../tests/integration/object_views/proofs.py), two calls
+return slices of the same local array. The worker reads the first slice,
+edits the array and opens the second slice. The object reader checks
+which pointers the callee needs at entry and which it returns on each
+exit. A later call's vacant result slot can acquire a new loan without
+keeping the first slice alive across the edit.
+
 A worker can read a borrowed input or return an address into it.
 In the field example, `pick` selects the address and `relay` passes
 it back. The model adjusts the address's frame depth at each call and

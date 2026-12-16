@@ -124,6 +124,14 @@ pub fn pair_rows(rows:view<Row>, n i j:word):word
   values[j] = n
   xs := values[..2]
   return a +% xs[j]
+fn window(p:&word[2]) -> xs:word[]@p => p[..]
+pub fn reopen(i:word):word
+  a:word[2] := [7,8]
+  xs := window(&a)?
+  first := xs[i]
+  a[0] = 13
+  ys := window(&a)?
+  return first +% ys[i]
 pub fn read(p:&word,val n:word):word
   n +%= 1
   return word(p) +% n
@@ -142,7 +150,7 @@ pub fn reread_slice(xs:word[], i:word):word
 """)
     prove(probe, 'read', 'renderedWorker', 'renderedExport')
     prove(CORE / 'examples/collect_once.vive', 'collect', 'renderedWorker', 'renderedExport')
-    for name in ('reload', 'reread', 'reread_slice'):
+    for name in ('reload', 'reopen', 'reread', 'reread_slice'):
         result = prove(probe, name, 'renderedWorker', 'renderedExport')
         methods = result['renderedWorker']['theorems']
         assert 'ViveProofs.Renderer.Objects.Group.Current.referent' in methods

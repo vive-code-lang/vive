@@ -25,9 +25,9 @@ def child (e : Edge f g req site xs ws y n) (s : Slots) := entrySlots g.proc (Tr
 
 end
 
-def provided : List Saved → Nat → Prop
+def provided (tab : Plan) : List Saved → Nat → Prop
   | [] => fun _ => False
-  | caller :: _ => sent caller.bindings
+  | caller :: _ => sent tab caller.bindings
 
 structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases)
     (m : Memory) (f : Member p u) (start : Slots) (pc : Nat) (s : Slots) (c : Cells) (outer : List Saved) : Prop where
@@ -35,7 +35,7 @@ structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy 
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
   store : Match (im.context f) base m s c
-  frozen : ObjectC.Locals.Frozen (provided outer) (needs f.anchors pc) (im.context f) c (outer.map Saved.slots) (guards f.anchors pc)
+  frozen : ObjectC.Locals.Frozen (provided f.anchors outer) (needs f.anchors pc) (im.context f) c (outer.map Saved.slots) (guards f.anchors pc)
   fields : ObjectC.Partition.Ready (im.context f) (ObjectC.Partition.phase f.aliases pc) s c
 
 /-- The backing of each needed pointer remains current in the active

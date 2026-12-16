@@ -135,10 +135,16 @@ def edge (site : Invocation) (xs : List Nat) (ws : List CallWindow) (y n : Nat) 
 abbrev Edge.destinations {f g : Member p u} {inv : C.Objects.Group.Invocation} (e : Edge f g req inv xs ws y n) :=
   e.plan.map (route (f.scope req))
 
+/-- A restored slot can acquire a new loan. A refused window may
+    bypass the callee, so that edge must also preserve prior demand. -/
+def Edge.grants {f g : Member p u} {inv : C.Objects.Group.Invocation} (e : Edge f g req inv xs ws y n)
+    (ok : Bool) (i : Nat) :=
+  (ok || ws.isEmpty) && (e.plan.any fun a => a.slot == i && a.writes)
+
 def Edge.permits {f g : Member p u} {inv : C.Objects.Group.Invocation} (e : Edge f g req inv xs ws y n) (pc : Nat) :=
   available (f.scope req) (guards f.anchors pc) e.plan (g.scope req) g.anchors ∧
-    (∀ ok : Bool, carries f.anchors pc (if ok then y else n) (guards f.anchors pc)) ∧ Partition.outside f.aliases pc y n ∧
-    receives (f.scope req) f.anchors pc e.plan
+    (∀ ok : Bool, carries f.anchors pc (if ok then y else n) (guards f.anchors pc) (e.grants ok)) ∧ Partition.outside f.aliases pc y n ∧
+    receives (f.scope req) f.anchors g.anchors pc y n e.plan g.proc.code
 
 instance {f g : Member p u} {inv : C.Objects.Group.Invocation} {e : Edge f g req inv xs ws y n} : Decidable (e.permits pc) := by
   unfold Edge.permits; infer_instance
