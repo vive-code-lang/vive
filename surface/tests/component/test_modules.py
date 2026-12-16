@@ -3913,14 +3913,21 @@ pub fn get(x:%s) -> dst:word
   static for T in [u8]
     expand Inner(dst,x,{`T`})
 """
+        def run(lib, name):
+            return request("run", path="app.vive", source=app % name, files={"lib.vive": lib},
+                           entry="get", inputs=[11])["observation"]["result"]
+
         for key, accepted, refused, result in (("{key}", "Y", "T", 42), ("key", "T", "Y", 58)):
-            files = {"lib.vive": provider.replace("{key}", key)}
-            def run(name):
-                return request("run", path="app.vive", source=app % name, files=files, entry="get", inputs=[11])
-            self.assertEqual(run(accepted)["observation"]["result"], result)
+            lib = provider.replace("{key}", key)
+            self.assertEqual(run(lib, accepted), result)
             with self.assertRaises(Diagnostic) as caught:
-                run(refused)
+                run(lib, refused)
             self.assertEqual(caught.exception.code, "S_TYPE")
+
+        protected = provider.replace("for T in", "for {T} in")
+        self.assertEqual(run(protected.replace("`T`", "{T}"), "Y"), 42)
+        with self.assertRaises(Diagnostic):
+            run(protected.replace("`T`", "T"), "Y")
 
     def test_shared_nominal_survives_a_same_named_generic_parameter(self):
         source = """module firm

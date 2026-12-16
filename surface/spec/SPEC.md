@@ -1020,7 +1020,8 @@ The same rule holds for `{dot}{dot}` with local `syntax dot=.`.
 If the caller supplies `{slot}` for `lane`, forwarding bare `lane`
 MUST preserve that operand even inside a separate `static for {lane}`
 row. An unbound `{slot}` cannot acquire the row's layout or edit
-permission when the helper interpolates it. Pass `{lane}` explicitly
+permission when the helper interpolates it. This restriction MUST
+also hold in required types and defaults. Pass `{lane}` explicitly
 to select that row.
 
 When a caller passes `Old,Old,Old` to `key,other,peer`, each whole

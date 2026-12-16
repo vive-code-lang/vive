@@ -4556,6 +4556,8 @@ reads `X`. Each keeps that choice until you bind the input again.
 A default such as `syntax key={arg}` can also copy an open hole.
 If `arg` supplies `{T}`, `word({key}.max)` can read the column
 for `{T}` when its row opens.
+If a helper instead binds `static for {arg} in [Y]`, pass `{arg}`
+to read `Y`. Bare `arg` still needs a binding for the original hole.
 If only the private columns `i` and `{i}` exist, a backticked
 `` `i` `` can fall back to `{i}` in an interpolation. Both
 `Tag::{key}` and `Book_{key}` then use that column. A whole

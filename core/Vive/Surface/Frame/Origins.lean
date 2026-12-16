@@ -354,9 +354,12 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
   !entry.declared || Family.inBraces name && row.caller[name]?.any fun arg =>
     row.caller[Family.unbraced name]? != some arg
 
+@[inline] private def RowOrigin.argument? (row : RowOrigin) (name : String) :=
+  row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)
+
 def RowOrigin.selected (row : RowOrigin) (name : String) (entry : Option LocalKey) (i : Nat) :=
   row.role.isParameter ||
-    (row.caller[name]? <|> Family.explicit? row.caller (Family.unbraced name)).any fun arg =>
+    (row.argument? name).any fun arg =>
       selectedPart (entry.bind (·.holes.lookup i)) i arg ||
         i == 0 && (entry.bind (·.marks.lookup 0)).any (·.width < arg.length)
 
@@ -421,6 +424,11 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
   let .bound key (some e) 0 := source | return m
   let some site := row.statement? | return m
   if e.declared || !Family.inBraces key && m.pending?.isNone then return m
+  -- An unresolved hole supplied through a bare input cannot take
+  -- the protected column of that input, including in a default.
+  let opened := fun uses =>
+    let issuer? := if (source.supplies row).any (·.2.front != '{') then some site else none
+    {m with pending? := some (.via issuer? uses)}
   if row.selected key (some e) 0 then
     -- A parameter reads the same earlier inputs as a body expression.
     if row.role.isParameter && !row.fragment.any (·.copiesInput row) then
@@ -429,8 +437,8 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
         if !uses.isEmpty then return {m with pending? := some (.via (some id) uses)}
       -- A copied hole can still be waiting for a column to open.
       if m.spelling?.isSome && m.pending?.isNone &&
-          (Family.explicit? row.caller (Family.unbraced key)).any (·.front == '{') then
-        return {m with pending? := some (.via none [])}
+          (row.argument? key).any (·.front == '{') then
+        return opened []
     if m.spelling?.isSome && m.pending?.isNone && ((e.modules.lookup 0).bind (·.inputs?)).isNone then
       return {m with pending? := some (.via (some site) [])}
     return m
@@ -439,11 +447,7 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
   | some (.delayed ..) => return m
   | some (.syntaxInput id) => return {m with pending? := some (.via (some id) (source.supplies row))}
   | some (.via id uses) => return {m with pending? := some (.via id (r::uses))}
-  | none =>
-    -- Keep an interpolated bare operand in this invocation. Even an
-    -- unresolved hole is distinct from a protected column of its supplier.
-    let issuer? := if (source.supplies row).any (·.2.front != '{') then some site else none
-    return {m with pending? := some (.via issuer? [r])}
+  | none => return opened [r]
 
 def TokenOrigin.receivers (source : TokenOrigin) : List ((String × Nat) × String) := Id.run do
   let .bound _ (some e) offset := source | return []
