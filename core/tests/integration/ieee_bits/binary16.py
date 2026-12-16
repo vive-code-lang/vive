@@ -141,6 +141,7 @@ def binary16_rows(work, cases):
         src = b''.join(x.to_bytes(2, 'little') for x, _ in pairs)
         split = b''.join(y.to_bytes(4, 'little') for _, y in pairs[::2] + pairs[1::2])
         row(lib.vive_f16_pairs_to_canonical_f32_rows, src, split)
+        assert lib.vive_f16_pairs_to_canonical_f32_rows(None, 0, None, 0)
 
         for columns in (8, 17):
             blocks = [pairs[i:i+2*columns] for i in (0, 0x7bf8, 0xfbf8)]
@@ -176,7 +177,7 @@ def binary16_rows(work, cases):
             row(lib.vive_convert_float16_rows, src, expected, 3, 17, step*17, step, policy)
             row(lib.vive_convert_float16_rows, inputs[1].to_bytes(unit, 'little'),
                 outputs[1].to_bytes(size, 'little') * 33, 1, 33, 0, 0, policy)
-            raw = b''.join(x.to_bytes(4, 'little') for x in values)
+            raw = b''.join(x.to_bytes(unit, 'little') + b'\xa5'*(4-unit) for x in values)
             buf = C.create_string_buffer(raw, len(raw))
             assert inplace(buf, len(buf), policy) and buf.raw == expected + raw[len(expected):]
 

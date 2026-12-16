@@ -53,6 +53,13 @@ pub fragment EncodeHalfBfloat syntax bits syntax narrow
   value:u16 := if mag < 0x7c00 then nonzero else special
   narrow = (bits & 0x8000) | word(value)
 
+fragment Float16Cast syntax cast static boxed place bits raw fill
+  static if boxed
+    low := f32_bits_to_f16_bits(raw)?
+    bits = low | fill
+  static else
+    bits = cast(raw)?
+
 pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=[]
   static for cast mode in Float16Map
     static boxed := mode == Float16Map::boxed_f16
@@ -60,18 +67,21 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
     static write := if mode & 2 != 0 || boxed then 32 else 16
     fn float16_cells_{mode} dst src count offset step fill
       # A unit step exposes contiguous BF16 bit conversions to the vectorizer.
-      let at:word
       static unit := if mode & 1 != 0 then read / 8 else 0
-      let raw low bits:word
-      static for source in [src dst]
-        if source.len != 0
-          expand PackedCells u{write}le unit ..
-            raw = source.u{read}le[@at]
-            static if boxed
-              low = f32_bits_to_f16_bits(raw)?
-              bits = low | fill
-            static else
-              bits = cast(raw)?
+      let at raw bits:word
+      expand PackedCells u{write}le unit ..
+        raw = src.u{read}le[@at]
+        expand Float16Cast cast boxed ..
+
+    fn float16_words_{mode} dst fill
+      let available count:word
+      expand Float16Words dst ..
+      expand Float16Native Providers "" mode 4 0 count count 0 fill ..
+      let bits:word
+      for i in ..count
+        raw := (dst.u32le[i]).bits[0,read]
+        expand Float16Cast cast boxed ..
+        dst.u{write}le[i] = bits
 
     fn float16_rows_{mode} dst src rows count pitch step
       let advance columns first length needed offset origin span total:word
@@ -101,18 +111,13 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
   # Widen the low halfword of every word. Narrowing packs halfwords
   # at the start of the input, preserving the bytes after that prefix.
   pub fn convert_float16_inplace dst policy
-    let available count:word
-    expand Float16Words dst ..
+    if dst.len == 0 return
     static for _ mode in Float16Map
-      if policy == mode
-        expand Float16Line float16_cells Providers "" mode 4 0 ..
-        return
+      if policy == mode return float16_words_{mode}(dst, 0)?
     fail
 
   pub fn f16_to_f32_words dst
-    let available count:word
-    expand Float16Words dst ..
-    expand Float16Line float16_cells Providers "" Float16Map::f16_bits_to_f32_bits 4 0 ..
+    float16_words_{(Float16Map::f16_bits_to_f32_bits)}(dst, 0)?
 
   static for kind in [f32 canonical_f32 quiet_f32]
     pub fn f16_to_{kind}_row dst src stride
@@ -155,28 +160,22 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
     expand Float16Line float16_cells Providers src Float16Map::boxed_f16 4 high ..
 
   pub fn f32_to_f16_words_inplace dst upper
-    let available count:word
     guard upper <= 65535
     high := upper <<% 16
-    expand Float16Words dst ..
-    expand Float16Line float16_cells Providers "" Float16Map::boxed_f16 4 high ..
+    float16_words_{(Float16Map::boxed_f16)}(dst, high)?
 
   pub fn f16_pairs_to_canonical_f32_rows dst src
-    count := max(1, src.len >> 2)
-    f16_pairs_to_canonical_f32_blocks(.., src count)?
+    guard (src.len & 3) == 0
+    if src.len != 0 return f16_pairs_to_canonical_f32_blocks(dst, src, src.len >> 2)?
+    guard dst.len == 0
 
   fn paired_values dst src
-    width := src.len
-    count := width >> 2
+    count := src.len >> 2
     static for provider in Providers
       if try invoke {provider}_14_native(edit dst, src, 64, 0, count, count, 0, 0) return
-    for i in ..count
-      at := i <<% 2
-      bits := src.u32le[@at]
-      low := f16_bits_to_canonical_f32_bits(bits)?
-      high := f16_bits_to_canonical_f32_bits(bits >> 16)?
-      dst.u32le[@at] = low
-      dst.u32le[@width +% at] = high
+    for i, bits in src.u32le
+      dst.u32le[i] = f16_bits_to_canonical_f32_bits(bits)?
+      dst.u32le[count +% i] = f16_bits_to_canonical_f32_bits(bits >> 16)?
 
   pub fn f16_pairs_to_canonical_f32_blocks dst src columns
     expand SplitWordPairs Splits line at out ..

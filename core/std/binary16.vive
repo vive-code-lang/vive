@@ -6,14 +6,15 @@ arithmetic wrapping
 pub fn f16_bits_to_f32_bits bits -> wide
   sign := (bits & 0x8000) << 16
   mag := bits & i16.max.bits
+  if mag >= 0x400
+    if mag >= 0x7c00 return sign | f32.inf.bits | ((mag & 0x3ff) << 13)
+    return sign | ((mag << 13) + 0x38000000)
   if mag == 0 return sign
-  if mag < 0x400
-    # Align the leading one with bit 10. Its carry supplies one exponent bit.
-    clz zeros mag
-    shift := zeros - 53
-    return sign | (((112 - shift) << 23) + (mag << (shift + 13)))
-  if mag >= 0x7c00 return sign | f32.inf.bits | ((mag & 0x3ff) << 13)
-  return sign | ((mag << 13) + 0x38000000)
+  # The magnitude is mag * 2^-24. The biased exponent is 127 - 24 + (63 - zeros).
+  # Align the leading one to bit 63, discard it and take the next 23 bits.
+  clz zeros mag
+  frac := ((mag << zeros) << 1) >> 41
+  return sign | ((166 - zeros) << 23) | frac
 
 static for canonical, mode nan in [quiet payload, canonical f32.nan.bits]
   pub fn f16_bits_to_{mode}_f32_bits bits -> wide

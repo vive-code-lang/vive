@@ -42,8 +42,8 @@ theorem widths_eval (mode : Policy) (valid : valid v) (hs : natural env s = sign
     rw [hm]
     unfold mag16
     omega
-  have tiny : (Test.ofCmp .lt m (.lit 1024)).holds env ↔ v.exponent = 0 := by
-    change natural env m < 1024 ↔ _
+  have large : (Test.ofCmp .le (.lit 1024) m).holds env ↔ v.exponent ≠ 0 := by
+    change 1024 ≤ natural env m ↔ _
     rw [hm]
     unfold mag16
     omega
@@ -52,20 +52,20 @@ theorem widths_eval (mode : Policy) (valid : valid v) (hs : natural env s = sign
     rw [hm]
     unfold mag16
     omega
-  simp only [widths, Tree.eval, zero, tiny, spec]
+  simp only [widths, Tree.eval, zero, large, spec]
+  split
+  · split
+    · exact leaf mode valid hm (special_eval hs hm (by assumption) ok.2)
+    · exact leaf mode valid hm (normal_eval hs hm (by assumption) (by omega) ok.2)
   split
   · rename_i h
     apply leaf mode valid hm
     rw [hs]
     simp only [pattern, extend, h.1, h.2, ↓reduceIte, Floating.encoding, Nat.zero_mul, Nat.add_zero]
     rfl
-  split
-  · rename_i nz low
+  · have low : v.exponent = 0 := by omega
     have frac : natural env m = v.fraction := by simpa [mag16, low] using hm
     exact leaf mode valid hm (tiny_eval hs frac low (by omega) ok.2)
-  split
-  · exact leaf mode valid hm (special_eval hs hm (by assumption) ok.2)
-  · exact leaf mode valid hm (normal_eval hs hm (by assumption) (by omega) ok.2)
 
 theorem widen_law (mode : Policy) : WordLaw (widening mode) (wideWord mode) := by
   refine ⟨rfl, rfl, ?_⟩

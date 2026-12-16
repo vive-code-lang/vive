@@ -32,13 +32,13 @@ def adjust (mode : Policy) (m y : Term) : Term :=
   | .quiet => Term.choose nan (.bin .bor y (.lit 0x400000)) y
   | .canonical => Term.choose nan (.lit 0x7fc00000) y
 
-def align (m : Term) := Term.bin .sub (.count .high m) (.lit 53)
+def align (m : Term) := Term.count .high m
 
 def tiny (s m : Term) :=
   let k := align m
-  let e := Term.bin .shl (.bin .sub (.lit 112) k) (.lit 23)
-  let f := Term.bin .shl m (.bin .add k (.lit 13))
-  Term.bin .bor s (.bin .add e f)
+  let e := Term.bin .shl (.bin .sub (.lit 166) k) (.lit 23)
+  let f := Term.bin .shr (.bin .shl (.bin .shl m k) (.lit 1)) (.lit 41)
+  Term.bin .bor (.bin .bor s e) f
 
 def special (s m : Term) :=
   let f := Term.bin .shl (.bin .band m (.lit 0x3ff)) (.lit 13)
@@ -48,9 +48,9 @@ def normal (s m : Term) := Term.bin .bor s (.bin .add (.bin .shl m (.lit 13)) (.
 
 def widths (mode : Policy) (s m : Term) : Tree :=
   let result := fun y => Tree.accept (.word (adjust mode m y))
-  .branch (Test.ofCmp .eq m (.lit 0)) (result s) <|
-    .branch (Test.ofCmp .lt m (.lit 0x400)) (result (tiny s m)) <|
-      .branch (Test.ofCmp .le (.lit 0x7c00) m) (result (special s m)) (result (normal s m))
+  .branch (Test.ofCmp .le (.lit 0x400) m)
+    (.branch (Test.ofCmp .le (.lit 0x7c00) m) (result (special s m)) (result (normal s m)))
+    (.branch (Test.ofCmp .eq m (.lit 0)) (result s) (result (tiny s m)))
 
 def widen (mode : Policy) : Schema := ⟨.word, .word, widths mode (sign (.input 0)) (magnitude (.input 0))⟩
 
