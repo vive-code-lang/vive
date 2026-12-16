@@ -5352,6 +5352,7 @@ The supplied name then binds in the caller's rows too. If it spells
 `i`, `{key}` reads the worker input and a captured `place i` retains
 its identity. This also holds when `syntax key=i` supplies the default
 name. In that worker, `{i}` still reads the captured place.
+The same rule MUST hold for a protected `syntax {key}=i` input.
 If the caller supplies the binder, bare `i` in the fragment can
 still name its own place. With the fragment's default, bare `i`
 names the worker input. A call forwarding `i` with `..` uses the

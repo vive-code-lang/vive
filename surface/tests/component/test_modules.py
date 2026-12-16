@@ -1151,6 +1151,18 @@ pub fn run() -> dst:word
             self.assertEqual(actual['observation']['result'], price)
         self.assertNotEqual(*reports)
 
+    def test_marked_worker_input_keeps_the_captured_place(self):
+        source = """fragment Bind(place key, syntax g, syntax {inner}=key)
+  g := fn({inner}:word):word
+    return {key} *% 100 +% {inner} *% 10 +% key
+pub fn probe(seed:word):word
+  item := seed
+  expand Bind(item,saved)
+  return saved(3)?
+"""
+        run = request('run', path='main.vive', source=source, entry='probe', inputs=[1])
+        self.assertEqual(run['observation']['result'], 133)
+
     def test_substituted_worker_inputs_keep_their_role_scopes(self):
         lib = """places: u8
 pub fragment Use(place dst,syntax put)

@@ -4339,6 +4339,7 @@ To let the block name the worker's argument, pass its name to a
 `syntax key` input and write `fn({key}:word)`. With `place value`
 and `syntax key=value`, you can omit `key`. Inside the worker,
 `{key}` reads its argument and `{value}` reads the captured place.
+Declaring `syntax {key}=value` keeps those two reads distinct.
 Bare `value` depends on who supplied the name. With the default
 it names the argument. When the caller passes `value` as `key`,
 it names the fragment's place. A call with `..` follows bare `value`.

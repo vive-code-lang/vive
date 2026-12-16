@@ -227,7 +227,7 @@ def workerInput (s : Callables) (owner : String × Nat) (name : String) :=
     mark occurs on both reads, but only the slot names the worker. -/
 def workerAlias? (s : Callables) (t : Token) : Option String := do
   guard ((t.role matches .privateWord _ none) ||
-    ((t.role matches .composed _) && (t.privateSpelling? t.text).isSome))
+    ((t.role matches .composed _ | .spelling _) && (t.privateSpelling? t.text).isSome))
   let row ← s.bodySites[t.sourceLine-1]?
   let .bound name (some input) offset := row.token t.sourceColumn | none
   if offset == 0 && !input.declared then return "{" ++ Family.unbraced name ++ "}"
