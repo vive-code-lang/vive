@@ -5427,6 +5427,9 @@ MUST shadow the outer one even if the outer cell supplies a place.
 A worker returning a reference through that column MUST derive it
 from the place selected by the inner declaration, even when the
 caller’s column and the name it supplies have the same spelling.
+If nested headers bind distinct braced roles `{col}` and `` {`col`} ``,
+declaring a bare local `col` MUST preserve each role’s own selection,
+including when a helper uses it to return a reference.
 The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.

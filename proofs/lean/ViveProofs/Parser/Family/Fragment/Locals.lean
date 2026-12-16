@@ -354,11 +354,11 @@ theorem parameter_scope {row : RowOrigin} {id : String × Nat} (site : row.state
 
 /-- A body forwards the input it used and retains all previous selections. -/
 theorem supplied_scope {row : RowOrigin} {id : String × Nat} {e : LocalKey}
-    (site : row.statement? = some id) (input : e.declared = false)
+    (site : row.statement? = some id) (input : e.declared = false ∨ Family.inBraces key)
     (whole : row.selected key (some e) 0 = false)
     (read : row.token col = .bound key (some e) 0) :
     (row.token col).uses row = (id,.supplied key) :: (e.parameters.lookup 0).getD [] := by
-  simp [read, TokenOrigin.uses, Id.run, site, whole, input]
+  simp [read, TokenOrigin.uses, LocalKey.suppliesName, Id.run, site, whole, input]
 
 /-- Putting an annotation after the formal name preserves each
     operand selection at its new column. -/

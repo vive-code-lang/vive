@@ -101,6 +101,31 @@ pub fn caller() -> answer:word
                 self.source.write_text(caller.replace("@{b}", "@{a}"))
                 self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
 
+    def test_forwarded_braced_role_keeps_its_lender_beside_a_bare_local(self):
+        source = """record Job value:word derive copy forget
+fragment Read(place dst,syntax {key},place a,place b)
+  f := fn(x:word) -> r:&word@{a}
+    return &{key}.value
+  q := f(0)?
+  ref.word(dst,q)
+  drop(q)
+fragment Select(place dst,syntax `col`,place a,place b)
+  static for {col} in [a]
+    static for col in [b]
+      static for {`col`} in [b]
+        expand Read(dst,{col},a,b)
+pub fn caller() -> answer:word
+  x := Job(11)
+  y := Job(23)
+  i:&Job := &x
+  j:&Job := &y
+  static for {choice} in [peer]
+    expand Select(answer,{choice},i,j)
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (11,))
+        self.source.write_text(source.replace("@{a}", "@{b}"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "must derive from")
+
     def test_repeated_braced_index_keeps_the_inner_place(self):
         fn = self.export("""fragment Edit(place dst, place left, place right)
   static for {slot} in [left]

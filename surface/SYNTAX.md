@@ -3103,6 +3103,9 @@ inner index. If `{choice}` selects `peer`, a fragment can receive
 `{choice}` as the name of a bare column. Its nested `{peer}`
 column then supplies the place read by `&{peer}.value`. This also
 works if the caller uses `static for {peer} in [peer]`.
+If the fragment binds `{col}` to `a` and `` {`col`} `` to `b` in
+nested loops, a bare local `col` leaves both choices intact.
+Passing `{col}` to a helper still selects `a`.
 See the [relay examples](../core/tests/integration/source_forms/logical_calls/native_templates.py).
 
 If a caller binds `` `T` `` to `u16` and passes `` `T` `` for `syntax T`,

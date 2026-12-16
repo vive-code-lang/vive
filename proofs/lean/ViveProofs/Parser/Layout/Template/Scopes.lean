@@ -301,7 +301,8 @@ theorem helper_hole (scope : Lexical) (t : Token)
     exact hole.1.1
   intro bare
   have view : scope.columns env t =
-      if bare != key && env.contains bare && !scope.free t bare then env.erase key else {} := by
+      if bare != key && env.contains bare && !scope.free t bare ||
+          (explicitKey? env t).any (· != key) then env.erase key else {} := by
     have public_ : ('{' == Vive.Identifier.privatePrefix.front) = false := by decide
     simp [Lexical.columns,active,hole,column_,start,present,denied,bare,public_]
   rw [view]
@@ -313,7 +314,8 @@ theorem helper_hole (scope : Lexical) (t : Token)
     refine ⟨by simp,?_⟩
     intro distinct local_
     have absent : env[bare]? = none := by
-      simpa [distinct,local_,Std.HashMap.contains_eq_isSome_getElem?] using missing
+      simp [distinct,local_,Std.HashMap.contains_eq_isSome_getElem?] at missing ⊢
+      exact missing.1
     simp [absent]
 
 end ViveProofs.Parser.Layout.Template

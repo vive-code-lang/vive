@@ -587,7 +587,7 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
       out := f out i (s.extract ⟨pos⟩ (s.next stop))
   return out
 
-/-- An inaccessible braced key must not hide a visible bare key.
+/-- An inaccessible braced key must not hide a visible bare key or slot.
     Otherwise defer the token with all its source offsets intact. -/
 @[inline] def Lexical.columns (lex : Lexical) (env : Substitution.Bindings) (t : Token) :=
   -- A complete private address carries a spelling. Pending suffixes
@@ -598,7 +598,8 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
       let part := if i == 0 then t else component t i
       if key.front != '{' || !env.contains chosen || !lex.unsupplied part chosen then env else
         let bare := Family.unbraced chosen
-        if bare != chosen && env.contains bare && !lex.free part bare then env.erase chosen else {}
+        if bare != chosen && env.contains bare && !lex.free part bare ||
+            (explicitKey? env part).any (· != chosen) then env.erase chosen else {}
     if Family.bracedName t.text then select env 0 t.text
     else if t.text.contains '{' then
       let marks := match t.role with | .composed parts => parts | _ => []
@@ -939,12 +940,12 @@ private def Lexical.headerInput? (lex : Lexical) (scope : Scope) (t : Token) : O
   let prior := if value?.isSome then t.text else Family.parameterKey t
   let row ← lex.rows[t.sourceLine-1]?
   let .bound key (some arg) 0 := row.token t.sourceColumn | none
-  guard (!arg.declared)
+  guard (arg.suppliesName key)
   -- A syntax default can carry a declared input's private name.
   -- Binding that name leaves the constant available to expressions.
   if privateName prior then
     let captured := row.fragment.any fun f => f.keys.fold (init:=false) fun found name input =>
-      found || input.declared && (row.caller[name]?).map privateSymbol == some prior
+      found || !input.suppliesName name && (row.caller[name]?).map privateSymbol == some prior
     guard (!captured)
   let recipient ← row.statement?
   let site? := match t.role with
