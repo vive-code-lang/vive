@@ -5938,7 +5938,10 @@ Suppose `syntax post=Page,syntax pre=Cover` are inputs. Loops over
 default name `Cover_Page`. Pass `Fold` for `post` to select
 `Cover_Fold`. The provider can bind `layout` in `[{title}_{part}]`
 and pass `{layout}` through a private helper to your callback.
-Its pin still includes both layouts.
+Its pin still includes both layouts. The same holds if you add
+`syntax rows=[(pre,post)]` after the two inputs. A helper can
+take `rows` and expand `{title}_{part}` for `(title,part) in rows`.
+Leaving `rows` at its default still lets you override `post`.
 
 An item can supply just part of a type name. If you pass `[Lane]`,
 a helper that reads `{item}_Width.bit_width` selects your `Lane_Width`.

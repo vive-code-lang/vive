@@ -6741,6 +6741,33 @@ pub fn run() -> dst:word
         run = request("run", path="main.vive", source=client, files={"issuer.vive": issuer}, entry="run")
         self.assertEqual(run["observation"]["result"], 16)
 
+    def test_saved_cells_keep_independent_overrides_across_a_shadowing_row(self):
+        issuer = """bytefields Book_A_A 4 tag:u8@0
+bytefields Book_B_A 5 tag:u8@0
+bytefields Book_A_B 6 tag:u8@0
+bytefields Edge_A_B 7 tag:u8@0
+fragment Send(place dst,syntax W,syntax key)
+  expand W(dst,key)
+pub fragment Give(place dst,syntax F,syntax part=A,syntax part_=A,syntax root=Book,syntax items=[(root,part)])
+  static for {part} in [Edge]
+    static for (title,leaf) in items
+      expand Send(dst,F,{title}_{leaf}_{part_})
+"""
+        client = """import issuer (Give)
+bytefields Book_B_A 8 tag:u8@0
+fragment Read(place dst,syntax label)
+  dst = {label}.extent
+pub fn probe() -> dst:word
+  first := word(0)
+  expand Give(first,Read,B)
+  expand Give(dst,Read,A,B)
+  dst = first *% 10 +% dst
+"""
+        api = request("api", path="issuer.vive", source=issuer)
+        self.assertEqual({t["name"] for t in api["byteLayouts"]}, {"Book_A_A", "Book_B_A", "Book_A_B"})
+        run = request("run", path="app.vive", source=client, files={"issuer.vive": issuer}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 56)
+
     def test_a_caller_selected_helper_receives_completed_quoted_names(self):
         issuer = """bytefields Cover_Page 7 tag:u8@0
 bytefields Edge_Page 8 tag:u8@0

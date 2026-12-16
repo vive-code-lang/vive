@@ -528,6 +528,7 @@ private structure OperandScope where
   dispatch : List Frame.Family
   procedural : Bool
   sites : Thunk ColumnSites
+  inDefault := false
 
 private abbrev WorkerBindings := Std.HashMap String (List Fixed)
 
@@ -3100,9 +3101,9 @@ private def OperandScope.acquires (o : OperandScope) (text key : String) :=
 /-- The same written collection supplies roles and type operands. -/
 private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array OperandScope)
     (i : Nat) (text : String) (reader : Origin) (known : Captured) (forwarded := false)
-    : Option (OperandScope × Array (Array String) × Nat) := do
+    (openDefault := false) : Option (OperandScope × Array (Array String) × Nat) := do
   let o ← tuples[i]?
-  guard (text.front == '[')
+  guard (text.front == '[' && (!openDefault || o.inDefault))
   let home := o.family.definitionId
   let mut acquired := false
   let mut o := o
@@ -3114,7 +3115,8 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
           else {site := reader,text := key}
         o := {o with early := o.early.insert key (some a)}
         acquired := true
-  guard (acquired || forwarded && reader.1 != home.1 || o.early.values.any fun a => a.any (·.site != home))
+  guard (if openDefault then o.early.values.any fun a => a.any (!·.literal)
+    else acquired || forwarded && reader.1 != home.1 || o.early.values.any fun a => a.any (·.site != home))
   let loop ← group.loops.head?
   let values ← group.rows?
   let width := (← values[0]?).size
@@ -3288,30 +3290,51 @@ private def columnSources (home : Origin) (rows : Scopes) (inputs : Captured)
 
 /-- A supplied collection can contain the same spelling from several
     files. Interpret its written cells in the scope that supplied them. -/
-private def projectedOperands (b : Review) (owner : OperandScope) (tuples : Array OperandScope) : OperandScope := Id.run do
-  if owner.loops.isEmpty || tuples.isEmpty || !(b.hasTypes.get || b.hasCatalogs.get) then return owner
+private def projectedOperands (b : Review) (owner : OperandScope) (tuples : Array OperandScope)
+    (openDefault := false) : OperandScope × Links := Id.run do
+  if owner.loops.isEmpty || tuples.isEmpty || !(openDefault || b.hasTypes.get || b.hasCatalogs.get) then return (owner,{})
   let groups := owner.sites.get.rows
   let mut rows := owner.loops.toArray
   let mut inputs := owner.local_
+  let mut early := owner.early
+  let mut copied : Links := {}
   for g in loopScopes groups (groups.sites[owner.line]?.getD 0), j in [:rows.size] do
     let some (i,text) := (input? owner.links.get g.dependency).bind Link.tuple? | continue
-    let some (o,cells,ordinal) := mixedCells? g tuples i text owner.family.definitionId owner.local_ true | continue
+    let some (o,cells,ordinal) := mixedCells? g tuples i text owner.family.definitionId owner.local_ true openDefault | continue
     let mut spellings : Keys := {}
-    if o.family.definitionId != owner.family.definitionId then
-      -- Name a forwarded operand by its first position in the list.
-      -- Preserve the distinction between quoted and plain cells.
+    if openDefault || o.family.definitionId != owner.family.definitionId then
       for row in cells, r in [:cells.size] do
         for cell in row, c in [:row.size] do
           if spellings.contains cell then continue
-          let some a := (if composed cell then composedName o.family.definitionId o.early cell else none) <|>
-            fixedName o.family.definitionId o.early cell | continue
-          let label := s!"`{Frame.Family.roleKey g.dependency}.{r}.{c}`"
-          inputs := inputs.insert label (some a)
-          spellings := spellings.insert cell label
-    let cells := if spellings.isEmpty then cells else cells.map (·.map (fun k => spellings.getD k k))
+          if openDefault then
+            -- A list default reads a preceding input before a loop can
+            -- shadow it. Keep both the binding and its public spelling.
+            let some a := (argument? o.early cell).filter (!·.literal) | continue
+            let some link := input? o.route.get cell | continue
+            let mut slot := Frame.Family.roleKey cell
+            while (input? inputs (marker slot)).isSome ||
+                owner.loops.any (fun l => l.names.any fun k => Frame.Family.roleKey k == slot) do
+              slot := slot.push '_'
+            let label := marker slot
+            inputs := inputs.insert label (some a)
+            early := early.insert label (some a)
+            copied := copied.insert label link
+            spellings := spellings.insert cell label
+          else
+            -- Give each forwarded cell a name in its supplying scope.
+            let some a := (if composed cell then composedName o.family.definitionId o.early cell else none) <|>
+              fixedName o.family.definitionId o.early cell | continue
+            let label := s!"`{Frame.Family.roleKey g.dependency}.{r}.{c}`"
+            inputs := inputs.insert label (some a)
+            spellings := spellings.insert cell label
+    if openDefault && spellings.isEmpty then continue
     rows := rows.modify j fun loop => {loop with
-      rows := loop.rows.zipWith (fun row raw => row.extract 0 ordinal ++ raw) cells}
-  return {owner with local_ := inputs,loops := rows.toList}
+      rows := loop.rows.zipWith (fun row raw => row.extract 0 ordinal ++ raw.mapIdx fun c cell =>
+        spellings.getD cell (if openDefault then row[ordinal+c]! else cell)) cells}
+  if openDefault && copied.isEmpty then return (owner,{})
+  let restore := fun (ls : Thunk Links) =>
+    if copied.isEmpty then ls else ls.map fun values => values.insertMany copied.toList
+  return ({owner with early,local_ := inputs,loops := rows.toList,links := restore owner.links,route := restore owner.route},copied)
 
 -- A selector can use a supplied name before rebinding. An unmatched
 -- quoted cell or explicit hole can keep its lexical spelling.
@@ -4036,7 +4059,7 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
       let route := Thunk.pure names
       let inputs := Thunk.mk fun _ => syntaxKeys family
       let local_ := selected?.elim earlier fun args => earlier.map fun key _ => args[key]!
-      let owner : OperandScope := ⟨family,0,earlier,route,local_,route,inputs,[],[],f.statements,.pure {}⟩
+      let owner : OperandScope := ⟨family,0,earlier,route,local_,route,inputs,[],[],f.statements,.pure {},true⟩
       let part? := rangeKey? earlier text
       let prior? := (part?.bind (input? names)).bind Link.tuple?
       let home := prior?.elim (← get).tuples.size Prod.fst
@@ -5936,7 +5959,7 @@ private def retainedLists (b : Review) (tuples : Array OperandScope) (caller : O
     let owner := if !range then owner else owner.inRows caller.family caller.loops caller.dispatch caller.sites
     -- Lists from different sites can carry the same name at different prices.
     let (row,source) := forwardedOperands (Json.mkObj [("operands",.str key.2)]) key.2 slots
-    let view := projectedOperands b owner tuples
+    let view := (projectedOperands b owner tuples).1
     let reads := expressionReads owner.family b view.local_ owner.links owner.inputs view.loops
       owner.procedural source (operands? := some c)
     let reads := if range || reads.layouts.isEmpty then reads else
@@ -7201,8 +7224,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if !needs.isEmpty then guards := {site := j,inputs := needs} :: guards
         modify fun r => {r with openNames := openNames.map (f.definitionId,·) ++ r.openNames}
       unless tags.isEmpty do modify fun r => {r with cells := tags ++ r.cells}
-      let operands := owner?.getD ⟨f,j,keys,route,local_,links,inputs,loops,dispatch,procedural,sites⟩
-      let ⟨f,line,keys,route,local_,links,inputs,loops,dispatch,procedural,sites⟩ := operands
+      let operands := owner?.getD ⟨f,j,keys,route,local_,links,inputs,loops,dispatch,procedural,sites,false⟩
+      let (operands,defaults) := projectedOperands b operands (← get).tuples (openDefault := true)
+      let rebound := !defaults.isEmpty
+      let ⟨f,line,keys,route,local_,links,inputs,loops,dispatch,procedural,sites,_⟩ := operands
       let record (row : Json) (reads? : Option (List String)) (pos : Nat) (calls : List GuardCall) :
           StateM Reads (List GuardCall) := do
         let reads? := reads? <|> if plan?.isSome && passed?.isSome then some [] else none
@@ -7230,7 +7255,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let operands? := if call.suppliedRoot then some call.operands else none
         let tuples := (← get).tuples
         let read := fun text =>
-          let view := projectedOperands b operands tuples
+          let view := (projectedOperands b operands tuples).1
           expressionReads f b view.local_ links inputs view.loops procedural text (operands? := operands?)
         let mut item : CatalogReads := {}
         if procedural && !loops.isEmpty && owner?.isNone && shadows?.isNone && !dynamic then
@@ -7315,7 +7340,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let exact := precise || loops.isEmpty || (!interpolated && exactColumns loops &&
           !target.operands.any (fun p => p.supplied?.isSome && !omitted p))
         let slots? := if exact || g.assembly || target.row?.isSome then none else
-          if enclosing?.isSome || owner?.isSome || dynamic || site.any (·.selected?.isSome) then statementRows f local_ loops else
+          -- Cached slots precede any bindings restored from a list default.
+          if rebound || enclosing?.isSome || owner?.isSome || dynamic || site.any (·.selected?.isSome) then statementRows f local_ loops else
           (columns.get[selectors.get.sites[j]!]?).bind Thunk.get
         let late := procedural && !g.assembly && !loops.isEmpty && !precise
         let nested := procedural && !g.assembly && (late || early?.isSome) &&
@@ -7478,7 +7504,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let site? := (homes.find? (·.1 == k)).map Prod.snd
                 -- The supplied cell carries its owner's spelling. An
                 -- open column still has no fixed value at this site.
-                let supplied := (argument? local_ v).isSome && site?.any (·.literal)
+                let supplied := !defaults.contains v && (argument? local_ v).isSome && site?.any (·.literal)
                 let home := site?.elim f.definitionId (·.home)
                 let value := if supplied then issue home {} (.pure {}) v none else issue home local_ bindings v none
                 if chosenOperands.contains k then
@@ -7589,7 +7615,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let item := match cached? with
                   | some (_,item) => item
                   | none =>
-                    let item := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} operands supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
+                    let displayed := if rebound then target.operands else operands
+                    let item := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} displayed supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
                     {item with row,layouts := plainLayouts roles ++ item.layouts}
                 set {next with rowInputs := item.rowInputs ++ previous}
