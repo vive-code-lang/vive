@@ -2183,6 +2183,12 @@ pub family Bill(name,apply)
     before = capture(worker)
     assert capture(worker.replace("Paid = u8", "Paid = u32")) != before
     assert capture(worker.replace("Spare = u16", "Spare = u64")) == before
+    nested = worker.replace("Bill(name,apply)", "Bill(name,apply,`labels`)")
+    nested = nested.replace("static key := nameof(Names,1)\n    expand",
+                            "static for labels in [Names]\n      static key := nameof({labels},1)\n      expand")
+    assert capture(nested.replace("Spare = u16", "Spare = u64")) != capture(nested)
+    same = nested.replace("for labels", "for `labels`")
+    assert capture(same.replace("Spare = u16", "Spare = u64")) == capture(same)
     emitted = worker.replace("    static key := nameof(Names,1)\n", "")
     emitted = emitted.replace("  pub fn", "  static key := nameof(Names,1)\n  pub fn")
     assert capture(emitted.replace("Paid = u8", "Paid = u32")) == capture(emitted)

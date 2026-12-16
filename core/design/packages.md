@@ -785,6 +785,10 @@ With a plain `syntax labels` input, `` nameof(`labels`,1) ``
 can still read a local catalog called `labels`. Check only the
 selected member in that case.
 In a declaration family, check **where you bind the name**.
+For `` family Bill(name,apply,`labels`) ``, suppose the generated
+function reads `nameof({labels},1)`. Inside `static for labels in [Names]`,
+the catalog still comes from the quoted input. Writing
+`` static for `labels` in [Names] `` selects `Names` instead.
 With `static book := nameof(Names,1)` inside an emitted
 `pub fn name()`, an operand `book` can select your file’s
 `Paid`. With that binding before the heading, the complete

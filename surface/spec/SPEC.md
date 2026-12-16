@@ -6728,7 +6728,9 @@ applies in assembly fragments and projected code rows.
 When a caller supplies the catalog and the fragment passes the member
 name to a helper, the review MUST include the types and catalogs that
 name can select in the fragment's file. This includes a quoted or
-protected catalog parameter.
+protected catalog parameter. Inside a generated function, a hole
+for a quoted catalog input keeps that input across a bare column of
+the same name. A column declared with the quoted name can bind it.
 
 `static if` requires a Boolean constant expression. A true value selects its indented body. A false value selects the optional `static else` body, which must be the next sibling at the same indentation. Only the selected statements enter the enclosing scope and undergo type checking. A plain `else` pairs with a run-time `if` after expansion. A Boolean binding such as `static wide := n > 1` substitutes `true` or `false`, so both `static if wide` and `if wide` can use it directly.
 

@@ -3596,9 +3596,15 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
       let rank := loops.length - depth i
       let outer := selected.drop rank
       let replace := fun (xs : Array String) (keys : Keys) => xs.map fun name =>
-        if Frame.Family.bracedName name && !keys.contains name && (input? env name).isSome &&
-            (env.contains name || !keys.contains (Frame.Family.unbraced name)) then name
-        else Frame.bindName keys name
+        if !Frame.Family.bracedName name || keys.contains name || (input? env name).isNone then
+          Frame.bindName keys name else
+        if env.contains name then name else
+        let plain := Frame.Family.unbraced name
+        -- A generated heading binds the hole to the formal's spelling.
+        -- In a fragment the bare column can supply that hole directly.
+        let key := if env.contains plain then plain else "`" ++ plain ++ "`"
+        if f.statements || key.front != '`' then keys.getD plain name else
+          (keys[key]? <|> keys[marker key]? <|> keys[marker (Source.memberName key)]?).getD name
       let (args,rows) := loopRows replace (.pure env) outer (ts.map (·.text))
       let fixed := literals args.get
       let mut choices := #[]
