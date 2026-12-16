@@ -3,7 +3,7 @@ import ViveProofs.CoreSyntax.Physical.Bytes.Extent
 
 /-! A set substitutes only its source operand. A call substitutes
     actuals before the first successor, preserving the callee and
-    continuation words. Other operations have no record receivers. -/
+    continuation words. Moves and drops refer only to places. -/
 namespace ViveProofs.CoreSyntax.Physical.Bytes
 open Vive.Core (ByteFields)
 open Types (Each each_iff)
@@ -20,7 +20,10 @@ def Adjust (ls : List ByteFields) (record : String → ByteFields.Receiver) (cmd
   if Vive.Source.Call.direct cmd then CallInputs ls record args out else
     match cmd,args with
     | "set", [dst,src] => ∃ x, Extent ls record src x ∧ [dst,x] = out
-    | _,_ => Each (Extent ls (fun n => match record n with | .slot => .slot | _ => .layout)) args out
+    | "drop",_ | "move",_ => args = out
+    | _,_ => Each (Extent ls (fun n => match record n with
+        | .record => if ls.any (·.name == n) then .layout else .slot
+        | kind => kind)) args out
 
 theorem extents_iff {xs : List String} :
     xs.mapM (ByteFields.extentWord ls record) = .ok ys ↔ Each (Extent ls record) xs ys := by
@@ -32,7 +35,7 @@ theorem adjust_iff : ByteFields.extentArgs ls record cmd args = .ok out ↔ Adju
   dsimp only
   split
   · cases args <;> simp [CallInputs,span_eq,bind_iff,extents_iff,actual,pure,Except.pure] <;> rfl
-  · split <;> simp_all [bind_iff,extent_iff,extents_iff,pure,Except.pure] <;> rfl
+  · split <;> simp_all [-List.any_eq_true,bind_iff,extent_iff,extents_iff,pure,Except.pure] <;> rfl
 
 def Needed (args : List String) := ∃ arg ∈ args, Ending arg
 

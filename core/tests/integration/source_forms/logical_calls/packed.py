@@ -510,6 +510,21 @@ pub fn caller(edit data:mutbytes, i j:word):word
             result = WORD(999)
             assert not fn(data, 3, 0, 2, c.byref(result))
             assert result.value == 999 and list(data) == [2, 1, 1]
+    def test_drop_and_refill_extent_field(self):
+        text = """bytefields row 8 kind:u8@0
+record Cell extent:owner
+pub fn caller(n:word):word
+  using row := Cell(owner.new(1)?)
+  replacement := owner.new(n)?
+  place first = row.extent
+  drop first
+  first = move replacement
+  return first.len
+"""
+        for source in (text, self.saved(text)):
+            fn = self.export(source, [WORD], outputs=1)
+            assert observe(fn, 23) == (23,)
+
     def test_wire_selector_and_payload_in_nested_scope(self):
         fn = self.export("""bytefields Header 8 tag:u8@1
 pub fn caller(edit data:mutbytes, n:word) -> size value sample:word

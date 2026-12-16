@@ -71,9 +71,11 @@ def isExtent (token : String) : Bool :=
 inductive Receiver where
   | slot | record | layout
 
-def Receiver.slotOrLayout : Receiver → Receiver
-  | .slot => .slot
-  | _ => .layout
+/-- A numeric position still prefers a visible layout to a projected field. -/
+def operandReceiver (layouts : List ByteFields) (receiver : String → Receiver) (name : String) : Receiver :=
+  match receiver name with
+  | .record => if layouts.any (·.name == name) then .layout else .slot
+  | kind => kind
 
 def extentWord (layouts : List ByteFields) (receiver : String → Receiver) (token : String) : Result String := do
   if isExtent token then
@@ -96,7 +98,8 @@ def extentArgs (layouts : List ByteFields) (receiver : String → Receiver)
     return callee :: ((← actuals.mapM (resolve receiver)) ++ edges)
   match command, args with
   | "set", [dst, src] => pure [dst, ← resolve receiver src]
-  | _, _ => args.mapM (resolve (Receiver.slotOrLayout ∘ receiver))
+  | "drop", _ | "move", _ => pure args
+  | _, _ => args.mapM (resolve (operandReceiver layouts receiver))
 
 /-- The fourth operand distinguishes a typed offset from a named field. -/
 def fieldArgs? (layouts : List ByteFields) (command : String) (args : List String) :
