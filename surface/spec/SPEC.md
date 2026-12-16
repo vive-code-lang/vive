@@ -5478,6 +5478,10 @@ Review of a helper default MUST follow the selected spelling.
 Across separate rows, an explicit override can make the same operand
 select a different column. Template review MUST include helper
 defaults reachable through both selections.
+For example, pass `apple` to `syntax col` and bind `col` to
+`First`, then to `Second` in a nested row. Forwarding `apple`
+supplies `First`. Forwarding `{apple}` supplies `Second`.
+Template review MUST follow the spelling in the call.
 A public input can supply a column name through a private fragment.
 If `{name}` supplies `apple` to `syntax col`, a subsequent
 `static for {col} in [pear]` can make the bare operand `apple`

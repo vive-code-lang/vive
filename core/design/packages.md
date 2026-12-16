@@ -1391,6 +1391,12 @@ price in `constants` even if the public default selects `Book_apple`.
 Review prices reachable through overrides before updating an explicit
 template pin.
 
+Suppose you pass `apple` to `syntax col`. The fragment binds `col`
+to `First` and then to `Second` in a nested row. Passing `apple`
+to a helper selects `First`. Passing `{apple}` selects `Second`.
+Before updating the pin, check the helper default against the catalog
+selected by that spelling.
+
 Two nested rows may bind `` `col` `` and ``{`col`}``. Under
 ``syntax `col`=First``, these rows can give an operand `{col}` different
 catalogs depending on the caller's spelling. For example, let the

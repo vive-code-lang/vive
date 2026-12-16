@@ -2698,6 +2698,28 @@ pub fragment Quote(place out, syntax {name}=another)
                 changed = request("api", path="lib.vive", source=lib.replace(f"Buy={price}", "Buy=9"))
                 self.assertEqual(changed["fingerprint"] != pin, price == 6)
 
+    def test_rebinding_a_column_keeps_the_original_supplied_name(self):
+        text = """codes First = Buy=7
+codes Second = Buy=8
+fragment Price(place out, syntax book, n:word=word({book}::Buy))
+  out = n
+fragment Choose(place dst, syntax col)
+  static for col in [First]
+    static for col in [Second]
+      expand Price(dst,apple)
+pub fragment Quote(place out)
+  expand Choose(out,apple)
+"""
+        app = "import lib (Quote)\npub fn main()-> n:word\n  expand Quote(n)\n"
+        for operand, value in (("apple", 7), ("{apple}", 8)):
+            src = text.replace("Price(dst,apple)", f"Price(dst,{operand})")
+            run = request("run", path="app.vive", source=app, files={"lib.vive": src}, entry="main")
+            self.assertEqual(run["observation"]["result"], value)
+            pin = request("api", path="lib.vive", source=src)["fingerprint"]
+            for price in (7, 8):
+                changed = request("api", path="lib.vive", source=src.replace(f"Buy={price}", "Buy=19"))
+                self.assertEqual(changed["fingerprint"] != pin, price == value)
+
     def test_a_marked_override_can_choose_the_other_column(self):
         text = """codes First = Buy=7
 codes Second = Buy=8
