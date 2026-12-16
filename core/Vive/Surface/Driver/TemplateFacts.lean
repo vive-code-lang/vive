@@ -5570,7 +5570,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       guards := {site := j,inputs := [f.body[j]!]} :: guards
     let region := regions[k]!
     let env := region.env
-    if layoutSlot b f.body[j]! then layoutLines := layoutLines.push j
+    if !f.assembly && layoutSlot b f.body[j]! then layoutLines := layoutLines.push j
     let local_ := shadows?.elim region.inputs.values fun shadow => shadow j region.inputs.values
     let group := selected.groups[k]?
     let fields? := group.bind (·.fields?)

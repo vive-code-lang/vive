@@ -650,6 +650,7 @@ The same view shows the typed inputs and exits of a generated
 For conditional assembly, open the worker’s `selections`. If a branch
 calls a guarded `asm fragment`, its `expansions` show the argument
 and condition that decide which instructions the branch can emit.
+An instruction operand such as `v18.{lanes}{cell}` adds no byte layout.
 Check static range bounds as well. An empty range emits nothing.
 The report gives each grouped field its type, so `x y:word`
 appears as `x:word y:word`.

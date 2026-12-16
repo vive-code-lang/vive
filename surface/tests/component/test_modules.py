@@ -128,6 +128,22 @@ pub fn probe() -> dst:word
             self.assertEqual(observe(provider.replace(private, 'u32'), pick.replace(private, 'u32'), value), old)
             self.assertEqual(observe(provider, pick.replace('u64', 'u32'), value), old)
 
+    def test_vector_registers_leave_private_byte_layouts_out_of_the_offer(self):
+        source = """type Other = bytes<u16le>
+asm fragment Advance(stride=32)
+  add x13, x13, #{stride}
+pub asm fragment Load width cell
+  static lanes := 16 / width
+  ld2 {v18.{lanes}{cell}, v19.{lanes}{cell}}, [x13]
+  expand Advance
+"""
+        def promise(text):
+            return request('api', path='lib.vive', source=text)['fingerprint']
+
+        base = promise(source)
+        self.assertEqual(base, promise(source.replace('u16le', 'u64be')))
+        self.assertNotEqual(base, promise(source.replace('stride=32', 'stride=64')))
+
     def test_inline_rows_keep_the_dispatcher_and_operand_together(self):
         issuer = """import shop (Relay)
 asm fragment Fee(price=7)

@@ -541,6 +541,8 @@ Each entry gives its `kind`, ordered `parameters`,
 `requires_body` and declared `arithmetic` mode. The optional `roles`
 object gives the captured default place type and named input roles,
 including their edit permissions and field bindings. Assembly fragments also set `assembly` to true.
+An instruction operand such as `v18.{lanes}{cell}` names a register
+arrangement. It MUST NOT add a byte layout to the review.
 A typed input and a syntax default supplying its type refer to the
 definition’s scope. A `signature` displays the caller’s visible
 spelling. A syntax parameter at the root of a qualified type keeps
