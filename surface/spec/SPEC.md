@@ -5653,7 +5653,10 @@ counts only whole cells. Reading `.stride` still evaluates the receiver
 and checks its windows, even when the element width is constant.
 Declared fields, built-in scalar layouts and the receiver's properties
 take precedence over a layout alias with the same spelling. For example,
-`src.len` counts elements even when `len` names a packed type. A
+`src.len` counts elements even when `len` names a packed type. For
+`type len = bytes<u16be>` and plain `src:bytes`, `src.len[i]` is an
+error. Give the layout a distinct name or bind `row:len := src[..]`
+and read `row[i]`. A
 `capacity` alias can select cells of a byte view. On a buffer,
 `items.capacity` counts how many elements the buffer can hold. In
 `bytes<u16le>` and `src.u16le[i]`, `u16le` always selects the fixed

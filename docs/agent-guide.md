@@ -495,7 +495,7 @@ Cuts retain lenders. Compute scalars first. `on fail fail src` lends all. `read(
 | `for i, v in src.u32le` | Cell index and word. Skips tails. |
 | `src[4..].u32le`, `src.u32le[4..]` | Skip four bytes or four cells. |
 
-Suffix `u16 u24 u32 u48 u64 f32 f64` with `le` or `be`. `type LE32 = bytes<u32le>` keeps these units. Read `i16.from_bits(src.u16le[i])`. Store `u16.from_bits(i16(x))` to check range. `i16(x).bits` sign-extends to word.
+Suffix `u16 u24 u32 u48 u64 f32 f64` with `le` or `be`. Choose distinct aliases (`type LE32 = bytes<u32le>`). Read `i16.from_bits(src.u16le[i])`. Store `u16.from_bits(i16(x))` to check range. `i16(x).bits` sign-extends to word.
 
 `layout.vive`
 

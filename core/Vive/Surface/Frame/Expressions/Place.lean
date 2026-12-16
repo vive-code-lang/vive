@@ -170,6 +170,10 @@ def packedIndex? (base index : Expr) : Compile (Option PackedIndex) := do
     let src := ((← byteProjection? ordered.source).map Prod.fst).getD ordered.source
     return access src ordered.tag ordered.layout (some ordered.order)
   let view ← indexedBytes? base
+  if let (none,.field src key) := (view,base) then
+    let receiver ← (← get).calls.byteReceiver? declaredByteType? src
+    if receiver.any (fun (_,ty) => Callables.byteMeasure ty key.text) then
+      problem key s!"'{key.text}' is a storage property here. Choose a distinct byte layout name."
   let fmt := view.bind (·.2.packedFormat?)
   if byte.isSome && !fmt.any (!·.isPacket) then
     problem (index.site.token "@") "expected a scalar packed layout for a byte address"

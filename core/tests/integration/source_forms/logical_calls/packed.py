@@ -717,6 +717,8 @@ pub fn caller(data:bytes) -> count width value:word
 """, [BYTE, c.c_size_t])
         assert observe(fn, (c.c_uint8 * 9)(1, 2, 3, 4), 9) == (2, 4, 1027)
         self.check_framed()
+        self.source.write_text(self.source.read_text().replace("data.u16le[1]", "data.len[1]"))
+        self.assert_rejected([VIVE, "check", self.source], "'len' is a storage property", "distinct byte layout name")
 
     def test_scalar_octets(self):
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
