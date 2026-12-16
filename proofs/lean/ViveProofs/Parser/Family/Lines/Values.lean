@@ -219,7 +219,7 @@ private theorem inserts (h : Declared.Inserts origin gap fs xs) : Written (xs.ma
     split at first
     · obtain ⟨_,_,line,rfl⟩ := first
       exact List.forall_mem_cons.mpr ⟨line,ih⟩
-    · obtain ⟨_,_,⟨ts,scan,t,v,_⟩,rfl⟩ := first
+    · obtain ⟨_,_,⟨ts,scan,t,⟨_,v,rfl⟩,_⟩,rfl⟩ := first
       exact List.forall_mem_cons.mpr ⟨textual v (stream scan),ih⟩
 
 private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : Stream s) :
