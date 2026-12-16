@@ -4630,6 +4630,14 @@ If the caller binds `{T}` to `i`, a helper can declare both a bare
 `T` and a second column named by its input. Supply `T` for that input
 and the helper can still read `i` through `{T}`. When two inputs select
 columns this way, review the price from the two selected cells together.
+If an omitted input copies a supplied name, a later column can change
+one of those cells. For example, if `{T}` now reads `q` and `{U}` reads
+`m`, review `Book_q_m::Price`. This also applies when the preceding
+helper assembles `Book_{T}_{U}` and passes the whole name. Supplying
+both `T` and `{T}` can select another price inside a caller column.
+When the caller supplies several cells, the helper can use them
+together to complete an available private catalog name. Using a cell
+twice repeats its spelling, even if one operand adds a prefix.
 If you declare a separate input named `` {`right`} ``, forwarding
 that spelling keeps its input even inside `` static for `right` in [Y] ``.
 If `` {`T`} `` and `{T}` select different labels, forwarding one to

@@ -1962,14 +1962,113 @@ pub fragment Read(place dst,syntax x=X,syntax y=Y)
 
         joined = lib.replace("syntax a,syntax b", "syntax key").replace("Book_{a}_{b}", "{key}")
         joined = joined.replace("Price(dst,{T},{U})", "Price(dst,Book_{T}_{U})")
-        for provider in (lib, joined):
+        def exercise(provider, cases):
             base = review(provider)
-            self.assertEqual(base, review(provider.replace("N=5", "N=9")))
-            for price, names in enumerate(("T,U", "X,T", "U,Y", "X,Y"), 1):
+            for names, price in cases:
                 app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{names})"
                 observed = request("run", path="app.vive", source=app, files={"lib.vive": provider}, entry="run")
                 self.assertEqual(observed["observation"]["result"], price)
                 self.assertNotEqual(base, review(provider.replace(f"N={price}", "N=9")))
+
+        for provider in (lib, joined):
+            self.assertEqual(review(provider), review(provider.replace("N=5", "N=9")))
+            exercise(provider, (("T,U", 1), ("X,T", 2), ("U,Y", 3), ("X,Y", 4)))
+            copied = "codes Book_q_m = N=6\ncodes Book_i_q = N=7\n" + provider
+            copied = copied.replace("syntax S,syntax R)", "syntax S,syntax R,syntax H=S)")
+            copied = copied.replace("          expand Price", "          static for H in [q]\n            expand Price")
+            exercise(copied, (("T,U", 6), ("U,T", 7)))
+
+    def test_review_a_private_catalog_completed_by_two_caller_columns(self):
+        fees = """codes Book_w_z = N=7
+pub fragment Step(place dst,syntax name,n:word=word({name}::N))
+  dst = n
+"""
+        lib = """import fees (Step)
+codes Book_j_n = N=1
+codes Book_w_n = N=2
+codes Book_w_z = N=3
+fragment Select(place dst,syntax S,syntax R,syntax {H}={S},syntax {G}={R})
+  static for T in [j]
+    static for U in [n]
+      static for {H} in [q]
+        static for {G} in [p]
+          expand Step(dst,Book_{T}_{U})
+pub fragment Read(place dst,syntax x,syntax y)
+  expand Select(dst,x,y)
+"""
+
+        def review(src, owner=fees):
+            return request("api", path="lib.vive", source=src, files={"fees.vive": owner})["fingerprint"]
+
+        app = "import lib (Read)\npub fn run() -> dst:word\n"
+        base = review(lib)
+        self.assertEqual(base, review(lib, fees.replace("N=7", "N=9")))
+        for row, price in (("{T} in [w]", 2), ("({T},{U}) in [(w,z)]", 3)):
+            source = app + f"  static for {row}\n    expand Read(dst,T,U)"
+            files = {"lib.vive": lib, "fees.vive": fees}
+            observed = request("run", path="app.vive", source=source, files=files, entry="run")
+            self.assertEqual(observed["observation"]["result"], price)
+            self.assertNotEqual(base, review(lib.replace(f"N={price}", "N=9")))
+
+    def test_reissued_caller_column_repeats_the_same_catalog_piece(self):
+        lib = """codes Book_n_Q_n = N=7
+codes Book_w_Q_w = N=8
+codes Book_w_Q_x = N=9
+codes n = Extra=3
+codes w = Extra=4
+fragment Price(place dst,syntax a,syntax b,n:word=word(Book_{a}_{b}::N),extra:word=word({a}::Extra))
+  dst = n +% extra
+fragment Relay(place dst,syntax left,syntax right)
+  expand Price(dst,{left},{right})
+fragment Select(place dst,syntax S)
+  static for T in [n]
+    static for S in [p]
+      expand Relay(dst,{T},Q_{T})
+pub fragment Read(place dst,syntax x)
+  expand Select(dst,x)
+"""
+        app = """import lib (Read)
+codes w = Extra=1
+pub fn run() -> dst:word
+  static for {T} in [w]
+    expand Read(dst,T)
+"""
+        copied = lib.replace("syntax b,n:", "syntax b=Q_{a},n:")
+        copied = copied.replace(",syntax right", "").replace(",{right}", "").replace(",Q_{T}", "")
+        for source, key in ((lib, "T"), (lib, "`T`"), (copied, "T")):
+            owner = source.replace("T", key)
+            body = app.replace("T", key)
+            seen = request("run", path="app.vive", source=body, files={"lib.vive": owner}, entry="run")
+            self.assertEqual(seen["observation"]["result"], 9)
+
+            def review(text):
+                return request("api", path="lib.vive", source=text)["fingerprint"]
+
+            base = review(owner)
+            self.assertNotEqual(base, review(owner.replace("N=8", "N=1")))
+            self.assertEqual(base, review(owner.replace("N=9", "N=2").replace("Extra=4", "Extra=5")))
+
+    def test_review_a_name_and_its_hole_supplied_from_the_same_column(self):
+        provider = """codes Book_j = N=1
+codes Book_q = N=2
+fragment Price(place dst,syntax key,n:word=word(Book_{key}::N))
+  dst = n
+fragment Select(place dst,syntax S,syntax R,syntax {H}={R})
+  static for S in [k]
+    static for {T} in [j]
+      static for {H} in [q]
+        expand Price(dst,{T})
+pub fragment Read(place dst,syntax x,syntax y)
+  expand Select(dst,x,y)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n"
+        call = "  expand Read(dst,T,{T})"
+        for price, body in ((1, call), (2, "  static for T in [k]\n  " + call)):
+            seen = request("run", path="app.vive", source=app + body, files={"lib.vive": provider}, entry="run")
+            self.assertEqual(seen["observation"]["result"], price)
+            original = request("api", path="lib.vive", source=provider)["fingerprint"]
+            edited = request("api", path="lib.vive", source=provider.replace(f"N={price}", "N=9"))
+            self.assertNotEqual(original, edited["fingerprint"])
 
     def test_review_keeps_a_copied_column_beside_an_unused_hole(self):
         provider = """codes Cost_One = N=1

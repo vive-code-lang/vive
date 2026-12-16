@@ -592,7 +592,7 @@ private def initializerBody (g : Frame.DeclarationFamily) :=
       !(mentions words.get {} row).any fun k =>
         g.parameters.any (fun p => p.key == k && !p.input.captured))
 
-private abbrev ColumnOffer := List String × Option String × Option String
+private abbrev ColumnOffer := List String × Option String × List String
 
 /-- An intervening helper can rebind a quoted operand at another slot. -/
 private structure OperandRelay where
@@ -1143,7 +1143,17 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
   let slots := closed && word.contains '{'
   -- An exact slot passes its name and scope through every helper.
   -- A quoted literal in a longer name can still use the column.
-  let copied? := if !slots then none else
+  -- Forward a selected open cell intact. It belongs to the
+  -- instantiation and can recur inside several operands.
+  let issued? := (input? args word).join.filter fun a => a.emitted && a.literal && a.text.front == '{'
+  let issued? := issued? <|> if defaultKey?.isNone || word.front == '{' || !word.contains '{' then none else do
+    let cells ← (holeNames word).toList.mapM fun k => (input? args (marker k)).join
+    guard (cells.any (·.emitted) && cells.all (·.literal))
+    let ts := codeTokens site word
+    guard (Frame.Template.starts ts 0 && (Frame.Template.gather ts 0 "").1+1 == ts.size)
+    let text := bound (literals args) word
+    return ({site,text,literal := true} : Fixed)
+  let copied? := issued? <|> if !slots then none else
     let input := (args[word]?.join) <|> (argument? args word).filter (·.text.front == '`')
     input.filter fun a =>
       a.spelling?.any (·.whole?.isSome) || a.text.front == '`' && a.privateColumn?.isSome
@@ -5015,9 +5025,92 @@ private def quotedInput? (inputs : Thunk Keys) (word : String) : Option String :
   guard (Frame.Family.unbraced key != Frame.Family.unbraced word)
   return Frame.Family.roleKey key
 
+private def ambientHeader (key value : String) :=
+  "  static for " ++ key ++ " in [" ++ value ++ "]"
+
+private def ambientCell (key : String) :=
+  "`" ++ marker (Frame.Family.roleKey key) ++ "`"
+
+/-- Each path gives the column names used by one requirement.
+    Supply their public inputs together so the binder selects the cells. -/
+private def jointInputs (f : Frame.DeclarationFamily) (keys : Keys)
+    (requested : List String) (links : Thunk Links) (paths : Array ColumnPath) (loops : List Frame.Family) :
+    Array ColumnOffer := Id.run do
+  let mut found := #[]
+  let mut seen : Std.HashSet (List String) := {}
+  let root := fun column => do
+    let a ← input? links.get column
+    guard a.argument
+    input? keys a.text
+  let marked := requested.filter fun k => loops.any (·.names.contains k)
+  let cols := loops.flatMap (·.names.toList)
+  let binders := (cols.filterMap root).eraseDups
+  if binders.tail.isEmpty then return #[]
+  let copies := cols.filterMap fun k => if (input? links.get k).any (·.applied) then root k else none
+  let groups := paths.map fun pairs =>
+    pairs.filterMap fun m => (root m.column).map fun k => (k,m.operand)
+  let holes := binders.flatMap fun k => marked.map fun n => [(k,n)]
+  let mut choices := groups.filter (!·.tail.isEmpty)
+  -- An independent input can take an explicit column's name or
+  -- repeat a name that a default also copied in this invocation.
+  for pairs in groups ++ holes.toArray do
+    if pairs.isEmpty then continue
+    let shared := marked ++ pairs.filterMap fun (k,n) => if copies.contains k then some n else none
+    if shared.isEmpty then continue
+    for k in binders do
+      unless pairs.any (·.1 == k) do
+        for n in shared do choices := choices.push ((k,n) :: pairs)
+  -- A bare column can take the name of a requested hole. If a
+  -- column declares a slot, its wrapped spelling also matters.
+  let wrapped := cols.any (·.front == '{')
+  let args := f.parameters.toList
+  for pairs in choices do
+    let slots : Keys := .ofList pairs
+    if slots.size < 2 then continue
+    let tail := args.reverse.takeWhile fun q => !slots.contains q.key && Frame.DeclarationFamily.optional q
+    let actuals := args.take (args.length-tail.length)
+    let forms := actuals.foldr (init := #[[]]) fun p rows =>
+      let key := slots.getD p.key p.key
+      let plain := if slots.contains p.key then Frame.Family.unbraced key else key
+      let names := rows.map (plain :: ·)
+      if wrapped && plain != key then rows.map (key :: ·) ++ names else names
+    for values in forms do
+      let (known,names) := seen.containsThenInsert values
+      seen := names
+      if known then continue
+      found := found.push (values,none,[])
+      let mut scopes : List (String × Option String) := []
+      for p in actuals, term in values do
+        unless slots.contains p.key do continue
+        let name := Frame.Family.unbraced term
+        let slot := marker name
+        unless requested.contains slot do continue
+        -- A name and a separately supplied hole can share the caller's
+        -- column. Its presence changes which copied cell wins.
+        if term == slot && marked.contains slot && values.contains name then
+          let header := ambientHeader name name
+          found := found.push (values,some header,[])
+        let cell := ambientCell p.key
+        for h in (if term == name then [slot] else [name,slot]) do
+          let header := ambientHeader h cell
+          found := found.push (values,some header,[cell])
+        unless scopes.any (·.1 == slot) do
+          -- A marked input may bind a column by the supplied spelling.
+          -- Give the column its own name and leave the other cells open.
+          scopes := (slot,if term == slot then none else some cell) :: scopes
+      -- Independent caller slots can supply several components of
+      -- one private name. Preserve the remaining literal components.
+      if !scopes.tail.isEmpty then
+        let cells := scopes.map fun (slot,cell?) => cell?.getD (Frame.Family.unbraced slot)
+        let tuple := fun fields => "(" ++ String.intercalate "," fields ++ ")"
+        let header := ambientHeader (tuple (scopes.map Prod.fst)) (tuple cells)
+        found := found.push (values,some header,scopes.filterMap Prod.snd)
+  return found
+
 /-- Replay spellings that can bind a private column. An earlier
     public name can also choose a later, omitted syntax default. -/
-private def columnOffers (path : CallPath) (words : List Operand)
+private def columnOffers (path : CallPath) (terms : List String)
+    (links : Thunk Links) (paths : Array ColumnPath)
     (loops : List Frame.Family) (bound : String → Bool) (inputs : Thunk Keys) : Array ColumnOffer := Id.run do
   let formals := path.root.parameters.toList
   let syntax_ := formals.filter fun p => !p.input.captured
@@ -5026,7 +5119,6 @@ private def columnOffers (path : CallPath) (words : List Operand)
     ((m.insert p.key p.key).insert key p.key).insert ("`" ++ key ++ "`") p.key
   let used := path.used
   let marked := loops.any fun l => l.names.any fun k => k.front == '{' || k.front == '`'
-  let terms := words.map offeredSlot
   let slots := terms.flatMap fun word =>
     let x := Frame.Family.roleKey word
     let q := "`" ++ x ++ "`"
@@ -5050,7 +5142,7 @@ private def columnOffers (path : CallPath) (words : List Operand)
           row.toList.filter (fun name => Identifier.valid name)).eraseDups
         if cells.isEmpty then continue
         let quote := "`" ++ Frame.Family.roleKey k ++ "`"
-        let header := "  static for " ++ quote ++ " in [" ++ String.intercalate "," cells ++ "]"
+        let header := ambientHeader quote (String.intercalate "," cells)
         headers := headers.push (marker quote,header)
   let literals := terms.eraseDups.filter fun word =>
     let name := Source.memberName word
@@ -5071,31 +5163,32 @@ private def columnOffers (path : CallPath) (words : List Operand)
       slots ++ loops.flatMap fun l => l.rows.toList.flatMap fun r =>
         r.toList.filter (fun cell => Identifier.valid cell)
     let args := fun term => actuals.map fun q => if p.key == q.key then term else q.key
-    for term in slots.eraseDups do offers := offers.push (args term,none,none)
-    for (role,header) in headers do offers := offers.push (args role,some header,none)
+    for term in slots.eraseDups do offers := offers.push (args term,none,[])
+    for (role,header) in headers do offers := offers.push (args role,some header,[])
     -- A name carried by a caller's own column can select a different
     -- cell from that same name written directly at the call.
     if !literals.isEmpty then
       let key := marker (Frame.Family.roleKey p.key)
-      let header := "  static for " ++ key ++ " in [" ++ String.intercalate "," literals ++ "]"
-      offers := offers.push (args key,some header,none)
+      let header := ambientHeader key (String.intercalate "," literals)
+      offers := offers.push (args key,some header,[])
     -- If the caller’s cell survives both calls, leave that input
     -- open. A protected inner column can still supply a fixed name.
-    let cell := "`" ++ marker (Frame.Family.roleKey p.key) ++ "`"
-    for word in words do
-      let slot := operandText word
+    let cell := ambientCell p.key
+    for slot in terms do
       let quote := Frame.Family.unbraced slot
-      if slot.front != '{' || quote.front != '`' then continue
+      if slot.front != '{' then continue
       for (h,arg) in [(slot,quote),(quote,slot),(slot,slot)] do
-        let header := "  static for " ++ h ++ " in [" ++ cell ++ "]"
-        offers := offers.push (args arg,some header,some cell)
+        let header := ambientHeader h cell
+        offers := offers.push (args arg,some header,[cell])
+  if !syntax_.tail.isEmpty then
+    offers := offers ++ jointInputs path.root keys.get terms links paths loops
   return offers
 
 /-- In a closed call a column can receive the spelling of a lexical
     operand. Read its actual cell after earlier headers have bound. -/
 private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Source.FamilyMap)
     (f : Frame.DeclarationFamily) (target : NestedUse) (loops : List Frame.Family)
-    (inputs : Thunk Keys) (scopes : Thunk Scopes) (paths : Array ColumnPath)
+    (inputs : Thunk Keys) (scopes : Thunk Scopes) (links : Thunk Links) (paths : Array ColumnPath)
     (carried : Std.HashMap String RowOperand) (inherited? : Option OperandRelay) :
     Option (Option OperandRelay × StateM Reads (Array (Std.HashMap String RowOperand))) := do
   -- Each header sees the enclosing column. The call sees the last one.
@@ -5131,13 +5224,14 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     paired && word.front == '`' && Identifier.valid name &&
       loops.any (fun l => l.names.contains name) &&
       !loops.any (fun l => l.names.contains word || l.names.contains (marker word))
-  let lexical := fun (p : Operand) =>
-    let word := if open_ then offeredSlot p else operandText p
+  let lexicalName := fun (again : Bool) word =>
     let key := Frame.Family.roleKey word
     let name := if open_ then Frame.Family.unbraced else Frame.Family.roleKey
     let formal := name word
-    Identifier.valid key && (relay p || !f.parameters.any (fun x => name x.key == formal)) &&
+    Identifier.valid key && (again || !f.parameters.any (fun x => name x.key == formal)) &&
       (if bound key then open_ else !f.locals.keys.contains key)
+  let lexical := fun p => lexicalName (relay p) (if open_ then offeredSlot p else operandText p)
+  let pieces := fun s => if composed s then (holeNames s).toList.map marker else [s]
   let projections := given.filterMap fun p => do
     guard (relay p || selected && p.supplied?.isNone)
     let word := operandText p
@@ -5149,7 +5243,8 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
         row[i]!.front == '`' && !suffixPart row[i]!
       if !quoted then return (p,none)
       if path.multiple then return (p,some g.site)
-    guard (component p || lexical p || paired &&
+    guard (component p || lexical p ||
+      open_ && composed word && rowReads loops word && (pieces word).all (lexicalName false) || paired &&
       (bound (Frame.Family.roleKey word) || suffixPart word || (Frame.primitiveCell? word).isSome || formula word))
     return (p,none)
   let words := projections.map Prod.fst
@@ -5158,8 +5253,9 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   guard (!words.isEmpty)
   -- Each inherited hole already projects its independent cell.
   -- Reissuing the same selectors adds no other readings.
-  guard (!open_ || words.any (fun p => (operandText p).startsWith "{`") || !(words.all fun p => paths.any fun ms =>
-    ms.any fun m => m.keepsHole && marker m.operand == operandText p))
+  let requested := if !open_ then [] else (words.flatMap (pieces ∘ operandText)).eraseDups
+  guard (!open_ || requested.any (·.startsWith "{`") || !(requested.all fun k => paths.any fun ms =>
+    ms.any fun m => m.keepsHole && marker m.operand == k))
   let holes : List Operand := if !path.multiple || words.length == given.length then [] else
     let needed := words.foldl (init := target.readInputs) fun keys p => keys.erase p.key
     given.filter (fun p => needed.contains p.key)
@@ -5205,7 +5301,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     if used.contains p.key then [(p,p.key),({p with key := slot},slot)] else [(p,slot)]
   let explicit := pins.length != words.length || pins.any fun (p,k) => p.key != k
   let Seen := Std.HashSet (List IssuedCell)
-  let read : IssuedCall → Option String → Seen → Option (IssuedSlots × Seen) := fun call symbol? prior => do
+  let read : IssuedCall → List String → Seen → Option (IssuedSlots × Seen) := fun call symbols prior => do
     let site ← call.site?
     let u := call.use
     let (site,params) ← if !explicit then pure (site,u.family.parameters) else do
@@ -5216,7 +5312,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
          caller := u.bindings,privateRoots := u.privateRoots,fragment := Frame.LocalRow.authored? row u.keys}
       let site ← (Frame.expandLine u.family.file origin row 0 u.bindings call.pad).toOption
       pure (site,params)
-    collect computed paired call site params projections holes lexical component (pins.length != projected.length) symbol? prior
+    collect computed paired call site params projections holes lexical component (pins.length != projected.length) symbols prior
   let supply := fun (slots : List IssuedCell) =>
     slots.foldl (init := carried) fun values (k,value) =>
       let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
@@ -5227,8 +5323,17 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     if keys.isEmpty then none else
       some ({names := formals.get.filter fun _ k => keys.contains k,offers} : OperandRelay)
   if path.closed then
-    return (forward #[],pure ((← read (← path.issue true) none {}).1.map supply))
-  let offers := columnOffers path words loops bound inputs
+    return (forward #[],pure ((← read (← path.issue true) [] {}).1.map supply))
+  -- A relay of already chosen cells has no new column to read.
+  -- Reissuing all its ancestor's choices here would combine this
+  -- row with every other row in the same invocation.
+  if let some parent := inherited? then
+    let chosen := fun (p : Operand) => relay p && (input? links.get (operandText p)).any fun a =>
+      !a.argument && Identifier.valid a.text
+    if loops.isEmpty && given.all chosen then
+      return (forward parent.offers,pure #[carried])
+  let requested := requested ++ holes.map operandText
+  let offers := columnOffers path requested links paths loops bound inputs
   let offers := if !words.any relay then offers else inherited?.elim offers fun r =>
     (r.offers.toList ++ offers.toList).eraseDups.toArray
   -- The same issued call can occur under several enclosing selections.
@@ -5242,10 +5347,10 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
         let mut seen : Seen := {}
         let mut rows := #[]
         if let some root := (CallPath.start path.root subject templates).call?.get then
-          for (args,header?,symbol?) in offers do
+          for (args,header?,symbols) in offers do
             let ambient? := header?.map fun text => Frame.ExpandedRow.mk text {number := path.root.firstLine}
             let some call := path.reissue root args ambient? | continue
-            let some (fresh,all) := read call symbol? seen | continue
+            let some (fresh,all) := read call symbols seen | continue
             seen := all
             rows := rows ++ fresh
         modify fun r => {r with operandIssues := r.operandIssues.insert issue rows}
@@ -5259,7 +5364,7 @@ where
   collect (computed paired : Bool) (call : IssuedCall) (site : Frame.ExpandedRow)
       (params : Array Frame.TemplateFormal) (projections : List (Operand × Option Nat))
       (holes : List Operand) (lexical component : Operand → Bool) (mixed : Bool)
-      (symbol? : Option String) (prior : Std.HashSet (List IssuedCell)) := do
+      (symbols : List String) (prior : Std.HashSet (List IssuedCell)) := do
     let file := path.root.file
     let cols := if computed then (path.call?.get.bind (·.inputHeaders?)).getD call.headers else call.headers
     let books? := if computed then some (b.issuedBooks file) else none
@@ -5275,10 +5380,22 @@ where
       let (args,_) ← (Pass.finish (Frame.DeclarationFamily.operands params) cursor).toOption
       let mut slots ← projections.mapM fun (p,quoted?) => do
         let arg ← args.find? (·.key == p.key)
-        if symbol? == some arg.text then return (p.key,none)
+        -- Repeated components must agree. Their pattern is fixed even
+        -- while the cell is open. A leading cell belongs to the caller.
+        let occurs := fun (text t : String) => !(text.splitOn t).tail.isEmpty
+        -- A lone open cell belongs to the caller. Keep its identity
+        -- when another operand, an omitted copy or a relay can use it.
+        if symbols.contains arg.text && inherited?.isNone &&
+            target.operands.any (fun v => !omitted v && !v.input.captured && v.key != p.key) &&
+            !args.any (fun v => v.key != p.key && occurs v.text arg.text) &&
+            !target.operands.any (fun v => omitted v && !v.input.captured &&
+              (mentions (syntaxKeys target.family) {} (operandText v)).contains p.key) then
+          return (p.key,none)
+        let pattern := symbols.any (occurs arg.text)
         -- Syntax digits keep their spelling. Grouped or computed
         -- integers contribute their decimal value.
-        let key := if arg.text.front == '`' && lexical p then Source.memberName arg.text
+        let key := if pattern then renderedPattern arg.text else
+          if arg.text.front == '`' && lexical p then Source.memberName arg.text
           else (Frame.primitiveCell? arg.text).elim arg.text toString
         let token := arg.site
         let row := sites[token.toSite.sourceLine-1]!
@@ -5294,7 +5411,7 @@ where
           | .composed [(0,mark)] => mark.pending?.isSome && mark.width == arg.text.length
           | _ => false
         guard (hole || !holes.any (·.key == p.key) &&
-          (Identifier.valid key || suffixPart key ||
+          (pattern || Identifier.valid key || suffixPart key ||
             (quoted?.isSome || paired && key.front == '`') && Identifier.valid (Source.memberName key) true))
         -- This unfilled input belongs to the caller. Its receiving
         -- row cannot supply a private catalog for that spelling.
@@ -5314,9 +5431,9 @@ where
         let value : Fixed := if component p then
             {site := f.definitionId,text := operandText p,literal := true,
              spelling? := some {whole? := some (site,arg.text),exact := true}}
-          else {site,text := key,literal := !hole}
+          else {site,text := key,emitted := pattern && key.front == '{',literal := !hole}
         let value := part?.elim value fun part =>
-          if arg.text.front != '`' then value else
+          if arg.text.front != '`' || pattern && renderedPattern part.text == key then value else
           {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text)}}
         return (p.key,some value)
       if static then
@@ -8633,7 +8750,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let carried := capturedPrices b callPath? target carried
         let prior? := passed?.bind (·.relay?)
         let operands? := if !late && prior?.isNone then none else callPath?.bind fun path =>
-          issuedOperands path b templates f target loops inputs selectors choices_ carried prior?
+          issuedOperands path b templates f target loops inputs selectors links choices_ carried prior?
         let relay? := operands?.bind Prod.fst
         let readings ← (operands?.map Prod.snd).getD (pure #[carried])
         let count := (← get).tuples.size

@@ -1428,6 +1428,15 @@ MUST record the default selected by the spelling written at the call.
 If an open call reuses a bare local while a separate hole keeps
 its enclosing cell, approval MUST cover that cell. A default assembled
 from several such holes MUST include their joint selections.
+When a helper default copies a supplied name, approval MUST follow that
+name and any other input used in the same selection. The names may be
+passed as separate operands or joined before the call. Supplying a bare
+name beside its explicit slot MUST include the selection made when a
+caller column already binds that name. If several caller cells fill
+a name assembled by the provider, keep its fixed pieces and review
+the available names those cells can complete together. A repeated
+cell MUST keep its identity across operands, including inside a longer
+name. A leading caller cell keeps the caller’s catalog scope.
 This rule also applies to a code label. If two nested columns
 select different labels, interpolating one in a syntax or value
 default MUST preserve its selection without granting access to a
