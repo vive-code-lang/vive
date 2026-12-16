@@ -21,11 +21,28 @@ private def binding (slot? : Option String) (ty : String) : Read String := do
   if (← get).types.contains slot then return slot
   introduce key ty
 
-private def openFields (place : String) (pick : Opening) : Read Unit := do
+private def openFields (place : String) (pick : Opening) : Read Context := do
   let some ty := (← get).types[place]? | throw "expected an aggregate place"
   let shapes := (← read).source.environment.shapes
   let fields ← liftM (shapes.fields ty pick.tag)
-  let labels ← liftM (pattern (← read).calls pick.labels (fields.map Prod.fst))
+  let ctx ← read
+  let labels ← liftM (pattern ctx.calls pick.labels (fields.map Prod.fst))
+  if !pick.consume && ctx.calls.hasDisposer ty then
+    -- Keep the finalizable owner intact. A named field also replaces
+    -- any existing destination in earlier local workers' captures.
+    let mut workers := ctx.localCalls
+    for ((field,t),label) in fields.zip labels do
+      let some key := label | continue
+      let path : Surface.NamedPlace := {root := place,fields := [pick.site.token field],ty := t}
+      let s ← get
+      let old := s.scope.names.place key
+      if s.hasPlace key && s.types.contains old then
+        effect pick.site "clear" [old]
+        workers := workers.map fun _ fn =>
+          {fn with actuals := fn.actuals.map fun (n,mode) =>
+            (if n == old then path.spelling else n,mode)}
+      modify fun st => {st with scope := st.scope.bindPlace key path}
+    return {ctx with localCalls := workers}
   let parts ← (fields.zip labels).mapM fun ((field, fieldTy), label) => do
     let slot ← binding label fieldTy
     modify fun s =>
@@ -40,6 +57,7 @@ private def openFields (place : String) (pick : Opening) : Read Unit := do
     let tag := SourceSlots.operandName tag
     effect pick.site "case" (place :: tag :: parts) .propagate
     register pick.site ("inject" :: place :: tag :: parts) (!pick.consume)
+  return ctx
 
 def Scope.install (s : Scope) (target : String) : Scope :=
   {s with rescue := Rescue.install target}
@@ -59,11 +77,11 @@ def openRecord (header : Phrase) (body : Read Unit) : Read Unit := scopedBody do
   request root (if pick.consume && rest.isEmpty then .take else .edit)
   let mut place := root
   for field in rest do
-    openFields place {site := pick.site,consume := false,path := place}
+    discard <| openFields place {site := pick.site,consume := false,path := place}
     let some next := (← get).scope.names.projections[place ++ "." ++ field]? | throw "unknown product field"
     place := next
-  openFields place pick
-  body
+  let context ← openFields place pick
+  withReader (fun _ => context) body
 
 /-- Closing a lexical block reinstates its original restoration
     boundary and leaves every emitted action in the surrounding plan. -/

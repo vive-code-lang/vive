@@ -158,7 +158,7 @@ int main() {
 
 
 def check_pins(work):
-    for entry in ('child', 'note_pin'):
+    for entry in ('child', 'note_pin', 'opened_pin'):
         report = subprocess.check_output([BIN / 'vive', 'coverage', HERE / 'pins.vive', entry])
         proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
         assert proof['status'] == 'proved', proof

@@ -1299,6 +1299,11 @@ inputs and enclosing `using` registrations in the caller’s fault cleanup
 order. The caller skips slots already passed to the callee. An inner
 refusal handler or a tested call preserves the enclosing registrations.
 
+In [`opened_pin`](../tests/integration/allocators/pins.vive), the reader
+follows the registered pair through its open fields. Editing the pin
+keeps its disposer attached. The earlier local worker writes the named
+field while the pin is open.
+
 `sourceFramed` [resolves grouped inputs](../Vive/Compiler/Correspondence/Framed/Phrases.lean)
 inside a local function. In this [example](../tests/integration/source_forms/logical_calls/native_templates.py),
 the fragment's module defines `type Small = u8`. The function passes its

@@ -402,10 +402,13 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
       | none => scope.closing
       | some last => scope.rescue.closing ++ (scope.closing.dropWhile fun (c : Close) => c.id >= last.id)
     let owned := fun n => ((st.types[n]?.bind ctx.calls.storageType?).map Core.Ty.owns).getD true
-    let drops := closing.filterMap fun c =>
+    -- An open product or case is represented by its live field homes.
+    let drops := closing.foldr (init := []) fun c drops =>
       match c.words with
-      | ["drop",n] => if owned n then some n else none
-      | _ => none
+      | ["drop",n] => if owned n then n :: drops else drops
+      | "pack" :: n :: parts | "inject" :: n :: _ :: parts =>
+        drops.flatMap fun home => if home == n then parts.reverse.filter owned else [home]
+      | _ => drops
     -- Omit priorities already supplied by descending local ownership.
     unless drops.isEmpty || drops.isPrefixOf ((st.program.locals.toList.reverse.map Prod.fst).filter owned) do
       append site (.effect "unwind" drops .next)
