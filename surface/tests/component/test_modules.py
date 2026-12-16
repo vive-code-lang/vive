@@ -1827,6 +1827,29 @@ pub fragment Read(place dst, `T`:Limits)
             wider = source.replace('Right = u16', 'Right = u32')
             self.assertNotEqual(request('api', path='app.vive', source=wider)['fingerprint'], api['fingerprint'])
 
+    def test_forwarded_type_and_catalog_cells_keep_distinct_origins(self):
+        link = """type T = f64
+codes C columns cells:u8
+  Item 20
+pub fragment Link(place dst,syntax pick,syntax batch)
+  static for t p in batch
+    expand pick(dst,{t}.from_bits,{p}::Item.cells)
+"""
+        src = """import link (Link)
+type T = f32
+codes C columns cells:u8
+  Item 4
+pub fragment Use(place dst,syntax pick,syntax `T`=C,syntax rows=[T `T`])
+  expand Link(dst,pick,rows)
+"""
+        def api(body, provider=link):
+            return request('api', path='wire.vive', source=body, files={'link.vive': provider})
+
+        before = api(src)
+        self.assertEqual(set(before.get('aliases', {})), {'T'})
+        self.assertNotEqual(before, api(src.replace('Item 4', 'Item 9')))
+        self.assertEqual(before, api(src, link.replace('Item 20', 'Item 22')))
+
     def test_type_cells_keep_their_suppliers_in_statement_rows(self):
         helper = """type Key = u16
 pub fragment Width(place dst,syntax t,syntax batch=[t])

@@ -2119,10 +2119,10 @@ private def argumentLinks (f : Frame.DeclarationFamily) : Links :=
 
 /-- The same written collection supplies roles and type operands. -/
 private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array OperandScope)
-    (i : Nat) (text : String) : Option (OperandScope × Array (Array String) × Nat) := do
+    (i : Nat) (text : String) (reader? : Option String := none) : Option (OperandScope × Array (Array String) × Nat) := do
   let o ← tuples[i]?
   let home := o.family.definitionId
-  guard (text.front == '[' && o.early.values.any fun a => a.any (·.site != home))
+  guard (text.front == '[' && (reader?.any (· != home.1) || o.early.values.any fun a => a.any (·.site != home)))
   let loop ← group.loops.head?
   let values ← group.rows?
   let width := (← values[0]?).size
@@ -2130,6 +2130,43 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
   let source ← TemplateDeclarations.literalRows width {path := home.1,tokens}
   let ordinal := loop.names.size - width
   return (o,source,ordinal)
+
+/-- Innermost column scopes first, in the same order as a site's loops. -/
+private def loopScopes (scopes : Scopes) (site : Nat) : List TemplateDeclarations.Scope := Id.run do
+  let mut groups := []
+  let mut i := site
+  for _ in [:site] do
+    if i == 0 then break
+    let g := scopes.groups[i]!
+    i := g.parent
+    if g.loops.length != scopes.groups[i]!.loops.length then groups := g :: groups
+  return groups.reverse
+
+/-- A supplied collection can contain the same spelling from several
+    files. Interpret its written cells in the scope that supplied them. -/
+private def projectedOperands (owner : OperandScope) (tuples : Array OperandScope) : OperandScope := Id.run do
+  if owner.loops.isEmpty || tuples.isEmpty then return owner
+  let groups := owner.sites.get.rows
+  let mut rows := owner.loops.toArray
+  let mut inputs := owner.local_
+  for g in loopScopes groups (groups.sites[owner.line]?.getD 0), j in [:rows.size] do
+    let some (i,text) := (input? owner.links.get g.dependency).bind Link.tuple? | continue
+    let some (o,cells,ordinal) := mixedCells? g tuples i text (some owner.family.file) | continue
+    let mut spellings : Keys := {}
+    if o.family.definitionId != owner.family.definitionId then
+      -- Name a forwarded operand by its first position in the list.
+      -- Preserve the distinction between quoted and plain cells.
+      for row in cells, r in [:cells.size] do
+        for cell in row, c in [:row.size] do
+          if spellings.contains cell then continue
+          let some a := fixedName o.family.definitionId o.early cell | continue
+          let label := s!"`{Frame.Family.roleKey g.dependency}.{r}.{c}`"
+          inputs := inputs.insert label (some a)
+          spellings := spellings.insert cell label
+    let cells := if spellings.isEmpty then cells else cells.map (·.map (fun k => spellings.getD k k))
+    rows := rows.modify j fun loop => {loop with
+      rows := loop.rows.zipWith (fun row raw => row.extract 0 ordinal ++ raw) cells}
+  return {owner with local_ := inputs,loops := rows.toList}
 
 -- A selector can use a supplied name before rebinding. An unmatched
 -- quoted cell or explicit hole can keep its lexical spelling.
@@ -2513,12 +2550,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     -- Index columns in lexical order, just as for a selected call.
     -- Literal rows can forward a supplied name. A supplied collection
     -- instead owns its cells, including aliases from the supplying file.
-    let paths := Core.deferredIndex fun _ =>
-      scopes.groups.foldl (init := #[]) fun (out : Array (List TemplateDeclarations.Scope)) g =>
-        let prior := out[g.parent]?.getD []
-        out.push (if prior.length == g.loops.length then prior else g :: prior)
     let visible := fun (scope : Thunk Captured) (index : Nat) => Id.run do
-      let groups := paths.get[index]?.getD []
+      let groups := loopScopes scopes index
       let loops := groups.filterMap fun g => g.loops.head?.map fun l =>
         if !(argument? scope.get g.dependency).any (fun a => a.text.front == '[') then l else
         -- An earlier column can rebind the name a supplied cell expanded to.
@@ -3932,7 +3965,8 @@ private def retainedLists (b : Review) (tuples : Array OperandScope) (caller : O
     let owner := if !range then owner else owner.inRows caller.family caller.loops caller.dispatch caller.sites
     -- Lists from different sites can carry the same name at different prices.
     let (row,source) := forwardedOperands (Json.mkObj [("operands",.str key.2)]) key.2 slots
-    let reads := expressionReads owner.family b owner.local_ owner.links owner.inputs owner.loops
+    let view := projectedOperands owner tuples
+    let reads := expressionReads owner.family b view.local_ owner.links owner.inputs view.loops
       owner.procedural source (operands? := some c)
     let row? := if slots.isEmpty && reads.layouts.isEmpty && reads.direct.isEmpty && reads.columnTypes.isEmpty
       then none else some (reads.report row b.display)
@@ -4980,7 +5014,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let offers := direct ++ extra.flatten
           unless offers.isEmpty do modify fun r => {r with offers := offers.reverse ++ r.offers}
         let operands? := if call.suppliedRoot then some call.operands else none
-        let read := fun text => expressionReads f b local_ links inputs loops procedural text (operands? := operands?)
+        let tuples := (← get).tuples
+        let read := fun text =>
+          let view := projectedOperands operands tuples
+          expressionReads f b view.local_ links inputs view.loops procedural text (operands? := operands?)
         let mut item : CatalogReads := {}
         if procedural && !loops.isEmpty && owner?.isNone && shadows?.isNone && !dynamic then
           let term := readTerms call.source (some call.operands) b.hasTypes.get

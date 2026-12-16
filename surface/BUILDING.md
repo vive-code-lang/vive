@@ -763,6 +763,10 @@ With `syntax K=Key`, a loop over `[K]` that reads `v.bit_width`
 for column `v` still selects `Key`. The same applies if the loop
 reads `syntax batch=[K]`. Inspect the alias in the file that
 supplied `K`, even if the helper defines its own `Key`.
+For a forwarded list, `expand pick(dst,{t}.from_bits,{p}::Item.cells)`
+can read a type and a catalog from different files. Look for the type
+in `aliases` and the catalog cell in `constants`. A name such as
+`` `batch.0.1` `` refers to row 0, column 1 of the supplied `batch`.
 An unknown `put` can receive two lists in `expand put(tail,(dst,..))`
 and pass either one to another helper. Check `source` for their order.
 `operandLists` shows the roles and reads that came from `tail`.

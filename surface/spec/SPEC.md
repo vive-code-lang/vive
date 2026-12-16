@@ -848,6 +848,10 @@ A typed use of a statement column follows the inputs selected by its
 cells, including cells in nested loops and argument or default lists.
 Each such cell keeps its supplying file. A spelling constructed only
 in the private body does not by itself select a type.
+An operation or catalog selector offered through a list keeps the
+supplier of each operand. If the list comes from another template,
+a catalog read can use the list input and the zero-based row and
+column of the operand’s first occurrence.
 The caller can also receive a list as one argument and unpack it
 later. A literal `..` in that list contributes to `forwarded`.
 For lists passed on by name, `operandLists` gives each list with

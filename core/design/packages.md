@@ -4807,6 +4807,11 @@ If a statement loop uses a column as a type, follow the supplying
 input through each row. A caller-supplied list or a list default
 retains each cell’s original file. Literal types written only in a
 private statement row and shadowed inputs stay private.
+When a loop offers a conversion or catalog field to a caller, follow
+each cell back to its supplier. For a forwarded list, a constant like
+`` `batch.0.1`::Item.cells `` identifies the first row’s second cell.
+The positions start at zero and refer to the first occurrence of that
+written operand in `batch`.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in
