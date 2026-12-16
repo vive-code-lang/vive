@@ -119,7 +119,7 @@ def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let groups := ctx.exits.inputGroups
   let tokens := if groups.widths.isEmpty then tokens else
     tokens.mapIdx fun i t =>
-      match Frame.Logical.InputGroup.qualifier? groups calls.placeVisible t tokens[i+1]? with
+      match Frame.Logical.InputGroup.qualifier? groups calls.placeVisible tokens i with
       | none => t
       | some root =>
         let name := Frame.Logical.InputGroup.named t root

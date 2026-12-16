@@ -4394,7 +4394,8 @@ write `add n key.x {key}` inside `fn(..{label}:Args)` to add
 the worker's `x` to the captured word. With groups named `edit`
 and `move`, read `edit.x` and `move.x` as usual. In
 `invoke Bump edit dst move amount out ?`, the same words mark
-the two operands.
+the two operands. `Score(..edit move.x)` forwards the whole
+`edit` group and then reads `move.x`.
 In `Prefix Head(item:word)`, syntax inputs can supply `move fn`.
 A statement loop `static for Prefix in [move]` can supply the first word.
 In a compact signature, write `Prefix {Head} item:word` to distinguish

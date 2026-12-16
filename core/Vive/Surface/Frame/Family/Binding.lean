@@ -817,7 +817,8 @@ def WorkerEdits.order (edits : WorkerEdits) (size : Nat) :=
 def WorkerEdits.word (edits : WorkerEdits) (i : Nat) (t : Token) :=
   match edits[i]? with
   | some (some (key,slot,read)) =>
-    {t with text := if transferWord t.text || transferWord key then t.text else key, role := .privateWord slot (some read)}
+    let text := if transferWord t.text then t.text else if transferWord key then "`" ++ key ++ "`" else key
+    {t with text,role := .privateWord slot (some read)}
   | _ => t
 
 /-- One supplied expression can yield several tokens. Retain its first

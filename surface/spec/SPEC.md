@@ -2566,7 +2566,8 @@ the name of its `place key` input, `add n key.x {key}` reads the
 grouped input `key.x` and the captured place `{key}` separately.
 A worker group named `edit` or `move` MUST leave an unquoted
 mode before a place intact. The same name before a dot selects
-a group member. Quoting the name keeps it from introducing a mode.
+a group member. After `..` it selects the entire group, even
+when another place follows. A quoted name cannot introduce a mode.
 
 In a standalone operation or a `try` condition, an unquoted Core
 instruction keeps its primitive meaning when the visible declarations

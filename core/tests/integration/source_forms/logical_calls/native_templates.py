@@ -2015,6 +2015,7 @@ pub fn caller(seed:word):word
   dst = dst +% n
   return dst
 signature Args(x:word)
+fn Score(..a:Args, y:word):word => a.x +% y
 fragment Sum(place edit, place move, syntax a=edit, syntax b=move)
   f := fn(..{a}:Args, ..{b}:Args):word
     dst := edit.x
@@ -2029,9 +2030,26 @@ pub fn caller(seed:word):word
 """
         self.assertEqual(observe(self.export(source, [WORD]), 4)[0], 14)
         self.check_framed("sourceProgram", "sourceEvaluation")
+        ranged = source.replace("return dst +% out", "return Score(..edit move.x)?")
+        self.assertEqual(observe(self.export(ranged, [WORD]), 4)[0], 7)
         self.source.write_text(source.replace("Bump edit dst move amount out ?",
                                               "Bump(edit dst,`move` amount,out)?"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"])
+
+    def test_forwarded_move_label_names_the_inner_worker_input(self):
+        fn = self.export("""fragment Digits(place a, place `move`)
+  return a *% 10 +% `move`
+fragment Pick(place dst, place `move`, syntax key)
+  outer := fn({key}:word):word
+    inner := fn(`move`:word):word
+      expand Digits({`move`},..)
+    return inner(9)?
+  dst = outer(2)?
+pub fn caller(`move`:word) -> dst:word
+  expand Pick(dst,`move`,`move`)
+""", [WORD])
+        self.assertEqual(observe(fn, 5)[0], 59)
+        self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_fragment_range_uses_the_nearest_worker_with_that_role(self):
         source = """signature First(i:word)

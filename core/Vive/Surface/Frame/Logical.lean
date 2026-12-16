@@ -204,10 +204,14 @@ private def outerScope (normalized : Bool) (ts : Array Token) : Array Bool := Id
 
 /-- A local worker's own group can hide a fragment place with the
     same spelling. A caller group requires a supplied qualifier. -/
-def qualifier? (groups : Source.InputGroups) (available : Token → Bool) (t : Token)
-    (next? : Option Token) : Option String :=
+def qualifier? (groups : Source.InputGroups) (available : Token → Bool) (ts : Array Token)
+    (i : Nat) : Option String := do
+  let t := ts[i]!
   let label := t.placeKey.unquoted
-  if groups.widths.contains label.text && available label && !next?.any (accessPrefix t.text ·.text) then some label.text else none
+  guard (groups.widths.contains label.text && available label)
+  if ts[i+1]?.any (accessPrefix t.text ·.text) then
+    guard (i > 0 && ts[i-1]!.text == "..")
+  return label.text
 
 /-- Keep keywords executable and protect recovered labels such as `true`. -/
 def named (t : Token) (root : String) : Token :=
@@ -227,7 +231,7 @@ def write (path : String) (available : Token → Bool) (scopes : Nat → Source.
     let t := ts[i]
     let prev := if i == 0 then "" else ts[i-1]!.text
     if ![".","::"].contains prev && !operandLabelAt ts i then
-      if let some root := qualifier? groups available t ts[i+1]? then
+      if let some root := qualifier? groups available ts i then
         if let some (name,key,stop) := member? groups ts (i+1) root then
           -- A dotted selection contains no parentheses of its own.
           let last := ts[stop-1]!
