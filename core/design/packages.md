@@ -5152,6 +5152,10 @@ Writing `[book]` selects `Right`. If a helper uses `item` to
 size an array, its expansion shows that catalog’s width.
 A binder such as `slot_{part}` supplies its cell when the operand
 uses the same composed name.
+With a quoted column `` `Key` `` set to `Left`, the operand
+`` `Key`_Pos::{field} `` reads `Left_Pos`. If a caller can set
+`field` to `Last`, check `Left_Pos::Last` even when an inner
+column binds `{Key}` to `Right`. This applies to byte offsets too.
 Two inputs can receive the same name independently. With
 `syntax a=Left,syntax b=Left`, a row `static for a in [Right]`
 leaves `b` at `Left`. If a nested helper reads `b::Width`,

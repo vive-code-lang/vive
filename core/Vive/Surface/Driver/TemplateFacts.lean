@@ -899,10 +899,11 @@ private def indexedWord (path : String) (ref : Fixed) (parts : Thunk Keys) : Mem
 
 /-- Rejoin quoted pieces after row substitution. A whole quoted
     name keeps its protection. -/
-private def rejoinedTokens (text : String) (ts : Array Token) :=
+private def rejoinedTokens (text : String) (ts : Array Token) (spelled := false) :=
   if !text.contains '`' then Frame.rowTemplate ts else
   let marked := ts.map fun t => if t.text.front == '`' then {t with role := .composed []} else t
-  (Frame.rowTemplate marked).map Frame.Logical.renderedName
+  let joined := Frame.rowTemplate marked
+  if spelled then joined else joined.map Frame.Logical.renderedName
 
 /-- A computed suffix determines the decimal spelling. The leading
     input still determines which module supplies the selected name. -/
@@ -2739,7 +2740,10 @@ private def operandRows (known : Captured) (loops : List Frame.Family) (call : N
     member together. Separate expressions can choose independently. -/
 private def operandGroups (source : String) (separate : Bool) (spelled := false)
     (indexed := false) : List (Array String) := Id.run do
-  let ts := Frame.rowTemplate (codeTokens ("",1) source)
+  -- Keep adjacent quoted pieces in the same selector. The row binder
+  -- still needs the quotes when it chooses between exact spellings.
+  let raw := codeTokens ("",1) source
+  let ts := if spelled then rejoinedTokens source raw true else Frame.rowTemplate raw
   let mut groups := []
   let mut group := #[]
   for i in [:ts.size] do

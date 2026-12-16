@@ -6393,6 +6393,8 @@ in either order, even when both receive the same quote or hole. Declaring
 `{outer}` and then `inner` in nested scopes leaves `{inner}` selecting
 the inner column even when both inputs default to the same name.
 The same rules apply to quoted names and contextual keywords.
+Review MUST keep a quoted column and its adjacent suffix together
+through substitution, including in a byte offset.
 A column named through a syntax default that captures a `static`
 input MUST use the input's private name. Its constant remains
 available through a bare alias of the protected column.

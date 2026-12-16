@@ -2837,6 +2837,25 @@ pub fragment Quote(place dst,syntax fields)
         self.assertEqual(run(source, "Left,Book"), 12)
         self.assertNotEqual(pin(source), pin(source.replace("Fee=8", "Fee=9")))
 
+    def test_a_quoted_column_keeps_its_suffix_and_independent_member(self):
+        source = """codes Left_Pos = At=2 Last=5
+codes Right_Pos = At=3 Last=7
+pub fragment Get(place dst,syntax Key=First,syntax field=At)
+  static for `Key` in [Left]
+    static for {Key} in [Right]
+      dst = word(`Key`_Pos::{field})
+"""
+        app = "import lib (Get)\npub fn run() -> dst:word\n  expand Get(dst,First,Last)"
+        result = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": source})
+        self.assertEqual(result["observation"]["result"], 5)
+
+        def review(lib):
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        pin = review(source)
+        self.assertNotEqual(pin, review(source.replace("Last=5", "Last=6")))
+        self.assertEqual(pin, review(source.replace("Last=7", "Last=6")))
+
     def test_statement_prices_use_the_values_of_two_named_columns(self):
         source = """codes Bid_Low_High = Fee=7
 codes Bid_Other_High = Fee=8
