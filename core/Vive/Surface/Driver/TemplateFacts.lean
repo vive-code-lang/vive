@@ -1421,7 +1421,16 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
       if direct || next.text == "(" then
         let word := spelling i pos
         if direct then
-          if let some a := (argument? known.get word).bind numericReceiver? then out := nominalRefs b.providers a :: out
+          let arg := argument? known.get word
+          if let some a := arg.bind numericReceiver? then out := nominalRefs b.providers a :: out
+          -- A caller can use a complete byte-field path in bytes.read or bytes.write.
+          else if let some (name,_) := Identifier.qualified (arg.elim word (·.text)) then
+            let layouts := b.headers.get.calls.byteLayouts
+            unless layouts.isEmpty do
+              let keys := match arg with
+                | none => refs name
+                | some a => nominalRefs b.providers {a with text := name,refs? := none}
+              out := keys.filter layouts.contains :: out
         -- An unfilled leading segment still has no declaration site.
         let openHead := direct && word.front == '{' && leadingName word != word &&
           (input? known.get (leadingName word)).isNone

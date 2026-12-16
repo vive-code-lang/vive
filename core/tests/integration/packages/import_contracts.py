@@ -864,12 +864,20 @@ pub table Kind
   columns limit:u16
   11
 pub bytefields Header 4 tag:u8@0
+bytefields Payload 4 stamp:u16be@1
+pub fragment Send(place dst, syntax next, syntax field=Payload.stamp)
+  expand next(dst,field)
 packed P key:u16le
 pub type Words = bytes<P>
 """
     data = package(work, "book", source)
-    bridge = package(work, "labels", "pub import book (Kind as Code, Header as Packet, Words)\n", "book")
-    client = package(work, "reader", """import labels (Code, Packet, Words)
+    bridge = package(work, "labels", "pub import book (Kind as Code, Header as Packet, Words, Send)\n", "book")
+    client = package(work, "reader", """import labels (Code, Packet, Words, Send)
+fragment Write(place dst, syntax field)
+  bytes.write dst field 513 ?
+pub fn put(edit dst:mutbytes):word
+  expand Send(dst,Write)
+  return 1
 pub fn key(xs:Words):word => word(xs.key[0])
 pub fn caller():word
   row := Code()
@@ -887,6 +895,10 @@ pub fn caller():word
     invoke(client, error="Code.type changed")
     body.write_text(source.replace("First 3\n  Second 5", "Second 5\n  First 3"))
     invoke(client, error="Code.codes changed")
+    body.write_text(source)
+    assert invoke(client, "run", "--entry", "put", "--inputs", "hex:ffffff")["mutableBytes"] == [[255, 2, 1]]
+    body.write_text(source.replace("u16be@1", "u16le@2"))
+    invoke(client, error="Send.template changed")
     body.write_text(source.replace("u8@0", "u8@1"))
     invoke(client, error="Packet.type changed")
     body.write_text(source.replace("u16le", "u16be"))

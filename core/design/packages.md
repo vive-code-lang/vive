@@ -5425,6 +5425,13 @@ is exposed as `pub type Words = bytes<P>`, pin `Words.type` to cover the
 layout of `P` in `referencedTypes`. This catches an endianness change to
 a field selected by `xs.key[0]`.
 
+If a public fragment sends `Packet.tag` to a caller's fragment, the
+caller can use that path in `bytes.read` or `bytes.write`. The
+sender's `template.referencedTypes` includes its private
+`bytefields Packet` layout even if the path comes from a default
+like `syntax field=Packet.tag`. Moving a two-byte tag from offset 1 to 2 changes
+a completed write to a refusal on a three-byte input.
+
 If a fragment defaults to `syntax e=src.Cell[0]`, its `template` entry
 includes the selected byte layout in `referencedTypes`. The same applies
 to `syntax {T}=Cell` used in `src.{T}[0]`. Changing a private

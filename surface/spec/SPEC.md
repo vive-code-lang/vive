@@ -881,6 +881,8 @@ lexical bindings even if one name selects both a catalog and a type.
 A syntax binding used in a local annotation, layout query, conversion
 or numeric member also selects its supplying type. A complete
 `Local.from_bits` operation offered to a caller selects `Local`.
+A complete byte-field path such as `Packet.tag` offered to a caller
+MUST select the `bytefields Packet` layout from the supplying module.
 A private use of the same spelling independent of the binding,
 an unused name, or a field label alone does not select it.
 An annotation matches the quoted or plain spelling of its syntax input.
