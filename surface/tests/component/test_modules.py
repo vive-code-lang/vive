@@ -3753,6 +3753,47 @@ pub fragment Quote(place out, syntax flavor=b)
                 changed = request("api", path="lib.vive", source=src.replace(f"Buy={price}", "Buy=19"))
                 self.assertEqual(changed["fingerprint"] != pin, price in (7, answer))
 
+    def test_open_catalog_columns_keep_joint_choices(self):
+        lib = """codes Low = Low=90 High=2
+codes High = Low=3 High=91
+fragment Emit(syntax slots)
+  static for slots in [(Low,High)]
+    Entry {Book}::{Kind}
+pub family Make(name,lhs,rhs)
+  static codes Cell_{name} columns price:u8
+    expand Emit((lhs,rhs))
+  pub fn {name}(i:word):word
+    return Cell_{name}::price[i]
+"""
+        app = "import lib (Make)\ninstantiate Make(first,Book,Kind)\ninstantiate Make(second,Kind,Book)\n"
+
+        def observe(source):
+            pin = request("api", path="lib.vive", source=source)["fingerprint"]
+            values = [request("run", path="app.vive", source=app, files={"lib.vive": source},
+                              entry=entry, inputs=[0])["observation"]["result"] for entry in ("first", "second")]
+            return pin, values
+
+        nested = lib.replace("Emit((lhs,rhs))", "Emit(lhs,rhs)").replace(
+            "fragment Emit(syntax slots)\n  static for slots in [(Low,High)]\n    Entry {Book}::{Kind}",
+            "fragment Price(syntax fee={Book}::{Kind})\n  Entry fee\n"
+            "fragment Emit(syntax first, syntax last)\n  static for {first} in [Low]\n"
+            "    static for {last} in [High]\n      expand Price()")
+        routed = lib.replace("name,lhs,rhs)", "name,lhs,rhs,flag=true)").replace(
+            "syntax slots)", "syntax slots,syntax flag)").replace("Emit((lhs,rhs))", "Emit((lhs,rhs),flag)").replace(
+            "    Entry {Book}::{Kind}",
+            "    expand Route(flag)\nfragment Route(syntax flag)\n"
+            "  static if flag\n    expand Price({Book},{Kind})\n"
+            "  static else\n    expand Price({Book},{Side})\n"
+            "fragment Price(syntax book,syntax item)\n  Entry {book}::{item}")
+        for source in (lib, nested, routed):
+            pin, values = observe(source)
+            self.assertEqual(values, [2, 3])
+            self.assertEqual(observe(source.replace("=90", "=80").replace("=91", "=81")), (pin, values))
+            for before, after, expected in [("High=2", "High=7", [7, 3]), ("Low=3", "Low=8", [2, 8])]:
+                changed, results = observe(source.replace(before, after))
+                self.assertEqual(results, expected)
+                self.assertNotEqual(changed, pin)
+
     def test_a_projected_column_prices_its_resolved_name(self):
         price = """codes Base_Tag = A=2
 codes Cost = A=2
@@ -3775,12 +3816,17 @@ pub family Make(name)
                              files={"price.vive": source}, entry="probe", inputs=[0])
             return pin, result["observation"]["result"]
 
-        pin, value = observe(price)
-        self.assertEqual(value, 2)
-        self.assertEqual(observe(price.replace("Base_Tag = A=2", "Base_Tag = A=8")), (pin, 2))
-        edited, result = observe(price.replace("Cost = A=2", "Cost = A=8"))
-        self.assertEqual(result, 8)
-        self.assertNotEqual(edited, pin)
+        private = "codes Other = A=3\n" + price.replace(
+            "static for {column} in [Cost]\n    expand",
+            "static for Base_Tag in [Cost]\n    static for {column} in [Other]\n      expand")
+        for source in (price, private):
+            pin, value = observe(source)
+            self.assertEqual(value, 2)
+            unused = source.replace("Base_Tag = A=2", "Base_Tag = A=8").replace("Other = A=3", "Other = A=9")
+            self.assertEqual(observe(unused), (pin, 2))
+            edited, result = observe(source.replace("Cost = A=2", "Cost = A=8"))
+            self.assertEqual(result, 8)
+            self.assertNotEqual(edited, pin)
 
     def test_forwarded_column_keeps_its_catalog(self):
         reader = """codes Rates columns fee:f32

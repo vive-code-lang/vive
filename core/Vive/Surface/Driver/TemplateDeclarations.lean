@@ -9,6 +9,19 @@ import Vive.Surface.Frame.Family.Render
 namespace Vive.Surface.Driver.TemplateDeclarations
 open Lean
 
+structure ColumnChoice where
+  key : String
+  spelling : String
+  header : Nat
+  input? : Option (String × String)
+  deriving BEq
+
+abbrev ColumnMatches := Array String → Array (String × ColumnChoice)
+
+structure ColumnResolver where
+  parameter : String → Bool
+  field : Option String → String → String × Bool
+
 structure Scope where
   parent : Nat := 0
   /-- Site of the containing fragment or generated worker. -/
@@ -33,6 +46,18 @@ structure Scope where
   collections : List (String × Array (Array String)) := []
   definitions : Array (String × String) := #[]
   loops : List Frame.Family := []
+  selected? : Option ColumnMatches := none
+
+def holeNames (term : String) : Array String := Id.run do
+  unless term.contains '{' do return #[]
+  let .ok ts := lex "" term 1 | return #[]
+  let mut names := #[]
+  for i in [:ts.size] do
+    if Frame.Template.hole ts i then
+      let key := ts[i+1]!.text
+      -- A plain Boolean hole can read a protected column.
+      names := names.push (if Frame.Family.inputName key then key else "`" ++ key ++ "`")
+  return names
 
 instance : Inhabited Scope := ⟨{indent := 0,bindings := {}}⟩
 
@@ -331,6 +356,7 @@ private def cell : Parse String := do
     Frame.DeclarationFamily.textual else Frame.Family.rowValue
 
 private structure WrittenLoop where
+  tupleKey? : Option String
   binders : Frame.Family.Binders
   cursor : Cursor
   product : Bool
@@ -409,6 +435,7 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
     let fields := (Array.range width).map fun i => marker (name ++ "." ++ toString i)
     return {b with fields,tuple := true}
   let tuple? := variable? <|> tuple?
+  let tupleKey? := tuple?.map fun _ => b.fields[0]!
   let b := tuple?.getD b
   let arity := b.fields.size
   let literal? := literalRows arity c
@@ -422,7 +449,7 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
   let selector := if supplied then expression (selectorTokens original original bound) else
     "static " ++ op ++ " " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input ++
       (if product then "(..)" else "")
-  return ⟨b,c,product,literal?,input,selector⟩
+  return ⟨tupleKey?,b,c,product,literal?,input,selector⟩
 
 /-- Preserve branch nesting and token adjacency, without comments or
     incidental spacing from the source file. -/
@@ -451,12 +478,96 @@ def projectedText (rows : Array String) : String := Id.run do
     margins := margin :: margins
   return "\n".intercalate out.toList
 
-private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Option (Frame.Family → Frame.Family))
+/-- Two interpolations of one caller input must agree on its spelling. -/
+private def selectedPart? (text name : String) : Option (String × String) := do
+  let name := Frame.Family.roleKey name
+  if !text.contains '{' then return (Frame.Family.roleKey text,name)
+  let left := text.takeWhile (· != '{')
+  let slot := ((text.drop left.length).takeWhile (· != '}')).push '}'
+  let literal := text.replace slot ""
+  if literal.contains '{' then
+    let right := (text.splitOn "}").getLast!.length
+    return ((text.drop left.length).dropRight right,(name.drop left.length).dropRight right)
+  let width := (name.length - literal.length) / ((text.splitOn slot).length-1)
+  return (Frame.Family.roleKey slot,(name.drop left.length).take width)
+
+/-- Select one assignment for the whole requirement, even if its
+    columns came from separate headers. -/
+def Scope.select (g : Scope) (holes : Array String) : List Frame.Family := Id.run do
+  let some select := g.selected? | return g.loops
+  let mut picks : Std.HashMap String (Array ColumnChoice) := {}
+  for (name,choice) in select holes do
+    let old := if let some found := picks[name]? then found else
+      if g.loops.any (·.names.contains name) then #[⟨name,"",0,none⟩] else #[]
+    unless old.contains choice do picks := picks.insert name (old.push choice)
+  if picks.isEmpty then return g.loops
+  let columns := picks.toList.toArray
+  let mut plans : Array (Array ColumnChoice) := #[#[]]
+  for (alias,owners) in columns do
+    plans := plans.flatMap fun plan => owners.filterMap fun owner => do
+      for prev in plan, (name,_) in columns do
+        if owner.header != 0 && prev.header == owner.header then
+          guard ((prev.key == owner.key) == (Frame.Family.roleKey alias == Frame.Family.roleKey name))
+          guard (prev.key != owner.key || prev.spelling == owner.spelling)
+        if let (some (a,x),some (b,y)) := (prev.input?,owner.input?) then guard (a != b || x == y)
+      return plan.push owner
+  if plans.isEmpty then return g.loops
+  let names := columns.map (·.1)
+  if let [loop] := g.loops then
+    let indexes := plans.map fun plan => plan.map fun choice => loop.names.idxOf choice.key
+    return [{names := loop.names ++ names,argument? := loop.argument?,
+             rows := loop.rows.flatMap fun row => indexes.map fun order => row ++ order.map fun i => row[i]!}]
+  let rows := plans.map fun plan => plan.map (·.key)
+  return {names,rows} :: g.loops
+
+def Scope.forTerm (g : Scope) (term : String) : List Frame.Family :=
+  if g.selected?.isNone || !term.contains '{' then g.loops else g.select (holeNames term)
+
+/-- Commit fixed aliases at the header. A schematic input selects only
+    names consumed by one requirement. -/
+private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index? : Option String)
+    (row : Frame.Family) : Frame.Family × Option ColumnMatches :=
+  let fields := row.names.map fun key => c.field (if index? == some key then none else tuple?) key
+  let loop := if tuple?.isNone then row else
+    -- These fields of an open tuple have no authored spelling. Use
+    -- substitutable slot numbers when another header reads them.
+    let first := g.loops.foldl (fun n l => n + l.names.size) 0
+    let names := row.names.mapIdx fun i key =>
+      if key.contains '.' then marker (toString (first+i)) else
+      if key == "_" || index? == some key || key.contains '{' then key else marker key
+    {names,rows := row.rows,argument? := row.argument?}
+  let fixed := Core.deferredIndex fun _ =>
+    fields.filterMap fun (name,open_) => if open_ || name == "_" then none else some (Frame.Family.roleKey name)
+  let prior := Core.deferredIndex fun _ => g.loops.foldl (init := ({} : Frame.Substitution.Bindings)) fun m l =>
+    l.names.foldl (fun env n => env.insert n n) m
+  let resolve := fun (varying : Bool) (holes : Array String) => Id.run do
+    let mut picks := #[]
+    for key in loop.names, (text,open_) in fields do
+      if varying != open_ || key == "_" || !open_ && text == key then continue
+      let names := if open_ then choices (if text.contains '{' then text else marker text) (fun _ => holes)
+        else #[text]
+      for name in names do
+        unless Frame.Family.inputName (Frame.Family.unbraced name) do continue
+        if open_ && fixed.get.contains (Frame.Family.roleKey name) then continue
+        for (_,alias) in Frame.CodeProjection.selectedAliases prior.get key name name [] do
+          if c.parameter alias || loop.names.contains alias ||
+              (Frame.Family.explicit? prior.get (Frame.Family.unbraced alias)).isSome then continue
+          let choice : ColumnChoice := ⟨key,name,g.loops.length+1,if open_ then selectedPart? text name else none⟩
+          picks := picks.push (alias,choice)
+    return picks
+  let columns := resolve false #[]
+  let loop := if columns.isEmpty then loop else
+    let slots := columns.map fun (_,choice) => loop.names.idxOf choice.key
+    {names := loop.names ++ columns.map (·.1),argument? := loop.argument?,
+     rows := loop.rows.map fun row => row ++ slots.map fun i => row[i]!}
+  (loop, if fields.any (·.2) then some (resolve true) else none)
+
+private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Option ColumnResolver)
     (path : String) (tokens : Array Token)
     (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
     (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
   let operand := fun k => catalog k false
-  let ⟨b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens g.bindings.contains operand publicName
+  let ⟨tupleKey?,b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens g.bindings.contains operand publicName
   let tokens := c.tokens
   let arity := b.fields.size
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
@@ -514,8 +625,15 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
           return Frame.Substitution.addColumns cleared loop.names (b.family #[#[toString lo]]).rows[0]!
     return cleared
   let range := g.body?.isSome && literal?.isNone && tokens.any fun t => t.text == ".." || t.text == "..="
-  let loop := issue?.elim loop (· loop)
-  return ({g with selector,bindings,fixed,bounds?,alternatives,loops := loop :: g.loops,dependency := input,rows?,collections},range)
+  let (loop,resolve?) := issue?.elim (loop,none) (·.issue g tupleKey? b.index? loop)
+  let selected? := if let some outer := g.selected? then some fun names =>
+    resolve?.elim #[] (· names) ++ (outer names).filter fun (name,_) =>
+      -- A protected column supplies the plain form only if no earlier
+      -- declaration claimed it.
+      !loop.names.contains name || !name.contains '`' &&
+        loop.names.contains (marker ("`" ++ Frame.Family.roleKey name ++ "`"))
+    else resolve?
+  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,loops := loop :: g.loops,dependency := input,rows?,collections},range)
 
 /-- A splice with an interpolated member or field remains a pattern
     until its declaration or fragment is instantiated. -/
@@ -1050,7 +1168,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     (catalog : String → Option Collection) (catalogs : (Bool → Array String) → Catalogs)
     (product : Scope → Substring → Option String) (defs : Thunk Frame.TemplateScope)
     (provider : Thunk Frame.CodeProjection.Prefix) (workerBodies := false)
-    (issue? : Option (Frame.Family → Frame.Family) := none)
+    (issue? : Option ColumnResolver := none)
     (publicName : String → Bool := fun _ => false) : Scopes := Id.run do
   let expands := Thunk.mk fun _ => workerBodies || f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
   let fragment := f.assembly || f.statements
@@ -1128,7 +1246,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let scope : Scope :=
       {parent,indent,selector,site := i,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,
-       bindings := g.bindings,loops := g.loops,fields? := fields? <|> g.fields?}
+       bindings := g.bindings,loops := g.loops,selected? := g.selected?,fields? := fields? <|> g.fields?}
     let previous := earlier
     let siblings := fun product =>
       let names := previous.get.definite.fold (init := #[]) fun out (k,fields) d =>

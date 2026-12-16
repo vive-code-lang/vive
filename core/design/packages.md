@@ -806,6 +806,14 @@ Editing an unused `Base_Tag::A` leaves its approval unchanged.
 When a syntax default copies a quoted input, check the nested
 helper's `constants` in `expansions`. If `{key}` selects `j` in
 `word(Book_{key}::N)`, the pin covers `Book_j::N`.
+
+If a caller supplies `(lhs,rhs)` to a loop over `[(Low,High)]`,
+a member can read `{Book}::{Kind}`. Passing `Book,Kind` selects
+`Low::High`. Reversing the names selects `High::Low`. The
+template records both prices. Neither `Low::Low` nor `High::High`
+can supply that member, since `Book` and `Kind` are distinct names.
+The same review applies when another helper reads the two names
+in its body or in a default that the call omits.
 If the helper binds a tuple, the names it receives must still be
 distinct after the enclosing loop selects its row. This also applies
 when one syntax input supplies the whole tuple, including names
