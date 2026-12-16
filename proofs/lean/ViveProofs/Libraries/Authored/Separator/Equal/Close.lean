@@ -43,12 +43,6 @@ private theorem drop_ : op (ctx.work s.bounds s.back s.pos s.hit (window s.bound
   simp only [window,Reference.release];rfl
 theorem fromFront : link p q s.bounds 17 (ctx.work s.bounds s.back s.pos s.hit (window s.bounds)) 26 (ctx.emit s) :=
   ⟨2,fun _=>(step (g.body.site 17) drop_).trans (jump (g.body.site 18))⟩
-omit g in
-private theorem end_ : op (ctx.emit s) m (.endLoans [7])=.ok ⟨true,ctx.emit s,m⟩ := rfl
-theorem fromBack (hit : Bool) : link p q s.bounds (if hit then 41 else 39) (ctx.emit s) 26 (ctx.emit s) := by
-  cases hit
-  · exact ⟨1,fun _=>step (g.body.site 39) end_⟩
-  · exact ⟨1,fun _=>step (g.body.site 41) end_⟩
 end Splitting.Equal
 
 end ViveProofs.Libraries.Authored

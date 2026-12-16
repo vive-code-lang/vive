@@ -60,8 +60,6 @@ private theorem last_ :
   rfl
 private theorem back : op (begin_ ctx b) m (.cmp .eq (.reg 14) (.lit 0))=.ok ⟨!d,begin_ ctx b,m⟩ := by
   unfold begin_;generalize b.back ctx.other=x;cases x <;>rfl
-private theorem tail : op (begin_ ctx b) m (.endLoans [7])=.ok ⟨true,begin_ ctx b,m⟩ := rfl
-private theorem finish_ : op (ctx.begin_ b) m (.endLoans [7])=.ok ⟨true,ctx.begin_ b,m⟩ := rfl
 private theorem box : op (ctx.begin_ b) m (.pack 8 clone)=.ok ⟨true,ctx.bounds b,m⟩ := by
   simp [runOp,liveAt,clone,fields,Context.start,Context.begin_,Context.bounds,Context.wrapped,Context.called,
     Context.shell,Context.emit,Context.work,Context.layout,Context.slots,Bounds.role,Bounds.token,Scan.role,
@@ -71,13 +69,13 @@ include g
 theorem declined (h : ¬b.active) : runAt p q b 0 (ctx.start b) false (ctx.input b) := by
   have t := available (ctx:=ctx) (b:=b)
   rw [decide_eq_true (Nat.eq_zero_of_not_pos h)] at t
-  refine ⟨7,ctx.start b,?_,rfl⟩
+  refine ⟨6,ctx.start b,?_,rfl⟩
   change run _ _ _ _ _ _ _=_
   rw [step (g.body.site 0) unbox,if_pos rfl,step (g.body.site 1) unpack,if_pos rfl,step (g.body.site 2) t,if_pos rfl,
-    step (g.body.site 36) finish_,if_pos rfl,step (g.body.site 33) box,if_pos rfl,
+    step (g.body.site 33) box,if_pos rfl,
     step (g.body.site 34) orig,if_pos rfl]
   exact ret (g.body.site 35)
-theorem setup (h : b.active) : link p q b 0 (ctx.start b) (if b.last then 37 else 8) (begin_ ctx b) := by
+theorem setup (h : b.active) : link p q b 0 (ctx.start b) (if b.last then 26 else 8) (begin_ ctx b) := by
   have t := available (ctx:=ctx) (b:=b)
   rw [decide_eq_false (Nat.ne_of_gt h)] at t
   refine ⟨8,fun _=>?_⟩
@@ -85,17 +83,11 @@ theorem setup (h : b.active) : link p q b 0 (ctx.start b) (if b.last then 37 els
     step (g.body.site 3) reverse,if_pos rfl,step (g.body.site 4) start,if_pos rfl,step (g.body.site 5) cap,if_pos rfl,
     step (g.body.site 6) fresh,if_pos rfl,step (g.body.site 7) last_]
   simp only [decide_eq_true_eq]
-theorem whole : link p q b 37 (begin_ ctx b) 26 (begin_ ctx b) :=
-  ⟨1,fun _=>step (g.body.site 37) tail⟩
 theorem choose : link p q b 8 (begin_ ctx b) (if d then 19 else 9) (begin_ ctx b) := by
   have t := back (ctx:=ctx) (b:=b)
-  cases rev : b.back ctx.other
-  · rw [rev] at t
-    change link _ _ _ _ _ 9 _
-    exact ⟨2,fun _=>(step (g.body.site 8) t).trans (step (g.body.site 38) tail)⟩
-  · rw [rev] at t
-    change link _ _ _ _ _ 19 _
-    exact ⟨1,fun _=>step (g.body.site 8) t⟩
+  refine ⟨1,fun _=>?_⟩
+  rw [step (g.body.site 8) t]
+  cases b.back ctx.other <;> rfl
 end Splitting.Equal
 
 end ViveProofs.Libraries.Authored

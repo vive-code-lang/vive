@@ -53,9 +53,8 @@ theorem exhausted (no : s.hit=false) (end_ : s.pos=s.bounds.bound s.back) :
     have ok_ := check (ctx:=ctx) _ s.valid.2
     rw [decide_eq_false (by omega : ¬s.bounds.low<s.pos)] at ok_
     have eq : ctx.emit s=pre ctx s.bounds true s.pos := by unfold Context.emit;rw [d,no];rfl
-    have link : L s.bounds 19 (pre ctx s.bounds true s.pos) 39 (ctx.emit s) := by
-      rw [eq];exact ⟨1,fun _=>step (g.body.site 19) ok_⟩
-    exact link.trans (fromBack g false)
+    rw [eq]
+    exact ⟨1,fun _=>step (g.body.site 19) ok_⟩
 omit g in
 private theorem release (yes : Bool) : runOp t.bounds.source.policy (ctx.ready t yes) t.bounds.source.mem (.drop 6)=
     .ok ⟨true,ctx.located t yes,t.bounds.source.mem⟩ := by
@@ -64,7 +63,7 @@ private theorem release (yes : Bool) : runOp t.bounds.source.policy (ctx.ready t
 omit g in
 private theorem test (yes : Bool) : runOp t.bounds.source.policy (ctx.located t yes) t.bounds.source.mem (.cmp .eq (.reg 17) (.lit 0))=
     .ok ⟨!yes,ctx.located t yes,t.bounds.source.mem⟩ := by cases yes <;> rfl
-private def position (back yes : Bool) := if back then (if yes then 41 else 19) else (if yes then 17 else 15)
+private def position (back yes : Bool) := if back then (if yes then 26 else 19) else (if yes then 17 else 15)
 private theorem done (yes : Bool) :
     L t.bounds (answerPC t.back) (ctx.ready t yes) (position t.back yes) (ctx.located t yes) := by
   have a := release (t:=t) (ctx:=ctx) yes
@@ -82,7 +81,7 @@ theorem accepted : L t.bounds (answerPC t.back) (ctx.ready t true) 26 (ctx.emit 
     have e : ctx.located t true=ctx.work t.bounds t.back t.index true (window t.bounds) := by simp [Context.located,root,d]
     rw [e];exact end_
   · have e : ctx.located t true=ctx.emit (t.next true) := by simp [Context.located,root,d,Context.emit,Probe.next]
-    rw [e];exact fromBack (s:=t.next true) g true
+    rw [e];exact ⟨0,fun _=>rfl⟩
 theorem rejected : L t.bounds (answerPC t.back) (ctx.ready t false) (loc t.back) (ctx.current (t.next false)) := by
   apply (done g false).trans
   change L t.bounds _ (pre ctx t.bounds t.back t.index) _ (pre ctx t.bounds t.back (if false || t.back then t.index else t.index+1))

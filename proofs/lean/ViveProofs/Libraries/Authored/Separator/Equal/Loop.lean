@@ -93,7 +93,7 @@ theorem started (b : Bounds) (v : b.active) (ready : ctx.valid b g.key) :
   · rw [if_pos last] at path
     have stop : s.stopped := .inr (.inl last)
     rw [Scan.run,dif_neg (show ¬s.live from fun k=>k stop)]
-    exact (close g stop).before (path.trans (whole g))
+    exact (close g stop).before path
   · rw [if_neg last] at path
     exact (loop g ctx s ready rfl last).before (path.trans ((choose g).trans (openView g b v)))
 end Splitting.Equal
