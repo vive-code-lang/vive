@@ -73,6 +73,26 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
+    def test_relayed_inputs_select_their_own_columns(self):
+        fn = self.export("""type Part = u8
+fragment Add(place dst, syntax {key})
+  dst +%= {key}
+fragment Pick(place dst, syntax first, syntax second)
+  static for (first,{second}) in [(3,4)]
+    dst = first *% 10 +% {second}
+    expand Add(dst,{first})
+fragment Width(place dst, syntax kind)
+  static for {kind} in [u16]
+    dst = word(kind.bit_width)
+fragment Relay(place value, place size, syntax a, syntax b, syntax T)
+  expand Pick(value,{a},{b})
+  expand Width(size,{T})
+pub fn caller(Alpha Beta:word) -> value size:word
+  expand Relay(value,size,Alpha,Beta,Part)
+""", [WORD, WORD], outputs=2)
+        self.assertEqual(observe(fn, 91, 23), (37, 8))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_private_tuple_checks_resolved_column_names(self):
         source = """fragment Pair(place dst, syntax {x}, syntax {y})
   dst = {x} *% 100 +% {y}

@@ -5266,6 +5266,10 @@ resolved names. Quotes, braces and private addresses do not make
 two uses of the same name distinct. Repeated bare `_` discards
 are allowed. A quoted identifier `` `_` `` follows the name rule.
 Separate declarations can shadow the same name.
+When a relay supplies an interpolated argument as a column name,
+the receiving fragment MUST read that column when it uses the same
+input in the body or passes it to another helper. If the binder
+is braced, a bare use keeps the selection supplied by the caller.
 The same rule applies to range
 selectors, runtime `for` and declarations such as `let`. A generated name
 MUST keep its private root when a row supplies its suffix.
