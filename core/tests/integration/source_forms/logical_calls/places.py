@@ -130,6 +130,23 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (2, 3, 4)] == [0, 4, 2]
         self.check_framed()
 
+    def test_rebinding_one_input_preserves_the_other_inputs_lender(self):
+        source = """signature Pair left:&owner right:&owner
+fragment Read(place dst, syntax key, syntax peer)
+  static for key in [left]
+    pick := fn(..g:Pair):&owner@g.{peer}
+      return &g.{peer}
+    using a := owner.from(11)?
+    using b := owner.from(19)?
+    using loan := pick(&a, &b)?
+    dst = loan[0]?
+pub fn caller() -> result:word
+  expand Read(result, right, right)
+"""
+        self.assertEqual(observe(self.export(source, [], outputs=1)), (19,))
+        self.source.write_text(source.replace("return &g.{peer}", "return &g.{key}"))
+        self.assert_rejected([VIVE, "check", self.source], "must derive")
+
     def test_temporary_query_leaves_an_independent_loan_live(self):
         source = """record Row value:owner
 fn find(data:&Row, query:&owner, limit:word) -> item:&owner@data
