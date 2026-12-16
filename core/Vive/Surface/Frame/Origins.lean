@@ -694,7 +694,7 @@ def SuppliedInput.part (arg : StatementInput) (parent : SourcePart) (offset : Na
   if (arg.owner? offset).isSome || (arg.assembly? offset).isSome then .argument parent arg.key offset else .caller
 
 def assemblyAt? (sites : Array RowOrigin) (site : Site) : Option (String × Nat) := do
-  if let .assembled file line := site.part then return (file,line)
+  if let .assembled file line _ := site.part then return (file,line)
   let row ← sites[site.sourceLine-1]?
   if let .argument parent key offset := site.part then
     let start ← row.rangeOwner? "" site.sourceColumn

@@ -49,6 +49,13 @@ theorem Traced.finish {ts out : Array Token} (nonempty : 0 < ts.size) (prior : T
 
 def Pattern.origins (p : Pattern) := p.anchor :: p.raw.toList
 
+private theorem cell_ordinal (t : Token) (site : Site) :
+    (t.atCell site).ordinal = t.ordinal := by
+  cases h : t.part with
+  | assembled file line i =>
+    by_cases empty : i = 0 <;> cases hs : site.part <;> simp [Token.atCell,Site.ordinal,h,hs,empty]
+  | _ => cases hs : site.part <;> simp [Token.atCell,Site.ordinal,h,hs]
+
 private theorem located (sites env key t headers) : Located t (Frame.RowBinding.locate sites env key t headers) := by
   unfold Frame.RowBinding.locate
   dsimp only [Option.elim]
@@ -56,7 +63,7 @@ private theorem located (sites env key t headers) : Located t (Frame.RowBinding.
     | split
     | exact .refl
     | refine ⟨rfl,?_,Nat.le_refl _,?_⟩
-      · first | rfl | cases h : t.part <;> simp [Token.atCell,Site.ordinal,h,Id.run]
+      · first | rfl | exact cell_ordinal t _
       · first | exact .inl rfl | exact .inr rfl
 
 private theorem selected (sites env ts i) (src : Located a key) (val : Located a t) :
@@ -80,7 +87,7 @@ private theorem resolved (env ts i) (h : Located a t) :
     | split
     | exact h
     | refine h.trans ⟨rfl,?_,Nat.le_refl _,.inr rfl⟩
-      cases part : t.part <;> simp [Token.atCell,Site.ordinal,part,Id.run]
+      first | rfl | exact cell_ordinal t _
 
 private theorem joined (ts : Array Token) (i j : Nat) :
     Located ts[i]! {ts[i]! with role := Frame.Template.joinedRole ts i j} := by

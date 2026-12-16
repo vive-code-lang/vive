@@ -87,8 +87,12 @@ private def receiverPath (t : Token) : Token :=
 /-- A static cell supplies a new lexical site. Preserve the printed
     sibling number without following the old argument's scope. -/
 @[inline] def Token.atCell (t : Token) (site : Site) : Token :=
-  let part := if site.part matches .assembled .. then site.part
-    else if t.part matches .grouped _ then t.part else .whole
+  let part := match site.part with
+    | .assembled file line _ => SourcePart.assembled file line t.ordinal
+    | _ => match t.part with
+      | .grouped _ => t.part
+      | .assembled _ _ i => if i == 0 then .whole else .grouped i
+      | _ => .whole
   {t with part,role := .ordinary,sourceLine := site.sourceLine,sourceColumn := site.sourceColumn}
 
 /-- A forwarded cell retains a literal declaration at the original site. -/

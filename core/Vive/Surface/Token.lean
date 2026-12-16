@@ -31,7 +31,7 @@ inductive SourcePart where
   | caller
   | argument (parent : SourcePart) (key : String) (offset : Nat)
   /-- A fragment assembled this root. Its first component still chooses nominal scope. -/
-  | assembled (file : String) (line : Nat)
+  | assembled (file : String) (line ordinal : Nat)
   deriving Inhabited, Repr, DecidableEq
 
 structure Site where
@@ -44,7 +44,10 @@ structure Site where
   sourceLine : Nat := line
   deriving Inhabited, Repr, DecidableEq
 
-@[inline] def Site.ordinal (s : Site) := if let .grouped i := s.part then i else 0
+@[inline] def Site.ordinal (s : Site) :=
+  match s.part with
+  | .grouped i | .assembled _ _ i => i
+  | _ => 0
 
 def Site.atPosition (line column : Nat) : Site := {line,column}
 

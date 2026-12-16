@@ -100,7 +100,7 @@ def SuppliedInput.operand (arg : StatementInput) (site : Token) :=
 /-- Preserve explicitly protected names through static selections, then
     look up a whole quoted place or group by its unquoted name. -/
 def Callables.copyInput (calls : Callables) (label t : Token) (arg : StatementInput) : Token := Id.run do
-  let part := (arg.assembly? 0).elim t.part fun owner => .assembled owner.1 owner.2
+  let part := (arg.assembly? 0).elim t.part fun owner => .assembled owner.1 owner.2 t.ordinal
   let t := calls.copyRole label {t with part}
   unless arg.marks.isEmpty do return t
   -- A pending public hole still denotes the caller's supplied place.

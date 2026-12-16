@@ -745,7 +745,7 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token)
   if leading && name != t.text then
     let owner? := assemblyAt? lex.rows source.toSite <|>
       ((ownerAt? lex.rows source.toSite).bind (·.inputs?)).map (·.definition)
-    if let some owner := owner? then return {result with part := .assembled owner.1 owner.2}
+    if let some owner := owner? then return {result with part := .assembled owner.1 owner.2 t.ordinal}
   return result
 
 /-- A qualifier may be grouped with any of its fields. -/
