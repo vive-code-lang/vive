@@ -94,6 +94,26 @@ pub fn caller(edit data:mutbytes):word
             assert observe(fn, data, 6) == (42,)
             assert bytes(data).hex() == "223344010277"
 
+    def test_selected_column_supplies_the_joined_offset(self):
+        issuer = self.work / "issuer.vive"
+        stamp = """pub fragment Stamp(place data, syntax key)
+  static for {key} in [Head]
+    data.u16le[@word({key}_Pos::At)] = 513
+"""
+        issuer.write_text("codes Head_Pos = At=0\n" + stamp)
+        fn = self.export("""import "issuer.vive" (Stamp)
+codes Tail_Pos = At=3
+codes Head_Pos = At=4
+pub fn caller(edit data:mutbytes):word
+  static for Slot in [Tail]
+    expand Stamp(data,Slot)
+  return 42
+""", [BYTE, c.c_size_t], outputs=1)
+        data = (c.c_uint8 * 3)(34, 51, 68)
+        assert observe(fn, data, 3) == (42,) and list(data) == [1, 2, 68]
+        issuer.write_text(stamp)
+        self.assert_rejected([VIVE, "check", self.source], "unknown code 'Head_Pos::At'")
+
     def test_fragment_supplies_byte_offset_and_destination(self):
         text = """fn else(view:bytes):word = core(result)
   bytes.read result view 0 u8 ?
