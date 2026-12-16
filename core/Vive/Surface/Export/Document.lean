@@ -85,12 +85,20 @@ private def writeHeader (name : Option String) (d : Declaration) (text : String)
 /-- A private worker can interleave named captures and anonymous
     results. Its physical header takes plain names in slot order. -/
 private def physicalWorker (d : Declaration) : Declaration := Id.run do
-  let slots := d.sourceSlots.filterMap fun (key,_) => (SourceSlots.operandLabel? key).map (key,·)
+  let some p := d.procedure | return d
+  let reserved := d.sourceSlots.filterMap fun (key,_) => (SourceSlots.operandLabel? key).map (key,·)
+  let paths := (p.frame.logical.bind (·.inputPaths?)).getD []
+  let slots := reserved ++ paths.zipIdx.filterMap fun ((key,_),i) =>
+    if Identifier.privateName key then some (key,s!"input{i}") else none
   if slots.isEmpty then return d
-  let p := d.procedure.get!
   let occupied := Std.HashSet.ofList (slotNames p.frame (leadingLocals d.body 0 []).1)
   let names := slots.map fun (key,n) => (key,Identifier.fresh occupied.inner '_' (n ++ "_"))
-  let rename := fun (w : String) => names.foldl (fun s (key,n) => s.replace key n) w
+  let byName := Std.HashMap.ofList names
+  let longest := Thunk.mk fun _ => names.mergeSort fun a b => a.1.utf8ByteSize >= b.1.utf8ByteSize
+  let rename := fun (w : String) =>
+    if let some n := byName[w]? then n
+    else if w.contains '`' then longest.get.foldl (fun s (key,n) => s.replace key n) w
+    else w
   let d := d.withFrame (p.frame.relabel rename)
   -- A literal can carry window bounds after its closing quote.
   let operand := fun w => if Core.ByteLiterals.quoted w then
@@ -100,7 +108,7 @@ private def physicalWorker (d : Declaration) : Declaration := Id.run do
   return {d with body := d.body.map fun ln =>
     let (label,words) := Source.statement ln.words
     let words := words.mapIdx fun i w =>
-      match names.lookup w with
+      match byName[w]? with
       | some name => if Source.operandRole words i == .place then name else w
       | none => operand w
     {ln with content := .text ((label.map (· ++ ":")).toList ++ words)}}
@@ -118,7 +126,7 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
       for sig in groups do out := out.line sig
       out := out.line role
     else out := out.row (writeHeader name d)
-    let labels := Source.inputNames (d.procedure.bind (·.frame.logical)) SourceSlots.operandName
+    let labels := if role?.isNone then {} else Source.inputNames (d.procedure.bind (·.frame.logical)) SourceSlots.operandName
     for ln in d.body do
       let words := if labels.isEmpty then ln.words else Id.run do
         let words := ln.words.map fun w =>

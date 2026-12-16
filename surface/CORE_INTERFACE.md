@@ -69,7 +69,7 @@ after the conversion succeeds. If it refuses, both bytes are unchanged.
 To swap two owners, write `first, second = move second, move first`.
 Each move consumes its source before either destination receives a value.
 
-Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. Input slots retain their `read`, `edit` or `val` modes. Adjacent slots can share a type and mode, as in `read x y:word`. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T):&T => &src` exports the result type `ref<T>@src`. Inspecting `borrow<word>` with `vive signature` reports `&word@src`.
+Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. A private worker with captures after its result needs a physical header. Qualified inputs such as `n.value` get fresh slot names in that header, its loan roots and the worker body. Input slots retain their `read`, `edit` or `val` modes. Adjacent slots can share a type and mode, as in `read x y:word`. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T):&T => &src` exports the result type `ref<T>@src`. Inspecting `borrow<word>` with `vive signature` reports `&word@src`.
 
 An unnamed scalar temporary can use the storage type of an applied alias.
 Surface uses the written arguments to specialize the call. A nominal
