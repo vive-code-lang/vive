@@ -184,16 +184,17 @@ def clearOnReentry (calls : Callables) (shapes : RecordShapes) (ty : String)
     (scratch && !ty.contains '@' && calls.canForget shapes ty))
 
 /-- Select stored fields before specializing aliases. Reuse the complete
-    child layout when visible. An opaque child contributes names from
-    its header, while each access still requires the original grant. -/
+    child layout when visible. A wildcard includes only the names
+    available to the parent's declaring file. -/
 def layouts (calls : Callables) (shapes : RecordShapes) (locals : Callables := {}) :=
-  let names := fun params ty => Id.run do
+  let names := fun key params ty => Id.run do
     let scope := (calls.aliasScope.bind fun f => f.get.toOption).getD {}
     let .ok (.named name _) := scope.resolve params ty | return []
     if let some (.product _ fields) := (shapes.declared? name).map RecordShape.layout then
       return fields.ordered.map Prod.fst
-    let some (h :: _) := locals.typeOrigins[name]? <|> calls.typeOrigins[name]? | return []
-    return productNames h.words
+    let header := fun k => (locals.typeOrigins[k]? <|> calls.typeOrigins[k]?).bind List.head?
+    let some child := header name | return []
+    return productNames child ((header key).bind (·.file))
   calls.aliasShapes (shapes.withChildNames names)
 
 /-- A bare reference names its referent. The new loan retains the

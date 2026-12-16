@@ -226,6 +226,23 @@ pub record Page repr C bounds(start limit):Span saved:Span tag:u8 derive copy fo
     (lib / "lib.vive").write_text(all_fields.replace("start limit:word", "start stop:word"))
     invoke(app, error="has no field 'limit'")
 
+    # Only the fields readable where the parent is declared can collide with its fee.
+    price = """pub opaque record Price read cost:word secret:word derive copy forget
+pub fn price():Price => Price(3,9)
+"""
+    prices = package(work, "linecost", price)
+    bill = package(work, "chargeview", """import linecost (Price,price)
+record Box child(*):Price fee:word derive copy forget
+pub fn total():word
+  p := Box(price()?,5)
+  return p.cost +% p.fee
+""", prices.name)
+    for name in ("secret", "fee"):
+        (prices / "lib.vive").write_text(price.replace("secret", name))
+        assert invoke(bill, "run", "--entry", "total")["result"] == 8
+    (prices / "lib.vive").write_text(price.replace("secret", "read fee"))
+    invoke(bill, error="duplicate record field 'fee'")
+
     # Moving a public projection preserves names and layout but redirects page.limit.
     (lib / "lib.vive").write_text(decl)
     promise = invoke(lib, "contract", "--entry", "Page")

@@ -229,6 +229,12 @@ def childFields (products : ProductIndex records) (selected : List (String × Re
     let fs := (products.get? ty).elim [] (·.val.fields)
     selectedFields keys fs) groups.toList
 
+def wildcardNames (site : LayoutSite) (row : Record) : List String :=
+  let names := row.fields.map (·.name)
+  if row.canOpenAt site then names else
+    let granted := Std.HashSet.ofList row.readableFields
+    names.filter fun key => !row.isHostOwned && granted.contains key
+
 /-- Check declarations together so a selection can refer to a later product
     or a product named through a type alias. No selection reaches Core. -/
 def checkSelectors (r : RecordSource) (parent : Record) (products : ProductIndex records) : Result Unit := do
@@ -236,7 +242,7 @@ def checkSelectors (r : RecordSource) (parent : Record) (products : ProductIndex
   let (all,named) := keys.partition (·.1 == "*")
   let fields := selectedFields (keys.map Prod.snd) parent.fields
   let wildcard ← all.mapM fun (_,child) => selectedProduct products fields child
-  let children := wildcard.flatMap fun row => row.fields.map (·.name)
+  let children := wildcard.flatMap (wildcardNames parent.layoutSite)
   Identifier.distinct "record field" (parent.fields.map (·.name) ++ named.map (·.1) ++ children)
   let selected := named.map fun (name,child) => (name,selectedProduct products fields child)
   let members := childFields products selected

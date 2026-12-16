@@ -156,9 +156,25 @@ theorem selectedChild (products : RecordSource.ProductIndex records)
     (ok : selectedProduct products (selectedFields names parent.fields) part = .ok value) :
     Child records parent part value := (childRead products ok).1
 
-/-- Each wildcard contributes the stored field names of its direct child, in order. -/
+private theorem wildcard_names (site : Vive.Core.LayoutSite) (value : Record) :
+    RecordSource.wildcardNames site value = (value.fields.map Field.name).filter (value.canReadFieldAt site) := by
+  unfold RecordSource.wildcardNames
+  split
+  · rename_i open_
+    symm
+    apply List.filter_eq_self.mpr
+    intro key _
+    change (value.canOpenAt site || _) = true
+    simp [open_]
+  · rename_i closed
+    apply List.filter_congr
+    intro key _
+    change _ = (value.canOpenAt site || _)
+    simp [closed,Std.HashSet.contains_ofList]
+
+/-- Each wildcard contributes its direct child's readable stored fields, in order. -/
 def StoredNames (records : List Record) (parent : Record) (key : String × String) (names : List String) :=
-  ∃ value, Child records parent key.2 value ∧ names = value.fields.map Field.name
+  ∃ value, Child records parent key.2 value ∧ names = (value.fields.map Field.name).filter (value.canReadFieldAt parent.layoutSite)
 
 private theorem requestedField (products : ProductIndex records)
     {value : Record} (fields : (products.get? value.name).elim [] (·.val.fields) = value.fields)
@@ -205,7 +221,7 @@ theorem checkedMembers (products : RecordSource.ProductIndex records)
       simp only [List.mapM_cons,bind_iff,pure,Except.pure,Except.ok.injEq] at walk
       obtain ⟨value,read,_,rest,rfl⟩ := walk
       obtain ⟨_,tail,eq⟩ := ih _ rest
-      exact ⟨_,.cons ⟨value,selectedChild products read,rfl⟩ tail,by simp [eq]⟩
+      exact ⟨_,.cons ⟨value,selectedChild products read,wildcard_names ..⟩ tail,by simp [eq]⟩
   · clear names
     rw [List.forIn_map] at known
     generalize (named.map _) = selected at known

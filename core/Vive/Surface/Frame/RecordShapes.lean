@@ -85,9 +85,8 @@ def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String
   let names := shape.selectors.ordered.foldl add names
   shape.visible.elim names fun fields => fields.ordered.foldl add names
 
-/-- A header inventory supplies the declaration spellings even if the
-    caller can only borrow the child opaquely. Access still follows its path. -/
-abbrev ChildNames := List String → String → List String
+/-- Resolve a child's stored names in the declaring parent's scope. -/
+abbrev ChildNames := String → List String → String → List String
 
 /-- A file's own and directly imported declarations take precedence.
     Consult the transitive imports only when a name is missing. -/
@@ -131,7 +130,7 @@ def RecordShapes.withChildNames (scope : RecordShapes) (names : ChildNames) : Re
         let choices := shape.selectors.ordered.flatMap fun (name,child) =>
           if name != "*" then [(name,child)] else
             let ty := shape.field? child
-            (ty.toList.flatMap (names shape.parameters)).map (·,child)
+            (ty.toList.flatMap (names key shape.parameters)).map (·,child)
         resolved.insert key {shape with selectors := .ofList choices}
 
 private def fieldList (tokens : List String) (readableOnly := false) : Option (List (String × String)) := do
@@ -146,10 +145,13 @@ private def fieldList (tokens : List String) (readableOnly := false) : Option (L
     readable := false
   return shape.toList
 
-def productNames (words : List String) : List String := Id.run do
-  let (_,_,kind :: _ :: fields) := Source.recordModifiers words | return []
+def productNames (h : Source.Line) (owner : Option String) : List String := Id.run do
+  let (hidden,_,kind :: _ :: fields) := Source.recordModifiers h.words | return []
   unless kind == "record" || kind == "resource" do return []
-  return ((fieldList (Source.recordMembers fields).productFields).getD []).map Prod.fst
+  let members := Source.recordMembers fields
+  let peer := members.peer.map (Source.peerPath (h.file.getD "<source>"))
+  let sealed := (hidden || kind == "resource") && owner != h.file && !(peer.isSome && owner == peer)
+  return ((fieldList members.productFields sealed).getD []).map Prod.fst
 
 private def payloadTypes (fields : List (String × String)) : Option (List (String × Core.TypeExpr)) :=
   fields.mapM fun (name,ty) => do return (name,← (Core.TypeExpr.read ty).toOption)
