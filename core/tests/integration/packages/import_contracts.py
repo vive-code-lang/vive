@@ -2017,8 +2017,7 @@ fragment Read(place dst,x:word[key::Width],syntax key)
     static for item in [{book}]
       expand Read(dst,x,item)
 """
-    # A private column and an explicit slot can share letters across
-    # modules. The two files' T layouts are independent promises.
+    # The promise must include the layout the default reads on this row.
     slots = work / "slots.vive"
     inner = """type T = u32
 type Y = u8
@@ -2035,12 +2034,17 @@ pub fragment Decide(place dst)
   static for %s in [X]
     expand Inner(dst,%s)
 """
+    probe = work / "slot_result.vive"
+    probe.write_text('import "lib.vive" (Decide)\npub fn size() -> out:word\n  expand Decide(out)\n')
     for caller, supplied, formal, column, forwarded, layout in (
         ("T", "`T`", "{T}", "{T}", "`T`", "u32"),
         ("T", "`T`", "{T}", "{Other}", "{T}", "u64"),
         ("T", "`T`", "{T}", "{T}", "{T}", "u8"),
+        ("T", "`T`", "{T}", "Q", "{T}", "u64"),
         ("{T}", "T", "{`T`}", "Q", "{T}", "u16"),
-        ("{`T`}", "`T`", "T", "{`T`}", "T", "u8"),
+        ("{`T`}", "`T`", "T", "{`T`}", "T", "u64"),
+        ("{`T`}", "{`T`}", "T", "{`T`}", "T", "u16"),
+        ("{`T`}", "`T`", "T", "{`T`}", "{`T`}", "u8"),
         ("R", "T", "Q", "{`T`}", "Q", "u64"),
         ("R", "{`T`}", "Q", "{`T`}", "Q", "u8"),
     ):
@@ -2048,6 +2052,8 @@ pub fragment Decide(place dst)
         client = outer % (caller, supplied)
         slots.write_text(provider)
         old = capture(client)
+        observed = subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "size"])
+        assert json.loads(observed)["result"] == int(layout[1:]) // 8
         assert capture(client + "type Spare = u64\n") == old
         slots.write_text(provider.replace(layout, "array<u8,9>"))
         assert capture(client.replace(layout, "array<u8,9>"))["referencedTypes"] != old["referencedTypes"]

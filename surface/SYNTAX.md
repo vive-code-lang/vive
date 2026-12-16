@@ -4483,6 +4483,9 @@ For example, suppose `T` names `u32` and a loop binds `{T}` to `u16`.
 A helper taking `syntax key` can use `{key}.bit_width` in its defaults
 and body. Pass `T` to read 32 or `{T}` to read 16. This works inside
 a procedure or a fragment, including one from another module.
+If the fragment takes `syntax {T}` and receives a quoted type
+`` `T` ``, `{T}` still selects the loop’s `u16` on this row.
+Rename the column to `Q` to forward the caller’s type with `{T}`.
 If only the private columns `i` and `{i}` exist, a backticked
 `` `i` `` can fall back to `{i}` in an interpolation. Both
 `Tag::{key}` and `Book_{key}` then use that column. A whole
