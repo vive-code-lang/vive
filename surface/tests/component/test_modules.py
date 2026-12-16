@@ -1636,6 +1636,30 @@ pub fn run(edit data:mutbytes):word
                       inputs=["hex:ffffffffffffffff"])
         self.assertEqual(run["observation"]["mutableBytes"], [[1, 2] + [255] * 6])
 
+    def test_a_composed_range_keeps_the_bare_operand_of_a_supplied_hole(self):
+        source = """type Narrow = bytes<u16le>
+type Wide = bytes<u64be>
+fragment Write(place data,syntax lane)
+  data.{lane}[0] = 513
+fragment Store(place data,syntax lane,syntax dot=.)
+  static for lane in [Narrow]
+    static for {lane} in [Wide]
+      expand Write({dot}{dot})
+pub fn run(edit data:mutbytes):word
+  expand Store(data,{slot})
+  return 0
+"""
+        def write(text):
+            return request("run", path="main.vive", source=text, entry="run",
+                           inputs=["hex:ffffffffffffffff"])["observation"]["mutableBytes"]
+
+        self.assertEqual(write(source), [[1, 2] + [255] * 6])
+        unbound = source.replace("lane in [Narrow]", "other in [Narrow]")
+        with self.assertRaises(Diagnostic):
+            write(unbound.replace("{dot}{dot}", "data,lane"))
+        self.assertEqual(write(unbound.replace("{dot}{dot}", "data,{lane}")),
+                         [[0] * 6 + [2, 1]])
+
     def test_external_range_exposes_lexical_types_through_bound_roles(self):
         provider = """type Lane = %s
 type Other = u64

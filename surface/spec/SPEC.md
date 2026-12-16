@@ -992,6 +992,12 @@ can select the local module's `Cell` for the second input. Inside the row,
 `syntax first`, just as passing `{first}` explicitly does.
 With `syntax base,syntax lane=base`, a `static for lane in [Fresh]`
 row supplies `Fresh` if the helper requests `syntax lane` through `..`.
+The same rule holds for `{dot}{dot}` with local `syntax dot=.`.
+If the caller supplies `{slot}` for `lane`, forwarding bare `lane`
+MUST preserve that operand even inside a separate `static for {lane}`
+row. An unbound `{slot}` cannot acquire the row's layout or edit
+permission when the helper interpolates it. Pass `{lane}` explicitly
+to select that row.
 Suppose a fragment binds `static for T in [X]` and passes
 `` `T` `` to `syntax {T}` in another module. That module passes
 `{T}` to its own helper as `key`. Inside `static for {Other} in [Y]`,

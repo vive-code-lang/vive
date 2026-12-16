@@ -325,6 +325,14 @@ def LocalKey.workerRefs (k : LocalKey) (offset : Nat) :=
 def LocalKey.wholeWorkers (k : LocalKey) (text : String) :=
   ((k.workers.lookup 0).getD []).filter fun (ref : WorkerSource) => ref.offset == 0 && ref.width == text.length
 
+/-- A copied range can rebind a bare syntax input in the issuing
+    statement. A protected input already names its whole slot. -/
+private def LocalKey.forwarded (role : LocalKey) (key : String) (site? : Option (String × Nat)) :=
+  site?.elim role.parameters fun site =>
+    if role.declared || key.front == '{' then role.parameters else
+      let uses := (site,OperandUse.supplied key) :: (role.parameters.lookup 0).getD []
+      (0,uses) :: role.parameters.filter (·.1 != 0)
+
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
   let role := (o.fragment.bind (·.keys[key]?)).getD {}
@@ -335,7 +343,7 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := d
       | some file => [(0,({file,instance? := o.instance?} : ModuleSite))]
       | none => []
     else role.modules
-  return ⟨text,role.marks.reverse,key,modules.lookup,role.holes,role.wholeWorkers text,role.parameters⟩
+  return ⟨text,role.marks.reverse,key,modules.lookup,role.holes,role.wholeWorkers text,role.forwarded key o.statement?⟩
 
 /-- Selector cells and interpolations in a larger operand have already
     been supplied. A whole syntax name can still be a binder. -/
@@ -416,7 +424,11 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
   | some (.delayed ..) => return m
   | some (.syntaxInput id) => return {m with pending? := some (.via (some id) (source.supplies row))}
   | some (.via id uses) => return {m with pending? := some (.via id (r::uses))}
-  | none => return {m with pending? := some (.via none [r])}
+  | none =>
+    -- Keep an interpolated bare operand in this invocation. Even an
+    -- unresolved hole is distinct from a protected column of its supplier.
+    let issuer? := if (source.supplies row).any (·.2.front != '{') then some site else none
+    return {m with pending? := some (.via issuer? [r])}
 
 def TokenOrigin.receivers (source : TokenOrigin) : List ((String × Nat) × String) := Id.run do
   let .bound _ (some e) offset := source | return []
