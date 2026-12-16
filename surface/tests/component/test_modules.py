@@ -2065,6 +2065,34 @@ pub fn probe(edit buf:mutbytes) -> dst:word
         self.assertEqual(pin, observe(selected, supplied.replace("u16", "u8"), 255, [2, 1]))
         self.assertEqual(pin, observe(selected.replace("Tag=1", "Tag=2"), supplied, 255, [2, 1]))
 
+    def test_a_code_amount_still_matters_after_both_formats_are_selected(self):
+        source = """codes Amount = Tag=1 Spare=5
+type Wire2 = bytes<u16le>
+type Wire3 = bytes<u16be>
+fragment Write(place dst, syntax n)
+  dst.Wire{(n+1)}[@0] = 513
+pub fragment Put(place dst, syntax first=1)
+  expand Write(dst,first)
+  expand Write(dst,2)
+  expand Write(dst,Amount::Tag)
+pub fn probe(edit dst:mutbytes):word
+  expand Put(dst)
+  return 0
+"""
+
+        def observe(lib, data):
+            call = request("run", path="main.vive", source=lib, entry="probe", inputs=["hex:ffff"])
+            self.assertEqual(call["observation"]["mutableBytes"], [data])
+            return request("api", path="main.vive", source=lib)["fingerprint"]
+
+        fixed = source.replace(", syntax first=1", "").replace("Write(dst,first)", "Write(dst,1)")
+        column = fixed.replace("syntax n)", "syntax {n})").replace(
+            "  dst.Wire{(n+", "  static for n in [{n}]\n    dst.Wire{(`n`+")
+        for lib in (source, fixed, column):
+            pin = observe(lib, [1, 2])
+            self.assertEqual(pin, observe(lib.replace("Spare=5", "Spare=6"), [1, 2]))
+            self.assertNotEqual(pin, observe(lib.replace("Tag=1", "Tag=2"), [2, 1]))
+
     def test_review_follows_a_bare_default_into_a_byte_selector(self):
         source = """type Old = bytes<u16be>
 type Fresh = bytes<u16le>

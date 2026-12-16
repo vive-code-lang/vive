@@ -3754,8 +3754,13 @@ private def indexedInputs (b : Review) (f : Frame.DeclarationFamily) (scope : Th
     !(b.tables f.file).workers.isEmpty || f.parameters.any fun p =>
       !p.input.captured && (scope.get[p.key]?.join).any (fun a => a.column?.isSome || a.text.contains ':' || a.site.1 != f.file && a.indexed)
 
-private def hasSelector (f : Frame.DeclarationFamily) (indexed : Thunk Bool) (args : Thunk Captured) (text : String) : Bool :=
-  Vive.Text.hasPair text ':' || scan 0
+/-- A supplied code can occur only in the expanded suffix. -/
+private def selectorPrice (links : Thunk Links) : String → Bool :=
+  let priced := links.map fun inputs => inputs.values.any (!·.reads.isEmpty)
+  fun text => Vive.Text.hasPair text ':' || text.contains '{' && text.contains '(' && priced.get
+
+private def hasSelector (f : Frame.DeclarationFamily) (price : String → Bool) (indexed : Thunk Bool) (args : Thunk Captured) (text : String) : Bool :=
+  price text || scan 0
 where
   scan (i : Nat) : Bool :=
     let j := Vive.Text.scan text (fun c => c != '[' && c != '{') i
@@ -4076,7 +4081,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     (loops : List Frame.Family) (scalar typed : Bool) :
     Option (Observed × List IndexedRead × Option TypeOperands) := do
   let path ← b.callPath?
-  guard path.closed
+  guard (path.closed || b.supplied.values.any (!·.reads.isEmpty))
   let invoked ← path.call?.get
   let call := invoked.inputCall
   let family := call.use.family
@@ -4090,20 +4095,27 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let books := b.issuedBooks file
   let headers := rows.size - lines.size
   let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books)).toOption
-  let names := if typed then statementTypes family source sites ts headers else some {}
+  let names := if typed && path.closed then statementTypes family source sites ts headers else some {}
   unless scalar do return ([],[],names)
-  guard (!ts.any fun t => t.line > headers && t.text.contains '{')
+  guard (!path.closed || !ts.any fun t => t.line > headers && t.text.contains '{')
   let use := SelectorUse.initializer sites #[]
-  let (values,fields) := openSelections b family.definitionId {} (.pure {}) ts use
+  -- An open call can still supply a fixed amount. The terminal
+  -- selection in its default row does not exhaust the caller's options.
+  let (values,fields) := if path.closed then
+      openSelections b family.definitionId {} (.pure {}) ts use else ([],[])
   -- Each computed name replaces its arithmetic operands. Review the
   -- reached words in their original scopes before that replacement.
   let mut prices := values
-  if raw.size != ts.size then
+  if !path.closed || raw.size != ts.size then
     for i in [:raw.size] do
       unless Frame.Logical.CodeScope.Formula.opener raw i do continue
       let stop := Frame.Logical.Calls.through raw.size (fun j => raw[j]!.text != "}") (i+1)
       let amount := raw.extract (i+1) stop
       prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
+      -- A column can deliver the entire label in a single token.
+      for t in amount do
+        if Vive.Text.hasPair t.text ':' then
+          prices := codeReads b (suppliedOrigin family.file sites t) (.pure {}) #[t] ++ prices
   return (prices,fields,names)
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
@@ -4154,7 +4166,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let select := selectAt f.definitionId
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
-  let hasSelector := hasSelector f (indexedInputs b f scope) scope
+  let price := selectorPrice links
+  let hasSelector := hasSelector f price (indexedInputs b f scope) scope
   let shadows? := placeShadows? f
   let mut reached := []
   if f.body.any (fun text => hasSelector text || readsType issued text) then
@@ -4233,7 +4246,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let site := scopes.at? i
       -- A row can supply a selector to a later indexed read.
       let grouped := if f.statements && text.contains '(' then (Frame.FamilyBody.group f.body i true).2 else text
-      let computed := f.statements && grouped.contains '{' && Vive.Text.hasPair grouped ':'
+      let computed := f.statements && grouped.contains '{' && price grouped
       let indexed := computed || hasSelector text || text.contains '[' && site.any (!·.loops.isEmpty)
       let scope := shadows?.elim scope fun shadow => scope.map (shadow i)
       let loops := site.elim [] (·.loops)
@@ -4294,7 +4307,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           columnTypes := fields ++ columnTypes
           -- A public static input can still vary when all syntax is fixed.
           let exposed := view.callPath?.any fun path =>
-            path.root.parameters.any fun p => p.input matches .capture .constant
+            !path.closed || path.root.parameters.any fun p => p.input matches .capture .constant
           unless exposed do continue
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
@@ -5181,7 +5194,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let (received,remote) := reached.rowInputs.partition (·.traversal?.any (·.site == f.definitionId))
   let issued := Core.deferredIndex fun _ => syntaxOperands f b known
   if selectors?.isNone && !constrained && outer?.isNone && received.isEmpty &&
-      plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector f (indexedInputs b f known) known) &&
+      plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector f (selectorPrice (.pure links)) (indexedInputs b f known) known) &&
       !f.body.any (readsType issued) then return {row := report inputs,rowInputs := remote,required? := reads?}
   let view := {b with supplied := links,plan?}
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>

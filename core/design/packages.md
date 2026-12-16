@@ -1549,6 +1549,12 @@ different price when a caller overrides `amount`. Check the selected
 prices in `constants`. With a default of `2` and an override of `3`,
 they include `Price::Fee3` and `Price::Fee4`. `Price::Fee04` is a
 different spelling that this calculation cannot produce.
+
+If `expand Write(dst,Amount::Tag)` supplies `n` in
+`dst.Wire{(n+1)}[@0]`, check the call’s `constants` in
+`expansions`. An earlier write might use `Wire2` and another
+might use `Wire3`. Changing the tag from 1 to 2 still changes
+which format writes last.
 A public `static amount=3` can also receive `4`. When a helper gets
 `1` and `{amount}` as its two static inputs, review both reachable
 prices even if the helper uses those inputs only in an omitted default.
