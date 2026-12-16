@@ -95,15 +95,20 @@ def extentOperand (layouts : List ByteFields) (receiver : String → Receiver)
   if roles[item.2]? matches some .place | some .view then .ok item.1
   else extentWord layouts (operandReceiver layouts receiver) item.1
 
+/-- Only call inputs denote values. After the writeback marker the
+    same spelling designates a place in the caller. -/
+def callExtents (layouts : List ByteFields) (receiver : String → Receiver) (args : List String) : Result (List String) :=
+  (args.zip ("" :: args)).mapM fun (arg,previous) =>
+    if previous == "=>" then .ok arg else extentWord layouts receiver arg
+
 def extentArgs (layouts : List ByteFields) (receiver : String → Receiver)
     (command : String) (args : List String) : Result (List String) := do
-  let resolve := extentWord layouts
   if Vive.Source.Call.direct command then
     let callee :: rest := args | return []
     let (actuals, edges) := rest.span Vive.Source.Call.argument
-    return callee :: ((← actuals.mapM (resolve receiver)) ++ edges)
+    return callee :: ((← callExtents layouts receiver actuals) ++ edges)
   match command, args with
-  | "set", [dst, src] => pure [dst, ← resolve receiver src]
+  | "set", [dst, src] => pure [dst, ← extentWord layouts receiver src]
   | _, _ =>
     let roles := Vive.Source.StorageOp.operandRoles command (args.takeWhile Vive.Source.Call.argument).length
     args.zipIdx.mapM (extentOperand layouts receiver roles)
@@ -140,7 +145,7 @@ def resolveText (layouts : List ByteFields) (receiver : String → Receiver) (li
 def resolveLine (layouts : List ByteFields) (receiver : String → Receiver) (line : Line) : Result Line :=
   match line.content with
   | .supplied c => do
-    let args ← c.args.mapM (extentWord layouts receiver)
+    let args ← callExtents layouts receiver c.args
     return {line with content := .supplied {c with args}}
   | _ => resolveText layouts receiver line
 

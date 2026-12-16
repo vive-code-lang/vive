@@ -525,6 +525,23 @@ pub fn caller(edit data:mutbytes, i j:word):word
             result = WORD(999)
             assert not fn(data, 3, 0, 2, c.byref(result))
             assert result.value == 999 and list(data) == [2, 1, 1]
+    def test_call_writes_back_to_an_extent_field(self):
+        text = """bytefields row 8 tag:u8@0
+record Size extent:word derive copy forget
+fn bump(edit x:word)
+  x +%= 1
+pub fn caller(n:word):word = core(result)
+  locals row:Size tmp:word
+  set tmp 0
+  pack row tmp
+  call bump n => row.extent ?
+  read.place result row extent
+  return ok
+end
+"""
+        for source in (text, self.saved(text)):
+            fn = self.export(source, [WORD], outputs=1)
+            assert observe(fn, 23) == (24,)
     def test_drop_and_refill_extent_field(self):
         text = """bytefields row 8 kind:u8@0
 record Cell extent:owner

@@ -85,7 +85,7 @@ theorem Position.statement (p : Position ws labels cmd args) : (Vive.Source.stat
 
 def Resolve (ls : List ByteFields) (record : String → ByteFields.Receiver) (ln out : Line) :=
   match ln.content with
-  | .supplied c => ∃ xs, Types.Each (Extent ls record) c.args xs ∧ out = {ln with content := .supplied {c with args := xs}}
+  | .supplied c => ∃ xs, CallTerms ls record c.args xs ∧ out = {ln with content := .supplied {c with args := xs}}
   | _ => Regular ls record ln out
 
 theorem resolve_iff : ByteFields.resolveLine ls rec_ ln = .ok out ↔ Resolve ls rec_ ln out := by
@@ -94,7 +94,7 @@ theorem resolve_iff : ByteFields.resolveLine ls rec_ ln = .ok out ↔ Resolve ls
   | supplied c =>
     dsimp only
     rw [Header.bind_iff]
-    simp only [extents_iff,pure,Except.pure,Except.ok.injEq]
+    simp only [terms_iff,pure,Except.pure,Except.ok.injEq]
     simp [eq_comm]
   | _ => exact regular_iff
 

@@ -488,9 +488,10 @@ position in declaration order. `AuthoredWorker.required` locates the
 source import of any protocol used at a worker boundary.
 `Physical.Bytes.direct_operands` proves the same field and extent
 resolution for ordinary, isolated, restricted and tail calls. `direct_record`
-preserves the exact operand index of a record field, `direct_clash` rejects
-its collision with a layout name, and `call_line` recovers these operations
-in the presence of source labels.
+preserves the exact index of a record field used as an input. `direct_clash`
+rejects an input that also names a layout. `direct_writeback` preserves the
+destination after `=>`. `call_line` recovers these operations in the
+presence of source labels.
 
 `Call.Supplied.members_iff` specifies each expanded frame member
 and the separately retained source introducer and suffix.

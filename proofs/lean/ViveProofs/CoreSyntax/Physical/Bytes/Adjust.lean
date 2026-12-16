@@ -11,10 +11,25 @@ open Header (bind_iff)
 
 def actual (arg : String) := arg != "?" && arg != "else" && arg != "->"
 
+def CallTerm (ls : List ByteFields) (record : String → ByteFields.Receiver) (item : String × String) (out : String) :=
+  if item.2 = "=>" then item.1 = out else Extent ls record item.1 out
+
+def CallTerms (ls : List ByteFields) (record : String → ByteFields.Receiver) (args out : List String) :=
+  Each (CallTerm ls record) (args.zip ("" :: args)) out
+
+theorem terms_iff : ByteFields.callExtents ls record args = .ok out ↔ CallTerms ls record args out := by
+  have term (pair : String × String) (y : String) :
+      (if pair.2 == "=>" then .ok pair.1 else ByteFields.extentWord ls record pair.1) = .ok y ↔
+        CallTerm ls record pair y := by
+    by_cases h : pair.2 = "=>" <;> simp [CallTerm,h,extent_iff]
+  unfold ByteFields.callExtents CallTerms
+  rw [each_iff]
+  exact ⟨fun h => h.imp fun x _ y e => (term x y).mp e, fun h => h.imp fun x _ y e => (term x y).mpr e⟩
+
 def CallInputs (ls : List ByteFields) (record : String → ByteFields.Receiver) (args out : List String) :=
   match args with
   | [] => [] = out
-  | f :: ws => ∃ xs, Each (Extent ls record) (ws.takeWhile actual) xs ∧ f :: (xs ++ ws.dropWhile actual) = out
+  | f :: ws => ∃ xs, CallTerms ls record (ws.takeWhile actual) xs ∧ f :: (xs ++ ws.dropWhile actual) = out
 
 def Operand (ls : List ByteFields) (record : String → ByteFields.Receiver)
     (roles : Array Vive.Source.StorageOp.Role) (item : String × Nat) (out : String) :=
@@ -52,7 +67,7 @@ theorem adjust_iff : ByteFields.extentArgs ls record cmd args = .ok out ↔ Adju
   unfold ByteFields.extentArgs Adjust
   dsimp only
   split
-  · cases args <;> simp [CallInputs,span_eq,bind_iff,extents_iff,actual,pure,Except.pure] <;> rfl
+  · cases args <;> simp [CallInputs,span_eq,bind_iff,terms_iff,actual,pure,Except.pure] <;> rfl
   · split <;> simp_all [bind_iff,extent_iff,indexed_iff,pure,Except.pure] <;> rfl
 
 def Needed (args : List String) := ∃ arg ∈ args, Ending arg
