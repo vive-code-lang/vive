@@ -326,9 +326,6 @@ private def Lexical.exact (lex : Lexical) (env : Substitution.Bindings)
         -- in this header names the selected column.
         let role := "`" ++ Family.roleKey key ++ "`"
         return header.fragment.any (fun r => r.keys[role]?.any (!·.declared))
-    -- Only a use of the binder above can open another fragment's
-    -- protected column through an unbound bare quote.
-    if !available then return header.statement? != some site
     return sameScope && (header.statement? != some site || !(value == wrapped || env.contains name))
   return sameScope && header.statement? != some site
 
@@ -347,6 +344,8 @@ private def slotKey (id : String) := "{" ++ id ++ "}"
       let header ← lex.rows[line-1]?
       guard (header.statement? == some owner)
       let (name,_) ← slots.find? fun (_,key) => key == input
+      -- Leave a competing protected quote available to the written hole.
+      guard (input.front == '{' || name.front != '`' || !env.contains (slotKey name))
       if stored && input != formal then
         guard (!header.caller.contains formal)
         -- A name written in a default can select a protected column

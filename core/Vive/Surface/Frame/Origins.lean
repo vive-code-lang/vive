@@ -416,6 +416,12 @@ def TokenOrigin.passed (source : TokenOrigin) (row : RowOrigin) (m : LocalMark) 
   let some site := row.statement? | return m
   if e.declared || !Family.inBraces key && m.pending?.isNone then return m
   if row.selected key (some e) 0 then
+    -- A parameter reads the same earlier inputs as a body expression.
+    -- A whole alias with no spelling still copies the original binding.
+    if row.role.isParameter && m.spelling?.isSome then
+      if let some (.syntaxInput id) := m.pending? then
+        let uses := source.supplies row
+        if !uses.isEmpty then return {m with pending? := some (.via (some id) uses)}
     if m.spelling?.isSome && m.pending?.isNone && ((e.modules.lookup 0).bind (·.inputs?)).isNone then
       return {m with pending? := some (.via (some site) [])}
     return m
@@ -444,19 +450,22 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
     if caller.contains hole || (Family.explicit? origin.keys key).any (fun e => !e.declared && !e.marks.isEmpty) then none else some key
   | some entry => if entry.declared then some hole else none
 
-/-- The template can bind its own marked column. Elsewhere a
-    supplied input still names the column its author selected. -/
-def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : String) :=
-  if name.front == '{' then none else do
-    let definition ← row.statement?
-    let entry ← Family.explicit? origin.keys key
-    guard (!entry.declared)
-    return MarkScope.syntaxInput definition
-
 /-- A default can copy a supplied name whole or into a list. Its
     braces interpolate the input, without changing its binding. -/
 def LocalRow.copiesInput (origin : LocalRow) (row : RowOrigin) :=
   row.role matches .default && (origin.source.front == '[' || Family.bracedName origin.source)
+
+/-- The template can bind its own marked column. Elsewhere a
+    supplied input still names the column its author selected. -/
+def LocalRow.argumentScope (origin : LocalRow) (row : RowOrigin) (key name : String) :=
+  if name.front == '{' then
+    -- An expression can read a supplied hole before its column opens.
+    if row.role.isParameter && !origin.copiesInput row then some (MarkScope.via none []) else none
+  else do
+    let definition ← row.statement?
+    let entry ← Family.explicit? origin.keys key
+    guard (!entry.declared)
+    return MarkScope.syntaxInput definition
 
 /-- Keep the origin of each hole when a caller supplies its name.
     An exact syntax key consumes the braces. Its mark still identifies

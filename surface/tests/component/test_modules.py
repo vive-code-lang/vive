@@ -3775,6 +3775,31 @@ pub fn get(x:%s) -> dst:word
                 run("T")
             self.assertEqual(caught.exception.code, "S_TYPE")
 
+    def test_a_forwarded_type_in_a_default_and_body_has_one_binding(self):
+        for outer, supply, formal, column, send, expected in (
+            ("T", "T", "{`T`}", "{T}", "{T}", 33),
+            ("T", "{`T`}", "T", "T", "`T`", 33),
+            ("{`T`}", "`T`", "T", "T", "T", 44),
+            ("{T}", "`T`", "T", "{T}", "T", 66),
+        ):
+            provider = f"""domain T = 1..=5
+domain Y = 1..=3
+fragment Read(place dst, syntax key, bound:word=word({{key}}.max))
+  dst = bound *% 10 +% word({{key}}.max)
+pub fragment Inner(place dst, syntax {formal})
+  static for {column} in [Y]
+    expand Read(dst,{send})
+"""
+            app = f"""import lib (Inner)
+domain T = 1..=6
+domain X = 1..=4
+pub fn get() -> dst:word
+  static for {outer} in [X]
+    expand Inner(dst,{supply})
+"""
+            run = request("run", path="app.vive", source=app, files={"lib.vive": provider}, entry="get")
+            self.assertEqual(run["observation"]["result"], expected)
+
     def test_a_quoted_type_rebound_in_a_provider_uses_the_written_selection(self):
         provider = """domain Other = 1..=47
 pub type T = Other

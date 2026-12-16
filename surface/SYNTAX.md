@@ -4538,10 +4538,13 @@ If the fragment takes `syntax {T}` and receives a quoted type
 `` `T` ``, `{T}` still selects the loop’s `u16` on this row.
 Rename the column to `Q` to forward the caller’s type with `{T}`.
 Use `n:{key}` with `word({key}.max)` or `n:key` with `word(key.max)`
-to read the same type in a required parameter and its following
-default. The two spellings can differ if an intervening loop binds
-a quoted name again. Nominal domains remain distinct even when
+to read the same type in a required parameter, its following default
+and the helper’s body. Nominal domains remain distinct even when
 their ranges match.
+For example, an outer `` static for {`T`} in [X] `` passes `` `T` ``
+to `syntax S`. Inside `static for S in [Y]`, pass `S` to a second
+helper’s `syntax key`. There `key.max` reads `Y` and `{key}.max`
+reads `X`. Each keeps that choice until you bind the input again.
 If only the private columns `i` and `{i}` exist, a backticked
 `` `i` `` can fall back to `{i}` in an interpolation. Both
 `Tag::{key}` and `Book_{key}` then use that column. A whole

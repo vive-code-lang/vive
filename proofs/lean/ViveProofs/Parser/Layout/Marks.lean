@@ -157,7 +157,7 @@ private theorem part (row : RowOrigin) (col : Nat) (text : String)
     spelling nor its extent. -/
 theorem passed_shape (r : RowOrigin) (src : Frame.TokenOrigin) (m : LocalMark) :
     (src.passed r m).width = m.width ∧ (src.passed r m).spelling? = m.spelling? := by
-  unfold Frame.TokenOrigin.passed
+  simp only [Frame.TokenOrigin.passed,Id.run,bind,pure]
   repeat' first | exact ⟨rfl,rfl⟩ | split
 
 /-- Each public segment records a use of an authored hole or an
