@@ -838,6 +838,23 @@ template records both prices. Neither `Low::Low` nor `High::High`
 can supply that member, since `Book` and `Kind` are distinct names.
 The same review applies when another helper reads the two names
 in its body or in a default that the call omits.
+
+A name in a supplied row keeps its original scope. For example,
+if an imported helper receives `[(prior,Low)]`, the argument
+`prior` and the literal `Low` can name different private catalogs
+both spelled `Low`. The file that supplies `{Book}` determines
+the price of `{Book}::{Kind}`. A qualified row read can name
+its selecting column even when there is only one supplier. Review
+and renew an older approval if its entry changed from `Low::Low`
+to `Book=Low::Low`. When two other files supply
+`Low::Low` in one expansion, look for `Book=Low::Low` and
+`Book.1=Low::Low` in `constants`. The suffix distinguishes the
+supplying files within this expansion.
+Also check `byteSplices` when a helper reads `(piece.text)`.
+If `piece` defaults to a member, the review includes that member’s
+bytes even when its numeric value stays the same. The same rule
+applies if a later argument or default uses `piece.text`.
+
 If the helper also declares `syntax Book=Cost`, its input already
 owns `{Book}`. Passing `(Book,Kind)` as the tuple leaves that
 input bound to `Cost` when the caller omits it.

@@ -5461,6 +5461,101 @@ pub family Make(name)
             self.assertEqual(result, 8)
             self.assertNotEqual(edited, pin)
 
+    def test_supplied_rows_keep_the_issuer_of_same_named_catalogs(self):
+        def rates(n):
+            return f'codes Low = Low={n}\ncodes Low_Code columns text:bytes\n  Low "{n}"\n'
+
+        helper = rates(7) + """pub fragment Visit(syntax names,syntax rows)
+  static for names in rows
+"""
+        direct = "    Entry {Book}::{Kind} ({Volume}_Code::{Item}.text)\n"
+        forwarded = """    expand Relay()
+fragment Relay()
+  expand Row()
+fragment Row(syntax fee={Book}::{Kind},syntax piece={Volume}_Code::{Item})
+  Entry fee (piece.text)
+"""
+        relay = "import helper (Visit)\n" + rates(3) + """pub fragment Quote(syntax names,syntax prior,syntax previous=prior)
+  expand Visit(names,[(previous,Low,previous,Low)])
+"""
+        lib = "import relay (Quote)\n" + rates(2) + """pub family Make(name,a,b,c,d)
+  static codes Cell columns price:u8 data:bytes
+    expand Quote((a,b,c,d),Low)
+  pub fn {name}(i:word):word
+    return 256 *% Cell::price[i] +% Cell::Entry.data[0]
+"""
+
+        def pin(files):
+            return request("api", path="app.vive", source="pub import lib (Make)", files=files)["fingerprint"]
+
+        for body in (direct, forwarded):
+            files = {"helper.vive": helper + body, "relay.vive": relay, "lib.vive": lib}
+            before = pin(files)
+            for path, value in (("helper.vive", 7), ("relay.vive", 3), ("lib.vive", 2)):
+                edits = ((f"Low={value}", "Low=5", 256), (f'"{value}"', '"5"', 1))
+                for old, new, scale in edits:
+                    changed = {**files, path: files[path].replace(old, new)}
+                    for labels, n in (("Book,Kind,Volume,Item", 2), ("Kind,Book,Item,Volume", 3)):
+                        call = f"import lib (Make)\ninstantiate Make(probe,{labels})"
+                        run = request("run", path="app.vive", source=call, files=changed, entry="probe", inputs=[0])
+                        expected = 256 * n + ord(str(n)) + (scale * (5 - n) if value == n else 0)
+                        self.assertEqual(run["observation"]["result"], expected)
+                    self.assertEqual(pin(changed) != before, value != 7)
+
+        # Only the numeric columns vary. The byte piece is always supplied by the caller.
+        fixed = lib.replace("name,a,b,c,d", "name,a,b").replace("(a,b,c,d)", "(a,b,Volume,Item)")
+        files = {"helper.vive": helper + forwarded, "relay.vive": relay, "lib.vive": fixed}
+        self.assertEqual(pin(files), pin({**files, "helper.vive": files["helper.vive"].replace('"7"', '"5"')}))
+        self.assertNotEqual(pin(files), pin({**files, "lib.vive": fixed.replace('"2"', '"5"')}))
+
+    def test_forwarded_byte_piece_keeps_the_omitted_member(self):
+        source = """codes Low columns text:bytes
+  High "A"
+fragment Write(syntax part)
+  Entry (part)
+fragment Quote(syntax piece={Book}::{Kind}OTHER)
+  expand Write(VALUE)
+fragment Emit(syntax names)
+  static for names in [(`Low`,`High`)]
+    expand Quote()
+pub family Make(name)
+  static codes Data columns text:bytes
+    expand Emit((Book,Kind))
+  pub fn {name}():word
+    return Data::Entry.text[0]
+"""
+        call = "import lib (Make)\ninstantiate Make(probe)"
+        for other, field in (("", "piece.text"), (",syntax data=piece.text", "data")):
+            provider = source.replace("OTHER", other).replace("VALUE", field)
+            pins = []
+            for letter in "AB":
+                lib = provider.replace('"A"', f'"{letter}"')
+                run = request("run", path="app.vive", source=call, files={"lib.vive": lib}, entry="probe")
+                self.assertEqual(run["observation"]["result"], ord(letter))
+                pins.append(request("api", path="lib.vive", source=lib)["fingerprint"])
+            self.assertNotEqual(*pins)
+
+    def test_equal_statement_rows_keep_both_private_prices(self):
+        helper = """codes A = B=3
+pub fragment Sum(place dst,syntax fields,syntax prior,syntax rows=[(prior,B),(A,B)])
+  static for {fields} in rows
+    dst +%= word({Book}::{Item})
+"""
+        lib = """import helper (Sum)
+codes A = B=2
+pub fragment Read(place dst)
+  expand Sum(dst,(Book,Item),A)
+"""
+        app = "import lib (Read)\npub fn probe() -> dst:word\n  dst = 0\n  expand Read(dst)"
+        files = {"helper.vive": helper, "lib.vive": lib}
+        api = dict(path="app.vive", source="pub import lib (Read)")
+        before = request("api", files=files, **api)["fingerprint"]
+        for path, price, expected in (("lib.vive", 2, 10), ("helper.vive", 3, 9)):
+            changed = {**files, path: files[path].replace(f"B={price}", "B=7")}
+            run = request("run", path="app.vive", source=app, files=changed, entry="probe")
+            self.assertEqual(run["observation"]["result"], expected)
+            self.assertNotEqual(request("api", files=changed, **api)["fingerprint"], before)
+
     def test_forwarded_column_keeps_its_catalog(self):
         reader = """codes Rates columns fee:f32
   fee 11

@@ -685,6 +685,10 @@ that forwards a required list by name. For example, given
 `static for B in [u8]` selects `u8` for the item. A
 `static for T in [u16]` in the fragment leaves that choice intact.
 The item still selects `u8` if a second helper binds `B` again.
+When a row selects identically named private members from different
+files, the review MUST retain each selection. If the row reads `(piece.text)`,
+the review MUST include that field’s bytes even when `piece` defaults
+to a member or another helper receives `piece.text` as an argument.
 When a helper default reads a member through an exact column in a
 row, the review MUST include that member even if a quoted input
 supplied the column’s name.
