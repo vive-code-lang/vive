@@ -144,6 +144,8 @@ structure CallPath where
   marked? : Option (Thunk (Option Invocation)) := none
   /-- Preserve original tests when the same column has open and fixed rows. -/
   guarded? : Option (Thunk (Option Invocation)) := none
+  /-- Private addresses for open statement cells retain their fixed siblings. -/
+  symbolic? : Option (Thunk (Option Invocation)) := none
   used : Std.HashSet String := {}
   /-- The projected syntax defaults can be overridden at the public call. -/
   optional := false
@@ -249,13 +251,14 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
     if s.contains p.key then mentions keys s p.source else s
   -- An omission and an open operand can contribute to the same price.
   let optional := defaults.any fun p => used.contains p.key
-  let prepare : Bool → Thunk (Option Invocation) := fun open_ => templates.map fun defs =>
+  let prepare : Bool → Bool → Thunk (Option Invocation) := fun open_ symbolic => templates.map fun defs =>
     -- A forwarding range can consume a slot without naming it.
     let omitted := if open_ then [] else defaults.reverse
     let required := if !open_ then required else defaults.foldl (init := required) fun m p =>
       m.insert p.key ("{" ++ Frame.Family.unbraced p.key ++ "}")
     let values := f.parameters.filterMap fun p =>
-      if let .capture binding := p.input then
+      let input := if symbolic && !p.input.captured then .capture .constant else p.input
+      if let .capture binding := input then
         some {formal := p.key,start := 0,stop := 0,binding : Frame.DeclarationFamily.Capture} else none
     let keys : Frame.LocalKeys := required.fold (init := {}) fun m key _ => m.insert key {}
     let bindings : Frame.Substitution.Bindings :=
@@ -266,10 +269,14 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
     let use := if omitted.isEmpty then use else use.completed
     let families := {direct := defs.getD f.file {},definitions := defs : Frame.TemplateScope}
     let openValues := openRoles f.parameters use.bindings fun p => required.contains p.key
+    let openValues := if !symbolic then openValues else required.fold (init := openValues) fun m key _ =>
+      m.insert (use.bindings.getD key key) key
     some {use,openValues,prepared := {families,expanded := true,rows := #[],books := use.books},
           active := Frame.FamilyFragment.Active.enter {root := 0} ⟨"",{number := f.firstLine}⟩ use}
-  let marked? := if required.isEmpty && defaults.isEmpty then none else some (prepare true)
-  return {root := f,call? := prepare false,marked?,used,optional}
+  let marked? := if required.isEmpty && defaults.isEmpty then none else some (prepare true false)
+  let call? := prepare false false
+  let symbolic? := if used.isEmpty then none else some (if marked?.isNone then call? else prepare true true)
+  return {root := f,call?,marked?,symbolic?,used,optional}
 
 /-- A braced column can carry a place's private address through the
     root. Only a syntax operand or static word can vary its spelling. -/
@@ -652,12 +659,13 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
     else
       let cols := if mixed.isEmpty then columns else (mixed ++ columns).eraseDups.mergeSort (· <= ·)
       some ((path.guarded?.getD path.call?).map (·.bind (next true cols)))
-  let prior := path.issueFrom
-  let issueFrom := fun first => do
-    let p ← prior first
+  let issue := fun (p : Invocation) => do
     let cols ← Scopes.columnLines? scopes line loops true defaults tests catalogs
     p.enter root {step with columns := cols} scopes false
-  return {path with steps,issuer?,multiple,call?,marked?,guarded?,issueFrom}
+  let prior := path.issueFrom
+  let issueFrom := fun first => (prior first).bind issue
+  let symbolic? := path.symbolic?.map (·.map (·.bind issue))
+  return {path with steps,issuer?,multiple,call?,marked?,guarded?,symbolic?,issueFrom}
 
 /-- Resolve a spelling supplied by an open column with the original
     target and row indices. No invocation cache shares that assignment. -/
@@ -900,6 +908,9 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
   let varies? := guarded?.map fun root (t : Token) =>
     let site := t.toSite
     let row := e.sites[site.sourceLine-1]!
+    -- A captured assignment can inherit the source site of a different
+    -- argument on its separator. Its value comes from the initializer.
+    if t.text == ":=" && row.fragment.any (fun r => Frame.FamilyDirective.invokes r.source.toSubstring) then false else
     ((row.token site.sourceColumn).operandUses row site.sourceColumn).any (suppliedOperand root)
   let ts := varies?.elim ts (inputCells ts)
   let mode := if offer then some (fun _ => false) else varies?

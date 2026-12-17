@@ -4852,43 +4852,23 @@ private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : Ca
   guard (!terms.isEmpty)
   return (terms,fixed)
 
-/-- Review each arm of an open test at its own statement. The binder
-    still filters closed conditions and resolves private columns. -/
-private def projectArms (node : Invocation) (rows : Array Frame.ExpandedRow)
-    (headers : Nat) (operand := false) := Id.run do
-  if node.openValues.isEmpty && !operand then return rows
-  let grouped := Thunk.mk fun _ => rows.map (·.text)
-  let mut keys := node.openValues
-  let mut out := rows
-  for j in [:headers] do
-    let r := rows[j]!
+/-- A symbolic word or condition can admit a branch. An ordinary
+    list still needs its original input and supplier. -/
+private def statementControl? (root : Frame.DeclarationFamily) (rows : Array Frame.ExpandedRow) :=
+  let control := rows.any fun row =>
+    let op := Frame.FamilyDirective.control? row.text.toSubstring.trimLeft
+    op == some "if" || op == some "let"
+  if control then some root else none
+
+/-- Expose an operand before static evaluation, keeping the columns
+    that identify its lexical suppliers. The binder owns earlier controls. -/
+private def exposeInitializer (rows : Array Frame.ExpandedRow) (headers : Nat) (operand := false) :=
+  rows.modify headers fun r =>
     let op := Frame.FamilyDirective.control? r.text.toSubstring.trimLeft
-    unless op == some "if" || op == some "let" do continue
-    let (stop,test) := Frame.FamilyBody.group grouped.get j true
-    if (mentions keys {} test).isEmpty then continue
-    let indent := Frame.FamilyBody.padding r.text
-    let mut body := "()"
-    if op == some "let" then
-      let .ok raw := lex "" test 1 | continue
-      let .ok (key,_) := Frame.StaticWord.binder "" (Frame.rowTemplate raw) 0 | continue
-      keys := keys.insert key key
-    else
-      let second := rows[stop+1]?.any fun g =>
-        Frame.FamilyDirective.control? g.text.toSubstring.trimLeft == some "else" &&
-          indent == Frame.FamilyBody.padding g.text
-      body := if second then "static if false" else "static if true"
-    out := out.set! j {r with text := r.text.take indent ++ body}
-    for k in [j+1:stop] do out := out.set! k {rows[k]! with text := ""}
-  -- An open initializer can name a fixed catalog before its value is
-  -- known. Keep byte positions so the lexical sites still identify it.
-  let r := out[headers]!
-  let op := Frame.FamilyDirective.control? r.text.toSubstring.trimLeft
-  if op == some "let" || operand && op.isSome then
-    let indent := Frame.FamilyBody.padding r.text
-    let offset := indent + "static ".length
-    let text := String.mk (List.replicate offset ' ') ++ r.text.drop offset
-    out := out.set! headers {r with text}
-  return out
+    if op == some "let" || operand && op.isSome then
+      let offset := Frame.FamilyBody.padding r.text + "static ".length
+      {r with text := String.mk (List.replicate offset ' ') ++ r.text.drop offset}
+    else r
 
 /-- If the caller's column name and its value survive in the same
     selection, both letters can still vary independently. -/
@@ -4969,8 +4949,9 @@ private def roleTerms (origin : ColumnOrigin) (node : Invocation) (positions : C
   let call := node.inputCall
   let rows ← (call.rows columns lines).toOption
   let headers := rows.size - lines.size
-  let rows := projectArms node rows headers true
-  let (sites,ts,_,_) ← (issuedSpelling call.use.family.file rows headers true (some books) (some node)).toOption
+  let rows := exposeInitializer rows headers true
+  let (sites,ts,_,_) ← (issuedSpelling call.use.family.file rows headers true (some books) (some node)
+    (guarded? := statementControl? call.use.family rows)).toOption
   let ts := Frame.rowTemplate ts
   let mut out := #[]
   for i in [:ts.size] do
@@ -5050,8 +5031,10 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     (readings : BodyReads := {}) (stable := false) : Option (BodyRead × BodyReads) := do
   let path ← b.callPath?
   let openRow := !path.closed && (path.selected || !loops.isEmpty)
-  let node := if openRow || typed then path.marked?.getD path.call? else path.call?
-  let invoked ← node.get
+  let primary := path.guarded?.getD path.call?
+  let node := if openRow || typed then path.marked?.getD primary else primary
+  let symbolic? := if path.multiple && (openRow || typed) then path.symbolic?.bind Thunk.get else none
+  let invoked ← symbolic? <|> node.get
   let call := invoked.inputCall
   let family := call.use.family
   let (stop,source) := Frame.FamilyBody.group family.body line true
@@ -5094,12 +5077,38 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     let (_,fields,names,complete) := read
     if shared && (supplied || fields.isEmpty && names.isSome && (!scalar || complete)) then
       (read,readings.insert key read) else (read,readings)
+  let original := Thunk.mk fun _ => (CallPath.start path.root b.subject (.pure invoked.prepared.families.definitions)).call?.get
   let issue : Invocation → Array Frame.ExpandedRow → List String → Option BodyRead := fun invoked rows slots => do
     let headers := rows.size - lines.size
-    let rows := if !path.closed then projectArms invoked rows headers else rows
-    let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books) (if supplied then some invoked else none)).toOption
+    let rows := if path.closed || invoked.openValues.isEmpty then rows else exposeInitializer rows headers
+    -- The binder sees each guard after substituting that row's cells.
+    let guarded? := if path.closed then none else statementControl? path.root rows
+    let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books)
+      (if supplied then some invoked else symbolic?) (guarded? := guarded?)).toOption
     let ts := if !supplied then ts else ts.map fun t => ambientToken slots t.operandName
-    let names := if typed then statementTypes family (reviewPieces family scopes line source) sites ts headers else some {}
+    let names := if !typed then some {} else
+      let read := statementTypes family (reviewPieces family scopes line source)
+      read sites ts headers <|> do
+        guard guarded?.isSome
+        -- A local column can bind the marked spelling to zero. The
+        -- omitted word keeps the caller role needed to vary the guard.
+        let project := fun (original : Invocation) => do
+          let rows ← (original.inputCall.rows columns lines).toOption
+          let headers := rows.size - lines.size
+          let (sites,ts,_,_) ← (issuedSpelling file rows headers true (some books) (guarded? := some path.root)).toOption
+          read sites ts headers
+        let primary? := if path.optional then primary.get.bind project else none
+        primary? <|> do
+          -- Two protected caller columns can control the same statement.
+          -- Bind them together, even when only one has an omission.
+          guard (!path.closed && path.marked?.isSome)
+          let params := path.root.parameters.toList
+          let slots := (params.filter (!·.input.captured)).map (·.key)
+          let word := fun key => "`" ++ ambientCell key ++ "`"
+          let env := ambientHeader path.root.firstLine (slots.map (marker ∘ word)) (slots.map (marker ∘ ambientCell))
+          let args := params.map fun p => if p.input.captured then p.key else word p.key
+          let root ← original.get
+          project (← path.reinvoke root args (some env))
     unless scalar do return ([],[],names,false)
     guard (!path.closed || !ts.any fun t => t.line > headers && t.text.contains '{')
     let use := SelectorUse.initializer sites #[]
@@ -5129,7 +5138,9 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     let rows ← (call.rows columns lines).toOption
     return keep (← issue invoked rows [])
   else
-    let root ← path.call?.get
+    -- Omitting a syntax word must still test each supplied tuple.
+    let root ← if symbolic?.isNone then path.call?.get else
+      original.get.bind path.issueFrom <|> path.call?.get
     let rows ← (root.inputCall.rows columns lines).toOption
     let ordinary := issue root rows []
     if path.fixedSyntax then
@@ -5141,7 +5152,8 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
       return keep (values,fields,names,true)
     if excludedArm invoked columns line then return keep ([],[],some {},true)
     let receiver := rows.extract root.inputCall.headers.size (rows.size - lines.size)
-    let calls := path.listCalls b.subject invoked receiver
+    let calls := path.listCalls b.subject (node.get.getD invoked) receiver
+    let calls := symbolic?.elim calls calls.push
     let mut names := ordinary.elim (some {}) (·.2.2.1)
     let mut complete := path.used.size == 1 && !path.root.parameters.any (fun p => p.input matches .capture .constant)
     let mut prices := ordinary.elim [] (·.1)
@@ -5165,8 +5177,8 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         columns.any (fun i => Frame.FamilyDirective.control? family.body[i]!.toSubstring.trimLeft == some "if") then
       if let .ok marked := call.rows columns lines then
         let headers := marked.size - lines.size
-        let rows := projectArms invoked marked headers
-        if let .ok (_,ts,_,_) := issuedSpelling file rows headers true (some books) (some invoked) then
+        if let .ok (_,ts,_,_) := issuedSpelling file marked headers true (some books) (some invoked)
+            (guarded? := some path.root) then
           complete := !ts.any (fun t => t.line > headers && t.text != "<eof>")
     -- One assignment can spell a nonexistent type while another
     -- selects a layout supplied by a column.

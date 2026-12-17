@@ -8333,6 +8333,72 @@ pub fragment Quote(place dst, static index=1)
                 pin = request("api", path="lib.vive", source=body)["fingerprint"]
                 self.assertEqual(pin != saved, expected != 0)
 
+    def test_only_the_live_tuple_can_supply_a_list_to_the_receiver(self):
+        source = """bytefields Cell_A 1 tag:u8@0
+bytefields Cell_B 2 tag:u8@0
+codes Fee_A = N=5
+codes Fee_B = N=6
+fragment Read(place dst, syntax labels)
+  static for item in labels
+    dst = Cell_{item}.extent +% word(Fee_{item}::N)
+fragment Pass(place dst, syntax guard, syntax labels)
+  static if guard == 1
+    expand Read(dst,labels)
+pub fragment Choose(place dst, static gate)
+  dst = 0
+  static for (active,name) in [(gate,A),(0,B)]
+    expand Pass(dst,active,[name])
+"""
+        caller = "import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst,1)\n"
+        def review(text, expected):
+            run = request('run', path='main.vive', files={'lib.vive': text}, source=caller, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            return request('api', path='lib.vive', source=text, files={})['fingerprint']
+
+        for body in [source, source.replace('static gate', 'syntax gate=0')]:
+            reached = review(body, 6)
+            self.assertNotEqual(reached, review(body.replace('Cell_A 1', 'Cell_A 3'), 8))
+            self.assertNotEqual(reached, review(body.replace('N=5', 'N=8'), 9))
+            self.assertEqual(reached, review(body.replace('Cell_B 2', 'Cell_B 4'), 6))
+            self.assertEqual(reached, review(body.replace('N=6', 'N=8'), 6))
+
+    def test_a_protected_caller_column_can_enable_a_shadowed_guard(self):
+        owner = """type Lane_left = u8[7]
+fragment Read(place dst, syntax key=left)
+  dst = sizeof<Lane_{key}>()
+pub fragment Bind(place dst, syntax x, syntax y=0)
+  dst = 0
+  static for x in [0]
+    static for y in [0]
+"""
+        guards = [
+            """      static if {x} == 1
+        static if {y} == 1
+          expand Read(dst)
+""",
+            """      static for (a,b) in [({x},{y})]
+        static if {a} == 1
+          static if {b} == 1
+            expand Read(dst)
+""",
+        ]
+        caller = """import lib (Bind)
+pub fn probe() -> dst:word
+  static for {`A`} in [1]
+    static for {`B`} in [1]
+      expand Bind(dst,`A`,`B`)
+"""
+        def review(body, value):
+            run = request('run', source=caller, path='app.vive', files={'lib.vive': body}, entry='probe')
+            self.assertEqual(run['observation']['result'], value)
+            return request('api', path='lib.vive', source=body)['fingerprint']
+
+        for guard in guards:
+            live = owner + guard
+            self.assertNotEqual(review(live, 7), review(live.replace('[7]', '[8]'), 8))
+            fixed = owner + guard.replace('{y}', '0')
+            self.assertEqual(review(fixed, 0), review(fixed.replace('[7]', '[8]'), 0))
+
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget
 record T_R b:word a:word derive copy forget

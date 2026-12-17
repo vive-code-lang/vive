@@ -1159,9 +1159,11 @@ control input. The template’s approval MUST include the reachable
 provider fields of that arm, including when earlier static words or
 helper parameters convey the control value. A fixed condition
 on another row still selects only its enabled arm, including when
-a receiving helper tests the value bound on that row. If a defaulted
-tuple list reads earlier inputs, each column keeps the suppliers of its
-own cells.
+a receiving helper tests the value bound on that row. Review each
+statement with the layout names and catalog members of its selected rows.
+A protected caller column can enable a test even when a local column
+binds the bare spelling of the same syntax input. If a defaulted tuple
+list reads earlier inputs, each column keeps the suppliers of its own cells.
 A caller's separate syntax input can select a different field
 and MUST retain its choices in the same promise.
 A private use of the same spelling independent of the binding,

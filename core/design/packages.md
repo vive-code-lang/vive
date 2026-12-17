@@ -5693,6 +5693,18 @@ helper with `static for v in labels` that reads `{row}_{v}.extent`
 uses the quoted name `side` on both rows. Review `Fee_Fresh_side`
 and `Fee_Spare_side`. Editing `Fee_Spare_R` leaves this approval intact.
 
+A public input can enable one row while another stays inactive.
+In `static for (active,name) in [(gate,A),(0,B)]`, let
+`static if active == 1` guard a helper call passing `[name]`. If the
+helper reads `Cell_{item}.extent` for each item, review `Cell_A`.
+Editing `Cell_B` leaves the approval intact because its row supplies zero.
+
+The caller can supply a protected column. Under
+`` static for {`Y`} in [1] ``, a call `` expand Bind(dst,`Y`) ``
+can supply `{gate}` as one even inside `static for gate in [0]` in
+`Bind`. Review the layout a helper reads when that input enables the call.
+This applies to both `syntax gate` and `syntax gate=0`.
+
 The first segment can itself be open. Suppose a caller supplies
 `[{Slot}_left]`. The nearest marked column at the read or forwarding
 call supplies `{Slot}`. Suppose that column iterates `[A,key]`, with `key`
