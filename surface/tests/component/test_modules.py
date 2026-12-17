@@ -306,6 +306,31 @@ pub fragment Pick(place dst,syntax job,syntax name,syntax first,syntax rows=[fir
         self.assertEqual(pin, observe(sender, renamed.replace("u16", "u32"), consumer, 255))
         self.assertNotEqual(pin, observe(sender.replace("u8", "u32"), renamed, consumer, 4294967295))
 
+        split = """import select (Pick)
+signature: lane:u8
+pub fragment Send(place dst, syntax job, syntax bonus=1)
+  dst = 0
+  expand Pick(dst,job,`role`,lane)
+  dst = dst +% bonus
+"""
+        pick = renamed.replace("for {name} in rows\n    expand Relay(dst,job,`role`)",
+                               "for name in [{first},lane]\n    static for {name} in [other]\n      expand Relay(dst,job,{role})")
+        app = caller.replace("BODY", "step := {term} => word(lane -% 1)\n  delta := step(0)?\n  dst = dst +% delta")
+        pin = observe(split, pick, app, 255 + 65535 + 1)
+        self.assertNotEqual(pin, observe(split.replace("u8", "u32"), pick, app, 2**32 + 65535))
+        self.assertNotEqual(pin, observe(split, pick.replace("u16", "u32"), app, 255 + 2**32))
+
+        # The caller can enable Pick. Only Pick's second row uses a lane.
+        gated = split.replace("syntax bonus", "syntax flag=0, syntax bonus").replace(
+            "  expand Pick", "  static for {value} in [{flag}]\n    static if {value} == 1\n      expand Pick")
+        fixed = pick.replace("syntax rows", "static index=1,syntax rows")
+        fixed = fixed.replace("for name in", "for i,name in").replace(
+            "      expand Relay", "      static if i == index\n        expand Relay")
+        enabled = app.replace("Send(dst,Take)", "Send(dst,Take,1)")
+        pin = observe(gated, fixed, enabled, 65536)
+        self.assertEqual(pin, observe(gated.replace("u8", "u32"), fixed, enabled, 65536))
+        self.assertNotEqual(pin, observe(gated, fixed.replace("u16", "u32"), enabled, 2**32))
+
         read = 'step := fn({term}):word => word({term} -% 1)\n  dst = step(0)?'
         for column, operand, body in [
             ('part', '`part`', read),
@@ -611,6 +636,36 @@ pub fragment Give(place dst,syntax apply,syntax {idx}=2,syntax key=base)
     static if {idx} == 2
       expand apply(dst,fn({key}):word)
 """
+        renamed = roles + """\
+pub fragment Give(place dst,syntax apply,syntax key=base,syntax choice=base,syntax intro=fn({key}):word)
+  static for {idx},key in [part]
+    static for choice in [1]
+      static if {idx} == 1
+        expand apply(dst,intro)
+"""
+        private = renamed.replace("pub fragment Give", "fragment Invoke") + """\
+pub fragment Give(place dst,syntax apply,syntax unused)
+  expand Invoke(dst,apply,{key},{idx})
+"""
+        capture = roles + """\
+pub fragment Give(place dst,syntax apply,syntax unused,syntax intro=fn({dst}):word)
+  static for {dst} in [first]
+    expand apply(dst,intro)
+"""
+        parts = roles.replace("part.right", "spare_a.right").replace("spare.left", "spare_b.left") + """\
+pub fragment Give(place dst,syntax apply,syntax bonus)
+  static for key in [spare]
+    static for kind in [a]
+      expand apply(dst,fn({key}_{kind}):word)
+"""
+        prior = roles.replace("part.right", "spare_a.right") + """\
+pub fragment Give(place dst,syntax apply,syntax prefix={prior},syntax suffix=b,syntax flag=0)
+  static for {prior} in [spare]
+    static for key in [{prefix}]
+      static for kind in [{suffix}]
+        static if {flag} == 1
+          expand apply(dst,fn({key}_{kind}):word)
+"""
         cases += [
             ("quoted offer", roles + """\
 pub fragment Give(place dst,syntax apply,syntax key=base)
@@ -636,6 +691,77 @@ pub fragment Give(place dst,syntax apply,syntax key=base)
 """, "{`base`}"),
             ("independent index input", indexed, "2"),
             ("independent singleton index", indexed.replace("[part,part]", "[part]"), "2"),
+            ("later column names the ordinal", renamed, "{key},{idx}"),
+            ("helper selects the first column", private, "{Open}"),
+            ("callback names the ordinal", private.replace("{idx}", "{Use}")
+             .replace("apply,{key},{Use})", "apply,{key},{apply})"), "{Open}"),
+            ("composed ordinal", renamed.replace("{idx} == 1", "{idx}0 == 10"), "{key},{idx}"),
+            ("tuple names the ordinal", renamed.replace("choice=base", "choice=(a,b)")
+             .replace("in [1]", "in [(0,1)]"), "{key},(v,{idx})"),
+            ("tuple supplies the role", roles + """\
+pub fragment Give(place dst,syntax apply,syntax fields,syntax key=base,syntax intro=fn({key}):word)
+  static for fields in [(other,part)]
+    expand apply(dst,intro)
+""", "(v,key),{key}"),
+            ("tuple supplies an input name", roles + """\
+pub fragment Give(place dst,syntax apply,syntax fields,syntax key=base)
+  static for fields in [(part,other)]
+    expand apply(dst,fn(key):word)
+""", "(key,v),{key}"),
+            ("tuple supplies a role prefix", roles.replace("part.right", "spare_tag.right") + """\
+pub fragment Give(place dst,syntax apply,syntax fields,syntax key=base)
+  static for fields in [(spare,other)]
+    expand apply(dst,fn({key}_tag):word)
+""", "(key,v),{key}"),
+            ("omitted role prefix", parts.replace("syntax bonus)", "syntax bonus,syntax prefix=spare)")
+             .replace("[spare]", "[{prefix}]"), "0"),
+            ("default prefix and supplied suffix", parts.replace("syntax bonus)", "syntax prior=spare,syntax prefix=prior,syntax suffix=b)")
+             .replace("[spare]", "[{prefix}]").replace("[a]", "[{suffix}]").replace("spare_b.left", "spare.left"), "..,a"),
+            ("default filled by an earlier column", prior, "..,a,1"),
+            ("input filled by an earlier column", prior.replace("prefix={prior}", "prefix"), "{prior},a,1"),
+            ("copied input names a column", prior.replace("syntax prefix={prior}", "syntax prior=spare,syntax prefix=prior")
+             .replace("for {prior} in [spare]", "for prior in [first]")
+             .replace("spare_a.right", "first_a.right").replace("spare.left", "spare_a.left"), "..,a,1"),
+            ("outer input names a later cell", roles.replace("part.right", "first_b.right") + """\
+signature edit: other_a.left.value:Pair
+pub fragment Give(place dst,syntax apply,syntax prior,syntax arg=other)
+  static for prior in [first]
+    static for i,key in [{arg},left]
+      static for j,kind in [a,b]
+        static if i == j
+          expand apply(dst,fn({key}_{kind}):word)
+""", "left"),
+            ("private tuple and joined name", roles.replace("part.right", "xfirst_tag.right") + """\
+fragment Work(place dst,syntax job,syntax fields,syntax part=base)
+  static for fields in [(first,other)]
+    expand job(dst,fn(x{part}_tag):word)
+pub fragment Give(place dst,syntax job,syntax extra)
+  expand Work(dst,job,(part,x),{part})
+""", "{Open}"),
+            ("correlated columns", parts.split("pub fragment Give")[0] + """\
+signature edit: other_b.left.value:Pair
+fragment Relay(place dst,syntax apply,syntax key,syntax kind)
+  expand apply(dst,fn({key}_{kind}):word)
+pub fragment Give(place dst,syntax apply,syntax flag)
+  static gate := flag
+  static if gate == 1
+    static for i,key in [other,spare]
+      static for j,kind in [b,a]
+        static if i == j
+          expand Relay(dst,apply,{key},{kind})
+""", "1"),
+            ("two fixed columns name the role", parts + "  dst = dst +% bonus\n", "0"),
+            ("a guarded two-part role", parts.replace("      expand", "      static if {bonus} == 0\n        expand"), "0"),
+            ("captured place role", roles.replace("part.right", "dst.right") + """\
+pub fragment Give(place dst,syntax apply,syntax unused)
+  static for `dst` in [spare]
+    expand apply(dst,fn({dst}):word)
+""", "{Open}"),
+            ("capture before a marked column", capture.replace("part.right", "dst.right"), "{Open}"),
+            ("marked column in a capture default", capture.replace("part.right", "first_tag.right")
+             .replace("fn({dst})", "fn({dst}_tag)"), "{Open}"),
+            ("required tuple", renamed.replace("syntax key=base,syntax choice=base", "syntax choice,syntax key=base")
+             .replace("in [1]", "in [(1,0)]"), "({idx},v),{key}"),
             ("caller names the ordinal", roles + """\
 pub fragment Give(place dst,syntax apply,syntax idx=2,syntax key=base,syntax head=fn({key}):word)
   static for idx,key in [spare,part]
@@ -702,6 +828,33 @@ pub fragment Give(place dst,syntax apply,syntax key=base,syntax heading=fn({key}
                 swap = edit.replace("part.right", "part.left")
                 self.assertEqual((run(edit, app), run(swap, app)), (19, 92))
                 self.assertNotEqual(report(edit), report(swap))
+
+        # A bare public label can expose the caller's marked index.
+        ambient = client.replace("  expand Give", "  result = 0\n  static for {idx} in [2]\n    expand Give")
+        ambient = ambient.replace("{Open}", "idx")
+        offered = roles.replace("signature: part", "signature edit: part") + """\
+pub fragment Give(place dst,syntax apply,syntax choice=Open)
+  static for idx,key in [part,part]
+    static for choice in [1]
+      static if {idx} == 2
+        expand apply(dst,fn({key}):word)
+"""
+        for selected in (offered, offered.replace("choice", "{choice}")):
+            swap = selected.replace("part.right", "part.left")
+            self.assertEqual((run(selected, ambient), run(swap, ambient)), (19, 92))
+            self.assertNotEqual(report(selected), report(swap))
+        hidden = offered.replace("for choice", "for {choice}")
+        self.assertEqual(run(hidden, ambient), 0)
+        self.assertEqual(report(hidden), report(hidden.replace("part.right", "part.left")))
+
+        for dormant, argument in (
+            (private.replace("apply,{key},{idx})", "apply,{key},gate)"), "{Open}"),
+            (renamed.replace("in [1]", "in [0,1]").replace("{idx} == 1", "{idx} == 2"), "{key},{idx}"),
+            (indexed.replace("syntax {idx}", "syntax `idx`"), "2,{key}"),
+        ):
+            app = client.replace("  expand Give", "  result = 0\n  expand Give").replace("{Open}", argument)
+            self.assertEqual(run(dormant, app), 0)
+            self.assertEqual(report(dormant), report(dormant.replace("signature: part", "signature edit: part")))
 
     def test_a_quoted_column_preserves_the_supplied_worker_edit_permission(self):
         library = """pub fragment Give(place dst,syntax job,syntax kind)
@@ -984,6 +1137,14 @@ pub fn run() -> dst:word
             self.assertEqual((run(reader, caller), run(changed, caller)), (1626, 1834))
             self.assertNotEqual(pin(reader), pin(changed))
             self.assertEqual(pin(reader), pin(reader.replace("pre_r.bb", "pre_r.aa")))
+
+        files["picker.vive"] = records + heading.replace("syntax term", "syntax slot=s,syntax term")
+        reader = listed.replace("syntax keys)", "syntax keys=[q],syntax which=r)")
+        reader = reader.replace("Give(dst,Take)", "Give(dst,Take,{which})").replace("pre_q.bb", "pre_s.bb")
+        caller = outside.replace("Read(dst)", "Read(dst,[q],s)")
+        changed = reader.replace("pre_s.bb", "pre_s.aa")
+        self.assertEqual((run(reader, caller), run(changed, caller)), (709, 917))
+        self.assertNotEqual(pin(reader), pin(changed))
 
         tags = "signature: tag_one:u16 tag_two:u16\n" + heading.replace("fn(", "fn(tag_{kind},")
         files["picker.vive"] = records + tags

@@ -2389,7 +2389,37 @@ Even if a public syntax input defaults to a number, the report
 MUST include any worker settings a caller can select by supplying
 the ordinal’s name. When an explicit hole in the condition reads
 a caller column, the report MUST include settings from each
-row that the caller's value can enable.
+row that the caller's value can enable. If a later column takes
+the name of an earlier hole, the report MUST account for the
+values it can supply to the condition, including inside a
+composed operand. A local bare name takes precedence over a
+quoted input when the condition interpolates the bare name.
+A later binder that matches a public input can name an earlier bare
+ordinal and expose a marked condition input from the caller.
+The report MUST retain the rows that input can enable.
+When the caller chooses the receiving fragment and the provider
+fixes the heading and its enclosing rows, the report MUST use only
+the settings selected by the bound controls in those rows.
+If the name of that fragment also supplies a column, the report
+MUST account for the rows that the supplied name can select.
+If a caller can enable a nested call, the report MUST include the
+settings selected when the call runs. Apply the helper’s own
+static inputs and defaults in the row that supplies them.
+An omission and an override can issue the same role name in
+different scopes. The report MUST retain each provider setting
+a caller can select through either route. This includes a caller
+passing the name of a local hole as a cell in a later list.
+When an omitted input copies the name of a column, bind that
+name before choosing the supplier of its cell.
+For a caller-named tuple, each position that can supply the
+tested hole contributes its possible values. A required tuple
+input MUST preserve worker settings supplied by other columns.
+If the caller can name a tuple position after a worker role,
+the report MUST include the settings from each selectable cell
+in its supplying scope. Use the complete role after substitution,
+including any suffix on the selected name.
+An interpolated capture MUST keep its authored role and supplying
+scope unless the issued heading selects a column in its place.
 When a heading default receives a hole for another column in
 the tuple or an enclosing row, the review MUST include that
 column’s settings.

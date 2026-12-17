@@ -58,6 +58,7 @@ structure Scope where
   /-- Columns hidden by this fragment's inputs can still supply
       unclaimed holes in a helper expanded in the row. -/
   inherited? : Option (Array String → Array (String × ColumnChoice)) := none
+  tuple? : Option (String × Nat) := none
 
 def holeNames (term : String) : Array String := Id.run do
   unless term.contains '{' do return #[]
@@ -231,6 +232,13 @@ private def openRoles (params : Array Frame.TemplateFormal) (bindings : Frame.Su
       keys.insert name name
     else keys
 
+/-- Keep captures private while binding a representative call. -/
+def declarationCaptures (f : Frame.DeclarationFamily) (symbolic := false) :=
+  f.parameters.filterMap fun p =>
+    let input := if symbolic && !p.input.captured then .capture .constant else p.input
+    if let .capture binding := input then
+      some {formal := p.key,start := 0,stop := 0,binding : Frame.DeclarationFamily.Capture} else none
+
 def CallPath.start (f : Frame.DeclarationFamily) (name : String)
     (templates : Thunk (Std.HashMap String Frame.DeclarationFamilies)) : CallPath := Id.run do
   let mut defaults := []
@@ -256,10 +264,7 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
     let omitted := if open_ then [] else defaults.reverse
     let required := if !open_ then required else defaults.foldl (init := required) fun m p =>
       m.insert p.key ("{" ++ Frame.Family.unbraced p.key ++ "}")
-    let values := f.parameters.filterMap fun p =>
-      let input := if symbolic && !p.input.captured then .capture .constant else p.input
-      if let .capture binding := input then
-        some {formal := p.key,start := 0,stop := 0,binding : Frame.DeclarationFamily.Capture} else none
+    let values := declarationCaptures f symbolic
     let keys : Frame.LocalKeys := required.fold (init := {}) fun m key _ => m.insert key {}
     let bindings : Frame.Substitution.Bindings :=
       if omitted.isEmpty && !open_ then required.fold (init := {}) fun m key _ => m.insert key key
@@ -895,7 +900,7 @@ private def inputCells (ts : Array Token) (supplied : Token → Bool) := Id.run 
 
 def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
     (books? : Option Frame.Codes := none) (open? : Option Invocation := none) (offer := false)
-    (guarded? : Option Frame.DeclarationFamily := none) :
+    (guarded? : Option Frame.DeclarationFamily := none) (picked? : Option String := none) :
     Except String (Array Frame.RowOrigin × Array Token × CellAlternatives × Array Token) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
@@ -912,7 +917,10 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
     -- argument on its separator. Its value comes from the initializer.
     if t.text == ":=" && row.fragment.any (fun r => Frame.FamilyDirective.invokes r.source.toSubstring) then false else
     ((row.token site.sourceColumn).operandUses row site.sourceColumn).any (suppliedOperand root)
-  let ts := varies?.elim ts (inputCells ts)
+  -- Keep a selected local hole available to the row binder while
+  -- other supplied cells and enclosing tests remain open.
+  let ts := varies?.elim ts fun supplied =>
+    inputCells ts (picked?.elim supplied fun name t => t.text != name && supplied t)
   let mode := if offer then some (fun _ => false) else varies?
   let ts ← Frame.Logical.Static.expand none {sites := e.sites,codes} file ts mode
   let ts := Frame.Logical.renderedNames ts
@@ -974,11 +982,58 @@ def CallPath.roleCalls (path : CallPath) (subject : String) (node : Invocation)
 
 /-- A caller column can supply a hole even when the formal is bare.
     Leave its literal spelling separate from the local ordinal. -/
-def guardInputs (inputs : Frame.Substitution.Bindings) (test : String) : Frame.Substitution.Bindings :=
-  if !test.contains '{' then inputs else
+private def guardInputs (columns inputs : Frame.Substitution.Bindings) (holes : Bool) :=
+  if !holes then inputs else
   inputs.fold (init := inputs) fun env key value =>
     let env := if key.front == '{' then env else env.insert (marker key) value
-    if key.front == '`' then env.insert (marker (Frame.Family.roleKey key)) value else env
+    if key.front != '`' then env else
+    let plain := Frame.Family.roleKey key
+    if columns.contains plain then env else env.insert (marker plain) value
+
+private def guardValue (file : String) (ts : Array Token) (books : Frame.DeclarationFamily.BookSource)
+    (env : Frame.Substitution.Bindings) : Option Bool :=
+  match Frame.FamilyDirective.readTokens file ts env books none #[] with
+  | .ok (.rows _ value) => value
+  | _ => none
+
+/-- A later public column can take an earlier hole's spelling. Fix the
+    arm only if the column's value leaves that condition unchanged. -/
+def guardChoice (file : String) (g : Scope) (inputs : Frame.Substitution.Bindings)
+    (ts : Array Token) (books : Frame.DeclarationFamily.BookSource := .pure (.ok {})) :
+    Frame.Substitution.Bindings × (Frame.Substitution.Bindings → Option Bool) :=
+  let holes := ts.any (·.text.contains '{')
+  let fixed := (guardInputs g.bindings inputs holes).insertMany g.fixed.get.toList
+  let read := guardValue file ts books
+  let aliases := if !holes || g.loops.tail.isEmpty then [] else g.loops.zipIdx.flatMap fun (l,i) =>
+    l.names.toList.flatMap fun key =>
+      let hole := marker key
+      if i == 0 || !ts.any (fun t => !(t.text.splitOn hole).tail.isEmpty) then [] else
+      let later := g.loops.take i
+      if later.any (·.names.contains key) then [] else
+      let picks := g.selected?.elim #[] fun select => select #[key] #[]
+      later.zipIdx.flatMap fun (inner,n) =>
+        inner.names.toList.zipIdx.filterMap fun (slot,j) =>
+          let supplied := slot.front == '{' && (Frame.Family.explicit? inputs (Frame.Family.unbraced slot)).isSome
+          let tuple := picks.any fun (name,c) =>
+            name == key && c.header+n == g.loops.length && c.key == slot
+          if inputs.contains slot || key.front == '{' && (supplied || tuple) then some (key,inner,j)
+          else none
+  if aliases.isEmpty then (fixed,read) else
+  -- Compare the possible inner values once, outside the ordinal loop.
+  let common : Option Bool := do
+    let (target,_,_) ← aliases.head?
+    -- Matching a later binder exactly can expose the caller's marked
+    -- column. Its value is independent of either local row.
+    guard (target.front == '{')
+    let mut prior := none
+    for (key,inner,j) in aliases do
+      guard (key == target && inner.argument?.isNone && !inner.rows.isEmpty)
+      for row in inner.rows do
+        let value ← read (fixed.insert key row[j]!)
+        guard (prior.all (· == value))
+        prior := some value
+    prior
+  (fixed,fun env => common.filter fun value => read env == some value)
 
 /-- A protected input that is never substituted leaves the same
     letters in the header available as a private column. -/
@@ -1055,7 +1110,7 @@ def ambientToken (slots : List String) (t : Token) :=
   {t with text}
 
 private def Scope.guardValues (s : Scope) (inputs fixed : Frame.Substitution.Bindings) (term : String) :=
-  let env := (guardInputs inputs term).insertMany fixed.toList
+  let env := (guardInputs {} inputs (term.contains '{')).insertMany fixed.toList
   if !term.contains '{' && !term.contains '`' then env else
   -- Exact columns outrank aliases. Unknown cells still occupy their
   -- slots, so a fixed input cannot stand in for a varying column.
@@ -1611,6 +1666,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
   let ⟨tupleKey?,b,c,product,literal?,input,selector,scalar?⟩ ← writtenLoop path tokens g.bindings.contains operand publicName
   let tokens := c.tokens
   let arity := b.fields.size
+  let g := tupleKey?.elim g fun key => {g with tuple? := some (Frame.Family.roleKey key,arity)}
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
     if !product && name.startsWith "[" then do
       literalRows arity (← listArgument path name)
@@ -2324,14 +2380,16 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row < indent) first
     if op == "worker" && !workerBodies &&
         !f.body.any (fun row => (control? row.toSubstring.trimLeft).isSome) first stop then continue
-    let test? : Thunk (Option Bool) := if op != "if" then .pure none else g.fixed.map fun env =>
-      -- A fixed local can shadow a bare name while its caller hole stays open.
-      let env := if Vive.Text.hasPair selector ':' then env else
-        if privateBody then g.guardValues identity.get env selector else
-        (guardInputs identity.get selector).insertMany env.toList
-      match Frame.FamilyDirective.readTokens f.file tokens env (guardBooks g earlier catalog publicName selector) none #[] with
-      | .ok (.rows _ value) => value
-      | _ => none
+    let test? := if op != "if" then .pure none else Thunk.mk fun _ =>
+      let books := guardBooks g earlier catalog publicName selector
+      let qualified := Vive.Text.hasPair selector ':'
+      if privateBody then
+        let env := g.fixed.get
+        guardValue f.file tokens books (if qualified then env else g.guardValues identity.get env selector)
+      else
+        let inputs := if qualified then {} else identity.get
+        let (env,check) := guardChoice f.file g inputs tokens books
+        check env
     let scope : Scope :=
       {parent,indent,selector,site := i,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,

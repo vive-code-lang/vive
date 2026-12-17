@@ -6919,6 +6919,65 @@ A default `fn({key}):word` offered at `idx == 1` then reads
 If the guard reads `{idx}`, the caller can pass `` `choice` ``
 inside `` static for {`choice`} in [1] ``. The hole reads `1` on
 both rows, so review `first` as well.
+With a quoted input `` syntax `idx` `` and a bare ordinal `idx`,
+`{idx}` reads the ordinal. Write `` {`idx`} `` to select the input.
+Now let `{idx}` name an ordinal in a two-row loop with no `idx`
+input. When the caller passes `{idx}` for `syntax choice`, an
+inner `static for choice in [1]` supplies `1` to both rows.
+Both can satisfy `{idx} == 1` or `{idx}0 == 10`. Neither can
+satisfy `{idx} == 2`. Passing `gate` for `choice` at a private
+call keeps only the second row for `{idx} == 1`. With
+`expand Work(dst,apply,{key},{apply})`, the receiving fragment’s
+name also supplies `choice`. Choosing `idx` can enable the first row.
+
+An enclosing caller row can supply a different value. Suppose
+the caller binds `{idx}` to `2` and passes `idx` as `choice`.
+Let `syntax choice` name the inner column of
+`static for idx,key in [first,left]`. Writing
+`static for choice in [1]` exposes the caller’s `{idx}`.
+The test `{idx} == 2` then selects both rows. Writing
+`static for {choice} in [1]` leaves both rows inactive. Changing
+the declaration to `syntax {choice}` enables both again.
+
+A caller can override `syntax flag=0` to enable a call to `Pick`
+while leaving its private `static index=1` in effect. If row 0
+receives `lane` from the caller and row 1 spells `lane` in
+`Pick`, only the settings for `Pick`’s `lane` affect this approval.
+For `fn({key}_{kind}):word`, apply the conditions before
+joining the names. With `[other,spare]`, `[b,a]` and `i == j`,
+review `other_b` and `spare_a`. Editing `spare_b` leaves the
+approval unchanged.
+
+If the first cell comes from `syntax arg=other`, omitting
+`arg` selects the provider’s `other_b` settings. Supplying
+`other` explicitly can select the caller’s settings for the
+same name. A range such as `expand Give(dst,apply,..,1)` can
+omit the prefix and override a later condition. Check a supplied
+suffix together with the default prefix, even if that default
+copies an earlier input. A default `syntax prefix={prior}` can
+also read a local column set by `static for {prior} in [spare]`.
+Passing `{prior}` for a required `syntax prefix` can select that same
+provider cell from `static for key in [{prefix}]`. A copied input can
+also name the binder. With `syntax prior=spare,syntax prefix=prior` and
+`static for prior in [first]`, omitting both selects `first`.
+
+If the caller names that column `left`, a later list
+`[{arg},left]` can read `first` in its second row. Apply that
+row’s conditions before joining the role name.
+
+For an optional or required tuple, check every position the
+caller can name. Passing `(v,{idx})` as the binder for `(0,1)`
+supplies `1` to `{idx}`. In `static for fields in [(first,lane)]`,
+passing `(v,key)` for `fields` and `{key}` for `syntax key`
+selects `lane` in `fn(key):word` and `fn({key}):word`. Passing
+`(key,v)` selects `first`. For `fn({key}_tag):word`, check
+`lane_tag` and `first_tag` in the files that supplied each cell.
+
+With `place dst`, `fn({dst}):word` can read the provider’s
+`dst` role. Written inside `static for {dst} in [first]`, it
+reads `first`. An earlier default `fn({dst}):word` keeps `dst`,
+but the default `fn({dst}_tag):word` can read `first_tag`.
+
 A heading default can name another column in the tuple
 or an enclosing loop. If `syntax outer` receives
 `outer` and `` syntax `inner` `` receives `{outer}`, the default

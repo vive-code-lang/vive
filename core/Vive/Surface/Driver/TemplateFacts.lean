@@ -7400,7 +7400,7 @@ private def workerArms (o : OperandScope) : WorkerArms := Id.run do
     let (_, .ok raw) := f.selector i | continue
     let ts := Frame.rowTemplate raw
     let fixed := scopes.groups[parent]!.fixed.get
-    let bindings := (guardInputs inputs.get f.body[i]!).insertMany fixed.toList
+    let (bindings,check) := guardChoice f.file scopes.groups[parent]! inputs.get ts
     let mut inner : Std.HashSet String := {}
     for g in loopScopes scopes parent do
       let some l := g.loops.head? | continue
@@ -7411,11 +7411,7 @@ private def workerArms (o : OperandScope) : WorkerArms := Id.run do
       let .ok (head,_) := Frame.FamilyDirective.loopInput f.file (Frame.rowTemplate header) | continue
       let some key := head.index? | continue
       if hidden.contains key || fixed.contains key then continue
-      let enabled := fun (n : Nat) =>
-        let env := bindings.insert key l.rows[n]![0]!
-        match Frame.FamilyDirective.readTokens f.file ts env (.pure (.ok {})) none #[] with
-        | .ok (.rows _ test) => test.all (· == yes)
-        | _ => true
+      let enabled := fun (n : Nat) => (check (bindings.insert key l.rows[n]![0]!)).all (· == yes)
       let depth := g.loops.length
       let keep := (arms.getD depth (Array.range l.rows.size)).filter enabled
       if keep.size < l.rows.size then arms := arms.insert depth keep
@@ -7486,15 +7482,22 @@ private def issuedWorkerRoles (arms : WorkerArms) (o : OperandScope) (h : Suppli
   let f := o.family
   let scopes := o.sites.get.rows
   let i ← scopes.sites[o.line]?
-  let columns := (loopScopes scopes i).reverse.map (·.site)
+  let groups := (loopScopes scopes i).reverse
+  let columns := groups.map (·.site)
+  let tuples := groups.filterMap (·.tuple?)
   let bindings := f.parameters.foldl (init := ({} : Keys)) fun m p =>
-    m.insert p.key ((inputs[p.key]?.join.map (·.text)).getD p.key)
+    let text := (inputs[p.key]?.join.map (·.text)).getD p.key
+    -- An unnamed tuple can discard its own cells while the heading
+    -- reads another column. Keep the issued tuple's arity.
+    let tuple? := if text.front == '(' || tuples.isEmpty then none else
+      tuples.find? (fun (key,_) => key == Frame.Family.roleKey p.key)
+    m.insert p.key (tuple?.elim text fun (_,n) => "(" ++ ",".intercalate (List.replicate n "_") ++ ")")
   let keys := bindings.map fun name text =>
     if pending? == some name then
       ({holes := [(0,{width := text.length,pending? := some (.via none [])})]} : Frame.LocalKey)
     else {}
   let omitted := h.defaultKey?.toList.map fun k => (⟨k,h.text,none⟩ : Frame.DeclarationFamily.DefaultInput)
-  let u := {name := "",family := f,bindings,keys,omitted : Frame.DeclarationFamily.Use}
+  let u := {name := "",family := f,bindings,values := declarationCaptures f,keys,omitted : Frame.DeclarationFamily.Use}
   let use := (u.scoped f.firstLine {root := 0}).completed false
   let call : IssuedCall := {use}
   let rows ← (call.rows columns #[]).toOption
@@ -7513,7 +7516,8 @@ private def issuedWorkerRoles (arms : WorkerArms) (o : OperandScope) (h : Suppli
     supplied directly or forwarded as a hole from an earlier operand. -/
 private def offeredWorkerRoles (arms : WorkerArms) (o : OperandScope) (h : SuppliedHeading)
     (inputs : Captured) (ts : Array Token) (key : String) : Option (List (Nat × String)) := Id.run do
-  let name := Frame.Family.roleKey key
+  let root := leadingName key
+  let name := Frame.Family.roleKey root
   if !Identifier.valid name then return none
   -- A caller may give an earlier ordinal a name even when its
   -- default is a number. Bind those open columns by their formals.
@@ -7524,6 +7528,31 @@ private def offeredWorkerRoles (arms : WorkerArms) (o : OperandScope) (h : Suppl
   let count := o.loops.foldl (fun n l => n+l.names.size) 0
   let mut issued := false
   let mut chosen := []
+  -- A public tuple can name any one position after the role.
+  -- Bind the first position to find the selected header, then
+  -- keep the cell suppliers at every interchangeable position.
+  if key.front == '{' || (o.links.get[key]?).any (·.kind == .caller) then
+    let scopes := o.sites.get.rows
+    for g in loopScopes scopes (scopes.sites[o.line]?.getD 0) do
+      let some (binder,width) := g.tuple? | continue
+      let some p := o.family.parameters.find? (fun p => Frame.Family.roleKey p.key == binder) | continue
+      unless (o.links.get[p.key]?).any (·.kind == .caller) do continue
+      let args := o.family.parameters.foldl (init := inputs) fun m role =>
+        if !role.input.captured && (o.links.get[role.key]?).any (·.kind == .caller) then
+          m.insert role.key (some {site := o.family.definitionId,text := marker role.key}) else m
+      for label in [Frame.Family.unbraced root,marker root] do
+        let text := "(" ++ ",".intercalate (label :: List.replicate (width-1) "_") ++ ")"
+        let tuple := args.insert p.key (some {site := o.family.definitionId,text})
+        let some slots := issuedWorkerRoles arms o h tuple ts | continue
+        let some (line,first) := slots[key]? | continue
+        if line != g.site+1 then continue
+        let some loop := g.loops.head? | continue
+        let names := loop.names
+        let start := names.idxOf first
+        for slot in names.extract start (start+width) do
+          chosen := (line,slot) :: chosen
+        issued := true
+        break
   for p in o.family.parameters do
     if p.input.captured || !(o.links.get[p.key]?).any (·.kind == .caller) then continue
     let target := Frame.Family.roleKey p.key
@@ -7600,20 +7629,33 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
           let parts := operandBindings args fun a => a.literal && !a.suppliedColumn
           record {role with text := Frame.Substitution.text role.text parts}
         else record role) (issued := supplied?.isSome && column name)
-  let follow := fun (atLine : Nat) slot =>
+  let captures := Thunk.mk fun _ => f.parameters.foldl (init := ({} : Keys)) fun names p =>
+    if p.input.captured then names.insert p.key (Frame.Family.roleKey p.key) else names
+  let complete := fun (key : String) (role : Fixed) =>
+    let root := leadingName key
+    if root == key then role else
+      let fixed := (sites.get.rows.at? line).elim {} (·.fixed.get)
+      {role with text := Frame.Substitution.text key (fixed.insert root role.text)}
+  let follow := fun (key : String) (atLine : Nat) slot =>
     let ls := live atLine
     selectedRoles b f.definitionId known ls slot (sites.get.select atLine slot) ()
-      (fun _ _ role => record role) (issued := true)
+      (fun _ _ role => record (complete key role)) (issued := true)
   for role in selected.roles do record role
   for key in names do
     if selected.operands.contains key then continue
-    -- An input may arrive as another column's hole. Project that row
-    -- before reading its settings, keeping a closed input on its row.
-    if supplied?.isSome && !loops.get.isEmpty then
-      let choices := offers key
-      for (atLine,slot) in choices.getD [] do follow atLine slot
-      let root := leadingName key
-      let raw := Frame.Family.unbraced root
+    let openRows := supplied?.isSome && !loops.get.isEmpty
+    let choices := if openRows then offers key else none
+    for (atLine,slot) in choices.getD [] do follow key atLine slot
+    let root := leadingName key
+    let raw := Frame.Family.unbraced root
+    -- A private place keeps its authored role name. A column may
+    -- replace the same hole when the heading is bound in that row.
+    if supplied?.isSome && root.front == '{' then
+      if let some name := input? captures.get root then
+        if let some (atLine,slot) := issued.get[key]? then follow key atLine slot
+        else record (complete key {site := f.definitionId,text := name})
+        continue
+    if openRows then
       unless column root || column raw do
         let pick := fun slot => select (marker slot ++ key.drop root.length)
         let open_ := (input? links.get root).any (·.kind == .caller)
@@ -7632,13 +7674,13 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
             continue
     if key.contains '{' then
       let mut name := key
-      if supplied?.isSome && key.front == '{' && key.back == '}' then
+      if supplied?.isSome && Frame.Family.bracedName key then
         if let some (alias,slot) := plain.get then
           if key == alias then
             select slot
             continue
         else if let some (atLine,slot) := issued.get[key]? then
-          follow atLine slot
+          follow key atLine slot
           continue
         let raw := Frame.Family.unbraced key
         let alias := marker (Source.memberName raw)
@@ -8657,16 +8699,78 @@ private def headingRoles (ts : Array Token) : List Token :=
   let first := if ts[2]?.any (·.text == "(") then 3 else 2
   (Frame.Logical.workerDefaults ts first).reverse
 
+private inductive WorkerInput
+  | named (slot : Nat) (column : String)
+  | omitted (first last : Nat)
+  deriving BEq
+
 /-- Bind the heading with the selecting call's columns. Distinct
     suppliers can issue the same role name in different rows. -/
 private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
-    (keys : List String) (projection? : Option IssuedCall) : Option WorkerBindings := do
-  let call ← projection? <|> path.issue true
+    (keys : List String) (projection? : Option IssuedCall) (receiving : Bool)
+    (picked? : Option String := none) : Option (WorkerBindings × List WorkerInput) := do
+  guard (receiving || path.closed || projection?.isSome)
+  let call ← projection? <|> path.call?.get.map (·.withConstants path.root)
   let headers ← if step.columns.isEmpty then some call.headers else (call.rows step.columns #[]).toOption
   let pad := call.pad ++ String.mk (List.replicate (2*step.columns.length) ' ')
   let heading ← workerHeading? call step.line word pad
+  let rows := headers.push heading
+  let marked := fun (text : String) => text.contains '{' &&
+    !path.used.all fun k => (text.splitOn (marker (Frame.Family.roleKey k))).tail.isEmpty
+  let column := fun (row : Frame.ExpandedRow) =>
+    Frame.FamilyDirective.control? row.text.toSubstring.trimLeft == some "for"
+  let binder? := fun (row : Frame.ExpandedRow) => do
+    let ts ← (lex path.root.file (renderedPattern row.text.trimLeft) 1).toOption
+    (Frame.FamilyDirective.loopInput path.root.file (Frame.rowTemplate ts)).toOption
+  -- Bind the cells of a literal list even under a caller's condition.
+  -- A later public label may rename an earlier ordinal. An outer
+  -- scalar label can supply a hole in a subsequent list.
+  let slot? := fun name =>
+    let key := Frame.Family.roleKey name
+    path.root.parameters.findIdx? (fun p => !p.input.captured && Frame.Family.roleKey p.key == key)
+  let columns? : Option (List WorkerInput) :=
+    if path.closed then some [] else if receiving || marked heading.text then none else Id.run do
+      let mut choices : List WorkerInput := []
+      for i in [:headers.size] do
+        let row := headers[i]!
+        unless marked row.text && column row do continue
+        let some (b,c) := binder? row | return none
+        if c.tokenAt.text != "[" then return none
+        unless b.names.any marked do continue
+        if b.index?.isSome || b.tuple || c.tokens[c.pos+1]?.any (·.text == "(") ||
+            heading.text.contains '{' || headers.any column 0 i then return none
+        -- A public label can also bind the heading itself or a later
+        -- bare word. Keep those alternatives open without a public cell.
+        unless headers.any (fun r => column r && marked r.text) (i+1) do return none
+        let some slot := slot? b.fields[0]! | return none
+        -- The caller can give this column a later cell's bare name.
+        -- Ask the binder which role that spelling supplies in the row.
+        for j in [i+1:headers.size] do
+          unless column headers[j]! do continue
+          let some (_,input) := binder? headers[j]! | continue
+          if input.tokenAt.text != "[" then continue
+          for t in input.tokens.extract (input.pos+1) input.tokens.size do
+            if Identifier.valid t.text then choices := .named slot t.text :: choices
+      return some choices
+  let complete := columns?.isSome
   let compact := if path.multiple || !step.columns.isEmpty then headers.size else 0
-  let (sites,bound,choices) ← (issuedCells path.root.file (headers.push heading) compact).toOption
+  let (sites,bound,choices,_) ← (issuedSpelling path.root.file rows compact
+    (guarded? := if receiving then none else some path.root) (picked? := picked?)).toOption
+  -- Follow only the leading defaults. Later components can still
+  -- vary, and repeated occurrences of one input must agree.
+  let defaults := Thunk.mk fun _ =>
+    let initial := (([] : List (String × String × Nat)), ({} : Keys))
+    (path.root.parameters.toList.zipIdx.foldl (init := initial) fun (ds,slots) (p,j) =>
+      let name := marker (Frame.Family.roleKey p.key)
+      let ds := p.default?.elim ds fun word =>
+        if word.front == '{' && (input? slots (leadingName word)).isNone then ds
+        else (name,renderedPattern (Frame.Substitution.text word slots),j) :: ds
+      (ds,slots.insert p.key name)).1
+  -- A supplied cell can name a local hole filled by an earlier row.
+  let aliases := Thunk.mk fun _ => headers.toList.flatMap fun row =>
+    if !row.text.contains '{' || !column row then [] else
+    (binder? row).elim [] fun (b,_) => b.names.toList.filter Frame.Family.bracedName
+  let mut pending := columns?.getD []
   let mut roles := []
   let mut stop := 0
   for i in [:bound.size] do
@@ -8679,14 +8783,30 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
     -- Read the names that the complete, issued heading binds.
     for value in headingRoles (Frame.rowTemplate (bound.extract i stop)) do
       for t in choices.getD (value.sourceLine,value.sourceColumn) [value] do
-        let some origin := (Frame.ownerAt? sites t.toSite).bind (·.inputs?) | continue
+        let some origin := (Frame.ownerAt? sites t.toSite).bind (·.inputs?) | do
+          let text := renderedPattern t.operandName.text
+          if !receiving && picked?.isNone && text.front == '{' then
+            let lead := leadingName text
+            if let some slot := slot? lead then
+              for alias in aliases.get do pending := .named slot alias :: pending
+              if complete && path.optional then
+                let (name,first) := defaults.get.foldl (init := (text,slot)) fun pair (key,value,j) =>
+                  if leadingName pair.1 != key then pair else
+                    (Frame.Substitution.text pair.1 (({} : Keys).insert key value),j)
+                if name.front != '{' && name != text then
+                  -- A copied input can itself name a column. Bind
+                  -- those defaults together to identify the supplier.
+                  if first < slot && !aliases.get.isEmpty then pending := .omitted first slot :: pending
+                  else roles := ({site := path.root.definitionId,text := name} : Fixed) :: roles
+          continue
         let name := Frame.Family.roleKey t.operandName.text
-        if projection?.isSome && Frame.Family.bracedName name then continue
+        if !complete && projection?.isSome && Frame.Family.bracedName name then continue
         unless Identifier.valid name true || name.contains '{' do continue
         roles := ({site := origin.definition,text := name} : Fixed) :: roles
-  -- A false arm leaves only indentation and empty rows.
-  guard (stop != 0 || bound.all (fun t => t.text matches "<indent>" | "<dedent>" | "<eof>" | "(" | ")"))
-  return {operands := .ofList keys, roles}
+  -- An earlier static word can survive a false heading arm.
+  guard (stop != 0 || bound.all fun t => t.sourceLine != sites.size ||
+    t.text matches "<indent>" | "<dedent>" | "<eof>" | "(" | ")")
+  return ({operands := if complete then .ofList keys else {}, roles},pending)
 
 /-- Open alternatives can share the projection of a closed call. An
     additional consumer input can supply a column and needs open review. -/
@@ -8696,28 +8816,43 @@ private def relayedRoles (templates : Thunk Source.FamilyMap) (b : Review) (h : 
   let some path := b.callPath? | return {}
   let o := offer.scope
   let receiving := offer.target?.isNone
-  unless (path.selected || receiving) && o.procedural &&
-      path.steps.head?.any (·.target == o.family.definitionId) do return {}
-  let closed := path.used.all (fun k => offer.target?.any (fun target => k == target || marker k == target))
-  unless closed || receiving do return {}
+  -- The first columns may belong to the public offer or its private helper.
+  let owner := path.steps.head?.elim path.root.definitionId (·.target)
+  unless (path.selected || receiving || !o.loops.isEmpty) && o.procedural &&
+      owner == o.family.definitionId do return {}
   let keys := ((headingRoles ts).map selectorName).filter fun key =>
     (key.contains '{' || inputs.contains key || receiving && Identifier.valid (Frame.Family.roleKey key) true) &&
       !(input? o.links.get key).any (·.kind == .caller)
   if keys.isEmpty then return {}
   let word := if !receiving && o.family.definitionId == h.site then h.defaultKey?.getD h.text else offer.word
-  let some columns := Scopes.columnLines? (o.sites.map (·.rows)) o.line o.loops true | return {}
+  let some columns := Scopes.columnLines? (o.sites.map (·.rows)) o.line o.loops true (conditions := o.line != 0) | return {}
   let step : CallStep := ⟨o.family.definitionId,o.line,columns⟩
   let key := (step :: path.steps,word,keys)
   if let some saved := (← get).workerCalls[key]? then return saved
   -- Keep each public syntax input as a hole. The binder can still
   -- select other columns and join the known parts of a role name.
-  let projection? := if closed then none else
-    (CallPath.start path.root b.subject templates).call?.get.bind fun root =>
-      let args := path.root.parameters.toList.map fun p =>
-        if p.input.captured then p.key else "`" ++ marker (Frame.Family.roleKey p.key) ++ "`"
-      path.reissue root args
-  let some picked := workerBindings? path step word keys projection? | return {}
-  let picked := if closed then picked else
+  let root? := if path.closed then none else (CallPath.start path.root b.subject templates).call?.get
+  let project := fun (choice? : Option WorkerInput) => root?.bind fun root =>
+    let args := path.root.parameters.toList.map fun p =>
+      if p.input.captured then p.key else "`" ++ marker (Frame.Family.roleKey p.key) ++ "`"
+    let args := match choice? with
+      | none => args
+      | some (.omitted first last) => args.take first ++ ".." :: args.drop (last+1)
+      | some (.named slot actual) =>
+        let quoted := "`" ++ actual ++ "`"
+        (args.map fun arg => if arg == quoted then Frame.Family.unbraced actual else arg).set slot actual
+    (path.reinvoke root args).map (·.withConstants path.root)
+  let some (picked,pending) := workerBindings? path step word keys (project none) receiving | return {}
+  -- A supplied hole and an omitted default with that spelling
+  -- can both read a local supplier. Ask the row binder once.
+  let mut roles := picked.roles
+  for choice in pending.eraseDups do
+    let some issued := project (some choice) | continue
+    let column? := if let .named _ name := choice then some name else none
+    let some (other,_) := workerBindings? path step word keys (some issued) receiving column? | continue
+    roles := other.roles ++ roles
+  let picked := {picked with roles}
+  let picked := if !receiving || path.closed then picked else
     let literal := keys.filter fun k => k.front != '{' && picked.roles.any fun r =>
       (choices (renderedPattern k) (fun _ => #[r.text])).contains r.text
     {picked with operands := .ofList literal}
