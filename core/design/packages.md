@@ -5209,6 +5209,11 @@ caller’s identically named field. In `columnTypes`, look for
 `Low::High` and `Book=Low::High` when `Book` supplies the second
 catalog. The approval covers both result types. Passing the catalog
 and member through separate inner lists preserves their original rows.
+Two fragments can each capture a `static key` using `nameof` and
+pass both names to a helper in one list. If both names complete
+`Low3::Value[0]`, each selects the table in the module that captured
+it. Check both types under the helper’s `columnTypes`, even when
+the labels or the two types are equal.
 Indexing a flat table with `Price_{key}[i]` records the type under
 each selectable table name. For iteration over `Price_{key}.rows[i]`,
 check `rowTypes` for an entry such as `Price_A.rows`.

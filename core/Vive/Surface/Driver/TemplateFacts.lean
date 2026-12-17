@@ -4936,7 +4936,7 @@ private structure ColumnBindings where
 
 /-- A static argument can occur in several rows. Reuse its binding, but
     distinguish other suppliers of its name across the helper's loops. -/
-private def ColumnSites.bindings (s : ColumnSites) (line : Nat) (issuers : Issuers) : ColumnBindings := Id.run do
+private def ColumnSites.bindings (s : ColumnSites) (b : Review) (line : Nat) (issuers : Issuers) : ColumnBindings := Id.run do
   let mut result : ColumnBindings := {issuers}
   let mut assigned : Std.HashMap Fixed String := {}
   let mut i := s.rows.sites[line]?.getD 0
@@ -4951,7 +4951,11 @@ private def ColumnSites.bindings (s : ColumnSites) (line : Nat) (issuers : Issue
       for (r,a) in cell.get.words do
         let other? := argument? s.inputs a.text
         let sites := result.issuers.getD a.text {}
-        let sites := if sites.isEmpty then other?.elim sites (fun k => sites.insert k.site 0) else sites
+        -- The reader inherits public static names even when its only
+        -- input is a list. Reserve that supplier before binding a row.
+        let sites := if sites.isEmpty then
+          (b.staticOrigin? a.text <|> other?.map (·.site)).elim sites (fun home => sites.insert home 0)
+          else sites
         let j := sites.getD a.site sites.size
         let sites := if j == sites.size then sites.insert a.site j else sites
         result := {result with issuers := result.issuers.insert a.text sites}
@@ -7075,7 +7079,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       if let some (_,after) := read? then bodies := after
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
-      let captures := Core.deferredIndex fun _ => sites.get.bindings i issuers
+      let captures := Core.deferredIndex fun _ => sites.get.bindings b i issuers
       let restore := fun (args : Captured) =>
         if loops.isEmpty || owners.get.2.isEmpty || captures.get.words.isEmpty then args else
         captures.get.words.fold (init := args) fun result k v =>

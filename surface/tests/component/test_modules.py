@@ -8937,6 +8937,40 @@ pub fragment Read(place dst)
         self.assertEqual(original, review("  Other 1 4\n  Item 5 11", 16))
         self.assertNotEqual(original, review("  Item 7 11\n  Other 1 4", 18))
 
+    def test_a_list_retains_two_static_suppliers_of_the_same_name(self):
+        def review(root, leaf):
+            outer = f"""import leaf (Get)
+table Low3
+  columns Value:{root}
+  16777217
+pub fragment Read(place dst,static key,syntax other)
+  expand Get(dst,key,other)
+"""
+            inner = f"""table Low3
+  columns Value:{leaf}
+  16777225
+pub fragment Get(place dst,syntax first,static key)
+  expand Use(dst,[key,first])
+fragment Use(place dst,syntax cells)
+  total:word := 0
+  static for label in cells
+    total=total + word({{label}}{{(1+2)}}::Value[0])
+  dst=total
+"""
+            app = """import lib (Read)
+codes Keys = Low=1
+pub fn main() -> answer:word
+  expand Read(answer,nameof(Keys,1),nameof(Keys,1))
+"""
+            files = {"lib.vive": outer, "leaf.vive": inner}
+            run = request("run", path="main.vive", source=app, files=files, entry="main")
+            pin = request("api", path="lib.vive", source=outer, files=files)["fingerprint"]
+            return run["observation"]["result"], pin
+
+        base, leaf, root = review("f64", "f64"), review("f64", "f32"), review("f32", "f64")
+        self.assertEqual((base[0], leaf[0], root[0]), (33554442, 33554441, 33554441))
+        self.assertEqual(len({base[1], leaf[1], root[1]}), 3)
+
     def test_an_index_can_address_a_byte_within_a_supplied_member(self):
         def review(member):
             lib = f"""codes Fee columns data:bytes
