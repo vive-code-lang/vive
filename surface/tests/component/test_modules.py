@@ -12186,6 +12186,38 @@ pub fragment Relay(place dst,static a,static b=a)
                 changed = request("api", path="lib.vive", source=body, files=edited)["fingerprint"] != pin
                 self.assertEqual(changed, price == "Tax1=7" or args == "i,j")
 
+    def test_a_forwarded_type_name_can_be_shadowed_by_a_column_or_place(self):
+        column = """fragment Take(place dst,syntax name,syntax inputs,syntax saved={name})
+  static for name in inputs
+    dst = {name}.bit_width
+pub fragment Quote(place dst,syntax inputs)
+  dst = 0
+  expand Take(dst,Local_A,inputs)
+"""
+        place = """record State bit_width:word derive copy forget
+fragment Take(place dst,syntax name)
+  dst = {name}.bit_width
+pub fragment Quote(place dst)
+  static for stem in [Local]
+    static for k in [A]
+      {stem}_{k} := State(3)
+      expand Take(dst,{stem}_{k})
+"""
+        for body, args, answers in [
+            (column, ",[u8]", (8, 8)),
+            (column.replace("{name}.", "{saved}."), ",[u8]", (16, 32)),
+            (place, "", (3, 3)),
+            (place.replace("      {stem}_{k} := State(3)\n", ""), "", (16, 32)),
+        ]:
+            app = f"import top (Quote)\npub fn run() -> dst:word\n  expand Quote(dst{args})\n"
+            pins = []
+            for ty, expected in zip(("u16", "u32"), answers):
+                lib = f"type Local_A = {ty}\n" + body
+                result = request("run", path="app.vive", source=app, files={"top.vive": lib}, entry="run")
+                self.assertEqual(result["observation"]["result"], expected)
+                pins.append(request("api", source=lib, path="top.vive")["fingerprint"])
+            self.assertEqual(pins[0] != pins[1], answers[0] != answers[1])
+
     def test_an_issued_numeric_property_keeps_its_type_through_folding(self):
         app = "import top (Quote)\npub fn probe() -> value:word\n  expand Quote(value,2)\n"
         for tail, body, types, values, exposed in [

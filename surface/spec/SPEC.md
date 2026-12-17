@@ -1758,6 +1758,11 @@ Supplying `Shape,2,Tax` includes `Shape2` and `Rate::Tax`
 from their respective suppliers. A constructor or layout query
 using `{stem}{slot}` includes the selected type too.
 Binding the property in a static word still reads its type.
+A whole forwarded name can denote a live place. Reading that
+place’s `bit_width` field leaves the same-named type private.
+In `static for name in inputs`, `{name}.bit_width` follows the
+column. If `syntax saved={name}` captured the original name
+before the loop, `{saved}.bit_width` still reads the original type.
 A representation such as `Shape2.max.bits` or `Shape2.nan.bits.low`
 also reads the type that supplied the endpoint. Supplying only
 `.low` after a literal `Shape2.nan.bits` in the helper leaves

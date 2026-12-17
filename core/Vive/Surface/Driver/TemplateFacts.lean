@@ -9232,6 +9232,18 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
         -- Its issued layout can be empty on a closed alternative.
         else if path.selected && owner.contains '{' && f.parameters.any (fun p =>
             !p.input.captured && u.bindings[p.key]? == some owner) then continue
+        -- A single name with no supplied suffix has already been
+        -- resolved in the scope of its column, place or default.
+        if !owner.contains '{' && !ts.any inserted (i+1) stop then
+          let first := ts[i]!
+          if let some row := sites[first.sourceLine-1]? then
+            let source := row.token first.sourceColumn
+            if let .bound name _ _ := source then
+              if let some link := input? links name then
+                if !link.argument && link.text == owner then continue
+            else if !typed && first.sourceLine ≤ call.headers.size &&
+                !(row.inputOffsets source first.sourceColumn first.width).any (fun k =>
+                  row.token (first.sourceColumn+k) matches .bound ..) then continue
         let scope := suppliedOrigin file sites ts[i]!
         for name in (choices owner (fun _ => (b.names scope.1).nominals.keys.toArray)).qsort (· < ·) do
           let some key := (b.providers scope.1).nominal? name | continue

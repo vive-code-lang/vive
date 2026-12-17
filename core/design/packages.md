@@ -7237,6 +7237,11 @@ type in a supplied constructor or layout query. Keep that layout when the proper
 selects a representation such as `Shape2.max.bits`. In
 `Shape2<Item2>.from_bits(65537)`, supplying only `Item2` reviews
 its type. Supplying the entire target also reviews `Shape2`.
+If a column or a live place shadows a forwarded name, the
+promise follows the column or place. For example, pass `Local_A`
+as `name` to a helper with `syntax saved={name}`. Inside
+`static for name in inputs`, `{name}.bit_width` reads the
+column. `{saved}.bit_width` still selects `Local_A`.
 A forwarding range can pass the index while retaining
 a default name from the provider. Supplying the whole name explicitly
 can select a declaration in the caller. A type name computed from
