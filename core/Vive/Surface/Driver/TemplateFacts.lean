@@ -1217,6 +1217,23 @@ private def columnName (site : Origin) (text : String) := Id.run do
   let some (root,field?) := Frame.tableBase? base | return text
   return root.text ++ field?.elim "" ("." ++ ·) ++ suffix
 
+/-- Only a separator outside the residual holes selects an indexed
+    column. The catalog and column may each contain a qualified read. -/
+private def indexedMember? (word : String) : Option (String × String) := Id.run do
+  if !word.contains '{' then return Source.memberParts? word
+  unless Vive.Text.hasPair word ':' do return none
+  let mut split? := none
+  let mut depth := 0
+  let mut i := 0
+  for c in word.toList do
+    if c == '{' then depth := depth+1
+    else if c == '}' then depth := depth-1
+    else if depth == 0 && c == ':' && word.get ⟨i+1⟩ == ':' then
+      if split?.isSome then return none
+      split? := some i
+    i := i+c.utf8Size
+  return split?.map fun j => (word.extract 0 ⟨j⟩,word.extract ⟨j+2⟩ word.endPos)
+
 private def indexedWord (path : String) (ref : Fixed) (parts : Thunk Keys) : MemberName :=
   let (site,text) := ref.column?.elim (ref.site,ref.text) fun (site,word) =>
     (site,word ++ path.drop (leadingName path).length)
@@ -1581,7 +1598,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     let alias? := if !indexed || !named || label?.isSome || row?.isSome then none else
       let (site,term) := indexedWord family target suppliedColumns
       let word := if term.back == ']' then term.takeWhile (· != '[') else term
-      match Source.memberParts? word with
+      match indexedMember? word with
       | some (book,key) => some ({target with site,text := Source.labelPath book},some key,key)
       | none =>
         let value := if word.contains '{' then

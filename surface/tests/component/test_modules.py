@@ -438,6 +438,16 @@ pub fn run() -> dst:word
         grant = review(fixed, direct, 28)
         self.assertEqual(grant, review(fixed.replace("4 tag", "5 tag"), direct, 28))
 
+        table = provider.replace("bytefields Book_1 7 tag:u8@0", "table Book_1 f32\n  16777217.0")
+        table = table.replace("expand F(dst,Book_{(Fee::{part})})", "dst = word(Book_{(Fee::{part})}[0])")
+        column = table.replace("Book_1 f32", "Book_1\n  columns fee:f32")
+        column = column.replace("syntax part)", "syntax part,syntax item=Book_{(Fee::{part})}::fee)")
+        column = column.replace("Book_{(Fee::{part})}[0]", "{item}[0]")
+        for lib in (table, column):
+            grant = review(lib, client, 16777216 + 21)
+            self.assertNotEqual(grant, review(lib.replace("f32", "f64"), client, 16777217 + 21))
+            self.assertEqual(grant, review(lib.replace("16777217.0", "16777218.0"), client, 16777218 + 21))
+
     def test_a_static_name_offered_by_a_helper_keeps_its_capturing_file(self):
         owner = """import relay (Pass)
 codes Names = Book=1
