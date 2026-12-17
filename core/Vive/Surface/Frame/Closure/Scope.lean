@@ -223,9 +223,15 @@ private def scopedHeader (b : Binding) (calls : Callables) (h : Logical.Header) 
     | root :: fields => key root :: fields
   let inputGroups := if roots.isEmpty then groups else
     Source.InputGroups.ofPaths (groups.paths.toList.map fun (slot,xs) => (key slot,path xs))
+  -- A named coordinate can refer to a formal renamed with its worker.
+  let coordinate := fun (i : Expr) => match i with
+    | .name t => Expr.name {t with text := key t.text}
+    | .unary op (.name t) => .unary op (.name {t with text := key t.text})
+    | _ => i
   let param := fun (p : Logical.Parameter) => {p with
     name := key p.name, ty := mapAnchors p.ty key, inputPath := path p.inputPath
-    opening? := p.opening?.map fun r => {r with target.text := key r.target.text}}
+    opening? := p.opening?.map fun r => {r with
+      target.text := key r.target.text, items := r.items.map fun (i,fs) => (coordinate i,fs)}}
   let d := h.declaration.withFrame (frame.relabel key)
   let aliases := aliases.map fun (n,path) => (n,{path with root := keys.getD (SourceSlots.operandLabel path.root) path.root})
   return ({h with declaration := {d with sourceSlots := names.map Prod.swap ++ d.sourceSlots}
@@ -395,7 +401,10 @@ private def foldWorkerRoles (calls : Callables) (site : Site) (h : Logical.Heade
   if openings.isEmpty then return names
   let types := Std.HashMap.ofList (formals.map fun f => (f.name,f.type.getD "word"))
   for b in openings do
-    let .ok fields := b.resolve calls shapes types {} b.path [] | continue
+    -- Only the opened names are needed here. Follow each element type
+    -- without evaluating its coordinate or retaining the resulting path.
+    let indices := b.items.map fun _ => PlaceIndex.literal 0
+    let .ok fields := b.resolve calls shapes types {} b.path indices | continue
     for (key,_) in fields do
       let label := key.operandName.text
       let owner? := (calls.fragment? key.toSite).map (fun a => WorkerOwner.statement a.definition)

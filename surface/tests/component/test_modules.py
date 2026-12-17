@@ -922,6 +922,21 @@ pub fragment Give(place dst,syntax apply,syntax choice=Open)
             self.assertEqual(run(dormant, app), 0)
             self.assertEqual(report(dormant), report(dormant.replace("signature: part", "signature edit: part")))
 
+    def test_an_indexed_worker_opening_uses_the_formal_coordinate(self):
+        lib = """record Item size:word derive copy forget
+signature: rows:Item[2]
+fragment Use(place dst,syntax head)
+  step := {head} => size
+  dst = step([Item(3),Item(8)],1)?
+pub fragment Read(place dst)
+  expand Use(dst,fn(rows[which](size),which:word):word)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  which := 0\n  expand Read(dst)\n"
+        fields = dict(path="app.vive", source=app, entry="run")
+        self.assertEqual(request("run", files={"lib.vive": lib}, **fields)["observation"]["result"], 8)
+        with self.assertRaisesRegex(Diagnostic, "fragment needs an input for 'which'"):
+            request("run", files={"lib.vive": lib.replace(",which:word", ",other:word")}, **fields)
+
     def test_a_quoted_column_preserves_the_supplied_worker_edit_permission(self):
         library = """pub fragment Give(place dst,syntax job,syntax kind)
   expand job(dst,fn({kind}):word)

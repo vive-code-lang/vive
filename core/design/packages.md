@@ -6942,6 +6942,11 @@ the declared type of `owner`. In `fn(owner(size) view tag):word`,
 review both `owner` and `tag`. The mode `view` requests no type
 of its own.
 
+For `fn(rows[which](size),which:word):word`, declare the type of
+`rows` in the supplying file. The worker opens `size` on the element
+selected by its own `which` input. Omitting `which` from the heading
+doesn’t grant access to an unpassed caller place of that name.
+
 An ordinary `syntax slot` can leave the protected hole in
 `` fn(pre_{`slot`}):word `` open. A caller’s
 `` static for `slot` in [lane] `` then selects the supplier’s

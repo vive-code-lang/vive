@@ -3270,7 +3270,10 @@ scope gives `i` another value.
 With `type LE16 = bytes<u16le>`, `place x = row.LE16[i + 1]`
 selects cell `i + 1`. `place y = row.u16le[@2 * i + 1]` selects the
 word at byte offset `2 * i + 1`. A procedure header takes an integer
-literal or a named word for each subscript. After `place pending = storage[0].mail[slot].preparing`,
+literal or a named word for each subscript. In a worker inside a
+fragment, `rows[which](size)` introduces the selected element's
+`size`. A formal named `which` supplies the index even when the
+caller has a local place with the same name. After `place pending = storage[0].mail[slot].preparing`,
 assigning to `slot` or shadowing `storage` keeps `pending` attached to the
 original owner's selected position. A duplicate name in the current scope is
 an error.
