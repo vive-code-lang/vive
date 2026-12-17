@@ -268,10 +268,19 @@ input or a changed checked program exits 2 without a preview.
 
 This experiment normalizes spacing inside parentheses, around commas
 and around `:=`. It leaves indentation, comments, quoted text and
-the attachment of type arguments alone. It compares both versions as
-`lib.vive` in isolated packages. Only use it for self-contained code:
-it does not resolve the original project's dependencies, run proofs,
-compare native binaries or certify a template in every caller.
+the attachment of type arguments alone. Standalone mode compares both
+versions as `lib.vive` in isolated packages.
+
+For an imported file or a module header, run
+`python3 -m surface.tools.format_preview --package ROOT FILE`. Both
+paths are relative to the working directory. Select a direct `.vive`
+path in the checked package. The preview stages admitted inputs only,
+uses the default features and checks the result against the original
+package, including sibling imports, nested source dependencies and SDK
+modules. It rejects stale inputs, unselected files, provider-bound targets,
+binary dependencies and local dependencies outside the tree. Keep local
+dependency paths relative to their manifests. Neither mode runs proofs,
+compares native binaries or certifies a template in every caller.
 
 ## Strict single-file body edits
 
