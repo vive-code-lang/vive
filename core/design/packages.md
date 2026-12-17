@@ -790,6 +790,16 @@ With `codes Names = Paid=1 Spare=2`, the default
 `constants` on the argument in its expansion. Exchanging the numbers
 changes the selection even when both types are already in the review.
 Renumbering `Spare` alone leaves this selection unchanged.
+A static argument reads its catalog where you supply the argument.
+The receiving fragment uses the resulting word in its own scope.
+For instance, if `nameof(Names,1)` supplies `Paid` for `static key`,
+check the receiving file’s `Paid` for `v:{key}` and the file’s
+`Item_Paid` for `` v:Item_`key` ``. A plain `v:key` uses the
+lexical type `key`. If the caller can supply the word, check every
+layout it can name. In `nameof(Book_{id},1)`, a static `id=02`
+selects `Book_2`. A syntax `id=02` selects `Book_02`.
+If `static name := nameof(Names,id)` binds a body local, only the
+selected catalog labels complete `Item_{name}`.
 In a declaration family, check **where you bind the name**.
 For `` family Bill(name,apply,`labels`) ``, suppose the generated
 function reads `nameof({labels},1)`. Inside `static for labels in [Names]`,

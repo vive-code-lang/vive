@@ -6269,6 +6269,13 @@ For a template default or supplied static argument that uses
 `nameof`, review MUST retain the member and its number in the
 catalog’s supplying scope. A protected catalog name keeps its
 binding when an earlier input has the same spelling.
+An interpolated static operand MUST retain the receiving fragment’s
+layout, including in a value annotation or a default. With
+`static key`, `v:{key}` and `` v:Item_`key` `` use the emitted word.
+A plain `v:key` keeps its lexical type. An open word offers catalog
+labels, boolean spellings and canonical decimal integers.
+When an operand selects the `nameof` operator or completes the catalog
+name, review MUST include each reachable member and its number.
 If the caller can supply the catalog itself, the template MUST
 report the complete lexical types and catalogs its members can name.
 This rule also applies inside a generated worker. For a declarative

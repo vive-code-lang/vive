@@ -1014,29 +1014,47 @@ structure Collection where
 
 abbrev Catalogs := List Frame.Family → String → Bool → List Collection
 
-/-- Consume each slot and the literal after it. A delimiter can also
-    occur in the supplied name, so try each split until the repeats agree. -/
+/-- A bound component can constrain its value and its relation to
+    earlier bound components. Free components have no test. -/
+abbrev SlotRule := List (String × String) → String → Bool
+
 private def matchPieces (parts : List (String × String)) (name : String)
-    (known : List (String × String)) : Bool :=
+    (known : List (String × String)) (rules? : Option (Std.HashMap String SlotRule) := none) : Bool :=
   match parts with
   | [] => name.isEmpty
   | (key,sep) :: tail =>
     if let some value := known.lookup key then
       let part := value ++ sep
-      name.startsWith part && matchPieces tail (name.drop part.length) known
-    else if tail.isEmpty then name.endsWith sep else Id.run do
+      name.startsWith part && matchPieces tail (name.drop part.length) known rules?
+    else
+    let rule? := rules?.bind (·.get? key)
+    if tail.isEmpty then name.endsWith sep &&
+      rule?.all (fun test => test known (name.dropRight sep.length)) else Id.run do
       let remaining := tail.countP (·.1 == key)
-      -- If both slots occur once, the next slot can absorb everything
-      -- between the first separator and any later choice of separator.
+      -- An independent free slot can absorb any extra letters up
+      -- to a later separator. Bound words must try the other splits.
       let nextKey := tail.head!.1
-      let free := remaining == 0 && (known.lookup nextKey).isNone && !tail.tail.any (·.1 == nextKey)
+      let free := remaining == 0 && (known.lookup nextKey).isNone && !tail.tail.any (·.1 == nextKey) &&
+        rule?.isNone && !rules?.any (·.contains nextKey)
       for width in [:(name.length - sep.length) / (remaining + 1) + 1] do
         let rest := name.drop width
-        if !rest.startsWith sep then continue
-        let next := if remaining == 0 then known else (key,name.take width) :: known
-        let fits := matchPieces tail (rest.drop sep.length) next
+        if !rest.startsWith sep || !rule?.all (fun test => test known (name.take width)) then continue
+        let next := if remaining == 0 && rule?.isNone then known else (key,name.take width) :: known
+        let fits := matchPieces tail (rest.drop sep.length) next rules?
         if fits || free then return fits
       return false
+
+/-- Keep each valid split of a matched name, even when a slot contains
+    its own separator. Ordinary syntax needs no further filtering. -/
+def slotFilter? (key : String) (rule : String → Option SlotRule) : Option (String → Bool) :=
+  let parts := key.splitOn "}"
+  let keys := parts.dropLast.map fun p => (p.dropWhile (· != '{')).push '}'
+  let rules := Std.HashMap.ofList (keys.filterMap fun k => (rule k).map (k,·))
+  if rules.isEmpty then none else
+  let left := key.takeWhile (· != '{')
+  let columns := keys.zip (parts.tail.map fun p => p.takeWhile (· != '{'))
+  some fun n => n.startsWith left && matchPieces columns (n.drop left.length) [] (some rules)
+
 
 /-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
 def choices (key : String) (names : Unit → Array String) : Array String :=

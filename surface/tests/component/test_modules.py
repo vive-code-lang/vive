@@ -2528,6 +2528,29 @@ pub fn main():word
         self.assertEqual(request('run', entry='main', **fields)['observation']['result'], 16)
         self.assertEqual(request('api', **fields)['templates']['Read']['references'], ['types.A'])
 
+    def test_static_label_and_its_selected_type_bind_in_different_files(self):
+        source = """import "reader.vive" (Read)
+codes Names = Book=1
+codes Book = Spare=1 Paid=2
+type Paid = u8
+pub fragment Width(place dst)
+  expand Read(dst,nameof(Names,1))
+pub fn run() -> dst:word
+  expand Width(dst)
+"""
+        reader = """codes Book = Paid=1 Spare=2
+type Paid = u16
+type Spare = u32
+pub fragment Read(place dst,static catalog,static tag=nameof({catalog},1))
+  dst = sizeof<{tag}>()
+"""
+        call = dict(path="lib.vive", source=source, files={"reader.vive": reader})
+        self.assertEqual(request("run", entry="run", **call)["observation"]["result"], 2)
+        approval = request("api", **call)
+        self.assertEqual(set(approval["aliases"]), {"reader.Paid"})
+        call["source"] = source.replace("Spare=1 Paid=2", "Spare=2 Paid=1")
+        self.assertEqual(request("api", **call), approval)
+
     def test_layout_amount_uses_the_supplied_catalog(self):
         calc = """codes A = N=2
 type Gate_1 = u8

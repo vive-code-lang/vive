@@ -2224,7 +2224,8 @@ pub fragment Bill(place out,static key=nameof(Names,1))
 """
     supplied = named.replace("pub fragment Bill", "fragment Price")
     supplied += "pub fragment Bill(place out)\n  expand Price(out,nameof(Names,1))\n"
-    for template in (named, supplied):
+    alias = named.replace("static key=nameof", "syntax op=nameof,static key=op")
+    for template in (named, supplied, alias):
         price = capture(template)
         assert capture(template.replace("Paid=1 Spare=2", "Paid=2 Spare=1")) != price
         assert capture(template.replace("Spare=2", "Spare=9")) == price
@@ -2233,6 +2234,68 @@ pub fragment Bill(place out,static key=nameof(Names,1))
     price = capture(protected)
     assert capture(protected.replace("Spare=1", "Paid=1")) != price
     assert capture(protected.replace("Paid=1 Spare=2", "Paid=2 Spare=1")) == price
+
+    aliases = """type Lane_1 = u8
+type Lane_2 = u16
+type Lane_Paid = u32
+type Lane_02 = u64
+pub fragment Width(place dst,static tag=1)
+  dst = sizeof<Lane_{tag}>()
+"""
+    for offered in (aliases, aliases.replace("{tag}", "`tag`")):
+        price = capture(offered)
+        assert capture(offered.replace("Lane_2 = u16", "Lane_2 = u32")) != price
+        assert capture(offered.replace("Paid = u32", "Paid = u8")) != price
+        assert capture(offered.replace("Lane_02 = u64", "Lane_02 = u16")) == price
+
+    annotated = """codes Labels = Paid=1
+type Item_Paid = u8
+type Item_tag = u16
+fragment Get(place dst,static tag=nameof(Labels,1),v:Item_`tag`=130)
+  dst = word(v +% v) >> 2
+pub fragment Width(place dst)
+  expand Get(dst)
+"""
+    price = capture(annotated)
+    assert capture(annotated.replace("Paid = u8", "Paid = u16")) != price
+    assert capture(annotated.replace("tag = u16", "tag = u8")) == price
+
+    choice = """codes Book_1 = Narrow=1
+codes Book_2 = Narrow=1 Wide=2
+codes Book_02 = Narrow=1 Wide=2
+type Narrow = u8
+type Wide = u16
+pub fragment Width(place dst,static i=1,static name=nameof(Book_{i},1))
+  dst = sizeof<{name}>()
+"""
+    labels = """codes Names = A=1 B=2
+codes A_Book = Narrow=1
+codes B_Book = Narrow=1 Wide=2
+type Narrow = u8
+type Wide = u16
+pub fragment Width(place dst,static key=nameof(Names,1),static ty=nameof({key}_Book,1))
+  dst = sizeof<{ty}>()
+"""
+    assert capture(labels.replace("Narrow=1 Wide=2", "Narrow=2 Wide=1")) != capture(labels)
+
+    local = """codes Names = Paid=1 Spare=2
+type Item_Paid = u8
+type Item_Spare = u16
+type Item_Other = u32
+fragment Read(place dst,static id)
+  static name := nameof(Names,id)
+  dst = sizeof<Item_{name}>()
+pub fragment Width(place dst,static id=1)
+  expand Read(dst,id)
+"""
+    price = capture(local)
+    assert capture(local.replace("Spare = u16", "Spare = u8")) != price
+    assert capture(local.replace("Other = u32", "Other = u16")) == price
+
+    price = capture(choice)
+    for symbol, selected in (("Book_2", True), ("Book_02", False)):
+        changed = choice.replace(symbol + " = Narrow=1 Wide=2", symbol + " = Narrow=2 Wide=1")
+        assert (capture(changed) != price) == selected
 
     worker = """codes Names = Paid=1 Spare=2
 type Paid = u8
