@@ -4660,6 +4660,9 @@ In `word(Fee::{key})`, pass `Item.rank` for `syntax key` to read
 the stored column `Fee::Item.rank` in the fragment’s catalog.
 Passing `Item` alone reads its numeric code.
 For a floating-point column, look for the type in `columnTypes`.
+Pass `Item.data` to `word(Fee::{key}[0])` to read the first byte
+of that cell. Pass `Item.rank+%Buyer::cost` to add the member's
+rank to the first value in your `Buyer::cost` column.
 If `pub family Make name key` emits the same read, use
 `instantiate Make(read, Item.rank)` to select that column.
 Pass `` Item.`mask` `` to read a stored column named `mask`.

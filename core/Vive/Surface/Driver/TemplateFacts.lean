@@ -1546,13 +1546,13 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
               !k.startsWith Frame.privateStem && (input? b.supplied k).isNone &&
                 !path.root.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey k)
           if !path.closed && local_ target.text && local_ key then continue
-    if indexed && !caller then continue
+    let openKey := label?.isSome && b.syntaxInput key
+    if indexed && !caller && !openKey then continue
     let sources (visible : Source.FileExports) :=
       let codes := visible.codes.keys.toArray
       if label?.isNone && !bare then visible.tables.keys.toArray else if !indexed then codes else
         let products := visible.nominals.keys.filter fun n => !visible.codes.contains n
         codes ++ visible.tables.keys.toArray ++ products.toArray
-    let openKey := label?.isSome && b.syntaxInput key
     -- A bound syntax member can include the field. A bare member
     -- keeps its literal spelling even if an input has the same name.
     let (key,attr) := if openKey || !attr.isEmpty then (key,attr) else
@@ -1593,11 +1593,13 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       if indexed then
         let codes := if hidden then {} else codes
         columns := indexedChoices tables symbols codes catalog name key ts[i]! (b.tableSibling root) ++ columns
-        -- An open label can still select a scalar when a caller omits the index.
-        if bracket || hidden || !(bare || cell) && alias?.isSome then continue
+        if hidden || !(bare || cell) && alias?.isSome then continue
+        -- A syntax operand can finish a member read and supply the
+        -- column receiving the index, as in Item.rank+%Buyer::fee.
+        if bracket && !openKey && attr.isEmpty then continue
       let some group := codes.group? catalog | continue
       if cell && (group.columns.get.val.toOption.getD #[]).isEmpty then continue
-      if (choices (key ++ "." ++ Source.labelName attr) fun _ => #["*.len"]).contains "*.len" then
+      if openKey || (choices (key ++ "." ++ Source.labelName attr) fun _ => #["*.len"]).contains "*.len" then
         out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
       if key == "*" then continue
       let members := choices key fun _ => group.members.map (·.1)
@@ -1622,9 +1624,13 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         let read? := if col.isEmpty then some Frame.CodeRead.ordinal else Frame.CodeRead.suffix? codes catalog col
         let some read := read? | continue
         let suffix := if col.isEmpty then "" else "." ++ col
+        if let .column c := read then
+          if b.tableSibling root (catalog ++ "::" ++ c.field) then continue
         let cell? := if !caller then none else match read with
           | .column c => (indexedType? tables symbols codes ts[i]! catalog c.field).filter (· != "word")
           | _ => none
+        -- An index after Item.data selects a byte within that member.
+        if bracket && !openKey && cell? != some "bytes" then continue
         for key in members do
           let label := name ++ "::" ++ key ++ suffix
           if let some ty := cell? then

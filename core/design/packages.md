@@ -4902,7 +4902,13 @@ check `columnTypes` for the result type of each selectable column
 under its qualified name. If `book` defaults to `Prices`, a read of
 `book::cost[i]` includes `Prices::cost` in that map. For a byte or
 floating-point cell such as `Names::{key}.label`, the name also
-identifies the member.
+identifies the member. If a caller supplies `Item.data` to
+`Prices::{field}[i]`, the index selects a byte within that cell.
+Renaming `Item` changes the `Prices::Item.data` entry.
+An open member can also select `*.len`. Adding a row changes
+`Prices::*.len` in `constants`.
+If the caller supplies `Item.rank+%Buyer::fee`, the index applies to
+`Buyer::fee`. Check the provider's `Prices::Item.rank` in `constants`.
 Under a supplied header, `{Book}::{Kind}[i]` selects a column
 by its catalog and field. Renaming a row leaves that indexed read
 intact. For `{Book}::{Kind}[word(Offset::{Book})]`, also

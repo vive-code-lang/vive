@@ -2102,7 +2102,33 @@ fragment Pick(place out, syntax key)
 """
     old = capture(lookup)["templates"]
     assert capture(lookup.replace("cost:u8", "cost:f32"))["templates"] != old
-    assert capture(lookup.replace("One 7", "Two 9"))["templates"] == old
+    fixed = lookup.replace("Pick(out, field)", "Pick(out, cost)")
+    assert capture(fixed.replace("One 7", "Two 9"))["templates"] == capture(fixed)["templates"]
+    supplier = package(work, "rates", lookup)
+    buyer = package(work, "cart", """pub import rates (Read)
+codes Buyer columns fee:word
+  A 3
+pub fn main() -> n:word
+  expand Read(n,One.cost+%Buyer::fee)
+pub fn size() -> n:word
+  expand Read(n,*.len+%Buyer::fee)
+""", "rates")
+    pin = invoke(buyer, "contract", "--entry", "Read")
+    body = supplier / "lib.vive"
+    repriced = lookup.replace("One 7", "One 9")
+    extended = lookup.replace("One 7", "One 7\n  Two 9")
+    assert invoke(buyer, "run", "--entry", "main")["result"] == 10
+    assert invoke(buyer, "run", "--entry", "size")["result"] == 4
+    body.write_text(repriced)
+    assert invoke(buyer, "run", "--entry", "main")["result"] == 12
+    body.write_text(extended)
+    assert invoke(buyer, "run", "--entry", "size")["result"] == 5
+    (buyer / "api.json").write_text(json.dumps(pin))
+    spec = buyer / "vive.toml"
+    spec.write_text(spec.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(buyer, error="Read.template changed")
+    body.write_text(repriced)
+    invoke(buyer, error="Read.template changed")
     member = lookup.replace("{key}[0]", "{key}.cost")
     assert capture(member.replace("One 7", "Two 7"))["templates"] != capture(member)["templates"]
     default = lookup.partition("pub fragment")[0] + (

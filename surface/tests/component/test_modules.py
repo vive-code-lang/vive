@@ -6564,6 +6564,20 @@ pub fn main() -> n:word
         self.assertEqual(review(11, "Item"), review(13, "Item"))
         self.assertNotEqual(review(11, "choice", "f32"), review(11, "choice", "f64"))
 
+    def test_an_index_can_address_a_byte_within_a_supplied_member(self):
+        def review(member):
+            lib = f"""codes Fee columns data:bytes
+  {member} "p"
+pub fragment Read(place dst, syntax key, n:word=word(Fee::{{key}}[0]))
+  dst = n
+"""
+            app = f"import lib (Read)\npub fn main() -> n:word\n  expand Read(n,{member}.data)\n"
+            result = request("run", path="main.vive", source=app, files={"lib.vive": lib}, entry="main")
+            self.assertEqual(result["observation"]["result"], 112)
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        self.assertNotEqual(review("Item"), review("Else"))
+
     def test_a_declaration_family_reviews_a_qualified_member(self):
         def review(price):
             lib = f"""codes Fee columns rank:word

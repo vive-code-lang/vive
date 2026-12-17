@@ -935,6 +935,13 @@ For an indexed selection such as `Rates::{field}[i]`, the optional
 `columnTypes` object maps each selectable qualified field name
 to the type of the indexed value. It also gives the types of byte
 and floating-point cells selected by member and field.
+A syntax argument that can supply `*.len` MUST expose the current
+member count in `constants`, including when followed by an index.
+If `field` can supply `Item.data` and `data` is a byte column,
+review MUST include `Rates::Item.data`. Its index addresses a byte
+within the cell. A whole syntax input can also supply
+`Item.rank+%Buyer::fee`. Review MUST include `Rates::Item.rank` in
+`constants` when the index applies to the caller's `Buyer::fee`.
 A selectable flat table appears under its name. A selection of
 `T.rows[i]` for iteration appears in the separate `rowTypes` map
 under `T.rows` with the element type if `T` has offsets.
