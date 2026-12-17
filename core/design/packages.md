@@ -7192,6 +7192,18 @@ module declares both `pre_q` and `pre_r`. A caller’s column
 `pre_r` leaves this approval intact. A default type in the
 sender also takes precedence over the receiver’s settings.
 
+A caller can supply `q` or `r` through a fragment with no type
+settings. With `fn(pre_{slot}):word`, review keeps the prefix and
+checks who supplies each matching role, even if `slot` defaults to
+`q`. In `static if i == j && ({enabled} == 1)`, unequal fixed
+indexes rule out the worker for every caller. Without the group
+around the comparison, a syntax input such as `false||1` can
+change the surrounding test. Review includes the newly reachable
+roles. Two private words that both test `{enabled} == 1` cannot
+satisfy `live && !stopped`. Reading an independent input for
+`stopped` lets the caller enable the worker even if both inputs
+have the same default.
+
 The receiver can also declare `syntax keys` and select rows with
 `static for {slot} in keys`. If the caller supplies `[q,r]` and
 the sender supplies `fn(pre_{slot}):word`, the same two roles

@@ -10031,7 +10031,7 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
     let key := Frame.Family.roleKey name
     path.root.parameters.findIdx? (fun p => !p.input.captured && Frame.Family.roleKey p.key == key)
   let columns? : Option (List Nat × List WorkerInput) :=
-    if path.closed then some ([],[]) else if receiving || marked heading.text then none else Id.run do
+    if path.closed then some ([],[]) else if marked heading.text || receiving && headers.isEmpty then none else Id.run do
       let mut labels := []
       let mut choices : List WorkerInput := []
       for i in [:headers.size] do
@@ -10071,7 +10071,7 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
   let complete := columns?.isSome
   let compact := if path.multiple || !step.columns.isEmpty then headers.size else 0
   let (sites,bound,choices,_) ← (issuedSpelling path.root.file rows compact
-    (guarded? := if receiving then none else some path.root) (picked? := picked?)).toOption
+    (guarded? := if receiving && path.closed then none else some path.root) (picked? := picked?)).toOption
   -- Follow only the leading defaults. Later components can still
   -- vary, and repeated occurrences of one input must agree.
   let defaults := Thunk.mk fun _ =>
@@ -10098,10 +10098,21 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
       stop := j+1
     -- A supplied mode or annotation can change the number of slots.
     -- Read the names that the complete, issued heading binds.
-    for value in headingRoles (Frame.rowTemplate (bound.extract i stop)) do
+    let heading := bound.extract i stop
+    -- A symbolic argument is one component even when the quote
+    -- protecting it has no authored private spelling.
+    let heading := if !receiving || projection?.isNone then heading else heading.map fun t =>
+      if t.text.front == '`' && marked t.text && !Frame.Template.suppliedQuote t then
+        {t with role := .composed []}
+      else t
+    for value in headingRoles (Frame.rowTemplate heading) do
       for t in choices.getD (value.sourceLine,value.sourceColumn) [value] do
         let some origin := (Frame.ownerAt? sites t.toSite).bind (·.inputs?) | do
           let text := renderedPattern t.operandName.text
+          -- A caller fragment can offer the name without declaring
+          -- its type. The receiving worker then supplies that role.
+          if receiving && projection?.isSome && marked text then
+            roles := ({site := step.target,text} : Fixed) :: roles
           if !receiving && picked?.isNone && text.front == '{' then
             let lead := leadingName text
             if let some slot := slot? lead then
@@ -10176,7 +10187,7 @@ private def relayedRoles (templates : Thunk Source.FamilyMap) (b : Review) (h : 
     let some (other,_) := workerBindings? path step word keys (some issued) receiving column? | continue
     roles := other.roles ++ roles
   let picked := {picked with roles}
-  let picked := if !receiving || path.closed then picked else
+  let picked := if !receiving || !picked.operands.isEmpty then picked else
     let literal := keys.filter fun k => k.front != '{' && picked.roles.any fun r =>
       (choices (renderedPattern k) (fun _ => #[r.text])).contains r.text
     {picked with operands := .ofList literal}

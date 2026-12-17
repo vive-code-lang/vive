@@ -2449,6 +2449,12 @@ neither the selected role nor a default type, a receiving worker's
 declaration of that role applies. Importing this worker MUST preserve
 its selected settings. If the spelling also names a captured
 place, review MUST use the authored name for the role lookup.
+A public syntax input MAY fill part of the role name through a
+fragment with no type settings. Review MUST retain the fixed parts,
+apply supplier precedence to each matching name and exclude rows
+whose fixed logical operands rule out the worker for every choice.
+Uses of the same slot in a bound row MUST agree. Equal defaults
+on independent public inputs MUST keep their separate choices.
 A mode before a template name belongs to that input.
 Omitting the comma after a typed input or a
 parenthesized opening keeps the next role and its mode separate

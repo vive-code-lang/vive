@@ -946,6 +946,33 @@ pub fragment Give(place dst,syntax apply,syntax key=base,syntax heading=fn({key}
                 self.assertNotEqual(report(swap), active)
                 self.assertEqual(report(edit.replace("signature: spare", "signature edit: spare")), active)
 
+        # The caller supplies a name through a fragment with no roles of its own.
+        receiver = roles.replace("signature: part.", "signature edit: part_a.")
+        receiver = receiver.replace("spare.left", "left_b.left")
+        receiver += client.partition("\n")[2].partition("pub fn")[0] + """\
+pub fragment Give(place dst, syntax arg, syntax enabled=0, syntax blocked=0)
+  static for i,key in [{arg},left]
+    static for j,kind in [a,b]
+      static live := {enabled} == 1
+      static stopped := {blocked} == 1
+      static if j == i && i == 0 && live && !stopped
+        expand Use(dst,fn({key}_{kind}):word)
+"""
+        caller = """import lib (Give)
+fragment Route(place dst)
+  dst = 0
+  expand Give(dst,part,1)
+pub fn run() -> result:word
+  expand Route(result)
+"""
+        moved = receiver.replace("part_a.right", "part_a.left")
+        self.assertEqual((run(receiver, caller), run(moved, caller)), (19, 92))
+        self.assertNotEqual(report(receiver), report(moved))
+        self.assertEqual(report(receiver), report(receiver.replace("left_b.left", "left_b.right")))
+        inactive = receiver.replace("{blocked}", "{enabled}")
+        self.assertEqual(run(inactive, caller), 0)
+        self.assertEqual(report(inactive), report(moved.replace("{blocked}", "{enabled}")))
+
         prefixed = forwarded.replace("fn({role})", "fn(pre_{role})").replace("signature: ", "signature edit: pre_")
         ambient = client.replace("  expand Give", "  static for key in [spare]\n    expand Give").replace("{Open}", "key")
         swap = prefixed.replace("pre_spare.left", "pre_spare.right")
@@ -1245,13 +1272,18 @@ pub fn run() -> dst:word
         keyed = """pub fragment Give(place dst,syntax job,syntax `suffix`)
   expand job(dst,fn(pre_`suffix`):word)
 """
+        supplied = """pub fragment Give(place dst,syntax job,syntax slot)
+  expand job(dst,fn(pre_{slot}):word)
+"""
+        choice = direct.replace("Read(place dst)", "Read(place dst,syntax slot=q)")
+        choice = choice.replace("Give(dst,Take)", "Give(dst,Take,slot)")
         tagged = heading.replace("fn(", "fn(val tag_{slot}:u8,")
         pair = receiver.replace("f(edit owner)", "f(0,edit owner)")
         mode = "signature: tag_q:u8\n" + tagged.replace("val tag_{slot}:u8", "{mode} tag_{slot}")
         issued = pair.replace("{slot} in [q]", "({mode},{slot}) in [(val,q)]")
         captured = heading.replace("dst", "pre_q").replace("pre_{slot}", "pre_q")
         for offer, reader in ((heading, receiver), (heading.replace("pre_{slot}", "pre_q"), direct),
-                              (captured, direct.replace("dst", "pre_q")),
+                              (captured, direct.replace("dst", "pre_q")), (supplied, choice),
                               (tagged, pair), (tagged.replace(":u8,", ":u8 "), pair), (mode, issued),
                               (keyed, receiver.replace("Give(dst,Take)", "Give(dst,Take,{slot})"))):
             changed = reader.replace("pre_q.bb", "pre_q.aa")
