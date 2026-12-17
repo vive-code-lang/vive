@@ -6436,6 +6436,10 @@ This includes a cell in a supplied list or an omitted list default
 when an earlier call renames the column. If the cell also supplies a
 catalog member, review MUST include the value selected with both uses
 of the column bound together.
+A list row can select several column names together while a caller
+supplies another component. Review MUST include each resulting private
+catalog value. Splitting a binder across lines or writing the same
+row with spaces instead of a parenthesized tuple preserves those selections.
 When one syntax input supplies the name of another input as a
 column, that column MUST preserve the other input’s independent
 argument, including an explicit hole forwarded to a helper.

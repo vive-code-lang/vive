@@ -6587,6 +6587,14 @@ as the member, `word({cell}_Pos::{field})` reads `Left_Pos::Left`.
 Check its value in the helper’s `constants`, including expansions
 under `selections` for omitted inputs, before renewing an older approval.
 
+A list can supply several parts of one name. Suppose the helper loops
+over `(p,q,r)` and reads `{p}_{q}_{r}::{member}`. Two cells can select
+`Left` and `Blue` from the same caller row while `r` comes from
+another public argument. A caller that supplies `Green` and `Last`
+can then read `Left_Blue_Green::Last`. Compare that helper’s
+`constants` before renewing an older approval. Its list can use
+parenthesized or space-separated cells.
+
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
 the fragment's defining file. Look under `roles` in the template or

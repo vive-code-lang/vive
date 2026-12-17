@@ -1261,14 +1261,16 @@ private def listArgument (path name : String) : Option Cursor := do
     (Frame.rowTemplate parts).map Frame.Logical.renderedName
   return {path,tokens}
 
+private def literalTuples? (c : Cursor) : Option (Nat × Array (Array String)) := do
+  let tokens := c.tokens
+  guard (tokens[tokens.size-2]?.any (·.text == "]"))
+  let tokens := tokens.pop.pop.push tokens.back!
+  let (row,_) ← (Pass.finish (expect "[" *> Frame.Family.tableRow cell) {c with tokens}).toOption
+  guard (row.size > 1)
+  return (row.size, ← literalRows row.size c)
+
 private def tupleWidth (c : Cursor) (operand : String → Option Collection) : Option Nat := do
-  let width : Cursor → Option Nat := fun c => do
-    let tokens := c.tokens
-    guard (tokens[tokens.size-2]?.any (·.text == "]"))
-    let tokens := tokens.pop.pop.push tokens.back!
-    let (row,_) ← (Pass.finish (expect "[" *> Frame.Family.tableRow cell) {c with tokens}).toOption
-    guard (row.size > 1 && (literalRows row.size c).isSome)
-    return row.size
+  let width := fun cursor => (literalTuples? cursor).map Prod.fst
   if c.tokenAt.text == "[" then width c else
     let arg ← operand (expression (c.tokens.extract c.pos c.tokens.size))
     if arg.name.front == '[' then width (← listArgument c.path arg.name) else
@@ -1336,6 +1338,53 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
   let scalar? := variable?.map fun _ => written
   return ⟨tupleKey?,b,c,product,literal?,input,selector,scalar?⟩
 
+/-- Resolve whole supplied pairs before projecting a member. Bind the
+    remaining columns to independent private slots for partial pairs. -/
+private def tupleCalls (path : CallPath) (subject : String)
+    (node : Invocation) (offers : String → List String) : Array Invocation := Id.run do
+  let params := path.root.parameters.toList
+  let roles := params.filterMap fun p =>
+    if p.input.captured || !path.used.contains p.key then none else
+    let names := offers p.key
+    if names.isEmpty then none else some (p.key,names)
+  if roles.length < 2 then return #[]
+  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
+  let some root := top.call?.get | return #[]
+  let mut calls := #[]
+  let mut seen : Std.HashSet (List (String × String) × List String) := {}
+  for (_,source) in node.use.bindings.toList do
+    if source.front != '[' then continue
+    let .ok ts := lex "" source 1 | continue
+    let some (_,entries) := literalTuples? {path := "",tokens := Frame.rowTemplate ts} | continue
+    for cells in entries do
+      let selected := roles.filterMap fun (key,spellings) =>
+        let cell? := cells.find? spellings.contains <|>
+          if cells.contains (marker key) then spellings.head? else none
+        cell?.map fun cell => (key,Frame.Family.unbraced cell)
+      let slots := selected.filterMap fun (key,_) =>
+        if cells.contains (marker key) then some (marker key) else none
+      if selected.length < 2 || seen.contains (selected,slots) then continue
+      seen := seen.insert (selected,slots)
+      let chosen : Frame.Substitution.Bindings := .ofList selected
+      if !slots.isEmpty then
+        let header := ambientHeader path.root.firstLine (slots.map Frame.Family.roleKey) slots
+        let args := params.map fun p =>
+          if p.input.captured then p.key else if slots.contains (marker p.key) then Frame.Family.roleKey p.key
+          else chosen.getD p.key (marker p.key)
+        if let some call := path.reinvoke root args (some header) (selected.head?.map Prod.fst) then
+          let openValues := slots.foldl (init := call.openValues) fun acc slot =>
+            acc.insert (ambientCell slot) (Frame.Family.unbraced slot)
+          calls := calls.push {call with openValues}
+      for (formal,value) in selected do
+        for spelling in roleSpellings value do
+          let args := params.map fun p =>
+            if p.input.captured then p.key else if p.key == formal then spelling
+            else chosen.getD p.key (marker p.key)
+          let some offered := path.reinvoke root args none (some formal) | continue
+          calls := calls.push offered
+  return calls
+
+
 /-- Reissue the lexical roles and the inner cells that an earlier
     column can replace. Carry unbound names as private slots. -/
 def CallPath.listCalls (path : CallPath) (subject : String) (node : Invocation) :
@@ -1347,7 +1396,8 @@ def CallPath.listCalls (path : CallPath) (subject : String) (node : Invocation) 
   let ambient := fun key =>
     let label := ambientCell (marker (Frame.Family.roleKey key))
     marker ("`" ++ label ++ "`") :: spellings key
-  let mut calls := path.roleCalls subject node direct ++ path.ambientCalls subject node ambient
+  let mut calls := path.roleCalls subject node direct ++ path.ambientCalls subject node ambient ++
+    tupleCalls path subject node mapped
   -- A protected forward can retain its identity through an extra
   -- helper while the caller's cell names a later literal value.
   if values.isEmpty || path.steps.length < 2 then return calls

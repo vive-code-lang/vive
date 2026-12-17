@@ -8781,6 +8781,46 @@ pub fragment Get(place dst,syntax alias=First,syntax member=At)
                     pins.append(request("api", path="wire.vive", source=edited)["fingerprint"])
                 self.assertNotEqual(*pins)
 
+    def test_a_split_pair_can_choose_both_parts_of_a_private_name(self):
+        wire = """codes Left_Blue = Last=5
+fragment Take(place dst,syntax member,static flag,syntax items=[({`Key`},{`Side`})])
+  static for (p,q) in items
+    static if flag == 1
+      dst = word({p}_{q}::{member})
+    static else
+      dst = 0
+pub fragment Get(place dst,syntax Key=First,syntax Side=Second,syntax label=At,static mode=0)
+  static for (Key,
+              Side) in [(Left,Blue)]
+    expand Take(dst,{label},mode)
+"""
+        client = "import wire (Get)\npub fn probe() -> dst:word\n  expand Get(dst,`Key`,`Side`,Last,1)\n"
+        pins = []
+        for value in (5, 7):
+            edited = wire.replace("Last=5", f"Last={value}")
+            run = request("run", path="app.vive", source=client, files={"wire.vive": edited}, entry="probe")
+            self.assertEqual(run["observation"]["result"], value)
+            pins.append(request("api", path="wire.vive", source=edited)["fingerprint"])
+        self.assertNotEqual(*pins)
+
+    def test_two_columns_can_choose_a_private_name_with_an_open_suffix(self):
+        wire = """codes Left_Blue_Green = Last=5
+fragment Take(place dst,syntax member,syntax rows)
+  static for (p,q,r) in rows
+    dst = word({p}_{q}_{r}::{member})
+pub fragment Get(place dst,syntax Key,syntax Side,syntax `Tag`,syntax label)
+  static for (Key,Side,`Tag`) in [(Left,Blue,Gold)]
+    expand Take(dst,{label},[{`Key`} {`Side`} {Tag}])
+"""
+        client = "import wire (Get)\npub fn probe() -> dst:word\n  expand Get(dst,`Key`,`Side`,Green,Last)\n"
+        pins = []
+        for value in (5, 7):
+            edited = wire.replace("Last=5", f"Last={value}")
+            run = request("run", path="app.vive", source=client, files={"wire.vive": edited}, entry="probe")
+            self.assertEqual(run["observation"]["result"], value)
+            pins.append(request("api", path="wire.vive", source=edited)["fingerprint"])
+        self.assertNotEqual(*pins)
+
     def test_a_supplied_list_can_select_a_quoted_helper_price(self):
         price = """codes Fee = left=8 right=16
 fragment Give(place dst,syntax field,n:word=word(Fee::{field}))
