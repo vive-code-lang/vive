@@ -5430,7 +5430,9 @@ members it MUST record their one-bit masks, including conditional
 members. When a mask determines which rows a `static codes` declaration
 emits, the review MUST include its bits even if all member names are
 literal. If an input supplies both the family and the member, both
-names use the same binding.
+names use the same binding. If a helper receives a qualified member
+and selects its mask in a static word, column or guard, the review
+MUST include the bit from the module that supplied the member.
 
 In a logical body, a code member's `.mask` projection is its one-bit word mask.
 For example,

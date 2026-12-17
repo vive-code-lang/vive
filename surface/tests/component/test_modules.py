@@ -13064,6 +13064,26 @@ pub family Make(name,k=At)
             api = request("api", path="lib.vive", source=literal)
             self.assertEqual(api["templates"]["Make"]["constants"], {"Fee_At::At.mask": 4})
 
+    def test_a_helper_reads_the_supplied_members_mask_in_its_original_scope(self):
+        lib = """import cells (Take)
+codes Fee_X = At=2
+pub fragment Read(place dst,syntax side)
+  expand Take(dst,Fee_{side}::At)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,X)"
+        for body in ("  static n := word({k}.mask)\n  dst = n",
+                     "  static for cell in [{k}]\n    dst = word({cell}.mask)",
+                     "  static if {k}.mask == 4\n    dst = 4\n  static else\n    dst = 8"):
+            helper = "codes Fee_X = At=5\npub fragment Take(place dst,syntax k)\n" + body
+            for source, value in ((lib, 4), (lib.replace("At=2", "At=3"), 8)):
+                files = {"cells.vive": helper}
+                api = request("api", path="lib.vive", source=source, files=files)
+                facts = api["templates"]["Read"]["expansions"][0]["constants"]
+                self.assertEqual(facts["{k}.mask=Fee_X::At.mask"], value)
+                files["lib.vive"] = source
+                run = request("run", path="app.vive", source=app, entry="run", files=files)
+                self.assertEqual(run["observation"]["result"], value)
+
     def test_membership_and_masks_review_selections_in_the_catalog_scope(self):
         lib = """codes Ink_Blue = Start=5 Stop=2
 pub fragment Check(place dst,syntax kind=Blue,syntax item=Start)

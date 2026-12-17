@@ -7140,6 +7140,10 @@ helper as `k` selects `Lane_3` or `Lane_4` in
 default. Review includes the selected members and both layouts.
 For `West::{part}.mask` or an unsigned column such as
 `West::{part}.fee`, the mask or cell value supplies `k`.
+If you pass `West::{part}` for a helper’s `syntax member`, review
+`West::High.mask` for `part=High` when the helper uses `{member}.mask`.
+The supplier stays the same through a static word, a copied column
+or a guard. Another `West` in the helper cannot supply that bit.
 If `part` must name a statement column, changing the member in
 `West::{part}.fee` selects another fee. Editing an unread `.cost`
 leaves the pin unchanged, even when several helpers forward the

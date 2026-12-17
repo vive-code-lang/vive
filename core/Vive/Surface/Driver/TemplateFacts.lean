@@ -3537,17 +3537,20 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
 private def constants (values : Observed) : Constants :=
   values.map fun (ts,n) => (String.join (ts.toList.map (·.text)),integerJson n)
 
+/-- A field completes the original supplied member even
+    after a static word or column copies its value. -/
+private def forwardedMembers (b : Review) (site : Origin) (args : Thunk Captured) (term : String) :=
+  if !term.contains '.' || args.get.isEmpty then [] else
+    (guardOperands site term 0).flatMap fun word =>
+      if word.contains '.' && !word.contains ':' then suppliedCode b site args word else []
+
 /-- Match supplied names and expressions at selector roots. Direct
     reads also supply scalar values. Open selectors can describe several. -/
 private def operandCodes (b : Review) (site : Origin) (args : Thunk Captured) : String → Bool × Observed :=
   let fixed := Thunk.mk fun _ => literals args.get
   let indirect := Thunk.mk fun _ => args.get.values.any fun a => a.any (·.text.contains '{')
   fun term =>
-    -- A forwarded expression can select a field of a supplied member
-    -- whose ordinal or spelling alone would lose its original catalog.
-    let selected := if !term.contains '.' || args.get.isEmpty then [] else
-      (guardOperands site term 0).flatMap fun word =>
-        if word.contains '.' && !word.contains ':' then suppliedCode b site args word else []
+    let selected := forwardedMembers b site args term
     if indirect.get then (false,selected ++ selectableCodes b site fixed.get false args term (some (suppliedCode b site args))) else
     let open_ := term.contains '{'
     let reads := selectedCodes b site args [] term (if open_ then fixed.get else {})
@@ -4989,7 +4992,7 @@ private def indexedInputs (b : Review) (f : Frame.DeclarationFamily) (scope : Th
 /-- A supplied code can occur only in the expanded suffix. -/
 private def selectorPrice (links : Thunk Links) : String → Bool :=
   let priced := links.map fun inputs => inputs.values.any (!·.reads.isEmpty)
-  fun text => selectsCode text true || text.contains '{' && text.contains '(' && priced.get
+  fun text => selectsCode text true || text.contains '{' && (text.contains '(' || text.contains '.') && priced.get
 
 private def hasSelector (f : Frame.DeclarationFamily) (price : String → Bool) (indexed : Thunk Bool) (args : Thunk Captured) (text : String) : Bool :=
   price text || scan 0
@@ -6765,7 +6768,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
               (source?,selectAt false home .input view args word)
           else
           if supplied.get || word.contains '{' || view.hasStaticInput || spacedMember word then
-            [(none,select (.body supplied.get) view args word)] else []
+            let (reads,fields) := select (.body supplied.get) view args word
+            let forwarded := if !call && supplied.get && word.contains '.' then
+              forwardedMembers view f.definitionId args word else []
+            [(none,(forwarded ++ reads,fields))] else []
         if loops.isEmpty then choose scope text else
           let loops := project loops
           let slots? := statementRows f scope.get loops
