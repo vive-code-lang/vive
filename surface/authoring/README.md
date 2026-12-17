@@ -59,6 +59,15 @@ swapped argument without a new operator. Separate nested generic controls
 check the maxima of unsigned and signed aliases. They do not establish
 that a draft migration preserved the binding selected by a fragment.
 
+The same trial checks both exits of a mixed result group. Prefer
+`-> low high:u8, count:word ! count, tag code:u8` in new code. Omitting
+the commas in this example must not narrow `count` on refusal. The trial
+packs all three outputs in order and compares each backend with an
+independent expected word. A second control forwards a byte to a wrapping
+generic helper: at 255, adding before widening gives 0, while widening
+before adding gives 256. Choosing a wider return type is not a substitute
+for choosing the operation's width.
+
 ## Reproduce
 
 Run the six-task scalar probe from the repository root with Python 3.11+, the
