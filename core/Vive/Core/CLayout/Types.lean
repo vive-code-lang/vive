@@ -198,11 +198,12 @@ theorem reachableTypes_congr {p q : Checked} (same : p.records = q.records) : re
 
 /-- Check shared field types once. A refused traversal leaves individual
     types to be checked, including those whose layouts already suffice. -/
-def withDisposers (rs : List Record) (types : List Ty) (known : Ty → Bool) :=
+def withDisposers (rs : List Record) (types : List Ty) (known : Ty → Bool)
+    (step := Ty.dropStep rs) : List Ty :=
   if types.all known then types else
-  if !types.tail.isEmpty && (Analysis.Reachable.extendFromRoots types (ParamStep.children (Ty.dropStep rs)) {}).isOk then
+  if !types.tail.isEmpty && (Analysis.Reachable.extendFromRoots types (ParamStep.children step) {}).isOk then
     types
-  else types.filter fun t => known t || (t.dropParams rs).isSome
+  else types.filter fun t => known t || (t.collectParams step).isSome
 
 /-- Indexed cell types whose membership metadata can be observed through a
     native argument, including an owning record or a reference to one. -/

@@ -303,8 +303,9 @@ theorem rechecked {img : KeyLower.ConcreteImage} (ok : img.recheck = .ok p) : In
 
 open Vive.Analysis.Reachable in
 /-- Sharing a walk keeps the same helpers, in order, even if some types lack disposers. -/
-theorem withDisposers_eq (rs : List Record) (types : List Ty) (known : Ty → Bool) :
-    withDisposers rs types known = types.filter fun t => known t || (t.dropParams rs).isSome := by
+theorem withDisposers_eq (rs : List Record) (types : List Ty) (known : Ty → Bool)
+    (step := Ty.dropStep rs) :
+    withDisposers rs types known step = types.filter fun t => known t || (t.collectParams step).isSome := by
   unfold withDisposers
   split
   · rename_i all
@@ -312,17 +313,25 @@ theorem withDisposers_eq (rs : List Record) (types : List Ty) (known : Ty → Bo
     exact List.filter_eq_self.mpr fun t h => by simp [List.all_eq_true.mp all t h]
   split
   · rename_i h
-    cases read : extendFromRoots types (ParamStep.children (Ty.dropStep rs)) {} with
+    cases read : extendFromRoots types (ParamStep.children step) {} with
     | error e => simp [read, Except.isOk, Except.toBool] at h
     | ok xs =>
       obtain ⟨closed,seed⟩ := extendFromRoots_closed (by simp [Closed]) read
       symm
       apply List.filter_eq_self.mpr
       intro t m
-      have valid : (t.dropParams rs).isSome :=
+      have valid : (t.collectParams step).isSome :=
         Ty.collectParams_iff.mpr (admits_iff_finite_solution.mpr ⟨xs.toList, by simpa using seed m, closed⟩)
       simp [valid]
   · rfl
+
+theorem headerDisposers_eq (index : RecordIndex rs) (types : List Ty) :
+    withDisposers rs types (fun _ => false) (Foreign.headerStep rs false false index) =
+      types.filter (Foreign.headerValue rs) := by
+  have eq : index = RecordIndex.direct rs := Subtype.ext (RecordIndex.lookup_eq index)
+  rw [withDisposers_eq rs types _ _,eq]
+  simp only [Bool.false_or]
+  rfl
 
 open Vive in
 /-- Deduplicating method slots before projecting a type or declaration

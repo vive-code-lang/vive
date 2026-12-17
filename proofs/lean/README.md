@@ -152,7 +152,9 @@ reusing the prepared owner set gives the same frame for transfers,
 fault cleanup and restoration on either exit as checking each type again.
 [`NativeLayout.withDisposers_eq`](ViveProofs/Cost/NativeLayout/Slots.lean)
 proves that checking a group of types selects the same disposer helpers
-in the same order as checking each type separately. `NativeLayout.slotDeclarations_eq`
+in the same order as checking each type separately. `NativeLayout.headerDisposers_eq`
+extends this result to helpers that an inline C header can define locally.
+`NativeLayout.slotDeclarations_eq`
 shows that projecting each distinct method slot once preserves the first
 occurrence of every result. The C renderer uses it to collect the owner
 types of a table and the declarations its slots require.

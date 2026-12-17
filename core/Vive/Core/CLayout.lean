@@ -190,17 +190,21 @@ def Layout.linkedImports? (l : Layout) :=
 def Layout.dropTypes (l : Layout) (p : Checked) :=
   let candidates := l.types.filter fun t => match t with
     | .array .. | .arrayPrefix .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ =>
-      l.imports?.all (fun i => !i.stores.contains t && Foreign.headerValue p.records t) &&
-        (l.hostBinding t).isNone
+      (l.hostBinding t).isNone
     | _ => false
-  withDisposers p.records candidates fun t => (l.cProduct? t).isSome
+  let localTypes := l.imports?.elim candidates fun i =>
+    let step := Foreign.headerStep p.records false false (RecordIndex.prepare p.records).get
+    withDisposers p.records (candidates.filter (!i.stores.contains ·)) (fun _ => false) step
+  withDisposers p.records localTypes fun t => (l.cProduct? t).isSome
 
 /-- A storage descriptor has a fixed layout. Checked loans and reads
     provide their own typed results when the element layout is needed. -/
 def headerTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
+  let names := Analysis.NameIndex.first Record.name p.records
+  let owns := embedding p.records
   let (types, _) ← Analysis.Postorder.ofRoots roots fun
     | .slots _ | .buf _ => pure []
-    | t => typeDependencies p t
+    | t => typeDependencies p t names.get owns
   return types
 
 def HeaderImports.declaration (b : HeaderImports) (l : Layout) :=
