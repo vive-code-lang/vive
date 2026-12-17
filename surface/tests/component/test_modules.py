@@ -3813,6 +3813,26 @@ pub fn read() -> amount:word
         self.assertEqual(request("run", entry="read", **fields)["observation"]["result"], 10)
         self.assertEqual(set(request("api", **fields).get("aliases", {})), {"a.Cell_1", "b.Cell_2"})
 
+    def test_public_layout_qualifier_uses_decimal_digits_without_a_loop(self):
+        source = """import "a.vive" as Mod_1
+import "b.vive" as Mod_2
+import "c.vive" as Mod_02
+pub fragment Width(place dst,static pick=0,syntax Stem=Mod)
+  dst = sizeof<Mod_{(pick+1)}.Tag>() +% sizeof<Mod_1.Cell_{(pick+1)}>()
+  dst = dst +% sizeof<{Stem}_{(pick+1)}.Cell_{(pick+1)}>()
+pub fn read() -> amount:word
+  expand Width(amount,1)
+"""
+        files = {
+            "a.vive": "pub type Tag = u8\npub type Cell_1 = u32\npub type Cell_2 = u64\n",
+            "b.vive": "pub type Tag = u16\npub type Cell_1 = u8\npub type Cell_2 = u32\n",
+            "c.vive": "pub type Tag = u64\n",
+        }
+        fields = dict(path="lib.vive", source=source, files=files)
+        self.assertEqual(request("run", entry="read", **fields)["observation"]["result"], 14)
+        self.assertEqual(set(request("api", **fields).get("aliases", {})),
+                         {"a.Tag", "b.Tag", "a.Cell_1", "a.Cell_2", "b.Cell_2"})
+
     def test_review_keeps_the_layouts_assembled_by_each_unguarded_row(self):
         source = """type Cell_1 = u8
 type Cell_2 = u64

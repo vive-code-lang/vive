@@ -2604,7 +2604,21 @@ private def matched (names : Frame.TypeNames) (lookup : String → Option String
     List TypeSelection :=
   let term := renderedPattern term
   if term.contains '{' then
-    let selected := (choices term fun _ => names.bindings.keys.toArray).qsort (· < ·)
+    -- A computed qualifier and member may read the same amount.
+    -- Inner braces refer to inputs within one amount.
+    let test? := if !term.contains '(' || !term.contains '.' then none else
+      let (_,key) := term.foldl (init := (0,"")) fun (depth,text) c =>
+        match c with
+        | '{' => (depth+1,if depth == 0 then text.push c else text)
+        | '}' => (depth-1,if depth == 1 then text.push c else text)
+        | _ => (depth,text.push c)
+      slotFilter? key fun slot =>
+        if slot.startsWith "{(" && slot.endsWith ")}" then
+          some fun _ digits => digits.toNat?.any fun k => k < UInt64.size && toString k == digits
+        else none
+    let keys := names.bindings.keys.toArray
+    let selected := if let some test := test? then keys.filter test else choices term fun _ => keys
+    let selected := selected.qsort (· < ·)
     selected.toList.filterMap fun n => (lookup n).map fun key => ⟨key,some n⟩
   else (lookup term).toList.map fun key => {key,selector? := if selected then some term else none}
 
@@ -6579,10 +6593,10 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
   let mut typed := typed
   let mut tokens := initializerNames text (Frame.rowTemplate (codeTokens f.definitionId text).pop)
   let written := tokens.size
-  if !names.isEmpty && text.contains '.' then
+  if (loops.isEmpty || !names.isEmpty) && text.contains '.' then
     for i in [2:tokens.size] do
       if let some path := qualifiedPiece? tokens i then
-        if names.contains path then tokens := tokens.push {tokens[i]! with text := path}
+        if loops.isEmpty || names.contains path then tokens := tokens.push {tokens[i]! with text := path}
   for t in tokens, i in [:tokens.size] do
     let name := t.text
     let stem := name.takeWhile (· != '{')
@@ -6638,6 +6652,12 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
           (selected ++ choices).eraseDups
         typed := typed.insert name values
         continue
+    -- Without an issued row the spelling still determines its module.
+    let stem := if i < written then stem else Text.before stem '.'
+    if i ≥ written && loops.isEmpty && stem.isEmpty then
+      let values := typeWords f.definitionId typed name columns?
+      if !values.isEmpty then typed := typed.insert name values
+      continue
     unless Identifier.valid stem && !scope.get.contains stem && !loops.any (·.names.contains stem) do continue
     -- A supplied column can complete this name together with a copy.
     if !name.contains '(' && !(typeWords f.definitionId typed name columns?).isEmpty then continue

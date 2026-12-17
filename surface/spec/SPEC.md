@@ -6784,6 +6784,9 @@ column supplies one component and a caller supplies another, review
 MUST preserve the layouts selected by those components together.
 For a qualified type, review MUST bind the module and the completed
 member from the same row in the scope that supplies the module name.
+A computed qualifier MUST use the same decimal spelling as a
+computed member, including outside iteration. Repeating an amount
+expression in both positions MUST select the same digits.
 A group or call in another operand MUST preserve that pairing.
 A quoted component in a forwarded layout expression MUST bind in
 the lexical scope of the expression.

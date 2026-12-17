@@ -6339,6 +6339,9 @@ For `(M,P,J) in [(Left,Cell,1),(Right,Cell,2)]`,
 `sizeof<{M}.{P}_{J}>()` selects `Left.Cell_1` and `Right.Cell_2`.
 A row can also generate the module in `sizeof<Mod_{(K+1)}.Tag>()` when
 the member `Tag` is fixed.
+Outside a loop, `Mod_{(pick+1)}.Cell_{(pick+1)}` uses the same
+decimal amount in both positions. For `pick=1` it selects
+`Mod_2.Cell_2`. Neither `Mod_02` nor `Mod_2.Cell_1` matches.
 A grouped input in `{n} +% sizeof<{M}.{P}_{J}>()` keeps the same
 selections when the caller supplies `(1 +% 1)` for `n`.
 In ``expand Store(dst,sizeof<Left.Cell_`J`>())``, the quoted
