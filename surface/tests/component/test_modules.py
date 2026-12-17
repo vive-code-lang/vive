@@ -360,6 +360,27 @@ pub fragment Relay(syntax mid, place dst)
         ]:
             self.assertNotEqual(observe(action, "mid,Cell", left), observe(action, "Cell,mid", right))
 
+    def test_a_private_bare_column_does_not_supply_a_quoted_literal(self):
+        issuer = """codes Index = Row=2 K=3
+bytefields Book2 5 tag:u8@0
+bytefields Book3 7 tag:u8@0
+fragment Choose(place dst,syntax F,syntax K)
+  static for K in [Row]
+    expand Next(dst,F,`K`)
+fragment Next(place dst,syntax F,syntax member)
+  expand F(dst,Book{(Index::{member})})
+pub fragment Offer(place dst,syntax F)
+  expand Choose(dst,F,`First`)
+"""
+        caller = "import owner (Offer)\nfragment Read(place dst,syntax B)\n  dst = {B}.extent\npub fn run() -> dst:word\n  expand Offer(dst,Read)"
+        for name, result in [("`K`", 7), ("K", 5)]:
+            source = issuer.replace("`K`", name)
+            run = request("run", path="app.vive", source=caller, entry="run", files={"owner.vive": source})
+            self.assertEqual(run["observation"]["result"], result)
+            before = request("api", path="owner.vive", source=source)["fingerprint"]
+            after = request("api", path="owner.vive", source=source.replace("Book2 5", "Book2 6"))["fingerprint"]
+            self.assertEqual(before == after, result == 7)
+
     def test_an_open_inner_row_selects_the_computed_worker(self):
         issuer = """fn Rate3(fee:word=7):word => fee
 pub fragment Give(place dst,syntax F,syntax rows)

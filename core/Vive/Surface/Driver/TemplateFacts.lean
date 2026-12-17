@@ -3489,8 +3489,10 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
         if root == role n then
           -- A fixed argument has separate bare and explicit slots. The
           -- bare column cannot issue a hole already bound in its own row.
+          let fixed := key? == some column && !varies column
           n == column || (!l.names.contains n &&
-            !(n == marker column && key? == some column && !varies column && loops.any (·.names.contains n)))
+            !(fixed && column == root && n.front == '`' && !known.contains n) &&
+            !(fixed && n == marker column && loops.any (·.names.contains n)))
         else peers.contains (role n)
       if !peers.isEmpty then
         for n in used do

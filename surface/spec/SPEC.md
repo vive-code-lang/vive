@@ -638,6 +638,8 @@ layouts and catalogs for that name, including through a private helper.
 A closed row MUST keep its prefix and amount together. In
 `Fee{(1)+Index::i}`, `i` names the literal member even if a row binds
 `i`. In `Fee{(1)+Index::{i}}`, the row selects the member.
+When a helper receives `` `i` `` as a literal member, review MUST
+preserve that spelling even if a private bare column binds `i`.
 When a literal binder and its selected value can both reach the caller,
 the review includes each available type, catalog and indexed column.
 If only a caller builds a new type, catalog or fragment name by appending

@@ -800,6 +800,9 @@ type, byte layout or catalog in the entry's contract. A fixed `n=1`
 selects `Lane3`. An open input can select other decimal suffixes.
 For `Book{side}{(i+2)}` over `[(X,1),(Y,2)]`, check for `BookX3`
 and `BookY4`. A private `BookY3` is outside this selection.
+If a helper supplies the quoted literal `` `i` `` for `member` in
+`Index::{member}`, review `Index::i` even when a bare `i` column
+selects a different name.
 `operandLists` shows the roles and reads that came from `tail`.
 If a helper receives two names spelled `Cell`, their `roles` can
 give different types to a worker input. When `argument` is the
