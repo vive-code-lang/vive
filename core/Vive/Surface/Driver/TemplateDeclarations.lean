@@ -42,6 +42,7 @@ structure Scope where
   test? : Thunk (Option Bool) := .pure none
   /-- Earlier arm with the same test and no intervening static bindings. -/
   sameArm? : Option Nat := none
+  predicate? : Thunk (Option Expr) := .pure none
   bounds? : Thunk (Option (Nat × Nat)) := .pure none
   alternatives : List Frame.Family := []
   fixed : Thunk Frame.Substitution.Bindings := .pure {}
@@ -147,6 +148,11 @@ structure CallStep where
   columns : List Nat
   deriving BEq, Hashable
 
+/-- A direct nameof input relates each emitted name to one ordinal. -/
+abbrev NameInput := String × Array (String × Nat)
+/-- One operand of an open control. The equality and its polarity are
+    only needed when an omitted argument consumes a computed word. -/
+abbrev TestedInput := String × Option (Thunk (Option (Nat × Bool)))
 structure CallPath where
   root : Frame.DeclarationFamily
   /-- Reissues start in the public binding scope inherited by every child. -/
@@ -159,6 +165,10 @@ structure CallPath where
   /-- Private addresses for open statement cells retain their fixed siblings. -/
   symbolic? : Option (Thunk (Option Invocation)) := none
   used : Std.HashSet String := {}
+  /-- Public inputs read by open controls along this call path. -/
+  tests : List TestedInput := []
+  /-- Protected local words consumed by a later omitted argument. -/
+  defaultWords : List (String × Option NameInput) := []
   /-- The projected syntax defaults can be overridden at the public call. -/
   optional := false
   steps : List CallStep := []
@@ -257,6 +267,10 @@ private def representativeUse (u : Frame.DeclarationFamily.Use) (supplied : Fram
   let keys : Frame.LocalKeys := supplied.fold (init := {}) fun m key _ => m.insert key {}
   ({u with keys} : Frame.DeclarationFamily.Use).scoped u.family.firstLine {root := 0}
 
+def inputSpellings (keys : Frame.Substitution.Bindings) (key slot : String) :=
+  let n := Frame.Family.roleKey key
+  ((keys.insert key slot).insert n slot).insert ("`" ++ n ++ "`") slot
+
 def CallPath.start (f : Frame.DeclarationFamily) (name : String)
     (templates : Thunk (Std.HashMap String Frame.DeclarationFamilies)) : CallPath := Id.run do
   let mut defaults := []
@@ -270,8 +284,7 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
   -- when the body consumes the receiving slot.
   let keys : Frame.Substitution.Bindings := f.parameters.foldl (init := {}) fun m p =>
     if p.input.captured && !(p.input matches .capture .constant) then m else
-      let n := Frame.Family.roleKey p.key
-      ((m.insert p.key p.key).insert n p.key).insert ("`" ++ n ++ "`") p.key
+      inputSpellings m p.key p.key
   let used := if keys.isEmpty then {} else f.body.foldl (mentions keys) {}
   let used := defaults.foldl (init := used) fun s p =>
     if s.contains p.key then mentions keys s p.source else s
@@ -409,12 +422,28 @@ private def Scopes.readAt (s : Scopes) (path : CallPath) (site group : Nat) (nam
     i := g.parent
   return (inputs.toList,bindings)
 
-private def Scopes.testLines (s : Scopes) (path : CallPath) (test : Scope) (arms : List Nat) :=
+private def Scope.testedValue? (t : Scope) (input : String) (positive : Bool) : Option (Nat × Bool) := do
+  let .binary op a b ← t.predicate?.get | none
+  guard (op.text == "==" || op.text == "!=")
+  match a,b with
+  | .name x,.literal _ n | .literal _ n,.name x =>
+    let key := if let .spelling name := x.role then name else x.text
+    guard (!key.isEmpty && Frame.Family.roleKey key == Frame.Family.roleKey input)
+    return (n,(op.text == "==") == positive)
+  | _,_ => none
+
+private def Scopes.testLines (s : Scopes) (path : CallPath) (test : Scope) (arms : List Nat) (assigned : Bool) :=
   let (inputs,words) := s.readAt path test.site test.parent (path.inputs test.site test.bindings {} test.selector)
-  if !inputs.any path.supplied then (arms,words.map Prod.fst,[])
+  if assigned || !inputs.any path.supplied then (arms,words.map Prod.fst,[],[])
   else
     let mixed := path.multiple || !words.isEmpty && test.loops.any (·.rows.size > 1)
-    ([],[],if mixed then words.map Prod.fst ++ arms else [])
+    let checks := inputs.map fun k =>
+      let rebound := words.any fun (_,parts) => parts.any fun (key,_) =>
+        Frame.Family.roleKey key == Frame.Family.roleKey k
+      let value? := if rebound || !inputs.tail.isEmpty then none else
+        some (Thunk.mk fun _ => test.testedValue? k (arms.length == 1))
+      (k,value?)
+    ([],[],(if mixed then words.map Prod.fst ++ arms else []),checks)
 
 /-- Keep a fixed word with its prerequisite rows. An open word
     keeps its private slot and carries its supplying operands. Return its
@@ -452,9 +481,9 @@ private def Invocation.forward (c : Invocation) (arguments : WordInputs) :=
 
 /-- Keep the controls that filter each literal column, in lexical order. -/
 def Scopes.projection? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
-    (allRows := false) (defaults := false) (conditions := false) (catalogs := false) (path? : Option CallPath := none) :
-    Option (List Nat × List Nat) := do
-  if loops.isEmpty && !conditions && !path?.any (fun p => p.optional || p.selected) then return ([],[])
+    (allRows := false) (defaults := false) (conditions := false) (catalogs := false) (path? : Option CallPath := none)
+    (assigned := false) : Option (List Nat × List Nat × List TestedInput) := do
+  if loops.isEmpty && !conditions && !path?.any (fun p => p.optional || p.selected) then return ([],[],[])
   guard (loops.all fun l => (defaults || catalogs || l.argument?.isNone || path?.any fun p => !p.steps.isEmpty) &&
     (l.rows.size == 1 || (allRows && l.rows.size > 1)))
   let s := scopes.get
@@ -462,6 +491,7 @@ def Scopes.projection? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.
   let mut columns := []
   let mut bindings := []
   let mut mixed := []
+  let mut tests := []
   for _ in [:i] do
     if i == 0 then break
     let g := s.groups[i]!
@@ -477,13 +507,14 @@ def Scopes.projection? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.
         test := s.groups[prev]!
         arms := test.site :: arms
       guard (Frame.FamilyDirective.control? test.selector.toSubstring == some "if")
-      let (sites,locals,controls) := path?.elim (arms,[],[]) fun path => s.testLines path test arms
+      let (sites,locals,controls,open_) := path?.elim (arms,[],[],[]) fun path => s.testLines path test arms assigned
+      tests := open_ ++ tests
       mixed := controls ++ mixed
       columns := sites ++ columns
       bindings := locals ++ bindings
     i := g.parent
   let ordered := if bindings.isEmpty then columns else (bindings ++ columns).eraseDups.mergeSort (· <= ·)
-  return (ordered,mixed)
+  return (ordered,mixed,tests)
 
 def Scopes.columnLines? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
     (allRows := false) (defaults := false) (conditions := false) (catalogs := false)
@@ -671,7 +702,8 @@ private def compactTuples? (headers : Nat) (sites : Array Frame.RowOrigin) (ts :
 def Scopes.at? (g : Scopes) (i : Nat) := g.sites[i]?.map fun k => g.groups[k]!
 
 def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
-    (loops : List Frame.Family) (arguments := "") : Option CallPath := do
+    (loops : List Frame.Family) (arguments := "")
+    (supplier : String → Option String := fun _ => none) : Option CallPath := do
   let tests := line != 0
   let catalogs := path.closed
   let defaults := catalogs || path.optional
@@ -681,13 +713,18 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
     (lex path.root.file arguments 1).toOption.any Frame.Logical.CodeScope.Formula.present
   let supplied := !path.closed && loops.any (·.argument?.isSome) && computed.get
   let fixedLoops := if supplied then loops.filter (·.argument?.isNone) else loops
-  let (columns,mixed) ← Scopes.projection? scopes line fixedLoops true defaults tests catalogs (some path)
+  let (columns,mixed,controls) ← Scopes.projection? scopes line fixedLoops true defaults tests catalogs (some path)
   let (words,open_,slots) := if arguments.isEmpty then ([],[],[]) else scopes.get.arguments path line arguments
+  -- Preserve the fixed words of an omitted argument without changing
+  -- the caller's open substitutions for the explicit operands.
+  let (fixed,_,implicitSites) := if path.defaultWords.isEmpty then ([],[],[]) else
+    scopes.get.arguments path line (" ".intercalate (path.defaultWords.map Prod.fst))
+  let words := fixed ++ words
   let columns := if words.isEmpty then columns else (words ++ columns).eraseDups.mergeSort (· <= ·)
   let multiple := path.multiple || loops.any (·.rows.size > 1)
   let step := {target,line,columns : CallStep}
   let steps := step :: path.steps
-  let issuer? := if columns.isEmpty && open_.isEmpty then path.issuer? else some (path.root.definitionId,steps)
+  let issuer? := if columns.isEmpty && open_.isEmpty && path.defaultWords.isEmpty then path.issuer? else some (path.root.definitionId,steps)
   let root := path.root
   let next := fun (guarded : Bool) (cols : List Nat) (p : Invocation) =>
     let node := if guarded then p else p.forward open_
@@ -707,29 +744,36 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
     else
       let advance := fun (seed : Thunk (Option Invocation)) => seed.map (·.bind (next true cols))
       (some (advance (path.guarded?.getD path.call?)), (path.guardedInput? <|> path.marked?).map advance)
-  let projection := Thunk.mk fun _ => do
-    let cols ← Scopes.columnLines? scopes line fixedLoops true defaults tests catalogs
+  let project := fun (assigned : Bool) => do
+    -- Reissue the original words and conditions under a bound ordinal.
+    let owner? := if assigned then some path else none
+    let (cols,_,_) ← Scopes.projection? scopes line fixedLoops true defaults tests catalogs owner? assigned
+    let cols := if !assigned then cols else
+      (cols ++ words ++ slots ++ implicitSites).eraseDups.mergeSort (· <= ·)
     let rows := if !multiple then [] else cols.filterMap fun j => do
       let scope ← scopes.get.at? (j+1)
       guard (scope.site == j)
       return (j, ← (← scope.reviewHeader?).get)
     return (cols,rows)
-  let issue := fun (p : Invocation) => do
-    let (cols,rows) ← projection.get
+  let projection := Thunk.mk fun _ => project false
+  let issue := fun (assigned : Bool) (p : Invocation) => do
+    let (cols,rows) ← if assigned then project true else projection.get
     let body := rows.foldl (fun body (j,text) => body.set! j text) p.use.family.body
     let p := if rows.isEmpty then p else
       let family := {p.use.family with body, literal := ⟨_,rfl⟩, selectors := ⟨_,rfl⟩}
       {p with use := {p.use with family}}
     p.enter root {step with columns := cols} scopes false
   let prior := path.issueFrom
-  let issueFrom := fun first => (prior first).bind issue
-  let symbolic? := path.symbolic?.map (·.map (·.bind issue))
-  return {path with steps,issuer?,multiple,call?,marked?,guarded?,guardedInput?,symbolic?,issueFrom}
+  let issueFrom := fun (first : Invocation) => (prior first).bind (issue first.site?.isSome)
+  let symbolic? := path.symbolic?.map (·.map (·.bind (issue false)))
+  let tests := controls.foldr (fun (key,check) earlier =>
+    (supplier key).elim earlier fun slot => (slot,check) :: earlier) path.tests
+  return {path with tests,steps,issuer?,multiple,call?,marked?,guarded?,guardedInput?,symbolic?,issueFrom}
 
 /-- Resolve a spelling supplied by an open column with the original
     target and row indices. No invocation cache shares that assignment. -/
 def CallPath.reinvoke (path : CallPath) (root : Invocation) (args : List String)
-    (ambient? : Option Frame.ExpandedRow := none) (fixed? : Option String := none) :
+    (ambient? : Option Frame.ExpandedRow := none) (fixed? : Option String := none) (captured := false) :
     Option Invocation := do
   let file := path.root.file
   let args := if path.operators.isEmpty then args else
@@ -742,9 +786,11 @@ def CallPath.reinvoke (path : CallPath) (root : Invocation) (args : List String)
   guard (use.family.definitionId == path.root.definitionId)
   let active := Frame.FamilyFragment.Active.enter prev row use
   let openValues := fixed?.elim {} fun key =>
-    openRoles use.family.parameters use.bindings fun p =>
+    let slots := openRoles use.family.parameters use.bindings fun p =>
       !p.input.captured && p.key != key && !path.operators.contains p.key
-  path.issueFrom {use,active,openValues,prepared := root.prepared,pad,headers := ambient?.toList.toArray}
+    if captured then slots.erase (use.bindings.getD key key) else slots
+  let site? := if captured then some row else none
+  path.issueFrom {use,active,site?,openValues,prepared := root.prepared,pad,headers := ambient?.toList.toArray}
 
 /-- Project the statement headers alone when no captured value is needed. -/
 def CallPath.reissue (path : CallPath) (root : Invocation) (args : List String)
@@ -2483,9 +2529,9 @@ private def Scope.canSplice (g : Scope) (words : Thunk Frame.Substitution.Bindin
 
 /-- Earlier words retain a symbolic expression when a static input is
     still open. Read the same lexical operands across private copies. -/
-private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
+private def Scope.predicate (g : Scope) (f : Frame.DeclarationFamily)
     (prior : List (Nat × String × String)) (tokens : Array Token) (start : Nat)
-    (openColumns := false) : Option Bool := do
+    (openColumns := false) : Option Expr := do
   -- A later static word in this scope may shadow the ordinal.
   let ordinal? : Option String := do
     guard (prior.isEmpty && !g.dependency.isEmpty && tokens.any fun t => t.text matches "<" | "<=" | ">" | ">=")
@@ -2493,7 +2539,7 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
     let .common _ (some key) := loop.sites | none
     guard (!f.parameters.any fun p => Frame.Family.roleKey p.key == key)
     return key
-  guard (ordinal?.isSome || !prior.tail.isEmpty || tokens.any fun t => t.text matches "&&" | "||" | "==" | "!=")
+  guard (ordinal?.isSome || !prior.isEmpty || tokens.any fun t => t.text matches "&&" | "||" | "==" | "!=")
   let private_ := fun slot =>
     let key := Frame.Family.roleKey slot
     !f.parameters.any (fun p => !(p.input matches .capture .constant) && Frame.Family.roleKey p.key == key) &&
@@ -2512,6 +2558,7 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
         {t with text := Frame.Family.unbraced t.text,role := .spelling t.text} else t
     ((Pass.finish (Vive.Surface.expression <* expect "<eof>")
       {path := f.file,tokens := args.push ts.back!}).toOption).map Prod.fst
+  let term ← read tokens start
   let written := fun (t : Token) => if let .spelling name := t.role then name else t.text
   let reduce := fun (locals : Std.HashMap String Expr) term =>
     let lookup := fun (t : Token) =>
@@ -2542,7 +2589,6 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
     let bound := Frame.Family.roleKey binding
     last? := if ts.any (fun t => Frame.Family.roleKey t.text == bound) c.pos then none else some (rhs,value)
     locals := locals.insert binding value
-  let term ← read tokens start
   -- A list can change without making its index negative. An ordered
   -- comparison with a fixed integer has at most one transition.
   let bounded? : Option Bool := do
@@ -2559,9 +2605,17 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
     let increasing := if left then op.text.front == '>' else op.text.front == '<'
     guard (value == increasing)
     return value
-  if let some value := bounded? then return value
-  let .boolean _ result := reduce locals term | none
-  return result
+  if let some value := bounded? then return .boolean term.site value
+  return reduce locals term
+
+private def truth? : Expr → Option Bool
+  | .boolean _ result => some result
+  | _ => none
+
+private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
+    (prior : List (Nat × String × String)) (tokens : Array Token) (start : Nat)
+    (openColumns := false) : Option Bool :=
+  (g.predicate f prior tokens start openColumns).bind truth?
 
 /-- Two different headings can bind one spelling. Keep fixed operands
     intact when issuing the possible overlapping roles of these columns. -/
@@ -2717,6 +2771,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     if op == "worker" && !workerBodies &&
         !f.body.any (fun row => (control? row.toSubstring.trimLeft).isSome) first stop then continue
     let prior := words.getD parent []
+    let predicate? := if op != "if" then .pure none else Thunk.mk fun _ =>
+      g.predicate f prior tokens 2
     let test? := if op != "if" then .pure none else Thunk.mk fun _ =>
       let books := guardBooks g earlier catalog publicName selector
       let qualified := Vive.Text.hasPair selector ':'
@@ -2724,9 +2780,9 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       let (env,check) := guardChoice f.file g inputs tokens books
       let env := if privateBody && !qualified then g.guardValues issue? f.parameters inputs g.fixed.get selector else env
       let value := if privateBody && g.canSplice openNames tokens 2 then none else check env
-      if privateBody && value.isNone then g.aliasTruth? f prior tokens 2 else value
+      if privateBody && value.isNone then predicate?.get.bind truth? else value
     let scope : Scope :=
-      {parent,indent,selector,site := i,test?,fixed := g.fixed,
+      {parent,indent,selector,site := i,test?,predicate?,fixed := g.fixed,
        filtered := g.filtered || op == "if" || op == "else",
        body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,

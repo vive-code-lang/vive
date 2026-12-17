@@ -5135,21 +5135,40 @@ private def privateWords (f : Frame.DeclarationFamily) :=
   let names := (f.locals.keys ++ f.names).foldl (fun m k => registerWord m (Frame.Family.roleKey k)) {}
   (slots,names)
 
+private def staticInput (path : CallPath) (slot : String) :=
+  path.root.parameters.any fun p => p.key == slot && (p.input matches .capture .constant)
+
+private abbrev OrdinalLabels := Array (String × Nat)
+
+-- An earlier word can execute even if a later call under it is skipped.
+-- Only tests already enclosing the word restrict its catalog.
+private def visibleLabels (b : Review) (keys : Thunk Keys) (selectors : Thunk Scopes)
+    (site : Nat) (key : String) (labels : OrdinalLabels) : OrdinalLabels := Id.run do
+  let some path := b.callPath? | return labels
+  let some slot := input? keys.get key | return labels
+  unless staticInput path slot do return labels
+  let (_,_,tests) := (Scopes.projection? selectors site [] true true true false (some path)).getD ([],[],[])
+  let local_ := tests.filterMap fun (k,v) => if input? keys.get k == some slot then v else none
+  let outer := path.tests.filterMap fun (k,v) => if k == slot then v else none
+  if local_.isEmpty && outer.isEmpty then return labels
+  let bounds := (local_ ++ outer).filterMap (·.get)
+  return labels.filter fun (_,n) => bounds.all fun (i,same) => (i == n) == same
+
 /-- A statement's selected operand sees live private words. Dispatch
     itself still reads the declaration's earlier scope. -/
 private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat → Nat)
-    (private_ : Std.HashSet String × Keys) :
-    List (Nat × String) → Option String → Captured → List Frame.Family → Captured × List Frame.Family × Observed × List String :=
+    (private_ : Std.HashSet String × Keys) (visible : Nat → String → OrdinalLabels → OrdinalLabels) :
+    List (Nat × String) → Option String → Captured → List Frame.Family → Captured × List Frame.Family × Observed × List String × Std.HashMap String NameInput :=
   let scope : Frame.StaticWord.Scope := {codes := .pure (.ok (b.books f.file))}
   let literal := fun (text : String) => some ({site := f.definitionId,text,literal := true} : Fixed)
   fun words source? known loops => Id.run do
     -- Follow dependencies back to their declarations, then read them in order.
     let (slots,names) := private_
-    let names := words.foldl (fun m (_,k) => registerWord m k) names
+    let names := words.foldl (fun m (_,k) => registerWord m (Frame.Family.roleKey k)) names
     let mut needed := source?.elim {} (mentions names {})
     let mut active := []
     for (i,key) in words do
-      if source?.isSome && !needed.contains key then continue
+      if source?.isSome && !needed.contains (Frame.Family.roleKey key) then continue
       active := i :: active
       needed := mentions names needed f.body[i]!
     let mut env := known
@@ -5160,10 +5179,14 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
     let mut selected := loops
     let mut tags := []
     let mut openNames := []
+    let mut ordinals : Std.HashMap String NameInput := {}
     for i in active do
       let (_, .ok raw) := f.selector i | continue
       let head := Frame.rowTemplate raw
       let .ok (key,c) := Frame.StaticWord.binder f.file head 0 | continue
+      -- A later binding replaces the whole selection, including the
+      -- input it relates to. A literal may have no ordinal input.
+      ordinals := ordinals.erase key
       let site := head[0]!.toSite
       let ts := head.extract c.pos (Frame.StaticWord.lineEnd head site.line c.pos)
       -- A name from a word binds like a row at its declaration depth.
@@ -5210,16 +5233,22 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
           let source := row[2]!
           let catalog := if Frame.Family.roleKey source == catalog.text then {catalog with text := source} else catalog
           let some (name,members,all) := memberChoices f b args.get catalog ordinal site | continue
+          let mut charged := members
+          if all && rows.size == 1 && ordinal.size == 1 && Frame.Family.bracedName key then
+            let slot := ordinal[0]!.text
+            unless words.any (fun (j,k) => j < i && k == slot) do
+              ordinals := ordinals.insert key (slot,members)
+              charged := visible i slot members
           choices := choices ++ members.map fun (n,_) => #[n]
           if all || rows.size > 1 then
-            tags := members.toList.map (fun (k,n) => (#[site.token (name ++ "::" ++ k)],Int.ofNat n)) ++ tags
+            tags := charged.toList.map (fun (k,n) => (#[site.token (name ++ "::" ++ k)],Int.ofNat n)) ++ tags
         else if !f.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey key) then
           if let .ok value := Frame.StaticWord.initializer scope f.file terms site then
             if rows.size == 1 then env := env.insert key (literal value)
             else choices := choices.push #[value]
       unless choices.isEmpty do
         selected := selected.take rank ++ ({names := #[key],rows := choices} : Frame.Family) :: outer
-    return (env,selected,tags,openNames)
+    return (env,selected,tags,openNames,ordinals)
 
 /-- Bind a local's layout before a later default selects a field of it. -/
 private def layoutLocals (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
@@ -6555,6 +6584,44 @@ private def selectedTypes (args : Captured) :=
 private def propertyInputs (links : Links) : Keys :=
   links.filterMap fun k a => if a.expression?.isSome && !a.layouts.isEmpty then some k else none
 
+private def boundDefaults? (b : Review) (path : CallPath) (slot : String) (n : Nat) : Option IssuedDefaults := do
+  let source ← path.initial.get
+  let values := path.root.parameters.toList.map fun p =>
+    if p.key == slot then toString n else if p.input.captured then p.key else marker p.key
+  let call ← path.reinvoke source values none (some slot) true
+  issuedInitializers? b.issuedBooks {path with used := path.used.erase slot,call? := .pure (some call)}
+
+/-- A guard can constrain the ordinal of a protected name. Only a
+    captured constant keeps its value beside another operator.
+    Unrestricted syntax can change the comparison itself. -/
+private def guardedDefaults? (b : Review) (args : Captured) (text : String) : Option IssuedDefaults := do
+  let path ← b.callPath?
+  guard (!path.tests.isEmpty && !path.defaultWords.isEmpty)
+  let mut complex := false
+  for k in holeNames text do
+    let key := marker k
+    let some input := path.defaultWords.lookup key | continue
+    if input.isNone then complex := true
+    let some (slot,labels) := input | continue
+    unless staticInput path slot do continue
+    let some label := (input? args key).join | continue
+    let some (_,n) := labels.find? (·.1 == label.text) | continue
+    for (name,check) in path.tests do
+      unless name == slot do continue
+      if let some (i,equal) := check.bind (·.get) then
+        if (n == i) != equal then return {inactive := true}
+      else if (boundDefaults? b path slot n).any (·.inactive) then
+        return {inactive := true}
+  guard complex
+  let (slot,n) ← path.tests.findSome? fun (slot,check) => do
+    guard (staticInput path slot && path.tests.all (·.1 == slot))
+    let (n,true) ← (← check).get | none
+    return (slot,n)
+  let issued ← boundDefaults? b path slot n
+  guard (issued.inactive || (issued.defaults[text]?).any fun rows =>
+    rows.all fun row => row.tokens.all fun t => !t.text.contains '{')
+  return issued
+
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
     (decls? : Option Reads := none) (outer? : Option Projection := none)
@@ -6721,7 +6788,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           unless earlier.isEmpty do
             let depth := fun j => (scopes.at? j).elim 0 (·.loops.length)
             let view := {view with supplied := links.get}
-            let (_,columns,tags,openNames) := operandWords f view depth (privateWords f) earlier none (restore scope.get) (project loops)
+            let (_,columns,tags,openNames,_) := operandWords f view depth (privateWords f) (fun _ _ rows => rows) earlier none (restore scope.get) (project loops)
             if !tags.isEmpty && !loops.isEmpty && !owners.get.2.isEmpty then
               issuers := captures.get.issuers
               reads := shownPrices shown tags ++ reads
@@ -6854,6 +6921,13 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         layouts := seen.layouts :: layouts
   -- Reuse the resolved bindings. A default sees only earlier inputs.
   let mut earlier := enclosing
+  -- A static word supplies text. Its selected catalog is resolved at
+  -- the default, unlike a literal cell that carries its issuing site.
+  if let some path := b.callPath? then
+    for (key,_) in path.defaultWords do
+      if let some label := (input? enclosing key).join then
+        if label.site.1 != f.file then
+          earlier := earlier.insert key (some {label with site := f.definitionId,spelling? := none})
   let mut next := 0
   let mut slots : Keys := {}
   let mut indexed := false
@@ -6872,14 +6946,22 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       earlier := earlier.insert param.key value
       if param.input matches .capture .constant then slots := slots.insert param.key param.key
     next := i
+    let resolved? := if enclosing.isEmpty || !text.contains '{' then none else guardedDefaults? b earlier text
+    if resolved?.any (·.inactive) then continue
     let inputs := Thunk.pure earlier
     if nameApplication inputs.get.contains text then
       reads := emittedNames f {b with supplied := links.get} inputs text ++ reads
-    let issued? := initializerReads? b f.definitionId text
+    let view := resolved?.elim b fun issued => {b with initializerChoices? := some (.pure issued),priced := false}
+    let issued? := initializerReads? view f.definitionId text
     if let some (values,fields) := issued? then
       reads := values ++ reads
       columnTypes := fields ++ columnTypes
-    if issued?.isNone || b.callPath?.any openSyntax || b.computedPrefix f.definitionId inputs text then
+    -- A protected local word can supply a catalog across calls. A
+    -- literal column already has the live rows of its issued initializer.
+    let inherited := !enclosing.isEmpty && b.callPath?.any fun path =>
+      !path.defaultWords.isEmpty && (holeNames text).any fun k =>
+        (path.defaultWords.lookup (marker k)).isSome && (input? enclosing (marker k)).isSome
+    if resolved?.isNone && (inherited || issued?.isNone || b.callPath?.any openSyntax || b.computedPrefix f.definitionId inputs text) then
       reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
       -- A syntax member can supply the dot and the stored field together.
       if indexed || (text.contains '[' && hasSelector text) ||
@@ -11294,6 +11376,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let enabled := fun (j : Nat) => body.get.1.sites[j]?.all (fun k => body.get.2[k]!.isSome)
   let foreignRows := Thunk.mk fun _ => namedRows selectors.get
   let inputs : Thunk Keys := Thunk.mk fun _ => syntaxKeys f
+  let callerKeys : Thunk Keys := links.map fun values =>
+    f.parameters.foldl (init := {}) fun keys p =>
+      if p.input.captured && !(p.input matches .capture .constant) then keys else
+      (values[p.key]?).elim keys fun a =>
+        -- The issued operand can include a public part through a private default.
+        if a.argument || b.callPath?.any (·.supplied p.key) then inputSpellings keys p.key a.text else keys
   let bindings := Thunk.mk fun _ => statementBindings f links
   let workerKeys := Core.deferredIndex fun _ =>
     let names := if symbolic then f.names ++ f.locals.keys else f.names
@@ -11433,7 +11521,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if op == "let" then
           if let (_, .ok ts) := f.selector j then
             if let .ok (key,c) := Frame.StaticWord.binder f.file (Frame.rowTemplate ts) 0 then
-              if branch then wordSites := (j,Frame.Family.roleKey key) :: wordSites
+              if branch then wordSites := (j,key) :: wordSites
               else
                 let end_ := Frame.StaticWord.lineEnd c.tokens c.tokens[0]!.line c.pos
                 if let some (catalog,ordinal) := Frame.StaticWord.nameOf? (c.tokens.extract c.pos end_) then
@@ -11628,18 +11716,27 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         (assembly := assembly) (columnSources := sites) fun _ =>
           if branch then (selectors.get.at? j).elim [] (·.bindings.keys) else []
       let .ok ((owner?,caller?,targets),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
-      let dynamic := procedural && (!wordSites.isEmpty || interpolated && !private_.get.1.isEmpty) &&
+      let depth := fun i => (selectors.get.at? i).elim 0 (·.loops.length)
+      -- A later column shadows the same protected spelling. Only
+      -- unbound default operands can receive a word across helpers.
+      let protected_ := wordSites.filterMap fun (i,k) =>
+        if Frame.Family.bracedName k &&
+            !(loops.take (loops.length - depth i)).any (·.names.contains k) then some k else none
+      let earlier := if !procedural || protected_.isEmpty then [] else
+        targets.flatMap fun t =>
+          let uses := (inputRequirements b templates available.get t none).finish []
+          uses.flatten.eraseDups.filter protected_.contains
+      let dynamic := !earlier.isEmpty || procedural && (!wordSites.isEmpty || interpolated && !private_.get.1.isEmpty) &&
         (caller?.any (·.suppliedRoot) || targets.any fun t => t.operands.any fun p =>
           !p.input.captured || omitted p || match p.input with
           | .capture (.value (some ty)) => ty.val.contains '{'
           | _ => false)
-      let needs := if !dynamic then [] else targets.flatMap fun t => t.operands.flatMap fun p =>
+      let needs := if !dynamic then [] else earlier ++ targets.flatMap fun t => t.operands.flatMap fun p =>
         let defaults := if omitted p then [p.text] else []
         if let .capture (.value (some ty)) := p.input then ty.val :: defaults else defaults
-      let (local_,loops,tags,openNames) := if !dynamic then (local_,loops,[],[]) else
+      let (local_,loops,tags,openNames,ordinals) := if !dynamic then (local_,loops,[],[],{}) else
         let source? := if ts.any (·.text == "..") then none else some (" ".intercalate (written :: needs))
-        let depth := fun i => (selectors.get.at? i).elim 0 (·.loops.length)
-        operandWords f b depth private_.get wordSites source? local_ loops
+        operandWords f b depth private_.get (visibleLabels b callerKeys selectors) wordSites source? local_ loops
       unless openNames.isEmpty do
         if !needs.isEmpty then guards := {site := j,inputs := needs} :: guards
         modify fun r => {r with openNames := openNames.map (f.definitionId,·) ++ r.openNames}
@@ -11696,7 +11793,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               unless item.layouts.any (·.key == t) do item := {item with layouts := {key := t} :: item.layouts}
         if call.suppliedRoot && !b.headers.get.calls.byteLayouts.isEmpty then
           if let some path := b.callPath?.filter fun path => path.selected || !loops.isEmpty then
-            if let some (columns,mixed) := Scopes.projection? selectors j loops true path.optional (path? := some path) then
+            if let some (columns,mixed,_) := Scopes.projection? selectors j loops true path.optional (path? := some path) then
               let cols := if mixed.isEmpty then columns else (mixed ++ columns).eraseDups.mergeSort (· <= ·)
               let rows? := fun (c : IssuedCall) => (c.rows cols #[j]).toOption
               if let some select := issuedLayouts? b path (!mixed.isEmpty) rows? then
@@ -11752,9 +11849,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 match Frame.DeclarationFamily.supplied? find key with
                 | some p => if p.input matches .capture .constant then used.insert p.key else used
                 | none => used
-            let path := {path with used}
-            path.enter g.definitionId selectors j loops
-              (if wordSites.isEmpty && (loops.isEmpty || path.closed) then "" else written)
+            let inherited := path.defaultWords.filter fun (k,_) =>
+              !earlier.contains k && !(selectors.get.at? j).any (fun g => g.loops.any (·.names.contains k))
+            let defaultWords := earlier.foldr (fun k sources =>
+              let input := (ordinals[k]?).bind fun (slot,labels) =>
+                (input? callerKeys.get slot).map fun key => (key,labels)
+              (k,input) :: sources) inherited
+            let p := {path with used,defaultWords}
+            let arguments := if wordSites.isEmpty && (loops.isEmpty || p.closed) then "" else written
+            p.enter g.definitionId selectors j loops arguments (fun key => input? callerKeys.get key)
         -- Resolve ordinals for each enabled tuple. Equal sets of labels
         -- can still supply different values in a different order.
         let captured := fun (p : Operand) => !omitted p && match p.input with
@@ -11771,7 +11874,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         -- A literal column passed straight from the public fragment
         -- to ordinary syntax formals already has exact operand slots.
         let straight := exactColumns loops && !written.contains '`' && b.callPath?.any (·.steps.isEmpty)
-        let direct := straight && g.parameters.all fun p => p.default?.isNone && Identifier.valid p.key true
+        let direct := straight && earlier.isEmpty && g.parameters.all fun p => p.default?.isNone && Identifier.valid p.key true
         let headings? := callPath?.filter fun path =>
           (g.parameters.any fun p => (p.input matches .capture (.value (some _))) || p.default?.isSome) &&
           (g.parameters.any fun p =>
@@ -11835,6 +11938,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             !loops.any (fun l => l.names.any (fun k => (input? route.get k).any (·.argument))) then [] else
           let reads := (inputRequirements b templates available.get target none).finish []
           reads.flatten.eraseDups.filter (fun k => (input? names.get k).isNone)
+        let free := if earlier.isEmpty then free else (free ++ earlier).eraseDups
         let (choices_,joint,earlier) := if late then matchingColumns f local_ links inputs loops
           (Thunk.mk fun _ => relevantNames f loops call ++ free.map fun k => #[k])
           (fun words => (inputRequirements b templates available.get call (some words)).finish []) (some target)

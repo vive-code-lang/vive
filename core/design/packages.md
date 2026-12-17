@@ -823,6 +823,16 @@ For `[(Book,1,Fee),(Extra,2,fee)]`, overriding the syntax input
 charged `Extra` through that call, review and renew it.
 If two enabled rows exchange labels, renew the approval. Their set
 of types may stay the same even when the values change order.
+A protected word can reach an omitted argument through several helpers.
+For example, after `static {book} := nameof(Names,id)`, a helper's
+`amount:word={book}::Fee` reads `Paid::Fee` in the file declaring
+the default if the selected name is `Paid`. A literal `Paid` in
+`static for {book} in [Paid]` supplies its own file's price.
+If `static if id == 1` encloses the word and `id` is a static input,
+only ordinal 1 supplies that arm. A later binding of the same word
+replaces the earlier selection. With `syntax id`, the caller's
+operators can change how the condition or ordinal groups. Supplying
+`1+0` to `id * 2` gives 1 through syntax and 2 through a static capture.
 In a declaration family, check **where you bind the name**.
 For `` family Bill(name,apply,`labels`) ``, suppose the generated
 function reads `nameof({labels},1)`. Inside `static for labels in [Names]`,

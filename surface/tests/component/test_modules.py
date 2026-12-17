@@ -5659,6 +5659,66 @@ pub fragment Offer(place dst)
         self.assertNotEqual(pin, approval(second, plain.replace("B=7", "B=8"), 8))
         self.assertEqual(pin, approval(second, plain.replace("A=3", "A=5"), 7))
 
+    def test_protected_word_and_literal_column_supply_different_default_scopes(self):
+        source = """import price (Take)
+codes Names = Paid=1 Spare=2
+codes Paid = Fee=15
+pub fragment Cost(place dst, static id, static other=1)
+%s
+    expand Take(dst,other)
+  static else
+    static for {book} in [Paid]
+      expand Take(dst,other)
+"""
+        reader = """codes Paid = Fee=35
+codes Spare = Fee=37
+fragment Read(place dst, amount:word={book}::Fee)
+  dst = amount
+pub fragment Take(place dst, static other)
+  expand Read(dst)
+"""
+        client = """import lib (Cost)
+pub fn probe() -> dst:word
+  expand Cost(dst,%s)
+"""
+
+        def pin(lib, price, choice, expected):
+            files = {"price.vive": price}
+            run = request("run", path="app.vive", source=client % choice,
+                          files={**files, "lib.vive": lib}, entry="probe")
+            self.assertEqual(run["observation"]["result"], expected)
+            return request("api", path="lib.vive", source=lib, files=files)["fingerprint"]
+
+        provider = source % """  static index := id
+  static if id == 1
+    static index := id * 2
+    static {book} := nameof(Names,index)"""
+        baseline = pin(provider, reader, "1+0", 37)
+        changed = reader.replace("Fee=35", "Fee=39")
+        self.assertEqual(baseline, pin(provider, changed, "2", 15))
+        self.assertNotEqual(baseline, pin(provider.replace("Fee=15", "Fee=18"), reader, "2", 18))
+        self.assertNotEqual(baseline, pin(provider, reader.replace("Fee=37", "Fee=38"), "1", 38))
+
+        variable = provider.replace("id * 2", "id + other")
+        baseline = pin(variable, reader, "1,1", 37)
+        self.assertNotEqual(baseline, pin(variable, changed, "1,0", 39))
+
+        syntax = provider.replace("static id,", "syntax id,")
+        baseline = pin(syntax, reader, "1", 37)
+        self.assertNotEqual(baseline, pin(syntax, changed, "1+0", 39))
+
+        direct = source % "  static if id == 1\n    static {book} := nameof(Names,id)"
+        baseline = pin(direct, reader, "1", 35)
+        self.assertEqual(baseline, pin(direct.replace("Spare=2", "Spare=3"), reader, "1", 35))
+        boolean = direct.replace("static id,", "syntax id,").replace("id == 1", "id == 2")
+        baseline = pin(boolean, reader, "2", 37)
+        self.assertNotEqual(baseline, pin(boolean, changed, "true||false", 39))
+
+        indirect = source % ("  static {book} := nameof(Names,id)\n"
+                             "  static live := id == 1\n  static if live == true")
+        baseline = pin(indirect, reader, "1", 35)
+        self.assertEqual(baseline, pin(indirect, reader.replace("Fee=37", "Fee=38"), "2", 15))
+
     def test_a_computed_body_selector_keeps_the_callers_rate_and_selected_fee(self):
         pay = """codes Tag = Rate=3
 codes Fee = low1=11 low3=31

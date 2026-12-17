@@ -6554,6 +6554,12 @@ replaceable slot open even beside a private catalog of the same name.
 When a later helper branches on a row’s index, review MUST apply
 the test in the order of each supplied catalog, even if two calls
 supply the same members in different orders.
+A default that reads a protected word from an enclosing call MUST
+use its binding at that site. A name computed by a static word
+selects a catalog in the default's file. A literal column retains
+its supplier's catalog. A guard fixing a static ordinal restricts
+which name that arm can supply. Review MUST keep other selections
+possible when a caller's syntax can change how the expression groups.
 A marked cell used as a catalog qualifier MUST retain the price
 under its authored name. Using that cell as an indexed place
 MUST preserve its local binding.
