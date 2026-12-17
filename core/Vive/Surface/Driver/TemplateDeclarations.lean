@@ -1410,6 +1410,19 @@ private def rowOffers (input : String) (width : Nat) : List (String × String) :
     let row := if width == 1 then fields.head! else "(" ++ ",".intercalate fields ++ ")"
     (key,if whole then "[" ++ row ++ "]" else row)
 
+/-- Replacing a tuple in a written list leaves its ordinal intact. -/
+def Invocation.indexedTuples (node : Invocation) (loops : List Frame.Family) :=
+  loops.foldl (init := node) fun call l => Id.run do
+    let .common _ (some _) := l.sites | return call
+    let some key := l.argument? | return call
+    let list := call.use.bindings.getD key ""
+    unless l.names.size > 2 && list.front == '[' do return call
+    let slots := rowOffers list (l.names.size-1)
+    if slots.isEmpty then return call
+    let value := Frame.Substitution.text list (.ofList slots)
+    let use := {call.use with bindings := call.use.bindings.insert key value}
+    return {call with use,scopes := Thunk.mk fun _ => use.rows}
+
 private structure HeaderKeys where
   roles : String → List String
   names : List String

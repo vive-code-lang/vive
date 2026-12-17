@@ -12280,6 +12280,33 @@ pub fragment Read(place dst, syntax rows=%s)
                 after = request("api", path="lib.vive", source=edit)["templates"]
                 self.assertEqual(before != after, expected == 3)
 
+    def test_a_third_layout_read_requires_a_third_row(self):
+        source = """type Duo_A_A = u16
+type Duo_B_B = u32
+fragment Size(place dst,syntax pairs)
+  dst = 0
+  static for index,x y in pairs
+    static if index == 2
+      dst = sizeof<Duo_{x}_{y}>()
+fragment Pass(place dst,syntax cells)
+  expand Size(dst,{cells})
+pub fragment Read(place dst,syntax rows=%s)
+  static for n in [0]
+    expand Pass(dst,%s)
+"""
+        for default, rows, supplied, expected in (
+            ("[(A,A)]", "{rows}", "[(A,A),(A,A),(B,B)]", 8),
+            ("(A,A)", "[(A,A),{rows}]", "(B,B)", 0),
+        ):
+            lib = source % (default, rows)
+            edit = lib.replace("u32", "u64")
+            app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{supplied})"
+            run = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+            self.assertEqual(run["observation"]["result"], expected)
+            before = request("api", path="lib.vive", source=lib)
+            after = request("api", path="lib.vive", source=edit)
+            self.assertEqual(before["fingerprint"] != after["fingerprint"], expected != 0)
+
     def test_helper_defaults_follow_a_supplied_column_beside_a_quoted_cell(self):
         lib = """codes Fee_left = rows=3
 bytefields Lane_left_rows 3 item:u8@0

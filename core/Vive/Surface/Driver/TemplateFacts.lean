@@ -3837,6 +3837,11 @@ private def hasPeer (l : Frame.Family) (column root : String) :=
 private def suppliedList (l : Frame.Family) :=
   l.sites matches .common (some _) _
 
+/-- The caller can replace the entire collection and add ordinals. -/
+private def openOrdinal (links : Links) (l : Frame.Family) :=
+  (l.sites matches .common _ (some _)) &&
+    (l.argument?.bind (input? links)).any (fun a => a.argument && a.text.front != '[')
+
 /-- Assign each column its own slot. An inner selector is read using
     the preceding columns, before its new names enter scope. -/
 private def indexColumns (loops : List Frame.Family) (marks : Keys)
@@ -6122,11 +6127,11 @@ private def directPrices (b : Review) (f : Frame.DeclarationFamily) (scopes : Sc
 /-- A marked row retains all of its guarding columns and static words.
     Only skip the statement when the binder can issue that entire row. -/
 private def excludedArm (node : Invocation) (root : Frame.DeclarationFamily)
-    (columns : List Nat) (line : Nat) : Bool := Id.run do
+    (columns : List Nat) (line : Nat) (loops : List Frame.Family := []) : Bool := Id.run do
   let f := node.use.family
   unless columns.any (fun i => Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft == some "if") do
     return false
-  let .ok rows := node.inputCall.rows columns #[line] | return false
+  let .ok rows := (node.indexedTuples loops).inputCall.rows columns #[line] | return false
   let .ok (_,ts,_,_) := issuedSpelling root.file rows (rows.size - 1) true (guarded? := some root) | return false
   return !ts.any fun t => t.line == rows.size && t.text != "<eof>"
 
@@ -6368,7 +6373,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         let rows ← (call.rows columns lines).toOption
         issue path root rows slots
       return (values,fields,names,exact)
-    if excludedArm invoked path.root columns line then return ([],[],some {},true)
+    if excludedArm invoked path.root columns line loops then return ([],[],none,true)
     let receiver := rows.extract root.inputCall.headers.size (rows.size - lines.size)
     let calls := if byList then path.listCalls (node.get.getD invoked) receiver else #[]
     let calls := offer?.elim calls fun offer =>
@@ -6404,9 +6409,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
           complete := !ts.any (fun t => t.line > headers && t.text != "<eof>")
     -- A caller can supply a longer collection. Its representative
     -- row cannot settle which prices a later ordinal selects.
-    let openIndex := scalar && loops.any fun l =>
-      (l.sites matches .common _ (some _)) &&
-        (l.argument?.bind (input? b.supplied)).any (fun a => a.argument && a.text.front != '[')
+    let openIndex := scalar && loops.any (openOrdinal b.supplied)
     return (prices,fields,resolvedLayouts names,complete && !openIndex)
 
   let rows? := if supplied && invoked.openValues.isEmpty then none else (call.rows columns lines).toOption
@@ -6502,6 +6505,7 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
     let tuple? := source?.bind fun _ => (input? owners.get.1.get group.dependency).bind Link.tuple?
     let mixed? := tuple?.bind fun (i,text) => mixedCells? group owners.get.2 i text f.definitionId scope.get
     let rows := if source?.isSome then (group.loops.headD l).rows else l.rows
+    let fixed := source?.any (·.literal) && !group.loops.head?.any (openOrdinal links.get)
     for key in l.names, j in [:l.names.size] do
       -- A required or replaceable list can supply a cell without a
       -- sample row. Every copy of the column shares its open slot.
@@ -6521,7 +6525,7 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
           let fixed? := (fixedArgument b o.family.definitionId o.early true text).map fun a =>
             if a.literal && source?.any (·.literal) && cell != text then {a with text := cell} else a
           each?.getD fixed?.toList
-        else if let some arg := source? then [({site := arg.site,text := cell,literal := arg.literal} : Fixed)]
+        else if let some arg := source? then [({site := arg.site,text := cell,literal := fixed} : Fixed)]
         else read prior earlier cell (group.loops.headD l).names[j]!
       if key != "_" && source?.isSome then cells := (key,values) :: cells
       bindings := bindings.insert key values.toList.flatten.eraseDups

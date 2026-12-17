@@ -7318,6 +7318,10 @@ renewing the approval. The same choice is available when the caller
 supplies one tuple in `[(0,Green),{row}]`.
 A caller who replaces a whole collection can also supply the second
 row for `static if index == 1` when the default has only one row.
+Replacing only `{row}` in `[(0,Green),{row}]` preserves both
+ordinals. A helper's `static if index == 2` cannot select a layout
+from that list. A whole collection can supply a third row even
+through another helper.
 
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
