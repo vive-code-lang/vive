@@ -42,6 +42,26 @@ pub fn main(data:bytes):word
 '''
 
 
+PITCHED = '''import std.byte_translate (byte_lookup_rows)
+pub fn main(src table:bytes):word
+  dst:u8[8] := ..0
+  if try invoke byte_lookup_rows(src, table, 2, 2, 2, 3, dst)
+    return dst.u64be[0]
+  return dst.u64be[0] | 0x8000000000000000
+'''
+HEAP = '''import std.binary_heap (heap_init, heap_push, heap_pop)
+pub fn main(keys:bytes):word
+  using heap := heap_init<word>(keys.len)?
+  for i in ..keys.len
+    key := word(keys[i])
+    heap_push(edit heap, move key)?
+  result := 0
+  while try invoke heap_pop(edit heap, item)
+    result = result * 10 + item
+  return result
+'''
+
+
 def guard_cases():
     # The argument is syntax, not a Boolean evaluated before substitution.
     for grouped, comparison in [('open', 'n == goal'), ('grouped', '(n == goal)')]:
@@ -122,6 +142,14 @@ pub fn main()->dst:word
   expand Size(dst,{n})
 ''')
         probe(name, [], expected)
+    # Observe SDK behavior, not the particular fragments used to implement it.
+    source.write_text(PITCHED)
+    indices = 'hex:0201ff0304'
+    table = bytes(range(256)) * 2
+    probe('sdk:pitched', [indices, 'hex:' + table.hex()], 0x0405020306070809)
+    probe('sdk:short-table', [indices, 'hex:' + table[:8].hex()], 0x8405020306070000)
+    source.write_text(HEAP)
+    probe('sdk:heap', ['hex:03010805020904'], 9854321)
     return observations
 
 

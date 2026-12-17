@@ -50,6 +50,13 @@ instead. Renaming `B` and its layout together preserves the original size.
 Both wire values are checked so a fragment that always picks the first
 declaration cannot pass.
 
+Two installed library clients check behavior through the public API.
+A two-row lookup skips a padding byte and packs four two-byte cells.
+With a short table, the last lookup must refuse after writing exactly
+three cells. The heap client inserts keys out of order and drains them
+in descending order, exercising both early termination and repeated
+updates to the current heap position.
+
 The report identifies the tested compiler. Inspect both Reference and
 native results against the independent expectations. These cases cover
 specific source paths, not every expansion or the entire release suite.

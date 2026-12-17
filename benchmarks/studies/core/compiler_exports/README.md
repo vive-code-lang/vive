@@ -95,6 +95,12 @@ study revision and toolchain. The `builds/` and `native/` directories
 contain separate reports. When both run, the library build timings
 finish before preparation of the runtime suite.
 
+After timing, the study runs the [Surface authoring checks](../../../../surface/authoring/README.md#check-current-source-before-a-lock)
+against the installed candidate only. The baseline need not support these
+clients. Inspect `authoring/` for the JSON reports and exit codes from
+`prelock`, `syntax_trial` and `recovery_trial`. A failed client fails the
+job even if the other clients pass.
+
 ## Wide calls
 
 These shapes keep the public entry small and forward `size` values
