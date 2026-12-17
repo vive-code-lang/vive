@@ -9542,7 +9542,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             let path := {path with used}
             path.enter g.definitionId selectors j loops
               (if wordSites.isEmpty && (loops.isEmpty || path.closed) then "" else written)
-        let captured := fun (p : Operand) => !omitted p && p.input matches .capture (.value _)
+        -- Resolve ordinals for each enabled tuple. Equal sets of labels
+        -- can still supply different values in a different order.
+        let captured := fun (p : Operand) => !omitted p &&
+          ((p.input matches .capture (.value _)) || nameApplication f.names.contains (operandText p))
         let column? := if f.statements && !loops.isEmpty && target.operands.any captured then
             invocationColumn? b f selectors j loops else none
         if column?.any (·.rows.isEmpty) then return []
@@ -9701,13 +9704,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               fixedArgument b home (syntaxBindings known names text) true text observed
                 fun root => f.statements && f.locals.keys.contains root
           let supply := issue f.definitionId local_ bindings
-          let read := fun (bindings : Thunk Captured) (retain : Bool) text =>
+          let read := fun (bindings : Thunk Captured) text =>
             let (direct,values) := operandCodes b f.definitionId bindings text
             if nameApplication bindings.get.contains text then
               let (chosen,members) := nameOperands f b bindings text
-              -- The issued row prices retained columns after its guard.
-              -- Its selected label can still complete the receiver's type.
-              (false,if retain then values else chosen ++ values,members)
+              (false,chosen ++ values,members)
             else (direct,values,[])
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
             {origin := f.definitionId,fields,inputs := local_.toList,siblings}
@@ -9799,7 +9800,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 if retain then available_ := available_.insert k {text := v}
               let keys := if retain then bound.toList else []
               let current := local_.insertMany keys
-              let read := read (if !retain then bindings else bindings.map (·.insertMany keys)) retain
+              let read := read (if !retain then bindings else bindings.map (·.insertMany keys))
               let apply := if !retain then supply else
                 let give := issue f.definitionId current (bindings.map (·.insertMany keys))
                 fun text values => (give text values).map fun a =>

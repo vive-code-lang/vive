@@ -802,6 +802,8 @@ If `static name := nameof(Names,id)` binds a body local, only the
 selected catalog labels complete `Item_{name}`. If a fixed tuple
 `(book,j,fees)` supplies `nameof(book,j)` to a typed call under
 `static if j == 1`, only the enabled row contributes an ordinal.
+If two enabled rows exchange labels, renew the approval. Their set
+of types may stay the same even when the values change order.
 In a declaration family, check **where you bind the name**.
 For `` family Bill(name,apply,`labels`) ``, suppose the generated
 function reads `nameof({labels},1)`. Inside `static for labels in [Names]`,

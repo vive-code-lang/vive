@@ -2716,6 +2716,30 @@ pub fragment Width(place dst)
         active = source.replace("Book = Paid=1 Spare=2", "Book = Paid=2 Spare=1")
         self.assertNotEqual(request("api", path="lib.vive", source=active), api)
 
+    def test_exchanging_enabled_ordinals_changes_the_ordered_effects(self):
+        source = """codes Book = Paid=1 Spare=2
+codes Extra = Paid=1 Spare=2
+codes Fee = N=3
+codes Tax = N=7
+codes Price = Paid=11 Spare=12
+fragment Read(place dst,static tag,v:word)
+  dst[0] = word(dst[0])+%1
+  dst[word(dst[0])] = word(Price::{tag}) + v
+pub fragment Write(place dst)
+  static for (book,j,fees) in [(Book,1,Fee),(Extra,2,Tax)]
+    expand Read(dst,nameof(book,j),word({fees}::N))
+"""
+        def sample(provider):
+            caller = "pub fn run(edit b:mutbytes)\n  expand Write(b)\n"
+            result = request("run", path="lib.vive", source=provider + caller,
+                             entry="run", inputs=["hex:000000"])
+            return result["observation"]["mutableBytes"][0], request("api", path="lib.vive", source=provider)
+
+        before, first = sample(source)
+        after, second = sample(source.replace("Paid=1 Spare=2", "Paid=2 Spare=1"))
+        self.assertEqual((before, after), ([2, 14, 19], [2, 15, 18]))
+        self.assertNotEqual(first, second)
+
     def test_static_label_and_its_selected_type_bind_in_different_files(self):
         source = """import "reader.vive" (Read)
 codes Names = Book=1
