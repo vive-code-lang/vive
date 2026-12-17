@@ -4949,6 +4949,32 @@ pub fragment Read(place dst,syntax columns)
                 self.assertNotEqual(pin, review(prices.replace(f"={cost}", "=256"), helper))
             self.assertEqual(pin, review(prices, helper.replace("=1", "=10").replace("=2", "=20")))
 
+    def test_guarded_list_prices_a_field_of_an_omitted_member(self):
+        lib = """codes Rate columns low high:u8
+  Item 3 5
+  Spare 9 7
+codes Fee = Cost3=31 Cost5=41
+fragment Select(place dst,syntax rows)
+  static for (value,key) in rows
+    static if key == 1
+      dst = word(Fee::Cost{({value})})
+pub fragment Use(place dst,syntax col=high,syntax src=Rate::Item,syntax quiet=Rate::Spare)
+  expand Select(dst,[(quiet.{col},0),(src.{col},1)])
+"""
+        buyer = "import lib (Use)\npub fn run() -> dst:word\n  expand Use(dst,low)"
+
+        def review(source):
+            api = request("api", path="lib.vive", source=source)
+            run = request("run", path="app.vive", source=buyer, files={"lib.vive": source}, entry="run")
+            return api["fingerprint"], run["observation"]["result"]
+
+        pin, value = review(lib)
+        self.assertEqual(value, 31)
+        updated, value = review(lib.replace("Item 3", "Item 5"))
+        self.assertEqual(value, 41)
+        self.assertNotEqual(updated, pin)
+        self.assertEqual(review(lib.replace("Spare 9", "Spare 7")), (pin, 31))
+
     def test_two_selected_default_members_keep_unrelated_prices_private(self):
         source = """codes Price = Pick=17 Spare=29 Other=31
 fragment Cost(place dst,x:u8=Price::{First},y:u8=Price::{Second})

@@ -8197,11 +8197,26 @@ private structure PricedList where
   rows : Std.HashMap Nat (Array (Array String))
 
 /-- Follow the original cells before a code label reduces to a number. -/
-private def columnPrices (b : Review) (f : Frame.DeclarationFamily) (groups : Thunk Scopes)
+private def columnPrices (tuples : Array OperandScope) (b : Review) (f : Frame.DeclarationFamily) (groups : Thunk Scopes)
     (calls : List GuardCall) (p : Operand) (arg : Link) : Option PricedList := do
   guard (f.statements && (p.input matches .text) && arg.text.front == '[' && !arg.reads.isEmpty)
   let scopes := groups.get
   let margins := workerMargins f scopes
+  let owner? := arg.tuple?.bind fun (i,text) => tuples[i]?.map (·,text)
+  -- Even before an open field binds, a supplied literal list has
+  -- known positions. Use those positions for the same guard decisions.
+  let written := Core.deferredIndex fun _ => scopes.groups.map fun g =>
+    Core.deferredIndex fun _ => do
+      let (owner,text) ← owner?
+      guard (g.rows?.isNone && text.front == '[' && text.contains '.')
+      let loop ← g.loops.head?
+      let ordinal := match loop.sites with
+        | .common _ (some _) => 1
+        | _ => 0
+      let width := loop.names.size - ordinal - (g.aliases?.getD #[]).size
+      let tokens := Frame.rowTemplate (codeTokens owner.family.definitionId text)
+      let rows ← TemplateDeclarations.literalRows width {path := owner.family.file,tokens}
+      return (rows,ordinal)
   let mut reached : Std.HashMap Nat (Array (Std.HashSet String)) := {}
   for text in f.body, i in [:f.body.size] do
     let some index := scopes.sites[i]? | continue
@@ -8228,8 +8243,10 @@ private def columnPrices (b : Review) (f : Frame.DeclarationFamily) (groups : Th
         if Frame.Family.roleKey g.dependency == Frame.Family.roleKey p.key then
           let selected := loop.names.toList.map Frame.Family.unbraced |>.filter used.contains
           unless selected.isEmpty do
+            let loop := if !loop.rows.isEmpty then loop else
+              (written.get[group]?.bind (·.get)).elim loop fun (rows,_) => {loop with rows}
             let mask? := if scope.loops.length != g.loops.length || index == group then none
-              else reachedRows? b f groups i scope.loops true
+              else reachedRows? b f groups i (loop :: scope.loops.tail) true
             let earlier := reached.getD group (Array.replicate loop.rows.size {})
             reached := reached.insert group (earlier.mapIdx fun n keys =>
               if mask?.all (·[n]!) then keys.insertMany selected else keys)
@@ -8243,7 +8260,7 @@ private def columnPrices (b : Review) (f : Frame.DeclarationFamily) (groups : Th
     unless Frame.Family.roleKey g.dependency == Frame.Family.roleKey p.key do continue
     let some loop := g.loops.head? | continue
     let source := if p.text.front == '[' then p.text else arg.text
-    let some (rows,ordinal) := writtenCells? g f.definitionId source | continue
+    let some (rows,ordinal) := writtenCells? g f.definitionId source <|> (written.get[index]?.bind (·.get)) | continue
     let used := reached.getD index #[]
     let mut prices : Std.HashSet (Nat × Nat) := {}
     for row in rows, i in [:rows.size] do
@@ -8255,19 +8272,27 @@ private def columnPrices (b : Review) (f : Frame.DeclarationFamily) (groups : Th
           if slot < ordinal then continue
           prices := prices.insert (i,slot-ordinal)
           for parts in operandGroups row[slot-ordinal]! true (spelled := true) do
-            cells := cells.insert (String.join parts.toList)
+            let name := String.join parts.toList
+            if cells.contains name then continue
+            cells := cells.insert name
+            -- The operand reader priced the selected field in its
+            -- supplier. A cell can still spell the input, e.g. source.low.
+            if name.contains '.' && !name.contains ':' then
+              if let some (owner,_) := owner? then
+                let fields := suppliedCode b owner.family.definitionId (.pure owner.early) name
+                cells := cells.insertMany ((constants fields).map Prod.fst)
     -- A private sibling must not re-enter through the expanded rows.
     if let some actual := g.rows? then
       let display := actual.mapIdx fun i row => row.mapIdx fun j cell =>
         let name := rows[i]![j]!
         if !prices.contains (i,j) && Vive.Text.hasPair name ':' then "_" else cell
       shown := shown.insert g.site display
-      -- A map of prices cannot distinguish a reversed or repeated row.
-      -- Several loops can read different columns of this same list.
-      let prior := selected
-      selected := actual.mapIdx fun i row => row.mapIdx fun j _ =>
-        if prices.contains (i,j) then rows[i]![j]! else (prior[i]?.bind (·[j]?)).getD "_"
-  guard (!shown.isEmpty)
+    -- A map of prices cannot distinguish a reversed or repeated row.
+    -- Several loops can read different columns of this same list.
+    let prior := selected
+    selected := (g.rows?.getD rows).mapIdx fun i row => row.mapIdx fun j _ =>
+      if prices.contains (i,j) then rows[i]![j]! else (prior[i]?.bind (·[j]?)).getD "_"
+  guard (!selected.isEmpty)
   return {prices := arg.reads.filter (fun (name,_) => cells.contains name),rows := shown,selected}
 
 /-- A public range can keep a lexical name while replacing earlier
@@ -8641,7 +8666,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let mut lists : Std.HashMap String PricedList := {}
   for p in positions do
     if !omitted p then
-      if let some read := columnPrices b f columns (selectors?.elim [] (·.calls)) p links[p.key]! then
+      if let some read := columnPrices reached.tuples b f columns (selectors?.elim [] (·.calls)) p links[p.key]! then
         lists := lists.insert p.key read
   let mut inputs := positions.map fun p =>
     let forwarded := if plan?.isSome || p.supplied?.isSome && !omitted p then some p.key else none

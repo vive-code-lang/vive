@@ -1064,6 +1064,13 @@ syntax cells=[tag]`, forwarding `nameof(Keys,2)` can make the cell
 spell `High`. If the helper reads `{cell}_Cost::Value`, review its
 own `High_Cost::Value` and the other names that `tag` can select.
 
+A list can pass a field of a defaulted member. With
+`syntax col=high,syntax src=Rate::Item`, the cell `src.{col}`
+can read `Rate::Item.low` when a caller supplies `low` and omits
+`src`. Review the selected fields in the helper input’s `constants`.
+If the helper tests another column, check which list positions
+survive before reviewing those fields.
+
 An omitted tuple also keeps earlier selections. With
 ``syntax `name`=Original, syntax fields=({name},Other)``, the first
 column is protected. Inside a helper that binds `{fields}` to

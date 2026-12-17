@@ -960,6 +960,9 @@ For a selectable floating-point cell, `columnTypes` MUST include its type.
 The same review applies to a worker emitted by a declaration family.
 A fixed argument or a row supplying `` Item.`mask` `` MUST select the
 stored column. With `Item.mask`, only the built-in bit mask applies.
+If a list cell reads `src.{col}` with `syntax src=Rate::Item`,
+review MUST include each field the caller can select while omitting
+`src`. A column or row excluded by the helper MUST NOT add prices.
 Passing a public `static` input to a helper MUST leave its selectable
 values open, including when the helper reads it in a default.
 If `static key` captures a name from `nameof`, a leading `{key}` in
