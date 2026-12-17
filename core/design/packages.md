@@ -7017,16 +7017,17 @@ A loop binding `{T}` there selects its own cell. The pin follows the
 selected layout whether `Choose` writes `data.{T}[0]` itself or passes
 `{T}` to a helper that writes the field.
 
-An input can carry part of a name or a separator. If `Read` joins
-`value+%Shape` and `2.bit_width`, the promise includes the `Shape2`
-layout. The same rule covers a type in a supplied constructor or
-layout query. A forwarding range can pass the index while retaining
+Write the operators in the helper. For example, if `Read` computes
+`value +% {stem}{slot}.bit_width` and receives `Shape,2`,
+the promise includes the `Shape2` layout. A whole syntax operand
+can also carry `value+%Shape2.bit_width`. Preserve the selected
+type in a supplied constructor or layout query. A forwarding range can pass the index while retaining
 a default name from the provider. Supplying the whole name explicitly
 can select a declaration in the caller. A type name computed from
 `nameof` belongs to the fragment that captures it as a static value.
 The promise keeps the target of each imported spelling in the operand.
-A static name can also select a catalog. For example, a captured
-`Sale` followed by `::Tax` reads the price from the capturing module.
+A static name can also select a catalog. When `{book}::Tax`
+uses a captured `Sale`, it reads the capturing module’s price.
 A protected caller column can enable a guarded operand even if a
 default with the same name skips the arm. Review the types it can
 supply inside that arm.

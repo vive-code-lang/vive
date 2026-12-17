@@ -1710,11 +1710,13 @@ later row can bind the complete name.
 A single default such as `word({book}::{item})` can use a lexical
 catalog with a selected label, or a selected catalog with a lexical
 label. The review includes the prices for those combinations.
-A syntax operand can supply part of the owner, the member or their
-separator. If a helper reads `{first}{rest}` with `value+%Shape` and
-`2.bit_width+%Rate::Tax`, the review includes `Shape2` and
-`Rate::Tax` from their respective suppliers. A constructor or layout
-query assembled the same way includes its selected type.
+A syntax operand can complete an owner or member name. Write
+the separators and operators in the helper, or pass the entire
+expression as one syntax operand. For example, a helper can read
+`value +% {stem}{slot}.bit_width +% Rate::{member}`.
+Supplying `Shape,2,Tax` includes `Shape2` and `Rate::Tax`
+from their respective suppliers. A constructor or layout query
+using `{stem}{slot}` includes the selected type too.
 With `syntax slot=1,syntax stem=Shape`, supplying only `2` and
 forwarding both slots through `..` lets `{stem}{slot}` select the
 provider’s `Shape2`. Supplying `2,Shape` selects the caller’s type.

@@ -11120,7 +11120,7 @@ codes Rate = Tax=7
 fragment Sum(place dst,syntax enabled,syntax lead,syntax first,syntax rest,syntax key)
   BODY
 pub fragment Quote(place dst,syntax flag,syntax value)
-  expand Sum(dst,flag,value,PARTS,:Tax)
+  expand Sum(dst,flag,value,PARTS,Tax)
 """
         client = """import wire (Quote)
 pub fn probe() -> out:word
@@ -11128,12 +11128,12 @@ pub fn probe() -> out:word
   expand Quote(out,true,held)
 """
         for exposed, parts, statement in [
-            (True, "Shape,2.bit_width", "dst = lead +% {first}{rest} +% Rate:{key}"),
-            (True, "value+%Shape,2", "dst = {first}{rest}.bit_width +% Rate:{key}"),
-            (True, "it_,width", "dst = lead +% Shape2.b{first}{rest} +% Rate:{key}"),
-            (True, "Shape,.bit_width", "static for slot in [1,2]\n    static if enabled\n"
-             "      static if slot == 2\n        dst = lead +% {first}{slot}{rest} +% Rate:{key}"),
-            (False, "Shape,2.bit_width", "dst = lead +% Shape2.bit_width +% Rate::Tax"),
+            (True, "Shape,2", "dst = lead +% {first}{rest}.bit_width +% Rate::{key}"),
+            (True, "value+%Shape2.bit_width,2", "dst = {first} +% Rate::{key}"),
+            (True, "it_,width", "dst = lead +% Shape2.b{first}{rest} +% Rate::{key}"),
+            (True, "Shape,bit_width", "static for (prefix,slot) in [({first},1),({first},2)]\n    static if enabled\n"
+             "      static if slot == 2\n        dst = lead +% {prefix}{slot}.{rest} +% Rate::{key}"),
+            (False, "Shape,2", "dst = lead +% Shape2.bit_width +% Rate::Tax"),
         ]:
             body = source.replace("PARTS", parts).replace("BODY", statement)
             pin = request("api", path="wire.vive", source=body)["fingerprint"]
@@ -11146,16 +11146,16 @@ pub fn probe() -> out:word
 
     def test_review_includes_the_type_in_a_supplied_constructor_or_query(self):
         client = "import wire (Quote)\npub fn probe() -> out:word\n  expand Quote(out)\n"
-        for tail, statement, results in [
-                ("2.from_bits(257)?", "x := {head}{tail}\n  dst = word(x)", (1, 257)),
-                ("2>()+%71", "dst = sizeof<{head}{tail}", (72, 73))]:
+        for statement, results in [
+                ("x := {head}{tail}.from_bits(257)?\n  dst = word(x)", (1, 257)),
+                ("dst = sizeof<{head}{tail}>() +% 71", (72, 73))]:
             pins = []
             for ty, value in zip(("u8", "u16"), results):
                 source = f"""type Shape2 = {ty}
 fragment Step(place dst,syntax head,syntax tail)
   {statement}
 pub fragment Quote(place dst)
-  expand Step(dst,Shape,{tail})
+  expand Step(dst,Shape,2)
 """
                 run = request("run", path="app.vive", source=client, files={"wire.vive": source}, entry="probe")
                 self.assertEqual(run["observation"]["result"], value)
@@ -11236,13 +11236,13 @@ pub fn probe() -> dst:word
   expand Read(dst,nameof(Tags,1))
 """
         step = """pub fragment Step(place dst,syntax lead,syntax tail)
-  dst = word({lead}{tail})
+  dst = 50 +% word({lead}::{tail})
 """
         source = """import peer (Step)
 codes Sale = Tax=7
 fragment Pass(place dst,syntax key)
   static name := key
-  expand Step(dst,50+%{name},::Tax)
+  expand Step(dst,{name},Tax)
 pub fragment Read(place dst,syntax key)
   expand Pass(..)
 """
@@ -11292,10 +11292,10 @@ pub fragment Choose(place dst,syntax gate=0)
         provider = """type Frame1 = u8
 type Frame2 = u16
 type Other2 = u32
-fragment Step(place dst,syntax first,syntax last)
-  dst = word({first}{last})
+fragment Step(place dst,syntax first,syntax last,syntax key)
+  dst = 71 +% {first}{last}.bit_{key} +% 71
 fragment Next(place dst,syntax member,syntax slot,syntax stem)
-  expand Step(dst,71+%{stem},{slot}.bit_{member}+%71)
+  expand Step(dst,{stem},{slot},{member})
 pub fragment Read(place dst,syntax member,syntax slot=1,syntax stem=Frame)
   expand Next(..)
 """
