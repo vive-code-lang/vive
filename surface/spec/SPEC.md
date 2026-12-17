@@ -2500,6 +2500,13 @@ If `{slot}` reads a quoted syntax parameter and the caller supplies
 an open operand, forwarding `pre_{slot}_tail` MUST keep that
 operand open in the supplying file.
 An unused copy of the input adds no role settings.
+If an operand supplies an opening or a default such as
+`owner.size`, `owner(size)` or `count=Limit::Max`, review MUST
+apply the worker heading rules to select the root role.
+In `{base}[{index}].size`, the supplied root and the index MUST
+retain their respective scopes. The index closes the group even
+when followed by a field name. A call excluded by a fixed static
+condition selects no role or default value from the forwarded input.
 A written type covers all names in its group or the root of a
 selected field. Unused role declarations remain private.
 

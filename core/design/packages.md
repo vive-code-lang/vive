@@ -7309,6 +7309,23 @@ from a public syntax input, the approval follows `pre_q` for
 `fn({mode} tag_{slot},pre_{slot}):word`. The unknown mode leaves
 `slot` fixed at `q`. A declaration of `pre_r` stays private.
 
+A helper can accept a whole worker input with `fn({arg}):word`.
+If a fragment passes `owner.size` or `owner(size)` for `arg`,
+review the role of `owner` in the supplying file. The opening
+`owner(size)` also closes the group in `fn({arg} tag:u8):word`,
+so that `u8` applies to `tag` alone. With
+`count=Limit::Max`, check the role of `count` and the value of
+`Limit::Max`. In `count:u16=Limit::Max`, the written type supplies
+the width. `Max` names a catalog member. A signature role with
+that name stays private unless another input selects it.
+In `{base}[{index}].size`, check the role in the file that supplied
+`base`. If `index` came from `At::first` in another file, check
+that catalog member where the index was supplied. In
+`fn(rows[0].size tag:u8):word`, the index completes the first
+group, so `rows` keeps its declared role. A call skipped by a
+fixed static condition adds no role or default value from its
+forwarded worker input.
+
 In `fn(owner(size) tag:u8):word`, the opening of `size` completes
 the first group. The second input alone has type `u8`. Review
 the declared type of `owner`. In `fn(owner(size) view tag):word`,

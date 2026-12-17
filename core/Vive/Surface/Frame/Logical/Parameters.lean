@@ -187,7 +187,7 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
       refusal := true
     if refusal && t.text != ":" then continue
     let prev := if i == first then "" else ts[i-1]!.text
-    if prev == "." then continue
+    if prev == "." || (defaults && prev == "::") then continue
     if t.text == "->" then inputs := false
     if t.text == ".." then inherits := true
     if inputs && (i == stop || prev == "(" || prev == ",") then
@@ -215,16 +215,21 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
         inherits := true
       names := t :: names
       if ts[i+1]?.any startsSelector then
+        if defaults then
+          -- Indexes and field names can still be syntax inputs. Follow
+          -- the signature's group boundaries before resolving them.
+          let mut g : Direct.Group := {kind := .parenthesized,nesting := 1}
+          for j in [i+1:ts.size] do
+            let prior := ts[j-1]!
+            let u := ts[j]!
+            if g.nesting == g.level && !startsSelector u && prior.text != "." then
+              if ts[j+1]?.any (fun next => Direct.startsGroup g prior u next true) then groups := names
+              break
+            g := Direct.consume g prior u
+            stop := j+1
+          continue
         if let .ok binding end_ := selection t none placeIndex {path := "",tokens:=ts,pos:=i+1} then
           stop := end_.pos
-          if defaults then
-            -- A parenthesized opening can finish this group before
-            -- a later input supplies its own written type.
-            if stop+1 < ts.size then
-              let last := ts[stop-1]!
-              let g : Direct.Group := {closed := last.text matches ")" | "]"}
-              if Direct.startsGroup g last ts[stop]! ts[stop+1]! true then groups := names
-            continue
           match binding.names with
           | .alias alias => names := alias :: names
           | .fields fields _ =>

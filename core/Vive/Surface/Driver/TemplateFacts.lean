@@ -1019,9 +1019,14 @@ private def fixedName (site : Origin) (args : Captured) (text : String) : Option
   if !compoundType text then lookup text else
   let known := args.filterMap fun _ value => value.map (·.text)
   let refs := boundTypes args text lookup
+  let root := (leadingName text).takeWhile (· != '[')
+  let owner? := (lookup root).filter (·.site != site)
   let text := if text.front == '[' && text.contains '{' then selectedCells site args text known
     else Frame.Substitution.text text known
-  some {site,text,refs? := some refs}
+  let workerRole? := owner?.map fun a =>
+    let name := (a.site,text)
+    ({literal := name,chosen := name,alias := false} : RoleSource)
+  some {site,text,refs? := some refs,workerRole?}
 
 private structure LayoutScope where
   site? : Option Nat := none
@@ -8531,7 +8536,32 @@ private def reviewedSettings (f : Frame.DeclarationFamily) : Frame.RoleDirective
       f.parameters.any (fun p => p.input matches .text) ||
       f.body.any (fun s => s.contains ':' || Frame.FamilyDirective.invokes s.toSubstring) then f.roles else #[]
 
-private def recordRole (b : Review) (role : Fixed)
+/-- A forwarded syntax operand can supply a field opening or a default. -/
+private def Fixed.workerTerms? (role : Fixed) : Option (Array Token) := do
+  guard (role.text.any fun c => c matches '.' | '(' | '[' | '=' | ':')
+  let ts := Frame.rowTemplate (codeTokens role.site role.text)
+  guard (ts[1]?.any fun t => Frame.Logical.startsSelector t || (t.text matches "=" | ":"))
+  return ts
+
+/-- Read omitted separators with the supplied opening in place. Keep the
+    input as its root so that row selection still finds the original issuer. -/
+private def workerInputs (ts : Array Token) (known : Thunk Captured) : List String := Id.run do
+  let mut first := 0
+  let mut out := #[]
+  for i in [2:ts.size-2] do
+    let t := ts[i]!
+    if t.text == "=>" then break
+    unless Frame.Logical.Direct.startsGroup {closed := true} t ts[i+1]! ts[i+2]! true do continue
+    let some a := argument? known.get (selectorName t) | continue
+    let some parts := a.workerTerms? | continue
+    out := out ++ ts.extract first (i+1)
+    for part in parts.extract 1 (parts.size-1) do
+      out := out.push {t with text := part.text}
+    first := i+1
+  let words := if first == 0 then ts else out ++ ts.extract first ts.size
+  return (Frame.Logical.workerDefaults words 2).map selectorName
+
+private def saveRole (b : Review) (role : Fixed)
     (selected : String → Bool := fun _ => true) : StateM Reads Unit := do
   let name := renderedPattern (Source.labelName role.text)
   let some entry := b.roles.get[role.site]? | return
@@ -8551,16 +8581,21 @@ private def recordRole (b : Review) (role : Fixed)
 
 /-- An issued name can still have an ambient hole. Assign each
     matching role to the module that supplies it at execution. -/
-private def recordIssuedRole (b : Review) (receiver? : Option Origin) (role : Fixed) : StateM Reads Unit := do
-  let some receiver := receiver?.filter (· != role.site) | return ← recordRole b role
+private def recordRole (b : Review) (role : Fixed) (receiver? : Option Origin := none) : StateM Reads Unit := do
+  let mut role := role
+  if let some ts := role.workerTerms? then
+    let root := ts[0]!
+    unless (Frame.Logical.workerDefaults ts 0).any (·.text == root.text) do return
+    role := {role with text := selectorName root}
+  let some receiver := receiver?.filter (· != role.site) | return ← saveRole b role
   let get? := fun k => b.roles.get[k]?.map fun r => r.get.map (·.toHeaderRoles)
   let supplier := fun k =>
     ((Frame.Logical.roleSupplier? k role.site receiver? get?).toOption.join).elim role.site Prod.fst
   if role.text.contains '{' then
-    recordRole b role
-    recordRole b {role with site := receiver} (fun k => supplier k == receiver)
+    saveRole b role
+    saveRole b {role with site := receiver} (fun k => supplier k == receiver)
   else
-    recordRole b {role with site := supplier role.text}
+    saveRole b {role with site := supplier role.text}
 
 /-- Carry a newly filled part with its list when another row can shadow it. -/
 private def retainParts (slots : Captured) (links : Links) (owners : Array OperandScope)
@@ -9236,10 +9271,11 @@ private def workerSettings (f : Frame.DeclarationFamily) (b : Review) (known : T
     (issued : Thunk IssuedHeadings := .pure {})
     (offers : String → Option (List (Nat × String)) := fun _ => none)
     (selected : WorkerBindings := {}) (arms : WorkerArms := {}) : StateM Reads Unit := do
-  let record := recordIssuedRole b selected.receiver?
+  let record := fun role => recordRole b role selected.receiver?
   let read := fun (a : Fixed) => record (if supplied?.isSome then a.workerRole?.elim a RoleSource.role else a)
-  let names := shape.elim ((Frame.Logical.workerDefaults ts 2).map selectorName) fun h =>
-    (h.inputs ++ h.outputs).filterMap (·.typeRole?)
+  let names : List String := match shape with
+    | none => workerInputs ts known
+    | some h => (h.inputs ++ h.outputs).filterMap (fun (p : Frame.Logical.Parameter) => p.typeRole?)
   let live := fun (j : Nat) => arms.visible ((sites.get.rows.at? j).elim [] (·.loops))
   let loops := Thunk.mk fun _ => live line
   let (cells,defaulted) := supplied?.getD ({},false)
@@ -9398,7 +9434,10 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
       let applied := c.tokens[i+1+extra]!.text == "<" && c.tokens[stop-1]!.text.back == '>'
       let computed := c.tokens[stop-1]!.text == "}" &&
         Frame.Logical.CodeScope.Formula.opener c.tokens (i+1+extra)
-      if computed || applied || !assembly && (c.tokens[i+1]!.text matches "(" | ":") && (selectedForm? args root #["fn"] args.contains).isSome then
+      let suffix := c.tokens[i+1]!
+      let input := (Frame.Logical.startsSelector suffix || suffix.text == "=") && possible root
+      if computed || applied || !assembly && (input ||
+          (suffix.text matches "(" | ":") && (selectedForm? args root #["fn"] args.contains).isSome) then
         names := Frame.DeclarationFamily.tokenText {c with pos := i} stop :: names
       continue
     let key := selectorName token
@@ -11619,7 +11658,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let site := if loops.isEmpty then 0 else selectors.get.sites[j]!+1
         let (lists,next) := (retainedLists b (← get).tuples operands call.fragments assembly site).run listOffers
         listOffers := next
-        unless call.fragments.isEmpty do
+        unless scope_.inactive || call.fragments.isEmpty do
           -- A forwarded list belongs to its author. Reading its completed
           -- spelling here could select a namesake in the relay.
           let read := fun (o : OperandScope) (names : List String) =>
@@ -11633,6 +11672,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let operands? := if call.suppliedRoot then some call.operands else none
         let tuples := (← get).tuples
         let read := fun text =>
+          if scope_.inactive then ({} : CatalogReads) else
           let view := (projectedOperands b operands tuples).1
           expressionReads f b view.local_ links inputs view.loops procedural text (operands? := operands?)
         let mut item : CatalogReads := {}
@@ -12236,7 +12276,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let closure := !top
       let (op,i,words) := if closure then workers[n]! else (0,n,ts)
       let head := words[i]!
-      if closure then
+      let live := closure && !inherited.inactive && (!f.statements || sites.get.active j)
+      if live then
         let word := selectorName head
         if let some arg := argument? local_ word then
           let offer? := if arg.worker?.isNone then none else
@@ -12259,7 +12300,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           (choose i (if closure then #["fn"] else headerForms)).map fun form => {head with text := form}
         | continue
       if closure then
-        if op > 1 && !inherited.inactive && (!f.statements || sites.get.active j) then
+        if op > 1 && live then
           let operand := selectorName words[op-1]!
           let ty? := if (argument? local_ operand).any (·.text.front == ':') then some operand else
             let place := if words[1]!.text != ":" && (choose 0 #["using"]).isSome then
@@ -12325,7 +12366,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       else if (typed || emitted || settings) && !(emitted && symbolic) then
         let header := Frame.Logical.parseTokens f.file none ts env.signatures defaults
         shape := (if assembly then header.bind (Source.Headers.assemblyHeader ts) else header).toOption
-      if settings && closure then
+      if settings && live then
         workerSettings f b known ts (literal || words[op]!.text == ":=") shape sites j
       let mut applied := false
       let mut settings? := some []

@@ -1061,6 +1061,57 @@ pub fragment Read(place dst)
         with self.assertRaisesRegex(Diagnostic, "fragment needs an input for 'which'"):
             request("run", files={"lib.vive": lib.replace(",which:word", ",other:word")}, **fields)
 
+    def test_a_supplied_worker_opening_keeps_the_roles_of_its_operands(self):
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)\n"
+
+        def review(source, expected):
+            run = request("run", path="app.vive", source=app, files={"lib.vive": source}, entry="run")
+            self.assertEqual(run["observation"]["result"], expected)
+            return request("api", path="lib.vive", source=source)["templates"]
+
+        for operand in ("owner.size", "owner(size)", "owner=V::a", "owner:u16=V::a", "fn(owner=V::a):word"):
+            ty, name, arg = ("u16", "owner", "0") if "=" in operand else ("Box<u16>", "size", "Box(0)")
+            head = "{key}" if operand.startswith("fn") else "fn({key}):word"
+            if operand == "owner(size)":
+                head, arg = "fn({key} tag:u8):word", "Box(0),0"
+            source = ("record Box<T> size:T derive copy forget\ncodes V = a=3\n"
+                      f"signature: owner:{ty} a:u16\nfragment Use(place dst,syntax key)\n"
+                      f"  f := {head} => word({name} -% 1)\n  dst = f({arg})?\n"
+                      f"pub fragment Give(place dst,syntax job)\n  expand job(dst,{operand})\n"
+                      "pub fragment Read(place dst)\n  expand Give(dst,Use)\n")
+            with self.subTest(operand=operand):
+                old = review(source, 65535)
+                self.assertEqual(old, review(source.replace("a:u16", "a:u32"), 65535))
+                typed = ":u16" in operand
+                new = review(source.replace("u16", "u32", 1), 65535 if typed else 4294967295)
+                for entry in ("Give", "Read"):
+                    self.assertEqual(old[entry] == new[entry], typed)
+                idle = source.replace("  expand job", "  dst = 73\n  static if 1 == 0\n    expand job")
+                skipped = review(idle, 73)
+                self.assertEqual(skipped, review(idle.replace("u16", "u32", 1), 73))
+                self.assertEqual(skipped, review(idle.replace("a=3", "a=4"), 73))
+
+    def test_a_forwarded_worker_array_name_keeps_its_issuer(self):
+        roles = "signature: rows:Box<u16>[2]\n"
+        sender = ("pub record Box<T> size:T derive copy forget\ncodes At = first=0\n" + roles +
+                  "pub fragment Give(place dst,syntax job,syntax base)\n  expand job(dst,{base}[At::first].size)\n")
+        reader = ("import lib (Give,Box)\n" + roles + "fragment Use(place dst,syntax k)\n"
+                  "  f := fn({k} tag:u8):word => word(size -% 1)\n  dst = f([Box(0),Box(8)],0)?\n"
+                  "pub fragment Read(place dst)\n  expand Give(dst,Use,rows)\n")
+
+        def report(lib, source, expected=65535):
+            app = "import helper (Read)\npub fn run() -> dst:word\n  expand Read(dst)\n"
+            run = request("run", path="app.vive", source=app, entry="run",
+                          files={"lib.vive": lib, "helper.vive": source})
+            self.assertEqual(run["observation"]["result"], expected)
+            return request("api", path="helper.vive", source=source, files={"lib.vive": lib})["templates"]["Read"]
+
+        for lib in (sender, sender.replace("{base}", "base")):
+            old = report(lib, reader)
+            self.assertEqual(old, report(lib.replace("u16", "u32"), reader))
+            self.assertNotEqual(old, report(lib, reader.replace("u16", "u32"), 4294967295))
+            self.assertNotEqual(old, report(lib.replace("first=0", "first=1"), reader, 7))
+
     def test_a_quoted_column_preserves_the_supplied_worker_edit_permission(self):
         library = """pub fragment Give(place dst,syntax job,syntax kind)
   expand job(dst,fn({kind}):word)
