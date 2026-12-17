@@ -151,6 +151,8 @@ structure CallPath where
   /-- The projected syntax defaults can be overridden at the public call. -/
   optional := false
   steps : List CallStep := []
+  /-- Syntax inputs fixed by the iteration being projected. -/
+  operators : Frame.Substitution.Bindings := {}
   /-- Replay the same lexical steps with a different public assignment. -/
   issueFrom : Invocation → Option Invocation := some
   /-- Calls to the same column can supply differently ordered catalogs. -/
@@ -636,6 +638,8 @@ def CallPath.reinvoke (path : CallPath) (root : Invocation) (args : List String)
     (ambient? : Option Frame.ExpandedRow := none) (fixed? : Option String := none) :
     Option Invocation := do
   let file := path.root.file
+  let args := if path.operators.isEmpty then args else
+    (path.root.parameters.toList.zip args).map fun (p,arg) => path.operators.getD p.key arg
   let pad := ambient?.elim "  " fun h => Frame.FamilyFragment.indentation h ++ "  "
   let text := pad ++ "expand " ++ root.use.name ++ "(" ++ String.intercalate "," args ++ ")"
   let row := Frame.ExpandedRow.mk text {number := path.root.firstLine}
@@ -644,7 +648,8 @@ def CallPath.reinvoke (path : CallPath) (root : Invocation) (args : List String)
   guard (use.family.definitionId == path.root.definitionId)
   let active := Frame.FamilyFragment.Active.enter prev row use
   let openValues := fixed?.elim {} fun key =>
-    openRoles use.family.parameters use.bindings fun p => !p.input.captured && p.key != key
+    openRoles use.family.parameters use.bindings fun p =>
+      !p.input.captured && p.key != key && !path.operators.contains p.key
   path.issueFrom {use,active,openValues,prepared := root.prepared,pad,headers := ambient?.toList.toArray}
 
 /-- Project the statement headers alone when no captured value is needed. -/

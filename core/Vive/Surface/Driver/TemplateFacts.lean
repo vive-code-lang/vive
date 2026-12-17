@@ -4928,6 +4928,98 @@ private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : Ca
   guard (!terms.isEmpty)
   return (terms,fixed)
 
+private abbrev Keyword := String × Array String
+
+/-- The same input can complete several keywords. Try prefixes of the
+    first spelling and keep each later occurrence on that assignment. -/
+private def keywordBindings (inputs : List String) (words : List Keyword)
+    (all_ : Bool) : Array Frame.Substitution.Bindings :=
+  match inputs with
+  | [] => #[{}]
+  | key :: rest => Id.run do
+    let slot := marker key
+    let some (first,items) := words.find? (fun word => (word.1.splitOn slot).length > 1) | return #[]
+    let head := first.takeWhile (· != '{')
+    let mut out := #[]
+    for term in items do
+      let tail := term.drop head.length
+      for n in [1:tail.length+1] do
+        let value := tail.take n
+        let remaining : Option (List Keyword) := words.mapM fun (word,options) => do
+          let text := word.replace slot value
+          let options := if text.contains '{' then choices text (fun _ => options)
+            else options.filter (· == text)
+          guard (!options.isEmpty)
+          return (text,options)
+        let some terms := remaining | continue
+        for keys in keywordBindings rest terms all_ do
+          out := out.push (keys.insert key value)
+          unless all_ do return out
+    return out
+
+private structure IterationCalls where
+  nodes : Array (Invocation × CallPath)
+  exact : Bool
+
+/-- An open word can be an iteration keyword. Recover its spelling
+    before issuing the statement and its guarded columns together. -/
+private def iterationCalls? (path : CallPath) (original : Thunk (Option Invocation)) (node : Invocation)
+    (headers statement : Array Frame.ExpandedRow) : Option IterationCalls := do
+  guard (!node.openValues.isEmpty && headers.any fun row => row.text.contains '{')
+  let params := path.root.parameters
+  let body := headers.map (·.text)
+  let mut first := 0
+  let mut groups : List (List String × List Keyword) := []
+  let mut exact := true
+  for j in [:body.size] do
+    if j < first then continue
+    let (stop,.ok tokens) := columnHeader "" 1 body j node.openValues.contains | continue
+    let some i := iterationSeparator? tokens node.openValues.contains | continue
+    first := stop
+    for (at_,forms) in [(0,#["static"]),(1,#["for","expand"]),(i,#["in"])] do
+      let word := tokens[at_]!.text
+      if forms.contains word then continue
+      let slots := holeNames word
+      guard (!slots.isEmpty)
+      let options := choices word (fun _ => forms)
+      let names ← slots.toList.mapM fun name => do
+        let slot := marker name
+        guard (node.openValues.contains slot)
+        let p ← params.find? (fun p => !p.input.captured && marker p.key == slot)
+        return p.key
+      -- Backtrack only among words sharing inputs. An impossible
+      -- inner control cannot change unrelated outer assignments.
+      let (related,others) := groups.partition (fun g => names.any g.1.contains)
+      let keys := (names ++ related.flatMap Prod.fst).eraseDups
+      groups := (keys,(word,options) :: related.flatMap Prod.snd) :: others
+  guard (!groups.isEmpty)
+  let occurrences := Thunk.mk fun _ => ((headers ++ statement).flatMap fun r => holeNames r.text).toList
+  let mut alternatives : Array Frame.Substitution.Bindings := #[{}]
+  for (inputs,words) in groups do
+    let fixed := words.all fun (word,forms) =>
+      forms.size == 1 && (holeNames word).toList.eraseDups.length == 1
+    -- Reissue every split that can change a value, layout or filter.
+    -- Independent keywords used only to open a loop need one spelling.
+    let varies := !fixed &&
+      let slots := words.flatMap fun (word,_) => (holeNames word).toList
+      slots.any fun name => occurrences.get.count name > slots.count name
+    let options := keywordBindings inputs words varies
+    guard (!options.isEmpty)
+    exact := exact && (fixed || varies)
+    alternatives := alternatives.flatMap fun keys =>
+      options.map fun added => keys.insertMany added.toList
+  let root ← original.get
+  let args := params.toList.map fun p => if p.input.captured then p.key else marker p.key
+  let issue : Frame.Substitution.Bindings → Option (Invocation × CallPath) := fun keys => do
+    let used := keys.fold (init := path.used) fun s k _ => s.erase k
+    let assigned := {path with operators := keys,used}
+    let issued ← assigned.reinvoke root args
+    let openValues := keys.fold (init := node.openValues) fun m key _ => m.erase (marker key)
+    return ({issued with openValues},assigned)
+  let calls := alternatives.filterMap issue
+  guard (!calls.isEmpty)
+  return ⟨calls,exact && calls.size == alternatives.size⟩
+
 /-- Expose an operand before static evaluation, keeping the columns
     that identify its lexical suppliers. The binder owns earlier controls. -/
 private def exposeInitializer (rows : Array Frame.ExpandedRow) (headers : Nat) (operand := false) :=
@@ -5100,9 +5192,12 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let family := call.use.family
   let (stop,source) := Frame.FamilyBody.group family.body line true
   let written := {scopes with groups := scopes.sourceRows?.getD scopes.groups}
-  let supplied := openRow && path.selected && (scalar || typed) && !loops.isEmpty &&
-    (loopScopes written (written.sites[line]?.getD 0)).any (fun g =>
-      (g.literalList || g.rows?.isSome) && g.dependency.front != '[')
+  let supplied := openRow && (scalar || typed) && !loops.isEmpty &&
+    let lists := loopScopes written (written.sites[line]?.getD 0)
+    -- A helper can receive fixed labels while a different public slot
+    -- supplies its catalog. Keep an overridable label list symbolic.
+    lists.any (fun g => (g.literalList || g.rows?.isSome) && g.dependency.front != '[') &&
+      (path.selected || scalar && !path.steps.isEmpty && lists.all fun g => !path.supplied g.dependency)
   let selected := supplied || path.closed && scalar && (path.selected ||
     (written.at? line).any (fun g => !g.loops.isEmpty) ||
     (holeNames source).any fun key => (argument? inputs.get (marker key)).isSome)
@@ -5110,8 +5205,14 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     Frame.Logical.CodeScope.Formula.present (codeTokens family.definitionId source) || scalar && joinedCatalog source)
   let scopes := if selected then written else scopes
   let loops := if selected then (scopes.at? line).elim loops (·.loops) else loops
-  let columns ← Scopes.columnLines? (.pure scopes) line loops true
-    (defaults := path.selected && typed) (conditions := typed || path.closed) (catalogs := selected)
+  let select := fun catalogs => Scopes.columnLines? (.pure scopes) line loops true
+    (defaults := path.selected && typed) (conditions := typed || path.closed) (catalogs := catalogs)
+  -- Keep a catalog on an open path if a supplied command can use
+  -- its original rows. The ordinary path keeps its previous columns.
+  let available := select selected
+  let columns ← available <|> do
+    guard (!selected && openRow)
+    select true
   let lines := (List.range' line (stop-line)).toArray
   let columns := scopes.inputColumns family line columns
   -- An unrelated operand may introduce a private word in the caller.
@@ -5195,12 +5296,9 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
     let complete := if supplied then !independentNames invoked ts else selected?.elim path.closed Prod.snd
     return (prices,fields,names,complete)
-  if !supplied then
-    let rows ← (call.rows columns lines).toOption
-    return keep (← issue invoked rows [])
-  else
+  let suppliedRows : CallPath → Option Invocation → Bool → Option BodyRead := fun path concrete? exact => do
     -- Omitting a syntax word must still test each supplied tuple.
-    let root ← if symbolic?.isNone then path.call?.get else
+    let root ← concrete? <|> if symbolic?.isNone then path.call?.get else
       original.get.bind path.issueFrom <|> path.call?.get
     let rows ← (root.inputCall.rows columns lines).toOption
     let ordinary := issue root rows []
@@ -5210,13 +5308,14 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         let (call,slots) ← path.ambient? b.subject headers
         let rows ← (call.rows columns lines).toOption
         issue root rows slots
-      return keep (values,fields,names,true)
-    if excludedArm invoked path.root columns line then return keep ([],[],some {},true)
+      return (values,fields,names,exact)
+    if excludedArm invoked path.root columns line then return ([],[],some {},true)
     let receiver := rows.extract root.inputCall.headers.size (rows.size - lines.size)
     let calls := path.listCalls b.subject (node.get.getD invoked) receiver
     let calls := symbolic?.elim calls calls.push
     let mut names := ordinary.elim (some {}) (·.2.2.1)
-    let mut complete := path.used.size == 1 && !path.root.parameters.any (fun p => p.input matches .capture .constant)
+    let mut complete := exact && path.used.size == 1 &&
+      !path.root.parameters.any (fun p => p.input matches .capture .constant)
     let mut prices := ordinary.elim [] (·.1)
     let mut fields := ordinary.elim [] (·.2.1)
     let mut emitted := ordinary.isSome
@@ -5247,7 +5346,39 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
       choices.map fun _ refs =>
         let resolved := refs.filter fun a => !(nominalMatches b.providers a).isEmpty
         if resolved.isEmpty then refs else resolved
-    return keep (prices,fields,names,complete)
+    return (prices,fields,names,complete)
+
+  let rows? := if supplied && invoked.openValues.isEmpty then none else (call.rows columns lines).toOption
+  let controls? := if !openRow then none else rows?.bind fun rows =>
+    let first := rows.size - lines.size
+    iterationCalls? path original invoked (rows.extract 0 first) (rows.extract first rows.size)
+  if let some controls := controls? then
+    let mut ready := true
+    let mut prices := []
+    let mut indexes := []
+    let mut layouts : Option TypeOperands := none
+    let mut emitted := false
+    for (node,assigned) in controls.nodes do
+      let read? : Option BodyRead := do
+        if supplied then
+          suppliedRows assigned (if assigned.closed then some node else none) controls.exact
+        else
+          let rows ← (node.inputCall.rows columns lines).toOption
+          issue node rows []
+      let some (values,fields,names,done_) := read? |
+        ready := false
+        continue
+      emitted := true
+      ready := ready && (done_ || controls.exact && assigned.closed)
+      prices := values ++ prices
+      indexes := fields ++ indexes
+      if let some names := names then
+        layouts := some <| names.fold (init := layouts.getD {}) fun m k items =>
+          m.insert k (m.getD k [] ++ items)
+    if emitted then return keep (prices,indexes,layouts,ready)
+  guard available.isSome
+  if supplied then return keep (← suppliedRows path none true)
+  return keep (← issue invoked (← rows?) [])
 
 private def fragmentPlace (f : Frame.DeclarationFamily) (places : Thunk (Array LivePlaces))
     (i : Nat) (root : String) :=

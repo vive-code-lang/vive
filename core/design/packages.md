@@ -959,6 +959,15 @@ when the fragment takes only an output place. A literal such as
 `Fee::spare` on the same line can change the result without
 changing the approval.
 
+A syntax input can also supply an iteration keyword. With
+`syntax separator=in`, `static for i,k {separator} [a,b,off]`
+and an inner `static if i < 2` select `Fee::a` and `Fee::b`
+for `Fee::{k}`. Check both entries before renewing an older
+approval. The filtered row alone adds no `Fee::off` requirement.
+If `static {cmd} k in [A]` reads `sizeof<Lane_{cmd}_{k}>()`,
+`for` selects `Lane_for_A` and `expand` selects `Lane_expand_A`.
+Review both layouts.
+
 Suppose `Quote` passes `Fee` and `Labels` as `book` and `keys`
 to a helper in another file. Its `static for item in keys` selects
 members from `Quote`’s `Labels`. If that catalog contains `rows`, then
@@ -967,6 +976,10 @@ in each file. A helper input `syntax rows=left` leaves that member
 name unchanged. In the helper expansion, check `Fee::rows` for
 its own catalog and `Fee=Fee::rows` for the supplied one. Changing
 either selected member requires a new approval.
+This also holds if `Quote` accepts `syntax rates=Fee` and
+passes `{rates},Labels`. Review both prices even when they are
+equal. If callers can replace `Labels`, include the entries they
+can select by supplying a different list.
 
 An omitted tuple also keeps earlier selections. With
 ``syntax `name`=Original, syntax fields=({name},Other)``, the first

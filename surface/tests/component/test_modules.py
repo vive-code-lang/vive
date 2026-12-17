@@ -4027,6 +4027,105 @@ pub fn run(edit dst:mutbytes)
             after = review(source.replace(f"={n}", "=2"))
             self.assertEqual(after != pin, n in (0, 1, 7, 8))
 
+    def test_supplied_iteration_words_review_the_members_after_filtering(self):
+        src = """codes Fee = a=1 b=2 off=3 spare=4
+pub fragment Sum(place dst,syntax `separator`,syntax part=ta,syntax tail=ti)
+  dst = 0
+  s{part}{tail}c for group in [A]
+    s{part}tic for i,k
+        {`separator`} [a,b,off]
+      static if i < 2
+        dst +%= word(Fee::{k}) +% word(Fee::spare)
+"""
+        app = "import lib (Sum)\npub fn probe() -> dst:word\n  expand Sum(dst,in)\n"
+
+        def review(source, expected):
+            call = request("run", source=app, path="app.vive", entry="probe", files={"lib.vive": source})
+            self.assertEqual(call["observation"]["result"], expected)
+            return request("api", source=source, path="lib.vive")["templates"]["Sum"]
+
+        pin = review(src, 11)
+        self.assertNotEqual(pin, review(src.replace("b=2", "b=7"), 16))
+        self.assertEqual(pin, review(src.replace("off=3", "off=7"), 11))
+        self.assertEqual(pin, review(src.replace("spare=4", "spare=7"), 17))
+
+    def test_iteration_keywords_can_select_different_layouts(self):
+        definitions = """type Lane_for_A = u8[3]
+type Lane_expand_A = u8[5]
+codes Fee = A=4
+"""
+        direct = """pub fragment Read(place dst,syntax cmd)
+  static {cmd} i,k in [A]
+    static if i == 0
+      dst = sizeof<Lane_{cmd}_{k}>()
+"""
+        forwarded = """fragment Rows(place dst,syntax cmd,syntax labels)
+  static {cmd} i,k in {labels}
+    static if i == 0
+      dst = sizeof<Lane_{cmd}_{k}>() +% word(Fee::{k})
+pub fragment Read(place dst,syntax op)
+  expand Rows(dst,{op},[A])
+"""
+        for body, fee in ((direct, 0), (forwarded, 4)):
+            source = definitions + body
+            first = request("api", source=source, path="lib.vive")["fingerprint"]
+            for cmd, width in (("for", 3), ("expand", 5)):
+                app = f"import lib (Read)\npub fn probe() -> dst:word\n  expand Read(dst,{cmd})\n"
+                edit = source.replace(f"u8[{width}]", "u8[7]")
+                for text, expected in ((source, width), (edit, 7)):
+                    run = request("run", source=app, path="app.vive", entry="probe", files={"lib.vive": text})
+                    self.assertEqual(run["observation"]["result"], expected + fee)
+                self.assertNotEqual(first, request("api", source=edit, path="lib.vive")["fingerprint"])
+
+    def test_supplied_separator_keeps_the_other_caller_column_open(self):
+        source = """codes Fee = rows=3 right=4 spare=5
+fragment Add(place dst,syntax op,syntax items)
+  static for item {op} items
+    dst +%= word(Fee::{item})
+pub fragment Sum(place dst,syntax `rows`=left,syntax separator=in)
+  dst = 0
+  static for `rows` in [rows]
+    static for rows in [right]
+      expand Add(dst,{separator},[rows])
+"""
+        app = "import lib (Sum)\npub fn probe() -> dst:word\n  expand Sum(dst,right)\n"
+        prices = []
+        for value in (3, 7):
+            edited = source.replace("rows=3", f"rows={value}")
+            run = request("run", source=app, path="app.vive", entry="probe", files={"lib.vive": edited})
+            self.assertEqual(run["observation"]["result"], value)
+            prices.append(request("api", source=edited, path="lib.vive")["templates"]["Sum"])
+        self.assertNotEqual(*prices)
+
+    def test_open_catalog_keeps_both_issuers_of_an_equal_price(self):
+        helper = """codes Fee = red=2 spare=7
+pub fragment Rows(place dst,syntax rates,syntax labels)
+  static for k in {labels}
+    dst = word(Fee::{k}) *% 16 +% word({rates}::{k}) +% word(Fee::spare)
+"""
+        lib = """import "helper.vive" (Rows)
+codes Fee = red=2 spare=7
+codes Labels = red=1
+pub fragment Quote(place dst,syntax book=Fee)
+  expand Rows(dst,{book},Labels)
+"""
+
+        def offer(issuer, reader, value, labels=""):
+            app = f"import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst{labels})\n"
+            files = {"lib.vive": issuer, "helper.vive": reader}
+            run = request("run", source=app, path="app.vive", files=files, entry="probe")
+            self.assertEqual(run["observation"]["result"], value)
+            return request("api", source=issuer, path="lib.vive", files={"helper.vive": reader})["templates"]["Quote"]
+
+        first = offer(lib, helper, 41)
+        self.assertNotEqual(first, offer(lib.replace("red=2", "red=3"), helper, 42))
+        self.assertNotEqual(first, offer(lib, helper.replace("red=2", "red=3"), 57))
+        self.assertEqual(first, offer(lib, helper.replace("spare=7", "spare=8"), 42))
+
+        open_list = lib.replace("syntax book=Fee", "syntax keys=Labels").replace("{book},Labels", "Fee,{keys}")
+        first = offer(open_list, helper, 126, ",[spare]")
+        self.assertNotEqual(first, offer(open_list.replace("spare=7", "spare=8"), helper, 127, ",[spare]"))
+
     def test_local_statement_columns_select_members_beside_private_literals(self):
         source = """codes Fee = a=1 b=2 spare=3
 codes Labels = a=0 b=1

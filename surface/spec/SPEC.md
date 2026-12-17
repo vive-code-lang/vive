@@ -6773,6 +6773,13 @@ selected member MUST NOT replace it. Template review MUST also retain
 the catalog entries selected by the fragment’s own fixed rows, even
 when no caller input supplies the name. Unrelated literal reads on
 that statement stay private.
+A syntax input that supplies all or part of `static`, `for`,
+`expand` or `in` MUST preserve the selections of the resulting
+statement iteration, including the filters on its rows.
+When a helper receives a fixed list and a replaceable catalog,
+review MUST retain each supplying file’s selected members even
+if their names and values coincide. For a replaceable list, review
+MUST include the member choices of its overrides.
 
 For a typed value in a selected row, review MUST distinguish a
 quoted cell used as a whole member from the same cell used inside
