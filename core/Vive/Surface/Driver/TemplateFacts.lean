@@ -5082,7 +5082,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   -- Issuing a supplied list covers all its rows within this call.
   -- Share across callers only on closed paths with the same headers.
   let closed := path.closed && path.selected && path.multiple
-  let shared := b.pending.isEmpty && (supplied || closed && (!scalar || stable && loops.isEmpty))
+  let shared := b.pending.isEmpty && (supplied || closed && (!scalar || stable))
   let key := (line,columns,scalar,typed)
   if shared then
     if let some read := readings[key]? then return (read,readings)
