@@ -1,0 +1,9 @@
+fn claim(n:word) -> id:word ! reason:word
+  if n == 0
+    reason = 7
+    fail
+  return n
+pub fn main(n:word):word
+  id := try claim(n)
+    else(code) => return code
+  return id + 1

@@ -68,6 +68,23 @@ generic helper: at 255, adding before widening gives 0, while widening
 before adding gives 256. Choosing a wider return type is not a substitute
 for choosing the operation's width.
 
+### Check recovery before proposing a new binding
+
+Run `python3 surface/authoring/recovery_trial.py --vive /path/to/vive
+--runtime /path/to/runtime` with matching headers (the installed Python
+package exposes `vive.runtime`), the authoring dependencies and a C11
+compiler. The [trial](recovery_trial.py) expands two text fixtures to
+independently written `match try` controls and requires byte equality.
+Only those controls run. Compare both exits, overflow in either arm and
+the [owner observer](recovery/observer.c). It checks the original allocation
+is freed exactly once, allocation refusal does not free anything, and
+failure leaves the native output untouched.
+
+Use `match try` for now. The text-only alternative saves three tokens
+on the scalar example and five on the owner example with both tokenizers.
+The fixed-input binary sizes measure the controls only. The comparison
+does not establish a benefit for authoring or repairing complete tasks.
+
 ## Reproduce
 
 Run the six-task scalar probe from the repository root with Python 3.11+, the
