@@ -5364,19 +5364,24 @@ pub fn run() -> dst:word
   static for {`Y`} in [true]
     expand Choose(dst,`Y`)
 """
-        for mode, statement, captured in (
-            ("syntax", "dst = sizeof<{key}_Size>()", False),
-            ("syntax", "static copy := key\n  dst = sizeof<{copy}_Size>()", True),
-            ("static", "static for key in [{key}]\n    dst = sizeof<{key}_Size>()", True),
-        ):
-            grants = []
-            for size in (7, 8):
-                body = helper.replace("MODE", mode).replace("BODY", statement).replace("[7]", f"[{size}]")
-                files = {"helper.vive": body}
-                got = request("run", path="app.vive", source=app, entry="run", files=files | {"lib.vive": lib})
-                self.assertEqual(got["observation"]["result"], size if captured else 11)
-                grants.append(request("api", source=lib, path="lib.vive", files=files)["fingerprint"])
-            self.assertEqual(grants[0] != grants[1], captured)
+        copied = lib.replace("static if {flag}", "static prior := flag\n      static active := prior\n      static if active")
+        fixed = copied.replace("for gate in [0]", "for {gate} in [0]")
+        protected = copied.replace("gate", "`true`").replace("{`true`}", "{true}")
+        for invoice, enabled in ((lib, True), (copied, True), (protected, True), (fixed, False)):
+            for mode, statement, captured in (
+                ("syntax", "dst = sizeof<{key}_Size>()", False),
+                ("syntax", "static copy := key\n  dst = sizeof<{copy}_Size>()", True),
+                ("static", "static for key in [{key}]\n    dst = sizeof<{key}_Size>()", True),
+            ):
+                grants = []
+                for size in (7, 8):
+                    body = helper.replace("MODE", mode).replace("BODY", statement).replace("[7]", f"[{size}]")
+                    files = {"helper.vive": body}
+                    got = request("run", path="app.vive", source=app, entry="run", files=files | {"lib.vive": invoice})
+                    expected = (size if captured else 11) if enabled else 0
+                    self.assertEqual(got["observation"]["result"], expected)
+                    grants.append(request("api", source=invoice, path="lib.vive", files=files)["fingerprint"])
+                self.assertEqual(grants[0] != grants[1], enabled and captured)
 
     def test_repeated_rows_keep_the_prices_selected_by_a_protected_input(self):
         lib = """codes Fee_A = L=1 R=3

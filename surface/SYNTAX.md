@@ -4610,6 +4610,8 @@ When a protected caller column supplies `true` to `syntax key`,
 `static key`, it uses the helper’s `true_Size`. Binding
 `static copy := key` in the helper and reading `{copy}_Size`
 also selects the helper’s type.
+Copying the flag that guards the call leaves that choice unchanged
+when you pass the original label to the helper.
 When a helper binds a private `` `T` `` column, both
 `` Width::{`T`} `` and `` Cell_{`T`} `` keep its label beside
 a separate input with the same spelling. An open `` {`T`} ``

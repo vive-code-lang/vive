@@ -1479,6 +1479,8 @@ through an interpolated cell, even if a same-named local
 column supplies a single value. Passing the input through an
 explicit hole can also supply the exact bare or quoted spelling
 in the receiving guard. The forwarder can be in the caller’s file.
+Copying a selected flag into a static binding before testing it MUST
+preserve both the arm and the supplier of the original argument.
 A statically false arm excludes its helpers’ field selections,
 catalog reads and type queries from approval. Each call still binds
 before the arm discards its statements, including nested calls.

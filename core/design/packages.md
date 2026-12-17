@@ -6257,6 +6257,9 @@ A second `static for key in [{key}]` copies that value, so the
 same layout stays in the approval. With `syntax key`, the caller
 can supply the leading name. Evaluating `static copy := key` in
 the helper makes `{copy}_Size` select the helper’s layout.
+If a protected input supplies the tuple’s `flag`, testing it through
+`static enabled := flag` and `static if enabled == 1` keeps the same
+layout in the approval when the helper receives the original label.
 When a fragment delegates a width query, look for selected import
 pairs on the public fragment too. A helper’s omitted `syntax prior=T`
 can follow a later `T` column. `syntax prior={T}` keeps the earlier

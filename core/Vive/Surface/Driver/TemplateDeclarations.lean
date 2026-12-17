@@ -1713,8 +1713,8 @@ private def distinctHeader? (f : Frame.DeclarationFamily) (site : Nat) (c : Curs
   guard (!out.isEmpty)
   return out ++ rest.toString
 
-private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Option ColumnResolver)
-    (f : Frame.DeclarationFamily) (tokens : Array Token)
+private def Scope.loop (g : Scope) (openNames : Thunk Frame.Substitution.Bindings) (publicName : String → Bool)
+    (issue? : Option ColumnResolver) (f : Frame.DeclarationFamily) (tokens : Array Token)
     (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
     (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
   let path := f.file
@@ -1795,7 +1795,13 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
           known := known.insert key cell
       return known
     if loop.rows.size == 1 then
-      return Frame.Substitution.addColumns cleared loop.names (loop.rows[0]!.map (Frame.Substitution.text · env))
+      -- The caller can supply a hole beside a bare local column.
+      -- An exact local binding still selects its own value.
+      let cells := loop.rows[0]!.map fun value =>
+        if g.body?.isSome && Frame.Family.inBraces value && !env.contains value &&
+            openNames.get.contains value then value
+        else Frame.Substitution.text value env
+      return Frame.Substitution.addColumns cleared loop.names cells
     if loop.rows.isEmpty then
       if let some (lo,hi) := bounds?.get then
         if hi == lo + 1 then
@@ -2670,7 +2676,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
         else {c with scope := d.scope.get}
     let possible := fun name product => previous.get.candidates i name product
     let some (scope,range) := if op != "for" then some (scope,false) else
-      scope.loop publicName issue? f tokens (fun k p => (catalog k).map (choose k p))
+      scope.loop openNames publicName issue? f tokens (fun k p => (catalog k).map (choose k p))
         (fun ls k p => (catalogs siblings ls k p).map (choose k p)) possible | continue
     for j in [next:stop] do sites := sites.set! j groups.size
     if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses
