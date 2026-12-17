@@ -476,6 +476,20 @@ pub fn run() -> dst:word
         self.assertNotEqual(grant, review(provider.replace("7 tag", "8 tag"), client, 29))
         self.assertNotEqual(grant, review(provider.replace("N=21", "N=31"), client, 38))
 
+        relayed = provider.replace("expand Next(dst,F,T)", "expand Via(dst,F,T)") + """fragment Via(place dst,syntax F,syntax {tag})
+  static for tag in [Left]
+    expand Next(dst,F,{tag})
+"""
+        caller = client.partition("pub fn run()")[0] + """fragment Echo(place dst,syntax T)
+  expand Give(dst,Read,{T})
+pub fn run() -> dst:word
+  static for {`tag`} in [First]
+    expand Echo(dst,`tag`)
+"""
+        grant = review(relayed, caller, 28)
+        self.assertNotEqual(grant, review(relayed.replace("7 tag", "8 tag"), caller, 29))
+        self.assertNotEqual(grant, review(relayed.replace("N=21", "N=31"), caller, 38))
+
         fixed = provider.replace("pub fragment Give", "fragment Enter").replace("for T", "for {T}")
         fixed += "pub fragment Give(place dst,syntax F)\n  expand Enter(dst,F,First)\n"
         direct = client.partition("  static for")[0] + "  expand Give(dst,Read)\n"

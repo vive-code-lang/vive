@@ -1122,9 +1122,10 @@ private def spellingPart? (arg : Fixed) (hint : Spelling) : Option MemberName :=
 
 /-- An issued hole beside a whole input can supply a different
     operand in a computed suffix. A declared slot takes precedence. -/
-private def formulaSlots (args : Captured) (fixed : Keys) :=
+private def formulaSlots (args : Captured) (fixed : Keys) (assigned := false) :=
   args.fold (init := fixed) fun keys k arg =>
-    let part? := arg.bind fun a => (a.spelling?.filter (·.openPart)).bind (spellingPart? a)
+    let part? := arg.bind fun a => (a.spelling?.filter (·.openPart)).bind fun hint =>
+      spellingPart? a hint <|> if hint.component && !assigned then some (a.site,marker k) else none
     part?.elim keys fun part => keys.insertIfNew (marker k) part.2
 
 private def nameParts (args : Captured) (fixed : Keys) :=
@@ -1351,7 +1352,8 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
         if link.argument then keys else
         let number? := args[k]?.join.filter (fun a => a.text.toNat?.isSome)
         number?.elim keys fun a => keys.insert k a.text
-      let tokens := computedNames (operandBooks b site args original) (formulaSlots args values) args.contains original
+      let assigned := b.initializerChoices?.any (·.get.types.contains word)
+      let tokens := computedNames (operandBooks b site args original) (formulaSlots args values assigned) args.contains original
       if original.size == tokens.size then word else
         Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)
     else word
@@ -7232,7 +7234,10 @@ private def rowSpelling (f : Frame.DeclarationFamily) (args : List Operand) (kno
     let exact := whole?.any (·.1 == site) && !alternatives.any (·.1 == raw) &&
       (raw.front != '`' || known.contains raw ||
         !known.contains name && (raw != p.text || f.locals.keys.contains name))
-    some {whole?,late,component,exact,openPart := openPart && !late.isEmpty}
+    -- A marked input can carry a caller's hole beside the local row.
+    let hole := component && (Frame.Family.bracedName p.key ||
+      known[raw]?.join.any (fun a => a.spelling?.any fun h => h.component && h.openPart))
+    some {whole?,late,component,exact,openPart := hole || openPart && !late.isEmpty}
 
 private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : Captured)
     (links : Thunk Links) (known : Thunk Captured) (closed : Bool) :=

@@ -1573,7 +1573,8 @@ whole operand identity. Joined names retain separate components.
 An explicit input hole in a computed suffix MUST keep its selected
 cell even when the whole input has a different spelling.
 Forwarding the whole input through a helper MUST preserve that
-cell for an explicit hole in a later receiver.
+cell for an explicit hole in a later receiver. A marked helper
+input can carry that cell through a private loop over the bare name.
 This applies to the computed name in a statement, typed operand or
 default. A column that did not supply the hole MUST NOT add a price.
 An indexed table or column MUST retain its selected result type.
