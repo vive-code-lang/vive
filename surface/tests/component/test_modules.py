@@ -9321,12 +9321,24 @@ fragment Route(place dst, syntax next, static gate, syntax label)
 fragment Pick""")
         relay = relay.replace("static selected := enabled\n      static if selected == 1\n        expand Give(dst,next,{K}.tag)",
                               "expand Route(dst,next,enabled,{K})")
-        for provider in (pairs, syntax, relay):
+        optional = syntax.replace("syntax flag)", "syntax flag=0)")
+        for provider in (pairs, syntax, relay, optional):
             little = review(provider, override, wire, [255, 1, 2, 255])
             big = review(provider, override, changed, [255, 2, 1, 255])
             dormant = review(provider, override, wire.replace("u16le@2", "u16be@2"), [255, 1, 2, 255])
             self.assertNotEqual(little["fingerprint"], big["fingerprint"])
             self.assertEqual(little["fingerprint"], dormant["fingerprint"])
+        # The default list consumes two independent inputs before forwarding its cells.
+        dual = relay.replace("syntax ready, syntax label", "syntax ready, syntax spare, syntax label")
+        dual = dual.replace("in [(ready,K),(0,R)]", "in rows")
+        dual = dual.replace("syntax rows=[K,R]", "syntax rows=[({ready},K),({spare},R)]")
+        dual = dual.replace("syntax flag)", "syntax flag, syntax spare=0)").replace("Pick(data,call,flag)", "Pick(data,call,flag,spare)")
+        second = override.replace("Send(dst,Write,1)", "Send(dst,Write,0,1)")
+        little = review(dual, override, wire, [255, 1, 2, 255])
+        first = review(dual, override, changed, [255, 2, 1, 255])
+        last = review(dual, second, wire.replace("u16le@2", "u16be@2"), [255, 255, 2, 1])
+        self.assertNotEqual(little["fingerprint"], first["fingerprint"])
+        self.assertNotEqual(little["fingerprint"], last["fingerprint"])
         for original in (source, named, guarded, unused):
             swapped = original.replace("A as K, B as R", "B as K, A as R")
             self.assertNotEqual(observe(original, [255, 1, 1, 2]), observe(swapped, [255, 1, 2, 2]))

@@ -2405,6 +2405,13 @@ private def issuedLayouts? (b : Review) (path : CallPath)
     if openName sites t then
       closed := false
       continue
+    -- A caller can replace an omitted field operand. A slot that
+    -- varies only the guard leaves the other column's fields fixed.
+    if path.optional && guarded then
+      let site := t.toSite
+      let row := sites[site.sourceLine-1]!
+      if ((row.token site.sourceColumn).operandUses row site.sourceColumn).any (suppliedOperand path.root) then
+        closed := false
     let issuer := (Frame.ownerAt? sites t.toSite).elim file (·.file)
     let lookup := fun word => ((b.providers issuer).nominal? (Source.labelName word)).filter layouts.contains
     if let some key := lookup arg.text then keys := key :: keys
@@ -2413,7 +2420,7 @@ private def issuedLayouts? (b : Review) (path : CallPath)
       else closed := false
   -- If the selectors emitted no operand row, it offers no fields.
   guard (!keys.isEmpty || !ts.pop.any (fun t => t.toSite.sourceLine == rows.size))
-  let replaced := if closed && !path.optional then layouts.contains else keys.contains
+  let replaced := if closed && (!path.optional || guarded) then layouts.contains else keys.contains
   return plainLayouts keys.reverse ++ previous.filter (fun ref => !replaced ref.key)
 
 private def inputLayouts (b : Review) (path? : Option CallPath)

@@ -6187,7 +6187,10 @@ earlier `static` word bindings when you review the grant. In
 `static for (go,K) in [(ready,K),(0,R)]`, only the first row
 can activate a field guarded by `static if go == 1`. This still
 holds if `ready` is required and a helper tests its own copy of
-`go` before passing the field to the callback.
+`go` before passing the field to the callback. If a helper
+defaults `syntax rows=[({ready},K),({spare},R)]` instead,
+either field can be active when callers can supply both controls.
+Review both fields even if `spare` defaults to zero.
 If the helper uses `static for i,K in rows` and `static if i == 0`,
 check the first row’s call and the calls in `static else` for
 the remaining rows. If a row supplies `dst` as a layout name,

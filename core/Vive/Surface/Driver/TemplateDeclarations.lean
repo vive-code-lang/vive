@@ -347,10 +347,12 @@ private def Scopes.readAt (s : Scopes) (path : CallPath) (site group : Nat) (nam
           let name := Frame.Family.unbraced key
           if !inputs.contains name then continue
           inputs := inputs.erase name
-          if g.dependency.front != '[' then continue
           let keys := s.groups[g.parent]!.bindings
-          let refs := loop.rows.foldl (init := {}) fun used row =>
-            path.inputs g.site keys used row[k]!
+          let refs := if g.dependency.front != '[' then
+              -- A named list can receive a control through its default.
+              path.inputs g.site keys {} g.dependency
+            else loop.rows.foldl (init := {}) fun used row =>
+              path.inputs g.site keys used row[k]!
           unless refs.isEmpty do columns := (key,refs.toList) :: columns
         -- Every cell sees the environment before the header binds its columns.
         unless columns.isEmpty do
@@ -610,12 +612,13 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
   let issuer? := if columns.isEmpty && open_.isEmpty then path.issuer? else some (path.root.definitionId,steps)
   let root := path.root
   let next := fun (guarded : Bool) (cols : List Nat) (p : Invocation) =>
-    (p.forward open_).enter root {step with columns := cols} scopes true guarded
+    let node := if guarded then p else p.forward open_
+    node.enter root {step with columns := cols} scopes true guarded
   let call? := path.call?.map (·.bind (next false columns))
   let marked? := path.marked?.map fun node => node.map (·.bind (next false columns))
-  let guarded? := if mixed.isEmpty && path.guarded?.isNone then
-      -- A later helper can test a forwarded column. Keep its first assignment.
-      if multiple && !open_.isEmpty then some call? else none
+  -- A later helper can test a forwarded column. Use the original
+  -- roles on each cell instead of assigning every cell the same supplier.
+  let guarded? := if mixed.isEmpty && path.guarded?.isNone && !(multiple && !open_.isEmpty) then none
     else
       let cols := if mixed.isEmpty then columns else (mixed ++ columns).eraseDups.mergeSort (· <= ·)
       some ((path.guarded?.getD path.call?).map (·.bind (next true cols)))
@@ -836,6 +839,22 @@ def Invocation.residualTokens (node : Invocation) (ts : Array Token) : Array Tok
       {t with text}
     | [] => t
 
+/-- A required input has no literal spelling. When it occupies a cell,
+    keep its marker as a single word so the binder can read its neighbours. -/
+private def inputCells (ts : Array Token) (supplied : Token → Bool) := Id.run do
+  let mut first := 0
+  let mut out := #[]
+  for i in [1:ts.size] do
+    if i < first || ts[i]!.text != "[" || ts[i-1]!.text != "in" then continue
+    let stop := Frame.Template.bracketEnd ts (i+1) 1
+    unless ts.any (fun t => t.text.front == '{' && supplied t) (i+1) stop do continue
+    let cells := Frame.rowTemplate (ts.extract (i+1) stop)
+    let slots := cells.map fun t =>
+      if Frame.Family.bracedName t.text && supplied t then {t with text := "`" ++ t.text ++ "`"} else t
+    out := out ++ ts.extract first (i+1) ++ slots
+    first := stop
+  return if first == 0 then ts else out ++ ts.extract first ts.size
+
 def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
     (books? : Option Frame.Codes := none) (open? : Option Invocation := none) (offer := false)
     (guarded? : Option Frame.DeclarationFamily := none) :
@@ -852,6 +871,7 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
     let site := t.toSite
     let row := e.sites[site.sourceLine-1]!
     ((row.token site.sourceColumn).operandUses row site.sourceColumn).any (suppliedOperand root)
+  let ts := varies?.elim ts (inputCells ts)
   let mode := if offer then some (fun _ => false) else varies?
   let ts ← Frame.Logical.Static.expand none {sites := e.sites,codes} file ts mode
   let ts := Frame.Logical.renderedNames ts
