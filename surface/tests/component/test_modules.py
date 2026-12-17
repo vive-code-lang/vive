@@ -2538,6 +2538,15 @@ pub fragment Read(place dst,syntax S=Green,syntax P=0)
         check(forwarded, call)
         check(forwarded.replace("flag == 1", "(flag == 1)"), call, active=False)
         check(marked.replace("pub fragment Read(", "fragment Take(") + forward, call, active=False)
+        static_pair = paired.replace("pub fragment Read(", "fragment Take(") + forward
+        static_pair = static_pair.replace("syntax flag", "static flag").replace("flag ==", "`flag` ==")
+        check(static_pair, "  expand Read(dst,Blue,1)\n", active=False)
+        rebound = paired.replace("syntax flag", "static flag")
+        rebound = rebound.replace("static second", "static flag := 0\n  static second")
+        check(rebound, "  expand Read(dst,Blue,1)\n")
+        private = rebound.replace("static first := flag == 1", "static n := flag\n  static first := {n} > 0")
+        private = private.replace("static flag := 0", "static n := 0").replace("flag == 0", "{n} > 0")
+        check(private.replace("first && second", "first && !second"), "  expand Read(dst,Blue,1)\n")
 
     def test_repeated_guards_keep_distinct_local_ordinals(self):
         source = """codes Fee_0 = At=2

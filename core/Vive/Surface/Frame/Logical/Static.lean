@@ -264,8 +264,10 @@ private def sameInput (tables : Family.Scope) (a b : Token) : Bool := Id.run do
     let uses := left.operandUses u a.sourceColumn
     let actual := fun (row : RowOrigin) => row.caller[k]? <|> Family.explicit? row.caller (Family.unbraced k)
     let uarg := actual u
+    -- A quoted static input can carry its identity in a resolved local mark.
     return !uses.isEmpty && uses == right.operandUses v b.sourceColumn &&
-      u.statement?.isSome && u.statement? == v.statement? && uarg.isSome && uarg == actual v
+      u.statement?.isSome && u.statement? == v.statement? && uarg == actual v &&
+      (uarg.isSome || (left.mark? u).any fun mark => mark.pending?.isNone && right.mark? v == some mark)
   | .literal, .literal =>
     return !isOpen a &&
       (a.sourceLine == b.sourceLine || u.statement?.isSome && u.statement? == v.statement?)
@@ -307,8 +309,9 @@ def reduceTest (tables : Family.Scope) (path : String) (lookup : Token → Optio
       else if opposite a b || opposite b a then .boolean op.toSite (!equal)
       else if let .boolean _ v := a then if v == equal then b else flip op b
       else if let .boolean _ v := b then if v == equal then a else flip op a
-      else closed term
-    else closed term
+      else closed (.binary op a b)
+    else closed (.binary op (reduceTest tables path lookup same x) (reduceTest tables path lookup same y))
+  | .unary op x => closed (.unary op (reduceTest tables path lookup same x))
   | _ => closed term
 where
   flip (op : Token) : Expr → Expr

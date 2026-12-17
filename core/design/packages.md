@@ -2025,6 +2025,12 @@ Later uses of `first` all use the same Boolean value. Renaming this
 private word and its uses to a fresh name leaves the price unchanged.
 If you forward the input with `expand Take(dst,{T},{flag})`, grouping
 the comparison in `Take` keeps the same arm inactive.
+Two tests can read different values of the same word. Given
+`static flag=0`, save `static first := flag == 1`, then bind
+`static flag := 0` and `static second := flag == 0`. When the caller
+supplies `1`, both tests are true. Review includes a fee selected
+under `static if first && second`. Each test reads the binding in
+scope at its own line, including through a quoted private word.
 
 Syntax can also supply the name of a static local. In
 `` Read(place dst,syntax T=j,syntax `flag`=0) ``, consider

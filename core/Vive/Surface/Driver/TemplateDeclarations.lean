@@ -2468,7 +2468,8 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
   guard (ordinal?.isSome || !prior.tail.isEmpty || tokens.any fun t => t.text matches "&&" | "||" | "==" | "!=")
   let private_ := fun slot =>
     let key := Frame.Family.roleKey slot
-    !f.parameters.any (fun p => Frame.Family.roleKey p.key == key) && !g.overlapsColumn key
+    !f.parameters.any (fun p => !(p.input matches .capture .constant) && Frame.Family.roleKey p.key == key) &&
+      !g.overlapsColumn key
   -- An unrestricted syntax operand can splice operators. Its whole
   -- initializer is one private result, with no projected internal type.
   let supplied := f.parameters.foldl (init := ({} : Std.HashSet String)) fun s p =>
@@ -2485,14 +2486,18 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
       {path := f.file,tokens := args.push ts.back!}).toOption).map Prod.fst
   let written := fun (t : Token) => if let .spelling name := t.role then name else t.text
   let reduce := fun (locals : Std.HashMap String Expr) term =>
-    Frame.Logical.Static.reduceTest {} f.file (fun t => locals[written t]?)
+    let lookup := fun (t : Token) =>
+      let name := written t
+      locals[name]? <|> if name.front == '{' || name.front == '`' then locals[Frame.Family.roleKey name]? else none
+    Frame.Logical.Static.reduceTest {} f.file lookup
       (fun x y => written x == written y && (!(written x).isEmpty || x.toSite == y.toSite)) term
   let mut locals : Std.HashMap String Expr := {}
   let mut last? : Option (String × Expr) := none
-  for (i,key,rhs) in prior.reverse do
+  -- A supplied binder can replace a name in an earlier expression.
+  let prior := prior.takeWhile fun p => private_ p.2.1
+  for (i,_,rhs) in prior.reverse do
     let previous? := last?
     last? := none
-    if !private_ key then continue
     let .ok raw := (f.selector i).2 | continue
     let ts := Frame.rowTemplate raw
     let .ok (binding,c) := Frame.StaticWord.binder f.file ts 0 | continue
