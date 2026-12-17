@@ -1041,7 +1041,7 @@ private structure Review extends Source.HeaderBindings where
   plan? : Option ControlPlan := none
   place : String → String → Bool := fun _ _ => false
   tableSibling : String → String → Bool := fun _ _ => false
-  issuedFields : String → String → String → List TemplateDeclarations.IssuedField := fun _ _ _ => []
+  issuedFields : String → String → String → String → List TemplateDeclarations.IssuedField := fun _ _ _ _ => []
   sibling : String → String → Bool := fun _ _ => false
   names : String → Source.FileExports
   display : String → String
@@ -1915,7 +1915,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         else if !attr.isEmpty && !Frame.CodeRead.isProperty (key == "*") attr then
           let col := Source.labelName attr
           let book := if target.text.contains '(' then catalog else renderedPattern (bound keys target.text)
-          for issued in b.issuedFields root catalog key do
+          for issued in b.issuedFields root catalog key col do
             let select := issued.accepts book key col
             let field := if issued.column.contains '{' then col else issued.column
             columns := read field (fun n => lexical n && select n) ++ columns
@@ -6563,7 +6563,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       valueReads := valueReads.insertMany used.toList
       -- An ordinary branch can end a place's lifetime inside a
       -- static scope. Reuse a read only with the same visible places.
-      if stable then
+      if stable || !f.statements && site.any (·.body?.isSome) && shadows?.isNone && scopes.words.isEmpty then
         let group := scopes.sites[i]?.getD 0
         let same? := if computed && !selected && !call then site.bind (·.sameArm?) else none
         let key := (same?.getD group,grouped)
@@ -6580,9 +6580,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         if f.statements then fragmentPlace f places i root else
         let names := places.get[i]!.names
         names.contains root || names.contains (leadingName name)
-      let issuedFields := fun root name key =>
+      let issuedFields := fun root name key col =>
         if !localRoot scope.get root then [] else
-        scopes.issuedFields i (fun k => margins[k]?.all (·.isSome)) name key
+        scopes.issuedFields i (fun k => margins[k]?.all (·.isSome)) name key col
       let view := {view with place := shadow,tableSibling,issuedFields}
       let spelling := if selected then reviewPieces f scopes i grouped else grouped
       let assembled := selected && spelling.contains '{'

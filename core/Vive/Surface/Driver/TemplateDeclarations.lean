@@ -2251,7 +2251,7 @@ structure IssuedField where
   column : String
   rows? : Option (Array String)
 
-def Scopes.issuedFields (g : Scopes) (i : Nat) (active : Nat → Bool) (name member : String) :
+def Scopes.issuedFields (g : Scopes) (i : Nat) (active : Nat → Bool) (name member field : String) :
     List IssuedField :=
   let candidates := (g.earlier? i name).elim (g.issued.get.matching i false name) fun d => [(name,name,d)]
   candidates.flatMap fun (pattern,label,d) =>
@@ -2260,6 +2260,7 @@ def Scopes.issuedFields (g : Scopes) (i : Nat) (active : Nat → Bool) (name mem
     let read (group : Frame.CodeGroup) : List String :=
       if !member.contains '{' && !group.byName.contains member then [] else
       if d.columns.get.any (·.contains '{') then d.columns.get else
+      if !field.contains '{' then (group.column? field).toList.map (·.field) else
       (group.columns.get.val.toOption.getD #[]).toList.map (·.field)
     let fields := group?.elim d.columns.get read
     let cells : Frame.Substitution.Bindings := g.groups[d.group]?.elim {} fun scope =>
