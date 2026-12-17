@@ -5108,6 +5108,7 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
   let mut row := #[]
   let mut tests : Std.HashMap Nat (Option GuardTest × List Nat) := {}
   let mut words : Std.HashMap String (List Nat) := {}
+  let mut labels : Keys := {}
   for t in tokens, i in [:tokens.size] do
     if t.line ≤ headers || t.text == "<eof>" then
       unless row.isEmpty do
@@ -5116,6 +5117,11 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
           let previous := known.getD {}
           let found := initializerPairs f sites (if pins.isEmpty then previous else {}) text row
             (leading := open_) (columns := guards.flatMap Prod.snd)
+          -- A catalog has a bounded set of spellings. Its issued private slot
+          -- can survive as a suffix, including through a copied column.
+          let found := if labels.isEmpty then found else found.map fun _ values => values.map fun a =>
+            let text := bound labels a.text
+            if text == a.text then a else {a with text,emitted := true}
           let chosen := guardedNames b pins found
           known := some (if pins.isEmpty then found else chosen.fold (init := previous) fun out k values =>
             values.foldl (fun prior v => prior.record k v) out)
@@ -5137,7 +5143,12 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
           let source := (rows[v.line-1]!.text.drop (v.sourceColumn-1)).take v.width
           words.getD (marker source) []
         if key == "if" then tests := tests.insert t.line (predicate? f.file rows test,columns)
-        else words := words.insert key columns.eraseDups
+        else
+          words := words.insert key columns.eraseDups
+          if test[start+2]?.any (·.operandName.text == "nameof") then
+            let slot := rows[t.line-1]!.origin.token test[start]!.sourceColumn
+            if let .bound name _ _ := slot then
+              labels := labels.insert (Frame.Family.unbraced key) (marker name)
     else if t.text != "\n" then
       -- An open prefix and a computed decimal can arrive as adjacent tokens.
       if let some head := row.back? then

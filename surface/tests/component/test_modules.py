@@ -3365,6 +3365,30 @@ pub fragment Read(place dst,static catalog,static tag=nameof({catalog},1))
         call["source"] = source.replace("Spare=1 Paid=2", "Spare=2 Paid=1")
         self.assertEqual(request("api", **call), approval)
 
+    def test_copied_catalog_labels_select_only_their_layouts(self):
+        lib = """codes Names = Paid=1 Spare=7
+type Item_Paid = u8
+type Item_Spare = u16
+type Item_Other = u32
+fragment Read(place dst,static id)
+  static name := nameof(Names,id)
+  static for (tag,k) in [(name,0)]
+    dst = sizeof<Item_{tag}>()
+pub fragment Width(place dst,static id=1)
+  expand Read(dst,id)
+"""
+        app = """import lib (Width)
+pub fn probe():word
+  let a b:word
+  expand Width(a)
+  expand Width(b,7)
+  return a +% b
+"""
+        run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 3)
+        report = request("api", path="lib.vive", source=lib)
+        self.assertEqual(set(report["aliases"]), {"Item_Paid", "Item_Spare"})
+
     def test_layout_amount_uses_the_supplied_catalog(self):
         calc = """codes A = N=2
 type Gate_1 = u8

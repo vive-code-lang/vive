@@ -775,6 +775,11 @@ call's `constants`. If the helper can use `Paid` as a type,
 look for it in `references`. With a public ordinal input in
 place of `1`, either name can reach the helper. The template's
 `constants` also show which number selects each member.
+For example, `codes Names = Paid=1 Spare=7` lets an open `id`
+select two labels. After `static name := nameof(Names,id)`,
+`static for (tag,k) in [(name,0)]` copies the label into `tag`.
+For `sizeof<Item_{tag}>()`, the report includes `Item_Paid` and `Item_Spare`.
+The layout of `Item_Other` stays private.
 If `syntax labels` supplies the catalog in `nameof(labels,1)`,
 the caller can make that member spell a name in your file. Check
 the available types and catalog reads on the template itself.
