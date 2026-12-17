@@ -702,6 +702,13 @@ supplied and lexical members that a `static if` reads to choose the row.
 This rule also applies when an argument or default supplies the
 `::` qualifier or `.` field separator, including in a condition
 passed to a helper.
+When a caller controls a whole syntax operand following a provider's
+catalog or member, the operand can finish that read before starting
+another one. The review MUST cover the eligible numeric selections
+on the first supplier. A catalog named by the caller in the new
+expression retains the caller's scope. When a fixed argument or
+default supplies that expression, its new references belong to
+the argument or default's own scope.
 If a guard selects a numeric field of a supplied member, the review
 MUST include that field from the member’s original supplier.
 The component that names the field keeps its written binding through

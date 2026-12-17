@@ -948,6 +948,15 @@ With `syntax sep=::` and `syntax dot=.`, a guard reading
 keeps the catalog and its supplier in the approval. If the buyer can
 override a default separator, another branch can also use that input
 as a member name. Review the members selectable in that branch.
+A whole operand can contain more than the separator. In
+`({Book} {op} {Kind})`, supplying `::Later+Fee::` reads `Later`
+from the supplier of `Book`. The new `Fee` belongs to the buyer.
+Likewise, in `({Book}::{Kind} {op} rank)`, the buyer can supply
+`.weight+Fee::Item.` to read the provider's `weight` and the
+buyer's `rank`. An open approval covers the eligible provider
+members or fields even when the default chooses a different one. A fixed
+operand prices its actual selections. If a private helper supplies
+the whole expression as a default, the new `Fee` belongs to that helper.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.

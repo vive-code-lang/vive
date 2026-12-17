@@ -8231,6 +8231,68 @@ pub family Make(name,mode,op=::)
         self.assertEqual((original, edited), ([7, 7], [7, 8]))
         self.assertNotEqual(before, after)
 
+    def test_projected_syntax_keeps_each_part_of_a_completed_read_in_scope(self):
+        helper = """pub fragment Visit(syntax names,syntax rows,syntax op)
+  static for names in rows
+    expand Decide(({Book} {op} {Kind}))
+fragment Decide(syntax value)
+  static if value == 5
+    Pick 7
+  static else
+    Pick 8
+"""
+        lib = """import helper (Visit)
+codes Fee = First=1 Later=2
+pub family Make(name,op=::)
+  static codes Choices columns cost:u8
+    expand Visit((Book,Kind),[(Fee,First)],op)
+  pub fn {name}(i:word):word
+    return Choices::cost[i]
+"""
+        buyer = "import lib (Make)\ncodes Fee = First=3\ninstantiate Make(probe,::Later+Fee::)"
+        def inspect(definition, visitor, client):
+            files = {"lib.vive": definition, "helper.vive": visitor}
+            pin = request("api", path="app.vive", source="pub import lib (Make)", files=files)
+            run = request("run", path="app.vive", source=client, files=files, entry="probe", inputs=[0])
+            return pin["fingerprint"], run["observation"]["result"]
+
+        omitted = lib.replace("Make(name,op=::)", "Make(name)").replace("],op)", "])")
+        fixed = "codes Fee = First=3\n" + helper.replace("syntax op)", "syntax op=::Later+Fee::)")
+        plain = "import lib (Make)\ninstantiate Make(probe)"
+        for provider, visitor, client in ((lib, helper, buyer), (omitted, fixed, plain)):
+            before, original = inspect(provider, visitor, client)
+            after, edited = inspect(provider.replace("Later=2", "Later=4"), visitor, client)
+            self.assertEqual((original, edited), (7, 8))
+            self.assertNotEqual(before, after)
+            if visitor == fixed:
+                self.assertNotEqual(before, inspect(omitted, fixed.replace("First=3", "First=4"), plain)[0])
+
+        # The inserted and local terms both spell Fee::First.
+        names = omitted.replace("Later=2", "Later=2 Extra=4").replace(
+            "])", "],::Later+Fee::Extra+Fee::)")
+        nested = """codes Fee = First=3
+pub fragment Visit(syntax names,syntax rows,syntax op)
+  static for names in rows
+    expand Decide({op},{Book},{Kind})
+fragment Decide(syntax pass,syntax row,syntax kind)
+  static if (row pass kind + Fee::First) == 10
+    Pick 7
+  static else
+    Pick 8
+"""
+        forwarded = nested.replace(
+            "static if (row pass kind + Fee::First)",
+            "expand Sum((row pass kind + Fee::First))\nfragment Sum(syntax value)\n  static if value")
+        for visitor in (nested, forwarded):
+            approval, result = inspect(names, visitor, plain)
+            self.assertEqual(result, 7)
+            for home, reader in ((names.replace("First=1", "First=5"), visitor),
+                                 (names.replace("Extra=4", "Extra=3"), visitor),
+                                 (names, visitor.replace("First=3", "First=4"))):
+                changed, result = inspect(home, reader, plain)
+                self.assertEqual(result, 8)
+                self.assertNotEqual(approval, changed)
+
     def test_projected_quoted_components_keep_their_selected_catalogs(self):
         labels = """codes Low_Price = Tag_High=3
 codes Low_Data columns text:bytes

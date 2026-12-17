@@ -1302,6 +1302,27 @@ private def rejoinedTokens (text : String) (ts : Array Token) (spelled := false)
   let joined := Frame.rowTemplate marked
   if spelled then joined else joined.map Frame.Logical.renderedName
 
+/-- An open syntax operand can supply the qualifier after a catalog
+    or the field separator after a member. Keep its complete receiver. -/
+private def qualifierTargets (text : String) (inputs : Keys) (catalog : String → Bool)
+    (whole := false) : List (String × String) := Id.run do
+  let ts := rejoinedTokens text (codeTokens ("",1) text) true
+  let name := fun (k : String) => k.contains '{' || Identifier.valid (Source.memberName k) true
+  let mut words := []
+  for i in [:ts.size] do
+    let word := issuedPieces ts[i]!.text inputs.contains (fun _ => false)
+    let keys := if (input? inputs word).isSome then #[word] else (holeNames word).map marker
+    for key in keys do
+      let some role := input? inputs key | continue
+      let [left,right] := word.splitOn key | continue
+      let book := if left.isEmpty && i > 0 then ts[i-1]!.text else left
+      let member := if right.isEmpty && i+1 < ts.size then ts[i+1]!.text else right
+      let start := if left.isEmpty then i-1 else i
+      let target := if start ≥ 2 && ts[start-1]!.text == "::" then
+        ts[start-2]!.text ++ "::" ++ book else book
+      if name book && (whole || name member) && catalog target then words := (role,target) :: words
+  return words.eraseDups
+
 private def staticSlot (inputs : Captured) (word : String) :=
   let name := slotName inputs word
   if inputs.contains name then marker name else name
@@ -1566,6 +1587,13 @@ private def rowHeads (args : Captured) (ts : Array Token) : Array (Nat × Nat) :
     let base := match src with | .index base .. => base | _ => src
     (base.members id).1.bareName?.map fun t => (t.line,t.column)
 
+/-- The leading token of an inserted reference belongs to the input at
+    that replacement site. This applies to forwarded and local terms. -/
+private def issuedSlot (row : Frame.ExpandedRow) (source : String) (token : Token)
+    (literal : α) (issued : String → α) :=
+  row.origin.lookup (token.column-1) literal fun start width _ =>
+    issued ((source.drop start).take width)
+
 /-- An argument can finish one lexical selector and start a second at
     its own site. Replay the replacement offsets for each emitted root. -/
 private def issuedOperand (b : Review) (origin : Origin) (args : Thunk Captured)
@@ -1578,13 +1606,12 @@ private def issuedOperand (b : Review) (origin : Origin) (args : Thunk Captured)
     let word := (spelling k a).2
     !Identifier.valid word && word.toNat?.isNone
   unless ts.any (fun t => composed t.text || (holeNames t.text).any (composed ∘ marker)) do return []
-  let text := String.join (ts.toList.map (·.text))
+  let text := Frame.DeclarationFamily.tokenText {path := origin.1,tokens := ts} ts.size
   let values := args.get.filterMap fun k arg => arg.map fun a => (spelling k a).2
   let row := Frame.Substitution.scan text values 0 0 ⟨"",{number := origin.2}⟩
   let at? := fun (t : Token) =>
     let literal := (t.text,({site := origin,text := t.text} : Fixed))
-    row.origin.lookup (t.column-1) (some literal) fun start width _ =>
-      let root := (text.drop start).take width
+    issuedSlot row text t (some literal) fun root =>
       (argument? args.get root).map fun a =>
         (root ++ "=" ++ t.text,{a with site := (spelling root a).1,text := t.text})
   -- The row that formed a still-open suffix owns its inputs.
@@ -2056,6 +2083,13 @@ private def columnResolver (known : Captured) (links : Links) (outer? : Option P
       link?.elim ((arg.map (·.text)).getD key,false) fun l => (l.text,true)
   {field,tupleOnly := outer?.isNone,parameter := fun key => (input? known key).isSome}
 
+private def selectorRows (f : Frame.DeclarationFamily) (slots : Keys) :=
+  let use : Frame.DeclarationFamily.Use := {name := "",family := f,bindings := slots}
+  let rows := use.rows
+  fun i =>
+    let call := use.atLine i rows
+    (f.expandRow i call.bindings "" call.keys (indent := 0)).toOption
+
 /-- Keep one lazy traversal for all calls and headings in the body.
     Inlining the thunk lets each call repeat the traversal. -/
 @[noinline] private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
@@ -2116,11 +2150,8 @@ private def columnResolver (known : Captured) (links : Links) (outer? : Option P
         if (input? links key).all Link.argument then none else
           (arg.map (·.text)).filter fun t => t == "::" || t == "."
       guard (!slots.isEmpty)
-      let use : Frame.DeclarationFamily.Use := {name := "",family := f,bindings := slots}
-      let rows := use.rows
-      return f.body.mapIdx fun i text =>
-        let args := use.atLine i rows
-        ((f.expandRow i args.bindings "" args.keys (indent := 0)).toOption.map (·.text)).getD text
+      let row? := selectorRows f slots
+      return f.body.mapIdx fun i text => ((row? i).map (·.text)).getD text
     let f := ({products? := operands?} : Scopes).declarations f
     let scan := scopes f identity catalog catalogs (productRow? (.pure local_)) defs provider workerBodies issue? fun k =>
       (input? links k).any fun a => a.argument && Frame.Family.inputName (Frame.Family.unbraced a.text)
@@ -2155,12 +2186,35 @@ private def namedRows (g : Scopes) :=
   (g.sourceRows?.getD g.groups).any fun row =>
     !row.dependency.isEmpty && row.dependency.front != '['
 
+/-- A caller can complete a private reference and begin another one.
+    Keep eligible receivers separate from fixed inserted syntax. -/
+private structure ProjectionInputs where
+  open_ : Keys := {}
+  fixed : Keys := {}
+
+private def projectionInputs (f : Frame.DeclarationFamily) (b : Review) : ProjectionInputs :=
+  let open_ := f.parameters.foldl (init := ({} : Keys)) fun m p =>
+    if p.input.captured || !b.supplied.isEmpty && !(input? b.supplied p.key).any (·.kind == .caller) then m
+    else m.insert p.key p.key
+  let fixed := b.supplied.filterMap fun _ arg =>
+    if !arg.argument && (arg.text.startsWith "::" && arg.text != "::" ||
+        arg.text.front == '.' && arg.text != ".") then some arg.text else none
+  {open_,fixed}
+
+private def ProjectionInputs.targets (inputs : ProjectionInputs) (text : String) :=
+  if inputs.open_.isEmpty then [] else
+    (qualifierTargets text inputs.open_ (fun _ => true) true).map Prod.snd
+
+private def offeredPrice (b : Review) (site : Origin) (args : Thunk Captured) (term : String) : Observed :=
+  let ts := Review.selectorTokens b args term (codeTokens site term)
+  (openSelections b site {} args ts (.offer true)).1
+
 private def projectedGuard (text : String) (supplied := false) :=
   (supplied || text.contains ':') && Frame.FamilyDirective.control? text.toSubstring.trimLeft == some "if"
 
 /-- A condition can qualify the family and select a field across
     whitespace. Retain each complete operand's written supplier. -/
-private def guardOperands (site : Origin) (text : String) (start := 2) : List String := Id.run do
+private def guardTerms (site : Origin) (text : String) (start : Nat) (retain : Token → String → α) : List α := Id.run do
   let ts := (rejoinedTokens text (codeTokens site text) true).pop
   let mut out := []
   let mut stop := start
@@ -2172,8 +2226,23 @@ private def guardOperands (site : Origin) (text : String) (start := 2) : List St
       stop := stop + label.extra
     if ts[stop]?.any (·.text == ".") then stop := stop + 2
     let word := if stop == i+1 then name else String.join ((ts.extract i stop).toList.map (·.text))
-    out := word :: out
+    out := retain ts[i]! word :: out
   return out.reverse
+
+private def guardOperands (site : Origin) (text : String) (start := 2) :=
+  guardTerms site text start fun _ word => word
+
+/-- An inserted expression can finish an existing member and begin
+    a reference in its own module. Keep the site of each leading token. -/
+private def boundGuards (f : Frame.DeclarationFamily) (args : Captured) (values : Keys) :=
+  let names := f.parameters.foldl (init := values) fun names p =>
+    if p.input.captured then names else names.insertIfNew p.key (marker p.key)
+  let row? := selectorRows f names
+  fun i => (row? i).elim #[] fun row =>
+    (guardTerms f.definitionId row.text 2 fun t word =>
+      let owner := issuedSlot row f.body[i]! t none fun key =>
+        if (input? values key).isNone then none else (argument? args key).map (·.site)
+      (word,owner)).toArray
 
 /-- Shorthand uses the enclosing schema. A qualified member takes the
     scope of its leading component, including a supplied column. -/
@@ -2202,6 +2271,8 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
             loops.any (fun l => l.names.contains key || l.names.contains hole) then
           acc.insertIfNew hole hole else acc
     symbolic known text env
+  let syntax_ := Thunk.mk fun _ => projectionInputs f b
+  let guards := Thunk.mk fun _ => boundGuards f known.get syntax_.get.fixed
   let named := namedRows g
   let fixed := if outer?.isSome then literals known.get else {}
   let supplied := outer?.isSome && known.get.values.any (·.any fun a => a.text.contains ':')
@@ -2221,25 +2292,37 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     let some schemas := outer?.map (·.fields) <|> here.bind (·.fields?) | continue
     let text := f.body[i]!
     let test := projectedDirective text.toSubstring.trimLeft
-    if test && !projectedGuard text supplied then continue
-    let values := if test then guardOperands f.definitionId text else Source.tokens text
+    if test && !projectedGuard text true then continue
+    let targets := if test then syntax_.get.targets text else []
+    let inserted := test && !syntax_.get.fixed.isEmpty
+    let supplied := supplied || inserted
+    if test && targets.isEmpty && !supplied && !text.contains ':' then continue
+    let bound := if inserted then guards.get i else #[]
+    let values := if !test then Source.tokens text else if bound.isEmpty then
+      guardOperands f.definitionId text else bound.toList.map Prod.fst
+    let values := if targets.isEmpty then values else values ++ targets.filter (!values.contains ·)
     if values.isEmpty then continue
     let loops := here.elim [] (·.loops)
     let b := before i
     let (column,inputs) := schema?.getD (b,known)
-    for word in values do
+    for word in values, j in [:values.length] do
+      let owner? := bound[j]?.bind Prod.snd
       let loops := here.elim [] (·.forTerm word)
       if word == "(" || word == ")" then
         inside := !test && word == "("
         continue
       let mut term := word
+      let open_ := targets.contains word
+      let prices := fun home args name =>
+        let direct := selectableCodes b home fixed true args name
+        if open_ then offeredPrice b home args name ++ direct else direct
       if inside then
         let key := (g.sites[i]?.getD 0,word)
         if pieces.contains key then continue
         pieces := pieces.insert key
       else if let some (offset,_,_) := Frame.CodeColumns.operand? word then
         term := word.drop offset
-      else
+      else if !open_ then
         if supplied then
           let read := suppliedCode b f.definitionId
           if !test || loops.isEmpty || !word.contains '.' then out := fromLoops read known loops word ++ out
@@ -2248,24 +2331,29 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
             out := terms.toList.flatMap (read args) ++ out
         continue
       let root := fun (s : String) => if s.startsWith ".." then s.drop 2 else s
-      let sites := if !named || loops.isEmpty || (root term).front != '{' then {} else origins i (root term)
-      if loops.isEmpty then
+      let sites : CellSites := if let some home := owner? then {defaults := [home]} else
+        if !named || loops.isEmpty || (root term).front != '{' then {} else origins i (root term)
+      if loops.isEmpty && owner?.isNone then
         term := nameOf known term
         if inside then bytes := selectableBytes b f.definitionId fixed known term ++ bytes
-        else out := selectableCodes b f.definitionId fixed true known term ++ out
+        else out := prices f.definitionId known term ++ out
         continue
       let (args,terms) := loopRows (bind false loops) known loops term
       for name in terms do
         let name := nameOf args name
         let homes := sites.read (root name)
         for home in (if homes.isEmpty then [f.definitionId] else homes) do
-          let (index,shown) := priceName providers f.definitionId home (root term)
+          let receiver := root term
+          -- A single supplied expression can name several private fields.
+          -- Preserve their complete names under the supplier's key.
+          let key := if owner?.isSome then marker (leadingName receiver) else receiver
+          let (index,shown) := priceName providers f.definitionId home key
           providers := index
           if inside then
             for (label,value) in selectableBytes b home fixed args name do
               bytes := (shown label,value) :: bytes
           else
-            let prices := selectableCodes b home fixed true args name
+            let prices := prices home args name
             out := (if home.1 == f.file then prices else shownPrices shown prices) ++ out
     if test then continue
     let keys := here.elim ids.get (·.bindings)
@@ -6469,7 +6557,7 @@ private def callInputs (site : Origin) (available : Links) (args : List Operand)
     (spelled : Operand → Option Spelling := fun _ => none) (tuple? : Option Nat := none)
     (privateSlots : Keys := {}) (roles : Operand → Option RoleSource := fun _ => none)
     (marker? : Option OperandScope := none) (sources : Std.HashMap String RowOperand := {})
-    (types : Std.HashMap String TypeOperand := {}) :
+    (types : Std.HashMap String TypeOperand := {}) (offers := false) :
     Captured × Links × List Actual :=
   -- A caller can pass a projection or a parenthesized expression.
   let parameters := Thunk.mk fun _ => publicLinks available
@@ -6487,7 +6575,7 @@ private def callInputs (site : Origin) (available : Links) (args : List Operand)
     let alias? := input? values text
     let (direct,observed,members) := if !(p.input.captured && (source? matches some (.capture ..))) &&
         alias?.isNone && !omitted p &&
-        (text.contains ':' || text.contains '.' || nameApplication values.contains text) then
+        (offers || text.contains ':' || text.contains '.' || nameApplication values.contains text) then
       read text else (false,[],[])
     let issued? := if types.isEmpty then none else types[p.key]?
     let link := alias?.getD <|
@@ -11246,8 +11334,18 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               fixedArgument b home (syntaxBindings known names text) true text observed
                 fun root => f.statements && f.locals.keys.contains root
           let supply := issue f.definitionId local_ bindings
+          -- Only an interpolation or a separate operand can complete
+          -- the previous word. A tuple of names needs no suffix plan.
+          let joined := projected && target.operands.any fun p =>
+            !omitted p && (operandText p).any fun c => c.isWhitespace || c == '{' || c == '`'
+          let receivers : ProjectionInputs := if joined then projectionInputs f b else {}
           let read := fun (bindings : Thunk Captured) text =>
             let (direct,values) := operandCodes b f.definitionId bindings text
+            let extra := (receivers.targets text).flatMap (offeredPrice b f.definitionId bindings)
+            let extra := if receivers.fixed.isEmpty || (mentions receivers.fixed {} text).isEmpty then extra else
+              issuedOperand b f.definitionId bindings (rejoinedTokens text (codeTokens f.definitionId text) true).pop ++ extra
+            let direct := direct && extra.isEmpty
+            let values := extra ++ values
             if nameApplication bindings.get.contains text then
               let (chosen,members) := nameOperands f {b with supplied := links.get} bindings text
               (false,chosen ++ values,members)
@@ -11457,6 +11555,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                           (initializer := choices?.isSome)
                     if p.input.captured then keys else inputLayouts b fields p.key keys)
                   spelled tuple? privateSlots roles target.marker? (sources := carried) (types := namesAt)
+                  (offers := !receivers.open_.isEmpty || !receivers.fixed.isEmpty)
                 let mut links := links
                 if !slots.isEmpty then
                   let (next,owners) := retainParts slots links (← get).tuples
