@@ -5224,6 +5224,11 @@ a caller can still pass a scalar member.
 If your call passes only a catalog to a helper that reads
 `book::{field}` with `syntax field=fee[0]`, the expansion records
 `book::fee`. That read leaves other columns private.
+If the completed operand selects the same column, the expansion
+keeps the written slot. When another module supplies its own
+`Rates::fee[0]` to the helper, look for a separate entry for that
+column even if both have the same type.
+Selections of different named members also keep distinct entries.
 A default such as `syntax list=T.rows` can supply an offset row
 for iteration over `list[0]`. If an import also supplies a flat
 table called `T.rows`, check `columnTypes` for its scalar type.

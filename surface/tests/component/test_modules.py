@@ -8741,6 +8741,52 @@ pub family Make name mark key
         for form in (named, row, suffix):
             self.assertEqual(review("f64", "u8", *form), review("f64", "f32", *form))
 
+    def test_a_completed_byte_read_keeps_its_selected_member(self):
+        step = """pub fragment Step(place dst,syntax first,syntax second,syntax item=Next.data)
+  dst=word(first) +% word(second::{item}[0])
+"""
+        lib = """import step (Step)
+codes Rates columns data:bytes
+  Item "p"
+  Next "q"
+pub fragment Read(place dst,syntax book=Rates)
+  expand Step(dst,Rates::Item.data[0],book)
+"""
+        api = request("api", path="lib.vive", source=lib, files={"step.vive": step})
+        use, = api["templates"]["Read"]["expansions"]
+        self.assertCountEqual([k.split("::")[-1] for k in use["columnTypes"]], ["Item.data", "Next.data"])
+
+    def test_equal_column_types_keep_their_distinct_suppliers(self):
+        step = """pub fragment Step(place dst,syntax first,syntax second,syntax column=fee[0])
+  dst=word(first) +% word(second::{column})
+"""
+        mid = """import step (Step)
+table Rates
+  columns fee:f64
+  16777225
+pub fragment Mid(place dst,syntax first,syntax book=Rates)
+  expand Step(dst,first,book)
+"""
+        lib = """import mid (Mid)
+table Rates
+  columns fee:f64
+  16777217
+pub fragment Read(place dst,syntax first=Rates::fee[0])
+  expand Mid(dst,first)
+"""
+        def columns(a, b):
+            files = {"step.vive": step, "mid.vive": mid.replace("f64", b)}
+            api = request("api", path="lib.vive", source=lib.replace("f64", a), files=files)
+            use, = api["templates"]["Read"]["expansions"]
+            return use["expansions"][0]["columnTypes"]
+
+        same = columns("f64", "f64")
+        left, right = columns("f32", "f64"), columns("f64", "f32")
+        self.assertEqual(list(same.values()), ["f64", "f64"])
+        self.assertEqual(left.keys(), same.keys())
+        self.assertEqual(right.keys(), same.keys())
+        self.assertNotEqual(left, right)
+
     def test_an_omitted_index_selects_one_column_of_the_supplied_table(self):
         step = """pub fragment Step(place dst,syntax book,syntax field=fee[0])
   dst=word(book::{field})

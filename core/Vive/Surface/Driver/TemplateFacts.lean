@@ -887,6 +887,8 @@ private structure IndexedRead where
   name : String
   ty : String
   traversal? : Option Traversed := none
+  target? : Option (String × String) := none
+  member? : Option String := none
 
 private abbrev BodyRead := Observed × List IndexedRead × Option TypeOperands × Bool
 private structure BodySite where
@@ -1621,10 +1623,22 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
     earlier.insert p.key (issued? <|> value)
 
 private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
-    (site : Token) (catalog field : String) : Option String := do
-  let root := {site with text := catalog}
-  let item ← (tables.readColumn (some symbols) codes root field).toOption
-  return item.valueType
+    (site : Token) (catalog field : String) : Option Frame.TableRead :=
+  (tables.readColumn (some symbols) codes {site with text := catalog} field).toOption
+
+private def IndexedRead.column (home name : String) (item : Frame.TableRead) : IndexedRead :=
+  {name,ty := item.valueType,target? := some (home,item.target.text)}
+
+/-- Keep each written slot. A completed operand may also select a
+    column from another module or a different row of the same worker. -/
+private def supplementColumns (written extra : List IndexedRead) :=
+  if written.isEmpty then extra else if extra.isEmpty then written else
+  let key? := fun (r : IndexedRead) => r.target?.map fun target => (target,r.member?,r.ty)
+  -- A duplicate display name exposes only the last assignment.
+  let slots := written.filterMap fun r =>
+    if r.traversal?.isSome then none else some (r.name,key? r)
+  let shown := Std.HashSet.ofList ((Std.HashMap.ofList slots).values.filterMap id)
+  written ++ extra.filter fun r => !(key? r).any shown.contains
 
 /-- Adding a flat table under the same qualified name must leave the
     existing offset requirement intact. -/
@@ -1635,7 +1649,7 @@ private def reportIndexes (row : Json) (reads : List IndexedRead) : Json :=
   add (add row "rowTypes" rows) "columnTypes" columns
 
 private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
-    (catalog name key : String) (site : Token) (select : String → Bool) : List IndexedRead :=
+    (home catalog name key : String) (site : Token) (select : String → Bool) : List IndexedRead :=
   let fields := choices key fun _ => Id.run do
     let group := (codes.group? catalog).bind fun g => g.columns.get.val.toOption
     let fields := (group.getD #[]).map (·.field)
@@ -1645,7 +1659,7 @@ private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols
       if id.startsWith stem then some (id.drop stem.length) else none
   fields.toList.filterMap fun field =>
     if !select (catalog ++ "::" ++ field) then none else
-    (indexedType? tables symbols codes site catalog field).map fun ty => {name := name ++ "::" ++ field,ty}
+    (indexedType? tables symbols codes site catalog field).map (IndexedRead.column home (name ++ "::" ++ field))
 
 private inductive SelectorUse where
   | operand (read? : Option (String → Observed))
@@ -1960,7 +1974,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       -- A whole syntax member can carry its own index. A generated
       -- code member can also index a column in a same-named table.
       if caller && (!indexed || tail?.isSome) && symbols.contains catalog then
-        let read := fun col keep => indexedChoices tables symbols {} catalog name col ts[i]! keep
+        let read := fun col keep => indexedChoices tables symbols {} home catalog name col ts[i]! keep
         if openKey then columns := read key lexical ++ columns
         else if !attr.isEmpty && !Frame.CodeRead.isProperty (key == "*") attr then
           let col := Source.labelName attr
@@ -1989,7 +2003,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
             let term := (indexedWord label input suppliedColumns).2
             let col := Source.labelName ((term.takeWhile (· != '[')).trim)
             if Identifier.valid col true then col else key
-        columns := indexedChoices tables symbols codes catalog name field ts[i]! lexical ++ columns
+        columns := indexedChoices tables symbols codes home catalog name field ts[i]! lexical ++ columns
         if hidden || !(bare || cell) && alias?.isSome then continue
         -- A syntax operand can finish a member read and supply the
         -- column receiving the index, as in Item.rank+%Buyer::fee.
@@ -2030,14 +2044,15 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         if let .column c := read then
           if b.tableSibling root (catalog ++ "::" ++ c.field) then continue
         let cell? := if !caller then none else match read with
-          | .column c => (indexedType? tables symbols codes ts[i]! catalog c.field).filter (· != "word")
+          | .column c => (indexedType? tables symbols codes ts[i]! catalog c.field).filter (·.valueType != "word")
           | _ => none
         -- An index after Item.data selects a byte within that member.
-        if bracket && !openKey && cell? != some "bytes" then continue
+        if bracket && !openKey && !cell?.any (·.valueType == "bytes") then continue
         for key in members do
           let label := name ++ "::" ++ key ++ suffix
-          if let some ty := cell? then
-            if (group.value catalog key false).isOk then columns := {name := label,ty} :: columns
+          if let some item := cell? then
+            if (group.value catalog key false).isOk then
+              columns := {IndexedRead.column home label item with member? := some key} :: columns
             continue
           if let some n := scalar? codes ts[i]! ⟨catalog,key,0,read⟩ then
             out := (#[ts[i]!.toSite.token label],n) :: out
@@ -8783,7 +8798,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     layouts.filter (!selected.contains ·) ++ names
   let catalog := {catalog with
     layouts,
-    columnTypes := catalog.columnTypes ++ added.columnTypes,
+    columnTypes := supplementColumns catalog.columnTypes added.columnTypes,
     direct := catalog.direct ++ added.direct}
   let mut defaults := #[]
   if args.any omitted then
