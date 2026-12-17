@@ -3088,13 +3088,13 @@ private def issuedLayouts? (b : Review) (path : CallPath)
   let guarded := mixed || path.guarded?.isSome
   -- Read the omitted invocation and its symbolic counterpart through
   -- the same binder. Each operand keeps the file that supplied it.
-  let read : Invocation → Bool → Option BoundFields := fun node symbolic => do
+  let read : Invocation → Bool → Bool → Option BoundFields := fun node symbolic held => do
     let guarded? := if guarded || symbolic then some path.root else none
     let rows ← rows? (if guarded?.isSome then node.guardedCall else node.withConstants path.root)
     if guarded?.isNone then
       for row in rows.pop do
         guard (!(← (lex file row.text 1).toOption).any (openName #[row.origin]))
-    let (sites,ts,_,_) ← (issuedSpelling file rows 0 true (guarded? := guarded?) (openRows := false)).toOption
+    let (sites,ts,_,_) ← (issuedSpelling file rows 0 true (offer := held) (guarded? := guarded?) (openRows := false)).toOption
     let ts := if symbolic then Frame.rowTemplate (node.residualTokens ts) else ts
     let mut start := 0
     let mut refs : List TypeSelection := []
@@ -3136,7 +3136,9 @@ private def issuedLayouts? (b : Review) (path : CallPath)
             -- When just the later slot is supplied, the default prefix
             -- keeps its own scope. Rebind that omission below.
             let key := leadingName choice
-            if (choice.replace key "").contains '{' then prefixes := Frame.Family.roleKey key :: prefixes
+            let rest := choice.replace key ""
+            if rest.contains '{' || !rest.isEmpty && rest.front != '.' then
+              prefixes := Frame.Family.roleKey key :: prefixes
           else if choice.contains '{' then
             refs := (matched names lookup choice).reverse ++ refs
           else if let some key := lookup choice then
@@ -3145,7 +3147,7 @@ private def issuedLayouts? (b : Review) (path : CallPath)
         if openName sites t then
           closed := false
           continue
-        if path.optional && guarded then
+        if !held && path.optional && guarded then
           let site := t.toSite
           let row := sites[site.sourceLine-1]!
           if ((row.token site.sourceColumn).operandUses row site.sourceColumn).any (suppliedOperand path.root) then
@@ -3155,11 +3157,30 @@ private def issuedLayouts? (b : Review) (path : CallPath)
           if let some key := lookup owner then refs := {key} :: refs
           else closed := false
     guard (symbolic || !refs.isEmpty || !ts.pop.any (fun t => t.toSite.sourceLine == rows.size))
+    -- If a public input names a column, changing it can unbind a
+    -- distinct protected use with the same sample spelling. Preserve
+    -- the other lexical alternatives for an open field.
+    if symbolic && closed && !exact then
+      for row in rows.pop do
+        unless row.text.contains '`' && Frame.FamilyDirective.control? row.text.toSubstring.trimLeft == some "for" do continue
+        let words ← (lex file row.text 1).toOption
+        let some stop := Frame.Family.loopSeparator? words 2 (fun _ => false) | continue
+        let supplied := fun (t : Token) =>
+          let col := t.sourceColumn
+          ((row.origin.token col).operandUses row.origin col).any (suppliedOperand path.root)
+        if words.any supplied 2 stop && words.any (fun t => t.text.startsWith "`") 2 stop then
+          closed := false
+          break
     return {refs := refs.reverse,closed,exact,prefixes := prefixes.eraseDups}
   let node ← (path.guarded?.getD path.call?).get
+  let specialize := fun (keep : Frame.TemplateFormal → Bool) =>
+    let parameters := path.root.parameters.map fun p =>
+      if keep p then p else {p with default? := none}
+    let first := CallPath.start {path.root with parameters} b.subject (.pure node.prepared.families.definitions)
+    first.call?.get.bind path.issueFrom
   let symbolic : Thunk (Option BoundFields) := Core.deferredIndex fun _ => do
     let marked ← (← path.guardedInput? <|> path.marked?).get
-    let mut offered ← read marked true
+    let mut offered ← read marked true false
     -- Keep this default in its defining scope. The other operands
     -- remain symbolic even when a caller supplies them through a range.
     for key in offered.prefixes do
@@ -3173,11 +3194,8 @@ private def issuedLayouts? (b : Review) (path : CallPath)
       let omitted := path.root.parameters.foldr (init := [key]) fun p names =>
         if !names.contains (Frame.Family.roleKey p.key) then names else
           p.default?.elim names fun value => Frame.Family.roleKey value :: names
-      let parameters := path.root.parameters.map fun p =>
-        if omitted.contains (Frame.Family.roleKey p.key) then p else {p with default? := none}
-      let first := CallPath.start {path.root with parameters} b.subject (.pure node.prepared.families.definitions)
-      let call? := first.call?.get.bind path.issueFrom
-      if let some more := call?.bind (fun call => read call true) then
+      let call? := specialize fun p => omitted.contains (Frame.Family.roleKey p.key)
+      if let some more := call?.bind (fun call => read call true false) then
         let closed := offered.closed && more.closed && !more.prefixes.contains key
         offered := {offered with closed,refs := offered.refs ++ more.refs}
       else offered := {offered with closed := false}
@@ -3186,7 +3204,15 @@ private def issuedLayouts? (b : Review) (path : CallPath)
   -- the omitted invocation. A replaceable field needs both views.
   let common? := if input || path.optional && !guarded then none else
     symbolic.get.filter fun r => r.closed && r.exact && !r.refs.isEmpty
-  let concrete? := common? <|> read node false
+  -- Replacing a list supplies all its cells. On the omitted path
+  -- only earlier inputs can open a test in a literal row.
+  let list? := fun (_ : Unit) => do
+    let list := fun (p : Frame.TemplateFormal) => p.default?.any (·.startsWith "[")
+    guard (path.root.parameters.any list)
+    let fields ← read (← specialize list) false true
+    guard (!fields.refs.isEmpty)
+    return fields
+  let concrete? := common?.orElse list? <|> read node false false
   let selection ← concrete? <|> symbolic.get
   let fixed := selection.refs
   -- When the receiver bound every field, its own rows determine the

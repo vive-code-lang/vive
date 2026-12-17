@@ -13449,6 +13449,27 @@ pub fragment Send(place data, syntax call, syntax which=K, syntax on=0)
         before = review(leading, local, wire, [1, 2, 1, 2])
         after = review(leading.replace("B as R_B", "A as R_B"), local, wire, [1, 2, 1, 2])
         self.assertEqual(before["fingerprint"], after["fingerprint"])
+        rows = """import wire (A as K, B as Choice)
+fragment Pick(place data, syntax call, syntax columns)
+  static for (go,key) in columns
+    static if go == 1
+      expand call(data,{key}.tag,513)
+pub fragment Send(place data, syntax call, syntax ready=0, syntax rows=[({ready},K),(0,Choice)])
+  expand Pick(data,call,rows)
+"""
+        use = app.replace("Send(dst,Write)", "Send(dst,Write,1)")
+        selected = review(rows, use, wire, [255, 1, 2, 255])
+        unused_alias = review(rows.replace("B as Choice", "A as Choice"), use, wire, [255, 1, 2, 255])
+        self.assertEqual(selected["fingerprint"], unused_alias["fingerprint"])
+        named_column = """import wire (A as B_A_A, B as B_A_C)
+pub fragment Send(place data, syntax call, syntax `post`=A, syntax post_=A, syntax prefix=B)
+  static for `post` in [C]
+    expand call(data,{prefix}_{post}_{post_}.tag,513)
+"""
+        use = app.replace("Send(dst,Write)", "Send(dst,Write,A,C)")
+        selected = review(named_column, use, wire, [255, 255, 1, 2])
+        redirected = review(named_column.replace("B as B_A_C", "A as B_A_C"), use, wire, [255, 1, 2, 255])
+        self.assertNotEqual(selected["fingerprint"], redirected["fingerprint"])
         for original in (source, named, guarded, unused):
             swapped = original.replace("A as K, B as R", "B as K, A as R")
             self.assertNotEqual(observe(original, [255, 1, 1, 2]), observe(swapped, [255, 1, 2, 2]))

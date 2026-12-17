@@ -6823,6 +6823,10 @@ Review both fields even if `spare` defaults to zero.
 With `syntax rows=[({ready},K),(0,R)]`, both tests read zero
 when `ready` defaults to zero. An override of `ready` can still
 select `K`. Review its layout even if the omitted call writes nothing.
+If the list itself is a public input, keep its default while you
+review overrides of `ready`. A fixed zero in another row still
+disables that row. Supplying a new list gives its cells the
+caller’s bindings.
 For `static for (a,b) in [(B,which),(A,T)]` sending `{a}_{b}.tag`,
 a caller can replace the default `K` for `which` with `R`. Check
 the binding of `B_R` in `matchedImports` even if `B_K` and
@@ -6839,6 +6843,12 @@ leave `head` at its default. Review `{head}_{tail}` as the provider’s
 is `head=B_{base}`, `Send(dst,Write,X,..,R)` can select the provider’s
 `B_X_R`. If the same input supplies both components, the caller
 cannot replace only one of them.
+A syntax input can also name a protected column. With
+``syntax `post`=A, syntax post_=A, syntax prefix=B`` and
+``static for `post` in [C]``, supplying `A,C` for the first
+two inputs makes `{prefix}_{post}_{post_}.tag` select the
+provider’s `B_A_C`. Review that binding even if the omitted
+call selected `B_A_A`.
 If the helper uses `static for i,K in rows` and `static if i == 0`,
 check the first row’s call and the calls in `static else` for
 the remaining rows. If a row supplies `dst` as a layout name,
