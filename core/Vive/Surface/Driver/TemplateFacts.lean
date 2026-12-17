@@ -1651,6 +1651,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
   let mut out := prices
   let mut columns := []
   let parts := args.map (nameParts · fixed)
+  let slots := args.map markers
   let named := !(use matches .body false | .operand _)
   let suppliedColumns := if named then args.map columnParts else .pure {}
   let heads := Thunk.mk fun _ => rowHeads args.get ts
@@ -1684,18 +1685,31 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         (name.back == '}' || ts[end_+1]!.text.front == '{') then
       (name ++ ":" ++ ts[end_+1]!.text,end_+2) else (name,end_)
     let last := label?.getD name
+    -- An open operand can supply either a dotted field or an index.
+    -- Fixed operands come from the bound initializer or statement.
+    let tail? : Option String := ts[end_]?.bind fun t => do
+      guard (subset?.isNone && label?.isSome && (Frame.Family.bracedName t.text || Identifier.valid t.text || t.text.front == '`'))
+      let slot := if t.text.front == '{' then
+        (input? slots.get t.text).getD t.text else marker t.text
+      guard (b.syntaxInput slot)
+      return slot
     let bracket := indexedAt ts i end_
     let whole? := if bracket || !named || i < 2 && last.back != '}' && !input then none else
       let input := if last.back != '}' then last else
         "{" ++ (last.toSubstring.takeRightWhile (· != '{')).toString
       (argument? args.get input).filter Fixed.indexed
-    let indexed := bracket || use matches .offer _ || whole?.isSome && (input || last.back == '}' || traversal i)
+    let indexed := bracket || (use matches .offer _) || caller && tail?.isSome ||
+      whole?.isSome && (input || last.back == '}' || traversal i)
     unless label?.isSome || caller && indexed do
       if let .operand (some read) := use then out := read root ++ out
       continue
     if hidden?.any (fun hide => hide ts[i]!) then
-      if subset?.isNone then continue
-      if let .initializer sites _ _ := use then
+      if subset?.isNone then
+        let .initializer sites .. := use | continue
+        let some next := ts[end_]? | continue
+        let some row := sites[next.sourceLine-1]? | continue
+        unless (next.text == "." || next.text == "[") && (row.token next.sourceColumn matches .bound ..) do continue
+      else if let .initializer sites .. := use then
         let t := ts[j]!
         if t.sourceLine == t.line && (Frame.assemblyAt? sites t.toSite).isNone && sites[t.sourceLine-1]?.all
             (fun row => row.token t.sourceColumn matches .literal) then continue
@@ -1704,7 +1718,11 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       rowName suffix && traversal i
     let family := row?.elim path Prod.fst
     let label := label?.getD (row?.elim "" Prod.snd)
-    let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
+    -- A forwarded operand can end at the dot. Only its receiving
+    -- expression has the field, so this prefix grants no ordinal.
+    let some (field,stop) := (if ts[end_]?.any (·.text == ".") then
+      ts[end_+1]?.map fun t => (t.text,end_+2)
+      else some (tail?.elim ("",end_) fun slot => (slot,end_+1))) | continue
     let target? : Option Fixed := match use with
       | .initializer sites _ captured =>
         -- residualWords numbers the open static slots. Their first
@@ -1747,7 +1765,6 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     let membership := subset?.isSome || label == "*" && field.isEmpty
     let supplied := alias?.isSome || input || named && row?.isSome || !caller && membership ||
       caller && (argument? args.get (leadingName family)).isSome
-    let stop := if field.isEmpty then end_ else end_+2
     unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do
       unless amounts.any (fun (j,_) => i ≤ j && j < stop) do continue
     if (use matches .body _) && label?.isSome && (label.contains '{' || field.contains '{') then
@@ -1815,7 +1832,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       let lexical := fun n => !b.tableSibling root n
       -- A whole syntax member can carry its own index. A generated
       -- code member can also index a column in a same-named table.
-      if !indexed && caller && symbols.contains catalog then
+      if caller && (!indexed || tail?.isSome) && symbols.contains catalog then
         let read := fun col keep => indexedChoices tables symbols {} catalog name col ts[i]! keep
         if openKey then columns := read key lexical ++ columns
         else if !attr.isEmpty && !Frame.CodeRead.isProperty (key == "*") attr then
@@ -1910,6 +1927,18 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     (read false amount role none [] issued).1
   return read joint terms use hidden? amounts prices
 
+/-- Bare inputs have no braces. Only a name after a member can
+    provide its suffix, so avoid reading ordinary literal expressions. -/
+private def spacedMember (text : String) : Bool := Id.run do
+  let start := Vive.Text.findPair text ':'
+  for i in [start+3:text.utf8ByteSize] do
+    if Lexer.byteAt text i > Lexer.ascii ' ' then continue
+    let c := Lexer.byteAt text (i-1)
+    if Lexer.letter c || Lexer.digit c || c == Lexer.ascii '`' || c == Lexer.ascii '*' then
+      let next := Lexer.byteAt text (Vive.Text.scan text Char.isWhitespace i)
+      if Lexer.letter next || next == Lexer.ascii '`' then return true
+  return false
+
 /-- A caller can replace a syntax default with another member or field
     of a private family. The fixed rows have already been substituted. -/
 private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substitution.Bindings) (cell : Bool) (args : Thunk Captured)
@@ -1925,7 +1954,7 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
       let key := catalogKey origin (text.dropRight 4) ref name ++ "::[]"
       return (#[(Site.atPosition origin.2 1).token key],0)
   let qualified := text.contains ':' || text.contains '.'
-  let dynamic := operand?.isSome || text.contains '{' || text.contains ':' && b.hasStaticInput
+  let dynamic := operand?.isSome || text.contains '{' || text.contains ':' && (b.hasStaticInput || spacedMember text)
   unless qualified || dynamic || cell do return []
   let tokens := if cell then #[(Site.atPosition origin.2 1).token text] else codeTokens origin text
   let out := if qualified then codeReads b origin args tokens else []
@@ -5727,7 +5756,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
       (path.selected || scalar && !path.steps.isEmpty && lists.all fixed)
   let selected := supplied || path.closed && scalar && (path.selected ||
     (written.at? line).any (fun g => !g.loops.isEmpty) ||
-    (holeNames source).any fun key => (argument? inputs.get (marker key)).isSome)
+    spacedMember source || (holeNames source).any fun key => (argument? inputs.get (marker key)).isSome)
   guard (typed || selected || openRow || call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
     Frame.Logical.CodeScope.Formula.present (codeTokens family.definitionId source) || scalar && joinedCatalog source)
   let scopes := if selected then written else scopes
@@ -6391,9 +6420,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       next := stop
       let site := scopes.at? i
       -- A row can supply a selector to a later indexed read.
-      let grouped := if f.statements && !call && text.contains '(' then (Frame.FamilyBody.group f.body i true).2 else text
+      let grouped := if !call && text.contains '(' && (f.statements || Vive.Text.hasPair text ':') then
+        (Frame.FamilyBody.group f.body i true).2 else text
       let column := text.contains '[' && site.any (!·.loops.isEmpty)
-      let computed := f.statements && (grouped.contains '{' || grouped.contains '`' &&
+      let computed := f.statements && (grouped.contains '{' || supplied.get && spacedMember grouped || grouped.contains '`' &&
         Vive.Text.hasPair grouped ':' && joinedCatalog grouped) && (price grouped || guarded && column)
       let indexed := computed || hasSelector text || column
       let scope := shadows?.elim scope fun shadow => scope.map (shadow i)
@@ -6527,7 +6557,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
               let source? := if home.1 == f.file then none else some (home,text)
               (source?,selectAt false home .input view args word)
           else
-          if supplied.get || word.contains '{' || view.hasStaticInput then
+          if supplied.get || word.contains '{' || view.hasStaticInput || spacedMember word then
             [(none,select (.body supplied.get) view args word)] else []
         if loops.isEmpty then choose scope text else
           let loops := project loops
@@ -6567,7 +6597,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
               issuedColumn scalar groups root
             let selected := rows?.isSome || direct || holes.any (issuedColumn scalar groups)
             read (rows?.getD (group.scalarRowsFor holes)) term selected exact
-      else read loops text false #[]
+      else read loops grouped false #[]
       let named := !loops.isEmpty && !owners.get.2.isEmpty
       if named then issuers := captures.get.issuers
       for (source?,values,fields) in rows do
@@ -6632,7 +6662,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
       -- A syntax member can supply the dot and the stored field together.
       if indexed || (text.contains '[' && hasSelector text) ||
-          ((text.contains '.' || text.contains '{') && Vive.Text.hasPair text ':') then
+          ((text.contains '.' || text.contains '{') && Vive.Text.hasPair text ':') || spacedMember text then
         columnTypes := (selectAt false f.definitionId .input b inputs text).2 ++ columnTypes
     let contexts := if !f.statements && text.contains '.' && b.hasTypes.get then workers.get.getD p.key [] else []
     if contexts.isEmpty then
@@ -11399,7 +11429,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           (g.parameters.any fun p => (p.input matches .capture (.value (some _))) || p.default?.isSome) &&
           (g.parameters.any fun p =>
             (path.selected && (path.closed || path.optional) && !p.input.captured) ||
-              p.default?.any (fun text => text.contains '{' || text.contains '`' ||
+              p.default?.any (fun text => text.contains '{' || text.contains '`' || spacedMember text ||
                 path.selected && (Vive.Text.hasPair text ':' || !(mentions (placeholders g).get {} text).isEmpty)) ||
               match p.input with
               | .capture (.value (some ty)) => ty.val.contains '{' || ty.val.contains '`'

@@ -944,6 +944,13 @@ the decimal spelling of an unsigned word without leading zeros.
 A public syntax input in `Fee::{key}` can supply a column along
 with the member. Review MUST include selectable unsigned cells
 such as `Fee::Item.rank` even if the default supplies just `Item`.
+If a separate syntax input follows a fixed member, it can supply the
+dot and field together. Review of `word(Fee::Item {key})` MUST include
+each selectable column of `Item` even when the explicit hole
+selects a protected input. If a helper gets the dot and
+field in separate fixed operands, review MUST include the selected
+cell. An unfinished dot MUST NOT add an ordinal. If the operand
+supplies an index, review MUST include the indexed column's type.
 For a selectable floating-point cell, `columnTypes` MUST include its type.
 The same review applies to a worker emitted by a declaration family.
 A fixed argument or a row supplying `` Item.`mask` `` MUST select the

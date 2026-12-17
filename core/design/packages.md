@@ -5084,6 +5084,14 @@ floating-point cell such as `Names::{key}.label`, the name also
 identifies the member. If a caller supplies `Item.data` to
 `Prices::{field}[i]`, the index selects a byte within that cell.
 Renaming `Item` changes the `Prices::Item.data` entry.
+In `word(Prices::Item {suffix})`, the caller can supply `.rank`.
+Check `Prices::Item.rank` even when `{suffix}` selects a protected
+`` syntax `suffix` `` input.
+The same entry applies if a helper takes `.` and `rank` separately.
+If an argument ends in `Prices::Item.`, the next operand can
+complete the field. This prefix does not read the ordinal of `Item`.
+For `word(Prices::rank {suffix})` and `[0]`, look for the indexed
+column `Prices::rank` in `columnTypes`.
 An open member can also select `*.len`. Adding a row changes
 `Prices::*.len` in `constants`.
 A caller can pass `fee[0]` to `word(Prices::{key})` to index

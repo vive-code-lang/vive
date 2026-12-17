@@ -8081,6 +8081,53 @@ pub fn main() -> n:word
         self.assertEqual(review(11, "Item"), review(13, "Item"))
         self.assertNotEqual(review(11, "choice", "f32"), review(11, "choice", "f64"))
 
+    def test_a_syntax_operand_can_finish_a_code_selection(self):
+        def review(selector, amount, other, kind="u8", key="field"):
+            term = f"word(Fee::{selector})"
+            if selector == "rank field":
+                fn = f"pub fragment Read(place dst,syntax field,n:word={term})\n  dst = n"
+                arg = ",[0]"
+            elif selector == "Item dot field":
+                fn = (f"fragment Pick(place dst,syntax dot,syntax field)\n  dst = {term}\n"
+                      "pub fragment Read(place dst)\n  expand Pick(dst,.,rank)")
+                arg = ""
+            else:
+                fn = f"pub fragment Read(place dst,syntax {key})\n  dst = {term}"
+                arg = ",.rank"
+            src = f"codes Fee columns rank:{kind}\n  Item {amount}\n  Other {other}\n{fn}\n"
+            buyer = f"import lib (Read)\npub fn main() -> r:word\n  expand Read(r{arg})\n"
+            run = request("run", path="main.vive", source=buyer, files={"lib.vive": src}, entry="main")
+            self.assertEqual(run["observation"]["result"], 16777216 if kind == "f32" else amount)
+            return request("api", path="lib.vive", source=src)["fingerprint"]
+
+        for selector in ("Item {field}", "Item field", "Item\n    {field}", "Item dot field"):
+            original = review(selector, 11, 3)
+            self.assertNotEqual(original, review(selector, 17, 3))
+            self.assertEqual(original, review(selector, 11, 5))
+        self.assertNotEqual(review("Item {field}", 11, 3, key="`field`"),
+                            review("Item {field}", 17, 3, key="`field`"))
+        self.assertNotEqual(review("rank field", 16777217, 3, "f32"),
+                            review("rank field", 16777217, 3, "f64"))
+
+    def test_a_partial_code_selection_does_not_read_an_ordinal(self):
+        app = "import lib (Read)\npub fn main() -> r:word\n  expand Read(r)\n"
+
+        def review(rows, want):
+            lib = """codes Fee columns rank:u8 weight:u8
+%s
+fragment Step(place dst,syntax op=.weight+Fee::Item.,n:word=word(Fee::Item {op} rank))
+  dst = n
+pub fragment Read(place dst)
+  expand Step(dst)
+""" % rows
+            run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="main")
+            self.assertEqual(run["observation"]["result"], want)
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        original = review("  Item 5 11\n  Other 1 4", 16)
+        self.assertEqual(original, review("  Other 1 4\n  Item 5 11", 16))
+        self.assertNotEqual(original, review("  Item 7 11\n  Other 1 4", 18))
+
     def test_an_index_can_address_a_byte_within_a_supplied_member(self):
         def review(member):
             lib = f"""codes Fee columns data:bytes
@@ -8112,9 +8159,10 @@ pub family Make name mark key
         named = ("  codes Price_{mark} columns fee_{mark}:word\n    Item 5\n", "Item.{key}", "fee_A")
         row = ("  codes Price_{mark} columns fee_A:word fee_B:word\n    Item_{mark} 5 6\n",
                "Item_{key}.fee_{key}", "A")
-        for form in (indexed, named, row):
+        suffix = (named[0], "Item {key}", ".fee_A")
+        for form in (indexed, named, row, suffix):
             self.assertNotEqual(review("f64", "u8", *form), review("f32", "u8", *form))
-        for form in (named, row):
+        for form in (named, row, suffix):
             self.assertEqual(review("f64", "u8", *form), review("f64", "f32", *form))
 
     def test_an_omitted_index_selects_one_column_of_the_supplied_table(self):
