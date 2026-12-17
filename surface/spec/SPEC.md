@@ -1510,6 +1510,8 @@ another pair of braces around one name. Such a name keeps its
 whole operand identity. Joined names retain separate components.
 An explicit input hole in a computed suffix MUST keep its selected
 cell even when the whole input has a different spelling.
+This applies to the computed name in a statement, typed operand or
+default. A column that did not supply the hole MUST NOT add a price.
 When a closed statement fragment computes a catalog name or member
 from a static input, its review MUST include the selected value in
 the catalog's supplying file. A catalog value passed as a static

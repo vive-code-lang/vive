@@ -404,10 +404,13 @@ pub fn run() -> dst:word
 
     def test_a_formula_reads_the_selected_hole_beside_a_whole_name(self):
         provider = """codes Fee = First=1 Left=2
+codes Cost_1 = N=21
+codes Cost_2 = N=22
 bytefields Book_1 7 tag:u8@0
 bytefields Book_2 4 tag:u8@0
 fragment Next(place dst,syntax F,syntax part)
   expand F(dst,Book_{(Fee::{part})})
+  dst = dst +% word(Cost_{(Fee::{part})}::N)
 pub fragment Give(place dst,syntax F,syntax T)
   static for T in [Left]
     expand Next(dst,F,T)
@@ -419,13 +422,21 @@ pub fn run() -> dst:word
   static for {`T`} in [First]
     expand Give(dst,Read,`T`)
 """
-        grants = []
-        for size in (7, 8):
-            lib = provider.replace("7 tag", f"{size} tag")
-            run = request("run", path="app.vive", source=client, files={"lib.vive": lib}, entry="run")
-            self.assertEqual(run["observation"]["result"], size)
-            grants.append(request("api", path="lib.vive", source=lib)["fingerprint"])
-        self.assertNotEqual(*grants)
+
+        def review(lib, app, want):
+            run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+            self.assertEqual(run["observation"]["result"], want)
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        grant = review(provider, client, 28)
+        self.assertNotEqual(grant, review(provider.replace("7 tag", "8 tag"), client, 29))
+        self.assertNotEqual(grant, review(provider.replace("N=21", "N=31"), client, 38))
+
+        fixed = provider.replace("pub fragment Give", "fragment Enter").replace("for T", "for {T}")
+        fixed += "pub fragment Give(place dst,syntax F)\n  expand Enter(dst,F,First)\n"
+        direct = client.partition("  static for")[0] + "  expand Give(dst,Read)\n"
+        grant = review(fixed, direct, 28)
+        self.assertEqual(grant, review(fixed.replace("4 tag", "5 tag"), direct, 28))
 
     def test_a_static_name_offered_by_a_helper_keeps_its_capturing_file(self):
         owner = """import relay (Pass)

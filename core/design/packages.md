@@ -5878,6 +5878,9 @@ even when its layout is an argument to another fragment.
 In `Book_{(Fee::{part})}`, follow the cell that supplies `{part}`.
 If that cell selects `First` and `Fee::First` is 1, check `Book_1`
 even when the whole input `part` says `Left`.
+Use the same cell for `Cost_{(Fee::{part})}::N` in a statement or
+default. If you fix the input to `First` and no other cell supplies
+the hole, edits to `Book_2` leave that approval unchanged.
 If a private helper reads `sizeof<Gate_{(K+1)}>()` only for
 `K == 0`, the approval includes the layout of `Gate_1`. A separate
 literal read of `Gate_2` in that statement stays private.

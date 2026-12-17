@@ -1061,6 +1061,13 @@ private def spellingPart? (arg : Fixed) (hint : Spelling) : Option MemberName :=
   if hint.lexical then some (arg.site,Source.memberName arg.text)
   else hint.whole?
 
+/-- An issued hole beside a whole input can supply a different
+    operand in a computed suffix. A declared slot takes precedence. -/
+private def formulaSlots (args : Captured) (fixed : Keys) :=
+  args.fold (init := fixed) fun keys k arg =>
+    let part? := arg.bind fun a => (a.spelling?.filter (·.openPart)).bind (spellingPart? a)
+    part?.elim keys fun part => keys.insertIfNew (marker k) part.2
+
 private def nameParts (args : Captured) (fixed : Keys) :=
   args.fold (init := fixed) fun names k value =>
     value.elim names fun a => a.spelling?.elim names fun hint =>
@@ -1268,12 +1275,7 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
         if link.argument then keys else
         let number? := args[k]?.join.filter (fun a => a.text.toNat?.isSome)
         number?.elim keys fun a => keys.insert k a.text
-      -- A formula can use a hole whose selected column differs from
-      -- the whole input. A separately declared hole takes precedence.
-      let values := args.fold (init := values) fun keys k arg =>
-        let part? := arg.bind fun a => a.spelling?.bind (spellingPart? a)
-        part?.elim keys fun part => keys.insertIfNew (marker k) part.2
-      let tokens := computedNames (operandBooks b site args original) values args.contains original
+      let tokens := computedNames (operandBooks b site args original) (formulaSlots args values) args.contains original
       if original.size == tokens.size then word else
         Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)
     else word
@@ -1715,7 +1717,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     (joint := false) : Observed × List IndexedRead := Id.run do
   let read := resolvedSelections b origin fixed args
   unless Frame.Logical.CodeScope.Formula.present ts do return read joint ts use hidden? [] []
-  let (terms,amounts) := computedInputs (operandBooks b origin args.get ts) fixed args.get.contains ts true
+  let (terms,amounts) := computedInputs (operandBooks b origin args.get ts) (formulaSlots args.get fixed) args.get.contains ts true
   -- A replaced operand can itself assemble a catalog, label or field.
   -- Resolve it in the supplying scope before reviewing the resulting name.
   let role := match use with | .initializer sites _ => SelectorUse.initializer sites #[] | _ => .input
@@ -2301,7 +2303,8 @@ private def layoutFields (b : Review) (site : Origin) (inputs : Thunk Captured) 
       guard (inputs.get.contains stem)
       return {site,text := t.text}
     let ts := Frame.rowTemplate (codeTokens site t.text)
-    let #[name,_] := computedNames (operandBooks b site inputs.get ts) (literals inputs.get) (fun _ => false) ts | none
+    let keys := formulaSlots inputs.get (literals inputs.get)
+    let #[name,_] := computedNames (operandBooks b site inputs.get ts) keys (fun _ => false) ts | none
     return {site,text := name.text}
   let some arg := issued? <|> member? <|> if t.text.contains '{' then fixedArgument b site inputs.get true t.text
     else some ({site,text := t.text} : Fixed) | return (t,[])
@@ -2631,7 +2634,7 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
   let ts := b.initializerChoices?.elim ts fun names => initializerNames text ts fun key => names.get.types.contains key
   let ts := if issued.isEmpty then ts else initializerNames text ts issued.contains
   let ts := if text.contains '{' && Frame.Logical.CodeScope.Formula.present ts then
-      let keys := loops.reverse.foldl (init := literals known.get) fun keys l =>
+      let keys := loops.reverse.foldl (init := formulaSlots known.get (literals known.get)) fun keys l =>
         if l.argument?.isNone && l.rows.size == 1 then
           let cells := l.rows[0]!.map fun value => keys.getD value (bound keys value)
           keys.insertMany (Frame.Substitution.environment l.names cells) else
@@ -6130,7 +6133,7 @@ where
           -- A whole quote resolved to a column keeps that cell.
           if (operandText p).front == '`' && arg.text.front != '`' ||
               arg.text == part.text && site == issued part || pattern && renderedPattern part.text == key then value else
-          {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text)}}
+          {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text),openPart := true}}
         return some (p.key,some value)
       if slots.isEmpty then continue
       if static then
