@@ -1906,12 +1906,13 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       let symbols := if b.tableSibling root catalog then {} else (b.names home).tables
       let tables := b.tables home
       let name := match use with
-        | .initializer _ expected captured =>
+        | .initializer _ expected _ =>
           if origin.1 == home then catalog else
           let expanded := ts.size != expected.size
           -- Captured symbols include private source addresses. Publish the
           -- selected catalog in the same supplying scope.
-          let written := if captured (Frame.Family.unbraced (leadingName family)) then catalog
+          let privateWord := family.contains '{' && !(family.splitOn Frame.privateStem).tail.isEmpty
+          let written := if privateWord then catalog
             else if expanded then family else expected[i]!.text
           if expanded || family.contains '{' || b.callPath?.any (fun p => !p.closed || p.multiple) then
             -- A middle helper and its caller can supply different
@@ -1969,11 +1970,20 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       let members := if key == "*" then all () else choices key all
       -- The unbound part of an emitted catalog name can also supply
       -- the member. Match both before forgetting the catalog's prefix.
-      let members := if !(joint || membership) || target.text.contains '(' || !target.text.contains '{' ||
-          !key.contains '{' then members else
+      let matched? : Option String := do
+        guard (!target.text.contains '(' && target.text.contains '{' && key.contains '{')
+        if joint || membership then return key
+        -- Two explicit inputs can carry the same static word across
+        -- the catalog and member. Retain the supplier and both prefixes.
+        let operand ← argument? args.get key
+        guard (operand.site.1 == target.site.1 && !operand.text.contains '(')
+        let inputs := holeNames target.text
+        guard ((holeNames operand.text).any inputs.contains)
+        return operand.text
+      let members := matched?.elim members fun pattern =>
         let root := renderedPattern (bound keys target.text)
         let start := catalog ++ "::"
-        let same := choices (root ++ "::" ++ key) fun _ => members.map (start ++ ·)
+        let same := choices (root ++ "::" ++ pattern) fun _ => members.map (start ++ ·)
         same.map (·.drop start.length)
       let declared := fun _ : Unit => declaredFields group caller
       let fields := choices attr fun _ => #["mask"] ++ declared ()
@@ -8235,6 +8245,9 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
   let bound := fun (headers : Array Frame.ExpandedRow) => headers.toList.flatMap fun row =>
     if Frame.FamilyDirective.control? row.text.toSubstring.trimLeft != some "for" then [] else
     (columnBinders file ((lex file row.text 1).toOption.getD #[])).map Frame.Family.roleKey
+  -- Retain the operand of a static binding before it becomes digits.
+  let predicates := f.body.any fun line =>
+    Frame.FamilyDirective.control? line.toSubstring.trimLeft == some "let"
   let empty : OperandSelections × Array (Std.HashSet String) := ({},#[])
   let rec project (track : Bool) (forwarded? : Option Invocation) (ambient : Bool) (invoked : Invocation) :
       OperandSelections × Array (Std.HashSet String) := Id.run do
@@ -8257,17 +8270,38 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
       rows := rows.push (if invoke then
         {row with text := row.text.take (Frame.FamilyBody.padding row.text) ++ "_"} else row)
     let books := b.issuedBooks file
-    let .ok (sites,ts,_,_) := issuedSpelling file rows call.headers.size true (some books) (some invoked) guarded?.isNone guarded? | return empty
-    -- Fixed static bindings have already reduced. Keep each surviving
-    -- captured symbol distinct from a syntax hole at the protected call.
+    -- A column copying a static word needs its role before issuance.
+    -- Ordinary guards still test the original cells.
     let words := forwarded?.elim invoked.openValues (·.openValues)
-    let words := if !ambient then words else rows.foldl (init := words) fun m row => Id.run do
-      if Frame.FamilyDirective.control? row.text.toSubstring.trimLeft != some "let" then return m
-      let .ok raw := lex file row.text.trimLeft 1 | return m
-      let .ok (key,_) := Frame.StaticWord.binder file (Frame.rowTemplate raw) 0 | return m
-      return m.insert key key
-    let ts := if ambient then ({invoked with openValues := words} : Invocation).residualTokens ts else ts
-    let names := Thunk.mk fun _ => residualWords path call sites
+    let assigned := if !ambient then #[] else rows.filterMap fun row => do
+      guard (Frame.FamilyDirective.control? row.text.toSubstring.trimLeft == some "let")
+      let raw ← (lex file row.text.trimLeft 1).toOption
+      let (key,_) ← (Frame.StaticWord.binder file (Frame.rowTemplate raw) 0).toOption
+      return key
+    let words := assigned.foldl (init := words) fun m key => m.insertIfNew key key
+    let node := if ambient then {invoked with openValues := words} else invoked
+    let .ok (sites,ts,_,_) := issuedSpelling file rows call.headers.size true (some books) (some node) guarded?.isNone guarded?
+      (predicates := predicates) | return empty
+    let names := Thunk.mk fun _ =>
+      let refs := residualWords path call sites
+      if refs.isEmpty then refs else
+      match path.marked?.bind (·.get) with
+      | none => refs
+      | some alt =>
+        -- An earlier capture may be absent from the current row.
+        -- Its local copies still share one open word in this projection.
+        let copies := alt.openValues.fold (init := (#[] : Array (String × String × String))) fun out name key => Id.run do
+          if name == key || !key.startsWith Frame.privateStem then return out
+          let target := Frame.privateSymbol name
+          let some here := refs[target]? | return out
+          return out.push (target,key,here)
+        -- Private addresses change with line shifts. Choose a shared
+        -- slot by operand identity, independent of hash table order.
+        let slots := copies.foldl (init := ({} : Frame.Substitution.Bindings)) fun known (_,key,here) =>
+          let before := known.getD key here
+          known.insert key (if here < before then here else before)
+        copies.foldl (init := refs) fun out (target,key,here) =>
+          out.insert target (refs.getD (Frame.privateSymbol key) (slots.getD key here))
     let ts := ts.map (residualToken names)
     -- Apply a guard to the original cells before reopening forwarded words.
     let ts := forwarded?.elim ts (·.residualTokens ts)
@@ -8285,12 +8319,13 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
     -- A type application can have open name components. Keep token
     -- positions for shape recognition and use the original selector for lookup.
     let shape := if !ts.any (·.text.contains '{') then ts else
-      let args := ts.map fun t => if t.text.contains '{' then t.toSite.token "T" else t
+      let args := ts.map fun t => if t.text.contains '{' then {t with text := "T",role := .ordinary} else t
       Frame.RowBinding.typeShape args (Frame.Dimension.uses args)
     -- Open loop binders use the same private spelling as static words.
     let columns := Thunk.mk fun _ => bound call.headers
     let captured := fun (k : String) =>
-      k.startsWith Frame.privateStem && words.contains k && !columns.get.contains k
+      k.startsWith Frame.privateStem && words.contains k &&
+      (!columns.get.contains k || assigned.contains k)
     let supplies := fun (needed : Std.HashSet String) (t : Token) => Id.run do
       let pos := t.toSite
       let some row := sites[pos.sourceLine-1]? | return needed
@@ -8327,13 +8362,26 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
     let mut columnTypes := []
     let mut layouts := []
     for i in [:ts.size] do
+      if predicates && ts[i]!.line ≤ call.headers.size then continue
       if i > 0 && (ts[i-1]!.text matches "." | "::") then continue
-      let (word,label?,stop) := selectorAt ts i
+      let (word,label?,endName) := selectorAt ts i
+      -- Type arguments can separate an issued name from its property.
+      -- Keep their own token sites for independent layout selections.
+      let endArgs := if label?.isSome then endName else
+        (ts[endName]?.bind (Parser.applicationEnd shape endName ts[endName-1]!)).getD endName
+      let (word,stop) := if endArgs > endName && ts[endArgs]?.any (·.text == ".") &&
+          endArgs+1 < ts.size then
+        let (suffix,_,stop) := selectorAt ts (endArgs+1)
+        (word ++ "." ++ suffix,stop)
+        else (word,endArgs)
+      let uses := fun last =>
+        if endName == endArgs then ts.any inserted i last else
+          ts.any inserted i endName || ts.any inserted endArgs last
       let last := if label?.isSome && ts[stop]?.any (·.text == ".") then stop+2 else stop
       let called := ts[stop]?.any (·.text == "(")
       let typed := called || Frame.RowBinding.inType {} shape i
       let observed := stop >= i+3 || typed
-      if (!observed && !(track && word.contains '{')) || !ts.any inserted i last then continue
+      if (!observed && !(track && word.contains '{')) || !uses last then continue
       if track then
         let roles := ts.foldl supplies {} i last
         if !roles.isEmpty then needed := needed.push roles
@@ -8354,8 +8402,23 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
             let property? := numericProperty? prop called false
             if typed then some (if property? == some true then name else word)
             -- A live place can shadow a layout with the same name.
-            else if !Identifier.privateName ts[i]!.text && property?.isSome then some name
-            else none
+            else if Identifier.privateName ts[i]!.text then none
+            else if (EncodingPart.ofName? prop).isSome && name.contains '.' then
+              -- Representation selectors follow the numeric endpoint.
+              let members := (name.splitOn ".").reverse
+              let parts := members.dropWhile fun n => (EncodingPart.ofName? n).isSome
+              match parts with
+              | field :: head :: rest =>
+                let endField := stop - 2 * (1 + members.length - parts.length)
+                -- `.bits` can select a raw endpoint. A later `.low`
+                -- selects the value, so supplying it alone keeps the type private.
+                let raw := ts[endField+1]?.any (fun (t : Token) => t.text == "bits") &&
+                  (NumericMember.named? field).any (fun (member : NumericMember) => member matches .lower | .upper | .infinity | .nan)
+                if (numericProperty? field false false).isSome &&
+                    uses (if raw then endField+2 else endField)
+                  then some (String.intercalate "." (head::rest).reverse) else none
+              | _ => none
+            else property?.map fun _ => name
           | none => if typed then some word else none
         let some owner := target? | continue
         -- An open syntax name belongs to the caller. A computed static name

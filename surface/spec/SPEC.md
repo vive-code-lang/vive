@@ -1717,6 +1717,14 @@ expression as one syntax operand. For example, a helper can read
 Supplying `Shape,2,Tax` includes `Shape2` and `Rate::Tax`
 from their respective suppliers. A constructor or layout query
 using `{stem}{slot}` includes the selected type too.
+Binding the property in a static word still reads its type.
+A representation such as `Shape2.max.bits` or `Shape2.nan.bits.low`
+also reads the type that supplied the endpoint. Supplying only
+`.low` after a literal `Shape2.nan.bits` in the helper leaves
+that type private. In `Shape2<Item2>.from_bits(65537)`, a supplied
+`Item2` selects the argument independently of the receiver. A supplied
+owner or constructor spelling selects `Shape2`. If a private condition
+such as `false && live` excludes the row, its operands add no facts.
 With `syntax slot=1,syntax stem=Shape`, supplying only `2` and
 forwarding both slots through `..` lets `{stem}{slot}` select the
 provider’s `Shape2`. Supplying `2,Shape` selects the caller’s type.
@@ -1730,6 +1738,12 @@ change the result even if the set of types stays the same. Each
 module can supply its own binding for the same spelling.
 The same supplier rule applies when a static word and another
 operand form a code member such as `Sale::Tax`.
+If two static inputs capture the same word, forwarding them through
+another call preserves that equality. For `Frame{a}::Tax{b}`,
+calling a helper with `k,k` or letting `b` default to `a`
+includes `Frame1::Tax1` but excludes `Frame1::Tax2`. Supplying
+two independent words retains both combinations even when one
+replaceable public input defaults to the other.
 When the caller can enable either arm, the review follows both.
 A protected caller column can supply both the guard and a name
 inside the selected arm. For example, with `Y` protected and set to

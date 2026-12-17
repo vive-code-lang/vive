@@ -11211,6 +11211,7 @@ pub fn probe() -> dst:word
         for body, expected in (
             (library, 5),
             (library.replace("{Q}", "fixed"), 19),
+            (library.replace("if live", "if false && live"), 19),
             (library.replace("if live", "if live && !live"), 19),
             (library.replace("if live", "if live != live"), 19),
             (library.replace("if live", "if true && live"), 5),
@@ -11272,6 +11273,83 @@ pub fragment Quote(place out,syntax {slot}=First,syntax member=At)
                 edit = source.replace(f"Extra={price}", "Extra=9")
                 changed = request("api", path="wire.vive", source=edit)["fingerprint"] != pin
                 self.assertEqual(changed, price in active)
+
+    def test_captures_of_the_same_input_stay_paired_through_a_relay(self):
+        tables = "codes Frame1 = Tax1=7 Tax2=8\ncodes Frame2 = Tax1=9 Tax2=6\n"
+        shadow = tables.replace("Tax1=7", "Tax1=6")
+        sink = shadow + """pub fragment Step(place dst,syntax head,syntax tail)
+  dst = 71 +% word({head}::{tail})
+"""
+        mid = "import sink (Step)\n" + tables + """fragment Pair(place dst,static first,static last)
+  expand Step(dst,Frame{first},Tax{last})
+pub fragment Relay(place dst,static a,static b=a)
+  expand Pair(dst,a,b)
+"""
+        source = "import mid (Relay)\n" + shadow + """pub fragment Quote(place dst,syntax i=1,syntax j=i)
+  expand Relay(dst,ARGS)
+"""
+        app = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst,1,2)\n"
+        files = {"mid.vive": mid, "sink.vive": sink}
+        for args in ("i", "i,i", "i,j"):
+            body = source.replace("ARGS", args)
+            pin = request("api", path="lib.vive", source=body, files=files)["fingerprint"]
+            moved = {name: "\n" * 7 + text for name, text in files.items()}
+            shifted = request("api", path="lib.vive", source="\n" * 7 + body, files=moved)
+            self.assertEqual(shifted["fingerprint"], pin)
+            for price, value in [("Tax1=7", 79 if args == "i,j" else 76),
+                                 ("Tax2=8", 76 if args == "i,j" else 78)]:
+                edited = {**files, "mid.vive": mid.replace(price, price[:-1] + "5")}
+                run = request("run", path="app.vive", source=app, files={**edited, "lib.vive": body}, entry="probe")
+                self.assertEqual(run["observation"]["result"], value)
+                changed = request("api", path="lib.vive", source=body, files=edited)["fingerprint"] != pin
+                self.assertEqual(changed, price == "Tax1=7" or args == "i,j")
+
+    def test_an_issued_numeric_property_keeps_its_type_through_folding(self):
+        app = "import top (Quote)\npub fn probe() -> value:word\n  expand Quote(value,2)\n"
+        for tail, body, types, values, exposed in [
+            ("{k}", "static bits := {head}{tail}.bit_width\n  dst=bits", ("u16", "u32"), (16, 32), True),
+            ("{k}", "dst=word({head}{tail}.max.bits)", ("u16", "u32"), (65535, 4294967295), True),
+            ("{k}", "dst=word({head}{tail}.nan.bits.low)", ("f32", "f64"), (2143289344, 0), True),
+            ("bits", "dst=word(Shape2.nan.{tail}.low)", ("f32", "f64"), (2143289344, 0), True),
+            ("low", "dst=word(Shape2.nan.bits.{tail})", ("f32", "f64"), (2143289344, 0), False),
+            ("bits", "dst=word(Shape2.bit_width.{tail})", ("u16", "u32"), (16, 32), False),
+            ("{k}", "static bits := Shape2.bit_width\n  dst=bits", ("u16", "u32"), (16, 32), False),
+        ]:
+            pins = []
+            for ty, value in zip(types, values):
+                lib = f"""type Shape2 = {ty}
+fragment Step(place dst,syntax head,syntax tail)
+  {body}
+pub fragment Quote(place dst,syntax k)
+  expand Step(dst,Shape,{tail})
+"""
+                result = request("run", path="app.vive", source=app, files={"top.vive": lib}, entry="probe")
+                self.assertEqual(result["observation"]["result"], value)
+                pins.append(request("api", path="top.vive", source=lib)["fingerprint"])
+            self.assertEqual(pins[0] != pins[1], exposed)
+
+    def test_an_applied_numeric_selector_tracks_the_head_and_argument_separately(self):
+        app = "import top (Quote)\npub fn run() -> dst:word\n  expand Quote(dst,2)\n"
+        for target, head, tail, active in [
+            ("{a}<{b}>.from_bits", "Shape{k}", "Item2", {"Shape2", "Item2"}),
+            ("Shape2<{a}{b}>.from_bits", "Item", "{k}", {"Item2"}),
+            ("Shape2<Item2>.{a}{b}", "from_", "bits", {"Shape2"}),
+        ]:
+            lib = f"""type Shape2<T> = T
+type Item2 = u16
+fragment Step(place dst,syntax a,syntax b)
+  x := {target}(65537)?
+  dst = word(x)
+pub fragment Quote(place dst,syntax k)
+  expand Step(dst,{head},{tail})
+"""
+            pin = request("api", source=lib, path="top.vive")["fingerprint"]
+            for name, body in [("Shape2", lib.replace("= T", "= u32")),
+                               ("Item2", lib.replace("u16", "u32"))]:
+                run = request("run", path="app.vive", source=app, files={"top.vive": body}, entry="run")
+                self.assertEqual(run["observation"]["result"], 65537)
+                renewed = request("api", source=body, path="top.vive")["fingerprint"]
+                self.assertEqual(pin != renewed, name in active)
 
     def test_review_follows_both_sides_of_a_selector_in_a_syntax_expression(self):
         source = """type Shape1 = u8
@@ -11438,10 +11516,12 @@ pub fragment Choose(place dst,syntax gate=0)
       static if {flag} == 1
         expand Read(dst,{gate})
 """
-        for mode, expected in [("syntax", [67, 67]), ("static", [57, 58])]:
+        copied = source.replace("  expand Issue", "  static for key in [{key}]\n    expand Issue")
+        for template, mode, expected in [(source, "syntax", [67, 67]), (source, "static", [57, 58]),
+                                         (copied, "static", [57, 58])]:
             results, pins = [], []
             for size in (7, 8):
-                wire = source.replace("MODE", mode).replace("[7]", f"[{size}]")
+                wire = template.replace("MODE", mode).replace("[7]", f"[{size}]")
                 run = request("run", path="app.vive", source=client, files={"wire.vive": wire}, entry="probe")
                 results.append(run["observation"]["result"])
                 pins.append(request("api", path="wire.vive", source=wire)["fingerprint"])

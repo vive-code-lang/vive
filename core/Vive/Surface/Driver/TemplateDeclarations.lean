@@ -659,14 +659,25 @@ private def Invocation.enter (parent : Invocation) (root : Frame.DeclarationFami
     else if parent.inputHeaders?.isSome || step.columns.any (fun j =>
         Frame.FamilyDirective.control? parent.use.family.body[j]!.toSubstring.trimLeft == some "let")
       then some headers else none
-  let openValues := if parent.openValues.isEmpty then parent.openValues else
-    use.values.foldl (init := parent.openValues) fun keys v =>
-      if !(v.binding matches .constant) then keys else
+  let openValues := if parent.openValues.isEmpty then parent.openValues else Id.run do
+    let mut keys := parent.openValues
+    let mut copies : Frame.Substitution.Bindings := {}
+    for v in use.values do
+      unless v.binding matches .constant do continue
       let source := v.supplied?.elim ((r.text.drop v.start).take (v.stop-v.start)) Prod.fst
       let name := use.bindings.getD v.formal v.formal
-      if (mentions keys {} source).isEmpty then keys.erase name else
-      let slot := keys.getD source name
-      keys.insert name (if slot.startsWith Frame.privateStem then slot else name)
+      let input? := keys[source]?
+      if input?.isNone && (mentions keys {} source).isEmpty then keys := keys.erase name
+      else
+        -- Two captures of one bare input in this invocation carry the
+        -- same word. Their token sites still identify each supplier.
+        let input := input?.getD name
+        if input.startsWith Frame.privateStem then keys := keys.insert name input
+        else
+          let word := copies.getD input name
+          copies := copies.insert input word
+          keys := keys.insert name word
+    return keys
   return {use,active,openValues,inputHeaders?,prepared := parent.prepared,site? := some r,headers,
           pad := Frame.FamilyFragment.indentation r : Invocation}
 

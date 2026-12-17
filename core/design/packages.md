@@ -7052,13 +7052,21 @@ Write the operators in the helper. For example, if `Read` computes
 `value +% {stem}{slot}.bit_width` and receives `Shape,2`,
 the promise includes the `Shape2` layout. A whole syntax operand
 can also carry `value+%Shape2.bit_width`. Preserve the selected
-type in a supplied constructor or layout query. A forwarding range can pass the index while retaining
+type in a supplied constructor or layout query. Keep that layout when the property initializes a static word or
+selects a representation such as `Shape2.max.bits`. In
+`Shape2<Item2>.from_bits(65537)`, supplying only `Item2` reviews
+its type. Supplying the entire target also reviews `Shape2`.
+A forwarding range can pass the index while retaining
 a default name from the provider. Supplying the whole name explicitly
 can select a declaration in the caller. A type name computed from
 `nameof` belongs to the fragment that captures it as a static value.
 The promise keeps the target of each imported spelling in the operand.
 A static name can also select a catalog. When `{book}::Tax`
 uses a captured `Sale`, it reads the capturing module’s price.
+If two static inputs capture one word, the promise keeps them paired
+across calls. For `Frame{a}::Tax{b}`, capturing the same input for
+`a` and `b` excludes prices like `Frame1::Tax2`. Independent
+inputs can select that price.
 A protected caller column can enable a guarded operand even if a
 default with the same name skips the arm. Review the types it can
 supply inside that arm.
