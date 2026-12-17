@@ -937,22 +937,6 @@ def roleSpellings (formal : String) : List String :=
   let quote := "`" ++ key ++ "`"
   [key,quote,marker key,marker quote]
 
-/-- Bind one offered input at a time. Other syntax inputs and captured
-    constants stay open on the same path through the earlier calls. -/
-def CallPath.roleCalls (path : CallPath) (subject : String) (node : Invocation)
-    (offers : String → List String := roleSpellings) : Array Invocation := Id.run do
-  let params := path.root.parameters.toList
-  let roles := params.flatMap fun p =>
-    if p.input.captured || !path.used.contains p.key then [] else
-    (offers p.key).map fun actual => (p.key,actual)
-  if roles.isEmpty then return #[]
-  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
-  let some root := top.call?.get | return #[]
-  return roles.toArray.filterMap fun (key,actual) =>
-    let args := params.map fun p =>
-      if p.key == key then actual else if p.input.captured then p.key else marker p.key
-    path.reinvoke root args none (some key)
-
 /-- A caller column can supply a hole even when the formal is bare.
     Leave its literal spelling separate from the local ordinal. -/
 private def guardInputs (columns inputs : Frame.Substitution.Bindings) (holes : Bool) :=
@@ -1053,28 +1037,35 @@ def CallPath.ambient? (path : CallPath) (subject : String)
   let node ← path.reinvoke root args (some header)
   return (node.inputCall,slots)
 
-/-- A public syntax input can name a column at its call site.
-    Keep all occurrences of that column on the same symbolic slot. -/
-def CallPath.ambientCalls (path : CallPath) (subject : String) (node : Invocation)
-    (offers : String → List String := roleSpellings) : Array Invocation := Id.run do
-  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
-  let some root := top.call?.get | return #[]
+/-- Reissue one public input along the bound path. Other syntax inputs
+    and captured constants stay open. Selections from the caller's
+    column share one symbolic cell across all occurrences. -/
+def CallPath.roleCalls (path : CallPath) (subject : String) (node : Invocation)
+    (direct ambient : String → List String) : Array Invocation := Id.run do
   let params := path.root.parameters.toList
+  let open_ := params.filterMap fun p =>
+    if p.input.captured || !path.used.contains p.key then none else some p.key
+  if open_.isEmpty then return #[]
+  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
+  let some first := top.call?.get | return #[]
+  let bind := fun key actual header =>
+    let args := params.map fun p =>
+      if p.key == key then actual else if p.input.captured then p.key else marker p.key
+    path.reinvoke first args header (some key)
   let mut calls := #[]
-  for p in params do
-    if p.input.captured || !path.used.contains p.key then continue
-    let key := Frame.Family.roleKey p.key
-    let slot := marker key
-    for role in offers p.key do
+  for key in open_ do
+    for actual in direct key do
+      if let some call := bind key actual none then calls := calls.push call
+  for key in open_ do
+    let label := Frame.Family.roleKey key
+    let slot := marker label
+    for role in ambient key do
       let name := Frame.Family.roleKey role
       let header := ambientHeader path.root.firstLine [role] [slot]
       for actual in [name,"`" ++ name ++ "`"] do
-        let args := params.map fun k =>
-          if k.key == p.key then actual else if k.input.captured then k.key else marker k.key
-        let some call := path.reinvoke root args (some header) (some p.key) | continue
-        calls := calls.push {call with openValues := call.openValues.insert (ambientCell slot) key}
+        let some call := bind key actual (some header) | continue
+        calls := calls.push {call with openValues := call.openValues.insert (ambientCell slot) label}
   return calls
-
 
 /-- Restore the symbolic names after the binder consumes its literal cells. -/
 def ambientToken (slots : List String) (t : Token) :=
@@ -1476,7 +1467,7 @@ def CallPath.listCalls (path : CallPath) (subject : String) (node : Invocation) 
   let ambient := fun key =>
     let label := ambientCell (marker (Frame.Family.roleKey key))
     marker ("`" ++ label ++ "`") :: spellings key
-  let mut calls := path.roleCalls subject node direct ++ path.ambientCalls subject node ambient ++
+  let mut calls := path.roleCalls subject node direct ambient ++
     tupleCalls path subject node mapped
   -- A protected forward can retain its identity through an extra
   -- helper while the caller's cell names a later literal value.

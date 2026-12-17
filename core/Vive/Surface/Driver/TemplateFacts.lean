@@ -5288,7 +5288,7 @@ private def directColumns (path : CallPath) (name source : String) (columns : Li
   let roles := fun k => if slots.any (·.1 == Frame.Family.roleKey k) then names else []
   let exterior := fun k => slots.filterMap fun (key,role) =>
     if key == Frame.Family.roleKey k && ids.contains role then some (marker ("`" ++ role ++ "`")) else none
-  let issued := if names.isEmpty then #[] else path.roleCalls name node roles ++ path.ambientCalls name node exterior
+  let issued := if names.isEmpty then #[] else path.roleCalls name node roles exterior
   let omitted := if path.optional then path.call?.get.toList.toArray else #[]
   let marked := if positions.values.all id then #[] else #[(ColumnOrigin.marked,node)]
   return (positions,marked ++ omitted.map (.defaulted,·) ++ issued.map (.explicit,·))
