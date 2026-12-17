@@ -5327,6 +5327,12 @@ Suppose `(i,book)` ranges over `[(1,Fees),(2,Tax)]`. Under
 `static if i == 1`, a helper that forwards `word({book}::N)`
 from a syntax input to a typed input requires `Fees::N`.
 An edit to `Tax::N` leaves that requirement unchanged.
+
+If a helper sets `static live := Gate_{T}::On` and tests
+`static if live == 1`, check which calls can select that arm.
+Fixing `T` to a name whose flag is zero leaves the arm’s private
+prices out of the approval. A caller who can supply another name
+can enable the arm.
 If a syntax input supplies `(Book,Other)` as the loop’s columns,
 look for both names in the selector. With the row `(Pick,Spare)`,
 a typed argument `{Book}::Fee` reports `Pick::Fee`. An independent

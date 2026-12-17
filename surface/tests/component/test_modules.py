@@ -2027,6 +2027,36 @@ pub fragment Read(place dst,syntax x=X,syntax y=Y)
             copied = copied.replace("          expand Price", "          static for H in [q]\n            expand Price")
             exercise(copied, (("T,U", 6), ("U,T", 7)))
 
+    def test_a_code_guard_distinguishes_fixed_and_replaceable_slots(self):
+        prices = """codes Gate_T = On=0
+codes Gate_yes = On=1
+codes Price_Y = N=4
+"""
+        step = """fragment Step(place dst,syntax item,syntax {T}=T)
+  dst = 0
+  static live := Gate_{T}::On
+  static if live == 1
+    dst = word(Price_{item}::N)
+"""
+        fixed = step + "pub fragment Read(place dst,syntax item)\n  expand Step(dst,item)\n"
+        quoted = fixed.replace("syntax {T}=T", "syntax `Gate_T`").replace("Gate_{T}", "`Gate_T`")
+        quoted = quoted.replace("expand Step(dst,item)", "expand Step(dst,item,`Gate_yes`)")
+        opened = step + "pub fragment Read(place dst,syntax item,syntax {T}=T)\n  expand Step(dst,item,{T})\n"
+        column = """pub fragment Read(place dst,syntax item,syntax key)
+  dst = 0
+  static for key in [Gate_yes]
+    static if Gate_T::On == 1
+      dst = word(Price_{item}::N)
+"""
+        for body, arg, want in ((fixed, "", 0), (quoted, "", 4), (opened, ",yes", 4), (column, ",Gate_T", 4)):
+            lib = prices + body
+            app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,Y{arg})"
+            got = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+            self.assertEqual(got["observation"]["result"], want)
+            grant = request("api", path="lib.vive", source=lib)
+            edit = request("api", path="lib.vive", source=lib.replace("N=4", "N=5"))
+            self.assertEqual(grant["fingerprint"] != edit["fingerprint"], bool(want))
+
     def test_review_a_private_catalog_completed_by_two_caller_columns(self):
         fees = """codes Book_w_z = N=7
 pub fragment Step(place dst,syntax name,n:word=word({name}::N))

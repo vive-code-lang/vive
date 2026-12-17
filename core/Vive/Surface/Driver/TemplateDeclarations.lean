@@ -2167,6 +2167,33 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
       out := out.set! i shown
   return {all with groups := out,sourceRows? := some all.groups,rebound,guards := needed[0]!.getD {},clauses := []}
 
+/-- A closed test reads each catalog in its supplying scope. Keep
+    replaceable slots and columns open even beside a lexical namesake. -/
+private def guardBooks (g : Scope) (earlier : Thunk Siblings)
+    (catalog : String → Option Collection) (publicName : String → Bool)
+    (test : String) : Frame.DeclarationFamily.BookSource :=
+  -- A column can take the name of an otherwise literal catalog.
+  if !g.loops.isEmpty || !(Vive.Text.hasPair test ':') then .pure (.ok {}) else
+  let keys := g.bindings.map fun k _ => k
+  let slots := (mentions keys {} test).toList
+  if slots.isEmpty then earlier.map fun view => .ok view.catalog.get.codes else
+  -- Code lookup decodes a whole quote. Its other role can name
+  -- a different column, so let the issued row settle that test.
+  if slots.any (fun k => publicName k || k.contains '`') then .pure (.ok {}) else
+  earlier.map fun view =>
+    let read := fun (word : String) => do
+      if (mentions keys {} word).isEmpty then view.catalog.get.codes.group? word else
+      let source ← catalog word
+      guard (!source.argument)
+      if !source.name.contains '{' then source.scope.codes.group? source.name else
+      let mut names : Frame.Substitution.Bindings := {}
+      for key in slots do
+        let part ← catalog key
+        guard (!part.argument)
+        names := names.insert key part.name
+      source.scope.codes.group? (Frame.Substitution.text source.name names)
+    .ok {indirect := some read}
+
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
@@ -2228,8 +2255,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       let input := expression (tokens.extract c.pos tokens.size)
       words := words.insert parent ((i,name,input) :: words.getD parent [])
       if privateBody then clauses := (i,.bind parent key input) :: clauses
-      let fixed := if privateBody then g.fixed else g.fixed.map fun env =>
-        match Frame.FamilyDirective.readTokens f.file tokens env (.pure (.ok {})) none #[] with
+      let fixed := if privateBody && !f.statements then g.fixed else g.fixed.map fun env =>
+        match Frame.FamilyDirective.readTokens f.file tokens env (guardBooks g earlier catalog publicName input) none #[] with
         | .ok (.binding k v) => env.insert k v
         | _ => env.erase key
       groups := groups.set! parent {g with
@@ -2252,8 +2279,9 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
         !f.body.any (fun row => (control? row.toSubstring.trimLeft).isSome) first stop then continue
     let test? : Thunk (Option Bool) := if op != "if" then .pure none else g.fixed.map fun env =>
       -- A fixed local can shadow a bare name while its caller hole stays open.
-      let env := (guardInputs identity.get selector).insertMany env.toList
-      match Frame.FamilyDirective.readTokens f.file tokens env (.pure (.ok {})) none #[] with
+      let env := if Vive.Text.hasPair selector ':' then env else
+        (guardInputs identity.get selector).insertMany env.toList
+      match Frame.FamilyDirective.readTokens f.file tokens env (guardBooks g earlier catalog publicName selector) none #[] with
       | .ok (.rows _ value) => value
       | _ => none
     let scope : Scope :=
