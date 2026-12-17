@@ -6709,6 +6709,14 @@ pub fragment Quote(place dst,syntax Part=Low,syntax Next=Low,syntax Col=fee)
         changed = mixed.replace("Lane_12 = u8", "Lane_12 = u32")
         self.assertNotEqual(read(mixed, 1, buyer), read(changed, 4, buyer))
 
+        relay = direct.replace("pub fragment Quote", "fragment Pick") + """pub fragment Quote(place dst,syntax Part=Low,syntax Next=Low)
+  expand Pick(dst,{Part},{Next})
+"""
+        buyer = app.replace("Part", "P").replace("Next", "Q")
+        pin = read(relay, 1, buyer)
+        self.assertNotEqual(pin, read(relay.replace("Low 2 3", "Low 3 3"), 4, buyer))
+        self.assertNotEqual(pin, read(relay.replace("Lane_22 = u8", "Lane_22 = u32"), 4, buyer))
+
         pair = lib.replace('syntax n)', 'syntax a,syntax b)').replace('(n)', '(a*10+b)')
         pair = pair.replace('Width(dst,k*10+l)', 'Width(dst,k,l)')
         supplied = pair.replace('Width(dst,k,l)', 'Width(dst,West::{x}.cost,West::{y}.fee)')

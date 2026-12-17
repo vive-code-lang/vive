@@ -7253,6 +7253,9 @@ The same choices apply inside the fragment body. For example, a
 protected caller column can supply `Low` to
 `sizeof<Lane_{(West::{part}.fee+1)}>()` in a private iteration.
 If that fee is 2, changing it or `Lane_3` requires another review.
+This also applies if an outer fragment forwards `{part}` to the
+helper. The caller can use a different column name to supply `Low`
+even when the helper iterates over a column named `part`.
 
 Passing a syntax amount through another helper preserves its grouping
 and each catalog’s scope. With `West::Low = 2` and a use of

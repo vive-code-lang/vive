@@ -6816,6 +6816,8 @@ retain that restriction even when they receive the same column under
 another input’s name.
 A protected caller column can supply the catalog, label or field
 for a member read, including one in the fragment body itself.
+This includes a differently named caller column forwarded through
+a whole hole to a private helper.
 Review MUST retain the values and layouts reached by these assignments
 in the catalog supplier’s scope. Repeating the same selector
 preserves its choice.

@@ -6166,7 +6166,7 @@ private def catalogOffer? (b : Review) (path : CallPath) (invoked : Invocation)
     -- Share a column across repeated reads. Reissue distinct
     -- columns together so the binder retains their guards.
     let keys := (selections.map Prod.fst).eraseDups
-    let actual := fun k => "`" ++ Frame.Family.roleKey k ++ "`"
+    let actual := fun k => "`" ++ ambientCell k ++ "`"
     let cells := keys.foldr (init := [[]]) fun k rows =>
       let groups := (selections.filter (·.1 == k)).map Prod.snd
       let labels := groups.head!.filter fun n => groups.tail.all (·.contains n)
