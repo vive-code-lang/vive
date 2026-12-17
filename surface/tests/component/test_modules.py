@@ -12749,11 +12749,13 @@ pub fragment Read(place dst, syntax rows=%s)
     def test_forwarded_list_headers_only_reach_ordinals_the_caller_can_supply(self):
         source = """type Duo_A_A = u16
 type Duo_B_B = u32
+fragment Measure(place dst,syntax a,syntax b)
+  dst = sizeof<Duo_{a}_{b}>()
 fragment Size(place dst,syntax %s)
   dst = 0
   static for index,x y in %s
     static if index == %d
-      dst = sizeof<Duo_{x}_{y}>()
+      %s
 fragment Pass(place dst,syntax cells)
   expand Size(dst,{cells})
 pub fragment Read(place dst,syntax rows=%s)
@@ -12767,14 +12769,15 @@ pub fragment Read(place dst,syntax rows=%s)
             ("`pairs`", "{`pairs`}", 2, "(A,A)", "[(A,A),{rows}]", "(B,B)", 0),
             ("`pairs`", "{pairs}", 2, "(A,A)", "[(A,A),{rows}]", "(B,B)", 0),
         ):
-            lib = source % (formal, header, index, default, rows)
-            edit = lib.replace("u32", "u64")
-            app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{supplied})"
-            run = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
-            self.assertEqual(run["observation"]["result"], expected)
-            before = request("api", path="lib.vive", source=lib)
-            after = request("api", path="lib.vive", source=edit)
-            self.assertEqual(before["fingerprint"] != after["fingerprint"], expected != 0)
+            for read in ("dst = sizeof<Duo_{x}_{y}>()", "expand Measure(dst,{x},{y})"):
+                lib = source % (formal, header, index, read, default, rows)
+                edit = lib.replace("u32", "u64")
+                app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{supplied})"
+                run = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+                self.assertEqual(run["observation"]["result"], expected)
+                before = request("api", path="lib.vive", source=lib)
+                after = request("api", path="lib.vive", source=edit)
+                self.assertEqual(before["fingerprint"] != after["fingerprint"], expected != 0)
 
     def test_helper_defaults_follow_a_supplied_column_beside_a_quoted_cell(self):
         lib = """codes Fee_left = rows=3

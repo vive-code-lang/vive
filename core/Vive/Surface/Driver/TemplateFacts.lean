@@ -6483,7 +6483,7 @@ private def directPrices (b : Review) (f : Frame.DeclarationFamily) (scopes : Sc
 /-- A marked row retains all of its guarding columns and static words.
     Only skip the statement when the binder can issue that entire row. -/
 private def excludedArm (node : Invocation) (root : Frame.DeclarationFamily)
-    (columns : List Nat) (line : Nat) (loops : List Frame.Family := []) : Bool := Id.run do
+    (columns : List Nat) (line : Nat) (loops : List Frame.Family) : Bool := Id.run do
   let f := node.use.family
   unless columns.any (fun i => Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft == some "if") do
     return false
@@ -12553,7 +12553,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let some columns := Scopes.columnLines? (.pure s) j loops true (catalogs := true) | return false
         unless columns.any (fun i => Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft == some "if") do return false
         let some node := (path.marked?.getD path.call?).get | return false
-        return excludedArm node path.root (s.inputColumns f j columns) j
+        return excludedArm node path.root (s.inputColumns f j columns) j loops
       let scope_ := if procedural && (branches || site.isSome) &&
           (!sites.get.active j || b.callPath?.any excluded) then
         {scope_ with inactive := true} else scope_

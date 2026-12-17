@@ -7412,7 +7412,8 @@ A caller who replaces a whole collection can also supply the second
 row for `static if index == 1` when the default has only one row.
 Replacing only `{row}` in `[(0,Green),{row}]` preserves both
 ordinals. A helper's `static if index == 2` cannot select a layout
-from that list. A whole collection can supply a third row even
+from that list, whether the arm uses `sizeof` directly or expands
+a fragment that reads the layout. A whole collection can supply a third row even
 through another helper. With a `syntax pairs` input, both `in pairs`
 and `in {pairs}` read the supplied collection. A helper can also
 read a protected input `` syntax `pairs` `` as `` in {`pairs`} ``.
