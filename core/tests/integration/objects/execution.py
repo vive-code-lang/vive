@@ -60,9 +60,21 @@ def export(source, root, names):
     subprocess.run([NATIVE, 'export-many', source, root, *pairs], check=True)
 
 
+def export_deep_record(root):
+    depth = 32_768
+    source = root / 'layers.vive'
+    source.write_text(
+        'pub record Row0 repr C tag:range<1,5> derive copy forget\n'
+        + ''.join(f'pub record Row{i} repr C item:Row{i-1} derive copy forget\n'
+                  for i in range(1, depth + 1))
+        + f'pub fn probe(root:&Row{depth}):word => 7\n')
+    subprocess.run([NATIVE, 'export', source, 'probe', 'vive_probe'], stdout=subprocess.DEVNULL, check=True)
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        export_deep_record(root)
         export(SOURCE, root, [*PACKET_CASES, 'reset', 'copy_bands', 'exchange_key', 'make', 'sample',
                               'stamp_row', 'lookup', 'fill_prefix', 'mark', 'packet_page',
                               'row_patterns', 'descriptor_geometry'])

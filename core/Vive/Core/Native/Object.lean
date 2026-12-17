@@ -65,9 +65,11 @@ private def rustDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String 
   return "#[allow(non_camel_case_types)] #[repr(" ++ repr ++ ")] pub struct " ++
     l.productNames.val t ++ " { " ++ String.intercalate " " fields ++ " }"
 
+private def loopStart (i count : String) := s!"for (size_t {i}=0; {i}<{count}; ++{i})"
+
 private def elementChecks (i count : String) (body : List String) : List String :=
   if body.isEmpty then [] else
-    [s!"for (size_t {i}=0; {i}<{count}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
+    [loopStart i count ++ " { " ++ String.intercalate " " body ++ " }"]
 
 /-- A product can need no checks as a C value but still contain booleans
     that require validation when read as raw storage. -/
@@ -95,7 +97,7 @@ private partial def rangeCells? (l : Layout) (count : Nat) : Ty → Option (Nat 
 /-- At the first invalid lane neither difference has borrowed from a
     lower lane. When the interval fits in half the representation,
     either high bit detects failure. Otherwise both must be set. -/
-private def packedRanges? (l : Layout) (fields : List Field) (x failure : String)
+private def packedRanges? (l : Layout) (fields : List Field) (path : List String) (failure : String)
     (depth : Nat) : Option (List String) := do
   let f :: rest@(_ :: _) := fields | none
   guard (rest.all (·.ty == f.ty))
@@ -115,46 +117,73 @@ private def packedRanges? (l : Layout) (fields : List Field) (x failure : String
   let i := s!"i{depth}"
   -- An incomplete last word can reread earlier lanes without touching padding.
   let offset := if bytes % 8 == 0 then s!"8*{i}" else s!"({i} == {bytes/8} ? {bytes-8} : 8*{i})"
+  let x := String.join path.reverse
   return elementChecks i (toString ((bytes+7)/8)) [
     s!"uint64_t z; (memcpy)(&z, (const unsigned char *)&({x}) + {offset}, 8);{bias}",
     s!"if (((z - {lo}) {op} ({hi} - z)) & {high}) {failure}"]
 
-/-- Only the active arm is readable. -/
-private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure : String)
-    (depth : Nat) (raw : Bool) : Checks (List String) := do
-  match t with
-  | .integer d => return (Integer.invalid d.storage x).map fun test => "if (" ++ test ++ ") " ++ failure
-  | .boolean => return if raw then [s!"if (*(const unsigned char *)&({x}) > 1) {failure}"] else []
-  | .array n elem =>
-    let i := s!"i{depth}"
-    return elementChecks i (toString n) (← fieldChecks l p elem s!"{x}.data[{i}]" failure (depth+1) raw)
-  | .named name args =>
-    let r := (l.products[name]? <|> p.findRecord? name).get!
-    if !r.vtable.isEmpty then return []
-    let check := fun (fields : List (Field × Nat)) => do
-      let mut rev := []
-      for (f,i) in fields do
-        if needsField raw (← get) f.ty then
-          rev := (← fieldChecks l p f.ty s!"{x}.{l.field t i}" failure depth raw).reverseAux rev
-      return rev.reverse
-    if r.cases.isEmpty then
-      let fields := r.fieldsAt args
-      -- Raw object reads keep the field schedule used by the object proof.
-      let packed := if !raw && r.reprC then packedRanges? l fields x failure depth else none
-      let tests ← match packed with
-        | some tests => pure tests
-        | none => check fields.zipIdx
-      if tests.isEmpty then modify (·.insert (t,raw))
-      return tests
-    let cases ← (r.casesAt args).zipIdx.filterMapM fun ((_,fields),ordinal) => do
-      let tests ← check fields
-      if tests.isEmpty then return none
-      return some (s!"if ({x}.tag == {ordinal}) " ++ "{ " ++ String.intercalate " " tests ++ " }")
-    return s!"if ({x}.tag >= {r.cases.length}) {failure}" :: cases
-  | _ => return []
+private inductive Test where
+  | value (t : Ty) (path : List String) (depth : Nat)
+  | fields (t : Ty) (path : List String) (depth : Nat) (fields : List (Field × Nat))
+  | remember (t : Ty) (before : Nat)
+  | block (head : String) (body : Test)
+  | finish (head : String) (outer : Array String)
+
+/-- Share the reversed address and emit each product in declaration order.
+    Arrays and active arms wrap the tests produced in their own block. -/
+private def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure : String)
+    (raw : Bool) : Checks (List String) := do
+  let mut pending := [Test.value t [x] 0]
+  let mut out := #[]
+  while !pending.isEmpty do
+    let task :: rest := pending | break
+    pending := rest
+    match task with
+    | .remember ty before =>
+      if before == out.size then modify (·.insert (ty,raw))
+    | .block head body =>
+      pending := body :: .finish head out :: pending
+      out := #[]
+    | .finish head outer =>
+      out := if out.isEmpty then outer else outer.push (head ++ " { " ++ String.intercalate " " out.toList ++ " }")
+    | .fields ty path depth fields =>
+      let (f,i) :: tail := fields | continue
+      unless tail.isEmpty do pending := .fields ty path depth tail :: pending
+      if needsField raw (← get) f.ty then
+        pending := .value f.ty (("." ++ l.field ty i) :: path) depth :: pending
+    | .value ty path depth =>
+      match ty with
+      | .integer d =>
+        for test in Integer.invalid d.storage (String.join path.reverse) do
+          out := out.push ("if (" ++ test ++ ") " ++ failure)
+      | .boolean =>
+        if raw then out := out.push s!"if (*(const unsigned char *)&({String.join path.reverse}) > 1) {failure}"
+      | .array n elem =>
+        let i := s!"i{depth}"
+        let cell := Test.value elem (s!".data[{i}]" :: path) (depth+1)
+        pending := .block (loopStart i (toString n)) cell :: pending
+      | .named name args =>
+        let r := (l.products[name]? <|> p.findRecord? name).get!
+        unless r.vtable.isEmpty do continue
+        if r.cases.isEmpty then
+          let fields := r.fieldsAt args
+          -- Raw reads preserve the field schedule used by the object proof.
+          let packed := if !raw && r.reprC then packedRanges? l fields path failure depth else none
+          pending := .remember ty out.size :: pending
+          match packed with
+          | some tests => out := out ++ tests.toArray
+          | none => pending := .fields ty path depth fields.zipIdx :: pending
+        else
+          let place := String.join path.reverse
+          out := out.push s!"if ({place}.tag >= {r.cases.length}) {failure}"
+          for ((_,fields),ordinal) in (r.casesAt args).zipIdx.reverse do
+            let arm := Test.fields ty path depth fields
+            pending := .block s!"if ({place}.tag == {ordinal})" arm :: pending
+      | _ => pure ()
+  return out.toList
 
 def checks (l : Layout) (p : Checked) (t : Ty) (x failure : String) : Checks (List String) := do
-  if needsField true (← get) t then fieldChecks l p t x failure 0 true else pure []
+  if needsField true (← get) t then fieldChecks l p t x failure true else pure []
 
 def isView (ty : Ty) := ty matches .view .. | .slice _ | .ref _
 
@@ -171,7 +200,7 @@ def address? (s : Slot) : Option (Ty × Bool) :=
 def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat)
     (failure : String) (raw : Bool) : Checks (List String) := do
   let check := fun (t : Ty) x => do
-    if !(t matches .boolean) && needsField raw (← get) t then fieldChecks l p t x failure 0 raw else pure []
+    if !(t matches .boolean) && needsField raw (← get) t then fieldChecks l p t x failure raw else pure []
   match s.ty with
   | .slice e => return elementChecks "at" s!"n{i}" (← check e s!"p{i}[at]")
   | .ref e => check e s!"(*x{i})"
@@ -182,13 +211,14 @@ private def aggregates (p : Checked) (l : Layout) (roots : List Ty) : Result (Li
   let plain := HostABI.bufferVisibility p.records l l.types
   -- Disposer generation needs every resident layout. A public header
   -- describes only the elements a recipient may access through a span.
+  let owns := embedding p.records
   let visible : Ty → Result (List Ty) := fun t => match t with
     | .buf e => .ok (if plain.get.val e then [e] else [])
     | .slots _ => .ok []
     | .ref e => if Foreign.privateObject p.findRecord? e then .ok [] else typeDependencies p t
     | .named n args => do
       let some r := l.products[n]? | typeDependencies p t
-      if r.vtable.isEmpty then return ← recordDependencies p.records n args r
+      if r.vtable.isEmpty then return ← recordDependencies p.records n args r owns
       -- A loan needs only a tag. A transfer names the owner's inline fields.
       let find := (RecordIndex.forMethods p.records r.vtable).val
       return r.vtable.flatMap fun (_,slots) => slots.filterMap fun slot =>

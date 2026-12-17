@@ -25,7 +25,7 @@ inductive Assembly (p : Checked) (roots : List Ty) : Work Ty → Work Ty → Res
       (sorted : Read ts (declarationDependencies p) status next_) : Assembly p roots w next_ (finish p status)
 
 theorem Assembly.result (r : Assembly p roots a b out) : Layout.make p roots = out := by
-  unfold Layout.make
+  simp only [Layout.make]
   cases r with
   | refused run | first run => rw [run.result]; rfl
   | @second _ _ status _ scan tail =>

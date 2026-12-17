@@ -118,8 +118,7 @@ private theorem declarations_select (run : ofRoots roots (typeDependencies p) = 
   intro t h ys read
   have eq : typeDependencies (restrict p keep) t = typeDependencies p t := by
     obtain ⟨_,ok,_⟩ := v.closed _ (inside h)
-    rw [ok]
-    exact dependencies ok fun n args same => kept _ _ (same ▸ v.required.mp (inside h))
+    exact (dependencies ok fun n args same => kept _ _ (same ▸ v.required.mp (inside h))).trans ok.symm
   have catalog (e : Ty) (mem : e ∈ ts) :
       Foreign.isInterface (restrict p keep).findRecord? e = Foreign.isInterface p.findRecord? e := by
     cases e <;> try rfl
@@ -136,8 +135,7 @@ theorem make_select (ok : Resolved p roots) (keep_ : Covers p.records roots keep
       (make p roots).map (fun l => fromTypes (restrict p keep) l.types l.recursiveDrops) := by
   obtain ⟨ts,c,run⟩ := Analysis.Postorder.admits.mpr ok
   have subset := order_select run keep_
-  unfold make
-  rw [run,subset]
+  simp only [make,run,subset]
   cases c
   · rfl
   · obtain ⟨ds,d,orig,copy⟩ := declarations_select run keep_

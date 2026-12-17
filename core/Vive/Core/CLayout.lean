@@ -127,7 +127,7 @@ private def dropSignature (l : Layout) (t : Ty) (param := "p") : String :=
 private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (inert : Std.HashSet Ty) (t : Ty) : Result (String × Bool) := do
   if let some plan := ps.find? (·.ty == t) then
     return (dropSignature l t ++ " { " ++ RecursiveDrop.walkName l ++ "(" ++ toString plan.id ++ ", p); }",false)
-  let record? : Option Record := match t with | .named n _ => p.findRecord? n | _ => none
+  let record? : Option Record := match t with | .named n _ => l.products[n]? <|> p.findRecord? n | _ => none
   let param := (record?.bind (·.disposer)).elim "p" (foreignLocalPrefix ∘ StorageProvider.symbol)
   let child := fun ty place => if !inert.isEmpty && inert.contains ty then "" else l.dropAt ty place
   let body ← match t with

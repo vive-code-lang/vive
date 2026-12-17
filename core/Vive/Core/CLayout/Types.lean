@@ -1,4 +1,5 @@
 import Vive.Core.TypeLabel
+import Vive.Analysis.NameIndex
 import Vive.Core.IR.TypeNames
 import Vive.C.Objects.Labels
 import Vive.C.Objects.Form
@@ -23,23 +24,37 @@ def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
 def methodLayout? (slot : Ty × MethodMode) : Option Ty :=
   if Foreign.isStore slot.1.referent then Foreign.transferStore? slot else some slot.1
 
+/-- All inline checks share whether the graph contains an owned host. -/
+abbrev embedding (rs : List Record) : TypeQuery (Ty.embedsHostOwned rs) := ⟨_,rfl⟩
+
+private def embeddingQuery (rs : List Record) : TypeQuery (Ty.embedsHostOwned rs) :=
+  if found : (rs.findM? (m := Id) (·.isHostOwned)).isSome then ⟨_,rfl⟩ else
+    ⟨fun _ => false, by
+      funext t
+      simp only [Ty.embedsHostOwned, Bool.eq_false_iff.mpr found, Bool.and_false, Bool.false_and]⟩
+
+@[csimp] private theorem embedding_eq : embedding = embeddingQuery :=
+  funext fun rs => Subtype.ext (embeddingQuery rs).property.symm
+
 @[inline] def recordDependencies (records : List Record) (name : String) (args : List Ty)
-    (record : Record) : Result (List Ty) := do
+    (record : Record) (owns : TypeQuery (Ty.embedsHostOwned records) := ⟨_,rfl⟩) : Result (List Ty) := do
   if record.isHostOwned then
     unless record.hostBinding.isSome do throw s!"opaque host type '{name}' needs an explicit host grant"
     return []
   let fields := record.fieldsAt args
-  if fields.any (fun f => f.ty.embedsHostOwned records) then
+  if fields.any (fun f => owns.val f.ty) then
     throw s!"{(Ty.named name args).spelling}: first host profile rejects inline opaque record fields"
   return fields.map (·.ty) ++ record.vtable.flatMap (fun (_,slots) => slots.filterMap methodLayout?)
 
-def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
+def typeDependencies (p : Checked) (t : Ty)
+    (find := fun n => p.records.find? (·.name == n))
+    (owns : TypeQuery (Ty.embedsHostOwned p.records) := ⟨_,rfl⟩) : Result (List Ty) := do
   match t with
   | .var n => throw ("unresolved native type parameter: " ++ n)
   | .arrayPrefix n e => return [.array n e]
   | .named name args =>
-    let some record := p.findRecord? name | throw s!"unknown record '{name}'"
-    recordDependencies p.records name args record
+    let some record := find name | throw s!"unknown record '{name}'"
+    recordDependencies p.records name args record owns
   | other => return other.inner?.toList
 
 /-- An always-initialized cell leaves null available for the empty arm
@@ -176,7 +191,7 @@ def reachableTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
 theorem reachableTypes_congr {p q : Checked} (same : p.records = q.records) : reachableTypes p roots = reachableTypes q roots := by
   have children : typeDependencies p = typeDependencies q := by
     funext t
-    unfold typeDependencies Checked.findRecord?
+    unfold typeDependencies
     rw [same]
   unfold reachableTypes
   rw [children]
@@ -184,6 +199,7 @@ theorem reachableTypes_congr {p q : Checked} (same : p.records = q.records) : re
 /-- Check shared field types once. A refused traversal leaves individual
     types to be checked, including those whose layouts already suffice. -/
 def withDisposers (rs : List Record) (types : List Ty) (known : Ty → Bool) :=
+  if types.all known then types else
   if !types.tail.isEmpty && (Analysis.Reachable.extendFromRoots types (ParamStep.children (Ty.dropStep rs)) {}).isOk then
     types
   else types.filter fun t => known t || (t.dropParams rs).isSome
@@ -201,23 +217,28 @@ def declarationDependencies (p : Checked) (t : Ty) : Result (List Ty) :=
   | .array .. | .arrayPrefix .. | .named .. | .ref _ => typeDependencies p t
   | _ => .ok []
 
-private def alignedTypes (p : Checked) (types : List Ty) : Std.HashSet Ty := Id.run do
+private def alignedTypes (find : String → Option Record) (types : List Ty) : Std.HashSet Ty := Id.run do
   let mut aligned : Std.HashSet Ty := {}
   for t in types do
     match t with
     | .array _ elem | .arrayPrefix _ elem => if aligned.contains elem then aligned := aligned.insert t
     | .named name args =>
-      if let some r := p.findRecord? name then
+      if let some r := find name then
         if r.alignment.isSome || (r.fieldsAt args).any (fun f => aligned.contains f.ty) then
           aligned := aligned.insert t
     | _ => pure ()
   return aligned
 
-def Layout.fromTypes (p : Checked) (types : List Ty) (cyclic : Bool) : Layout :=
-  let hosts := types.filterMap fun t => (t.hostOwnedBinding p.records).map fun binding => (t, binding)
+def Layout.fromTypes (p : Checked) (types : List Ty) (cyclic : Bool)
+    (names := Analysis.NameIndex.first Record.name p.records) : Layout :=
+  let find := names.get
+  let binding : Ty → Option HostOwnedBinding
+    | .named n [] => (find n).bind (·.hostBinding)
+    | _ => none
+  let hosts := types.filterMap fun t => (binding t).map (t,·)
   let hostViews := HostView.schema p.records types
   let products := Record.byName (p.records.filter (fun r => r.reprC || !r.vtable.isEmpty))
-  let aligned := alignedTypes p types
+  let aligned := alignedTypes find types
   let providers := StorageProvider.select p.records types
   let allocators := providers.filterMap fun
     | (r, .pool a) => some (r.name, a)
@@ -229,12 +250,14 @@ def Layout.fromTypes (p : Checked) (types : List Ty) (cyclic : Bool) : Layout :=
     storageOrigins := StorageProvider.hostOrigins providers, recursiveDrops := cyclic, nullable := niches p.records types }
 
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
-  let (types,cyclic) ← Analysis.Postorder.ofRoots roots (typeDependencies p)
+  let names := Analysis.NameIndex.first Record.name p.records
+  let owns := embedding p.records
+  let (types,cyclic) ← Analysis.Postorder.ofRoots roots (fun t => typeDependencies p t names.get owns)
   if cyclic then
     let (declarations,inlineCycle) ← Analysis.Postorder.ofRoots types (declarationDependencies p)
     if inlineCycle then throw "recursive inline native layout"
-    return fromTypes p declarations true
-  return fromTypes p types false
+    return fromTypes p declarations true names
+  return fromTypes p types false names
 
 def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd

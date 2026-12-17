@@ -141,6 +141,11 @@ both arrays must contain values from −80 to 80. The [C caller](client.c)
 puts 81 at the end of the second array. Admission refuses the call before
 the first array or the result changes. Replacing 81 with 80 allows the copy.
 
+The [execution client](execution.py) also generates C for a record nested
+32,768 levels deep. The exporter keeps field paths on a work stack.
+Compiling a caller that instantiates such a deeply nested type can require
+a larger stack in the C compiler.
+
 ## Allocation
 
 A buffer maintains an initialized prefix. `slots<T>` tracks occupancy at each position. Explicitly aligned residents use the runtime’s `VV_REALLOC` and `VV_FREE` hooks by default. A product can [select a C allocator](../allocators/README.md). Both paths preserve alignment through resizing, and refusal preserves the original allocation and residents. Rust-owned objects use allocation and release callbacks with the original size and alignment.

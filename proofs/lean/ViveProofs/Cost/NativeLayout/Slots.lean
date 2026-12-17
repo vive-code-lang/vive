@@ -307,6 +307,10 @@ theorem withDisposers_eq (rs : List Record) (types : List Ty) (known : Ty → Bo
     withDisposers rs types known = types.filter fun t => known t || (t.dropParams rs).isSome := by
   unfold withDisposers
   split
+  · rename_i all
+    symm
+    exact List.filter_eq_self.mpr fun t h => by simp [List.all_eq_true.mp all t h]
+  split
   · rename_i h
     cases read : extendFromRoots types (ParamStep.children (Ty.dropStep rs)) {} with
     | error e => simp [read, Except.isOk, Except.toBool] at h

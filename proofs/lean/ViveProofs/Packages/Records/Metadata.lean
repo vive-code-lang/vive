@@ -23,7 +23,7 @@ private theorem alignment (h : Keeps ts keep) :
   intro t ht s
   cases t <;> try rfl
   rename_i n args
-  simp only [Checked.findRecord?_eq,restrict,find_select (h n args ht)]
+  simp only [Vive.Analysis.NameIndex.first,restrict,find_select (h n args ht)]
 
 private theorem tags (h : Keeps ts keep) :
     (Native.Layout.fromTypes (restrict p keep) ts c).nullable = (Native.Layout.fromTypes p ts c).nullable := by
@@ -38,14 +38,6 @@ private theorem tags (h : Keeps ts keep) :
     rename_i n args
     have hit := lookup_select (rs := p.records) (h n args ht)
     simp only [restrict,show Record.byName = catalog from rfl,hit]
-
-private theorem grants (h : Keeps ts keep) (m : t ∈ ts) :
-    Ty.hostOwnedBinding (select rs keep) t = t.hostOwnedBinding rs := by
-  unfold Ty.hostOwnedBinding
-  split
-  · rename_i n
-    rw [find_select (h n [] m)]
-  · rfl
 
 private theorem resident (used : StorageProvider.site t = some (n,kind)) :
     ∃ args, t = .named n args ∨ Child rs t (.named n args) := by
@@ -106,16 +98,19 @@ structure Equivalent (source local_ : Native.Layout) : Prop where
 private theorem fromTypes (s : Sufficient p.records roots keep) (v : Inventory p roots ts) :
     Equivalent (Native.Layout.fromTypes p ts c) (Native.Layout.fromTypes (restrict p keep) ts c) := by
   have names : Keeps ts keep := fun _ _ h => s.names _ _ (v.required.mp h)
-  have hosts : (ts.filterMap fun t => (t.hostOwnedBinding (select p.records keep)).map (t,·)) =
-      ts.filterMap (fun t => (t.hostOwnedBinding p.records).map (t,·)) :=
-    filterMap_agree fun t ht => by rw [grants names ht]
   refine ⟨?_,fun t m => public_type (rs := p.records) (roots := roots) ?_ (v.required.mp m)⟩
   · have a := alignment (p := p) (c := c) names
     have q := tags (p := p) (c := c) names
     unfold Native.Layout.fromTypes at a q ⊢
     dsimp only at a q
     simp only [a,q]
-    simp only [restrict,views s v,hosts,storageProviders s v]
+    simp only [restrict,Vive.Analysis.NameIndex.first,views s v,storageProviders s v]
+    congr 1
+    apply filterMap_agree
+    intro t ht
+    cases t <;> try rfl
+    rename_i n args
+    cases args <;> simp [find_select (names n _ ht)]
   · intro n args h
     exact (product (s.names n args h)).symm
 

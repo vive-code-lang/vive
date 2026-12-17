@@ -62,7 +62,7 @@ theorem Missing.culprit (h : Missing p roots why) :
   exact ⟨prior,t,fail,fun x m => Native.Layout.represented.mp (known x m),origin fail (fun _ m => .root m),why_⟩
 
 private theorem Missing.layout (h : Missing p roots why) : Native.Layout.make p roots = .error why := by
-  unfold Native.Layout.make
+  simp only [Native.Layout.make]
   rw [h.refused]; rfl
 
 theorem types_error (nom : Admitted p.records) : reachableTypes p roots = .error why ↔ Missing p roots why := by
