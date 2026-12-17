@@ -5039,7 +5039,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let family := call.use.family
   let (stop,source) := Frame.FamilyBody.group family.body line true
   let written := {scopes with groups := scopes.sourceRows?.getD scopes.groups}
-  let supplied := openRow && path.selected && scalar && !loops.isEmpty &&
+  let supplied := openRow && path.selected && (scalar || typed) && !loops.isEmpty &&
     (loopScopes written (written.sites[line]?.getD 0)).any (fun g =>
       (g.literalList || g.rows?.isSome) && g.dependency.front != '[')
   let selected := supplied || path.closed && scalar && (path.selected ||
@@ -5123,14 +5123,20 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         issue root rows slots
       return keep (values,fields,names,true)
     if excludedArm invoked columns line then return keep ([],[],some {},true)
-    let calls := path.listCalls b.subject invoked
+    let receiver := rows.extract root.inputCall.headers.size (rows.size - lines.size)
+    let calls := path.listCalls b.subject invoked receiver
+    let mut names := ordinary.elim (some {}) (·.2.2.1)
     let mut complete := path.used.size == 1 && !path.root.parameters.any (fun p => p.input matches .capture .constant)
     let mut prices := ordinary.elim [] (·.1)
     let mut fields := ordinary.elim [] (·.2.1)
     let mut emitted := ordinary.isSome
     for node in calls do
       let .ok rows := node.inputCall.rows columns lines | continue
-      let some (values,types,_,fixed) := issue node rows [] | continue
+      let some (values,types,chosen?,fixed) := issue node rows [] | continue
+      if typed then
+        names := chosen?.elim names fun chosen => some <|
+          chosen.fold (init := names.getD {}) fun found key refs =>
+            refs.foldl (fun acc ref => TypeOperands.record acc key ref) found
       complete := complete && fixed
       prices := values ++ prices
       fields := types ++ fields
@@ -5145,7 +5151,13 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         let rows := projectArms invoked marked headers
         if let .ok (_,ts,_,_) := issuedSpelling file rows headers true (some books) (some invoked) then
           complete := !ts.any (fun t => t.line > headers && t.text != "<eof>")
-    return keep (prices,fields,ordinary.elim (some {}) (·.2.2.1),complete)
+    -- One assignment can spell a nonexistent type while another
+    -- selects a layout supplied by a column.
+    names := if !typed then names else names.map fun choices =>
+      choices.map fun _ refs =>
+        let resolved := refs.filter fun a => !(nominalMatches b.providers a).isEmpty
+        if resolved.isEmpty then refs else resolved
+    return keep (prices,fields,names,complete)
 
 private def fragmentPlace (f : Frame.DeclarationFamily) (places : Thunk (Array LivePlaces))
     (i : Nat) (root : String) :=

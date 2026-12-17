@@ -1243,21 +1243,29 @@ def literalRows (arity : Nat) (c : Cursor) :=
 
 /-- A public input can change names at each forwarded column. Read
     its supplier at the written header, including continuation lines. -/
-def Invocation.headerKeys (node : Invocation) :
+def Invocation.headerKeys (node : Invocation) (receiver : Array Frame.ExpandedRow := #[]) :
     (String → List String) × List String × Thunk (List String) := Id.run do
-  let body := node.headers.map fun row => row.origin.fragment.elim row.text (·.source)
+  let body := (node.headers.map fun row => row.origin.fragment.elim row.text (·.source)) ++ receiver.map (·.text)
+  let headers := node.headers ++ receiver
+  let mut terminal := []
   let mut mapped : Std.HashMap String (List String) := {}
   let mut names := []
   let mut nested := []
   for i in [:body.size] do
     let row := body[i]!.toSubstring.trimLeft
-    unless control? row == some "for" || continuedHead row node.headers[i]!.origin.caller.contains do continue
-    let (_,.ok tokens) := columnHeader "" 1 body i node.headers[i]!.origin.caller.contains | continue
+    unless control? row == some "for" || continuedHead row headers[i]!.origin.caller.contains do continue
+    let (_,.ok tokens) := columnHeader "" 1 body i headers[i]!.origin.caller.contains | continue
     let splice := tokens[1]?.any (·.text == "expand")
     let .ok (head,rest) := Pass.finish (Frame.Family.loopHead true splice) {path := "",tokens} | continue
+    -- A literal in the receiver can select an earlier column by
+    -- its quoted spelling or through a column supplied by the caller.
+    if i ≥ node.headers.size then
+      for cell in ((literalRows head.fields.size rest).getD #[]).flatMap id do
+        if Identifier.valid (Source.memberName cell) then terminal := cell :: terminal
+      continue
     if !names.isEmpty then nested := (head.fields.size,rest) :: nested
     names := head.names.toList ++ names
-    let caller := node.headers[i]!.origin.caller
+    let caller := headers[i]!.origin.caller
     for label in head.names do
       let name := Frame.Family.roleKey label
       for role in roleSpellings name do
@@ -1269,6 +1277,8 @@ def Invocation.headerKeys (node : Invocation) :
   -- An earlier column can name one of the cells in a later list.
   let values := Thunk.mk fun _ => usable <| nested.flatMap fun (arity,c) =>
     ((literalRows arity c).getD #[]).flatMap id |>.toList
+  let values := if terminal.isEmpty then values else values.map fun vs =>
+    (vs ++ terminal.reverse).eraseDups
   return (offers,usable names,values)
 
 def Invocation.columnRoles (node : Invocation) := node.headerKeys.1
@@ -1409,9 +1419,9 @@ private def tupleCalls (path : CallPath) (subject : String)
 
 /-- Reissue the lexical roles and the inner cells that an earlier
     column can replace. Carry unbound names as private slots. -/
-def CallPath.listCalls (path : CallPath) (subject : String) (node : Invocation) :
+def CallPath.listCalls (path : CallPath) (subject : String) (node : Invocation) (receiver : Array Frame.ExpandedRow) :
     Array Invocation := Id.run do
-  let (mapped,names,cells) := node.headerKeys
+  let (mapped,names,cells) := node.headerKeys receiver
   let values := cells.get
   let spellings := fun key => (roleSpellings key ++ mapped key).eraseDups
   let direct := fun key => (spellings key ++ names ++ values).eraseDups

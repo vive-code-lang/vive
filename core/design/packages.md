@@ -5611,6 +5611,16 @@ Suppose the caller supplies `[Blue]` and the fragment passes
 wrote `Rate_` supplies `Rate_Blue`. This applies to both types and
 catalogs, even if each file defines both names.
 
+Suppose a public fragment passes `[New]` and `{price}` to an
+imported helper with `syntax list,syntax {item}=item`. The helper
+nests `static for {item} in [Fresh]` inside `static for {item} in list`
+and passes `` [`Slot`] `` to a second helper. When the caller supplies
+`` `Slot` `` for `price`, that list can read the outer column.
+If the second helper iterates the list as `id` and reads
+`{id}_Row::Fee` and `sizeof<{id}_RowT>()`, check `New_Row::Fee`
+and `New_RowT` in the file that supplied `[New]` before renewing
+the approval.
+
 A closed list also keeps the supplier of each name when a helper
 has an input of the same name. Suppose `Enter` declares
 `syntax T, syntax key, syntax items=[key]`. In

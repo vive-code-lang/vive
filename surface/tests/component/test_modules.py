@@ -5632,6 +5632,37 @@ pub fn run() -> dst:word
                 run = request('run', path='lib.vive', source=sender, files=files, entry='run')
                 self.assertEqual(run['observation']['result'], bits)
 
+    def test_a_forwarded_list_can_select_the_callers_catalog_and_type(self):
+        lib = """codes New_Row = Fee=41
+type New_RowT = u8[53]
+fragment Read(place dst,syntax cells)
+  static for id in cells
+    dst = word({id}_Row::Fee) *% 100 +% sizeof<{id}_RowT>()
+pub fragment Enter(place dst,syntax list,syntax {item}=item)
+  static for {item} in list
+    static for {item} in [Fresh]
+      expand Read(dst,[`Slot`])
+"""
+        app = """import lib (Enter)
+codes New_Row = Fee=14
+type New_RowT = u8[24]
+pub fragment Quote(place dst,syntax price)
+  dst = 0
+  expand Enter(dst,[New],{price})
+"""
+        client = 'import app (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst,`Slot`)'
+
+        def review(app, lib, expected):
+            files = {'app.vive': app, 'lib.vive': lib}
+            run = request('run', path='main.vive', source=client, files=files, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            return request('api', path='app.vive', source=app, files={'lib.vive': lib})['fingerprint']
+
+        pin = review(app, lib, 1424)
+        self.assertNotEqual(pin, review(app.replace('=14', '=38'), lib, 3824))
+        self.assertNotEqual(pin, review(app.replace('[24]', '[32]'), lib, 1432))
+        self.assertEqual(pin, review(app, lib.replace('[53]', '[16]'), 1424))
+
     def test_a_list_preserves_the_columns_used_by_a_helper_default(self):
         lib = """codes Spare = Fee=17
 fragment Charge(place dst,syntax left,syntax rows,syntax right,n:word=word({left}_{right}::Fee))
