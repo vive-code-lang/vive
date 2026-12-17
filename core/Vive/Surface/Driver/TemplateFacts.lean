@@ -1608,10 +1608,25 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     if !name.contains '{' then name else
     let head := name.takeWhile (· != '{')
     renderedPattern (head ++ bound parts.get (name.drop head.length))
-  for i in [:ts.size] do
-    if i > 0 && [".","::"].contains ts[i-1]!.text then continue
+  -- Each member in a bracketed set shares the leading catalog's scope.
+  let mut subset? : Option (Nat × String) := none
+  let mut first := 0
+  for j in [:ts.size] do
+    if j < first || j > 0 && [".","::"].contains ts[j-1]!.text then continue
+    if subset?.isSome then
+      if ts[j]!.text == "]" then
+        subset? := none
+        continue
+      if ts[j]!.text == "," then continue
+    let i := subset?.elim j Prod.fst
     let root := ts[i]!.text
-    let (name,label?,end_) := selectorAt ts i
+    let (name,label?,end_) := match subset? with
+      | some (_,family) => (family,some (Source.labelName ts[j]!.text),j+1)
+      | none => selectorAt ts i
+    if label? == some "[" then
+      first := end_
+      subset? := some (i,name)
+      continue
     -- Either neighbor can supply the second colon.
     let (name,end_) := if named && label?.isNone && ts[end_]?.any (·.text == ":") &&
         (name.back == '}' || ts[end_+1]!.text.front == '{') then
@@ -1626,7 +1641,12 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     unless label?.isSome || caller && indexed do
       if let .operand (some read) := use then out := read root ++ out
       continue
-    if hidden?.any (fun hide => hide ts[i]!) then continue
+    if hidden?.any (fun hide => hide ts[i]!) then
+      if subset?.isNone then continue
+      if let .initializer sites _ := use then
+        let t := ts[j]!
+        if t.sourceLine == t.line && (Frame.assemblyAt? sites t.toSite).isNone && sites[t.sourceLine-1]?.all
+            (fun row => row.token t.sourceColumn matches .literal) then continue
     let path := writtenRoot root name
     let row? := if label?.isSome then none else (Identifier.qualified path).filter fun (_,suffix) =>
       rowName suffix && traversal i
@@ -1672,8 +1692,9 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     let bare := suffix && label?.isNone && label.isEmpty
     let cell := suffix && label?.isSome && field.isEmpty
     if suffixes && !(bare || cell || label?.isNone && !label.isEmpty) then continue
-    let supplied := alias?.isSome || input || named && row?.isSome || caller &&
-      (argument? args.get (leadingName family)).isSome
+    let membership := subset?.isSome || label == "*" && field.isEmpty
+    let supplied := alias?.isSome || input || named && row?.isSome || !caller && membership ||
+      caller && (argument? args.get (leadingName family)).isSome
     let stop := if field.isEmpty then end_ else end_+2
     unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do
       unless amounts.any (fun (j,_) => i ≤ j && j < stop) do continue
@@ -1699,7 +1720,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
               !k.startsWith Frame.privateStem && (input? b.supplied k).isNone &&
                 !path.root.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey k)
           if !path.closed && local_ target.text && local_ key then continue
-    let openKey := label?.isSome && b.syntaxInput key
+    let openKey := subset?.isNone && label?.isSome && b.syntaxInput key
     -- An open label can vary the member of a fixed scalar field.
     let openRead := openKey && (indexed || field.isEmpty || field.contains '{' || attr.contains '{')
     if indexed && !caller && !openKey then continue
@@ -1781,8 +1802,9 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       if cell && (group.columns.get.val.toOption.getD #[]).isEmpty then continue
       if openRead || (choices (key ++ "." ++ Source.labelName attr) fun _ => #["*.len"]).contains "*.len" then
         out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
-      if key == "*" then continue
-      let members := choices key fun _ => group.members.map (·.1)
+      if key == "*" && !attr.isEmpty then continue
+      let all := fun _ : Unit => group.members.map (·.1)
+      let members := if key == "*" then all () else choices key all
       -- The unbound part of an emitted catalog name can also supply
       -- the member. Match both before forgetting the catalog's prefix.
       let members := if !joint || target.text.contains '(' || !target.text.contains '{' ||
@@ -1855,7 +1877,7 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
   unless qualified || dynamic || cell do return []
   let tokens := if cell then #[(Site.atPosition origin.2 1).token text] else codeTokens origin text
   let out := if qualified then codeReads b origin args tokens else []
-  unless dynamic || cell && out.isEmpty do return out
+  unless dynamic || cell && out.isEmpty || tokens.any (·.text == "in") do return out
   let ts := b.selectorTokens args text (if cell then codeTokens origin text else tokens)
   return (openSelections b origin fixed args ts (.operand operand?) (joint := b.callPath?.any (·.selected))).1 ++ out
 

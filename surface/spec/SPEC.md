@@ -5341,6 +5341,12 @@ individually qualified members and other integer constants, as in
 `tag in [Color::Red, Status::Ready, 42]`. Use commas throughout a
 list containing an individually qualified member.
 
+When a public template selects the family or a member in a membership
+test, its review MUST include the selected member values. A selected
+`Color_{kind}::*` includes every member of each selected family.
+Apply the same rule to a membership test in a reviewed argument or
+default. A separate, wholly literal test inside a private body stays private.
+
 See the [procedure](../SYNTAX.md#choose-a-code-family-for-one-procedure)
 and [file](../SYNTAX.md#share-code-names-across-procedures) examples.
 

@@ -11832,6 +11832,32 @@ pub fragment Edit(place data, syntax `name`=i)
                 self.assertEqual(run["observation"]["mutableBytes"], [prefix + [68, 85]])
             self.assertNotEqual(*pins)
 
+    def test_membership_reviews_selected_values_in_the_catalog_scope(self):
+        lib = """codes Ink_Blue = Start=5 Stop=2
+pub fragment Check(place dst,syntax kind=Blue,syntax item=Start)
+  static if 5 in MEMBERS
+    dst = 1
+  static else
+    dst = 0
+"""
+        app = """import lib (Check)
+codes Ink_Blue = Start=9
+pub fn probe() -> dst:word
+  expand Check(dst)
+"""
+        for members, selected in [("Ink_{kind}::[Start Stop]", True),
+                                  ("Ink_Blue::[{item}]", True),
+                                  ("Ink_{kind}::*", True),
+                                  ("Ink_Blue::[Start]", False)]:
+            with self.subTest(members=members):
+                source = lib.replace("MEMBERS", members)
+                pins = []
+                for body, expected in [(source, 1), (source.replace("Start=5", "Start=7"), 0)]:
+                    result = request("run", path="app.vive", source=app, files={"lib.vive": body}, entry="probe")
+                    self.assertEqual(result["observation"]["result"], expected)
+                    pins.append(request("api", path="lib.vive", source=body)["fingerprint"])
+                self.assertEqual(pins[0] != pins[1], selected)
+
     def test_fixed_quoted_book_stays_private_beside_an_open_member(self):
         rates = """codes Fee_Right = At=0 Last=4
 codes Fee_Spare = At=0 Last=7

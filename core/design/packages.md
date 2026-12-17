@@ -1339,6 +1339,15 @@ pub fn known(tag:word):bool => tag in Event::*
 pub fn boundary(tag:word):bool => tag in Event::[Start, Stop]
 ```
 
+If a public fragment uses `tag in Event_{kind}::[Start, Stop]`,
+the template approval includes those two values for each family the
+caller can select. With `Event_{kind}::*` it includes every member.
+With `Event::[{item}]` it includes the values the input can name.
+Passing the test as an operand or default also selects those values.
+A separate literal test inside the body stays private.
+Use `./vive package contract DIR --entry NAME` to inspect the selected
+values before renewing an approval.
+
 `Event::*.len` is the word literal 4. It counts all members even if the tags have gaps or a member is named `count`. It also works on projected and imported code families. A local value named `Event` keeps its usual field or length access.
 
 `known` returns true for 32, 33, 34 and 255. `boundary` returns true only for 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
