@@ -6104,7 +6104,12 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         if let .ok (_,ts,_,_) := issuedSpelling file marked headers true (some books) (some invoked)
             (guarded? := some path.root) then
           complete := !ts.any (fun t => t.line > headers && t.text != "<eof>")
-    return (prices,fields,resolvedLayouts names,complete)
+    -- A caller can supply a longer collection. Its representative
+    -- row cannot settle which prices a later ordinal selects.
+    let openIndex := scalar && loops.any fun l =>
+      (l.sites matches .common _ (some _)) &&
+        (l.argument?.bind (input? b.supplied)).any (fun a => a.argument && a.text.front != '[')
+    return (prices,fields,resolvedLayouts names,complete && !openIndex)
 
   let rows? := if supplied && invoked.openValues.isEmpty then none else (call.rows columns lines).toOption
   let controls? := if !openRow then none else rows?.bind fun rows =>

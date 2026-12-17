@@ -11639,6 +11639,32 @@ pub fragment Read(place dst, syntax row=(Blue,A))
             after = request("api", path="lib.vive", source=edit)["fingerprint"]
             self.assertEqual(before != after, value != 13)
 
+    def test_forwarded_rows_can_enable_a_private_guard_and_name_a_code(self):
+        library = """codes Fee_Green = At=7
+codes Fee_Blue = At=5 Spare=6
+fragment Take(place dst, static flag, syntax pairs)
+  dst = 0
+  static for %s in pairs
+    static if flag == 1
+      dst = word(Fee_{tag}::At)
+pub fragment Read(place dst, syntax rows=%s)
+  static for off in [0]
+    expand Take(dst,off,%s)
+"""
+        for binder, default, rows, supplied in (
+            ("(flag,tag)", "[(0,Green)]", "{rows}", "[(1,Blue)]"),
+            ("(flag,tag)", "(0,Green)", "[(0,Green),{rows}]", "(1,Blue)"),
+            ("flag,tag", "[Green]", "{rows}", "[Green,Blue]"),
+        ):
+            source = library % (binder, default, rows)
+            app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{supplied})"
+            before = request("api", path="lib.vive", source=source)["templates"]
+            for edit, expected in ((source.replace("At=5", "At=3"), 3), (source.replace("Spare=6", "Spare=4"), 5)):
+                run = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+                self.assertEqual(run["observation"]["result"], expected)
+                after = request("api", path="lib.vive", source=edit)["templates"]
+                self.assertEqual(before != after, expected == 3)
+
     def test_helper_defaults_follow_a_supplied_column_beside_a_quoted_cell(self):
         lib = """codes Fee_left = rows=3
 bytefields Lane_left_rows 3 item:u8@0

@@ -7200,6 +7200,15 @@ A word bound as `static prior := flag` before that loop keeps its
 earlier value. Callers can also override a public static argument
 whose default disables the arm.
 
+If a public fragment forwards `syntax rows=[(0,Green)]` to a helper
+that loops over `(flag,tag)`, a caller supplying `[(1,Blue)]` can
+enable `static if flag == 1` and select `Fee_Blue::At` from
+`Fee_{tag}::At`. Check that price in the helper’s `constants` before
+renewing the approval. The same choice is available when the caller
+supplies one tuple in `[(0,Green),{row}]`.
+A caller who replaces a whole collection can also supply the second
+row for `static if index == 1` when the default has only one row.
+
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
 the fragment's defining file. Look under `roles` in the template or

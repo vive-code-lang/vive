@@ -1335,16 +1335,38 @@ private structure WrittenLoop where
 def literalRows (arity : Nat) (c : Cursor) :=
   (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
 
+/-- A public operand can replace a collection or a whole tuple inside
+    it. Give each value column a distinct slot when reissuing that row. -/
+private def rowOffers (input : String) (width : Nat) : List (String × String) := Id.run do
+  unless input.contains '{' do return []
+  let whole := input.front != '['
+  let slots ← if whole then pure [input] else do
+    let .ok ts := lex "" ((input.drop 1).dropRight 1) 1 | return []
+    let .ok (rows,_) := Pass.finish (Frame.Family.tableLine cell <* expect "<eof>")
+      {path := "",tokens := Frame.rowTemplate ts} | return []
+    pure (rows.toList.filterMap fun (_,r) => if let #[k] := r then some k else none)
+  return (slots.filter Frame.Family.bracedName).eraseDups.map fun key =>
+    let fields := (List.range width).map fun i =>
+      "`" ++ marker (Identifier.appendComponent (ambientCell key) (toString i)) ++ "`"
+    let row := if width == 1 then fields.head! else "(" ++ ",".intercalate fields ++ ")"
+    (key,if whole then "[" ++ row ++ "]" else row)
+
+private structure HeaderKeys where
+  roles : String → List String
+  names : List String
+  cells : Thunk (List String)
+  rows : List (String × String)
+
 /-- A public input can change names at each forwarded column. Read
     its supplier at the written header, including continuation lines. -/
-def Invocation.headerKeys (node : Invocation) (receiver : Array Frame.ExpandedRow := #[]) :
-    (String → List String) × List String × Thunk (List String) := Id.run do
+private def Invocation.headerKeys (node : Invocation) (receiver : Array Frame.ExpandedRow := #[]) : HeaderKeys := Id.run do
   let body := (node.headers.map fun row => row.origin.fragment.elim row.text (·.source)) ++ receiver.map (·.text)
   let headers := node.headers ++ receiver
   let mut terminal := []
   let mut mapped : Std.HashMap String (List String) := {}
   let mut names := []
   let mut nested := []
+  let mut rows := []
   for i in [:body.size] do
     let row := body[i]!.toSubstring.trimLeft
     unless control? row == some "for" || continuedHead row headers[i]!.origin.caller.contains do continue
@@ -1356,6 +1378,9 @@ def Invocation.headerKeys (node : Invocation) (receiver : Array Frame.ExpandedRo
     if i ≥ node.headers.size then
       for cell in ((literalRows head.fields.size rest).getD #[]).flatMap id do
         if Identifier.valid (Source.memberName cell) then terminal := cell :: terminal
+      let site := rest.tokenAt.toSite
+      if let .bound key _ _ := headers[site.sourceLine-1]!.origin.token site.sourceColumn then
+        if let some input := node.use.bindings[key]? then rows := rowOffers input head.fields.size ++ rows
       continue
     if !names.isEmpty then nested := (head.fields.size,rest) :: nested
     names := head.names.toList ++ names
@@ -1373,9 +1398,9 @@ def Invocation.headerKeys (node : Invocation) (receiver : Array Frame.ExpandedRo
     ((literalRows arity c).getD #[]).flatMap id |>.toList
   let values := if terminal.isEmpty then values else values.map fun vs =>
     (vs ++ terminal.reverse).eraseDups
-  return (offers,usable names,values)
+  return ⟨offers,usable names,values,rows⟩
 
-def Invocation.columnRoles (node : Invocation) := node.headerKeys.1
+def Invocation.columnRoles (node : Invocation) := node.headerKeys.roles
 
 private def listArgument (path name : String) : Option Cursor := do
   let raw ← (lex path name 1).toOption
@@ -1513,12 +1538,13 @@ private def tupleCalls (path : CallPath) (node : Invocation) (offers : String �
     column can replace. Carry unbound names as private slots. -/
 def CallPath.listCalls (path : CallPath) (node : Invocation) (receiver : Array Frame.ExpandedRow) :
     Array Invocation := Id.run do
-  let (mapped,names,cells) := node.headerKeys receiver
+  let ⟨mapped,names,cells,rows⟩ := node.headerKeys receiver
   let values := cells.get
   let spellings := fun key => (roleSpellings key ++ mapped key).eraseDups
   let direct := fun key =>
     let tuples := (mapped key).map fun n => "(" ++ n ++ ")"
-    (spellings key ++ names ++ values ++ tuples).eraseDups
+    let supplied := rows.filterMap fun (k,row) => if k == marker key then some row else none
+    (spellings key ++ names ++ values ++ tuples ++ supplied).eraseDups
   let ambient := fun key =>
     let label := ambientCell (marker (Frame.Family.roleKey key))
     marker ("`" ++ label ++ "`") :: spellings key
