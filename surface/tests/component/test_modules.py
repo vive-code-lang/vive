@@ -10050,8 +10050,15 @@ pub fn probe() -> dst:word
   static for `flag` in [1]
     expand Offer(dst,j,{flag})
 """
-        for actual, expected in (("{Q}", 5), ("fixed", 19)):
-            body = library.replace("{Q}", actual)
+        numeric = library.replace("flag == 1", "flag +% 2").replace("live", "n")
+        for body, expected in (
+            (library, 5),
+            (library.replace("{Q}", "fixed"), 19),
+            (library.replace("if live", "if live && !live"), 19),
+            (library.replace("if live", "if live != live"), 19),
+            (library.replace("if live", "if true && live"), 5),
+            (numeric.replace("if n", "if n != n || n > 2"), 5),
+        ):
             edited = body.replace("At=3", "At=5")
             run = request("run", path="app.vive", source=client, files={"lib.vive": edited}, entry="probe")
             self.assertEqual(run["observation"]["result"], expected)

@@ -2271,6 +2271,34 @@ private def guardBooks (g : Scope) (earlier : Thunk Siblings)
       source.scope.codes.group? (Frame.Substitution.text source.name names)
     .ok {indirect := some read}
 
+/-- A logical operand has two possibilities. Evaluate all uses of a
+    private word together to decide whether the arm can change. -/
+private def commonBoolean? (f : Frame.DeclarationFamily) (g : Scope)
+    (tokens : Array Token) (env : Frame.Substitution.Bindings)
+    (check : Frame.Substitution.Bindings → Option Bool) : Option Bool := do
+  guard (tokens.any fun t => t.text matches "&&" | "||" | "==" | "!=")
+  let args := Frame.FamilyDirective.operands #[] env tokens 2
+  let (term,_) ← (Pass.finish (Vive.Surface.expression <* expect "<eof>")
+    {path := f.file, tokens := args.push tokens.back!}).toOption
+  -- Equality of a private word with itself is independent of its
+  -- value. A larger expression can still use that word as a number.
+  let key ← match term with
+    | .binary op (.name x) (.name y) =>
+      if (op.text == "==" || op.text == "!=") && x.text == y.text then required (.name x) else required term
+    | _ => required term
+  let a ← check (env.insert key "false")
+  let b ← check (env.insert key "true")
+  if a == b then some a else none
+where
+  required : Expr → Option String
+    | .name t => do
+      guard (g.bindings.contains t.text && !f.parameters.any (fun p => Frame.Family.roleKey p.key == t.text) &&
+        !g.loops.any (fun l => l.names.any fun k => Frame.Family.roleKey k == t.text))
+      return t.text
+    | .unary op x => if op.text == "!" then required x else none
+    | .binary op x y => if op.text == "&&" || op.text == "||" then required x <|> required y else none
+    | _ => none
+
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
@@ -2368,7 +2396,9 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       let qualified := Vive.Text.hasPair selector ':'
       let inputs := if qualified then {} else identity.get
       let (env,check) := guardChoice f.file g inputs tokens books
-      check (if privateBody && !qualified then g.guardValues f.parameters inputs g.fixed.get selector else env)
+      let env := if privateBody && !qualified then g.guardValues f.parameters inputs g.fixed.get selector else env
+      let value := check env
+      if privateBody && value.isNone then commonBoolean? f g tokens env check else value
     let scope : Scope :=
       {parent,indent,selector,site := i,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,

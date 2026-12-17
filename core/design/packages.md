@@ -1931,6 +1931,10 @@ A caller inside `` static for `flag` in [1] `` can pass
 column enables `static if live`. Review the members that arm
 selects. A wrapper can forward the name. Passing a fixed name
 for an ordinary local whose value remains `0` leaves the arm off.
+Repeating a private Boolean word uses the same value each time.
+Neither `static if live && !live` nor `static if live != live` can select the fee.
+Keep it private even if the caller can change `live`. With
+`static if true && live` the caller can still select the fee.
 
 A caller and an imported helper can each own a catalog named
 `First_Pos`. Suppose you pass `First` to the helper’s

@@ -984,6 +984,9 @@ keep a distinct caller input open under a fixed protected column.
 A syntax input can supply a static binder's name. Review MUST
 preserve a later use of that input which resolves to the caller's
 column, even when the initializer assigns a literal to the local.
+Repeated uses of a private Boolean word denote one value. If an
+arm remains inactive for both values, a member that only that
+arm reads MUST stay private.
 When only the member remains open in a fixed column selection,
 the review MUST use the catalog selected at the statement, even
 if a helper receives the name and the member separately. Keep
