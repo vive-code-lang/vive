@@ -2813,7 +2813,15 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
           | .ok (.binding _ v) => some v
           | _ => none
         let value? := value? <|> if privateBody then (g.aliasTruth? f prior tokens c.pos).map toString else none
-        value?.elim (env.erase key) (env.insert key)
+        -- An unresolved private word keeps its exact spelling. A braced
+        -- binder can also supply the plain hole. Leave that slot open
+        -- so the hole cannot fall back to an unrelated quoted constant.
+        if privateBody then
+          let env := if key.front != '{' then env else
+            let slot := Frame.Family.roleKey key
+            env.insertIfNew slot slot
+          env.insert key (value?.getD key)
+        else value?.elim (env.erase key) (env.insert key)
       groups := groups.set! parent {g with
         fixed,bindings := g.bindings.insert name name
         definitions := if privateBody then g.definitions else g.definitions.push (key,input)}

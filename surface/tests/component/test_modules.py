@@ -2668,6 +2668,18 @@ pub fragment Read(place dst,syntax S=Green,syntax P=0)
         private = rebound.replace("static first := flag == 1", "static n := flag\n  static first := {n} > 0")
         private = private.replace("static flag := 0", "static n := 0").replace("flag == 0", "{n} > 0")
         check(private.replace("first && second", "first && !second"), "  expand Read(dst,Blue,1)\n")
+        shadow = """pub fragment Read(place dst,syntax T=Green,static flag=0)
+  dst = 0
+  static `n` := 0
+  static n := flag
+  static if {n} == 1
+    dst = word(Book_{T}::At)
+"""
+        check(shadow, "  expand Read(dst,Blue,1)\n")
+        fixed = shadow.replace("n := flag", "{`n`} := 1")
+        check(fixed, "  expand Read(dst,Blue)\n")
+        reverse = fixed.replace("`n` := 0", "{`n`} := 0").replace("{`n`} := 1", "`n` := 1")
+        check(reverse, "  expand Read(dst,Blue)\n", active=False)
         crossed = private.replace("static n := 0", "static `n` := 0").replace("second := {n}", "second := {`n`}")
         check(crossed.replace("first && second", "first && !second"), "  expand Read(dst,Blue,1)\n")
         flip = rebound.replace("static flag := 0", "static first := !first").replace("second := flag == 0", "second := !first")

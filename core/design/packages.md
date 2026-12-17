@@ -2119,6 +2119,10 @@ Two tests can read different values of the same word. Given
 supplies `1`, both tests are true. Review includes a fee selected
 under `static if first && second`. Each test reads the binding in
 scope at its own line, including through a quoted private word.
+Suppose you set `` static `n` := 0 `` and then `static n := flag`.
+The guard `static if {n} == 1` can select the fee when the buyer
+supplies `1`. If the two local words are `` `n` `` and `` {`n`} ``,
+`{n}` reads the braced binding in either order.
 With the formal `` static `flag`=0 ``, the assignment `static {flag} := 0`
 changes a later read of `` {`flag`} `` too. With `static {flag}=0`,
 the hole itself is the formal. A private `static flag := 0` leaves
