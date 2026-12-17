@@ -16,6 +16,27 @@ to improve repair cost and incremental feedback. Keep interfaces and stored
 closures on their checked paths. Try serialization as generated ordinary
 source before proposing syntax. Freeze the independent S3 cohort separately.
 
+### Before the Surface syntax lock
+
+Keep one grammar. Use the [authoring paths](SYNTAX.md#choose-how-much-syntax-to-read)
+to limit context without restricting valid programs. Apply this checklist to
+the same compiler and SDK that will be offered to users:
+
+| Decision | Release check |
+| --- | --- |
+| Keep module placement and forwarding exceptions explicit | Compare the grammar and prose with accepted and rejected source. Include a positional tail after forwarding overrides. |
+| Prefer commas between existing and fresh refusal outputs | Run the [mixed exit and width controls](authoring/README.md#compare-pre-lock-spellings). Keep valid compact groups and require the same slots, values and arithmetic widths. |
+| Keep `match try`, `.=` and explicit ownership | Run the [recovery controls](authoring/README.md#check-recovery-before-proposing-a-new-binding). Do not add shorthand, mode delimiters or another recovery spelling on token counts alone. Use distinct byte and cell domains at unit-sensitive boundaries. |
+| Make forwarding and numeric edits reviewable | Compare [checked calls, steps and effects](EDITING.md#compare-two-package-trees). Verify selected places, origins, exits, conversions and observed writes independently. |
+| Preserve meaning when formatting | Check [spacing previews](EDITING.md#preview-checked-spacing) twice, including imports and a changed dependency. Preserve adjacency outside the checked subset. |
+| Keep generated declarations tied to their suppliers | Run the [current-source controls](authoring/README.md#check-current-source-before-a-lock). Test direct and generated callers, omitted and explicit defaults, both guard orders and quoted type operands. Reject stale approvals before any write; keep unreachable edits quiet. |
+
+A passing development trial is not a lock. Require a common candidate,
+unchanged SDK clients, proof replay and performance evidence on both
+release hosts. Agree on a provisional freeze and register the independent
+S3 comparison before collecting held-out attempts. Require S3 and joint
+compatibility approval before making the permanent commitment.
+
 ## Open decisions
 
 The [joint plan](../docs/surface-core-plan.md) tracks work that needs both teams. For the next action on a specific experiment, start with the [recovery checkpoint](STATE.md).
