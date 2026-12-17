@@ -5052,6 +5052,25 @@ pub fn probe() -> dst:word
         self.assertEqual(first["Fixed"], changed["Fixed"])
         self.assertEqual(first, offers(source.replace("spare=4", "spare=7"), 66))
 
+    def test_a_guard_keeps_its_member_and_field_with_supplied_separators(self):
+        source = """codes Fee columns cost:word
+  Tag_one 11
+pub fragment Read(place dst,syntax sep=::,syntax part=one,syntax dot=.)
+  dst = 0
+  static for command in [if]
+    static command Fee {sep} Tag_{part} {dot} cost > 10
+      dst = 1
+"""
+        app = "import lib (Read)\npub fn probe() -> dst:word\n  expand Read(dst)\n"
+        for op in ("if", "command"):
+            text = source.replace("command Fee", op + " Fee")
+            reports = []
+            for lib, result in ((text, 1), (text.replace("one 11", "one 10"), 0)):
+                run = request("run", path="app.vive", source=app, entry="probe", files={"lib.vive": lib})
+                self.assertEqual(run["observation"]["result"], result)
+                reports.append(request("api", path="lib.vive", source=lib)["templates"]["Read"])
+            self.assertNotEqual(*reports)
+
     def test_a_joined_catalog_and_its_separator_keep_distinct_roles(self):
         source = """codes Fee = spare=8
 codes FeeAEnd = base=2 other=3

@@ -3325,6 +3325,11 @@ member in a template, write `static op := nameof(Op, tag)`. If
 the tag belongs to `Op::Copy`, then `{op}` expands to `Copy`.
 A number bound to `len` leaves the property in `Opcode::*.len` unchanged.
 
+With `syntax sep=::`, `syntax part=one` and `syntax dot=.`, the guard
+`static if Fee {sep} Tag_{part} {dot} cost > 10` reads
+`Fee::Tag_one.cost`. The spaces separate the punctuation inputs from
+the names. A loop column can also supply `if` in this row.
+
 Test several values with `static if tag in Op::[Copy Add]`. The same
 condition accepts a whole family (`tag in Op::*`), a literal set or an
 interval (`tag in 1..=4`).

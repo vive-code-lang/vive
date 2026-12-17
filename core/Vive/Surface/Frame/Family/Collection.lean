@@ -76,6 +76,10 @@ private def selectedHeads (env : Substitution.Bindings) (ts : Array Token) := Id
   -- A binder can name a literal prefix in the directive itself.
   -- Wait for that command before assigning the binder a private slot.
   unless known && loop && bindName env ts[i]!.text == "in" do
+    -- A pending separator must leave a possible list, catalog or range.
+    -- A comparison uses the preceding word as an operand.
+    unless ts[i+1]?.any (fun t => Family.namedSource t.text || t.text.contains '{' ||
+        t.text == "[" || t.text == "(" || t.text.front.isDigit || Family.rangeMark t) do return ts
     let parts := [first,second,ts[i]!]
     for t in ts.extract (start+2) i do
       if parts.any (fun p => p.text.startsWith (t.text ++ "{")) then return ts

@@ -6280,6 +6280,9 @@ own lines. When `key` names a private place, the bare member in
 `row.key` or `Code::key` keeps its literal spelling. In a call,
 `key: key` labels the private value with its authored name. In a
 declaration, `key:word` types the private place.
+A comparison in a static condition MUST retain its member and field
+operands when a column supplies `if` or an input supplies a separator.
+The condition introduces no private column names.
 [Private names and labels](../../proofs/lean/ViveProofs/Parser/Family/Fragment/Locals.lean)
 To substitute a member, write `row.{key}` or `Code::{key}`. The `..` in a range or forwarded input does not
 introduce a member. With `local {key}`, bare `key` retains its
