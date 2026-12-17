@@ -1628,6 +1628,44 @@ pub fn hold<T>(weights:word[], n:word)
     assert exits == capture(gate.replace("return n", "return 7"))["templates"]
     for replacement in ("return n, 7", "fail"):
         assert exits != capture(gate.replace("return n", replacement))["templates"]
+    arms = "pub fragment Gate(n:word)\n  match n\n    0 => return .(n)\n    _ => fail\n"
+    reviewed = capture(arms)
+    assert reviewed == capture(arms.replace("=> ", "=>\n      "))
+    assert reviewed != capture(arms.replace("return .(n)", "fail"))
+    condition = gate.replace("if n != 0", "if all [static for a in [0 0] => a] == n")
+    assert capture(condition)["templates"]["Gate"]["exits"] == exits["Gate"]["exits"]
+    column = "pub fragment Gate(syntax send)\n  send [static for a in [0 1] => a]\n"
+    assert capture(column) == capture(column.replace("=> a]", "=> a +% 7]"))
+    assert capture(column) != capture(column.replace("=> a]", "=> a], 4"))
+    loop = "pub fragment Step(n:word, syntax sep)\n  match n\n    0 sep break\n    _ sep continue\n"
+    supplied_loop = loop.replace("sep)", "sep, syntax when=while)").replace("match n", "when n")
+    selected_loop = ("pub fragment Step(n:word, syntax actions=[while])\n"
+                     "  static for op in actions\n    op n\n      0 => break\n      _ => continue\n")
+    for body in (loop, supplied_loop, selected_loop):
+        assert capture(body) != capture(body.replace("break", "continue"))
+    selected = "pub fragment Gate(n:word, syntax sep=+, syntax send=if)\n  match n\n    0 sep send n\n    _ => fail\n"
+    assert capture(selected) != capture(selected.replace("send n", "send n, 4"))
+    action = "pub fragment Gate(n:word,syntax send,static live=0)\n  static if live == 1\n    static for op in [send]\n      if n == 0 op n\n  return 2\n"
+    for body in (action, action.replace("[send]", "send")):
+        assert capture(body) != capture(body.replace("op n", "op n, 4"))
+    relay = ("pub fragment Gate(n:word,syntax acts)\n  static for op in acts\n    expand Inner(n,op)\n"
+             "fragment Inner(n:word,syntax send)\n  if n == 0 send 3\n  fail\n")
+    for body in (relay, relay.replace("n,op", "n,`op`")):
+        assert capture(body) != capture(body.replace("send 3", "send 3, 4"))
+    shadow = ("pub fragment Gate(n:word,syntax acts)\n  expand Pass(n,acts)\n"
+              + relay.replace("pub fragment Gate(n:word,syntax acts)", "fragment Pass(n:word,syntax acts,syntax op=guard)"))
+    assert capture(shadow) != capture(shadow.replace("send 3", "send 3, 4"))
+    quote = ("codes F_A = Price=3\ncodes F_B = Price=6\npub fragment Gate(place dst,syntax actions=[B])\n"
+             "  static for tag in actions\n    expand Charge(dst,`tag`)\n"
+             "fragment Charge(place dst,syntax choice,fee:u8=F_{choice}::Price)\n  dst = word(fee)\n")
+    assert capture(quote) != capture(quote.replace("Price=3", "Price=5"))
+    fixed = "pub fragment Gate(n:word)\n  expand Inner(n,return)\n" + action.replace("pub fragment Gate", "fragment Inner")
+    for dead in (action.replace("if live", "if 0"), fixed):
+        assert capture(dead)["templates"]["Gate"] == capture(dead.replace("op n", "op n, 4"))["templates"]["Gate"]
+    update = "pub fragment Gate(place dst,n:word,syntax handle=+,syntax send=if)\n  dst +%= n / 0 handle send 3\n"
+    assert capture(update) != capture(update.replace("send 3", "send 3, 4"))
+    compact = "pub fragment Count(n:word,syntax dst,syntax x)\n  match n\n    0 => ctz dst x\n"
+    assert capture(compact) == capture(compact.replace("ctz dst x", "add dst x x"))
     keywords = "pub fragment Gate syntax x syntax test=if syntax op=return\n  test 0 == {x} {op} 7\n"
     assert capture(keywords)["templates"]["Gate"]["exits"] == [{"command": "op", "operands": 1}]
     operand = keywords.replace("{op} 7", "{op} {x} +% 1")

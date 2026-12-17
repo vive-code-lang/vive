@@ -545,7 +545,10 @@ def possibleRecovery? (ts : Array Token) (input : Nat → Bool) : Option Nat :=
   let assigned := ts[1]?.any (Logical.Layout.Line.destination ·.text)
   let start := if assigned then 3 else 1
   if start+2 >= ts.size then none else
-  let expression := assigned || ts[0]!.text == "guard"
+  -- A field, index, update operator or using prefix can put the
+  -- assignment farther into the row. The handler still follows a value.
+  let expression := assigned || ts[0]!.text == "guard" ||
+    ts.any (fun t => t.text == "=" || t.text == ":=") 2
   Logical.Layout.Line.firstIndex? ts (fun i t =>
     let prev := ts[i-1]!.text
     let complete := prev == ")" || expression && (prev.back == '}' || Logical.Conditional.followsValue ts i)

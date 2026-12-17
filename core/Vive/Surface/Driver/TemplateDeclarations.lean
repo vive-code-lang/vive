@@ -1684,8 +1684,11 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
       catalog (if input.contains '`' then input else key.text) product
   let rows? := target?.bind fun c => rows c.scope c.name
   let dynamic := forwarded || input.contains '{' || target?.any (·.name.contains '{')
-  let openRow := literal?.isNone && input.front == '[' &&
+  -- A required collection has no sample. Preserve its public origin
+  -- without treating the empty sample of a counted range as a list.
+  let openRow := if literal?.isSome then false else if input.front == '[' then
     (tokens.extract c.pos tokens.size).any fun t => publicName t.text
+    else !forwarded && publicName input
   let targets := if literal?.isSome || rows?.isSome || !dynamic then [] else catalogs g.loops input product
   let collections := targets.filterMap fun c => (rows c.scope c.name).map fun r =>
     let same := c.argument && targets.any fun other => !other.argument && other.name == c.name
@@ -2222,7 +2225,7 @@ private def exitHeads := Std.HashMap.ofList (("..body" :: "if" :: "else" :: "on"
     !f.locals.keys.isEmpty && f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static")
   if selected then .pure fun _ => true else
   let inputs := f.parameters.filterMap fun p => if p.input matches .text then some p.key.front else none
-  .pure fun s => Id.run do
+  let direct := fun (s : Substring) => Id.run do
     let word := s.trimLeft
     if word.front == '{' && word.contains ':' then return true
     if let some head := exitHeads[word.front]? then
@@ -2231,14 +2234,19 @@ private def exitHeads := Std.HashMap.ofList (("..body" :: "if" :: "else" :: "on"
             word.any (fun c => c matches 'r' | 'l' | 'c' | 'g' | '(') then return true
     if !inputs.isEmpty then
       if inputs.contains word.front || word.contains '{' then return true
-      -- A call can end with two inputs or one input and or, return or fail.
-      let mut first := word.contains 'f' || word.contains 'r' && word.any (fun c => c matches 'o' | 't')
+      -- A syntax input can separate a match key or call from a
+      -- literal transfer, or supply the transfer through another input.
+      let mut supplied := false
       for initial in inputs do
         if word.contains initial then
-          if first then return true
-          first := true
+          if supplied then return true
+          supplied := true
+      if supplied && word.any (exitForms.map String.front).contains then return true
     return word.contains 'o' && (word.splitOn "or").tail.any fun tail =>
       Frame.Logical.Layout.Line.exitWord (kindWord tail.trimLeft)
+  .pure fun s => direct s || s.contains '>' &&
+    (Source.RowHead.dropPrefix? (s.trimLeft.dropWhile Frame.Template.nameChar).trimLeft ":=").isNone &&
+    (s.splitOn "=>").tail.any direct
 
 /-- Walk the clauses backwards so each guard reads the binding at its
     own site. An earlier input can be shadowed by a loop or a local word.

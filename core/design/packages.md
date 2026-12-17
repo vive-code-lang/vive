@@ -5246,12 +5246,48 @@ includes `{"exit":"ok","operands":1}`, even when the parenthesized
 predicate spans several lines. Adding a second operand
 changes which result rows can use `Gate`. Changing `n` to `7`
 leaves the count unchanged. An explicit `fail` uses `err`.
+An arm such as `0 => return .(n)` reports
+`{"exit":"ok","operands":1,"forward":"."}`. The dot constructs
+a value of the caller’s result type. For `return .Paid(n)`,
+`forward` is `.Paid`. Indenting the return gives the same exit.
+Check `exits` even if the fragment supplies just the arms of the
+caller’s match. If a syntax input supplies `=>` in `0 sep break`,
+the arm needs an enclosing loop. It still needs one if an input
+defaults to `while` and the caller supplies `match`.
+
+In `return [static for a in [0 1] => a], 4`, the array counts as
+one operand and `4` as a second. Changing the expression that
+computes each element leaves the operand count unchanged.
 
 If a syntax input can supply the transfer, `command` names that
 input. A default such as `syntax test=if` helps the reviewer locate
-the action. A static loop column bound to that name takes precedence
-inside the loop. If a supplied test, separator or operand leaves the
-argument list symbolic, check `pattern`. In `if try probe x y z`
+the action. In `0 sep send n`, a caller can supply `=>` and `return`
+even if the defaults are `+` and `if`. In
+`dst +%= n / d handle send 3`, a caller can supply `or` and
+`return`. Check the handler’s exit even for a field or indexed
+destination.
+
+A static loop column shadows a syntax input of the same name
+inside the loop. When `static for op in [send]` copies an input,
+look for the command `send` under that selection. If the caller
+supplies all the rows of `static for op in actions`, the command
+names the column `op`. Passing `op` to a helper leaves the
+helper’s command input open. Check that helper’s `exits` in the
+selection’s `expansions`. A transfer under `static if 0 == 1` adds
+no required exit. With `static if live == 1`, a caller can
+override the default `static live=0` to enable the arm.
+If the invocation of a private helper omits `live` and fixes it
+to zero, that call needs no exit from the disabled arm.
+
+In `static for tag in actions`, `` expand Charge(dst,`tag`) ``
+can pass the plain column `tag`. Suppose `Charge` calls that input
+`choice` and defaults `fee:u8` to `F_{choice}::Price`.
+Check `constants` on the expansion. Even with `syntax actions=[B]`,
+a caller can pass `[A]`, so review both `F_A::Price` and
+`F_B::Price`. A separate marked binder keeps its own role.
+
+If a supplied test, separator or operand leaves the argument list
+symbolic, check `pattern`. In `if try probe x y z`
 with an indented body, the three names are call operands. A return
 in that body still exits the caller. If inputs supply both keywords
 and the target, the same row can also bind a worker. Review the

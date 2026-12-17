@@ -1115,11 +1115,21 @@ The file and package API report explicit caller exits under
 rows can generate members, the transfer may appear in `patterns`.
 A `return` or `fail` has `exit` equal to `ok` or `err` and a
 written `operands` count.
+An inline match arm reports its transfer just as an indented arm
+does. An inferred constructor such as `.(x,y)` or an array
+initializer with a static element selection counts as one operand.
+A closed false static guard imposes no transfer requirement. An
+overridable input default alone cannot close the guard.
 A forwarded call gives `forward`. A spread gives its zero-based
 `position` and `mode` (`fields` or `fill`). A symbolic operand
 list can instead give `pattern`. The count covers written operands
 before forwarding or spreading. An input supplying the command
-gives `command`. A supplied label gives `label` and a `use`
+gives `command`. If the caller supplies the rows of a static
+collection, `command` can name a column under that selection.
+Passing an open field to a helper through a whole quote preserves
+the field’s eligible commands and dependent prices. A marked
+binder can have a distinct role from the plain column.
+A supplied label gives `label` and a `use`
 of `goto` for a jump or `define` for a definition such as `{name}:`.
 An enclosing loop required by `break` or `continue` gives `loop`.
 A `yield` that needs an enclosing match or edit gives `value`
