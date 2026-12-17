@@ -1645,7 +1645,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       continue
     if hidden?.any (fun hide => hide ts[i]!) then
       if subset?.isNone then continue
-      if let .initializer sites _ := use then
+      if let .initializer sites _ _ := use then
         let t := ts[j]!
         if t.sourceLine == t.line && (Frame.assemblyAt? sites t.toSite).isNone && sites[t.sourceLine-1]?.all
             (fun row => row.token t.sourceColumn matches .literal) then continue
