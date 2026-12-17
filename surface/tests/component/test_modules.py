@@ -507,6 +507,9 @@ pub fragment Give(place dst,syntax apply,syntax {`key`})
       expand Relay(dst,apply,`key`)
 """
         cases = [(form, source, "{Open}") for form, source in forms.items()]
+        quoted = peer.replace("apply,{key})", "apply,`key`)").replace("fn({role})", "fn({role}_tail)")
+        quoted = quoted.replace("part.right", "part_tail.right").replace("spare.left", "spare_tail.left")
+        cases.append(("quoted suffix", quoted, "{Open}"))
         cases += [
             ("named", named, "`key`"),
             ("named relay", named.replace("apply(dst,fn({`key`}):word)", "Relay(dst,apply,`key`)"), "`key`"),
@@ -4731,7 +4734,9 @@ pub fragment Read(place dst,syntax key)
 pub fragment Read(place dst,syntax key,syntax next={key})
   expand Jump(..)
 """
-        for source in (unused, unused + "  static if 1 == 0\n    expand Jump(dst,next)\n"):
+        disabled = unused + "  static if 1 == 0\n    expand Jump(dst,next)\n"
+        derived = disabled.replace("next={key})", "next={key},syntax dot=.,syntax gap={dot}{dot},syntax args=gap)")
+        for source in (unused, disabled, derived.replace("Jump(..)", "Jump(args)")):
             base = observe(owner, source, 24)
             self.assertEqual(base, review(owner.replace('N=4', 'N=9'), source))
             self.assertNotEqual(base, review(owner, source.replace('u32', 'u64')))

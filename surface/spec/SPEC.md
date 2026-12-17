@@ -6416,6 +6416,8 @@ source operand select another declaration. A use in a disabled branch
 MUST NOT change the name forwarded by `..` on the active path.
 When the receiver uses only an explicit hole, review MUST follow
 its selected name and supplier. A slice does not forward inputs.
+Review MUST recognize an argument that resolves to `..` through a
+supplied name or an earlier default, including two joined dots.
 For an assembled type name, review MUST include each layout selected
 by a public argument at that receiver. A local column that shadows
 the argument determines the selection within that row. If a

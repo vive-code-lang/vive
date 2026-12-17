@@ -5745,16 +5745,8 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       else projections
     | none => projections
   let projected := projections.map Prod.fst
-  -- A whole argument marker can forward a name absent from the
-  -- written uses. The same token in a slice cannot forward a name.
-  let forwards := Thunk.mk fun _ => target.family.body.any fun text =>
-    if !(text.contains '.') then false else
-    let ts := codeTokens target.family.definitionId text
-    ts.any fun t => t.text == ".." &&
-      let before := (text.take (t.column-1)).trimRight
-      before.isEmpty || before.back == ',' || before.back == '('
   let pins := projected.flatMap fun p =>
-    let bare := [(p,p.key)]
+    let bare := [p]
     if !follows p || !Identifier.valid (Source.memberName p.key) then bare else
     let slot := marker p.key
     let hole := marker (Source.memberName p.key)
@@ -5765,15 +5757,17 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let used := target.family.parameters.foldl (init := used) fun acc q =>
       q.default?.elim acc (mentions keys acc)
     if !used.contains slot || target.family.parameters.any (·.key == slot) then bare else
-    if used.contains p.key || forwards.get then [(p,p.key),({p with key := slot},slot)] else [(p,slot)]
-  let explicit := pins.length != words.length || pins.any fun (p,k) => p.key != k
+    -- A marker can forward the whole name even when no token
+    -- names it. Keep the explicit hole alongside that operand.
+    [p,{p with key := slot}]
+  let explicit := pins.length != words.length
   let Seen := Std.HashSet (List IssuedCell)
   let read : IssuedCall → List String → Seen → Option (IssuedSlots × Seen) := fun call symbols prior => do
     let site ← call.site?
     let u := call.use
     let (site,params) ← if !explicit then pure (site,u.family.parameters) else do
-      let params := pins.toArray.map (fun (p,_) => p.toTemplateFormal)
-      let row := "expand " ++ u.name ++ "(" ++ String.intercalate "," (pins.map Prod.snd) ++ ")"
+      let params := pins.toArray.map (·.toTemplateFormal)
+      let row := "expand " ++ u.name ++ "(" ++ String.intercalate "," (pins.map (·.key)) ++ ")"
       let origin : Frame.RowOrigin :=
         {file := some u.family.file,number := u.family.firstLine,statement? := u.family.statement?,
          caller := u.bindings,privateRoots := u.privateRoots,fragment := Frame.LocalRow.authored? row u.keys}
@@ -5896,15 +5890,17 @@ where
         let alternate := marker p.key
         let part? := if !mixed || projections.any (fun entry => entry.1.key == alternate) then none else
           args.find? (·.key == alternate)
-        -- A quote can name its literal catalog whole and supply the
-        -- selected column inside a composed name.
+        -- A whole input can keep its literal name while its hole
+        -- supplies a different column or declaration.
         let value : Fixed := if component p then
             {site := f.definitionId,text := operandText p,literal := true,
              spelling? := some {whole? := some (site,arg.text),exact := true}}
           else {site,text := key,emitted := pattern && key.front == '{' ||
               !path.closed && (Frame.ownerAt? sites arg.site.toSite).isNone,literal := !hole}
         let value := part?.elim value fun part =>
-          if arg.text.front != '`' || pattern && renderedPattern part.text == key then value else
+          -- A whole quote resolved to a column keeps that cell.
+          if (operandText p).front == '`' && arg.text.front != '`' ||
+              arg.text == part.text && site == issued part || pattern && renderedPattern part.text == key then value else
           {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text)}}
         return (p.key,some value)
       if static then

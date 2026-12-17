@@ -6547,6 +6547,8 @@ override the name, a receiver with `syntax leaf=key` can select
 `third::N` through `{key}::N` and `Lane_third` through `Lane_{leaf}`.
 If the helper only reads `{key}`, follow that cell in its supplying
 module. A slice such as `data[..]` does not forward `key`.
+With `syntax args=..`, `expand Jump(args)` forwards the same inputs
+as `expand Jump(..)`. Copying this default keeps the supplying scope.
 If the expression also reads `key::N`, check `first::N` and
 `third::N` separately. Editing either can change its result.
 Suppose the default call selects `Lane_left` and another public
