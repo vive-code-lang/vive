@@ -5224,7 +5224,7 @@ fragment Read(place dst, syntax book, syntax labels)
   static for side in labels
     dst = dst *% 10 +% word(Fee_{book}::{side})
 fragment Relay(place dst, syntax key)
-  static for (key,lane) in [(A,L),(B,R),(A,L)]
+  static for (key,lane) in [(A,L),(B,R),(A,L),(A,R),(A,L)]
     expand Read(dst,key,[lane])
 pub fragment Quote(place dst, syntax name=A)
   dst = 0
@@ -5232,8 +5232,8 @@ pub fragment Quote(place dst, syntax name=A)
 """
         app = "import lib (Quote)\npub fn main() -> dst:word\n  static for {`Y`} in [B]\n    expand Quote(dst,"
         pins = []
-        for body, expected in ((lib, 242), (lib.replace("L=2", "L=7"), 747)):
-            for term, value in (("B", 141), ("`Y`", expected)):
+        for body, expected in ((lib, 24242), (lib.replace("L=2", "L=7"), 74747)):
+            for term, value in (("B", 14131), ("`Y`", expected)):
                 run = request("run", source=app + term + ")\n", path="app.vive", files={"lib.vive": body}, entry="main")
                 self.assertEqual(run["observation"]["result"], value)
             pins.append(request("api", path="lib.vive", source=body)["fingerprint"])

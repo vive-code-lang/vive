@@ -48,6 +48,7 @@ structure Scope where
   rows? : Option (Array (Array String)) := none
   dependency : String := ""
   literalList : Bool := false
+  reviewHeader? : Option (Thunk (Option String)) := none
   collections : List (String × Array (Array String)) := []
   definitions : Array (String × String) := #[]
   loops : List Frame.Family := []
@@ -635,20 +636,7 @@ private def compactTuples? (headers : Nat) (sites : Array Frame.RowOrigin) (ts :
       pos := c.pos+1
   return if first == 0 then ts else out ++ ts.extract first ts.size
 
-/-- Rebinding a column changes its name and supplier. A repeated tail
-    of literal tuples is common to every spelling. Keep the original
-    positions of the first occurrences in the review copy. -/
-private def repeatedTail? (f : Frame.DeclarationFamily) (j : Nat) : Option String := do
-  let text := f.body[j]!
-  guard (Frame.FamilyDirective.control? text.toSubstring.trimLeft == some "for" && text.contains '[')
-  let ts ← (lex f.file text 1).toOption
-  guard (ts[2]?.any (·.text == "(") && ts[ts.size-2]?.any (·.text == "]"))
-  let first ← ts.findIdx? (·.text == "[")
-  guard (!ts.any (fun t => t.text.contains '{' || f.names.contains t.text || f.locals.keys.contains t.text) first)
-  let kept ← compactTuples? 1 #[default] ts
-  let last := kept[kept.size-3]!
-  guard (last.column != ts[ts.size-3]!.column)
-  return text.take (last.endColumn-1) ++ text.drop (ts[ts.size-2]!.column-1)
+def Scopes.at? (g : Scopes) (i : Nat) := g.sites[i]?.map fun k => g.groups[k]!
 
 def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
     (loops : List Frame.Family) (arguments := "") : Option CallPath := do
@@ -676,8 +664,10 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
       some ((path.guarded?.getD path.call?).map (·.bind (next true cols)))
   let projection := Thunk.mk fun _ => do
     let cols ← Scopes.columnLines? scopes line loops true defaults tests catalogs
-    let rows := if !multiple then [] else path.call?.get.elim [] fun p =>
-      cols.filterMap fun j => (repeatedTail? p.use.family j).map fun text => (j,text)
+    let rows := if !multiple then [] else cols.filterMap fun j => do
+      let scope ← scopes.get.at? (j+1)
+      guard (scope.site == j)
+      return (j, ← (← scope.reviewHeader?).get)
     return (cols,rows)
   let issue := fun (p : Invocation) => do
     let (cols,rows) ← projection.get
@@ -955,7 +945,6 @@ def Scopes.catalogs (g : Scopes) (i : Nat) (data := false) :=
 
 def Scopes.active (g : Scopes) := g.groups[0]?.any fun s => s.body?.isSome && s.visible
 
-def Scopes.at? (g : Scopes) (i : Nat) := g.sites[i]?.map fun k => g.groups[k]!
 
 def marker (key : String) := "{" ++ Frame.Family.unbraced key ++ "}"
 
@@ -1659,14 +1648,50 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
     resolve true false names #[] ++ (if dynamic then resolve true true names #[] else #[])
   (loop, if dynamic then some (resolve false true) else none, inherited?, aliases?)
 
+/-- Reissued spellings share the authored unindexed tuples. Drop
+    repeated literals at the end and keep interior columns in place. -/
+private def distinctHeader? (f : Frame.DeclarationFamily) (site : Nat) (c : Cursor)
+    (rows : Array (Array String)) : Option String := do
+  let ts := c.tokens
+  let stride := 2 * (← rows[0]?).size + 2
+  guard (ts.size == c.pos + rows.size * stride + 2 && ts[0]!.line == ts.back!.line)
+  let mut seen : Std.HashMap (Array String) Nat := {}
+  let mut first := 0
+  let mut start := 1
+  let mut rest := f.body[site]!.toSubstring
+  let mut out := ""
+  for row in rows, i in [:rows.size] do
+    let pos := c.pos + i*stride
+    let col := ts[pos]!.column
+    if let some prior := seen[row]? then
+      if row.zipIdx.all (fun (_,j) =>
+          let word := ts[pos+2*j+2]!.text
+          word == ts[prior+2*j+2]!.text &&
+            !(word.contains '{' || f.names.contains word || f.locals.keys.contains word)) then
+        if first == 0 then first := col
+        continue
+    else seen := seen.insert row pos
+    if first != 0 then
+      out := out ++ (rest.take (first-start)).toString ++ String.mk (List.replicate (col-first) ' ')
+      rest := rest.drop (col-start)
+      start := col
+      first := 0
+  if first != 0 then
+    return out ++ (rest.take (first-start)).toString ++ (rest.drop (ts[ts.size-2]!.column-start)).toString
+  guard (!out.isEmpty)
+  return out ++ rest.toString
+
 private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Option ColumnResolver)
-    (path : String) (tokens : Array Token)
+    (f : Frame.DeclarationFamily) (tokens : Array Token)
     (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
     (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
+  let path := f.file
   let operand := fun k => catalog k false
   let ⟨tupleKey?,b,c,product,literal?,input,selector,scalar?⟩ ← writtenLoop path tokens g.bindings.contains operand publicName
   let tokens := c.tokens
   let arity := b.fields.size
+  let reviewHeader? := if !b.tuple || b.index?.isSome || product || tupleKey?.isSome then none else
+    literal?.map fun rows => Thunk.mk fun _ => distinctHeader? f g.site c rows
   let g := tupleKey?.elim g fun key => {g with tuple? := some (Frame.Family.roleKey key,arity)}
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
     if !product && name.startsWith "[" then do
@@ -1748,7 +1773,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
     let near := inherited?.elim #[] (· names)
     near ++ (outer names).filter fun (key,_) => !near.any (·.1 == key)
     else inherited?
-  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,inherited?,aliases?,scalarRows,loops := loop :: g.loops,dependency := input,literalList,rows?,collections},range)
+  return ({g with selector,bindings,fixed,bounds?,alternatives,selected?,inherited?,aliases?,scalarRows,loops := loop :: g.loops,dependency := input,literalList,reviewHeader?,rows?,collections},range)
 
 /-- A splice with an interpolated member or field remains a pattern
     until its declaration or fragment is instantiated. -/
@@ -2508,7 +2533,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
         else {c with scope := d.scope.get}
     let possible := fun name product => previous.get.candidates i name product
     let some (scope,range) := if op != "for" then some (scope,false) else
-      scope.loop publicName issue? f.file tokens (fun k p => (catalog k).map (choose k p))
+      scope.loop publicName issue? f tokens (fun k p => (catalog k).map (choose k p))
         (fun ls k p => (catalogs siblings ls k p).map (choose k p)) possible | continue
     for j in [next:stop] do sites := sites.set! j groups.size
     if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses
