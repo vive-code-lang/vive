@@ -5463,6 +5463,13 @@ the expansion. Review `Old_A::Fee` and `New_B::Fee` in the file that
 supplies `left`. If the list is `[Spare]` and its only use is in a
 permanently skipped statement, `Spare::Fee` stays private.
 
+A list can carry one column of a fixed row into the helper. Suppose
+`(code,label)` ranges over `[(A,X),(B,Y)]` and the call passes
+`[label]` for `cells` and `code` for `book`. If the helper iterates
+`v in cells` and passes `Lane_{book}_{v}.extent` to another helper,
+review `Lane_A_X` and `Lane_B_Y`. Neither row selects `Lane_A_Y`
+or `Lane_B_X`.
+
 Suppose `col` is a public input with default `i`. Passing `col` to the
 helper still selects `i` by default. If the caller supplies `j`,
 `{key}_Fee` names the caller's `j_Fee` and `Cell_{key}` names the

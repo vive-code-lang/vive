@@ -6823,6 +6823,9 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   -- All columns of a closed tuple belong to one row, including a
   -- digit or quoted label supplied by an enclosing literal list.
   let paired := computed || !open_ && path.multiple && given.any (fun p => rowReads loops (operandText p))
+  -- The original tuple already pairs the list with its neighbors.
+  -- A guard still needs the projection to discard skipped rows.
+  guard (!paired || guarded || !given.any (fun p => (operandText p).front == '['))
   let relay := fun (p : Operand) => inherited?.any fun r =>
     let key := operandText p
     (input? r.names key).isSome || key.contains ':' && composed key &&
