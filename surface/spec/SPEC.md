@@ -6750,8 +6750,11 @@ review MUST include the earlier selectable private fields. A column
 name restricts only the input role bound at that site. Helpers MUST
 retain that restriction even when they receive the same column under
 another input’s name.
-A protected caller column can supply the member label or the
-catalog. Repeating the same selector preserves its choice.
+A protected caller column can supply the catalog, label or field
+for a member read, including one in the fragment body itself.
+Review MUST retain the values and layouts reached by these assignments
+in the catalog supplier’s scope. Repeating the same selector
+preserves its choice.
 A shared label MUST select from the intersection of two fixed
 catalogs, even if one contains only one member.
 Forwarding a syntax amount through calls and defaults MUST preserve the

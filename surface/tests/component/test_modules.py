@@ -6230,6 +6230,16 @@ pub fn probe() -> dst:word
             self.assertEqual(got['observation']['result'], result)
             return request('api', path='lib.vive', source=src)['fingerprint']
 
+        direct = lib.replace("expand Read(dst,Part,Next)",
+                             "dst = sizeof<Lane_{(West::{Part}.cost*10+West::{Next}.fee)}>()")
+        pin = read(direct, 1)
+        self.assertNotEqual(pin, read(direct.replace("Low 2 3", "Low 3 3"), 4))
+        self.assertNotEqual(pin, read(direct.replace("Lane_22 = u8", "Lane_22 = u64"), 8))
+        protected = direct.replace("syntax Part=", "syntax `Part`=").replace("for Part in", "for `Part` in")
+        self.assertNotEqual(read(protected, 1), read(protected.replace("Lane_22 = u8", "Lane_22 = u64"), 8))
+        shared = direct.replace("West::{Next}", "West::{Part}")
+        self.assertEqual(read(shared, 2), read(shared.replace("Lane_22 = u8", "Lane_22 = u64"), 2))
+
         pair = lib.replace('syntax n)', 'syntax a,syntax b)').replace('(n)', '(a*10+b)')
         pair = pair.replace('Width(dst,k*10+l)', 'Width(dst,k,l)')
         supplied = pair.replace('Width(dst,k,l)', 'Width(dst,West::{x}.cost,West::{y}.fee)')

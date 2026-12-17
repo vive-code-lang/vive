@@ -1711,6 +1711,11 @@ private def maskMembers (ts : Array Token) (start : Nat)
   -- Without a member, the family position selects all assigned bits.
   return if entries.size == size then entries.insert i (i,book.text) else entries
 
+private def declaredFields (group : Frame.CodeGroup) (includeIndexed : Bool) : Array String :=
+  (group.columns.get.val.toOption.getD #[]).filterMap fun c =>
+    if includeIndexed || (c.encoding matches .unsigned _) then some (if c.field == "mask" then "`mask`" else c.field)
+    else none
+
 private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured) (joint : Bool)
     (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool))
     (amounts : List (Nat × Array Token)) (prices : Observed) : Observed × List IndexedRead := Id.run do
@@ -1962,11 +1967,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         let start := catalog ++ "::"
         let same := choices (root ++ "::" ++ key) fun _ => members.map (start ++ ·)
         same.map (·.drop start.length)
-      let declared := fun _ : Unit =>
-        let columns := group.columns.get.val.toOption.getD #[]
-        columns.filterMap fun c =>
-          if caller || (c.encoding matches .unsigned _) then some (if c.field == "mask" then "`mask`" else c.field)
-          else none
+      let declared := fun _ : Unit => declaredFields group caller
       let fields := choices attr fun _ => #["mask"] ++ declared ()
       let fields := if openRead then
           fields ++ (#[""] ++ declared ()).filter (!fields.contains ·)
@@ -5839,6 +5840,56 @@ private def excludedArm (node : Invocation) (root : Frame.DeclarationFamily)
   let .ok (_,ts,_,_) := issuedSpelling root.file rows (rows.size - 1) true (guarded? := some root) | return false
   return !ts.any fun t => t.line == rows.size && t.text != "<eof>"
 
+/-- Reissue private column roles with protected caller values at this
+    statement. The invocation still binds every assignment and guard. -/
+private def catalogOffer? (b : Review) (path : CallPath) (invoked : Invocation)
+    (inputs : Thunk Captured) (loops : List Frame.Family) (source : String) :
+    Option (Thunk (List String × Frame.ExpandedRow)) := do
+  guard (!loops.isEmpty && hasColumnMember source)
+  let family := invoked.inputCall.use.family
+  let parameters := Thunk.mk fun _ => syntaxKeys family
+  let publicInputs := Thunk.mk fun _ => syntaxKeys path.root
+  let slot? := fun label => do
+    guard (Frame.Family.bracedName label)
+    let key ← input? parameters.get label
+    guard (loops.any (·.names.contains key))
+    let role ← input? invoked.use.bindings key
+    guard (Frame.Family.bracedName role)
+    let slot ← input? publicInputs.get role
+    guard (path.used.contains slot)
+    return slot
+  let ts := Frame.rowTemplate (codeTokens family.definitionId source).pop
+  let selections := (List.range ts.size).flatMap fun i => Id.run do
+    let (root,key?,end_) := selectorAt ts i
+    let some key := key? | return []
+    let label? := slot? key
+    let attr? := if ts[end_]?.any (·.text == ".") then slot? ts[end_+1]!.text else none
+    if label?.isNone && attr?.isNone then return []
+    let some book := catalogName family.definitionId inputs.get root | return []
+    let some group := (b.books book.site.1).group? book.text | return []
+    let labels := label?.toList.map fun slot => (slot,group.members.toList.map Prod.fst)
+    let some attr := attr? | return labels
+    let fields := (declaredFields group false).toList
+    return (attr,"mask"::fields) :: labels
+  guard (!selections.isEmpty)
+  return Thunk.mk fun _ =>
+    -- Share a column across repeated reads. Reissue distinct
+    -- columns together so the binder retains their guards.
+    let keys := (selections.map Prod.fst).eraseDups
+    let actual := fun k => "`" ++ Frame.Family.roleKey k ++ "`"
+    let cells := keys.foldr (init := [[]]) fun k rows =>
+      let groups := (selections.filter (·.1 == k)).map Prod.snd
+      let labels := groups.head!.filter fun n => groups.tail.all (·.contains n)
+      labels.flatMap fun n => rows.map (n :: ·)
+    let tuple := fun (items : List String) =>
+      if let [v] := items then v else "(" ++ String.intercalate "," items ++ ")"
+    let names := tuple (keys.map (marker ∘ actual))
+    let row := "  static for " ++ names ++ " in [" ++ String.intercalate "," (cells.map tuple) ++ "]"
+    let header := Frame.ExpandedRow.mk row {number := path.root.firstLine}
+    let args := path.root.parameters.toList.map fun p =>
+      if keys.contains p.key then actual p.key else if p.input.captured then p.key else marker p.key
+    (args,header)
+
 /-- Bind a computed body selector with its invocation's static operands.
     The header sites keep a forwarded label in its original file. -/
 private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
@@ -5854,7 +5905,8 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let family := call.use.family
   let (stop,source) := Frame.FamilyBody.group family.body line true
   let written := {scopes with groups := scopes.sourceRows?.getD scopes.groups}
-  let supplied := openRow && (scalar || typed) && !loops.isEmpty &&
+  let offer? := if openRow then catalogOffer? b path invoked inputs loops source else none
+  let byList := openRow && (scalar || typed) && !loops.isEmpty &&
     let lists := loopScopes written (written.sites[line]?.getD 0)
     -- A helper can receive fixed labels while a different public slot
     -- supplies its catalog. Keep an overridable label list symbolic.
@@ -5864,6 +5916,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
           !(mentions (staticSlots family) {} p.source).isEmpty
     lists.any (fun g => (g.literalList || g.rows?.isSome) && g.dependency.front != '[') &&
       (path.selected || scalar && !path.steps.isEmpty && lists.all fixed)
+  let supplied := byList || offer?.isSome
   let selected := supplied || path.closed && scalar && (path.selected ||
     (written.at? line).any (fun g => !g.loops.isEmpty) ||
     spacedMember source || (holeNames source).any fun key => (argument? inputs.get (marker key)).isSome)
@@ -6016,7 +6069,10 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
       return (values,fields,names,exact)
     if excludedArm invoked path.root columns line then return ([],[],some {},true)
     let receiver := rows.extract root.inputCall.headers.size (rows.size - lines.size)
-    let calls := path.listCalls (node.get.getD invoked) receiver
+    let calls := if byList then path.listCalls (node.get.getD invoked) receiver else #[]
+    let calls := offer?.elim calls fun offer =>
+      let (args,header) := offer.get
+      (original.get.bind fun top => path.reinvoke top args (some header) (some "")).elim calls calls.push
     let calls := symbolic?.elim calls calls.push
     let mut names := ordinary.elim (some {}) (·.2.2.1)
     let mut complete := exact && path.used.size == 1 &&
@@ -6230,9 +6286,7 @@ private def memberAmounts (view : Review) (site : Origin) (args : Captured)
   let some group := codes.group? book | return amount []
   let labels := choices label fun _ => group.members.map Prod.fst
   let fields := if attr.isEmpty then #[""] else choices attr fun _ =>
-    #["mask"] ++ (group.columns.get.val.toOption.getD #[]).filterMap fun column =>
-      if column.encoding matches .unsigned _ then
-        some (if column.field == "mask" then "`mask`" else column.field) else none
+    #["mask"] ++ declaredFields group false
   let at_ := (Site.atPosition home.2 1).token book
   let cells := fields.toList.flatMap fun col =>
     let read? := if col.isEmpty then some Frame.CodeRead.ordinal else

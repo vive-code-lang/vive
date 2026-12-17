@@ -7131,6 +7131,11 @@ supplies the catalog itself, its values can reach other layouts.
 If no row selects a private code or layout, editing it leaves this
 pin unchanged.
 
+The same choices apply inside the fragment body. For example, a
+protected caller column can supply `Low` to
+`sizeof<Lane_{(West::{part}.fee+1)}>()` in a private iteration.
+If that fee is 2, changing it or `Lane_3` requires another review.
+
 Passing a syntax amount through another helper preserves its grouping
 and each catalog’s scope. With `West::Low = 2` and a use of
 `Lane_{(k*2)}`, the argument `West::Low+1` selects `Lane_4`.
