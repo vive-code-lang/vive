@@ -5684,6 +5684,19 @@ the literal name `first` in a list or code catalog. Its own default
 cell selects `Fee::first` in `word(Fee::{key})` and `Lane_first` in
 `sizeof<Lane_{key}>()`. Review both selections whether `Rows` passes
 these expressions to `Read` or `Read` uses them as defaults.
+With `codes Keys = first=1 third=2` and `static for i,key in Keys`,
+a test `static if {i} == 0` selects only the first row. Changing
+the unused `Lane_third` leaves that approval valid.
+If the helper writes `static for key in [first]` itself, the cell
+reads its input `first`. Omitting the input supplies `third`.
+A direct query such as `Lane_{key}.extent` then selects `Lane_third`.
+For a pair such as `` [({rows},`rows`)] ``, a caller can select
+`left` for the first cell while the second still spells `rows`.
+If the helper passes `sizeof<Lane_{a}_{b}>()`, review `Lane_left_rows`
+for that binding. A separate quoted column can supply the second cell.
+If a static input enables that read through `static bit := active`,
+keep the caller’s bindings for the pair. A fixed zero in place of
+`active` can skip the read and leave its layout private.
 With `syntax {left}=unused`, a loop `static for {left} in [right]`
 can pass `[left]` to a helper. By default the cell names `left`.
 Passing `left` as the column name makes the cell select `right`.

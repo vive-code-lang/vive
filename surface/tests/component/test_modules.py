@@ -9118,6 +9118,24 @@ pub fragment Choose(place dst)
         self.assertNotEqual(saved, review(quoted.replace('Milk_2 2', 'Milk_2 3'), 5153))
         self.assertEqual(saved, review(quoted.replace('Milk_n 4', 'Milk_n 3'), 5152))
 
+    def test_a_catalog_label_keeps_its_spelling_inside_a_layout_name(self):
+        lib = """codes Labels = last=1
+bytefields Lane_last 3 id:u8@0
+bytefields Lane_left 2 id:u8@0
+fragment Rows(place dst, syntax last=left)
+  static for k in Labels
+    dst = Lane_{k}.extent
+pub fragment Choose(place dst)
+  expand Rows(dst)
+"""
+        app = 'import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)'
+        for items, name, width in [('Labels', 'Lane_last', 3), ('[last]', 'Lane_left', 2)]:
+            source = lib.replace('in Labels', 'in ' + items)
+            run = request('run', source=app, path='app.vive', files={'lib.vive': source}, entry='probe')
+            self.assertEqual(run['observation']['result'], width)
+            view = request('api', source=source, path='lib.vive')
+            self.assertEqual([(t['name'], t['sizeBytes']) for t in view['byteLayouts']], [(name, width)])
+
     def test_an_unrelated_open_selector_leaves_a_numeric_type_suffix_fixed(self):
         lib = """pub fragment Step(place dst,syntax stem,static idx=4,n:word=word(stem{(idx)}.max))
   dst = n
@@ -10796,16 +10814,75 @@ pub fragment Quote(place dst)
   expand Rows(dst,[first])
 """
         app = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst)"
-        value = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": lib})
-        self.assertEqual(value["observation"]["result"], 4)
 
         def pin(text):
             return request("api", path="lib.vive", source=text)["fingerprint"]
 
-        approval = pin(lib)
-        self.assertNotEqual(approval, pin(lib.replace("first=2", "first=9")))
-        self.assertNotEqual(approval, pin(lib.replace("u16", "u64")))
-        self.assertEqual(approval, pin(lib.replace("u32", "u64")))
+        named = "codes Keys = first=1\n" + lib.replace("[first]", "Keys")
+        guarded = named.replace("Keys = first=1", "Keys = first=1 third=2").replace(
+            "for key in {cells}\n    expand",
+            "for i,key in {cells}\n    static if {i} == 0\n      expand",
+        )
+        for source in (lib, named, named.replace("in {cells}", "in Keys"), guarded):
+            value = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": source})
+            self.assertEqual(value["observation"]["result"], 4)
+            approval = pin(source)
+            self.assertNotEqual(approval, pin(source.replace("first=2", "first=9")))
+            self.assertNotEqual(approval, pin(source.replace("u16", "u64")))
+            self.assertEqual(approval, pin(source.replace("u32", "u64")))
+
+    def test_width_uses_both_bindings_of_a_supplied_pair(self):
+        lib = """type Lane_left_rows = u16
+type Lane_rows_left = u32
+fragment Read(place dst,width:word)
+  dst = width
+fragment Rows(place dst,syntax xs)
+  static for (a,b) in {xs}
+    expand Read(dst,sizeof<Lane_{a}_{b}>())
+pub fragment Bind(place dst,syntax rows=left)
+  static for rows in [right]
+    expand Rows(dst,[({rows},`rows`)])
+"""
+        app = """import lib (Bind)
+pub fn run() -> dst:word
+  static for {`left`} in [left]
+    expand Bind(dst,`left`)
+"""
+        nested = lib.replace("  static for rows in [right]\n    expand",
+                             "  static for `rows` in [rows]\n    static for rows in [right]\n      expand")
+
+        def approval(source, client, width):
+            value = request("run", path="app.vive", source=client, entry="run", files={"lib.vive": source})
+            self.assertEqual(value["observation"]["result"], width)
+            return request("api", path="lib.vive", source=source)["fingerprint"]
+
+        self.assertNotEqual(approval(lib, app, 2), approval(lib.replace("u16", "u64"), app, 8))
+        app = app.replace("[left]", "[rows]")
+        self.assertNotEqual(approval(nested, app, 4), approval(nested.replace("u32", "u64"), app, 8))
+
+        guarded = """type Lane_left_right = u16
+type Lane_rows_right = u32
+fragment Read(place dst,width:word)
+  dst = width
+fragment Rows(place dst,syntax xs,static active)
+  static for (a,b) in {xs}
+    static bit := active
+    static if bit == 1
+      expand Read(dst,sizeof<Lane_{a}_{b}>())
+pub fragment Bind(place dst,syntax rows=left,static flag=0)
+  dst = 0
+  static for {rows} in [rows]
+    static for {`rows`} in [right]
+      expand Rows(dst,[(`rows`,{`rows`})],flag)
+"""
+        client = """import lib (Bind)
+pub fn run() -> dst:word
+  static for `rows` in [left]
+    expand Bind(dst,(`rows`),1)
+"""
+        self.assertNotEqual(approval(guarded, client, 2), approval(guarded.replace("u16", "u64"), client, 8))
+        skipped = guarded.replace("],flag)", "],0)")
+        self.assertEqual(approval(skipped, client, 0), approval(skipped.replace("u16", "u64"), client, 0))
 
     def test_a_pair_keeps_the_column_names_chosen_by_the_caller(self):
         rows = """codes Fee_left = left=1 right=2 y=5

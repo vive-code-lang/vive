@@ -4167,9 +4167,13 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
           else {site := reader,text := key}
         o := {o with early := o.early.insert key (some a)}
         acquired := true
+  -- A captured word can change a written cell only through an input
+  -- the collection reads. Other words can still filter the resulting row.
+  let used := Thunk.mk fun _ => mentions (staticKeys (inputKeys o.family o.early)) {} text
   guard (if openDefault then o.early.values.any fun a => a.any (!·.literal)
     else acquired || forwarded && reader.1 != home.1 ||
-      o.early.values.any fun a => a.any fun k => k.site != home || k.openWord)
+      o.early.toList.any fun (key,a) => a.any fun k =>
+        k.site != home || k.openWord && used.get.contains key)
   let (source,ordinal) ← writtenCells? group home text
   return (o,source,ordinal)
 
@@ -5470,9 +5474,10 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     (defaults := path.selected && typed) (conditions := typed || path.closed) (catalogs := catalogs)
   -- Keep a catalog on an open path if a supplied command can use
   -- its original rows. The ordinary path keeps its previous columns.
-  let available := select selected
+  let catalogs := selected || typed && (scopes.at? line).any (·.filtered)
+  let available := select catalogs
   let columns ← available <|> do
-    guard (!selected && openRow)
+    guard (!catalogs && openRow)
     select true
   let lines := (List.range' line (stop-line)).toArray
   let columns := scopes.inputColumns family line columns
@@ -5683,9 +5688,14 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
   -- Index columns in lexical order, just as for a selected call.
   -- Literal rows can forward a supplied name. A supplied collection
   -- instead owns its cells, including aliases from the supplying file.
+  -- A named catalog owns its cells. A guard must first select
+  -- the contributing rows through the statement binder.
+  let catalog := fun (g : TemplateDeclarations.Scope) =>
+    !scopes.groups[index]!.filtered && !g.literalList && g.rows?.isSome
   let groups := loopScopes scopes index
   let loops := groups.filterMap fun g => g.loops.head?.map fun l =>
-    if (argument? scope.get g.dependency).any (fun a => a.text.front == '[') ||
+    if catalog g ||
+        (argument? scope.get g.dependency).any (fun a => a.text.front == '[') ||
         l.rows.isEmpty && (input? inputs.get g.dependency).isSome then
       {l with argument? := some g.dependency} else
     if g.dependency.front != '[' || scopes.groups[g.parent]!.selected?.isNone then l else
@@ -5718,7 +5728,10 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
     let prior := bindings
     let earlier := paired
     let mut cells := []
-    let source? := l.argument?.bind (argument? scope.get)
+    let source? := l.argument?.bind (argument? scope.get) <|>
+      if catalog group then
+        some {site := f.definitionId,text := group.dependency,literal := true}
+      else none
     let tuple? := source?.bind fun _ => (input? owners.get.1.get group.dependency).bind Link.tuple?
     let mixed? := tuple?.bind fun (i,text) => mixedCells? group owners.get.2 i text f.definitionId scope.get
     let rows := if source?.isSome then (group.loops.headD l).rows else l.rows
@@ -5934,11 +5947,25 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
       -- unfilled public list can still select names at the call.
       if loops.any (·.rows.isEmpty) && (loopScopes selectors.get selectors.get.sites[j]!).any emptyRows then
         return (p.key,.name [])
-    let (scope,env,slots) ← visible.get <|> if complete then some (.pure keys,{},none) else none
+    let row := reads && !loops.isEmpty && raw.contains '{'
+    let complete := complete || row && (selectors.get.at? j).any (·.filtered)
+    let (scope,linked,slots) ← visible.get <|> if complete then some (.pure keys,{},none) else none
+    -- A supplied list can bind a caller word and a fixed sibling in
+    -- the same row. Keep its linked alternatives beside the issued
+    -- choice. A closed row uses the issued cells and their guards.
+    let offered := row && b.callPath?.any (!·.closed) &&
+      slots.any (fun (_,_,_,cells) => !cells.isEmpty)
     let some selected := if complete then names.get else some ({} : TypeOperands)
       | return (p.key, if reads then .value [] [] else .name [])
-    let env := if complete then completedTypes f b inputs scope loops raw env selected slots else env
-    let read := fun name => typeWords f.definitionId env name slots
+    let env := if complete then completedTypes f b inputs scope loops raw linked selected slots else linked
+    let read := fun name =>
+      let values := typeWords f.definitionId env name slots
+      if !offered then values else
+      -- An issued guard settles the literal cells. The caller can
+      -- still bind a nonliteral column through a different spelling.
+      let alternatives := if complete then (typeWords f.definitionId linked name slots).filter (!·.literal) else
+        (names.get.bind (·[name]?)).getD []
+      (values ++ alternatives).eraseDups
     if reads then
       let view := {b with place := fun key name => localName key || b.place key name}
       let roots := layoutTypes view f loops scope raw {} (issued := env)
@@ -6031,7 +6058,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let active := Core.deferredIndex fun _ => scopes.groups.mapIdx fun k _ => Thunk.mk fun _ => visible scope k
     let marked := Core.deferredIndex fun _ => priceHoles f scopes
     let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
-    let guarded := scopes.groups.any (fun g => Frame.FamilyDirective.control? g.selector.toSubstring == some "if")
+    let guarded := scopes.groups.any (·.filtered)
     let mut nextPrice := 0
     let mut seen : Std.HashMap (Nat × String) Nat := {}
     let mut next := 0

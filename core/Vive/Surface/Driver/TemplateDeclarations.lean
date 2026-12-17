@@ -30,6 +30,8 @@ structure Scope where
   body? : Option Nat := none
   assembly := false
   visible := true
+  /-- An enclosing static arm can exclude one of the issuing rows. -/
+  filtered := false
   expansions : Array StepUse := #[]
   exits : Array StepUse := #[]
   indent : Nat
@@ -2477,7 +2479,9 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       let value := check env
       if privateBody && value.isNone then commonBoolean? f g tokens env check else value
     let scope : Scope :=
-      {parent,indent,selector,site := i,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
+      {parent,indent,selector,site := i,test?,fixed := g.fixed,
+       filtered := g.filtered || op == "if" || op == "else",
+       body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,
        bindings := g.bindings,loops := g.loops,selected? := g.selected?,inherited? := g.inherited?,scalarRows := g.scalarRows,
        fields? := fields? <|> g.fields?}

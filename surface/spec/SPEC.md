@@ -1316,6 +1316,12 @@ plain or quoted cell in a supplied list, the review MUST follow the
 selected column through the receiving helper. If a row supplies a
 catalog and a member, the review MUST include their joint selection.
 Explicit holes in the same list keep their own bindings.
+If the helper passes `sizeof<Lane_{a}_{b}>()` from a supplied pair,
+review MUST include each type the paired cells can select. A fixed
+catalog row filter MUST exclude layouts used only by rows it skips.
+When a static word controls the read but supplies neither cell, it
+MUST leave both cell bindings intact. This also holds when the test
+reads a copy of the static word.
 If the helper omits an operand, its default MUST use that joint
 selection. Each selected name retains its supplier. This applies
 to code values, layout queries and indexed column types.
@@ -6405,6 +6411,9 @@ input, review MUST retain the types that input can select on its row.
 When a helper forwards a bare static input in quotes, its whole name
 can also select a literal layout. Review MUST retain that layout and
 each layout reached by using the integer in a longer name.
+A catalog key used in an assembled layout name MUST keep its spelling
+even when it names a helper parameter. In a written list, a reference
+to that parameter contributes the supplied or default value instead.
 For an arithmetic expression, use the decimal digits computed in
 the expression’s scope.
 When another helper iterates a syntax list supplied with a fixed
