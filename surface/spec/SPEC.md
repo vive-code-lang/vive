@@ -5427,7 +5427,9 @@ after each colon uses the ordinary value scope.
 
 Template review follows the membership rule above. For the selected
 members it MUST record their one-bit masks, including conditional
-members. If an input supplies both the family and the member, both
+members. When a mask determines which rows a `static codes` declaration
+emits, the review MUST include its bits even if all member names are
+literal. If an input supplies both the family and the member, both
 names use the same binding.
 
 In a logical body, a code member's `.mask` projection is its one-bit word mask.

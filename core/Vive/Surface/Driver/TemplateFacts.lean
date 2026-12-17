@@ -2448,7 +2448,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     let targets := if test then syntax_.get.targets text else []
     let inserted := test && !syntax_.get.fixed.isEmpty
     let supplied := supplied || inserted
-    if test && targets.isEmpty && !supplied && !text.contains ':' then continue
+    if test && targets.isEmpty && !supplied && !text.contains ':' && !maskApplication text then continue
     let bound := if inserted then guards.get i else #[]
     let values := if !test then Source.tokens text else if bound.isEmpty then
       guardOperands f.definitionId text else bound.toList.map Prod.fst

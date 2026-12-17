@@ -13010,6 +13010,12 @@ pub family Make(name,k=At)
                           files={"lib.vive": library}, entry="probe")
             self.assertEqual(run["observation"]["result"], expected)
 
+        for mask in ("maskof(Fee_At, At)", "maskof(Fee_At At)"):
+            guard = next(line for line in source.splitlines() if "static if" in line)
+            literal = source.replace(guard, f"    static if {mask} == 4")
+            api = request("api", path="lib.vive", source=literal)
+            self.assertEqual(api["templates"]["Make"]["constants"], {"Fee_At::At.mask": 4})
+
     def test_membership_and_masks_review_selections_in_the_catalog_scope(self):
         lib = """codes Ink_Blue = Start=5 Stop=2
 pub fragment Check(place dst,syntax kind=Blue,syntax item=Start)

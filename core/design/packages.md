@@ -1397,7 +1397,10 @@ with `codes Flag = Ready=5 Busy=2`, look for `Flag::Ready.mask` with
 value 32 when reviewing `maskof(Flag, {item})` for `item=Ready`.
 A mask with no member arguments reports every selected bit.
 Passing a test or mask as an operand or default also selects its values.
-A separate literal test or mask inside the body stays private.
+A guard in a `static codes` declaration selects its rows.
+Review its mask even for an unconditional member such as
+`maskof(Flag, Ready)`. A separate literal test or mask confined to a procedure
+body stays private.
 Use `./vive package contract DIR --entry NAME` to inspect the selected
 values before renewing an approval.
 
