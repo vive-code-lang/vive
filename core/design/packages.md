@@ -5353,6 +5353,11 @@ width on the same operand. If an iteration supplies the catalog for
 and fee from each row together. Even a fixed code value must fit
 the helper’s input type. Within a scope, identical expansion
 entries appear once, in order of first use.
+With `syntax row=(Blue,A)`, `static for (book,label) in [(Blue,A),{row}]`
+has one fixed row and one the caller can replace. If the body reads
+`word(Fee_{book}::{label})`, check the contract for `Fee_Blue::A` and
+the choices available to the caller, such as `Fee_Green::B`
+for `(Green,B)`.
 Suppose `(i,book)` ranges over `[(1,Fees),(2,Tax)]`. Under
 `static if i == 1`, a helper that forwards `word({book}::N)`
 from a syntax input to a typed input requires `Fees::N`.

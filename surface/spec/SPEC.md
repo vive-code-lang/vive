@@ -6640,6 +6640,9 @@ name, a matching choice MUST keep the other arguments’ independent
 values in the same row. When the caller can supply the whole tuple,
 review MUST consider each position a matching name can occupy,
 including positions other than the one in the default.
+If a public syntax input supplies a whole row of a literal list,
+review MUST include code values reachable with its default and
+with a replacement, even when other rows are fixed.
 If the same list admits a single column and a tuple, a requirement
 that reads the supplying binder as one name MUST retain the scalar
 rows and the bindings in scope at each subsequent selector.

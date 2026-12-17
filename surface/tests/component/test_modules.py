@@ -9269,6 +9269,23 @@ pub fragment Read(place dst)
                 pin = request("api", path="lib.vive", source=edit)["fingerprint"]
                 self.assertEqual(base != pin, fee == 3, term)
 
+    def test_replaceable_tuple_prices_both_the_default_and_supplied_members(self):
+        library = """codes Fee_Blue = A=7
+codes Fee_Green = B=11
+codes Unused = B=13
+pub fragment Read(place dst, syntax row=(Blue,A))
+  static for (book,label) in [(Blue,A),{row}]
+    dst = word(Fee_{book}::{label})
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst"
+        before = request("api", path="lib.vive", source=library)["fingerprint"]
+        for value, call in ((7, ")"), (11, ",(Green,B))"), (13, ",(Green,B))")):
+            edit = library.replace(f"={value}", "=19")
+            observed = request("run", path="app.vive", source=app + call, files={"lib.vive": edit}, entry="run")
+            self.assertEqual(observed["observation"]["result"], 11 if value == 13 else 19)
+            after = request("api", path="lib.vive", source=edit)["fingerprint"]
+            self.assertEqual(before != after, value != 13)
+
     def test_a_typed_operand_keeps_the_supplied_column(self):
         lib = """codes Fee = first=2 third=4
 type Lane_first = u16

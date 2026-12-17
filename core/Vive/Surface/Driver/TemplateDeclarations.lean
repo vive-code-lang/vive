@@ -1585,6 +1585,8 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
       catalog (if input.contains '`' then input else key.text) product
   let rows? := target?.bind fun c => rows c.scope c.name
   let dynamic := forwarded || input.contains '{' || target?.any (·.name.contains '{')
+  let openRow := literal?.isNone && input.front == '[' &&
+    (tokens.extract c.pos tokens.size).any fun t => publicName t.text
   let targets := if literal?.isSome || rows?.isSome || !dynamic then [] else catalogs g.loops input product
   let collections := targets.filterMap fun c => (rows c.scope c.name).map fun r =>
     let same := c.argument && targets.any fun other => !other.argument && other.name == c.name
@@ -1607,7 +1609,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
   let loop := {first with
     sites := site?.elim first.sites fun site => .common (some site) b.index?
     rows := choices.tail.foldl (fun acc l => acc ++ l.rows) first.rows
-    argument? := if sources.any (·.argument) || more.any Option.isNone then some input else none}
+    argument? := if openRow || sources.any (·.argument) || more.any Option.isNone then some input else none}
   let bindings := loop.names.foldl (init := g.bindings) fun args n =>
     if n == "_" then args else args.insert n (Frame.Family.unbraced n)
   let bounds? : Thunk (Option (Nat × Nat)) := g.fixed.map fun env => do
