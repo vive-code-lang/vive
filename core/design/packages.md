@@ -1051,6 +1051,26 @@ For `static {op} i,k in [A,B]`, an `i == 0` guard and
 `sizeof<Lane_{seed}_{op}_{k}>()`, passing `while,for` selects
 `Lane_while_for_A`. The second row stays excluded.
 
+A filter such as `static if Fee::{k} < 6` also reads a price.
+Check the members selected by the rows that reach this test.
+An earlier filter can skip the test entirely.
+
+A replaceable separator opens more choices. Suppose the fragment
+has `syntax glue=::` and reads `word(Fee {glue} {k})` for rows
+`a` and `b`. A caller with its own `Fee` can pass
+`::off+%Fee::`. Both rows now read the fragment’s `Fee::off`.
+The second `Fee` belongs to the caller. A suffix can also
+finish a read. For `word(Fee {suffix})`, a caller can pass
+`::off`. Review the selectable members and fields of the
+fragment’s catalog before renewing its approval. If the separator
+default introduces another read, review that read at the default’s
+site. A wrapper that always passes `::` to a private helper keeps
+the filter’s selection of `a` and `b`.
+
+In `Fee{part}End {glue} base`, `part` completes one catalog name.
+Only `glue` can supply the separator. Quoting the component
+preserves this distinction.
+
 Suppose `Quote` passes `Fee` and `Labels` as `book` and `keys`
 to a helper in another file. Its `static for item in keys` selects
 members from `Quote`’s `Labels`. If that catalog contains `rows`, then

@@ -7058,6 +7058,12 @@ In a composed layout name, an open input MUST preserve the label
 choices of a different component supplied by a known catalog.
 When a keyword defaults to an earlier input, overriding the keyword
 MUST preserve the earlier input’s choices within the selected rows.
+Review MUST include the member selected in a reached row condition,
+even if the condition excludes its body. When a public syntax input
+supplies `::`, it can finish a member read and introduce another
+operand. Review MUST retain the selectable members and fields of
+the preceding catalog in its supplying scope. A fixed separator
+keeps the member selection of each reached row.
 When a helper receives a fixed list and a replaceable catalog,
 review MUST retain each supplying file’s selected members even
 if their names and values coincide. For a replaceable list, review

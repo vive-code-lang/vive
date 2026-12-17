@@ -4882,6 +4882,116 @@ pub fragment Read(place dst,syntax x,syntax y)
             pins.append(request("api", source=edit, path="lib.vive")["fingerprint"])
         self.assertNotEqual(*pins)
 
+    def test_replaceable_separator_can_finish_a_different_member(self):
+        source = """codes Fee = a=1 b=2 off=3
+codes Quiet = spare=4
+fragment Rows(place dst,syntax glue,syntax items)
+  dst = 0
+  static for i,k in {items}
+    static if i < 2
+      dst +%= word(Fee {glue} {k}) +% word(Quiet::spare)
+pub fragment Fixed(place dst)
+  expand Rows(dst,::,[a,b,off])
+pub fragment Choose(place dst,syntax items)
+  expand Rows(dst,::,{items})
+pub fragment Read(place dst,syntax join=::)
+  expand Rows(dst,{join},[a,b,off])
+pub fragment Tail(place dst,syntax suffix)
+  dst = word(Fee {suffix})
+"""
+        app = """import lib (Fixed,Read,Tail,Choose)
+codes Fee = a=11 b=22
+pub fn probe() -> dst:word
+  extra:word := 0
+  expand Tail(extra,::off)
+  expand Read(dst,::off+%Fee::)
+  dst +%= extra
+  expand Choose(extra,[off])
+  dst +%= extra
+"""
+
+        def offers(text, result):
+            run = request("run", source=app, path="app.vive", entry="probe", files={"lib.vive": text})
+            self.assertEqual(run["observation"]["result"], result)
+            return request("api", source=text, path="lib.vive")["templates"]
+
+        first = offers(source, 57)
+        changed = offers(source.replace("off=3", "off=7"), 73)
+        self.assertNotEqual(first["Choose"], changed["Choose"])
+        self.assertNotEqual(first["Read"], changed["Read"])
+        self.assertNotEqual(first["Tail"], changed["Tail"])
+        self.assertEqual(first["Fixed"], changed["Fixed"])
+        self.assertEqual(first, offers(source.replace("spare=4", "spare=7"), 66))
+
+    def test_a_joined_catalog_and_its_separator_keep_distinct_roles(self):
+        source = """codes Fee = spare=8
+codes FeeAEnd = base=2 other=3
+codes FeeBEnd = base=4 other=5
+pub fragment Read(place dst,syntax `part`=A,syntax glue=::)
+  dst = word(Fee`part`End {glue} base)
+"""
+        app = """import lib (Read)
+codes Local = base=20
+pub fn probe() -> dst:word
+  expand Read(dst,B,::other+%Local::)
+"""
+        reports = []
+        for text, value in ((source, 25), (source.replace("other=5", "other=9"), 29),
+                            (source.replace("spare=8", "spare=9"), 25)):
+            run = request("run", source=app, path="app.vive", entry="probe", files={"lib.vive": text})
+            self.assertEqual(run["observation"]["result"], value)
+            reports.append(request("api", source=text, path="lib.vive")["templates"]["Read"])
+        self.assertNotEqual(reports[0], reports[1])
+        self.assertEqual(reports[0], reports[2])
+
+    def test_omitted_separator_keeps_both_suppliers_in_a_condition(self):
+        lib = """import "helper.vive" (Rows)
+codes Fee = left=5 spare=1
+pub fragment Read(place dst,syntax join=::left+%Fee::,syntax items=[left])
+  expand Rows(dst,{join},{items})
+"""
+        helper = """codes Fee = left=2
+pub fragment Rows(place dst,syntax mark,syntax keys)
+  dst = 0
+  static for k in {keys}
+    static if Fee {mark} {k} < 8
+      dst = 1
+"""
+        app = "import lib (Read)\npub fn probe() -> dst:word\n  expand Read(dst)\n"
+
+        def review(first, second, expected, source=app):
+            files = {"helper.vive": first}
+            run = request("run", path="app.vive", source=source, entry="probe",
+                          files={"lib.vive": second, **files})
+            self.assertEqual(run["observation"]["result"], expected)
+            return request("api", path="lib.vive", source=second, files=files)["templates"]["Read"]
+
+        before = review(helper, lib, 1)
+        self.assertNotEqual(before, review(helper, lib.replace("left=5", "left=6"), 0))
+        transfer = review(helper.replace("left=2", "left=3"), lib.replace("left=5", "left=4"), 1)
+        self.assertNotEqual(before, transfer)
+        selected = app.replace("Read(dst)", "Read(dst,..,[spare])")
+        self.assertNotEqual(before, review(helper, lib.replace("spare=1", "spare=7"), 0, selected))
+
+    def test_reached_row_condition_keeps_its_selected_price(self):
+        source = """codes Fee = a=1 b=2 off=3
+pub fragment Read(place dst)
+  dst = 0
+  static for i,k in [a,b,off]
+    static if i < 2
+      static if Fee::{k} < 6
+        dst +%= 1
+"""
+        app = "import lib (Read)\npub fn probe() -> dst:word\n  expand Read(dst)\n"
+        reports = []
+        for text, value in ((source, 2), (source.replace("b=2", "b=7"), 1),
+                            (source.replace("off=3", "off=7"), 2)):
+            run = request("run", source=app, path="app.vive", entry="probe", files={"lib.vive": text})
+            self.assertEqual(run["observation"]["result"], value)
+            reports.append(request("api", source=text, path="lib.vive")["templates"]["Read"])
+        self.assertNotEqual(reports[0], reports[1])
+        self.assertEqual(reports[0], reports[2])
+
     def test_supplied_separator_keeps_the_other_caller_column_open(self):
         source = """codes Fee = rows=3 right=4 spare=5
 fragment Add(place dst,syntax op,syntax items)
