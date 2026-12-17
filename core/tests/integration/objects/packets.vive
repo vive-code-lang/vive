@@ -10,6 +10,12 @@ pub fn reset(edit r:Reading)
   drop r
   r = ..0
 
+pub record Bands repr C lower upper:range<-80,80>[5] derive copy forget
+
+pub fn copy_bands(edit bands:Bands):i8
+  bands.lower = bands.upper
+  return i8(bands.lower[0])
+
 pub record PacketKey repr C id:u16 tag:i16 derive copy forget
 
 pub fn exchange_key a b:PacketKey index:word -> prior current:PacketKey

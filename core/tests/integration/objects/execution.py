@@ -63,7 +63,7 @@ def export(source, root, names):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        export(SOURCE, root, [*PACKET_CASES, 'reset', 'exchange_key', 'make', 'sample',
+        export(SOURCE, root, [*PACKET_CASES, 'reset', 'copy_bands', 'exchange_key', 'make', 'sample',
                               'stamp_row', 'lookup', 'fill_prefix', 'mark', 'packet_page',
                               'row_patterns', 'descriptor_geometry'])
         export(STORAGE, root, STORAGE_CASES)

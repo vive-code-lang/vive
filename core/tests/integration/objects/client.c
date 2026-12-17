@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <string.h>
 #include "vive_core.h"
+#include "vive_copy_bands.h"
 #include "vive_exchange_key.h"
 #include "vive_make.h"
 #include "vive_reset.h"
@@ -68,6 +69,16 @@ extern bool through_owners(uint64_t, uint64_t *);
 extern bool vive_reserve(int16_t, uint64_t, int16_t *);
 
 int main(void) {
+    vv_obj_Bands bands = {0};
+    int8_t first_band = 42;
+    bands.field_upper.data[0] = -80;
+    bands.field_upper.data[4] = 81;
+    assert(!vive_copy_bands(&bands, &first_band));
+    assert(first_band == 42 && bands.field_lower.data[0] == 0);
+    bands.field_upper.data[4] = 80;
+    assert(vive_copy_bands(&bands, &first_band));
+    assert(first_band == -80 && bands.field_lower.data[4] == 80);
+
     vv_obj_PacketKey old_key = {.field_id = UINT16_MAX, .field_tag = -17};
     vv_obj_PacketKey new_key = {.field_id = 41, .field_tag = INT16_MIN};
     vv_obj_PacketKey prior_key, current_key;

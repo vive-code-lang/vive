@@ -135,6 +135,12 @@ A generic parameter used as a C field, typed view element or C callback argument
 
 `nativeC export-many` emits a header with `vv_obj_Packet`, `field_tag` and `field_values.data`. The array wrapper contains one C array, so the wrapper can be copied or returned by value. A `ref<T>` takes a pointer to one initialized object. A `slice<T>` takes the first pointer and an element count. The entry checks alignment, extent, required disjointness and restricted integer values. The caller keeps the objects initialized and live through the call. The status ABI writes fresh results only on success. Rust value roots can generate `repr(C)` structures with explicit alignment. For byte-backed input, see [typed views](../object_views/README.md).
 
+For repeated fields containing the same one- or two-byte integer range,
+the C entry can check several values in one word. In [`copy_bands`](packets.vive),
+both arrays must contain values from −80 to 80. The [C caller](client.c)
+puts 81 at the end of the second array. Admission refuses the call before
+the first array or the result changes. Replacing 81 with 80 allows the copy.
+
 ## Allocation
 
 A buffer maintains an initialized prefix. `slots<T>` tracks occupancy at each position. Explicitly aligned residents use the runtime’s `VV_REALLOC` and `VV_FREE` hooks by default. A product can [select a C allocator](../allocators/README.md). Both paths preserve alignment through resizing, and refusal preserves the original allocation and residents. Rust-owned objects use allocation and release callbacks with the original size and alignment.

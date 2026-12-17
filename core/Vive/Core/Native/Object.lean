@@ -81,6 +81,44 @@ private def needsField (raw : Bool) (done : Std.HashSet (Ty × Bool)) : Ty → B
   | .boolean => raw
   | _ => false
 
+/-- At natural alignment, equal fields concatenate without padding. -/
+private partial def rangeCells? (l : Layout) (count : Nat) : Ty → Option (Nat × IntDomain)
+  | .array n t => rangeCells? l (count*n) t
+  | .named name args => do
+    let r ← l.products[name]?
+    guard (r.isCProduct && r.alignment.isNone)
+    let f :: rest := r.fieldsAt args | none
+    guard (rest.all (·.ty == f.ty))
+    rangeCells? l (count*(rest.length+1)) f.ty
+  | t => t.intDomain?.map (count, ·)
+
+/-- At the first invalid lane neither difference has borrowed from a
+    lower lane. When the interval fits in half the representation,
+    either high bit detects failure. Otherwise both must be set. -/
+private def packedRanges? (l : Layout) (fields : List Field) (x failure : String)
+    (depth : Nat) : Option (List String) := do
+  let f :: rest@(_ :: _) := fields | none
+  guard (rest.all (·.ty == f.ty))
+  let (n,d) ← rangeCells? l fields.length f.ty
+  if d.unrestricted then return []
+  let width := d.rep.bits
+  let bytes := n * (width/8)
+  guard (width ≤ 16 && bytes ≥ 8 && d.lo ≤ d.hi)
+  let half := 2^(width-1)
+  let scale := (2^64-1) / (2^width-1)
+  let bits := fun (v : Nat) => s!"UINT64_C({v*scale})"
+  let lo := bits (d.lo - d.rep.lower).toNat
+  let hi := bits (d.hi - d.rep.lower).toNat
+  let high := bits half
+  let bias := if d.rep.signed then s!" z ^= {high};" else ""
+  let op := if (d.hi-d.lo).toNat < half then "|" else "&"
+  let i := s!"i{depth}"
+  -- An incomplete last word can reread earlier lanes without touching padding.
+  let offset := if bytes % 8 == 0 then s!"8*{i}" else s!"({i} == {bytes/8} ? {bytes-8} : 8*{i})"
+  return elementChecks i (toString ((bytes+7)/8)) [
+    s!"uint64_t z; (memcpy)(&z, (const unsigned char *)&({x}) + {offset}, 8);{bias}",
+    s!"if (((z - {lo}) {op} ({hi} - z)) & {high}) {failure}"]
+
 /-- Only the active arm is readable. -/
 private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure : String)
     (depth : Nat) (raw : Bool) : Checks (List String) := do
@@ -100,7 +138,12 @@ private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure :
           rev := (← fieldChecks l p f.ty s!"{x}.{l.field t i}" failure depth raw).reverseAux rev
       return rev.reverse
     if r.cases.isEmpty then
-      let tests ← check (r.fieldsAt args).zipIdx
+      let fields := r.fieldsAt args
+      -- Raw object reads keep the field schedule used by the object proof.
+      let packed := if !raw && r.reprC then packedRanges? l fields x failure depth else none
+      let tests ← match packed with
+        | some tests => pure tests
+        | none => check fields.zipIdx
       if tests.isEmpty then modify (·.insert (t,raw))
       return tests
     let cases ← (r.casesAt args).zipIdx.filterMapM fun ((_,fields),ordinal) => do
