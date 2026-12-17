@@ -5816,7 +5816,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       let independent := open_ && !bound (Frame.Family.roleKey n) && !rowReads loops n &&
         (input? links.get n).any (·.argument)
       needed.contains p.key && !independent
-  guard (holes.all fun p => p.supplied?.isNone && Frame.Family.bracedName (operandText p))
+  guard (holes.all fun p => p.supplied?.isNone)
   let words := if holes.isEmpty then words else words ++ holes
   let projections := if holes.isEmpty then projections else projections ++ holes.map fun p => (p,none)
   -- A name supplied through a whole quote can select a different cell
@@ -5900,6 +5900,13 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       | none => do
         let mut seen : Seen := {}
         let mut rows := #[]
+        -- An open static parameter leaves its neighboring cells bound.
+        -- Review that original row before trying caller assignments.
+        if path.root.parameters.any (fun p => p.input matches .capture .constant) then
+          if let some node := (path.marked?.getD (path.guarded?.getD path.call?)).get then
+            if let some (fresh,all) := read node.inputCall [] seen then
+              seen := all
+              rows := fresh
         if let some root := (CallPath.start path.root subject templates).call?.get then
           for (args,header?,symbols) in offers do
             let ambient? := header?.map fun text => Frame.ExpandedRow.mk text {number := path.root.firstLine}
@@ -5922,7 +5929,9 @@ where
     let file := path.root.file
     let cols := if computed then (path.call?.get.bind (·.inputHeaders?)).getD call.headers else call.headers
     let books? := if computed then some (b.issuedBooks file) else none
-    let (sites,tokens,_) ← (issuedCells file (cols.push site) 0 true books?).toOption
+    let guarded? := if !path.closed && cols.any (fun r =>
+      Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "if") then some path.root else none
+    let (sites,tokens,_,_) ← (issuedSpelling file (cols.push site) 0 true books? (guarded? := guarded?)).toOption
     let mut rows := #[]
     let static := path.closed && params.any (fun p => p.input matches .capture .constant)
     let mut symbolic : Std.HashSet String := {}
@@ -5932,7 +5941,7 @@ where
       let (name,cursor) ← (Pass.finish reference {path := file,tokens,pos := i}).toOption
       guard (name.text == call.use.name)
       let (args,_) ← (Pass.finish (Frame.DeclarationFamily.operands params) cursor).toOption
-      let mut slots ← projections.mapM fun (p,quoted?) => do
+      let mut slots ← projections.filterMapM fun (p,quoted?) => do
         let arg ← args.find? (·.key == p.key)
         -- Repeated components must agree. Their pattern is fixed even
         -- while the cell is open. A leading cell belongs to the caller.
@@ -5944,7 +5953,7 @@ where
             !args.any (fun v => v.key != p.key && occurs v.text arg.text) &&
             !target.operands.any (fun v => omitted v && !v.input.captured &&
               (mentions (syntaxKeys target.family) {} (operandText v)).contains p.key) then
-          return (p.key,none)
+          return some (p.key,none)
         let pattern := symbols.any (occurs arg.text)
         -- Syntax digits keep their spelling. Grouped or computed
         -- integers contribute their decimal value.
@@ -5964,13 +5973,17 @@ where
           | .ordinary => true
           | .composed [(0,mark)] => mark.pending?.isSome && mark.width == arg.text.length
           | _ => false
-        guard (hole || !holes.any (·.key == p.key) &&
-          (pattern || Identifier.valid key || suffixPart key ||
-            (quoted?.isSome || paired && key.front == '`') && Identifier.valid (Source.memberName key) true))
+        let named := pattern || Identifier.valid key || suffixPart key ||
+          (quoted?.isSome || paired && key.front == '`') && Identifier.valid (Source.memberName key) true
+        -- The caller already carries a list or expression and the
+        -- origins of its parts. Bind the other cells on this row.
+        if !named && !Frame.Family.bracedName key &&
+            (key.front == '[' || !Identifier.valid (Frame.Family.roleKey (operandText p))) then return none
+        guard (hole || !holes.any (·.key == p.key) && named)
         -- This unfilled input belongs to the caller. Its receiving
         -- row cannot supply a private catalog for that spelling.
         if hole && !path.closed && (quotedInput? inputs arg.text).isSome &&
-            (Frame.ownerAt? sites token.toSite).isNone then return (p.key,none)
+            (Frame.ownerAt? sites token.toSite).isNone then return some (p.key,none)
         -- Worker signatures are keyed by the supplying declaration.
         let issued := fun (v : Operand) =>
           let line := sites[v.site.toSite.sourceLine-1]!.number
@@ -5992,7 +6005,8 @@ where
           if (operandText p).front == '`' && arg.text.front != '`' ||
               arg.text == part.text && site == issued part || pattern && renderedPattern part.text == key then value else
           {value with text := arg.text,spelling? := some {whole? := some (issued part,part.text)}}
-        return (p.key,some value)
+        return some (p.key,some value)
+      if slots.isEmpty then continue
       if static then
         for p in args do
           unless (p.input matches .capture .constant) && !omitted p do continue

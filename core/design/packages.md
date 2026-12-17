@@ -5264,6 +5264,13 @@ and then in `list`, calling `` Bill(dst,`name`) `` can make `{price}_Tag`
 select `Old_Tag`. A helper that reads its `Fee` pins `Old_Tag::Fee`
 in the file that supplied `Old`.
 
+A helper can default a word input to `word({left}_{right}::Fee)` even
+when its signature puts a list between `left` and `right`. Suppose
+those columns supply `(Old,A)` and `(New,B)` and a caller can enable
+the expansion. Review `Old_A::Fee` and `New_B::Fee` in the file that
+supplies `left`. If the list is `[Spare]` and its only use is in a
+permanently skipped statement, `Spare::Fee` stays private.
+
 Suppose `col` is a public input with default `i`. Passing `col` to the
 helper still selects `i` by default. If the caller supplies `j`,
 `{key}_Fee` names the caller's `j_Fee` and `Cell_{key}` names the

@@ -5298,6 +5298,39 @@ pub fn run() -> dst:word
                 run = request('run', path='lib.vive', source=sender, files=files, entry='run')
                 self.assertEqual(run['observation']['result'], bits)
 
+    def test_a_list_preserves_the_columns_used_by_a_helper_default(self):
+        lib = """codes Spare = Fee=17
+fragment Charge(place dst,syntax left,syntax rows,syntax right,n:word=word({left}_{right}::Fee))
+  dst = dst *% 100 +% n
+  static if 0 == 1
+    static for id in rows
+      dst = word({id}::Fee)
+pub fragment Read(place dst,syntax list,syntax {item})
+  static for ({item},tag) in list
+    static for {item} in [Fresh]
+      expand Charge(dst,{Slot},[Spare],tag)
+"""
+        app = """import lib (Read)
+codes Old_A = Fee=11
+codes New_B = Fee=14
+pub fragment Quote(place dst,static enabled,syntax price=Slot)
+  dst = 0
+  static if enabled == 1
+    expand Read(dst,[(Old,A),(New,B)],{price})
+"""
+        client = 'import app (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst,1,`Slot`)'
+
+        def review(app, lib, expected):
+            files = {'app.vive': app, 'lib.vive': lib}
+            run = request('run', path='main.vive', source=client, files=files, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            return request('api', path='app.vive', source=app, files={'lib.vive': lib})['fingerprint']
+
+        pin = review(app, lib, 1114)
+        self.assertNotEqual(pin, review(app.replace('=11', '=29'), lib, 2914))
+        self.assertNotEqual(pin, review(app.replace('=14', '=28'), lib, 1128))
+        self.assertEqual(pin, review(app, lib.replace('=17', '=28'), 1114))
+
     def test_a_public_name_can_select_an_earlier_protected_column(self):
         charge = """codes Old_Tag = Fee=11
 codes Rate_item = Fee=13
