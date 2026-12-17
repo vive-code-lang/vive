@@ -12975,15 +12975,16 @@ type %s = u8[3]
 type %s = u8[6]
 fragment Take(place dst,syntax items)
   dst = 0
-  static for i,key in items
-    static if i == 1
-      dst = sizeof<%s>()
+  static for leader in [Size]
+    static for i,key in items
+      static if i == 1
+        dst = sizeof<%s>()
 pub fragment Read(place dst,syntax rows=Defaults)
   static for n in [0]
     expand Take(dst,{rows})
 """
-        for pattern, expected in (("Size_{key}", 9), ("{key}_Size", 11)):
-            a, b = (pattern.format(key=k) for k in ("A", "B"))
+        for pattern, expected in (("Size_{key}", 9), ("{leader}_{key}", 9), ("{key}_Size", 11)):
+            a, b = (pattern.format(leader="Size", key=k) for k in ("A", "B"))
             lib = source % (a, b, pattern)
             edit = lib.replace("u8[3]", "u8[9]")
             before = request("api", path="lib.vive", source=lib)

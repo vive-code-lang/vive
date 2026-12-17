@@ -7132,8 +7132,10 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
           let slot := marker key
           let word := (input? typed slot).any (·.all (·.openWord))
           -- A replacement list can put another label at this index.
-          -- A leading hole gives the caller ownership of the name.
-          !stem.isEmpty && loops.any (fun l => openOrdinal view.supplied l && rowReads [l] slot) ||
+          -- It owns the whole name only when it supplies the prefix.
+          -- A local word or an enclosing row can supply that prefix.
+          loops.any (fun l => openOrdinal view.supplied l && rowReads [l] slot &&
+            (!stem.isEmpty || !rowReads [l] (leadingName name))) ||
             (argument? scope.get slot).isSome && outerSlot key && !(fixed && word))
       let chosen := values.map fun a =>
         if !a.emitted || a.literal && !a.text.contains '{' then [a] else

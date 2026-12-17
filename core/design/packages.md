@@ -7460,7 +7460,10 @@ can supply `[B,A]`. At `index == 1`, `sizeof<Size_{key}>()` reads
 both layouts before renewing the approval. With
 `sizeof<{key}_Size>()`, the leading label determines the supplying
 file. The default reads the provider's `B_Size`, while the override
-reads the caller's `A_Size`.
+reads the caller's `A_Size`. If the helper supplies `leader` in
+`static for leader in [Size]`, the prefix in `{leader}_{key}`
+comes from the helper. Both `Size_A` and `Size_B` belong in the
+approval.
 
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
