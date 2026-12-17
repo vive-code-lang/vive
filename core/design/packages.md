@@ -7402,7 +7402,11 @@ row for `static if index == 1` when the default has only one row.
 Replacing only `{row}` in `[(0,Green),{row}]` preserves both
 ordinals. A helper's `static if index == 2` cannot select a layout
 from that list. A whole collection can supply a third row even
-through another helper.
+through another helper. With a `syntax pairs` input, both `in pairs`
+and `in {pairs}` read the supplied collection. A helper can also
+read a protected input `` syntax `pairs` `` as `` in {`pairs`} ``.
+Without another binding for `pairs`, `in {pairs}` reads that same
+protected collection.
 
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from

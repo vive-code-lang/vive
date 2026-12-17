@@ -1430,12 +1430,19 @@ private def rowOffers (input : String) (width : Nat) : List (String × String) :
     let row := if width == 1 then fields.head! else "(" ++ ",".intercalate fields ++ ")"
     (key,if whole then "[" ++ row ++ "]" else row)
 
+/-- An explicit header hole can read the bare or protected formal.
+    Keep the formal key for replacements in the original invocation. -/
+private def collection? (bindings : Frame.Substitution.Bindings) (key : String) :=
+  let read := fun k => bindings[k]?.map (k, ·)
+  read key <|> if key.front != '{' then none else
+    let name := Frame.Family.unbraced key
+    read name <|> read ("`" ++ name ++ "`")
+
 /-- Replacing a tuple in a written list leaves its ordinal intact. -/
 def Invocation.indexedTuples (node : Invocation) (loops : List Frame.Family) :=
   loops.foldl (init := node) fun call l => Id.run do
     let .common _ (some _) := l.sites | return call
-    let some key := l.argument? | return call
-    let list := call.use.bindings.getD key ""
+    let some (key,list) := l.argument?.bind (collection? call.use.bindings) | return call
     unless l.names.size > 2 && list.front == '[' do return call
     let slots := rowOffers list (l.names.size-1)
     if slots.isEmpty then return call
@@ -1472,7 +1479,7 @@ private def Invocation.headerKeys (node : Invocation) (receiver : Array Frame.Ex
         if Identifier.valid (Source.memberName cell) then terminal := cell :: terminal
       let site := rest.tokenAt.toSite
       if let .bound key _ _ := headers[site.sourceLine-1]!.origin.token site.sourceColumn then
-        if let some input := node.use.bindings[key]? then rows := rowOffers input head.fields.size ++ rows
+        if let some (_,input) := collection? node.use.bindings key then rows := rowOffers input head.fields.size ++ rows
       continue
     if !names.isEmpty then nested := (head.fields.size,rest) :: nested
     names := head.names.toList ++ names
@@ -1856,7 +1863,7 @@ private def Scope.loop (g : Scope) (openNames : Thunk Frame.Substitution.Binding
     g.loops.any fun loop => loop.names.contains root || loop.names.contains (Frame.Family.unbraced root)
   let target? := do
     guard (!forwarded)
-    if input.front == '{' && (g.bindings.contains input || g.bindings.contains (Frame.Family.unbraced input)) then
+    if input.front == '{' && (collection? g.bindings input).isSome then
       catalog input product
     else
       let (key,_) ← (Pass.finish (reference <* expect "<eof>") c).toOption

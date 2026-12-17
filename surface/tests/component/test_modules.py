@@ -12682,13 +12682,13 @@ pub fragment Read(place dst, syntax rows=%s)
                 after = request("api", path="lib.vive", source=edit)["templates"]
                 self.assertEqual(before != after, expected == 3)
 
-    def test_a_third_layout_read_requires_a_third_row(self):
+    def test_forwarded_list_headers_only_reach_ordinals_the_caller_can_supply(self):
         source = """type Duo_A_A = u16
 type Duo_B_B = u32
-fragment Size(place dst,syntax pairs)
+fragment Size(place dst,syntax %s)
   dst = 0
-  static for index,x y in pairs
-    static if index == 2
+  static for index,x y in %s
+    static if index == %d
       dst = sizeof<Duo_{x}_{y}>()
 fragment Pass(place dst,syntax cells)
   expand Size(dst,{cells})
@@ -12696,11 +12696,14 @@ pub fragment Read(place dst,syntax rows=%s)
   static for n in [0]
     expand Pass(dst,%s)
 """
-        for default, rows, supplied, expected in (
-            ("[(A,A)]", "{rows}", "[(A,A),(A,A),(B,B)]", 8),
-            ("(A,A)", "[(A,A),{rows}]", "(B,B)", 0),
+        for formal, header, index, default, rows, supplied, expected in (
+            ("pairs", "pairs", 2, "[(A,A)]", "{rows}", "[(A,A),(A,A),(B,B)]", 8),
+            ("pairs", "pairs", 2, "(A,A)", "[(A,A),{rows}]", "(B,B)", 0),
+            ("pairs", "{pairs}", 1, "(A,A)", "[(A,A),{rows}]", "(B,B)", 8),
+            ("`pairs`", "{`pairs`}", 2, "(A,A)", "[(A,A),{rows}]", "(B,B)", 0),
+            ("`pairs`", "{pairs}", 2, "(A,A)", "[(A,A),{rows}]", "(B,B)", 0),
         ):
-            lib = source % (default, rows)
+            lib = source % (formal, header, index, default, rows)
             edit = lib.replace("u32", "u64")
             app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{supplied})"
             run = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
