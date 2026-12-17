@@ -6987,8 +6987,17 @@ pub fn probe() -> dst:word
             self.assertEqual(run["observation"]["result"], width)
         edited = request("api", path="lib.vive", source=lib.replace("Blue=2", "Blue=0"))
         self.assertNotEqual(api["fingerprint"], edited["fingerprint"])
-        fixed = request("api", path="lib.vive", source=lib.replace("on,label)", "on,{label})"))
-        self.assertEqual(set(fixed["aliases"]), {"Lane_1", "Lane_4"})
+        # A differently named caller column survives braced forwarding.
+        braced = lib.replace("on,label)", "on,{label})")
+        caller = """import lib (Choose)
+pub fn probe() -> dst:word
+  static for {`other`} in [Blue]
+    expand Choose(dst,1,`other`)
+"""
+        forwarded = request("api", path="lib.vive", source=braced)
+        self.assertEqual(forwarded["aliases"], api["aliases"])
+        run = request("run", path="app.vive", source=caller, files={"lib.vive": braced}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 4)
 
     def test_a_protected_caller_selects_the_amount_in_a_private_layout(self):
         lib = """codes West = Low=2 High=3
