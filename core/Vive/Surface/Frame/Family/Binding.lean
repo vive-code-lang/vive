@@ -693,12 +693,12 @@ def memberSite (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : A
     name of a surrounding binder. Preserve that substitution across
     the later statement expansion, even when the two names agree. -/
 def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
-  t.isDelimiter || !(t.role matches .composed _) && !t.text.contains '{' && memberSite sources env ts i && match t.role with
-  | .spelling _ => !suppliedName sources t
-  | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
-    row.lookup (t.sourceColumn-1) false fun first width offset =>
-      offset == 0 || row.fragment.any fun origin =>
-        (origin.copiedHole? (sourceSlice origin.source first width origin.positions) offset).isSome
+  t.isDelimiter || !(t.role matches .composed _) && !t.text.contains '{' && memberSite sources env ts i &&
+    if t.role matches .spelling _ then !suppliedName sources t
+    else !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
+      row.lookup (t.sourceColumn-1) false fun first width offset =>
+        offset == 0 || row.fragment.any fun origin =>
+          (origin.copiedHole? (sourceSlice origin.source first width origin.positions) offset).isSome
 
 /-- Offsets count characters, including the terminal of each private address.
     Text between holes is literal, even when it spells a local name. -/
