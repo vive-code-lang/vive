@@ -1499,6 +1499,12 @@ resulting catalog and member from the file that supplied it,
 including codes used to compute the name.
 Continuing a grouped operand, selector or static binding on
 another line MUST preserve these requirements.
+A supplied syntax operand MUST retain the code values read through
+that input, including earlier words copied by `..` or embedded in
+an expression. Reading a quoted code column MUST retain the value
+supplied by that loop. A range that omits an optional syntax input MUST
+keep its default in the declaring scope. Assigning a selected code
+to a static word before reading it MUST preserve the selection.
 If a protected input supplies a bare column name, an earlier quoted
 column MUST leave the whole hole open for that binding. A field
 write and an interpolation of that input in a catalog name MUST

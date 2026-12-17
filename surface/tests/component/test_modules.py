@@ -4195,6 +4195,74 @@ pub fragment Offer(place dst,syntax note=unused)
         for caller in (lib, implicit):
             self.assertNotEqual(price(plain, caller, 7), price(plain, caller.replace("Rate=7", "Rate=6"), 6))
 
+        # A required syntax input copies the same private word through `..`.
+        copied = pay.replace("static amount", "syntax amount").replace("`amount`", "amount")
+        pin = price(copied, implicit, 78)
+        self.assertNotEqual(pin, price(copied.replace("stem3=71", "stem3=63"), implicit, 70))
+        self.assertNotEqual(pin, price(copied, implicit.replace("Rate=7", "Rate=6"), 77))
+
+        plain = "pub fragment Charge(place dst,syntax stem,syntax amount)\n  dst = word(amount)\n"
+        for term in ("Tag::Rate", "(rate + 0)"):
+            caller = lib.replace("`rate`", term)
+            self.assertNotEqual(price(plain, caller, 7), price(plain, caller.replace("Rate=7", "Rate=6"), 6))
+        default = plain.replace("syntax amount", "syntax amount=5")
+        self.assertEqual(price(default, implicit, 5), price(default, implicit.replace("Rate=7", "Rate=6"), 5))
+        shadow = plain.replace("  dst = word(amount)", "  static `amount` := 5\n  dst = word(`amount`)")
+        self.assertEqual(price(shadow, lib, 5), price(shadow, lib.replace("Rate=7", "Rate=6"), 5))
+
+        loop = """import pay (Charge)
+codes Tag = Rate=7
+pub fragment Offer(place dst)
+  static for k in [Tag::Rate]
+    expand Charge(dst,low,`k`)
+"""
+        self.assertNotEqual(price(plain, loop, 7), price(plain, loop.replace("Rate=7", "Rate=6"), 6))
+
+        relay = "fragment Next(place dst,syntax amount)\n  dst = word(amount)\n"
+        relay += plain.replace("dst = word(amount)", "expand Next(dst,..)")
+        self.assertNotEqual(price(relay, implicit, 7), price(relay, implicit.replace("Rate=7", "Rate=6"), 6))
+        skipped = plain.replace(
+            "dst = word(amount)", "static if {stem}\n    dst = word(amount)\n  static else\n    dst = 5")
+        disabled = implicit.replace("low,", "false,")
+        self.assertEqual(price(skipped, disabled, 5), price(skipped, disabled.replace("Rate=7", "Rate=6"), 5))
+
+        assigned = "codes F_low = N=7\n" + plain.replace(
+            "dst = word(amount)", "static price := F_{stem}::N\n  dst = word(price)")
+        pin = price(assigned, implicit, 7)
+        self.assertNotEqual(pin, price(assigned.replace("N=7", "N=6"), implicit, 6))
+        self.assertEqual(pin, price(assigned, implicit.replace("Rate=7", "Rate=6"), 7))
+
+        labels = implicit.split("  expand")[0] + "  static for k in [low,low]\n    expand Charge(dst,{k},..)\n"
+        self.assertEqual(price(assigned, labels, 7), price(assigned, labels.replace("Rate=7", "Rate=6"), 7))
+
+        quoted = assigned.replace("syntax stem", "syntax `stem`").replace("F_{stem}", "F_`stem`")
+        self.assertNotEqual(price(quoted, implicit, 7), price(quoted.replace("N=7", "N=6"), implicit, 6))
+
+        member = quoted.replace("F_low = N=7", "Fee = pre_low=7").replace("F_`stem`::N", "Fee::pre_`stem`")
+        self.assertNotEqual(price(member, implicit, 7), price(member.replace("low=7", "low=6"), implicit, 6))
+
+        # The caller supplies k on both iterations. Reviewing the
+        # assigned word again in the inner scope would charge i and j.
+        pair = """codes F_i = N=1
+codes F_j = N=2
+codes F_k = N=3
+fragment Next(place dst,syntax rate)
+  dst = dst *% 32 +% word(rate)
+pub fragment Charge(place dst,syntax T=i)
+  static for T in [i,j]
+    static rate := F_{T}::N
+    expand Next(dst,..)
+"""
+        bound = """import pay (Charge)
+pub fragment Offer(place dst)
+  dst = 0
+  static for {`T`} in [k]
+    expand Charge(dst,`T`)
+"""
+        pin = price(pair, bound, 99)
+        self.assertNotEqual(pin, price(pair.replace("N=3", "N=4"), bound, 132))
+        self.assertEqual(pin, price(pair.replace("N=2", "N=8"), bound, 99))
+
         # The same two fees are selected in reverse order. The amount
         # consumed by the suffix belongs to the helper's own catalog.
         pay = """codes Fee = low0=31 low1=33

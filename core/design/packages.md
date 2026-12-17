@@ -1766,6 +1766,19 @@ and `static price := amount / 2` inside the helper. For example,
 `Fee::{stem}{price}`. An unused public syntax parameter leaves
 this selection closed. The review follows continued lines, quoted
 words and required static inputs forwarded by `..`.
+If the helper declares `syntax amount`, it can receive `Tag::Rate`,
+an earlier word or an expression such as `(rate + 0)`. If the
+helper reads `amount`, look for the caller’s code value in the review.
+A loop can supply the word too, as in `static for k in [Tag::Rate]`
+followed by ``expand Charge(dst,low,`k`)``. Each `..` forwards a
+matching word to a required syntax input. For `syntax amount=5`,
+it leaves the helper’s default in place.
+
+A helper can select the catalog itself. For `stem=low`, the review
+includes `F_low::N` if the helper assigns `static price := F_{stem}::N`
+and reads `word(price)`. If the helper declares `` syntax `stem` ``,
+the selection can also appear in a catalog or member name, such as
+`` F_`stem`::N `` or `` Fee::pre_`stem` ``.
 
 Look for codes used in the arithmetic too. For example,
 `Fee::low{((Tag::Rate + i) % 2)}` with `i` in `[0,1]` selects both

@@ -451,27 +451,42 @@ def staticKeys (keys : Frame.Substitution.Bindings) :=
   keys.fold (init := keys) fun m name key =>
     if Identifier.valid name then m.insertIfNew ("`" ++ name ++ "`") key else m
 
+/-- Keep one lazy map across repeated keyword and operand lookups. -/
+@[noinline] def placeholders (f : Frame.DeclarationFamily) : Thunk Frame.Substitution.Bindings :=
+  Thunk.mk fun _ => .ofList (f.names.toList.map fun key => (key,Frame.Family.unbraced key))
+
 /-- Keep the earlier static words read at this site. Walk toward the
     enclosing row so a later binding cannot enter an earlier test. -/
 def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
-    (columns : List Nat) (values : Array Frame.DeclarationFamily.Capture := #[]) : List Nat := Id.run do
+    (columns : List Nat) (call? : Option (Frame.ExpandedRow × Frame.DeclarationFamily.Use) := none) : List Nat := Id.run do
   if line == 0 || s.words.isEmpty then return columns
   let mut group := s.sites[line]!
   let mut site := line
-  -- A required capture supplied by the range occupies the marker,
-  -- so its lexical name need not appear on the invocation row.
-  let keys := s.groups[group]!.bindings
-  let mut needed := values.foldl (init := ({} : Std.HashSet String)) fun m v =>
-    if (v.binding matches .constant) && v.start != v.stop && v.supplied?.isSome
-    then
-      let key := Frame.DeclarationFamily.placeKey (Frame.Family.roleKey v.formal)
-      (Frame.DeclarationFamily.supplied? (fun name => keys[name]?) key).elim m m.insert
-    else m
+  -- A range can supply a static word through a capture or a syntax
+  -- input. Match the actual private spelling chosen at the call.
+  let mut needed : Std.HashSet String := {}
+  if let some (r,u) := call? then
+    if Vive.Text.hasPair r.text '.' then
+      let selected := u.values.foldl (init := needed) fun m v =>
+        if v.binding matches .constant then v.supplied?.elim m (fun arg => m.insert arg.1) else m
+      -- A default, typed input or another range can read a word
+      -- without spelling it in the statement body.
+      let refs := Thunk.mk fun _ =>
+        if !u.family.statements || !u.omitted.isEmpty || u.family.parameters.any (fun p => p.input matches .capture (.value (some _))) ||
+            u.family.body.any (fun text => Vive.Text.hasPair text '.') then none else
+        some (u.family.body.foldl (mentions (staticKeys (placeholders u.family).get)) {})
+      let selected := u.family.parameters.foldl (init := selected) fun m p =>
+        if (p.input matches .text) && refs.get.all (·.contains (Frame.Family.unbraced p.key)) then
+          u.bindings[p.key]?.elim m m.insert else m
+      needed := r.origin.caller.fold (init := needed) fun m key name =>
+        if selected.contains name then m.insert (Frame.Family.unbraced key) else m
+  let groups := s.sourceRows?.getD s.groups
+  let mut source := (Frame.FamilyBody.group f.body site true).2
   let mut inputs := []
   for _ in [:group+1] do
-    let g := s.groups[group]!
+    let g := groups[group]!
     let keys := staticKeys g.bindings
-    needed := mentions keys needed (Frame.FamilyBody.group f.body site true).2
+    needed := mentions keys needed source
     for (j,key,input) in s.words.getD group [] do
       if j < site && needed.contains key then
         inputs := j :: inputs
@@ -480,6 +495,13 @@ def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
     -- The paired test reads earlier static words before the else arm.
     site := if g.selector == "static else" && columns.contains g.site then
       (columns.reverse.find? (· < g.site)).getD g.site else g.site
+    -- A loop shadows its column names in the body. Only its input
+    -- can still read an earlier word with the same name.
+    if g.loops.length > groups[g.parent]!.loops.length then
+      for name in g.loops.head?.elim #[] (·.names) do
+        needed := needed.erase (Frame.Family.unbraced name)
+      source := g.dependency
+    else source := (Frame.FamilyBody.group f.body site true).2
     group := g.parent
   return inputs.merge columns (· < ·)
 
@@ -534,6 +556,11 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
     let local_ := u.atLine j scopes
     u.family.expandRow j local_.bindings pad local_.keys u.privateRoots
       (indent := Frame.FamilyBody.padding u.family.body[j]!)
+  -- Keep the value's lexical reads before the static word reduces.
+  let initializer := fun (pad : String) (j : Nat) (row : Frame.ExpandedRow) =>
+    let text := u.family.body[j]!
+    let drop := Frame.FamilyBody.padding text + "static ".length
+    Frame.Substitution.instantiate (row.origin.withChanges []) text drop (u.atLine j scopes).bindings pad
   let following := fun (j : Nat) (pad : String) (loop : Bool) =>
     let stop := if loop && !u.family.assembly then
         (columnHeader u.family.file u.family.firstLine u.family.body j (u.atLine j scopes).bindings.contains).1
@@ -545,11 +572,7 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
     let op := Frame.FamilyDirective.control? u.family.body[j]!.toSubstring.trimLeft
     if op == some "let" then
       let row ← expand pad j
-      let text := u.family.body[j]!
-      -- Keep the value's lexical reads before the static word reduces.
-      let drop := Frame.FamilyBody.padding text + "static ".length
-      let value := Frame.Substitution.instantiate (row.origin.withChanges []) text drop
-        (u.atLine j scopes).bindings pad
+      let value := initializer pad j row
       let tail := (← following j pad false).toArray
       rows := ((rows.push value ++ tail).push row) ++ tail
       continue
@@ -563,7 +586,9 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
     pad := pad ++ "  "
   for j in lines do
     let row ← expand pad j
-    if lines.size == 1 && Frame.FamilyFragment.invokes row then
+    if Frame.FamilyDirective.control? u.family.body[j]!.toSubstring.trimLeft == some "let" then
+      rows := rows.push (initializer pad j row)
+    else if lines.size == 1 && Frame.FamilyFragment.invokes row then
       let depth := Source.Rows.nesting row.text.toSubstring 0
       let tail := Frame.FamilyFragment.Invocation.following u.family.file (← following j pad false) depth
       rows := rows.push (Frame.FamilyFragment.Invocation.joined row tail)
@@ -579,9 +604,9 @@ private def Invocation.enter (parent : Invocation) (root : Frame.DeclarationFami
   guard (use.family.definitionId == step.target)
   let use := if symbolic then controlRoles use (some r) (suppliedOperand root) else use
   let active := Frame.FamilyFragment.Active.enter parent.active r use
-  let range := use.values.any fun v => v.start != v.stop && v.supplied?.isSome
+  let range := Vive.Text.hasPair r.text '.' || use.values.any fun v => v.start != v.stop && v.supplied?.isSome
   let prior := if step.line == 0 || (symbolic && !range) then step.columns else
-    (scopes.get.inputColumns parent.use.family step.line step.columns use.values).eraseDups
+    (scopes.get.inputColumns parent.use.family step.line step.columns (some (r,use))).eraseDups
   let inputs := if guarded then call else if symbolic then parent.withConstants root else parent.inputCall
   let headers := rows.pop
   let inputHeaders? := if prior != step.columns then (inputs.rows prior #[]).toOption
@@ -933,10 +958,6 @@ def CallPath.roleCalls (path : CallPath) (subject : String) (node : Invocation)
     let args := params.map fun p =>
       if p.key == key then actual else if p.input.captured then p.key else marker p.key
     path.reinvoke root args none (some key)
-
-/-- Keep one lazy map across repeated keyword and operand lookups. -/
-@[noinline] def placeholders (f : Frame.DeclarationFamily) : Thunk Frame.Substitution.Bindings :=
-  Thunk.mk fun _ => .ofList (f.names.toList.map fun key => (key,Frame.Family.unbraced key))
 
 /-- A caller column can supply a hole even when the formal is bare.
     Leave its literal spelling separate from the local ordinal. -/
@@ -1991,7 +2012,14 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
   if all.clauses.isEmpty then return all
   if calls.isEmpty && all.active && !all.groups[0]!.assembly then return {}
   let read := fun (g : Scope) (used : Std.HashSet String) (text : String) =>
-    let keys := if !all.words.isEmpty && text.contains '`' then staticKeys g.bindings else g.bindings
+    let keys := if !text.contains '`' then g.bindings else if !all.words.isEmpty then staticKeys g.bindings else Id.run do
+      -- A code in one column does not make another column a word.
+      let mut keys := g.bindings
+      for loop in g.loops do
+        for name in loop.names, i in [:loop.names.size] do
+          if Identifier.valid name && loop.rows.any (fun r => Vive.Text.hasPair r[i]! ':') then
+            keys := keys.insertIfNew ("`" ++ name ++ "`") name
+      return keys
     mentions keys used text
   let mut out := all.groups
   let mut paired : Std.HashSet Nat := {}
