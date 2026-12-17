@@ -1043,6 +1043,27 @@ def ambientToken (slots : List String) (t : Token) :=
   let text := slots.foldl (fun s n => s.replace (Frame.privateSymbol (ambientCell n)) n) t.text
   {t with text}
 
+private def Scope.guardValues (s : Scope) (inputs fixed : Frame.Substitution.Bindings) (term : String) :=
+  let env := (guardInputs inputs term).insertMany fixed.toList
+  if !term.contains '{' && !term.contains '`' then env else
+  -- Exact columns outrank aliases. Unknown cells still occupy their
+  -- slots, so a fixed input cannot stand in for a varying column.
+  let slots := s.loops.foldl (init := fixed) fun names l =>
+    l.names.foldl (fun names k => names.insertIfNew k k) names
+  s.loops.foldl (init := env) fun env l => l.names.foldl (init := env) fun env key =>
+    let env := env.insertIfNew key key
+    let name := Frame.Family.roleKey key
+    let hole := marker name
+    let quoted := "`" ++ name ++ "`"
+    let ordinary := inputs.contains hole || inputs.contains name
+    let protected_ := inputs.contains quoted || inputs.contains (marker quoted)
+    let value? := slots[hole]? <|> slots[name]? <|>
+      if protected_ then none else slots[marker quoted]? <|> slots[quoted]?
+    let env := if ordinary then env else value?.elim env (env.insert hole)
+    if inputs.contains quoted || inputs.contains name ||
+        term.contains '{' && (protected_ || ordinary) then env else
+      (slots[quoted]? <|> slots[name]?).elim env (env.insert quoted)
+
 def Scope.column? (s : Scope) (name : String) : Option (List String) :=
   s.loops.findSome? fun loop => do
     let i ← loop.names.findIdx? (fun key => Frame.Family.unbraced key == name)
@@ -2259,6 +2280,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       words := words.insert parent ((i,name,input) :: words.getD parent [])
       if privateBody then clauses := (i,.bind parent key input) :: clauses
       let fixed := if privateBody && !f.statements then g.fixed else g.fixed.map fun env =>
+        let env := if privateBody && !(Vive.Text.hasPair input ':') then
+          g.guardValues identity.get env input else env
         match Frame.FamilyDirective.readTokens f.file tokens env (guardBooks g earlier catalog publicName input) none #[] with
         | .ok (.binding k v) => env.insert k v
         | _ => env.erase key
@@ -2283,6 +2306,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let test? : Thunk (Option Bool) := if op != "if" then .pure none else g.fixed.map fun env =>
       -- A fixed local can shadow a bare name while its caller hole stays open.
       let env := if Vive.Text.hasPair selector ':' then env else
+        if privateBody then g.guardValues identity.get env selector else
         (guardInputs identity.get selector).insertMany env.toList
       match Frame.FamilyDirective.readTokens f.file tokens env (guardBooks g earlier catalog publicName selector) none #[] with
       | .ok (.rows _ value) => value

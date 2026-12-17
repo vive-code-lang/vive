@@ -2673,18 +2673,183 @@ fragment Select(syntax dst, syntax key)
         source = """type Lane_A_A = u8
 type Lane_B_B = u32
 type Lane_B_A = u16
+fragment Read(place dst, syntax key)
+  dst = key.bit_width
+fragment Write(place dst, syntax value)
+  dst = value
+fragment Ignore(place dst, syntax value)
+  dst = 3
+fragment Pass(place dst, syntax value, syntax enabled=true)
+  static chosen := enabled
+  static if chosen
+    expand Write(dst,(value +% 0))
+  static else
+    dst = 3
 fragment Each(place dst, syntax rows, syntax tag, syntax prior=tag)
   static for (tag,_) in rows
-    dst = Lane_{tag}_{prior}.bit_width
+    READ
 pub fragment Width(place dst, syntax choices)
   expand Each(dst,choices,A)
 pub fn run() -> dst:word
   expand Width(dst,[(B,N)])
 """
+        key = 'Lane_{tag}_{prior}'
         for default in ['', '=[]', '=[(A,N)]']:
-            fields = dict(path='app.vive', source=source.replace('syntax choices', 'syntax choices' + default))
-            self.assertEqual(request('run', entry='run', **fields)['observation']['result'], 32)
-            self.assertEqual(set(request('api', **fields).get('aliases', {})), {'Lane_A_A', 'Lane_B_B'})
+            body = source.replace('syntax choices', 'syntax choices' + default)
+            for read, width in [(f'dst = {key}.bit_width', 32), (f'expand Read(dst,{key})', 32),
+                                (f'expand Pass(dst,{key}.bit_width)', 32),
+                                (f'expand Pass(dst,{key}.bit_width,false)', 3),
+                                (f'expand Ignore(dst,\n      {key}.bit_width)', 3)]:
+                with self.subTest(default=default, read=read):
+                    fields = dict(path='app.vive', source=body.replace('READ', read))
+                    self.assertEqual(request('run', entry='run', **fields)['observation']['result'], width)
+                    aliases = {'Lane_A_A', 'Lane_B_B'} if width == 32 else set()
+                    self.assertEqual(set(request('api', **fields).get('aliases', {})), aliases)
+
+        fixed = source.replace('  expand Each(dst,choices,A)', '  dst = 0\n  expand Each(dst,[],A)')
+        for read in [f'dst = {key}.bit_width', f'expand Read(dst,{key})']:
+            fields = dict(path='app.vive', source=fixed.replace('READ', read))
+            self.assertEqual(request('run', entry='run', **fields)['observation']['result'], 0)
+            self.assertFalse(request('api', **fields).get('aliases'))
+
+    def test_a_relay_offers_the_completed_name_to_a_callers_helper(self):
+        owner = """type Lane_A_A = u8
+type Lane_B_A = u16
+type Lane_B_B = u32
+fragment Relay(place dst, syntax key, syntax send)
+  expand send(dst,key)
+fragment Each(place dst, syntax tag, syntax rows, syntax send, syntax prior=tag)
+  static for (tag,_) in rows
+    expand Relay(dst,Lane_{tag}_{prior},send)
+pub fragment Build(place dst, syntax target, syntax choices=[])
+  expand Each(dst,A,choices,target)
+"""
+        caller = """import owner (Build)
+fragment Save(place dst, syntax value)
+  dst = value.bit_width
+pub fn run() -> dst:word
+  expand Build(dst,Save,[(B,N)])
+"""
+        fields = dict(path='app.vive', files={'owner.vive': owner})
+        self.assertEqual(request('run', source=caller, entry='run', **fields)['observation']['result'], 32)
+        pin = request('api', source='pub import owner (Build)\n', **fields)
+        self.assertEqual(set(pin.get('aliases', {})), {'owner.Lane_A_A', 'owner.Lane_B_B'})
+
+        read = caller.replace('value.bit_width', 'value')
+        for expression, result in (('(sizeof<Lane_{tag}_{prior}>() +% Known.bit_width)', 12),
+                                   ('Lane_{tag}_{prior}.bit_width+%Known.bit_width', 40)):
+            fields['files']['owner.vive'] = ('type Known = u8\n' + owner).replace(
+                'Lane_{tag}_{prior},send', expression + ',send')
+            self.assertEqual(request('run', source=read, entry='run', **fields)['observation']['result'], result)
+            pin = request('api', source='pub import owner (Build)\n', **fields)
+            self.assertEqual(set(pin.get('aliases', {})), {'owner.Lane_A_A', 'owner.Lane_B_B', 'owner.Known'})
+
+        # The relay can also receive both operands in one syntax value.
+        for target in ("target", "Store"):
+            provider = owner.replace("send(dst,key)", "send key").replace(
+                "Relay(dst,Lane_{tag}_{prior},send)", "Relay(dst,(dst,Lane_{tag}_{prior}),send)"
+            ).replace("Each(dst,A,choices,target)", f"Each(dst,A,choices,{target})")
+            if target == "Store":
+                provider = "fragment Store(place dst, syntax value)\n  dst = value.bit_width\n" + provider
+            fields["files"]["owner.vive"] = provider
+            self.assertEqual(request("run", source=caller, entry="run", **fields)["observation"]["result"], 32)
+            pin = request("api", source="pub import owner (Build)\n", **fields)
+            self.assertEqual(set(pin.get("aliases", {})), {"owner.Lane_A_A", "owner.Lane_B_B"})
+
+    def test_a_property_before_the_local_place_keeps_its_type(self):
+        source = """type Local_A = u32
+type Local_B = u64
+type Other_B = u16
+record State bit_width:word derive copy forget
+fragment Write(place dst, syntax value)
+  dst = value
+pub fragment Read(place dst, syntax choices)
+  static for k in choices
+    READ
+    Local_{k} := State(3)
+    dst +%= Local_{k}.bit_width
+pub fn run() -> dst:word
+  expand Read(dst,[A])
+"""
+        fixed = source.replace(', syntax choices', '').replace('in choices', 'in [A]').replace('dst,[A]', 'dst')
+        leading = fixed.replace('for k in [A]', 'for (stem,k) in [(Local,A)]')
+        for body, key, names in [(fixed, 'Local_{k}', {'Local_A'}), (leading, '{stem}_{k}', {'Local_A'}),
+                                 (source, 'Local_{k}', {'Local_A', 'Local_B'})]:
+            for read in ['dst = Local_{k}.bit_width', 'expand Write(dst,Local_{k}.bit_width)',
+                         'expand Write(dst,(sizeof<Local_{k}>() *% 8))', 'dst = 0']:
+                fields = dict(path='app.vive', source=body.replace('READ', read).replace('Local_{k}', key))
+                self.assertEqual(request('run', entry='run', **fields)['observation']['result'],
+                                 3 if read == 'dst = 0' else 35)
+                self.assertEqual(set(request('api', **fields).get('aliases', {})),
+                                 set() if read == 'dst = 0' else names)
+
+        branch = source.split('pub fragment Read')[0] + """pub fragment Read(place dst,flag:bool,syntax stem=Local,syntax k=B)
+  if flag
+    {stem}_{k} := State(3)
+    dst = {stem}_{k}.bit_width
+  else
+    dst = {stem}_{k}.bit_width
+pub fn run() -> dst:word
+  expand Read(dst,false)
+"""
+        fields = dict(path='app.vive', source=branch)
+        self.assertEqual(request('run', entry='run', **fields)['observation']['result'], 64)
+        self.assertIn('Local_B', request('api', **fields).get('aliases', {}))
+
+    def test_an_unclaimed_guard_hole_can_select_an_earlier_column(self):
+        source = """type Lane_B = u32
+fragment Read(place dst, syntax width, syntax `enabled`)
+  static for enabled in [true,false]
+    static if PROBE
+      dst +%= width
+pub fragment Build(place dst, syntax choices)
+  static for k in choices
+    expand Read(dst,Lane_{k}.bit_width,false)
+pub fn run() -> dst:word
+  dst = 0
+  expand Build(dst,[B])
+"""
+        nested = source.replace(', syntax `enabled`', '').replace('.bit_width,false)', '.bit_width)')
+        nested = nested.replace('  static for enabled in [true,false]\n    static if PROBE\n      dst',
+                                '  static for enabled in [false]\n    static for {`enabled`} in [true,false]\n'
+                                '      static if PROBE\n        dst')
+        for body, probe, width in [(source, '{enabled}', 32), (source, '{`enabled`}', 0),
+                                   (nested, '{`enabled`}', 32)]:
+            fields = dict(path='app.vive', source=body.replace('PROBE', probe))
+            self.assertEqual(request('run', entry='run', **fields)['observation']['result'], width)
+            self.assertEqual(set(request('api', **fields).get('aliases', {})), {'Lane_B'} if width else set())
+
+        # A dormant use keeps the callee's input mode but none of its values.
+        skipped = ('fragment Save(place dst, n:word)\n  dst = n\n' +
+                   source.replace('PROBE', '{`enabled`}').replace('dst +%= width', 'expand Save(dst,width)'))
+        before = request('api', path='app.vive', source=skipped)
+        after = request('api', path='app.vive', source=skipped.replace('n:word)', 'syntax n)'))
+        self.assertNotEqual(before['templates'], after['templates'])
+        self.assertFalse(before.get('aliases') or after.get('aliases'))
+
+    def test_a_default_rows_fixed_suffix_belongs_to_its_leading_supplier(self):
+        source = """type A_M = u8
+type A_N = u16
+fragment Read(place dst, syntax value)
+  dst = value
+pub fragment Build(place dst, syntax a=A, syntax b=M, syntax rows=[ROW])
+  static for (left,right) in rows
+    expand Read(dst,{left}_{right}.bit_width)
+"""
+        caller = """import owner (Build)
+type A_N = u64
+pub fn run() -> dst:word
+  expand Build(dst,ARGS)
+"""
+        for row, args, width, aliases in [
+            ('(a,M)', '..,[(A,N)]', 64, {'owner.A_M'}),
+            ('(A,b)', 'A,N', 16, {'owner.A_M', 'owner.A_N'}),
+        ]:
+            fields = dict(path='app.vive', files={'owner.vive': source.replace('ROW', row)})
+            run = request('run', source=caller.replace('ARGS', args), entry='run', **fields)
+            self.assertEqual(run['observation']['result'], width)
+            pin = request('api', source='pub import owner (Build)\n', **fields)
+            self.assertEqual(set(pin.get('aliases', {})), aliases)
 
     def test_computed_width_in_a_default_follows_the_actual_amount(self):
         files = {'types.vive': "pub type A = u8\npub type B = u16\npub type C = u32\n"}
@@ -2824,6 +2989,18 @@ pub fn probe():word
         self.assertEqual(rows["Read"]["references"], ["types.A"])
         self.assertEqual(rows["FromWord"]["references"], ["types.B"])
         self.assertEqual(rows["FromRows"]["references"], ["types.B"])
+
+        whole = source.replace("K in [0 1]", "K in [Gate_1]").replace("K == 0", "true")
+        fields["source"] = whole.replace("Gate_{(K+1)}", "{K}", 1)
+        self.assertEqual(request("run", entry="probe", **fields)["observation"]["result"], 42)
+        self.assertFalse(request("api", **fields)["templates"]["Read"].get("references"))
+
+        relay = "fragment Take(place dst, syntax width)\n  dst = width +% Gate_2.bit_width\n"
+        forwarded = source.replace("fragment Measure", relay + "fragment Measure").replace(
+            "dst = sizeof<Gate_{(K+1)}>() +% Gate_2.bit_width", "expand Take(dst,sizeof<Gate_{(K+1)}>())")
+        fields["source"] = forwarded
+        self.assertEqual(request("run", entry="probe", **fields)["observation"]["result"], 42)
+        self.assertEqual(set(request("api", **fields)["templates"]["Read"]["references"]), {"types.A"})
 
     def test_default_and_byte_selectors_keep_their_imported_names(self):
         files = {'types.vive': """pub type Big = bytes<u16be>
@@ -3714,12 +3891,16 @@ pub fragment Quote(place dst, syntax {x}, syntax {y}, syntax prior={x})
                                        (rev, "Tag,Then", [131070, 131070]),
                                        (listed, "Tag,Then,[Then Then]", [8589934590, 510]),
                                        (fields, "(y,z),Then", [4294967295, 255])):
-            versions = (source, source.replace("u32", "u8"))
-            values = [request("run", path="app.vive", source=app + args + ")", files={"lib.vive": s},
-                              entry="run")["observation"]["result"] for s in versions]
-            self.assertEqual(values, expected)
-            before, after = (request("api", path="lib.vive", source=s)["fingerprint"] for s in versions)
-            self.assertEqual(before != after, values[0] != values[1])
+            direct = source.replace('expand Read(dst,Bid_{y}_{x})', 'dst +%= word(Bid_{y}_{x}.max)')
+            value = source.replace('n:word=word({kind}.max)', 'syntax n')
+            value = value.replace('Read(dst,Bid_{y}_{x})', 'Read(dst,0,word(Bid_{y}_{x}.max))')
+            for body in [source, direct, value]:
+                versions = (body, body.replace("u32", "u8"))
+                values = [request("run", path="app.vive", source=app + args + ")", files={"lib.vive": s},
+                                  entry="run")["observation"]["result"] for s in versions]
+                self.assertEqual(values, expected)
+                before, after = (request("api", path="lib.vive", source=s)["fingerprint"] for s in versions)
+                self.assertEqual(before != after, values[0] != values[1])
 
     def test_supplied_tuple_preserves_an_earlier_syntax_default(self):
         lib = """codes Original = Fee=11
@@ -8940,6 +9121,34 @@ pub fn probe() -> dst:word
         actual = request("run", path="app.vive", source=app, files={"fees.vive": changed}, entry="probe")
         self.assertEqual(actual["observation"]["result"], 7)
         self.assertNotEqual(approved, request("api", path="fees.vive", source=changed)["fingerprint"])
+
+    def test_review_distinguishes_fixed_and_supplied_grouped_guards(self):
+        head = """codes Fee_j = At=3
+pub fragment Read(place dst,syntax T=j,static flag=0)
+  dst = 1
+"""
+        fixed = """  static live := (
+    0 == 1
+  )
+  static if live
+    dst = word(Fee_{T}::At)
+"""
+        opened = "  static for `flag` in [0]\n" + "".join(
+            "  " + line for line in fixed.replace("0 == 1", "{flag} == 1").splitlines(True)
+        )
+        ambient = opened.replace("for `flag`", "for flag").replace("{flag}", "{`flag`}")
+        main = "import lib (Read)\npub fn probe() -> dst:word\n"
+        direct = main + "  expand Read(dst,j,1)\n"
+        caller = main + "  static for `flag` in [1]\n    expand Read(dst,j,{flag})\n"
+        cases = ((head + fixed, direct, 1), (head + opened, direct, 5),
+                 (head.replace("static", "syntax") + ambient, caller, 5))
+        for body, client, expected in cases:
+            changed = body.replace("At=3", "At=5")
+            run = request("run", path="app.vive", source=client, entry="probe", files={"lib.vive": changed})
+            self.assertEqual(run["observation"]["result"], expected)
+            before = request("api", path="lib.vive", source=body)["fingerprint"]
+            after = request("api", path="lib.vive", source=changed)["fingerprint"]
+            self.assertEqual(before != after, expected == 5)
 
     def test_review_keeps_both_suppliers_of_the_same_selected_offset(self):
         wire = """import provider (Issue)

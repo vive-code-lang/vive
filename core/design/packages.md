@@ -971,7 +971,8 @@ An adjacent list such as `[Then prior]` can supply two scalar
 rows or one pair. Suppose `syntax {x}` receives `Now` and
 `syntax prior` receives `Then`. Inside `static for {x} in [Then prior]`,
 a later `static for {y} in [Now]` can read the current value of `x`.
-`Bid_{y}_{x}` can therefore select `Bid_Then_Then`. With the loops
+`Bid_{y}_{x}` can therefore select `Bid_Then_Then`. The same choice
+reaches `Bid_{y}_{x}.max` in the body or in a helper operand. With the loops
 reversed, the outer `[Now]` is read before `x` binds a column.
 This order also applies when `syntax words=[Then prior]` supplies
 the list to `static for {x} in words`. If the later loop binds
@@ -1871,6 +1872,13 @@ statement reads `Fee_{T}::At`. The same selection can feed a
 static initializer, condition or range bound. For example,
 `static if {T}_Fee::At < 4` reviews the selected price even
 though the caller receives only the chosen arm.
+
+A fixed local can rule out a row. If `static live := (0 == 1)`
+guards the only read of `Fee_{T}::At` in `static if live`, that
+fee stays off the approval. With a public `static flag=0` and
+`static live := ({flag} == 1)`, the caller can pass `1` to
+enable the read even inside `` static for `flag` in [0] ``.
+Parenthesized initializers can span lines in both cases.
 
 A caller and an imported helper can each own a catalog named
 `First_Pos`. Suppose you pass `First` to the helper’s
@@ -6519,6 +6527,41 @@ The same choices are available with `syntax choices=[]` or
 `prior=left` and its only read in that loop is
 `Lane_{left}_{prior}.bit_width`. If the call omits `prior`, both parts
 come from `left`. The review includes `Lane_B_B` and skips `Lane_B_A`.
+You can pass `Lane_{left}_{prior}` to a helper that reads its
+`.bit_width`, or pass the width as syntax to a helper that uses it
+in an expression. Both keep the same choices through further calls.
+A helper that forwards the completed name to your callback can offer
+`Lane_B_B` even if the public list defaults to `[]`. Offering
+`(sizeof<Lane_{left}_{prior}>() +% Known.bit_width)` also includes
+`Known`, with the same pair of columns for the size query.
+If the operand is `Lane_{left}_{prior}.bit_width+%Known.bit_width`,
+the callback still receives both names.
+The same selection follows a list such as `(dst,Lane_{left}_{prior})`
+if the relay accepts `syntax args` and calls `expand send args`.
+In `(left,_)`, the discarded column binds no name. The underscore
+between `{left}` and `{prior}` stays literal.
+If the helper always receives a literal `[]`, the loop selects no types.
+A syntax operand ignored by the body and its defaults adds no type.
+Wrapping `static for k in [Local_A]` and `dst = {k}.bit_width`
+in a static guard still leaves the whole private label `Local_A`
+out of the pin.
+A guard can select the use. For example,
+if a helper takes `` syntax `enabled` `` and also loops over
+`enabled in [true,false]`, `static if {enabled}` takes the first
+row even when the quoted input is false. To test the quoted input,
+use `` static if {`enabled`} ``.
+
+Inside a loop over `k`, `Local_{k}.bit_width` can select a type
+before `Local_{k} := State(3)` and read a field afterwards.
+The pin includes the earlier type selection. A place local to an
+`if` arm also leaves a type read in the other arm visible.
+
+With `syntax a=A, syntax rows=[(a,M)]`, a helper reading
+`{left}_{right}.bit_width` can select the provider's `A_M` by
+default. Replacing the whole list with `[(A,N)]` selects your
+`A_N`. If the provider instead writes `[(A,b)]`, passing `N`
+for `b` can select the provider's `A_N`. Review the selected names in
+`referencedTypes` before replacing an older approval for the fragment.
 
 If the helper makes `[(item,Book),(Lane,Extra)]` and your `item`
 is `Lane`, `{stem}_{part}.bit_width` in a loop over `(stem,part)`

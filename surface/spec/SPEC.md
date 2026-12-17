@@ -786,7 +786,20 @@ import under its local spelling. If a literal row fixes `suffix`
 to `R`, the query selects `K_R` alone. A record field with the same
 name does not by itself select a type.
 The same rule applies when `K_{suffix}.bit_width` supplies a
-scalar default or argument. In `src.K_{suffix}[0]`, an imported
+scalar default or argument. A known helper can take the name and
+read its property, or take the property as syntax and forward it
+inside an expression. Review MUST preserve the supplier and repeated
+columns at the use, including a completed name or whole expression
+offered to a caller-selected helper, even inside a forwarded operand list.
+A discarded `_` column leaves a literal underscore in a name unchanged.
+A syntax operand ignored by the body and its
+defaults contributes no type, even when the call spans lines. A loop
+over a fixed empty list selects no names. A public list default of
+`[]` still permits supplied rows. A known static guard can determine
+whether the operand is used. An explicit input keeps its hole, while
+a bare column can fill an unclaimed hole of the same name. A local
+record cannot hide a type read before its declaration or in a sibling arm.
+In `src.K_{suffix}[0]`, an imported
 byte field selected by the receiver contributes its local spelling
 and layout. An ordinary record field contributes no such pair.
 
@@ -940,6 +953,9 @@ including a condition, initializer or range bound.
 Forwarding the slot through another fragment MUST retain each
 column and the catalog it selects in its supplying scope.
 An independent literal on the same row stays private.
+A local initializer in a fragment constrains later conditions in
+its scope, including when the expression spans lines. Review MUST
+keep a distinct caller input open under a fixed protected column.
 When only the member remains open in a fixed column selection,
 the review MUST use the catalog selected at the statement, even
 if a helper receives the name and the member separately. Keep

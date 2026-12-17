@@ -147,11 +147,18 @@ private inductive Interpolation
   | pending | defaulted | supplied
   deriving BEq, Hashable, Inhabited
 
+private inductive TypeOperand where
+  | name (refs : List (String × String))
+  | value (layouts literal : List TypeSelection)
+
 private structure Link where
   text : String
   members : List String := []
   reads : Constants := []
   layouts : List TypeSelection := []
+  /-- An expression defers its selected layouts. A caller who receives
+      the expression can also read the literal names written beside them. -/
+  expression? : Option (List TypeSelection) := none
   kind : Supply := .fixed
   /-- A static capture can turn a public operand into a catalog name. -/
   static? : Option Origin := none
@@ -1806,7 +1813,7 @@ private def selectableBytes (b : Review) (origin : Origin)
   return values
 
 private def openColumns (known : Captured) (loop : Frame.Family) :=
-  loop.names.foldl (fun args name => args.insert name none) known
+  loop.names.foldl (fun args name => if name == "_" then args else args.insert name none) known
 
 /-- Keep each row's catalog, member and field together. Different
     rows can contribute the same operands. Preserve first-use order. -/
@@ -2169,12 +2176,13 @@ private def offeredTypes (b : Review) (typed : TypeOperands) (a : Fixed) :=
   let test? := slotFilter? (renderedPattern a.text) (wordRules b word)
   test?.elim refs fun test => refs.filter fun ref => ref.selector?.all test
 
-private abbrev TypeRows := List (List (String × Array (List Fixed)))
+private abbrev TypeRows := List (Thunk (String → Nat → Bool) × List (String × Array (List Fixed)))
+private abbrev TypeColumns := Keys × List Frame.Family × TypeOperands × TypeRows
 
 /-- Keep the selected spelling and its supplier together until a use
     completes the name. A literal prefix belongs to the reader. -/
 private def typeWords (site : Origin) (inputs : TypeOperands) (name : String)
-    (columns? : Option (Keys × List Frame.Family × TypeOperands × TypeRows)) : List Fixed :=
+    (columns? : Option TypeColumns) : List Fixed :=
   if let some values := input? inputs name then values else
   if !name.contains '{' then [] else
   let name := slotPrefix inputs name
@@ -2200,12 +2208,13 @@ private def typeWords (site : Origin) (inputs : TypeOperands) (name : String)
       -- A row with no supplied component stays private.
       unless term.contains '{' do continue
       let mut choices := [args]
-      for group in groups do
+      for (fixed,group) in groups do
         let fields := group.filter fun (k,_) => (term.splitOn k).length > 1
         let some (_,first) := fields.head? | continue
+        let leading := fields.any fun (k,_) => term.startsWith k
         let selected ← (List.range first.size).mapM fun i => fields.mapM fun (k,cells) => do
           let [a] := cells[i]! | none
-          return (k,a)
+          return (k,if leading && fixed.get k i then {a with literal := true} else a)
         choices := selected.eraseDups.flatMap fun row => choices.map fun env =>
           row.foldl (init := env) fun env (k,a) => env.insert k (some a)
       for env in choices do
@@ -4241,6 +4250,8 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
     (static_ := false) (operands? : Option Cursor := none) : CatalogReads :=
   let caller := operands?.isSome
   let values := layoutLinks links.get
+  let values := if !caller || !values.values.any (fun a => a.expression?.any (!·.isEmpty)) then values else
+    values.map fun _ a => {a with layouts := a.expression?.getD [] ++ a.layouts}
   let qualified := source.contains ':' || source.contains '.'
   let indexed := operands?.any fun c => Id.run do
     if source.contains '[' || source.contains '.' then return true
@@ -4421,6 +4432,10 @@ where
     have : i ≤ j := Vive.Text.skip_ge text text.endPos _ ⟨i⟩
     omega
 
+private def emptyRows (g : TemplateDeclarations.Scope) :=
+  g.literalList && (g.dependency == "[]" || g.rows?.any (·.isEmpty)) &&
+    g.loops.head?.any (fun l => l.argument?.isNone && l.rows.isEmpty)
+
 /-- A closed arm contributes no reads. A known selected arm expands
     into its parent's block, where its places stay visible. -/
 private def workerMargins (f : Frame.DeclarationFamily) (scopes : Scopes)
@@ -4458,38 +4473,46 @@ private def workerMargins (f : Frame.DeclarationFamily) (scopes : Scopes)
     let value := if value.isSome && varies g.loops g.selector then none else value
     let test := if g.selector == "static else" then (previous[g.parent]?).join.map not else value
     previous := previous.insert g.parent value
-    let empty := g.bounds?.get.any (fun b => b.1 >= b.2) && !varies g.loops.tail g.dependency
+    let empty := emptyRows g || g.bounds?.get.any (fun b => b.1 >= b.2) && !varies g.loops.tail g.dependency
     let margin := if test == some false || empty then none else
       let shift := if test == some true then g.indent - Frame.FamilyBody.padding f.body[g.site]! else 0
       (margins[g.parent]?.getD (some 0)).map (· + shift)
     margins := margins.push margin
   return margins
 
+private structure LivePlaces where
+  introduced : Nat := 0
+  names : Std.HashSet String := {}
+  deriving Inhabited
+
 /-- Follow the worker's ordinary places in source order. Traversal
     binders live only in the indented body. -/
 private def workerPlaces (f : Frame.DeclarationFamily) (scopes : Scopes) (margins : Array (Option Nat)) :
-    Array (Std.HashSet String) := Id.run do
-  let mut places := Array.replicate f.body.size ({} : Std.HashSet String)
-  let mut stack : List (Nat × Std.HashSet String) := []
+    Array LivePlaces := Id.run do
+  let mut places := Array.replicate f.body.size ({} : LivePlaces)
+  let mut stack : List (Nat × LivePlaces) := []
+  let mut plain : Std.HashSet String := {}
   for text in f.body, i in [:f.body.size] do
     let some shift := (scopes.sites[i]?.map (margins[·]!)).getD (some 0) | continue
     unless Frame.FamilyBody.content text do continue
     let heading := (scopes.at? i).all (·.body?.isNone)
     if heading && !Source.Bodies.logicalHead text.toSubstring.trimLeft then continue
-    let ts := Frame.rowTemplate (codeTokens f.definitionId text)
+    let ts := if !heading && plain.contains text then #[] else Frame.rowTemplate (codeTokens f.definitionId text)
     if heading then
       let inputs := (Frame.Logical.workerNames ts (Frame.Logical.nameIndex ts + 1)).1
-      stack := [(0,Std.HashSet.ofList (inputs.map (Source.memberName ∘ Token.text)))]
+      stack := [(0,⟨i+1,Std.HashSet.ofList (inputs.map (Source.memberName ∘ Token.text))⟩)]
     let indent := Frame.FamilyBody.padding text - shift
     stack := stack.dropWhile (·.1 > indent)
-    let names := (stack.head?.map Prod.snd).getD {}
-    places := places.set! i names
-    if heading then continue
+    let visible := (stack.head?.map Prod.snd).getD {}
+    places := places.set! i visible
+    if heading || ts.isEmpty then continue
     let added := Frame.FragmentLocals.targets {} ts
-    if added.isEmpty then continue
+    if added.isEmpty then
+      plain := plain.insert text
+      continue
     let loop := ts[0]!.text == "for" || Frame.Logical.Calls.loopHead ts[0]! ts[1]?
     let level := if loop then indent + 1 else indent
-    stack := (level,names.insertMany added) :: stack.dropWhile (·.1 == level)
+    stack := (level,⟨i+1,visible.names.insertMany added⟩) :: stack.dropWhile (·.1 == level)
   return places
 
 /-- A private place shadowing a protected input supplies its literal
@@ -5120,6 +5143,193 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
           complete := !ts.any (fun t => t.line > headers && t.text != "<eof>")
     return keep (prices,fields,ordinary.elim (some {}) (·.2.2.1),complete)
 
+private def fragmentPlace (f : Frame.DeclarationFamily) (places : Thunk (Array LivePlaces))
+    (i : Nat) (root : String) :=
+  let key := root.takeWhile (· != '{')
+  if !key.isEmpty && !f.locals.keys.contains key then false else
+  let names := places.get[i]!.names
+  names.contains key || names.contains root
+
+private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Scopes)
+    (links : Thunk Links) (inputs : Thunk Keys) (issued : Thunk TypeOperands)
+    (owners : Thunk (Thunk Links × Array OperandScope)) (scope : Thunk Captured) (index : Nat) :
+    Option (Thunk Captured × TypeOperands × Option TypeColumns) := Id.run do
+  -- Index columns in lexical order, just as for a selected call.
+  -- Literal rows can forward a supplied name. A supplied collection
+  -- instead owns its cells, including aliases from the supplying file.
+  let groups := loopScopes scopes index
+  let loops := groups.filterMap fun g => g.loops.head?.map fun l =>
+    if (argument? scope.get g.dependency).any (fun a => a.text.front == '[') ||
+        l.rows.isEmpty && (input? inputs.get g.dependency).isSome then
+      {l with argument? := some g.dependency} else
+    if g.dependency.front != '[' || scopes.groups[g.parent]!.selected?.isNone then l else
+    -- A caller can name an earlier column after a later cell. Resolve
+    -- every cell in that row with the same header assignment.
+    let rows := l.rows.flatMap fun row => Id.run do
+      let some choice := (scopes.groups[g.parent]!.matching? #[] true (exact := row)).bind List.head?
+        | return #[row]
+      return #[row] ++ choice.rows.map fun values =>
+        let keys := Frame.Substitution.environment choice.names values
+        row.map fun word => keys.getD word word
+    {l with rows}
+  let copies := followedColumns links loops
+  let (words,regions,_) := if let some columns := statementRows f scope.get loops then columns copies [] else
+    indexColumns loops (markers scope.get) id id copies
+  let read := fun (env : TypeOperands) (paired : TypeRows) (term operand : String) =>
+    (typeRoots [(bitsOwner? term).getD term] env.contains).flatMap fun name =>
+      -- An input's column can supply a lexical type. An unrelated
+      -- private column alone does not expose its literal cells.
+      if !name.contains '{' && !env.contains name && !scope.get.contains name then
+        let refs? := if (input? inputs.get operand).isSome then none else some []
+        [({site := f.definitionId,text := name,literal := true,refs?} : Fixed)]
+      else typeWords f.definitionId env name (some ({},regions,env,paired))
+  let selected := selectedSlot? f.definitionId scope.get loops
+  let mut bindings := issued.get.filterMap fun key values =>
+    if let some a := argument? scope.get key then some ((selected {} a.text).getD values) else
+    if values.any (fun a => a.emitted || a.openWord) then some values else none
+  let mut paired : TypeRows := []
+  for l in regions.reverse, group in groups.reverse do
+    let prior := bindings
+    let earlier := paired
+    let mut cells := []
+    let source? := l.argument?.bind (argument? scope.get)
+    let tuple? := source?.bind fun _ => (input? owners.get.1.get group.dependency).bind Link.tuple?
+    let mixed? := tuple?.bind fun (i,text) => mixedCells? group owners.get.2 i text f.definitionId scope.get
+    let rows := if source?.isSome then (group.loops.headD l).rows else l.rows
+    for key in l.names, j in [:l.names.size] do
+      -- A required or replaceable list can supply a cell without a
+      -- sample row. Every copy of the column shares its open slot.
+      if rows.isEmpty && l.argument?.isSome && source?.all (!·.literal) then
+        bindings := bindings.insert key [{site := f.definitionId,text := key,emitted := true,refs? := some []}]
+        continue
+      let values := rows.mapIdx fun i row =>
+        let cell := row[j]!
+        if let some (o,cells,ordinal) := mixed? then
+          if j < ordinal then [] else
+          let text := cells[i]![j-ordinal]!
+          let key := leadingName text
+          let each? := if (argument? o.early key).any (fun a => !a.literal && a.text == key)
+            then selected o.early text else none
+          each?.getD (fixedArgument b o.family.definitionId o.early true text).toList
+        else if let some arg := source? then [({site := arg.site,text := cell,literal := arg.literal} : Fixed)]
+        else read prior earlier cell (group.loops.headD l).names[j]!
+      if key != "_" && source?.isSome then cells := (key,values) :: cells
+      bindings := bindings.insert key values.toList.flatten.eraseDups
+    unless cells.isEmpty do
+      -- Replacing a list changes the supplier of its leading column.
+      -- At that supplier's own row, fixed siblings keep their spelling.
+      let closed : Thunk (String → Nat → Bool) := Core.deferredIndex fun _ => Id.run do
+        let source? : Option (Origin × Thunk Keys × String) := match tuple? with
+          | some (i,text) => owners.get.2[i]?.map fun (o : OperandScope) => (o.family.definitionId,o.inputs,text)
+          | none => ((f.parameters.find? (fun (p : Frame.TemplateFormal) => p.key == group.dependency)).bind (·.default?)).map
+              fun text => (f.definitionId,inputs,text)
+        let some (home,params,text) := source? | return fun _ _ => false
+        unless text.front == '[' do return fun _ _ => false
+        let fixed := fun text => (mentions params.get {} text).isEmpty
+        if fixed text then return fun _ _ => true
+        let some (rows,skip) := writtenCells? group home text | return fun _ _ => false
+        return fun k i => (l.names.findIdx? (· == k)).any fun j =>
+          j ≥ skip && (rows[i]?.bind (·[j - skip]?)).any fixed
+      paired := (closed,cells) :: paired
+  let typed := words.map fun operand key => read bindings paired key operand
+  if typed.values.all List.isEmpty then return none
+  return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed,some (words,regions,bindings,paired))
+
+private def completedTypes (f : Frame.DeclarationFamily) (view : Review)
+    (scope : Thunk Captured) (loops : List Frame.Family) (text : String)
+    (typed names : TypeOperands) (columns? : Option TypeColumns) : TypeOperands := Id.run do
+  let mut typed := typed
+  let tokens := initializerNames text (Frame.rowTemplate (codeTokens f.definitionId text).pop)
+  for t in tokens do
+    let name := t.text
+    let stem := name.takeWhile (· != '{')
+    if stem == name then continue
+    -- An unrelated static guard can emit a whole private cell. Its
+    -- spelling still belongs to the implementation.
+    if Frame.Family.bracedName name && (input? typed name).any (fun cells =>
+        !cells.isEmpty && cells.all (fun a => a.literal && a.refs?.any List.isEmpty)) then continue
+    let read := fun (env : Thunk Captured) term => (fixedArgument view f.definitionId env.get true term).toList
+    if let some values := names[name]? then
+      -- The statement was issued with one public assignment.
+      -- A hole supplied from outside this row can take another.
+      -- A local column can still supply the rest of that name.
+      let offered := view.callPath?.any (!·.closed) && (holeNames name).any fun key =>
+        (argument? scope.get (marker key)).isSome && !rowReads loops (marker key)
+      if values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
+        let values := if !offered then values else
+          -- Resolve a computed suffix before matching the offered name.
+          let existing := if name.contains '(' then [] else typeWords f.definitionId typed name columns?
+          let choices := if existing.isEmpty then fromLoops read scope loops name else existing
+          (values ++ choices).eraseDups
+        typed := typed.insert name values
+        continue
+    unless Identifier.valid stem && !scope.get.contains stem && !loops.any (·.names.contains stem) do continue
+    -- A supplied column can complete this name together with a copy.
+    if !name.contains '(' && !(typeWords f.definitionId typed name columns?).isEmpty then continue
+    typed := typed.insert name (fromLoops read scope loops name)
+  return typed
+
+/-- Read the original row before substituting independent operand slots.
+    A name can reach a layout later. An expression carries it to the
+    first use of its value. -/
+@[noinline] private def operandTypes (f : Frame.DeclarationFamily) (b : Review)
+    (selectors : Thunk Scopes) (inputs : Thunk Keys) (loops : List Frame.Family)
+    (keys : Captured) (operands : List Operand) (j : Nat) (links route : Thunk Links)
+    (tuples : Array OperandScope) (places : Thunk (Array LivePlaces)) :
+    Std.HashMap String TypeOperand :=
+  let visible := Core.deferredIndex fun _ =>
+    let args := Thunk.pure keys
+    let issued := Core.deferredIndex fun _ => syntaxOperands f b args
+    if loops.isEmpty then some (args,issued.get,none) else
+    selectors.get.sites[j]?.bind (visibleTypes f b selectors.get links inputs issued (.pure (route,tuples)) args)
+  let names := Core.deferredIndex fun _ =>
+    (issuedBody? b selectors.get j loops false true (.pure keys)).elim (some ({} : TypeOperands)) fun ((_,_,v,_),_) => v
+  Std.HashMap.ofList (operands.filterMap fun p => do
+    let raw := operandText p
+    let reads := raw.contains '.' || raw.contains '<' && raw.contains '('
+    guard (!omitted p && raw.front != '[' && (reads || !p.input.captured && !raw.contains '<' && composed raw))
+    let complete := raw.contains '{' &&
+      (!selectors.get.words.isEmpty ||
+        raw.contains '(' && Frame.Logical.CodeScope.Formula.present (codeTokens f.definitionId raw))
+    guard (reads || !loops.isEmpty || complete)
+    let localName := fun word => f.statements && fragmentPlace f places j word
+    if !reads then
+      if localName raw then return (p.key,.name [])
+      -- An empty private traversal cannot supply an operand. An
+      -- unfilled public list can still select names at the call.
+      if loops.any (·.rows.isEmpty) && (loopScopes selectors.get selectors.get.sites[j]!).any emptyRows then
+        return (p.key,.name [])
+    let (scope,env,slots) ← visible.get <|> if complete then some (.pure keys,{},none) else none
+    let some selected := if complete then names.get else some ({} : TypeOperands)
+      | return (p.key, if reads then .value [] [] else .name [])
+    let env := if complete then completedTypes f b scope loops raw env selected slots else env
+    let read := fun name => typeWords f.definitionId env name slots
+    if reads then
+      let view := {b with place := fun key name => localName key || b.place key name}
+      let roots := layoutTypes view f loops scope raw {} (issued := env)
+      let selected := roots.flatMap fun root => (read root.key).flatMap (offeredTypes b env)
+      guard (!selected.isEmpty)
+      let literal := if p.input.captured then [] else roots.filterMap fun root => do
+        guard (!root.key.contains '{' && (input? env root.key).isNone)
+        let key ← (b.providers f.file).nominal? root.key
+        return ({key} : TypeSelection)
+      return (p.key,.value selected literal)
+    guard (complete || slots.any fun (_,regions,_,_) => regions.any (·.argument?.isSome))
+    let names := read raw
+    guard (!names.isEmpty)
+    return (p.key,.name (names.flatMap (·.refs))))
+
+private def propertyScope (f : Frame.DeclarationFamily) (args : Captured) (links : Thunk Links) :=
+  Core.deferredIndex fun _ =>
+    let fixed := (literals args).filter fun k _ => !(input? links.get k).any (·.argument)
+    (placeholders f).get.insertMany fixed.toList
+
+private def selectedTypes (args : Captured) :=
+  args.values.any fun a => a.any (·.refs?.isSome)
+
+private def propertyInputs (links : Links) : Keys :=
+  links.filterMap fun k a => if a.expression?.isSome && !a.layouts.isEmpty then some k else none
+
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
     (decls? : Option Reads := none) (outer? : Option Projection := none)
@@ -5168,83 +5378,37 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let shadows? := placeShadows? f
   let mut bodies := readings
   let mut reached := []
-  if f.body.any (fun text => hasSelector text || readsType issued text) then
+  let properties := propertyInputs b.supplied
+  let mut valueReads : Std.HashSet String := {}
+  if !properties.isEmpty || f.body.any (fun text => hasSelector text || readsType issued text) then
     let scopes := (decls?.map (·.scopes)).getD {}
-    let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
-      (scopedSelectors f b scope.get (placeholders f) outer? (workerBodies := true)
+    let selected := !properties.isEmpty || !b.supplied.isEmpty && selectedTypes scope.get
+    let identity := if selected then propertyScope f scope.get links else placeholders f
+    let scopes := if f.statements && !scopes.sites.isEmpty && !selected then scopes else
+      (scopedSelectors f b scope.get identity outer? (workerBodies := true)
         (links? := some links) (tuples := owners.get.2)).get
     let sites := Core.deferredIndex fun _ =>
       columnSources f.definitionId scopes scope.get owners.get.1 owners.get.2
-    let margins := workerMargins f scopes
+    let margins := workerMargins f scopes links
     let places := Core.deferredIndex fun _ => workerPlaces f scopes margins
     let supplied := Core.deferredIndex fun _ => scope.get.values.any (·.isSome)
-    -- Index columns in lexical order, just as for a selected call.
-    -- Literal rows can forward a supplied name. A supplied collection
-    -- instead owns its cells, including aliases from the supplying file.
-    let visible := fun (scope : Thunk Captured) (index : Nat) => Id.run do
-      let groups := loopScopes scopes index
-      let loops := groups.filterMap fun g => g.loops.head?.map fun l =>
-        if (argument? scope.get g.dependency).any (fun a => a.text.front == '[') ||
-            l.rows.isEmpty && (input? inputs.get g.dependency).isSome then
-          {l with argument? := some g.dependency} else l
-      let copies := followedColumns links loops
-      let (words,regions,_) := if let some columns := statementRows f scope.get loops then columns copies [] else
-        indexColumns loops (markers scope.get) id id copies
-      let read := fun (env : TypeOperands) (paired : TypeRows) (term operand : String) =>
-        (typeRoots [(bitsOwner? term).getD term] env.contains).flatMap fun name =>
-          -- An input's column can supply a lexical type. An unrelated
-          -- private column alone does not expose its literal cells.
-          if !name.contains '{' && !env.contains name && !scope.get.contains name &&
-              (input? inputs.get operand).isSome then
-            [({site := f.definitionId,text := name,literal := true} : Fixed)]
-          else typeWords f.definitionId env name (some ({},regions,env,paired))
-      let selected := selectedSlot? f.definitionId scope.get loops
-      let mut bindings := issued.get.filterMap fun key values =>
-        if let some a := argument? scope.get key then some ((selected {} a.text).getD values) else
-        if values.any (fun a => a.emitted || a.openWord) then some values else none
-      let mut paired : TypeRows := []
-      for l in regions.reverse, group in groups.reverse do
-        let prior := bindings
-        let earlier := paired
-        let mut cells := []
-        let source? := l.argument?.bind (argument? scope.get)
-        let mixed? := source?.bind fun _ => do
-          let (i,text) ← (input? owners.get.1.get group.dependency).bind Link.tuple?
-          mixedCells? group owners.get.2 i text f.definitionId scope.get
-        let rows := if source?.isSome then (group.loops.headD l).rows else l.rows
-        for key in l.names, j in [:l.names.size] do
-          -- A required or replaceable list can supply a cell without a
-          -- sample row. Every copy of the column shares its open slot.
-          if rows.isEmpty && l.argument?.isSome && source?.all (!·.literal) then
-            bindings := bindings.insert key [{site := f.definitionId,text := key,emitted := true,refs? := some []}]
-            continue
-          let values := rows.mapIdx fun i row =>
-            let cell := row[j]!
-            if let some (o,cells,ordinal) := mixed? then
-              if j < ordinal then [] else
-              let text := cells[i]![j-ordinal]!
-              let key := leadingName text
-              let each? := if (argument? o.early key).any (fun a => !a.literal && a.text == key)
-                then selected o.early text else none
-              each?.getD (fixedArgument b o.family.definitionId o.early true text).toList
-            else if let some arg := source? then [({site := arg.site,text := cell,literal := arg.literal} : Fixed)]
-            else read prior earlier cell (group.loops.headD l).names[j]!
-          if key != "_" && source?.isSome then cells := (key,values) :: cells
-          bindings := bindings.insert key values.toList.flatten.eraseDups
-        unless cells.isEmpty do paired := cells :: paired
-      let typed := words.map fun operand key => read bindings paired key operand
-      if typed.values.all List.isEmpty then return none
-      return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed,some (words,regions,bindings,paired))
+    let visible := visibleTypes f b scopes links inputs issued owners
     let active := Core.deferredIndex fun _ => scopes.groups.mapIdx fun k _ => Thunk.mk fun _ => visible scope k
     let marked := Core.deferredIndex fun _ => priceHoles f scopes
     let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
     let guarded := scopes.groups.any (fun g => Frame.FamilyDirective.control? g.selector.toSubstring == some "if")
     let mut nextPrice := 0
-    let mut seen : Std.HashSet (Nat × String) := {}
+    let mut seen : Std.HashMap (Nat × String) Nat := {}
+    let mut next := 0
     for text in f.body, i in [:f.body.size] do
+      if i < next then continue
+      -- A continued argument still belongs to the receiving helper.
+      let call := Frame.FamilyDirective.invokes text.toSubstring
+      let (stop,text) := if call then Frame.FamilyBody.group f.body i f.statements else (i+1,text)
+      next := stop
       let site := scopes.at? i
       -- A row can supply a selector to a later indexed read.
-      let grouped := if f.statements && text.contains '(' then (Frame.FamilyBody.group f.body i true).2 else text
+      let grouped := if f.statements && !call && text.contains '(' then (Frame.FamilyBody.group f.body i true).2 else text
       let column := text.contains '[' && site.any (!·.loops.isEmpty)
       let computed := f.statements && (grouped.contains '{' || grouped.contains '`' &&
         Vive.Text.hasPair grouped ':' && joinedCatalog grouped) && (price grouped || guarded && column)
@@ -5252,25 +5416,31 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let scope := shadows?.elim scope fun shadow => scope.map (shadow i)
       let loops := site.elim [] (·.loops)
       let selected := bodyTypes && readsType issued grouped && b.hasTypes.get
-      let active? := if !selected || issued.get.isEmpty then none else if loops.isEmpty && shadows?.isNone then some (scope,issued.get,none)
+      let active? := if !selected || loops.isEmpty && issued.get.isEmpty then none else if loops.isEmpty && shadows?.isNone then some (scope,issued.get,none)
         else if shadows?.isSome then visible scope (scopes.sites[i]?.getD 0) else active.get[scopes.sites[i]!]?.bind Thunk.get
-      unless indexed || selected do continue
+      let used := if properties.isEmpty || call then {} else
+        mentions properties {} grouped
+      unless indexed || selected || !used.isEmpty do continue
       unless f.statements || site.any (·.body?.isSome) ||
           Source.Bodies.logicalHead text.toSubstring.trimLeft do continue
       unless scopes.sites[i]?.all (fun k => margins[k]!.isSome) do continue
-      -- Fragment places are fixed across the block. Without local
-      -- declarations the row scope determines the entire lookup.
+      valueReads := valueReads.insertMany used.toList
+      -- An ordinary branch can end a place's lifetime inside a
+      -- static scope. Reuse a read only with the same visible places.
       if stable then
-        let (known,terms) := seen.containsThenInsert (scopes.sites[i]?.getD 0,grouped)
+        let key := (scopes.sites[i]?.getD 0,grouped)
+        let (prior?,terms) := seen.getThenInsertIfNew? key i
         seen := terms
-        if known then continue
+        if let some j := prior? then
+          if places.get[i]!.introduced == places.get[j]!.introduced then continue
+          seen := seen.insert key i
       let view := b.withSiblings scope fun name =>
         (scopes.earlier? i name).any (·.catalog) || (decls?.bind (·.localCodes?)).any (fun issued => issued i name)
       let tableSibling := fun root name =>
         localRoot scope.get root && (decls?.bind (·.localTables?)).any (fun issued => issued i name)
       let shadow := fun (root name : String) =>
-        if f.statements then f.locals.keys.contains (root.takeWhile (· != '{')) else
-        let names := places.get[i]!
+        if f.statements then fragmentPlace f places i root else
+        let names := places.get[i]!.names
         names.contains root || names.contains (leadingName name)
       let view := {view with place := shadow,tableSibling}
       let spelling := if selected then reviewPieces f scopes i grouped else grouped
@@ -5301,31 +5471,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
               let values : List Fixed := c.rows.toList.map fun cells =>
                 {site := f.definitionId,text := cells[0]!,literal := true}
               typed := typed.insert key values
-        if assembled then
-          let tokens := initializerNames spelling (Frame.rowTemplate (codeTokens f.definitionId spelling).pop)
-          for t in tokens do
-            let name := t.text
-            let stem := name.takeWhile (· != '{')
-            if stem == name then continue
-            let read := fun (env : Thunk Captured) term => (fixedArgument view f.definitionId env.get true term).toList
-            if let some values := names[name]? then
-              -- The statement was issued with one public assignment.
-              -- A hole supplied from outside this row can take another.
-              -- A local column can still supply the rest of that name.
-              let offered := view.callPath?.any (!·.closed) && (holeNames name).any fun key =>
-                (argument? scope.get (marker key)).isSome && !rowReads loops (marker key)
-              if values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
-                let values := if !offered then values else
-                  -- Resolve a computed suffix before looking up its shape.
-                  let existing := if name.contains '(' then [] else typeWords f.definitionId typed name columns?
-                  let choices := if existing.isEmpty then fromLoops read scope loops name else existing
-                  (values ++ choices).eraseDups
-                typed := typed.insert name values
-                continue
-            unless Identifier.valid stem && !scope.get.contains stem && !loops.any (·.names.contains stem) do continue
-            -- A supplied column can complete this name together with a copy.
-            if !name.contains '(' && !(typeWords f.definitionId typed name columns?).isEmpty then continue
-            typed := typed.insert name (fromLoops read scope loops name)
+        if assembled then typed := completedTypes f view scope loops spelling typed names columns?
         unless typed.isEmpty do
           for name in layoutTypes view f loops args spelling {} (issued := typed) do
             for a in typeWords f.definitionId typed name.key columns? do
@@ -5419,7 +5565,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     declarationCodes f body scope outer? r originals origins fun view loops word =>
       expressionReads f view scope.get links inputs loops true word (static_ := true)
   reads := reads ++ catalog.direct
-  let mut layouts := [available.layouts]
+  let values := valueReads.toList.flatMap fun k => b.supplied[k]!.layouts
+  let mut layouts := [values ++ available.layouts]
   if let some plan := b.plan? then
     if !plan.reads.isEmpty then
       let selectors := scopedSelectors f b scope.get (placeholders f) outer?
@@ -5537,12 +5684,14 @@ private def callInputs (site : Origin) (available : Links) (args : List Operand)
     (read : String → Bool × Observed × List String) (queries : Operand → String → Links → List TypeSelection)
     (spelled : Operand → Option Spelling := fun _ => none) (tuple? : Option Nat := none)
     (privateSlots : Keys := {}) (roles : Operand → Option RoleSource := fun _ => none)
-    (marker? : Option OperandScope := none) (sources : Std.HashMap String RowOperand := {}) :
+    (marker? : Option OperandScope := none) (sources : Std.HashMap String RowOperand := {})
+    (types : Std.HashMap String TypeOperand := {}) :
     Captured × Links × List Actual :=
   -- A caller can pass a projection or a parenthesized expression.
   let parameters := Thunk.mk fun _ => publicLinks available
   let supplied := Thunk.mk fun _ => linkBindings available
   let expressions := Thunk.mk fun _ => layoutLinks available
+  let carried := Thunk.mk fun _ => propertyInputs expressions.get
   args.foldl (init := ({},{},[])) fun (syntax_,next,actuals) p =>
     let source? : Option RowOperand := if sources.isEmpty then none else sources[p.key]?
     if let some (.supplied first) := source? then
@@ -5556,6 +5705,7 @@ private def callInputs (site : Origin) (available : Links) (args : List Operand)
         alias?.isNone && !omitted p &&
         (text.contains ':' || text.contains '.' || nameApplication values.contains text) then
       read text else (false,[],[])
+    let issued? := if types.isEmpty then none else types[p.key]?
     let link := alias?.getD <|
       if Identifier.valid text || text.toNat?.isSome then {text} else
       let keys := if omitted p then linkBindings next else supplied.get
@@ -5567,7 +5717,17 @@ private def callInputs (site : Origin) (available : Links) (args : List Operand)
       let layouts := if omitted p then [] else
         queries p (if argument && composed text then raw else text) expressions.get
       let tuple? := tuple?.bind fun i => if suppliedTuple p then some (i,text) else none
-      {text := raw,reads,members,layouts,tuple?,kind := if argument then .caller else .fixed}
+      let prior := if layouts.isEmpty || carried.get.isEmpty then [] else
+        (mentions carried.get {} text).toList.map fun k => expressions.get[k]!
+      let expression? := if prior.isEmpty then none else some (prior.flatMap fun a => a.expression?.getD [])
+      let layouts := if issued?.isNone || prior.isEmpty then layouts else
+        (layouts ++ prior.flatMap (·.layouts)).eraseDups
+      {text := raw,reads,members,layouts,expression?,tuple?,kind := if argument then .caller else .fixed}
+    -- A typed argument is read at entry. Only syntax can defer the
+    -- same expression until the callee uses its value.
+    let expression? := if p.input.captured then none else match issued? with
+      | some (.value _ literal) => some (literal ++ link.expression?.getD [])
+      | _ => link.expression?
     let follows? := if omitted p && !p.input.captured then alias?.map (·.copied text) else none
     let interpolation :=
       if link.interpolation != .pending || p.input.captured || !text.contains '{' then link.interpolation
@@ -5577,7 +5737,7 @@ private def callInputs (site : Origin) (available : Links) (args : List Operand)
     let static? := if link.argument && (p.input matches .capture .constant) then some site else
       link.static? <|> if text.front != '{' then none else
         (input? values (leadingName text)).bind Link.static?
-    let link := {link with follows?,applied := follows?.isSome,interpolation,static?}
+    let link := {link with follows?,applied := follows?.isSome,interpolation,static?,expression?}
     let link := match source? with
       | some (.column k) => {link with column? := some k}
       | some (.capture source reads) =>
@@ -5592,6 +5752,9 @@ private def callInputs (site : Origin) (available : Links) (args : List Operand)
     let value := if !given || link.tuple?.any (·.2 == "..") then none
       else if let some owner := owner? then argument? owner.local_ text
       else (supply p.text values?).map fun a =>
+        let a := match issued? with
+          | some (.name refs) => {a with refs? := some refs}
+          | _ => a
         -- The public operand can use the same input in several slots.
         let a := if link.argument && composed a.text && a.text == p.text then
           {a with text := link.text} else a
@@ -6625,7 +6788,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let (received,remote) := reached.rowInputs.partition (·.traversal?.any (·.site == f.definitionId))
   if selectors?.isNone && !constrained && outer?.isNone && received.isEmpty &&
       plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector f (selectorPrice (.pure links)) (indexedInputs b f known) known) &&
-      !f.body.any (readsType issued) then return ({row := report inputs,rowInputs := remote,required? := reads?},bodies)
+      !f.body.any (readsType issued) && !links.values.any (·.expression?.isSome) then return ({row := report inputs,rowInputs := remote,required? := reads?},bodies)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f view known.get outer?
   let owners := Core.deferredIndex fun _ =>
@@ -8044,7 +8207,13 @@ private def retainedLists (b : Review) (tuples : Array OperandScope) (caller : O
       owner.procedural source (operands? := some c)
     let reads := if range || reads.layouts.isEmpty then reads else
       let input := names.find? fun n => (input? caller.route.get n).bind Link.tuple? == some key
-      input.elim reads fun n => {reads with layouts := inputLayouts b (inputFields b b.callPath?) n reads.layouts}
+      input.elim reads fun n =>
+        -- The caller can inspect literal names in the group. Its
+        -- computed names were selected together at the original call.
+        let layouts := match (input? caller.links.get n).filter (·.expression?.isSome) with
+          | some a => reads.layouts.filter (·.selector?.isNone) ++ a.layouts
+          | none => inputLayouts b (inputFields b b.callPath?) n reads.layouts
+        {reads with layouts}
     let row? := if slots.isEmpty && reads.layouts.isEmpty && reads.direct.isEmpty && reads.columnTypes.isEmpty
       then none else some (reads.report row b.display)
     (⟨owner,words ++ slots,row?,reads.layouts⟩ : ListOffer)
@@ -9132,6 +9301,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static"))
   let owners := (← get).tuples
   let selectors := scopedSelectors rowsOf b local_ identity outer? defs (links? := some links) (tuples := owners)
+  let received := links.map fun m => m.values.any (·.expression?.isSome) || selectedTypes local_
+  let body : Thunk (Scopes × Array (Option Nat)) := Core.deferredIndex fun _ =>
+    let identity := if passed?.isNone then identity else propertyScope f local_ links
+    let s := (scopedSelectors rowsOf b local_ identity outer? defs true (some links) owners).get
+    (s,workerMargins f s links)
+  let places := body.map fun (s,m) => workerPlaces f s m
+  let enabled := fun (j : Nat) => body.get.1.sites[j]?.all (fun k => body.get.2[k]!.isSome)
   let foreignRows := Thunk.mk fun _ => namedRows selectors.get
   let inputs : Thunk Keys := Thunk.mk fun _ => syntaxKeys f
   let bindings := Thunk.mk fun _ => statementBindings f links
@@ -9469,6 +9645,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           modify fun r => {r with expansions := if pos == r.expansions.size then r.expansions.push row else
             r.expansions.insertIdx! pos row}
         return reads?.elim calls fun names => {site := j,inputs := names,row? := if nested then some row else none} :: calls
+      let caller? := caller?.filter fun _ => !branch || !received.get || enabled j
       if let some call := caller? then
         let site := if loops.isEmpty then 0 else selectors.get.sites[j]!+1
         let (lists,next) := (retainedLists b (← get).tuples operands call.fragments assembly site).run listOffers
@@ -9640,6 +9817,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           (fun words => (inputRequirements b templates available.get call (some words)).finish []) (some target)
           alternatives (outerSlots := inherited) else (#[[]],.pure [],[])
         let declared := local_
+        let tuples := (← get).tuples
+        -- Dispatch can reserve a future local name. An operand
+        -- reads the current bindings and the places live on this row.
+        let scopesOf := if owner?.isNone then selectors else sites.map (·.rows)
+        let placesOf := if owner?.isNone then places else
+          sites.map fun s => workerPlaces f s.rows s.margins.get
+        let namesAt := operandTypes f b scopesOf inputs loops local_ target.operands line links route tuples placesOf
+        let scope_ := if branch && (!namesAt.isEmpty || received.get) && !enabled j then
+          {scope_ with inactive := true} else scope_
         let carried := if late then rowOperands local_ links loops target.operands nested else {}
         let carried := capturedPrices b callPath? target carried
         let prior? := passed?.bind (·.relay?)
@@ -9895,9 +10081,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                         (input? local_ text).isNone then [] else
                     let choices? := if p.input.captured && text.contains '{' then operandTypes.get else none
                     let view := if choices?.isSome then {b with initializerChoices? := choices?} else b
-                    let keys := layoutTypes view f loops (.pure current) text values (caller := true) (initializer := choices?.isSome)
+                    let keys := match choices?,namesAt[p.key]? with
+                      | none,some (.value layouts _) => layouts
+                      | none,some (.name refs) =>
+                        nominalMatches b.providers {site := f.definitionId,text,refs? := some refs}
+                      | _,_ => layoutTypes view f loops (.pure current) text values (caller := true)
+                          (initializer := choices?.isSome)
                     if p.input.captured then keys else inputLayouts b fields p.key keys)
-                  spelled tuple? privateSlots roles target.marker? (sources := carried)
+                  spelled tuple? privateSlots roles target.marker? (sources := carried) (types := namesAt)
                 let mut links := links
                 if !slots.isEmpty then
                   let (next,owners) := retainParts slots links (← get).tuples
