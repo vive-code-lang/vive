@@ -6330,7 +6330,7 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
       -- unfilled public list can still select names at the call.
       if loops.any (·.rows.isEmpty) && (loopScopes selectors.get selectors.get.sites[j]!).any emptyRows then
         return (p.key,.name [])
-    let row := reads && !loops.isEmpty && raw.contains '{'
+    let row := (reads || complete) && !loops.isEmpty && raw.contains '{'
     let complete := complete || row && (selectors.get.at? j).any (·.filtered)
     let (scope,linked,slots) ← visible.get <|> if complete then some (.pure keys,{},none) else none
     -- A supplied list can bind a caller word and a fixed sibling in

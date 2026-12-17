@@ -11464,6 +11464,31 @@ pub fragment Read(place dst)
         inactive = helper.replace("A_Y 2", "A_Y 9").replace("A_label 3", "A_label 9")
         self.assertEqual(observe(lib.replace("A_X 1", "A_X 9"), inactive), before)
 
+    def test_a_guarded_name_keeps_the_copy_of_a_supplied_column(self):
+        lib = """type Pair_X_X = u16
+type Pair_X_Y = u8
+type Pair_Y_X = u8
+type Pair_Y_Y = u32
+fragment Read(place dst,syntax ty)
+  dst = ty.bit_width
+fragment Loop(place dst,syntax pairs,syntax item,syntax prior=item)
+  static for (item,enabled) in pairs
+    static if {enabled} == 1
+      expand Read(dst,Pair_{item}_{prior})
+pub fragment Choose(place dst,syntax pairs=[(X,1)])
+  dst = 0
+  expand Loop(dst,pairs,X)
+"""
+        app = "import lib (Choose)\npub fn run() -> dst:word\n  expand Choose(dst,[(Y,1)])"
+        report = request("api", path="lib.vive", source=lib)
+        self.assertEqual(set(report["aliases"]), {"Pair_X_X", "Pair_Y_Y"})
+        changed = lib.replace("Y_Y = u32", "Y_Y = u64")
+        for source, expected in ((lib, 32), (changed, 64)):
+            observed = request("run", path="app.vive", source=app, files={"lib.vive": source},
+                               entry="run")
+            self.assertEqual(observed["observation"]["result"], expected)
+        self.assertNotEqual(report["fingerprint"], request("api", path="lib.vive", source=changed)["fingerprint"])
+
     def test_an_unfilled_list_cell_keeps_its_later_supplier(self):
         lib = """import helper (Enter)
 bytefields Old 4 tag:u8@0

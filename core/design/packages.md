@@ -5827,6 +5827,12 @@ can still bind it. For example, when `` static for {role} in [`T`] ``
 binds a caller’s `Old` layout, a later `{item}.extent` read of that
 cell selects `Old` in the caller’s file. Review its width even if
 another cell comes from a different caller.
+A helper with `syntax prior=item` can loop over
+`(item,enabled) in pairs` and pass `Pair_{item}_{prior}` to another
+helper under `static if {enabled} == 1`. If the receiver reads
+`ty.bit_width` from that name, review both `Pair_X_X` for the
+default `[(X,1)]` and `Pair_Y_Y` for an override `[(Y,1)]`.
+The copied column keeps the two positions equal.
 If a static input enables that read through `static bit := active`,
 keep the caller’s bindings for the pair. A fixed zero in place of
 `active` can skip the read and leave its layout private.
