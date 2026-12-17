@@ -5923,6 +5923,27 @@ pub fragment Read(place out,syntax A=`A`,syntax B=`B`,syntax C=`C`,syntax D=`D`)
             run = request('run', path='app.vive', source=app, files={'lib.vive': source}, entry='run')
             self.assertEqual(run['observation']['result'], expected)
 
+    def test_one_name_tuple_can_supply_a_forwarded_column(self):
+        library = """codes Fee_right = right=5
+codes Unused = right=9
+fragment Price(place dst, syntax xs)
+  static for (book,label) in {xs}
+    dst = word(Fee_{book}::{label})
+fragment Inner(place dst, syntax {`rows`}=left)
+  static for {rows} in [rows]
+    static for {`rows`} in [right]
+      expand Price(dst,[(rows,`rows`)])
+pub fragment Read(place dst, syntax alias)
+  expand Inner(dst,{alias})
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,(rows))"
+        pin = request("api", path="lib.vive", source=library)["fingerprint"]
+        for fee in (5, 9):
+            source = library.replace(f"right={fee}", "right=7")
+            result = request("run", path="app.vive", source=app, files={"lib.vive": source}, entry="run")
+            self.assertEqual(result["observation"]["result"], 7 if fee == 5 else 5)
+            self.assertEqual(request("api", path="lib.vive", source=source)["fingerprint"] != pin, fee == 5)
+
     def test_tuple_columns_must_be_distinct_after_substitution(self):
         source = """fragment Enter(place dst,syntax {K})
   static for (T,{K}) in [(2,3)]

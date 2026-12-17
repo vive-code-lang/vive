@@ -6745,7 +6745,9 @@ independent requirement.
 For a tuple passed to another fragment, review MUST resolve the
 field names in the invocation that supplied it. A catalog and member read
 together by a typed argument or its default MUST use one assignment
-of the names to the row’s columns.
+of the names to the row’s columns. If an input supplies the
+heading, review MUST include the bindings of a one-name tuple
+such as `(rows)` when they select a different member.
 This applies to direct reads in the statement as well. Review MUST
 keep each selected column’s original supplier when binding the
 catalog name, even when two modules declare the same name.

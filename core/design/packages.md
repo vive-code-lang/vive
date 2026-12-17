@@ -5396,6 +5396,11 @@ the typed argument `word(Bid_{book}::{member})` reads
 inside the catalog name and selects the private column as a whole
 member. If the first cell is an unclaimed ``{`name`}``, an enclosing
 caller can supply it. The second cell keeps its selected value.
+A caller can also supply a column name as a one-field tuple,
+such as `(rows)`. If an inner ``static for {`rows`} in [right]``
+uses that tuple as its heading and passes ``[(rows,`rows`)]``,
+both cells can select `right`. Check the contract for the
+member that the receiving fragment reads with that pair.
 For an input type such as `stem{(idx)}`, follow the name after the
 suffix is computed. Passing `Right` and `(1+2)` selects `Right3` where
 `Right` came from. The helper’s private `Right3` can change without

@@ -1454,7 +1454,9 @@ def CallPath.listCalls (path : CallPath) (subject : String) (node : Invocation) 
   let (mapped,names,cells) := node.headerKeys receiver
   let values := cells.get
   let spellings := fun key => (roleSpellings key ++ mapped key).eraseDups
-  let direct := fun key => (spellings key ++ names ++ values).eraseDups
+  let direct := fun key =>
+    let tuples := (mapped key).map fun n => "(" ++ n ++ ")"
+    (spellings key ++ names ++ values ++ tuples).eraseDups
   let ambient := fun key =>
     let label := ambientCell (marker (Frame.Family.roleKey key))
     marker ("`" ++ label ++ "`") :: spellings key
