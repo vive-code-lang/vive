@@ -181,14 +181,33 @@ pub fragment Total(place dst)
     expand Add(dst,k)
 """
         app = "import lib (Total)\npub fn run() -> dst:word\n  expand Total(dst)"
-        def observe(lib, total):
-            run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+        def observe(lib, total, caller=app):
+            run = request("run", path="app.vive", source=caller, files={"lib.vive": lib}, entry="run")
             self.assertEqual(run["observation"]["result"], total)
             return request("api", path="lib.vive", source=lib)["templates"]["Total"]
 
         pin = observe(issuer, 3)
         self.assertNotEqual(pin, observe(issuer.replace("b=2", "b=7"), 8))
         self.assertEqual(pin, observe(issuer.replace("spare=3", "spare=7"), 3))
+
+        supplied = issuer.replace("[a,b]", "{xs}").replace("Total(place dst)", "Total(place dst,syntax xs=[a,b])")
+        self.assertEqual(observe(supplied, 3), observe(supplied.replace("\n      in\n      ", " in "), 3))
+        block = "pub fragment Total(syntax xs)\n  static for k in {xs}\n    ..body\n"
+        caller = app.replace("expand Total(dst)", "dst = 0\n  expand Total([a,b])\n    dst +%= 1")
+        wrapped = block.replace("in {xs}", "in\n    {xs}")
+        self.assertEqual(observe(block, 2, caller), observe(wrapped, 2, caller))
+        paired = block.replace("for k", "for (k, n)")
+        caller = caller.replace("[a,b]", "[(a,1),(b,2)]")
+        wrapped = paired.replace(" in {xs}", "\n    in\n    {xs}")
+        self.assertEqual(observe(paired, 2, caller), observe(wrapped, 2, caller))
+
+        alternatives = ("pub fragment Total(place dst,syntax name=k,syntax sep=in,syntax xs=[a b])\n"
+                        "  static for left {name} {sep}\n    {xs}\n    dst +%= 3\n")
+        caller = app.replace("expand Total(dst)", "dst = 1\n  expand Total(dst)\n  dst +%= 2")
+        pin = observe(alternatives, 6, caller)
+        joined = alternatives.replace("{sep}\n    {xs}", "{sep} {xs}")
+        self.assertNotEqual(pin, observe(joined, 6, caller))
+        observe(alternatives, 1, caller.replace("Total(dst)", "Total(dst,in,[a],return)"))
 
     def test_fixed_helper_argument_keeps_selected_catalog_and_member(self):
         issuer = """codes East = At=1 Spare=4

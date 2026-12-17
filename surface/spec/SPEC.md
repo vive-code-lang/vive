@@ -6268,9 +6268,12 @@ Suppose a helper receives a literal such as `` `role` `` through
 even when the helper binds `name` and `{name}` in separate rows.
 If the caller selected an earlier operand, forwarding MUST preserve
 that selection.
-For a statement iteration over bracketed rows, a line break before
-or after `in` MUST preserve the selected operands in template review,
-including the values passed to helpers.
+In a statement iteration over bracketed rows or a supplied list
+such as `static for k in {xs}`, a line break before or after
+`in` MUST preserve the selected operands, helper calls and scope
+of `..body` when the heading still needs its source. If an earlier
+operand can complete the selector, review MUST also retain a
+possible transfer on the following line.
 Review of a helper default MUST follow the selected spelling.
 A bare input can carry an open name filled by an independently
 spelled protected column. When the input reaches a helper through

@@ -458,6 +458,55 @@ def iterationSeparator? (ts : Array Token) (bound : String → Bool) : Option Na
   guard (op == "for" || op == "expand" || open_ ts[1]!)
   Frame.Family.loopSeparator? ts 2 open_
 
+/-- Read the continued source of a statement iteration. A control plan
+    keeps separate statements whenever a shorter selector is possible. -/
+def columnHeader (file : String) (first : Nat) (body : Array String) (i : Nat)
+    (bound : String → Bool := fun _ => false) (control := false) : Nat × Except String (Array Token) := Id.run do
+  let read := fun j =>
+    let (stop,raw) := Frame.selectorInput file first body j
+    (stop,raw.map Frame.rowTemplate)
+  let initial := read i
+  let .ok head := initial.2 | return initial
+  let open_ := fun (t : Token) => t.text.contains '{' || bound t.text
+  let mut stop := initial.1
+  let mut ts := head
+  for _ in [i:body.size] do
+    -- The ordinary grouped reader has already consumed all the rows.
+    if ts[ts.size-2]!.text == "]" then return (stop,.ok ts)
+    unless ts[0]!.text == "static" || open_ ts[0]! do return initial
+    let mut supplied := false
+    if ts.size > 2 then
+      let op := ts[1]!
+      unless op.text == "for" || op.text == "expand" || open_ op do return initial
+      if let some k := iterationSeparator? ts bound then
+        if k+2 < ts.size then
+          if ts[k]!.text == "in" then return (stop,.ok ts)
+          supplied := true
+    -- In `for left {name} in`, {name} can itself supply the
+    -- separator. The next row can then be an independent command.
+    if control && ts.size > 5 && (Frame.Family.loopSeparator? ts.pop.pop 2 open_).isSome then
+      return (stop,.ok ts)
+    let next := Frame.FamilyBody.next body Frame.FamilyBody.content stop
+    if next == body.size then return (stop,.ok ts)
+    let (last,.ok more) := read next | return initial
+    if supplied then
+      -- A tuple field can also supply the separator. Prefer an
+      -- explicit continuation over treating the last field as a table.
+      let word := more[0]!
+      unless word.text == "in" || word.text == "[" ||
+          (open_ word && (more.size == 2 || more[1]!.text == "[" || open_ more[1]!)) do
+        return (stop,.ok ts)
+    stop := last
+    if more.size ≤ 1 then continue
+    -- Continue the logical head without making its words adjacent.
+    -- Keep all original sites so each cell still names its supplier.
+    let t := ts[ts.size-2]!
+    ts := (ts.pop.pop.push {t with continuation? := some (more[0]!.line,0)}) ++ more
+  return initial
+
+def controlHeader (f : Frame.DeclarationFamily) (i : Nat) (bound : String → Bool) :=
+  columnHeader f.file f.firstLine f.body i bound (control := true)
+
 def literalIteration? (ts : Array Token) (bound : String → Bool) : Option Nat := do
   guard (ts[ts.size-2]?.any (·.text == "]"))
   let i := (← iterationSeparator? ts bound) + 1
@@ -525,7 +574,8 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
       if j < stop then continue
       let raw := f.body[j]!
       unless FamilyBody.content raw do continue
-      let (next,words) := f.selector j
+      let iteration := !f.assembly && (FamilyDirective.keyword? raw.toSubstring.trimLeft matches some "for" | some "expand")
+      let (next,words) := if iteration then controlHeader f j supplied else f.selector j
       stop := next
       if let .ok tokens := words then rows := (j,next,tokens) :: rows
     let mut shown := []

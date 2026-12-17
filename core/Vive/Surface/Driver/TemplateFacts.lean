@@ -9774,7 +9774,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   regions := regions.set! k {region with inputs := {values := local_.insert key part}}
         if branches then
           iterations := iterations || op == "for"
-          stop := Frame.FamilyBody.groupEnd f.body j 0 true
+          stop := if op == "for" then (controlHeader f j inputs.get.contains).1
+            else Frame.FamilyBody.groupEnd f.body j 0 true
           previous := ""
           continue
     let clause := Thunk.mk fun _ => Frame.FamilyBody.group f.body j symbolic

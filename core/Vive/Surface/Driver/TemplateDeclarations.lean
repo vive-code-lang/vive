@@ -519,48 +519,6 @@ def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
     group := g.parent
   return inputs.merge columns (· < ·)
 
-/-- A statement can continue an iteration before the opening bracket.
-    Read the same header for its scope and for each issued call. -/
-def columnHeader (file : String) (first : Nat) (body : Array String) (i : Nat)
-    (bound : String → Bool := fun _ => false) : Nat × Except String (Array Token) := Id.run do
-  let read := fun j =>
-    let (stop,raw) := Frame.selectorInput file first body j
-    (stop,raw.map Frame.rowTemplate)
-  let initial := read i
-  let .ok head := initial.2 | return initial
-  let open_ := fun (t : Token) => t.text.contains '{' || bound t.text
-  let mut stop := initial.1
-  let mut ts := head
-  for _ in [i:body.size] do
-    -- The ordinary grouped reader has already consumed all the rows.
-    if ts[ts.size-2]!.text == "]" then return (stop,.ok ts)
-    unless ts[0]!.text == "static" || open_ ts[0]! do return initial
-    let mut supplied := false
-    if ts.size > 2 then
-      let op := ts[1]!
-      unless op.text == "for" || op.text == "expand" || open_ op do return initial
-      if let some k := iterationSeparator? ts bound then
-        if k+2 < ts.size then
-          if ts[k]!.text == "in" then return (stop,.ok ts)
-          supplied := true
-    let next := Frame.FamilyBody.next body Frame.FamilyBody.content stop
-    if next == body.size then return (stop,.ok ts)
-    let (last,.ok more) := read next | return initial
-    if supplied then
-      -- A tuple field can also supply the separator. Prefer an
-      -- explicit continuation over treating the last field as a table.
-      let word := more[0]!
-      unless word.text == "in" || word.text == "[" ||
-          (open_ word && (more.size == 2 || more[1]!.text == "[" || open_ more[1]!)) do
-        return (stop,.ok ts)
-    stop := last
-    if more.size ≤ 1 then continue
-    -- Continue the logical head without making its words adjacent.
-    -- Keep all original sites so each cell still names its supplier.
-    let t := ts[ts.size-2]!
-    ts := (ts.pop.pop.push {t with continuation? := some (more[0]!.line,0)}) ++ more
-  return initial
-
 /-- Project the original rows, retaining their private names and suppliers. -/
 def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat) :
     Except String (Array Frame.ExpandedRow) := do
@@ -1793,12 +1751,15 @@ def fragmentContent (f : Frame.DeclarationFamily) : FragmentContent := Id.run do
   let mut previous? : Option Nat := none
   for i in [:f.body.size] do
     if i < stop || !Frame.FamilyBody.content f.body[i]! then continue
-    let selection := Frame.FamilyDirective.selection f.body[i]!.toSubstring.trimLeft
-    let (last,text) := Frame.FamilyBody.group f.body i selection
-    stop := last
-    let row := text.toSubstring.trimLeft
     let margin := Frame.FamilyBody.padding f.body[i]!
     if previous?.any (· < margin) then return .statements
+    if (Frame.FamilyDirective.keyword? f.body[i]!.toSubstring.trimLeft matches some "for" | some "expand") then
+      stop := (controlHeader f i keys.get.contains).1
+      previous? := none
+      continue
+    let (last,text) := Frame.FamilyBody.group f.body i
+    stop := last
+    let row := text.toSubstring.trimLeft
     if projectedDirective row || row.toString.trimRight == "..body" then
       previous? := none
       continue

@@ -5445,7 +5445,14 @@ The review reads a bracketed list across line breaks as one selector
 and keeps its row order. In a statement fragment, you can also break
 before or after `in`. If a helper reads `Fee::{key}` for each key
 in `[a,b]`, check `Fee::a` and `Fee::b` even when the list starts
-on the next line. If an outer row supplies the keywords of
+on the next line. In `static for k in {xs}`, moving `{xs}` to
+the next line keeps `..body` in the same loop. Check for an
+earlier separator in `static for left {name} {sep}` followed by
+an indented `{xs}`. If the caller supplies `in`, `[a]` and
+`return`, the first line selects a row and the next returns.
+Review that possible exit.
+
+If an outer row supplies the keywords of
 an inner loop, a line such as `A 7` still supplies two cells in
 that loop’s list. In `static for i, in act in [A return]`,
 `i` is the position, `in` names the first field and `act` selects
