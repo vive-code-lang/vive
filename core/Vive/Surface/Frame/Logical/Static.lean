@@ -232,6 +232,18 @@ structure Offer where
   predicates : Bool := false
   copy? : Option (String → String) := none
 
+/-- A label with an open ordinal still binds a name. Use an inaccessible
+    identity, distinct from the local that can be shadowed in the next row. -/
+def labelSlot (line : Nat) := privateStem ++ "label" ++ toString line
+
+private def Offer.label? (o : Offer) (tables : Family.Scope) (path : String)
+    (tokens : Array Token) (i : Nat) : Option Directive := do
+  guard (o.predicates && FamilyDirective.operation tokens i == "let")
+  let (key,c) ← (StaticWord.binder path tokens i).toOption
+  let (book,_) ← StaticWord.nameOf? (tokens.extract c.pos (Rows.stop tokens i))
+  guard (!o.supplied book && (tables.codes.groupAt? book).isSome)
+  return .family {names := #[key],rows := #[#[privateSymbol (labelSlot tokens[i]!.line)]]}
+
 /-- In a review, a skipped initializer leaves an input unbound.
     A new column copying that input still selects the old slot. -/
 private def retainCopies (selection : Family) (offer : Option Offer) :=
@@ -428,6 +440,7 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
     let decided? : Option Directive := bound?.bind fun (key?,term,_) => do
       let .boolean _ b := term | none
       return key?.elim (.condition (some b)) fun k => .family {names := #[k],rows := #[#[toString b]]}
+    let decided? := decided? <|> if both then offer.bind (·.label? tables path tokens i) else none
     let (kind,first) ← if both then
       pure (decided?.getD (.condition (some true)),Rows.stop tokens i) else parsed
     let body ← area tables path tokens i first

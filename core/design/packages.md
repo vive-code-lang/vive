@@ -780,6 +780,11 @@ select two labels. After `static name := nameof(Names,id)`,
 `static for (tag,k) in [(name,0)]` copies the label into `tag`.
 For `sizeof<Item_{tag}>()`, the report includes `Item_Paid` and `Item_Spare`.
 The layout of `Item_Other` stays private.
+If you use `` static for (name,k) in [(`name`,0)] `` instead,
+the protected cell names `name` itself. A following
+`sizeof<Item_{name}>()` selects only `Item_name`.
+Two catalogs read with the same `id` supply one pair of labels
+per ordinal. An equality guard on `id` can select a single pair.
 If a caller supplies `nameof(Labels,2)` to a public `static name`
 and a helper takes that name as `syntax tag`, a label such as `Paid`
 can still complete `Item_{tag}`. Check the alias in the file that

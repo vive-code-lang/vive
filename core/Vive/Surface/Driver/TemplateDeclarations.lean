@@ -579,11 +579,12 @@ def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
     -- The paired test reads earlier static words before the else arm.
     site := if g.selector == "static else" && columns.contains g.site then
       (columns.reverse.find? (· < g.site)).getD g.site else g.site
-    -- A loop shadows its column names in the body. Only its input
-    -- can still read an earlier word with the same name.
+    -- A statement column and an earlier hole can share a spelling.
+    -- Keep both bindings so the lexical binder chooses at each use.
     if g.loops.length > groups[g.parent]!.loops.length then
-      for name in g.loops.head?.elim #[] (·.names) do
-        needed := needed.erase (Frame.Family.unbraced name)
+      unless f.statements do
+        for name in g.loops.head?.elim #[] (·.names) do
+          needed := needed.erase (Frame.Family.unbraced name)
       source := g.dependency
     else source := (Frame.FamilyBody.group f.body site true).2
     group := g.parent

@@ -5308,6 +5308,11 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
           if let .ok value := Frame.StaticWord.initializer scope f.file terms site then
             if rows.size == 1 then env := env.insert key (literal value)
             else choices := choices.push #[value]
+      -- A forwarded label still depends on the catalog the caller supplies.
+      if openNames.contains (Frame.Family.unbraced key) then
+        let open_ : Fixed := {site := f.definitionId,text := marker key,literal := true,openWord := true}
+        env := env.insert key (some open_)
+        continue
       unless choices.isEmpty do
         selected := selected.take rank ++ ({names := #[key],rows := choices} : Frame.Family) :: outer
     return (env,selected,tags,openNames,ordinals)
@@ -5452,6 +5457,9 @@ private def openStatementWords (node : Invocation) (rows : Array Frame.ExpandedR
       let .ok (key,c) := Frame.StaticWord.binder "" (Frame.rowTemplate raw) 0 | continue
       let copy := if c.pos+2 == c.tokens.size then keys.getD c.tokens[c.pos]!.text key else key
       keys := keys.insert key (if copy.startsWith Frame.privateStem then copy else key)
+      if c.tokens[c.pos]?.any (·.operandName.text == "nameof") then
+        let slot := Frame.Logical.Static.labelSlot (i+1)
+        keys := keys.insert slot slot
     return {node with openValues := keys}
 
 private abbrev GuardTest := String × Sum String Int
@@ -5541,6 +5549,20 @@ private def guardedNames (b : Review) (pins : List (String × Int)) (names : Typ
     if (nominalMatches b.providers v).isEmpty then return []
     return [{v with literal := true,tests := pins}]
 
+private abbrev LabelInputs := Std.HashMap String (String × Frame.CodeGroup)
+
+/-- Test existing names against the catalog and any fixed ordinal.
+    Labels from one input must agree on that ordinal, even across books. -/
+private def labelRule (inputs : LabelInputs) (tests : List GuardTest) (key : String) : Option SlotRule := do
+  let (id,book) ← inputs[Frame.Family.unbraced key]?
+  return fun seen name => book.byName[name]?.any fun n =>
+    if tests.isEmpty && seen.isEmpty then true else
+    let ordinals : List GuardTest := seen.filterMap fun (slot,other) => do
+      let (prior,g) ← inputs[Frame.Family.unbraced slot]?
+      let value ← g.byName[other]?
+      return (prior,.inr (Int.ofNat value))
+    (equalityInputs? ((id,.inr (Int.ofNat n)) :: ordinals ++ tests)).isSome
+
 -- A grouped statement retains its line numbers throughout static expansion.
 -- Header tokens separate iterations even when an operand changes width.
 -- No emitted statement means the guard excludes every operand on this row.
@@ -5552,6 +5574,7 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
   let mut tests : Std.HashMap Nat (Option GuardTest × List Nat) := {}
   let mut words : Std.HashMap String (List Nat) := {}
   let mut labels : Keys := {}
+  let mut books : LabelInputs := {}
   for t in tokens, i in [:tokens.size] do
     if t.line ≤ headers || t.text == "<eof>" then
       unless row.isEmpty do
@@ -5562,9 +5585,17 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
             (leading := open_) (columns := guards.flatMap Prod.snd)
           -- A catalog has a bounded set of spellings. Its issued private slot
           -- can survive as a suffix, including through a copied column.
-          let found := if labels.isEmpty then found else found.map fun _ values => values.map fun a =>
-            let text := bound labels a.text
-            if text == a.text then a else {a with text,emitted := true}
+          let found := if labels.isEmpty && books.isEmpty then found else
+            found.map fun _ values => values.flatMap fun a => Id.run do
+              if !books.isEmpty && (holeNames a.text).all books.contains then
+                if let some test := slotFilter? (renderedPattern a.text) (labelRule books (guards.filterMap Prod.fst)) then
+                  let names := b.providers a.site.1
+                  return (matched names names.nominal? a.text).filterMap fun ref => do
+                    let text ← ref.selector?
+                    guard (test text)
+                    return {a with text,emitted := false,literal := true,refs? := some [(a.site.1,text)]}
+              let text := bound labels a.text
+              return [if text == a.text then a else {a with text,emitted := true}]
           let chosen := guardedNames b pins found
           known := some (if pins.isEmpty then found else chosen.fold (init := previous) fun out k values =>
             values.foldl (fun prior v => prior.record k v) out)
@@ -5590,8 +5621,14 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
           words := words.insert key columns.eraseDups
           if test[start+2]?.any (·.operandName.text == "nameof") then
             let slot := rows[t.line-1]!.origin.token test[start]!.sourceColumn
+            let issued := Frame.Logical.Static.labelSlot t.line
             if let .bound name _ _ := slot then
-              labels := labels.insert (Frame.Family.unbraced key) (marker name)
+              labels := (labels.insert (Frame.Family.unbraced key) (marker name)).insert issued (marker name)
+            if let some (book,ids) := Frame.StaticWord.nameOf? (test.extract (start+2) test.size) then
+              let at_ := suppliedOrigin f.file sites book
+              if let some group := (b.books at_.1).group? book.text then
+                let key := if let #[id] := ids then Frame.Family.unbraced id.text else issued
+                books := books.insert issued (key,group)
     else if t.text != "\n" then
       -- An open prefix and a computed decimal can arrive as adjacent tokens.
       if let some head := row.back? then

@@ -3683,6 +3683,43 @@ pub fn probe():word
         report = request("api", path="lib.vive", source=lib)
         self.assertEqual(set(report["aliases"]), {"Item_Paid", "Item_Spare"})
 
+        # A quoted cell can shadow the name without copying its value.
+        shadow = lib.replace("Item_Other", "Item_name").replace("tag", "name")
+        shadow = shadow.replace("[(name,0)]", "[(`name`,0)]")
+        run = request("run", path="app.vive", source=app, files={"lib.vive": shadow}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 8)
+        self.assertEqual(set(request("api", path="lib.vive", source=shadow)["aliases"]), {"Item_name"})
+
+        pair = lib.replace("type Item_Paid", "codes Tax = A=1 B=7\ntype Item_Paid_A")
+        pair = pair.replace("Item_Spare", "Item_Spare_B").replace("Item_Other", "Item_Paid_B")
+        pair = pair.replace("static for (tag,k) in [(name,0)]",
+                            "static rate := nameof(Tax,id)\n  static for (name,rate) in [(name,rate)]")
+        pair = pair.replace("Item_{tag}", "Item_{name}_{rate}")
+        run = request("run", path="app.vive", source=app, files={"lib.vive": pair}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 3)
+        self.assertEqual(set(request("api", path="lib.vive", source=pair)["aliases"]),
+                         {"Item_Paid_A", "Item_Spare_B"})
+
+    def test_forwarded_label_can_come_from_a_replacement_catalog(self):
+        lib = """codes Names = Paid=1
+type Item_Paid = u8
+type Item_Free = u16
+fragment Read(place dst,syntax label)
+  dst = sizeof<Item_{label}>()
+pub fragment Width(place dst,static id=1,syntax book=Names)
+  static tag := nameof(book,id)
+  expand Read(dst,tag)
+"""
+        app = """import lib (Width)
+codes Buyer = Free=7
+pub fn probe() -> dst:word
+  expand Width(dst,7,Buyer)
+"""
+        run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 2)
+        report = request("api", path="lib.vive", source=lib)
+        self.assertEqual(set(report["aliases"]), {"Item_Paid", "Item_Free"})
+
     def test_a_syntax_copy_of_a_static_label_can_select_a_private_alias(self):
         lib = """type Item_Paid = u16
 fragment Size(place dst,syntax tag)
