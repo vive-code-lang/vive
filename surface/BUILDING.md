@@ -798,6 +798,8 @@ and pass either one to another helper. Check `source` for their order.
 When a helper passes `{key}{(1+2)}` to `put` and `key` comes from
 a `static` input, look in the file that captured the evaluated name.
 For `nameof(Keys,1)` selecting `Book`, that file supplies `Book3`.
+If another helper receives the name as `tag` and sets `cells=[tag]`,
+a loop over those cells still reads `{cell}_Cost` from the capturing file.
 If the provider passes `Lane{(n+2)}` to `put`, inspect the matching
 type, byte layout or catalog in the entry's contract. A fixed `n=1`
 selects `Lane3`. An open input can select other decimal suffixes.

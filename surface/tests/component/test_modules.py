@@ -473,6 +473,33 @@ pub fn run() -> dst:word
             self.assertNotEqual(grant, review(lib.replace("f32", "f64"), client, 16777217 + 21))
             self.assertEqual(grant, review(lib.replace("16777217.0", "16777218.0"), client, 16777218 + 21))
 
+    def test_a_renamed_static_capture_keeps_its_origin_in_a_list(self):
+        owner = """codes Low_Cost = Value=22
+pub fragment Give(place dst,syntax choice)
+  expand Forward(dst,choice)
+fragment Forward(place dst,static key)
+  expand Get(dst,key)
+fragment Get(place dst,syntax tag,syntax cells=[tag])
+  static for cell in cells
+    dst=word({cell}_Cost::Value)
+"""
+        app = """import owner (Give)
+codes Keys = Low=1
+pub fn run() -> dst:word
+  expand Give(dst,nameof(Keys,1))
+"""
+        forwarded = owner.replace(",syntax cells=[tag])", """)
+  expand Use(dst,[tag])
+fragment Use(place dst,syntax cells)""")
+        for template in (owner, forwarded):
+            approvals = []
+            for n in (22, 89):
+                source = template.replace("Value=22", f"Value={n}")
+                run = request("run", path="app.vive", source=app, files={"owner.vive": source}, entry="run")
+                self.assertEqual(run["observation"]["result"], n)
+                approvals.append(request("api", path="owner.vive", source=source)["fingerprint"])
+            self.assertNotEqual(*approvals)
+
     def test_a_static_name_offered_by_a_helper_keeps_its_capturing_file(self):
         owner = """import relay (Pass)
 codes Names = Book=1

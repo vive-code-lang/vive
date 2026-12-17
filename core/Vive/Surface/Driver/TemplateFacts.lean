@@ -5554,6 +5554,17 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let select := selectAt joint f.definitionId
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
+      let captures := Core.deferredIndex fun _ => Id.run do
+        let mut captures : Captured := {}
+        for g in loopScopes scopes (scopes.sites[i]?.getD 0) do
+          let some (n,list) := (input? owners.get.1.get g.dependency).bind Link.tuple? | continue
+          let some (o,rows,_) := mixedCells? g owners.get.2 n list f.definitionId scope.get | continue
+          for row in rows do
+            for cell in row do
+              let some a := argument? o.early cell | continue
+              if a.openWord && !a.literal && Frame.Family.bracedName a.text then
+                captures := captures.insert a.text (some a)
+        return captures
       let read := fun (loops : List Frame.Family) (text : String) (selected : Bool) (exact : Array String) =>
         let origins := Core.deferredIndex fun _ =>
           sites.get.origins i text exact
@@ -5575,6 +5586,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           paths.toList.flatMap fun pairs =>
             let bound? := pairedSlots loops slots? pairs earlier
             let (args,terms) := selectedRows scope.get loops bound? none [text] String.join b.supplied
+            let args := if owners.get.2.isEmpty || captures.get.isEmpty then args else
+              captures.get.fold (init := args) fun result k v =>
+                if (argument? result k).isSome then result else result.insert k v
             terms.toList.flatMap (choose (.pure args))
       let statement := f.statements && outer?.isNone
       let scalar := fun (key : String) => statement && key.front == '{' && (input? inputs.get key).isSome
