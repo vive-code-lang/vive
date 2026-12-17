@@ -2455,7 +2455,8 @@ written, even when another fragment forwards it. Repeated uses of
 that name in the worker body bind to its input. A default keeps
 its defining scope. An imported fragment and its compiled package
 retain the same settings. The public template report includes
-the worker's selected settings, even for a private helper. When the
+the worker's selected settings, even for a private helper. Each
+call MUST retain only the roles reachable with its arguments. When the
 caller selects the helper, an operand that supplies a role name or
 a worker heading can supply those settings. The report includes them
 at the site that supplied the name. A column selected from a list,

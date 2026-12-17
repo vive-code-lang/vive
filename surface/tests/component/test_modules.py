@@ -13637,6 +13637,41 @@ pub fn probe() -> out:word
         run = request("run", path="main.vive", source=source, entry="probe")
         self.assertEqual(run["observation"]["result"], 123)
 
+    def test_each_helper_keeps_only_its_selected_worker_roles(self):
+        lib = """signature: small:u16 large:u16
+fragment Pick(place dst, syntax callback, static mode)
+  static if mode == 0
+    expand callback(dst,small)
+  static else
+    expand callback(dst,large)
+pub fragment Both(place dst, syntax callback)
+  expand Pick(dst,callback,0)
+  expand Pick(dst,callback,1)
+pub fragment Last(place dst, syntax callback)
+  expand Pick(dst,callback,1)
+"""
+        app = """import widths (Both)
+fragment Read(place dst, syntax label)
+  f := fn({label}):word => word({label} -% 1)
+  n := f(0)?
+  dst = dst *% 10 +% word(n > 65535)
+pub fn run() -> dst:word
+  dst = 0
+  expand Both(dst,Read)
+"""
+        def observe(source, value):
+            run = request("run", path="app.vive", source=app, files={"widths.vive": source}, entry="run")
+            self.assertEqual(run["observation"]["result"], value)
+            return request("api", source=source, path="widths.vive")["templates"]
+
+        before = observe(lib, 0)
+        for label, value, index in (("small", 10, 0), ("large", 1, 1)):
+            after = observe(lib.replace(label + ":u16", label + ":u32"), value)
+            a, b = before["Both"]["expansions"], after["Both"]["expansions"]
+            self.assertNotEqual(a[index], b[index])
+            self.assertEqual(a[1-index], b[1-index])
+            self.assertEqual(before["Last"] == after["Last"], index == 0)
+
     def test_generated_worker_keeps_the_callers_selected_roles(self):
         source = """import factory (Pick)
 type T = u16

@@ -12020,7 +12020,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let site := if loops.isEmpty then 0 else selectors.get.sites[j]!+1
         let (lists,next) := (retainedLists b (← get).tuples operands call.fragments assembly site).run listOffers
         listOffers := next
-        unless scope_.inactive || call.fragments.isEmpty do
+        unless scope_.inactive || call.fragments.isEmpty || (branch && passed?.isSome && !enabled j) do
           -- A forwarded list belongs to its author. Reading its completed
           -- spelling here could select a namesake in the relay.
           let read := fun (o : OperandScope) (names : List String) =>
@@ -12581,7 +12581,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
                     let callee := ExpansionTarget.call g.definitionId (selectors?.elim #[] Scopes.targets)
                     ({item with row,callee? := some callee,layouts := plainLayouts roles ++ item.layouts},after)
-                set {next with rowInputs := item.rowInputs ++ previous}
+                -- The emitted row owns this call's settings.
+                set {next with rowInputs := item.rowInputs ++ previous, workerRoles := next.workerRoles.erase g.definitionId}
                 if after.rows.size > shared.rows.size || after.operands != shared.operands then
                   if let some k := key? then
                     modify fun r => {r with statements := r.statements.insert k after}

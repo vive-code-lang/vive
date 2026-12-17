@@ -7353,6 +7353,9 @@ or passes it through another helper. With `[{supplied},lane]`, where
 names the helper’s own `lane`, review both declarations. If a
 static condition selects one row, review the declaration for that
 row. An unused public input does not change the selection.
+If a helper supplies `small` for mode 0 and `large` for mode 1,
+each call records its own choice. Changing `small` leaves a
+grant for an export that calls only mode 1 intact.
 
 For a supplied heading such as `fn(pre_{slot}):word`, suppose
 the receiving module sets `{slot}` to `q` and declares
