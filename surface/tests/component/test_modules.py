@@ -463,15 +463,28 @@ pub fn run() -> dst:word
         grant = review(fixed, direct, 28)
         self.assertEqual(grant, review(fixed.replace("4 tag", "5 tag"), direct, 28))
 
-        table = provider.replace("bytefields Book_1 7 tag:u8@0", "table Book_1 f32\n  16777217.0")
-        table = table.replace("expand F(dst,Book_{(Fee::{part})})", "dst = word(Book_{(Fee::{part})}[0])")
+        table = """codes Fee = First=1 Left=2
+table Book_1 f32
+  16777217.0
+table Book_2 u8
+  4
+fragment Select(place dst,syntax part)
+  dst = word(Book_{(Fee::{part})}[0])
+fragment Relay(place dst,syntax key)
+  expand Select(dst,
+    key)
+pub fragment Give(place dst,syntax T)
+  static for T in [Left]
+    expand Relay(dst,T)
+"""
         column = table.replace("Book_1 f32", "Book_1\n  columns fee:f32")
         column = column.replace("syntax part)", "syntax part,syntax item=Book_{(Fee::{part})}::fee)")
         column = column.replace("Book_{(Fee::{part})}[0]", "{item}[0]")
+        buyer = client.replace("Give(dst,Read,", "Give(dst,")
         for lib in (table, column):
-            grant = review(lib, client, 16777216 + 21)
-            self.assertNotEqual(grant, review(lib.replace("f32", "f64"), client, 16777217 + 21))
-            self.assertEqual(grant, review(lib.replace("16777217.0", "16777218.0"), client, 16777218 + 21))
+            grant = review(lib, buyer, 16777216)
+            self.assertNotEqual(grant, review(lib.replace("f32", "f64"), buyer, 16777217))
+            self.assertEqual(grant, review(lib.replace("16777217.0", "16777218.0"), buyer, 16777218))
 
     def test_a_renamed_static_capture_keeps_its_origin_in_a_list(self):
         owner = """codes Low_Cost = Value=22

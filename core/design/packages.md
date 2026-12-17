@@ -5922,6 +5922,8 @@ even when its layout is an argument to another fragment.
 In `Book_{(Fee::{part})}`, follow the cell that supplies `{part}`.
 If that cell selects `First` and `Fee::First` is 1, check `Book_1`
 even when the whole input `part` says `Left`.
+A relay that calls `expand Next(dst,part)` carries both spellings
+to `Next`. Its own body can use just the whole name.
 Use the same cell for `Cost_{(Fee::{part})}::N` in a statement or
 default. If you fix the input to `First` and no other cell supplies
 the hole, edits to `Book_2` leave that approval unchanged.

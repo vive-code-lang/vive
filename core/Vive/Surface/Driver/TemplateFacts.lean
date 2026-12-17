@@ -6199,6 +6199,9 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       else projections
     | none => projections
   let projected := projections.map Prod.fst
+  -- A helper can forward a whole operand whose receiver uses its hole.
+  let forwards := Thunk.mk fun _ => target.family.body.any fun row =>
+    Frame.FamilyDirective.invokes row.toSubstring
   let pins := projected.flatMap fun p =>
     let bare := [p]
     if !follows p || !Identifier.valid (Source.memberName p.key) then bare else
@@ -6210,7 +6213,8 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let used := target.family.body.foldl (mentions keys) {}
     let used := target.family.parameters.foldl (init := used) fun acc q =>
       q.default?.elim acc (mentions keys acc)
-    if !used.contains slot || target.family.parameters.any (·.key == slot) then bare else
+    if !(used.contains slot || forwards.get && used.contains p.key) ||
+        target.family.parameters.any (·.key == slot) then bare else
     -- A marker can forward the whole name even when no token
     -- names it. Keep the explicit hole alongside that operand.
     [p,{p with key := slot}]
@@ -6233,7 +6237,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       let link : Link := value.elim {text := k,kind := .caller} fun a => {text := a.text}
       values.insert k (.supplied ⟨false,value,link⟩)
   let forward := fun (offers : Array ColumnOffer) =>
-    if !target.family.body.any (fun row => Frame.FamilyDirective.invokes row.toSubstring) then none else
+    if !forwards.get then none else
     let keys := (projected.filter follows).map (·.key)
     if keys.isEmpty then none else
       some ({names := formals.get.filter fun _ k => keys.contains k,offers} : OperandRelay)
