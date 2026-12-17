@@ -6376,6 +6376,8 @@ forms, review MUST include the selections made through each call.
 A syntax default with no direct or indirect use MUST NOT make its
 source operand select another declaration. A use in a disabled branch
 MUST NOT change the name forwarded by `..` on the active path.
+When the receiver uses only an explicit hole, review MUST follow
+its selected name and supplier. A slice does not forward inputs.
 For an assembled type name, review MUST include each layout selected
 by a public argument at that receiver. A local column that shadows
 the argument determines the selection within that row.

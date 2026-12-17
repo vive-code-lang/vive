@@ -2067,6 +2067,30 @@ pub fragment Quote(place dst,syntax target=New)
             edited = request("api", path="lib.vive", source=lib.replace(f"N={price}", "N=78"))
             self.assertNotEqual(grant, edited["fingerprint"])
 
+    def test_explicit_slot_keeps_its_supplier_at_a_helper_default(self):
+        app = """import lib (Enter)
+codes Old_A = Fee=11
+pub fragment Quote(place dst,syntax price=Slot)
+  expand Enter(dst,[(Old,A)],{price})
+"""
+        lib = """codes Fresh_A = Fee=27
+fragment Get(place dst,syntax key,syntax tail,n:word=word({key}_{tail}::Fee))
+  dst = n
+pub fragment Enter(place dst,syntax list,syntax `item`=item)
+  static for {item} in [Fresh]
+    static for (`item`,tag) in list
+      expand Get(dst,{`Slot`},tag)
+"""
+        def grant(app, lib):
+            return request("api", path="app.vive", source=app, files={"lib.vive": lib})["fingerprint"]
+
+        for arg, price in (("`Slot`", 27), ("{`Slot`}", 11)):
+            src = f"import app (Quote)\npub fn run() -> dst:word\n  expand Quote(dst,{arg})"
+            got = request("run", path="main.vive", source=src, files={"app.vive": app, "lib.vive": lib}, entry="run")
+            self.assertEqual(got["observation"]["result"], price)
+            self.assertNotEqual(grant(app, lib), grant(app.replace(f"Fee={price}", "Fee=78"),
+                                                       lib.replace(f"Fee={price}", "Fee=78")))
+
     def test_two_operands_from_one_column_review_one_price_and_layout(self):
         reader = """codes Book_i_i = N=1
 codes Book_j_j = N=2

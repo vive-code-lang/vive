@@ -5539,8 +5539,16 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       else projections
     | none => projections
   let projected := projections.map Prod.fst
+  -- A whole argument marker can forward a name absent from the
+  -- written uses. The same token in a slice cannot forward a name.
+  let forwards := Thunk.mk fun _ => target.family.body.any fun text =>
+    if !(text.contains '.') then false else
+    let ts := codeTokens target.family.definitionId text
+    ts.any fun t => t.text == ".." &&
+      let before := (text.take (t.column-1)).trimRight
+      before.isEmpty || before.back == ',' || before.back == '('
   let pins := projected.flatMap fun p =>
-    let bare := [p]
+    let bare := [(p,p.key)]
     if !follows p || !Identifier.valid (Source.memberName p.key) then bare else
     let slot := marker p.key
     let hole := marker (Source.memberName p.key)
@@ -5551,17 +5559,15 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let used := target.family.parameters.foldl (init := used) fun acc q =>
       q.default?.elim acc (mentions keys acc)
     if !used.contains slot || target.family.parameters.any (·.key == slot) then bare else
-    -- A marker can forward the whole name even when no token
-    -- names it. Keep the explicit hole alongside that operand.
-    [p,{p with key := slot}]
-  let explicit := pins.length != words.length
+    if used.contains p.key || forwards.get then [(p,p.key),({p with key := slot},slot)] else [(p,slot)]
+  let explicit := pins.length != words.length || pins.any fun (p,k) => p.key != k
   let Seen := Std.HashSet (List IssuedCell)
   let read : IssuedCall → List String → Seen → Option (IssuedSlots × Seen) := fun call symbols prior => do
     let site ← call.site?
     let u := call.use
     let (site,params) ← if !explicit then pure (site,u.family.parameters) else do
-      let params := pins.toArray.map (·.toTemplateFormal)
-      let row := "expand " ++ u.name ++ "(" ++ String.intercalate "," (pins.map (·.key)) ++ ")"
+      let params := pins.toArray.map (fun (p,_) => p.toTemplateFormal)
+      let row := "expand " ++ u.name ++ "(" ++ String.intercalate "," (pins.map Prod.snd) ++ ")"
       let origin : Frame.RowOrigin :=
         {file := some u.family.file,number := u.family.firstLine,statement? := u.family.statement?,
          caller := u.bindings,privateRoots := u.privateRoots,fragment := Frame.LocalRow.authored? row u.keys}

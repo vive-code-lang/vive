@@ -6466,6 +6466,8 @@ reads or forwards `next`, adding `syntax next={key}` leaves
 A `..` argument can forward the original name. Even when the public caller can
 override the name, a receiver with `syntax leaf=key` can select
 `third::N` through `{key}::N` and `Lane_third` through `Lane_{leaf}`.
+If the helper only reads `{key}`, follow that cell in its supplying
+module. A slice such as `data[..]` does not forward `key`.
 If the expression also reads `key::N`, check `first::N` and
 `third::N` separately. Editing either can change its result.
 Suppose the default call selects `Lane_left` and another public
