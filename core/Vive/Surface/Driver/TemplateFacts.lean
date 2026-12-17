@@ -404,7 +404,6 @@ private def exclusiveFields? (books : String → Frame.Codes) (path : CallPath) 
   return fields
 
 private abbrev TypeOperands := Std.HashMap String (List Fixed)
-private abbrev IssuedTypes := Std.HashMap (Nat × List Nat) TypeOperands
 
 private def suppliedOrigin (file : String) (sites : Array Frame.RowOrigin) (t : Token) : Origin :=
   ((Frame.ownerAt? sites t.toSite).elim file (·.file),sites[t.toSite.sourceLine-1]!.number)
@@ -761,6 +760,9 @@ private structure IndexedRead where
   ty : String
   traversal? : Option Traversed := none
 
+private abbrev BodyRead := Observed × List IndexedRead × Option TypeOperands × Bool
+private abbrev BodyReads := Std.HashMap (Nat × List Nat × Bool × Bool) BodyRead
+
 private structure Report where
   row : Json
   cells : Constants := []
@@ -769,7 +771,6 @@ private structure Report where
   required? : Option (Std.HashSet String) := none
   layouts : List TypeSelection := []
   rowInputs : List IndexedRead := []
-  spellings : IssuedTypes := {}
 
 /-- Materialize the suppliers once, before looking up individual names. -/
 private structure CellSites where
@@ -833,7 +834,7 @@ private structure Reads extends Generated where
   reports : Std.HashMap UseId (String × Report) := {}
   initializers : Std.HashMap (Origin × List CallStep) (Thunk IssuedDefaults) := {}
   prices : Std.HashSet (Origin × List CallStep × List String) := {}
-  statements : Std.HashMap (Origin × String × List CallStep) IssuedTypes := {}
+  statements : Std.HashMap (Origin × String × List CallStep) BodyReads := {}
   clauses : Std.HashMap Origin (Option Scopes) := {}
   rowInputs : List IndexedRead := []
   cells : Constants := []
@@ -1903,7 +1904,6 @@ private structure CatalogReads where
   bytes : Constants := []
   fields : Constants := []
   columnTypes : List IndexedRead := []
-  spellings : IssuedTypes := {}
 
 private def fieldLabels (b : Review) (site : Origin) (known : Thunk Captured) (key : String) : Constants := Id.run do
   let target? := if key.front == '{' then catalogName site known.get key else some {site,text := Source.labelPath key}
@@ -4858,8 +4858,8 @@ private def directPrices (b : Review) (scopes : Scopes) (line : Nat)
 /-- Bind a computed body selector with its invocation's static operands.
     The header sites keep a forwarded label in its original file. -/
 private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
-    (loops : List Frame.Family) (scalar typed : Bool) (inputs : Thunk Captured := .pure {}) :
-    Option (Observed × List IndexedRead × Option TypeOperands × Bool) := do
+    (loops : List Frame.Family) (scalar typed : Bool) (inputs : Thunk Captured := .pure {})
+    (readings : BodyReads := {}) (stable := false) : Option (BodyRead × BodyReads) := do
   let path ← b.callPath?
   let openRow := !path.closed && (path.selected || !loops.isEmpty)
   let node := if openRow || typed then path.marked?.getD path.call? else path.call?
@@ -4895,8 +4895,18 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     if needs then call else invoked.toIssuedCall
   let file := path.root.file
   let books := b.issuedBooks file
-  let issue : Invocation → Array Frame.ExpandedRow → List String →
-      Option (Observed × List IndexedRead × Option TypeOperands × Bool) := fun invoked rows slots => do
+  -- Issuing a supplied list covers all its rows within this call.
+  -- Share across callers only on closed paths with the same headers.
+  let closed := path.closed && path.selected && path.multiple
+  let shared := b.pending.isEmpty && (supplied || closed && (!scalar || stable && loops.isEmpty))
+  let key := (line,columns,scalar,typed)
+  if shared then
+    if let some read := readings[key]? then return (read,readings)
+  let keep := fun (read : BodyRead) =>
+    let (_,fields,names,complete) := read
+    if shared && (supplied || fields.isEmpty && names.isSome && (!scalar || complete)) then
+      (read,readings.insert key read) else (read,readings)
+  let issue : Invocation → Array Frame.ExpandedRow → List String → Option BodyRead := fun invoked rows slots => do
     let headers := rows.size - lines.size
     let rows := if !path.closed then projectArms invoked rows headers else rows
     let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books) (if supplied then some invoked else none)).toOption
@@ -4929,7 +4939,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     return (prices,fields,names,complete)
   if !supplied then
     let rows ← (call.rows columns lines).toOption
-    issue invoked rows []
+    return keep (← issue invoked rows [])
   else
     let root ← path.call?.get
     let rows ← (root.inputCall.rows columns lines).toOption
@@ -4940,7 +4950,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         let (call,slots) ← path.ambient? b.subject headers
         let rows ← (call.rows columns lines).toOption
         issue root rows slots
-      return (values,fields,names,true)
+      return keep (values,fields,names,true)
     let calls := path.listCalls b.subject invoked
     let mut complete := path.used.size == 1 && !path.root.parameters.any (fun p => p.input matches .capture .constant)
     let mut prices := ordinary.elim [] (·.1)
@@ -4954,14 +4964,14 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
       fields := types ++ fields
       emitted := true
     guard emitted
-    return (prices,fields,ordinary.elim (some {}) (·.2.2.1),complete)
+    return keep (prices,fields,ordinary.elim (some {}) (·.2.2.1),complete)
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
     (decls? : Option Reads := none) (outer? : Option Projection := none)
     (enclosing : Captured := {}) (issued := Core.deferredIndex fun _ => syntaxOperands f b scope)
     (owners : Thunk (Thunk Links × Array OperandScope) := .pure (.pure {},#[]))
-    (shared? : Option IssuedTypes := none) : CatalogReads := Id.run do
+    (readings : BodyReads := {}) : CatalogReads × BodyReads := Id.run do
   let links := Thunk.mk fun _ => if b.supplied.isEmpty then argumentLinks f else b.supplied
   let inputs := Thunk.mk fun _ => syntaxKeys f
   -- Catalog expansion has only built-in types. A separate statement
@@ -5003,7 +5013,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let price := selectorPrice links
   let hasSelector := hasSelector f price (indexedInputs b f scope) scope
   let shadows? := placeShadows? f
-  let mut spellings := shared?.getD {}
+  let mut bodies := readings
   let mut reached := []
   if f.body.any (fun text => hasSelector text || readsType issued text) then
     let scopes := (decls?.map (·.scopes)).getD {}
@@ -5116,17 +5126,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let typeRow := selected && f.statements &&
         (computed || guarded || assembled && (!scopes.words.isEmpty || view.callPath?.any fun p =>
           if loops.isEmpty then !p.steps.isEmpty else p.selected))
-      -- A closed invocation emits the same terminal names for every
-      -- operand that projects these exact headers. Resolve its full list once.
-      let slot? := if shared?.isNone || computed || !typeRow then none else
-        (Scopes.columnLines? (.pure scopes) i loops true true true).map
-          fun cols => (i,scopes.inputColumns f i cols)
-      let prior? := slot?.bind (spellings[·]?)
-      let statement? := if let some names := prior? then some ([],[],some names,false) else
-        if computed || typeRow then issuedBody? view scopes i loops computed typeRow scope else none
-      if let some k := slot? then
-        if let some (_,_,some names,_) := statement? then
-          if prior?.isNone && !names.isEmpty then spellings := spellings.insert k names
+      let read? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow scope bodies stable else none
+      let statement? := read?.map Prod.fst
+      if let some (_,after) := read? then bodies := after
       let names? := statement?.elim (some ({} : TypeOperands)) fun (_,_,names,_) => names
       if let some names := names? then
         let (args,typed,columns?) := active?.getD (scope,{},none)
@@ -5328,7 +5330,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   -- select a declaration already named by another operand or default.
   let newTypes := reached.reverse.eraseDups.filterMap fun (_,name,ref) =>
     if explicit.contains ref && b.display ref.key == name then none else some ref
-  return {catalog with direct := reads,columnTypes,layouts := newTypes ++ explicit,spellings}
+  return ({catalog with direct := reads,columnTypes,layouts := newTypes ++ explicit},bodies)
 
 private def groupedOperand (text : String) :=
   text.front == '(' && text.back == ')' || text.front == '[' && text.back == ']'
@@ -6234,7 +6236,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection)
     (selectors? : Option Scopes) (plan? : Option ControlPlan)
     (enclosing : Captured) (reached : Reads) (fieldOnly initializerOnly earlier : Bool)
-    (shared? : Option IssuedTypes) : Report := Id.run do
+    (bodies : BodyReads) : Report × BodyReads := Id.run do
   let scope := b.inputs?.getD {}
   -- A type sees the whole invocation. A default sees only earlier arguments.
   let render := renderOperand f supplied (if b.callPath?.any (!·.closed) then none else b.initializerChoices?)
@@ -6335,14 +6337,14 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let (received,remote) := reached.rowInputs.partition (·.traversal?.any (·.site == f.definitionId))
   if selectors?.isNone && !constrained && outer?.isNone && received.isEmpty &&
       plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector f (selectorPrice (.pure links)) (indexedInputs b f known) known) &&
-      !f.body.any (readsType issued) then return {row := report inputs,rowInputs := remote,required? := reads?}
+      !f.body.any (readsType issued) then return ({row := report inputs,rowInputs := remote,required? := reads?},bodies)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f view known.get outer?
   let owners := Core.deferredIndex fun _ =>
     let (route,r) := (defaultTuples f supplied known.get (.pure links)).run {tuples := reached.tuples}
     (route,r.tuples)
-  let catalog := templateConstants f view known supplied
-    (fun i => positions[i]?.any omitted) body? outer? enclosing issued owners shared?
+  let (catalog,bodies) := templateConstants f view known supplied
+    (fun i => positions[i]?.any omitted) body? outer? enclosing issued owners bodies
   let required? := if !f.assembly && constrained then some ((reads?.getD {}).insertMany
     (uses.toList.map Frame.Family.unbraced)) else reads?
   let passed := args.flatMap fun p =>
@@ -6382,7 +6384,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let local_ := if rowInputs.isEmpty then catalog.columnTypes else
     catalog.columnTypes.filter (·.traversal?.all fun t => t.site == f.definitionId || t.marked)
   let catalog := {catalog with columnTypes := received ++ local_}
-  return ⟨catalog.report row b.display,constants catalog.cells,required?,catalog.layouts,rowInputs ++ remote,catalog.spellings⟩
+  return (⟨catalog.report row b.display,constants catalog.cells,required?,catalog.layouts,rowInputs ++ remote⟩,bodies)
 
 /-- Restore a protected root before looking up an input or applying rows. -/
 private def selectorName (t : Token) :=
@@ -9276,6 +9278,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if column?.any (·.rows.isEmpty) then return []
         let loops := column?.elim loops (· :: loops.tail)
         let mut calls := []
+        let mut bodies : BodyReads := {}
         -- A literal column passed straight from the public fragment
         -- to ordinary syntax formals already has exact operand slots.
         let straight := exactColumns loops && !written.contains '`' && b.callPath?.any (·.steps.isEmpty)
@@ -9587,7 +9590,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               -- An explicit operand reads earlier static words in the caller.
               let operandTypes : Thunk (Option (Thunk IssuedDefaults)) := Thunk.mk fun _ => do
                 guard (!selectors.get.words.isEmpty && b.callPath?.any (·.closed))
-                let (_,_,names?,_) ← issuedBody? b selectors.get j loops false true
+                let ((_,_,names?,_),_) ← issuedBody? b selectors.get j loops false true
                 let names ← names?
                 let types := names.filter fun key values =>
                   key.contains '{' && values.all (fun a => !(nominalMatches b.providers a).isEmpty)
@@ -9660,25 +9663,28 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let next ← get
                 let path? := if cached?.isSome then none else callPath?.filter fun p => p.closed && p.selected && p.multiple
                 let key? := path?.map fun p => (p.root.definitionId,b.subject,p.steps)
-                let shared? := key?.map fun k => next.statements.getD k {}
-                let item := match cached? with
-                  | some (_,item) => item
+                -- Open projections stay within this invocation. A closed
+                -- helper can revisit the same issued column elsewhere.
+                let shared := key?.elim bodies fun k => next.statements.getD k {}
+                let (item,after) := match cached? with
+                  | some (_,item) => (item,shared)
                   | none =>
                     -- A dormant call still has to bind the helper's inputs.
                     -- Its selected values and reads never reach the caller.
                     if scope_.inactive then
-                      let inputs := target.operands.toArray.map fun p =>
+                      let inputs := target.operands.toArray.map fun (p : Operand) =>
                         Json.mkObj (templateInput p.input id)
-                      {row := Json.mkObj [("inputs", .arr inputs)]} else
+                      ({row := Json.mkObj [("inputs", .arr inputs)] : Report},shared) else
                     let displayed := if rebound then target.operands else operands
-                    let item := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} displayed supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
-                      (j != 0 && (!selectors.get.words.isEmpty || !loops.isEmpty && written.contains '`')) shared?
+                    let (item,after) := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} displayed supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
+                      (j != 0 && (!selectors.get.words.isEmpty || !loops.isEmpty && written.contains '`')) shared
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
-                    {item with row,layouts := plainLayouts roles ++ item.layouts}
+                    ({item with row,layouts := plainLayouts roles ++ item.layouts},after)
                 set {next with rowInputs := item.rowInputs ++ previous}
-                if let some key := key? then
-                  if item.spellings.size > (shared?.getD {}).size then
-                    modify fun r => {r with statements := r.statements.insert key item.spellings}
+                if after.size > shared.size then
+                  if let some k := key? then
+                    modify fun r => {r with statements := r.statements.insert k after}
+                  else if project?.isNone then bodies := after
                 let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
                 -- Each branch has its own input requirements and instructions.
                 let required? := if branch then item.required? else none
@@ -10065,7 +10071,7 @@ private def templateRows (files : Source.Files) (paths : List FileTemplates) (av
       let (generated,captured) := reads.toGenerated.report row f (display?.getD {}) labels
       types := captured ++ types
       row := addExpansions generated reads.expansions
-      let catalog := templateConstants f bindings known (decls? := some reads) (outer? := project?)
+      let (catalog,_) := templateConstants f bindings known (decls? := some reads) (outer? := project?)
       row := catalog.report row spell (constants catalog.cells ++ reads.cells) imports.reverse selectors
       types := catalog.layouts.map (·.key) ++ types
       let settings? := if f.statements then reads.workerRoles[f.definitionId]? else
