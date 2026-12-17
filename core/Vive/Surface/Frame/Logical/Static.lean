@@ -394,7 +394,8 @@ private def Offer.bound? (o : Offer) (levels : List Level) (tables : Family.Scop
   let control := FamilyDirective.operation tokens i
   let (key?,start) ← if control == "let" then do
     let (key,c) ← (StaticWord.binder path tokens i).toOption
-    guard (!(tokens.any o.supplied (i+1) c.pos))
+    -- Syntax can rename a binder. A static input keeps its slot.
+    guard (!(tokens.any o.splice (i+1) c.pos))
     some (some key,c.pos)
   else if control == "if" then some (none,i+2) else none
   let ts := tokens.extract start (Rows.stop tokens i)
@@ -415,12 +416,16 @@ private def Offer.bound? (o : Offer) (levels : List Level) (tables : Family.Scop
   -- still locates the public slot used in the expression.
   let some ts := opaqueGroups? ts o.splice |
     return (key?, .name (openOperand tokens[i]!),rhs)
-  let words := ts.map fun t => if o.supplied t then openOperand t else t
+  -- A rendered private name may still carry its exact hole. Resolve
+  -- a prior assignment before marking a supplied input as open.
+  let read := fun (key : String) => levels.findSome? fun l =>
+    l.value?.bind fun (k,e,_) => if k == key then some e else none
+  let lookup := fun (t : Token) => if isOpen t then none else
+    (Family.wholeHole? t).bind read <|> read t.text
+  let words := ts.map fun t => if o.supplied t && (lookup t).isNone then openOperand t else t
   let args := (rowTemplate words).map renderedName
   let (e,_) ← (Pass.finish (expression <* expect "<eof>")
     {path,tokens := args.push (tokens[i]!.toSite.token "<eof>")}).toOption
-  let lookup := fun (t : Token) => levels.findSome? fun l =>
-    l.value?.bind fun (k,e,_) => if k == t.text && !isOpen t then some e else none
   return (key?,reduceTest tables path lookup (sameInput tables) e,rhs)
 
 mutual

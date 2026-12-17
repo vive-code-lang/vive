@@ -2134,6 +2134,10 @@ With the formal `` static `flag`=0 ``, the assignment `static {flag} := 0`
 changes a later read of `` {`flag`} `` too. With `static {flag}=0`,
 the hole itself is the formal. A private `static flag := 0` leaves
 the buyer’s input available through `{flag}`.
+An unrelated declaration such as `type Amount = word` leaves these
+choices unchanged. If you rebind a static input to another input
+with `static flag := other`, review includes the price when the
+buyer can select the arm with different values for the two inputs.
 For example, after `static first := !first`, a following
 `static second := !first` reads the new Boolean. The test
 `first != second` now selects its arm.

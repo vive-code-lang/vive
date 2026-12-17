@@ -578,10 +578,12 @@ def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
       -- A column and a later binding can exchange spellings at entry.
       -- Keep both origins when the test or body reads the other one.
       let name := Frame.Family.roleKey key
-      if needed.contains key || f.statements && g.overlapsColumn name &&
+      if needed.contains key || f.statements &&
           (needed.contains name || needed.contains ("`" ++ name ++ "`")) then
         inputs := j :: inputs
-        needed := mentions keys (needed.erase key) input
+        -- A bare word and a hole can have the same unbraced key.
+        -- Keep both assignments for the statement binder to resolve.
+        needed := mentions keys (if f.statements then needed else needed.erase key) input
     if group == 0 then break
     -- The paired test reads earlier static words before the else arm.
     site := if g.selector == "static else" && columns.contains g.site then
