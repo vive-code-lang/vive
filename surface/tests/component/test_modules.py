@@ -2455,6 +2455,19 @@ pub fragment Read(place dst,syntax rows=[(0,Green)])
         check(assigned, call)
         check(assigned.replace("if live", "if live && !live"), call, active=False)
 
+        forwarded = """fragment Inner(place dst,syntax T=Green,syntax flag=0)
+  dst = 0
+  static for flag in [0]
+    static live := flag == 1
+    static if live
+      dst = word(Book_{T}::At)
+pub fragment Read(place dst,syntax S=Green,syntax P=0)
+  expand Inner(dst,{S},{P})
+"""
+        check(forwarded, call)
+        check(forwarded.replace("flag", "{flag}"), call, active=False)
+        check(forwarded.replace("if live", "if live != live"), call, active=False)
+
         inputs = """pub fragment Read(place dst,syntax T=Green,syntax flag=0,static on=1)
   dst = 0
   static for flag in [0]

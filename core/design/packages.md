@@ -1997,6 +1997,10 @@ An earlier assignment can supply the inner value too. With
 select the fee when the caller supplies `` `flag` `` inside
 `` static for {`flag`} in [1] ``. Review follows those bindings
 in source order through the assignment, test and member read.
+If `expand Inner(dst,{S},{P})` forwards `P` into `syntax flag`,
+that same caller can supply the `1` for `static live := flag == 1`
+inside `static for flag in [0]`. Review follows the forwarded
+operand even when the inner column has the parameter's spelling.
 If you assign `static yes := live && !peer`, review must allow
 an independent caller input to change `peer`. With
 `static yes := live != live`, `static if yes` stays inactive.

@@ -1108,12 +1108,19 @@ def ambientToken (slots : List String) (t : Token) :=
   let text := slots.foldl (fun s n => s.replace (Frame.privateSymbol (ambientCell n)) n) t.text
   {t with text}
 
-private def Scope.guardValues (s : Scope) (parameters : Array Frame.TemplateFormal)
+private def Scope.guardValues (s : Scope) (issue? : Option ColumnResolver) (parameters : Array Frame.TemplateFormal)
     (inputs fixed : Frame.Substitution.Bindings) (term : String) :=
   -- Exact columns outrank aliases. Unknown cells still occupy their
   -- slots, so a fixed input cannot stand in for a varying column.
   let slots := s.loops.foldl (init := fixed) fun names l =>
-    l.names.foldl (fun names k => names.insertIfNew k k) names
+    l.names.foldl (init := names) fun names key =>
+      -- A forwarded bare operand can still read a caller column. An
+      -- exact hole bound by this loop keeps the loop's own cell.
+      let renamed := key.front != '{' && issue?.any fun c =>
+        let (source,argument) := c.field none key
+        argument && Frame.Family.roleKey source != Frame.Family.roleKey key &&
+          parameters.any (fun p => p.key == key && !p.input.captured)
+      if renamed then names.insert key key else names.insertIfNew key key
   -- Static captures and their holes name the same private slot. Only
   -- the occupying column can supply its value while that slot is live.
   let inputs := if s.loops.isEmpty || !term.contains '{' then inputs else
@@ -2592,7 +2599,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
         -- resolves to the caller's column. A fixed argument stays local.
         if privateBody && openNames.get.contains key then env.insert key key else
         let env := if privateBody && !(Vive.Text.hasPair input ':') then
-          g.guardValues f.parameters identity.get env input else env
+          g.guardValues issue? f.parameters identity.get env input else env
         let value? := if privateBody && g.canSplice openNames tokens c.pos then none else
           match Frame.FamilyDirective.readTokens f.file tokens env (guardBooks g earlier catalog publicName input) none #[] with
           | .ok (.binding _ v) => some v
@@ -2623,7 +2630,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       let qualified := Vive.Text.hasPair selector ':'
       let inputs := if qualified then {} else identity.get
       let (env,check) := guardChoice f.file g inputs tokens books
-      let env := if privateBody && !qualified then g.guardValues f.parameters inputs g.fixed.get selector else env
+      let env := if privateBody && !qualified then g.guardValues issue? f.parameters inputs g.fixed.get selector else env
       let value := if privateBody && g.canSplice openNames tokens 2 then none else check env
       if privateBody && value.isNone then g.aliasTruth? f prior tokens 2 else value
     let scope : Scope :=

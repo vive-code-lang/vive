@@ -6469,7 +6469,9 @@ caller columns can also supply different values to a guarded choice.
 When an input names another column, review MUST follow the binding
 at the guard through earlier static words and both arms.
 Review MUST keep an earlier assignment in lexical order when its
-name can bind the spelling read through an enclosing column. A literal
+name can bind the spelling read through an enclosing column.
+A renamed syntax operand forwarded to a helper MUST retain its
+supplying scope when an inner column shares the parameter’s name. A literal
 cell fixed across the supplied rows MUST keep its value even if
 another cell in those rows comes from an argument.
 Review MUST account for operators introduced by a replaceable syntax
