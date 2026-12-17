@@ -6804,6 +6804,8 @@ helper as `k` selects `Lane_3` or `Lane_4` in
 `sizeof<Lane_{(k+1)}>()`. A protected caller column can change
 `part` even when the helper gets the selector from an omitted
 default. Review includes the selected members and both layouts.
+For `West::{part}.mask` or an unsigned column such as
+`West::{part}.fee`, the mask or cell value supplies `k`.
 Parentheses preserve that selection. Supplying `(West::High)`
 in place of the default fixes the read at `Lane_4`. If the caller
 supplies the catalog itself, its values can reach other layouts.

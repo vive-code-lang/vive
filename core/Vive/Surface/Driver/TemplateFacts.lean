@@ -5539,12 +5539,21 @@ private def memberAmounts? (view : Review) (args : Captured) (a : Fixed)
         let part? := if name.front == '{' then v.spelling?.bind (spellingPart? v) else none
         renderedPattern (part?.elim v.text Prod.snd)
     let book := resolve root
+    let (key,field) := (Identifier.qualified key).getD (key,"")
     let label := resolve key
-    if book.contains '{' then return (key,[(label,book ++ "::" ++ label)])
+    let suffix := if field.isEmpty then "" else "." ++ resolve field
+    if book.contains '{' || suffix.contains '{' then
+      return (key,[(label,book ++ "::" ++ label ++ suffix)])
     if label.contains '{' then
-      let group ← (view.books a.site.1).group? book
+      let home := ((input? args root).join.map (·.site)).getD a.site
+      let codes := view.books home.1
+      let group ← codes.group? book
       let labels := choices label fun _ => group.members.map Prod.fst
-      return (key,labels.toList.map fun m => (m,toString group.byName[m]!))
+      if suffix.isEmpty then return (key,labels.toList.map fun m => (m,toString group.byName[m]!))
+      let read ← Frame.CodeRead.suffix? codes book (suffix.drop 1)
+      let at_ := (Site.atPosition home.2 1).token book
+      return (key,labels.toList.filterMap fun m =>
+        (scalar? codes at_ ⟨book,m,0,read⟩).map fun n => (m,toString n))
   if link.reads.isEmpty && a.text.front == '(' then
     let n := atom a.text
     if n.toNat?.isSome then return ("",[(n,n)])

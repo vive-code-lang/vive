@@ -5690,6 +5690,15 @@ pub fn probe() -> dst:word
             self.assertNotEqual(pin, read(source.replace('Low=2', 'Low=0'), 1))
             self.assertEqual(pin, read(source.replace('u8', 'u64'), 2))
 
+        mask = default.replace("Low=2 High=3", "Low=1 High=2").replace("Lane_4", "Lane_5")
+        mask = mask.replace("West::{label}", "West::{label}.mask")
+        fee = default.replace("West = Low=2 High=3", "West columns fee:u8\n  Low 2\n  High 3")
+        fee = fee.replace("West::{label}", "West::{label}.fee,syntax copy=k").replace("(k+1)", "(copy+1)")
+        for source in (mask, fee):
+            pin = read(source, 2)
+            self.assertNotEqual(pin, read(source.replace("u16", "u64"), 8))
+            self.assertEqual(pin, read(source.replace("Lane_1 = u8", "Lane_1 = u64"), 2))
+
         explicit = default.replace("Jump(dst,Part)", "Jump(dst,Part,(West::High))")
         pin = read(explicit, 4)
         self.assertEqual(pin, read(explicit.replace("u16", "u64"), 4))
