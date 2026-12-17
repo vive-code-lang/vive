@@ -19,7 +19,7 @@ def squareRoot (p : IEEE.Precision) (raw : String) (inDomain := false) : String 
   let root := if inDomain then "VV_IEEE_DOMAIN_SQRT" else "VV_IEEE_SQRT"
   p.cBits s!"{root}{p.width}({p.cLoad raw})"
 
-def orderedInteger (x : String) := s!"VV_IEEE_INTEGER_OPERAND({x})"
+def orderedBits (x : String) := s!"VV_IEEE_BITS_OPERAND({x})"
 
 def orderedValue (x : String) := s!"VV_IEEE_EVAL({x})"
 

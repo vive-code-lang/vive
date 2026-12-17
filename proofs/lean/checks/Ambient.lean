@@ -87,7 +87,7 @@ run_cmd do
     if name == "evaluate64" then
       let u := t.issued.unit
       for (a,b) in [("  int64_t ", "  uint64_t "), ("(int64_t)(", "(int32_t)("),
-          ("VV_IEEE_INTEGER_OPERAND(a0)", "a0"),
+          ("VV_IEEE_BITS_OPERAND(a0)", "a0"),
           ("(int32_t)(uint32_t)a0", "(uint32_t)a0"), ("(int64_t)a0", "(int32_t)(uint32_t)a0")] do
         let changed := {u with definitions := u.definitions.map (·.replace a b)}
         if (Vive.Core.Native.FloatingC.Hosted.inspect t.translation.selected.graph name

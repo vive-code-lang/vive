@@ -22,7 +22,7 @@ def arithmetic (s : String) := (Floating.Parser.operator s).bind floatingOp?
 private def conversion (p : Precision) (vs : List Variable) : Read Instruction := do
   guard ((← paren (named Floating.Parser.castType)) = p)
   (do return .convert (← load vs 0) p) <|>
-  (keyword "VV_IEEE_INTEGER_OPERAND" *> paren do
+  (keyword "VV_IEEE_BITS_OPERAND" *> paren do
     let kind ← integerInput
     operand vs 0
     return .fromInt p kind)
@@ -53,7 +53,8 @@ private def floating (vs : List Variable) : Read Instruction := do
 private def comparison (vs : List Variable) : Read Instruction := paren do
   let p ← load vs 0
   let fn ← op Comparison.ofSymbol?
-  operandAt vs 1 p
+  guard ((← named Floating.Parser.loadType) = p)
+  paren (keyword "VV_IEEE_BITS_OPERAND" *> paren (operand vs 1))
   return .compare p fn
 
 private def truncate (vs : List Variable) : Read Instruction := do

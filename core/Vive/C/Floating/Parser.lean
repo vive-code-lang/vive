@@ -60,7 +60,7 @@ def operator : String → Option Scalar.Binary
 private def issued (read : Tokens → Option (α × Tokens)) (ts : Tokens) (integer := false) : Option (α × Tokens) := do
   if let .name name :: .symbol "(" :: body := ts then
     if name == "VV_IEEE_EVAL" || name == "VV_IEEE_TRAPPING" ||
-        (integer && name == "VV_IEEE_INTEGER_OPERAND") then
+        (integer && name == "VV_IEEE_BITS_OPERAND") then
       let (x, .symbol ")" :: rest) ← read body | none
       return (x,rest)
   read ts

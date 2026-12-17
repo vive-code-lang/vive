@@ -34,6 +34,7 @@ bool vive_row_chain(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *,
 
 bool vive_repeated_invalid(uint8_t *, size_t);
 bool vive_exact_cancellation(uint8_t *, size_t);
+bool vive_compare_constants(uint64_t *);
 
 bool vive_row_sums(uint8_t *, size_t, uint64_t);
 bool vive_row_nested_sums(uint8_t *, size_t, uint64_t);
@@ -106,7 +107,22 @@ static bool reference(unsigned op, uint64_t a, uint32_t b, uint64_t *out) {
     return true;
 }
 
+static void compare_constants(void) {
+    uint64_t result;
+    fenv_t saved;
+    feholdexcept(&saved);
+    assert(fesetenv(FE_DFL_ENV) == 0);
+    assert(vive_compare_constants(&result) && result == 1);
+    assert(fetestexcept(FE_INVALID));
+#if defined(__x86_64__)
+    _mm_setcsr(_mm_getcsr() | 0x40); /* Treat subnormal inputs as zero. */
+    assert(vive_compare_constants(&result) && !result);
+#endif
+    fesetenv(&saved);
+}
+
 int main(void) {
+    compare_constants();
     repeated_rows();
     uint8_t row[33*4] = {0};
     /* Disjoint halves allow one full group of staged results. */

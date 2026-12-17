@@ -120,3 +120,8 @@ static for name encoding in [repeated_invalid 0x7f800000, exact_cancellation 0x3
         x := f32.from_bits((i >> 5) ^ encoding)?
         value := ambient_f32_sub(x, x)?
         out.u32le[@phase * 128 +% i *% 4] = value.bits
+
+pub fn compare_constants [checked ambient] ():word
+  tiny := f32.from_bits(1)
+  signaling := f32.from_bits(0x7f800001)
+  return word(0.0 < tiny) + word(0.0 < signaling)

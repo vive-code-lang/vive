@@ -150,13 +150,13 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #if defined(__GNUC__)
 #if defined(__clang__)
 #define VV_IEEE_TIE(reg, x) __asm__("" : "+" reg (x))
-/* An exact integer cast has no rounding-dependent zero sign. Preserve
-   range information for the strict conversion of a masked word. */
-#define VV_IEEE_INTEGER_OPERAND(value) (value)
+/* Preserve integer ranges in casts. For a comparison, tying the first
+   operand already prevents folding two constant subnormals under DAZ. */
+#define VV_IEEE_BITS_OPERAND(value) (value)
 #else
 #define VV_IEEE_TIE(reg, x) __asm__ __volatile__("" : "+" reg (x) : : "memory")
-/* Integer-to-float casts can consume a general or floating register. */
-#define VV_IEEE_INTEGER_OPERAND(value) VV_IEEE_EVAL_AS("r" VV_IEEE_REGISTER, value)
+/* Order both comparison operands even when one is a known NaN. */
+#define VV_IEEE_BITS_OPERAND(value) VV_IEEE_EVAL_AS("r" VV_IEEE_REGISTER, value)
 #endif
 #define VV_IEEE_EVAL_AS(reg, value) __extension__ ({ \
     __typeof__(+(value)) vv_operand = (value); \
@@ -168,7 +168,7 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_EVAL_WORD(value) VV_IEEE_EVAL_AS("r", value)
 #else
 #define VV_IEEE_EVAL(value) (value)
-#define VV_IEEE_INTEGER_OPERAND(value) VV_IEEE_EVAL(value)
+#define VV_IEEE_BITS_OPERAND(value) VV_IEEE_EVAL(value)
 #define VV_IEEE_EVAL_WORD(value) VV_IEEE_EVAL(value)
 #endif
 

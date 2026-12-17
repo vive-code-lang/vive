@@ -215,14 +215,17 @@ The ambient [binary32](../../std/ambient_f32.vive) and [binary64](../../std/ambi
 
 When an ambient operation can trap, the scalar path keeps each earlier
 store visible to the signal handler. A failed operation does not publish
-its result. Clang and GCC pass strict floating operands through tied
+its result. Clang and GCC keep strict arithmetic operands in tied
 registers so a loop optimization cannot fold `x - x` to positive zero.
 For finite `x`, downward rounding gives negative zero. Clang uses signal fences
 around the scalar expression or strict call. GCC orders register inputs
 and results against memory accesses. For ordinary and ambient casts from
 integers to floats, Clang retains the input’s range and GCC can read it
 from a general-purpose or floating-point register. The checked width
-and signedness determine the conversion.
+and signedness determine the conversion. A strict comparison needs one
+opaque operand in Clang to preserve the host’s treatment of subnormals.
+Clang can reuse the other input when selecting a running minimum.
+GCC orders both operands to preserve invalid exceptions for constant NaNs.
 Comparisons and casts to integers can keep their results in integer
 registers. The grouped path runs with traps masked.
 The [ambient test](../../tests/integration/ambient_f32/probe.c)

@@ -123,7 +123,7 @@ def Instructions.emitOp (e : Emitter) (plans : FaultPlans) (pc : Nat) (op : Op) 
       | .sqrt p src => squareRoot p (orderedValue (e.place src)) (e.domainRoots.get.contains pc)
       | _ =>
         let (input,issue) := if instr matches .ofInt .. then
-          (C.word e.place,orderedInteger) else (e.arg,orderedValue)
+          (C.word e.place,orderedBits) else (e.arg,orderedValue)
         scalarExpression e.place input instr (fun src => e.layout.tag e.slots[src]!.ty.referent) e.labels issue
     let rhs := if instr.arithmetic then checkedResult e.admittedFP expression else expression
     let assign := r i ++ " = " ++ rhs ++ ";"
