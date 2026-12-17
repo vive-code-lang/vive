@@ -2375,7 +2375,8 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
   let ts := if text.contains '{' && Frame.Logical.CodeScope.Formula.present ts then
       let keys := loops.reverse.foldl (init := literals known.get) fun keys l =>
         if l.argument?.isNone && l.rows.size == 1 then
-          keys.insertMany (Frame.Substitution.environment l.names l.rows[0]!) else
+          let cells := l.rows[0]!.map fun value => keys.getD value value
+          keys.insertMany (Frame.Substitution.environment l.names cells) else
           l.names.foldl (fun m n => m.erase n) keys
       computedNames (operandBooks b site known.get ts) keys (fun k => known.get.contains k || issued.contains k) ts
     else ts

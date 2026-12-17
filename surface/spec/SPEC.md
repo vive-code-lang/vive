@@ -1252,6 +1252,8 @@ of `Offset::Tag` belong to the helper, including inside a static loop.
 The same prefix rules apply to `Pick<Name{i}>` and `buf.Name{i}[@0]`.
 If a private column binds `i`, the worker’s type argument MUST keep
 the module that supplied `Name`. This also holds for a quoted prefix.
+A private column with one fixed value MUST retain that value
+when a worker’s type argument computes a suffix from it.
 When the caller supplies a catalog for `group` in `{(i+group::Tag)}`,
 the review MUST read `Tag` from that catalog. The module that owns
 the prefix still supplies the resulting type or byte format.

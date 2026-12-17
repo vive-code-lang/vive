@@ -2291,7 +2291,9 @@ pub fn probe(edit buf:mutbytes) -> dst:word
         loop = plain.replace("  using f:Pick<Name{n}>", "  static for k in [2]\n    using f:Pick<Name{k}>")
         loop = loop.replace("  buf.", "    buf.").replace("  dst =", "    dst =")
         quoted = loop.replace("syntax Name,", "syntax `Name`,").replace("Pick<Name{k}>", "Pick<`Name`{k}>")
-        pairs = ((helper, owner), (projected, owner), (plain, fixed), (loop, fixed), (quoted, fixed))
+        counted = loop.replace("k in [2]", "k in [n]").replace("{k}", "{(k+1)}").replace("{n}", "{(k+1)}")
+        pairs = ((helper, owner), (projected, owner), (counted, owner),
+                 (plain, fixed), (loop, fixed), (quoted, fixed))
         for step, source in pairs:
             pin = observe(step, source, 65535, [1, 2])
             self.assertNotEqual(pin, observe(step, source.replace("u16", "u8"), 255, [1, 2]))
