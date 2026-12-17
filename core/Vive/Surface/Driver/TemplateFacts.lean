@@ -5306,17 +5306,8 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
       else projections
     | none => projections
   let projected := projections.map Prod.fst
-  -- A copy can be read through another default. Walk those uses back
-  -- to their source without making an unused copy select a hole.
-  let defaults := Thunk.mk fun _ =>
-    let initial := (target.readInputs, ([] : List String))
-    let chosen := target.family.parameters.foldr (init := initial) fun q (uses,rows) =>
-      q.default?.elim (uses,rows) fun d =>
-        if !uses.contains q.key && projected.any (·.key == q.key) then (uses,rows)
-        else (mentions formals.get uses d, d :: rows)
-    chosen.2
   let pins := projected.flatMap fun p =>
-    let bare := [(p,p.key)]
+    let bare := [p]
     if !follows p || !Identifier.valid (Source.memberName p.key) then bare else
     let slot := marker p.key
     let hole := marker (Source.memberName p.key)
@@ -5324,17 +5315,20 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let keys := if hole != slot && input? (syntaxKeys target.family) hole == some p.key then
       keys.insert hole slot else keys
     let used := target.family.body.foldl (mentions keys) {}
-    let used := defaults.get.foldl (mentions keys) used
+    let used := target.family.parameters.foldl (init := used) fun acc q =>
+      q.default?.elim acc (mentions keys acc)
     if !used.contains slot || target.family.parameters.any (·.key == slot) then bare else
-    if used.contains p.key then [(p,p.key),({p with key := slot},slot)] else [(p,slot)]
-  let explicit := pins.length != words.length || pins.any fun (p,k) => p.key != k
+    -- A marker can forward the whole name even when no token
+    -- names it. Keep the explicit hole alongside that operand.
+    [p,{p with key := slot}]
+  let explicit := pins.length != words.length
   let Seen := Std.HashSet (List IssuedCell)
   let read : IssuedCall → List String → Seen → Option (IssuedSlots × Seen) := fun call symbols prior => do
     let site ← call.site?
     let u := call.use
     let (site,params) ← if !explicit then pure (site,u.family.parameters) else do
-      let params := pins.toArray.map (fun (p,_) => p.toTemplateFormal)
-      let row := "expand " ++ u.name ++ "(" ++ String.intercalate "," (pins.map Prod.snd) ++ ")"
+      let params := pins.toArray.map (·.toTemplateFormal)
+      let row := "expand " ++ u.name ++ "(" ++ String.intercalate "," (pins.map (·.key)) ++ ")"
       let origin : Frame.RowOrigin :=
         {file := some u.family.file,number := u.family.firstLine,statement? := u.family.statement?,
          caller := u.bindings,privateRoots := u.privateRoots,fragment := Frame.LocalRow.authored? row u.keys}

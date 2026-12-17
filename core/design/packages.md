@@ -6423,8 +6423,9 @@ different layouts when `Step` forwards a syntax default. Check the
 layout selected through each call.
 Follow a copy through later defaults that use it. If the helper never
 reads or forwards `next`, adding `syntax next={key}` leaves
-`key::N` bound to the original catalog.
-This includes a `..` argument. Even when the public caller can
+`key::N` bound to the original catalog. The same holds when
+`next` appears only in a branch that cannot run.
+A `..` argument can forward the original name. Even when the public caller can
 override the name, a receiver with `syntax leaf=key` can select
 `third::N` through `{key}::N` and `Lane_third` through `Lane_{leaf}`.
 If the expression also reads `key::N`, check `first::N` and

@@ -4496,9 +4496,10 @@ pub fragment Read(place dst,syntax key)
 pub fragment Read(place dst,syntax key,syntax next={key})
   expand Jump(..)
 """
-        base = observe(owner, unused, 24)
-        self.assertEqual(base, review(owner.replace('N=4', 'N=9'), unused))
-        self.assertNotEqual(base, review(owner, unused.replace('u32', 'u64')))
+        for source in (unused, unused + "  static if 1 == 0\n    expand Jump(dst,next)\n"):
+            base = observe(owner, source, 24)
+            self.assertEqual(base, review(owner.replace('N=4', 'N=9'), source))
+            self.assertNotEqual(base, review(owner, source.replace('u32', 'u64')))
 
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
