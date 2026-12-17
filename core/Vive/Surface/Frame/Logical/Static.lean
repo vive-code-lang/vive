@@ -18,8 +18,8 @@ def alternative (tokens : Array Token) (i : Nat) :=
   tokens[i+1]!.text == "else" && tokens[i+1]!.line == tokens[i]!.line &&
     (i == 0 || tokens[i-1]!.line != tokens[i]!.line)
 
-def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
-  let view := selectorView tokens i
+def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) (review := false) : Except String (Directive × Nat) := do
+  let view := selectorView tokens i review
   if FamilyDirective.operation tokens i == "let" then
     let (key,v,next) ← StaticWord.read tables.constants path view.tokens view.start
     return (.family {names := #[key],rows := #[#[v]]},next+view.offset)
@@ -193,7 +193,7 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
     let row ← Elements.row pending i removed tables path (written tokens i last removed)
     walk pending tables path tokens last active (out ++ row) offer
   else
-    let parsed := read tables path tokens i
+    let parsed := read tables path tokens i (offer.isSome && tokens[i+1]!.text == "for")
     -- A supplied slot may bind another value in the caller. Keep both
     -- arms for that row and evaluate its fixed neighbours normally.
     let both := offer.any fun o =>

@@ -150,6 +150,7 @@ structure CallPath where
   marked? : Option (Thunk (Option Invocation)) := none
   /-- Preserve original tests when the same column has open and fixed rows. -/
   guarded? : Option (Thunk (Option Invocation)) := none
+  guardedInput? : Option (Thunk (Option Invocation)) := none
   /-- Private addresses for open statement cells retain their fixed siblings. -/
   symbolic? : Option (Thunk (Option Invocation)) := none
   used : Std.HashSet String := {}
@@ -431,7 +432,7 @@ def Scopes.projection? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.
     (allRows := false) (defaults := false) (conditions := false) (catalogs := false) (path? : Option CallPath := none) :
     Option (List Nat × List Nat) := do
   if loops.isEmpty && !conditions && !path?.any (fun p => p.optional || p.selected) then return ([],[])
-  guard (loops.all fun l => (defaults || catalogs || l.argument?.isNone) &&
+  guard (loops.all fun l => (defaults || catalogs || l.argument?.isNone || path?.any fun p => !p.steps.isEmpty) &&
     (l.rows.size == 1 || (allRows && l.rows.size > 1)))
   let s := scopes.get
   let mut i := s.sites[line]?.getD 0
@@ -658,10 +659,12 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
   let marked? := path.marked?.map fun node => node.map (·.bind (next false columns))
   -- A later helper can test a forwarded column. Use the original
   -- roles on each cell instead of assigning every cell the same supplier.
-  let guarded? := if mixed.isEmpty && path.guarded?.isNone && !(multiple && !open_.isEmpty) then none
+  let (guarded?,guardedInput?) :=
+    if mixed.isEmpty && path.guarded?.isNone && !(multiple && !open_.isEmpty) then (none,none)
     else
       let cols := if mixed.isEmpty then columns else (mixed ++ columns).eraseDups.mergeSort (· <= ·)
-      some ((path.guarded?.getD path.call?).map (·.bind (next true cols)))
+      let advance := fun (seed : Thunk (Option Invocation)) => seed.map (·.bind (next true cols))
+      (some (advance (path.guarded?.getD path.call?)), (path.guardedInput? <|> path.marked?).map advance)
   let projection := Thunk.mk fun _ => do
     let cols ← Scopes.columnLines? scopes line loops true defaults tests catalogs
     let rows := if !multiple then [] else cols.filterMap fun j => do
@@ -679,7 +682,7 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
   let prior := path.issueFrom
   let issueFrom := fun first => (prior first).bind issue
   let symbolic? := path.symbolic?.map (·.map (·.bind issue))
-  return {path with steps,issuer?,multiple,call?,marked?,guarded?,symbolic?,issueFrom}
+  return {path with steps,issuer?,multiple,call?,marked?,guarded?,guardedInput?,symbolic?,issueFrom}
 
 /-- Resolve a spelling supplied by an open column with the original
     target and row indices. No invocation cache shares that assignment. -/

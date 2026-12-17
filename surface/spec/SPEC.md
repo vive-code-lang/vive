@@ -1219,6 +1219,11 @@ statement with the layout names and catalog members of its selected rows.
 A protected caller column can enable a test even when a local column
 binds the bare spelling of the same syntax input. If a defaulted tuple
 list reads earlier inputs, each column keeps the suppliers of its own cells.
+If a later component of a constructed field name is a public input, the
+approval MUST retain the private names and bindings each enabled row
+can select. This includes rows passed to a helper as a complete
+list. Selecting the same layouts in a fixed row or in the omitted
+call does not determine which layout an override selects.
 A caller's separate syntax input can select a different field
 and MUST retain its choices in the same promise.
 A private use of the same spelling independent of the binding,

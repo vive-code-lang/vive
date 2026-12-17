@@ -2732,69 +2732,148 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
         at_ := c.pos+1
   return result
 
+/-- Fields selected on the issued rows. A leading optional input can
+    supply a fixed prefix while a later input remains open. -/
+private structure BoundFields where
+  refs : List TypeSelection
+  closed : Bool
+  exact : Bool
+  prefixes : List String
+
 /-- Follow complete field paths on the same rows that bind the
     invocation. An open operand still needs its symbolic choices. -/
 private def issuedLayouts? (b : Review) (path : CallPath)
-    (mixed : Bool) (rows? : IssuedCall → Option (Array Frame.ExpandedRow)) : Option LayoutRead := do
+    (mixed : Bool) (rows? : IssuedCall → Option (Array Frame.ExpandedRow))
+    (input := false) : Option LayoutRead := do
   let file := path.root.file
-  let invoked ← (path.guarded?.getD path.call?).get
-  let guarded := mixed || path.guarded?.isSome
-  let rows ← rows? (if guarded then invoked.guardedCall else invoked.withConstants path.root)
+  let layouts := b.headers.get.calls.byteLayouts
   let inputs := path.root.parameters.filterMap fun p =>
     if p.input.captured then none else some (Frame.Family.roleKey p.key)
   let openName := fun (sites : Array Frame.RowOrigin) (t : Token) =>
     inputs.contains (Frame.Family.roleKey t.text) &&
       (Frame.ownerAt? sites t.toSite).all fun o => o.inputs?.all (·.definition == path.root.definitionId)
-  let guarded? := if guarded then some path.root else none
-  -- A required syntax slot can be the mixed column's selector.
-  -- Its arm is open. Follow the field the statement binder emits.
-  if guarded?.isNone then
-    for row in rows.pop do
-      guard (!(← (lex file row.text 1).toOption).any (openName #[row.origin]))
-  let (sites,ts,_,_) ← (issuedSpelling file rows 0 true (guarded? := guarded?)).toOption
-  let layouts := b.headers.get.calls.byteLayouts
-  let mut start := 0
-  let mut keys := []
-  let mut closed := true
-  for i in [:ts.size] do
-    if i < start then continue
-    let t := ts[i]!
-    if t.text == "expand" then
-      start := i+2+(Frame.Logical.signatureAt ts (i+1)).2
-      continue
-    guard (!t.text.contains '{')
-    -- A column can supply a type with the same spelling as a
-    -- captured place. The place itself keeps its private identity.
-    let root := if t.toSite.sourceLine < rows.size then t.operandName else t
-    unless Identifier.validPath (Source.labelName root.text) true do continue
-    let (arg,n) := Frame.Logical.signatureAt ts i
-    start := i+n+1
-    if openName sites t then
-      closed := false
-      continue
-    -- A caller can replace an omitted field operand. A slot that
-    -- varies only the guard leaves the other column's fields fixed.
-    if path.optional && guarded then
-      let site := t.toSite
-      let row := sites[site.sourceLine-1]!
-      if ((row.token site.sourceColumn).operandUses row site.sourceColumn).any (suppliedOperand path.root) then
-        closed := false
-    let issuer := (Frame.ownerAt? sites t.toSite).elim file (·.file)
-    let lookup := fun word => ((b.providers issuer).nominal? (Source.labelName word)).filter layouts.contains
-    if let some key := lookup arg.text then keys := key :: keys
-    else if let some (owner,_) := Identifier.qualified arg.text then
-      if let some key := lookup owner then keys := key :: keys
-      else closed := false
-  -- If the selectors emitted no operand row, it offers no fields.
-  guard (!keys.isEmpty || !ts.pop.any (fun t => t.toSite.sourceLine == rows.size))
-  let replaced := if closed && (!path.optional || guarded) then layouts.contains else keys.contains
-  let layouts := plainLayouts keys.reverse
-  return fun previous => layouts ++ previous.filter (fun ref => !replaced ref.key)
+  let guarded := mixed || path.guarded?.isSome
+  -- Read the omitted invocation and its symbolic counterpart through
+  -- the same binder. Each operand keeps the file that supplied it.
+  let read : Invocation → Bool → Option BoundFields := fun node symbolic => do
+    let guarded? := if guarded || symbolic then some path.root else none
+    let rows ← rows? (if guarded?.isSome then node.guardedCall else node.withConstants path.root)
+    if guarded?.isNone then
+      for row in rows.pop do
+        guard (!(← (lex file row.text 1).toOption).any (openName #[row.origin]))
+    let (sites,ts,_,_) ← (issuedSpelling file rows 0 true (guarded? := guarded?) (openRows := false)).toOption
+    let ts := if symbolic then Frame.rowTemplate (node.residualTokens ts) else ts
+    let mut start := 0
+    let mut refs : List TypeSelection := []
+    let mut closed := true
+    let mut prefixes := []
+    let mut exact := true
+    for i in [:ts.size] do
+      if i < start then continue
+      let t := ts[i]!
+      if t.text == "expand" then
+        start := i+2+(Frame.Logical.signatureAt ts (i+1)).2
+        continue
+      if symbolic then
+        -- The selector binder leaves computed indexes for the catalog reader.
+        guard (t.text != "{")
+        -- An unresolved private slot leaves the selection open.
+        if t.text.contains Identifier.privatePrefix.front then
+          guard (node.use.family.parameters.any fun p =>
+            p.input.captured && Frame.Family.roleKey p.key == t.operandName.text)
+      else
+        guard (!t.text.contains '{')
+        let root := if t.toSite.sourceLine < rows.size then t.operandName else t
+        unless Identifier.validPath (Source.labelName root.text) true do continue
+      let (arg,n) := Frame.Logical.signatureAt ts i
+      start := i+n+1
+      let supplier? := Frame.ownerAt? sites t.toSite
+      let issuer := supplier?.elim file (·.file)
+      let names := b.providers issuer
+      let lookup := fun word => (names.nominal? (Source.labelName word)).filter layouts.contains
+      if symbolic then
+        let word := renderedPattern arg.text
+        if word.contains '{' then exact := false
+        for choice in word :: ((Identifier.qualified word).map Prod.fst).toList do
+          if Frame.Family.bracedName choice then
+            closed := false
+          -- A leading syntax slot belongs to the caller. A name
+          -- captured by an intervening static input has its own issuer.
+          else if choice.front == '{' && supplier?.isNone then
+            -- When just the later slot is supplied, the default prefix
+            -- keeps its own scope. Rebind that omission below.
+            let key := leadingName choice
+            if (choice.replace key "").contains '{' then prefixes := Frame.Family.roleKey key :: prefixes
+          else if choice.contains '{' then
+            refs := (matched names lookup choice).reverse ++ refs
+          else if let some key := lookup choice then
+            refs := {key} :: refs
+      else
+        if openName sites t then
+          closed := false
+          continue
+        if path.optional && guarded then
+          let site := t.toSite
+          let row := sites[site.sourceLine-1]!
+          if ((row.token site.sourceColumn).operandUses row site.sourceColumn).any (suppliedOperand path.root) then
+            closed := false
+        if let some key := lookup arg.text then refs := {key} :: refs
+        else if let some (owner,_) := Identifier.qualified arg.text then
+          if let some key := lookup owner then refs := {key} :: refs
+          else closed := false
+    guard (symbolic || !refs.isEmpty || !ts.pop.any (fun t => t.toSite.sourceLine == rows.size))
+    return {refs := refs.reverse,closed,exact,prefixes := prefixes.eraseDups}
+  let node ← (path.guarded?.getD path.call?).get
+  let symbolic : Thunk (Option BoundFields) := Core.deferredIndex fun _ => do
+    let marked ← (← path.guardedInput? <|> path.marked?).get
+    let mut offered ← read marked true
+    -- Keep this default in its defining scope. The other operands
+    -- remain symbolic even when a caller supplies them through a range.
+    for key in offered.prefixes do
+      let some param := path.root.parameters.find? (fun p => Frame.Family.roleKey p.key == key) |
+        offered := {offered with closed := false}
+        continue
+      if param.default?.isNone then continue
+      -- A whole alias inherits its leading input, including through
+      -- earlier aliases. Leave other defaults open so an override of
+      -- a later component never acquires the prefix's scope.
+      let omitted := path.root.parameters.foldr (init := [key]) fun p names =>
+        if !names.contains (Frame.Family.roleKey p.key) then names else
+          p.default?.elim names fun value => Frame.Family.roleKey value :: names
+      let parameters := path.root.parameters.map fun p =>
+        if omitted.contains (Frame.Family.roleKey p.key) then p else {p with default? := none}
+      let first := CallPath.start {path.root with parameters} b.subject (.pure node.prepared.families.definitions)
+      let call? := first.call?.get.bind path.issueFrom
+      if let some more := call?.bind (fun call => read call true) then
+        let closed := offered.closed && more.closed && !more.prefixes.contains key
+        offered := {offered with closed,refs := offered.refs ++ more.refs}
+      else offered := {offered with closed := false}
+    return offered
+  -- A guarded projection with only literal fields already bound
+  -- the omitted invocation. A replaceable field needs both views.
+  let common? := if input || path.optional && !guarded then none else
+    symbolic.get.filter fun r => r.closed && r.exact && !r.refs.isEmpty
+  let concrete? := common? <|> read node false
+  let selection ← concrete? <|> symbolic.get
+  let fixed := selection.refs
+  -- When the receiver bound every field, its own rows determine the
+  -- surviving layouts even if the caller can override an input.
+  let covered := if selection.closed && (!path.optional || guarded) ||
+      (!input && symbolic.get.any (·.closed)) then layouts.contains
+    else (fixed.map TypeSelection.key).contains
+  -- Passing a column fixes its layouts. Its receiving guard decides
+  -- which labelled alternatives can reach an operand.
+  let offered := if input && concrete?.isNone then fixed.filter (·.selector?.isNone)
+    else if input || concrete?.isNone then fixed
+    else fixed ++ symbolic.get.elim [] fun row => (row.refs.filter (·.selector?.isSome)).eraseDups
+  return fun previous => offered ++ previous.filter fun ref =>
+    if !fixed.isEmpty && ref.selector?.isSome && layouts.contains ref.key then !symbolic.get.any (·.closed)
+    else !covered ref.key
 
 private def inputFields (b : Review) (path? : Option CallPath) : InputFields :=
   fun key => Thunk.mk fun _ =>
     (path?.filter (·.selected)).bind fun path =>
-      issuedLayouts? b path false fun call => (call.inputRow? key).map call.headers.push
+      issuedLayouts? b path false (input := true) fun call => (call.inputRow? key).map call.headers.push
 
 private def inputLayouts (b : Review) (fields : InputFields) (key : String) : LayoutRead :=
   fun previous =>
@@ -7927,6 +8006,13 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let passed := args.flatMap fun p =>
     if !(uses.contains p.key || guardReads p) then [] else
     let link := links[p.key]!
+    -- A list consumed only by a selector contributes its active fields
+    -- through the expansions. Its other cells cannot supply a byte path.
+    let projected := fun (g : Scopes) =>
+      let columns := g.groups.filter fun row => Frame.Family.roleKey row.dependency == Frame.Family.roleKey p.key
+      !columns.isEmpty && columns.all (·.rows?.isSome)
+    if !p.input.captured && !uses.contains p.key && link.text.front == '[' && selectors?.any projected then
+      link.layouts.filter (fun r => !b.headers.get.calls.byteLayouts.contains r.key) else
     if !initializerOnly || p.input.captured || link.layouts.isEmpty then link.layouts else
     -- A closed initializer owns the layout of a supplied type, even
     -- when that argument expands to an application or qualified name.

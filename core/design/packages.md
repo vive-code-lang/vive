@@ -6577,6 +6577,22 @@ holds if `ready` is required and a helper tests its own copy of
 defaults `syntax rows=[({ready},K),({spare},R)]` instead,
 either field can be active when callers can supply both controls.
 Review both fields even if `spare` defaults to zero.
+For `static for (a,b) in [(B,which),(A,T)]` sending `{a}_{b}.tag`,
+a caller can replace the default `K` for `which` with `R`. Check
+the binding of `B_R` in `matchedImports` even if `B_K` and
+`A_T` already select both layouts. Redirecting `B_R` can change
+the first write without changing the set of layouts. The same
+applies when a helper accepts the whole list or copies the joined
+name. If a fixed guard permits only the second row, the first
+row’s binding does not affect the approval.
+For `{which}_B.tag`, an explicit `R` from the caller supplies
+the start of the name. Look up `R_B` in that caller’s scope.
+With `syntax head=B, syntax tail=K`, `Send(dst,Write,..,R)` can
+leave `head` at its default. Review `{head}_{tail}` as the provider’s
+`B_R` in that call. If `syntax base=N` comes first and the default
+is `head=B_{base}`, `Send(dst,Write,X,..,R)` can select the provider’s
+`B_X_R`. If the same input supplies both components, the caller
+cannot replace only one of them.
 If the helper uses `static for i,K in rows` and `static if i == 0`,
 check the first row’s call and the calls in `static else` for
 the remaining rows. If a row supplies `dst` as a layout name,

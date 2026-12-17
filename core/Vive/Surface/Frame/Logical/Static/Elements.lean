@@ -52,13 +52,19 @@ structure SelectorView where
 /-- Evaluate the selected expression or list after the enclosing rows
     have supplied its inputs. Share the stream for an unchanged header
     and copy only this directive when a name needs assembly. -/
-def selectorView (ts : Array Token) (i : Nat) : SelectorView := Id.run do
+def selectorView (ts : Array Token) (i : Nat) (openList := false) : SelectorView := Id.run do
   let raw := SelectorView.mk ts i 0
   let some (first,last) := selectorRange ts i | return raw
-  unless ts.any quotedName first last do return raw
+  let symbolic := fun (t : Token) => openList && t.text.contains '{' && t.text != "{" && !Family.bracedName t.text
+  unless ts.any (fun t => quotedName t || symbolic t) first last do return raw
   let some marker := ts.back? | return raw
   let values := ts.extract first last
-  let names := (rowTemplate values).map renderedName
+  let names := (rowTemplate values).map fun cell =>
+    let t := renderedName cell
+    -- A copied input with a fixed prefix and an open suffix still
+    -- occupies a single column of the next symbolic selection.
+    if symbolic t then
+      {t with text := "`" ++ t.text.replace "`" "" ++ "`"} else t
   let header := (ts.extract i first ++ names).push marker
   return ⟨header,0,i+(values.size-names.size)⟩
 
