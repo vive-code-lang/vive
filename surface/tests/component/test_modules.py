@@ -4246,6 +4246,34 @@ pub fragment Read(place dst,syntax op)
                     self.assertEqual(run["observation"]["result"], expected + fee)
                 self.assertNotEqual(first, request("api", source=edit, path="lib.vive")["fingerprint"])
 
+    def test_omitted_list_follows_the_forwarded_static_name(self):
+        inner = """codes Low_Cost = Value=11
+codes High_Cost = Value=12
+pub fragment Get(place dst,static tag,syntax cells=[tag])
+  static for cell in cells
+    dst = word({cell}_Cost::Value)
+"""
+        source = """import inner (Get)
+codes High_Cost = Value=22
+pub fragment Read(place dst,syntax choice)
+  expand Get(dst,choice)
+"""
+        app = """import lib (Read)
+codes Keys = Low=1 High=2
+pub fn probe() -> dst:word
+  expand Read(dst,nameof(Keys,2))
+"""
+
+        def offer(lib, helper, result):
+            files = {"lib.vive": lib, "inner.vive": helper}
+            run = request("run", source=app, path="app.vive", entry="probe", files=files)
+            self.assertEqual(run["observation"]["result"], result)
+            return request("api", source=lib, path="lib.vive", files={"inner.vive": helper})["templates"]["Read"]
+
+        first = offer(source, inner, 12)
+        self.assertNotEqual(first, offer(source, inner.replace("=12", "=39"), 39))
+        self.assertEqual(first, offer(source.replace("=22", "=39"), inner, 12))
+
     def test_two_iteration_words_can_select_a_mixed_layout(self):
         source = """type Pair_for_for = u8[2]
 type Pair_for_expand = u8[3]

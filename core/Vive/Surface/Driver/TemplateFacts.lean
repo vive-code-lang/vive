@@ -5388,8 +5388,12 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     let lists := loopScopes written (written.sites[line]?.getD 0)
     -- A helper can receive fixed labels while a different public slot
     -- supplies its catalog. Keep an overridable label list symbolic.
+    let fixed := fun (g : TemplateDeclarations.Scope) =>
+      !path.supplied g.dependency && !call.use.omitted.any fun p =>
+        Frame.Family.roleKey p.key == Frame.Family.roleKey g.dependency &&
+          !(mentions (staticSlots family) {} p.source).isEmpty
     lists.any (fun g => (g.literalList || g.rows?.isSome) && g.dependency.front != '[') &&
-      (path.selected || scalar && !path.steps.isEmpty && lists.all fun g => !path.supplied g.dependency)
+      (path.selected || scalar && !path.steps.isEmpty && lists.all fixed)
   let selected := supplied || path.closed && scalar && (path.selected ||
     (written.at? line).any (fun g => !g.loops.isEmpty) ||
     (holeNames source).any fun key => (argument? inputs.get (marker key)).isSome)

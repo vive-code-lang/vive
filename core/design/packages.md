@@ -988,6 +988,11 @@ passes `{rates},Labels`. Review both prices even when they are
 equal. If callers can replace `Labels`, include the entries they
 can select by supplying a different list.
 
+A list default can depend on an earlier input. With `static tag,
+syntax cells=[tag]`, forwarding `nameof(Keys,2)` can make the cell
+spell `High`. If the helper reads `{cell}_Cost::Value`, review its
+own `High_Cost::Value` and the other names that `tag` can select.
+
 An omitted tuple also keeps earlier selections. With
 ``syntax `name`=Original, syntax fields=({name},Other)``, the first
 column is protected. Inside a helper that binds `{fields}` to

@@ -6817,6 +6817,9 @@ review MUST retain each supplying file’s selected members even
 if their names and values coincide. For a replaceable list, review
 MUST include the member choices of its overrides.
 
+If an omitted list uses a forwarded static name, review MUST retain
+the members the helper can select through that name.
+
 For a typed value in a selected row, review MUST distinguish a
 quoted cell used as a whole member from the same cell used inside
 a longer name. A caller may supply an unclaimed hole in an
