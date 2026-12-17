@@ -7168,7 +7168,14 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   let paired := computed || !open_ && path.multiple && given.any (fun p => rowReads loops (operandText p))
   -- The original tuple already pairs the list with its neighbors.
   -- A guard needs the projection until we know which rows survive.
-  guard (open_ || !paired || guarded && !narrowed || !given.any (fun p => (operandText p).front == '['))
+  if !open_ && paired && given.any (fun p => (operandText p).front == '[') then
+    guard (guarded && !narrowed)
+    -- A test already true without binding any input or column
+    -- cannot discard a row of its then-arm.
+    guard (step.columns.any fun i =>
+      let op := Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft
+      op == some "else" || op == some "if" && !scopes.get.groups.any (fun g =>
+        g.site == i && g.test?.get == some true && (mentions g.bindings {} g.selector).isEmpty))
   let relay := fun (p : Operand) => inherited?.any fun r =>
     let key := operandText p
     (input? r.names key).isSome || key.contains ':' && composed key &&

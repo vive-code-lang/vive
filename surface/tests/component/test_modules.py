@@ -6798,6 +6798,8 @@ pub fragment Choose(place dst)
         reads = view['templates']['Choose']['selections'][0]['expansions']
         self.assertEqual([r['selections'][0]['expansions'][0]['references'] for r in reads],
                          [['Lane_A_X'], ['Lane_B_Y']])
+        review('    static if 2 == 2\n      expand Read(dst,[label],code)',
+               15, {'Lane_A_X', 'Lane_B_Y'})
         review('    static if {live} == 1\n      expand Read(dst,[label,`label`],code)',
                56, {'Lane_B_Y', 'Lane_B_label'})
 

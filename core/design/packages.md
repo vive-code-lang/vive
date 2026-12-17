@@ -5527,7 +5527,8 @@ A list can carry one column of a fixed row into the helper. Suppose
 `[label]` for `cells` and `code` for `book`. If the helper iterates
 `v in cells` and passes `Lane_{book}_{v}.extent` to another helper,
 review `Lane_A_X` and `Lane_B_Y`. Neither row selects `Lane_A_Y`
-or `Lane_B_X`. If a static test selects only the second row, a list
+or `Lane_B_X`. A test such as `static if 2 == 2` retains both pairs.
+If a static test selects only the second row, a list
 spelled ``[label,`label`]`` supplies `Y` and the literal name
 `label`. In that case review `Lane_B_Y` and `Lane_B_label`.
 
