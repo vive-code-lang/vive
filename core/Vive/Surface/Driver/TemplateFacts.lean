@@ -2576,7 +2576,11 @@ private def staticLayouts (b : Review) (site : Origin) (slots : Keys) (issued : 
   (typeRoots [ty] bindings.contains).flatMap fun term =>
     if annotation && Identifier.valid term || (mentions slots {} term).isEmpty then fallback term else
     let selected := (b.initializerChoices?.bind fun a => a.get.types[term]?).getD []
-    if !selected.isEmpty && !b.callPath?.any (·.optional) && selected.all (!·.text.contains '{') then
+    -- Replacing an unrelated default leaves this input bound. A
+    -- column can still supply a second spelling at the same site.
+    if !selected.isEmpty && selected.all (!·.text.contains '{') &&
+        (!b.callPath?.any (·.optional) || !b.callPath?.any (·.selected) &&
+          (b.initializerChoices?.bind (·.get.fixed?)).any fun marked => marked.get[term]? == some selected) then
       selected.flatMap (nominalMatches b.providers) else
     let refs := typeWords site bindings term none
     if refs.isEmpty then fallback term else refs.flatMap (offeredTypes b bindings)

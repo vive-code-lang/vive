@@ -5348,6 +5348,11 @@ For an input type such as `stem{(idx)}`, follow the name after the
 suffix is computed. Passing `Right` and `(1+2)` selects `Right3` where
 `Right` came from. The helper’s private `Right3` can change without
 affecting that selection.
+If the helper declares `static idx=4` and receives `3` explicitly,
+a public `syntax chosen=left` used elsewhere leaves that suffix fixed.
+The approval should include `Right3`. Editing only `Right4` leaves
+it intact. When the call forwards a replaceable index, check each
+domain it can select.
 In a default that also reads `word(tag{key}.max)`, passing
 `Left` for `tag` and forwarding a public static input for `key`
 adds the domains reachable through that input. In `referencedTypes`,

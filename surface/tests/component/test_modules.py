@@ -8218,6 +8218,28 @@ pub fragment Choose(place dst)
         self.assertNotEqual(saved, review(quoted.replace('Milk_2 2', 'Milk_2 3'), 5153))
         self.assertEqual(saved, review(quoted.replace('Milk_n 4', 'Milk_n 3'), 5152))
 
+    def test_an_unrelated_open_selector_leaves_a_numeric_type_suffix_fixed(self):
+        lib = """pub fragment Step(place dst,syntax stem,static idx=4,n:word=word(stem{(idx)}.max))
+  dst = n
+"""
+        app = """import lib (Step)
+domain Right3 = 1..=35
+domain Right4 = 1..=45
+codes Meter = left=6 right=11
+pub fragment Decide(place dst,syntax chosen=left,static amount=3)
+  expand Step(dst,Right,3)
+  dst = dst +% word(Meter::{chosen})
+"""
+        client = 'import app (Decide)\npub fn probe() -> dst:word\n  expand Decide(dst,left,4)'
+
+        for expr, names, result in [('3', {'Right3'}, 41), ('amount', {'Right3', 'Right4'}, 51)]:
+            source = app.replace('Right,3)', 'Right,' + expr + ')')
+            files = {'app.vive': source, 'lib.vive': lib}
+            run = request('run', source=client, path='main.vive', files=files, entry='probe')
+            self.assertEqual(run['observation']['result'], result)
+            view = request('api', source=source, path='app.vive', files={'lib.vive': lib})
+            self.assertEqual(set(view['domains']), names)
+
     def test_a_type_annotation_uses_the_value_of_a_static_suffix(self):
         lib = """type Fee_Fresh_1 = u8
 type Fee_Fresh_01 = u8
