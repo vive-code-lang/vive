@@ -8446,6 +8446,58 @@ pub fragment Quote(place dst,static k=1)
             self.assertEqual(run["observation"]["result"], 184)
             self.assertNotEqual(request("api", path="lib.vive", source=edited)["fingerprint"], pin)
 
+    def test_review_prices_a_public_argument_that_names_a_private_column(self):
+        provider = """codes i_Fee = At=2
+codes j_Fee = At=3
+codes Idle = At=1
+pub fragment Read(place dst,syntax T=i)
+  static for {U} in [i,j]
+    dst = word({T}_Fee::At) +% word(Idle::At)
+"""
+        app = """import fees (Read)
+codes j_Fee = At=7
+pub fn probe() -> dst:word
+  expand Read(dst,{U})
+"""
+        def observe(source):
+            run = request("run", path="app.vive", source=app, files={"fees.vive": source}, entry="probe")
+            grant = request("api", path="fees.vive", source=source)
+            return run["observation"]["result"], grant["fingerprint"]
+
+        before, approval = observe(provider)
+        after, changed = observe(provider.replace("At=3", "At=5"))
+        self.assertEqual((before, after), (4, 6))
+        self.assertNotEqual(approval, changed)
+        self.assertEqual(observe(provider.replace("At=1", "At=2")), (5, approval))
+
+        guarded = provider.replace(
+            "dst = word({T}_Fee::At) +% word(Idle::At)",
+            "static if {T}_Fee::At < 4\n      dst = 11\n    static else\n      dst = 17",
+        )
+        before, approval = observe(guarded)
+        after, changed = observe(guarded.replace("At=3", "At=5"))
+        self.assertEqual((before, after), (11, 17))
+        self.assertNotEqual(approval, changed)
+
+    def test_review_prices_an_enclosing_column_through_a_protected_role(self):
+        provider = """codes Fee_i = At=2
+codes Fee_j = At=3
+codes Fee_k = At=5
+pub fragment Read(place dst,syntax T=i)
+  static for T in [i,j]
+    dst = word(Fee_{T}::At)
+"""
+        app = """import fees (Read)
+pub fn probe() -> dst:word
+  static for {`T`} in [k]
+    expand Read(dst,`T`)
+"""
+        approved = request("api", path="fees.vive", source=provider)["fingerprint"]
+        changed = provider.replace("At=5", "At=7")
+        actual = request("run", path="app.vive", source=app, files={"fees.vive": changed}, entry="probe")
+        self.assertEqual(actual["observation"]["result"], 7)
+        self.assertNotEqual(approved, request("api", path="fees.vive", source=changed)["fingerprint"])
+
     def test_review_keeps_both_suppliers_of_the_same_selected_offset(self):
         wire = """import provider (Issue)
 codes First_Pos = At=0 Last=3

@@ -1813,6 +1813,18 @@ For example, `pub fragment Quote(place dst,static k=1)` can call
 member, inspect its `constants` for both the default and choices
 such as `Frame2::Width` reached by `expand Quote(dst,2)`.
 
+A public argument can name a column in the fragment itself.
+Given `syntax T=i`, `static for {U} in [i,j]` and
+`word({T}_Fee::At)`, passing `{U}` selects the fragment’s
+`i_Fee::At` and `j_Fee::At`. Inspect both in `constants`.
+An enclosing caller column can also supply a suffix through a
+protected argument, as in `` expand Read(dst,`T`) `` inside
+`` static for {`T`} in [k] ``. Check `Fee_k::At` when the
+statement reads `Fee_{T}::At`. The same selection can feed a
+static initializer, condition or range bound. For example,
+`static if {T}_Fee::At < 4` reviews the selected price even
+though the caller receives only the chosen arm.
+
 A caller and an imported helper can each own a catalog named
 `First_Pos`. Suppose you pass `First` to the helper’s
 `` syntax `key` ``. It binds a bare column `key` over `[Left]`

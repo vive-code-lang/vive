@@ -921,6 +921,11 @@ review MUST keep the selected catalog and member paired on each row.
 A separately supplied row can expose other combinations.
 An input forwarded through `..` MUST retain the choices of its
 supplying static slot even when the public body never spells its name.
+A public slot can name another local column or carry an enclosing
+column through a protected spelling. For an assembled catalog name,
+review MUST follow the selected member at its supplying statement,
+including a condition, initializer or range bound.
+An independent literal on the same row stays private.
 When only the member remains open in a fixed column selection,
 the review MUST use the catalog selected at the statement, even
 if a helper receives the name and the member separately. Keep

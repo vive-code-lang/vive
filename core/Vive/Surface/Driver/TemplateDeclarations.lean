@@ -988,6 +988,29 @@ def CallPath.ambient? (path : CallPath) (subject : String)
   let node ← path.reinvoke root args (some header)
   return (node.inputCall,slots)
 
+/-- A public syntax input can name a column at its call site.
+    Keep all occurrences of that column on the same symbolic slot. -/
+def CallPath.ambientCalls (path : CallPath) (subject : String) (node : Invocation)
+    (offers : String → List String := roleSpellings) : Array Invocation := Id.run do
+  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
+  let some root := top.call?.get | return #[]
+  let params := path.root.parameters.toList
+  let mut calls := #[]
+  for p in params do
+    if p.input.captured || !path.used.contains p.key then continue
+    let key := Frame.Family.roleKey p.key
+    let slot := marker key
+    for role in offers p.key do
+      let name := Frame.Family.roleKey role
+      let header := ambientHeader path.root.firstLine [role] [slot]
+      for actual in [name,"`" ++ name ++ "`"] do
+        let args := params.map fun k =>
+          if k.key == p.key then actual else if k.input.captured then k.key else marker k.key
+        let some call := path.reinvoke root args (some header) (some p.key) | continue
+        calls := calls.push {call with openValues := call.openValues.insert (ambientCell slot) key}
+  return calls
+
+
 /-- Restore the symbolic names after the binder consumes its literal cells. -/
 def ambientToken (slots : List String) (t : Token) :=
   if slots.isEmpty then t else

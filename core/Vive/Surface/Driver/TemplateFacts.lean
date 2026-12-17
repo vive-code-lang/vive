@@ -4672,8 +4672,8 @@ private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : Ca
 /-- Review each arm of an open test at its own statement. The binder
     still filters closed conditions and resolves private columns. -/
 private def projectArms (node : Invocation) (rows : Array Frame.ExpandedRow)
-    (headers : Nat) := Id.run do
-  if node.openValues.isEmpty then return rows
+    (headers : Nat) (operand := false) := Id.run do
+  if node.openValues.isEmpty && !operand then return rows
   let grouped := Thunk.mk fun _ => rows.map (·.text)
   let mut keys := node.openValues
   let mut out := rows
@@ -4699,12 +4699,123 @@ private def projectArms (node : Invocation) (rows : Array Frame.ExpandedRow)
   -- An open initializer can name a fixed catalog before its value is
   -- known. Keep byte positions so the lexical sites still identify it.
   let r := out[headers]!
-  if Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "let" then
+  let op := Frame.FamilyDirective.control? r.text.toSubstring.trimLeft
+  if op == some "let" || operand && op.isSome then
     let indent := Frame.FamilyBody.padding r.text
     let offset := indent + "static ".length
     let text := String.mk (List.replicate offset ' ') ++ r.text.drop offset
     out := out.set! headers {r with text}
   return out
+
+private inductive ColumnOrigin where
+  | marked | defaulted | explicit
+  deriving BEq
+
+private abbrev ColumnHeads := Std.HashMap (Nat × Nat) Bool
+
+/-- A public name can select a private column by its written role. If
+    it also renames that column, an enclosing protected cell can still
+    supply the suffix. Ask the binder for those two kinds of use. -/
+private def directColumns (path : CallPath) (name source : String) (columns : List String) :
+    Option (ColumnHeads × Array (ColumnOrigin × Invocation)) := do
+  guard (path.steps.isEmpty && !path.closed)
+  let inputs := path.root.parameters.foldl (init := ({} : Frame.Substitution.Bindings)) fun m p =>
+    if p.input.captured then m else
+    let key := Frame.Family.roleKey p.key
+    (roleSpellings key).foldl (fun s k => s.insert k key) m
+  let raw ← (lex "" source 1).toOption
+  let ts := rejoinedTokens source raw true
+  let mut used := ({} : Std.HashSet String)
+  let mut positions := ({} : ColumnHeads)
+  for i in [:ts.size] do
+    let (head,field?,last) := selectorAt ts i
+    unless field?.isSome && (head.contains '{' || head.contains '`') &&
+        !Frame.Family.bracedName head do continue
+    let keys := mentions inputs {} head
+    if keys.isEmpty then continue
+    let colon := ts[last-2]!
+    positions := positions.insert (colon.line,colon.column) (head.front == '{' || head.front == '`')
+    used := keys.fold (init := used) fun s k => s.insert k
+  guard (!used.isEmpty)
+  let node ← (path.marked?.getD path.call?).get
+  let ids := (columns.map Frame.Family.roleKey).eraseDups
+  -- A column named independently of the public inputs retains its
+  -- declared spelling. A renamed column can offer every protection.
+  let names := (columns.flatMap fun k =>
+    if inputs.contains (Frame.Family.roleKey k) then roleSpellings k else [k,marker k]).eraseDups
+  let roles := fun k => if used.contains (Frame.Family.roleKey k) then names else []
+  let exterior := fun k =>
+    let key := Frame.Family.roleKey k
+    if used.contains key && ids.contains key then [marker ("`" ++ key ++ "`")] else []
+  let issued := path.roleCalls name node roles ++ path.ambientCalls name node exterior
+  let omitted := if path.optional then path.call?.get.toList.toArray else #[]
+  let marked := if positions.values.all id then #[] else #[(ColumnOrigin.marked,node)]
+  return (positions,marked ++ omitted.map (.defaulted,·) ++ issued.map (.explicit,·))
+
+/-- Match the catalog's original position, even if an earlier supplied
+    operand changed the length of the emitted statement. -/
+private def roleTerms (origin : ColumnOrigin) (node : Invocation) (positions : ColumnHeads)
+    (columns : List Nat) (lines : Array Nat) (books : Frame.Codes) :
+    Option (Array Frame.RowOrigin × Array (Array Token)) := do
+  let call := node.inputCall
+  let rows ← (call.rows columns lines).toOption
+  let headers := rows.size - lines.size
+  let rows := projectArms node rows headers true
+  let (sites,ts,_,_) ← (issuedSpelling call.use.family.file rows headers true (some books) (some node)).toOption
+  let ts := Frame.rowTemplate ts
+  let mut out := #[]
+  for i in [:ts.size] do
+    let t := ts[i]!
+    if t.line ≤ headers || t.text == "<eof>" then continue
+    let (_,field?,stop) := selectorAt ts i
+    if field?.isNone then continue
+    let colon := ts[stop-2]!.toSite
+    let pos := (colon.sourceLine-headers,sites[colon.sourceLine-1]!.column colon.sourceColumn)
+    let some leading := positions[pos]? | continue
+    if leading && origin != .defaulted then
+      let owner := t.toSite.sourceLine
+      unless origin == .explicit && call.headers.size < owner && owner ≤ headers do continue
+    let stop := if ts[stop]?.any (·.text == ".") then stop+2 else stop
+    out := out.push (ts.extract i stop)
+  return (sites,out)
+
+private def hasColumnMember (text : String) :=
+  (text.contains '{' || text.contains '`') && Vive.Text.hasPair text ':'
+
+private def directPrices (b : Review) (scopes : Scopes) (line : Nat)
+    (loops : List Frame.Family) (stable : Bool) : Nat × Observed := Id.run do
+  let empty := (line+1,([] : Observed))
+  let some path := b.callPath? | return empty
+  if !path.steps.isEmpty || path.closed then return empty
+  let f := path.root
+  let scopes := {scopes with groups := scopes.sourceRows?.getD scopes.groups}
+  let loops := (scopes.at? line).elim loops (·.loops)
+  let mut stop := Frame.FamilyBody.groupEnd f.body line 0 true
+  let mut lines := (List.range' line (stop-line)).toArray
+  -- Sibling statements see the same columns until a control, an earlier
+  -- word or a private declaration changes the scope. Issue them together.
+  if stable && scopes.words.isEmpty && stop == line+1 then
+    let mut seen := Std.HashSet.ofList [f.body[line]!]
+    for j in [stop:f.body.size] do
+      let text := f.body[j]!
+      if scopes.sites[j]? != scopes.sites[line]? || !hasColumnMember text ||
+          Frame.FamilyDirective.invokes text.toSubstring || Frame.FamilyDirective.control text.toSubstring.trimLeft ||
+          Frame.FamilyBody.groupEnd f.body j 0 true != j+1 then break
+      stop := j+1
+      let (known,unique) := seen.containsThenInsert text
+      seen := unique
+      if !known then lines := lines.push j
+  let source := "\n".intercalate (lines.toList.map fun i => f.body[i]!)
+  let some (positions,calls) := directColumns path b.subject source (loops.flatMap (·.names.toList)) | return (stop,[])
+  let some columns := Scopes.columnLines? (.pure scopes) line loops true (conditions := true) (catalogs := true) | return empty
+  let columns := scopes.inputColumns f line columns
+  let books := b.issuedBooks f.file
+  let mut prices := []
+  for (origin,node) in calls do
+    let some (sites,groups) := roleTerms origin node positions columns lines books | continue
+    for ts in groups do
+      prices := (openSelections b f.definitionId {} (.pure {}) ts (.initializer sites #[])).1 ++ prices
+  return (stop,prices)
 
 /-- Bind a computed body selector with its invocation's static operands.
     The header sites keep a forwarded label in its original file. -/
@@ -4886,6 +4997,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let marked := Core.deferredIndex fun _ => priceHoles f scopes
     let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
     let guarded := scopes.groups.any (fun g => Frame.FamilyDirective.control? g.selector.toSubstring == some "if")
+    let mut nextPrice := 0
     let mut seen : Std.HashSet (Nat × String) := {}
     for text in f.body, i in [:f.body.size] do
       let site := scopes.at? i
@@ -4983,6 +5095,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
               for ref in offeredTypes view typed a do
                 reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
       unless indexed do continue
+      if f.statements && nextPrice ≤ i && hasColumnMember grouped then
+        let (stop,members) := directPrices view scopes i loops stable
+        nextPrice := stop
+        reads := members ++ reads
       if computed then
         if let some (values,fields,_,complete) := statement? then
           reads := values ++ reads
