@@ -69,6 +69,8 @@ private structure Binding where
   literal := false
   /-- The name of this column comes from a syntax input. -/
   suppliedColumn := false
+  /-- A known interpolation whose complete name belongs to the instantiation. -/
+  emitted := false
   /-- A member or name component spelled before the statement row. -/
   spelling? : Option Spelling := none
   /-- The supplying argument fixes the role read by a helper. -/
@@ -92,8 +94,6 @@ private def SuppliedHeading.defaulted (h : SuppliedHeading) := h.defaultKey?.isS
 private structure Fixed extends Binding where
   /-- An open static value selects names in its receiving scope. -/
   openWord := false
-  /-- A known interpolation whose complete name belongs to the instantiation. -/
-  emitted := false
   /-- An indexed use keeps the whole selector even if its bare spelling
       resolves to a scalar member of the same catalog. -/
   column? : Option MemberName := none

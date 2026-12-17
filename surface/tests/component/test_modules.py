@@ -470,6 +470,10 @@ pub fn run() -> result:word
         bare = relay.replace("`key`", "key")
         marked = relay.replace("`key`", "{key}")
         peer = relay.replace("for {name}", "for `key`").replace("apply,`key`)", "apply,{key})")
+        forwarded = peer.replace("pub fragment Give(", """  expand Ignore(..)
+fragment Ignore(place dst,syntax apply,syntax role)
+  dst = dst +% 0
+pub fragment Give(""")
         suffix = relay.replace("syntax `key`", "syntax {key}").replace("for {name}", "for key")
         suffix = suffix.replace("fn({role})", "fn({role}_Tag)").replace("part.right", "part_Tag.right")
         joined = provider.replace("fn({`key`})", "fn(role_`key`)").replace(" part.right", " role_part.right")
@@ -493,7 +497,7 @@ pub fragment Give(place dst,syntax apply,syntax {`key`}=Other)
         forms = {
             "direct": provider, "relay": relay, "bare": bare, "marked": marked, "selected": selected,
             "joined": joined, "peer": peer, "suffix": suffix, "quote": quote, "fixed": fixed,
-            "bare peer": bare_peer,
+            "bare peer": bare_peer, "forwarded peer": forwarded,
         }
         named = provider.replace("syntax `key`=Other,syntax name=Open", "syntax name")
         repeated = named.partition("pub fragment Give")[0] + """\
@@ -590,6 +594,12 @@ pub fragment Give(place dst,syntax apply,syntax key=base,syntax heading=fn({key}
                 self.assertNotEqual(report(readonly), active)
                 self.assertNotEqual(report(swap), active)
                 self.assertEqual(report(edit.replace("signature: spare", "signature edit: spare")), active)
+
+        prefixed = forwarded.replace("fn({role})", "fn(pre_{role})").replace("signature: ", "signature edit: pre_")
+        ambient = client.replace("  expand Give", "  static for key in [spare]\n    expand Give").replace("{Open}", "key")
+        swap = prefixed.replace("pre_spare.left", "pre_spare.right")
+        self.assertEqual((run(prefixed, ambient), run(swap, ambient)), (92, 19))
+        self.assertNotEqual(report(prefixed), report(swap))
 
         for binder, column, operand in (("idx", "{`choice`}", "`choice`"), ("`idx`", "idx", "{idx}")):
             with self.subTest(ordinal=binder):

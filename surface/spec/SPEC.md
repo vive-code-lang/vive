@@ -2284,6 +2284,8 @@ names in the same heading. If an input can name a column, a
 literal cell alone does not fix the name bound by that column.
 A private helper given the column’s original name as a fixed
 argument still binds its literal cell to that name.
+Forwarding a whole worker input MUST preserve its supplier.
+An unused copy of the input adds no role settings.
 A written type covers all names in its group or the root of a
 selected field. Unused role declarations remain private.
 

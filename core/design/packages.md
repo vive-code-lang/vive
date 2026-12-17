@@ -6634,6 +6634,12 @@ Review includes that declaration too. If a private helper declares
 `syntax kind` and the receiver passes the literal `kind`, the column
 keeps its name and selects only `tag_one`.
 
+Forwarding a whole syntax operand preserves its supplier. Suppose
+a helper issues `fn({role}):word` and also passes its inputs to
+`expand Ignore(..)`. If `Ignore` never uses `role`, that call
+adds no role settings. In `fn(pre_{role}):word`, a caller can
+still supply `spare` and select the helper’s `pre_spare`.
+
 In `fn(val tag_{slot} other:u8,edit pre_{slot}.bb.work:Holder):word`,
 both `tag_q` and `other` have the written type `u8`. The last
 input explicitly selects `bb.work` for editing. Changing the
