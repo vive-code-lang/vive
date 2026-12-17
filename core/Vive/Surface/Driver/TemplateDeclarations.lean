@@ -97,6 +97,7 @@ private def Sibling.product (d : Sibling) := !d.catalog && !d.deferredFields
 
 structure GuardCall where
   site : Nat
+  callee? : Option ExpansionTarget := none
   inputs : List String
   row? : Option Json := none
   exit? : Option Json := none
@@ -2259,30 +2260,38 @@ def Scopes.issuedFields (g : Scopes) (i : Nat) (active : Nat → Bool) (name mem
       | none => d.labels?.get.map (·.map render)
     fields.map fun field => {catalog := render pattern,column := render field,rows?}
 
-/-- Distinct invocations may forward different arguments through a
-    helper with the same contract. Show each entry once in this scope. -/
-private def distinct (uses : Array StepUse) : Array Json := Id.run do
-  let emit := fun (row : Json) (steps : List Nat) =>
-    if steps.isEmpty then row else row.setObjVal! "steps" (toJson steps.reverse)
-  if uses.size < 2 then return uses.map fun (row,step?) => emit row step?.toList
-  let mut printed : Std.HashMap (Json × Bool) Nat := {}
-  let mut output : Array (Json × List Nat) := #[]
-  for (row,step?) in uses do
-    let (earlier,next) := printed.getThenInsertIfNew? (row,step?.isSome) output.size
+def Scopes.targets (s : Scopes) : Array (Array (Option ExpansionTarget)) :=
+  s.groups.filterMap fun g =>
+    if g.visible && !g.expansions.isEmpty then some (g.expansions.map (·.callee?)) else none
+
+/-- Coalesce equal requirements with the same selected helpers in this scope.
+    Two suppliers can quote the same price and change independently. -/
+private def distinct (uses : Array StepUse) (project : StepUse → Json → α) : Array α := Id.run do
+  let emit := fun (u : StepUse) (steps : List Nat) =>
+    project u (if steps.isEmpty then u.row else u.row.setObjVal! "steps" (toJson steps.reverse))
+  if uses.size < 2 then return uses.map fun u => emit u u.step?.toList
+  let mut printed : Std.HashMap (Option ExpansionTarget × Json × Bool) Nat := {}
+  let mut output : Array (StepUse × List Nat) := #[]
+  for u in uses do
+    let (earlier,next) := printed.getThenInsertIfNew? (u.callee?,u.row,u.step?.isSome) output.size
     printed := next
     if let some i := earlier then
-      if let some step := step? then
+      if let some step := u.step? then
         output := output.modify i fun (fact,seen) =>
-          (fact,if seen.head? == step? then seen else step :: seen)
-    else output := output.push (row,step?.toList)
-  return output.map fun (row,steps) => emit row steps
+          (fact,if seen.head? == u.step? then seen else step :: seen)
+    else output := output.push (u,u.step?.toList)
+  return output.map fun (u,steps) => emit u steps
+
+private def sameUses (left right : Array StepUse) :=
+  let boundRow := fun (u : StepUse) (row : Json) => (u.callee?,row)
+  distinct left boundRow == distinct right boundRow
 
 def addExpansions (row : Json) (uses : Array StepUse) : Json :=
-  if uses.isEmpty then row else row.setObjVal! "expansions" (.arr (distinct uses))
+  if uses.isEmpty then row else row.setObjVal! "expansions" (.arr (distinct uses fun _ row => row))
 
 private def Scope.addUses (scope : Scope) (row : Json) :=
   let row := addExpansions row scope.expansions
-  if scope.exits.isEmpty then row else row.setObjVal! "exits" (.arr (distinct scope.exits))
+  if scope.exits.isEmpty then row else row.setObjVal! "exits" (.arr (distinct scope.exits fun _ row => row))
 
 abbrev exitForms := Frame.Logical.Layout.Line.transfers
 
@@ -2349,7 +2358,7 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
       let used := use.inputs.foldl (read out[i]!) (needed[i]!.getD {})
       needed := needed.set! i (some used)
       if let some row := use.row? then
-        out := out.modify i fun g => {g with expansions := g.expansions.push (stepUse plan? use.site row)}
+        out := out.modify i fun g => {g with expansions := g.expansions.push (stepUse plan? use.site row use.callee?)}
       if let some row := use.exit? then
         -- A supplied heading can also introduce a static iteration.
         -- Its worker exit belongs to the heading's enclosing scope.
@@ -2378,8 +2387,8 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
         if op == "if" && (g.parent != 0 || !rootCalls) && (!g.expansions.isEmpty || !g.exits.isEmpty) && g.definitions.isEmpty then
           if let some right := out[i+1]? then
             if right.parent == g.parent && right.selector == "static else" && right.definitions.isEmpty &&
-                !(out[i+2]?.any (·.parent == i+1)) && distinct g.expansions.reverse == distinct right.expansions &&
-                distinct g.exits.reverse == distinct right.exits then
+                !(out[i+2]?.any (·.parent == i+1)) && sameUses g.expansions.reverse right.expansions &&
+                sameUses g.exits.reverse right.exits then
               out := (out.set! i {g with visible := false}).set! (i+1) {right with visible := false}
               out := out.modify g.parent fun p => {p with expansions := p.expansions ++ g.expansions,exits := p.exits ++ g.exits}
               continue

@@ -1811,9 +1811,11 @@ For a caller-supplied fragment, the review follows matching columns
 in each explicit selector and records the reads on the call itself.
 The enclosing template reports any matching selections it reads in
 a static binding, condition or iteration before the call.
-Two plain arms with identical requirements can share one entry in
-the enclosing scope. Within each scope the reader keeps identical
-expansion entries once, in order of first use.
+Two plain arms can share an entry in the enclosing scope when their
+requirements and selected helpers agree, including nested calls.
+Within a scope, the reader records each such entry once, in order of
+first use. Distinct helpers keep their own entries even when they
+select members with the same spelling and value.
 An entry’s `constants` reports code reads in input types and selected
 defaults, including choices passed as a complete operand such as
 `Fee::{color}` or `Ink_{shade}::*.len`. The supplying file binds the

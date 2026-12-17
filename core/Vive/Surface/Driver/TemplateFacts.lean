@@ -856,6 +856,7 @@ private structure BodyReads where
 
 private structure Report where
   row : Json
+  callee? : Option ExpansionTarget := none
   cells : Constants := []
   /-- Operand names that affect an input requirement, an applied
       default, a nested choice or an assembly guard. -/
@@ -8317,7 +8318,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let local_ := if rowInputs.isEmpty then catalog.columnTypes else
     catalog.columnTypes.filter (·.traversal?.all fun t => t.site == f.definitionId || t.marked)
   let catalog := {catalog with columnTypes := received ++ local_}
-  return (⟨catalog.report row b.display,constants catalog.cells,required?,catalog.layouts,rowInputs ++ remote⟩,bodies)
+  return (⟨catalog.report row b.display,none,constants catalog.cells,required?,catalog.layouts,rowInputs ++ remote⟩,bodies)
 
 /-- Restore a protected root before looking up an input or applying rows. -/
 private def selectorName (t : Token) :=
@@ -11414,15 +11415,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let (operands,defaults) := projectedOperands b operands (← get).tuples (openDefault := true)
       let rebound := !defaults.isEmpty
       let ⟨f,line,keys,route,local_,links,inputs,loops,dispatch,procedural,sites,_⟩ := operands
-      let record (row : Json) (reads? : Option (List String)) (pos : Nat) (calls : List GuardCall) :
+      let record (callee? : Option ExpansionTarget) (row : Json) (reads? : Option (List String)) (pos : Nat) (calls : List GuardCall) :
           StateM Reads (List GuardCall) := do
         let reads? := reads? <|> if plan?.isSome && passed?.isSome then some [] else none
         let nested := reads?.isSome && (passed?.isSome || selectors.get.sites[j]?.getD 0 != 0)
         unless nested do
-          let row := stepUse plan? j row
+          let row := stepUse plan? j row callee?
           modify fun r => {r with expansions := if pos == r.expansions.size then r.expansions.push row else
             r.expansions.insertIdx! pos row}
-        return reads?.elim calls fun names => {site := j,inputs := names,row? := if nested then some row else none} :: calls
+        return reads?.elim calls fun names => {site := j,callee?,inputs := names,row? := if nested then some row else none} :: calls
       let caller? := caller?.filter fun _ => !branch || !received.get || enabled j
       if let some call := caller? then
         let site := if loops.isEmpty then 0 else selectors.get.sites[j]!+1
@@ -11475,7 +11476,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let supplied := lists.filterMap (·.row?)
           if supplied.isEmpty then row else row.setObjVal! "operandLists" (toJson supplied)
         let row := scope_.use (item.report row b.display)
-        guards ← record row (if branch then some call.names else none) (← get).expansions.size guards
+        guards ← record none row (if branch then some call.names else none) (← get).expansions.size guards
       let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) (plan? : Option ColumnDemand)
           (pending : List String) : HeaderScan (List GuardCall) := do
         let group? := plan?.map (·.holes)
@@ -11976,7 +11977,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     let (item,after) := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} displayed supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
                       (j != 0 && (!selectors.get.words.isEmpty || !loops.isEmpty && written.contains '`')) shared
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
-                    ({item with row,layouts := plainLayouts roles ++ item.layouts},after)
+                    let callee := ExpansionTarget.call g.definitionId (selectors?.elim #[] Scopes.targets)
+                    ({item with row,callee? := some callee,layouts := plainLayouts roles ++ item.layouts},after)
                 set {next with rowInputs := item.rowInputs ++ previous}
                 if after.rows.size > shared.rows.size || after.operands != shared.operands then
                   if let some k := key? then
@@ -11987,7 +11989,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let required? := if branch then item.required? else none
                 let names? := required?.map fun refs => target.operands.filterMap fun p =>
                   if !omitted p && refs.contains (Frame.Family.unbraced p.key) then some (operandText p) else none
-                calls ← record row names? pos calls
+                calls ← record item.callee? row names? pos calls
                 if seen then continue
                 modify fun r => {r with
                   reports := r.reports.insert use (b.subject,item)

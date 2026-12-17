@@ -409,10 +409,23 @@ structure ControlPlan where
   sites : Array (Option (Nat × Array Token))
   reads : List (Nat × String)
 
-abbrev StepUse := Json × Option Nat
+/-- The declarations selected by one expansion and each of its nested scopes.
+    The review uses these identities internally and publishes the requirements. -/
+inductive ExpansionTarget where
+  | call (declaration : String × Nat) (scopes : Array (Array (Option ExpansionTarget)))
+  deriving BEq
 
-def stepUse (plan? : Option ControlPlan) (j : Nat) (row : Json) : StepUse :=
-  (row,plan?.bind fun p => p.sites[j]!.map Prod.fst)
+instance : Hashable ExpansionTarget where
+  hash | .call declaration _ => hash declaration
+
+structure StepUse where
+  row : Json
+  step? : Option Nat
+  callee? : Option ExpansionTarget
+
+def stepUse (plan? : Option ControlPlan) (j : Nat) (row : Json)
+    (callee? : Option ExpansionTarget := none) : StepUse :=
+  ⟨row,plan?.bind fun p => p.sites[j]!.map Prod.fst,callee?⟩
 
 structure TemplateSchema where
   data : Json

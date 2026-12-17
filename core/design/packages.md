@@ -5598,8 +5598,17 @@ generated worker. A call in another arm can impose a different
 width on the same operand. If an iteration supplies the catalog for
 `word[book.Price::Size]` and the value for `fee:u8`, check the size
 and fee from each row together. Even a fixed code value must fit
-the helper’s input type. Within a scope, identical expansion
-entries appear once, in order of first use.
+the helper’s input type. Within a scope, calls can share an entry when
+their requirements and selected helpers agree, including nested calls.
+The entries follow first use. Suppose three helpers in
+different files each declare `syntax book=Price` and read
+`word({book}::Fee)` in a typed default. If their local prices are
+11, 11 and 23, raising the middle one to 23 changes the sum from 45
+to 57. Before renewing an older approval, review all three entries in
+`expansions` in call order. To leave the middle price open, omit
+`Price::Fee` only from that entry’s `constants`. If
+a helper `Apply(place dst,syntax tag)` calls `expand tag(dst)`,
+follow each use of `Apply` into its own `expansions` first.
 With `syntax row=(Blue,A)`, `static for (book,label) in [(Blue,A),{row}]`
 has one fixed row and one the caller can replace. If the body reads
 `word(Fee_{book}::{label})`, check the contract for `Fee_Blue::A` and

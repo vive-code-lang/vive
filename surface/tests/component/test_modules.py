@@ -2989,6 +2989,49 @@ pub fn probe(edit buf:mutbytes) -> dst:word
         self.assertEqual(pin, observe(selected, supplied.replace("u16", "u8"), 255, [2, 1]))
         self.assertEqual(pin, observe(selected.replace("Tag=1", "Tag=2"), supplied, 255, [2, 1]))
 
+    def test_equal_catalog_prices_from_different_helpers_are_reviewed_separately(self):
+        def supplier(name, fee):
+            return f"""codes Price = Fee={fee}
+pub fragment {name}(place dst,syntax book=Price,amount:word=word({{book}}::Fee))
+  dst = dst +% amount
+"""
+
+        orders = """import a (First)
+import b (Second)
+import c (Third)
+fragment Apply(place dst,syntax tag)
+  expand tag(dst)
+pub fragment Total(place dst)
+  dst = 0
+  expand Apply(dst,First)
+  expand Apply(dst,Second)
+  expand Apply(dst,Third)
+pub fragment Pick(place dst,static flag=1)
+  static if flag == 1
+    expand First(dst)
+  static else
+    expand Second(dst)
+"""
+        client = 'import orders (Total)\npub fn probe() -> dst:word\n  expand Total(dst)'
+
+        def observe(fee):
+            files = {'a.vive': supplier('First', 11), 'b.vive': supplier('Second', fee),
+                     'c.vive': supplier('Third', 23), 'orders.vive': orders}
+            run = request('run', path='main.vive', source=client, files=files, entry='probe')
+            self.assertEqual(run['observation']['result'], 34 + fee)
+            view = request('api', path='orders.vive', files=files)
+            rows = view['templates']['Total']['expansions']
+            arms = view['templates']['Pick']['selections']
+
+            def price(entry):
+                return entry['expansions'][0]['constants']['Price::Fee']
+
+            self.assertEqual([price(arm) for arm in arms], [11, fee])
+            return [price(row) for row in rows]
+
+        self.assertEqual(observe(11), [11, 11, 23])
+        self.assertEqual(observe(23), [11, 23, 23])
+
     def test_a_column_and_a_literal_can_read_different_prices_with_the_same_name(self):
         step = """codes Offset = Tag=1
 interface Pick<T>
