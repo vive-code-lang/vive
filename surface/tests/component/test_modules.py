@@ -7350,7 +7350,7 @@ fragment Row(syntax fee={Book}::{Kind},syntax piece={Volume}_Code::{Item})
         self.assertNotEqual(pin(files), pin({**files, "lib.vive": fixed.replace('"2"', '"5"')}))
 
     def test_a_projected_guard_retains_the_column_and_lexical_suppliers(self):
-        helper = """codes Gate_Switch columns cost:u8 idle:u8
+        helper = """codes Gate_Switch columns cost:u8 cold:u8
   Tag_On 0 9
 codes Bias = Mark=0
 pub fragment Visit(syntax names,syntax rows)
@@ -7361,7 +7361,7 @@ pub fragment Visit(syntax names,syntax rows)
       Pick 8
 """
         lib = """import helper (Visit)
-codes Gate_Switch columns cost:u8 idle:u8
+codes Gate_Switch columns cost:u8 cold:u8
   Tag_On 1 9
 codes Bias = Mark=1
 pub family Make(name)
@@ -7389,7 +7389,12 @@ fragment Select(syntax row,syntax threshold,syntax field=cost)
 fragment Decide(syntax amount,syntax threshold)
     static if amount == threshold"""
         suffix = member.replace("field=cost", "`suffix`=st").replace("{field}", "co`suffix`")
-        for form in (test, call, protected, member, suffix):
+        direct = """expand Select({Book}_Switch::Tag_{Kind},Bias::Mark)
+fragment Select(syntax row,syntax threshold,syntax field=cost)
+  static for `field` in [cold]
+    static if {row}.{field} == threshold"""
+        shadow = suffix.replace("  expand Decide(", "  static for {`suffix`} in [ld]\n    expand Decide(")
+        for form in (test, call, protected, member, suffix, direct, shadow):
             source = helper.replace(test, form)
             files = {"lib.vive": lib, "helper.vive": source}
             before, value = inspect(files)

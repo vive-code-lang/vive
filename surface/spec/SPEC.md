@@ -698,6 +698,9 @@ files, the review MUST retain each selection. This includes the
 supplied and lexical members that a `static if` reads to choose the row.
 If a guard selects a numeric field of a supplied member, the review
 MUST include that field from the member’s original supplier.
+The component that names the field keeps its written binding through
+a helper call, including when a local column shadows a different
+spelling of the input.
 If the row reads `(piece.text)`,
 the review MUST include that field’s bytes even when `piece` defaults
 to a member or another helper receives `piece.text` as an argument.

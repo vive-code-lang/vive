@@ -1423,8 +1423,12 @@ private def memberField? (args : Captured) (word : String) : Option Fixed := do
   let a ← argument? args key
   let (site,name) := a.column?.getD (a.site,a.text)
   let _ ← Source.memberParts? name
-  let field := if field.contains '`' then slotName args field else field
-  return {a with site,text := name ++ "." ++ bindLiterals args field,column? := none}
+  let bind := bindLiterals args
+  let field := if !field.contains '`' then bind field else
+    mapJoinedNames field (fun _ k =>
+      if k.front != '`' || !args.contains k then bind k else
+      ((argument? args k).filter (·.literal)).elim (marker k) (·.text)) bind
+  return {a with site,text := name ++ "." ++ field,column? := none}
 
 private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
     (passed : Captured) (closed := false) (slots : Captured := {}) (projected := false) : Captured :=
@@ -2059,13 +2063,15 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     if word.contains '`' then slotName args.get word else word
   -- In a projected helper a private bare column and a supplied
   -- interpolation can have the same name. Only the exact hole replaces it.
-  let bind := fun (loops : List Frame.Family) (text : String) (env : Keys) =>
+  let bind := fun (field : Bool) (loops : List Frame.Family) (text : String) (env : Keys) =>
     let env := if !text.contains '{' || outer?.isNone && loops.tail.isEmpty then env else
       env.fold (init := env) fun acc col _ =>
         let exact := marker col
         let captured := if outer?.isSome then known.get.contains col else
           loops.any (fun l => l.names.contains exact)
-        let acc := if captured then acc.insertIfNew exact exact else acc
+        -- A supplied member already fixes the catalog. Its field can
+        -- take a local ordinal while a differently quoted slot stays live.
+        let acc := if !field && captured then acc.insertIfNew exact exact else acc
         if col.front != '`' then acc else
         let key := Frame.Family.roleKey col
         let hole := marker key
@@ -2111,7 +2117,12 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
       else if let some (offset,_,_) := Frame.CodeColumns.operand? word then
         term := word.drop offset
       else
-        if supplied then out := fromLoops (suppliedCode b f.definitionId) known loops word ++ out
+        if supplied then
+          let read := suppliedCode b f.definitionId
+          if !test || loops.isEmpty || !word.contains '.' then out := fromLoops read known loops word ++ out
+          else
+            let (args,terms) := loopRows (bind true loops) known loops word
+            out := terms.toList.flatMap (read args) ++ out
         continue
       let root := fun (s : String) => if s.startsWith ".." then s.drop 2 else s
       let sites := if !named || loops.isEmpty || (root term).front != '{' then {} else origins i (root term)
@@ -2120,7 +2131,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
         if inside then bytes := selectableBytes b f.definitionId fixed known term ++ bytes
         else out := selectableCodes b f.definitionId fixed true known term ++ out
         continue
-      let (args,terms) := loopRows (bind loops) known loops term
+      let (args,terms) := loopRows (bind false loops) known loops term
       for name in terms do
         let name := nameOf args name
         let homes := sites.read (root name)
@@ -2959,7 +2970,9 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
       else pure {direct := collect loops text,layouts := numeric loops text}
     -- A projected guard uses the same supplied columns as the row it selects.
     let (control,next) :=
-      if (outer?.isSome || g.fields?.isSome) && projectedGuard selector then
+      if (outer?.isSome || g.fields?.isSome) && projectedGuard selector
+          (outer?.isSome && selector.contains '.' && (guardOperands f.definitionId selector).any
+            (fun term => (memberField? known.get term).isSome)) then
         ({layouts := numeric parent.loops selector : CatalogReads},cache)
       else (observe g.parent selector).run cache
     let (terms,after) := (g.definitions.toList.mapM fun (d : String × String) => observe i d.2).run next
@@ -7060,6 +7073,11 @@ private def selectedOperands (known bound : Captured) (aliases : Keys) (pairs : 
   written.zipWith (fun p q =>
     if omitted p then q else
     let raw := operandText p
+    -- Rewriting a quoted field component as a braced hole can select
+    -- a distinct column. Let the field reader use the written role.
+    if raw.contains '.' && raw.contains '`' && raw != operandText q &&
+        (guardOperands (p.begin_.path,1) raw 0).any (fun term => (memberField? known term).isSome)
+      then {q with text := raw} else
     if p.input.captured && !Vive.Text.hasPair raw ':' &&
         !((p.input matches .capture (.value _)) && raw.contains '{') then q else
     -- Issuing a cell by its column key preserves the supplier. Explicit

@@ -915,6 +915,10 @@ If `field` defaults to `cost`, `({row}.{field} + 0)` keeps that
 selection. With a protected input ``syntax `suffix`=st``,
 `` {row}.co`suffix` `` selects `cost` too. Changing an unused field
 of the same member leaves the approval valid.
+A private column named `` {`suffix`} `` replaces that exact hole.
+It leaves the protected component in `` {row}.co`suffix` `` bound
+to the input. If `field` is plain, a column named `` `field` ``
+likewise leaves the supplied `{field}` in `{row}.{field}` intact.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.
