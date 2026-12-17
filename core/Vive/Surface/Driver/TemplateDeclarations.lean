@@ -858,7 +858,7 @@ private def inputCells (ts : Array Token) (supplied : Token → Bool) := Id.run 
 
 def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
     (books? : Option Frame.Codes := none) (open? : Option Invocation := none) (offer := false)
-    (guarded? : Option Frame.DeclarationFamily := none) (picked? : Option String := none) :
+    (guarded? : Option Frame.DeclarationFamily := none) (picked? : Option String := none) (openRows := true) :
     Except String (Array Frame.RowOrigin × Array Token × CellAlternatives × Array Token) := do
   let e := Frame.Expansion.pack rows
   let raw ← lex file e.source 1
@@ -880,6 +880,7 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
   let ts := varies?.elim ts fun supplied =>
     inputCells ts (picked?.elim supplied fun name t => t.text != name && supplied t)
   let mode := if offer then some (fun _ => false) else varies?
+  let mode := mode.map fun supplied => ({supplied,openRows} : Frame.Logical.Static.Offer)
   let ts ← Frame.Logical.Static.expand none {sites := e.sites,codes} file ts mode
   let ts := Frame.Logical.renderedNames ts
   let resolved := if books?.isNone then ts else

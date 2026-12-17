@@ -155,16 +155,22 @@ def written (ts : Array Token) (first last removed : Nat) :=
 
 open scoped Vive.Analysis.ResultOrder Lean.Order
 
+/-- An issued initializer can have an open test inside a list whose
+    shape was supplied already. Only an open list admits unknown rows. -/
+structure Offer where
+  supplied : Token → Bool
+  openRows : Bool
+
 mutual
 
 def expand (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token)
-    (offer : Option (Token → Bool) := none) : Except String (Array Token) :=
+    (offer : Option Offer := none) : Except String (Array Token) :=
   let (pending,tokens) := RowBinding.rebind pending tables tokens
   if tokens.any (·.text == "static") then walk pending tables path tokens 0 [] #[] offer else .ok tokens
 partial_fixpoint
 
 def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
-    (levels : List Level) (out : Array Token) (offer : Option (Token → Bool) := none) : Except String (Array Token) := do
+    (levels : List Level) (out : Array Token) (offer : Option Offer := none) : Except String (Array Token) := do
   if i+1 ≥ tokens.size then return out.push tokens.back!
   let head := tokens[i]!
   let active := scope i levels
@@ -178,11 +184,11 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
     let parsed := read tables path tokens i
     -- A supplied slot may bind another value in the caller. Keep both
     -- arms for that row and evaluate its fixed neighbours normally.
-    let both := offer.any fun supplied =>
+    let both := offer.any fun o =>
       let control := FamilyDirective.operation tokens i
-      parsed.toOption.isNone ||
-        (control == "let" || control == "if") &&
-          (tokens.extract (i+2) (Rows.stop tokens i)).any supplied
+      let test := control == "let" || control == "if"
+      parsed.toOption.isNone && (o.openRows || test) ||
+        test && (tokens.extract (i+2) (Rows.stop tokens i)).any o.supplied
     let (kind,first) ← if both then pure (Directive.condition (some true),Rows.stop tokens i) else parsed
     let body ← area tables path tokens i first
     match kind with

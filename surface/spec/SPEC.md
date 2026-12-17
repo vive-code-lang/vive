@@ -1284,6 +1284,9 @@ plain or quoted cell in a supplied list, the review MUST follow the
 selected column through the receiving helper. If a row supplies a
 catalog and a member, the review MUST include their joint selection.
 Explicit holes in the same list keep their own bindings.
+If the helper omits an operand, its default MUST use that joint
+selection. Each selected name retains its supplier. This applies
+to code values, layout queries and indexed column types.
 When a caller can replace a list, the review MUST include the
 members and types a helper can select with the replacement.
 This holds for quoted columns and when a fixed row forwards

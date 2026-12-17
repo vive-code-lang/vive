@@ -4100,12 +4100,16 @@ pub fragment Read(place dst,syntax columns)
   expand Quote(dst,columns)
 """
         main = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,(Second,First))"
-        run = request("run", path="app.vive", source=main, files={"lib.vive": source}, entry="run")
-        self.assertEqual(run["observation"]["result"], 2917)
-        before = request("api", path="lib.vive", source=source)
-        for price in (17, 29, 31):
-            after = request("api", path="lib.vive", source=source.replace(f"={price}", "=256"))
-            self.assertEqual(before == after, price == 31)
+        guarded = source.replace("syntax columns)", "syntax columns,static active=0)").replace(
+            "  expand Quote(dst,columns)",
+            "  static if active == 1\n    expand Quote(dst,columns)\n  static else\n    dst = 0")
+        for lib, client in ((source, main), (guarded, main.replace("First))", "First),1)"))):
+            run = request("run", path="app.vive", source=client, files={"lib.vive": lib}, entry="run")
+            self.assertEqual(run["observation"]["result"], 2917)
+            before = request("api", path="lib.vive", source=lib)
+            for price in (17, 29, 31):
+                after = request("api", path="lib.vive", source=lib.replace(f"={price}", "=256"))
+                self.assertEqual(before == after, price == 31)
 
     def test_tuple_inputs_supply_joint_prices_to_a_default(self):
         lib = """codes A = A=31 B=17
@@ -9925,6 +9929,50 @@ pub fragment Read(place dst, syntax row=(Blue,A))
             after = request("api", path="lib.vive", source=edit)["fingerprint"]
             self.assertEqual(before != after, value != 13)
 
+    def test_helper_defaults_follow_a_supplied_column_beside_a_quoted_cell(self):
+        lib = """codes Fee_left = rows=3
+bytefields Lane_left_rows 3 item:u8@0
+table Cost_left_rows u16
+  3
+fragment Load(place dst,syntax name,price:word=word(name[0]))
+  dst = price
+fragment Pick(place dst,syntax k,syntax v,fee:word=word(Fee_{k}::{v}),size:word=Lane_{k}_{v}.extent)
+  expand Load(dst,Cost_{k}_{v})
+  dst +%= 100 *% fee +% 10 *% size
+fragment Rows(place dst,syntax xs,static flag)
+  static for (idle,spare) in {xs}
+    static if flag == 1
+      expand Pick(dst,idle,spare)
+    static else
+      dst = 0
+pub fragment Bind(place dst,syntax rows,static state=0)
+  static for rows in [right]
+    expand Rows(dst,[({rows},`rows`)],state)
+"""
+        app = """import lib (Bind)
+pub fn run() -> dst:word
+  static for {`left`} in [left]
+    expand Bind(dst,`left`,1)
+"""
+
+        def observe(source):
+            run = request('run', path='app.vive', source=app, entry='run', files={'lib.vive': source})
+            return run['observation']['result'], request('api', path='lib.vive', source=source)['fingerprint']
+
+        value, approval = observe(lib)
+        self.assertEqual(value, 333)
+        self.assertEqual(observe(lib.replace('u16\n  3', 'u16\n  7')), (337, approval))
+        for old, new, expected in (('rows=3', 'rows=7', 733), ('3 item:', '7 item:', 373),
+                                   ('u16\n  3', 'f64\n  7', 337)):
+            value, edited = observe(lib.replace(old, new))
+            self.assertEqual(value, expected)
+            self.assertNotEqual(approval, edited)
+
+        dormant = lib.replace('],state)', '],0)')
+        value, approval = observe(dormant)
+        self.assertEqual(value, 0)
+        self.assertEqual(observe(dormant.replace('u16\n  3', 'f64\n  7')), (0, approval))
+
     def test_a_typed_operand_keeps_the_supplied_column(self):
         lib = """codes Fee = first=2 third=4
 type Lane_first = u16
@@ -9968,7 +10016,13 @@ fragment Rows(place dst,syntax xs)
     static for {y} in [right]
       expand Rows(dst,[({x},`y`)])
 """
-        for heading, args, fee in ((same, '', 1), (same, ',left', 4), (independent, ',x,`y`', 2)):
+        rebound = """pub fragment Read(place dst,syntax alias=left)
+  static for alias in [right]
+    static for rows in [left]
+      expand Rows(dst,[(rows,`rows`)])
+"""
+        for heading, args, fee in ((same, '', 1), (same, ',left', 4), (independent, ',x,`y`', 2),
+                                   (rebound, ',rows', 1)):
             lib = rows + heading
             app = f'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst{args})'
             value = request('run', path='app.vive', source=app, files={'lib.vive': lib}, entry='run')

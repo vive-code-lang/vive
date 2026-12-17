@@ -486,7 +486,7 @@ private def staticSlots (f : Frame.DeclarationFamily) :=
     if p.input matches .capture .constant then keys.insert p.key p.key else keys
 
 private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin)
-    (known : TypeOperands) (text : String) (actual : Array Token) (annotation := false) : TypeOperands := Id.run do
+    (known : TypeOperands) (text : String) (actual : Array Token) (annotation := false) (supplied := false) : TypeOperands := Id.run do
   let slots := Core.deferredIndex fun _ => staticSlots f
   let text := issuedPieces text f.names.contains (fun k => slots.get.contains k)
   let .ok raw := lex f.file text 1 | return known
@@ -503,6 +503,7 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
   if expected.size == actual.size then
     for k in expected, t in actual do
       unless selected k.text do continue
+      if supplied && (Frame.ownerAt? sites t.toSite).isNone then continue
       let word := Source.labelPath t.text
       -- A fixed prefix can select several layouts through a residual word.
       let residual := word.front != '{' && word.contains '{'
@@ -600,33 +601,51 @@ private def inactiveHeaders (root : Frame.DeclarationFamily) (rows : Array Frame
     | _ => pure ()
   return false
 
+/-- A symbolic word or condition can admit a branch. An ordinary
+    list still needs its original input and supplier. -/
+private def statementControl? (root : Frame.DeclarationFamily) (rows : Array Frame.ExpandedRow) :=
+  let control := rows.any fun row =>
+    let op := Frame.FamilyDirective.control? row.text.toSubstring.trimLeft
+    op == some "if" || op == some "let"
+  if control then some root else none
+
+private structure DefaultRow where
+  sites : Array Frame.RowOrigin
+  tokens : Array Token
+  offered : Bool
+
 private structure IssuedDefaults where
   inactive := false
   types : TypeOperands := {}
   fixed? : Option (Thunk TypeOperands) := none
-  sites : Array Frame.RowOrigin := #[]
-  defaults : Std.HashMap String (List (Array Token)) := {}
+  defaults : Std.HashMap String (List DefaultRow) := {}
 
 /-- Token line identifies the receiving slot. A selected token's source
     site instead identifies the column that supplied it. -/
-private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPath) : Option IssuedDefaults := do
+private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPath)
+    (assigned? : Option Invocation := none) : Option IssuedDefaults := do
   let file := path.root.file
-  let invoked ← path.call?.get
+  let invoked ← assigned? <|> path.call?.get
   let site ← invoked.site?
-  let call := invoked.withConstants path.root
+  -- Keep both arms of an unbound test in a supplied list. The
+  -- binder still evaluates conditions fixed by that same row.
+  let offered := assigned?.isSome
+  let call := if offered then invoked.inputCall else invoked.withConstants path.root
   -- One row can supply a literal where another supplies an open word.
   -- Issue the expression with its own columns before reading its uses.
-  let cells := if path.multiple then call.use.values.filter (residualCapture path) else #[]
+  let cells := if path.multiple && !offered then call.use.values.filter (residualCapture path) else #[]
   let bindings := cells.map fun v =>
     Frame.FamilyFragment.captured site (Frame.FamilyFragment.captureInputs call.use) {v with binding := .value none}
   let (rows,operands) := initializerRows {call with headers := call.headers ++ bindings} site
+  let control? := if offered then statementControl? path.root call.headers else none
   let headers := if path.multiple then call.headers.size else 0
-  let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some (codes file))).toOption
-  let words := Thunk.mk fun _ => residualWords path call sites
+  let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some (codes file)) assigned?
+    (guarded? := control?) (openRows := false)).toOption
+  let words := Thunk.mk fun _ => if offered then {} else residualWords path call sites
   let first := call.headers.size + 1
   let offset := first + cells.size
   let mut bound := words
-  let mut defaults : Std.HashMap String (List (Array Token)) := {}
+  let mut defaults : Std.HashMap String (List DefaultRow) := {}
   let mut found := {}
   let mut start := 0
   for j in [:ts.size] do
@@ -666,9 +685,9 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
         if t.role matches .ordinary then t else
           let root := t.operandName
           if (Frame.CodeLabel.written? root.text actual (i+1) 2).isSome then root else t
-      found := initializerPairs call.use.family sites found d actual
+      found := initializerPairs call.use.family sites found d actual (supplied := offered)
       if actual.any (fun t => t.text == "::" || t.text == "[") then
-        defaults := defaults.insert d (actual :: defaults.getD d [])
+        defaults := defaults.insert d (⟨sites,actual,offered⟩ :: defaults.getD d [])
   -- Computing a name consumes its arithmetic operands. Preserve
   -- their token sites so a forwarded catalog keeps its supplier.
   for i in [:raw.size] do
@@ -679,12 +698,31 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
     let stop := Frame.Logical.Calls.through raw.size (fun j => raw[j]!.text != "}") (i+1)
     let amount := raw.extract (i+1) stop
     if amount.any (fun t => t.text == "::" || t.text == "[") then
-      defaults := defaults.insert d (amount.map (residualToken words) :: defaults.getD d [])
+      defaults := defaults.insert d (⟨sites,amount.map (residualToken words),offered⟩ :: defaults.getD d [])
   let types := if path.multiple then found.map fun _ values => values.reverse else found
   let inactive := !operands.isEmpty &&
     !ts.any (fun t => t.line >= offset && t.text == ":=") &&
     (path.closed || inactiveHeaders path.root call.headers)
-  return {types,defaults,inactive,sites := if defaults.isEmpty then #[] else sites}
+  return {types,defaults,inactive}
+
+/-- A public spelling can select a different column even if it never
+    reaches this helper. Each issued row retains its own token sites. -/
+private def offeredDefaults (codes : String → Frame.Codes) (path : CallPath)
+    (subject : String) (original : IssuedDefaults) : IssuedDefaults := Id.run do
+  if original.inactive || !path.selected || !openSyntax path then return original
+  let some node := path.marked?.bind Thunk.get <|> path.call?.get | return original
+  let formals := placeholders node.use.family
+  unless node.use.omitted.any (fun p => p.source.contains '{' ||
+      !(mentions formals.get {} p.source).isEmpty) do return original
+  let mut defaults := original.defaults
+  let mut types := original.types
+  for c in path.listCalls subject node #[] do
+    let some issued := issuedInitializers? codes path (some c) | continue
+    defaults := issued.defaults.fold (init := defaults) fun ds text rows =>
+      ds.insert text (rows ++ ds.getD text [])
+    types := issued.types.fold (init := types) fun ts text items =>
+      items.foldl (fun ts item => ts.record text item) ts
+  return {original with defaults,types}
 
 /-- When annotations and defaults consume all syntax, their issued
     types settle the layout. A catalog or body use can read another name. -/
@@ -3085,11 +3123,14 @@ private def initializerReads? (b : Review) (site : Origin) (text : String) :
   let rows ← issued.get.defaults[text]?
   if b.priced then return ([],[])
   let written := Frame.rowTemplate (codeTokens site text).pop
-  let use := SelectorUse.initializer issued.get.sites written
   let mut reads := []
   let mut columns := []
   for row in rows do
-    let (values,fields) := openSelections b site {} (.pure {}) row use
+    -- A synthesized argument belongs to the eventual caller. A literal
+    -- supplied by the same column can still select a private declaration.
+    let hidden? := if row.offered then some (fun t : Token => (Frame.ownerAt? row.sites t.toSite).isNone) else none
+    let (values,fields) := openSelections b site {} (.pure {}) row.tokens (.initializer row.sites written)
+      hidden? (joint := row.offered)
     reads := values ++ reads
     columns := fields ++ columns
   return (reads,columns)
@@ -4871,14 +4912,6 @@ private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : Ca
         guard (!(b.names (suppliedOrigin file sites t).1).tables.contains name)
   guard (!terms.isEmpty)
   return (terms,fixed)
-
-/-- A symbolic word or condition can admit a branch. An ordinary
-    list still needs its original input and supplier. -/
-private def statementControl? (root : Frame.DeclarationFamily) (rows : Array Frame.ExpandedRow) :=
-  let control := rows.any fun row =>
-    let op := Frame.FamilyDirective.control? row.text.toSubstring.trimLeft
-    op == some "if" || op == some "let"
-  if control then some root else none
 
 /-- Expose an operand before static evaluation, keeping the columns
     that identify its lexical suppliers. The binder owns earlier controls. -/
@@ -10088,7 +10121,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           (g.parameters.any fun p =>
             (path.selected && (path.closed || path.optional) && !p.input.captured) ||
               p.default?.any (fun text => text.contains '{' || text.contains '`' ||
-                path.selected && Vive.Text.hasPair text ':') || match p.input with
+                path.selected && (Vive.Text.hasPair text ':' || !(mentions (placeholders g).get {} text).isEmpty)) ||
+              match p.input with
               | .capture (.value (some ty)) => ty.val.contains '{' || ty.val.contains '`'
               | _ => false) &&
           !(straight && path.steps.head?.any (·.columns.length == 1) &&
@@ -10104,7 +10138,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let issued := (issuedInitializers? books {path with call?}).getD {}
                 let fixed? := if !path.optional then none else path.marked?.map fun node => Core.deferredIndex fun _ =>
                   ((issuedInitializers? books {path with call? := node}).getD {}).types
-                {issued with fixed?}
+                offeredDefaults books path b.subject {issued with fixed?}
               modify fun r => {r with initializers := r.initializers.insert key choices}
               pure (some choices)
         -- Open alternatives share the same invocation of the closed column.

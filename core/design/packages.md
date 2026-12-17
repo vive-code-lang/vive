@@ -4979,6 +4979,22 @@ If an imported helper declares `syntax item, n:word=item`, passing
 `Prices[i]` as `item` supplies the indexed default for `n`. Check
 `item` under that expansion’s `columnTypes`. Passing `n` explicitly
 leaves this default unused.
+Suppose a fragment declares `syntax rows=left` and passes
+`` [({rows},`rows`)] `` inside `static for rows in [right]`.
+A caller can pass `` `left` `` from `` static for {`left`} in [left] ``.
+The pair then supplies `left` and `rows`.
+If the helper binds the pair as `k,v` and defaults to
+`word(Cost_{k}_{v}[0])`, check `Cost_left_rows` in `columnTypes`.
+If a further helper receives `Cost_{k}_{v}` as `name`, the default
+`word(name[0])` reads the same table. Changing its result from
+`word` to `f64` changes the approval. Changing a table value
+while keeping that result type does not.
+The same default counts inside `static if flag == 1` when a
+caller can supply `1`, even if `flag` defaults to `0`. If the
+helper always receives `0`, that arm does not read the table.
+An open condition does not change how many columns an offered
+tuple must bind. For a fixed pair `(Pick,Spare)`, renaming both
+fields can select either member, leaving `Other` private.
 If `syntax field=fee[0]` completes `Prices::{field}`, check both
 `columnTypes` and `constants`. The default selects a column and
 a caller can still pass a scalar member.
