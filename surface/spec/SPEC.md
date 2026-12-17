@@ -6230,6 +6230,11 @@ where the quote was written. `static for k in U` iterates that same
 catalog. A place operand `U` reads the selected cell with the scope
 of each index. If the supplying fragment bound the quoted key itself,
 each operand uses the selected cell.
+A public input can also name the column itself. In `static for key in [Active]`,
+passing `Gate` for `syntax key` makes `Gate::On` select `Active::On`.
+The review MUST include that member when the column can supply it.
+A protected column name supplied as `` {`key`} `` keeps its exact
+spelling when a nested helper reads a selected default.
 When a bare syntax input leaves both `` `key` `` and
 `` {`key`} `` private, the whole `` `key` `` catalog
 uses the quoted column. A component such as `` `key`_Fee ``

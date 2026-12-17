@@ -1105,7 +1105,8 @@ def CallPath.roleCalls (path : CallPath)
     for role in ambient key do
       let name := Frame.Family.roleKey role
       let header := ambientHeader path.root.firstLine [role] [slot]
-      for actual in [name,"`" ++ name ++ "`"] do
+      -- A braced caller operand can select this exact protected column.
+      for actual in ([name,"`" ++ name ++ "`",role]).eraseDups do
         let some call := bind key actual (some header) | continue
         calls := calls.push {call with openValues := call.openValues.insert (ambientCell slot) label}
   return calls

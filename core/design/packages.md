@@ -6039,6 +6039,15 @@ The caller can supply a protected column. Under
 can supply `{gate}` as one even inside `static for gate in [0]` in
 `Bind`. Review the layout a helper reads when that input enables the call.
 This applies to both `syntax gate` and `syntax gate=0`.
+Passing `` {`Y`} `` itself can select a different name in a
+helper's default. Review the member in the file that supplied its
+catalog.
+
+Suppose a public `syntax key=Other` names the column in
+`static for key in [Active]`. Passing `Gate` for `key` makes
+`static if Gate::On == 1` read `Active::On`. Review `Active::On`
+before renewing the approval. A wholly literal `Gate::On` used only
+when the column has a different name stays private.
 
 The first segment can itself be open. Suppose a caller supplies
 `[{Slot}_left]`. The nearest marked column at the read or forwarding

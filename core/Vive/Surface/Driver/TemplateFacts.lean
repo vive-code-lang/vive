@@ -5734,8 +5734,17 @@ private def directColumns (path : CallPath) (source : String) (columns : List St
   let ts := rejoinedTokens source raw true
   let mut used := ({} : Std.HashSet String)
   let mut positions := ({} : ColumnHeads)
+  let renamed := (columns.map Frame.Family.roleKey).filter inputs.contains
+  -- An input used as a column name can take the exact spelling of
+  -- a catalog in an otherwise literal statement. Replay that name.
+  let mut heads := []
   for i in [:ts.size] do
     let (head,field?,last) := selectorAt ts i
+    if !renamed.isEmpty && field?.isSome && (Identifier.valid head || Frame.Family.bracedName head) then
+      let colon := ts[last-2]!
+      positions := positions.insert (colon.line,colon.column) true
+      heads := ts[i]!.text :: heads
+      continue
     unless field?.isSome && (head.contains '{' || head.contains '`') &&
         !Frame.Family.bracedName head do continue
     let keys := mentions inputs {} head
@@ -5743,6 +5752,9 @@ private def directColumns (path : CallPath) (source : String) (columns : List St
     let colon := ts[last-2]!
     positions := positions.insert (colon.line,colon.column) (head.front == '{' || head.front == '`')
     used := keys.fold (init := used) fun s k => s.insert k
+  let joined := used
+  heads := heads.eraseDups
+  used := if heads.isEmpty then used else used.insertMany renamed
   guard (!used.isEmpty)
   -- A receiving slot can have a different name in the public fragment.
   -- Reissue the actual public operand along the same chain of binders.
@@ -5759,7 +5771,11 @@ private def directColumns (path : CallPath) (source : String) (columns : List St
   -- declared spelling. A renamed column can offer every protection.
   let names := (columns.flatMap fun k =>
     if inputs.contains (Frame.Family.roleKey k) then roleSpellings k else [k,marker k]).eraseDups
-  let roles := fun k => if slots.any (·.1 == Frame.Family.roleKey k) then names else []
+  let roles := fun k =>
+    let key := Frame.Family.roleKey k
+    let candidates := slots.filter (·.1 == key)
+    let fields := if candidates.any (fun p => joined.contains p.2) then names else []
+    if candidates.any (fun p => renamed.contains p.2) then heads ++ fields else fields
   let exterior := fun k => slots.filterMap fun (key,role) =>
     if key == Frame.Family.roleKey k && ids.contains role then some (marker ("`" ++ role ++ "`")) else none
   let issued := if names.isEmpty then #[] else path.roleCalls roles exterior
@@ -5788,6 +5804,8 @@ private def roleTerms (origin : ColumnOrigin) (node : Invocation) (positions : C
     let colon := ts[stop-2]!.toSite
     let pos := (colon.sourceLine-headers,sites[colon.sourceLine-1]!.column colon.sourceColumn)
     let some leading := positions[pos]? | continue
+    if leading && origin == .defaulted && t.toSite.sourceLine > headers &&
+        (sites[t.toSite.sourceLine-1]!.token t.toSite.sourceColumn matches .literal) then continue
     if leading && origin != .defaulted then
       let owner := t.toSite.sourceLine
       unless origin == .explicit && call.headers.size < owner && owner ≤ headers do continue
@@ -5795,8 +5813,8 @@ private def roleTerms (origin : ColumnOrigin) (node : Invocation) (positions : C
     out := out.push (ts.extract i stop)
   return (sites,out)
 
-private def hasColumnMember (text : String) :=
-  (text.contains '{' || text.contains '`') && Vive.Text.hasPair text ':'
+private def hasColumnMember (columns : Bool) (text : String) :=
+  (columns || text.contains '{' || text.contains '`') && Vive.Text.hasPair text ':'
 
 private def directPrices (b : Review) (f : Frame.DeclarationFamily) (scopes : Scopes) (line : Nat)
     (loops : List Frame.Family) (stable : Bool) : Nat × Observed := Id.run do
@@ -5813,7 +5831,7 @@ private def directPrices (b : Review) (f : Frame.DeclarationFamily) (scopes : Sc
     let mut seen := Std.HashSet.ofList [f.body[line]!]
     for j in [stop:f.body.size] do
       let text := f.body[j]!
-      if scopes.sites[j]? != scopes.sites[line]? || !hasColumnMember text ||
+      if scopes.sites[j]? != scopes.sites[line]? || !hasColumnMember (!loops.isEmpty) text ||
           Frame.FamilyDirective.invokes text.toSubstring || Frame.FamilyDirective.control text.toSubstring.trimLeft ||
           Frame.FamilyBody.groupEnd f.body j 0 true != j+1 then break
       stop := j+1
@@ -6718,7 +6736,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
               for ref in offeredTypes view typed a do
                 reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
       unless indexed do continue
-      if f.statements && nextPrice ≤ i && hasColumnMember grouped then
+      if f.statements && nextPrice ≤ i && hasColumnMember (!loops.isEmpty) grouped then
         let (stop,members) := directPrices view f scopes i loops stable
         nextPrice := stop
         reads := members ++ reads

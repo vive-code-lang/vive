@@ -2697,6 +2697,15 @@ codes Price_Y = N=4
             edit = request("api", path="lib.vive", source=lib.replace("N=4", "N=5"))
             self.assertEqual(grant["fingerprint"] != edit["fingerprint"], bool(want))
 
+        for name in ("Gate_T", "`Gate_T`", "{Gate_T}", "{`Gate_T`}"):
+            lib = prices + column.replace("syntax key)", "syntax key=Other)").replace("Gate_T::On", name + "::On")
+            app = f"import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,Y,{name})"
+            got = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+            self.assertEqual(got["observation"]["result"], 4)
+            facts = request("api", path="lib.vive", source=lib)["templates"]["Read"]["constants"]
+            self.assertEqual(facts["Gate_yes::On"], 1)
+            self.assertNotIn("Gate_T::On", facts)
+
     def test_review_a_private_catalog_completed_by_two_caller_columns(self):
         fees = """codes Book_w_z = N=7
 pub fragment Step(place dst,syntax name,n:word=word({name}::N))
@@ -6522,7 +6531,13 @@ pub fn run() -> dst:word
 
         literal = lib.replace('Relay(dst,S)', 'Relay(dst,`S`)')
         self.assertEqual(observe(literal, cells)[0], 26)
-        self.assertEqual(observe(literal, cells.replace("for {item}", "for item"))[0], 26)
+        plain = cells.replace("for {item}", "for item")
+        value, review = observe(literal, plain)
+        self.assertEqual(value, 26)
+        self.assertEqual(observe(literal, plain.replace("Right=2", "Right=3")), (value, review))
+        raised, changed = observe(literal, plain.replace("S=17", "S=18"))
+        self.assertEqual(raised, 27)
+        self.assertNotEqual(changed, review)
 
         value, review = observe(lib, cells)
         self.assertEqual(value, 6)
