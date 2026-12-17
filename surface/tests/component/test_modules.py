@@ -4733,6 +4733,28 @@ pub fn run(edit data:mutbytes):word
                       entry="run", inputs=["hex:aaaaaaaaaaaaaaaa"])
         self.assertEqual(run["observation"]["mutableBytes"], [[2, 1, 1, 2, 170, 170, 170, 170]])
 
+    def test_repeated_rows_keep_the_prices_selected_by_a_protected_input(self):
+        lib = """codes Fee_A = L=1 R=3
+codes Fee_B = L=2 R=4
+fragment Read(place dst, syntax book, syntax labels)
+  static for side in labels
+    dst = dst *% 10 +% word(Fee_{book}::{side})
+fragment Relay(place dst, syntax key)
+  static for (key,lane) in [(A,L),(B,R),(A,L)]
+    expand Read(dst,key,[lane])
+pub fragment Quote(place dst, syntax name=A)
+  dst = 0
+  expand Relay(dst,name)
+"""
+        app = "import lib (Quote)\npub fn main() -> dst:word\n  static for {`Y`} in [B]\n    expand Quote(dst,"
+        pins = []
+        for body, expected in ((lib, 242), (lib.replace("L=2", "L=7"), 747)):
+            for term, value in (("B", 141), ("`Y`", expected)):
+                run = request("run", source=app + term + ")\n", path="app.vive", files={"lib.vive": body}, entry="main")
+                self.assertEqual(run["observation"]["result"], value)
+            pins.append(request("api", path="lib.vive", source=body)["fingerprint"])
+        self.assertNotEqual(*pins)
+
     def test_repeated_cells_keep_their_ordinals_in_a_computed_selector(self):
         wire = """codes Fee_0 = Last=1
 codes Fee_1 = Last=2

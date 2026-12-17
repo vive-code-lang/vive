@@ -6210,7 +6210,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     (f : Frame.DeclarationFamily) (target : NestedUse) (loops : List Frame.Family)
     (inputs : Thunk Keys) (scopes : Thunk Scopes) (links : Thunk Links) (paths : Array ColumnPath)
     (carried : Std.HashMap String RowOperand) (inherited? : Option OperandRelay) :
-    Option (Option OperandRelay × StateM Reads (Array (Std.HashMap String RowOperand))) := do
+    Option (Option OperandRelay × StateM Reads (Array (Std.HashMap String RowOperand) × Option Nat)) := do
   -- Each header sees the enclosing column. The call sees the last one.
   let subject := b.subject
   let open_ := !path.closed
@@ -6362,13 +6362,22 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
           constants (selectableCodes b a.site {} false (.pure {}) a.text)
         {text := a.text,reads}
       values.insert k (.supplied ⟨false,value,link⟩)
+  let batch := fun (choices : IssuedSlots) =>
+    -- A list or expression may stay with the caller in just one offer.
+    -- Equal first uses identify a batch only when the same slots are
+    -- supplied throughout. An open call carries its own row first.
+    let same := choices.size > 1 && choices.all (fun xs =>
+      xs.isEqv choices[0]! (fun a c => a.1 == c.1))
+    let first? : Option Nat := if same then some (if open_ then 1 else 0) else none
+    let rows := choices.map supply
+    (if open_ then #[carried] ++ rows else rows,first?)
   let forward := fun (offers : Array ColumnOffer) =>
     if !forwards.get then none else
     let keys := (projected.filter follows).map (·.key)
     if keys.isEmpty then none else
       some ({names := formals.get.filter fun _ k => keys.contains k,offers} : OperandRelay)
   if path.closed then
-    return (forward #[],pure ((← read (← path.issue true) [] {}).1.map supply))
+    return (forward #[],pure (batch (← read (← path.issue true) [] {}).1))
   -- A relay of already chosen cells has no new column to read.
   -- Reissuing all its ancestor's choices here would combine this
   -- row with every other row in the same invocation.
@@ -6376,7 +6385,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let chosen := fun (p : Operand) => relay p && (input? links.get (operandText p)).any fun a =>
       !a.argument && Identifier.valid a.text
     if loops.isEmpty && given.all chosen then
-      return (forward parent.offers,pure #[carried])
+      return (forward parent.offers,pure (#[carried],none))
   let quotes := requested.filterMap fun k =>
     let name := Frame.Family.roleKey k
     if peers.contains name then some (marker ("`" ++ name ++ "`")) else none
@@ -6410,7 +6419,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
             rows := rows ++ fresh
         modify fun r => {r with operandIssues := r.operandIssues.insert issue rows}
         pure rows
-    return #[carried] ++ choices.map supply)
+    return batch choices)
 where
   suffixPart (word : String) :=
     let name := Source.memberName word
@@ -6425,7 +6434,8 @@ where
     let books? := if computed then some (b.issuedBooks file) else none
     let guarded? := if !path.closed && cols.any (fun r =>
       Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "if") then some path.root else none
-    let (sites,tokens,_,_) ← (issuedSpelling file (cols.push site) 0 true books? (guarded? := guarded?)).toOption
+    let headers := if path.multiple && !path.closed then cols.size else 0
+    let (sites,tokens,_,_) ← (issuedSpelling file (cols.push site) headers true books? (guarded? := guarded?)).toOption
     let mut rows := #[]
     let static := path.closed && params.any (fun p => p.input matches .capture .constant)
     let mut symbolic : Std.HashSet String := {}
@@ -10199,7 +10209,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let operands? := if !late && prior?.isNone then none else callPath?.bind fun path =>
           issuedOperands path b templates f target loops inputs selectors links choices_ carried prior?
         let relay? := operands?.bind Prod.fst
-        let readings ← (operands?.map Prod.snd).getD (pure #[carried])
+        let (readings,first?) ← (operands?.map Prod.snd).getD (pure (#[carried],none))
         let count := (← get).tuples.size
         let tuple? := if target.operands.any suppliedTuple then some count else none
         if tuple?.isSome then
@@ -10478,10 +10488,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   (b.tuplePath? <|> b.callPath?).bind fun p => p.enter g.definitionId selectors j []
                 let marked := selectedInputs (callPath? <|> tuplePath?) actuals
                 let use := (g.definitionId,actuals,slots.toList,project?,name?,scope_,issuer?,marked,b.pending)
-                -- Every closed row supplies the same slots. The first use
-                -- also identifies the remaining inputs and enclosing scope,
-                -- so an equal use would repeat this entire batch.
-                if i == 0 && readings.size > 1 && callPath?.any (·.closed) then
+                if first? == some i then
                   let (repeated,next) := relays.containsThenInsert use
                   relays := next
                   if repeated then break
