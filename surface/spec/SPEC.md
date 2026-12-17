@@ -6871,6 +6871,8 @@ A syntax input that supplies all or part of `static`, `for`,
 statement iteration, including the filters on its rows. A keyword
 assignment MUST still hold when projecting caller-controlled columns
 for a guarded layout.
+When a keyword defaults to an earlier input, overriding the keyword
+MUST preserve the earlier input’s choices within the selected rows.
 When a helper receives a fixed list and a replaceable catalog,
 review MUST retain each supplying file’s selected members even
 if their names and values coincide. For a replaceable list, review

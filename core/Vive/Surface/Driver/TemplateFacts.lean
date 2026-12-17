@@ -5654,6 +5654,13 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
     let complete := if supplied then !independentNames invoked ts else selected?.elim path.closed Prod.snd
     return (prices,fields,names,complete)
+  -- One keyword or column assignment can spell a nonexistent type
+  -- while another selects a layout. Keep the reached rows together.
+  let resolvedLayouts := fun (names : Option TypeOperands) =>
+    if !typed then names else names.map fun choices =>
+      choices.map fun _ refs =>
+        let resolved := refs.filter fun a => !(nominalMatches b.providers a).isEmpty
+        if resolved.isEmpty then refs else resolved
   let suppliedRows : CallPath → Option Invocation → Bool → Option BodyRead := fun path concrete? exact => do
     -- Omitting a syntax word must still test each supplied tuple.
     let root ← concrete? <|> if symbolic?.isNone then path.call?.get else
@@ -5698,13 +5705,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         if let .ok (_,ts,_,_) := issuedSpelling file marked headers true (some books) (some invoked)
             (guarded? := some path.root) then
           complete := !ts.any (fun t => t.line > headers && t.text != "<eof>")
-    -- One assignment can spell a nonexistent type while another
-    -- selects a layout supplied by a column.
-    names := if !typed then names else names.map fun choices =>
-      choices.map fun _ refs =>
-        let resolved := refs.filter fun a => !(nominalMatches b.providers a).isEmpty
-        if resolved.isEmpty then refs else resolved
-    return (prices,fields,names,complete)
+    return (prices,fields,resolvedLayouts names,complete)
 
   let rows? := if supplied && invoked.openValues.isEmpty then none else (call.rows columns lines).toOption
   let controls? := if !openRow then none else rows?.bind fun rows =>
@@ -5733,7 +5734,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
       if let some names := names then
         layouts := some <| names.fold (init := layouts.getD {}) fun m k items =>
           m.insert k (m.getD k [] ++ items)
-    if emitted then return keep (prices,indexes,layouts,ready)
+    if emitted then return keep (prices,indexes,resolvedLayouts layouts,ready)
   guard available.isSome
   if supplied then return keep (← suppliedRows path none true)
   return keep (← issue path invoked (← rows?) [])

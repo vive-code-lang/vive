@@ -4346,6 +4346,25 @@ pub fragment Read(place dst,syntax op)
                     self.assertEqual(run["observation"]["result"], expected + fee)
                 self.assertNotEqual(first, request("api", source=edit, path="lib.vive")["fingerprint"])
 
+    def test_an_overridden_iteration_word_keeps_the_selected_column(self):
+        source = """type Lane_for_for_A = u8[3]
+type Lane_while_for_A = u8[4]
+type Lane_while_for_B = u8[5]
+pub fragment Read(place dst,syntax seed,syntax op={seed})
+  static {op} i,k in [A,B]
+    static if i == 0
+      dst = sizeof<Lane_{seed}_{op}_{k}>()
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,while,for)\n"
+        reports = []
+        for text, value in ((source, 4), (source.replace("u8[4]", "u8[7]"), 7),
+                            (source.replace("u8[5]", "u8[7]"), 4)):
+            run = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": text})
+            self.assertEqual(run["observation"]["result"], value)
+            reports.append(request("api", path="lib.vive", source=text)["fingerprint"])
+        self.assertNotEqual(reports[0], reports[1])
+        self.assertEqual(reports[0], reports[2])
+
     def test_omitted_list_follows_the_forwarded_static_name(self):
         inner = """codes Low_Cost = Value=11
 codes High_Cost = Value=12

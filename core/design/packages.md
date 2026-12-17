@@ -993,6 +993,11 @@ Review both layouts. If the header uses `i,k in [A,B]`
 and the body runs only for `i == 0`, changing `Lane_for_B` does
 not require approval for this read.
 
+With `syntax seed,syntax op={seed}`, callers can override `op`.
+For `static {op} i,k in [A,B]`, an `i == 0` guard and
+`sizeof<Lane_{seed}_{op}_{k}>()`, passing `while,for` selects
+`Lane_while_for_A`. The second row stays excluded.
+
 Suppose `Quote` passes `Fee` and `Labels` as `book` and `keys`
 to a helper in another file. Its `static for item in keys` selects
 members from `Quote`’s `Labels`. If that catalog contains `rows`, then
