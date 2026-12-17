@@ -2422,6 +2422,8 @@ When an omitted input copies the name of a column, bind that
 name before choosing the supplier of its cell.
 If a supplied cell and another hole use the same column name,
 resolve both under one assignment, preserving quoted spellings.
+In an indexed, nested or tuple row, each caller-named field MUST
+keep its own position and supplier under that assignment.
 For a caller-named tuple, each position that can supply the
 tested hole contributes its possible values. A required tuple
 input MUST preserve worker settings supplied by other columns.

@@ -6993,6 +6993,10 @@ row’s conditions before joining the role name.
 The caller can also name the outer column `` `left` ``.
 Passing `` {`left`} `` as `arg` in `` [{arg},{`left`}] `` makes
 both cells read `first`, including when only row 0 is active.
+In `static for (peer,prior) in [other first]`, name `prior`
+`` `left` `` and `peer` `blank` to select `first`. Exchanging
+those names selects `other`. An ordinal or surrounding loop
+preserves the field selected in each active row.
 
 For an optional or required tuple, check every position the
 caller can name. Passing `(v,{idx})` as the binder for `(0,1)`

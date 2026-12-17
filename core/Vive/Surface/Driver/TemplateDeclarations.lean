@@ -2344,13 +2344,9 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let test? := if op != "if" then .pure none else Thunk.mk fun _ =>
       let books := guardBooks g earlier catalog publicName selector
       let qualified := Vive.Text.hasPair selector ':'
-      if privateBody then
-        let env := g.fixed.get
-        guardValue f.file tokens books (if qualified then env else g.guardValues identity.get env selector)
-      else
-        let inputs := if qualified then {} else identity.get
-        let (env,check) := guardChoice f.file g inputs tokens books
-        check env
+      let inputs := if qualified then {} else identity.get
+      let (env,check) := guardChoice f.file g inputs tokens books
+      check (if privateBody && !qualified then g.guardValues inputs g.fixed.get selector else env)
     let scope : Scope :=
       {parent,indent,selector,site := i,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,
