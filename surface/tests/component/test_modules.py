@@ -2353,7 +2353,8 @@ pub fn probe(edit buf:mutbytes) -> dst:word
         loop = loop.replace("  buf.", "    buf.").replace("  dst =", "    dst =")
         quoted = loop.replace("syntax Name,", "syntax `Name`,").replace("Pick<Name{k}>", "Pick<`Name`{k}>")
         counted = loop.replace("k in [2]", "k in [n]").replace("{k}", "{(k+1)}").replace("{n}", "{(k+1)}")
-        pairs = ((helper, owner), (projected, owner), (counted, owner),
+        marked = counted.replace("k in [n]", "k in [{n}]")
+        pairs = ((helper, owner), (projected, owner), (counted, owner), (marked, owner),
                  (plain, fixed), (loop, fixed), (quoted, fixed))
         for step, source in pairs:
             pin = observe(step, source, 65535, [1, 2])
