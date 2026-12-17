@@ -6343,18 +6343,18 @@ fragment Row(syntax fee={Book}::{Kind},syntax piece={Volume}_Code::{Item})
 
     def test_a_projected_guard_retains_the_column_and_lexical_suppliers(self):
         helper = """codes Gate_Switch columns cost:u8
-  On 0
+  Tag_On 0
 codes Bias = Mark=0
 pub fragment Visit(syntax names,syntax rows)
   static for names in rows
-    static if {Book}_Switch :: {Kind} . cost == Bias::Mark
+    static if {Book}_Switch :: Tag_{Kind} . cost == Bias::Mark
       Pick 7
     static else
       Pick 8
 """
         lib = """import helper (Visit)
 codes Gate_Switch columns cost:u8
-  On 1
+  Tag_On 1
 codes Bias = Mark=1
 pub family Make(name)
   static codes Choices columns price:u8
@@ -6368,11 +6368,14 @@ pub family Make(name)
                           files=files, entry="probe", inputs=[0])
             return pin["fingerprint"], run["observation"]["result"]
 
-        call = """expand Select({Book}_Switch::{Kind}.cost,Bias::Mark)
+        call = """expand Select({Book}_Switch::Tag_{Kind}.cost,Bias::Mark)
 fragment Select(syntax amount,syntax threshold)
     static if amount == threshold"""
-        indirect = helper.replace("static if {Book}_Switch :: {Kind} . cost == Bias::Mark", call)
-        for source in (helper, indirect):
+        protected = """expand Select({Book},{Kind})
+fragment Select(syntax `a`,syntax `b`)
+    static if `a`_Switch::Tag_`b`.cost == Bias::Mark"""
+        test = "static if {Book}_Switch :: Tag_{Kind} . cost == Bias::Mark"
+        for source in (helper, helper.replace(test, call), helper.replace(test, protected)):
             files = {"lib.vive": lib, "helper.vive": source}
             before, value = inspect(files)
             self.assertEqual(value, 8)

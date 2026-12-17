@@ -1826,7 +1826,7 @@ private def projectedGuard (text : String) (supplied := false) :=
 /-- A condition can qualify the family and select a field across
     whitespace. Retain each complete operand's written supplier. -/
 private def guardOperands (site : Origin) (text : String) : List String := Id.run do
-  let ts := (Frame.rowTemplate (codeTokens site text)).pop
+  let ts := (rejoinedTokens text (codeTokens site text) true).pop
   let mut out := []
   let mut stop := 2
   for i in [2:ts.size] do

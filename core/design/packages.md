@@ -865,7 +865,10 @@ price comes from the supplied column. The helper's own file supplies
 `Bias::Mark`. Changing either selected value requires a new approval,
 even when the helper declares its own copy of the first price.
 The same holds when another fragment receives both operands as
-syntax inputs and compares them in its own guard.
+syntax inputs and compares them in its own guard. A fragment
+receiving the two name components as protected inputs can write
+``static if `a`_Price::Tag_`b` == Bias::Mark``. The review keeps
+the first input’s supplier even when both files spell the price alike.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.
