@@ -5637,7 +5637,19 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
     let names := words.foldl (fun m (_,k) => registerWord m (Frame.Family.roleKey k)) names
     let mut needed := source?.elim {} (mentions names {})
     let mut active := []
+    let columns := if source?.isNone then #[] else loops.toArray
+    let mut first := 0
     for (i,key) in words do
+      -- A forwarded column can read an earlier word even when its
+      -- name never appears in the call. Follow only the used cells.
+      unless columns.isEmpty do
+        let stop := columns.size - depth i
+        for column in columns[first:stop] do
+          let prior := needed
+          for name in column.names, k in [:column.names.size] do
+            if prior.contains (Frame.Family.roleKey name) then
+              for row in column.rows do needed := mentions names needed row[k]!
+        first := stop
       if source?.isSome && !needed.contains (Frame.Family.roleKey key) then continue
       active := i :: active
       needed := mentions names needed f.body[i]!

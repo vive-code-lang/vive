@@ -3762,10 +3762,13 @@ codes Buyer = Free=7
 pub fn probe() -> dst:word
   expand Width(dst,7,Buyer)
 """
-        run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="probe")
-        self.assertEqual(run["observation"]["result"], 2)
-        report = request("api", path="lib.vive", source=lib)
-        self.assertEqual(set(report["aliases"]), {"Item_Paid", "Item_Free"})
+        copied = lib.replace("  expand Read(dst,tag)",
+                             "  static for (choice,k) in [(tag,0)]\n    expand Read(dst,choice)")
+        for provider in (lib, copied):
+            run = request("run", path="app.vive", source=app, files={"lib.vive": provider}, entry="probe")
+            self.assertEqual(run["observation"]["result"], 2)
+            report = request("api", path="lib.vive", source=provider)
+            self.assertEqual(set(report["aliases"]), {"Item_Paid", "Item_Free"})
 
     def test_a_syntax_copy_of_a_static_label_can_select_a_private_alias(self):
         lib = """type Item_Paid = u16

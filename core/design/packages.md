@@ -778,6 +778,7 @@ place of `1`, either name can reach the helper. The template's
 For example, `codes Names = Paid=1 Spare=7` lets an open `id`
 select two labels. After `static name := nameof(Names,id)`,
 `static for (tag,k) in [(name,0)]` copies the label into `tag`.
+If you pass `tag` to a helper, the choices still come from `name`.
 For `sizeof<Item_{tag}>()`, the report includes `Item_Paid` and `Item_Spare`.
 The layout of `Item_Other` stays private.
 If you use `` static for (name,k) in [(`name`,0)] `` instead,

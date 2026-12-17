@@ -6683,7 +6683,8 @@ or catalog. Review MUST follow that selection at the call site.
 For a known catalog, a fixed ordinal narrows the choices. An open
 ordinal also exposes the member values that determine the selection.
 Copying that name into a column MUST preserve the catalog's set
-of spellings. With `codes Names = Paid=1 Spare=7`, a copy `tag`
+of spellings, including when the column supplies a helper argument.
+With `codes Names = Paid=1 Spare=7`, a copy `tag`
 in `sizeof<Item_{tag}>()` selects `Item_Paid` or `Item_Spare`.
 When a row shadows that binding, review MUST follow the lexical
 selection at the use. For two labels from the same static ordinal
