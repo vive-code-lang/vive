@@ -849,6 +849,14 @@ file as `book`. With `Local_{book}`, your file supplies
 `Local_`. With a fixed catalog and ordinal, check the
 provider's selected name, such as `Local_Paid`.
 Review changed dependencies before replacing a draft pin.
+
+For `Fee_{kind}_{(n)}::At`, an open `kind` can name several
+catalogs. With `static n := 0`, only names ending in `_0` apply.
+If a loop binds `i` to 0 and then 1 and assigns `static n := i`,
+`Fee_{kind}_{(n+i)}::At` selects suffixes `_0` and `_2`.
+Both operands come from the same row. The rule also applies when
+a syntax argument names the loop column.
+
 If a helper loops over `static for i,key in [A,A,B]` and reads
 `Fee_{(i)}::{member}` with `Last` for `member`, check all three
 prices in the call's `constants`, from `Fee_0::Last` through

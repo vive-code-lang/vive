@@ -927,6 +927,9 @@ module and append the decimal suffix `3`. For `Fee::{stem}{(1+2)}`,
 the catalog stays lexical. A bare prefix after `::` stays literal.
 A syntax default such as `name=stem{i}` MUST preserve the module
 that supplied `stem` when another default selects `{name}::Fee`.
+For an open prefix with a computed suffix, review MUST pair each
+row’s decimal result with the prefix of that row. An earlier
+static assignment retains the value it binds in that row.
 Review also includes a code value used to compute the suffix.
 When a caller supplies that value as syntax, the issued call MUST
 retain it even if another input is open or a column passes the

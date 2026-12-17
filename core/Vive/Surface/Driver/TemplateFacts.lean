@@ -4051,6 +4051,10 @@ private def operandGroups (source : String) (separate : Bool) (spelled := false)
   -- still needs the quotes when it chooses between exact spellings.
   let raw := codeTokens ("",1) source
   let ts := if spelled then rejoinedTokens source raw true else Frame.rowTemplate raw
+  -- The closing brace cannot stand for the entire catalog before ::.
+  let ts := if !spelled || !Frame.Logical.CodeScope.Formula.present ts then ts else
+    computedSuffixes ts fun i stop =>
+      some (String.join ((ts.extract (i-1) (stop+1)).toList.map (·.text)))
   let mut groups := []
   let mut group := #[]
   for i in [:ts.size] do
@@ -5641,18 +5645,27 @@ private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : Ca
     Frame.rowTemplate (ts.map fun t => if t.text.front == '`' then {t with role := .composed []} else t)
   let b := if multiple then {b with callPath := .pure (some {path with multiple := true})} else b
   let mut terms := []
+  let mut suffix := false
   let mut stop := 0
   for j in [:ts.size] do
     if j < stop then continue
     let t := ts[j]!
-    let (name,slot?,last) := selectorAt ts j
-    guard (!name.contains '{' && (input? keys t.text).isNone)
+    -- A residual catalog prefix and the digits computed by this row
+    -- are adjacent tokens. Preserve their pairing in each issued arm.
+    let digits := t.text.contains '{' && Frame.Template.adjacent ts j && ts[j+1]!.text.toNat?.isSome
+    suffix := suffix || digits
+    let k := if digits then j+1 else j
+    let (name,slot?,last) := selectorAt ts k
+    guard (!name.contains '{' && (input? keys t.text).isNone && (!digits || slot?.isSome))
     if let some slot := slot? then
       let holes := if Frame.Family.bracedName slot then #[slot] else (holeNames slot).map marker
+      let holes := if digits then (holeNames t.text).map marker ++ holes else holes
       guard (!holes.isEmpty && holes.all fun h => (input? keys h).isSome)
       let end_ := if ts[last]?.any (·.text == ".") then last+2 else last
       guard (!indexedAt ts j end_)
-      let actual := ts.extract j end_
+      let actual := ts.extract k end_
+      let actual := if !digits then actual else
+        actual.set! 0 {t.through ts[k]! with text := t.text ++ ts[k]!.text}
       let mut written := actual
       -- An imported operand keeps its name here, just as in a default.
       if (suppliedOrigin file sites t).1 != f.file then
@@ -5669,7 +5682,14 @@ private def issuedMembers? (b : Review) (f : Frame.DeclarationFamily) (path : Ca
       if indexedAt ts j last then
         guard (!(b.names (suppliedOrigin file sites t).1).tables.contains name)
   guard (!terms.isEmpty)
-  return (terms,fixed)
+  -- Digits from a private alias can still vary with a captured input.
+  -- Inspect the bound header's operand marks past its indentation.
+  let complete := fixed && (!suffix || (rows.extract 0 headers).all fun r =>
+    let pad := Frame.FamilyBody.padding r.text
+    r.origin.changes.all fun e =>
+      let col := e.start+1
+      e.start < pad || !((r.origin.token col).operandUses r.origin col).any (suppliedOperand path.root))
+  return (terms,complete)
 
 private abbrev Keyword := String × Array String
 
@@ -6023,7 +6043,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     (loops : List Frame.Family) (scalar typed : Bool) (inputs : Thunk Captured := .pure {})
     (readings : BodyReads := {}) (stable := false) : Option (BodyRead × BodyReads) := do
   let path ← b.callPath?
-  let openRow := !path.closed && (path.selected || !loops.isEmpty)
+  let openRow := !path.closed && (path.selected || !loops.isEmpty || scalar && !scopes.words.isEmpty)
   let primary := path.guarded?.getD path.call?
   let node := if openRow || typed then path.marked?.getD primary else primary
   let symbolic? := if path.multiple && (openRow || typed) then path.symbolic?.bind Thunk.get else none
