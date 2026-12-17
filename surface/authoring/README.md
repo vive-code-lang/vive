@@ -36,6 +36,13 @@ different layouts under the same name. A short view must refuse even
 when the relay's narrower layout would fit. A second caller changes
 the byte order without changing either fragment.
 
+The guard checks supply `0||true` to a family as syntax. In either order
+of `n == goal` and `n == 1` joined by `&&`, substitution can select both
+rows. Changing the second price changes the total from 22 to 17. Grouping
+`(n == goal)` instead keeps the total at 30: only the first price is read,
+and the other row returns 20. Testing only integer arguments would miss
+the second price in the ungrouped case.
+
 The report identifies the tested compiler. Inspect both Reference and
 native results against the independent expectations. These cases cover
 specific source paths, not every expansion or the entire release suite.
@@ -58,6 +65,32 @@ Reference and native code. Distinct byte and cell domains rejected a
 swapped argument without a new operator. Separate nested generic controls
 check the maxima of unsigned and signed aliases. They do not establish
 that a draft migration preserved the binding selected by a fragment.
+
+The same trial checks both exits of a mixed result group. Prefer
+`-> low high:u8, count:word ! count, tag code:u8` in new code. Omitting
+the commas in this example must not narrow `count` on refusal. The trial
+packs all three outputs in order and compares each backend with an
+independent expected word. A second control forwards a byte to a wrapping
+generic helper: at 255, adding before widening gives 0, while widening
+before adding gives 256. Choosing a wider return type is not a substitute
+for choosing the operation's width.
+
+### Check recovery before proposing a new binding
+
+Run `python3 surface/authoring/recovery_trial.py --vive /path/to/vive
+--runtime /path/to/runtime` with matching headers (the installed Python
+package exposes `vive.runtime`), the authoring dependencies and a C11
+compiler. The [trial](recovery_trial.py) expands two text fixtures to
+independently written `match try` controls and requires byte equality.
+Only those controls run. Compare both exits, overflow in either arm and
+the [owner observer](recovery/observer.c). It checks the original allocation
+is freed exactly once, allocation refusal does not free anything, and
+failure leaves the native output untouched.
+
+Use `match try` for now. The text-only alternative saves three tokens
+on the scalar example and five on the owner example with both tokenizers.
+The fixed-input binary sizes measure the controls only. The comparison
+does not establish a benefit for authoring or repairing complete tasks.
 
 ## Reproduce
 

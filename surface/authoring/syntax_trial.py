@@ -53,6 +53,18 @@ fn high<T:integer>(x:T):T => T.max
 fn relay<T:integer>(x:T):T => high<T>(x)?
 pub fn main():word => word(relay<Alias>(0)?)?
 '''
+EXITS = '''fn split n:word -> low high:u8, count:word ! count, tag code:u8
+  if n > 255 fail n, 2, 253
+  return 1, 254, n
+
+pub fn main(n:word):word
+  if try invoke split(..)
+    return count * 65536 + word(low) * 256 + word(high)
+  return count * 65536 + word(tag) * 256 + word(code)
+'''
+WIDEN = '''fn bump<T:integer>(n:T):T => n +% 1
+pub fn main(n:u8):word => word(bump<u8>(..)?)?
+'''
 MAX = str(2**64 - 1)
 
 
@@ -103,6 +115,18 @@ def run(vive, path):
         path.write_text(WIDTH.replace('u16', representation))
         probe(vive, path, [([], expected)])
         report[representation] = expected
+
+    # The shared count must remain a word on refusal; distinct bytes detect
+    # transposition or accidental grouping even when both backends agree.
+    for spelling in (EXITS, EXITS.replace('u8, count', 'u8 count').replace('! count,', '! count')):
+        path.write_text(spelling)
+        probe(vive, path, [(['255'], 0xff01fe), (['256'], 0x10002fd), (['65535'], 0xffff02fd)])
+    report['mixed_exits'] = 'compact and comma-separated groups preserve both exits'
+
+    for width, maximum in [('u8', 0), ('word', 256)]:
+        path.write_text(WIDEN if width == 'u8' else WIDEN.replace('bump<u8>(..)', 'bump<word>(word(n))'))
+        probe(vive, path, [(['254'], 255), (['255'], maximum)])
+        report[f'wrap_before_conversion_{width}'] = maximum
     return report
 
 

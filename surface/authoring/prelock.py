@@ -42,6 +42,22 @@ pub fn main(data:bytes):word
 '''
 
 
+def guard_cases():
+    # The argument is syntax, not a Boolean evaluated before substitution.
+    for grouped, comparison in [('open', 'n == goal'), ('grouped', '(n == goal)')]:
+        for order, guard in [('first', f'{comparison} && n == 1'), ('last', f'n == 1 && {comparison}')]:
+            for edit, price in [('base', 9), ('changed', 4)]:
+                yield f'{grouped}:{order}:{edit}', f'''codes Fee = slot_A=7 slot_B={price}
+pub family Make name goal=1
+  static for (side,n) in [(A,1),(B,0)]
+    pub fn {{name}}_{{side}}(x:word) -> dst:word
+      static if {guard}
+        dst = word(Fee::slot_{{side}}) +% x +% 3
+      static else
+        dst = 20
+''', 30 if grouped == 'grouped' else (22 if edit == 'base' else 17)
+
+
 def check(vive, work):
     source = work / 'client.vive'
     observations = {}
@@ -73,6 +89,13 @@ def check(vive, work):
     probe('short-caller-layout', ['hex:99010203'], None)
     source.write_text(CLIENT.replace('u32be', 'u32le'))
     probe('changed-caller-layout', ['hex:990102030405060708'], 0x04030201)
+    source.write_text('''import "fees.vive" (Make)
+instantiate Make Out 0||true
+pub fn main():word => Out_A(0)? +% Out_B(0)?
+''')
+    for name, supplier, expected in guard_cases():
+        (work / 'fees.vive').write_text(supplier)
+        probe('guard:' + name, [], expected)
     return observations
 
 
