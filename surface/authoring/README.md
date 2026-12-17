@@ -43,6 +43,13 @@ rows. Changing the second price changes the total from 22 to 17. Grouping
 and the other row returns 20. Testing only integer arguments would miss
 the second price in the ungrouped case.
 
+The named ordinal checks call an imported fragment that uses `nameof`
+to choose a layout. With `B=2 C=7`, the layout selected by 2 occupies
+six bytes. Swapping the wire values selects the eleven-byte layout
+instead. Renaming `B` and its layout together preserves the original size.
+Both wire values are checked so a fragment that always picks the first
+declaration cannot pass.
+
 The report identifies the tested compiler. Inspect both Reference and
 native results against the independent expectations. These cases cover
 specific source paths, not every expansion or the entire release suite.

@@ -58,6 +58,25 @@ pub family Make name goal=1
 ''', 30 if grouped == 'grouped' else (22 if edit == 'base' else 17)
 
 
+def ordinal_cases():
+    cells = 'type Cell_B = u8[6]\ntype Cell_C = u8[11]'
+    for name, labels, layouts, expected in [
+        ('single', 'B=2', 'type Cell_B = u8[6]', (6,)),
+        ('pair', 'B=2 C=7', cells, (6, 11)),
+        ('swap', 'B=7 C=2', cells, (11, 6)),
+        ('rename', 'D=2 C=7', cells.replace('Cell_B', 'Cell_D'), (6, 11)),
+    ]:
+        supplier = f'''codes Labels = {labels}
+{layouts}
+pub fragment Size(place dst,static n)
+  static tag := nameof(Labels,n)
+  static for T in [Cell_{{tag}}]
+    dst = sizeof<{{T}}>()
+'''
+        for n, size in zip((2, 7), expected):
+            yield f'ordinal:{name}:{n}', supplier, n, size
+
+
 def check(vive, work):
     source = work / 'client.vive'
     observations = {}
@@ -96,6 +115,13 @@ pub fn main():word => Out_A(0)? +% Out_B(0)?
     for name, supplier, expected in guard_cases():
         (work / 'fees.vive').write_text(supplier)
         probe('guard:' + name, [], expected)
+    for name, supplier, n, expected in ordinal_cases():
+        (work / 'sizes.vive').write_text(supplier)
+        source.write_text(f'''import "sizes.vive" (Size)
+pub fn main()->dst:word
+  expand Size(dst,{n})
+''')
+        probe(name, [], expected)
     return observations
 
 
