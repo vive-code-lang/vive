@@ -8125,8 +8125,10 @@ private def reportOperand (row : Json) (field source text : String) :=
 
 /-- Bind the controls around a use to retain only surviving row positions. -/
 private def reachedRows? (b : Review) (f : Frame.DeclarationFamily) (scopes : Thunk Scopes)
-    (line : Nat) (loops : List Frame.Family) (supplied := false) : Option (Array Bool) := do
-  let column ← loops.head?
+    (line : Nat) (loops : List Frame.Family) (supplied := false)
+    (depth? : Option Nat := none) : Option (Array Bool) := do
+  let depth := depth?.getD 0
+  let column ← loops[depth]?
   guard (column.rows.size > 1 && (supplied || column.argument?.isNone))
   let path ← b.callPath?
   let sites ← Scopes.columnLines? scopes line loops true (catalogs := supplied)
@@ -8135,15 +8137,24 @@ private def reachedRows? (b : Review) (f : Frame.DeclarationFamily) (scopes : Th
   let node ← (path.symbolic?.getD (path.marked?.getD path.call?)).get
   let call := node.inputCall
   let rows ← (call.rows (scopes.get.inputColumns f line sites) #[line]).toOption
-  let (_,j) ← rows.toList.zipIdx.reverse.find? fun (r,_) => Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "for"
+  let headers := rows.toList.zipIdx.reverse.filter fun (r,_) =>
+    Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "for"
+  let (_,j) ← headers[depth]?
   let file := path.root.file
   let (_,tokens,_) ← (issuedCells file rows 0 true (some (b.issuedBooks file))).toOption
   let mut reached : Array Bool := #[]
   for t in tokens do
     if t.line == j+1 && t.text == "<indent>" then reached := reached.push false
     if t.line == rows.size && t.text != "<eof>" then reached := reached.set! (reached.size-1) true
-  guard (reached.size == column.rows.size && !reached.all id)
-  return reached
+  let size := column.rows.size
+  guard (!reached.all id)
+  if reached.size == size then return reached
+  -- An enclosing iteration can issue the same fixed column several
+  -- times. Narrow it only if every iteration selected the same rows.
+  guard (depth?.isSome && reached.size % size == 0)
+  for i in [size:reached.size] do
+    guard (reached[i]! == reached[i % size]!)
+  return reached.extract 0 size
 
 private structure PricedList where
   prices : Constants
@@ -11372,11 +11383,18 @@ private instance : ForIn HeaderScan HeaderSites Nat := ⟨visitHeaders⟩
 /-- Each iteration keeps its indentation pair, even when its guard
     omits the invocation. Bind the operands only on the surviving rows. -/
 private def invocationColumn? (b : Review) (f : Frame.DeclarationFamily) (scopes : Thunk Scopes)
-    (line : Nat) (loops : List Frame.Family) : Option Frame.Family := do
-  let column ← loops.head?
-  let reached ← reachedRows? b f scopes line loops
+    (line : Nat) (loops : List Frame.Family) (target : NestedUse) : Option (Nat × Frame.Family) := do
+  -- A list and its sibling can come from a more distant tuple.
+  -- An unrelated inner heading does not own their bindings.
+  let depth? := if b.callPath?.any (·.closed) &&
+      target.operands.any (fun p => !omitted p && (operandText p).front == '[') then
+    loops.findIdx? fun l => target.operands.any fun p => !omitted p && rowReads [l] (operandText p)
+    else none
+  let depth := depth?.getD 0
+  let column ← loops[depth]?
+  let reached ← reachedRows? b f scopes line loops (depth? := depth?)
   let cells := (column.rows.zip reached).filterMap fun (row,keep) => if keep then some row else none
-  return {column with rows := cells}
+  return (depth,{column with rows := cells})
 
 set_option maxRecDepth 2048 in
 private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
@@ -11976,9 +11994,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           | _ => nameApplication f.names.contains (operandText p) ||
               (operandText p).front == '[' && callPath?.any (fun path => path.closed && path.multiple)
         let column? := if f.statements && !loops.isEmpty && target.operands.any captured then
-            invocationColumn? b f selectors j loops else none
-        if column?.any (·.rows.isEmpty) then return []
-        let loops := column?.elim loops (· :: loops.tail)
+            invocationColumn? b f selectors j loops target else none
+        if column?.any (·.2.rows.isEmpty) then return []
+        let loops := column?.elim loops fun (depth,column) => loops.set depth column
         let fields ← sharedFields b callPath? target.operands
         let mut calls := []
         let mut bodies : BodyReads := {}

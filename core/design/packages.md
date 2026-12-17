@@ -5575,6 +5575,9 @@ two layouts before renewing the approval.
 If a static test selects only the second row, a list
 spelled ``[label,`label`]`` supplies `Y` and the literal name
 `label`. In that case review `Lane_B_Y` and `Lane_B_label`.
+An inner `static for phase in [1,2]` can repeat the selected call.
+With `[label]` and `code`, both iterations read `Lane_B_Y`.
+Check that the approval excludes the unused `Lane_B_X` layout.
 
 Suppose `col` is a public input with default `i`. Passing `col` to the
 helper still selects `i` by default. If the caller supplies `j`,

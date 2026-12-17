@@ -6784,6 +6784,7 @@ MUST preserve that row when a later operand combines both columns.
 When a fixed guard selects rows from a tuple, the surviving rows
 MUST retain the original binding of each quoted and unquoted cell.
 A fixed test MUST preserve these pairs in either selected arm.
+An unrelated iteration MUST preserve the selected row of the original tuple.
 For a type or domain with a computed suffix, review MUST evaluate
 the fixed parts of that suffix in each offered scope, including
 the value of a code member supplied by a fixed helper argument.

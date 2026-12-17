@@ -7138,6 +7138,8 @@ pub fragment Choose(place dst)
                15, {'Lane_A_X', 'Lane_B_Y'})
         review('    static if {live} == 1\n      expand Read(dst,[label,`label`],code)',
                56, {'Lane_B_Y', 'Lane_B_label'})
+        review('    static if {live} == 1\n      static for phase in [1,2]\n'
+               '        expand Read(dst,[label],code)', 55, {'Lane_B_Y'})
 
     def test_a_list_preserves_the_columns_used_by_a_helper_default(self):
         lib = """codes Spare = Fee=17
