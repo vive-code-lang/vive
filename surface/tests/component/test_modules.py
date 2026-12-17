@@ -6450,6 +6450,20 @@ pub fn probe() -> dst:word
         shared = direct.replace("West::{Next}", "West::{Part}")
         self.assertEqual(read(shared, 2), read(shared.replace("Lane_22 = u8", "Lane_22 = u64"), 2))
 
+        mixed = lib.split("fragment Width")[0] + """type Lane_12 = u8
+type Lane_13 = u16
+fragment Read(place dst,syntax x,syntax y,syntax z,syntax k=(West::{x}.{z}*10+West::{y}.fee))
+  dst = sizeof<Lane_{(k)}>()
+pub fragment Quote(place dst,syntax Part=Low,syntax Next=Low,syntax Col=fee)
+  static for Part in [High]
+    static for Next in [High]
+      static for Col in [cost]
+        expand Read(dst,Part,Low,Col)
+"""
+        buyer = app.replace("{`Next`} in [High]", "{`Col`} in [mask]").replace(",`Next`)", ",Low,`Col`)")
+        changed = mixed.replace("Lane_12 = u8", "Lane_12 = u32")
+        self.assertNotEqual(read(mixed, 1, buyer), read(changed, 4, buyer))
+
         pair = lib.replace('syntax n)', 'syntax a,syntax b)').replace('(n)', '(a*10+b)')
         pair = pair.replace('Width(dst,k*10+l)', 'Width(dst,k,l)')
         supplied = pair.replace('Width(dst,k,l)', 'Width(dst,West::{x}.cost,West::{y}.fee)')

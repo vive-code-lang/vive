@@ -6813,7 +6813,8 @@ issuing scope of each selected member and the argument’s grouping at
 substitution. Independent input roles remain independent when their
 defaults have the same spelling. When a renamed column can bind a
 bare input, review MUST retain both the original member and the
-member this column can supply.
+member this column can supply. Other public inputs can keep their
+protected assignments in the same call.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

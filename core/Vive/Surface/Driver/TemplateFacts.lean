@@ -7366,6 +7366,12 @@ private def jointInputs (f : Frame.DeclarationFamily) (keys : Keys)
     guard (requested.contains quote || requested.contains (marker quote))
     return (k,quote)
   let mut choices := (groups.push own).filter (!·.tail.isEmpty)
+  -- An independent column can take a literal argument's name
+  -- while its neighbors keep their protected caller values.
+  unless own.isEmpty do
+    for pairs in groups do
+      if !pairs.isEmpty && pairs.all (fun p => !own.any (·.1 == p.1)) then
+        choices := choices.push (pairs ++ own)
   -- An independent input can take an explicit column's name or
   -- repeat a name that a default also copied in this invocation.
   for pairs in groups ++ holes.toArray do
