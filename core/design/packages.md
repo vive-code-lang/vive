@@ -7416,6 +7416,8 @@ A protected column can supply `High.mask` or `Low.fee` to
 use the same member and suffix. `West::{Part}.fee` takes a label
 from the column and selects its written field. Quoting the column
 name preserves that choice when the helper receives the amount.
+The column carries a label or a dotted path. A free syntax input
+can also supply `*.len` to select the catalog’s length.
 
 When a caller can supply the column name, review the helper’s expansion
 for the cells each argument can select. For example, a call through

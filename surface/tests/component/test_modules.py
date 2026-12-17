@@ -7130,6 +7130,15 @@ pub fn probe() -> dst:word
             self.assertNotEqual(pin, read(source.replace('Low=2', 'Low=0'), 1))
             self.assertEqual(pin, read(source.replace('u8', 'u64'), 2))
 
+        body = lib.replace("expand Jump(dst,West::{Part})", "dst = sizeof<Lane_{(West::{Part}+1)}>()")
+        count = caller.split("  static for")[0] + "  expand Quote(dst,*.len)\n"
+        for src in (lib, default, body):
+            limited = src.replace("High=3", "High=5 Spare=70\ntype Lane_6 = u8")
+            self.assertEqual(read(limited, 2), read(limited.replace("Lane_4 = u32", "Lane_4 = u64"), 2))
+            free = limited.replace("  static for Part in [High]\n  ", "")
+            pin = read(free, 4, count)
+            self.assertNotEqual(pin, read(free.replace("Lane_4 = u32", "Lane_4 = u64"), 8, count))
+
         mask = default.replace("Low=2 High=3", "Low=1 High=2").replace("Lane_4", "Lane_5")
         mask = mask.replace("West::{label}", "West::{label}.mask")
         fee = default.replace("West = Low=2 High=3", "West columns fee:u8 cost:u8\n  Low 2 6\n  High 3 7")

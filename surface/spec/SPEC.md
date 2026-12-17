@@ -6902,6 +6902,8 @@ Review of a computed name MUST include a field or mask supplied
 as part of a whole member operand, including in a caller column.
 Repeated uses of that operand share its complete selection.
 Quoting the input name MUST preserve its role at the issuing call.
+A free syntax input can supply `*.len` where a column cell accepts
+a label or a dotted name. Only valid masks supply amounts.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

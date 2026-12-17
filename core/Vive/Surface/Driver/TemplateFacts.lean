@@ -1820,7 +1820,9 @@ private def declaredFields (group : Frame.CodeGroup) (includeIndexed : Bool) : A
 private def memberWords (group : Frame.CodeGroup) (whole : Bool) : Array String :=
   let labels := group.members.map Prod.fst
   if !whole then labels else
-  labels ++ ((#["mask"] ++ declaredFields group false).flatMap fun col =>
+  let masks := group.members.filterMap fun (k,n) =>
+    (Frame.CodeGroup.bit group.family k n).toOption.map fun _ => k ++ ".mask"
+  labels ++ masks ++ ((declaredFields group false).flatMap fun col =>
     labels.map fun k => k ++ "." ++ col)
 
 private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
@@ -6989,10 +6991,15 @@ private def memberAmounts (view : Review) (site : Origin) (args : Captured)
   let issued := fun k => marked.get.bind fun row => input? row k
   let role := fun k => ((issued k).filter (·.contains '{')).getD k
   let amount := fun cells => (⟨site,role key,role field,cells⟩ : MemberAmount)
+  -- A column cell can carry a dotted name. Only a free syntax
+  -- operand can supply the wildcard and its length selector together.
+  let count := field.isEmpty && !view.columnNames.get.contains (role key)
   if let some readings := observed? then
     let cells := readings.filterMap fun (ts,n) => do
       let (_,member) ← Source.memberParts? (String.join (ts.toList.map (·.text)))
-      if field.isEmpty && key.contains '{' then return ((member,""),toString n)
+      if field.isEmpty && key.contains '{' then
+        guard (member != "*.len" || count)
+        return ((member,""),toString n)
       let (member,attr) := (Identifier.qualified member).getD (member,"")
       guard (Identifier.valid member true || member == key)
       guard (attr == field || !attr.isEmpty && (choices field fun _ => #[attr]).contains attr)
@@ -7024,7 +7031,7 @@ private def memberAmounts (view : Review) (site : Origin) (args : Captured)
   let suffixes := fun _ : Unit => #["mask"] ++ declaredFields group false
   let labels := offered key label fun _ =>
     let words := memberWords group attr.isEmpty
-    if attr.isEmpty then words.push "*.len" else words
+    if count then words.push "*.len" else words
   let fields := if attr.isEmpty then #[""] else offered field attr suffixes
   let at_ := (Site.atPosition home.2 1).token book
   let cells := fields.toList.flatMap fun col =>
