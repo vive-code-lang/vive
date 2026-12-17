@@ -795,6 +795,9 @@ in `aliases` and the catalog cell in `constants`. A name such as
 `` `batch.0.1` `` refers to row 0, column 1 of the supplied `batch`.
 An unknown `put` can receive two lists in `expand put(tail,(dst,..))`
 and pass either one to another helper. Check `source` for their order.
+When a helper passes `{key}{(1+2)}` to `put` and `key` comes from
+a `static` input, look in the file that captured the evaluated name.
+For `nameof(Keys,1)` selecting `Book`, that file supplies `Book3`.
 If the provider passes `Lane{(n+2)}` to `put`, inspect the matching
 type, byte layout or catalog in the entry's contract. A fixed `n=1`
 selects `Lane3`. An open input can select other decimal suffixes.

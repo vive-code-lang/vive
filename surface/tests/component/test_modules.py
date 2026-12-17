@@ -427,6 +427,48 @@ pub fn run() -> dst:word
             grants.append(request("api", path="lib.vive", source=lib)["fingerprint"])
         self.assertNotEqual(*grants)
 
+    def test_a_static_name_offered_by_a_helper_keeps_its_capturing_file(self):
+        owner = """import relay (Pass)
+codes Names = Book=1
+bytefields Book3 7 tag:u8@0
+pub fragment Get(place dst,syntax F,static prefix=nameof(Names,1))
+  expand Pass(dst,F,prefix)
+"""
+        relay = """bytefields Book3 5 tag:u8@0
+pub fragment Pass(place dst,syntax F,syntax key)
+  expand F(dst,{key}{(1+2)})
+"""
+        app = """import owner (Get)
+codes Keys = Book=1
+fragment Reader(place dst,syntax B)
+  dst = {B}.extent
+pub fn run() -> dst:word
+  expand Get(dst,Reader,nameof(Keys,1))
+"""
+
+        def observe(lib, helper, extent):
+            files = {"relay.vive": helper}
+            api = request("api", source=lib, path="owner.vive", files=files)
+            run = request("run", path="app.vive", source=app, files={"owner.vive": lib, **files}, entry="run")
+            self.assertEqual(run["observation"]["result"], extent)
+            return api["fingerprint"]
+
+        before = observe(owner, relay, 7)
+        self.assertEqual(before, observe(owner, relay.replace("Book3 5", "Book3 6"), 7))
+        self.assertNotEqual(before, observe(owner.replace("Book3 7", "Book3 4"), relay, 4))
+
+        owner = owner.replace("static prefix", "syntax prefix").replace("Book3", "Book_Tag")
+        relay = """bytefields Book_Tag 5 tag:u8@0
+pub fragment Pass(place dst,syntax F,static key)
+  expand Send(dst,F,[{key}_Tag])
+fragment Send(place dst,syntax F,syntax names)
+  static for name in names
+    expand F(dst,name)
+"""
+        before = observe(owner, relay, 5)
+        self.assertEqual(before, observe(owner.replace("Book_Tag 7", "Book_Tag 4"), relay, 5))
+        self.assertNotEqual(before, observe(owner, relay.replace("Book_Tag 5", "Book_Tag 6"), 6))
+
     def test_computed_names_passed_whole_to_an_open_callback(self):
         provider = """codes Index = i=2 Spare=7
 codes Fee3 = Total=7

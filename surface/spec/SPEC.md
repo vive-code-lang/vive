@@ -632,6 +632,9 @@ later row can choose between a supplied component and a private
 literal. The review MUST retain both when another input completes
 the name.
 The provider's review covers complete names available in its scope.
+When a leading component is an evaluated `static` name, review MUST
+match the resulting name in the file of that capture. Relaying it as
+a whole operand, a default or a list entry retains that origin.
 In `expand F(dst,Lane{(n+2)})`, the provider selects a name even when
 the caller supplies `F`. The review MUST include the reachable types,
 layouts and catalogs for that name, including through a private helper.

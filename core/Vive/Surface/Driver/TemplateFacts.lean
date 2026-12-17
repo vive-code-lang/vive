@@ -1413,7 +1413,11 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
       else
         let member? := if projected && !p.input.captured then memberField? args text else none
         member? <|> fixedArgument b f.definitionId args closed text (defaultKey? := some p.key)
-    earlier.insert p.key value
+    let issued? := if (p.input matches .capture .constant) && (value.isNone || !closed && !passed.contains p.key) then
+      (b.staticOrigin? (marker p.key)).map fun site =>
+        {site,text := marker p.key,openWord := true}
+      else none
+    earlier.insert p.key (issued? <|> value)
 
 private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
     (site : Token) (catalog field : String) : Option String := do
@@ -3965,7 +3969,8 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
         o := {o with early := o.early.insert key (some a)}
         acquired := true
   guard (if openDefault then o.early.values.any fun a => a.any (!·.literal)
-    else acquired || forwarded && reader.1 != home.1 || o.early.values.any fun a => a.any (·.site != home))
+    else acquired || forwarded && reader.1 != home.1 ||
+      o.early.values.any fun a => a.any fun k => k.site != home || k.openWord)
   let (source,ordinal) ← writtenCells? group home text
   return (o,source,ordinal)
 
@@ -8587,7 +8592,8 @@ private def namedOperand (b : Review) (role : Fixed) : StateM Reads Unit := do
   let site := role.site
   let scope := b.names site.1
   let name := Source.labelPath (renderedPattern role.text)
-  if name.endsWith ")}" || name.back.isDigit && name.contains '{' then
+  if name.endsWith ")}" || name.back.isDigit && name.contains '{' ||
+      role.openWord && name.front == '{' then
     let keys := choices name fun _ =>
       scope.codes.keys.toArray ++ scope.tables.keys.toArray ++ scope.nominals.keys.toArray
     for k in keys do modify fun r => {r with alternateNames := (site,k) :: r.alternateNames}
@@ -8670,7 +8676,9 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
         if picks then targets ← select targets key input (raw == stem)
         -- An operand can keep its literal name or select a separate hole.
         if input && (!picks || wrapped && o.loops.any (·.names.contains key)) then
-          if let some role := catalogName f.definitionId args raw then receive args raw role
+          if let some role := catalogName f.definitionId args raw then
+            receive args raw role
+            if role.openWord then targets := targets.push role
         if inScope && raw == name then
           let marked := marker key
           if marked != key && o.loops.any (·.names.contains marked) then targets ← select targets marked wrapped (raw == stem)
