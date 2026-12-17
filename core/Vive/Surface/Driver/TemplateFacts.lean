@@ -1268,6 +1268,11 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
         if link.argument then keys else
         let number? := args[k]?.join.filter (fun a => a.text.toNat?.isSome)
         number?.elim keys fun a => keys.insert k a.text
+      -- A formula can use a hole whose selected column differs from
+      -- the whole input. A separately declared hole takes precedence.
+      let values := args.fold (init := values) fun keys k arg =>
+        let part? := arg.bind fun a => a.spelling?.bind (spellingPart? a)
+        part?.elim keys fun part => keys.insertIfNew (marker k) part.2
       let tokens := computedNames (operandBooks b site args original) values args.contains original
       if original.size == tokens.size then word else
         Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)

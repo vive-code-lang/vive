@@ -5861,6 +5861,9 @@ passing your own book can change the value of `book::Tag`. Review
 also covers the other names the helper can select through that input.
 Follow a computed name through the controls that select its row,
 even when its layout is an argument to another fragment.
+In `Book_{(Fee::{part})}`, follow the cell that supplies `{part}`.
+If that cell selects `First` and `Fee::First` is 1, check `Book_1`
+even when the whole input `part` says `Left`.
 If a private helper reads `sizeof<Gate_{(K+1)}>()` only for
 `K == 0`, the approval includes the layout of `Gate_1`. A separate
 literal read of `Gate_2` in that statement stays private.

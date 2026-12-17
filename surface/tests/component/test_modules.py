@@ -402,6 +402,31 @@ pub fn run() -> dst:word
             approvals.append(request("api", path="owner.vive", source=source)["fingerprint"])
         self.assertNotEqual(*approvals)
 
+    def test_a_formula_reads_the_selected_hole_beside_a_whole_name(self):
+        provider = """codes Fee = First=1 Left=2
+bytefields Book_1 7 tag:u8@0
+bytefields Book_2 4 tag:u8@0
+fragment Next(place dst,syntax F,syntax part)
+  expand F(dst,Book_{(Fee::{part})})
+pub fragment Give(place dst,syntax F,syntax T)
+  static for T in [Left]
+    expand Next(dst,F,T)
+"""
+        client = """import lib (Give)
+fragment Read(place dst,syntax book)
+  dst = {book}.extent
+pub fn run() -> dst:word
+  static for {`T`} in [First]
+    expand Give(dst,Read,`T`)
+"""
+        grants = []
+        for size in (7, 8):
+            lib = provider.replace("7 tag", f"{size} tag")
+            run = request("run", path="app.vive", source=client, files={"lib.vive": lib}, entry="run")
+            self.assertEqual(run["observation"]["result"], size)
+            grants.append(request("api", path="lib.vive", source=lib)["fingerprint"])
+        self.assertNotEqual(*grants)
+
     def test_computed_names_passed_whole_to_an_open_callback(self):
         provider = """codes Index = i=2 Spare=7
 codes Fee3 = Total=7
