@@ -6626,6 +6626,13 @@ can then read `Left_Blue_Green::Last`. Compare that helper’s
 `constants` before renewing an older approval. Its list can use
 parenthesized or space-separated cells.
 
+If the helper reads `{p}_{q}::{q}`, the `Left, Blue` pair selects
+`Left_Blue::Blue`. Changing `Left_Blue::Last` leaves approval
+unchanged. With a fixed false guard, even changing `Blue` leaves
+approval unchanged. A helper that indexes `Add_{p}_{q}[0]` in that
+arm reports the table’s value type only when the arm can run. Callers
+can override a public static argument whose default disables it.
+
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
 the fragment's defining file. Look under `roles` in the template or

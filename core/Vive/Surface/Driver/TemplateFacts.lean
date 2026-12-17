@@ -4885,6 +4885,24 @@ private def directPrices (b : Review) (scopes : Scopes) (line : Nat)
       prices := (openSelections b f.definitionId {} (.pure {}) ts (.initializer sites #[])).1 ++ prices
   return (stop,prices)
 
+/-- A malformed open heading cannot establish that an arm is empty.
+    Replay a guard independently when it reads only private static
+    operands of this invocation. Keep every other arm open. -/
+private def excludedArm (node : Invocation) (columns : List Nat) (line : Nat) : Bool := Id.run do
+  let f := node.use.family
+  let op := fun (i : Nat) => Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft
+  unless columns.any (fun i => op i == some "if") do return false
+  let gates := columns.filter (Frame.FamilyDirective.staged ∘ op)
+  let call := ({node with inputHeaders? := some #[]} : Invocation).inputCall
+  let .ok rows := call.rows gates #[line] | return false
+  let e := Frame.Expansion.pack rows.pop
+  let .ok tokens := lex f.file e.source 1 | return false
+  let tokens := Frame.Logical.privateTokens e.sites tokens
+  if tokens.any (fun t => Identifier.valid t.text && !["static","if","else"].contains t.text) then
+    return false
+  let .ok (_,ts) := issuedTokens f.file rows | return false
+  return !ts.any fun t => t.line == rows.size && t.text != "<eof>"
+
 /-- Bind a computed body selector with its invocation's static operands.
     The header sites keep a forwarded label in its original file. -/
 private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
@@ -4981,6 +4999,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         let rows ← (call.rows columns lines).toOption
         issue root rows slots
       return keep (values,fields,names,true)
+    if excludedArm invoked columns line then return keep ([],[],some {},true)
     let calls := path.listCalls b.subject invoked
     let mut complete := path.used.size == 1 && !path.root.parameters.any (fun p => p.input matches .capture .constant)
     let mut prices := ordinary.elim [] (·.1)
@@ -4994,6 +5013,15 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
       fields := types ++ fields
       emitted := true
     guard emitted
+    -- An omitted input cannot decide an open arm. Only skip the
+    -- lexical fallback if the compiler also drops the marked row.
+    if !complete && prices.isEmpty && fields.isEmpty &&
+        columns.any (fun i => Frame.FamilyDirective.control? family.body[i]!.toSubstring.trimLeft == some "if") then
+      if let .ok marked := call.rows columns lines then
+        let headers := marked.size - lines.size
+        let rows := projectArms invoked marked headers
+        if let .ok (_,ts,_,_) := issuedSpelling file rows headers true (some books) (some invoked) then
+          complete := !ts.any (fun t => t.line > headers && t.text != "<eof>")
     return keep (prices,fields,ordinary.elim (some {}) (·.2.2.1),complete)
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
@@ -5033,11 +5061,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let mut originals : Std.HashSet Nat := {}
   let mut reads := available.direct
   let mut columnTypes := available.columnTypes ++ (decls?.elim [] (·.rowInputs)).filter (·.traversal?.any (·.site == f.definitionId))
-  let selectAt := fun origin use view (args : Thunk Captured) text =>
+  let selectAt := fun joint origin use view (args : Thunk Captured) text =>
     let ts := codeTokens origin text
     let terms := rejoinedTokens text ts
-    openSelections view origin (literals args.get) args terms use
-  let select := selectAt f.definitionId
+    openSelections view origin (literals args.get) args terms use (joint := joint)
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
   let price := selectorPrice links
@@ -5122,9 +5149,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let site := scopes.at? i
       -- A row can supply a selector to a later indexed read.
       let grouped := if f.statements && text.contains '(' then (Frame.FamilyBody.group f.body i true).2 else text
+      let column := text.contains '[' && site.any (!·.loops.isEmpty)
       let computed := f.statements && (grouped.contains '{' || grouped.contains '`' &&
-        Vive.Text.hasPair grouped ':' && joinedCatalog grouped) && price grouped
-      let indexed := computed || hasSelector text || text.contains '[' && site.any (!·.loops.isEmpty)
+        Vive.Text.hasPair grouped ':' && joinedCatalog grouped) && (price grouped || guarded && column)
+      let indexed := computed || hasSelector text || column
       let scope := shadows?.elim scope fun shadow => scope.map (shadow i)
       let loops := site.elim [] (·.loops)
       let selected := bodyTypes && readsType issued grouped && b.hasTypes.get
@@ -5220,6 +5248,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             if view.callPath?.any (·.closed) && Frame.FamilyDirective.control? text.toSubstring.trimLeft == some "let" then
               originals := originals.insert i
             continue
+      -- A repeated column still names one cell while an optional
+      -- argument leaves part of this issued selection open.
+      let joint := statement?.isSome && computed && !loops.isEmpty && view.callPath?.any (·.selected)
+      let select := selectAt joint f.definitionId
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
       let read := fun (loops : List Frame.Family) (text : String) (selected : Bool) (exact : Array String) =>
@@ -5232,7 +5264,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             let homes := if homes.isEmpty then [f.definitionId] else homes
             homes.map fun home =>
               let source? := if home.1 == f.file then none else some (home,text)
-              (source?,selectAt home .input view args word)
+              (source?,selectAt false home .input view args word)
           else
           if supplied.get || word.contains '{' then [(none,select (.body supplied.get) view args word)] else []
         if loops.isEmpty then choose scope text else
@@ -5331,7 +5363,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       -- A syntax member can supply the dot and the stored field together.
       if indexed || (text.contains '[' && hasSelector text) ||
           ((text.contains '.' || text.contains '{') && Vive.Text.hasPair text ':') then
-        columnTypes := (select .input b inputs text).2 ++ columnTypes
+        columnTypes := (selectAt false f.definitionId .input b inputs text).2 ++ columnTypes
     let contexts := if !f.statements && text.contains '.' && b.hasTypes.get then workers.get.getD p.key [] else []
     if contexts.isEmpty then
       let prior := issued.map fun values => values.filter fun k _ => inputs.get.contains k

@@ -8878,6 +8878,56 @@ pub fragment Get(place dst,syntax alias=First,syntax member=At)
                     pins.append(request("api", path="wire.vive", source=edited)["fingerprint"])
                 self.assertNotEqual(*pins)
 
+    def test_a_private_caller_word_can_disable_a_supplied_column(self):
+        wire = """codes Left_Pos = Last=5
+fragment Take(place dst,syntax member,static flag,syntax rows)
+  static for cell in rows
+    static if flag == 1
+      dst = word({cell}_Pos::{member})
+    static else
+      dst = 0
+pub fragment Get(place dst,syntax Key=First,syntax field=At)
+  static for Key in [Left]
+    static prior := 0
+    expand Take(dst,{field},prior,[`Key`])
+"""
+        client = "import wire (Get)\npub fn probe() -> dst:word\n  expand Get(dst,`Key`,Last)\n"
+        run = request("run", path="app.vive", source=client, files={"wire.vive": wire}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 0)
+        before = request("api", path="wire.vive", source=wire)
+        after = request("api", path="wire.vive", source=wire.replace("Last=5", "Last=7"))
+        self.assertEqual(before["fingerprint"], after["fingerprint"])
+
+    def test_a_guarded_pair_selects_one_member_and_table_type(self):
+        wire = """codes Left_Blue = Blue=5 Last=8
+table Add_Left_Blue u16
+  1
+fragment Take(place dst,static flag,syntax pairs)
+  static for (p,q) in pairs
+    static enabled := flag == 1
+    static if enabled
+      dst = word(Add_{p}_{q}[0])
+      dst +%= word({p}_{q}::{q})
+    static else
+      dst = 0
+pub fragment Get(place dst,syntax Key=First,syntax Side=Second)
+  static for (Key,Side) in [(Left,Blue)]
+    expand Take(dst,ACTIVE,[({Key},{`Side`})])
+"""
+        client = "import wire (Get)\npub fn probe() -> dst:word\n  expand Get(dst,Key,`Side`)\n"
+
+        def pin(source):
+            return request("api", path="wire.vive", source=source)["fingerprint"]
+
+        for flag in (0, 1):
+            source = wire.replace("ACTIVE", str(flag))
+            run = request("run", path="app.vive", source=client, files={"wire.vive": source}, entry="probe")
+            self.assertEqual(run["observation"]["result"], flag * 6)
+            original = pin(source)
+            self.assertEqual(original, pin(source.replace("Last=8", "Last=9")))
+            for old, new in [("Blue=5", "Blue=7"), ("u16", "f64")]:
+                self.assertEqual(flag == 1, original != pin(source.replace(old, new)))
+
     def test_a_split_pair_can_choose_both_parts_of_a_private_name(self):
         wire = """codes Left_Blue = Last=5
 fragment Take(place dst,syntax member,static flag,syntax items=[({`Key`},{`Side`})])
