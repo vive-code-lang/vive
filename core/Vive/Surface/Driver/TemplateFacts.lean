@@ -8792,7 +8792,7 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
             if marked t.text then
               if let some k := slot? (renderedPattern t.text) then slots := k :: slots
             else if Identifier.valid (Frame.Family.roleKey t.text) then cells := cells.push t.text
-        let slots := slots.eraseDups
+        slots := slots.eraseDups
         for cell in cells do
           let name := Frame.Family.unbraced cell
           choices := .named slot name none :: choices
