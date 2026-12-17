@@ -2553,9 +2553,12 @@ private def wordRules (b : Review) (word : String → Bool) : String → Option 
     let input := source slot
     let captured := word slot
     let supplied := input.any (fun key => (input? root.get key).isSome)
+    -- A syntax copy keeps the site where the static word was evaluated.
+    let recaptured := captured && supplied &&
+      (input? b.supplied slot).bind (·.static?) != b.callPath?.map (·.root.definitionId)
     if !captured && !supplied then none else some fun earlier value =>
       let valid := value == "true" || value == "false" ||
-        (!(captured && supplied) && Identifier.valid value true) ||
+        (!recaptured && Identifier.valid value true) ||
         value.toInt?.any (fun n =>
           (Frame.StaticWord.Integer.default (n < 0)).domain.contains n && toString n == value)
       valid && (input.isNone || earlier.all fun (other,v) =>

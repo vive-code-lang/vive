@@ -3609,6 +3609,26 @@ pub fn probe():word
         report = request("api", path="lib.vive", source=lib)
         self.assertEqual(set(report["aliases"]), {"Item_Paid", "Item_Spare"})
 
+    def test_a_syntax_copy_of_a_static_label_can_select_a_private_alias(self):
+        lib = """type Item_Paid = u16
+fragment Size(place dst,syntax tag)
+  dst = sizeof<Item_{tag}>()
+pub fragment Width(place dst,static name)
+  expand Size(dst,{name})
+"""
+        app = """import lib (Width)
+codes Labels = Paid=2
+type Item_Paid = u8
+pub fn run() -> dst:word
+  expand Width(dst,nameof(Labels,2))
+"""
+        revised = lib.replace("u16", "u32")
+        result = request("run", path="app.vive", source=app, files={"lib.vive": revised}, entry="run")
+        self.assertEqual(result["observation"]["result"], 4)
+        before = request("api", path="lib.vive", source=lib)
+        after = request("api", path="lib.vive", source=revised)
+        self.assertNotEqual(before["fingerprint"], after["fingerprint"])
+
     def test_layout_amount_uses_the_supplied_catalog(self):
         calc = """codes A = N=2
 type Gate_1 = u8

@@ -780,6 +780,10 @@ select two labels. After `static name := nameof(Names,id)`,
 `static for (tag,k) in [(name,0)]` copies the label into `tag`.
 For `sizeof<Item_{tag}>()`, the report includes `Item_Paid` and `Item_Spare`.
 The layout of `Item_Other` stays private.
+If a caller supplies `nameof(Labels,2)` to a public `static name`
+and a helper takes that name as `syntax tag`, a label such as `Paid`
+can still complete `Item_{tag}`. Check the alias in the file that
+supplies `Item_`, even when the caller declares its own `Item_Paid`.
 If `syntax labels` supplies the catalog in `nameof(labels,1)`,
 the caller can make that member spell a name in your file. Check
 the available types and catalog reads on the template itself.
