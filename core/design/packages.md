@@ -1798,6 +1798,12 @@ The same choices survive a call to a helper that takes
 `` `key` `` and `{member}` separately. Look in the helper’s
 `constants` inside `expansions`.
 
+If a caller names the columns of a fixed row `(A,B)`, read the
+catalog and member together. Passing `Book,Item` to the header of
+`Rate_{Book}::{Item}` selects `Rate_A::B`. Reversing the names
+selects `Rate_B::A`. Check for `Rate_A::A` too if the caller can
+supply the row `(A,A)`.
+
 A caller and an imported helper can each own a catalog named
 `First_Pos`. Suppose you pass `First` to the helper’s
 `` syntax `key` ``. It binds a bare column `key` over `[Left]`

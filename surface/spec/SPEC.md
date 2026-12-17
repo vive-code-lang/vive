@@ -916,6 +916,9 @@ selected by the plain argument `key`.
 Keep the authored spelling of each hole inside a longer name.
 For example, `{key}_Fee` can select the inner cell when an
 explicit override binds a nested protected column.
+When the caller supplies the column names of a fixed tuple,
+review MUST keep the selected catalog and member paired on each row.
+A separately supplied row can expose other combinations.
 When only the member remains open in a fixed column selection,
 the review MUST use the catalog selected at the statement, even
 if a helper receives the name and the member separately. Keep

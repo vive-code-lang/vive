@@ -8326,6 +8326,35 @@ pub fragment Read(place out,syntax `key`=First)
         edit = wire.replace("First=3", "First=8")
         self.assertNotEqual(request("api", path="wire.vive", source=edit)["fingerprint"], pin)
 
+    def test_review_distinguishes_renamed_columns_from_supplied_values(self):
+        fixed = """codes Rate_A = A=21 B=22
+codes Rate_B = A=24 B=25
+fragment Choose(place dst,syntax names)
+  static for {names} in [(A,B)]
+    dst = word(Rate_{Book}::{Item})
+pub fragment Read(place dst,syntax left,syntax right)
+  expand Choose(dst,(left,right))
+"""
+        def observe(source, args):
+            app = f"import rates (Read)\npub fn probe() -> dst:word\n  expand Read(dst,{args})\n"
+            run = request("run", path="app.vive", source=app, files={"rates.vive": source}, entry="probe")
+            pin = request("api", path="rates.vive", source=source)["fingerprint"]
+            return run["observation"]["result"], pin
+
+        amount, approved = observe(fixed, "Book,Item")
+        self.assertEqual(amount, 22)
+        self.assertEqual(observe(fixed.replace("A=21", "A=26"), "Item,Book"), (24, approved))
+
+        offered = (fixed.replace("syntax names)", "syntax names,syntax rows)")
+                   .replace("[(A,B)]", "{rows}")
+                   .replace("syntax right)", "syntax right,syntax rows)")
+                   .replace("(left,right))", "(left,right),rows)"))
+        args = "Book,Item,[(A,A)]"
+        before, approved = observe(offered, args)
+        after, changed = observe(offered.replace("A=21", "A=26"), args)
+        self.assertEqual((before, after), (21, 26))
+        self.assertNotEqual(approved, changed)
+
     def test_review_keeps_both_suppliers_of_the_same_selected_offset(self):
         wire = """import provider (Issue)
 codes First_Pos = At=0 Last=3

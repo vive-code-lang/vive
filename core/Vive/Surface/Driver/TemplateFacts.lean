@@ -1505,6 +1505,18 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     -- header. Their unassigned holes are not open member inputs.
     if !b.pending.isEmpty then
       if b.unassigned key || b.unassigned attr || b.unassigned (bound keys target.text) then continue
+    -- An issued tuple with caller-selected column names can leave
+    -- both local slots unresolved. Neither is an independent input.
+    -- Read their paired alternatives from the column projection.
+    if use matches .initializer .. then
+      if target.text.contains '{' && key.contains '{' then
+        if let some path := b.callPath? then
+          let local_ := fun text =>
+            let slots := holeNames text
+            !slots.isEmpty && slots.all fun k =>
+              !k.startsWith Frame.privateStem && (input? b.supplied k).isNone &&
+                !path.root.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey k)
+          if !path.closed && local_ target.text && local_ key then continue
     if indexed && !caller then continue
     let sources (visible : Source.FileExports) :=
       let codes := visible.codes.keys.toArray
