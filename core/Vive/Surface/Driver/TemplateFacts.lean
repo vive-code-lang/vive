@@ -3961,7 +3961,14 @@ private def linkBindings (values : Links) :=
     if key == a.text then env else
     let env := env.insert key a.text
     if !a.argument || !Frame.Family.inputName (Frame.Family.unbraced a.text) then env else
-    env.insert (marker key) (marker a.text)
+    let target := marker a.text
+    let env := env.insert (marker key) target
+    -- Inside {name}, a quoted syntax input can supply the same open
+    -- operand. A separate braced or bare input takes precedence.
+    if key.front != '`' then env else
+    let name := Source.memberName key
+    let slot := marker name
+    if values.contains slot || values.contains name then env else env.insert slot target
 
 private def layoutLinks (values : Links) :=
   values.filter fun _ a => !a.layouts.isEmpty

@@ -6780,7 +6780,10 @@ A helper can select a role from a list, static table or code family.
 For `syntax tag=a, syntax keys=[lane_{tag}]`, check the settings of
 other matching names such as `lane_b` if callers can supply `b`.
 The file that wrote `lane_` supplies those settings, even when the
-helper declares its own `lane_b`.
+helper declares its own `lane_b`. This also applies when an
+intermediate helper declares `` syntax `tag` `` and forwards
+`lane_{tag}`. A caller passing a public input named `key` can
+select `lane_b` by supplying `b` for `key`.
 In `static for part in Keys`, a fragment can pass the selected name
 to a caller's helper with `expand job(dst,part)`. Check `roles` for
 the names in that column. Passing `[part]` or `fn({part}):word`

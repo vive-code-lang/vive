@@ -1226,6 +1226,31 @@ pub fn run() -> dst:word
         self.assertEqual((run(reader, outside), run(changed, outside)), (709, 709))
         self.assertEqual(pin(reader), pin(changed))
 
+    def test_an_open_quoted_input_survives_a_forwarded_worker_name(self):
+        sender = """signature: pre_q_tail:u16
+pub fragment Send(place dst,syntax job,syntax `slot`)
+  expand job(dst,pre_{slot}_tail)
+"""
+        lib = """import sender (Send)
+signature: pre_q_tail:u16
+fragment Take(place dst,syntax key)
+  step := fn({key}):word => word(pre_q_tail -% 1)
+  dst = step(0)?
+pub fragment Read(place dst,syntax arg)
+  expand Send(dst,Take,arg)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,q)\n"
+
+        def inspect(source, receiver, expected):
+            files = {"sender.vive": source}
+            run = request("run", path="app.vive", source=app, files={**files, "lib.vive": receiver}, entry="run")
+            self.assertEqual(run["observation"]["result"], expected)
+            return request("api", path="lib.vive", source=receiver, files=files)["templates"]["Read"]
+
+        pin = inspect(sender, lib, 65535)
+        self.assertNotEqual(pin, inspect(sender.replace("u16", "u32"), lib, 4294967295))
+        self.assertEqual(pin, inspect(sender, lib.replace("u16", "u32"), 65535))
+
     def test_quoted_column_and_earlier_input_supply_distinct_worker_roles(self):
         library = """signature: base:u16 lane:u8
 fragment Relay(place dst,syntax job,syntax first,syntax second)
