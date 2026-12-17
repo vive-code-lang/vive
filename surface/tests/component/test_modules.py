@@ -7584,6 +7584,41 @@ fragment Select(syntax row,syntax threshold,syntax field=cost)
                 pin, value = inspect({**files, path: files[path].replace(old, new)})
                 self.assertEqual((pin != before, value), (active, 7 if active else 8))
 
+    def test_public_separator_default_can_instead_name_a_member(self):
+        helper = """pub fragment Visit(syntax names,syntax rows,syntax mode,syntax op)
+  static for names in rows
+    static if mode == 0
+      static if {Book} {op} {Kind} == 1
+        Pick 7
+      static else
+        Pick 8
+    static else
+      static if {Book} :: {op} == 4
+        Pick 7
+      static else
+        Pick 8
+"""
+        lib = """import helper (Visit)
+codes Fee = First=1 Later=4
+pub family Make(name,mode,op=::)
+  static codes Choices columns cost:u8
+    expand Visit((Book,Kind),[(Fee,First)],mode,op)
+  pub fn {name}(i:word):word
+    return Choices::cost[i]
+"""
+        def inspect(definition):
+            files = {"lib.vive": definition, "helper.vive": helper}
+            pin = request("api", path="app.vive", source="pub import lib (Make)", files=files)
+            results = [request("run", path="app.vive", files=files, entry="probe", inputs=[0],
+                               source=f"import lib (Make)\ninstantiate Make(probe,{args})")
+                       for args in ("0", "1,Later")]
+            return pin["fingerprint"], [run["observation"]["result"] for run in results]
+
+        before, original = inspect(lib)
+        after, edited = inspect(lib.replace("Later=4", "Later=6"))
+        self.assertEqual((original, edited), ([7, 7], [7, 8]))
+        self.assertNotEqual(before, after)
+
     def test_projected_quoted_components_keep_their_selected_catalogs(self):
         labels = """codes Low_Price = Tag_High=3
 codes Low_Data columns text:bytes

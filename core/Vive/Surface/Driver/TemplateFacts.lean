@@ -2042,7 +2042,9 @@ private def columnResolver (known : Captured) (links : Links) (outer? : Option P
     -- its expression. Other components keep their original column suppliers.
     let operands? : Option (Array String) := do
       guard project?.isSome
-      let slots := local_.filterMap fun _ arg => (arg.map (·.text)).filter fun t => t == "::" || t == "."
+      let slots := local_.filterMap fun key arg =>
+        if (input? links key).all Link.argument then none else
+          (arg.map (·.text)).filter fun t => t == "::" || t == "."
       guard (!slots.isEmpty)
       let use : Frame.DeclarationFamily.Use := {name := "",family := f,bindings := slots}
       let rows := use.rows

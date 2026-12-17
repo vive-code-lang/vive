@@ -922,7 +922,9 @@ likewise leaves the supplied `{field}` in `{row}.{field}` intact.
 With `syntax sep=::` and `syntax dot=.`, a guard reading
 `{Book}_Price {sep} Tag_{Kind} {dot} cost` selects the same field as
 `{Book}_Price::Tag_{Kind}.cost`. Passing that expression to a helper
-keeps the catalog and its supplier in the approval.
+keeps the catalog and its supplier in the approval. If the buyer can
+override a default separator, another branch can also use that input
+as a member name. Review the members selectable in that branch.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.
