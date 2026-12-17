@@ -2369,7 +2369,8 @@ private def guardTerms (site : Origin) (text : String) (start : Nat) (retain : T
       if let some close := Frame.DeclarationFamily.partner? ts[stop-1]!.text then
         if let some last := Frame.elementEnd? ts stop [close] then
           stop := last+1
-          out := Frame.DeclarationFamily.tokenText {path := site.1,tokens := ts,pos := i} stop :: out
+          let word := Frame.DeclarationFamily.tokenText {path := site.1,tokens := ts,pos := i} stop
+          out := retain ts[i]! word :: out
           continue
     if ts[stop]?.any (·.text == ".") then stop := stop + 2
     let word := if stop == i+1 then name else String.join ((ts.extract i stop).toList.map (·.text))
