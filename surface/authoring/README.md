@@ -36,6 +36,13 @@ different layouts under the same name. A short view must refuse even
 when the relay's narrower layout would fit. A second caller changes
 the byte order without changing either fragment.
 
+The guard checks supply `0||true` to a family as syntax. In either order
+of `n == goal` and `n == 1` joined by `&&`, substitution can select both
+rows. Changing the second price changes the total from 22 to 17. Grouping
+`(n == goal)` instead keeps the total at 30: only the first price is read,
+and the other row returns 20. Testing only integer arguments would miss
+the second price in the ungrouped case.
+
 The report identifies the tested compiler. Inspect both Reference and
 native results against the independent expectations. These cases cover
 specific source paths, not every expansion or the entire release suite.
