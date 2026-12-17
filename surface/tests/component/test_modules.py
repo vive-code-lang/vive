@@ -2547,6 +2547,10 @@ pub fragment Read(place dst,syntax S=Green,syntax P=0)
         private = rebound.replace("static first := flag == 1", "static n := flag\n  static first := {n} > 0")
         private = private.replace("static flag := 0", "static n := 0").replace("flag == 0", "{n} > 0")
         check(private.replace("first && second", "first && !second"), "  expand Read(dst,Blue,1)\n")
+        crossed = private.replace("static n := 0", "static `n` := 0").replace("second := {n}", "second := {`n`}")
+        check(crossed.replace("first && second", "first && !second"), "  expand Read(dst,Blue,1)\n")
+        flip = rebound.replace("static flag := 0", "static first := !first").replace("second := flag == 0", "second := !first")
+        check(flip.replace("first && second", "first != second"), "  expand Read(dst,Blue,1)\n")
 
     def test_repeated_guards_keep_distinct_local_ordinals(self):
         source = """codes Fee_0 = At=2

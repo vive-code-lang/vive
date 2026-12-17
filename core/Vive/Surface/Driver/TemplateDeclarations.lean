@@ -2489,7 +2489,13 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
   let reduce := fun (locals : Std.HashMap String Expr) term =>
     let lookup := fun (t : Token) =>
       let name := written t
-      locals[name]? <|> if name.front == '{' || name.front == '`' then locals[Frame.Family.roleKey name]? else none
+      locals[name]? <|> if name.front == '{' then
+          let word := Frame.Family.unbraced name
+          -- A bare formal still owns its hole beside a private quoted word.
+          let quoted := "`" ++ word ++ "`"
+          locals[word]? <|> if f.parameters.any (·.key == word) then none else
+            locals[marker quoted]? <|> locals[quoted]?
+        else if name.front == '`' then locals[Frame.Family.roleKey name]? else none
     Frame.Logical.Static.reduceTest {} f.file lookup
       (fun x y => written x == written y && (!(written x).isEmpty || x.toSite == y.toSite)) term
   let mut locals : Std.HashMap String Expr := {}
@@ -2504,7 +2510,8 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
     let .ok (binding,c) := Frame.StaticWord.binder f.file ts 0 | continue
     let value := if let some (_,saved) := previous?.filter (·.1 == rhs) then saved else
       (read ts c.pos).elim (.name {ts[1]! with text := binding}) (reduce locals)
-    last? := some (rhs,value)
+    let bound := Frame.Family.roleKey binding
+    last? := if ts.any (fun t => Frame.Family.roleKey t.text == bound) c.pos then none else some (rhs,value)
     locals := locals.insert binding value
   let term ← read tokens start
   -- A list can change without making its index negative. An ordered
