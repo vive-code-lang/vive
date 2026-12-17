@@ -1006,6 +1006,10 @@ If a helper also reads `word(Fee::{k})` in that row, review
 `Fee::A` and the layouts reached for `A` together. Passing the
 list and keyword separately still excludes `B`.
 
+In `static for i,k in {items}`, `i < 0` never selects a row,
+even if the caller supplies the list. A later `static i := {delta}`
+can shadow that ordinal. Test the new word using its own value.
+
 In `Lane_{tag}_{label}`, the caller can supply `tag` while
 `nameof(Names,id)` supplies `label`. If `Names` lists only `Paid`
 and `Spare`, `Lane_One_Other` stays private even when the caller

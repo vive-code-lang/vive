@@ -6980,6 +6980,8 @@ assignment MUST still hold when projecting caller-controlled columns
 for a guarded layout.
 Review of a forwarded operand MUST use the same iteration assignment
 as the other operands in the guarded statement.
+An iteration index is nonnegative even for an open collection.
+A guard on a later binding of the same name MUST use that binding.
 In a composed layout name, an open input MUST preserve the label
 choices of a different component supplied by a known catalog.
 When a keyword defaults to an earlier input, overriding the keyword

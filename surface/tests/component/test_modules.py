@@ -4525,6 +4525,28 @@ pub fragment Sum(place dst,syntax `separator`,syntax part=ta,syntax tail=ti)
         self.assertEqual(pin, review(src.replace("off=3", "off=7"), 11))
         self.assertEqual(pin, review(src.replace("spare=4", "spare=7"), 17))
 
+    def test_a_list_index_and_a_shadowing_word_have_different_bounds(self):
+        source = """codes Fee = a=2
+codes Other = a=5
+pub fragment Read(place dst,syntax items,syntax delta)
+  dst = 0
+  static for i,k in {items}
+    static if i < 0
+      dst +%= word(Fee::{k})
+    static i := {delta}
+    static if i < 0
+      dst +%= word(Other::{k})
+"""
+        app = "import lib (Read)\npub fn probe() -> dst:word\n  expand Read(dst,[a],-1)\n"
+        reports = []
+        for text, value in ((source, 5), (source.replace("a=5", "a=7"), 7),
+                            (source.replace("a=2", "a=7"), 5)):
+            run = request("run", source=app, path="app.vive", entry="probe", files={"lib.vive": text})
+            self.assertEqual(run["observation"]["result"], value)
+            reports.append(request("api", path="lib.vive", source=text)["fingerprint"])
+        self.assertNotEqual(reports[0], reports[1])
+        self.assertEqual(reports[0], reports[2])
+
     def test_iteration_keywords_can_select_different_layouts(self):
         definitions = """type Lane_for_A = u8[3]
 type Lane_expand_A = u8[5]

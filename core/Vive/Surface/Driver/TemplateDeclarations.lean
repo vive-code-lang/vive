@@ -2460,7 +2460,14 @@ private def Scope.canSplice (g : Scope) (words : Thunk Frame.Substitution.Bindin
 private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
     (prior : List (Nat × String × String)) (tokens : Array Token) (start : Nat)
     (openColumns := false) : Option Bool := do
-  guard (!prior.tail.isEmpty || tokens.any fun t => t.text matches "&&" | "||" | "==" | "!=")
+  -- A later static word in this scope may shadow the ordinal.
+  let ordinal? : Option String := do
+    guard (prior.isEmpty && !g.dependency.isEmpty && tokens.any fun t => t.text matches "<" | "<=" | ">" | ">=")
+    let loop ← g.loops.head?
+    let .common _ (some key) := loop.sites | none
+    guard (!f.parameters.any fun p => Frame.Family.roleKey p.key == key)
+    return key
+  guard (ordinal?.isSome || !prior.tail.isEmpty || tokens.any fun t => t.text matches "&&" | "||" | "==" | "!=")
   let private_ := fun slot =>
     let key := Frame.Family.roleKey slot
     !f.parameters.any (fun p => Frame.Family.roleKey p.key == key) && !g.overlapsColumn key
@@ -2472,7 +2479,7 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
     if l.argument?.isNone && !openColumns then s else l.names.foldl (fun s k => s.insert (Frame.Family.roleKey k)) s
   let read := fun (ts : Array Token) (pos : Nat) => do
     let args ← Frame.Logical.Static.opaqueGroups? (Frame.FamilyDirective.operands #[] {} ts pos)
-      (fun t => supplied.contains (Frame.Family.roleKey t.text))
+      (fun t => ordinal? != some t.text && supplied.contains (Frame.Family.roleKey t.text))
     let args := args.map fun t =>
       if t.text.front == '{' || t.text.front == '`' && private_ t.text then
         {t with text := Frame.Family.unbraced t.text,role := .spelling t.text} else t
@@ -2495,7 +2502,25 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
       (read ts c.pos).elim (.name {ts[1]! with text := binding}) (reduce locals)
     last? := some (rhs,value)
     locals := locals.insert binding value
-  let .boolean _ result := reduce locals (← read tokens start) | none
+  let term ← read tokens start
+  -- A list can change without making its index negative. An ordered
+  -- comparison with a fixed integer has at most one transition.
+  let bounded? : Option Bool := do
+    let key ← ordinal?
+    let .binary op x y := term | none
+    guard (op.text matches "<" | "<=" | ">" | ">=")
+    let index := fun (x y : Expr) =>
+      if let .name t := x then written t == key && (Frame.integerAtom? y).isSome else false
+    let left := index x y
+    guard (left || index y x)
+    let zero := Expr.literal (op.toSite.token "0") 0
+    let test := if left then Expr.binary op zero y else Expr.binary op x zero
+    let .boolean _ value := reduce {} test | none
+    let increasing := if left then op.text.front == '>' else op.text.front == '<'
+    guard (value == increasing)
+    return value
+  if let some value := bounded? then return value
+  let .boolean _ result := reduce locals term | none
   return result
 
 /-- Two different headings can bind one spelling. Keep fixed operands
