@@ -1000,7 +1000,10 @@ A syntax argument that can supply `*.len` MUST expose the current
 member count in `constants`, including when followed by an index.
 If `field` can supply `Item.data` and `data` is a byte column,
 review MUST include `Rates::Item.data`. Its index addresses a byte
-within the cell. A whole syntax input can also supply
+within the cell. If a syntax input supplies an entire indexed field
+such as `cost[0]`, review MUST include the type of the table column.
+When an emitted code member indexes a file table with the same name,
+the type comes from the file table. A whole syntax input can also supply
 `Item.rank+%Buyer::fee`. Review MUST include `Rates::Item.rank` in
 `constants` when the index applies to the caller's `Buyer::fee`.
 A selectable flat table appears under its name. A selection of
@@ -1008,6 +1011,8 @@ A selectable flat table appears under its name. A selection of
 under `T.rows` with the element type if `T` has offsets.
 An indexed expression in a parameter default contributes its
 result type even when the table or column name is fixed.
+If a helper receives `book` and defaults `field` to `fee[0]`, its
+read of `book::{field}` MUST include only the selected column.
 If the default reads an earlier syntax input, the supplied index
 keeps its original scope. The helper’s entry reports the type
 under that input’s name for a table from the caller’s file.

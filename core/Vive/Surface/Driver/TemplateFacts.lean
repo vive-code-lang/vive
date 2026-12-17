@@ -990,6 +990,7 @@ private structure Review extends Source.HeaderBindings where
   plan? : Option ControlPlan := none
   place : String → String → Bool := fun _ _ => false
   tableSibling : String → String → Bool := fun _ _ => false
+  issuedFields : String → String → String → List TemplateDeclarations.IssuedField := fun _ _ _ => []
   sibling : String → String → Bool := fun _ _ => false
   names : String → Source.FileExports
   display : String → String
@@ -1516,7 +1517,7 @@ private def reportIndexes (row : Json) (reads : List IndexedRead) : Json :=
   add (add row "rowTypes" rows) "columnTypes" columns
 
 private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
-    (catalog name key : String) (site : Token) (issued : String → Bool) : List IndexedRead :=
+    (catalog name key : String) (site : Token) (select : String → Bool) : List IndexedRead :=
   let fields := choices key fun _ => Id.run do
     let group := (codes.group? catalog).bind fun g => g.columns.get.val.toOption
     let fields := (group.getD #[]).map (·.field)
@@ -1525,7 +1526,7 @@ private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols
     return fields ++ tables.workers.keys.toArray.filterMap fun id =>
       if id.startsWith stem then some (id.drop stem.length) else none
   fields.toList.filterMap fun field =>
-    if issued (catalog ++ "::" ++ field) then none else
+    if !select (catalog ++ "::" ++ field) then none else
     (indexedType? tables symbols codes site catalog field).map fun ty => {name := name ++ "::" ++ field,ty}
 
 private inductive SelectorUse where
@@ -1704,7 +1705,9 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     if indexed && !caller && !openKey then continue
     let sources (visible : Source.FileExports) :=
       let codes := visible.codes.keys.toArray
-      if label?.isNone && !bare then visible.tables.keys.toArray else if !indexed then codes else
+      if label?.isNone && !bare then visible.tables.keys.toArray else if !indexed then
+        if caller && (openKey || !attr.isEmpty) then codes ++ visible.tables.keys.toArray else codes
+      else
         let products := visible.nominals.keys.filter fun n => !visible.codes.contains n
         codes ++ visible.tables.keys.toArray ++ products.toArray
     -- A bound syntax member can include the field. A bare member
@@ -1716,7 +1719,6 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         Identifier.valid (Source.labelName a) true).getD (key,attr)
     for catalog in catalogNames b keys target sources do
       let hidden := (bare || label?.isSome) && b.sibling root catalog
-      if hidden && !indexed then continue
       let home := target.site.1
       let symbols := if b.tableSibling root catalog then {} else (b.names home).tables
       let tables := b.tables home
@@ -1737,6 +1739,20 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
             slot ++ "=" ++ catalog
           else written
         | _ => catalogKey origin family target (if alias?.isSome then catalog else writtenRoot root catalog)
+      let lexical := fun n => !b.tableSibling root n
+      -- A whole syntax member can carry its own index. A generated
+      -- code member can also index a column in a same-named table.
+      if !indexed && caller && symbols.contains catalog then
+        let read := fun col keep => indexedChoices tables symbols {} catalog name col ts[i]! keep
+        if openKey then columns := read key lexical ++ columns
+        else if !attr.isEmpty && !Frame.CodeRead.isProperty (key == "*") attr then
+          let col := Source.labelName attr
+          let book := if target.text.contains '(' then catalog else renderedPattern (bound keys target.text)
+          for issued in b.issuedFields root catalog key do
+            let select := issued.accepts book key col
+            let field := if issued.column.contains '{' then col else issued.column
+            columns := read field (fun n => lexical n && select n) ++ columns
+      if hidden && !indexed then continue
       if label?.isNone then
         if let some item := symbols[catalog]?.bind (tables.worker? ts[i]!) then
           let row := bare || !label.isEmpty
@@ -1749,7 +1765,14 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         unless bare do continue
       if indexed then
         let codes := if hidden then {} else codes
-        columns := indexedChoices tables symbols codes catalog name key ts[i]! (b.tableSibling root) ++ columns
+        -- A helper can omit or bind an entire indexed field such as
+        -- fee[0] while its catalog remains open.
+        let field := if openKey || !Frame.Family.bracedName label then key else
+          whole?.elim key fun input =>
+            let term := (indexedWord label input suppliedColumns).2
+            let col := Source.labelName ((term.takeWhile (· != '[')).trim)
+            if Identifier.valid col true then col else key
+        columns := indexedChoices tables symbols codes catalog name field ts[i]! lexical ++ columns
         if hidden || !(bare || cell) && alias?.isSome then continue
         -- A syntax operand can finish a member read and supply the
         -- column receiving the index, as in Item.rank+%Buyer::fee.
@@ -6026,7 +6049,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         if f.statements then fragmentPlace f places i root else
         let names := places.get[i]!.names
         names.contains root || names.contains (leadingName name)
-      let view := {view with place := shadow,tableSibling}
+      let issuedFields := fun root name key =>
+        if !localRoot scope.get root then [] else
+        scopes.issuedFields i (fun k => margins[k]?.all (·.isSome)) name key
+      let view := {view with place := shadow,tableSibling,issuedFields}
       let spelling := if selected then reviewPieces f scopes i grouped else grouped
       let assembled := selected && spelling.contains '{'
       -- A list forwarded from another column binds its quoted cells

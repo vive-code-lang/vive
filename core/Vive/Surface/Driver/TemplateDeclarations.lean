@@ -78,6 +78,8 @@ structure Sibling where
   catalog : Bool
   deferredFields : Bool
   scope : Thunk Frame.Family.Scope
+  columns : Thunk (List String)
+  labels? : Thunk (Option (Array String))
   inputs : List String
   group : Nat
   read : Thunk Frame.CodeProjection.Prefix → Option Frame.CodeProjection.Prefix
@@ -1884,6 +1886,18 @@ private def deferredFields? (fields : List String) (dynamic : Bool) (body : Thun
   guard deferred
   return result.toList
 
+private def codeRows (body : List String) :=
+  let members := (body.filter Frame.FamilyBody.content).map fun s => Frame.ExpandedRow.mk s {number := 0}
+  Frame.CodeProjection.collectColumns members
+
+private def codeSchema (header : List String) (body : Thunk (List String)) :=
+  ((Source.catalog header).schema?).getD (((codeRows body.get).head?.map (Source.tokens ·.text)).getD [])
+
+private def codeLabels (rows : List String) (spell : String → String) : Option (Array String) :=
+  let labels := (codeRows rows).map Frame.CodeProjection.label
+  let labels := if labels.head? == some "columns" then labels.tail else labels
+  if labels.isEmpty then none else some (labels.map spell).toArray
+
 /-- Literal projected rows have the same heading as an ordinary
     catalog. Keep directives and caller-dependent storage symbolic. -/
 private def projectedFields? (source : Array String) (site : Nat) (s : Substring) (heads : List OpenHead)
@@ -1909,9 +1923,7 @@ private def projectedFields? (source : Array String) (site : Nat) (s : Substring
   let choices := if deferred then selectedColumns header keys.contains else []
   unless choices.isEmpty do
     return choices.filterMap (fun schema => deferredFields? schema.tail true body keys resolve)
-  let schema := ((Source.catalog header).schema?).getD <|
-    let members := (body.get.filter Frame.FamilyBody.content).map fun text => Frame.ExpandedRow.mk text {number := 0}
-    ((Frame.CodeProjection.collectColumns members).head?.map (Source.tokens ·.text)).getD []
+  let schema := codeSchema header body
   let supplied := suppliedWord keys.contains "columns"
   unless schema.head?.any (fun w => w == "columns" || deferred && supplied w) do
     if deferred && opened?.isNone then return [] else none
@@ -2017,8 +2029,21 @@ private def readSibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
     (Frame.CodeProjection.aliasInputs? (Frame.TypeNames.dataNotation (Source.lineTokens bare))).getD []
   let selected := if inputs.any (fun key => prior.definite.contains (key,true)) then pending else
     Thunk.mk fun _ => read prior.catalog
+  let body := Thunk.mk fun _ => (declarationRows f.body i true).toList.drop 1
+  let spelling := fun word => if g.bindings.contains word then marker word else Source.labelName word
+  let columns := Thunk.mk fun _ =>
+    let words := Source.catalogWords (literalHeader text).toSubstring
+    let layout := (Source.codeParts words).2
+    let schemas := if layout.head? == some "columns" then [layout] else
+      let offered := selectedColumns words g.bindings.contains
+      if offered.isEmpty then [codeSchema words body] else offered
+    let fields := schemas.flatMap fun schema =>
+      if schema.head? == some "columns" then Frame.CodeColumns.constants schema.tail else []
+    fields.map fun (field,_) => spelling (field.takeWhile (· != ':'))
+  let labels? := if !Source.codesHead text.toSubstring then .pure none else
+    body.map fun rows => codeLabels rows spelling
   let declaration : Sibling :=
-    ⟨last,catalog,deferred || !names.tables.isEmpty,selected.map (siblingScope · repeated),inputs,parent,read⟩
+    ⟨last,catalog,deferred || !names.tables.isEmpty,selected.map (siblingScope · repeated),columns,labels?,inputs,parent,read⟩
   let complete := {prior with
     book := pending.map (fun q => q.getD prior.book.get)
     catalog := if declaration.product then prior.catalog else selected.map (fun q => q.getD prior.catalog.get)}
@@ -2063,6 +2088,11 @@ private def sibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
       out := {out with possible := (pattern key,label,product,variants) :: out.possible}
   return out
 
+private def Siblings.matching (m : Siblings) (i : Nat) (fields : Bool) (k : String) :=
+  m.possible.flatMap fun (pat,label,field,ds) =>
+    if field != fields || !(pat == k || composedWord pat k) then [] else
+    ds.get.filterMap fun d => if d.after ≤ i then some (pat,label,d) else none
+
 /-- A conditional alias can name a product or project one of its arguments.
     Follow those operands in the scope at the selector. Visit each name once,
     even if several aliases take the same argument. -/
@@ -2071,9 +2101,7 @@ private def Siblings.candidates (m : Siblings) (i : Nat) (name : String) (produc
   let (key,fields) := Frame.Family.rowSource name product
   let select := fun scope (k : String) =>
     (⟨scope,if fields && !product then k ++ "(..)" else k,false⟩ : Collection)
-  let matching := fun k => m.possible.flatMap fun (pat,label,field,ds) =>
-    if field != fields || !(pat == k || composedWord pat k) then [] else
-    ds.get.filterMap fun d => if d.after ≤ i then some (label,d) else none
+  let matching := fun k => (m.matching i fields k).map Prod.snd
   let direct := matching key
   let choices := direct.map fun (k,d) => select d.scope.get k
   if !fields then choices else Id.run do
@@ -2105,6 +2133,31 @@ private def Siblings.candidates (m : Siblings) (i : Nat) (name : String) (produc
       if k == key then [] else
       let shapes := (k,d.elim catalog (·.scope.get)) :: variants.map fun (n,d) => (n,d.scope.get)
       shapes.filterMap fun (n,scope) => (scope.fields? n).map fun _ => select scope n
+
+/-- A generated code member can index a column of a file table. -/
+structure IssuedField where
+  catalog : String
+  column : String
+  rows? : Option (Array String)
+
+def Scopes.issuedFields (g : Scopes) (i : Nat) (active : Nat → Bool) (name member : String) :
+    List IssuedField :=
+  let candidates := (g.earlier? i name).elim (g.issued.get.matching i false name) fun d => [(name,name,d)]
+  candidates.flatMap fun (pattern,label,d) =>
+    if !d.catalog || !active d.group then [] else
+    let group? := d.scope.get.codes.group? label
+    let read (group : Frame.CodeGroup) : List String :=
+      if !member.contains '{' && !group.byName.contains member then [] else
+      if d.columns.get.any (·.contains '{') then d.columns.get else
+      (group.columns.get.val.toOption.getD #[]).toList.map (·.field)
+    let fields := group?.elim d.columns.get read
+    let cells : Frame.Substitution.Bindings := g.groups[d.group]?.elim {} fun scope =>
+      scope.fixed.get.map fun _ cell => if scope.bindings.contains cell then marker cell else cell
+    let render := fun text => Frame.Substitution.text text cells
+    let rows? : Option (Array String) := match group? with
+      | some group => if member.contains '{' then some (group.members.map Prod.fst) else none
+      | none => d.labels?.get.map (·.map render)
+    fields.map fun field => {catalog := render pattern,column := render field,rows?}
 
 /-- Distinct invocations may forward different arguments through a
     helper with the same contract. Show each entry once in this scope. -/
@@ -2530,6 +2583,23 @@ private def possibleLabel (a b : String) :=
   let left := fun (x y : String) => x.startsWith (y.takeWhile (· != '{'))
   let right := fun (x y : String) => x.endsWith (y.toSubstring.takeRightWhile (· != '}')).toString
   (left a b || left b a) && (right a b || right b a)
+
+/-- Resolve a repeated input at the heading and read together. A
+    partially supplied row retains its own open components. -/
+def IssuedField.accepts (f : IssuedField) (book key field : String) : String → Bool :=
+  let pattern := f.catalog ++ "::" ++ f.column ++ " " ++ book ++ "::" ++ field
+  let row? := f.rows?.map fun rows =>
+    let eligible := fun (known : List (String × String)) =>
+      let bind := fun (name : String) => known.foldl (fun (s : String) (k,v) => s.replace k v) name
+      let read := bind key
+      rows.any fun row =>
+        let name := bind row
+        name == read || possibleLabel name read
+    let check := slotFilter? pattern fun k => some fun earlier v => eligible ((k,v)::earlier)
+    check.getD fun _ => eligible []
+  fun name =>
+    let pair := name ++ " " ++ name
+    (choices pattern fun _ => #[pair]).contains pair && row?.all (fun check => check pair)
 
 /-- An instance can spell out an interpolated column label or compose
     a literal one. Complete unambiguous overrides in their authored order.

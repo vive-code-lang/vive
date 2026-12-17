@@ -4669,6 +4669,8 @@ In `word(Fee::{key})`, pass `Item.rank` for `syntax key` to read
 the stored column `Fee::Item.rank` in the fragment’s catalog.
 Passing `Item` alone reads its numeric code.
 For a floating-point column, look for the type in `columnTypes`.
+For a table named `Fee`, pass `cost[0]` to `word(Fee::{key})`
+to read the first value in its `cost` column.
 Pass `Item.data` to `word(Fee::{key}[0])` to read the first byte
 of that cell. Pass `Item.rank+%Buyer::cost` to add the member's
 rank to the first value in your `Buyer::cost` column.

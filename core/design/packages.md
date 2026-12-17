@@ -4999,6 +4999,14 @@ identifies the member. If a caller supplies `Item.data` to
 Renaming `Item` changes the `Prices::Item.data` entry.
 An open member can also select `*.len`. Adding a row changes
 `Prices::*.len` in `constants`.
+A caller can pass `fee[0]` to `word(Prices::{key})` to index
+the file’s `Prices` table. Suppose a family emits a code catalog
+named `Prices` with a `fee` column. Passing `fee` to
+`Prices::Item.{field}` uses `Item` as the row index into that table.
+Look for `Prices::fee` in `columnTypes` for either read. When the
+heading and read reuse an input, the same value must fit both.
+For example, if `Price_A` declares only `Item_A`, reading
+`Price_A::Item_{key}.fee_{key}` selects `fee_A`.
 If the caller supplies `Item.rank+%Buyer::fee`, the index applies to
 `Buyer::fee`. Check the provider's `Prices::Item.rank` in `constants`.
 Under a supplied header, `{Book}::{Kind}[i]` selects a column
@@ -5055,6 +5063,9 @@ fields can select either member, leaving `Other` private.
 If `syntax field=fee[0]` completes `Prices::{field}`, check both
 `columnTypes` and `constants`. The default selects a column and
 a caller can still pass a scalar member.
+If your call passes only a catalog to a helper that reads
+`book::{field}` with `syntax field=fee[0]`, the expansion records
+`book::fee`. That read leaves other columns private.
 A default such as `syntax list=T.rows` can supply an offset row
 for iteration over `list[0]`. If an import also supplies a flat
 table called `T.rows`, check `columnTypes` for its scalar type.

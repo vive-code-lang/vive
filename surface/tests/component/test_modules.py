@@ -7739,6 +7739,43 @@ pub fragment Read(place dst, syntax key, n:word=word(Fee::{{key}}[0]))
 
         self.assertNotEqual(review("Item"), review("Else"))
 
+    def test_a_member_can_select_a_file_table_column(self):
+        def review(kind, spare, declarations, term, member):
+            lib = f"""table Price_A
+  columns fee_A:{kind} fee_B:{spare}
+  16777217 1
+pub family Make name mark key
+{declarations}  pub fn name():word => word(Price_{{mark}}::{term})
+"""
+            app = f"import lib (Make)\ninstantiate Make(read,A,{member})\npub fn main():word => read()?\n"
+            result = request("run", path="main.vive", source=app, files={"lib.vive": lib}, entry="main")
+            self.assertEqual(result["observation"]["result"], 16777216 if kind == "f32" else 16777217)
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        indexed = ("", "{key}", "fee_A[0]")
+        named = ("  codes Price_{mark} columns fee_{mark}:word\n    Item 5\n", "Item.{key}", "fee_A")
+        row = ("  codes Price_{mark} columns fee_A:word fee_B:word\n    Item_{mark} 5 6\n",
+               "Item_{key}.fee_{key}", "A")
+        for form in (indexed, named, row):
+            self.assertNotEqual(review("f64", "u8", *form), review("f32", "u8", *form))
+        for form in (named, row):
+            self.assertEqual(review("f64", "u8", *form), review("f64", "f32", *form))
+
+    def test_an_omitted_index_selects_one_column_of_the_supplied_table(self):
+        step = """pub fragment Step(place dst,syntax book,syntax field=fee[0])
+  dst=word(book::{field})
+"""
+        lib = """import helper (Step)
+table Rates
+  columns fee:f64 other:u8
+  1 2
+pub fragment Read(place dst,syntax book=Rates)
+  expand Step(dst,book)
+"""
+        api = request("api", path="lib.vive", source=lib, files={"helper.vive": step})
+        use, = api["templates"]["Read"]["expansions"]
+        self.assertEqual(use["columnTypes"], {"book::fee": "f64"})
+
     def test_a_declaration_family_reviews_a_qualified_member(self):
         def review(price):
             lib = f"""codes Fee columns rank:word
