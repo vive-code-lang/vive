@@ -993,6 +993,11 @@ Review both layouts. If the header uses `i,k in [A,B]`
 and the body runs only for `i == 0`, changing `Lane_for_B` does
 not require approval for this read.
 
+In `Lane_{tag}_{label}`, the caller can supply `tag` while
+`nameof(Names,id)` supplies `label`. If `Names` lists only `Paid`
+and `Spare`, `Lane_One_Other` stays private even when the caller
+chooses both `tag` and `id`.
+
 With `syntax seed,syntax op={seed}`, callers can override `op`.
 For `static {op} i,k in [A,B]`, an `i == 0` guard and
 `sizeof<Lane_{seed}_{op}_{k}>()`, passing `while,for` selects

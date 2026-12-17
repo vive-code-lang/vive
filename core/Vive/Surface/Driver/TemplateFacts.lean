@@ -2323,7 +2323,16 @@ private def offeredTypes (b : Review) (typed : TypeOperands) (a : Fixed) :=
   let refs := suppliedTypes b a
   if !a.text.contains '{' || a.text.contains '(' then refs else
   let word := fun slot => (input? typed slot).any (·.any (·.openWord))
-  let test? := slotFilter? (renderedPattern a.text) (wordRules b word)
+  let static_ := wordRules b word
+  -- A preceding open slot can leave a bounded catalog label inside
+  -- the same name. Match its choices without forming their product.
+  let rule := fun slot =>
+    let choices := (input? typed slot).getD []
+    let prior? := static_ slot
+    if choices.isEmpty || choices.any (fun v => !v.literal || v.openWord || v.text.contains '{') then prior? else
+    let offered := Std.HashSet.ofList (choices.map fun v => Source.labelPath v.text)
+    some fun seen name => offered.contains name && prior?.all (fun test => test seen name)
+  let test? := slotFilter? (renderedPattern a.text) rule
   test?.elim refs fun test => refs.filter fun ref => ref.selector?.all test
 
 private abbrev TypeRows := List (Thunk (String → Nat → Bool) × List (String × Array (List Fixed)))

@@ -4346,6 +4346,21 @@ pub fragment Read(place dst,syntax op)
                     self.assertEqual(run["observation"]["result"], expected + fee)
                 self.assertNotEqual(first, request("api", source=edit, path="lib.vive")["fingerprint"])
 
+    def test_open_name_prefix_keeps_catalog_label_choices(self):
+        lib = """codes Names = Paid=1 Spare=2
+type Lane_One_Paid = u8
+type Lane_One_Spare = u16
+type Lane_One_Other = u32
+pub fragment Read(place dst,syntax tag,static id)
+  static label := nameof(Names,id)
+  dst = sizeof<Lane_{tag}_{label}>()
+"""
+        app = "import lib (Read)\npub fn probe() -> dst:word\n  expand Read(dst,One,2)\n"
+        run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 2)
+        report = request("api", path="lib.vive", source=lib)
+        self.assertEqual(set(report["aliases"]), {"Lane_One_Paid", "Lane_One_Spare"})
+
     def test_an_overridden_iteration_word_keeps_the_selected_column(self):
         source = """type Lane_for_for_A = u8[3]
 type Lane_while_for_A = u8[4]
