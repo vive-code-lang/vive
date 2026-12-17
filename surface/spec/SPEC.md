@@ -1653,6 +1653,32 @@ later row can bind the complete name.
 A single default such as `word({book}::{item})` can use a lexical
 catalog with a selected label, or a selected catalog with a lexical
 label. The review includes the prices for those combinations.
+A syntax operand can supply part of the owner, the member or their
+separator. If a helper reads `{first}{rest}` with `value+%Shape` and
+`2.bit_width+%Rate::Tax`, the review includes `Shape2` and
+`Rate::Tax` from their respective suppliers. A constructor or layout
+query assembled the same way includes its selected type.
+With `syntax slot=1,syntax stem=Shape`, supplying only `2` and
+forwarding both slots through `..` lets `{stem}{slot}` select the
+provider’s `Shape2`. Supplying `2,Shape` selects the caller’s type.
+An operand can also supply the whole expression. If a static input
+captures `key` from `nameof(Tags,1)`, forwarding `71+%{key}.bit_width`
+selects the type in the capturing fragment’s module. A syntax input
+can forward the computation to a static input in a different module,
+which then supplies the type. If two imported names select the same
+type, the review keeps both bindings. Redirecting one name can
+change the result even if the set of types stays the same. Each
+module can supply its own binding for the same spelling.
+The same supplier rule applies when a static word and another
+operand form a code member such as `Sale::Tax`.
+When the caller can enable either arm, the review follows both.
+A protected caller column can supply both the guard and a name
+inside the selected arm. For example, with `Y` protected and set to
+`true`, a static input that captures `Y` as `key` can select the
+receiver’s `true_Size` in `sizeof<{key}_Size>()`. A syntax input
+that forwards the leading word selects the caller’s declaration.
+Known inner conditions still select their own rows. A literal read
+used only inside a private statement adds no such requirement.
 A caller can give two columns the same name or supply a name
 that occurs in a later selector. With `First` supplied for `T`,
 `static for T in [Left]` can make `Ink_{First}` select `Ink_Left`.

@@ -10144,6 +10144,207 @@ pub fragment Quote(place out,syntax {slot}=First,syntax member=At)
                 changed = request("api", path="wire.vive", source=edit)["fingerprint"] != pin
                 self.assertEqual(changed, price in active)
 
+    def test_review_follows_both_sides_of_a_selector_in_a_syntax_expression(self):
+        source = """type Shape1 = u8
+type Shape2 = u16
+codes Rate = Tax=7
+fragment Sum(place dst,syntax enabled,syntax lead,syntax first,syntax rest,syntax key)
+  BODY
+pub fragment Quote(place dst,syntax flag,syntax value)
+  expand Sum(dst,flag,value,PARTS,:Tax)
+"""
+        client = """import wire (Quote)
+pub fn probe() -> out:word
+  held := 71
+  expand Quote(out,true,held)
+"""
+        for exposed, parts, statement in [
+            (True, "Shape,2.bit_width", "dst = lead +% {first}{rest} +% Rate:{key}"),
+            (True, "value+%Shape,2", "dst = {first}{rest}.bit_width +% Rate:{key}"),
+            (True, "it_,width", "dst = lead +% Shape2.b{first}{rest} +% Rate:{key}"),
+            (True, "Shape,.bit_width", "static for slot in [1,2]\n    static if enabled\n"
+             "      static if slot == 2\n        dst = lead +% {first}{slot}{rest} +% Rate:{key}"),
+            (False, "Shape,2.bit_width", "dst = lead +% Shape2.bit_width +% Rate::Tax"),
+        ]:
+            body = source.replace("PARTS", parts).replace("BODY", statement)
+            pin = request("api", path="wire.vive", source=body)["fingerprint"]
+            for old, new, value in [("u8", "u64", 94), ("u16", "u32", 110), ("Tax=7", "Tax=9", 96)]:
+                edited = body.replace(old, new)
+                run = request("run", path="app.vive", source=client, files={"wire.vive": edited}, entry="probe")
+                self.assertEqual(run["observation"]["result"], value)
+                changed = request("api", path="wire.vive", source=edited)["fingerprint"] != pin
+                self.assertEqual(changed, exposed and old != "u8")
+
+    def test_review_includes_the_type_in_a_supplied_constructor_or_query(self):
+        client = "import wire (Quote)\npub fn probe() -> out:word\n  expand Quote(out)\n"
+        for tail, statement, results in [
+                ("2.from_bits(257)?", "x := {head}{tail}\n  dst = word(x)", (1, 257)),
+                ("2>()+%71", "dst = sizeof<{head}{tail}", (72, 73))]:
+            pins = []
+            for ty, value in zip(("u8", "u16"), results):
+                source = f"""type Shape2 = {ty}
+fragment Step(place dst,syntax head,syntax tail)
+  {statement}
+pub fragment Quote(place dst)
+  expand Step(dst,Shape,{tail})
+"""
+                run = request("run", path="app.vive", source=client, files={"wire.vive": source}, entry="probe")
+                self.assertEqual(run["observation"]["result"], value)
+                pins.append(request("api", path="wire.vive", source=source)["fingerprint"])
+            self.assertNotEqual(*pins)
+
+    def test_an_operand_keeps_each_suppliers_binding_for_the_same_name(self):
+        files = {"types.vive": "pub type A = u8\npub type B = u32", "mid.vive": """import types (B as WireA)
+import last (Next)
+pub fragment Pass(place dst,syntax key,syntax base)
+  expand Next(dst,key,{base}+%Wire{key}.bit_width)
+"""}
+        source = """import types (A as WireA)
+import mid (Pass)
+pub fragment Read(place dst,syntax key)
+  expand Pass(dst,key,71+%Wire{key}.bit_width)
+"""
+        client = "import wire (Read)\npub fn probe() -> out:word\n  expand Read(out,A)\n"
+        pins = []
+        for target, value in [("A", 119), ("B", 143)]:
+            files["last.vive"] = f"""import types ({target} as WireA)
+fragment Step(place dst,syntax value)
+  dst = word({{value}})
+pub fragment Next(place dst,syntax key,syntax base)
+  expand Step(dst,{{base}}+%Wire{{key}}.bit_width)
+"""
+            run = request("run", path="app.vive", source=client, entry="probe",
+                          files={**files, "wire.vive": source})
+            self.assertEqual(run["observation"]["result"], value)
+            pins.append(request("api", path="wire.vive", source=source, files=files)["fingerprint"])
+        self.assertNotEqual(*pins)
+
+    def test_review_follows_the_supplier_of_a_captured_type_name(self):
+        client = """import wire (Read)
+codes Tags = Box=1
+type Box = u8
+pub fn probe() -> out:word
+  expand Read(out,ARG)
+"""
+        for entry, inner, operand, supplier in [
+                ("static", "syntax", "nameof(Tags,1)", "wire.vive"),
+                ("syntax", "static", "nameof(Tags,1)", "mid.vive"),
+                ("syntax", "syntax", "nameof(Tags,1)", "mid.vive"),
+                ("syntax", "syntax", "Box", None)]:
+            local = entry == inner and supplier == "mid.vive"
+            forward = "static for i in [1,1]\n    expand Pass(..)" if local else "expand Pass(..)"
+            bind = "static name := key\n  " if local else ""
+            head = "{name}" if local else "{key}"
+            files = {
+                "wire.vive": f"""import mid (Pass)
+type Box = u16
+pub fragment Read(place dst,{entry} key)
+  {forward}
+""",
+                "mid.vive": f"""type Box = u32
+fragment Step(place dst,syntax value)
+  dst = word({{value}})
+pub fragment Pass(place dst,{inner} key)
+  {bind}expand Step(dst,71+%{head}.bit_width)
+"""}
+            def pin(modules):
+                return request("api", path="wire.vive", source=modules["wire.vive"],
+                               files={"mid.vive": modules["mid.vive"]})["fingerprint"]
+            approved = pin(files)
+            width = {"wire.vive": 16, "mid.vive": 32, None: 8}[supplier]
+            for file, bits in [("wire.vive", 16), ("mid.vive", 32)]:
+                edited = {**files, file: files[file].replace(f"u{bits}", "u64")}
+                run = request("run", source=client.replace("ARG", operand), path="app.vive",
+                              files=edited, entry="probe")
+                self.assertEqual(run["observation"]["result"], 71 + (64 if file == supplier else width))
+                self.assertEqual(pin(edited) != approved, file == supplier)
+
+    def test_a_static_word_can_supply_the_catalog_of_a_split_selector(self):
+        client = """import wire (Read)
+codes Tags = Sale=1
+codes Sale = Tax=19
+pub fn probe() -> dst:word
+  expand Read(dst,nameof(Tags,1))
+"""
+        step = """pub fragment Step(place dst,syntax lead,syntax tail)
+  dst = word({lead}{tail})
+"""
+        source = """import peer (Step)
+codes Sale = Tax=7
+fragment Pass(place dst,syntax key)
+  static name := key
+  expand Step(dst,50+%{name},::Tax)
+pub fragment Read(place dst,syntax key)
+  expand Pass(..)
+"""
+        def pin(wire):
+            return request("api", path="wire.vive", source=wire, files={"peer.vive": step})["fingerprint"]
+
+        pins = []
+        for value in (7, 8):
+            wire = source.replace("Tax=7", f"Tax={value}")
+            run = request("run", path="app.vive", source=client, entry="probe",
+                          files={"wire.vive": wire, "peer.vive": step})
+            self.assertEqual(run["observation"]["result"], 50 + value)
+            pins.append(pin(wire))
+        self.assertEqual(pins[0], pin("\n" + source))
+        self.assertNotEqual(*pins)
+
+    def test_a_protected_guard_can_supply_a_type_in_a_syntax_operand(self):
+        client = """import wire (Choose)
+type true_Size = u8[17]
+pub fn probe() -> dst:word
+  static for {`Y`} in [true]
+    expand Choose(dst,`Y`)
+"""
+        source = """type true_Size = u8[7]
+fragment Issue(place dst,syntax expr)
+  dst = word({expr})
+fragment Read(place dst,MODE key)
+  expand Issue(dst,50+%sizeof<{key}_Size>())
+pub fragment Choose(place dst,syntax gate=0)
+  dst = 0
+  static for gate in [0]
+    static for (flag,spare) in [({gate},0)]
+      static if {flag} == 1
+        expand Read(dst,{gate})
+"""
+        for mode, expected in [("syntax", [67, 67]), ("static", [57, 58])]:
+            results, pins = [], []
+            for size in (7, 8):
+                wire = source.replace("MODE", mode).replace("[7]", f"[{size}]")
+                run = request("run", path="app.vive", source=client, files={"wire.vive": wire}, entry="probe")
+                results.append(run["observation"]["result"])
+                pins.append(request("api", path="wire.vive", source=wire)["fingerprint"])
+            self.assertEqual(results, expected)
+            self.assertEqual(pins[0] != pins[1], mode == "static")
+
+    def test_review_keeps_an_omitted_owner_when_a_range_forwards_other_inputs(self):
+        provider = """type Frame1 = u8
+type Frame2 = u16
+type Other2 = u32
+fragment Step(place dst,syntax first,syntax last)
+  dst = word({first}{last})
+fragment Next(place dst,syntax member,syntax slot,syntax stem)
+  expand Step(dst,71+%{stem},{slot}.bit_{member}+%71)
+pub fragment Read(place dst,syntax member,syntax slot=1,syntax stem=Frame)
+  expand Next(..)
+"""
+        client = """import wire (Read)
+type Frame2 = u8
+type Other2 = u8
+pub fn probe() -> answer:word
+  expand Read(answer,width,2)
+"""
+        pin = request("api", path="wire.vive", source=provider)["fingerprint"]
+        for old, new, expected in [("u16", "u64", 206), ("u32", "u64", 158)]:
+            body = provider.replace(old, new)
+            app = dict(path="app.vive", entry="probe", files={"wire.vive": body})
+            self.assertEqual(request("run", source=client, **app)["observation"]["result"], expected)
+            explicit = client.replace("width,2)", "width,2,Frame)")
+            self.assertEqual(request("run", source=explicit, **app)["observation"]["result"], 150)
+            self.assertEqual(request("api", path="wire.vive", source=body)["fingerprint"] != pin, old == "u16")
+
     def test_review_follows_columns_in_composed_catalog_names(self):
         def check(source, name, expected):
             client = f"import wire (Quote)\npub fn probe() -> out:word\n  expand Quote(out,{name},Extra)\n"
