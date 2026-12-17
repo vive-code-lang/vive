@@ -1073,7 +1073,8 @@ private def fixedName (site : Origin) (args : Captured) (text : String) : Option
   if !compoundType text then lookup text else
   let known := args.filterMap fun _ value => value.map (·.text)
   let refs := boundTypes args text lookup
-  let root := (leadingName text).takeWhile (· != '[')
+  let root := if text.front == '&' then (text.drop 1).trimLeft else text
+  let root := (leadingName root).takeWhile (· != '[')
   let owner? := (lookup root).map fun a => a.workerRole?.elim a.site (·.chosen.1)
   let text := if text.front == '[' && text.contains '{' then selectedCells site args text known
     else Frame.Substitution.text text known
@@ -9493,6 +9494,12 @@ private def workerInputs (ts : Array Token) (known : Thunk Captured) : List Stri
     unless Frame.Logical.startsSelector ts[i+1]! ||
         Frame.Logical.Direct.startsGroup {closed := true} t ts[i+1]! ts[i+2]! true do continue
     let some a := argument? known.get (selectorName t) | continue
+    -- The borrow closes this group even when its name arrives separately.
+    if a.text.front == '&' then
+      out := (out ++ ts.extract first i).push {t with text := "&"}
+      if a.text != "&" then out := out.push t
+      first := i+1
+      continue
     let some parts := a.workerTerms? | continue
     out := out ++ ts.extract first (i+1)
     for part in parts.extract 1 (parts.size-1) do
@@ -9522,7 +9529,7 @@ private def saveRole (b : Review) (role : Fixed)
 /-- An issued name can still have an ambient hole. Assign each
     matching role to the module that supplies it at execution. -/
 private def recordRole (b : Review) (role : Fixed) (receiver? : Option Origin := none) : StateM Reads Unit := do
-  let mut role := role
+  let mut role := if role.text.front == '&' then {role with text := (role.text.drop 1).trimLeft} else role
   if let some ts := role.workerTerms? then
     let root := ts[0]!
     unless (Frame.Logical.workerDefaults ts 0).any (·.text == root.text) do return
@@ -10386,10 +10393,11 @@ private def fragmentOperands (f : Frame.DeclarationFamily) (paren : Bool) (c : C
       names := Frame.DeclarationFamily.tokenText {c with pos := i} stop :: names
       continue
     if root.front.isDigit || stop == i+1 && !possible root then continue
-    unless Identifier.valid (Frame.Family.roleKey root) true || root.contains '{' do continue
+    let loan := !assembly && root == "&"
+    unless loan || Identifier.valid (Frame.Family.roleKey root) true || root.contains '{' do continue
     let (token,extra) := Frame.Logical.signatureAt c.tokens i
     unless i+1+extra == stop do
-      if !assembly && depth > 0 then
+      if loan || !assembly && depth > 0 then
         let tokens := c.tokens.extract i (stop+1)
         let roles := (Frame.Logical.workerDefaults tokens 0).filter fun t => !(t.text matches "," | ")" | "=" | "::")
         let name := fun (t : Token) => Identifier.valid t.unquoted.text true || t.text.contains '{'

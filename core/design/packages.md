@@ -7537,6 +7537,9 @@ A helper can accept the parenthesized input list with
 `fn {inputs}:word`. If the issuer passes `(left right)` or
 `(left,right)`, review the inherited types of both names.
 In `(left right:u16)`, the written type covers both names.
+In `(&left right:u16)`, the loan uses the declared type of `left`.
+Only `right` takes the written type. If one input supplies `&` and
+another supplies the name, review the role where the name came from.
 A list can mix inputs from different files. For example, if the
 issuer passes `({row} tag:u8)` and another file supplied
 `rows[0](size)` for `row`, review `rows` in that file. The

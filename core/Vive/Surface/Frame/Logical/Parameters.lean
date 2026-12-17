@@ -188,6 +188,7 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
     if refusal && t.text != ":" then continue
     let prev := if i == first then "" else ts[i-1]!.text
     if prev == "." || (defaults && prev == "::") then continue
+    if defaults && inputs && t.text == "&" && (i == first || prev == "(" || prev == ",") then continue
     if t.text == "->" then inputs := false
     if t.text == ".." then inherits := true
     if inputs && (i == stop || prev == "(" || prev == ",") then
@@ -214,6 +215,7 @@ private def readWorkerNames (ts : Array Token) (first : Nat) (defaults : Bool) :
       if (inputs && implicitRole ts i) || (t.text.front != '{' && t.text.contains '{') then
         inherits := true
       names := t :: names
+      if defaults && inputs && prev == "&" then groups := names
       if ts[i+1]?.any startsSelector then
         if defaults then
           -- Indexes and field names can still be syntax inputs. Follow

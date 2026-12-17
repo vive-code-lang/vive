@@ -1144,15 +1144,20 @@ pub fragment Read(place dst)
             return request("api", path="lib.vive", source=src)["templates"]
 
         narrow, wide = 2**16 - 1, 2**32 - 1
-        for group in ("left right", "left,right", "left right:u16"):
+        for group, inherited in (("left right", 2), ("left,right", 2), ("left right:u16", 0), ("&left right:u16", 1)):
             text = source.replace("(left right)", "(" + group + ")")
             old = review(text, 2 * narrow)
-            for key in ("left:u16", "right:u16"):
-                typed = ":" in group
+            for i, key in enumerate(("left:u16", "right:u16")):
+                typed = i >= inherited
                 after = text.replace(key, key.replace("u16", "u32"), 1)
                 new = review(after, narrow + (narrow if typed else wide))
                 for name in ("Send", "Read"):
                     self.assertEqual(old[name] == new[name], typed)
+
+        expr = ("signature: left:u16 right:u16\nfragment Use(place dst,syntax value)\n  dst = {value}\n"
+                "pub fragment Send(place dst,syntax job)\n  left:word := 2\n  right:word := 3\n"
+                "  expand job(dst,(left & right))\npub fragment Read(place dst)\n  expand Send(dst,Use)\n")
+        self.assertEqual(review(expr, 2), review(expr.replace("u16", "u32"), 2))
 
     def test_a_forwarded_worker_array_name_keeps_its_issuer(self):
         roles = "signature: rows:Row<u16>[2]\n"
@@ -1181,6 +1186,15 @@ pub fragment Read(place dst)
             self.assertEqual(old, report(lib.replace("u16", "u32"), use))
             self.assertNotEqual(old, report(lib, use.replace("u16", "u32"), 4294967295))
             self.assertNotEqual(old, report(lib.replace("first=0", "first=1"), use, 7))
+
+        send = ("signature: left:u16\npub fragment Give(place dst,syntax job,syntax key)\n"
+                "  expand job(dst,&{key})\n")
+        read = ("import lib (Give)\nsignature: left:u16\nfragment Use(place dst,syntax input)\n"
+                "  f := fn({input} right:u8):word => word(left -% 1)\n  dst = f(0,0)?\n"
+                "pub fragment Read(place dst)\n  expand Give(dst,Use,left)\n")
+        old = report(send, read)
+        self.assertEqual(old, report(send.replace("u16", "u32"), read))
+        self.assertNotEqual(old, report(send, read.replace("u16", "u32"), 4294967295))
 
     def test_a_quoted_column_preserves_the_supplied_worker_edit_permission(self):
         library = """pub fragment Give(place dst,syntax job,syntax kind)

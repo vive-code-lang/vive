@@ -2560,7 +2560,9 @@ If a single operand supplies the parenthesized list in
 `fn {inputs}:word`, review MUST preserve each input's issuer and
 the grouping of names and written types. In `{path}(size)`, if
 `path` supplies an indexed place, review MUST follow the role of
-that place through the opening.
+that place through the opening. A borrowed input such as `&left`
+closes its group. Review MUST follow `left` to its supplier even
+when the borrow marker arrives separately.
 A written type covers all names in its group or the root of a
 selected field. Unused role declarations remain private.
 
