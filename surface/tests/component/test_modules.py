@@ -3210,11 +3210,14 @@ pub fragment Width(place dst)
     static if j == 1
       expand Read(dst,nameof(book,j),word({fees}::N))
 """
-        api = request("api", path="lib.vive", source=source)
-        dormant = source.replace("Extra = Paid=1 Spare=2", "Extra = Paid=2 Spare=1")
-        self.assertEqual(request("api", path="lib.vive", source=dormant), api)
-        active = source.replace("Book = Paid=1 Spare=2", "Book = Paid=2 Spare=1")
-        self.assertNotEqual(request("api", path="lib.vive", source=active), api)
+        variable = source.replace("Width(place dst)", "Width(place dst,syntax fee=Tax)")
+        variable = variable.replace("(Extra,2,Tax)", "(Extra,2,fee)")
+        for text in (source, variable):
+            api = request("api", path="lib.vive", source=text)
+            dormant = text.replace("Extra = Paid=1 Spare=2", "Extra = Paid=2 Spare=1")
+            self.assertEqual(request("api", path="lib.vive", source=dormant), api)
+            active = text.replace("Book = Paid=1 Spare=2", "Book = Paid=2 Spare=1")
+            self.assertNotEqual(request("api", path="lib.vive", source=active), api)
 
     def test_relayed_label_selects_the_capturing_modules_catalog(self):
         source = """import mid (Step)

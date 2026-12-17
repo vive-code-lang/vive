@@ -809,6 +809,9 @@ If `static name := nameof(Names,id)` binds a body local, only the
 selected catalog labels complete `Item_{name}`. If a fixed tuple
 `(book,j,fees)` supplies `nameof(book,j)` to a typed call under
 `static if j == 1`, only the enabled row contributes an ordinal.
+For `[(Book,1,Fee),(Extra,2,fee)]`, overriding the syntax input
+`fee` cannot change the second row’s `j`. If your old approval
+charged `Extra` through that call, review and renew it.
 If two enabled rows exchange labels, renew the approval. Their set
 of types may stay the same even when the values change order.
 In a declaration family, check **where you bind the name**.

@@ -7265,7 +7265,8 @@ private def reachedRows? (b : Review) (f : Frame.DeclarationFamily) (scopes : Th
   let path ← b.callPath?
   let sites ← Scopes.columnLines? scopes line loops true (catalogs := supplied)
   guard (sites.any fun j => Frame.FamilyDirective.control? f.body[j]!.toSubstring.trimLeft == some "if")
-  let node ← (path.marked?.getD path.call?).get
+  -- An open cell must parse as a name beside the column that fixes the guard.
+  let node ← (path.symbolic?.getD (path.marked?.getD path.call?)).get
   let call := node.inputCall
   let rows ← (call.rows (scopes.get.inputColumns f line sites) #[line]).toOption
   let (_,j) ← rows.toList.zipIdx.reverse.find? fun (r,_) => Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "for"
