@@ -6703,6 +6703,9 @@ holds if `ready` is required and a helper tests its own copy of
 defaults `syntax rows=[({ready},K),({spare},R)]` instead,
 either field can be active when callers can supply both controls.
 Review both fields even if `spare` defaults to zero.
+With `syntax rows=[({ready},K),(0,R)]`, both tests read zero
+when `ready` defaults to zero. An override of `ready` can still
+select `K`. Review its layout even if the omitted call writes nothing.
 For `static for (a,b) in [(B,which),(A,T)]` sending `{a}_{b}.tag`,
 a caller can replace the default `K` for `which` with `R`. Check
 the binding of `B_R` in `matchedImports` even if `B_K` and

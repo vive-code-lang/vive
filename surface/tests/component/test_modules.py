@@ -12540,6 +12540,18 @@ pub fragment Send(place data, syntax call, syntax which=K)
             fixed = review(filtered, caller, wire, [255, 255, 1, 2])
             unused_alias = review(filtered.replace("B as B_R", "A as B_R"), caller, wire, [255, 255, 1, 2])
             self.assertEqual(fixed["fingerprint"], unused_alias["fingerprint"])
+        controlled = """import wire (A as B_K, B as B_R, B as A_T)
+fragment Pick(place data, syntax call, syntax ready, syntax which, syntax rows=[({ready},B,which),(0,A,T)])
+  static for (go,a,b) in rows
+    static if go == 1
+      expand call(data,{a}_{b}.tag,513)
+pub fragment Send(place data, syntax call, syntax which=K, syntax on=0)
+  expand Pick(data,call,on,which)
+"""
+        enabled = caller.replace("Send(dst,Write,R)", "Send(dst,Write,R,1)")
+        active = review(controlled, enabled, wire, [255, 255, 1, 2])
+        redirected = review(controlled.replace("B as B_R", "A as B_R"), enabled, wire, [255, 1, 2, 255])
+        self.assertNotEqual(active["fingerprint"], redirected["fingerprint"])
         split = passed.replace("syntax which=K)", "syntax head=B, syntax which=K)").replace("(1,B,which)", "(1,head,which)")
         omitted = caller.replace("Send(dst,Write,R)", "Send(dst,Write,..,R)")
         linked = split.replace("syntax head=B", "syntax base=N, syntax head=B_{base}")

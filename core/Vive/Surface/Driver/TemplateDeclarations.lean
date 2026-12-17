@@ -1788,8 +1788,8 @@ private def Scope.loop (g : Scope) (openNames : Thunk Frame.Substitution.Binding
       -- a literal first cell. Consult the written operand, never the
       -- replaceable sample selected by a default.
       let some r := issue? | return cleared
-      let (text,_) := r.field none input
-      unless text.front == '[' do return cleared
+      let (text,supplied) := r.field none input
+      unless supplied && text.front == '[' do return cleared
       let some cells := (listArgument path text).bind (literalRows arity) | return cleared
       let written := b.family cells
       let some row := written.rows[0]? | return cleared
