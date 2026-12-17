@@ -6504,6 +6504,9 @@ name, review MUST include each reachable member and its number.
 A leading static name passed on as syntax MUST keep the scope
 where the name became static. A literal catalog prefix keeps
 the scope of its written occurrence.
+Selections by `nameof` from separate files MUST retain which input
+supplied each label, even when an edit exchanges two labels at
+the same ordinal and preserves the set of names and numbers.
 For a guarded fixed tuple, review MUST use only issued rows when
 resolving the ordinal supplied to another fragment. When several
 rows issue, review MUST retain the association of each ordinal

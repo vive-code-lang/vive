@@ -903,6 +903,14 @@ to `Book=Low::Low`. When two other files supply
 `Low::Low` in one expansion, look for `Book=Low::Low` and
 `Book.1=Low::Low` in `constants`. The suffix distinguishes the
 supplying files within this expansion.
+
+A helper can receive a static name from another file as input `a`.
+If `nameof({a}_Cost,1)` selects `Paid` in that file’s `High_Cost`,
+check `a=High_Cost::Paid`. A local `nameof({b}_Cost,1)` can select
+`High_Cost::Spare`. Swapping those two labels can change the width
+each input supplies. Review and renew any approval whose price
+gained the input name.
+
 When a row supplies `` `Low` `` and `` `High` ``,
 `{Book}_Price::Tag_{Kind}` selects `Low_Price::Tag_High`
 in the file supplying `{Book}`. In a byte splice,

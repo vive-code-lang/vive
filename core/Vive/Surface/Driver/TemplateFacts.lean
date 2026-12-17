@@ -3007,11 +3007,13 @@ private def nameOperands (f : Frame.DeclarationFamily) (b : Review) (args : Thun
   let terms := (written.map (Frame.RowBinding.token values)).modify 0 fun t => t.toSite.token op
   let terms := terms.extract 0 2 ++ #[head] ++ terms.extract (3+suffix) terms.size
   let some (catalog,ordinal) := Frame.StaticWord.nameOf? terms | return ([],[])
+  -- Two static inputs can select the same member in different files.
+  let shown := catalogKey f.definitionId (Frame.Family.unbraced start) {ref with text := marked}
   let selections : List (String × Array Token × Int) := keys.toList.flatMap fun name =>
     let book := {ref with text := name}
     let selected? := memberChoices f b inputs catalog ordinal catalog.toSite (some book)
     selected?.elim [] fun (k,members,_) =>
-      members.toList.map fun (member,n) => (member,#[catalog.toSite.token (k ++ "::" ++ member)],Int.ofNat n)
+      members.toList.map fun (member,n) => (member,#[catalog.toSite.token (shown (k ++ "::" ++ member))],Int.ofNat n)
   let open_ := (input? b.supplied (leadingName key)).any (·.argument)
   let members := if open_ && (owner?.isNone || b.openCatalog (leadingName marked)) then [] else selections.map Prod.fst
   return (selections.map Prod.snd,members)

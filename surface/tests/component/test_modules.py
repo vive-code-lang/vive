@@ -7846,6 +7846,39 @@ pub fragment Get(place dst, syntax {slot}, n:word=word({selector}::Value))
             self.assertNotEqual(original, review(*roles, 23, 33))
             self.assertEqual(original, review(*roles, 22, 34))
 
+    def test_a_label_swap_between_static_suppliers_changes_both_approvals(self):
+        app = """import lib (Read)
+codes Keys = High=1
+pub fn main() -> n:word
+  expand Read(n,nameof(Keys,1),nameof(Keys,1))
+"""
+
+        def prices(first, second):
+            lib = f"""import last (Get)
+codes High_Cost = Paid={first} Spare={second}
+codes Low_Cost = Paid=1 Spare=2
+pub fragment Read(place dst,static key,syntax other)
+  expand Get(dst,key,other)
+"""
+            last = f"""codes High_Cost = Paid={second} Spare={first}
+codes Low_Cost = Paid=2 Spare=1
+type Paid = u8
+type Spare = u16
+pub fragment Get(place dst,syntax a,static b)
+  static one := nameof({{a}}_Cost,1)
+  static two := nameof({{b}}_Cost,1)
+  dst = sizeof<{{one}}>() *% 3 +% sizeof<{{two}}>()
+"""
+            files = {"last.vive": last}
+            result = request("run", path="main.vive", source=app, files={**files, "lib.vive": lib}, entry="main")
+            self.assertEqual(result["observation"]["result"], 3 * first + second)
+            report = request("api", path="lib.vive", source=lib, files=files)["templates"]["Read"]
+            return set(report["expansions"][0]["constants"].items())
+
+        old, new = prices(1, 2), prices(2, 1)
+        self.assertTrue(old - new)
+        self.assertTrue(new - old)
+
     def test_a_forwarded_static_input_keeps_an_omitted_price_open(self):
         def observe(price):
             lib = f"codes Prices1 = slot3=11 slot4={price}\n"
