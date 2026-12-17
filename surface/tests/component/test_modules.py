@@ -2612,6 +2612,10 @@ pub fragment Read(place dst,syntax S=Green,syntax P=0)
         quote = rebound.replace("static flag=0", "static `flag`=0")
         quote = quote.replace("flag ==", "{`flag`} ==").replace("flag := 0", "{flag} := 0")
         check(quote, "  expand Read(dst,Blue,1)\n")
+        for slot in ("{flag}", "`flag`"):
+            own = operands.replace("syntax flag=0", f"static {slot}=0")
+            own = own.replace("static yes := false && flag == 1", f"static flag := 0\n  static yes := {slot} == 1")
+            check(own, "  expand Read(dst,Blue,1)\n")
 
     def test_repeated_guards_keep_distinct_local_ordinals(self):
         source = """codes Fee_0 = At=2

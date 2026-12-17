@@ -2575,7 +2575,7 @@ private def Scope.predicate (g : Scope) (f : Frame.DeclarationFamily)
   let reduce := fun (locals : Std.HashMap String Expr) term =>
     let lookup := fun (t : Token) =>
       let name := written t
-      locals[name]? <|> if name.front == '{' then
+      locals[name]? <|> if f.parameters.any (·.key == name) then none else if name.front == '{' then
           let word := Frame.Family.unbraced name
           locals[word]? <|> if f.parameters.any (·.key == word) then
             -- The formal's explicit hole can rebind a quoted static input.

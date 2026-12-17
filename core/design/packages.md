@@ -2073,7 +2073,9 @@ supplies `1`, both tests are true. Review includes a fee selected
 under `static if first && second`. Each test reads the binding in
 scope at its own line, including through a quoted private word.
 With the formal `` static `flag`=0 ``, the assignment `static {flag} := 0`
-changes a later read of `` {`flag`} `` too.
+changes a later read of `` {`flag`} `` too. With `static {flag}=0`,
+the hole itself is the formal. A private `static flag := 0` leaves
+the buyer’s input available through `{flag}`.
 For example, after `static first := !first`, a following
 `static second := !first` reads the new Boolean. The test
 `first != second` now selects its arm.
