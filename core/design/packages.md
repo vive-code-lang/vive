@@ -7144,6 +7144,9 @@ Two fields of the same selected member use the same label in the
 receiving layout. If the same label selects from two private catalogs,
 only their common labels can supply both values. Two independent label
 inputs can select different members, even if their defaults match.
+A default can name a private iteration column `Low`. If that column
+supplies `High`, passing the bare argument `Low` can select `High`
+in the helper. Writing `West::Low.fee` fixes the member on that read.
 
 When a caller can supply the column name, review the helper’s expansion
 for the cells each argument can select. For example, a call through

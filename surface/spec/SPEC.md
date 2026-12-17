@@ -6760,7 +6760,9 @@ catalogs, even if one contains only one member.
 Forwarding a syntax amount through calls and defaults MUST preserve the
 issuing scope of each selected member and the argument’s grouping at
 substitution. Independent input roles remain independent when their
-defaults have the same spelling.
+defaults have the same spelling. When a renamed column can bind a
+bare input, review MUST retain both the original member and the
+member this column can supply.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

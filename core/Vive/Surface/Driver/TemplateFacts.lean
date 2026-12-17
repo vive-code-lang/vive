@@ -6253,12 +6253,10 @@ private def memberAmounts (view : Review) (site : Origin) (args : Captured)
   let role := fun k => ((issued k).filter (·.contains '{')).getD k
   let amount := fun cells => (⟨site,role key,role field,cells⟩ : MemberAmount)
   if let some readings := observed? then
-    let fixed? := (issued key).filter (fun m => Identifier.valid m true)
     let cells := readings.filterMap fun (ts,n) => do
       let (_,member) ← Source.memberParts? (String.join (ts.toList.map (·.text)))
       let (member,attr) := (Identifier.qualified member).getD (member,"")
       guard (Identifier.valid member true || member == key)
-      guard (fixed?.all (· == member))
       guard (attr == field || !attr.isEmpty && (choices field fun _ => #[attr]).contains attr)
       return ((member,attr),toString n)
     return amount cells.eraseDups
@@ -6270,22 +6268,23 @@ private def memberAmounts (view : Review) (site : Origin) (args : Captured)
       let part? := if name.front == '{' then v.spelling?.bind (spellingPart? v) else none
       renderedPattern (part?.elim v.text Prod.snd)
   let book := resolve root
-  let select := fun key =>
-    let name := resolve key
-    -- A private column can fix a public marker. A literal in the
-    -- checked call stays fixed when its neighbors are still open.
-    if name.contains '{' then name else
-      ((issued key).filter (!·.contains '{')).elim name renderedPattern
-  let label := select key
-  let attr := if field.isEmpty then "" else select field
+  let label := resolve key
+  let attr := if field.isEmpty then "" else resolve field
   if book.contains '{' then
     let suffix := if field.isEmpty then "" else "." ++ attr
     return amount [((label,attr),book ++ "::" ++ label ++ suffix)]
   let home := ((input? args root).join.map (·.site)).getD site
   let codes := view.books home.1
   let some group := codes.group? book | return amount []
-  let labels := choices label fun _ => group.members.map Prod.fst
-  let fields := if attr.isEmpty then #[""] else choices attr fun _ =>
+  -- Renaming a private column can bind an otherwise literal name.
+  -- Keep both the supplied row and the checked literal assignment.
+  let offered := fun key word available =>
+    let names := choices word available
+    match issued key with
+    | some v => if Identifier.valid v true && !names.contains v then names.push v else names
+    | none => names
+  let labels := offered key label fun _ => group.members.map Prod.fst
+  let fields := if attr.isEmpty then #[""] else offered field attr fun _ =>
     #["mask"] ++ declaredFields group false
   let at_ := (Site.atPosition home.2 1).token book
   let cells := fields.toList.flatMap fun col =>

@@ -6225,8 +6225,8 @@ pub fn probe() -> dst:word
       expand Quote(dst,`Part`,`Next`)
 """
 
-        def read(src, result):
-            got = request('run', path='app.vive', source=app, files={'lib.vive': src}, entry='probe')
+        def read(src, result, caller=app):
+            got = request('run', path='app.vive', source=caller, files={'lib.vive': src}, entry='probe')
             self.assertEqual(got['observation']['result'], result)
             return request('api', path='lib.vive', source=src)['fingerprint']
 
@@ -6246,7 +6246,13 @@ pub fn probe() -> dst:word
         for src in (lib, pair, supplied):
             self.assertNotEqual(read(src, 1), read(src.replace('Lane_22 = u8', 'Lane_22 = u32'), 4))
             shared = src.replace('West::{y}', 'West::{x}')
-            literal = src.replace('Read(dst,Part,Next)', 'Read(dst,Part,Low)')
+            # The default can name the second column Low. That column
+            # supplies High while the first protected column supplies Low.
+            renamed = src.replace("Read(dst,Part,Next)", "Read(dst,Part,Low)")
+            buyer = app.replace(",`Next`)", ")")
+            changed = renamed.replace("Lane_22 = u8", "Lane_22 = u32")
+            self.assertNotEqual(read(renamed, 1, buyer), read(changed, 4, buyer))
+            literal = src.replace("West::{y}.fee", "West::Low.fee")
             single = "codes East columns cost:u8\n  Low 2\n" + shared.replace("West::{x}.cost", "East::{x}.cost")
             single = single.replace("Part in [High]", "Part in [Low]")
             for source in (shared, literal, single):
