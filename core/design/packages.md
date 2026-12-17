@@ -1978,6 +1978,39 @@ quoted column in your call can also supply `` {`flag`} `` inside
 a private loop over bare `flag`. With both `` `flag` `` and
 `` {`flag`} `` bound privately, the marked column supplies `{flag}`.
 
+If the public fragment supplies `[(0,{key})]` instead, changing
+`key` leaves the first cell at zero. A guarded fee reachable only
+with flag `1` stays off the approval.
+
+The name of a column can select a different arm. Suppose
+`Read(place dst,syntax T=Green,static flag=0,syntax pivot=flag)`
+nests `static for pivot in [1]` inside
+`` static for {`flag`} in [0] ``. It sets
+`` static live := {`flag`} == 1 ``. Calling
+`` Read(dst,Blue,1,{`flag`}) `` names the inner column with the
+outer spelling. The inner `1` enables `static if live`, so a
+`Book_{T}::At` read there includes `Book_Blue::At` in review.
+The same applies to the `static else` arm of `static if live == false`.
+An earlier assignment can supply the inner value too. With
+`syntax flag=0`, a loop over `` `flag` in [0] `` followed by
+`static flag := 1` and `` static live := {`flag`} == 1 `` can
+select the fee when the caller supplies `` `flag` `` inside
+`` static for {`flag`} in [1] ``. Review follows those bindings
+in source order through the assignment, test and member read.
+If you assign `static yes := live && !peer`, review must allow
+an independent caller input to change `peer`. With
+`static yes := live != live`, `static if yes` stays inactive.
+
+A `syntax` argument can supply operators. For example, passing
+`false||1` for `syntax flag=0` in
+`static yes := false && flag == 1` enables `static if yes`.
+The expanded test is `false && false || 1 == 1`. To keep the
+comparison inside the right operand, write `false && (flag == 1)`.
+A `static flag` is already one value. If you use `syntax flag`
+to compute both `static first := flag == 1` and
+`static second := flag == 0`, the argument `true||0` makes both true.
+Later uses of `first` all use the same Boolean value.
+
 Syntax can also supply the name of a static local. In
 `` Read(place dst,syntax T=j,syntax `flag`=0) ``, consider
 `static {flag} := 0` followed by `static live := {flag} == One::N`.

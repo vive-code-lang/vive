@@ -88,6 +88,7 @@ structure Level where
   removed : Nat
   stop : Nat
   test : Option Bool
+  value? : Option (String × Expr × Array Token)
 
 /-- An else can follow several closing levels. Only the if ending here
     at its own column supplies a test. An else itself supplies none. -/
@@ -159,6 +160,7 @@ open scoped Vive.Analysis.ResultOrder Lean.Order
     shape was supplied already. Only an open list admits unknown rows. -/
 structure Offer where
   supplied : Token → Bool
+  splice : Token → Bool := fun _ => false
   openRows : Bool
   /-- Retain the instantiated tests for consumers of the selected operand. -/
   predicates : Bool := false
@@ -172,6 +174,148 @@ private def retainCopies (selection : Family) (offer : Option Offer) :=
     let rows := selection.rows.map fun row => row.mapIdx fun i value =>
       if value == selection.names[i]! && privateName value then copied value else value
     {selection with rows}
+
+/-- A repeated slot in a row denotes one input. Equal current spellings
+    from independent arguments cannot establish this identity. -/
+private def sameInput (tables : Family.Scope) (a b : Token) : Bool := Id.run do
+  if a.text != b.text then return false
+  if a.sourceLine == b.sourceLine && a.sourceColumn == b.sourceColumn && a.part == b.part then return true
+  let some u := tables.sites[a.sourceLine-1]? | return false
+  let some v := tables.sites[b.sourceLine-1]? | return false
+  let left := u.token a.sourceColumn
+  let right := v.token b.sourceColumn
+  match left,right with
+  | .bound k _ i, .bound l _ j =>
+    if k != l || i != j then return false
+    if a.sourceLine == b.sourceLine then return true
+    let uses := left.operandUses u a.sourceColumn
+    let actual := fun (row : RowOrigin) => row.caller[k]? <|> Family.explicit? row.caller (Family.unbraced k)
+    let uarg := actual u
+    return !uses.isEmpty && uses == right.operandUses v b.sourceColumn &&
+      u.statement?.isSome && u.statement? == v.statement? && uarg.isSome && uarg == actual v
+  | .literal, .literal =>
+    return a.text != "unknownOperand" &&
+      (a.sourceLine == b.sourceLine || u.statement?.isSome && u.statement? == v.statement?)
+  | _, _ => return false
+
+private def sameTest (same : Token → Token → Bool) : Expr → Expr → Bool
+  | .name a, .name b => same a b
+  | .literal _ x, .literal _ y => x == y
+  | .boolean _ x, .boolean _ y => x == y
+  | .unary op x, .unary other y => op.text == other.text && sameTest same x y
+  | .binary op x y, .binary other a b => op.text == other.text && sameTest same x a && sameTest same y b
+  | _, _ => false
+
+/-- Keep the unresolved part of a Boolean while a sibling or a
+    repeated test can still decide the arm. -/
+def reduceTest (tables : Family.Scope) (path : String) (lookup : Token → Option Expr)
+    (same : Token → Token → Bool) (term : Expr) : Expr :=
+  match term with
+  | .name t => (lookup t).getD term
+  | .unary op@{text := "!",..} x => flip op (reduceTest tables path lookup same x)
+  | .binary op x y =>
+    if op.text == "&&" || op.text == "||" then
+      let short := op.text == "||"
+      let left := reduceTest tables path lookup same x
+      if let .boolean _ b := left then
+        if b == short then left else reduceTest tables path lookup same y
+      else
+        let right := reduceTest tables path lookup same y
+        if let .boolean _ b := right then
+          if b == short then right else left
+        else if opposite left right || opposite right left then .boolean op.toSite short
+        else if !short && disjoint left right then .boolean op.toSite false
+        else .binary op left right
+    else if op.text == "==" || op.text == "!=" then
+      let equal := op.text == "=="
+      let a := reduceTest tables path lookup same x
+      let b := reduceTest tables path lookup same y
+      if sameTest same a b then .boolean op.toSite equal
+      else if opposite a b || opposite b a then .boolean op.toSite (!equal)
+      else if let .boolean _ v := a then if v == equal then b else flip op b
+      else if let .boolean _ v := b then if v == equal then a else flip op a
+      else closed term
+    else closed term
+  | _ => closed term
+where
+  flip (op : Token) : Expr → Expr
+    | .boolean _ b => .boolean op.toSite (!b)
+    | .unary {text := "!",..} value => value
+    | e => .unary (op.toSite.token "!") e
+  opposite : Expr → Expr → Bool
+    | .unary {text := "!", ..} x, y => sameTest same x y
+    | _, _ => false
+  disjoint : Expr → Expr → Bool
+    | .binary {text := "==", ..} x (.literal _ a), .binary {text := "==", ..} y (.literal _ b) =>
+      a != b && sameTest same x y
+    | _, _ => false
+  closed (e : Expr) : Expr := Id.run do
+    let scope := tables.constants
+    unless (StaticWord.isBoolean e (some scope)).toOption == some true do return e
+    let .ok value := StaticWord.eval path e.site (StaticWord.plan scope path e) | return e
+    return .boolean e.site (value != 0)
+
+/-- Syntax can supply operators within its group. Parentheses and
+    disjunction, the lowest-precedence operator, bound its reach. -/
+def opaqueGroups? (tokens : Array Token) (splice : Token → Bool) : Option (Array Token) := do
+  if !tokens.any splice then return tokens
+  let mut stack : List Nat := []
+  let mut start := 0
+  let mut opaque? := none
+  let mut out := #[]
+  for t in tokens do
+    if splice t then
+      if opaque?.isNone then opaque? := some start
+    else if t.text == "(" then
+      stack := start :: stack
+      start := out.size + 1
+    else if t.text == ")" || t.text == "||" then
+      if opaque? == some start then
+        out := (out.extract 0 start).push (t.toSite.token "unknownOperand")
+        opaque? := none
+      if t.text == "||" then start := out.size + 1
+      else
+        start ← stack.head?
+        stack := stack.tail
+    out := out.push t
+  if let some first := opaque? then
+    guard (first > 0)
+    return (out.extract 0 first).push (out[first-1]!.toSite.token "unknownOperand")
+  return out
+
+private def Offer.bound? (o : Offer) (levels : List Level) (tables : Family.Scope) (path : String)
+    (tokens : Array Token) (i : Nat) : Option (Option String × Expr × Array Token) := do
+  let control := FamilyDirective.operation tokens i
+  let (key?,start) ← if control == "let" then do
+    let (key,c) ← (StaticWord.binder path tokens i).toOption
+    guard (!(tokens.any o.supplied (i+1) c.pos))
+    some (some key,c.pos)
+  else if control == "if" then some (none,i+2) else none
+  let ts := tokens.extract start (Rows.stop tokens i)
+  guard (ts.any (fun t => t.text matches "&&" | "||" | "==" | "!=") || levels.any (·.value?.isSome))
+  -- The operators of a syntax input stay open. Two copies of the
+  -- same whole initializer still denote one value in this scope.
+  let rhs := if key?.isSome && ts.any o.splice then ts else #[]
+  if !rhs.isEmpty then
+    for level in levels do
+      let some (_,e,other) := level.value? | continue
+      if rhs.size != other.size then continue
+      let identical := rhs.zip other |>.all fun (x,y) =>
+        let input := o.supplied x || o.splice x
+        x.text == y.text && input == (o.supplied y || o.splice y) &&
+          (!input || sameInput tables x y)
+      if identical then return (key?,e,rhs)
+  -- An unresolved name cannot pass the constant reader. Its site
+  -- still locates the public slot used in the expression.
+  let some ts := opaqueGroups? ts o.splice |
+    return (key?, .name (tokens[i]!.toSite.token "unknownOperand"),rhs)
+  let words := ts.map fun t => if o.supplied t then t.toSite.token "unknownOperand" else t
+  let args := (rowTemplate words).map renderedName
+  let (e,_) ← (Pass.finish (expression <* expect "<eof>")
+    {path,tokens := args.push (tokens[i]!.toSite.token "<eof>")}).toOption
+  let lookup := fun (t : Token) => levels.findSome? fun l =>
+    l.value?.bind fun (k,e,_) => if k == t.text && t.text != "unknownOperand" then some e else none
+  return (key?,reduceTest tables path lookup (sameInput tables) e,rhs)
 
 mutual
 
@@ -201,15 +345,22 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
       let test := control == "let" || control == "if"
       parsed.toOption.isNone && (o.openRows || test) ||
         test && (tokens.extract (i+2) (Rows.stop tokens i)).any o.supplied
-    let (kind,first) ← if both then pure (Directive.condition (some true),Rows.stop tokens i) else parsed
+    let bound? := if both then offer.bind (·.bound? active tables path tokens i) else none
+    let decided? : Option Directive := bound?.bind fun (key?,term,_) => do
+      let .boolean _ b := term | none
+      return key?.elim (.condition (some b)) fun k => .family {names := #[k],rows := #[#[toString b]]}
+    let (kind,first) ← if both then
+      pure (decided?.getD (.condition (some true)),Rows.stop tokens i) else parsed
     let body ← area tables path tokens i first
     let retain := offer.any (·.predicates) &&
       (FamilyDirective.operation tokens i == "let" || both && tokens[i+1]!.text == "if")
     let out := if retain then out ++ tokens.extract i first else out
+    let both := both && decided?.isNone
     match kind with
     | .condition test =>
       let enabled ← choose path head i levels test
-      let level := Level.mk head.column (removed+body.shift) body.stop (if both then some false else test)
+      let value? := bound?.bind fun (name?,e,rhs) => name?.map (·,e,rhs)
+      let level := Level.mk head.column (removed+body.shift) body.stop (if both then some false else test) value?
       let pos := if enabled then first else body.stop
       walk pending tables path tokens pos (level :: active) out offer
     | .family selection =>

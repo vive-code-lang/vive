@@ -6460,6 +6460,15 @@ inputs. An overridden flag or a longer list can enable the call.
 A replaceable column in a captured flag’s slot MUST keep the guarded
 choice open, including through a hole. Independent ordinary and quoted
 caller columns can also supply different values to a guarded choice.
+When an input names another column, review MUST follow the binding
+at the guard through earlier static words and both arms.
+Review MUST keep an earlier assignment in lexical order when its
+name can bind the spelling read through an enclosing column. A literal
+cell fixed across the supplied rows MUST keep its value even if
+another cell in those rows comes from an argument.
+Review MUST account for operators introduced by a replaceable syntax
+argument in the enclosing expression group. An earlier static word
+holds one result of its initializer even when syntax supplied part of it.
 A code member that fixes a static test MUST resolve in its supplying
 scope, including through an earlier static word. Review MUST keep a
 replaceable slot open even beside a private catalog of the same name.

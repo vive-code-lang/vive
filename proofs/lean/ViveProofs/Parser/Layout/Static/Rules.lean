@@ -46,7 +46,7 @@ theorem rowEnd_progress (live : i+1 < ts.size) : i < rowEnd ts i :=
   (complete (ts:=ts) (i:=i) (by omega)).progress live
 
 def child (ts : Array Token) (i : Nat) (levels : List Level) (body : Region) (test : Option Bool) :=
-  Level.mk ts[i]!.column (removed ts i levels + body.shift) body.stop test :: scope i levels
+  Level.mk ts[i]!.column (removed ts i levels + body.shift) body.stop test none :: scope i levels
 
 def Choice (head : Token) (i : Nat) (levels : List Level) (test : Option Bool) (enabled : Bool) :=
   match test with

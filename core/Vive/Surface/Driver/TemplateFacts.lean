@@ -4906,7 +4906,7 @@ private def workerMargins (f : Frame.DeclarationFamily) (scopes : Scopes)
     -- A protected caller column can supply the guard's input even
     -- when a private singleton with the same name compares false.
     let value := g.test?.get
-    let value := if value.isSome && varies g.loops g.selector then none else value
+    let value := if value.isSome && varies g.loops g.selector then scopes.invariant? f g true else value
     let test := if g.selector == "static else" then (previous[g.parent]?).join.map not else value
     previous := previous.insert g.parent value
     let empty := emptyRows g || g.bounds?.get.any (fun b => b.1 >= b.2) && !varies g.loops.tail g.dependency

@@ -2360,14 +2360,14 @@ pub fragment Quote(place dst)
     def test_review_uses_the_column_that_supplies_a_guard(self):
         fees = "codes Book_Green = At=7\ncodes Book_Blue = At=5 Spare=8\n"
 
-        def check(rows, call):
+        def check(rows, call, active=True):
             source = fees + rows
             app = "import lib (Read)\npub fn run() -> dst:word\n" + call
             pin = request("api", path="lib.vive", source=source)["fingerprint"]
             for edit, expected in ((source.replace("At=5", "At=3"), 3), (source.replace("Spare=8", "Spare=9"), 5)):
                 run = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
-                self.assertEqual(run["observation"]["result"], expected)
-                self.assertEqual(pin == request("api", path="lib.vive", source=edit)["fingerprint"], expected == 5)
+                self.assertEqual(run["observation"]["result"], expected if active else 0)
+                self.assertEqual(pin == request("api", path="lib.vive", source=edit)["fingerprint"], expected == 5 or not active)
 
         for flag in ("flag", "{flag}"):
             take = """fragment Take(place dst,static flag,syntax pairs)
@@ -2379,6 +2379,9 @@ pub fragment Read(place dst,syntax rows=[(0,Green)])
   expand Take(dst,0,{rows})
 """
             check(take.replace("FLAG", flag), "  expand Read(dst,[(1,Blue)])\n")
+            fixed = take.replace("syntax rows=[(0,Green)]", "syntax key=Green")
+            fixed = fixed.replace("{rows}", "[(0,{key}),(0,Green)]").replace("FLAG", flag)
+            check(fixed, "  expand Read(dst,Blue)\n", active=False)
 
         header = "pub fragment Read(place dst,syntax T=Green,syntax gate=0)\n  dst = 0\n"
         for column, flag, outer in (("flag", "{`flag`}", "`flag`"), ("{`flag`}", "{flag}", "flag")):
@@ -2389,6 +2392,72 @@ pub fragment Read(place dst,syntax rows=[(0,Green)])
       static if {flag} == 1
         dst = word(Book_{T}::At)
 """, "  expand Read(dst,Blue)\n")
+
+        indirect = """pub fragment Read(place dst,syntax T=Green,static flag=0,syntax pivot=flag)
+  dst = 0
+  static for {`flag`} in [0]
+    static for pivot in [1]
+      static live := {`flag`} == 1
+      static if (
+        live == false
+      )
+        dst = 0
+      static else
+        dst = word(Book_{T}::At)
+"""
+        check(indirect, "  expand Read(dst,Blue,1,{`flag`})\n")
+        same = indirect.replace("static flag=0,syntax pivot=flag", "syntax flag=0")
+        same = same.replace("for {`flag`}", "for `flag`").replace("for pivot", "for flag")
+        call = "  static for {`flag`} in [1]\n    expand Read(dst,Blue,`flag`)\n"
+        check(same, call)
+        check(same.replace("live == false", "live || true"), call, active=False)
+
+        assigned = """pub fragment Read(place dst,syntax T=Green,syntax flag=0)
+  dst = 0
+  static for `flag` in [0]
+    static flag := 1
+    static live := {`flag`} == 1
+    static if live
+      dst = word(Book_{T}::At)
+"""
+        check(assigned, call)
+        check(assigned.replace("if live", "if live && !live"), call, active=False)
+
+        inputs = """pub fragment Read(place dst,syntax T=Green,syntax flag=0,static on=1)
+  dst = 0
+  static for flag in [0]
+    static for {`flag`} in [1]
+      static live := flag == 1
+      static peer := on == 1
+      static yes := live && !peer
+      static if yes
+        dst = word(Book_{T}::At)
+"""
+        input_call = "  static for flag in [1]\n    expand Read(dst,Blue,{`flag`},0)\n"
+        check(inputs, input_call)
+        check(inputs.replace("live && !peer", "live != live"), input_call, active=False)
+
+        operands = """pub fragment Read(place dst,syntax T=Green,syntax flag=0)
+  dst = 0
+  static yes := false && flag == 1
+  static if yes
+    dst = word(Book_{T}::At)
+"""
+        call = "  expand Read(dst,Blue,false||1)\n"
+        check(operands, call)
+        check(operands.replace("flag == 1", "(flag == 1)"), call, active=False)
+        paired = operands.replace("static yes := false && flag == 1", """static first := flag == 1
+  static second := flag == 0
+  static yes := first && second""")
+        check(paired, "  expand Read(dst,Blue,true||0)\n")
+        check(paired.replace("syntax flag", "static flag"), "  expand Read(dst,Blue,1)\n", active=False)
+
+        marked = paired.replace("first := flag == 1", "`first` := (flag == 1)")
+        marked = marked.replace("flag == 0", "(flag == 1)").replace("first && second", "`first` != second")
+        check(marked, call, active=False)
+        direct = operands.replace("static yes := false && flag == 1\n  static if yes", "static if false && {flag} == 1")
+        check(direct, call)
+        check(direct.replace("{flag} == 1", "({flag} == 1)"), call, active=False)
 
     def test_review_keeps_the_first_protected_column_when_its_name_reopens(self):
         wire = """codes A_Fee = Item=1
