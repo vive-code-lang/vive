@@ -11,6 +11,7 @@ inductive Path where
   | variable (id : String)
   | point (base : Path)
   | member (base : Path) (name : String)
+  | first (base : Path)
   | index (base : Path) (id : String)
   deriving Repr, DecidableEq
 

@@ -8,10 +8,13 @@ namespace Vive.C.Objects
 def Body.template (emit : Atom → List α) (shape : Body) (level := 0) (p : Position := .root) : Script α :=
   match shape with
   | .scalar a => .at_ p (emit a)
-  | .loop n stride child => .repeat_ n (child.template emit (level+1) (.item p level stride))
+  | .loop n stride child =>
+    if n = 1 then child.template emit level p
+    else .repeat_ n (child.template emit (level+1) (.item p level stride))
   | .fields fs => .many fs.attach fun x => x.val.1.template emit level (.member p x.val.2)
 termination_by sizeOf shape
 decreasing_by
+  · simp; omega
   · simp; omega
   · exact Body.small (k := x.val.2) x.property
 
@@ -25,8 +28,11 @@ theorem Body.expansion (shape : Body) (emit : Atom → List α) (env : List Nat)
   cases shape with
   | scalar a => rw [template,Script.run_at,accesses]; simp [events]
   | loop n stride elem =>
-    rw [template,Script.run_repeat,expand (b := .loop n stride elem) rfl,children,
-      List.flatMap_assoc,List.flatMap_map]
+    rw [template,expand (b := .loop n stride elem) rfl,children,List.flatMap_assoc,List.flatMap_map]
+    by_cases single : n = 1
+    · subst n
+      simpa [List.range_succ,Position.eval] using expansion elem emit env p scope
+    rw [if_neg single,Script.run_repeat]
     apply congrArg (List.flatMap · (List.range n))
     funext i
     let q := Position.item p env.length stride
@@ -43,6 +49,7 @@ theorem Body.expansion (shape : Body) (emit : Atom → List α) (env : List Nat)
     exact expansion x.val.1 emit env (.member p x.val.2) scope
 termination_by sizeOf shape
 decreasing_by
+  · simp; omega
   · simp; omega
   · exact Body.small (k := x.val.2) x.property
 

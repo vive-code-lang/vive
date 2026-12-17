@@ -158,6 +158,7 @@ private def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure : String)
           out := out.push ("if (" ++ test ++ ") " ++ failure)
       | .boolean =>
         if raw then out := out.push s!"if (*(const unsigned char *)&({String.join path.reverse}) > 1) {failure}"
+      | .array 1 elem => pending := .value elem (".data[0]" :: path) depth :: pending
       | .array n elem =>
         let i := s!"i{depth}"
         let cell := Test.value elem (s!".data[{i}]" :: path) (depth+1)

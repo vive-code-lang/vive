@@ -144,7 +144,10 @@ the first array or the result changes. Replacing 81 with 80 allows the copy.
 The [execution client](execution.py) also generates C for a record nested
 32,768 levels deep. The exporter keeps field paths on a work stack.
 Compiling a caller that instantiates such a deeply nested type can require
-a larger stack in the C compiler.
+a larger stack in the C compiler. The C caller tests a separate sequence
+of 256 nested single-element arrays. Validation of the typed argument
+and the read from a view both check element zero directly at each layer.
+Either can refuse without overwriting the result.
 
 ## Allocation
 

@@ -36,6 +36,7 @@ private partial def members (access : MemberAccess) (shape : ObjectShape)
     let loadArrays := access matches .copy true
     let unroll := if loadArrays then selected.contains path else RecordFields.shortCopy n elem
     if loadArrays && !unroll then move true bytes value else
+    if n == 1 then members access elem bytes s!"{value}.data[0]" depth labels.element else
     let i := s!"i{depth}"
     let item := members access elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" (depth + 1) labels.element
     let hint := if unroll then "VV_UNROLL_COPY() " else ""

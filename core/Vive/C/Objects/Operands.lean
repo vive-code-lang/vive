@@ -17,6 +17,9 @@ def field (name : String) : Read Place := do
   return p
 
 private def suffix (x : Path) : Read Path
+  | .symbol "[" :: .number 0 :: .symbol "]" :: ts => do
+    let .member p "data" := x | none
+    suffix (.first p) ts
   | .symbol "[" :: .name i :: .symbol "]" :: ts => do
     let .member p "data" := x | none
     suffix (.index p i) ts

@@ -453,7 +453,10 @@ copy unchanged. For an unrestricted record, the native compiler can load
 fields directly into a private local, copying each inline array as a block.
 Restricted values must pass validation before the destination is written.
 Stores preserve padding. [The load proof](../../../Vive/Core/Native/ObjectC/Scripts.lean)
-shows that these copies recover the same value.
+shows that these copies recover the same value. For a one-element array,
+the C reader accepts a direct check or transfer at `data[0]` when the
+declaration confirms the extent. The [object script proof](../../../Vive/C/Objects/Template.lean)
+shows that this visits the same bytes in the same order.
 
 Native views use native byte order. Reference models aligned regions and
 little-endian storage. Use packed-byte layout operations for unaligned fields

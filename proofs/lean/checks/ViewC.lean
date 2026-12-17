@@ -1163,6 +1163,21 @@ run_cmd
     if accepts {raw.unit with definitions} then throwError "accepted altered array extent or lender"
 
 run_cmd
+  for (n,old,new_) in [(1,"0","1"),(2,"i0","0")] do
+    let src := s!"pub record Bands repr C left right:range<-80,80>[{n}] derive copy forget\n" ++
+      "pub fn read(src:view<Bands>, i:word):i8\n  bands := src[i]\n  return i8(bands.left[0])"
+    let input ← IO.ofExcept (Vive.Compiler.fromSource src)
+    let r : Request := {symbol := "vive_read"}
+    let graph ← IO.ofExcept (Objects.specialize r input "read")
+    let worker ← IO.ofExcept (r.prepare graph "read")
+    let raw ← IO.ofExcept (r.emit input "read")
+    let accepts := fun unit => (Objects.inspectProfiles worker.lowering "read" unit).isOk
+    unless accepts raw.unit do throwError "uncertified array validation"
+    let at_ := fun i => "value.field_right.data[" ++ i ++ "]"
+    let definitions := raw.unit.definitions.map (·.replace (at_ old) (at_ new_))
+    if accepts {raw.unit with definitions} then throwError "accepted an altered array subscript"
+
+run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
   let root := "copy_pairs"
   let r : Request := {symbol := "vive_entry"}

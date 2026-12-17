@@ -48,6 +48,9 @@ def resolve (root : Path) (shape : Body) (labels : Labels) (scope : Scope) (p : 
     let i ← if member.names.isEmpty then memberIndex? name else member.names.findIdx? (·.val == name)
     let (part,off) ← xs[i]?
     return ⟨.member where_ off,part,member.child i⟩
+  | .first b =>
+    let ⟨where_,.loop 1 _ child,member⟩ ← resolve root shape labels scope b | none
+    return ⟨where_,child,member.element⟩
   | .index b id =>
     let ⟨where_,.loop n stride child,member⟩ ← resolve root shape labels scope b | none
     let (level,bound) ← scope.find id

@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <string.h>
 #include "vive_core.h"
+#include "vive_layered.h"
 #include "vive_copy_bands.h"
 #include "vive_exchange_key.h"
 #include "vive_make.h"
@@ -85,6 +86,15 @@ int main(void) {
     assert(vive_exchange_key(old_key, new_key, 0, &prior_key, &current_key));
     assert(prior_key.field_id == old_key.field_id && prior_key.field_tag == old_key.field_tag);
     assert(current_key.field_id == new_key.field_id && current_key.field_tag == new_key.field_tag);
+
+    vv_obj_Row256 valid, invalid, before = {0}, copy = before;
+    memset(&valid, 5, sizeof valid);
+    memset(&invalid, 6, sizeof invalid);
+    assert(!vive_layered(&invalid, &valid, 1, &copy));
+    assert(!vive_layered(&valid, &invalid, 1, &copy));
+    assert(memcmp(&copy, &before, sizeof copy) == 0);
+    assert(vive_layered(&valid, &valid, 1, &copy));
+    assert(memcmp(&copy, &valid, sizeof copy) == 0);
 
     uint64_t value;
     assert(vive_blank_samples(0, &value) && value == 17);

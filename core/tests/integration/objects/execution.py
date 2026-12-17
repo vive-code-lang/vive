@@ -61,14 +61,19 @@ def export(source, root, names):
 
 
 def export_deep_record(root):
-    depth = 32_768
     source = root / 'layers.vive'
-    source.write_text(
-        'pub record Row0 repr C tag:range<1,5> derive copy forget\n'
-        + ''.join(f'pub record Row{i} repr C item:Row{i-1} derive copy forget\n'
-                  for i in range(1, depth + 1))
-        + f'pub fn probe(root:&Row{depth}):word => 7\n')
-    subprocess.run([NATIVE, 'export', source, 'probe', 'vive_probe'], stdout=subprocess.DEVNULL, check=True)
+
+    def layers(depth, extent, entry):
+        source.write_text(
+            'pub record Row0 repr C tag:range<1,5> derive copy forget\n'
+            + ''.join(f'pub record Row{i} repr C item:Row{i-1}{extent} derive copy forget\n'
+                      for i in range(1, depth + 1))
+            + entry + '\n')
+
+    layers(32_768, '', 'pub fn layered(root:&Row32768):word => 7')
+    subprocess.run([NATIVE, 'export', source, 'layered', 'vive_layered'], stdout=subprocess.DEVNULL, check=True)
+    layers(256, '[1]', 'pub fn layered(root:&Row256, rows:view<Row256>) -> out:Row256 => rows[0]')
+    export(source, root, ['layered'])
 
 
 def main():

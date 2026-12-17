@@ -37,13 +37,13 @@ def Path.place? : Path → Option Place
   | .variable id => some (.name id)
   | .point p => p.place?.map .deref
   | .member p id => p.place?.map (.field · id)
-  | .index .. => none
+  | .first _ | .index .. => none
 
 private def source (reg : Registry) (w : Worker) (ty : String) (path : Path) : Option Place := do
   if let some p := path.place? then
     if (binding reg w p).any (·.ty == ty) then return p
   match path with
-  | .member p _ | .index p _ => source reg w ty p
+  | .member p _ | .first p | .index p _ => source reg w ty p
   | _ => none
 
 private def earliest : Repeat α → Option α
