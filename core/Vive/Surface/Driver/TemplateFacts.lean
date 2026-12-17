@@ -5507,8 +5507,11 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     let formal := name word
     Identifier.valid key && (again || peers.contains key || !f.parameters.any (fun x => name x.key == formal)) &&
       (if bound key then open_ else !f.locals.keys.contains key)
-  let lexical := fun p => lexicalName (relay p) (if open_ then offeredSlot p else operandText p)
   let pieces := fun s => if composed s then (holeNames s).toList.map marker else [s]
+  let lexical := fun p =>
+    let word := operandText p
+    lexicalName (relay p) (if open_ then offeredSlot p else word) &&
+      (!open_ || !composed word || relay p || (pieces word).all (lexicalName false))
   let joined := fun word =>
     let names := pieces word
     names.any (bound ∘ Frame.Family.roleKey) && names.all (lexicalName false)
