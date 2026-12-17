@@ -6116,6 +6116,9 @@ Suppose a helper receives a literal such as `` `role` `` through
 even when the helper binds `name` and `{name}` in separate rows.
 If the caller selected an earlier operand, forwarding MUST preserve
 that selection.
+For a statement iteration over bracketed rows, a line break before
+or after `in` MUST preserve the selected operands in template review,
+including the values passed to helpers.
 Review of a helper default MUST follow the selected spelling.
 A bare input can carry an open name filled by an independently
 spelled protected column. When the input reaches a helper through

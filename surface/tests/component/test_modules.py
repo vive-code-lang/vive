@@ -169,6 +169,27 @@ pub asm fragment Relay(job,entry,rows=[(job,entry),(Bill,Fee)])
         self.assertNotEqual(base, promise(issuer.replace('price=7', 'price=8'), shop))
         self.assertEqual(base, promise(issuer, shop.replace('price=9', 'price=10')))
 
+    def test_helper_prices_follow_a_continued_statement_selector(self):
+        issuer = """codes Fee = a=1 b=2 spare=3
+fragment Add(place dst, syntax key)
+  dst +%= word(Fee::{key})
+pub fragment Total(place dst)
+  dst = 0
+  static for k
+      in
+      [a,b]
+    expand Add(dst,k)
+"""
+        app = "import lib (Total)\npub fn run() -> dst:word\n  expand Total(dst)"
+        def observe(lib, total):
+            run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="run")
+            self.assertEqual(run["observation"]["result"], total)
+            return request("api", path="lib.vive", source=lib)["templates"]["Total"]
+
+        pin = observe(issuer, 3)
+        self.assertNotEqual(pin, observe(issuer.replace("b=2", "b=7"), 8))
+        self.assertEqual(pin, observe(issuer.replace("spare=3", "spare=7"), 3))
+
     def test_fixed_helper_argument_keeps_selected_catalog_and_member(self):
         issuer = """codes East = At=1 Spare=4
 codes Fee = East_Lane=7 Other=8

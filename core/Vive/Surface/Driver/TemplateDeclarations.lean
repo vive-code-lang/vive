@@ -475,6 +475,48 @@ def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
     group := g.parent
   return inputs.merge columns (· < ·)
 
+/-- A statement can continue an iteration before the opening bracket.
+    Read the same header for its scope and for each issued call. -/
+def columnHeader (file : String) (first : Nat) (body : Array String) (i : Nat)
+    (bound : String → Bool := fun _ => false) : Nat × Except String (Array Token) := Id.run do
+  let read := fun j =>
+    let (stop,raw) := Frame.selectorInput file first body j
+    (stop,raw.map Frame.rowTemplate)
+  let initial := read i
+  let .ok head := initial.2 | return initial
+  let open_ := fun (t : Token) => t.text.contains '{' || bound t.text
+  let mut stop := initial.1
+  let mut ts := head
+  for _ in [i:body.size] do
+    -- The ordinary grouped reader has already consumed all the rows.
+    if ts[ts.size-2]!.text == "]" then return (stop,.ok ts)
+    unless ts[0]!.text == "static" || open_ ts[0]! do return initial
+    let mut supplied := false
+    if ts.size > 2 then
+      let op := ts[1]!
+      unless op.text == "for" || op.text == "expand" || open_ op do return initial
+      if let some k := iterationSeparator? ts bound then
+        if k+2 < ts.size then
+          if ts[k]!.text == "in" then return (stop,.ok ts)
+          supplied := true
+    let next := Frame.FamilyBody.next body Frame.FamilyBody.content stop
+    if next == body.size then return (stop,.ok ts)
+    let (last,.ok more) := read next | return initial
+    if supplied then
+      -- A tuple field can also supply the separator. Prefer an
+      -- explicit continuation over treating the last field as a table.
+      let word := more[0]!
+      unless word.text == "in" || word.text == "[" ||
+          (open_ word && (more.size == 2 || more[1]!.text == "[" || open_ more[1]!)) do
+        return (stop,.ok ts)
+    stop := last
+    if more.size ≤ 1 then continue
+    -- Continue the logical head without making its words adjacent.
+    -- Keep all original sites so each cell still names its supplier.
+    let t := ts[ts.size-2]!
+    ts := (ts.pop.pop.push {t with continuation? := some (more[0]!.line,0)}) ++ more
+  return initial
+
 /-- Project the original rows, retaining their private names and suppliers. -/
 def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat) :
     Except String (Array Frame.ExpandedRow) := do
@@ -484,8 +526,10 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
     let local_ := u.atLine j scopes
     u.family.expandRow j local_.bindings pad local_.keys u.privateRoots
       (indent := Frame.FamilyBody.padding u.family.body[j]!)
-  let following := fun (j : Nat) (pad : String) =>
-    let stop := Frame.FamilyBody.groupEnd u.family.body j 0 true
+  let following := fun (j : Nat) (pad : String) (loop : Bool) =>
+    let stop := if loop && !u.family.assembly then
+        (columnHeader u.family.file u.family.firstLine u.family.body j (u.atLine j scopes).bindings.contains).1
+      else Frame.FamilyBody.groupEnd u.family.body j 0 true
     (List.range' (j+1) (stop-j-1)).mapM (expand (pad ++ "  "))
   let mut rows := call.headers
   let mut pad := call.pad
@@ -498,7 +542,7 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
       let drop := Frame.FamilyBody.padding text + "static ".length
       let value := Frame.Substitution.instantiate (row.origin.withChanges []) text drop
         (u.atLine j scopes).bindings pad
-      let tail := (← following j pad).toArray
+      let tail := (← following j pad false).toArray
       rows := ((rows.push value ++ tail).push row) ++ tail
       continue
     if op == some "else" then
@@ -506,13 +550,14 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
       -- pairs the two headers at the same indentation.
       rows := rows.push ⟨pad ++ "()",default⟩
       pad := pad.dropRight 2
-    rows := rows.push (← expand pad j) ++ (← following j pad).toArray
+    let loop := op == some "for" || op.isNone
+    rows := rows.push (← expand pad j) ++ (← following j pad loop).toArray
     pad := pad ++ "  "
   for j in lines do
     let row ← expand pad j
     if lines.size == 1 && Frame.FamilyFragment.invokes row then
       let depth := Source.Rows.nesting row.text.toSubstring 0
-      let tail := Frame.FamilyFragment.Invocation.following u.family.file (← following j pad) depth
+      let tail := Frame.FamilyFragment.Invocation.following u.family.file (← following j pad false) depth
       rows := rows.push (Frame.FamilyFragment.Invocation.joined row tail)
     else rows := rows.push row
   return rows
@@ -1030,6 +1075,26 @@ def control? (row : Substring) :=
   Frame.FamilyDirective.control? row <|>
     if Frame.FamilyDirective.keyword? row == some "expand" then some "for" else none
 
+private def composedWord (word literal : String) :=
+  word.contains '{' && !(choices word fun _ => #[literal]).isEmpty
+
+def suppliedWord (bound : String → Bool) (literal word : String) :=
+  bound word || composedWord word literal
+
+def kindWord (row : Substring) := (row.takeWhile fun c => !c.isWhitespace && c != ':').toString
+
+/-- A supplied command, or either of its words alone, can start a
+    statement iteration. The row reader still checks the whole head. -/
+def continuedHead (row : Substring) (bound : String → Bool) :=
+  let first := kindWord row
+  if first == "static" then
+    (Frame.FamilyDirective.keyword? row).all (fun op => op == "{" || bound op)
+  else suppliedWord bound "static" first &&
+    let next := (row.drop first.length).trimLeft
+    let op := kindWord next
+    next.isEmpty || op == "for" || op == "expand" ||
+      suppliedWord bound "for" op || composedWord op "expand"
+
 /-- A row can supply a dotted table name or a catalog selection.
     Preserve holes in either path until the consuming worker is known. -/
 def selectorAt (ts : Array Token) (i : Nat) : String × Option String × Nat :=
@@ -1069,9 +1134,9 @@ def Invocation.headerKeys (node : Invocation) :
   let mut names := []
   let mut nested := []
   for i in [:body.size] do
-    unless control? body[i]!.toSubstring.trimLeft == some "for" do continue
-    let .ok (raw,_) := Frame.StaticBlock.header "" body i | continue
-    let tokens := Frame.rowTemplate raw
+    let row := body[i]!.toSubstring.trimLeft
+    unless control? row == some "for" || continuedHead row node.headers[i]!.origin.caller.contains do continue
+    let (_,.ok tokens) := columnHeader "" 1 body i node.headers[i]!.origin.caller.contains | continue
     let splice := tokens[1]?.any (·.text == "expand")
     let .ok (head,rest) := Pass.finish (Frame.Family.loopHead true splice) {path := "",tokens} | continue
     if !names.isEmpty then nested := (head.fields.size,rest) :: nested
@@ -1482,12 +1547,6 @@ def fragmentContent (f : Frame.DeclarationFamily) : FragmentContent := Id.run do
       found := true
   return if found then .members else .delegation
 
-private def composedWord (word literal : String) :=
-  word.contains '{' && !(choices word fun _ => #[literal]).isEmpty
-
-def suppliedWord (bound : String → Bool) (literal word : String) :=
-  bound word || composedWord word literal
-
 def headingName (name : String) := Frame.Family.namedSource name || name.contains '{'
 
 private def columnName (w : String) := headingName (w.takeWhile fun c => c != ':' && c != '=')
@@ -1615,8 +1674,6 @@ private def literalHeader (text : String) :=
   else
     let words := (Source.catalogWords row).tail
     " ".intercalate (if Source.RowHead.begins row ["pub"] then "pub" :: words else words)
-
-def kindWord (row : Substring) := (row.takeWhile fun c => !c.isWhitespace && c != ':').toString
 
 /-- An input named after a keyword can still replace it.
     Only a fixed declaration kind can hide a lexical name. -/
@@ -1971,12 +2028,16 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       earlier := earlier.map (sibling f g parent defs i s declared fields?.isSome heads?)
     let some op := if privateBody then
         if g.assembly && Source.AssemblyText.header s then some "instructions"
-        else control? s.trimLeft <|> if candidates.contains i then some "for" else none
+        else control? s.trimLeft <|>
+          if candidates.contains i || !g.assembly && continuedHead s.trimLeft g.bindings.contains then some "for" else none
       else if Source.RowHead.begins (Source.RowHead.bare s) ["asm","fn"] then some "asm" else
       if worker s then some "worker" else if fields?.isSome then some "project" else
       if Source.Bodies.isNamespace s then some "namespace" else control? s | continue
-    let (next,.ok raw) := f.selector i | continue
-    let tokens := Frame.rowTemplate raw
+    let (next,.ok tokens) := if privateBody && !g.assembly && op == "for" then
+        columnHeader f.file f.firstLine f.body i g.bindings.contains
+      else
+        let (next,raw) := f.selector i
+        (next,raw.map Frame.rowTemplate) | continue
     if op == "let" then
       let .ok (key,c) := Frame.StaticWord.binder f.file tokens 0 | continue
       let name := Frame.Family.unbraced key

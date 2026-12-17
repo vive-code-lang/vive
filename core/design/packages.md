@@ -5285,7 +5285,10 @@ check `Bid_Low_High::Fee` for a statement that reads `Bid_{x}_{y}::Fee`.
 
 Both `static for` and `static expand` show rows that constrain a call.
 The review reads a bracketed list across line breaks as one selector
-and keeps its row order. If an outer row supplies the keywords of
+and keeps its row order. In a statement fragment, you can also break
+before or after `in`. If a helper reads `Fee::{key}` for each key
+in `[a,b]`, check `Fee::a` and `Fee::b` even when the list starts
+on the next line. If an outer row supplies the keywords of
 an inner loop, a line such as `A 7` still supplies two cells in
 that loop’s list. In `static for i, in act in [A return]`,
 `i` is the position, `in` names the first field and `act` selects

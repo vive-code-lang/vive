@@ -8275,6 +8275,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let depth := Frame.FamilyBody.padding f.body[j]!
       nests := nests.dropWhile (fun x => depth ≤ x.1)
       wordSites := wordSites.dropWhile (fun (i,_) => depth < Frame.FamilyBody.padding f.body[i]!)
+    if symbolic && !iterations then
+      iterations := continuedHead raw.trimLeft inputs.get.contains
     let branch := branches || group.any (·.body?.isSome)
     if branch || !f.statements && !f.assembly then
       if let some op := TemplateDeclarations.control? raw.trimLeft then
