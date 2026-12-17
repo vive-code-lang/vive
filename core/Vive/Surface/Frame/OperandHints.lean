@@ -377,26 +377,18 @@ private def OperandContext.aggregate (ty : String) :=
 private def OperandContext.writtenTypes (peers : List β) (parameter : β → Option String)
     (query : Option String → β → m OperandType) (ordinary : Option (β → m String) := none) :
     m (List (β × String) × Evidence) := do
-  let mut values := #[]
+  let mut rows := []
   let mut kind := Evidence.digits
   for x in peers do
     let item ← query none x
     kind := kind.join item.kind
-    values := values.push (x,item.spelling?)
-  let rows := values.toList
+    rows := (x,item.spelling?) :: rows
+  rows := rows.reverse
   let mut targets : Std.HashMap String String := {}
   let some (x,first) := rows.head? | return ([],kind)
   if rows.any (·.2 != first) then
-    for (x,raw) in rows do
-      let some p := parameter x | continue
-      if let some t := raw then
-        if let some prior := targets[p]? then
-          -- A fully typed field may widen when the producer receives
-          -- another aggregate. Inspect that producer before projecting.
-          if openFields prior then
-            targets := targets.insert p (if openFields t then h.calls.fillPeer prior t else t)
-          else if t != prior && h.aggregate t && !h.calls.inlineResult t prior then return ([],kind)
-        else if openFields t || h.aggregate t then targets := targets.insert p t
+    let some initial := group? rows | return ([],kind)
+    targets := initial
   else if let some read := ordinary then
     -- When every producer names the same shape and only digits are open, one sets the defaults.
     if kind matches .digits && first.any openFields then return ([(x,← read x)],kind)
@@ -412,16 +404,29 @@ private def OperandContext.writtenTypes (peers : List β) (parameter : β → Op
       targets := targets.insert p (h.calls.fillPeer target t)
   let typed ← rows.filterMapM fun (x,raw) => do
     if let some target := (parameter x).bind (fun p => targets[p]?) then
-      let refined ← if raw.all openFields && raw != some target then
-        OperandType.spelling? <$> query (some target) x else pure none
-      return (refined <|> raw).map fun t =>
+      if raw != some target && raw.all openFields then
+        let item ← query (some target) x
+        let some t := item.spelling? <|> raw | return none
         let supplied := h.calls.fillPeer t target
-        -- A contextual field can supply arguments erased by storage.
-        -- A narrower field still widens to the complete peer.
-        let fixed := raw.all openFields && !openFields target && supplied != target
-        (x,if fixed && !h.calls.inlineResult supplied target then target else supplied)
+        -- Keep erased arguments, but widen narrow fields to a complete peer.
+        let fits := supplied == target || openFields target || h.calls.inlineResult supplied target
+        return some (x,if fits then supplied else target)
     return raw.map (x,·)
   return (typed,kind)
+where
+  group? (rows : List (β × Option String)) : Option (Std.HashMap String String) := do
+    let mut targets := {}
+    for (x,raw) in rows do
+      let some t := raw | continue
+      let some p := parameter x | continue
+      if let some prior := targets[p]? then
+        if t == prior then continue
+        if openFields prior then
+          targets := targets.insert p (if openFields t then h.calls.fillPeer prior t else t)
+        else
+          guard (!h.aggregate t || h.calls.inlineResult t prior)
+      else if openFields t || h.aggregate t then targets := targets.insert p t
+    return targets
 
 /-- The first typed input fixes the precision. An application with that
     precision supplies arguments that the storage can omit. -/
