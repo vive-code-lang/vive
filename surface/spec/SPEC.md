@@ -956,6 +956,8 @@ review MUST follow the selected member at its supplying statement,
 including a condition, initializer or range bound.
 Forwarding the slot through another fragment MUST retain each
 column and the catalog it selects in its supplying scope.
+Review MUST follow a protected name in the first operand of a
+condition whether or not the condition is parenthesized.
 An independent literal on the same row stays private.
 A local initializer in a fragment constrains later conditions in
 its scope, including when the expression spans lines. Review MUST

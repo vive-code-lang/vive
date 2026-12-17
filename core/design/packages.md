@@ -1877,6 +1877,10 @@ static initializer, condition or range bound. For example,
 `static if {T}_Fee::At < 4` reviews the selected price even
 though the caller receives only the chosen arm.
 
+Parentheses around a condition do not change its catalog lookup.
+Inside `` static for `T` in [i,j] ``, check both `F_i::N` and `F_j::N`
+when the condition begins `` static if F_`T`::N < 14 ``.
+
 A fixed local can rule out a row. If `static live := (0 == 1)`
 guards the only read of `Fee_{T}::At` in `static if live`, that
 fee stays off the approval. With a public `static flag=0` and

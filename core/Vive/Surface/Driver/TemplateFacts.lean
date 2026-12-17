@@ -5005,7 +5005,7 @@ private def roleTerms (origin : ColumnOrigin) (node : Invocation) (positions : C
   let rows := exposeInitializer rows headers true
   let (sites,ts,_,_) ← (issuedSpelling call.use.family.file rows headers true (some books) (some node)
     (guarded? := statementControl? call.use.family rows)).toOption
-  let ts := Frame.rowTemplate ts
+  let ts := (Frame.rowTemplate ts).map Token.operandName
   let mut out := #[]
   for i in [:ts.size] do
     let t := ts[i]!

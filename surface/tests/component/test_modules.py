@@ -9537,6 +9537,23 @@ pub fragment Read(place dst,syntax name=i)
         self.assertEqual((before, after), (11, 17))
         self.assertNotEqual(approval, changed)
 
+    def test_review_reads_a_protected_name_at_the_start_of_a_condition(self):
+        library = """codes F_i = N=11
+codes F_j = N=13
+pub fragment Read(place dst,syntax T=i)
+  static for `T` in [i,j]
+    static if F_`T`::N < 14
+      dst = 20
+    static else
+      dst = 24
+"""
+        client = "import lib (Read)\npub fn probe() -> dst:word\n  expand Read(dst,i)\n"
+        changed = library.replace("N=13", "N=17")
+        before = request("api", path="lib.vive", source=library)["fingerprint"]
+        run = request("run", path="app.vive", source=client, files={"lib.vive": changed}, entry="probe")
+        self.assertEqual(run["observation"]["result"], 24)
+        self.assertNotEqual(request("api", path="lib.vive", source=changed)["fingerprint"], before)
+
     def test_review_prices_an_enclosing_column_through_a_protected_role(self):
         provider = """codes Fee_i = At=2
 codes Fee_j = At=3
