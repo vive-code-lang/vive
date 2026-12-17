@@ -6356,6 +6356,9 @@ MUST NOT widen review of a fixed helper call.
 A guard that no permitted call can enable excludes prices read only
 by its helper’s defaults. Review MUST still record the helper’s
 inputs. An overridden flag or a longer list can enable the call.
+A replaceable column in a captured flag’s slot MUST keep the guarded
+choice open, including through a hole. Independent ordinary and quoted
+caller columns can also supply different values to a guarded choice.
 A code member that fixes a static test MUST resolve in its supplying
 scope, including through an earlier static word. Review MUST keep a
 replaceable slot open even beside a private catalog of the same name.

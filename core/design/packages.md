@@ -1914,6 +1914,15 @@ fee stays off the approval. With a public `static flag=0` and
 enable the read even inside `` static for `flag` in [0] ``.
 Parenthesized initializers can span lines in both cases.
 
+Suppose a helper takes `static flag` and `syntax pairs`. Its
+`static for (flag,T) in pairs` binds the flag tested by
+`static if {flag} == 1`. Even if the public fragment passes `0`
+for the helper's flag, you can supply `[(1,Blue)]` to reach
+`Book_{T}::At`. Review includes `Book_Blue::At`. An independent
+quoted column in your call can also supply `` {`flag`} `` inside
+a private loop over bare `flag`. With both `` `flag` `` and
+`` {`flag`} `` bound privately, the marked column supplies `{flag}`.
+
 Syntax can also supply the name of a static local. In
 `` Read(place dst,syntax T=j,syntax `flag`=0) ``, consider
 `static {flag} := 0` followed by `static live := {flag} == One::N`.

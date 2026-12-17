@@ -2274,6 +2274,39 @@ pub fragment Quote(place dst)
         self.assertEqual({k: v for e in entries for k, v in e["constants"].items()},
                          {"A::N": 2, "pickX::N": 5})
 
+    def test_review_uses_the_column_that_supplies_a_guard(self):
+        fees = "codes Book_Green = At=7\ncodes Book_Blue = At=5 Spare=8\n"
+
+        def check(rows, call):
+            source = fees + rows
+            app = "import lib (Read)\npub fn run() -> dst:word\n" + call
+            pin = request("api", path="lib.vive", source=source)["fingerprint"]
+            for edit, expected in ((source.replace("At=5", "At=3"), 3), (source.replace("Spare=8", "Spare=9"), 5)):
+                run = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+                self.assertEqual(run["observation"]["result"], expected)
+                self.assertEqual(pin == request("api", path="lib.vive", source=edit)["fingerprint"], expected == 5)
+
+        for flag in ("flag", "{flag}"):
+            take = """fragment Take(place dst,static flag,syntax pairs)
+  dst = 0
+  static for (flag,T) in pairs
+    static if FLAG == 1
+      dst = word(Book_{T}::At)
+pub fragment Read(place dst,syntax rows=[(0,Green)])
+  expand Take(dst,0,{rows})
+"""
+            check(take.replace("FLAG", flag), "  expand Read(dst,[(1,Blue)])\n")
+
+        header = "pub fragment Read(place dst,syntax T=Green,syntax gate=0)\n  dst = 0\n"
+        for column, flag, outer in (("flag", "{`flag`}", "`flag`"), ("{`flag`}", "{flag}", "flag")):
+            row = f"  static for {column} in [0]\n    static if {flag} == 1\n      dst = word(Book_{{T}}::At)\n"
+            check(header + row, f"  static for {outer} in [1]\n    expand Read(dst,Blue,flag)\n")
+        check(header + """  static for `flag` in [0]
+    static for {`flag`} in [1]
+      static if {flag} == 1
+        dst = word(Book_{T}::At)
+""", "  expand Read(dst,Blue)\n")
+
     def test_review_keeps_the_first_protected_column_when_its_name_reopens(self):
         wire = """codes A_Fee = Item=1
 codes B_Fee = Item=4
