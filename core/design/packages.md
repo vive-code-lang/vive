@@ -1888,6 +1888,15 @@ fee stays off the approval. With a public `static flag=0` and
 enable the read even inside `` static for `flag` in [0] ``.
 Parenthesized initializers can span lines in both cases.
 
+Syntax can also supply the name of a static local. In
+`` Read(place dst,syntax T=j,syntax `flag`=0) ``, consider
+`static {flag} := 0` followed by `static live := {flag} == One::N`.
+A caller inside `` static for `flag` in [1] `` can pass
+`Read(dst,j,{flag})`. When `One::N` is `1`, the caller’s
+column enables `static if live`. Review the members that arm
+selects. A wrapper can forward the name. Passing a fixed name
+for an ordinary local whose value remains `0` leaves the arm off.
+
 A caller and an imported helper can each own a catalog named
 `First_Pos`. Suppose you pass `First` to the helper’s
 `` syntax `key` ``. It binds a bare column `key` over `[Left]`

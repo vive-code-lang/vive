@@ -962,6 +962,9 @@ An independent literal on the same row stays private.
 A local initializer in a fragment constrains later conditions in
 its scope, including when the expression spans lines. Review MUST
 keep a distinct caller input open under a fixed protected column.
+A syntax input can supply a static binder's name. Review MUST
+preserve a later use of that input which resolves to the caller's
+column, even when the initializer assigns a literal to the local.
 When only the member remains open in a fixed column selection,
 the review MUST use the catalog selected at the statement, even
 if a helper receives the name and the member separately. Keep

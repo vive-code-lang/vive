@@ -9601,6 +9601,31 @@ pub fragment Read(place dst,syntax T=j,static flag=0)
             after = request("api", path="lib.vive", source=changed)["fingerprint"]
             self.assertEqual(before != after, expected == 5)
 
+    def test_review_keeps_a_supplied_binder_distinct_from_a_fixed_local(self):
+        library = """codes Fee_j = At=3
+fragment Read(place dst,syntax T=j,syntax flag=0)
+  dst = 19
+  static flag := 0
+  static live := flag == 1
+  static if live
+    dst = word(Fee_{T}::At)
+pub fragment Offer(place dst,syntax T=j,syntax Q=0)
+  expand Read(dst,{T},{Q})
+"""
+        client = """import lib (Offer)
+pub fn probe() -> dst:word
+  static for `flag` in [1]
+    expand Offer(dst,j,{flag})
+"""
+        for actual, expected in (("{Q}", 5), ("fixed", 19)):
+            body = library.replace("{Q}", actual)
+            edited = body.replace("At=3", "At=5")
+            run = request("run", path="app.vive", source=client, files={"lib.vive": edited}, entry="probe")
+            self.assertEqual(run["observation"]["result"], expected)
+            pin = request("api", source=body, path="lib.vive")["fingerprint"]
+            renewed = request("api", source=edited, path="lib.vive")["fingerprint"]
+            self.assertEqual(pin != renewed, expected == 5)
+
     def test_review_keeps_both_suppliers_of_the_same_selected_offset(self):
         wire = """import provider (Issue)
 codes First_Pos = At=0 Last=3

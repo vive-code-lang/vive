@@ -2267,6 +2267,10 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     (publicName : String → Bool := fun _ => false) : Scopes := Id.run do
   let expands := Thunk.mk fun _ => workerBodies || f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
   let fragment := f.assembly || f.statements
+  let openNames := Thunk.mk fun _ =>
+    let inputs : Frame.Substitution.Bindings := f.parameters.foldl (init := {}) fun names p =>
+      if p.input.captured || issue?.isSome && !publicName p.key then names else names.insert p.key p.key
+    guardInputs {} inputs true
   let worker := fun s => Source.Bodies.functionHead s && expands.get
   if !fragment && !f.body.any (fun s =>
       let row := s.toSubstring.drop f.indent
@@ -2319,6 +2323,9 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       words := words.insert parent ((i,name,input) :: words.getD parent [])
       if privateBody then clauses := (i,.bind parent key input) :: clauses
       let fixed := if privateBody && !f.statements then g.fixed else g.fixed.map fun env =>
+        -- Substitution can rename this binder before a later reference
+        -- resolves to the caller's column. A fixed argument stays local.
+        if privateBody && openNames.get.contains key then env.insert key key else
         let env := if privateBody && !(Vive.Text.hasPair input ':') then
           g.guardValues identity.get env input else env
         match Frame.FamilyDirective.readTokens f.file tokens env (guardBooks g earlier catalog publicName input) none #[] with
