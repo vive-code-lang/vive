@@ -320,7 +320,11 @@ structure Placement where
   prices : Std.HashMap String (Option Nat)
   importSources : Optimizer.ImportBody.Sources := .build workers.graph workers.byName
   facts : WorkerFacts Boundary
-  types : TypeQuery (Native.typeDependencies workers.graph) := .nominals workers.graph.records _
+  types : TypeQuery (Native.typeDependencies workers.graph) :=
+    let rs := workers.graph.records
+    let names := Analysis.NameIndex.first Record.name rs
+    let owns := Native.embedding rs
+    .nominals rs (fun t => Native.typeDependencies workers.graph t names.get owns)
 
 def Placement.dependencies (l : Placement) := Package.dependencies l.editors
 
