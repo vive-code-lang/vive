@@ -6528,8 +6528,10 @@ MUST retain its own selected value.
 When a known invocation selects a member through a supplied catalog
 or list, review MUST use the statement’s bound name and original
 catalog supplier. A receiver input with the same spelling as the
-selected member MUST NOT replace it. Unrelated literal reads on that
-statement stay private.
+selected member MUST NOT replace it. Template review MUST also retain
+the catalog entries selected by the fragment’s own fixed rows, even
+when no caller input supplies the name. Unrelated literal reads on
+that statement stay private.
 
 For a typed value in a selected row, review MUST distinguish a
 quoted cell used as a whole member from the same cell used inside

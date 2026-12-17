@@ -3122,6 +3122,27 @@ pub fn run(edit dst:mutbytes)
             after = review(source.replace(f"={n}", "=2"))
             self.assertEqual(after != pin, n in (0, 1, 7, 8))
 
+    def test_local_statement_columns_select_members_beside_private_literals(self):
+        source = """codes Fee = a=1 b=2 spare=3
+codes Labels = a=0 b=1
+pub fragment Sum(place dst)
+  dst = 0
+  static for k in [a,b]
+    dst +%= word(Fee::{k}) +% word(Fee::spare)
+"""
+        app = "import lib (Sum)\npub fn run() -> dst:word\n  expand Sum(dst)"
+        def review(lib, expected):
+            run = request("run", source=app, path="app.vive", entry="run", files={"lib.vive": lib})
+            self.assertEqual(run["observation"]["result"], expected)
+            return request("api", source=lib, path="lib.vive")["templates"]["Sum"]
+
+        for rows in ("[a,b]", "Labels"):
+            lib = source.replace("[a,b]", rows)
+            prices = review(lib, 9)
+            self.assertEqual(prices, review("type Span = u8[8]\n" + lib, 9))
+            self.assertNotEqual(prices, review(lib.replace("b=2", "b=7"), 14))
+            self.assertEqual(prices, review(lib.replace("spare=3", "spare=6"), 15))
+
     def test_a_catalog_column_keeps_both_member_suppliers_in_a_body(self):
         source = """import reader (Read)
 codes Labels = rows=1

@@ -4464,8 +4464,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let (stop,source) := Frame.FamilyBody.group family.body line true
   let written := {scopes with groups := scopes.sourceRows?.getD scopes.groups}
   let selected := path.closed && scalar && (path.selected ||
-    (loopScopes written (written.sites[line]?.getD 0)).any (fun (g : TemplateDeclarations.Scope) =>
-      g.aliases?.isSome || (argument? inputs.get g.dependency).isSome) ||
+    (written.at? line).any (fun g => !g.loops.isEmpty) ||
     (holeNames source).any fun key => (argument? inputs.get (marker key)).isSome)
   guard (typed || selected || openRow || call.headers.size != invoked.headers.size || !scopes.words.isEmpty ||
     Frame.Logical.CodeScope.Formula.present (codeTokens family.definitionId source))

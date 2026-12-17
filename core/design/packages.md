@@ -892,6 +892,14 @@ That input belongs to this helper. Suppose it calls
 row’s `Book` column and its supplier. The approval includes
 both selections.
 
+If a statement fragment selects `Fee::{k}` inside
+`static for k in [a,b]`, check `Fee::a` and `Fee::b` in its
+`constants`. The same applies to `static for k in Labels` with
+`codes Labels = a=0 b=1`. Both prices belong to the approval even
+when the fragment takes only an output place. A literal such as
+`Fee::spare` on the same line can change the result without
+changing the approval.
+
 Suppose `Quote` passes `Fee` and `Labels` as `book` and `keys`
 to a helper in another file. Its `static for item in keys` selects
 members from `Quote`’s `Labels`. If that catalog contains `rows`, then
