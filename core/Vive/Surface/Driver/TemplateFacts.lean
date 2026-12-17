@@ -7552,8 +7552,9 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
   let offers := fun (key : String) =>
     let name := Frame.Family.roleKey key
     if shadow.contains name then ["{`" ++ name ++ "`}"] else []
-  let both := if shadow.isEmpty then both else (path.ambientCalls b.subject alt offers).foldl (init := both)
-    (fun result node => combine result (project false none true node).1)
+  let both := if shadow.isEmpty then both else
+    (path.roleCalls b.subject alt (fun _ => []) offers).foldl (init := both)
+      (fun result node => combine result (project false none true node).1)
   unless mixed do return both
   return partialAssignments path b.subject alt (selected.2 ++ extra.2) both fun acc node =>
     combine acc (project false none false node).1
