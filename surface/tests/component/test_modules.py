@@ -12954,6 +12954,53 @@ pub fn run() -> dst:word
         self.assertEqual(value, 0)
         self.assertEqual(observe(dormant.replace('u16\n  3', 'f64\n  7')), (0, approval))
 
+    def test_a_later_whole_operand_can_supply_a_width(self):
+        lib = """type Lane = u16
+fragment Add(place dst,syntax part)
+  dst +%= word(part)
+pub fragment Choose(place dst)
+  dst = 0
+  static for value in [0,Lane.bit_width]
+    expand Add(dst,value)
+"""
+        app = 'import lib (Choose)\npub fn run() -> dst:word\n  expand Choose(dst)'
+        view = request('api', source=lib, path='lib.vive')
+        edit = lib.replace('u16', 'u32')
+        result = request('run', source=app, path='app.vive', files={'lib.vive': edit}, entry='run')
+        self.assertEqual(result['observation']['result'], 32)
+        self.assertNotEqual(request('api', source=edit, path='lib.vive'), view)
+
+    def test_each_fixed_width_retains_its_import_spelling(self):
+        helper = 'pub type A = u16\npub type B = u32\n'
+        lib = """import helper (A as Lane_A_one, B as Lane_B_one)
+codes Labels = one=1
+fragment Add(place dst,n:word)
+  dst = dst *% 100 +% n
+fragment Read(place dst,syntax book)
+  static for k in Labels
+    ACTION
+pub fragment Choose(place dst)
+  dst = 0
+  static for book in [B,A]
+    expand Read(dst,book)
+"""
+        app = 'import lib (Choose)\npub fn run() -> dst:word\n  expand Choose(dst)'
+        matched = [['Lane_B_one', 'helper.B'], ['Lane_A_one', 'helper.A']]
+        for action in ('dst = dst *% 100 +% WIDTH', 'expand Add(dst,WIDTH)'):
+            source = lib.replace('ACTION', action.replace('WIDTH', 'Lane_{book}_{k}.bit_width'))
+            files = {'helper.vive': helper, 'lib.vive': source}
+            run = request('run', source=app, path='app.vive', files=files, entry='run')
+            self.assertEqual(run['observation']['result'], 3216)
+            view = request('api', source=source, path='lib.vive', files={'helper.vive': helper})
+            choose = view['templates']['Choose']
+            self.assertEqual(choose['matchedImports'], matched)
+            if action.startswith('dst'):
+                calls = choose['expansions']
+            else:
+                reads = choose['selections'][0]['expansions']
+                calls = [r['selections'][0]['expansions'][0] for r in reads]
+            self.assertEqual([r['matchedImports'] for r in calls], [[name] for name in matched])
+
     def test_guarded_catalog_calls_keep_each_selected_layout(self):
         lib = """codes Labels = spare=1 paid=2
 bytefields Lane_A_spare 1 id:u8@0

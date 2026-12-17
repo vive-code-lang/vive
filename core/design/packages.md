@@ -6012,6 +6012,13 @@ a helper with `syntax cells=[label]`, forwarding `cells` passes
 `Lane_{book}_{v}.extent` selects `Lane_A_X` and then `Lane_B_Y`
 in the file that supplied the literal prefix `Lane_`. Changes to
 `Lane_A_label` or `Lane_A_Y` leave this approval valid.
+When `A` and `B` from `helper` are imported as `Lane_A_one` and
+`Lane_B_one`, a loop over `codes Labels = one=1` can read
+`Lane_{book}_{k}.bit_width` directly or pass it to another fragment.
+For calls with `B` then `A`, check the two entries in
+`matchedImports` before renewing the approval. `Lane_B_one` selects
+`helper.B` at the first call. `Lane_A_one` selects `helper.A`
+at the second call.
 Two fixed calls can use the same catalog in separate expansions.
 With `codes Labels = spare=1 paid=2`, let a helper loop over
 `index,k in Labels`, bind `static pick := 1` and pass

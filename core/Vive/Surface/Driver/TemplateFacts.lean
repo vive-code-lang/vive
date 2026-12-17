@@ -2819,6 +2819,13 @@ private def wordRules (b : Review) (word : String → Bool) : String → Option 
 
 private def offeredTypes (b : Review) (typed : TypeOperands) (a : Fixed) :=
   let refs := suppliedTypes b a
+  -- Keep the imported spelling with its typed use on this row.
+  let refs := if a.text.contains '{' || !b.callPath?.any (·.closed) then refs else
+    refs.map fun ref =>
+      if ref.selector?.isNone && b.display ref.key != a.text &&
+          (b.providers a.site.1).nominal? a.text == some ref.key then
+        {ref with selector? := some a.text}
+      else ref
   if !a.text.contains '{' || a.text.contains '(' then refs else
   let word := fun slot => (input? typed slot).any (·.any (·.openWord))
   let static_ := wordRules b word
@@ -9009,6 +9016,8 @@ private def partialAssignments (path : CallPath) (call : Invocation)
 private structure OperandSelections where
   /-- Deduplicate an imported name only within its supplying module. -/
   layouts : List (String × TypeSelection) := []
+  /-- An emitted property is reviewed by its individual call. -/
+  rowProperty := false
   direct : Observed := []
   columnTypes : List IndexedRead := []
 
@@ -9151,6 +9160,7 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
     let mut direct := []
     let mut columnTypes := []
     let mut layouts := []
+    let mut rowProperty := false
     for i in [:ts.size] do
       if predicates && ts[i]!.line ≤ call.headers.size then continue
       if i > 0 && (ts[i-1]!.text matches "." | "::") then continue
@@ -9222,8 +9232,12 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
         let scope := suppliedOrigin file sites ts[i]!
         for name in (choices owner (fun _ => (b.names scope.1).nominals.keys.toArray)).qsort (· < ·) do
           let some key := (b.providers scope.1).nominal? name | continue
-          layouts := (scope.1,({key,selector? := some name} : TypeSelection)) :: layouts
-    return (({direct,columnTypes,layouts := layouts.reverse.eraseDups} : OperandSelections),needed)
+          -- A written property keeps its receiver on the typed row.
+          -- Replay split suffixes and whole supplied selectors here.
+          if path.closed && path.multiple && !offered && !typed && owner == name &&
+              !ts.any inserted (i+1) stop then rowProperty := true
+          else layouts := (scope.1,({key,selector? := some name} : TypeSelection)) :: layouts
+    return (({direct,columnTypes,rowProperty,layouts := layouts.reverse.eraseDups} : OperandSelections),needed)
   let forwarded? := guarded?.bind fun _ => path.call?.get
   let selected := (path.guarded?.getD path.call?).get.elim empty (project mixed forwarded? false)
   let some alt := path.marked?.bind (·.get) | return selected.1
@@ -9233,7 +9247,7 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
   let some alt := alt? | return selected.1
   let extra := project mixed none false alt
   let combine := fun (a b : OperandSelections) =>
-    {a with layouts := (a.layouts ++ b.layouts).eraseDups,
+    {a with rowProperty := a.rowProperty || b.rowProperty,layouts := (a.layouts ++ b.layouts).eraseDups,
             direct := a.direct ++ b.direct,columnTypes := a.columnTypes ++ b.columnTypes}
   let both := combine selected.1 extra.1
   -- A caller's protected column can supply a shadowed guard and its
@@ -9371,7 +9385,8 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let shared := b.pending.isEmpty && b.callPath?.any (fun p => p.selected && p.multiple)
   let operands : OperandSelections :=
     if shared && bodies.operands then {} else insertedSelections f view links
-  let bodies := if shared && !(operands.layouts.isEmpty && operands.direct.isEmpty && operands.columnTypes.isEmpty)
+  let bodies := if shared && (operands.rowProperty ||
+      !(operands.layouts.isEmpty && operands.direct.isEmpty && operands.columnTypes.isEmpty))
     then {bodies with operands := true} else bodies
   let names := operands.layouts.map Prod.snd
   let added : CatalogReads :=

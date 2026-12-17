@@ -1391,6 +1391,9 @@ reads a copy of the static word.
 When a helper builds a fixed list from an earlier argument, review
 MUST carry the bound cell and its supplier together through another
 call. This applies equally to an explicit list and an omitted default.
+When a body reads a fixed imported width directly or passes it as
+an explicit operand, review MUST keep the spelling and supplier at
+the invocation that consumes the width.
 When separate fixed invocations feed one guarded catalog read,
 each invocation MUST retain the layouts selected on its own rows.
 A copy of the ordinal used by the test MUST preserve that selection.
