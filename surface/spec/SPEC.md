@@ -6862,8 +6862,10 @@ a whole hole to a private helper.
 Review MUST retain the values and layouts reached by these assignments
 in the catalog supplier’s scope. Repeating the same selector
 preserves its choice.
-A shared label MUST select from the intersection of two fixed
-catalogs, even if one contains only one member.
+If a guard selects the catalog from a tuple, review MUST include
+each protected label in the catalog of the enabled row. A label
+read from two fixed catalogs in the same assignment MUST occur in
+both, even if one catalog contains only one member.
 Forwarding a syntax amount through calls and defaults MUST preserve the
 issuing scope of each selected member and the argument’s grouping at
 substitution. Independent input roles remain independent when their

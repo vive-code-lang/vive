@@ -6919,6 +6919,37 @@ pub fn probe() -> dst:word
             files['reader.vive'] = src.replace('High=7', 'High=0')
             self.assertEqual(pin, request('api', path='lib.vive', source=lib, files=files)['fingerprint'])
 
+    def test_a_protected_label_selects_a_layout_in_each_guarded_catalog(self):
+        lib = """codes West = Common=0 Red=1
+codes East = Common=3 Blue=2
+type Lane_1 = u8
+type Lane_2 = u16
+type Lane_3 = u32
+type Lane_4 = u64
+fragment Read(place dst,syntax book,syntax slot,syntax on,syntax tag)
+  static for tag in [Common]
+    static if {slot} == {on}
+      dst = sizeof<Lane_{({book}::{tag}+1)}>()
+pub fragment Choose(place dst,syntax on=0,syntax label=Common)
+  dst = 0
+  static for (book,slot) in [(West,0),(East,1)]
+    expand Read(dst,{book},{slot},on,label)
+"""
+        api = request("api", path="lib.vive", source=lib)
+        self.assertEqual(set(api["aliases"]), {"Lane_1", "Lane_2", "Lane_3", "Lane_4"})
+        for slot, label, width in [(0, "Red", 2), (1, "Blue", 4)]:
+            client = f"""import lib (Choose)
+pub fn probe() -> dst:word
+  static for {{`label`}} in [{label}]
+    expand Choose(dst,{slot},`label`)
+"""
+            run = request("run", path="app.vive", source=client, files={"lib.vive": lib}, entry="probe")
+            self.assertEqual(run["observation"]["result"], width)
+        edited = request("api", path="lib.vive", source=lib.replace("Blue=2", "Blue=0"))
+        self.assertNotEqual(api["fingerprint"], edited["fingerprint"])
+        fixed = request("api", path="lib.vive", source=lib.replace("on,label)", "on,{label})"))
+        self.assertEqual(set(fixed["aliases"]), {"Lane_1", "Lane_4"})
+
     def test_a_protected_caller_selects_the_amount_in_a_private_layout(self):
         lib = """codes West = Low=2 High=3
 type Lane_1 = u8

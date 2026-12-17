@@ -908,8 +908,10 @@ private structure BodySite where
 private def BodySite.ofPath (subject : String) (p : CallPath) : BodySite :=
   ⟨p.root.definitionId,subject,p.steps,p.issuer?,p.used.toList,p.operators.toList,p.optional⟩
 
+private abbrev CatalogChoices := List (String × List String)
+
 private structure BodyReads where
-  rows : Std.HashMap (Nat × List Nat × Bool × Bool) BodyRead := {}
+  rows : Std.HashMap (Nat × List Nat × Bool × Bool × CatalogChoices) BodyRead := {}
   operands : Bool := false
 
 private structure Report where
@@ -6493,7 +6495,7 @@ private def excludedArm (node : Invocation) (root : Frame.DeclarationFamily)
     statement. The invocation still binds every assignment and guard. -/
 private def catalogOffer? (b : Review) (path : CallPath) (invoked : Invocation)
     (inputs : Thunk Captured) (loops : List Frame.Family) (source : String) :
-    Option (Thunk (List String × Frame.ExpandedRow)) := do
+    Option (CatalogChoices × Thunk (List String × Frame.ExpandedRow)) := do
   guard (!loops.isEmpty && hasColumnMember false source)
   let family := invoked.inputCall.use.family
   let parameters := Thunk.mk fun _ => syntaxKeys family
@@ -6503,8 +6505,10 @@ private def catalogOffer? (b : Review) (path : CallPath) (invoked : Invocation)
     let key ← input? parameters.get label
     guard (loops.any (·.names.contains key))
     let role ← input? invoked.use.bindings key
-    guard (Frame.Family.bracedName role)
-    let slot ← input? publicInputs.get role
+    -- A projected tuple carries the caller's syntax role under its
+    -- private address. A marked input instead retains its braces.
+    let name ← invoked.openValues[role]? <|> if Frame.Family.bracedName role then some role else none
+    let slot ← input? publicInputs.get name
     guard (path.used.contains slot)
     return slot
   let ts := Frame.rowTemplate (codeTokens family.definitionId source).pop
@@ -6521,7 +6525,7 @@ private def catalogOffer? (b : Review) (path : CallPath) (invoked : Invocation)
     let fields := (declaredFields group false).toList
     return (attr,"mask"::fields) :: labels
   guard (!selections.isEmpty)
-  return Thunk.mk fun _ =>
+  let project := Thunk.mk fun _ =>
     -- Share a column across repeated reads. Reissue distinct
     -- columns together so the binder retains their guards.
     let keys := (selections.map Prod.fst).eraseDups
@@ -6538,6 +6542,7 @@ private def catalogOffer? (b : Review) (path : CallPath) (invoked : Invocation)
     let args := path.root.parameters.toList.map fun p =>
       if keys.contains p.key then actual p.key else if p.input.captured then p.key else marker p.key
     (args,header)
+  return (selections,project)
 
 /-- A closed call can reuse its rows when each test selects a
     whole arm independently of the caller and the loop columns. -/
@@ -6624,7 +6629,8 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   -- Issuing a supplied list covers all its rows within this call.
   let closed := path.closed && path.selected && path.multiple
   let shared := b.pending.isEmpty && (supplied || closed && (!scalar || stable))
-  let key := (line,columns,scalar,typed)
+  -- Different catalog suppliers can offer different labels at the same site.
+  let key := (line,columns,scalar,typed,offer?.elim [] Prod.fst)
   if shared then
     if let some read := readings.rows[key]? then return (read,readings)
   let keep := fun (read : BodyRead) =>
@@ -6747,7 +6753,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     let receiver := rows.extract root.inputCall.headers.size (rows.size - lines.size)
     let calls := if byList then path.listCalls (node.get.getD invoked) receiver else #[]
     let calls := offer?.elim calls fun offer =>
-      let (args,header) := offer.get
+      let (args,header) := offer.2.get
       (original.get.bind fun top => path.reinvoke top args (some header) (some "")).elim calls calls.push
     let calls := symbolic?.elim calls calls.push
     let mut names := ordinary.elim (some {}) (·.2.2.1)

@@ -7316,6 +7316,12 @@ helper as `k` selects `Lane_3` or `Lane_4` in
 `sizeof<Lane_{(k+1)}>()`. A protected caller column can change
 `part` even when the helper gets the selector from an omitted
 default. Review includes the selected members and both layouts.
+A guard can choose between catalogs with different labels. Suppose
+a fragment forwards `(book,slot)` from `[(West,0),(East,1)]` and the
+helper reads `{book}::{part}` only when `{slot} == {on}`. With
+`on=1`, a protected caller column can supply a label found only in
+`East`. Check that member and any layout its value selects. With
+`on=0`, check the corresponding choices in `West`.
 For `West::{part}.mask` or an unsigned column such as
 `West::{part}.fee`, the mask or cell value supplies `k`.
 If you pass `West::{part}` for a helper’s `syntax member`, review
