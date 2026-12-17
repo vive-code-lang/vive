@@ -4643,11 +4643,39 @@ pub fragment Read(place dst,syntax key,syntax next={key})
   static for i in [left]
     dst = sizeof<Lane_{key}>()
 """
-        base = observe(offer, widths, 4, buyer)
-        self.assertNotEqual(base, review(offer, widths.replace('u32', 'u64')))
+        mixed = widths.replace("type Lane_", "type Lane_left_").replace("sizeof<Lane_", "sizeof<Lane_{i}_")
+        for source in (widths, mixed):
+            base = observe(offer, source, 4, buyer)
+            self.assertNotEqual(base, review(offer, source.replace('u32', 'u64')))
         shadowed = widths.replace('for i', 'for {key}')
         base = observe(offer, shadowed, 1, buyer)
         self.assertEqual(base, review(offer, shadowed.replace('u32', 'u64')))
+
+    def test_a_local_column_completes_a_forwarded_layout_name(self):
+        lib = """type Book_Fresh_T = u16
+type Book_Fresh_Y = u32
+fragment Get(place dst,syntax tag,syntax code)
+  static for v in tag
+    dst = sizeof<{code}_{v}>()
+fragment Enter(place dst,static q,syntax K={T})
+  static for K in [Fresh]
+    static if q == 1
+      expand Get(dst,[T],Book_{T})
+pub fragment Choose(place dst,static q=1)
+  dst = 0
+  static for {T} in [Old]
+    expand Enter(dst,q)
+"""
+        caller = 'import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)\n'
+        run = request('run', path='app.vive', source=caller, files={'lib.vive': lib}, entry='probe')
+        self.assertEqual(run['observation']['result'], 2)
+
+        def review(source):
+            return request('api', path='lib.vive', source=source)['fingerprint']
+
+        base = review(lib)
+        self.assertNotEqual(base, review(lib.replace('u16', 'u64')))
+        self.assertEqual(base, review(lib.replace('u32', 'u64')))
 
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"

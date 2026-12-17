@@ -4931,18 +4931,23 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             let name := t.text
             let stem := name.takeWhile (· != '{')
             if stem == name then continue
+            let read := fun (env : Thunk Captured) term => (fixedArgument view f.definitionId env.get true term).toList
             if let some values := names[name]? then
               -- The statement was issued with one public assignment.
               -- A hole supplied from outside this row can take another.
+              -- A local column can still supply the rest of that name.
               let offered := view.callPath?.any (!·.closed) && (holeNames name).any fun key =>
                 (argument? scope.get (marker key)).isSome && !rowReads loops (marker key)
-              if !offered && values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
+              if values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
+                let values := if !offered then values else
+                  let existing := typeWords f.definitionId typed name columns?
+                  let choices := if existing.isEmpty then fromLoops read scope loops name else existing
+                  (values ++ choices).eraseDups
                 typed := typed.insert name values
                 continue
             unless Identifier.valid stem && !scope.get.contains stem && !loops.any (·.names.contains stem) do continue
             -- A supplied column can complete this name together with a copy.
             if !name.contains '(' && !(typeWords f.definitionId typed name columns?).isEmpty then continue
-            let read := fun (env : Thunk Captured) term => (fixedArgument view f.definitionId env.get true term).toList
             typed := typed.insert name (fromLoops read scope loops name)
         unless typed.isEmpty do
           for name in layoutTypes view f loops args spelling {} (issued := typed) do

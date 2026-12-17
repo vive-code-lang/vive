@@ -6385,7 +6385,9 @@ When the receiver uses only an explicit hole, review MUST follow
 its selected name and supplier. A slice does not forward inputs.
 For an assembled type name, review MUST include each layout selected
 by a public argument at that receiver. A local column that shadows
-the argument determines the selection within that row.
+the argument determines the selection within that row. If a
+column supplies one component and a caller supplies another, review
+MUST preserve the layouts selected by those components together.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

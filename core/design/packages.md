@@ -6488,6 +6488,11 @@ argument selects `Lane_third` through `Lane_{key}`. Check both
 layouts inside an unrelated loop such as `static for i in [left]`.
 If the loop binds `{key}` to `left`, that use selects only
 `Lane_left`.
+Both inputs can matter in one name. For `Lane_{i}_{key}` with
+`i` fixed to `left`, look for `Lane_left_left` and
+`Lane_left_third`. If a helper receives a syntax list and uses
+one cell to complete the name, check the layout selected by that
+cell as well.
 If no row selects a private code or layout, editing it leaves this
 pin unchanged.
 
