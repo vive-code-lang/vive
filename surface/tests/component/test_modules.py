@@ -3742,6 +3742,40 @@ pub fn read() -> amount:word
         self.assertEqual(set(request("api", **fields).get("aliases", {})),
                          {"a.Cell_1", "a.Cell_2", "a.Tag", "b.Cell_2", "b.Tag"})
 
+    def test_quoted_column_selects_the_layout_passed_to_a_helper(self):
+        source = """import "a.vive" as Types
+fragment Store(place dst,n:word)
+  dst = n
+pub fragment Width(place dst)
+  static for J in [1]
+    expand Store(dst,sizeof<Types.Cell_`J`>())
+pub fn read() -> amount:word
+  expand Width(amount)
+"""
+        files = {"a.vive": "pub type Cell_1 = u16\npub type Cell_J = u64\n"}
+        fields = dict(path="lib.vive", source=source, files=files)
+        self.assertEqual(request("run", entry="read", **fields)["observation"]["result"], 2)
+        self.assertEqual(set(request("api", **fields).get("aliases", {})), {"a.Cell_1"})
+
+    def test_grouped_input_preserves_neighboring_layout_selections(self):
+        source = """import "a.vive" as Left
+import "b.vive" as Right
+fragment Add(place dst,syntax n)
+  static for (M,P,J) in [(Left,Cell,1),(Right,Cell,2)]
+    dst = {n} +% sizeof<{M}.{P}_{J}>()
+pub fragment Width(place dst)
+  expand Add(dst,(1 +% 1))
+pub fn read() -> amount:word
+  expand Width(amount)
+"""
+        files = {
+            "a.vive": "pub type Cell_1 = u16\npub type Cell_2 = u32\n",
+            "b.vive": "pub type Cell_1 = u8\npub type Cell_2 = u64\n",
+        }
+        fields = dict(path="lib.vive", source=source, files=files)
+        self.assertEqual(request("run", entry="read", **fields)["observation"]["result"], 10)
+        self.assertEqual(set(request("api", **fields).get("aliases", {})), {"a.Cell_1", "b.Cell_2"})
+
     def test_review_keeps_the_layouts_assembled_by_each_unguarded_row(self):
         source = """type Cell_1 = u8
 type Cell_2 = u64

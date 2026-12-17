@@ -533,6 +533,27 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
   -- An unbound input can still be three tokens when no static row runs.
   let actual := if expected.size == actual.size then actual else Frame.rowTemplate actual
   let actual := actual.map (·.operandName)
+  -- A supplied operand can occupy several tokens. Keep its neighbors
+  -- in their original slots before pairing selections from the row.
+  let actual := if actual.size ≤ expected.size || annotation then actual else Id.run do
+    let mut row := #[]
+    let mut pos := 0
+    for k in expected, i in [:expected.size] do
+      let some t := actual[pos]? | return actual
+      if selected k.text then
+        let start : Cursor := {path := f.file,tokens := actual,pos}
+        let next? := expected[i+1]?
+        let stop := next?.elim "<eof>" (·.text)
+        let end_ := if next?.any (fun n => n.line > k.line || n.column > k.endColumn) then
+          Frame.DeclarationFamily.endAt true start
+        else ((Pass.finish (Frame.skipWord [stop]) start).toOption.map (·.2.pos)).getD pos
+        if end_ > pos+1 then
+          row := row.push {t with text := Frame.DeclarationFamily.tokenText start end_}
+          pos := end_
+          continue
+      row := row.push t
+      pos := pos+1
+    return if pos == actual.size then row else actual
   let mut found := known
   if expected.size == actual.size then
     for k in expected, t in actual, i in [:expected.size] do
@@ -6526,6 +6547,7 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
     (issuedBody? b selectors.get j loops false true (.pure keys)).elim (some ({} : TypeOperands)) fun ((_,_,v,_),_) => v
   Std.HashMap.ofList (operands.filterMap fun p => do
     let raw := operandText p
+    let raw := if raw.contains '`' then reviewPieces f selectors.get j raw else raw
     let reads := raw.contains '.' || raw.contains '<' && raw.contains '('
     -- A supplied static name in a list keeps the issuer of that
     -- word even when the next helper takes the column as syntax.

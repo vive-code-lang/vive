@@ -6298,6 +6298,10 @@ For `(M,P,J) in [(Left,Cell,1),(Right,Cell,2)]`,
 `sizeof<{M}.{P}_{J}>()` selects `Left.Cell_1` and `Right.Cell_2`.
 A row can also generate the module in `sizeof<Mod_{(K+1)}.Tag>()` when
 the member `Tag` is fixed.
+A grouped input in `{n} +% sizeof<{M}.{P}_{J}>()` keeps the same
+selections when the caller supplies `(1 +% 1)` for `n`.
+In ``expand Store(dst,sizeof<Left.Cell_`J`>())``, the quoted
+component takes its value from the caller’s column `J`.
 If a public static input `pick` must equal `N` in the row
 `(P,N) in [(Gate,0),(Door,1)]`, check `sizeof<{P}_{(pick+1)}>()`
 against `Gate_1` and `Door_2`. The same condition on raw syntax
