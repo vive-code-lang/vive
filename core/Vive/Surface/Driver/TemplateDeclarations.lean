@@ -921,7 +921,10 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
     Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "if"
   let (ts,choices) := compactCells headers e.sites (Frame.Logical.privateTokens e.sites raw) (sameOnly || guarded)
   let codes := books?.elim {} fun scope => Frame.CodeProjection.fragmentScope scope e
-  let inputs := fun splices => guarded?.map fun root => suppliedTokenRole splices root e.sites
+  -- An unguarded caller can still forward open syntax to a private test.
+  let inputs := fun splices =>
+    let issuer? := guarded? <|> if splices then open?.map (·.use.family) else none
+    issuer?.map fun root => suppliedTokenRole splices root e.sites
   let varies? := inputs false
   -- Keep a selected local hole available to the row binder while
   -- other supplied cells and enclosing tests remain open.

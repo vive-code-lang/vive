@@ -2504,6 +2504,11 @@ pub fragment Read(place dst,syntax S=Green,syntax P=0)
         direct = operands.replace("static yes := false && flag == 1\n  static if yes", "static if false && {flag} == 1")
         check(direct, call)
         check(direct.replace("{flag} == 1", "({flag} == 1)"), call, active=False)
+        forward = operands.splitlines()[0] + "\n  expand Take(dst,{T},{flag})\n"
+        forwarded = operands.replace("pub fragment Read(", "fragment Take(") + forward
+        check(forwarded, call)
+        check(forwarded.replace("flag == 1", "(flag == 1)"), call, active=False)
+        check(marked.replace("pub fragment Read(", "fragment Take(") + forward, call, active=False)
 
     def test_review_keeps_the_first_protected_column_when_its_name_reopens(self):
         wire = """codes A_Fee = Item=1
