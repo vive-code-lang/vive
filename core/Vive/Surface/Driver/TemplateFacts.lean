@@ -1699,6 +1699,8 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
                 !path.root.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey k)
           if !path.closed && local_ target.text && local_ key then continue
     let openKey := label?.isSome && b.syntaxInput key
+    -- An open label can vary the member of a fixed scalar field.
+    let openRead := openKey && (indexed || field.isEmpty || field.contains '{' || attr.contains '{')
     if indexed && !caller && !openKey then continue
     let sources (visible : Source.FileExports) :=
       let codes := visible.codes.keys.toArray
@@ -1754,7 +1756,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         if bracket && !openKey && attr.isEmpty then continue
       let some group := codes.group? catalog | continue
       if cell && (group.columns.get.val.toOption.getD #[]).isEmpty then continue
-      if openKey || (choices (key ++ "." ++ Source.labelName attr) fun _ => #["*.len"]).contains "*.len" then
+      if openRead || (choices (key ++ "." ++ Source.labelName attr) fun _ => #["*.len"]).contains "*.len" then
         out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
       if key == "*" then continue
       let members := choices key fun _ => group.members.map (·.1)
@@ -1772,7 +1774,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
           if caller || (c.encoding matches .unsigned _) then some (if c.field == "mask" then "`mask`" else c.field)
           else none
       let fields := choices attr fun _ => #["mask"] ++ declared ()
-      let fields := if openKey then
+      let fields := if openRead then
           fields ++ (#[""] ++ declared ()).filter (!fields.contains ·)
         else fields
       for col in (if bare then fields.push "" else fields) do

@@ -6613,6 +6613,7 @@ A public default MUST NOT exclude names selected by overriding it.
 When a supplied or defaulted member determines the suffix, review
 MUST include the member and the layout selected by its value.
 For a mask or unsigned column, the projected value determines the layout.
+Varying a member label alone MUST preserve an explicit scalar field.
 A protected caller column can supply the member label or the
 catalog. Repeating the same selector preserves its choice.
 Parentheses around a single member MUST preserve its selection.
