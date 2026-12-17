@@ -1135,7 +1135,9 @@ cells, including cells in nested loops and argument or default lists.
 Each such cell keeps the bindings of its supplier. A helper’s input
 of the same name MUST NOT rebind a supplied list or catalog cell
 when an explicit typed argument or a later default selects a code
-value or type from it. A type in a list
+value or type from it. A code expression passed through a syntax
+input to a typed input MUST retain the selection made by the
+supplier's static branch on each row. A type in a list
 argument keeps its plain, quoted or braced spelling. A list default
 selects earlier inputs at the declaration, before any statement column
 can reuse their names. If a marked column fills an open part of a

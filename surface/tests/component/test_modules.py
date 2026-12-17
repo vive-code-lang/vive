@@ -8883,6 +8883,29 @@ fragment Relay(place dst,syntax cells)
             self.assertNotEqual(before['templates']['Read'], after['templates']['Read'])
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_a_relay_prices_only_the_expression_in_the_selected_row(self):
+        lib = """codes Fees = N=3
+codes Tax = N=7
+fragment Price(place dst,n:word)
+  dst = n
+fragment Via(place dst,syntax amount)
+  expand Price(dst,amount)
+pub fragment Read(place dst)
+  static for (i,book) in [(1,Fees),(2,Tax)]
+    static if i == 1
+      expand Via(dst,word({book}::N))
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
+        for term in ("{book}::N", "word({book}::N)"):
+            source = lib.replace("word({book}::N)", term)
+            base = request("api", path="lib.vive", source=source)["fingerprint"]
+            for fee in (3, 7):
+                edit = source.replace(f"N={fee}", "N=11")
+                result = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+                self.assertEqual(result["observation"]["result"], 11 if fee == 3 else 3)
+                pin = request("api", path="lib.vive", source=edit)["fingerprint"]
+                self.assertEqual(base != pin, fee == 3, term)
+
     def test_a_typed_operand_keeps_the_supplied_column(self):
         lib = """codes Fee = first=2 third=4
 type Lane_first = u16

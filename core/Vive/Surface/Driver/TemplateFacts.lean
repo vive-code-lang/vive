@@ -5396,7 +5396,7 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
     let values := if omitted p then next else owner?.elim available (·.links.get)
     let text := operandText p
     let alias? := input? values text
-    let (direct,observed,members) := if !(source? matches some (.capture ..)) &&
+    let (direct,observed,members) := if !(p.input.captured && (source? matches some (.capture ..))) &&
         alias?.isNone && !omitted p &&
         (text.contains ':' || text.contains '.' || nameApplication values.contains text) then
       read text else (false,[],[])
@@ -5457,7 +5457,8 @@ private def capturedPrices (b : Review) (path? : Option CallPath) (target : Nest
   let some path := path? | return carried
   unless path.selected do return carried
   let args := target.operands.filter fun p =>
-    p.input.captured && !omitted p && Vive.Text.hasPair (operandText p) ':'
+    (p.input.captured || path.closed && path.multiple) &&
+      !omitted p && Vive.Text.hasPair (operandText p) ':'
   if args.isEmpty then return carried
   unless path.fixedSyntax do return carried
   let some call := path.call?.get | return carried
@@ -5466,9 +5467,10 @@ private def capturedPrices (b : Review) (path? : Option CallPath) (target : Nest
   let file := path.root.file
   let books := b.issuedBooks file
   let read := fun (key : String) (c : IssuedCall) (slots : List String) => do
-    let v ← c.use.values.find? (·.formal == key)
     let site ← c.site?
-    let row := Frame.FamilyFragment.captured site (Frame.FamilyFragment.captureInputs c.use) v
+    let row ← match c.use.values.find? (·.formal == key) with
+      | some v => some (Frame.FamilyFragment.captured site (Frame.FamilyFragment.captureInputs c.use) v)
+      | none => c.inputRow? key
     let (sites,ts,_) ← (issuedCells file (c.headers.push row) c.headers.size true (some books)).toOption
     let ts := ts.filter (·.line > c.headers.size)
     if !ts.any (·.text != "<eof>") then return []

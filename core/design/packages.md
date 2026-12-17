@@ -5317,6 +5317,10 @@ width on the same operand. If an iteration supplies the catalog for
 and fee from each row together. Even a fixed code value must fit
 the helper’s input type. Within a scope, identical expansion
 entries appear once, in order of first use.
+Suppose `(i,book)` ranges over `[(1,Fees),(2,Tax)]`. Under
+`static if i == 1`, a helper that forwards `word({book}::N)`
+from a syntax input to a typed input requires `Fees::N`.
+An edit to `Tax::N` leaves that requirement unchanged.
 If a syntax input supplies `(Book,Other)` as the loop’s columns,
 look for both names in the selector. With the row `(Pick,Spare)`,
 a typed argument `{Book}::Fee` reports `Pick::Fee`. An independent
