@@ -6710,6 +6710,39 @@ pub fragment Read(place dst)
         self.assertNotEqual(review(11, "`mask`"), review(13, "`mask`"))
         self.assertEqual(review(11, "mask"), review(13, "mask"))
 
+    def test_a_static_name_keeps_the_catalog_of_the_capturing_fragment(self):
+        app = """import lib (Read)
+codes Keys = Low=1
+pub fn main() -> n:word
+  expand Read(n,nameof(Keys,1))
+"""
+
+        def review(first, second, slot, selector, price, spare):
+            values = {"static": price, "syntax": spare}
+            lib = f"""import middle (Pass)
+codes Low_5 = Value={values[first]}
+pub fragment Read(place dst, {first} choice)
+  expand Pass(dst,choice)
+"""
+            middle = f"""import last (Get)
+codes Low_5 = Value={values[second]}
+pub fragment Pass(place dst, {second} key)
+  expand Get(dst,key)
+"""
+            last = f"""codes Low_5 = Value=37
+pub fragment Get(place dst, syntax {slot}, n:word=word({selector}::Value))
+  dst = n
+"""
+            files = {"middle.vive": middle, "last.vive": last}
+            result = request("run", path="main.vive", source=app, files={**files, "lib.vive": lib}, entry="main")
+            self.assertEqual(result["observation"]["result"], price)
+            return request("api", path="lib.vive", source=lib, files=files)["fingerprint"]
+
+        for roles in (("static", "syntax", "tag", "{tag}_{(2+3)}"), ("syntax", "static", "`tag`", "`tag`_5")):
+            original = review(*roles, 22, 33)
+            self.assertNotEqual(original, review(*roles, 23, 33))
+            self.assertEqual(original, review(*roles, 22, 34))
+
     def test_a_forwarded_static_input_keeps_an_omitted_price_open(self):
         def observe(price):
             lib = f"codes Prices1 = slot3=11 slot4={price}\n"

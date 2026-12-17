@@ -900,6 +900,13 @@ A fixed argument or a row supplying `` Item.`mask` `` MUST select the
 stored column. With `Item.mask`, only the built-in bit mask applies.
 Passing a public `static` input to a helper MUST leave its selectable
 values open, including when the helper reads it in a default.
+If `static key` captures a name from `nameof`, a leading `{key}` in
+`{key}::Value` or `{key}_Cost::Value` selects a catalog in the module
+that made the capture. Review MUST include its selectable prices,
+even when a helper receives the captured name as syntax.
+The same supplier applies to a bare `key::Value`, the quoted
+input in `` `key`_Cost::Value `` and the
+leading name in a default such as `word({key}_{(2+3)}::Value)`.
 If `static for cell in [key]` reads an enclosing column `key`,
 the review MUST use its value for `{cell}_Pos::{member}`. This
 also applies when a helper reads the selected catalog in a default.
