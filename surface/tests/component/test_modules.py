@@ -7652,6 +7652,35 @@ pub fragment Choose(place dst)
         review('    static if {live} == 1\n      static for phase in [1,2]\n'
                '        expand Read(dst,[label],code)', 55, {'Lane_B_Y'})
 
+    def test_a_selected_row_keeps_earlier_words_from_each_iteration(self):
+        lib = """bytefields Lane_A_X_1 3 tag:u8@0
+bytefields Lane_B_X_0 4 tag:u8@0
+bytefields Lane_B_Y_0 7 tag:u8@0
+bytefields Lane_B_Y_1 8 tag:u8@0
+fragment Add(place dst,n:word)
+  dst = 10 *% dst +% n
+fragment Read(place dst,syntax cells,syntax book,syntax phase)
+  static for v in cells
+    expand Add(dst,Lane_{book}_{v}_{phase}.extent)
+pub fragment Choose(place dst)
+  dst = 0
+  static for n in [0,1]
+    static for (code,label,live) in [(A,X,0),(B,Y,1)]
+      static if {live} == 1
+        static z := {n}
+        expand Read(dst,[label],code,z)
+"""
+        app = 'import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)'
+
+        def review(lib, expected):
+            run = request('run', source=app, path='app.vive', files={'lib.vive': lib}, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            return request('api', source=lib, path='lib.vive')['fingerprint']
+
+        pin = review(lib, 78)
+        self.assertNotEqual(pin, review(lib.replace('Lane_B_Y_0 7', 'Lane_B_Y_0 9'), 98))
+        self.assertEqual(pin, review(lib.replace('Lane_B_X_0 4', 'Lane_B_X_0 9'), 78))
+
     def test_a_list_preserves_the_columns_used_by_a_helper_default(self):
         lib = """codes Spare = Fee=17
 fragment Charge(place dst,syntax left,syntax rows,syntax right,n:word=word({left}_{right}::Fee))

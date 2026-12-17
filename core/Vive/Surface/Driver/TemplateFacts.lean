@@ -12143,13 +12143,20 @@ private def invocationColumn? (b : Review) (f : Frame.DeclarationFamily) (scopes
     (line : Nat) (loops : List Frame.Family) (target : NestedUse) (supplied : Bool) : Option (Nat × Frame.Family) := do
   -- A list and its sibling can come from a more distant tuple.
   -- An unrelated inner heading does not own their bindings.
-  let depth? := if b.callPath?.any (·.closed) &&
-      target.operands.any (fun p => !omitted p && (operandText p).front == '[') then
-    loops.findIdx? fun l => target.operands.any fun p => !omitted p && rowReads [l] (operandText p)
+  -- Word choices add columns without issuing loop headings. Locate
+  -- the guard on the original heading, then narrow that column.
+  let fixedList := b.callPath?.any (·.closed) &&
+    target.operands.any (fun p => !omitted p && (operandText p).front == '[')
+  let headers := if fixedList then (scopes.get.at? line).elim loops (·.loops) else loops
+  let depth? := if fixedList then
+    headers.findIdx? fun l => target.operands.any fun p => !omitted p && rowReads [l] (operandText p)
     else none
-  let depth := depth?.getD 0
+  let axis := depth?.getD 0
+  let header ← headers[axis]?
+  let depth ← if headers.length == loops.length then some axis else
+    loops.findIdx? fun l => l.names == header.names && l.rows == header.rows
   let column ← loops[depth]?
-  let reached ← reachedRows? b f scopes line loops supplied (depth? := depth?)
+  let reached ← reachedRows? b f scopes line (headers.set axis column) supplied (depth? := depth?)
   let cells := (column.rows.zip reached).filterMap fun (row,keep) => if keep then some row else none
   return (depth,{column with rows := cells})
 

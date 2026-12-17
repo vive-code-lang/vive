@@ -6844,6 +6844,8 @@ When a fixed guard selects rows from a tuple, the surviving rows
 MUST retain the original binding of each quoted and unquoted cell.
 A fixed test MUST preserve these pairs in either selected arm.
 An unrelated iteration MUST preserve the selected row of the original tuple.
+If the same row survives several iterations, a static word passed
+beside it MUST keep the value it supplies in each iteration.
 For a type or domain with a computed suffix, review MUST evaluate
 the fixed parts of that suffix in each offered scope, including
 the value of a code member supplied by a fixed helper argument.

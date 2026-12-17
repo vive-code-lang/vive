@@ -5657,6 +5657,10 @@ spelled ``[label,`label`]`` supplies `Y` and the literal name
 An inner `static for phase in [1,2]` can repeat the selected call.
 With `[label]` and `code`, both iterations read `Lane_B_Y`.
 Check that the approval excludes the unused `Lane_B_X` layout.
+If an outer `static for n in [0,1]` supplies an extra operand through
+`static z := {n}`, the same row can select two layouts. For
+`Read(dst,[label],code,z)` and `Lane_{book}_{v}_{phase}.extent`,
+review both `Lane_B_Y_0` and `Lane_B_Y_1` before renewing the approval.
 
 Suppose `col` is a public input with default `i`. Passing `col` to the
 helper still selects `i` by default. If the caller supplies `j`,
