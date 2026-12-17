@@ -5704,6 +5704,17 @@ the typed argument `word(Bid_{book}::{member})` reads
 inside the catalog name and selects the private column as a whole
 member. If the first cell is an unclaimed ``{`name`}``, an enclosing
 caller can supply it. The second cell keeps its selected value.
+Look under the typed input’s `constants` for values selected through
+a public input. With ``syntax `key`=Blue``, a caller supplying `key`
+can select `Book_key::Left` in ``word(Book_`key`::Left)``.
+If the public input is `syntax items=[Blue]`, a caller can replace
+that list with `[key]`. Iterating `book` over `items` and passing
+`word(Book_{book}::Left)` includes the same choice. For a caller-supplied
+pair, a helper iterating over `[{pair}]` can read both fields of the
+replacement. Required syntax inputs can select the same values as
+an override of a default.
+When a syntax input supplies `in` for a helper’s loop, its typed
+arguments still use the columns from that loop’s chosen row.
 A caller can also supply a column name as a one-field tuple,
 such as `(rows)`. If an inner ``static for {`rows`} in [right]``
 uses that tuple as its heading and passes ``[(rows,`rows`)]``,
@@ -5744,7 +5755,22 @@ With `syntax row=(Blue,A)`, `static for (book,label) in [(Blue,A),{row}]`
 has one fixed row and one the caller can replace. If the body reads
 `word(Fee_{book}::{label})`, check the contract for `Fee_Blue::A` and
 the choices available to the caller, such as `Fee_Green::B`
-for `(Green,B)`.
+for `(Green,B)`. You can also name the column `` `book` ``
+and write ``word(Fee_`book`::{label})``. Review follows the
+same pair when that column supplies part of the catalog name.
+If a helper iterates ``static for `key` in {bounds}`` and reads
+``word(Rate_`key`::N)``, passing the fixed interval `0..1`
+selects `Rate_0::N`. Passing `1..1` or `[]` selects nothing.
+A public input with an empty default can still supply a different
+interval or list.
+A caller can also supply one endpoint. If a helper receives `{lo}..2`
+with `syntax lo=1`, supplying `0` reaches the value 1 at index 1.
+In `static for i, key in 2..4`, `word(Cost_{key}::r{i})`
+reads `Cost_2::r0` and `Cost_3::r1`. Under `static if i == 1`,
+only `Cost_3::r1` contributes to the approval. A nested
+`static for i in 0..2` supplies `i` independently of `key`. To use
+the outer index there, bind it as `{i}` in the outer heading.
+A later `static i := {delta}` can also give `i` the caller’s value.
 Suppose `(i,book)` ranges over `[(1,Fees),(2,Tax)]`. Under
 `static if i == 1`, a helper that forwards `word({book}::N)`
 from a syntax input to a typed input requires `Fees::N`.

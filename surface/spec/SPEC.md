@@ -1271,6 +1271,14 @@ argument keeps its plain, quoted or braced spelling. A list default
 selects earlier inputs at the declaration, before any statement column
 can reuse their names. If a marked column fills an open part of a
 name in the list, forwarding the list MUST keep that selection.
+Review MUST bind a supplied iteration keyword before deciding which
+cells can supply a typed argument.
+A typed argument MUST report the code values a quoted input or
+a column from a supplied list can select at its use site. If the
+caller can replace the whole list, the default cells MUST NOT
+restrict those choices. A forwarded list containing a replaceable
+row MUST retain the choices for each field of that row, whether
+or not the public input has a default.
 At a read or a call that forwards an open segment, the nearest
 matching column supplies its value. An enclosing `{T}` column fills
 an open `{T}` in a list default even inside a bare `T` loop. A nearer
@@ -7038,7 +7046,21 @@ review MUST consider each position a matching name can occupy,
 including positions other than the one in the default.
 If a public syntax input supplies a whole row of a literal list,
 review MUST include code values reachable with its default and
-with a replacement, even when other rows are fixed.
+with a replacement, even when other rows are fixed. This includes
+a quoted column that supplies part of a name in the body or
+in a helper argument.
+A fixed empty list or interval MUST NOT add code values from
+its body. A fixed singleton interval supplies its single numeric
+value, including when passed to a helper. A replaceable default
+MUST preserve the caller’s choices.
+A caller can vary either endpoint of an interval passed to a helper.
+An empty or singleton default MUST preserve this choice.
+A later static assignment to a column MUST be read at its own site.
+When a catalog and member use the value and index of one interval,
+review MUST keep them together. The index starts at zero. Each
+static arm includes the values selected there, including in an
+explicit typed argument. A column in another heading has its own
+binding even when it shares the same spelling.
 If the same list admits a single column and a tuple, a requirement
 that reads the supplying binder as one name MUST retain the scalar
 rows and the bindings in scope at each subsequent selector.

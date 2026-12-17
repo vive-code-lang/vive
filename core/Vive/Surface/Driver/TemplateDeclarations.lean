@@ -479,6 +479,20 @@ private def Invocation.forward (c : Invocation) (arguments : WordInputs) :=
     m.insert name name
   {c with use,openValues,scopes := Thunk.mk fun _ => use.rows}
 
+/-- Return the test of either branch and the value that selects it. -/
+def Scopes.arm? (s : Scopes) (i : Nat) : Option (Scope × Bool) := do
+  let g := s.groups[i]!
+  let yes := g.selector != "static else"
+  let mut test := g
+  if !yes then
+    let mut prev := i-1
+    for _ in [:i] do
+      if s.groups[prev]!.parent == g.parent then break
+      prev := s.groups[prev]!.parent
+    test := s.groups[prev]!
+  guard (Frame.FamilyDirective.control? test.selector.toSubstring == some "if")
+  return (test,yes)
+
 /-- Keep the controls that filter each literal column, in lexical order. -/
 def Scopes.projection? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.Family)
     (allRows := false) (defaults := false) (conditions := false) (catalogs := false) (path? : Option CallPath := none)
@@ -497,16 +511,8 @@ def Scopes.projection? (scopes : Thunk Scopes) (line : Nat) (loops : List Frame.
     let g := s.groups[i]!
     if g.literalList || catalogs && g.rows?.isSome then columns := g.site :: columns
     else
-      let mut test := g
-      let mut arms := [g.site]
-      if g.selector == "static else" then
-        let mut prev := i-1
-        for _ in [:i] do
-          if s.groups[prev]!.parent == g.parent then break
-          prev := s.groups[prev]!.parent
-        test := s.groups[prev]!
-        arms := test.site :: arms
-      guard (Frame.FamilyDirective.control? test.selector.toSubstring == some "if")
+      let (test,yes) ← s.arm? i
+      let arms := if yes then [g.site] else [test.site,g.site]
       let (sites,locals,controls,open_) := path?.elim (arms,[],[],[]) fun path => s.testLines path test arms assigned
       tests := open_ ++ tests
       mixed := controls ++ mixed
@@ -719,7 +725,7 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
     (supplier : String → Option String := fun _ => none) : Option CallPath := do
   let tests := line != 0
   let catalogs := path.closed
-  let defaults := catalogs || path.optional
+  let defaults := catalogs || path.optional || path.selected
   -- For a computed operand the binder can project a supplied list
   -- even when a static caller input leaves its cells unknown.
   let computed := Thunk.mk fun _ => arguments.contains '{' &&
@@ -1285,12 +1291,25 @@ private def matchPieces (parts : List (String × String)) (name : String)
     its own separator. Ordinary syntax needs no further filtering. -/
 def slotFilter? (key : String) (rule : String → Option SlotRule) : Option (String → Bool) :=
   let parts := key.splitOn "}"
-  let keys := parts.dropLast.map fun p => (p.dropWhile (· != '{')).push '}'
-  let rules := Std.HashMap.ofList (keys.filterMap fun k => (rule k).map (k,·))
-  if rules.isEmpty then none else
-  let left := key.takeWhile (· != '{')
-  let columns := keys.zip (parts.tail.map fun p => p.takeWhile (· != '{'))
-  some fun n => n.startsWith left && matchPieces columns (n.drop left.length) [] (some rules)
+  if let [head,right] := parts then
+    let slot := (head.dropWhile (· != '{')).push '}'
+    (rule slot).map fun test =>
+      let left := head.takeWhile (· != '{')
+      let right := right.takeWhile (· != '{')
+      let width := left.length
+      if right.isEmpty then fun name => name.startsWith left && test [] (name.drop width) else
+      let suffix := right.length
+      fun name =>
+        if !name.startsWith left then false else
+        let tail := name.drop width
+        tail.endsWith right && test [] (tail.dropRight suffix)
+  else
+    let keys := parts.dropLast.map fun p => (p.dropWhile (· != '{')).push '}'
+    let rules := Std.HashMap.ofList (keys.filterMap fun k => (rule k).map (k,·))
+    if rules.isEmpty then none else
+    let left := key.takeWhile (· != '{')
+    let columns := keys.zip (parts.tail.map fun p => p.takeWhile (· != '{'))
+    some fun n => n.startsWith left && matchPieces columns (n.drop left.length) [] (some rules)
 
 
 /-- An unresolved amount contributes one decimal suffix, even if the
@@ -1874,11 +1893,21 @@ private def Scope.loop (g : Scope) (openNames : Thunk Frame.Substitution.Binding
     argument? := if openRow || sources.any (·.argument) || more.any Option.isNone then some input else none}
   let bindings := loop.names.foldl (init := g.bindings) fun args n =>
     if n == "_" then args else args.insert n (Frame.Family.unbraced n)
+  let span? := target?.filter fun t => Vive.Text.hasPair t.name '.' && !publicName input
   let bounds? : Thunk (Option (Nat × Nat)) := g.fixed.map fun env => do
-    let s := Frame.FamilyDirective.selector #[] env tokens c.pos
+    if loop.rows.isEmpty && (literal?.isSome || namedList && rows?.isSome &&
+        loop.argument?.isNone && !publicName input) then return (0,0)
+    let c := (span?.bind fun t => listArgument path t.name).getD c
+    let s := Frame.FamilyDirective.selector #[] env c.tokens c.pos
     let range := Frame.Family.rangeOr (some (.inRows {} s.env)) arity (fun lo hi => some (lo,hi)) (pure none)
     let (bounds,_) ← (Pass.finish (range <* expect "<eof>") {c with tokens := s.tokens}).toOption
     bounds
+  -- A fixed singleton interval supplies one row to the same guard
+  -- and column projections as a literal list.
+  let single? := if loop.rows.isEmpty && (span?.isSome || loop.argument?.isNone && Vive.Text.hasPair input '.') then
+      bounds?.get.filter (fun (lo,hi) => hi == lo + 1) else none
+  let literalList := literalList || single?.isSome
+  let loop := single?.elim loop fun (lo,_) => {loop with argument? := none,rows := (b.family #[#[toString lo]]).rows}
   let fixed := g.fixed.map fun env => Id.run do
     let cleared := loop.names.foldl (fun acc key => acc.erase key) env
     if !alternatives.isEmpty then return cleared

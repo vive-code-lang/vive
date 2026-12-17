@@ -12521,6 +12521,122 @@ pub fragment Read(place dst)
                 pin = request("api", path="lib.vive", source=edit)["fingerprint"]
                 self.assertEqual(base != pin, fee == 3, term)
 
+    def test_range_prices_keep_the_column_and_its_index_together(self):
+        source = """codes Cost_2 = r0=1 r1=3
+codes Cost_3 = r0=5 r1=7
+fragment Price(place dst, n:word)
+  dst +%= n
+pub fragment Read(place dst)
+  dst = 0
+  static for i, `key` in 2..4
+    expand Price(dst,word(Cost_`key`::r{i}))
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
+        nested = "static for i in 0..2\n      "
+        arms = (("", "i", (1, 7)),
+                ("static if i == 1\n      ", "i", (7,)),
+                ("static if i == 1\n      dst = dst\n    static else\n      ", "i", (1,)),
+                (nested, "{i}", (1, 1, 7, 7)),
+                (nested, "i", (1, 3, 5, 7)))
+        for guard, rank, reached in arms:
+            lib = source.replace("for i,", "for " + rank + ",").replace("expand Price", guard + "expand Price")
+            api = request("api", path="lib.vive", source=lib)
+            row = api["templates"]["Read"]["selections"][0]
+            if guard:
+                row = row["selections"][-1]
+            prices = row["expansions"][0]["inputs"][1].get("constants", {})
+            self.assertEqual(set(prices.values()), set(reached))
+            for n in (1, 3, 5, 7):
+                edit = lib.replace(f"={n}", "=9")
+                result = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+                expected = sum(9 if value == n else value for value in reached)
+                self.assertEqual(result["observation"]["result"], expected)
+                after = request("api", path="lib.vive", source=edit)["fingerprint"]
+                self.assertEqual(api["fingerprint"] != after, n in reached)
+
+        shadow = source.replace("Read(place dst)", "Read(place dst, static delta=0)")
+        shadow = shadow.replace("    expand Price", "    static i := {delta}\n    expand Price")
+        pins = []
+        for lib, total in ((shadow, 10), (shadow.replace("r1=3", "r1=9"), 16)):
+            value = request("run", path="app.vive", source=app.replace("Read(dst)", "Read(dst,1)"),
+                            files={"lib.vive": lib}, entry="run")
+            self.assertEqual(value["observation"]["result"], total)
+            pins.append(request("api", path="lib.vive", source=lib)["fingerprint"])
+        self.assertNotEqual(*pins)
+
+    def test_a_fixed_outer_selection_keeps_its_price_and_guard(self):
+        source = """codes Cost_2 = r0=1
+codes Cost_3 = r1=7
+codes Private = N=4
+pub fragment Read(place dst)
+  dst = 0
+  static for {i}, key in [2 3]
+    static for i in 0..2
+      static if {i} == 1
+        dst +%= word(Cost_{key}::r{i}) +% word(Private::N)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
+        before = request("api", path="lib.vive", source=source)["fingerprint"]
+        for n, total in ((1, 22), (7, 26), (4, 32)):
+            edit = source.replace(f"={n}", "=9")
+            result = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+            self.assertEqual(result["observation"]["result"], total)
+            after = request("api", path="lib.vive", source=edit)["fingerprint"]
+            self.assertEqual(before != after, n == 7)
+
+        outer = source.replace("for {i}, key in [2 3]", "for i, key in 2..4")
+        outer = outer.replace("for i in 0..2", "for {i} in [1]")
+        outer = outer.replace("if {i} == 1", "if i == 0").replace("::r{i}", "::r0")
+        edit = outer.replace("r0=1", "r0=9")
+        result = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+        self.assertEqual(result["observation"]["result"], 13)
+        before = request("api", path="lib.vive", source=outer)["fingerprint"]
+        after = request("api", path="lib.vive", source=edit)["fingerprint"]
+        self.assertNotEqual(before, after)
+
+    def test_a_forwarded_interval_preserves_lower_endpoint_overrides(self):
+        source = """codes Cost_1 = r0=3 r1=7
+codes Cost_2 = r1=11
+fragment Walk(place dst, syntax bounds)
+  static for i, `v` in {bounds}
+    static if i == 1
+      dst = word(Cost_`v`::r{i})
+pub fragment Read(place dst, syntax lo=1)
+  dst = 0
+  expand Walk(dst,{lo}..2)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,0)"
+        for default in ("1", "2"):
+            lib = source.replace("lo=1", "lo=" + default)
+            pin = request("api", path="lib.vive", source=lib)["fingerprint"]
+            for price in (3, 7, 11):
+                edit = lib.replace(f"={price}", "=23")
+                value = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+                self.assertEqual(value["observation"]["result"], 23 if price == 7 else 7)
+                after = request("api", path="lib.vive", source=edit)["fingerprint"]
+                self.assertEqual(pin != after, price == 7)
+
+    def test_a_private_interval_prices_only_its_reached_columns(self):
+        library = """codes Rate_0 = N=3
+codes Rate_1 = N=7
+fragment Sum(place dst, syntax bounds)
+  static for `key` in {bounds}
+    dst +%= word(Rate_`key`::N)
+pub fragment Read(place dst)
+  dst = 0
+  expand Sum(dst,0..1)
+"""
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)"
+        for rows, n in (("0..1", 3), ("1..=1", 7), ("1..1", 0), ("[]", 0)):
+            source = library.replace("0..1", rows)
+            before = request("api", path="lib.vive", source=source)["fingerprint"]
+            for value in (3, 7):
+                edit = source.replace(f"N={value}", "N=11")
+                result = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+                self.assertEqual(result["observation"]["result"], 11 if n == value else n)
+                after = request("api", path="lib.vive", source=edit)["fingerprint"]
+                self.assertEqual(before != after, n == value, rows)
+
     def test_replaceable_tuple_prices_both_the_default_and_supplied_members(self):
         library = """codes Fee_Blue = A=7
 codes Fee_Green = B=11
@@ -12530,13 +12646,15 @@ pub fragment Read(place dst, syntax row=(Blue,A))
     dst = word(Fee_{book}::{label})
 """
         app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst"
-        before = request("api", path="lib.vive", source=library)["fingerprint"]
-        for value, call in ((7, ")"), (11, ",(Green,B))"), (13, ",(Green,B))")):
-            edit = library.replace(f"={value}", "=19")
-            observed = request("run", path="app.vive", source=app + call, files={"lib.vive": edit}, entry="run")
-            self.assertEqual(observed["observation"]["result"], 11 if value == 13 else 19)
-            after = request("api", path="lib.vive", source=edit)["fingerprint"]
-            self.assertEqual(before != after, value != 13)
+        quoted = library.replace("(book,", "(`book`,").replace("{book}", "`book`")
+        for source in (library, quoted):
+            before = request("api", path="lib.vive", source=source)["fingerprint"]
+            for value, call in ((7, ")"), (11, ",(Green,B))"), (13, ",(Green,B))")):
+                edit = source.replace(f"={value}", "=19")
+                observed = request("run", path="app.vive", source=app + call, files={"lib.vive": edit}, entry="run")
+                self.assertEqual(observed["observation"]["result"], 11 if value == 13 else 19)
+                after = request("api", path="lib.vive", source=edit)["fingerprint"]
+                self.assertEqual(before != after, value != 13)
 
     def test_forwarded_rows_can_enable_a_private_guard_and_name_a_code(self):
         library = """codes Fee_Green = At=7
@@ -12754,6 +12872,72 @@ pub fn run() -> dst:word
                             files={**files, "lib.vive": source})
             self.assertEqual(value["observation"]["result"], expected)
         self.assertNotEqual(*pins)
+
+    def test_open_typed_prices_follow_quoted_inputs_and_list_overrides(self):
+        declarations = """codes Book_key = Left=7 Blue=11
+codes Book_Blue = Left=13 Blue=17
+codes Unused = Left=19
+fragment Price(place dst, n:word)
+  dst = n
+"""
+        direct = """pub fragment Read(place dst, syntax `key`=Blue)
+  expand Price(dst,word(Book_`key`::Left))
+"""
+        helper = """fragment Rows(place dst, syntax pairs)
+  static for (book,label) in {pairs}
+    expand Price(dst,word(Book_{book}::{label}))
+"""
+        supplied = helper + """pub fragment Read(place dst, syntax `key`=Blue)
+  static for key in [key]
+    static for `key` in [Blue]
+      expand Rows(dst,[({key},{`key`})])
+"""
+        row = helper + """pub fragment Read(place dst, syntax pair=(Blue,Left))
+  expand Rows(dst,[{pair}])
+"""
+        default = """pub fragment Read(place dst, syntax items=[Blue])
+  static for book in items
+    expand Price(dst,word(Book_{book}::Left))
+"""
+
+        def fees(node):
+            for arg in node.get("inputs", []):
+                if arg["mode"] == "value":
+                    yield from arg.get("constants", {}).values()
+            for child in node.get("expansions", []) + node.get("selections", []):
+                yield from fees(child)
+
+        app = "import lib (Read)\npub fn run() -> dst:word\n"
+        ambient = "  static for {`key`} in [Left]\n    expand Read(dst,`key`)"
+        calls = ((default, "  expand Read(dst,[key])"),
+                 (direct, "  expand Read(dst,key)"),
+                 (row, "  expand Read(dst,(key,Left))"),
+                 (supplied, ambient),
+                 (supplied.replace("=Blue", ""), ambient))
+        for body, call in calls:
+            source = declarations + body
+            api = request("api", path="lib.vive", source=source)
+            self.assertIn(7, list(fees(api["templates"]["Read"])), call)
+            before = api["fingerprint"]
+            for fee, expected in ((7, 23), (19, 7)):
+                edit = source.replace(f"Left={fee}", "Left=23")
+                result = request("run", path="app.vive", source=app + call, files={"lib.vive": edit}, entry="run")
+                self.assertEqual(result["observation"]["result"], expected)
+                after = request("api", path="lib.vive", source=edit)["fingerprint"]
+                self.assertEqual(before != after, expected == 23)
+
+        keyword = helper.replace("syntax pairs", "syntax command, syntax pairs")
+        keyword = keyword.replace(" in {pairs}", " {command} {pairs}")
+        library = declarations.replace("Blue=17", "Blue=17 key=3") + keyword + """pub fragment Read(place dst, syntax {key}=Left, syntax op=in)
+  static for key in [Blue]
+    expand Rows(dst,{op},[(key,`key`)])
+"""
+        client = app + "  static for {`key`} in [key]\n    expand Read(dst,key)"
+        for source, expected in ((library, 17), (library.replace("=17", "=23"), 23)):
+            result = request("run", path="app.vive", source=client, files={"lib.vive": source}, entry="run")
+            self.assertEqual(result["observation"]["result"], expected)
+            api = request("api", path="lib.vive", source=source)
+            self.assertIn(expected, list(fees(api["templates"]["Read"])))
 
     def test_a_typed_operand_keeps_the_supplied_column(self):
         lib = """codes Fee = first=2 third=4
