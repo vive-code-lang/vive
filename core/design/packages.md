@@ -5717,7 +5717,8 @@ A value of 3 selects `Frame6`. Changing the tag to 2 selects `Frame4`
 and requires a new approval. With public `syntax book=Amount`,
 passing your own book can change the value of `book::Tag`. Review
 also covers the other names the helper can select through that input.
-Follow a computed name through the controls that select its row.
+Follow a computed name through the controls that select its row,
+even when its layout is an argument to another fragment.
 If a private helper reads `sizeof<Gate_{(K+1)}>()` only for
 `K == 0`, the approval includes the layout of `Gate_1`. A separate
 literal read of `Gate_2` in that statement stays private.

@@ -812,7 +812,8 @@ For example, a private helper can iterate over `K` in `[0 1]` and
 read `sizeof<Gate_{(K+1)}>()` under `static if K == 0`. Only
 `Gate_1` is selected. A separate literal read of `Gate_2.bit_width`
 in the same private statement stays private. An explicit layout argument
-MUST use earlier static bindings in its caller. After `static K := 0x1`,
+MUST use earlier static bindings and only the rows selected by its
+caller's guards. After `static K := 0x1`,
 passing `sizeof<Gate_{(K+1)}>()` selects `Gate_2`.
 
 When a loop supplies a computed index, review MUST use the position

@@ -8024,6 +8024,29 @@ private structure HeaderSites where
 
 private instance : ForIn HeaderScan HeaderSites Nat := ⟨visitHeaders⟩
 
+/-- Each iteration keeps its indentation pair, even when its guard
+    omits the invocation. Bind the operands only on the surviving rows. -/
+private def invocationColumn? (b : Review) (f : Frame.DeclarationFamily) (scopes : Thunk Scopes)
+    (line : Nat) (loops : List Frame.Family) : Option Frame.Family := do
+  let column ← loops.head?
+  guard (column.rows.size > 1 && column.argument?.isNone)
+  let path ← b.callPath?
+  let sites ← Scopes.columnLines? scopes line loops true
+  guard (sites.any fun j => Frame.FamilyDirective.control? f.body[j]!.toSubstring.trimLeft == some "if")
+  let node ← (path.marked?.getD path.call?).get
+  let call := node.inputCall
+  let rows ← (call.rows (scopes.get.inputColumns f line sites) #[line]).toOption
+  let (_,j) ← rows.toList.zipIdx.reverse.find? fun (r,_) => Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "for"
+  let file := path.root.file
+  let (_,tokens,_) ← (issuedCells file rows 0 true (some (b.issuedBooks file))).toOption
+  let mut reached : Array Bool := #[]
+  for t in tokens do
+    if t.line == j+1 && t.text == "<indent>" then reached := reached.push false
+    if t.line == rows.size && t.text != "<eof>" then reached := reached.set! (reached.size-1) true
+  guard (reached.size == column.rows.size && !reached.all id)
+  let cells := (column.rows.zip reached).filterMap fun (row,keep) => if keep then some row else none
+  return {column with rows := cells}
+
 private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
     (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection)
@@ -8530,6 +8553,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let callPath? := if !procedural || !g.statements then none else
           b.callPath?.bind fun p => p.enter g.definitionId selectors j loops
             (if wordSites.isEmpty && (loops.isEmpty || p.closed) then "" else written)
+        let captured := fun (p : Operand) => !omitted p && p.input matches .capture (.value _)
+        let column? := if f.statements && !loops.isEmpty && target.operands.any captured then
+            invocationColumn? b f selectors j loops else none
+        if column?.any (·.rows.isEmpty) then return []
+        let loops := column?.elim loops (· :: loops.tail)
         let mut calls := []
         -- A literal column passed straight from the public fragment
         -- to ordinary syntax formals already has exact operand slots.

@@ -2358,17 +2358,23 @@ fragment Apply(place dst,n:word)
 pub fragment FromWord(place dst)
   static K := 0x1
   expand Apply(dst,sizeof<Gate_{(K+1)}>())
+pub fragment FromRows(place dst)
+  static for (T,N) in [(Gate_1,0),(Gate_2,1)]
+    static if N == 1
+      expand Apply(dst,sizeof<{T}>())
 pub fn probe():word
-  let out other:word
+  let out other selected:word
   expand Read(out)
   expand FromWord(other)
-  return out +% other
+  expand FromRows(selected)
+  return out +% other +% selected
 """
         fields = dict(path="app.vive", source=source, files=files)
-        self.assertEqual(request("run", entry="probe", **fields)["observation"]["result"], 38)
+        self.assertEqual(request("run", entry="probe", **fields)["observation"]["result"], 42)
         rows = request("api", **fields)["templates"]
         self.assertEqual(rows["Read"]["references"], ["types.A"])
         self.assertEqual(rows["FromWord"]["references"], ["types.B"])
+        self.assertEqual(rows["FromRows"]["references"], ["types.B"])
 
     def test_default_and_byte_selectors_keep_their_imported_names(self):
         files = {'types.vive': """pub type Big = bytes<u16be>
