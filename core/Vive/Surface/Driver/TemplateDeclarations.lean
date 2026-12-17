@@ -1616,7 +1616,7 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
       if key == "_" || index? == some key then key else
       let name := if key.contains '{' || c.tupleOnly && !fields[i]!.2 then key else marker key
       if key.contains '.' || c.parameter name then marker (toString (first+i)) else name
-    {names,rows := row.rows,argument? := row.argument?}
+    {names,rows := row.rows,argument? := row.argument?,sites := .common none index?}
   let fixed := Core.deferredIndex fun _ =>
     fields.filterMap fun (name,open_) => if open_ || name == "_" then none else some (Frame.Family.roleKey name)
   let prior := Core.deferredIndex fun _ => g.loops.foldl (init := ({} : Frame.Substitution.Bindings)) fun m l =>
@@ -1651,7 +1651,7 @@ private def ColumnResolver.issue (c : ColumnResolver) (g : Scope) (tuple? index?
   let slots := columns.map fun (_,choice) => loop.names.idxOf choice.key
   let aliases? := if tuple?.isSome || !slots.isEmpty then some slots else none
   let loop := if columns.isEmpty then loop else
-    {names := loop.names ++ columns.map (·.1),argument? := loop.argument?,
+    {names := loop.names ++ columns.map (·.1),argument? := loop.argument?, sites := .common none index?,
      rows := loop.rows.map fun row => row ++ slots.map fun i => row[i]!}
   let dynamic := fields.any (·.2)
   let inherited? := if c.tupleOnly then none else some fun names =>
@@ -1705,7 +1705,7 @@ private def Scope.loop (g : Scope) (publicName : String → Bool) (issue? : Opti
   let literalList := input.front == '[' || namedList
   let site? : Option Frame.CellSite := if namedList && !g.loops.isEmpty then some {toSite := c.tokens[c.pos]!.toSite} else none
   let loop := {first with
-    sites := site?.elim first.sites fun site => .common (some site) b.index?
+    sites := .common site? b.index?
     rows := choices.tail.foldl (fun acc l => acc ++ l.rows) first.rows
     argument? := if openRow || sources.any (·.argument) || more.any Option.isNone then some input else none}
   let bindings := loop.names.foldl (init := g.bindings) fun args n =>

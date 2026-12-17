@@ -7407,9 +7407,7 @@ private def workerArms (o : OperandScope) : WorkerArms := Id.run do
       let hidden := inner
       inner := inner.insertMany l.names.toList
       if l.rows.size ≤ 1 then continue
-      let (_, .ok header) := f.selector g.site | continue
-      let .ok (head,_) := Frame.FamilyDirective.loopInput f.file (Frame.rowTemplate header) | continue
-      let some key := head.index? | continue
+      let .common _ (some key) := l.sites | continue
       if hidden.contains key || fixed.contains key then continue
       let enabled := fun (n : Nat) => (check (bindings.insert key l.rows[n]![0]!)).all (· == yes)
       let depth := g.loops.length
@@ -7525,7 +7523,9 @@ private def offeredWorkerRoles (arms : WorkerArms) (o : OperandScope) (h : Suppl
     !(value.any (fun a => !Frame.Family.inputName (Frame.Family.unbraced a.text)) &&
       (o.links.get[k]?).any (·.kind == .caller) &&
       o.loops.any (fun l => l.names.any (fun n => Frame.Family.roleKey n == Frame.Family.roleKey k)))
-  let count := o.loops.foldl (fun n l => n+l.names.size) 0
+  -- An ordinal has no cell site. Stop once every source slot is known.
+  let count := o.loops.foldl (fun n l =>
+    n + (if l.sites matches .common _ (some _) then l.names.size-1 else l.names.size)) 0
   let mut issued := false
   let mut chosen := []
   -- A public tuple can name any one position after the role.
@@ -8831,7 +8831,9 @@ private def relayedRoles (templates : Thunk Source.FamilyMap) (b : Review) (h : 
   if let some saved := (← get).workerCalls[key]? then return saved
   -- Keep each public syntax input as a hole. The binder can still
   -- select other columns and join the known parts of a role name.
-  let root? := if path.closed then none else (CallPath.start path.root b.subject templates).call?.get
+  let root? := if path.closed then none else
+    let base := if path.steps.isEmpty then path else CallPath.start path.root b.subject templates
+    base.call?.get
   let project := fun (choice? : Option WorkerInput) => root?.bind fun root =>
     let args := path.root.parameters.toList.map fun p =>
       if p.input.captured then p.key else "`" ++ marker (Frame.Family.roleKey p.key) ++ "`"
