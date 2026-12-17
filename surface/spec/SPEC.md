@@ -6467,6 +6467,22 @@ different catalog at the same helper selector, review MUST retain
 both prices. An unbound caller input alone MUST NOT identify a
 same-named private catalog in the helper. An unused syntax input
 MUST NOT widen review of a fixed helper call.
+When a caller supplies part of an arithmetic suffix, review MUST
+keep the known labels on each row and retain the prices reachable
+by varying the amount. A label supplied through a list can also
+vary, even if its default aliases an earlier column. Forwarding the
+label and amount through separate inputs MUST preserve both choices.
+When a caller supplies the digits of a signed or typed integer
+cell, review MUST retain that input and its neighbors on the same row.
+Copying the input before the list, copying the selected cell to a
+local static word or passing another list beside it MUST preserve
+this choice.
+Forwarding a list element as syntax MUST preserve the issuer
+of a static name. Review MUST include an eligible layout selected
+by an override even if the default cannot name that layout.
+Passing a fixed column to a helper's static test MUST preserve
+which rows reach the nested call. A skipped row MUST NOT select
+a concrete input layout for that call.
 A guard that no permitted call can enable excludes prices read only
 by its helper’s defaults. Review MUST still record the helper’s
 inputs. An overridden flag or a longer list can enable the call.

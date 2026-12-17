@@ -124,7 +124,8 @@ def NumberCell.admits (v : NumberCell) (s : Cursor) :=
 
 /-- Recognize an integer stored as one cell, including its outer
     parentheses when a table or fragment is read back from source. -/
-def numberCell? (s : Cursor) : Option NumberCell := do
+@[inline] def readNumeral? (s : Cursor) (digits? : Token → Option α)
+    (finish : Nat → Option Nat → Bool → α → β) : Option β := do
   let text := fun i => (s.tokenAt (s.pos+i)).text
   let wrapped := text 0 == "("
   let first := wrapped.toNat
@@ -134,11 +135,15 @@ def numberCell? (s : Cursor) : Option NumberCell := do
   let value := if typed then first+2 else first
   let neg := text value == "-"
   let digits := value+neg.toNat
-  let n : Int ← number.value? (text digits)
+  let n ← digits? (s.tokenAt (s.pos+digits))
   let last := digits+typed.toNat+wrapped.toNat
   if typed then guard (text (digits+1) == ")")
   if wrapped then guard (text last == ")")
-  return ⟨last,if typed then some first else none,if neg then -n else n⟩
+  return finish last (if typed then some first else none) neg n
+
+def numberCell? (s : Cursor) : Option NumberCell :=
+  readNumeral? s (fun t => (number.value? t.text).map Int.ofNat) fun last kind neg n =>
+    ⟨last,kind,if neg then -n else n⟩
 
 def tupleRow (s : Cursor) := s.tokenAt.text == "(" && (numberCell? s).isNone
 
@@ -148,6 +153,16 @@ def isolated (s : Cursor) (last : Nat) :=
   let right := !Template.adjacent s.tokens (s.pos+last) ||
     [",","]",")","<eof>"].contains (s.tokenAt (s.pos+last+1)).text
   left && right
+
+/-- A supplied numeral still has one column, an issuer and a sign. -/
+def openNumber? (s : Cursor) (supplied : Token → Bool) : Option (Nat × Token) := do
+  let (last,kind,neg,t) ← readNumeral? s (fun t => if supplied t then some t else none)
+    fun last kind neg t => (last,kind,neg,t)
+  let ty := kind.map fun i => (s.tokenAt (s.pos+i)).text
+  guard (ty.all (fun name => (StaticWord.integer? name).isSome) && isolated s last)
+  let value := (if neg then "-" else "") ++ t.text
+  let value := ty.elim value fun name => name ++ "(" ++ value ++ ")"
+  return (last,{t with text := "(" ++ value ++ ")"})
 
 /-- Static rows also admit single infix tokens. Call payloads keep the value grammar. -/
 def rowValue : Parse String := do

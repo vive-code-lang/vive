@@ -312,6 +312,17 @@ private def Invocation.supplied (c : Invocation) (root : Frame.DeclarationFamily
   (formalKey c.use.family c.use.keys key).parameters.any fun entry =>
     entry.2.any (suppliedOperand root)
 
+private def suppliedTokenRole (splices : Bool) (root : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin) (t : Token) :=
+  let site := t.toSite
+  let row := sites[site.sourceLine-1]!
+  -- A captured assignment can inherit the source site of a different
+  -- argument on its separator. Its value comes from the initializer.
+  if t.text == ":=" && row.fragment.any (fun r => Frame.FamilyDirective.invokes r.source.toSubstring) then false else
+  ((row.token site.sourceColumn).operandUses row site.sourceColumn).any (suppliedRole splices root)
+
+def suppliedToken (root : Frame.DeclarationFamily) (sites : Array Frame.RowOrigin) (t : Token) :=
+  suppliedTokenRole false root sites t
+
 /-- An override can reach a renamed formal through several helpers. -/
 def CallPath.supplied (path : CallPath) (key : String) : Bool :=
   if path.steps.isEmpty then
@@ -401,12 +412,13 @@ private def Scopes.testLines (s : Scopes) (path : CallPath) (test : Scope) (arms
     ([],[],if mixed then words.map Prod.fst ++ arms else [])
 
 /-- Keep a fixed word with its prerequisite rows. An open word
-    keeps its private slot and carries its supplying operands. -/
+    keeps its private slot and carries its supplying operands. Return its
+    prerequisite sites too for an assignment that tests a specific row. -/
 private def Scopes.arguments (s : Scopes) (path : CallPath) (line : Nat) (text : String) :
-    List Nat × WordInputs := Id.run do
-  let some i := s.sites[line]? | return ([],[])
+    List Nat × WordInputs × List Nat := Id.run do
+  let some i := s.sites[line]? | return ([],[],[])
   let (inputs,words) := s.readAt path line i (path.inputs line s.groups[i]!.bindings {} text)
-  if words.isEmpty then return ([],[])
+  if words.isEmpty then return ([],[],[])
   let mut sources := (inputs.filter path.supplied).map fun name => (name,[name])
   let mut fixed := []
   let mut open_ := []
@@ -417,7 +429,7 @@ private def Scopes.arguments (s : Scopes) (path : CallPath) (line : Nat) (text :
       sources := (Frame.Family.unbraced key,refs) :: sources
       if refs.isEmpty then fixed := site :: fixed
       else open_ := (key,refs) :: open_
-  return (fixed,open_)
+  return (fixed,open_,if open_.isEmpty then [] else words.map Prod.fst)
 
 private def Invocation.forward (c : Invocation) (arguments : WordInputs) :=
   if arguments.isEmpty then c else
@@ -658,8 +670,14 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
   let tests := line != 0
   let catalogs := path.closed
   let defaults := catalogs || path.optional
-  let (columns,mixed) ← Scopes.projection? scopes line loops true defaults tests catalogs (some path)
-  let (words,open_) := if arguments.isEmpty then ([],[]) else scopes.get.arguments path line arguments
+  -- For a computed operand the binder can project a supplied list
+  -- even when a static caller input leaves its cells unknown.
+  let computed := Thunk.mk fun _ => arguments.contains '{' &&
+    (lex path.root.file arguments 1).toOption.any Frame.Logical.CodeScope.Formula.present
+  let supplied := !path.closed && loops.any (·.argument?.isSome) && computed.get
+  let fixedLoops := if supplied then loops.filter (·.argument?.isNone) else loops
+  let (columns,mixed) ← Scopes.projection? scopes line fixedLoops true defaults tests catalogs (some path)
+  let (words,open_,slots) := if arguments.isEmpty then ([],[],[]) else scopes.get.arguments path line arguments
   let columns := if words.isEmpty then columns else (words ++ columns).eraseDups.mergeSort (· <= ·)
   let multiple := path.multiple || loops.any (·.rows.size > 1)
   let step := {target,line,columns : CallStep}
@@ -670,17 +688,22 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
     let node := if guarded then p else p.forward open_
     node.enter root {step with columns := cols} scopes true guarded
   let call? := path.call?.map (·.bind (next false columns))
-  let marked? := path.marked?.map fun node => node.map (·.bind (next false columns))
+  -- A computed name and its guard need the same prerequisites, even
+  -- when the caller replaces an optional column.
+  let controlled := !(mixed.isEmpty && slots.isEmpty)
+  let cols := if controlled then (mixed ++ slots ++ columns).eraseDups.mergeSort (· <= ·) else columns
+  let marked? := path.marked?.map fun node =>
+    let tested := multiple && controlled && computed.get
+    node.map (·.bind (next tested (if tested then cols else columns)))
   -- A later helper can test a forwarded column. Use the original
   -- roles on each cell instead of assigning every cell the same supplier.
   let (guarded?,guardedInput?) :=
     if mixed.isEmpty && path.guarded?.isNone && !(multiple && !open_.isEmpty) then (none,none)
     else
-      let cols := if mixed.isEmpty then columns else (mixed ++ columns).eraseDups.mergeSort (· <= ·)
       let advance := fun (seed : Thunk (Option Invocation)) => seed.map (·.bind (next true cols))
       (some (advance (path.guarded?.getD path.call?)), (path.guardedInput? <|> path.marked?).map advance)
   let projection := Thunk.mk fun _ => do
-    let cols ← Scopes.columnLines? scopes line loops true defaults tests catalogs
+    let cols ← Scopes.columnLines? scopes line fixedLoops true defaults tests catalogs
     let rows := if !multiple then [] else cols.filterMap fun j => do
       let scope ← scopes.get.at? (j+1)
       guard (scope.site == j)
@@ -884,22 +907,6 @@ def Invocation.residualTokens (node : Invocation) (ts : Array Token) : Array Tok
       {t with text}
     | [] => t
 
-/-- A required input has no literal spelling. When it occupies a cell,
-    keep its marker as a single word so the binder can read its neighbours. -/
-private def inputCells (ts : Array Token) (supplied : Token → Bool) := Id.run do
-  let mut first := 0
-  let mut out := #[]
-  for i in [1:ts.size] do
-    if i < first || ts[i]!.text != "[" || ts[i-1]!.text != "in" then continue
-    let stop := Frame.Template.bracketEnd ts (i+1) 1
-    unless ts.any (fun t => t.text.front == '{' && supplied t) (i+1) stop do continue
-    let cells := Frame.rowTemplate (ts.extract (i+1) stop)
-    let slots := cells.map fun t =>
-      if Frame.Family.bracedName t.text && supplied t then {t with text := "`" ++ t.text ++ "`"} else t
-    out := out ++ ts.extract first (i+1) ++ slots
-    first := stop
-  return if first == 0 then ts else out ++ ts.extract first ts.size
-
 def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)
     (books? : Option Frame.Codes := none) (open? : Option Invocation := none) (offer := false)
     (guarded? : Option Frame.DeclarationFamily := none) (picked? : Option String := none)
@@ -913,24 +920,19 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
     Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "if"
   let (ts,choices) := compactCells headers e.sites (Frame.Logical.privateTokens e.sites raw) (sameOnly || guarded)
   let codes := books?.elim {} fun scope => Frame.CodeProjection.fragmentScope scope e
-  let inputs := fun splices => guarded?.map fun root (t : Token) =>
-    let site := t.toSite
-    let row := e.sites[site.sourceLine-1]!
-    -- A captured assignment can inherit the source site of a different
-    -- argument on its separator. Its value comes from the initializer.
-    if t.text == ":=" && row.fragment.any (fun r => Frame.FamilyDirective.invokes r.source.toSubstring) then false else
-    ((row.token site.sourceColumn).operandUses row site.sourceColumn).any (suppliedRole splices root)
+  let inputs := fun splices => guarded?.map fun root => suppliedTokenRole splices root e.sites
   let varies? := inputs false
   -- Keep a selected local hole available to the row binder while
   -- other supplied cells and enclosing tests remain open.
-  let ts := varies?.elim ts fun supplied =>
-    inputCells ts (picked?.elim supplied fun name t => t.text != name && supplied t)
   let mode := if offer then some (fun _ => false) else varies?
   let mode := mode.map fun supplied =>
     let copy? : Option (String → String) := open?.map fun node =>
       let keys := node.residualSlots
       fun k => keys.get.getD k k
-    ({supplied,openRows,predicates,copy?,splice := (inputs true).getD (fun _ => false)} : Frame.Logical.Static.Offer)
+    let slots := varies?.getD supplied
+    let cells := picked?.elim slots fun name t => t.text != name && slots t
+    ({supplied,cells,openRows,predicates,copy?,splice := (inputs true).getD (fun _ => false)} : Frame.Logical.Static.Offer)
+  let ts := mode.elim ts fun view => Frame.Logical.inputCells ts view.cells
   let ts ← Frame.Logical.Static.expand none {sites := e.sites,codes} file ts mode
   let ts := Frame.Logical.renderedNames ts
   let resolved := if books?.isNone then ts else
@@ -1303,6 +1305,10 @@ def selectorAt (ts : Array Token) (i : Nat) : String × Option String × Nat :=
 
 private def cell : Parse String := do
   let cursor ← get
+  if let some (last,word) := Frame.Family.openNumber? cursor
+      (fun t => Frame.Family.placeCell t.text || Frame.Family.bracedName t.text) then
+    modify fun c => {c with pos := c.pos+last+1}
+    return word.text
   let (name,label?,_) := selectorAt cursor.tokens cursor.pos
   if name.contains '{' || label?.any (·.contains '{') then
     Frame.DeclarationFamily.textual else Frame.Family.rowValue

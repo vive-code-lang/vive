@@ -5927,6 +5927,32 @@ static integer as syntax still sees `1`. Passing `{(0x1+1)}` for `lane` selects
 `Fee_Fresh_2` on that row. The expression uses the catalogs visible
 where it was written.
 
+Suppose `(tag,n)` ranges over `[(Fresh,1),(Spare,2)]` and
+`lane` receives `{(n+step)}`. If a caller can change `step` from
+its default of `1` to `0`, the first row can select `Fee_Fresh_1`
+as well as `Fee_Fresh_2`. The second can select `Fee_Spare_2`
+as well as `Fee_Spare_3`. Review the reachable prices even when
+another helper joins the name. If a caller also supplies `tag`
+through a list, follow both the default label and its overrides.
+With `static if n == 1` on the call, only the first row selects
+prices and input layouts. Passing `n` as a static helper input
+and testing it there has the same effect. If column `g` holds
+`u8(flag)` or `-flag` and the caller supplies `flag`, review each
+row that can pass the test. Writing `static selected := g` inside
+the loop and passing `selected` keeps that row’s value.
+An extra list argument such as `[0]` leaves that choice intact.
+If you copy `flag` to `before` before the loop, `u8(before)` can
+still vary. A neighboring cell fixed at `1` cannot pass a test for `2`.
+
+A caller can also supply a name. Suppose `Read` has a static
+input `value`, passes `[{value}]` to a helper, and the helper
+forwards `slot` or `{slot}` from that list to `Measure`.
+If the caller supplies `nameof(Buyer,1)` and its label is `Blue`,
+`Measure` reads `Blue` from the file defining `Read`, even if
+the caller declares another `Blue`. With `syntax value` and the
+argument `Blue`, it uses the caller’s layout. Compare selected prices and layouts
+before renewing a changed approval by hand.
+
 For a later input `n:Fee_{tag}_{lane}`, inspect the type selected by
 each row. A static `lane` of `01` or `0x1` selects `Fee_Fresh_1`
 when `tag` is `Fresh`. A syntax `lane` selects `Fee_Fresh_01` or

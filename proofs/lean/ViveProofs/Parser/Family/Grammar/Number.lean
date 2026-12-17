@@ -44,7 +44,7 @@ private theorem bare (valid : Schema g) (term : Syntax g rowNumber s t) : Syntax
 theorem integerCell (valid : Schema g) (read : Frame.Family.numberCell? s = some c)
     (fit : NumberFits s c) : Syntax g rowCell s {s with pos := s.pos+c.last+1} := by
   have at_i (i) : s.tokenAt (s.pos+i) = token s i := rfl
-  simp only [Frame.Family.numberCell?,at_i] at read
+  simp only [Frame.Family.numberCell?,Frame.Family.readNumeral?,at_i] at read
   have eq (x y : String) : (x == y) = decide (x = y) := by by_cases h : x = y <;> simp [h]
   let after := fun n => {s with pos := s.pos+n}
   by_cases wrap : (token s).text = "("

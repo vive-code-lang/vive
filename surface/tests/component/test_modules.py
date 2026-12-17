@@ -9333,6 +9333,138 @@ pub fragment Choose(place dst)
             self.assertNotEqual(base, request('api', path='lib.vive', source=lib.replace(f'u{used}', 'u64')))
             self.assertEqual(base, request('api', path='lib.vive', source=lib.replace(f'u{unused}', 'u64')))
 
+    def test_a_computed_lane_keeps_its_selected_or_supplied_name(self):
+        provider = """codes Fee_Fresh_1 = N=1
+codes Fee_Spare_2 = N=2
+codes Fee_Fresh_2 = N=3
+codes Fee_Spare_3 = N=4
+codes Fee_Old_2 = N=5
+codes Fee_Old_1 = N=6
+fragment Price(place dst, syntax name, fee:word=word({name}::N))
+  dst = dst *% 10 +% fee
+fragment Forward(place dst, syntax tag, syntax lane)
+  expand Price(dst,Fee_{tag}_{lane})
+fragment Enter(place dst, static step, syntax K={T}, syntax names=[{T}])
+  static for (K,n) in [(Fresh,1),(Spare,2)]
+    static for item in names
+      expand Forward(dst,{item},{(n+step)})
+pub fragment Choose(place dst, static step=1)
+  dst = 0
+  static for {T} in [Old]
+    expand Enter(dst,step)
+"""
+        def review(source, args, expected):
+            caller = f"import lib (Choose)\ncodes Tag = Spare=0\npub fn probe() -> dst:word\n  expand Choose(dst{args})\n"
+            run = request('run', path='app.vive', source=caller, files={'lib.vive': source}, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            return request('api', path='lib.vive', source=source)
+        saved = review(provider, '', 34)
+        self.assertEqual(saved, review(provider.replace('N=5', 'N=9'), ',0', 12))
+        self.assertNotEqual(saved, review(provider.replace('N=1', 'N=7'), ',0', 72))
+        self.assertNotEqual(saved, review(provider.replace('N=4', 'N=8'), '', 38))
+
+        supplied = provider.replace('static step=1', 'static step, syntax label={T}')
+        supplied = supplied.replace('Enter(dst,step)', 'Enter(dst,step,{T},[label])')
+        saved = review(supplied, ',0', 65)
+        idle = "fn idle() -> n:word\n  n = 0\n"
+        self.assertEqual(saved, review(idle + supplied, ',0', 65))
+        self.assertNotEqual(saved, review(supplied.replace('N=5', 'N=9'), ',0', 69))
+        joined = supplied.replace('Forward(dst,{item},{(n+step)})', 'Price(dst,Fee_{item}_{(n+step)})')
+        self.assertEqual(review(joined, ',1,Spare', 24), review(idle + joined, ',1,Spare', 24))
+        outer = joined.replace('syntax label={T}', 'syntax label=Fresh')
+        outer = outer.replace('in [Old]', 'in [label]').replace('step,{T},[label]', 'step,{T}')
+        self.assertEqual(review(outer, ',1,Spare', 24), review(idle + outer, ',1,Spare', 24))
+        quoted = supplied.replace('label', '{`label`}')
+        static = supplied.replace('syntax label={T}', 'static label')
+        whole = supplied.replace('syntax label={T}', 'syntax label').replace('[label]', 'label')
+        default = whole.replace('syntax label)', 'syntax label=[Old])')
+        column = whole.replace('item in', '`item` in').replace('{item}', '`item`')
+        for text, arg in [(supplied, 'Spare'), (quoted, 'Spare'), (static, 'nameof(Tag,0)'),
+                          (whole, '[Spare]'), (default, '[Spare]'), (column, '[Spare]')]:
+            args = ',1,' + arg
+            saved = review(text, args, 24)
+            self.assertNotEqual(saved, review(text.replace('N=4', 'N=8'), args, 28))
+
+    def test_an_open_suffix_preserves_the_static_guard_on_each_row(self):
+        source = """type F_X1 = u8
+type F_Z2 = u8
+fragment Pay(place dst, syntax name, v:{name}=255)
+  dst = word(v +% 1)
+fragment Relay(place dst, static gate, syntax key, syntax lane)
+  static if gate == 1
+    expand Pay(dst,F_{key}{lane})
+fragment Enter(place dst, static step, syntax cells)
+  static for (tag,n) in cells
+    expand Relay(dst,n,{tag},{(n+step)})
+pub fragment Choose(place dst, static step, syntax extra)
+  dst = 0
+  expand Enter(dst,step,[(X,1),(extra,2)])
+"""
+        caller = "import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst,0,Z)\n"
+
+        def review(text, expected, arg='Z'):
+            run = request('run', path='app.vive', source=caller.replace('0,Z)', '0,' + arg + ')'),
+                          files={'lib.vive': text}, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            return request('api', path='lib.vive', source=text)
+        for slot in ('gate', '`gate`'):
+            first = source.replace('if gate', 'if ' + slot)
+            second = first.replace('== 1', '== 2')
+            self.assertEqual(review(first, 0), review(first.replace('F_Z2 = u8', 'F_Z2 = u16'), 0))
+            self.assertNotEqual(review(second, 0), review(second.replace('F_Z2 = u8', 'F_Z2 = u16'), 256))
+
+        flag = source.split('fragment Enter')[0].replace('== 1', '== 2') + """pub fragment Choose(place dst, static step, syntax flag=1)
+  dst = 0
+  static for (tag,n) in [(X,1),(Z,2)]
+    expand Relay(dst,0+flag,{tag},{(n+step)})
+"""
+        row = flag.replace('(tag,n) in [(X,1),(Z,2)]', '(tag,n,g) in [(X,1,1),(Z,2,u8(flag))]')
+        row = row.replace('dst,0+flag,', 'dst,g,')
+        signed = row.replace('u8(flag)', '(i8(-flag))').replace('== 2', '== -2')
+        static = row.replace('syntax flag', 'static flag')
+        prior = static.replace('u8(flag)', 'u8(before)').replace('  static for',
+            '  static first := flag\n  static before := first\n  static for')
+        alias = static.replace('    expand Relay(dst,g,', '    static selected := g\n    expand Relay(dst,selected,')
+        adjacent = alias.replace('syntax lane)', 'syntax lane, syntax choices)')
+        adjacent = adjacent.replace('{(n+step)})', '{(n+step)},[0])')
+        listed = source.replace('== 1', '== 2').replace('syntax extra', 'static extra')
+        listed = listed.replace('(extra,2)', '(Z,extra)')
+        for test in (flag, row, signed, static, prior, alias, alias.replace('static flag', 'syntax flag'), adjacent, listed):
+            saved = review(test, 0, '2')
+            self.assertNotEqual(saved, review(test.replace('F_Z2 = u8', 'F_Z2 = u16'), 256, '2'))
+            if test != flag:
+                self.assertEqual(saved, review(test.replace('F_X1 = u8', 'F_X1 = u16'), 0, '2'))
+
+    def test_a_static_name_keeps_its_issuer_through_a_list_and_syntax_relay(self):
+        lib = """codes Names = Red=1
+type Red = u8[2]
+type Blue = u8[4]
+fragment Measure(place dst, syntax key)
+  dst = sizeof<{key}>()
+fragment Forward(place dst, syntax rows)
+  static for slot in rows
+    expand Measure(dst,{slot})
+pub fragment Read(place dst, static value=nameof(Names,1))
+  expand Forward(dst,[{value}])
+"""
+        app = """import lib (Read)
+codes Buyer = Blue=1
+type Blue = u8[7]
+pub fn probe() -> dst:word
+  expand Read(dst,nameof(Buyer,1))
+"""
+        for mode, slot in (('static', 'slot'), ('static', '{slot}'), ('syntax', 'slot'), ('syntax', '{slot}')):
+            library = lib if mode == 'static' else lib.replace('static value=nameof(Names,1)', 'syntax value=Red')
+            caller = app if mode == 'static' else app.replace('nameof(Buyer,1)', 'Blue')
+            library = library.replace('Measure(dst,{slot})', f'Measure(dst,{slot})')
+            grants = []
+            for width in (4, 5):
+                text = library.replace('u8[4]', f'u8[{width}]')
+                run = request('run', path='app.vive', source=caller, files={'lib.vive': text}, entry='probe')
+                self.assertEqual(run['observation']['result'], width if mode == 'static' else 7)
+                grants.append(request('api', path='lib.vive', source=text))
+            self.assertEqual(grants[0] == grants[1], mode == 'syntax')
+
     def test_a_helper_forwards_the_layout_and_lane_selected_on_each_row(self):
         provider = """bytefields Fee_Fresh_L 2 tag:u8@0
 bytefields Fee_Spare_R 1 tag:u8@0

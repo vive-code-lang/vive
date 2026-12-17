@@ -18,8 +18,8 @@ def alternative (tokens : Array Token) (i : Nat) :=
   tokens[i+1]!.text == "else" && tokens[i+1]!.line == tokens[i]!.line &&
     (i == 0 || tokens[i-1]!.line != tokens[i]!.line)
 
-def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) (review := false) : Except String (Directive × Nat) := do
-  let view := selectorView tokens i review
+def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) (supplied? : Option (Token → Bool) := none) : Except String (Directive × Nat) := do
+  let view := selectorView tokens i supplied?
   if FamilyDirective.operation tokens i == "let" then
     let (key,v,next) ← StaticWord.read tables.constants path view.tokens view.start
     return (.family {names := #[key],rows := #[#[v]]},next+view.offset)
@@ -160,6 +160,7 @@ open scoped Vive.Analysis.ResultOrder Lean.Order
     shape was supplied already. Only an open list admits unknown rows. -/
 structure Offer where
   supplied : Token → Bool
+  cells : Token → Bool
   splice : Token → Bool := fun _ => false
   openRows : Bool
   /-- Retain the instantiated tests for consumers of the selected operand. -/
@@ -337,7 +338,8 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
     let row ← Elements.row pending i removed tables path (written tokens i last removed)
     walk pending tables path tokens last active (out ++ row) offer
   else
-    let parsed := read tables path tokens i (offer.isSome && tokens[i+1]!.text == "for")
+    let parsed := read tables path tokens i (offer.bind fun view =>
+      if tokens[i+1]!.text == "for" then some view.cells else none)
     -- A supplied slot may bind another value in the caller. Keep both
     -- arms for that row and evaluate its fixed neighbours normally.
     let both := offer.any fun o =>
@@ -362,6 +364,12 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
       let value? := bound?.bind fun (name?,e,rhs) => name?.map (·,e,rhs)
       let level := Level.mk head.column (removed+body.shift) body.stop (if both then some false else test) value?
       let pos := if enabled then first else body.stop
+      -- A skipped static binding leaves its name open when a later
+      -- selector uses it as the digits of a typed or signed cell.
+      let offer := offer.map fun o =>
+        if FamilyDirective.operation tokens i != "let" then o else
+        let name := tokens[i+1]!.text
+        {o with cells := fun t => t.text == name || o.cells t}
       walk pending tables path tokens pos (level :: active) out offer
     | .family selection =>
       let selection := retainCopies selection offer

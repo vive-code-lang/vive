@@ -49,22 +49,56 @@ structure SelectorView where
   start : Nat
   offset : Nat
 
+/-- Keep a copied name with a fixed prefix and an open suffix in
+    one column. Lists and expressions already form a single cell. -/
+private def joinedInput (t : Token) :=
+  t.text.contains '{' && t.text != "{" && !Family.groupCell t.text &&
+    (!Family.bracedName t.text || t.text.contains '`')
+
+/-- Preserve the selected neighbours of a column supplied by the caller. -/
+private def openCells (values : Array Token) (marker : Token) (joined : Bool) (supplied : Token → Bool) := Id.run do
+  let tokens := values.push marker
+  let mut out := #[]
+  let mut stop := 0
+  for i in [:values.size] do
+    if i < stop then continue
+    if let some (last,t) := Family.openNumber? {path := "",tokens,pos := i} supplied then
+      out := out.push t
+      stop := i+last+1
+      continue
+    let t := values[i]!
+    let t := if Family.bracedName t.text && supplied t then {t with text := "`" ++ t.text ++ "`"}
+      else if joined && joinedInput t then
+        {t with text := "`" ++ t.text.replace "`" "" ++ "`"} else t
+    out := out.push t
+  return out
+
+/-- Mark inputs before an enclosing local column can bind the same
+    spelling. A joined name gets its prefix and suffix at selection. -/
+def inputCells (ts : Array Token) (supplied : Token → Bool) := Id.run do
+  let mut first := 0
+  let mut out := #[]
+  for i in [:ts.size] do
+    if i < first || ts[i]!.text != "static" || ts[i+1]?.all (·.text != "for") then continue
+    let some (start,stop) := selectorRange ts i | continue
+    unless ts.any supplied start stop do continue
+    let values := rowTemplate (ts.extract start stop)
+    out := out ++ ts.extract first start ++ openCells values ts.back! false supplied
+    first := stop
+  return if first == 0 then ts else out ++ ts.extract first ts.size
+
 /-- Evaluate the selected expression or list after the enclosing rows
     have supplied its inputs. Share the stream for an unchanged header
     and copy only this directive when a name needs assembly. -/
-def selectorView (ts : Array Token) (i : Nat) (openList := false) : SelectorView := Id.run do
+def selectorView (ts : Array Token) (i : Nat) (supplied? : Option (Token → Bool) := none) : SelectorView := Id.run do
   let raw := SelectorView.mk ts i 0
   let some (first,last) := selectorRange ts i | return raw
-  let symbolic := fun (t : Token) => openList && t.text.contains '{' && t.text != "{" && !Family.bracedName t.text
-  unless ts.any (fun t => quotedName t || symbolic t) first last do return raw
+  let open_ := supplied?.any fun supplied => ts.any (fun t => supplied t || joinedInput t) first last
+  unless open_ || ts.any quotedName first last do return raw
   let some marker := ts.back? | return raw
   let values := ts.extract first last
-  let names := (rowTemplate values).map fun cell =>
-    let t := renderedName cell
-    -- A copied input with a fixed prefix and an open suffix still
-    -- occupies a single column of the next symbolic selection.
-    if symbolic t then
-      {t with text := "`" ++ t.text.replace "`" "" ++ "`"} else t
+  let names := (rowTemplate values).map renderedName
+  let names := supplied?.elim names (openCells names marker true)
   let header := (ts.extract i first ++ names).push marker
   return ⟨header,0,i+(values.size-names.size)⟩
 
