@@ -982,6 +982,11 @@ private def leadingName (name : String) :=
 private def bitsOwner? (name : String) :=
   if name.endsWith ".from_bits" then some (name.dropRight ".from_bits".length) else none
 
+private def Fixed.workerSuffix? (arg : Fixed) (suffix : String) :=
+  if suffix.isEmpty then arg.workerRole? else arg.workerRole?.map fun w =>
+    let append := fun (p : MemberName) => (p.1,p.2 ++ suffix)
+    {w with chosen := append w.chosen,literal := append w.literal}
+
 /-- A known input can still have no fixed argument. Keep it distinct
     from an unbound name in the lexical file. -/
 private def suppliedPath? (args : Captured) (root name : String) :=
@@ -989,7 +994,8 @@ private def suppliedPath? (args : Captured) (root name : String) :=
     if name == root then a else
     let text := if root.front == '{' then name.replace root a.text else a.text ++ name.drop root.length
     let refs? := if bitsOwner? name == some root then a.refs? else none
-    {site := a.site,text,refs?,siblings := a.siblings,place? := a.place?,spelling? := a.spelling?.filter (·.caller)}
+    {site := a.site,text,refs?,siblings := a.siblings,place? := a.place?,spelling? := a.spelling?.filter (·.caller),
+     workerRole? := a.workerSuffix? (name.drop root.length)}
 
 private def compoundType (text : String) :=
   text.front == '&' || text.contains '[' || text.contains '<'
@@ -1231,10 +1237,7 @@ private def catalogName (site : Origin) (inputs : Captured) (name : String) : Op
     bound (parts.insert root text) rest
     else rest
   let (site,text) := (assembled? arg.spelling? text suffix).getD (owner,text ++ suffix)
-  let workerRole? := if suffix.isEmpty then arg.workerRole? else arg.workerRole?.map fun w =>
-    let append := fun (p : MemberName) => (p.1,p.2 ++ suffix)
-    {w with chosen := append w.chosen,literal := append w.literal}
-  return {arg with site,text := Source.labelPath text,workerRole?}
+  return {arg with site,text := Source.labelPath text,workerRole? := arg.workerSuffix? suffix}
 
 private def rowSources (product : Bool) (pattern : String) (earlier : Bool → Array String)
     (visible : Source.FileExports) :=
@@ -8551,7 +8554,8 @@ private def workerInputs (ts : Array Token) (known : Thunk Captured) : List Stri
   for i in [2:ts.size-2] do
     let t := ts[i]!
     if t.text == "=>" then break
-    unless Frame.Logical.Direct.startsGroup {closed := true} t ts[i+1]! ts[i+2]! true do continue
+    unless Frame.Logical.startsSelector ts[i+1]! ||
+        Frame.Logical.Direct.startsGroup {closed := true} t ts[i+1]! ts[i+2]! true do continue
     let some a := argument? known.get (selectorName t) | continue
     let some parts := a.workerTerms? | continue
     out := out ++ ts.extract first (i+1)

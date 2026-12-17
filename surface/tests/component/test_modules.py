@@ -1110,11 +1110,14 @@ pub fragment Read(place dst)
             self.assertEqual(run["observation"]["result"], expected)
             return request("api", path="helper.vive", source=source, files={"lib.vive": lib})["templates"]["Read"]
 
-        for lib in (sender, sender.replace("{base}", "base")):
-            old = report(lib, reader)
-            self.assertEqual(old, report(lib.replace("u16", "u32"), reader))
-            self.assertNotEqual(old, report(lib, reader.replace("u16", "u32"), 4294967295))
-            self.assertNotEqual(old, report(lib.replace("first=0", "first=1"), reader, 7))
+        path = sender.replace("{row}.cells[At::first]", "{row}").replace("{base}[0]", "{base}[0].cells[At::first]")
+        head = path.replace("{row}.size", "fn({row}.size tag:u8):word")
+        for lib, use in ((sender, reader), (sender.replace("{base}", "base"), reader), (path, reader),
+                         (head, reader.replace("fn({k} tag:u8):word", "{k}"))):
+            old = report(lib, use)
+            self.assertEqual(old, report(lib.replace("u16", "u32"), use))
+            self.assertNotEqual(old, report(lib, use.replace("u16", "u32"), 4294967295))
+            self.assertNotEqual(old, report(lib.replace("first=0", "first=1"), use, 7))
 
     def test_a_quoted_column_preserves_the_supplied_worker_edit_permission(self):
         library = """pub fragment Give(place dst,syntax job,syntax kind)
