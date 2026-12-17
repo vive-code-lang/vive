@@ -6871,6 +6871,19 @@ pub fragment Quote(place dst,syntax Part=Low,syntax Next=Low,syntax Col=fee)
         pair = lib.replace('syntax n)', 'syntax a,syntax b)').replace('(n)', '(a*10+b)')
         pair = pair.replace('Width(dst,k*10+l)', 'Width(dst,k,l)')
         supplied = pair.replace('Width(dst,k,l)', 'Width(dst,West::{x}.cost,West::{y}.fee)')
+        buyer = app.replace("[Low]", "[High.mask]").replace("[High]", "[Low.fee]")
+        quoted = lib.replace("expand Read(dst,Part,Next)",
+                             "expand Width(dst,West::{Part}*10+West::{Next})")
+        quoted = quoted.replace("Part", "`Part`").replace("Next", "`Next`")
+        for src in (direct, lib, supplied, quoted):
+            whole = src.replace(".cost", "").replace(".fee", "")
+            pin = read(whole, 2, buyer)
+            self.assertNotEqual(pin, read(whole.replace("Lane_23 = u16", "Lane_23 = u32"), 4, buyer))
+            same = whole.replace("West::{Next}", "West::{Part}").replace("West::{y}", "West::{x}")
+            same = same.replace("West::{`Next`}", "West::{`Part`}")
+            pin = read(same, 1, buyer)
+            self.assertEqual(pin, read(same.replace("Lane_23 = u16", "Lane_23 = u32"), 1, buyer))
+
         for src in (lib, pair, supplied):
             self.assertNotEqual(read(src, 1), read(src.replace('Lane_22 = u8', 'Lane_22 = u32'), 4))
             shared = src.replace('West::{y}', 'West::{x}')

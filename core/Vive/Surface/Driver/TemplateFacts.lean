@@ -1115,6 +1115,12 @@ private structure Review extends Source.HeaderBindings where
 
 private abbrev Review.callPath? (b : Review) := b.callPath.get
 
+private def Review.issuedBindings? (view : Review) (site : Origin) : Option Frame.Substitution.Bindings := do
+  let path ← view.callPath?
+  let call ← path.marked?.bind Thunk.get
+  guard (call.use.family.definitionId == site)
+  return call.use.bindings
+
 /-- A public syntax input can supply a member together with a column.
     Fixed names and captured words have no such alternative. -/
 private def Review.syntaxInput (b : Review) (slot : String) :=
@@ -1804,6 +1810,14 @@ private def declaredFields (group : Frame.CodeGroup) (includeIndexed : Bool) : A
     if includeIndexed || (c.encoding matches .unsigned _) then some (if c.field == "mask" then "`mask`" else c.field)
     else none
 
+/-- A whole member operand can carry its own field. A written field
+    instead binds the operand to a label, also at its repeated uses. -/
+private def memberWords (group : Frame.CodeGroup) (whole : Bool) : Array String :=
+  let labels := group.members.map Prod.fst
+  if !whole then labels else
+  labels ++ ((#["mask"] ++ declaredFields group false).flatMap fun col =>
+    labels.map fun k => k ++ "." ++ col)
+
 private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
     (labels? : Option (String → Option SlotRule)) (joint : Bool)
     (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool))
@@ -1959,7 +1973,10 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
               !captured k && !k.startsWith Frame.privateStem && (input? b.supplied k).isNone &&
                 !path.root.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey k)
           if !path.closed && local_ target.text && local_ key then continue
-    let openKey := set?.isNone && label?.isSome && b.syntaxInput key
+    -- A rendered hole can hide the quotation on the caller's column.
+    let openKey := set?.isNone && label?.isSome && (b.syntaxInput key ||
+      field.isEmpty && Frame.Family.bracedName key &&
+      ((b.issuedBindings? origin).bind (input? · key)).any b.syntaxInput)
     -- A whole syntax operand can end in another selector. A
     -- column name varies the label and keeps the written field.
     let openRead := openKey && (indexed || field.isEmpty || field.contains '{' || attr.contains '{' ||
@@ -2089,7 +2106,8 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       let declared := fun _ : Unit => declaredFields group caller
       let fields := choices attr fun _ => #["mask"] ++ declared ()
       let fields := if openRead then
-          fields ++ (#[""] ++ declared ()).filter (!fields.contains ·)
+          let free := if field.isEmpty then #["","mask"] else #[""]
+          fields ++ (free ++ declared ()).filter (!fields.contains ·)
         else fields
       for col in (if bare then fields.push "" else fields) do
         let read? := if col.isEmpty then some Frame.CodeRead.ordinal else Frame.CodeRead.suffix? codes catalog col
@@ -6520,7 +6538,8 @@ private def catalogOffer? (b : Review) (path : CallPath) (invoked : Invocation)
     if label?.isNone && attr?.isNone then return []
     let some book := catalogName family.definitionId inputs.get root | return []
     let some group := (b.books book.site.1).group? book.text | return []
-    let labels := label?.toList.map fun slot => (slot,group.members.toList.map Prod.fst)
+    let labels := label?.toList.map fun slot =>
+      (slot,(memberWords group (!ts[end_]?.any (·.text == "."))).toList)
     let some attr := attr? | return labels
     let fields := (declaredFields group false).toList
     return (attr,"mask"::fields) :: labels
@@ -6929,17 +6948,14 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
 private def memberAmounts (view : Review) (site : Origin) (args : Captured)
     (root name : String) (observed? : Option Observed) : MemberAmount := Id.run do
   let (key,field) := (Identifier.qualified name).getD (name,"")
-  let marked := Core.deferredIndex fun _ => do
-    let path ← view.callPath?
-    let call ← path.marked?.bind Thunk.get
-    guard (call.use.family.definitionId == site)
-    return call.use.bindings
+  let marked := Core.deferredIndex fun _ => view.issuedBindings? site
   let issued := fun k => marked.get.bind fun row => input? row k
   let role := fun k => ((issued k).filter (·.contains '{')).getD k
   let amount := fun cells => (⟨site,role key,role field,cells⟩ : MemberAmount)
   if let some readings := observed? then
     let cells := readings.filterMap fun (ts,n) => do
       let (_,member) ← Source.memberParts? (String.join (ts.toList.map (·.text)))
+      if field.isEmpty && key.contains '{' then return ((member,""),toString n)
       let (member,attr) := (Identifier.qualified member).getD (member,"")
       guard (Identifier.valid member true || member == key)
       guard (attr == field || !attr.isEmpty && (choices field fun _ => #[attr]).contains attr)
@@ -6968,15 +6984,18 @@ private def memberAmounts (view : Review) (site : Origin) (args : Captured)
     match issued key with
     | some v => if Identifier.valid v true && !names.contains v then names.push v else names
     | none => names
-  let labels := offered key label fun _ => group.members.map Prod.fst
-  let fields := if attr.isEmpty then #[""] else offered field attr fun _ =>
-    #["mask"] ++ declaredFields group false
+  let suffixes := fun _ : Unit => #["mask"] ++ declaredFields group false
+  let labels := offered key label fun _ =>
+    let words := memberWords group attr.isEmpty
+    if attr.isEmpty then words.push "*.len" else words
+  let fields := if attr.isEmpty then #[""] else offered field attr suffixes
   let at_ := (Site.atPosition home.2 1).token book
   let cells := fields.toList.flatMap fun col =>
-    let read? := if col.isEmpty then some Frame.CodeRead.ordinal else
-      if col == "len" && label == "*" then some .count else Frame.CodeRead.suffix? codes book col
     labels.toList.filterMap fun m => do
-      let n ← scalar? codes at_ ⟨book,m,0,← read?⟩
+      let (member,field) := if col.isEmpty then (Identifier.qualified m).getD (m,"") else (m,col)
+      let read? := if field.isEmpty then some Frame.CodeRead.ordinal else
+        if field == "len" && member == "*" then some .count else Frame.CodeRead.suffix? codes book field
+      let n ← scalar? codes at_ ⟨book,member,0,← read?⟩
       return ((m,col),toString n)
   return amount cells
 

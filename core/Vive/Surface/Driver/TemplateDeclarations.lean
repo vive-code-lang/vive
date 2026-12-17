@@ -1012,7 +1012,7 @@ def issuedSpelling (file : String) (rows : Array Frame.ExpandedRow) (headers : N
     let ts := open?.elim ts fun node => node.residualTokens ts
     match Frame.Logical.CodeScope.resolve file codes ts with
     | .ok resolved => resolved
-    | .error _ => computedNames codes {} (fun _ => false) (Frame.rowTemplate ts)
+    | .error _ => computedNames codes {} (fun _ => false) (Frame.rowTemplate (Frame.selectPaths ts))
   return (e.sites,resolved,choices,ts)
 
 def issuedCells (file : String) (rows : Array Frame.ExpandedRow) (headers : Nat) (sameOnly := false)

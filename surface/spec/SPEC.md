@@ -6873,6 +6873,10 @@ defaults have the same spelling. When a renamed column can bind a
 bare input, review MUST retain both the original member and the
 member this column can supply. Other public inputs can keep their
 protected assignments in the same call.
+Review of a computed name MUST include a field or mask supplied
+as part of a whole member operand, including in a caller column.
+Repeated uses of that operand share its complete selection.
+Quoting the input name MUST preserve its role at the issuing call.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

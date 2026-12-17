@@ -7362,6 +7362,11 @@ supplies `High`, passing the bare argument `Low` can select `High`
 in the helper. Another input can still supply a protected field
 such as `mask` in that call. Writing `West::Low.fee` fixes the member
 on that read.
+A protected column can supply `High.mask` or `Low.fee` to
+`West::{Part}`. If the amount uses `{Part}` twice, both reads
+use the same member and suffix. `West::{Part}.fee` takes a label
+from the column and selects its written field. Quoting the column
+name preserves that choice when the helper receives the amount.
 
 When a caller can supply the column name, review the helper’s expansion
 for the cells each argument can select. For example, a call through
