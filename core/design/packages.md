@@ -7091,8 +7091,12 @@ helper as `k` selects `Lane_3` or `Lane_4` in
 default. Review includes the selected members and both layouts.
 For `West::{part}.mask` or an unsigned column such as
 `West::{part}.fee`, the mask or cell value supplies `k`.
-When the scalar field is written as `.fee`, changing `part` selects
-another fee. A separate `.cost` column needs its own read to affect the pin.
+If `part` must name a statement column, changing the member in
+`West::{part}.fee` selects another fee. Editing an unread `.cost`
+leaves the pin unchanged. An unrestricted syntax argument can supply
+a wider expression. Review then includes any other member fields that
+expression can select. A column that binds a separate protected
+name leaves the plain argument unrestricted.
 Parentheses preserve that selection. Supplying `(West::High)`
 in place of the default fixes the read at `Lane_4`. If the caller
 supplies the catalog itself, its values can reach other layouts.

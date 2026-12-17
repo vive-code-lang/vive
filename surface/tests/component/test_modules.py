@@ -6215,6 +6215,16 @@ pub fn probe() -> dst:word
         self.assertEqual(pin, read(fee.replace("Low 2 6", "Low 2 9"), 2))
         self.assertNotEqual(pin, read(fee.replace("Low 2 6", "Low 0 6"), 1))
 
+        operand = """import lib (Quote)
+codes Spare columns fee:u8
+  X 1
+pub fn probe() -> dst:word
+  expand Quote(dst,Low.cost+Spare::X)
+"""
+        # This protected binder leaves the plain public operand free.
+        whole = fee.replace("for Part in", "for `Part` in").replace("Low 2 6", "Low 2 1")
+        self.assertNotEqual(read(whole, 2, operand), read(whole.replace("Low 2 1", "Low 2 2"), 4, operand))
+
         explicit = default.replace("Jump(dst,Part)", "Jump(dst,Part,(West::High))")
         pin = read(explicit, 4)
         self.assertEqual(pin, read(explicit.replace("u16", "u64"), 4))

@@ -1012,6 +1012,8 @@ private structure LayoutScope where
   deriving Inhabited
 
 private structure Review extends Source.HeaderBindings where
+  /-- Public syntax roles used as names of enclosing statement columns. -/
+  columnNames : Thunk (List String) := .pure []
   parameters : Array Frame.TemplateFormal
   pending : List String := []
   tuplePath? : Option CallPath := none
@@ -1802,8 +1804,11 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
                 !path.root.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey k)
           if !path.closed && local_ target.text && local_ key then continue
     let openKey := subset?.isNone && label?.isSome && b.syntaxInput key
-    -- An open label can vary the member of a fixed scalar field.
-    let openRead := openKey && (indexed || field.isEmpty || field.contains '{' || attr.contains '{')
+    -- A whole syntax operand can end in another selector. A
+    -- column name varies the label and keeps the written field.
+    let openRead := openKey && (indexed || field.isEmpty || field.contains '{' || attr.contains '{' ||
+      (input? b.supplied label).all Link.argument &&
+        !b.columnNames.get.contains ((input? b.supplied key).elim key fun v => marker v.text))
     if indexed && !caller && !openKey then continue
     let sources (visible : Source.FileExports) :=
       let codes := visible.codes.keys.toArray
@@ -11504,6 +11509,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           else if let some fields := assigned then fields
           else if let some group := group? then site.elim loops (·.select group false hidden)
           else loops
+        let b := if loops.isEmpty then b else
+          let columnNames := Thunk.mk fun _ => loops.foldl (init := b.columnNames.get) fun cols loop =>
+            loop.names.foldl (init := cols) fun cols key =>
+              let name := marker key
+              if !b.syntaxInput name then cols else
+                ((input? b.supplied name).elim name fun v => marker v.text) :: cols
+          {b with columnNames}
         let callPath? := if !procedural || !g.statements then none else
           b.callPath?.bind fun path =>
             -- A range forwards a public static slot even when no statement

@@ -6721,6 +6721,9 @@ When a supplied or defaulted member determines the suffix, review
 MUST include the member and the layout selected by its value.
 For a mask or unsigned column, the projected value determines the layout.
 Varying a member label alone MUST preserve an explicit scalar field.
+If a whole syntax input can add another selector before that field,
+review MUST include the earlier selectable private fields. A column
+name restricts only the input role bound at that site.
 A protected caller column can supply the member label or the
 catalog. Repeating the same selector preserves its choice.
 A shared label MUST select from the intersection of two fixed
