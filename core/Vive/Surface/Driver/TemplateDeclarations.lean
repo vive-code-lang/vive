@@ -604,6 +604,50 @@ private def Invocation.enter (parent : Invocation) (root : Frame.DeclarationFami
   return {use,active,openValues,inputHeaders?,prepared := parent.prepared,site? := some r,headers,
           pad := Frame.FamilyFragment.indentation r : Invocation}
 
+/-- Equal unindexed tuples from the same scope price the same reads.
+    Keep their first occurrence. Leave scalar lists to compactCells. -/
+private def compactTuples? (headers : Nat) (sites : Array Frame.RowOrigin) (ts : Array Token) : Option (Array Token) := do
+  let mut first := 0
+  let mut out := #[]
+  for i in [2:ts.size] do
+    let t := ts[i]!
+    unless t.sourceLine ≤ headers && t.text == "[" && ts[i-1]!.text == "in" do continue
+    guard (ts[i-2]!.text == ")" && ts[i+1]?.any (·.text == "("))
+    let mut pos := i+1
+    let mut seen : Std.HashMap (Array String) Nat := {}
+    for _ in [pos:ts.size] do
+      unless ts[pos]?.any (·.text == "(") do break
+      let .ok (row,c) := Pass.finish Frame.Family.tableRow {path := "",tokens := ts,pos} | break
+      unless c.pos == pos+2*row.size+1 do break
+      if let some old := seen[row]? then
+        let same := row.zipIdx.all fun (_,n) =>
+          let a := ts[pos+2*n+1]!
+          let b := ts[old+2*n+1]!
+          let literal := fun (c : Token) => sites[c.sourceLine-1]!.token c.sourceColumn matches .literal
+          a.text == b.text && literal a && literal b && Frame.sameScope sites a.toSite b.toSite
+        if same then
+          out := out ++ ts.extract first (pos-1)
+          first := c.pos
+      else seen := seen.insert row pos
+      unless ts[c.pos]?.any (·.text == ",") do break
+      pos := c.pos+1
+  return if first == 0 then ts else out ++ ts.extract first ts.size
+
+/-- Rebinding a column changes its name and supplier. A repeated tail
+    of literal tuples is common to every spelling. Keep the original
+    positions of the first occurrences in the review copy. -/
+private def repeatedTail? (f : Frame.DeclarationFamily) (j : Nat) : Option String := do
+  let text := f.body[j]!
+  guard (Frame.FamilyDirective.control? text.toSubstring.trimLeft == some "for" && text.contains '[')
+  let ts ← (lex f.file text 1).toOption
+  guard (ts[2]?.any (·.text == "(") && ts[ts.size-2]?.any (·.text == "]"))
+  let first ← ts.findIdx? (·.text == "[")
+  guard (!ts.any (fun t => t.text.contains '{' || f.names.contains t.text || f.locals.keys.contains t.text) first)
+  let kept ← compactTuples? 1 #[default] ts
+  let last := kept[kept.size-3]!
+  guard (last.column != ts[ts.size-3]!.column)
+  return text.take (last.endColumn-1) ++ text.drop (ts[ts.size-2]!.column-1)
+
 def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Scopes) (line : Nat)
     (loops : List Frame.Family) (arguments := "") : Option CallPath := do
   let tests := line != 0
@@ -628,8 +672,17 @@ def CallPath.enter (path : CallPath) (target : String × Nat) (scopes : Thunk Sc
     else
       let cols := if mixed.isEmpty then columns else (mixed ++ columns).eraseDups.mergeSort (· <= ·)
       some ((path.guarded?.getD path.call?).map (·.bind (next true cols)))
-  let issue := fun (p : Invocation) => do
+  let projection := Thunk.mk fun _ => do
     let cols ← Scopes.columnLines? scopes line loops true defaults tests catalogs
+    let rows := if !multiple then [] else path.call?.get.elim [] fun p =>
+      cols.filterMap fun j => (repeatedTail? p.use.family j).map fun text => (j,text)
+    return (cols,rows)
+  let issue := fun (p : Invocation) => do
+    let (cols,rows) ← projection.get
+    let body := rows.foldl (fun body (j,text) => body.set! j text) p.use.family.body
+    let p := if rows.isEmpty then p else
+      let family := {p.use.family with body, literal := ⟨_,rfl⟩, selectors := ⟨_,rfl⟩}
+      {p with use := {p.use with family}}
     p.enter root {step with columns := cols} scopes false
   let prior := path.issueFrom
   let issueFrom := fun first => (prior first).bind issue
@@ -666,35 +719,6 @@ def CallPath.issue (path : CallPath) (allRows := false) : Option IssuedCall :=
   if path.multiple && !allRows then none else path.call?.get.map (·.toIssuedCall)
 
 abbrev CellAlternatives := Std.HashMap (Nat × Nat) (List Token)
-
-/-- Equal unindexed tuples from the same scope price the same reads.
-    Keep their first occurrence. Leave scalar lists to compactCells. -/
-private def compactTuples? (headers : Nat) (sites : Array Frame.RowOrigin) (ts : Array Token) : Option (Array Token) := do
-  let mut first := 0
-  let mut out := #[]
-  for i in [2:ts.size] do
-    let t := ts[i]!
-    unless t.sourceLine ≤ headers && t.text == "[" && ts[i-1]!.text == "in" do continue
-    guard (ts[i-2]!.text == ")" && ts[i+1]?.any (·.text == "("))
-    let mut pos := i+1
-    let mut seen : Std.HashMap (Array String) Nat := {}
-    for _ in [pos:ts.size] do
-      unless ts[pos]?.any (·.text == "(") do break
-      let .ok (row,c) := Pass.finish Frame.Family.tableRow {path := "",tokens := ts,pos} | break
-      unless c.pos == pos+2*row.size+1 do break
-      if let some old := seen[row]? then
-        let same := row.zipIdx.all fun (_,n) =>
-          let a := ts[pos+2*n+1]!
-          let b := ts[old+2*n+1]!
-          let literal := fun (c : Token) => sites[c.sourceLine-1]!.token c.sourceColumn matches .literal
-          a.text == b.text && literal a && literal b && Frame.sameScope sites a.toSite b.toSite
-        if same then
-          out := out ++ ts.extract first (pos-1)
-          first := c.pos
-      else seen := seen.insert row pos
-      unless ts[c.pos]?.any (·.text == ",") do break
-      pos := c.pos+1
-  return if first == 0 then ts else out ++ ts.extract first ts.size
 
 /-- Plain literal keys fresh on this call path differ only in the
     selected cell. Bind one of them and retain the other suppliers.
