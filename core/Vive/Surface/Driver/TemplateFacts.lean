@@ -1802,7 +1802,8 @@ private def declaredFields (group : Frame.CodeGroup) (includeIndexed : Bool) : A
     if includeIndexed || (c.encoding matches .unsigned _) then some (if c.field == "mask" then "`mask`" else c.field)
     else none
 
-private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured) (joint : Bool)
+private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
+    (labels? : Option (String → Option SlotRule)) (joint : Bool)
     (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool))
     (amounts : List (Nat × Array Token)) (prices : Observed) (openSuffix := false) :
     Observed × List IndexedRead := Id.run do
@@ -1990,7 +1991,13 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       return fun name =>
         let start := name ++ "::"
         fun label => test (start ++ label)
+    let rootRule? := labels?.bind fun rules =>
+      slotFilter? (renderedPattern (bound keys target.text)) rules
+    let memberRule? := labels?.bind fun rules =>
+      if !key.contains '{' then none else
+      slotFilter? (renderedPattern (bound keys target.text) ++ "::" ++ key) rules
     for catalog in catalogNames b keys target sources do
+      if rootRule?.any (fun test => !test catalog) then continue
       let hidden := (bare || label?.isSome) && b.sibling root catalog
       let home := target.site.1
       let symbols := if b.tableSibling root catalog then {} else (b.names home).tables
@@ -2058,6 +2065,8 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       if key == "*" && !attr.isEmpty && mask?.isNone then continue
       let all := fun _ : Unit => group.members.map (·.1)
       let members := if key == "*" then all () else screened key all (interval?.map (· catalog))
+      let members := memberRule?.elim members fun test =>
+        members.filter fun value => test (catalog ++ "::" ++ value)
       -- The unbound part of an emitted catalog name can also supply
       -- the member. Match both before forgetting the catalog's prefix.
       let matched? : Option String := do
@@ -2107,7 +2116,8 @@ private def Review.quotedInput (b : Review) (k : String) :=
 
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
     (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool) := none)
-    (joint := false) : Observed × List IndexedRead := Id.run do
+    (joint := false) (labels? : Option (String → Option SlotRule) := none) :
+    Observed × List IndexedRead := Id.run do
   -- An unassigned quoted input can finish a member on the issued row.
   -- Join its original token before turning the input into an open slot.
   let slot := b.quotedInput
@@ -2117,7 +2127,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     joined.map fun t => if !joinedQuote t.text then t else
       {t with text := issuedPieces t.text slot (fun _ => false)}
     else ts
-  let read := resolvedSelections b origin fixed args
+  let read := resolvedSelections b origin fixed args labels?
   unless Frame.Logical.CodeScope.Formula.present ts do return read joint ts use hidden? [] []
   let (terms,amounts) := computedInputs (operandBooks b origin args.get ts) (formulaSlots args.get fixed) args.get.contains ts true
   -- A replaced operand can itself assemble a catalog, label or field.
@@ -5887,7 +5897,7 @@ private abbrev GuardTest := String × Sum String Int
 /-- The binder has substituted this iteration's private columns. Only a
     static input is a single value. Raw syntax can change the whole test. -/
 private def predicate? (file : String) (rows : Array Frame.ExpandedRow) (row : Array Token) :
-    Option GuardTest := do
+    Option (Bool × GuardTest) := do
   let head ← row[0]?
   guard (row[1]?.any (·.text == "if"))
   let source := rows[head.line-1]!
@@ -5900,7 +5910,8 @@ private def predicate? (file : String) (rows : Array Frame.ExpandedRow) (row : A
   let ts ← (lex file (" ".intercalate terms) 1).toOption
   let (.binary op x y,_) ← (Pass.finish (Vive.Surface.expression <* expect "<eof>")
     {path := file,tokens := ts,pos := 0}).toOption | none
-  guard (op.text == if second then "!=" else "==")
+  guard (op.text == "!=" || op.text == "==")
+  let same := (op.text == "==") != second
   let slot? : Expr → Option String
     | .name t => if t.text.startsWith Frame.privateStem then some t.text else none
     | _ => none
@@ -5909,9 +5920,9 @@ private def predicate? (file : String) (rows : Array Frame.ExpandedRow) (row : A
     | .boolean _ v => some (if v then 1 else 0)
     | e => Frame.integerAtom? e
   match slot? x,slot? y with
-  | some a,some b => return (a,.inl b)
-  | some a,none => return (a,.inr (← atom y))
-  | none,some b => return (b,.inr (← atom x))
+  | some a,some b => return (same,a,.inl b)
+  | some a,none => return (same,a,.inr (← atom y))
+  | none,some b => return (same,b,.inr (← atom x))
   | _,_ => none
 
 /-- Two compared static inputs can share a value but spell it differently. -/
@@ -5973,25 +5984,33 @@ private abbrev LabelInputs := Std.HashMap String (String × Frame.CodeGroup)
 
 /-- Test existing names against the catalog and any fixed ordinal.
     Labels from one input must agree on that ordinal, even across books. -/
-private def labelRule (inputs : LabelInputs) (tests : List GuardTest) (key : String) : Option SlotRule := do
+private def labelRule (inputs : LabelInputs) (tests excluded : List GuardTest) (key : String) : Option SlotRule := do
   let (id,book) ← inputs[Frame.Family.unbraced key]?
   return fun seen name => book.byName[name]?.any fun n =>
-    if tests.isEmpty && seen.isEmpty then true else
+    if tests.isEmpty && excluded.isEmpty && seen.isEmpty then true else
     let ordinals : List GuardTest := seen.filterMap fun (slot,other) => do
       let (prior,g) ← inputs[Frame.Family.unbraced slot]?
       let value ← g.byName[other]?
       return (prior,.inr (Int.ofNat value))
-    (equalityInputs? ((id,.inr (Int.ofNat n)) :: ordinals ++ tests)).isSome
+    (equalityInputs? ((id,.inr (Int.ofNat n)) :: ordinals ++ tests)).any fun values =>
+      excluded.all fun (left,right) =>
+        (values.lookup left).all fun lhs =>
+          let rhs := match right with
+            | .inl k => values.lookup k
+            | .inr x => some x
+          rhs != some lhs
 
 -- A grouped statement retains its line numbers throughout static expansion.
 -- Header tokens separate iterations even when an operand changes width.
 -- No emitted statement means the guard excludes every operand on this row.
 private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
     (f : Frame.DeclarationFamily) (text : String) (open_ : Bool) (sites : Array Frame.RowOrigin)
-    (tokens : Array Token) (headers : Nat) : Option TypeOperands := Id.run do
+    (tokens : Array Token) (headers : Nat) (scalar : Bool) (literal? : Option (Token → Bool)) :
+    Option TypeOperands × Option (Observed × List IndexedRead) := Id.run do
+  let mut amounts? : Option (Observed × List IndexedRead) := none
   let mut known : Option TypeOperands := none
   let mut row := #[]
-  let mut tests : Std.HashMap Nat (Option GuardTest × List Nat) := {}
+  let mut tests : Std.HashMap Nat (Option (Bool × GuardTest) × List Nat) := {}
   let mut words : Std.HashMap String (List Nat) := {}
   let mut labels : Keys := {}
   let mut books : LabelInputs := {}
@@ -5999,7 +6018,16 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
     if t.line ≤ headers || t.text == "<eof>" then
       unless row.isEmpty do
         let guards := tests.values
-        if let some pins := equalityInputs? (guards.filterMap Prod.fst) then
+        let terms := guards.filterMap Prod.fst
+        let facts := (terms.filter (·.1)).map Prod.snd
+        if let some pins := equalityInputs? facts then
+          let excluded := (terms.filter (!·.1)).map Prod.snd
+          let rule := labelRule books facts excluded
+          if scalar && !books.isEmpty && row.any (fun t => t.text == "::" || t.text == "maskof") then
+            let use := SelectorUse.initializer sites #[] books.contains
+            let (prices,fields) := openSelections b f.definitionId {} (.pure {}) row use literal? true (some rule)
+            let prior := amounts?.getD ([],[])
+            amounts? := some (prices ++ prior.1,fields ++ prior.2)
           let previous := known.getD {}
           let found := initializerPairs f sites (if pins.isEmpty then previous else {}) text row
             (leading := open_) (columns := guards.flatMap Prod.snd)
@@ -6008,7 +6036,7 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
           let found := if labels.isEmpty && books.isEmpty then found else
             found.map fun _ values => values.flatMap fun a => Id.run do
               if !books.isEmpty && (holeNames a.text).all books.contains then
-                if let some test := slotFilter? (renderedPattern a.text) (labelRule books (guards.filterMap Prod.fst)) then
+                if let some test := slotFilter? (renderedPattern a.text) rule then
                   let names := b.providers a.site.1
                   return (matched names names.nominal? a.text).filterMap fun ref => do
                     let text ← ref.selector?
@@ -6057,7 +6085,7 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
           row := row.pop.push {joined with text := head.text ++ t.text}
           continue
       row := row.push t
-  return known
+  return (known,amounts?)
 
 /-- A selected statement can also read an unrelated private literal.
     Keep the literal private only when the read still comes from that
@@ -6622,7 +6650,8 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     let (sites,ts,_,raw) ← (issuedSpelling file rows headers true (some books) open?
       (guarded? := guarded?) (predicates := retain)).toOption
     let ts := if supplied || qualify then ts.map fun t => ambientToken slots t.operandName else ts
-    let names := if !typed then some {} else
+    let literal? := if !scalar then none else literalBody? family.file sites headers ("\n".intercalate (family.body.extract line stop).toList)
+    let (names,amounts?) := if !typed then (some {},none) else
       let spelling := reviewPieces family scopes line (initializerText source condition)
       let read := fun rows => statementTypes b rows family spelling retain
       let merge := fun (prior? extra? : Option TypeOperands) =>
@@ -6631,7 +6660,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
           some (more.fold (init := cells) fun out key values =>
             values.foldl (init := out) fun m value => m.record key value)
         | _,_ => prior? <|> extra?
-      let prior? := read rows sites ts headers
+      let (prior?,prices?) := read rows sites ts headers scalar literal?
       let extra? : Option TypeOperands := do
         guard (prior?.isSome || !ts.any fun t => t.line > headers && t.text != "<eof>")
         guard (guarded?.isSome && (!path.multiple || prior?.isNone))
@@ -6644,7 +6673,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
           let open_ := openStatementWords original rows headers
           let (sites,ts,_,_) ← (issuedSpelling file rows headers true (some books) (some open_)
             (guarded? := some path.root) (predicates := true)).toOption
-          read rows sites ts headers
+          (read rows sites ts headers false none).1
         let primary? := if prior?.isNone && path.optional then primary.get.bind project else none
         let protected? : Option TypeOperands := do
           -- Two protected caller columns can control the same statement.
@@ -6663,7 +6692,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
             values.insert (ambientCell (marker (ambientCell key))) key
           project {call with openValues}
         merge primary? protected?
-      merge prior? extra?
+      (merge prior? extra?,prices?)
     unless scalar do return ([],[],names,false)
     let terminal := fun (ts : Array Token) => if !retain then ts else ts.filter fun t =>
       t.line > headers || !(Frame.FamilyDirective.control? rows[t.line-1]!.text.toSubstring.trimLeft matches some "if" | some "let")
@@ -6671,12 +6700,12 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     let raw := terminal raw
     guard (!path.closed || !ts.any fun t => t.line > headers && t.text.contains '{')
     let use := SelectorUse.initializer sites #[]
-    let literal? := literalBody? family.file sites headers ("\n".intercalate (family.body.extract line stop).toList)
     let selected? := if !openRow || supplied then none else
       issuedMembers? b family path line stop headers rows sites ts (loops.any (·.rows.size > 1))
-    let (values,fields) := match selected? with
-      | some (values,_) => (values,[])
-      | none => openSelections b family.definitionId {} (.pure {}) ts use literal? (joint := supplied)
+    let (values,fields) := match amounts?,selected? with
+      | some prices,_ => prices
+      | none,some (values,_) => (values,[])
+      | none,none => openSelections b family.definitionId {} (.pure {}) ts use literal? (joint := supplied)
     -- Each computed name replaces its arithmetic operands. Review the
     -- reached words in their original scopes before that replacement.
     let (more,types) := if qualify then qualifiedSelections b family path.root sites ts else ([],[])
@@ -6692,7 +6721,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
             (codeTokens family.definitionId t.text).pop.map fun part => t.toSite.token part.text
           else #[t]
         prices := (openSelections b family.definitionId {} (.pure {}) amount use).1 ++ prices
-    let complete := if supplied then !independentNames invoked ts else selected?.elim path.closed Prod.snd
+    let complete := amounts?.isSome || (if supplied then !independentNames invoked ts else selected?.elim path.closed Prod.snd)
     return (prices,types ++ fields,names,complete)
   -- One keyword or column assignment can spell a nonexistent type
   -- while another selects a layout. Keep the reached rows together.
@@ -7289,6 +7318,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let marked := Core.deferredIndex fun _ => priceHoles f scopes
     let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
     let guarded := scopes.groups.any (·.filtered)
+    let labelled := Core.deferredIndex fun _ => scopes.words.values.any fun words =>
+      words.any fun (_,_,term) => nameApplication (fun _ => false) term
     let mut issuers : Issuers := {}
     let mut nextPrice := 0
     let mut seen : Std.HashMap (Nat × String) Nat := {}
@@ -7354,7 +7385,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let typeRow := selected && f.statements &&
         (computed || guarded || assembled &&
           (!loops.isEmpty || !scopes.words.isEmpty || view.callPath?.any (!·.steps.isEmpty)))
-      let read? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow scope bodies stable qualifiers else none
+      let read? := if computed || typeRow then issuedBody? view scopes i loops computed (typeRow || computed && labelled.get) scope bodies stable qualifiers else none
       let statement? := read?.map Prod.fst
       if let some (_,after) := read? then bodies := after
       -- A loop can clear inputs. With none supplied, only a marker

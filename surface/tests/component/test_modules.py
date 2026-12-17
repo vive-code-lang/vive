@@ -3747,6 +3747,36 @@ pub fn probe():word
         self.assertEqual(set(request("api", path="lib.vive", source=pair)["aliases"]),
                          {"Item_Paid_A", "Item_Spare_B"})
 
+    def test_a_catalog_label_selects_both_a_price_and_a_mask(self):
+        lib = """codes Names = Paid=1 Spare=7
+codes Paid_Cost = Tax=11
+codes Spare_Cost = Tax=13
+codes Flags = Paid=4 Spare=5
+fragment Read(place dst,static id)
+  dst = 0
+  static name := nameof(Names,id)
+  static for (tag,k) in [(name,0)]
+    static if id != 7
+      dst = {tag}_Cost::Tax +% maskof(Flags,{tag})
+pub fragment Width(place dst,static id=1)
+  expand Read(dst,id)
+"""
+        app = """import lib (Width)
+pub fn probe():word
+  let a b:word
+  expand Width(a)
+  expand Width(b,7)
+  return a +% b
+"""
+        base = request("api", path="lib.vive", source=lib)["fingerprint"]
+        for old, new, total in (("Tax=11", "Tax=12", 28), ("Paid=4", "Paid=3", 19),
+                                ("Tax=13", "Tax=12", 27), ("Spare=5", "Spare=3", 27)):
+            changed = lib.replace(old, new)
+            run = request("run", path="app.vive", source=app, files={"lib.vive": changed}, entry="probe")
+            self.assertEqual(run["observation"]["result"], total)
+            report = request("api", path="lib.vive", source=changed)
+            self.assertEqual(report["fingerprint"] != base, total != 27)
+
     def test_forwarded_label_can_come_from_a_replacement_catalog(self):
         lib = """codes Names = Paid=1
 type Item_Paid = u8

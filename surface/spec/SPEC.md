@@ -6687,9 +6687,10 @@ of spellings, including when the column supplies a helper argument.
 With `codes Names = Paid=1 Spare=7`, a copy `tag`
 in `sizeof<Item_{tag}>()` selects `Item_Paid` or `Item_Spare`.
 When a row shadows that binding, review MUST follow the lexical
-selection at the use. For two labels from the same static ordinal
-in a layout name, review MUST retain their pairing and any fixed
-ordinal selected by an equality guard.
+selection at the use. Labels from the same static ordinal MUST
+stay paired within a layout or catalog selector. When `==` or `!=`
+against a fixed ordinal excludes a spelling in the statement, review
+MUST preserve that exclusion for layouts, scalar prices and masks.
 For a template default or supplied static argument that uses
 `nameof`, review MUST retain the member and its number in the
 catalog’s supplying scope. A protected catalog name keeps its

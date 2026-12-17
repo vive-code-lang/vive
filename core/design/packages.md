@@ -785,7 +785,11 @@ If you use `` static for (name,k) in [(`name`,0)] `` instead,
 the protected cell names `name` itself. A following
 `sizeof<Item_{name}>()` selects only `Item_name`.
 Two catalogs read with the same `id` supply one pair of labels
-per ordinal. An equality guard on `id` can select a single pair.
+per ordinal. A guard on `id` can select a single pair.
+In the first example, put `{tag}_Cost::Tax +% maskof(Flags,{tag})`
+under `static if id != 7`. The report includes `Paid_Cost::Tax`
+and the mask of `Flags::Paid`. The corresponding prices for
+`Spare` stay private.
 If a caller supplies `nameof(Labels,2)` to a public `static name`
 and a helper takes that name as `syntax tag`, a label such as `Paid`
 can still complete `Item_{tag}`. Check the alias in the file that
