@@ -9716,6 +9716,10 @@ pub fn probe() -> dst:word
                 changed = helper.replace(selection, selection.replace("u16", "u32"))
                 self.assertNotEqual(pin, observe(changed, 65535 + 4294967295))
 
+        owner = owner.replace("  expand Step", "  static if 1 == 2\n    expand Step")
+        owner += "  static else\n    dst = 1\n"
+        self.assertEqual(observe(helper, 1), observe(helper.replace("u16", "u32").replace("u8", "u64"), 1))
+
     def test_a_caller_column_and_an_argument_select_an_imported_layout(self):
         lib = """type Early_i = bytes<u16le>
 type End_i = bytes<u16le>

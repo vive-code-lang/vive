@@ -1338,6 +1338,8 @@ A protected column can similarly select a stored worker’s interface
 or a type argument through a helper. Review MUST retain each
 declaration in the file that supplied its prefix, even when the
 caller supplies another part of the worker’s type.
+In a statically false arm, including in a skipped helper, review
+MUST omit the stored worker’s method signature and type arguments.
 An input can supply a column’s spelling even when the parameter and
 column have different names. A literal prefix retains its issuer.
 If the column supplies a computed suffix, review MUST retain

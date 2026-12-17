@@ -6375,7 +6375,9 @@ static for {`left`} in [first]
 This call selects `Read_first<u8>` and `Pick<Width_first>`.
 Review `Read_first` and `Width_first` in the helper’s file.
 The caller supplies `Pick`. An edit to either selected declaration
-in the helper changes the template approval.
+in the helper changes the template approval. If the call is inside
+a statically false arm, the helper still binds the arguments.
+Review skips the stored workers’ method signatures and type arguments.
 
 An argument can fill part of a selector. With public `syntax key=left`
 and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`

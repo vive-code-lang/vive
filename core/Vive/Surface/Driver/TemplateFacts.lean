@@ -9703,7 +9703,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           (choose i (if closure then #["fn"] else headerForms)).map fun form => {head with text := form}
         | continue
       if closure then
-        if op > 1 then
+        if op > 1 && !inherited.inactive && (!f.statements || sites.get.active j) then
           let operand := selectorName words[op-1]!
           let ty? := if (argument? local_ operand).any (·.text.front == ':') then some operand else
             let place := if words[1]!.text != ":" && (choose 0 #["using"]).isSome then
