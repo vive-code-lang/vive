@@ -952,8 +952,10 @@ private def scalarReads (b : Review) (origin : Origin) (at? : Token → Option (
     let codes := b.books scope.site.1
     let some label := Frame.Codes.codeAt? scope.text ts j codes | continue
     if b.sibling first.text label.family || scope.siblings.contains label.family then continue
+    let stop := j+1+label.extra
+    if Frame.Logical.CodeScope.Formula.opener ts stop && Frame.Template.adjacent ts (stop-1) then continue
     let some n := scalar? codes first label | continue
-    let written := ts.extract j (j+1+label.extra)
+    let written := ts.extract j stop
     -- When two files use the same name, keep the caller's parameter.
     let term := written.set! 0 {first with text := if scope.site.1 == file then scope.text else key}
     items := (term,n) :: items

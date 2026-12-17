@@ -1650,8 +1650,9 @@ same spelling.
 A default such as `word(Price::Fee{(amount+1)})` can read a
 different price when a caller overrides `amount`. Check the selected
 prices in `constants`. With a default of `2` and an override of `3`,
-they include `Price::Fee3` and `Price::Fee4`. `Price::Fee04` is a
-different spelling that this calculation cannot produce.
+they include `Price::Fee3` and `Price::Fee4`. This calculation
+cannot select `Price::Fee` or `Price::Fee04`. Both stay private
+unless another use selects them.
 
 If `expand Write(dst,Amount::Tag)` supplies `n` in
 `dst.Wire{(n+1)}[@0]`, check the call’s `constants` in

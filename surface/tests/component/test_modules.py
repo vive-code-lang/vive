@@ -6346,6 +6346,21 @@ pub fragment Read(place dst, syntax i=2)
         self.assertEqual(original, observe(padded=24))
         self.assertEqual(original, observe(shadow=28))
 
+    def test_a_computed_default_does_not_read_the_unfinished_member(self):
+        def review(prefix, selected):
+            lib = f"codes Fee = Base={prefix} Base1={selected}\n"
+            lib += """pub fragment Read(place dst, static i, price:word=word(Fee::Base{(i)}))
+  dst = price
+"""
+            app = "import lib (Read)\npub fn main() -> r:word\n  expand Read(r,1)\n"
+            run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="main")
+            self.assertEqual(run["observation"]["result"], selected)
+            return request("api", path="lib.vive", source=lib)["fingerprint"]
+
+        original = review(5, 17)
+        self.assertEqual(original, review(7, 17))
+        self.assertNotEqual(original, review(5, 18))
+
     def test_a_whole_member_input_can_select_a_stored_column(self):
         def review(price, argument, kind="word"):
             lib = f"""codes Fee columns rank:{kind}
