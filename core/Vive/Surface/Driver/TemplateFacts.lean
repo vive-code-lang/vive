@@ -3870,6 +3870,20 @@ private def argumentLinks (f : Frame.DeclarationFamily) : Links :=
 private def OperandScope.acquires (o : OperandScope) (text key : String) :=
   key.front == '{' && (input? o.early key).isNone && (text.splitOn key).length > 1
 
+/-- Read the cells before bound names and prices replace them. -/
+private def writtenCells? (group : TemplateDeclarations.Scope) (home : Origin) (text : String) :
+    Option (Array (Array String) × Nat) := do
+  let loop ← group.loops.head?
+  let values ← group.rows?
+  let width := (← values[0]?).size
+  let tokens := Frame.rowTemplate (codeTokens home text)
+  let source ← TemplateDeclarations.literalRows width {path := home.1,tokens}
+  let aliases := group.aliases?.getD #[]
+  let ordinal := loop.names.size - width - aliases.size
+  let source := if aliases.isEmpty then source else source.mapIdx fun i cells =>
+    cells ++ aliases.map fun j => if j < ordinal then loop.rows[i]![j]! else cells[j-ordinal]!
+  return (source,ordinal)
+
 /-- The same written collection supplies roles and type operands. -/
 private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array OperandScope)
     (i : Nat) (text : String) (reader : Origin) (known : Captured) (forwarded := false)
@@ -3889,15 +3903,7 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
         acquired := true
   guard (if openDefault then o.early.values.any fun a => a.any (!·.literal)
     else acquired || forwarded && reader.1 != home.1 || o.early.values.any fun a => a.any (·.site != home))
-  let loop ← group.loops.head?
-  let values ← group.rows?
-  let width := (← values[0]?).size
-  let tokens := Frame.rowTemplate (codeTokens home text)
-  let source ← TemplateDeclarations.literalRows width {path := home.1,tokens}
-  let aliases := group.aliases?.getD #[]
-  let ordinal := loop.names.size - width - aliases.size
-  let source := if aliases.isEmpty then source else source.mapIdx fun i cells =>
-    cells ++ aliases.map fun j => if j < ordinal then loop.rows[i]![j]! else cells[j-ordinal]!
+  let (source,ordinal) ← writtenCells? group home text
   return (o,source,ordinal)
 
 /-- Innermost column scopes first, in the same order as a site's loops. -/
@@ -6313,6 +6319,106 @@ private def reportOperand (row : Json) (field source text : String) :=
   let row := row.setObjVal! field (.str text)
   if source == text then row else row.setObjVal! "source" (.str source)
 
+/-- Bind the controls around a use to retain only surviving row positions. -/
+private def reachedRows? (b : Review) (f : Frame.DeclarationFamily) (scopes : Thunk Scopes)
+    (line : Nat) (loops : List Frame.Family) (supplied := false) : Option (Array Bool) := do
+  let column ← loops.head?
+  guard (column.rows.size > 1 && (supplied || column.argument?.isNone))
+  let path ← b.callPath?
+  let sites ← Scopes.columnLines? scopes line loops true (catalogs := supplied)
+  guard (sites.any fun j => Frame.FamilyDirective.control? f.body[j]!.toSubstring.trimLeft == some "if")
+  let node ← (path.marked?.getD path.call?).get
+  let call := node.inputCall
+  let rows ← (call.rows (scopes.get.inputColumns f line sites) #[line]).toOption
+  let (_,j) ← rows.toList.zipIdx.reverse.find? fun (r,_) => Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "for"
+  let file := path.root.file
+  let (_,tokens,_) ← (issuedCells file rows 0 true (some (b.issuedBooks file))).toOption
+  let mut reached : Array Bool := #[]
+  for t in tokens do
+    if t.line == j+1 && t.text == "<indent>" then reached := reached.push false
+    if t.line == rows.size && t.text != "<eof>" then reached := reached.set! (reached.size-1) true
+  guard (reached.size == column.rows.size && !reached.all id)
+  return reached
+
+private structure PricedList where
+  prices : Constants
+  selected : Array (Array String)
+  rows : Std.HashMap Nat (Array (Array String))
+
+/-- Follow the original cells before a code label reduces to a number. -/
+private def columnPrices (b : Review) (f : Frame.DeclarationFamily) (groups : Thunk Scopes)
+    (calls : List GuardCall) (p : Operand) (arg : Link) : Option PricedList := do
+  guard (f.statements && (p.input matches .text) && arg.text.front == '[' && !arg.reads.isEmpty)
+  let scopes := groups.get
+  let margins := workerMargins f scopes
+  let mut reached : Std.HashMap Nat (Array (Std.HashSet String)) := {}
+  for text in f.body, i in [:f.body.size] do
+    let some index := scopes.sites[i]? | continue
+    if margins[index]!.isNone then continue
+    let scope := scopes.groups[index]!
+    if scope.loops.isEmpty then continue
+    let keys := staticKeys scope.bindings
+    let bindings := scopes.words.getD index []
+    -- A binder consumes its initializer in the preceding environment.
+    let text := (bindings.find? (·.1 == i)).elim text (·.2.2)
+    let mut used := mentions keys {} text
+    if Vive.Text.hasPair text '.' then
+      for call in calls do
+        if call.site == i then used := call.inputs.foldl (mentions keys) used
+    let mut group := index
+    let mut site := i
+    for _ in [:index] do
+      let g := scopes.groups[group]!
+      if used.isEmpty || g.loops.isEmpty then break
+      for (j,name,_) in scopes.words.getD group [] do
+        if j < site then used := used.erase name
+      if g.loops.length > scopes.groups[g.parent]!.loops.length then
+        let some loop := g.loops.head? | break
+        if Frame.Family.roleKey g.dependency == Frame.Family.roleKey p.key then
+          let selected := loop.names.toList.map Frame.Family.unbraced |>.filter used.contains
+          unless selected.isEmpty do
+            let mask? := if scope.loops.length != g.loops.length || index == group then none
+              else reachedRows? b f groups i scope.loops true
+            let earlier := reached.getD group (Array.replicate loop.rows.size {})
+            reached := reached.insert group (earlier.mapIdx fun n keys =>
+              if mask?.all (·[n]!) then keys.insertMany selected else keys)
+        for name in loop.names do used := used.erase (Frame.Family.unbraced name)
+      site := g.site
+      group := g.parent
+  let mut cells : Std.HashSet String := {}
+  let mut shown : Std.HashMap Nat (Array (Array String)) := {}
+  let mut selected : Array (Array String) := #[]
+  for g in scopes.groups, index in [:scopes.groups.size] do
+    unless Frame.Family.roleKey g.dependency == Frame.Family.roleKey p.key do continue
+    let some loop := g.loops.head? | continue
+    let source := if p.text.front == '[' then p.text else arg.text
+    let some (rows,ordinal) := writtenCells? g f.definitionId source | continue
+    let used := reached.getD index #[]
+    let mut prices : Std.HashSet (Nat × Nat) := {}
+    for row in rows, i in [:rows.size] do
+      for key in loop.names, j in [:loop.names.size] do
+        if j >= ordinal && used[i]?.any (·.contains (Frame.Family.unbraced key)) then
+          let aliases := g.aliases?.getD #[]
+          let width := loop.names.size - aliases.size
+          let slot := if j < width then j else aliases[j-width]!
+          if slot < ordinal then continue
+          prices := prices.insert (i,slot-ordinal)
+          for parts in operandGroups row[slot-ordinal]! true (spelled := true) do
+            cells := cells.insert (String.join parts.toList)
+    -- A private sibling must not re-enter through the expanded rows.
+    if let some actual := g.rows? then
+      let display := actual.mapIdx fun i row => row.mapIdx fun j cell =>
+        let name := rows[i]![j]!
+        if !prices.contains (i,j) && Vive.Text.hasPair name ':' then "_" else cell
+      shown := shown.insert g.site display
+      -- A map of prices cannot distinguish a reversed or repeated row.
+      -- Several loops can read different columns of this same list.
+      let prior := selected
+      selected := actual.mapIdx fun i row => row.mapIdx fun j _ =>
+        if prices.contains (i,j) then rows[i]![j]! else (prior[i]?.bind (·[j]?)).getD "_"
+  guard (!shown.isEmpty)
+  return {prices := arg.reads.filter (fun (name,_) => cells.contains name),rows := shown,selected}
+
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection)
     (selectors? : Option Scopes) (plan? : Option ControlPlan)
@@ -6393,7 +6499,16 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     let key := Frame.Family.unbraced p.key
     !omitted p && (selectors?.any (fun g => g.guards.contains key) ||
       !links[p.key]!.reads.isEmpty && reads?.any (·.contains key))
+  let columns := Thunk.mk fun _ =>
+    let inputs := (placeholders f).get
+    let fixed := if b.callPath?.any (·.closed) then inputs.insertMany (literals known.get).toList else inputs
+    (scopedSelectors f b known.get (.pure fixed) outer? (links? := some (.pure links))).get
   let positions := args.toArray
+  let mut lists : Std.HashMap String PricedList := {}
+  for p in positions do
+    if !omitted p then
+      if let some read := columnPrices b f columns (selectors?.elim [] (·.calls)) p links[p.key]! then
+        lists := lists.insert p.key read
   let mut inputs := positions.map fun p =>
     let forwarded := if plan?.isSome || p.supplied?.isSome && !omitted p then some p.key else none
     let fields := match p.input with
@@ -6406,14 +6521,18 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
         templateInput p.input id (some value) ++ Json.opt "annotation" annotation? ++ Json.opt "references" refs?
       | _ => templateInput p.input id
     let item := Json.mkObj <| fields ++ Json.opt "name" forwarded
+    let item := lists[p.key]?.elim item fun list =>
+      if list.prices.isEmpty then item else
+      (item.setObjVal! "rows" (toJson list.selected)).setObjVal! "constants" (Json.mkObj list.prices)
     let guarded := guardReads p
-    if !(guarded || uses.contains p.key) then item else
+    let priced := lists[p.key]?.any (!·.prices.isEmpty)
+    if !(guarded && !priced || uses.contains p.key) then item else
       let a := links[p.key]!
       let shown := !guarded && a.reads.isEmpty && (forwarded == some a.text ||
         !p.input.captured && !a.argument && (supplied[p.key]?.join).any (·.text == a.text))
       if shown then item else
       let item := reportOperand item "argument" (if p.input.captured then a.text else p.text) a.text
-      if a.reads.isEmpty then item else item.setObjVal! "constants" (Json.mkObj a.reads)
+      if a.reads.isEmpty || lists.contains p.key then item else item.setObjVal! "constants" (Json.mkObj a.reads)
   let report := fun (inputs : Array Json) => Json.mkObj <| [("inputs",.arr inputs)] ++ Json.opt "control" (plan?.map (·.steps))
   let (received,remote) := reached.rowInputs.partition (·.traversal?.any (·.site == f.definitionId))
   if selectors?.isNone && !constrained && outer?.isNone && received.isEmpty &&
@@ -6454,7 +6573,13 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
         unless refs.isEmpty || refs == [text] do inputs := inputs.modify i (·.setObjVal! "references" (toJson refs))
   let row := report inputs
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
-  let row := body?.elim row fun r => (r.toGenerated.report row f {}).1
+  let row := body?.elim row fun r =>
+    let scopes := r.scopes
+    let groups := if lists.isEmpty then scopes.groups else scopes.groups.map fun g =>
+      let rows? := lists.values.findSome? (fun entry => entry.rows[g.site]?)
+      if g.rows?.isNone || rows?.isNone then g else {g with rows?}
+    let r := {r with scopes := {scopes with groups}}
+    (r.toGenerated.report row f {}).1
   -- A helper may iterate over a whole indexed expression from its caller.
   let rowInputs := catalog.columnTypes.filterMap fun r => do
     let src ← r.traversal?
@@ -8813,21 +8938,7 @@ private instance : ForIn HeaderScan HeaderSites Nat := ⟨visitHeaders⟩
 private def invocationColumn? (b : Review) (f : Frame.DeclarationFamily) (scopes : Thunk Scopes)
     (line : Nat) (loops : List Frame.Family) : Option Frame.Family := do
   let column ← loops.head?
-  guard (column.rows.size > 1 && column.argument?.isNone)
-  let path ← b.callPath?
-  let sites ← Scopes.columnLines? scopes line loops true
-  guard (sites.any fun j => Frame.FamilyDirective.control? f.body[j]!.toSubstring.trimLeft == some "if")
-  let node ← (path.marked?.getD path.call?).get
-  let call := node.inputCall
-  let rows ← (call.rows (scopes.get.inputColumns f line sites) #[line]).toOption
-  let (_,j) ← rows.toList.zipIdx.reverse.find? fun (r,_) => Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "for"
-  let file := path.root.file
-  let (_,tokens,_) ← (issuedCells file rows 0 true (some (b.issuedBooks file))).toOption
-  let mut reached : Array Bool := #[]
-  for t in tokens do
-    if t.line == j+1 && t.text == "<indent>" then reached := reached.push false
-    if t.line == rows.size && t.text != "<eof>" then reached := reached.set! (reached.size-1) true
-  guard (reached.size == column.rows.size && !reached.all id)
+  let reached ← reachedRows? b f scopes line loops
   let cells := (column.rows.zip reached).filterMap fun (row,keep) => if keep then some row else none
   return {column with rows := cells}
 

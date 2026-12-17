@@ -1521,6 +1521,10 @@ an expression. Reading a quoted code column MUST retain the value
 supplied by that loop. A range that omits an optional syntax input MUST
 keep its default in the declaring scope. Assigning a selected code
 to a static word before reading it MUST preserve the selection.
+For a literal list supplied to a fragment, review MUST retain
+the code values read from its cells in the supplying scope,
+including the order and repetition of the selected rows.
+A reference in an unused column MUST NOT add its price.
 If a protected input supplies a bare column name, an earlier quoted
 column MUST leave the whole hole open for that binding. A field
 write and an interpolation of that input in a catalog name MUST

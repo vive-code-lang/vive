@@ -1778,6 +1778,15 @@ followed by ``expand Charge(dst,low,`k`)``. Each `..` forwards a
 matching word to a required syntax input. For `syntax amount=5`,
 it leaves the helper’s default in place.
 
+If a helper takes `syntax prices`, pass a list such as
+`[(Tag::A,Tag::Idle),(Tag::B,Tag::Idle)]`. A loop
+`static for (rate,spare) in prices` that reads only `word(rate)`
+selects `Tag::A` and `Tag::B` from the file that wrote the list.
+Look in this expansion’s input for their `constants` and ordered
+`rows`. The unused cell appears as `_` in each row. Changing
+`Tag::Idle` leaves the approval intact. Reversing or repeating
+the selected rows requires a new approval.
+
 A helper can select the catalog itself. For `stem=low`, the review
 includes `F_low::N` if the helper assigns `static price := F_{stem}::N`
 and reads `word(price)`. If the helper declares `` syntax `stem` ``,

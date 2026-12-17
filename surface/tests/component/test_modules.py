@@ -4186,6 +4186,43 @@ pub fragment Get(place dst)
             pins.append(request("api", path="wire.vive", source=source)["fingerprint"])
         self.assertNotEqual(*pins)
 
+    def test_a_priced_list_keeps_the_chosen_column_and_row_order(self):
+        pay = """codes Tag = A=19 B=31
+pub fragment Charge(place dst,syntax prices)
+  dst = 0
+  static for (rate,spare) in prices
+    dst = dst *% 2 +% word(rate)
+"""
+        caller = """import pay (Charge)
+codes Tag = A=3 B=7 Idle=9
+pub fragment Offer(place dst)
+  expand Charge(dst,[(Tag::A,Tag::Idle),(Tag::B,Tag::Idle)])
+"""
+        app = "import lib (Offer)\npub fn run():word\n  dst := 0\n  expand Offer(dst)\n  return dst\n"
+
+        def approval(reader, source, want):
+            files = {"pay.vive": reader, "lib.vive": source}
+            seen = request("run", path="app.vive", source=app, files=files, entry="run")
+            self.assertEqual(seen["observation"]["result"], want)
+            return request("api", path="lib.vive", source=source, files={"pay.vive": reader})["fingerprint"]
+
+        step = "fragment Step(place dst,syntax rate)\n  dst = dst *% 2 +% word(rate)\n"
+        forwarded = pay.replace("    dst = dst *% 2 +% word(rate)", "    expand Step(dst,..)")
+        reverse = caller.replace("(Tag::A,Tag::Idle),(Tag::B,Tag::Idle)",
+                                 "(Tag::B,Tag::Idle),(Tag::A,Tag::Idle)")
+        for reader in (pay, step + forwarded):
+            pin = approval(reader, caller, 13)
+            self.assertNotEqual(pin, approval(reader, caller.replace("A=3", "A=5"), 17))
+            self.assertNotEqual(pin, approval(reader, reverse, 17))
+            self.assertEqual(pin, approval(reader.replace("A=19", "A=15"), caller.replace("Idle=9", "Idle=8"), 13))
+
+        second = pay.replace("(rate,spare)", "idx,rate").replace(
+            "    dst = dst *% 2 +% word(rate)", "    static if idx == 1\n      dst = word(rate)")
+        plain = caller.replace("[(Tag::A,Tag::Idle),(Tag::B,Tag::Idle)]", "[Tag::A,Tag::B]")
+        pin = approval(second, plain, 7)
+        self.assertNotEqual(pin, approval(second, plain.replace("B=7", "B=8"), 8))
+        self.assertEqual(pin, approval(second, plain.replace("A=3", "A=5"), 7))
+
     def test_a_computed_body_selector_keeps_the_callers_rate_and_selected_fee(self):
         pay = """codes Tag = Rate=3
 codes Fee = low1=11 low3=31
