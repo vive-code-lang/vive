@@ -4913,7 +4913,11 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             let stem := name.takeWhile (· != '{')
             if stem == name then continue
             if let some values := names[name]? then
-              if values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
+              -- The statement was issued with one public assignment.
+              -- A hole supplied from outside this row can take another.
+              let offered := view.callPath?.any (!·.closed) && (holeNames name).any fun key =>
+                (argument? scope.get (marker key)).isSome && !rowReads loops (marker key)
+              if !offered && values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
                 typed := typed.insert name values
                 continue
             unless Identifier.valid stem && !scope.get.contains stem && !loops.any (·.names.contains stem) do continue

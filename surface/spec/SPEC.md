@@ -6376,6 +6376,9 @@ forms, review MUST include the selections made through each call.
 A syntax default with no direct or indirect use MUST NOT make its
 source operand select another declaration. A use in a disabled branch
 MUST NOT change the name forwarded by `..` on the active path.
+For an assembled type name, review MUST include each layout selected
+by a public argument at that receiver. A local column that shadows
+the argument determines the selection within that row.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

@@ -6468,6 +6468,11 @@ override the name, a receiver with `syntax leaf=key` can select
 `third::N` through `{key}::N` and `Lane_third` through `Lane_{leaf}`.
 If the expression also reads `key::N`, check `first::N` and
 `third::N` separately. Editing either can change its result.
+Suppose the default call selects `Lane_left` and another public
+argument selects `Lane_third` through `Lane_{key}`. Check both
+layouts inside an unrelated loop such as `static for i in [left]`.
+If the loop binds `{key}` to `left`, that use selects only
+`Lane_left`.
 If no row selects a private code or layout, editing it leaves this
 pin unchanged.
 

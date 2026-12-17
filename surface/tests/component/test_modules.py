@@ -4521,8 +4521,8 @@ pub fragment Quote(place dst)
         def review(owner, provider):
             return request('api', path='lib.vive', source=owner, files={'reader.vive': provider})['fingerprint']
 
-        def observe(owner, provider, expected):
-            run = request('run', path='app.vive', source=caller, entry='probe',
+        def observe(owner, provider, expected, buyer=caller):
+            run = request('run', path='app.vive', source=buyer, entry='probe',
                           files={'lib.vive': owner, 'reader.vive': provider})
             self.assertEqual(run['observation']['result'], expected)
             return review(owner, provider)
@@ -4612,6 +4612,18 @@ pub fragment Read(place dst,syntax key,syntax next={key})
             base = observe(owner, source, 24)
             self.assertEqual(base, review(owner.replace('N=4', 'N=9'), source))
             self.assertNotEqual(base, review(owner, source.replace('u32', 'u64')))
+
+        offer = protected.replace('Quote(place dst)', 'Quote(place dst,syntax X=first)')
+        buyer = caller.replace('Quote(dst)', 'Quote(dst,`X`)')
+        widths = reader.split('pub fragment')[0] + """pub fragment Read(place dst,syntax key)
+  static for i in [left]
+    dst = sizeof<Lane_{key}>()
+"""
+        base = observe(offer, widths, 4, buyer)
+        self.assertNotEqual(base, review(offer, widths.replace('u32', 'u64')))
+        shadowed = widths.replace('for i', 'for {key}')
+        base = observe(offer, shadowed, 1, buyer)
+        self.assertEqual(base, review(offer, shadowed.replace('u32', 'u64')))
 
     def test_independent_inputs_keep_their_own_member_and_layout(self):
         caller = "import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst)\n"
