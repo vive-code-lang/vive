@@ -7425,6 +7425,14 @@ read a protected input `` syntax `pairs` `` as `` in {`pairs`} ``.
 Without another binding for `pairs`, `in {pairs}` reads that same
 protected collection.
 
+If the default is a static table with rows `A` and `B`, a caller
+can supply `[B,A]`. At `index == 1`, `sizeof<Size_{key}>()` reads
+`Size_B` with the default and `Size_A` with that override. Check
+both layouts before renewing the approval. With
+`sizeof<{key}_Size>()`, the leading label determines the supplying
+file. The default reads the provider's `B_Size`, while the override
+reads the caller's `A_Size`.
+
 An [imported worker](../tests/integration/compatibility/1.0/worker_defaults.vive)
 can take its parameter type, edit permission and field selection from
 the fragment's defining file. Look under `roles` in the template or

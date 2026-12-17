@@ -12792,6 +12792,33 @@ pub fragment Read(place dst,syntax rows=%s)
                 after = request("api", path="lib.vive", source=edit)
                 self.assertEqual(before["fingerprint"] != after["fingerprint"], expected != 0)
 
+    def test_a_list_override_can_reorder_layouts_in_a_default_table(self):
+        source = """static table Defaults
+  A
+  B
+type %s = u8[3]
+type %s = u8[6]
+fragment Take(place dst,syntax items)
+  dst = 0
+  static for i,key in items
+    static if i == 1
+      dst = sizeof<%s>()
+pub fragment Read(place dst,syntax rows=Defaults)
+  static for n in [0]
+    expand Take(dst,{rows})
+"""
+        for pattern, expected in (("Size_{key}", 9), ("{key}_Size", 11)):
+            a, b = (pattern.format(key=k) for k in ("A", "B"))
+            lib = source % (a, b, pattern)
+            edit = lib.replace("u8[3]", "u8[9]")
+            before = request("api", path="lib.vive", source=lib)
+            after = request("api", path="lib.vive", source=edit)
+            self.assertEqual(set(after["aliases"]), {a, b} if expected == 9 else {b})
+            self.assertEqual(before["fingerprint"] != after["fingerprint"], expected == 9)
+            app = f"import lib (Read)\ntype {a} = u8[11]\npub fn run() -> dst:word\n  expand Read(dst,[B,A])"
+            run = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+            self.assertEqual(run["observation"]["result"], expected)
+
     def test_helper_defaults_follow_a_supplied_column_beside_a_quoted_cell(self):
         lib = """codes Fee_left = rows=3
 bytefields Lane_left_rows 3 item:u8@0

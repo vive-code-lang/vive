@@ -7117,7 +7117,10 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
         (!fixed && arithmetic.any (fun k => (input? scope.get k).isSome) || (holeNames name).any fun key =>
           let slot := marker key
           let word := (input? typed slot).any (·.all (·.openWord))
-          (argument? scope.get slot).isSome && outerSlot key && !(fixed && word))
+          -- A replacement list can put another label at this index.
+          -- A leading hole gives the caller ownership of the name.
+          !stem.isEmpty && loops.any (fun l => openOrdinal view.supplied l && rowReads [l] slot) ||
+            (argument? scope.get slot).isSome && outerSlot key && !(fixed && word))
       let chosen := values.map fun a =>
         if !a.emitted then [a] else
         let terms := typeWords f.definitionId typed a.text columns?
