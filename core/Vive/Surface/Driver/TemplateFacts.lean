@@ -380,6 +380,7 @@ private def exclusiveFields? (books : String → Frame.Codes) (path : CallPath) 
   return fields
 
 private abbrev TypeOperands := Std.HashMap String (List Fixed)
+private abbrev IssuedTypes := Std.HashMap (Nat × List Nat) TypeOperands
 
 private def suppliedOrigin (file : String) (sites : Array Frame.RowOrigin) (t : Token) : Origin :=
   ((Frame.ownerAt? sites t.toSite).elim file (·.file),sites[t.toSite.sourceLine-1]!.number)
@@ -706,6 +707,7 @@ private structure Report where
   required? : Option (Std.HashSet String) := none
   layouts : List TypeSelection := []
   rowInputs : List IndexedRead := []
+  spellings : IssuedTypes := {}
 
 /-- Materialize the suppliers once, before looking up individual names. -/
 private structure CellSites where
@@ -769,6 +771,7 @@ private structure Reads extends Generated where
   reports : Std.HashMap UseId (String × Report) := {}
   initializers : Std.HashMap (Origin × List CallStep) (Thunk IssuedDefaults) := {}
   prices : Std.HashSet (Origin × List CallStep × List String) := {}
+  statements : Std.HashMap (Origin × String × List CallStep) IssuedTypes := {}
   clauses : Std.HashMap Origin (Option Scopes) := {}
   rowInputs : List IndexedRead := []
   cells : Constants := []
@@ -1833,6 +1836,7 @@ private structure CatalogReads where
   bytes : Constants := []
   fields : Constants := []
   columnTypes : List IndexedRead := []
+  spellings : IssuedTypes := {}
 
 private def fieldLabels (b : Review) (site : Origin) (known : Thunk Captured) (key : String) : Constants := Id.run do
   let target? := if key.front == '{' then catalogName site known.get key else some {site,text := Source.labelPath key}
@@ -4568,7 +4572,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
     (decls? : Option Reads := none) (outer? : Option Projection := none)
     (enclosing : Captured := {}) (issued := Core.deferredIndex fun _ => syntaxOperands f b scope)
-    (owners : Thunk (Thunk Links × Array OperandScope) := .pure (.pure {},#[])) : CatalogReads := Id.run do
+    (owners : Thunk (Thunk Links × Array OperandScope) := .pure (.pure {},#[]))
+    (shared? : Option IssuedTypes := none) : CatalogReads := Id.run do
   let links := Thunk.mk fun _ => if b.supplied.isEmpty then argumentLinks f else b.supplied
   let inputs := Thunk.mk fun _ => syntaxKeys f
   -- Catalog expansion has only built-in types. A separate statement
@@ -4615,6 +4620,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let price := selectorPrice links
   let hasSelector := hasSelector f price (indexedInputs b f scope) scope
   let shadows? := placeShadows? f
+  let mut spellings := shared?.getD {}
   let mut reached := []
   if f.body.any (fun text => hasSelector text || readsType issued text) then
     let scopes := (decls?.map (·.scopes)).getD {}
@@ -4724,7 +4730,17 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let typeRow := selected && f.statements &&
         (computed || guarded || assembled && (!scopes.words.isEmpty || view.callPath?.any fun p =>
           if loops.isEmpty then !p.multiple && !p.steps.isEmpty else p.selected))
-      let statement? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow scope else none
+      -- A closed invocation emits the same terminal names for every
+      -- operand that projects these exact headers. Resolve its full list once.
+      let slot? := if shared?.isNone || computed || !typeRow then none else
+        (Scopes.columnLines? (.pure scopes) i loops true true true).map
+          fun cols => (i,scopes.inputColumns f i cols)
+      let prior? := slot?.bind (spellings[·]?)
+      let statement? := if let some names := prior? then some ([],[],some names,false) else
+        if computed || typeRow then issuedBody? view scopes i loops computed typeRow scope else none
+      if let some k := slot? then
+        if let some (_,_,some names,_) := statement? then
+          if prior?.isNone && !names.isEmpty then spellings := spellings.insert k names
       let names? := statement?.elim (some ({} : TypeOperands)) fun (_,_,names,_) => names
       if let some names := names? then
         let (args,typed,columns?) := active?.getD (scope,{},none)
@@ -4884,7 +4900,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   -- select a declaration already named by another operand or default.
   let newTypes := reached.reverse.eraseDups.filterMap fun (_,name,ref) =>
     if explicit.contains ref && b.display ref.key == name then none else some ref
-  return {catalog with direct := reads,columnTypes,layouts := newTypes ++ explicit}
+  return {catalog with direct := reads,columnTypes,layouts := newTypes ++ explicit,spellings}
 
 private def groupedOperand (text : String) :=
   text.front == '(' && text.back == ')' || text.front == '[' && text.back == ']'
@@ -5783,7 +5799,8 @@ private def reportOperand (row : Json) (field source text : String) :=
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection)
     (selectors? : Option Scopes) (plan? : Option ControlPlan)
-    (enclosing : Captured) (reached : Reads) (fieldOnly initializerOnly : Bool) : Report := Id.run do
+    (enclosing : Captured) (reached : Reads) (fieldOnly initializerOnly : Bool)
+    (shared? : Option IssuedTypes) : Report := Id.run do
   let scope := b.inputs?.getD {}
   -- A type sees the whole invocation. A default sees only earlier arguments.
   let render := renderOperand f supplied (if b.callPath?.any (!·.closed) then none else b.initializerChoices?)
@@ -5858,7 +5875,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     let (route,r) := (defaultTuples f supplied known.get (.pure links)).run {tuples := reached.tuples}
     (route,r.tuples)
   let catalog := templateConstants f view known supplied
-    (fun i => positions[i]?.any omitted) body? outer? enclosing issued owners
+    (fun i => positions[i]?.any omitted) body? outer? enclosing issued owners shared?
   let required? := if !f.assembly && constrained then some ((reads?.getD {}).insertMany
     (uses.toList.map Frame.Family.unbraced)) else reads?
   let passed := args.flatMap fun p =>
@@ -5898,7 +5915,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let local_ := if rowInputs.isEmpty then catalog.columnTypes else
     catalog.columnTypes.filter (·.traversal?.all fun t => t.site == f.definitionId || t.marked)
   let catalog := {catalog with columnTypes := received ++ local_}
-  return ⟨catalog.report row b.display,constants catalog.cells,required?,catalog.layouts,rowInputs ++ remote⟩
+  return ⟨catalog.report row b.display,constants catalog.cells,required?,catalog.layouts,rowInputs ++ remote,catalog.spellings⟩
 
 /-- Restore a protected root before looking up an input or applying rows. -/
 private def selectorName (t : Token) :=
@@ -9127,6 +9144,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     priced := (← get).prices.contains key
                     unless priced do modify fun r => {r with prices := r.prices.insert key}
                 let next ← get
+                let path? := if cached?.isSome then none else callPath?.filter fun p => p.closed && p.selected && p.multiple
+                let key? := path?.map fun p => (p.root.definitionId,b.subject,p.steps)
+                let shared? := key?.map fun k => next.statements.getD k {}
                 let item := match cached? with
                   | some (_,item) => item
                   | none =>
@@ -9137,10 +9157,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                         Json.mkObj (templateInput p.input id)
                       {row := Json.mkObj [("inputs", .arr inputs)]} else
                     let displayed := if rebound then target.operands else operands
-                    let item := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} displayed supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
+                    let item := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} displayed supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly shared?
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?
                     {item with row,layouts := plainLayouts roles ++ item.layouts}
                 set {next with rowInputs := item.rowInputs ++ previous}
+                if let some key := key? then
+                  if item.spellings.size > (shared?.getD {}).size then
+                    modify fun r => {r with statements := r.statements.insert key item.spellings}
                 let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
                 -- Each branch has its own input requirements and instructions.
                 let required? := if branch then item.required? else none

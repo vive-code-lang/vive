@@ -7330,6 +7330,12 @@ pub fragment Choose(place dst)
         self.assertNotEqual(selected, review(cells.replace('Fee_Spare_side 4', 'Fee_Spare_side 5'), 35))
         self.assertEqual(selected, review(cells.replace('Fee_Spare_R 1', 'Fee_Spare_R 2'), 34))
 
+        # The same receiver binds a different list at the next call site.
+        two = cells.replace('[`side`])', '[`side`])\n      expand Forward(dst,{item},[`R`])')
+        selected = review(two, 3241)
+        self.assertNotEqual(selected, review(two.replace('Fee_Spare_R 1', 'Fee_Spare_R 3'), 3243))
+        self.assertEqual(selected, review(two.replace('Fee_Fresh_L 2', 'Fee_Fresh_L 3'), 3241))
+
         direct = """codes Fee_Fresh_L = N=1
 codes Fee_Spare_R = N=2
 codes Fee_Spare_L = N=3
