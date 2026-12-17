@@ -3,7 +3,7 @@ fn claim(take msg:owner, gate:word) -> msg ! reason:word, msg
     fail 7, move msg
   return move msg
 pub fn main(n gate:word):word
-  msg := owner.from(n)?
+  msg := owner.from(n)
   accepted := try claim(move msg, gate)
     else(code, recovered) =>
       using recovered

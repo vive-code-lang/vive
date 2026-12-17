@@ -51,10 +51,10 @@ pub fn main(src table:bytes):word
 '''
 HEAP = '''import std.binary_heap (heap_init, heap_push, heap_pop)
 pub fn main(keys:bytes):word
-  using heap := heap_init<word>(keys.len)?
+  using heap := heap_init<word>(keys.len)
   for i in ..keys.len
     key := word(keys[i])
-    heap_push(edit heap, move key)?
+    heap_push(edit heap, move key)
   result := 0
   while try invoke heap_pop(edit heap, item)
     result = result * 10 + item
@@ -130,7 +130,7 @@ def check(vive, work):
     probe('changed-caller-layout', ['hex:990102030405060708'], 0x04030201)
     source.write_text('''import "fees.vive" (Make)
 instantiate Make Out 0||true
-pub fn main():word => Out_A(0)? +% Out_B(0)?
+pub fn main():word => Out_A(0) +% Out_B(0)
 ''')
     for name, supplier, expected in guard_cases():
         (work / 'fees.vive').write_text(supplier)

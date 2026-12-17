@@ -14,7 +14,7 @@ FORWARD = '''record Input base limit:word derive copy forget
 fn add(base limit:word):word => base + limit
 pub fn main(limit:word):word
   packet := Input(3, 99)
-  return add(..packet, limit: limit)?
+  return add(..packet, limit: limit)
 '''
 EDIT = '''fn bump(edit left right:word)
   left += 1
@@ -22,7 +22,7 @@ EDIT = '''fn bump(edit left right:word)
 pub fn main(n:word):word
   a := n
   b := 0
-  bump(edit a, edit b)?
+  bump(edit a, edit b)
   return a + b
 '''
 RECOVER = '''fn claim(n:word) -> id:word ! reason:word
@@ -38,20 +38,20 @@ pub fn main(n:word):word
 UPDATE = '''fn step(x delta:word):word => x + delta
 pub fn main(n:word):word
   x := n
-  x = step(x, 1)?
+  x = step(x, 1)
   return x
 '''
 OFFSET = '''domain ByteOffset = 0..=word.max
 domain CellIndex = 0..=word.max
-fn fetch(src:bytes, pos:ByteOffset):word => src.u16be[@word(pos)?]
+fn fetch(src:bytes, pos:ByteOffset):word => src.u16be[@word(pos)]
 pub fn main(src:bytes, n:word):word
-  return fetch(src, ByteOffset(n)?)?
+  return fetch(src, ByteOffset(n))
 '''
 WIDTH = '''type Wide = u16
 type Alias = Wide
 fn high<T:integer>(x:T):T => T.max
-fn relay<T:integer>(x:T):T => high<T>(x)?
-pub fn main():word => word(relay<Alias>(0)?)?
+fn relay<T:integer>(x:T):T => high<T>(x)
+pub fn main():word => word(relay<Alias>(0))
 '''
 EXITS = '''fn split n:word -> low high:u8, count:word ! count, tag code:u8
   if n > 255 fail n, 2, 253
@@ -63,7 +63,7 @@ pub fn main(n:word):word
   return count * 65536 + word(tag) * 256 + word(code)
 '''
 WIDEN = '''fn bump<T:integer>(n:T):T => n +% 1
-pub fn main(n:u8):word => word(bump<u8>(..)?)?
+pub fn main(n:u8):word => word(bump<u8>(..))
 '''
 MAX = str(2**64 - 1)
 
@@ -89,7 +89,7 @@ def run(vive, path):
         ('modes', EDIT, 'edit left right:word', 'edit(left right:word)', [('4', 7), (MAX, None)]),
         ('recovery', RECOVER, 'match try claim(n)\n    err(code) => return code\n    ok(id) => return id + 1',
          'id := try claim(n)\n    else(code) => return code\n  return id + 1', [('0', 7), ('2', 3), (MAX, None)]),
-        ('update', UPDATE, 'x = step(x, 1)?', 'x .= step(1)?', [('4', 5), (MAX, None)]),
+        ('update', UPDATE, 'x = step(x, 1)', 'x .= step(1)', [('4', 5), (MAX, None)]),
     ]:
         if source.count(old) != 1:
             raise ValueError(name)
