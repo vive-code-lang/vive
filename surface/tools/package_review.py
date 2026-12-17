@@ -5,6 +5,7 @@ from contextlib import closing
 from dataclasses import dataclass
 import hashlib
 import json
+from itertools import chain
 from pathlib import Path
 import sys
 import time
@@ -29,6 +30,7 @@ class Snapshot:
     inputs: dict
     receipts: list
     direct_calls: dict | None
+    steps: dict | None = None
 
     def verify(self):
         if not files_current(self.inputs) or any(not sources_current(pkg, row) for pkg, row in self.receipts):
@@ -52,7 +54,16 @@ def _direct_calls(body, nodes):
                    types=call['types'], success=step['yes'], refusal=step['no'])
 
 
-def snapshot(root, features, binary, compiler, work, *, explain_calls=False):
+def _checked_steps(body):
+    """Keep physical slot order and executable operations, not source locations."""
+    decl = body['decl']
+    slots = [{key: arg[key] for key in ('name', 'ty', 'live', 'binding', 'loanFrom', 'otherOrigins')
+              if key in arg} for arg in chain(decl['args'], decl['locals'])]
+    return dict(slots=slots, inputs=len(decl['args']), success=decl['yes'], refusal=decl['no'],
+                code=body['code'])
+
+
+def snapshot(root, features, binary, compiler, work, *, explain_calls=False, explain_steps=False):
     started = time.time_ns()
     packages = resolve(root, features)
     inputs = file_stamps(path for pkg in packages for path in pkg.manifest_inputs)
@@ -73,6 +84,7 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False):
         nodes = images.call_graph(packages, None)['nodes']
         workers, effects = {}, {}
         direct_calls = {} if explain_calls else None
+        steps = {} if explain_steps else None
         for pkg in packages:
             for member, key in images.members(pkg, names=nodes):
                 name = member['signature']['name']
@@ -81,15 +93,19 @@ def snapshot(root, features, binary, compiler, work, *, explain_calls=False):
                 if key:
                     body = images.encoded_body(key)
                     digest.update(body.encode())
+                    if explain_calls or explain_steps:
+                        checked = json.loads(body)
+                    if explain_steps:
+                        steps[name] = _checked_steps(checked)
                     if explain_calls:
-                        calls = list(_direct_calls(json.loads(body), nodes))
+                        calls = list(_direct_calls(checked, nodes))
                         if calls:
                             direct_calls[name] = calls
                 workers[name] = digest.digest()
         providers = {p.identity: p.providers for p in packages if p.providers}
         receipts = [(packages[i], row) for i, row in project.receipts]
         return Snapshot(package.identity, contracts, providers, exports, effects, nodes, workers, inputs,
-                        receipts, direct_calls)
+                        receipts, direct_calls, steps)
 
 
 def differences(old, new):
@@ -132,6 +148,32 @@ def effect_changes(before, after):
         yield name, fields
 
 
+def _step_changes(old, new):
+    """Align by physical index, never by a heuristic source correspondence."""
+    for name, delta in differences(old, new):
+        left = delta.get('before', {})
+        right = delta.get('after', {})
+        change = {}
+        for field in ('inputs', 'success', 'refusal'):
+            if left.get(field) != right.get(field):
+                change[field] = dict(before=left.get(field), after=right.get(field))
+        for field, index in (('slots', 'slot'), ('code', 'pc')):
+            a, b = left.get(field, ()), right.get(field, ())
+            rows = []
+            for i in range(max(len(a), len(b))):
+                if i < len(a) and i < len(b) and a[i] == b[i]:
+                    continue
+                row = {index: i}
+                if i < len(a):
+                    row['before'] = a[i]
+                if i < len(b):
+                    row['after'] = b[i]
+                rows.append(row)
+            if rows:
+                change[field] = rows
+        yield name, change
+
+
 def compare(before, after):
     if before.package != after.package:
         raise ValueError('compare the same package name and version')
@@ -166,14 +208,20 @@ def compare(before, after):
         report['changed_direct_calls'] = [
             dict(worker=name, callers=describe([name]), **delta)
             for name, delta in differences(before.direct_calls, after.direct_calls)]
+    if before.steps is not None and after.steps is not None:
+        report['changed_steps'] = [
+            dict(worker=name, callers=describe([name]), **delta)
+            for name, delta in _step_changes(before.steps, after.steps)]
     return report
 
 
-def review(old, new, features=(), *, explain_calls=False):
+def review(old, new, features=(), *, explain_calls=False, explain_steps=False):
     binary = compiler_binary()
     with package_compiler(binary) as compiler, TemporaryDirectory(prefix='vive-review-') as tmp:
-        before = snapshot(old, features, binary, compiler, Path(tmp), explain_calls=explain_calls)
-        after = snapshot(new, features, binary, compiler, Path(tmp), explain_calls=explain_calls)
+        before = snapshot(old, features, binary, compiler, Path(tmp),
+                          explain_calls=explain_calls, explain_steps=explain_steps)
+        after = snapshot(new, features, binary, compiler, Path(tmp),
+                         explain_calls=explain_calls, explain_steps=explain_steps)
         result = compare(before, after)
         before.verify()
         after.verify()
@@ -186,10 +234,12 @@ def main(argv=None):
     parser.add_argument('new', type=Path)
     parser.add_argument('--feature', action='append', default=[])
     parser.add_argument('--explain-calls', action='store_true', help='compare checked direct call slots and exits')
+    parser.add_argument('--explain-steps', action='store_true', help='compare checked slots, exits and instructions')
     parser.add_argument('--check-contracts', action='store_true', help='exit 1 on public contract changes')
     args = parser.parse_args(argv)
     try:
-        report = review(args.old, args.new, args.feature, explain_calls=args.explain_calls)
+        report = review(args.old, args.new, args.feature, explain_calls=args.explain_calls,
+                        explain_steps=args.explain_steps)
     except (ValueError, OSError, KeyError) as error:
         print(json.dumps(dict(status='rejected', message=str(error))), file=sys.stderr)
         return 2

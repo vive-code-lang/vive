@@ -95,6 +95,41 @@ class PackageReview(unittest.TestCase):
         self.assertEqual(after['places'][:2], ['base', 'base'])
         self.assertNotEqual(after['success'], after['refusal'])
 
+    def test_intermediate_width_is_visible_across_an_unchanged_public_frame(self):
+        for root, width in ((self.old, 'u8'), (self.new, 'u16')):
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="width"\nversion="1"\n')
+            (root / 'lib.vive').write_text(
+                f'fn bump(n:{width}):{width} => n +% 1\n'
+                f'pub fn main(n:u8):word => word(bump({width}(n)?)?)?\n')
+        report = json.loads(subprocess.check_output([
+            sys.executable, '-B', '-m', 'surface.tools.package_review', self.old, self.new,
+            '--explain-steps', '--explain-calls'], cwd=ROOT))
+        self.assertFalse(any(key.startswith('frame') for key in report['changed_contracts'].get('main', {})))
+        change, = [row for row in report['changed_steps'] if 'width@1/lib.vive::bump' in row['callers']]
+        first = next(row for row in change['code'] if row['pc'] == 0)
+        for side, width, maximum in [('before', 'u8', 255), ('after', 'u16', 65535)]:
+            op = first[side]['step']['op']['scalar']['instr']['integer']['op']
+            self.assertEqual(op['fn'], 'wrapAdd')
+            self.assertEqual(op['src'], {'width': width, 'signed': False})
+            self.assertEqual(op['dst']['hi'], maximum)
+        self.assertNotIn('changed_steps', review(self.old, self.new))
+        self.assertEqual(review(self.new, self.new, explain_steps=True)['changed_steps'], [])
+
+    def test_changed_borrow_origin_and_slot_removal(self):
+        for root, origin in ((self.old, 'left'), (self.new, 'right')):
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="view"\nversion="1"\n')
+            (root / 'lib.vive').write_text('pub record Row n:word\n'
+                                           f'pub fn lend(left right:&Row) -> item:&word@{origin} => &{origin}.n\n')
+        change, = review(self.old, self.new, explain_steps=True)['changed_steps']
+        loan = next(row for row in change['slots'] if row['slot'] == 2)
+        self.assertEqual((loan['before']['loanFrom'], loan['after']['loanFrom']), ('left', 'right'))
+        (self.new / 'lib.vive').write_text('pub fn main():word => 1\n')
+        changes = review(self.old, self.new, explain_steps=True)['changed_steps']
+        removed = next(row for row in changes if 'view@1/lib.vive::lend' in row['callers'])
+        self.assertTrue(all('after' not in row for row in removed['code']))
+        self.assertIn('item', removed['success']['before'])
+        self.assertIsNone(removed['success']['after'])
+
     def test_checked_spacing_preserves_literals_comments_and_adjacent_syntax(self):
         source = self.work / 'input.vive'
         original = b'''fn first<T>( x:T ,y:T ):T => x

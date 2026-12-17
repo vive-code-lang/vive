@@ -233,6 +233,19 @@ include temporaries and can change after an unrelated edit. This is not
 a source evaluation trace: indirect calls, inlined operations and bodies
 unavailable in an archive need separate review.
 
+Add `--explain-steps` when you need to distinguish a forwarded byte
+addition from an addition widened to a word. `changed_steps` compares
+available checked bodies by worker, physical `slot` and instruction `pc`.
+Read an integer operation's `fn`, `src` and `dst` to check wrapping,
+signedness and bounds, then follow `yes` and `no` for its continuations.
+Look for `loanFrom` on a changed borrowed result and `binding` on a
+changed input. `inputs` counts argument slots including vacant outputs;
+`success` and `refusal` list the declared live names on each exit.
+A missing side of a code or slot row means the index exists on only one
+side. Insertions can shift later indices. A body becoming unavailable
+can look like a removal. This is a structural comparison, not an
+execution trace or a proof that unchanged slots have the same values.
+
 Check `changed_providers` even if the public contract stayed fixed.
 `changed_workers` compares origins, checked bodies and call edges, including
 private helpers. `affected_callers` walks the previous and proposed graphs,
