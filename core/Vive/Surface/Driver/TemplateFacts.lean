@@ -8986,9 +8986,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 (holes.zip values).foldl (init := inherited) fun slots (k,v) =>
                   if v == k && free.contains k then slots else
                   let value := (bound[k]?).getD (if projectedSlots then suppliedValue k v else supply v none)
-                  let value := if (input? inputs.get k).isSome then
-                    value.map fun a => {a with suppliedColumn := true}
-                    else value
+                  let renamed := (input? inputs.get k).any fun key =>
+                    !(links.get[key]?).any (fun a => a.kind == .fixed && a.text == key)
+                  let value := if renamed then value.map fun a => {a with suppliedColumn := true} else value
                   slots.insert k value
               -- A marked column can fill a list or supply a name's leading segment.
               let fixed := Thunk.mk fun _ => literals slots

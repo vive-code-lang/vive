@@ -6571,7 +6571,9 @@ unused `tag_two` declaration leaves that approval intact.
 If the receiver also declares `syntax kind=info`, it can name
 that inner column `info`. A caller’s `static for kind in [two]`
 then supplies `{kind}` in the heading and selects `tag_two`.
-Review includes that declaration too.
+Review includes that declaration too. If a private helper declares
+`syntax kind` and the receiver passes the literal `kind`, the column
+keeps its name and selects only `tag_one`.
 
 In `fn(val tag_{slot} other:u8,edit pre_{slot}.bb.work:Holder):word`,
 both `tag_q` and `other` have the written type `u8`. The last

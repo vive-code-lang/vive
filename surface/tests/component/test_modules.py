@@ -870,11 +870,17 @@ pub fn run() -> dst:word
         caller = outside.replace("Read(dst)", "Read(dst,[q])")
         renamed = nested.replace("syntax keys)", "syntax keys,syntax kind=info)")
         ambient = caller.replace("  expand Read", "  static for kind in [two]\n    expand Read")
+        fixed_name = renamed.replace("pub fragment Read(", "fragment Rows(") + """pub fragment Read(place dst,syntax keys)
+  expand Rows(dst,keys,kind)
+"""
+        fixed_pin = pin(fixed_name)
         before, open_pin = pin(nested), pin(renamed)
         self.assertEqual((run(nested, caller), run(renamed, ambient)), (709, 709))
         files["picker.vive"] = records + tags.replace("tag_two:u16", "tag_two:u8")
         self.assertEqual(before, pin(nested))
         self.assertNotEqual(open_pin, pin(renamed))
+        self.assertEqual(run(fixed_name, ambient), 709)
+        self.assertEqual(fixed_pin, pin(fixed_name))
         with self.assertRaisesRegex(Diagnostic, "outside u8"):
             run(renamed, ambient)
         files["picker.vive"] = records + tags.replace("tag_one:u16", "tag_one:u8")
