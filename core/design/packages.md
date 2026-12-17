@@ -6399,6 +6399,19 @@ when only `width` appears in the resulting assignment. This also
 applies if you use `static enabled := N == pick` followed by
 `static if enabled` to select the tuple. A protected
 column that enables the test can also supply a name to a helper.
+When an instruction such as `type.size(dst, Role_{key})` selects a
+type, look for its layout among the fragment’s referenced types.
+This also applies to a family that emits a function or procedure.
+If that family declares `type Role_{key} = u8[3]` and its worker
+reads that type, the external namesake stays private.
+A public input can also select the operation in `type.{op}` or supply
+its whole name, as in `syntax query=type.size` and `{query}(dst, Role_{key})`.
+If one input spells both names in `type.{key}(dst, Role_{key})`,
+only layout operations select corresponding types. For example,
+`size` selects `Role_size` and `align` selects `Role_align`.
+If `type` is an import alias, a value arm can call its `size` worker
+and pass a place. The namesake layout stays private even when you
+forward that expression to another fragment.
 If a guarded helper receives a protected caller column as
 `static key`, check the helper’s layout for `sizeof<{key}_Size>()`.
 A second `static for key in [{key}]` copies that value, so the

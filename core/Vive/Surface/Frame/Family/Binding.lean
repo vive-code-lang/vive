@@ -849,13 +849,14 @@ def typeShape (ts : Array Token) (counts : Array Dimension.Count) : Array Token 
 
 /-- A layout instruction takes a place and a type. The last statement
     already has its row limit. A test stops before the inline branch. -/
-def layoutOperand? (ts : Array Token) (j : Nat) (last? : Option Nat := none) : Option (Nat × Nat) := do
-  guard (j+3 < ts.size && ts[j]!.text == "type" && ts[j+1]!.text == "." &&
-      (Source.LayoutQuery.fromOp? ("type." ++ ts[j+2]!.text)).isSome)
+def layoutOperand? (ts : Array Token) (j : Nat) (last? : Option Nat := none)
+    (supplied? : Nat → Option Nat := fun _ => none) : Option (Nat × Nat) := do
+  let arg ← if j+3 < ts.size && ts[j]!.text == "type" && ts[j+1]!.text == "." &&
+      (Source.LayoutQuery.fromOp? ("type." ++ ts[j+2]!.text)).isSome then some (j+3) else supplied? j
   let stop := last?.getD (Logical.Calls.segmentEnd ts j (some j))
-  let first := if ts[j+3]!.text == "(" then
-      (Logical.Calls.through stop (fun k => ts[k]!.text != ",") (j+4))+1
-    else Logical.Calls.through stop (Logical.Calls.adjacent ts) (j+4)
+  let first := if ts[arg]!.text == "(" then
+      (Logical.Calls.through stop (fun k => ts[k]!.text != ",") (arg+1))+1
+    else Logical.Calls.through stop (Logical.Calls.adjacent ts) (arg+1)
   return (first,stop)
 
 /-- Index type positions while crossing complete applications as units.
@@ -892,13 +893,16 @@ where
 
 /-- A value call can select an imported function named `type.size`.
     Only the tested and the inline instruction heads select a type. -/
-def layoutTypes (ts : Array Token) (kind : Logical.Layout.RowKind) :=
+def layoutOperands (ts : Array Token) (kind : Logical.Layout.RowKind) (read : Nat → Option Nat → Option α) : List α :=
   if kind matches .valueArm then [] else
   let first := (Logical.callMarker? ts kind).elim 0 (·+1)
   if first ≥ ts.size then [] else
-  let test := (Logical.Calls.testHead? ts first).bind (fun j => layoutOperand? ts j)
-  let body := layoutOperand? ts (Logical.Calls.inlineStart ts first ts.size) (some ts.size)
+  let test := (Logical.Calls.testHead? ts first).bind (fun j => read j none)
+  let body := read (Logical.Calls.inlineStart ts first ts.size) (some ts.size)
   test.toList ++ body.toList
+
+def layoutTypes (ts : Array Token) (kind : Logical.Layout.RowKind) :=
+  layoutOperands ts kind fun j last? => layoutOperand? ts j last?
 
 def typedCounts (ts : Array Token) (indented : Bool) (header := 0) (kind := Logical.Layout.RowKind.statement) :=
   let counts := Dimension.uses ts

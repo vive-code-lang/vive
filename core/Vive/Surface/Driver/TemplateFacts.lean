@@ -132,6 +132,7 @@ private def publicSupply : Frame.TemplateInput → Supply
 private structure TypeSelection where
   key : String
   selector? : Option String := none
+  operation? : Option String := none
   deriving BEq, Hashable
 
 private def plainLayouts (keys : List String) : List TypeSelection :=
@@ -975,6 +976,7 @@ private structure Reads extends Generated where
   offers : List Selection := []
   tuples : Array OperandScope := #[]
   workerRoles : Std.HashMap Origin Frame.PlaceTypes := {}
+  localTypes? : Option (Nat → String → Bool) := none
   localCodes? : Option (Nat → String → Bool) := none
   localTables? : Option (Nat → String → Bool) := none
   delegated : Bool := false
@@ -2701,7 +2703,7 @@ private def matched (names : Frame.TypeNames) (lookup : String → Option String
     let keys := names.bindings.keys.toArray
     let selected := if let some test := test? then keys.filter test else choices term fun _ => keys
     let selected := selected.qsort (· < ·)
-    selected.toList.filterMap fun n => (lookup n).map fun key => ⟨key,some n⟩
+    selected.toList.filterMap fun n => (lookup n).map fun key => {key,selector? := some n}
   else (lookup term).toList.map fun key => {key,selector? := if selected then some term else none}
 
 /-- A fixed operand binds before the generated declaration introduces its type parameters. -/
@@ -2823,8 +2825,10 @@ private def staticUses (f : Frame.DeclarationFamily) :=
     else p.default?.elim used (mentions keys used)
 
 private def readsType (issued : Thunk TypeOperands) (text : String) :=
-  (text.contains '(' || text.contains '.' || text.contains ':') &&
-    !Frame.FamilyDirective.starts text.toSubstring.trimLeft "expand" && (text.contains '{' || text.contains '`' || !issued.get.isEmpty)
+  let head := text.toSubstring.trimLeft
+  !Frame.FamilyDirective.starts head "expand" && (text.contains '{' || text.contains '`' || !issued.get.isEmpty) &&
+    (text.contains '(' || text.contains '.' || text.contains ':' ||
+      (Source.lineTokens head).any (fun word => word.front == '{' || issued.get.contains word))
 
 private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thunk Captured)
     (closed : Bool) (ty : String)
@@ -3073,6 +3077,16 @@ private structure BoundFields where
   exact : Bool
   prefixes : List String
 
+-- A shared spelling must select both the operation and its type on the
+-- same row. Separate inputs stay independently overridable.
+private def operationFilter? (heads : Array String) (alternatives : List (String × String)) :
+    Option (String → Bool) := do
+  guard (alternatives.all fun (head,key) => (holeNames head).any (holeNames key).contains)
+  let patterns := alternatives.map fun (head,key) => head ++ " " ++ key
+  return fun label =>
+    let candidates := heads.map fun h => h ++ " " ++ label
+    patterns.any fun key => !(choices key fun _ => candidates).isEmpty
+
 /-- Follow complete field paths on the same rows that bind the
     invocation. An open operand still needs its symbolic choices. -/
 private def issuedLayouts? (b : Review) (path : CallPath)
@@ -3296,12 +3310,56 @@ private def numericProperty? (name : String) (called caller : Bool) : Option Boo
     else (NumericMember.named? name).isSome
   if numeric then some false else none
 
+private def layoutOps :=
+  (#[(.size : Source.LayoutQuery),.align,.plain,.width,.bitMask,.msbMask,.signed,
+     .fractionBits,.exponentBits,.bias]).map Source.LayoutQuery.op
+
+private def layoutHead (op : String) :=
+  (Source.LayoutQuery.fromOp? op).isSome || op.contains '{' && !(choices op fun _ => layoutOps).isEmpty
+
+/-- A physical procedure can write the operation after a label or
+    without indentation. Read the same words as its procedure body. -/
+private def physicalLayout? (issued : Thunk TypeOperands) (row : String) : Option String := do
+  let (label?,op :: _ :: _ :: _) := Source.statement (Source.lineTokens row.toSubstring.trimLeft) | none
+  guard (layoutHead op || issued.get.contains op)
+  return if label?.isNone then row else (row.toSubstring.trimLeft.dropWhile (!·.isWhitespace)).toString
+
+private def layoutFilter? (args : Thunk Captured) (loops : List Frame.Family)
+    (name : TypeSelection) : Option (String → Bool) := do
+  let op ← name.operation?
+  let bind := symbolicColumns args loops
+  let pair := fun (r : String × String) row => (bind r.1 row,bind r.2 row)
+  let alternatives := (loopRows pair args loops (op,name.key)).2
+  operationFilter? layoutOps alternatives.toList
+
+/-- An inline layout instruction can be a match arm. The enclosing
+    match determines whether its head instead calls a value worker. -/
+private def armKind (f : Frame.DeclarationFamily) (line : Nat) (selector : String → String) : Frame.Logical.Layout.RowKind := Id.run do
+  let mut indent := Frame.FamilyBody.padding f.body[line]!
+  for off in [:line] do
+    let row := f.body[line-off-1]!
+    let margin := Frame.FamilyBody.padding row
+    if margin ≥ indent || !Frame.FamilyBody.content row then continue
+    let ts := (codeTokens f.definitionId row).pop
+    if ts.isEmpty then continue
+    if Frame.FamilyDirective.control row.toSubstring.trimLeft then
+      indent := margin
+      continue
+    let header := Frame.rowTemplate ts
+    let first := selector header[0]!.text
+    let header := if first == "match" || first.contains '{' && !(choices first fun _ => #["match"]).isEmpty then
+        header.modify 0 fun t => {t with text := "match"}
+      else header
+    let parent := Frame.Logical.Layout.Line.read header true
+    return Frame.Logical.Layout.rowKind indent (Frame.Logical.Layout.enter parent indent [])
+  return .statement
+
 /-- Follow the types of layouts and conversions in source order. A forwarded
     expression and its type operands can come from different files. -/
 private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List Frame.Family)
     (known : Thunk Captured) (text : String) (expressions : Links)
     (static_ := false) (caller := false) (issued : TypeOperands := {})
-    (initializer := false) (slots : Keys := {}) (prior : Thunk TypeOperands := .pure {}) : List TypeSelection := Id.run do
+    (initializer := false) (slots : Keys := {}) (prior : Thunk TypeOperands := .pure {}) (row? : Option Nat := none) : List TypeSelection := Id.run do
   let b := if initializer || b.initializerChoices?.isNone then b else {b with initializerChoices? := none}
   unless caller || !issued.isEmpty || text.contains '.' || text.contains '(' || !expressions.isEmpty do return []
   unless b.hasTypes.get do return []
@@ -3388,7 +3446,25 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List
   let start := if !issued.isEmpty && Source.Bodies.logicalHead text.toSubstring.trimLeft then
       (Frame.Logical.Layout.Line.firstIndex? ts (fun _ t => t.text == "=>") 0).getD ts.size else 0
   let field := Core.deferredIndex fun _ => layoutSelectors f b (layoutInputs types) ts fun _ => f.definitionId
+  -- Only a layout instruction's second operand is a type. A value
+  -- expression can call an imported procedure named type.size.
+  let instructions := row?.elim [] fun line =>
+    let kind := if ts.any (·.text == "=>") then armKind f line selector else .statement
+    Frame.RowBinding.layoutOperands ts kind fun j last? => do
+      let token ← ts[j]?
+      guard (token.text == "type" || token.text.contains '{' || known.get.contains token.text)
+      let (_,extra) := Frame.Logical.signatureAt ts j
+      let next := j+extra+1
+      let op := selector (spelling j next)
+      guard (next < ts.size && layoutHead op)
+      let (first,stop) ← Frame.RowBinding.layoutOperand? ts j last? (fun _ => some next)
+      return (first,stop,op)
   for i in [start:ts.size] do
+    if let some (_,stop,op) := instructions.find? (·.1 == i) then
+      if let .ok (true,c) := Pass.finish (Frame.skipWord [",",")"]) {path := site.1,tokens := ts,pos := i} then
+        let roots := refs (spelling i (min c.pos stop))
+        let roots := if !op.contains '{' then roots else roots.map fun r => {r with operation? := some op}
+        out := roots :: out
     if i > 0 && (ts[i-1]!.text matches "." | "::") then
       if issued.isEmpty && ts[i-1]!.text == "." then
         if !field.get[i]!.isEmpty then out := field.get[i]! :: out
@@ -7066,8 +7142,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let used := if properties.isEmpty || call then {} else
         mentions properties {} grouped
       unless indexed || selected || !used.isEmpty do continue
-      unless f.statements || site.any (·.body?.isSome) ||
-          Source.Bodies.logicalHead text.toSubstring.trimLeft do continue
+      let body := f.statements || site.any (·.body?.isSome) || Source.Bodies.logicalHead text.toSubstring.trimLeft
+      let physical? := if selected && (!body || grouped.contains ':') then physicalLayout? issued grouped else none
+      unless body || physical?.isSome do continue
+      let grouped := physical?.getD grouped
       unless scopes.sites[i]?.all (fun k => margins[k]!.isSome) do continue
       valueReads := valueReads.insertMany used.toList
       -- An ordinary branch can end a place's lifetime inside a
@@ -7158,10 +7236,17 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           let view := if bindings.isEmpty then view else {view with supplied := bindings}
           typed := completedTypes f view inputs scope loops spelling typed names columns?
         unless typed.isEmpty do
-          for name in layoutTypes view f loops args spelling {} (issued := typed) do
+          for name in layoutTypes view f loops args spelling {} (issued := typed) (row? := some i) do
+            let allowed? := layoutFilter? args loops name
+            -- A local prefix can select an emitted sibling. A whole
+            -- supplied name still binds at its own definition.
+            let local? := if name.key.front != '{' && name.key.contains '{' then
+                decls?.bind (·.localTypes?) else none
             for a in typeWords f.definitionId typed name.key columns? do
               for ref in offeredTypes view typed a do
-                reached := (a.site.1,ref.selector?.getD a.text,ref) :: reached
+                let label := ref.selector?.getD a.text
+                if a.site.1 == f.file && local?.any (fun issued => issued i name.key || issued i label) then continue
+                if allowed?.all (fun test => test label) then reached := (a.site.1,label,ref) :: reached
       unless indexed do continue
       if f.statements && nextPrice ≤ i && hasColumnMember (!loops.isEmpty) grouped then
         let (stop,members) := directPrices view f scopes i loops stable
@@ -8832,7 +8917,7 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
         let scope := suppliedOrigin file sites ts[i]!
         for name in (choices owner (fun _ => (b.names scope.1).nominals.keys.toArray)).qsort (· < ·) do
           let some key := (b.providers scope.1).nominal? name | continue
-          layouts := (scope.1,(⟨key,some name⟩ : TypeSelection)) :: layouts
+          layouts := (scope.1,({key,selector? := some name} : TypeSelection)) :: layouts
     return (({direct,columnTypes,layouts := layouts.reverse.eraseDups} : OperandSelections),needed)
   let forwarded? := guarded?.bind fun _ => path.call?.get
   let selected := (path.guarded?.getD path.call?).get.elim empty (project mixed forwarded? false)
@@ -11915,6 +12000,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       else some (issuedNames f selected identity local_ inventory.get members names)
     fun (site : Nat) name => mask.get.any fun keys => keys[selected.sites[site]?.getD 0]!.contains name
   let issued := localNames (·.nominal) (Thunk.mk fun _ => owner.bindings.keys.toArray)
+  if products then modify fun r => {r with localTypes? := some issued}
   -- The ordered sibling map already covers headings at the root.
   -- Only nested declarations need the loop and branch inventory.
   if products && selected.groups.any (fun g => g.body?.isNone && g.fields?.isNone) 1 then

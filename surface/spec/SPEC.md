@@ -3368,7 +3368,14 @@ expression ``type.size(3,xs[K.`len`]?)?`` calls `metrics.size`. If a
 local array shares the name `K`, this index uses the array’s length.
 In `n = match key`, the same call can supply an arm’s value.
 A statement arm such as `0 => type.size(n,array<u8,K::*.len>)` uses
-the catalog count in the layout instruction. A tested query such as
+the catalog count in the layout instruction. A fragment or declaration
+family reports layouts selected by its inputs in instruction operands,
+including instructions inside generated procedures. If the same input
+selects the operation and the operand, both must match on one row.
+When the family itself declares the selected type, the layout read
+does not expose a private namesake in the supplying file.
+A value arm that passes a place to `metrics.size` leaves its namesake
+layout private. A tested query such as
 `for item in pair where try type.size m array<u8,K::*.len+1>` uses the same rule.
 With a two-member code family `Width`, `sizeof<u8[(Width::*.len+1)*2]>()`
 returns 6. Spaces around operators and parentheses are optional.

@@ -5812,6 +5812,64 @@ pub fn run(edit data:mutbytes):word
                       entry="run", inputs=["hex:aaaaaaaaaaaaaaaa"])
         self.assertEqual(run["observation"]["mutableBytes"], [[2, 1, 1, 2, 170, 170, 170, 170]])
 
+    def test_generated_procedures_review_only_layouts_supplied_outside_the_family(self):
+        for sibling in (False, True):
+            caller = "" if sibling else "type Lane_A = u8[11]\n"
+            app = f"import lib (Build)\n{caller}instantiate Build main A\n"
+            declaration = "  type Lane_{key} = u8[13]\n" if sibling else ""
+            reports = []
+            for size in (7, 8):
+                lib = f"""type Lane_A = u8[{size}]
+pub family Build name key
+{declaration}  pub proc name in dst?:word ok = dst err =
+    measure: type.size dst Lane_{{key}}
+    return ok
+  end
+"""
+                run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="main")
+                self.assertEqual(run["observation"]["result"], 13 if sibling else size)
+                reports.append(request("api", path="lib.vive", source=lib)["fingerprint"])
+            self.assertEqual(reports[0] == reports[1], sibling)
+
+    def test_a_layout_selected_by_an_operation_word_needs_a_matching_operation(self):
+        for op, key in (("key", "size"), ("op", "off")):
+            app = f"import lib (Read)\npub fn main() -> dst:word\n  expand Read(dst,{key})\n"
+            reports = []
+            for size in (7, 8):
+                lib = f"""type Lane_size = u8[5]
+type Lane_off = u8[{size}]
+pub fragment Read(place dst,syntax key,syntax op=size)
+  type.{{{op}}}(dst,Lane_{{key}})
+"""
+                run = request("run", path="app.vive", source=app, files={"lib.vive": lib}, entry="main")
+                self.assertEqual(run["observation"]["result"], size if op == "op" else 5)
+                reports.append(request("api", path="lib.vive", source=lib)["fingerprint"])
+            self.assertEqual(reports[0] != reports[1], op == "op")
+
+    def test_only_instruction_heads_select_the_second_operand_as_a_layout(self):
+        files = {"metrics.vive": "pub fn size(x:word,y:word) -> z:word => x +% y\n"}
+        app = "import lib (Probe)\npub fn main() -> dst:word\n  expand Probe(dst,A,size)\n"
+        for body, layout in (
+            ("match dst\n    0 => type.size(dst,Role_{key})\n    _ => dst = 4", True),
+            ("match dst\n    static if true\n      0 => type.{op}(dst,Role_{key})\n      _ => dst = 4", True),
+            ("Role_{key} := 5\n  dst = match dst\n    0 => type.{op}(1,Role_{key})\n    _ => 4", False),
+            ("Role_{key} := 5\n  expand Read(dst,type.size(1,Role_{key})?)", False),
+        ):
+            reports = []
+            for size in (7, 8):
+                lib = f"""import metrics as type
+type Role_A = u8[{size}]
+fragment Read(place dst,syntax body)
+  dst = {{body}}
+pub fragment Probe(place dst,syntax key=A,syntax op=align)
+  dst = 0
+  {body}
+"""
+                run = request("run", path="app.vive", source=app, files=files | {"lib.vive": lib}, entry="main")
+                self.assertEqual(run["observation"]["result"], size if layout else 6)
+                reports.append(request("api", path="lib.vive", source=lib, files=files)["fingerprint"])
+            self.assertEqual(reports[0] != reports[1], layout)
+
     def test_a_guarded_static_copy_retains_its_layout_across_a_shadowing_row(self):
         helper = """type true_Size = u8[7]
 pub fragment Read(place dst, MODE key)
@@ -5838,12 +5896,17 @@ pub fn run() -> dst:word
         for invoice, enabled in ((lib, True), (copied, True), (protected, True), (fixed, False)):
             for mode, statement, captured in (
                 ("syntax", "dst = sizeof<{key}_Size>()", False),
+                ("syntax", "type.size(dst,{key}_Size)", False),
+                ("static", "type.size dst {key}_Size", True),
+                ("static", "{op}(dst,{key}_Size)", True),
                 ("syntax", "static copy := key\n  dst = sizeof<{copy}_Size>()", True),
                 ("static", "static for key in [{key}]\n    dst = sizeof<{key}_Size>()", True),
             ):
                 grants = []
                 for size in (7, 8):
                     body = helper.replace("MODE", mode).replace("BODY", statement).replace("[7]", f"[{size}]")
+                    if "{op}" in statement:
+                        body = body.replace("static key)", "static key, syntax op=type.size)")
                     files = {"helper.vive": body}
                     got = request("run", path="app.vive", source=app, entry="run", files=files | {"lib.vive": invoice})
                     expected = (size if captured else 11) if enabled else 0
