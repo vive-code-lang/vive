@@ -5626,8 +5626,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       -- A list forwarded from another column binds its quoted cells
       -- at the receiving loop. Keep that spelling and supplier.
       let typeRow := selected && f.statements &&
-        (computed || guarded || assembled && (!scopes.words.isEmpty || view.callPath?.any fun p =>
-          if loops.isEmpty then !p.steps.isEmpty else p.selected))
+        (computed || guarded || assembled &&
+          (!loops.isEmpty || !scopes.words.isEmpty || view.callPath?.any (!·.steps.isEmpty)))
       let read? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow scope bodies stable else none
       let statement? := read?.map Prod.fst
       if let some (_,after) := read? then bodies := after

@@ -3220,6 +3220,23 @@ pub fn main() -> dst:word
         self.assertEqual(request("run", entry="main", **fields)["observation"]["result"], 8)
         self.assertEqual(set(request("api", **fields)["aliases"]), {"calc.Gate_1"})
 
+    def test_review_keeps_the_layouts_assembled_by_each_unguarded_row(self):
+        source = """type Cell_1 = u8
+type Cell_2 = u64
+type Box_1 = u64
+type Box_2 = u16
+pub fragment Width(place dst)
+  static for (P,K,J) in [(Cell,0,1),(Box,1,2)]
+    dst = sizeof<{P}_{J}>() +% sizeof<Cell_2>()
+pub fn read() -> amount:word
+  expand Width(amount)
+"""
+        for operand in ("{P}_{J}", "{P}_{(K+1)}"):
+            with self.subTest(operand=operand):
+                fields = dict(path="lib.vive", source=source.replace("{P}_{J}", operand))
+                self.assertEqual(request("run", entry="read", **fields)["observation"]["result"], 10)
+                self.assertEqual(set(request("api", **fields).get("aliases", {})), {"Cell_1", "Box_2"})
+
     def test_guarded_layout_query_in_a_private_helper(self):
         files = {"types.vive": "pub type A = u16\npub type B = u32\n"}
         source = """import types (A as Gate_1, B as Gate_2)

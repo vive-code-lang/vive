@@ -5970,6 +5970,9 @@ the stored cells alone needs no new approval.
 If a private helper reads `sizeof<Gate_{(K+1)}>()` only for
 `K == 0`, the approval includes the layout of `Gate_1`. A separate
 literal read of `Gate_2` in that statement stays private.
+In `static for (P,J) in [(Gate,1),(Door,2)]`,
+`sizeof<{P}_{J}>()` selects `Gate_1` and `Door_2` even without
+a guard. The loop never combines `Gate` with `2`.
 When a fragment delegates a width query, look for selected import
 pairs on the public fragment too. A helper’s omitted `syntax prior=T`
 can follow a later `T` column. `syntax prior={T}` keeps the earlier

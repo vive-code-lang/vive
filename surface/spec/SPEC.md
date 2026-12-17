@@ -6542,6 +6542,8 @@ by a public argument at that receiver. A local column that shadows
 the argument determines the selection within that row. If a
 column supplies one component and a caller supplies another, review
 MUST preserve the layouts selected by those components together.
+When local columns assemble a type name, review MUST include the
+layout selected by each row even without a guard.
 For a type or domain with a computed suffix, review MUST evaluate
 the fixed parts of that suffix in each offered scope, including
 the value of a code member supplied by a fixed helper argument.
