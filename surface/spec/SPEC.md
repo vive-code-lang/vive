@@ -6673,7 +6673,10 @@ For a mask or unsigned column, the projected value determines the layout.
 Varying a member label alone MUST preserve an explicit scalar field.
 A protected caller column can supply the member label or the
 catalog. Repeating the same selector preserves its choice.
-Parentheses around a single member MUST preserve its selection.
+Forwarding a syntax amount through calls and defaults MUST preserve the
+issuing scope of each selected member and the argument’s grouping at
+substitution. Independent input roles remain independent when their
+defaults have the same spelling.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

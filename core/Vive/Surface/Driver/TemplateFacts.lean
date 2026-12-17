@@ -153,10 +153,28 @@ private inductive TypeOperand where
   | name (refs : List (String × String))
   | value (layouts literal : List TypeSelection)
 
+/-- One catalog selection can supply an amount at several later sites.
+    Keep the roles independent of the member and field spellings. -/
+private structure MemberAmount where
+  site : Origin
+  label : String
+  field : String
+  cells : List ((String × String) × String)
+  deriving BEq, Hashable, Inhabited
+
+private inductive AmountPart where
+  | word (text : String)
+  | member (price : MemberAmount)
+  deriving BEq, Hashable, Inhabited
+
+private abbrev Amount := List AmountPart
+
 private structure Link where
   text : String
   members : List String := []
   reads : Constants := []
+  /-- Numeric selections at the issuing call or default. -/
+  amount? : Option Amount := none
   layouts : List TypeSelection := []
   /-- An expression defers its selected layouts. A caller who receives
       the expression can also read the literal names written beside them. -/
@@ -1599,9 +1617,12 @@ private def issuedSlot (row : Frame.ExpandedRow) (source : String) (token : Toke
 private def issuedOperand (b : Review) (origin : Origin) (args : Thunk Captured)
     (ts : Array Token) : Observed := Id.run do
   let spelling := fun k (a : Fixed) =>
-    a.column?.getD <|
-      let raw := (input? b.supplied k).filter fun link => !link.reads.isEmpty
-      (a.site,raw.elim a.text (·.text))
+    let raw := (input? b.supplied k).filter fun link => !link.reads.isEmpty
+    -- A complete arithmetic operand acquired its members at their
+    -- issuing sites. Its first column does not own the other terms.
+    if (raw.bind Link.amount?).any (·.length > 1) then
+      (a.site,a.text)
+    else a.column?.getD (a.site,raw.elim a.text (·.text))
   let composed := fun k => (argument? args.get k).any fun a =>
     let word := (spelling k a).2
     !Identifier.valid word && word.toNat?.isNone
@@ -6020,89 +6041,140 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
   if typed.values.all List.isEmpty then return none
   return some (Thunk.pure (words.map fun _ key => argument? scope.get key),typed,some (words,regions,bindings,paired))
 
-/-- Recover the code values available to an arithmetic input. An omitted
-    selector can use the protected part of an earlier whole argument. -/
-private def memberAmounts? (view : Review) (args : Captured) (a : Fixed)
-    (link : Link) (default? : Option String) : Option (String × List (String × String)) := do
-  let atom := fun (text : String) =>
-    if text.front != '(' then text else
-    let ts := (Frame.rowTemplate (codeTokens a.site text).pop).toList
-    let body := (ts.dropWhile (·.text == "(")).reverse.dropWhile (·.text == ")")
-    match body.reverse with
-    | [n] => n.text
-    | [book,sep,key] => if sep.text == "::" then book.text ++ "::" ++ key.text else text
-    | _ => text
-  let selector := Source.memberParts? ∘ atom
-  if let some (root,key) := default?.bind selector then
-    let resolve := fun name =>
-      match (input? args name).join with
-      | none => if !name.contains '{' then name else
-          renderedPattern (bound (nameParts args (literals args)) name)
-      | some v =>
-        let part? := if name.front == '{' then v.spelling?.bind (spellingPart? v) else none
-        renderedPattern (part?.elim v.text Prod.snd)
-    let book := resolve root
-    let (key,field) := (Identifier.qualified key).getD (key,"")
-    let label := resolve key
-    let suffix := if field.isEmpty then "" else "." ++ resolve field
-    if book.contains '{' || suffix.contains '{' then
-      return (key,[(label,book ++ "::" ++ label ++ suffix)])
-    if label.contains '{' then
-      let home := ((input? args root).join.map (·.site)).getD a.site
-      let codes := view.books home.1
-      let group ← codes.group? book
-      let labels := choices label fun _ => group.members.map Prod.fst
-      if suffix.isEmpty then return (key,labels.toList.map fun m => (m,toString group.byName[m]!))
-      let read ← Frame.CodeRead.suffix? codes book (suffix.drop 1)
-      let at_ := (Site.atPosition home.2 1).token book
-      return (key,labels.toList.filterMap fun m =>
-        (scalar? codes at_ ⟨book,m,0,read⟩).map fun n => (m,toString n))
-  if link.reads.isEmpty && a.text.front == '(' then
-    let n := atom a.text
-    if n.toNat?.isSome then return ("",[(n,n)])
-  -- A caller can supply other amounts. A folded input with no separate
-  -- member reads already carries its number.
-  guard (!a.emitted && (!link.reads.isEmpty || a.text == link.text))
-  let (book,label) ← selector link.text
-  guard (Identifier.valid book)
-  unless Identifier.valid label || Frame.Family.bracedName label do
-    let ts := codeTokens a.site label
-    guard (Frame.Template.starts ts 0 && (Frame.Template.gather ts 0 "").1+1 == ts.size)
-  -- An imported selector records the root as written by its receiver.
-  let written := link.reads.head?.bind (fun r => (Source.memberParts? r.1).map Prod.fst)
-  let values ← link.reads.filterMapM fun (name,n) => do
-    let (root,member) ← Source.memberParts? name
-    guard (some root == written)
-    -- A count or attribute read does not name a member.
-    if !Identifier.valid member then return none
-    let value ← n.getStr?.toOption <|> n.getInt?.toOption.map toString
-    return some (member,value)
-  return (label,values.eraseDups)
+/-- The checked invocation names the roles before interpolation. An
+    omitted selector sees only earlier inputs at its issuing site. -/
+private def memberAmounts (view : Review) (site : Origin) (args : Captured)
+    (root name : String) (observed? : Option Observed) : MemberAmount := Id.run do
+  let (key,field) := (Identifier.qualified name).getD (name,"")
+  let marked := Core.deferredIndex fun _ => do
+    let path ← view.callPath?
+    let call ← path.marked?.bind Thunk.get
+    guard (call.use.family.definitionId == site)
+    return call.use.bindings
+  let issued := fun k => marked.get.bind fun row => input? row k
+  let role := fun k => ((issued k).filter (·.contains '{')).getD k
+  let amount := fun cells => (⟨site,role key,role field,cells⟩ : MemberAmount)
+  if let some readings := observed? then
+    let fixed? := (issued key).filter (fun m => Identifier.valid m true)
+    let cells := readings.filterMap fun (ts,n) => do
+      let (_,member) ← Source.memberParts? (String.join (ts.toList.map (·.text)))
+      let (member,attr) := (Identifier.qualified member).getD (member,"")
+      guard (Identifier.valid member true || member == key)
+      guard (fixed?.all (· == member))
+      guard (attr == field || !attr.isEmpty && (choices field fun _ => #[attr]).contains attr)
+      return ((member,attr),toString n)
+    return amount cells.eraseDups
+  let resolve := fun name =>
+    match (input? args name).join with
+    | none => if !name.contains '{' then name else
+        renderedPattern (bound (nameParts args (literals args)) name)
+    | some v =>
+      let part? := if name.front == '{' then v.spelling?.bind (spellingPart? v) else none
+      renderedPattern (part?.elim v.text Prod.snd)
+  let book := resolve root
+  let select := fun key =>
+    let name := resolve key
+    -- A private column can fix a public marker. A literal in the
+    -- checked call stays fixed when its neighbors are still open.
+    if name.contains '{' then name else
+      ((issued key).filter (!·.contains '{')).elim name renderedPattern
+  let label := select key
+  let attr := if field.isEmpty then "" else select field
+  if book.contains '{' then
+    let suffix := if field.isEmpty then "" else "." ++ attr
+    return amount [((label,attr),book ++ "::" ++ label ++ suffix)]
+  let home := ((input? args root).join.map (·.site)).getD site
+  let codes := view.books home.1
+  let some group := codes.group? book | return amount []
+  let labels := choices label fun _ => group.members.map Prod.fst
+  let fields := if attr.isEmpty then #[""] else choices attr fun _ =>
+    #["mask"] ++ (group.columns.get.val.toOption.getD #[]).filterMap fun column =>
+      if column.encoding matches .unsigned _ then
+        some (if column.field == "mask" then "`mask`" else column.field) else none
+  let at_ := (Site.atPosition home.2 1).token book
+  let cells := fields.toList.flatMap fun col =>
+    let read? := if col.isEmpty then some Frame.CodeRead.ordinal else
+      if col == "len" && label == "*" then some .count else Frame.CodeRead.suffix? codes book col
+    labels.toList.filterMap fun m => do
+      let n ← scalar? codes at_ ⟨book,m,0,← read?⟩
+      return ((m,col),toString n)
+  return amount cells
 
-/-- The same selected label can have different values in two books. -/
-private def amountRows (f : Frame.DeclarationFamily) (view : Review)
-    (args : Captured) (keys : List String) : List Captured :=
-  let defaults := Thunk.mk fun _ =>
-    f.parameters.foldl (init := ({} : Keys)) fun known p =>
-      match p.default?,view.supplied[p.key]? with
-      | some text,some link =>
-        if link.interpolation != .defaulted then known else
-        known.insert p.key ((input? known text).getD text)
-      | _,_ => known
-  let slots := keys.filterMap fun k => do
-    let link ← view.supplied[k]?
-    guard (!link.argument)
-    let a ← args[k]?.join
-    let default? := if link.interpolation == .defaulted then defaults.get[k]? else none
-    let (label,values) ← memberAmounts? view args a link default?
-    let values := if keys.tail.isEmpty then values else values.mergeSort fun p q => p.1 ≤ q.1
-    return ((a.site,label,values.map Prod.fst),k,a,values.toArray)
-  (slots.map Prod.fst).eraseDups.foldl (init := [args]) fun rows src =>
-    let same := slots.filter (·.1 == src)
-    let (_,_,labels) := src
-    rows.flatMap fun row => labels.zipIdx.map fun (_,i) =>
-      same.foldl (init := row) fun row (_,k,a,values) =>
-        row.insert k (some {a with text := values[i]!.2,literal := true})
+private def Link.amountTerm? (value : Link) : Option Amount :=
+  value.amount? <|>
+    if !value.argument && value.text.toNat?.isSome then some [.word value.text] else none
+
+/-- Assemble an arithmetic argument at its issuing site. Substitution
+    preserves the original parentheses, including at later calls. -/
+private def issueAmount? (view : Review) (args : Captured) (a : Fixed)
+    (link : Link) (word : String) (defaulted : Bool)
+    (inputs : Links) (observed : Observed := []) : Option Amount := do
+  guard (!a.emitted)
+  let ts := Frame.rowTemplate (codeTokens a.site word).pop
+  let mut parts : Array AmountPart := #[]
+  let mut through := 0
+  let mut selected := false
+  for t in ts, i in [:ts.size] do
+    if i < through then continue
+    if let some ref := Frame.CodeLabel.written? t.text ts (i+1) 2 then
+      let stop := i+1+ref.extra
+      through := if ts[stop]?.any (·.text == ".") then stop+2 else stop
+      let name := String.join ((ts.extract i through).toList.map (·.text))
+      let (book,key) ← Source.memberParts? name
+      -- Two catalogs with the same displayed name can have different
+      -- issuers. The checked token position distinguishes their reads.
+      let values := observed.filter fun (ts,_) => ts[0]!.column == t.column
+      if link.argument then
+        guard ((input? inputs book).isNone && ((view.books a.site.1).group? book).isSome)
+      let bound := defaulted || link.argument && values.isEmpty
+      if !bound && values.isEmpty then
+        guard (a.text.contains ':' || (a.text.contains '.' && !a.text.contains '{'))
+      let reads? := if bound then none else some values
+      let price := memberAmounts view a.site args book key reads?
+      parts := parts.push (.member price)
+      selected := true
+    else if let some sub := (input? inputs t.text).bind Link.amountTerm? then
+      parts := parts ++ sub.toArray
+      selected := true
+    else
+      parts := parts.push (.word t.text)
+  guard selected
+  return parts.toList
+
+private abbrev AmountRoles := List ((Origin × String) × String)
+
+/-- Join on the issuing roles, keeping the observed member and field
+    together. Occurrences of the same role agree across books. -/
+private def AmountRoles.assign? (r : AmountRoles) (site : Origin) (key value : String) : Option AmountRoles :=
+  match r.lookup (site,key) with
+  | some prior => if prior == value then some r else none
+  | none => some (((site,key),value)::r)
+
+private def amountChoices (parts : Amount) (roles : AmountRoles) : List (AmountRoles × String) :=
+  parts.foldl (init := [(roles,"")]) fun rows part =>
+    let append := fun text => rows.map fun (r,s) => (r,s ++ text)
+    match part with
+    | .word text => append text
+    | .member p =>
+      if let [(_,text)] := p.cells then append text else
+      rows.flatMap fun (r,s) => p.cells.filterMap fun ((label,field),text) => do
+        let r ← r.assign? p.site p.label label
+        let r ← r.assign? p.site p.field field
+        return (r,s ++ text)
+
+private def amountRows (view : Review) (args : Captured) (keys : List String)
+    (name : String) : List (Captured × String) :=
+  let rows := keys.foldl (init := [(([] : AmountRoles),args,name)]) fun rows k => Id.run do
+    let some link := view.supplied[k]? | return rows
+    let some a := args[k]?.join | return rows
+    let some parts := link.amount? | return rows
+    if link.argument then return rows
+    return rows.flatMap fun (roles,known,term) =>
+      (amountChoices parts roles).map fun (selected,text) =>
+        let value := if text.contains ':' || text.toNat?.isSome then term else
+          bound (({} : Keys).insert k text) term
+        (selected,known.insert k (some {a with text,literal := true}),value)
+  rows.map Prod.snd
 
 private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs : Thunk Keys)
     (scope : Thunk Captured) (loops : List Frame.Family) (text : String)
@@ -6124,7 +6196,7 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
     let arithmetic := if !name.contains '(' then [] else
       (mentions inputs.get {} name).toList.filter outerSlot
     let read := fun (env : Thunk Captured) term =>
-      (amountRows f view env.get arithmetic).filterMap fun row => fixedArgument view f.definitionId row true term
+      (amountRows view env.get arithmetic term).filterMap fun (row,value) => fixedArgument view f.definitionId row true value
     if let some values := names[name]? then
       -- The statement was issued with one public assignment.
       -- A hole supplied from outside this row can take another.
@@ -6417,7 +6489,10 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             for k in openNames do
               let label : Fixed := {site := f.definitionId,text := marker k,literal := true,openWord := true}
               typed := (typed.erase (marker k)).insert k [label]
-        if assembled || typeRow && guarded then typed := completedTypes f view inputs scope loops spelling typed names columns?
+        if assembled || typeRow && guarded then
+          let bindings := owners.get.1.get
+          let view := if bindings.isEmpty then view else {view with supplied := bindings}
+          typed := completedTypes f view inputs scope loops spelling typed names columns?
         unless typed.isEmpty do
           for name in layoutTypes view f loops args spelling {} (issued := typed) do
             for a in typeWords f.definitionId typed name.key columns? do
@@ -6600,13 +6675,17 @@ private def suppliedList? (link : Link) :=
 private def suppliedTuple (p : Operand) :=
   !p.input.captured && !omitted p && (groupedOperand p.text || p.text == ".")
 
-/-- A list written in a default sees only the preceding inputs. -/
-private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured)
+/-- Bind lists and arithmetic defaults in parameter order. -/
+private def defaultOperands (b : Review) (f : Frame.DeclarationFamily) (passed known : Captured)
     (links : Thunk Links) (selected? : Option Captured := none) : StateM Reads (Thunk Links) := do
   let default? := fun (p : Frame.TemplateFormal) =>
     p.default?.filter fun text => !p.input.captured &&
       (text == "." || text == ".." || groupedOperand text || (rangeKey? known text).isSome) && !passed.contains p.key
-  unless f.parameters.any (fun p => (default? p).isSome) do return links
+  let priced := links.map fun args => args.values.any (·.amount?.isSome)
+  let derived := fun (p : Frame.TemplateFormal) =>
+    !p.input.captured && !passed.contains p.key && p.default?.any fun text =>
+      text.contains ':' || priced.get && !Identifier.valid text
+  unless f.parameters.any (fun p => derived p || (default? p).isSome) do return links
   let mut earlier : Captured := {}
   let mut names : Links := {}
   for p in f.parameters, i in [:f.parameters.size] do
@@ -6625,13 +6704,21 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
     else if !p.input.captured && !passed.contains p.key then
       if let some ref := (p.default?.bind (input? names)).bind (·.tuple?) then
         link := {link with tuple? := some ref}
+    if !p.input.captured && !passed.contains p.key && !link.argument then
+      if let some text := p.default? then
+        let child := fun key => (input? names key).bind Link.amountTerm?
+        let parts? := child text <|> do
+          guard (text.contains ':' || !Identifier.valid text && names.values.any (·.amount?.isSome))
+          let a ← known[p.key]!
+          issueAmount? b earlier {a with site := f.definitionId} link text true names
+        link := {link with amount? := parts? <|> link.amount?}
     earlier := earlier.insert p.key known[p.key]!
     names := names.insert p.key link
   return .pure names
 
 /-- An explicit operand hides the helper's parameter name. A range
     supplying a required operand uses the name as a caller lookup. -/
-private def callInputs (site : Origin) (available : Links) (args : List Operand) (supply : String → Option Observed → Option Fixed)
+private def callInputs (b : Review) (home site : Origin) (available : Links) (args : List Operand) (supply : String → Option Observed → Option Fixed)
     (read : String → Bool × Observed × List String) (queries : Operand → String → Links → List TypeSelection)
     (spelled : Operand → Option Spelling := fun _ => none) (tuple? : Option Nat := none)
     (privateSlots : Keys := {}) (roles : Operand → Option RoleSource := fun _ => none)
@@ -6714,6 +6801,12 @@ private def callInputs (site : Origin) (available : Links) (args : List Operand)
         let a := privateSlots[p.key]?.elim a fun k => {a with privateColumn? := some k}
         let a := (spelled p).elim a fun hint => {a with spelling? := some hint}
         (roles p).elim a fun choice => {a with workerRole? := some choice}
+    let link := if !given || alias?.isSome ||
+        !(text.contains ':' || !Identifier.valid text && text.toNat?.isNone &&
+          values.values.any (·.amount?.isSome)) then link else
+      let parts? := value.bind fun a =>
+        issueAmount? b {} {a with site := home} link text false values observed
+      {link with amount? := parts?}
     -- A supplied static amount also replaces the helper's default.
     -- Keep a caller's choice open even when it supplies no fixed value.
     let syntax_ := if given then syntax_.insert p.key value
@@ -7122,9 +7215,11 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   let supply := fun (slots : List IssuedCell) =>
     slots.foldl (init := carried) fun values (k,value) =>
       let link : Link := value.elim {text := k,kind := .caller} fun a =>
-        let reads := if !a.text.contains ':' || !a.text.contains '{' then [] else
-          constants (selectableCodes b a.site {} false (.pure {}) a.text)
-        {text := a.text,reads}
+        if !a.text.contains ':' || !a.text.contains '{' then {text := a.text} else
+        let observed := selectableCodes b a.site {} false (.pure {}) a.text
+        let link : Link := {text := a.text,reads := constants observed}
+        let amount? := issueAmount? b {} a link a.text false {} observed
+        {link with amount?}
       values.insert k (.supplied ⟨false,value,link⟩)
   let batch := fun (choices : IssuedSlots) =>
     -- A list or expression may stay with the caller in just one offer.
@@ -7241,7 +7336,13 @@ where
           | .ordinary => true
           | .composed [(0,mark)] => mark.pending?.isSome && mark.width == arg.text.length
           | _ => false
-        let named := pattern || Identifier.valid key || suffixPart key ||
+        -- A single cell has one supplier. Keep the original arithmetic
+        -- operand when its catalogs come from separate files.
+        let mixedOrigins := pattern && Vive.Text.hasPair key ':' && (Source.memberParts? key).isNone &&
+          let ts := arg.begin_.tokens.extract arg.begin_.pos arg.last.pos
+          let home := fun (t : Token) => (Frame.ownerAt? sites t.toSite).elim file (·.file)
+          (List.range ts.size).any fun j => ts[j+1]?.any (·.text == "::") && home ts[j]! != home token
+        let named := pattern && !mixedOrigins || Identifier.valid key || suffixPart key ||
           (quoted?.isSome || paired && key.front == '`') && Identifier.valid (Source.memberName key) true
         -- The caller already carries a list or expression and the
         -- origins of its parts. Bind the other cells on this row.
@@ -7996,7 +8097,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f view known.get outer?
   let owners := Core.deferredIndex fun _ =>
-    let (route,r) := (defaultTuples f supplied known.get (.pure links)).run {tuples := reached.tuples}
+    let (route,r) := (defaultOperands view f supplied known.get (.pure links)).run {tuples := reached.tuples}
     (route,r.tuples)
   let (catalog,bodies) := templateConstants f view known supplied
     (fun i => positions[i]?.any omitted) body? outer? enclosing issued owners bodies
@@ -10760,14 +10861,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       layoutSlot b s || candidate s.toSubstring || projecting && f.statements && outer?.isNone && transfer s.toSubstring) do return none
   -- A caller can override a public default. A nested invocation fixes omitted arguments.
   let local_ := known.get
-  let links ← defaultTuples f passed local_ links
+  let links ← defaultOperands b f passed local_ links
   -- Assembly words can shadow inputs. Keep caller choices but use each
   -- clause's own spelling until its guards have resolved those local words.
   let lexical := if passed?.isNone then links else links.map fun values =>
     values.filterMap fun key a => if a.argument || a.tuple?.isSome then
       some ({text := key,kind := a.kind,static? := a.static?,tuple? := a.tuple?} : Link) else none
   let early? ← early?.mapM fun (args,route) => do
-    return (args,(← defaultTuples f passed args (.pure route) (some local_)).get)
+    return (args,(← defaultOperands b f passed args (.pure route) (some local_)).get)
   let identity := placeholders f
   let earlyInputs := early?.map fun pair => ({values := pair.1} : HelperInputs)
   let lexicalTargets := Thunk.mk fun _ =>
@@ -11448,7 +11549,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               if (input? keys column).isSome || !(input? route.get operand).any (·.argument) then known else
               let text := Frame.Family.roleKey column
               known.insert operand (some {site := f.definitionId,text,literal := true,spelling? := some {caller := true}})
-            let (args,inputs,ids) := callInputs g.definitionId route.get target.operands
+            let (args,inputs,ids) := callInputs b f.definitionId g.definitionId route.get target.operands
               (fixedArgument b f.definitionId keys true · ·) (fun _ => (false,[],[])) (fun _ _ _ => []) (tuple? := tuple?) (marker? := target.marker?)
             some ((fixedInputs g b args true,inputs),ids)
           else none
@@ -11625,7 +11726,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let slots := hidden.fold (init := slots) fun slots name privateKey =>
                 (slots[privateKey]?).elim slots fun value => (slots.erase privateKey).insert name value
               for carried in readings, i in [:readings.size] do
-                let (supplied,links,actuals) := callInputs g.definitionId available_
+                let (supplied,links,actuals) := callInputs b f.definitionId g.definitionId available_
                   args apply read (fun p text values =>
                     -- An unfilled syntax hole first acquires a layout
                     -- when the receiving declaration uses it as a type.

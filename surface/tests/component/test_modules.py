@@ -5931,6 +5931,78 @@ pub fragment Quote(place dst,syntax index=Bias::N)
         base = observe(forwarded, computed, 4)
         self.assertNotEqual(base, observe(forwarded, computed.replace('u64', 'u16'), 2, other))
 
+    def test_a_forwarded_amount_keeps_its_member_and_field_roles(self):
+        lib = """codes West columns cost:u8 fee:u8
+  Low 2 3
+  High 3 2
+type Lane_22 = u8
+type Lane_23 = u16
+type Lane_32 = u32
+type Lane_33 = u64
+fragment Width(place dst,syntax n)
+  dst = sizeof<Lane_{(n)}>()
+fragment Read(place dst,syntax x,syntax y,syntax k=West::{x}.cost,syntax l=West::{y}.fee)
+  expand Width(dst,k*10+l)
+pub fragment Quote(place dst,syntax Part=Low,syntax Next=Low)
+  static for Part in [High]
+    static for Next in [High]
+      expand Read(dst,Part,Next)
+"""
+        app = """import lib (Quote)
+pub fn probe() -> dst:word
+  static for {`Part`} in [Low]
+    static for {`Next`} in [High]
+      expand Quote(dst,`Part`,`Next`)
+"""
+
+        def read(src, result):
+            got = request('run', path='app.vive', source=app, files={'lib.vive': src}, entry='probe')
+            self.assertEqual(got['observation']['result'], result)
+            return request('api', path='lib.vive', source=src)['fingerprint']
+
+        pair = lib.replace('syntax n)', 'syntax a,syntax b)').replace('(n)', '(a*10+b)')
+        pair = pair.replace('Width(dst,k*10+l)', 'Width(dst,k,l)')
+        supplied = pair.replace('Width(dst,k,l)', 'Width(dst,West::{x}.cost,West::{y}.fee)')
+        for src in (lib, pair, supplied):
+            self.assertNotEqual(read(src, 1), read(src.replace('Lane_22 = u8', 'Lane_22 = u32'), 4))
+            shared = src.replace('West::{y}', 'West::{x}')
+            literal = src.replace('Read(dst,Part,Next)', 'Read(dst,Part,Low)')
+            for source in (shared, literal):
+                pin = read(source, 2)
+                self.assertEqual(pin, read(source.replace('Lane_22 = u8', 'Lane_22 = u32'), 2))
+                self.assertNotEqual(pin, read(source.replace('Lane_23 = u16', 'Lane_23 = u32'), 4))
+
+    def test_each_catalog_in_an_arithmetic_argument_keeps_its_scope(self):
+        lib = """import reader as h
+codes West = Low=2 High=3
+pub fragment Quote(place dst,syntax Part=Low)
+  static for Part in [High]
+    expand h.Read(dst,West,Part)
+"""
+        reader = """codes West = Low=6 High=7
+type Lane_10 = u8
+type Lane_12 = u16
+type Lane_16 = u32
+type Lane_18 = u64
+fragment Width(place dst,syntax k)
+  dst = sizeof<Lane_{(k*2)}>()
+pub fragment Read(place dst,syntax book,syntax pick)
+  expand Width(dst,West::Low+{book}::{pick})
+"""
+        app = """import lib (Quote)
+pub fn probe() -> dst:word
+  static for {`Part`} in [Low]
+    expand Quote(dst,`Part`)
+"""
+        grouped = reader.replace("West::Low+{book}::{pick}", "(West::Low+{book}::{pick})")
+        for src, result in ((reader, 1), (grouped, 4)):
+            files = {'reader.vive': src}
+            got = request('run', path='app.vive', source=app, files={**files, 'lib.vive': lib}, entry='probe')
+            self.assertEqual(got['observation']['result'], result)
+            pin = request('api', path='lib.vive', source=lib, files=files)['fingerprint']
+            files['reader.vive'] = src.replace('High=7', 'High=0')
+            self.assertEqual(pin, request('api', path='lib.vive', source=lib, files=files)['fingerprint'])
+
     def test_a_protected_caller_selects_the_amount_in_a_private_layout(self):
         lib = """codes West = Low=2 High=3
 type Lane_1 = u8
