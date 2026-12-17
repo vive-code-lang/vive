@@ -5040,7 +5040,7 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
           row := row.pop.push {joined with text := head.text ++ t.text}
           continue
       row := row.push t
-  return known.map (·.map fun _ values => values.reverse)
+  return known
 
 private def joinedQuote (word : String) :=
   if word.front == '`' then Frame.Family.followsQuote word else word.contains '`'
