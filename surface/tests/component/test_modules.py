@@ -9741,6 +9741,15 @@ pub fragment Quote(syntax first, syntax kind, syntax pass)
         self.assertNotEqual(before, inspect(via.replace("Spare 3", "Spare 9"), nested, relay)[0])
         self.assertNotEqual(before, inspect(via, nested, relay.replace("Spare 5", "Spare 9"))[0])
 
+        # The relay writes the row, but the catalog comes from Make's default.
+        offered = via.replace("which=Item)", "which=Item,book=Fee)").replace("Quote(Fee,", "Quote(book,")
+        single = relay.replace("[(first,kind,A),(Fee,kind,B)]", "[(first,Spare,A)]")
+        before, value = inspect(offered, nested, single)
+        changed, edited = inspect(offered.replace("Spare 3", "Spare 9"), nested, single)
+        self.assertEqual((value, edited), (7, 8))
+        self.assertNotEqual(before, changed)
+        self.assertEqual(inspect(offered, nested, single.replace("Spare 5", "Spare 9")), (before, 7))
+
     def test_projected_syntax_keeps_each_part_of_a_completed_read_in_scope(self):
         helper = """pub fragment Visit(syntax names,syntax rows,syntax op)
   static for names in rows

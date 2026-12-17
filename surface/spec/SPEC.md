@@ -702,6 +702,9 @@ The item still selects `u8` if a second helper binds `B` again.
 When a row selects identically named private members from different
 files, the review MUST retain each selection. This includes the
 supplied and lexical members that a `static if` reads to choose the row.
+A whole catalog operand keeps the supplier of the selected
+argument or default. A name assembled in another cell keeps
+its own literal prefix’s supplier.
 This rule also applies when an argument or default supplies the
 `::` qualifier or `.` field separator, including in a condition
 passed to a helper.

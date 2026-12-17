@@ -4881,7 +4881,7 @@ private def writtenCells? (group : TemplateDeclarations.Scope) (home : Origin) (
 /-- The same written collection supplies roles and type operands. -/
 private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array OperandScope)
     (i : Nat) (text : String) (reader : Origin) (known : Captured) (forwarded := false)
-    (openDefault := false) (roles := false) : Option (OperandScope × Array (Array String) × Nat) := do
+    (openDefault := false) : Option (OperandScope × Array (Array String) × Nat) := do
   let o ← tuples[i]?
   guard (text.front == '[' && (!openDefault || o.inDefault))
   let home := o.family.definitionId
@@ -4899,7 +4899,7 @@ private def mixedCells? (group : TemplateDeclarations.Scope) (tuples : Array Ope
   -- the collection reads. Other words can still filter the resulting row.
   let used := Thunk.mk fun _ => mentions (staticKeys (inputKeys o.family o.early)) {} text
   guard (if openDefault then o.early.values.any fun a => a.any (!·.literal)
-    else roles || acquired || forwarded && reader.1 != home.1 ||
+    else acquired || forwarded && reader.1 != home.1 ||
       o.early.toList.any fun (key,a) => a.any fun k =>
         k.site != home || k.openWord && used.get.contains key)
   let (source,ordinal) ← writtenCells? group home text
@@ -4997,7 +4997,7 @@ private def suppliedSites? (group : TemplateDeclarations.Scope) (links : Thunk L
     (tuples : Array OperandScope) (reader : Origin) (known : Captured) (unbound := false) : Option (Array (Thunk CellSource)) := do
   let link ← input? links.get group.dependency
   let (i,text) ← link.tuple?
-  let (o,source,ordinal) ← if !unbound then mixedCells? group tuples i text reader known (roles := link.argument) else do
+  let (o,source,ordinal) ← if !unbound then mixedCells? group tuples i text reader known else do
     let o ← tuples[i]?
     guard (text.front == '[')
     let (rows,ordinal) ← writtenCells? group o.family.definitionId text
@@ -5012,12 +5012,11 @@ private def suppliedSites? (group : TemplateDeclarations.Scope) (links : Thunk L
     let mut caller := #[]
     for fields in source, r in [:source.size] do
       let raw := fields[j-ordinal]!
-      if let some name := o.callerWord? raw then
-        caller := caller.push (r,name)
-        sites := sites.push home
-        continue
       let role? := catalogName home o.early raw
       sites := sites.push (role?.elim home (·.site))
+      if let some name := o.callerWord? raw then
+        caller := caller.push (r,name)
+        continue
       if let some a := role? then
         if a.openWord && !a.literal && Frame.Family.bracedName a.text then
           words := words.push (r,a)
@@ -5100,7 +5099,7 @@ private abbrev Suppliers := List (String × CellOrigin)
 private abbrev BoundRow := List (String × Option CellOrigin)
 
 private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
-    (names : List String) : Array Suppliers := Id.run do
+    (names : List String) (receiving := false) : Array Suppliers := Id.run do
   let mut rows : Array BoundRow := #[names.map fun k => (k,none)]
   if let some a := sites.assignment? then
     rows := a.rows.map fun row =>
@@ -5111,6 +5110,10 @@ private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
     let some loop := g.loops.head? | continue
     if loop.rows.isEmpty then continue
     let arg? := argument? sites.inputs g.dependency
+    -- Only a receiving member needs whole caller slots. Treating an
+    -- embedded component as a cell can move its literal prefix to the helper.
+    let cells := Core.deferredIndex fun _ =>
+      (sites.cells[i]?.bind (·.get)) <|> if receiving then sites.publicRows? g else none
     let mut expanded := #[]
     let mut seen : Std.HashSet BoundRow := {}
     for current in rows do
@@ -5130,7 +5133,7 @@ private def ColumnSites.project (sites : ColumnSites) (groups : List Nat)
             let site? := arg?.bind fun arg =>
               let list := arg.text.front == '['
               if list && Frame.Family.bracedName row[j]! then none else
-              let field? := (sites.cells[i]?.bind (·.get)).bind (·[j]?)
+              let field? := cells.get.bind (·[j]?)
               let home := field?.elim arg.site fun cell => cell.get.varying[r]?.getD cell.get.home
               let input? := field?.bind fun c => c.get.inputs[r]?.join
               some ({home,input?,literal := if list then !row[j]!.contains '{' else home != sites.home} : CellOrigin)
@@ -5178,7 +5181,7 @@ private def ColumnSites.receivers (s : ColumnSites) (line : Nat) (term : String)
   if groups.isEmpty then return []
   let groups := groups.eraseDups.mergeSort (· ≥ ·)
   let mut out := []
-  for row in s.project groups names do
+  for row in s.project groups names (receiving := true) do
     let (catalog,origin) :: cells := row | continue
     if !cells.any (·.2.input?.isSome) then continue
     let bindings : Keys := .ofList (fields.zip (cells.map fun (value,cell) => cell.input?.getD value))

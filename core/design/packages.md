@@ -1015,6 +1015,10 @@ A replaceable name in one row leaves the other rows fixed. In
 `Fee::Spare.rank`. It still reads only `Item` from `Tide`. A
 helper receiving that whole guard expression keeps those suppliers.
 A same-name catalog in the helper contributes only its own reads.
+If the catalog comes from `book=Fee`, forwarding `book` as
+one cell keeps the default’s supplier. A relay that writes a
+different cell as `A_{side}` supplies its literal prefix. The
+helper reading the list supplies neither catalog.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.
