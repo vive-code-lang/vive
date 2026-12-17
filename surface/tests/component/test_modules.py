@@ -3154,6 +3154,51 @@ pub fragment Width(place dst)
         active = source.replace("Book = Paid=1 Spare=2", "Book = Paid=2 Spare=1")
         self.assertNotEqual(request("api", path="lib.vive", source=active), api)
 
+    def test_relayed_label_selects_the_capturing_modules_catalog(self):
+        source = """import mid (Step)
+pub fragment Width(place dst,syntax choice)
+  expand Step(dst,choice)
+"""
+        mid = """import reader (Read)
+codes Low_Cost = Paid=1 Spare=2
+pub fragment Step(place dst,static key)
+  expand Read(dst,key)
+"""
+        reader = """codes Low_Cost = Paid=2 Spare=1
+type Paid = u8
+type Spare = u16
+pub fragment Read(place dst,syntax tag,syntax cells=[tag])
+  static for cell in cells
+    static selected := nameof({cell}_Cost,1)
+    dst = sizeof<{selected}>()
+"""
+        files = {"mid.vive": mid, "reader.vive": reader}
+        query = dict(path="lib.vive", source=source, files=files)
+        client = """import lib (Width)
+codes Keys = Low=1
+pub fn run() -> dst:word
+  expand Width(dst,nameof(Keys,1))
+"""
+
+        def width():
+            return request("run", entry="run", path="app.vive", source=client,
+                           files={"lib.vive": source, **files})["observation"]["result"]
+
+        self.assertEqual(width(), 1)
+        api = request("api", **query)
+        files["reader.vive"] = reader.replace("Paid=2 Spare=1", "Paid=1 Spare=2")
+        self.assertEqual(request("api", **query), api)
+        files["mid.vive"] = mid.replace("Paid=1 Spare=2", "Paid=2 Spare=1")
+        self.assertEqual(width(), 2)
+        self.assertNotEqual(request("api", **query), api)
+
+        fixed = source.replace(",syntax choice", "").replace(",choice)", ",nameof(Keys,1))")
+        fixed = fixed.replace("pub fragment", "codes Keys = Low=1\ncodes Low_Cost = Paid=1 Spare=2\npub fragment")
+        query["source"] = fixed
+        api = request("api", **query)
+        query["source"] = fixed.replace("Paid=1 Spare=2", "Paid=2 Spare=1")
+        self.assertEqual(request("api", **query), api)
+
     def test_exchanging_enabled_ordinals_changes_the_ordered_effects(self):
         source = """codes Book = Paid=1 Spare=2
 codes Extra = Paid=1 Spare=2

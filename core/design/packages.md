@@ -791,7 +791,14 @@ With `codes Names = Paid=1 Spare=2`, the default
 changes the selection even when both types are already in the review.
 Renumbering `Spare` alone leaves this selection unchanged.
 A static argument reads its catalog where you supply the argument.
-The receiving fragment uses the resulting word in its own scope.
+The fragment that captures the word as `static` gives it a scope.
+If a later helper accepts the word as `syntax key`,
+`nameof({key}_Cost,1)` still looks in the capturing file.
+`nameof(Cost_{key},1)` starts with a literal prefix, so it
+looks in the helper's file. With `static key,syntax first=key`,
+omitting `first` copies the captured key. Passing `first`
+explicitly can choose a catalog from the caller. Any of that
+catalog’s labels may select a type in the helper.
 For instance, if `nameof(Names,1)` supplies `Paid` for `static key`,
 check the receiving file’s `Paid` for `v:{key}` and the file’s
 `Item_Paid` for `` v:Item_`key` ``. A plain `v:key` uses the

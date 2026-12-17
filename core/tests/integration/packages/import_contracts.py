@@ -2320,7 +2320,21 @@ type Wide = u16
 pub fragment Width(place dst,static key=nameof(Names,1),static ty=nameof({key}_Book,1))
   dst = sizeof<{ty}>()
 """
-    assert capture(labels.replace("Narrow=1 Wide=2", "Narrow=2 Wide=1")) != capture(labels)
+    local_labels = labels.replace(",static ty=nameof({key}_Book,1))",
+                                  ")\n  static ty := nameof(`key`_Book,1)")
+    for entry in (labels, local_labels):
+        assert capture(entry.replace("Narrow=1 Wide=2", "Narrow=2 Wide=1")) != capture(entry)
+
+    external = """codes Low = Paid=1 Spare=2
+type Paid = u8
+type Spare = u16
+pub fragment Width(place dst,static key,syntax first=key)
+  static name := nameof ( {first}, 1 )
+  dst = sizeof<{name}>()
+"""
+    price = capture(external)
+    assert capture(external.replace("Spare = u16", "Spare = u32")) != price
+    assert capture(external.replace("Paid=1 Spare=2", "Paid=2 Spare=1")) != price
 
     local = """codes Names = Paid=1 Spare=2
 type Item_Paid = u8

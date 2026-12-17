@@ -2235,13 +2235,13 @@ private def suppliedTypes (b : Review) (a : Fixed) :=
 /-- Static inputs evaluate before interpolation. A static-to-static
     transfer evaluates the resulting word a second time. -/
 private def wordRules (b : Review) (word : String → Bool) : String → Option SlotRule :=
-  let source := fun key => (input? b.supplied key).filter (·.argument)
+  let source := fun key => ((input? b.supplied key).filter (·.argument)).map (·.text)
   let root := Core.deferredIndex fun _ => b.callPath?.elim {} fun path =>
     if path.steps.isEmpty then {} else staticSlots path.root
   fun slot =>
     let input := source slot
     let captured := word slot
-    let supplied := input.any (fun a => (input? root.get a.text).isSome)
+    let supplied := input.any (fun key => (input? root.get key).isSome)
     if !captured && !supplied then none else some fun earlier value =>
       let valid := value == "true" || value == "false" ||
         (!(captured && supplied) && Identifier.valid value true) ||
@@ -2886,9 +2886,16 @@ private def memberChoices (f : Frame.DeclarationFamily) (b : Review) (args : Cap
     return (book.text,#[(name,n.number.toNat)],false)
   return (book.text,g.members,true)
 
+/-- A public syntax default can copy a static name. An explicit
+    override still chooses a caller-owned catalog, unless a later
+    fragment has captured the name as static in its own scope. -/
+private def Review.openCatalog (b : Review) (slot : String) :=
+  b.syntaxInput slot && (b.staticOrigin? slot).all fun site =>
+    b.callPath?.all (fun p => p.root.definitionId == site)
+
 private def nameApplication (slots : String → Bool) (text : String) :=
   text.front != '(' && text.back == ')' &&
-    let op := text.takeWhile (· != '(')
+    let op := (text.takeWhile (· != '(')).trimRight
     op == "nameof" || op.contains '{' || op.contains '`' || slots op
 
 /-- A literal prefix keeps the catalog in the issuer. Resolve its
@@ -2906,16 +2913,19 @@ private def nameOperands (f : Frame.DeclarationFamily) (b : Review) (args : Thun
     | return ([],[])
   let (_,suffix) := Frame.Logical.signatureAt written 2
   let key := String.join ((written.extract 2 (3+suffix)).toList.map (·.text))
-  -- A leading static word completes the catalog in the file
-  -- receiving it, even when followed by another name component.
+  -- The module that captured a static name keeps it even if a
+  -- later helper accepts that name as syntax.
   let start := leadingName key
   let operand? := input? slots.get start
-  let openWord? := operand?.filter fun k => (b.supplied[k]?).all (·.argument)
-  let ref? := match openWord? with
-    | some k => some ({site := f.definitionId,text := marker k ++ key.drop start.length} : Fixed)
-    | none => catalogName f.definitionId inputs key
+  let marked := if key.front == '{' then key else marker start ++ key.drop start.length
+  let owner? := b.staticOrigin? marked
+  let ref? := owner?.map fun site => ({site,text := marked} : Fixed)
+  let ref? := ref? <|> catalogName f.definitionId inputs key
   let some ref := ref? | return ([],[])
   let ref := if operand?.isSome then {ref with site := f.definitionId} else ref
+  let chosen? := if !ref.text.contains '{' || !b.callPath?.any (·.closed) then none
+    else b.initializerChoices?.bind fun issued => issued.get.types[key]?
+  let ref := if let some [chosen] := chosen? then {ref with text := chosen.text} else ref
   let values := literals inputs
   let pattern := renderedPattern (bound values ref.text)
   let keys := catalogNames b values ref
@@ -2933,7 +2943,7 @@ private def nameOperands (f : Frame.DeclarationFamily) (b : Review) (args : Thun
     selected?.elim [] fun (k,members,_) =>
       members.toList.map fun (member,n) => (member,#[catalog.toSite.token (k ++ "::" ++ member)],Int.ofNat n)
   let open_ := (input? b.supplied (leadingName key)).any (·.argument)
-  let members := if open_ then [] else selections.map Prod.fst
+  let members := if open_ && (owner?.isNone || b.openCatalog (leadingName marked)) then [] else selections.map Prod.fst
   return (selections.map Prod.snd,members)
 
 private def emittedNames (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured) (text : String) :=
@@ -4646,7 +4656,7 @@ private def privateWords (f : Frame.DeclarationFamily) :=
     itself still reads the declaration's earlier scope. -/
 private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat → Nat)
     (private_ : Std.HashSet String × Keys) :
-    List (Nat × String) → Option String → Captured → List Frame.Family → Captured × List Frame.Family × Constants × List String :=
+    List (Nat × String) → Option String → Captured → List Frame.Family → Captured × List Frame.Family × Observed × List String :=
   let scope : Frame.StaticWord.Scope := {codes := .pure (.ok (b.books f.file))}
   let literal := fun (text : String) => some ({site := f.definitionId,text,literal := true} : Fixed)
   fun words source? known loops => Id.run do
@@ -4676,9 +4686,11 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
       -- A name from a word binds like a row at its declaration depth.
       let rank := loops.length - depth i
       let outer := selected.drop rank
+      let bind := symbolicColumns (.pure env) outer
       let replace := fun (xs : Array String) (keys : Keys) => xs.map fun name =>
         if !Frame.Family.bracedName name || keys.contains name || (input? env name).isNone then
-          Frame.bindName keys name else
+          if name.contains '{' && !Identifier.privateName name then bind name keys else Frame.bindName keys name
+        else
         if env.contains name then name else
         let plain := Frame.Family.unbraced name
         -- A generated heading binds the hole to the formal's spelling.
@@ -4694,6 +4706,20 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
         -- In nameof(catalog,ordinal), look up the input before parsing its
         -- spelling as a catalog name. Quoted and protected slots can differ.
         let open_ := row[2]?.filter fun k => (input? args.get k).any (fun a => !a.any (·.literal))
+        if open_.isSome || row[0]?.any args.get.contains || row.any (fun part => part.contains '{' || part.contains '`') then
+          -- Preserve separators and joined pieces while using the
+          -- same catalog selection as an argument or default.
+          let source := row.mapIdx fun k part =>
+            if k == 0 || Frame.Template.adjacent ts (k-1) then part else " " ++ part
+          let term := String.join source.toList
+          if nameApplication args.get.contains term &&
+              row[2]?.any (fun k => b.openCatalog (marker (leadingName k))) then
+            openNames := Frame.Family.unbraced key :: openNames
+          let (prices,names) := nameOperands f b args term
+          tags := prices ++ tags
+          unless names.isEmpty do
+            choices := choices ++ names.toArray.map (fun name => #[name])
+            continue
         let query := open_.elim terms fun k => terms.modify 2 fun t => t.toSite.token (Frame.Family.roleKey k)
         if let some (catalog,ordinal) := Frame.StaticWord.nameOf? query then
           if open_.any (fun k => Frame.Family.roleKey k == catalog.text) then
@@ -4703,7 +4729,7 @@ private def operandWords (f : Frame.DeclarationFamily) (b : Review) (depth : Nat
           let some (name,members,all) := memberChoices f b args.get catalog ordinal site | continue
           choices := choices ++ members.map fun (n,_) => #[n]
           if all || rows.size > 1 then
-            tags := members.toList.map (fun (k,n) => (name ++ "::" ++ k,toJson n)) ++ tags
+            tags := members.toList.map (fun (k,n) => (#[site.token (name ++ "::" ++ k)],Int.ofNat n)) ++ tags
         else if !f.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey key) then
           if let .ok value := Frame.StaticWord.initializer scope f.file terms site then
             if rows.size == 1 then env := env.insert key (literal value)
@@ -5770,6 +5796,23 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let read? := if computed || typeRow then issuedBody? view scopes i loops computed typeRow scope bodies stable else none
       let statement? := read?.map Prod.fst
       if let some (_,after) := read? then bodies := after
+      -- A loop can clear inputs. With none supplied, only a marker
+      -- left after row substitution can open a body selection.
+      let captures := Core.deferredIndex fun _ => Id.run do
+        let mut captures : Captured := {}
+        for g in loopScopes scopes (scopes.sites[i]?.getD 0) do
+          let some (n,list) := (input? owners.get.1.get g.dependency).bind Link.tuple? | continue
+          let some (o,rows,_) := mixedCells? g owners.get.2 n list f.definitionId scope.get | continue
+          for row in rows do
+            for cell in row do
+              let some a := argument? o.early cell | continue
+              if a.openWord && !a.literal && Frame.Family.bracedName a.text then
+                captures := captures.insert a.text (some a)
+        return captures
+      let restore := fun (args : Captured) =>
+        if loops.isEmpty || owners.get.2.isEmpty || captures.get.isEmpty then args else
+        captures.get.fold (init := args) fun result k v =>
+          if (argument? result k).isSome then result else result.insert k v
       let names? := statement?.elim (some ({} : TypeOperands)) fun (_,_,names,_) => names
       if let some names := names? then
         let (args,typed,columns?) := active?.getD (scope,{},none)
@@ -5781,13 +5824,20 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             ((scopes.words.getD scopes.sites[j]! []).find? (·.1 == j)).map fun (_,k,_) => (j,k)
           unless earlier.isEmpty do
             let depth := fun j => (scopes.at? j).elim 0 (·.loops.length)
-            let (_,columns,_,_) := operandWords f view depth (privateWords f) earlier none scope.get loops
+            let view := {view with supplied := links.get}
+            let (_,columns,tags,openNames) := operandWords f view depth (privateWords f) earlier none (restore scope.get) loops
+            reads := tags ++ reads
             for c in columns.reverse do
               let #[key] := c.names | continue
               unless earlier.any (fun (_,k) => k == Frame.Family.unbraced key) do continue
               let values : List Fixed := c.rows.toList.map fun cells =>
                 {site := f.definitionId,text := cells[0]!,literal := true}
               typed := typed.insert key values
+            -- A syntax input can supply its own catalog. Even if the
+            -- default selects a known label, another file can choose any.
+            for k in openNames do
+              let label : Fixed := {site := f.definitionId,text := marker k,literal := true,openWord := true}
+              typed := (typed.erase (marker k)).insert k [label]
         if assembled then typed := completedTypes f view inputs scope loops spelling typed names columns?
         unless typed.isEmpty do
           for name in layoutTypes view f loops args spelling {} (issued := typed) do
@@ -5811,19 +5861,6 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       -- argument leaves part of this issued selection open.
       let joint := statement?.isSome && computed && !loops.isEmpty && view.callPath?.any (·.selected)
       let select := selectAt joint f.definitionId
-      -- A loop can clear inputs. With none supplied, only a marker
-      -- left after row substitution can open a body selection.
-      let captures := Core.deferredIndex fun _ => Id.run do
-        let mut captures : Captured := {}
-        for g in loopScopes scopes (scopes.sites[i]?.getD 0) do
-          let some (n,list) := (input? owners.get.1.get g.dependency).bind Link.tuple? | continue
-          let some (o,rows,_) := mixedCells? g owners.get.2 n list f.definitionId scope.get | continue
-          for row in rows do
-            for cell in row do
-              let some a := argument? o.early cell | continue
-              if a.openWord && !a.literal && Frame.Family.bracedName a.text then
-                captures := captures.insert a.text (some a)
-        return captures
       let read := fun (loops : List Frame.Family) (text : String) (selected : Bool) (exact : Array String) =>
         let origins := Core.deferredIndex fun _ =>
           sites.get.origins i text exact
@@ -5845,9 +5882,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           paths.toList.flatMap fun pairs =>
             let bound? := pairedSlots loops slots? pairs earlier
             let (args,terms) := selectedRows scope.get loops bound? none [text] String.join b.supplied
-            let args := if owners.get.2.isEmpty || captures.get.isEmpty then args else
-              captures.get.fold (init := args) fun result k v =>
-                if (argument? result k).isSome then result else result.insert k v
+            let args := restore args
             terms.toList.flatMap (choose (.pure args))
       let statement := f.statements && outer?.isNone
       let scalar := fun (key : String) => statement && key.front == '{' && (input? inputs.get key).isSome
@@ -5928,7 +5963,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       if param.input matches .capture .constant then slots := slots.insert param.key param.key
     next := i
     let inputs := Thunk.pure earlier
-    if nameApplication inputs.get.contains text then reads := emittedNames f b inputs text ++ reads
+    if nameApplication inputs.get.contains text then
+      reads := emittedNames f {b with supplied := links.get} inputs text ++ reads
     let issued? := initializerReads? b f.definitionId text
     if let some (values,fields) := issued? then
       reads := values ++ reads
@@ -6065,7 +6101,9 @@ private def callInputs (site : Origin) (available : Links) (args : List Operand)
       else if omitted p then .defaulted
       else if alias?.isSome && Frame.Family.bracedName text && !values.contains text then .supplied
       else .pending
-    let static? := if link.argument && (p.input matches .capture .constant) then some site else
+    -- The receiving slot also owns a label selected by a closed operand.
+    let captured := link.argument || !link.members.isEmpty
+    let static? := if captured && (p.input matches .capture .constant) then some site else
       link.static? <|> if text.front != '{' then none else
         (input? values (leadingName text)).bind Link.static?
     let link := {link with follows?,applied := follows?.isSome,interpolation,static?,expression?}
@@ -10156,7 +10194,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       unless openNames.isEmpty do
         if !needs.isEmpty then guards := {site := j,inputs := needs} :: guards
         modify fun r => {r with openNames := openNames.map (f.definitionId,·) ++ r.openNames}
-      unless tags.isEmpty do modify fun r => {r with cells := tags ++ r.cells}
+      unless tags.isEmpty do modify fun r => {r with cells := constants tags ++ r.cells}
       let operands := owner?.getD ⟨f,j,keys,route,local_,links,inputs,loops,dispatch,procedural,sites,false⟩
       let (operands,defaults) := projectedOperands b operands (← get).tuples (openDefault := true)
       let rebound := !defaults.isEmpty
@@ -10262,8 +10300,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               (if wordSites.isEmpty && (loops.isEmpty || path.closed) then "" else written)
         -- Resolve ordinals for each enabled tuple. Equal sets of labels
         -- can still supply different values in a different order.
-        let captured := fun (p : Operand) => !omitted p &&
-          ((p.input matches .capture (.value _)) || nameApplication f.names.contains (operandText p))
+        let captured := fun (p : Operand) => !omitted p && match p.input with
+          | .capture .constant | .capture (.value _) => true
+          | _ => nameApplication f.names.contains (operandText p)
         let column? := if f.statements && !loops.isEmpty && target.operands.any captured then
             invocationColumn? b f selectors j loops else none
         if column?.any (·.rows.isEmpty) then return []
@@ -10435,7 +10474,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let read := fun (bindings : Thunk Captured) text =>
             let (direct,values) := operandCodes b f.definitionId bindings text
             if nameApplication bindings.get.contains text then
-              let (chosen,members) := nameOperands f b bindings text
+              let (chosen,members) := nameOperands f {b with supplied := links.get} bindings text
               (false,chosen ++ values,members)
             else (direct,values,[])
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
