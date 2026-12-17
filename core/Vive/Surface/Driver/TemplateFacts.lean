@@ -889,6 +889,16 @@ private structure IndexedRead where
   traversal? : Option Traversed := none
 
 private abbrev BodyRead := Observed × List IndexedRead × Option TypeOperands × Bool
+private structure BodySite where
+  root : Origin
+  subject : String
+  steps : List CallStep
+  issuer? : Option (Origin × List CallStep)
+  inputs : List String
+  operators : List (String × String)
+  optional : Bool
+  deriving BEq, Hashable
+
 private structure BodyReads where
   rows : Std.HashMap (Nat × List Nat × Bool × Bool) BodyRead := {}
   operands : Bool := false
@@ -970,7 +980,7 @@ private structure Reads extends Generated where
   reports : Std.HashMap UseId (String × Report) := {}
   initializers : Std.HashMap (Origin × List CallStep) (Thunk IssuedDefaults) := {}
   prices : Std.HashSet (Origin × List CallStep × List String) := {}
-  statements : Std.HashMap (Origin × String × List CallStep) BodyReads := {}
+  statements : Std.HashMap BodySite BodyReads := {}
   clauses : Std.HashMap Origin (Option Scopes) := {}
   rowInputs : List IndexedRead := []
   cells : Constants := []
@@ -6067,7 +6077,6 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
   let file := path.root.file
   let books := b.issuedBooks file
   -- Issuing a supplied list covers all its rows within this call.
-  -- Share across callers only on closed paths with the same headers.
   let closed := path.closed && path.selected && path.multiple
   let shared := b.pending.isEmpty && (supplied || closed && (!scalar || stable))
   let key := (line,columns,scalar,typed)
@@ -12426,11 +12435,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     priced := (← get).prices.contains key
                     unless priced do modify fun r => {r with prices := r.prices.insert key}
                 let next ← get
-                let path? := if cached?.isSome then none else callPath?.filter fun p => p.closed && p.selected && p.multiple
-                let key? := path?.map fun p => (p.root.definitionId,b.subject,p.steps)
-                -- Open projections stay within this invocation. A closed
-                -- helper can revisit the same issued column elsewhere.
+                let path? := if cached?.isSome then none else callPath?.filter fun p => p.selected && p.multiple
+                let key? := path?.map fun p =>
+                  (⟨p.root.definitionId,b.subject,p.steps,p.issuer?,p.used.toList,p.operators.toList,p.optional⟩ : BodySite)
+                -- Issuing one list reads all its rows. An open invocation
+                -- still projects its own inserted operands.
+                let open_ := path?.any (!·.closed)
                 let shared := key?.elim bodies fun k => next.statements.getD k {}
+                let shared := if open_ then {shared with operands := bodies.operands} else shared
                 let (item,after) := match cached? with
                   | some (_,item) => (item,shared)
                   | none =>
@@ -12450,7 +12462,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 if after.rows.size > shared.rows.size || after.operands != shared.operands then
                   if let some k := key? then
                     modify fun r => {r with statements := r.statements.insert k after}
-                  else if project?.isNone then bodies := after
+                  if project?.isNone && (key?.isNone || open_) then bodies := after
                 let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
                 -- Each branch has its own input requirements and instructions.
                 let required? := if branch then item.required? else none
