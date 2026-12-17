@@ -37,13 +37,13 @@ def resolvedName (spec : String) : String :=
 @[inline] def bindNames (records : List Record) (frames : Frames visible d) (callee : Proc) (line : Line)
     (b : Builder) (tokens : List String) : Result (Builder × Array (Option String)) :=
   let values := Std.HashSet.ofList callee.valueInputs
-  Analysis.Indexed.foldPairsM tokens callee.args (b,#[]) fun bound _ token formal => do
-    if token == "_" && !frames.scope.contains "_" then return (bound.1,bound.2.push none)
+  Analysis.Indexed.foldPairsM tokens callee.args (b,#[]) fun (b,names) _ token formal => do
+    if token == "_" && !frames.scope.contains "_" then return (b,names.push none)
     let (base,window) := splitActual token
-    let (state,root) ← bound.1.literal d line base
+    let (state,root) ← b.literal d line base
     let (places,place) ← PlaceOperands.actual records d line state.toBuilder root (some formal)
       (values.contains formal.name) frames.declared
-    return ({state with toBuilder := places},bound.2.push (some (place ++ window)))
+    return ({state with toBuilder := places},names.push (some (place ++ window)))
 
 /-- Name and window lookup uses only the indexed slots. -/
 @[inline] def Frames.actual (f : Frames visible d) (b : Builder) :=

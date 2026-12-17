@@ -57,7 +57,8 @@ structure Builder where
   viewInputs : Bool := false
 
 @[inline] def Builder.push (b : Builder) (s : Slot) : Builder :=
-  {b with slots := b.slots.push s, positions := b.positions.push s}
+  let positions := b.positions.push s
+  {b with slots := b.slots.push s, positions}
 
 @[inline] def Builder.position? (b : Builder) (name : String) := b.positions.val[name]?
 
