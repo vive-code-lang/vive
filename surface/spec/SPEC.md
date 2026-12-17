@@ -6540,6 +6540,7 @@ When a supplied or defaulted member determines the suffix, review
 MUST include the member and the layout selected by its value.
 A protected caller column can supply the member label or the
 catalog. Repeating the same selector preserves its choice.
+Parentheses around a single member MUST preserve its selection.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

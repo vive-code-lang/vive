@@ -5304,7 +5304,16 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
     selector can use the protected part of an earlier whole argument. -/
 private def memberAmounts? (view : Review) (args : Captured) (a : Fixed)
     (link : Link) (default? : Option String) : Option (String × List (String × String)) := do
-  if let some (root,key) := default?.bind Source.memberParts? then
+  let atom := fun (text : String) =>
+    if text.front != '(' then text else
+    let ts := (Frame.rowTemplate (codeTokens a.site text).pop).toList
+    let body := (ts.dropWhile (·.text == "(")).reverse.dropWhile (·.text == ")")
+    match body.reverse with
+    | [n] => n.text
+    | [book,sep,key] => if sep.text == "::" then book.text ++ "::" ++ key.text else text
+    | _ => text
+  let selector := Source.memberParts? ∘ atom
+  if let some (root,key) := default?.bind selector then
     let resolve := fun name =>
       match (input? args name).join with
       | none => if !name.contains '{' then name else
@@ -5319,10 +5328,13 @@ private def memberAmounts? (view : Review) (args : Captured) (a : Fixed)
       let group ← (view.books a.site.1).group? book
       let labels := choices label fun _ => group.members.map Prod.fst
       return (key,labels.toList.map fun m => (m,toString group.byName[m]!))
+  if link.reads.isEmpty && a.text.front == '(' then
+    let n := atom a.text
+    if n.toNat?.isSome then return ("",[(n,n)])
   -- A caller can supply other amounts. A folded input with no separate
   -- member reads already carries its number.
   guard (!a.emitted && (!link.reads.isEmpty || a.text == link.text))
-  let (book,label) ← Source.memberParts? link.text
+  let (book,label) ← selector link.text
   guard (Identifier.valid book)
   unless Identifier.valid label || Frame.Family.bracedName label do
     let ts := codeTokens a.site label

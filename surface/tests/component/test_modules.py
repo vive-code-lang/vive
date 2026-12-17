@@ -5428,11 +5428,17 @@ pub fn probe() -> dst:word
             self.assertEqual(got['observation']['result'], expected)
             return request('api', path='lib.vive', source=source)['fingerprint']
 
-        for source in (lib, default):
+        grouped = default.replace("West::{label}", "((West::{label}))")
+        for source in (lib, default, grouped):
             pin = read(source, 2)
             self.assertNotEqual(pin, read(source.replace('u16', 'u64'), 8))
             self.assertNotEqual(pin, read(source.replace('Low=2', 'Low=0'), 1))
             self.assertEqual(pin, read(source.replace('u8', 'u64'), 2))
+
+        explicit = default.replace("Jump(dst,Part)", "Jump(dst,Part,(West::High))")
+        pin = read(explicit, 4)
+        self.assertEqual(pin, read(explicit.replace("u16", "u64"), 4))
+        self.assertNotEqual(pin, read(explicit.replace("u32", "u64"), 8))
 
         repeated = lib.replace("Lane_1", "Lane_5").replace("(k+1)", "(k+l-1)")
         repeated = repeated.replace("syntax k)", "syntax k,syntax l)")

@@ -6732,8 +6732,9 @@ helper as `k` selects `Lane_3` or `Lane_4` in
 `sizeof<Lane_{(k+1)}>()`. A protected caller column can change
 `part` even when the helper gets the selector from an omitted
 default. Review includes the selected members and both layouts.
-If the caller supplies the catalog itself, its values can reach
-other layouts.
+Parentheses preserve that selection. Supplying `(West::High)`
+in place of the default fixes the read at `Lane_4`. If the caller
+supplies the catalog itself, its values can reach other layouts.
 If no row selects a private code or layout, editing it leaves this
 pin unchanged.
 
