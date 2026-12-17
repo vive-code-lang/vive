@@ -6723,6 +6723,8 @@ For a mask or unsigned column, the projected value determines the layout.
 Varying a member label alone MUST preserve an explicit scalar field.
 A protected caller column can supply the member label or the
 catalog. Repeating the same selector preserves its choice.
+A shared label MUST select from the intersection of two fixed
+catalogs, even if one contains only one member.
 Forwarding a syntax amount through calls and defaults MUST preserve the
 issuing scope of each selected member and the argument’s grouping at
 substitution. Independent input roles remain independent when their

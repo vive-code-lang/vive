@@ -7104,8 +7104,9 @@ and each catalog’s scope. With `West::Low = 2` and a use of
 `Lane_{(k*2)}`, the argument `West::Low+1` selects `Lane_4`.
 Grouping the argument as `(West::Low+1)` selects `Lane_6`.
 Two fields of the same selected member use the same label in the
-receiving layout. Two independent label inputs can select different
-members, even if their defaults match.
+receiving layout. If the same label selects from two private catalogs,
+only their common labels can supply both values. Two independent label
+inputs can select different members, even if their defaults match.
 
 When a caller can supply the column name, review the helper’s expansion
 for the cells each argument can select. For example, a call through

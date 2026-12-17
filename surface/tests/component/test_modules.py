@@ -6133,7 +6133,9 @@ pub fn probe() -> dst:word
             self.assertNotEqual(read(src, 1), read(src.replace('Lane_22 = u8', 'Lane_22 = u32'), 4))
             shared = src.replace('West::{y}', 'West::{x}')
             literal = src.replace('Read(dst,Part,Next)', 'Read(dst,Part,Low)')
-            for source in (shared, literal):
+            single = "codes East columns cost:u8\n  Low 2\n" + shared.replace("West::{x}.cost", "East::{x}.cost")
+            single = single.replace("Part in [High]", "Part in [Low]")
+            for source in (shared, literal, single):
                 pin = read(source, 2)
                 self.assertEqual(pin, read(source.replace('Lane_22 = u8', 'Lane_22 = u32'), 2))
                 self.assertNotEqual(pin, read(source.replace('Lane_23 = u16', 'Lane_23 = u32'), 4))

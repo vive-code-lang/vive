@@ -6209,11 +6209,9 @@ private def AmountRoles.assign? (r : AmountRoles) (site : Origin) (key value : S
 
 private def amountChoices (parts : Amount) (roles : AmountRoles) : List (AmountRoles × String) :=
   parts.foldl (init := [(roles,"")]) fun rows part =>
-    let append := fun text => rows.map fun (r,s) => (r,s ++ text)
     match part with
-    | .word text => append text
+    | .word text => rows.map fun (r,s) => (r,s ++ text)
     | .member p =>
-      if let [(_,text)] := p.cells then append text else
       rows.flatMap fun (r,s) => p.cells.filterMap fun ((label,field),text) => do
         let r ← r.assign? p.site p.label label
         let r ← r.assign? p.site p.field field
