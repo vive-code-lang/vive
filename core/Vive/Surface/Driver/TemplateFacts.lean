@@ -1020,11 +1020,11 @@ private def fixedName (site : Origin) (args : Captured) (text : String) : Option
   let known := args.filterMap fun _ value => value.map (·.text)
   let refs := boundTypes args text lookup
   let root := (leadingName text).takeWhile (· != '[')
-  let owner? := (lookup root).filter (·.site != site)
+  let owner? := (lookup root).map fun a => a.workerRole?.elim a.site (·.chosen.1)
   let text := if text.front == '[' && text.contains '{' then selectedCells site args text known
     else Frame.Substitution.text text known
-  let workerRole? := owner?.map fun a =>
-    let name := (a.site,text)
+  let workerRole? := (owner?.filter (· != site)).map fun owner =>
+    let name := (owner,text)
     ({literal := name,chosen := name,alias := false} : RoleSource)
   some {site,text,refs? := some refs,workerRole?}
 

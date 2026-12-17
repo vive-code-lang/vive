@@ -1092,11 +1092,15 @@ pub fragment Read(place dst)
                 self.assertEqual(skipped, review(idle.replace("a=3", "a=4"), 73))
 
     def test_a_forwarded_worker_array_name_keeps_its_issuer(self):
-        roles = "signature: rows:Box<u16>[2]\n"
-        sender = ("pub record Box<T> size:T derive copy forget\ncodes At = first=0\n" + roles +
-                  "pub fragment Give(place dst,syntax job,syntax base)\n  expand job(dst,{base}[At::first].size)\n")
-        reader = ("import lib (Give,Box)\n" + roles + "fragment Use(place dst,syntax k)\n"
-                  "  f := fn({k} tag:u8):word => word(size -% 1)\n  dst = f([Box(0),Box(8)],0)?\n"
+        roles = "signature: rows:Row<u16>[2]\n"
+        sender = ("pub record Box<T> size:T derive copy forget\n"
+                  "pub record Row<T> cells:Box<T>[2] derive copy forget\ncodes At = first=0\n" + roles +
+                  "fragment Next(place dst,syntax job,syntax row)\n"
+                  "  expand job(dst,{row}.cells[At::first].size)\n"
+                  "pub fragment Give(place dst,syntax job,syntax base)\n  expand Next(dst,job,{base}[0])\n")
+        reader = ("import lib (Give,Box,Row)\n" + roles + "fragment Use(place dst,syntax k)\n"
+                  "  f := fn({k} tag:u8):word => word(size -% 1)\n"
+                  "  dst = f([Row([Box(0),Box(8)]),Row([Box(4),Box(2)])],0)?\n"
                   "pub fragment Read(place dst)\n  expand Give(dst,Use,rows)\n")
 
         def report(lib, source, expected=65535):

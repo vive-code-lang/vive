@@ -7320,7 +7320,10 @@ the width. `Max` names a catalog member. A signature role with
 that name stays private unless another input selects it.
 In `{base}[{index}].size`, check the role in the file that supplied
 `base`. If `index` came from `At::first` in another file, check
-that catalog member where the index was supplied. In
+that catalog member where the index was supplied. A helper can
+pass `{base}[{index}]` to another helper as `row`. When the next
+helper opens `{row}.cells[At::first].size`, review `base` and
+both indices in their original scopes. In
 `fn(rows[0].size tag:u8):word`, the index completes the first
 group, so `rows` keeps its declared role. A call skipped by a
 fixed static condition adds no role or default value from its
