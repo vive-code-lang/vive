@@ -1926,13 +1926,13 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     -- An issued tuple with caller-selected column names can leave
     -- both local slots unresolved. Neither is an independent input.
     -- Read their paired alternatives from the column projection.
-    if use matches .initializer .. then
+    if let .initializer _ _ captured := use then
       if target.text.contains '{' && key.contains '{' then
         if let some path := b.callPath? then
           let local_ := fun text =>
             let slots := holeNames text
             !slots.isEmpty && slots.all fun k =>
-              !k.startsWith Frame.privateStem && (input? b.supplied k).isNone &&
+              !captured k && !k.startsWith Frame.privateStem && (input? b.supplied k).isNone &&
                 !path.root.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey k)
           if !path.closed && local_ target.text && local_ key then continue
     let openKey := set?.isNone && label?.isSome && b.syntaxInput key
@@ -3714,7 +3714,7 @@ private def operandReads (b : Review) (site : Origin) (args : Thunk Captured) :=
 
 /-- Read each bound default as a unit. A tuple can supply both a
     catalog and a member. Its token sites retain the catalog's issuer. -/
-private def initializerReads? (b : Review) (site : Origin) (text : String) :
+private def initializerReads? (b : Review) (site : Origin) (ambient : Thunk (Array String)) (text : String) :
     Option (Observed × List IndexedRead) := do
   let issued ← b.initializerChoices?
   let rows ← issued.get.defaults[text]?
@@ -3726,7 +3726,10 @@ private def initializerReads? (b : Review) (site : Origin) (text : String) :
     -- A synthesized argument belongs to the eventual caller. A literal
     -- supplied by the same column can still select a private declaration.
     let hidden? := if row.offered then some (fun t : Token => (Frame.ownerAt? row.sites t.toSite).isNone) else none
-    let (values,fields) := openSelections b site {} (.pure {}) row.tokens (.initializer row.sites written)
+    -- An unbound name is still tokenized into its braces and letters.
+    let ts := if row.tokens.any (·.text == "{") && !ambient.get.isEmpty then
+      Frame.rowTemplate row.tokens else row.tokens
+    let (values,fields) := openSelections b site {} (.pure {}) ts (.initializer row.sites written (fun k => ambient.get.contains k))
       hidden? (joint := row.offered)
     reads := values ++ reads
     columns := fields ++ columns
@@ -7219,7 +7222,13 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     if nameApplication inputs.get.contains text then
       reads := emittedNames f {b with supplied := links.get} inputs text ++ reads
     let view := resolved?.elim b fun issued => {b with initializerChoices? := some (.pure issued),priced := false}
-    let issued? := initializerReads? view f.definitionId text
+    -- Unbound protected words can come from a private caller's
+    -- computed names, even when this entry has no such parameter.
+    let ambient := Thunk.mk fun _ => (holeNames text).filter fun slot =>
+      (input? inputs.get (marker slot)).isNone && !b.pending.contains (marker slot) &&
+        !b.callPath?.any (fun path => path.root.parameters.any fun q =>
+          Frame.Family.roleKey q.key == Frame.Family.roleKey slot)
+    let issued? := initializerReads? view f.definitionId ambient text
     if let some (values,fields) := issued? then
       reads := values ++ reads
       columnTypes := fields ++ columnTypes
@@ -7229,11 +7238,15 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       !path.defaultWords.isEmpty && (holeNames text).any fun k =>
         (path.defaultWords.lookup (marker k)).isSome && (input? enclosing (marker k)).isSome
     if resolved?.isNone && (inherited || issued?.isNone || b.callPath?.any openSyntax || b.computedPrefix f.definitionId inputs text) then
-      reads := operandReads b f.definitionId (lexicalInputs f [] inputs).1 text ++ reads
+      let operands := if issued?.isSome || !text.contains '{' then inputs else inputs.map fun known =>
+        ambient.get.foldl (init := known) fun env k =>
+          let text := marker k
+          env.insert text (some {site := f.definitionId,text})
+      reads := operandReads b f.definitionId (lexicalInputs f [] operands).1 text ++ reads
       -- A syntax member can supply the dot and the stored field together.
       if indexed || (text.contains '[' && hasSelector text) ||
           ((text.contains '.' || text.contains '{') && Vive.Text.hasPair text ':') || spacedMember text then
-        columnTypes := (selectAt false f.definitionId .input b inputs text).2 ++ columnTypes
+        columnTypes := (selectAt false f.definitionId .input b operands text).2 ++ columnTypes
     let contexts := if !f.statements && text.contains '.' && b.hasTypes.get then workers.get.getD p.key [] else []
     if contexts.isEmpty then
       let prior := issued.map fun values => values.filter fun k _ => inputs.get.contains k

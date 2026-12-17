@@ -6586,6 +6586,8 @@ selects a catalog in the default's file. A literal column retains
 its supplier's catalog. A guard fixing a static ordinal restricts
 which name that arm can supply. Review MUST keep other selections
 possible when a caller's syntax can change how the expression groups.
+An exported fragment MUST include the eligible selections of a
+protected word that callers can supply without a declared parameter.
 A marked cell used as a catalog qualifier MUST retain the price
 under its authored name. Using that cell as an indexed place
 MUST preserve its local binding.

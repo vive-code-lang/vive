@@ -833,6 +833,10 @@ For example, after `static {book} := nameof(Names,id)`, a helper's
 `amount:word={book}::Fee` reads `Paid::Fee` in the file declaring
 the default if the selected name is `Paid`. A literal `Paid` in
 `static for {book} in [Paid]` supplies its own file's price.
+A private caller can supply `{book}` even when the exported fragment
+has no parameter of that name. Its public report includes each local
+catalog with a `Fee` member that the caller can select. For an indexed
+read such as `{book}::Fee[0]`, it includes each selected column type.
 If `static if id == 1` encloses the word and `id` is a static input,
 only ordinal 1 supplies that arm. A later binding of the same word
 replaces the earlier selection. With `syntax id`, the caller's

@@ -5972,6 +5972,54 @@ pub fn probe() -> dst:word
         baseline = pin(indirect, reader, "1", 35)
         self.assertEqual(baseline, pin(indirect, reader.replace("Fee=37", "Fee=38"), "2", 15))
 
+    def test_exported_defaults_can_read_a_private_callers_protected_words(self):
+        client = """import price (Take)
+codes Names = Paid=1 Spare=2
+codes Kinds = Fee=1
+fragment Via(place dst,static id)
+  static {book} := nameof(Names,id)
+  static {charge} := nameof(Kinds,1)
+  expand Take(dst)
+pub fn probe() -> dst:word
+  expand Via(dst,2)
+"""
+        provider = """codes Paid = Fee=35
+codes Spare = Fee=37
+codes Dormant = Other=19
+fragment Price(place dst,amount:word={book}::Fee)
+  dst = amount
+pub fragment Take(place dst)
+  expand Price(dst)
+"""
+
+        def pin(src, result):
+            reply = request("run", path="app.vive", source=client,
+                            files={"price.vive": src}, entry="probe")
+            self.assertEqual(reply["observation"]["result"], result)
+            return request("api", path="price.vive", source=src)["fingerprint"]
+
+        direct = provider.split("fragment Price")[0] + """pub fragment Take(place dst,amount:word={book}::Fee)
+  dst = amount
+"""
+        for src in (direct, provider):
+            before = pin(src, 37)
+            self.assertNotEqual(before, pin(src.replace("Fee=37", "Fee=39"), 39))
+            self.assertNotEqual(before, pin(src.replace("Fee=35", "Fee=36"), 37))
+            self.assertEqual(before, pin(src.replace("Other=19", "Other=15"), 37))
+        both = provider.replace("::Fee", "::{charge}")
+        self.assertNotEqual(pin(both, 37), pin(both.replace("Fee=37", "Fee=39"), 39))
+
+        table = """table Spare
+  columns Fee:u16 Other:u16
+  37 19
+pub fragment Take(place dst,amount:word=word({book}::Fee[0]))
+  dst = amount
+"""
+        before = pin(table, 37)
+        self.assertNotEqual(before, pin(table.replace("Fee:u16", "Fee:f64"), 37))
+        self.assertEqual(before, pin(table.replace("Other:u16", "Other:f64"), 37))
+
+
     def test_a_computed_body_selector_keeps_the_callers_rate_and_selected_fee(self):
         pay = """codes Tag = Rate=3
 codes Fee = low1=11 low3=31
