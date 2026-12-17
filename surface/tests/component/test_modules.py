@@ -12746,10 +12746,31 @@ pub fragment Edit(place data, syntax `name`=i)
                 self.assertEqual(run["observation"]["mutableBytes"], [prefix + [68, 85]])
             self.assertNotEqual(*pins)
 
-    def test_membership_reviews_selected_values_in_the_catalog_scope(self):
+    def test_projected_guard_keeps_the_selected_set_mask_and_condition(self):
+        source = """codes Fee_At = At=2 Other=3
+codes Gate = Open=1
+pub family Make(name,k=At)
+  static codes Price columns value:u8
+    static if 2 in Fee_{k}::[{k}] && maskof(Fee_{k}, {k}: Gate::Open == 1) == 4
+      Out 11
+    static else
+      Out 12
+  pub fn {name}():word
+    return word(Price::Out.value)
+"""
+        report = request("api", path="lib.vive", source=source)
+        self.assertEqual(report["templates"]["Make"]["constants"], {
+            "Fee_At::At": 2, "Fee_At::At.mask": 4, "Gate::Open": 1,
+        })
+        for library, expected in [(source, 11), (source.replace("Open=1", "Open=0"), 12)]:
+            run = request("run", path="app.vive", source="import lib (Make)\ninstantiate Make(probe)",
+                          files={"lib.vive": library}, entry="probe")
+            self.assertEqual(run["observation"]["result"], expected)
+
+    def test_membership_and_masks_review_selections_in_the_catalog_scope(self):
         lib = """codes Ink_Blue = Start=5 Stop=2
 pub fragment Check(place dst,syntax kind=Blue,syntax item=Start)
-  static if 5 in MEMBERS
+  static if TEST
     dst = 1
   static else
     dst = 0
@@ -12759,12 +12780,18 @@ codes Ink_Blue = Start=9
 pub fn probe() -> dst:word
   expand Check(dst)
 """
-        for members, selected in [("Ink_{kind}::[Start Stop]", True),
-                                  ("Ink_Blue::[{item}]", True),
-                                  ("Ink_{kind}::*", True),
-                                  ("Ink_Blue::[Start]", False)]:
-            with self.subTest(members=members):
-                source = lib.replace("MEMBERS", members)
+        for test, selected in [
+            ("5 in Ink_{kind}::[Start Stop]", True),
+            ("5 in Ink_Blue::[{item}]", True),
+            ("5 in Ink_{kind}::*", True),
+            ("5 in Ink_Blue::[Start]", False),
+            ("maskof(Ink_{kind}, Start: true) == 32", True),
+            ("maskof(Ink_Blue {item}) == 32", True),
+            ("(maskof(Ink_{kind}) & 32) != 0", True),
+            ("maskof(Ink_Blue, Start) == 32", False),
+        ]:
+            with self.subTest(test=test):
+                source = lib.replace("TEST", test)
                 pins = []
                 for body, expected in [(source, 1), (source.replace("Start=5", "Start=7"), 0)]:
                     result = request("run", path="app.vive", source=app, files={"lib.vive": body}, entry="probe")

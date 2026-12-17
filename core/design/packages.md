@@ -1384,8 +1384,12 @@ If a public fragment uses `tag in Event_{kind}::[Start, Stop]`,
 the template approval includes those two values for each family the
 caller can select. With `Event_{kind}::*` it includes every member.
 With `Event::[{item}]` it includes the values the input can name.
-Passing the test as an operand or default also selects those values.
-A separate literal test inside the body stays private.
+The same selection in `maskof` reports individual bits. For example,
+with `codes Flag = Ready=5 Busy=2`, look for `Flag::Ready.mask` with
+value 32 when reviewing `maskof(Flag, {item})` for `item=Ready`.
+A mask with no member arguments reports every selected bit.
+Passing a test or mask as an operand or default also selects its values.
+A separate literal test or mask inside the body stays private.
 Use `./vive package contract DIR --entry NAME` to inspect the selected
 values before renewing an approval.
 

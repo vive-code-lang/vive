@@ -1656,6 +1656,41 @@ private def issuedOperand (b : Review) (origin : Origin) (args : Thunk Captured)
     some (String.join ((ts.extract (i-1) (stop+1)).toList.map (·.text)))
   return scalarReads b origin at? ts
 
+private def maskApplication (text : String) :=
+  text.contains '(' && text.contains 'm' && (text.splitOn "maskof").length > 1
+
+private def selectsCode (text : String) (explicit := false) :=
+  (if explicit then Vive.Text.hasPair text ':' else text.contains ':' || text.contains '.') || maskApplication text
+
+/-- Reuse the operand binder's boundaries. A mask member belongs to
+    the leading catalog, but its condition keeps the enclosing scope. -/
+private def maskMembers (ts : Array Token) (start : Nat)
+    (members : Std.HashMap Nat (Nat × String)) : Std.HashMap Nat (Nat × String) := Id.run do
+  let head := fun (start : Nat) => Id.run do
+    for j in [start:ts.size] do
+      if ts[j]!.text != "(" then return j
+    return start
+  let i := head start
+  let (book,_) := Frame.Logical.signatureAt ts i
+  let size := members.size
+  let mut first := start
+  let mut entries := members
+  for _ in [start:ts.size] do
+    let stop := Frame.DeclarationFamily.endAt false {path := "",tokens := ts,pos := first}
+    if stop == first then break
+    if first != start then entries := entries.insert (head first) (i,book.text)
+    -- Interpolations occupy a name slot at their authored width. Only
+    -- the original tokens supply the catalog, keys and conditions.
+    if first+1 < stop then
+      let cells := (ts.extract first stop).map fun t =>
+        if t.text.contains '{' then {t with text := "slot"} else t
+      if let .packed cuts := (Frame.Logical.Arguments.beginning .arguments cells 0).head then
+        for k in cuts do entries := entries.insert (first+k) (i,book.text)
+    unless ts[stop]?.any (·.text == ",") do break
+    first := stop+1
+  -- Without a member, the family position selects all assigned bits.
+  return if entries.size == size then entries.insert i (i,book.text) else entries
+
 private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured) (joint : Bool)
     (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool))
     (amounts : List (Nat × Array Token)) (prices : Observed) : Observed × List IndexedRead := Id.run do
@@ -1675,8 +1710,9 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     if !name.contains '{' then name else
     let head := name.takeWhile (· != '{')
     renderedPattern (head ++ bound parts.get (name.drop head.length))
-  -- Each member in a bracketed set shares the leading catalog's scope.
+  -- Both sets and masks resolve members in the leading catalog's scope.
   let mut subset? : Option (Nat × String) := none
+  let mut masks : Std.HashMap Nat (Nat × String) := {}
   let mut first := 0
   for j in [:ts.size] do
     if j < first || j > 0 && [".","::"].contains ts[j-1]!.text then continue
@@ -1685,10 +1721,14 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
         subset? := none
         continue
       if ts[j]!.text == "," then continue
-    let i := subset?.elim j Prod.fst
+    if ts[j]!.text == "maskof" && ts[j+1]?.any (·.text == "(") && j+2 < ts.size then
+      masks := maskMembers ts (j+2) masks
+    let mask? := if masks.isEmpty then none else masks[j]?
+    let set? := subset? <|> mask?
+    let i := set?.elim j Prod.fst
     let root := ts[i]!.text
-    let (name,label?,end_) := match subset? with
-      | some (_,family) => (family,some (Source.labelName ts[j]!.text),j+1)
+    let (name,label?,end_) := match set? with
+      | some (_,family) => (family,some (if j == i then "*" else Source.labelName ts[j]!.text),j+1)
       | none => selectorAt ts i
     if label? == some "[" then
       first := end_
@@ -1702,7 +1742,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     -- An open operand can supply either a dotted field or an index.
     -- Fixed operands come from the bound initializer or statement.
     let tail? : Option String := ts[end_]?.bind fun t => do
-      guard (subset?.isNone && label?.isSome && (Frame.Family.bracedName t.text || Identifier.valid t.text || t.text.front == '`'))
+      guard (set?.isNone && label?.isSome && (Frame.Family.bracedName t.text || Identifier.valid t.text || t.text.front == '`'))
       let slot := if t.text.front == '{' then
         (input? slots.get t.text).getD t.text else marker t.text
       guard (b.syntaxInput slot)
@@ -1718,7 +1758,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       if let .operand (some read) := use then out := read root ++ out
       continue
     if hidden?.any (fun hide => hide ts[i]!) then
-      if subset?.isNone then
+      if set?.isNone then
         let .initializer sites .. := use | continue
         let some next := ts[end_]? | continue
         let some row := sites[next.sourceLine-1]? | continue
@@ -1734,7 +1774,8 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     let label := label?.getD (row?.elim "" Prod.snd)
     -- A forwarded operand can end at the dot. Only its receiving
     -- expression has the field, so this prefix grants no ordinal.
-    let some (field,stop) := (if ts[end_]?.any (·.text == ".") then
+    let some (field,stop) := (if mask?.isSome then some ("mask",end_)
+      else if ts[end_]?.any (·.text == ".") then
       ts[end_+1]?.map fun t => (t.text,end_+2)
       else some (tail?.elim ("",end_) fun slot => (slot,end_+1))) | continue
     let target? : Option Fixed := match use with
@@ -1776,7 +1817,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
     let bare := suffix && label?.isNone && label.isEmpty
     let cell := suffix && label?.isSome && field.isEmpty
     if suffixes && !(bare || cell || label?.isNone && !label.isEmpty) then continue
-    let membership := subset?.isSome || label == "*" && field.isEmpty
+    let membership := set?.isSome || label == "*" && field.isEmpty
     let supplied := alias?.isSome || input || named && row?.isSome || !caller && membership ||
       caller && (argument? args.get (leadingName family)).isSome
     unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do
@@ -1803,7 +1844,7 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
               !k.startsWith Frame.privateStem && (input? b.supplied k).isNone &&
                 !path.root.parameters.any (fun p => Frame.Family.roleKey p.key == Frame.Family.roleKey k)
           if !path.closed && local_ target.text && local_ key then continue
-    let openKey := subset?.isNone && label?.isSome && b.syntaxInput key
+    let openKey := set?.isNone && label?.isSome && b.syntaxInput key
     -- A whole syntax operand can end in another selector. A
     -- column name varies the label and keeps the written field.
     let openRead := openKey && (indexed || field.isEmpty || field.contains '{' || attr.contains '{' ||
@@ -1888,12 +1929,12 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
       if cell && (group.columns.get.val.toOption.getD #[]).isEmpty then continue
       if openRead || (choices (key ++ "." ++ Source.labelName attr) fun _ => #["*.len"]).contains "*.len" then
         out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
-      if key == "*" && !attr.isEmpty then continue
+      if key == "*" && !attr.isEmpty && mask?.isNone then continue
       let all := fun _ : Unit => group.members.map (·.1)
       let members := if key == "*" then all () else choices key all
       -- The unbound part of an emitted catalog name can also supply
       -- the member. Match both before forgetting the catalog's prefix.
-      let members := if !joint || target.text.contains '(' || !target.text.contains '{' ||
+      let members := if !(joint || membership) || target.text.contains '(' || !target.text.contains '{' ||
           !key.contains '{' then members else
         let root := renderedPattern (bound keys target.text)
         let start := catalog ++ "::"
@@ -1960,6 +2001,7 @@ private def spacedMember (text : String) : Bool := Id.run do
     of a private family. The fixed rows have already been substituted. -/
 private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substitution.Bindings) (cell : Bool) (args : Thunk Captured)
     (text : String) (operand? : Option (String → Observed) := none) : Observed := Id.run do
+  let cell := cell && !maskApplication text
   let text := if cell then Frame.CodeProjection.selectedWord text else text
   if cell then
     if let some (_,book,_) := Frame.CodeColumns.operand? text then
@@ -1970,12 +2012,12 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
       guard (!b.sibling (text.dropRight 4) name && ((b.books ref.site.1).group? name).isSome)
       let key := catalogKey origin (text.dropRight 4) ref name ++ "::[]"
       return (#[(Site.atPosition origin.2 1).token key],0)
-  let qualified := text.contains ':' || text.contains '.'
+  let qualified := selectsCode text
   let dynamic := operand?.isSome || text.contains '{' || text.contains ':' && (b.hasStaticInput || spacedMember text)
   unless qualified || dynamic || cell do return []
   let tokens := if cell then #[(Site.atPosition origin.2 1).token text] else codeTokens origin text
   let out := if qualified then codeReads b origin args tokens else []
-  unless dynamic || cell && out.isEmpty || tokens.any (·.text == "in") do return out
+  unless dynamic || cell && out.isEmpty || tokens.any (fun t => t.text == "in" || t.text == "maskof") do return out
   let ts := b.selectorTokens args text (if cell then codeTokens origin text else tokens)
   return (openSelections b origin fixed args ts (.operand operand?) (joint := b.callPath?.any (·.selected))).1 ++ out
 
@@ -2099,7 +2141,7 @@ private def projectedTerms (known : Thunk Captured) (loops : List Frame.Family)
 
 private def selectedCodes (b : Review) (origin : Origin) (known : Thunk Captured)
     (loops : List Frame.Family) (term : String) (fixed : Frame.Substitution.Bindings := {}) (cell := false) : Observed :=
-  if term.contains ':' || term.contains '.' then fromLoops (selectableCodes b origin fixed cell) known loops term else []
+  if selectsCode term then fromLoops (selectableCodes b origin fixed cell) known loops term else []
 
 private def closedKeyword? (s : TemplateDeclarations.Scope) (known : Thunk Captured) (key : String) :=
   if !key.contains '{' && !s.bindings.contains key then some key else
@@ -2288,7 +2330,8 @@ private def offeredPrice (b : Review) (site : Origin) (args : Thunk Captured) (t
   (openSelections b site {} args ts (.offer true)).1
 
 private def projectedGuard (text : String) (supplied := false) :=
-  (supplied || text.contains ':') && Frame.FamilyDirective.control? text.toSubstring.trimLeft == some "if"
+  (supplied || text.contains ':' || maskApplication text) &&
+    Frame.FamilyDirective.control? text.toSubstring.trimLeft == some "if"
 
 /-- A condition can qualify the family and select a field across
     whitespace. Retain each complete operand's written supplier. -/
@@ -2302,6 +2345,13 @@ private def guardTerms (site : Origin) (text : String) (start : Nat) (retain : T
     stop := i+1
     if let some label := Frame.CodeLabel.written? name ts stop 2 then
       stop := stop + label.extra
+    else if name == "maskof" && ts[stop]?.any (·.text == "(") then stop := stop+1
+    if stop > i+1 then
+      if let some close := Frame.DeclarationFamily.partner? ts[stop-1]!.text then
+        if let some last := Frame.elementEnd? ts stop [close] then
+          stop := last+1
+          out := Frame.DeclarationFamily.tokenText {path := site.1,tokens := ts,pos := i} stop :: out
+          continue
     if ts[stop]?.any (·.text == ".") then stop := stop + 2
     let word := if stop == i+1 then name else String.join ((ts.extract i stop).toList.map (·.text))
     out := retain ts[i]! word :: out
@@ -2398,6 +2448,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
         let key := (g.sites[i]?.getD 0,word)
         if pieces.contains key then continue
         pieces := pieces.insert key
+      else if test && maskApplication word then pure ()
       else if let some (offset,_,_) := Frame.CodeColumns.operand? word then
         term := word.drop offset
       else if !open_ then
@@ -4908,7 +4959,7 @@ private def indexedInputs (b : Review) (f : Frame.DeclarationFamily) (scope : Th
 /-- A supplied code can occur only in the expanded suffix. -/
 private def selectorPrice (links : Thunk Links) : String → Bool :=
   let priced := links.map fun inputs => inputs.values.any (!·.reads.isEmpty)
-  fun text => Vive.Text.hasPair text ':' || text.contains '{' && text.contains '(' && priced.get
+  fun text => selectsCode text true || text.contains '{' && text.contains '(' && priced.get
 
 private def hasSelector (f : Frame.DeclarationFamily) (price : String → Bool) (indexed : Thunk Bool) (args : Thunk Captured) (text : String) : Bool :=
   price text || scan 0
@@ -6815,7 +6866,7 @@ private def callInputs (b : Review) (home site : Origin) (available : Links) (ar
     let alias? := input? values text
     let (direct,observed,members) := if !(p.input.captured && (source? matches some (.capture ..))) &&
         alias?.isNone && !omitted p &&
-        (offers || text.contains ':' || text.contains '.' || nameApplication values.contains text) then
+        (offers || selectsCode text || nameApplication values.contains text) then
       read text else (false,[],[])
     let link := alias?.getD <|
       if Identifier.valid text || text.toNat?.isSome then {text} else
@@ -6899,7 +6950,7 @@ private def capturedPrices (b : Review) (path? : Option CallPath) (target : Nest
   unless path.selected do return carried
   let args := target.operands.filter fun p =>
     (p.input.captured || path.closed && path.multiple) &&
-      !omitted p && Vive.Text.hasPair (operandText p) ':'
+      !omitted p && selectsCode (operandText p) true
   if args.isEmpty then return carried
   unless path.fixedSyntax do return carried
   let some call := path.call?.get | return carried

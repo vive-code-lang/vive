@@ -5418,6 +5418,11 @@ includes every member. In `maskof(Color, Red, Blue: enabled)`, the
 is true. Member names resolve in the selected family. The expression
 after each colon uses the ordinary value scope.
 
+Template review follows the membership rule above. For the selected
+members it MUST record their one-bit masks, including conditional
+members. If an input supplies both the family and the member, both
+names use the same binding.
+
 In a logical body, a code member's `.mask` projection is its one-bit word mask.
 For example,
 `Color::Blue.mask` is `maskof(Color, Blue)`. The code is checked against the same 64-bit bound
