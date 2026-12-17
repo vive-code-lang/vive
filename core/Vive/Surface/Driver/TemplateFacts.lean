@@ -2181,7 +2181,7 @@ private def qualifiedSelections (b : Review) (family root : Frame.DeclarationFam
     if open_ then seen := seen.insert key
     let rest := ts.extract i at_
     let terms := label?.elim rest fun t => (rest.push sep).push t
-    let (more,types) := resolvedSelections b family.definitionId {} (.pure {}) false
+    let (more,types) := resolvedSelections b family.definitionId {} (.pure {}) none false
       terms use none [] [] open_
     prices := more ++ prices
     fields := types ++ fields
