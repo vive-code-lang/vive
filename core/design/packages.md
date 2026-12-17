@@ -5518,7 +5518,9 @@ A list can carry one column of a fixed row into the helper. Suppose
 `[label]` for `cells` and `code` for `book`. If the helper iterates
 `v in cells` and passes `Lane_{book}_{v}.extent` to another helper,
 review `Lane_A_X` and `Lane_B_Y`. Neither row selects `Lane_A_Y`
-or `Lane_B_X`.
+or `Lane_B_X`. If a static test selects only the second row, a list
+spelled ``[label,`label`]`` supplies `Y` and the literal name
+`label`. In that case review `Lane_B_Y` and `Lane_B_label`.
 
 Suppose `col` is a public input with default `i`. Passing `col` to the
 helper still selects `i` by default. If the caller supplies `j`,

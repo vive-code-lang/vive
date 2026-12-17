@@ -7063,7 +7063,7 @@ private def columnOffers (path : CallPath) (terms : List String)
 private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Source.FamilyMap)
     (f : Frame.DeclarationFamily) (target : NestedUse) (loops : List Frame.Family)
     (inputs : Thunk Keys) (scopes : Thunk Scopes) (links : Thunk Links) (paths : Array ColumnPath)
-    (carried : Std.HashMap String RowOperand) (inherited? : Option OperandRelay) :
+    (carried : Std.HashMap String RowOperand) (inherited? : Option OperandRelay) (narrowed : Bool) :
     Option (Option OperandRelay × StateM Reads (Array (Std.HashMap String RowOperand) × Option Nat)) := do
   -- Each header sees the enclosing column. The call sees the last one.
   let subject := b.subject
@@ -7088,8 +7088,8 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   -- digit or quoted label supplied by an enclosing literal list.
   let paired := computed || !open_ && path.multiple && given.any (fun p => rowReads loops (operandText p))
   -- The original tuple already pairs the list with its neighbors.
-  -- A guard still needs the projection to discard skipped rows.
-  guard (!paired || guarded || !given.any (fun p => (operandText p).front == '['))
+  -- A guard needs the projection until we know which rows survive.
+  guard (!paired || guarded && !narrowed || !given.any (fun p => (operandText p).front == '['))
   let relay := fun (p : Operand) => inherited?.any fun r =>
     let key := operandText p
     (input? r.names key).isSome || key.contains ':' && composed key &&
@@ -11382,7 +11382,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         -- can still supply different values in a different order.
         let captured := fun (p : Operand) => !omitted p && match p.input with
           | .capture .constant | .capture (.value _) => true
-          | _ => nameApplication f.names.contains (operandText p)
+          | _ => nameApplication f.names.contains (operandText p) ||
+              (operandText p).front == '[' && callPath?.any (fun path => path.closed && path.multiple)
         let column? := if f.statements && !loops.isEmpty && target.operands.any captured then
             invocationColumn? b f selectors j loops else none
         if column?.any (·.rows.isEmpty) then return []
@@ -11475,7 +11476,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let carried := capturedPrices b callPath? target carried
         let prior? := passed?.bind (·.relay?)
         let operands? := if !late && prior?.isNone then none else callPath?.bind fun path =>
-          issuedOperands path b templates f target loops inputs selectors links choices_ carried prior?
+          issuedOperands path b templates f target loops inputs selectors links choices_ carried prior? column?.isSome
         let relay? := operands?.bind Prod.fst
         let (readings,first?) ← (operands?.map Prod.snd).getD (pure (#[carried],none))
         let count := (← get).tuples.size

@@ -6722,8 +6722,10 @@ pub fragment Quote(place dst,syntax price)
     def test_a_list_and_a_layout_prefix_keep_their_original_row(self):
         source = """bytefields Lane_A_X 1 id:u8@0
 bytefields Lane_A_Y 2 id:u8@0
+bytefields Lane_A_label 3 id:u8@0
 bytefields Lane_B_X 4 id:u8@0
 bytefields Lane_B_Y 5 id:u8@0
+bytefields Lane_B_label 6 id:u8@0
 fragment Take(place dst,n:word)
   dst = 10 *% dst +% n
 fragment Read(place dst,syntax cells,syntax book)
@@ -6731,17 +6733,24 @@ fragment Read(place dst,syntax cells,syntax book)
     expand Take(dst,Lane_{book}_{v}.extent)
 pub fragment Choose(place dst)
   dst = 0
-  static for (code,label) in [(A,X),(B,Y)]
-    expand Read(dst,[label],code)
+  static for (code,label,live) in [(A,X,0),(B,Y,1)]
 """
         app = 'import lib (Choose)\npub fn probe() -> dst:word\n  expand Choose(dst)'
-        run = request('run', source=app, path='app.vive', files={'lib.vive': source}, entry='probe')
-        self.assertEqual(run['observation']['result'], 15)
-        view = request('api', source=source, path='lib.vive')
-        self.assertEqual({t['name'] for t in view['byteLayouts']}, {'Lane_A_X', 'Lane_B_Y'})
+
+        def review(call, expected, layouts):
+            lib = source + call
+            run = request('run', source=app, path='app.vive', files={'lib.vive': lib}, entry='probe')
+            self.assertEqual(run['observation']['result'], expected)
+            view = request('api', source=lib, path='lib.vive')
+            self.assertEqual({t['name'] for t in view['byteLayouts']}, layouts)
+            return view
+
+        view = review('    expand Read(dst,[label],code)', 15, {'Lane_A_X', 'Lane_B_Y'})
         reads = view['templates']['Choose']['selections'][0]['expansions']
         self.assertEqual([r['selections'][0]['expansions'][0]['references'] for r in reads],
                          [['Lane_A_X'], ['Lane_B_Y']])
+        review('    static if {live} == 1\n      expand Read(dst,[label,`label`],code)',
+               56, {'Lane_B_Y', 'Lane_B_label'})
 
     def test_a_list_preserves_the_columns_used_by_a_helper_default(self):
         lib = """codes Spare = Fee=17
