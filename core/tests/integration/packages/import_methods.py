@@ -88,6 +88,26 @@ pub fn spread(p:&View):word => p.upper()? -% p.lower()?
     invoke(adapter, error="does not export 'Read'")
 
 
+def private_worker_width(work):
+    source = """interface Measure
+  fn get(self:&Self,x:u16):word
+pub fragment Read(place dst) local f
+  using f:Measure := fn => word(x -% 1)
+  dst = f.get(0)?
+"""
+    provider = package(work, "measure", source) / "lib.vive"
+    app = package(work, "width", """import measure (Read)
+pub fn probe() -> dst:word
+  expand Read(dst)
+""", "measure")
+    args = ("run", "--entry", "probe")
+    assert invoke(app, *args)["result"] == 65535
+    provider.write_text(source.replace("u16", "u32"))
+    assert invoke(app, *args)["result"] == 4294967295
+    provider.write_text(source)
+    assert invoke(app, *args)["result"] == 65535
+
+
 def receiver_calls(work):
     source = """pub record Counter<T> value:T derive copy forget
 pub type Count = Counter<word>
@@ -287,5 +307,5 @@ pub fn sample(n:word) -> r:word => code(n, Counter(n))?
 
 
 if __name__ == "__main__":
-    run(qualified_selections, explicit_selections, packed_diamond, receiver_calls,
+    run(qualified_selections, explicit_selections, packed_diamond, private_worker_width, receiver_calls,
         qualified_receivers, template_qualifiers, template_selection, projected_inputs, conversion_input)

@@ -61,6 +61,7 @@ def import_edges(product, review=None):
                     edges.update("impl/" + n for n in scope["core"].values())
     for name, row in image["methods"]:
         edges.add("proc/" + name)
+        edges.add("impl/" + name)
         edges.update("proc/" + n for n in method_targets(row))
     for _, edit in image["residents"]:
         edges.add("proc/" + edit["target"])

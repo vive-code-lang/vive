@@ -7028,6 +7028,11 @@ argument. If the function’s default changes, Vive rechecks the caller
 against the new default in the defining file. A same-named function in
 another file keeps its own defaults.
 
+When a fragment stores a worker in a private interface, changing the
+method's input width can change arithmetic inside the worker. The
+[package cache](../tests/integration/packages/import_methods.py)
+rechecks the consumer that binds the worker to this method.
+
 An edit can take time even when every procedure appears under `reused`.
 The [source loader](../Vive/Compiler/Package/Sources.lean) reads the changed
 package and resolves its [imported calls and templates](../Vive/Compiler/Package/Scope.lean).
