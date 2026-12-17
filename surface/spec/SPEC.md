@@ -2411,6 +2411,8 @@ a caller can select through either route. This includes a caller
 passing the name of a local hole as a cell in a later list.
 When an omitted input copies the name of a column, bind that
 name before choosing the supplier of its cell.
+If a supplied cell and another hole use the same column name,
+resolve both under one assignment, preserving quoted spellings.
 For a caller-named tuple, each position that can supply the
 tested hole contributes its possible values. A required tuple
 input MUST preserve worker settings supplied by other columns.

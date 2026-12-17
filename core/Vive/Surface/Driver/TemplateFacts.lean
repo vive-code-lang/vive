@@ -8700,7 +8700,7 @@ private def headingRoles (ts : Array Token) : List Token :=
   (Frame.Logical.workerDefaults ts first).reverse
 
 private inductive WorkerInput
-  | named (slot : Nat) (column : String)
+  | named (slot : Nat) (column : String) (label? : Option Nat)
   | omitted (first last : Nat)
   deriving BEq
 
@@ -8719,9 +8719,10 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
     !path.used.all fun k => (text.splitOn (marker (Frame.Family.roleKey k))).tail.isEmpty
   let column := fun (row : Frame.ExpandedRow) =>
     Frame.FamilyDirective.control? row.text.toSubstring.trimLeft == some "for"
-  let binder? := fun (row : Frame.ExpandedRow) => do
-    let ts ← (lex path.root.file (renderedPattern row.text.trimLeft) 1).toOption
+  let header? := fun source => do
+    let ts ← (lex path.root.file source 1).toOption
     (Frame.FamilyDirective.loopInput path.root.file (Frame.rowTemplate ts)).toOption
+  let binder? := fun (row : Frame.ExpandedRow) => header? (renderedPattern row.text.trimLeft)
   -- Bind the cells of a literal list even under a caller's condition.
   -- A later public label may rename an earlier ordinal. An outer
   -- scalar label can supply a hole in a subsequent list.
@@ -8743,14 +8744,24 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
         -- bare word. Keep those alternatives open without a public cell.
         unless headers.any (fun r => column r && marked r.text) (i+1) do return none
         let some slot := slot? b.fields[0]! | return none
-        -- The caller can give this column a later cell's bare name.
-        -- Ask the binder which role that spelling supplies in the row.
+        -- Keep protection on each later cell. A literal hole can
+        -- also share its selected name with a caller-supplied cell.
+        let mut cells := #[]
+        let mut slots := []
         for j in [i+1:headers.size] do
           unless column headers[j]! do continue
-          let some (_,input) := binder? headers[j]! | continue
+          let some (_,input) := header? headers[j]!.text.trimLeft | continue
           if input.tokenAt.text != "[" then continue
           for t in input.tokens.extract (input.pos+1) input.tokens.size do
-            if Identifier.valid t.text then choices := .named slot t.text :: choices
+            if marked t.text then
+              if let some k := slot? (renderedPattern t.text) then slots := k :: slots
+            else if Identifier.valid (Frame.Family.roleKey t.text) then cells := cells.push t.text
+        let slots := slots.eraseDups
+        for cell in cells do
+          let name := Frame.Family.unbraced cell
+          choices := .named slot name none :: choices
+          if cell.front == '{' then
+            for k in slots do choices := .named k cell (some slot) :: choices
       return some choices
   let complete := columns?.isSome
   let compact := if path.multiple || !step.columns.isEmpty then headers.size else 0
@@ -8788,7 +8799,7 @@ private def workerBindings? (path : CallPath) (step : CallStep) (word : String)
           if !receiving && picked?.isNone && text.front == '{' then
             let lead := leadingName text
             if let some slot := slot? lead then
-              for alias in aliases.get do pending := .named slot alias :: pending
+              for alias in aliases.get do pending := .named slot alias none :: pending
               if complete && path.optional then
                 let (name,first) := defaults.get.foldl (init := (text,slot)) fun pair (key,value,j) =>
                   if leadingName pair.1 != key then pair else
@@ -8840,9 +8851,12 @@ private def relayedRoles (templates : Thunk Source.FamilyMap) (b : Review) (h : 
     let args := match choice? with
       | none => args
       | some (.omitted first last) => args.take first ++ ".." :: args.drop (last+1)
-      | some (.named slot actual) =>
+      | some (.named slot actual label?) =>
         let quoted := "`" ++ actual ++ "`"
-        (args.map fun arg => if arg == quoted then Frame.Family.unbraced actual else arg).set slot actual
+        let name := Frame.Family.unbraced actual
+        let args := if let some label := label? then args.set label name else
+          args.map fun arg => if arg == quoted then name else arg
+        args.set slot actual
     (path.reinvoke root args).map (·.withConstants path.root)
   let some (picked,pending) := workerBindings? path step word keys (project none) receiving | return {}
   -- A supplied hole and an omitted default with that spelling
@@ -8850,7 +8864,7 @@ private def relayedRoles (templates : Thunk Source.FamilyMap) (b : Review) (h : 
   let mut roles := picked.roles
   for choice in pending.eraseDups do
     let some issued := project (some choice) | continue
-    let column? := if let .named _ name := choice then some name else none
+    let column? := if let .named _ name _ := choice then some name else none
     let some (other,_) := workerBindings? path step word keys (some issued) receiving column? | continue
     roles := other.roles ++ roles
   let picked := {picked with roles}

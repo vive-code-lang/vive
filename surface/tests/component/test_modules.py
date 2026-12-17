@@ -731,6 +731,13 @@ pub fragment Give(place dst,syntax apply,syntax prior,syntax arg=other)
         static if i == j
           expand apply(dst,fn({key}_{kind}):word)
 """, "left"),
+            ("protected cells share a name", roles.replace("part.right", "first_a.right") + """\
+pub fragment Give(place dst,syntax apply,syntax prior,syntax arg)
+  static for prior in [first]
+    static for i,key in [{arg},{`left`}]
+      static if i == 0
+        expand apply(dst,fn({key}_a):word)
+""", "`left`,{`left`}"),
             ("private tuple and joined name", roles.replace("part.right", "xfirst_tag.right") + """\
 fragment Work(place dst,syntax job,syntax fields,syntax part=base)
   static for fields in [(first,other)]

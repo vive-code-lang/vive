@@ -6965,6 +6965,10 @@ If the caller names that column `left`, a later list
 `[{arg},left]` can read `first` in its second row. Apply that
 row’s conditions before joining the role name.
 
+The caller can also name the outer column `` `left` ``.
+Passing `` {`left`} `` as `arg` in `` [{arg},{`left`}] `` makes
+both cells read `first`, including when only row 0 is active.
+
 For an optional or required tuple, check every position the
 caller can name. Passing `(v,{idx})` as the binder for `(0,1)`
 supplies `1` to `{idx}`. In `static for fields in [(first,lane)]`,
