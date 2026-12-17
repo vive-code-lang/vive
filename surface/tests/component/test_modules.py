@@ -2539,6 +2539,25 @@ pub fragment Read(place dst,syntax S=Green,syntax P=0)
         check(forwarded.replace("flag == 1", "(flag == 1)"), call, active=False)
         check(marked.replace("pub fragment Read(", "fragment Take(") + forward, call, active=False)
 
+    def test_repeated_guards_keep_distinct_local_ordinals(self):
+        source = """codes Fee_0 = At=2
+codes Fee_1 = At=3
+pub fragment Read(place dst,syntax label=At,static flag=1)
+  dst = 0
+  static for row in [0]
+    static live := flag == 1
+    static n := 0
+"""
+        arm = "    static if live\n      dst = dst +% word(Fee_{(n)}::{label})\n"
+        source += arm * 2 + arm.replace("      dst", "      static n := 1\n      dst")
+        app = "import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,At,1)\n"
+        pin = request("api", path="lib.vive", source=source)["fingerprint"]
+        for old, expected in (("At=2", 13), ("At=3", 9)):
+            edit = source.replace(old, "At=5")
+            run = request("run", path="app.vive", source=app, files={"lib.vive": edit}, entry="run")
+            self.assertEqual(run["observation"]["result"], expected)
+            self.assertNotEqual(request("api", path="lib.vive", source=edit)["fingerprint"], pin)
+
     def test_review_keeps_the_first_protected_column_when_its_name_reopens(self):
         wire = """codes A_Fee = Item=1
 codes B_Fee = Item=4

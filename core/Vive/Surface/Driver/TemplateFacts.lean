@@ -766,7 +766,7 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
 /-- A public spelling can select a different column even if it never
     reaches this helper. Each issued row retains its own token sites. -/
 private def offeredDefaults (codes : String → Frame.Codes) (path : CallPath)
-    (subject : String) (original : IssuedDefaults) : IssuedDefaults := Id.run do
+    (original : IssuedDefaults) : IssuedDefaults := Id.run do
   if original.inactive || !path.selected || !openSyntax path then return original
   let some node := path.marked?.bind Thunk.get <|> path.call?.get | return original
   let formals := placeholders node.use.family
@@ -774,7 +774,7 @@ private def offeredDefaults (codes : String → Frame.Codes) (path : CallPath)
       !(mentions formals.get {} p.source).isEmpty) do return original
   let mut defaults := original.defaults
   let mut types := original.types
-  for c in path.listCalls subject node #[] do
+  for c in path.listCalls node #[] do
     let some issued := issuedInitializers? codes path (some c) | continue
     defaults := issued.defaults.fold (init := defaults) fun ds text rows =>
       ds.insert text (rows ++ ds.getD text [])
@@ -5715,7 +5715,7 @@ private abbrev ColumnHeads := Std.HashMap (Nat × Nat) Bool
 /-- A public name can select a private column by its written role. If
     it also renames that column, an enclosing protected cell can still
     supply the suffix. Ask the binder for those two kinds of use. -/
-private def directColumns (path : CallPath) (name source : String) (columns : List String) :
+private def directColumns (path : CallPath) (source : String) (columns : List String) :
     Option (ColumnHeads × Array (ColumnOrigin × Invocation)) := do
   let node ← (path.marked?.getD path.call?).get
   let inputs := node.use.family.parameters.foldl (init := ({} : Frame.Substitution.Bindings)) fun m p =>
@@ -5754,7 +5754,7 @@ private def directColumns (path : CallPath) (name source : String) (columns : Li
   let roles := fun k => if slots.any (·.1 == Frame.Family.roleKey k) then names else []
   let exterior := fun k => slots.filterMap fun (key,role) =>
     if key == Frame.Family.roleKey k && ids.contains role then some (marker ("`" ++ role ++ "`")) else none
-  let issued := if names.isEmpty then #[] else path.roleCalls name node roles exterior
+  let issued := if names.isEmpty then #[] else path.roleCalls roles exterior
   let omitted := if path.optional then path.call?.get.toList.toArray else #[]
   let marked := if positions.values.all id then #[] else #[(ColumnOrigin.marked,node)]
   return (positions,marked ++ omitted.map (.defaulted,·) ++ issued.map (.explicit,·))
@@ -5813,7 +5813,7 @@ private def directPrices (b : Review) (f : Frame.DeclarationFamily) (scopes : Sc
       seen := unique
       if !known then lines := lines.push j
   let source := "\n".intercalate (lines.toList.map fun i => f.body[i]!)
-  let some (positions,calls) := directColumns path b.subject source (loops.flatMap (·.names.toList)) | return (stop,[])
+  let some (positions,calls) := directColumns path source (loops.flatMap (·.names.toList)) | return (stop,[])
   let some columns := Scopes.columnLines? (.pure scopes) line loops true (conditions := true) (catalogs := true) | return empty
   let columns := scopes.inputColumns f line columns
   let books := b.issuedBooks path.root.file
@@ -5902,7 +5902,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     let (_,fields,names,complete) := read
     if shared && (supplied || fields.isEmpty && names.isSome && (!scalar || complete)) then
       (read,{readings with rows := readings.rows.insert key read}) else (read,readings)
-  let original := Thunk.mk fun _ => (CallPath.start path.root b.subject (.pure invoked.prepared.families.definitions)).call?.get
+  let original := path.initial
   -- In Lean, `let rec` gives these readers compiled names. Share the
   -- same reader across the ordinary, guarded and supplied rows.
   let rec issue (assigned : CallPath) (invoked : Invocation) (rows : Array Frame.ExpandedRow)
@@ -5954,7 +5954,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
           let word := fun key => "`" ++ ambientCell key ++ "`"
           let env := ambientHeader path.root.firstLine (slots.map (marker ∘ word)) (slots.map (marker ∘ ambientCell))
           let args := params.map fun p => if p.input.captured then p.key else word p.key
-          let root ← (CallPath.start path.root b.subject (.pure invoked.prepared.families.definitions)).call?.get
+          let root ← original.get
           let call ← assigned.reinvoke root args (some env) (some "")
           let openValues := slots.foldl (init := call.openValues) fun values key =>
             values.insert (ambientCell (marker (ambientCell key))) key
@@ -6006,13 +6006,13 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     if path.fixedSyntax then
       let (values,fields,names,_) ← ordinary <|> do
         let headers := rows.extract 0 (rows.size - lines.size)
-        let (call,slots) ← path.ambient? b.subject headers
+        let (call,slots) ← path.ambient? headers
         let rows ← (call.rows columns lines).toOption
         issue path root rows slots
       return (values,fields,names,exact)
     if excludedArm invoked path.root columns line then return ([],[],some {},true)
     let receiver := rows.extract root.inputCall.headers.size (rows.size - lines.size)
-    let calls := path.listCalls b.subject (node.get.getD invoked) receiver
+    let calls := path.listCalls (node.get.getD invoked) receiver
     let calls := symbolic?.elim calls calls.push
     let mut names := ordinary.elim (some {}) (·.2.2.1)
     let mut complete := exact && path.used.size == 1 &&
@@ -6563,7 +6563,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       -- An ordinary branch can end a place's lifetime inside a
       -- static scope. Reuse a read only with the same visible places.
       if stable then
-        let key := (scopes.sites[i]?.getD 0,grouped)
+        let group := scopes.sites[i]?.getD 0
+        let same? := if computed && !selected && !call then site.bind (·.sameArm?) else none
+        let key := (same?.getD group,grouped)
         let (prior?,terms) := seen.getThenInsertIfNew? key i
         seen := terms
         if let some j := prior? then
@@ -6987,7 +6989,7 @@ private def capturedPrices (b : Review) (path? : Option CallPath) (target : Nest
   unless path.fixedSyntax do return carried
   let some call := path.call?.get | return carried
   let issued := call.inputCall
-  let ambient := Thunk.mk fun _ => path.ambient? b.subject issued.headers
+  let ambient := Thunk.mk fun _ => path.ambient? issued.headers
   let file := path.root.file
   let books := b.issuedBooks file
   let read := fun (key : String) (c : IssuedCall) (slots : List String) => do
@@ -7987,7 +7989,7 @@ private def columnPrices (b : Review) (f : Frame.DeclarationFamily) (groups : Th
 
 /-- A public range can keep a lexical name while replacing earlier
     inputs. Replay distinct gaps of the slots that reached each selector. -/
-private def partialAssignments (path : CallPath) (name : String) (call : Invocation)
+private def partialAssignments (path : CallPath) (call : Invocation)
     (selected : Array (Std.HashSet String)) (init : α) (visit : α → Invocation → α) : α := Id.run do
   let params := path.root.parameters
   let slots := (Array.range params.size).filter fun i =>
@@ -8016,8 +8018,7 @@ private def partialAssignments (path : CallPath) (name : String) (call : Invocat
         let different := active[i]! != slots[0]! || active[j]! != slots.back!
         if !whole || guarded && different then ranges := ranges.insert (active[i]!,active[j]!)
   if ranges.isEmpty then return init
-  let defs := call.prepared.families.definitions
-  let some root := (CallPath.start path.root name (.pure defs)).call?.get | return init
+  let some root := path.initial.get | return init
   let args := params.map fun p => if p.input.captured then p.key else marker p.key
   let mut out := init
   for (first,last) in ranges.toList do
@@ -8210,10 +8211,10 @@ private def insertedSelections (f : Frame.DeclarationFamily) (b : Review)
     let name := Frame.Family.roleKey key
     if shadow.contains name then ["{`" ++ name ++ "`}"] else []
   let both := if shadow.isEmpty then both else
-    (path.roleCalls b.subject alt (fun _ => []) offers).foldl (init := both)
+    (path.roleCalls (fun _ => []) offers).foldl (init := both)
       (fun result node => combine result (project false none true node).1)
   unless mixed do return both
-  return partialAssignments path b.subject alt (selected.2 ++ extra.2) both fun acc node =>
+  return partialAssignments path alt (selected.2 ++ extra.2) both fun acc node =>
     combine acc (project false none false node).1
 
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
@@ -11660,7 +11661,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let issued := (issuedInitializers? books {path with call?}).getD {}
                 let fixed? := if !path.optional then none else path.marked?.map fun node => Core.deferredIndex fun _ =>
                   ((issuedInitializers? books {path with call? := node}).getD {}).types
-                offeredDefaults books path b.subject {issued with fixed?}
+                offeredDefaults books path {issued with fixed?}
               modify fun r => {r with initializers := r.initializers.insert key choices}
               pure (some choices)
         -- Open alternatives share the same invocation of the closed column.

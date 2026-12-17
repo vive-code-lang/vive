@@ -40,6 +40,8 @@ structure Scope where
   site : Nat := 0
   /-- Read each control in the enclosing scope, before its own bindings. -/
   test? : Thunk (Option Bool) := .pure none
+  /-- Earlier arm with the same test and no intervening static bindings. -/
+  sameArm? : Option Nat := none
   bounds? : Thunk (Option (Nat × Nat)) := .pure none
   alternatives : List Frame.Family := []
   fixed : Thunk Frame.Substitution.Bindings := .pure {}
@@ -147,6 +149,8 @@ structure CallStep where
 
 structure CallPath where
   root : Frame.DeclarationFamily
+  /-- Reissues start in the public binding scope inherited by every child. -/
+  initial : Thunk (Option Invocation)
   call? : Thunk (Option Invocation)
   marked? : Option (Thunk (Option Invocation)) := none
   /-- Preserve original tests when the same column has open and fixed rows. -/
@@ -293,7 +297,7 @@ def CallPath.start (f : Frame.DeclarationFamily) (name : String)
   let marked? := if required.isEmpty && defaults.isEmpty then none else some (prepare true false)
   let call? := prepare false false
   let symbolic? := if used.isEmpty then none else some (if marked?.isNone then call? else prepare true true)
-  return {root := f,call?,marked?,symbolic?,used,optional}
+  return {root := f,initial := call?,call?,marked?,symbolic?,used,optional}
 
 /-- A braced column can carry a place's private address through the
     root. Only a syntax operand or static word can vary its spelling. -/
@@ -1059,8 +1063,7 @@ def ambientHeader (line : Nat) (labels slots : List String) : Frame.ExpandedRow 
 /-- An unclaimed hole in a supplied list can come from the caller's
     enclosing column. Bind that column symbolically to keep the
     selected values of its other cells. -/
-def CallPath.ambient? (path : CallPath) (subject : String)
-    (headers : Array Frame.ExpandedRow) : Option (IssuedCall × List String) := do
+def CallPath.ambient? (path : CallPath) (headers : Array Frame.ExpandedRow) : Option (IssuedCall × List String) := do
   let params := path.root.parameters.toList.filter fun p => !p.input.captured
   guard (!params.isEmpty)
   let free := (headers.flatMap fun h => holeNames h.text).toList.eraseDups.filter fun name =>
@@ -1073,22 +1076,21 @@ def CallPath.ambient? (path : CallPath) (subject : String)
   let inputs := (params.map (·.key)).zip (free.map Frame.Family.roleKey)
   let args := path.root.parameters.toList.map fun p =>
     (inputs.lookup p.key).getD (Frame.Family.roleKey p.key)
-  let call ← path.call?.get
-  let root ← (CallPath.start path.root subject (.pure call.prepared.families.definitions)).call?.get
+  guard path.call?.get.isSome
+  let root ← path.initial.get
   let node ← path.reinvoke root args (some header)
   return (node.inputCall,slots)
 
 /-- Reissue one public input along the bound path. Other syntax inputs
     and captured constants stay open. Selections from the caller's
     column share one symbolic cell across all occurrences. -/
-def CallPath.roleCalls (path : CallPath) (subject : String) (node : Invocation)
+def CallPath.roleCalls (path : CallPath)
     (direct ambient : String → List String) : Array Invocation := Id.run do
   let params := path.root.parameters.toList
   let open_ := params.filterMap fun p =>
     if p.input.captured || !path.used.contains p.key then none else some p.key
   if open_.isEmpty then return #[]
-  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
-  let some first := top.call?.get | return #[]
+  let some first := path.initial.get | return #[]
   let bind := fun key actual header =>
     let args := params.map fun p =>
       if p.key == key then actual else if p.input.captured then p.key else marker p.key
@@ -1464,16 +1466,14 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
 
 /-- Resolve whole supplied pairs before projecting a member. Bind the
     remaining columns to independent private slots for partial pairs. -/
-private def tupleCalls (path : CallPath) (subject : String)
-    (node : Invocation) (offers : String → List String) : Array Invocation := Id.run do
+private def tupleCalls (path : CallPath) (node : Invocation) (offers : String → List String) : Array Invocation := Id.run do
   let params := path.root.parameters.toList
   let roles := params.filterMap fun p =>
     if p.input.captured || !path.used.contains p.key then none else
     let names := offers p.key
     if names.isEmpty then none else some (p.key,names)
   if roles.length < 2 then return #[]
-  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
-  let some root := top.call?.get | return #[]
+  let some root := path.initial.get | return #[]
   let mut calls := #[]
   let mut seen : Std.HashSet (List (String × String) × List String) := {}
   for (_,source) in node.use.bindings.toList do
@@ -1511,7 +1511,7 @@ private def tupleCalls (path : CallPath) (subject : String)
 
 /-- Reissue the lexical roles and the inner cells that an earlier
     column can replace. Carry unbound names as private slots. -/
-def CallPath.listCalls (path : CallPath) (subject : String) (node : Invocation) (receiver : Array Frame.ExpandedRow) :
+def CallPath.listCalls (path : CallPath) (node : Invocation) (receiver : Array Frame.ExpandedRow) :
     Array Invocation := Id.run do
   let (mapped,names,cells) := node.headerKeys receiver
   let values := cells.get
@@ -1522,13 +1522,11 @@ def CallPath.listCalls (path : CallPath) (subject : String) (node : Invocation) 
   let ambient := fun key =>
     let label := ambientCell (marker (Frame.Family.roleKey key))
     marker ("`" ++ label ++ "`") :: spellings key
-  let mut calls := path.roleCalls subject node direct ambient ++
-    tupleCalls path subject node mapped
+  let mut calls := path.roleCalls direct ambient ++ tupleCalls path node mapped
   -- A protected forward can retain its identity through an extra
   -- helper while the caller's cell names a later literal value.
   if values.isEmpty || path.steps.length < 2 then return calls
-  let top := CallPath.start path.root subject (.pure node.prepared.families.definitions)
-  let some root := top.call?.get | return calls
+  let some root := path.initial.get | return calls
   let params := path.root.parameters.toList
   let cells := ",".intercalate values
   for p in params do
@@ -2716,7 +2714,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
   let all : Scopes := {groups,sites,words,clauses,products?,issued := earlier}
   if !f.statements || !f.parameters.any (!·.input.captured) then return all
   let calls := Core.deferredIndex fun _ => groups.map fun g => Core.deferredIndex fun _ => g.guardCalls f issue? identity.get
-  let mut arms : Std.HashMap (Nat × Option Nat × String) (Thunk (Option Bool)) := {}
+  let mut arms : Std.HashMap (Nat × Option Nat × String) Nat := {}
   let mut changed := groups
   for g in groups, i in [:groups.size] do
     if g.loops.isEmpty || Frame.FamilyDirective.control? g.selector.toSubstring != some "if" then continue
@@ -2725,14 +2723,19 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let bound? := (words.getD g.parent []).find? fun w => w.1 < g.site
     if bound?.isNone && g.loops.tail.isEmpty then continue
     let key := (g.parent,bound?.map Prod.fst,(Frame.FamilyBody.group f.body g.site true).2)
+    let (prior?,index) := arms.getThenInsertIfNew? key i
+    arms := index
+    if let some j := prior? then
+      let sameArm? := if words.contains i || words.contains j then none else some j
+      changed := changed.set! i {g with test? := changed[j]!.test?,sameArm?}
+      continue
     let entries := fun (columns : List Nat) =>
       let locals := (words.getD g.parent []).filterMap fun (line,k,_) =>
         let name := Frame.Family.roleKey k
         if columns.contains line && g.overlapsColumn name then some name else none
       if !locals.isEmpty then groups[g.parent]!.guardCalls f issue? identity.get locals
       else calls.get[g.parent]?.elim #[] Thunk.get
-    let test? := arms.getD key (g.test?.map fun v => v.bind (all.fixedArm f g entries))
-    arms := arms.insert key test?
+    let test? := g.test?.map fun v => v.bind (all.fixedArm f g entries)
     changed := changed.set! i {g with test?}
   return {all with groups := changed}
 
