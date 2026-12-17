@@ -1262,7 +1262,13 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     (isLocal : String → Bool := fun _ => false) (defaultKey? : Option String := none) : Option Fixed :=
   let word := if word.contains '{' && word.contains '(' then
       let original := Frame.rowTemplate (codeTokens site word)
-      let tokens := computedNames (operandBooks b site args original) (literals args) args.contains original
+      -- A fixed catalog member can supply a number even when its
+      -- spelling is open. A public input can override its default.
+      let values := b.supplied.fold (init := literals args) fun keys k link =>
+        if link.argument then keys else
+        let number? := args[k]?.join.filter (fun a => a.text.toNat?.isSome)
+        number?.elim keys fun a => keys.insert k a.text
+      let tokens := computedNames (operandBooks b site args original) values args.contains original
       if original.size == tokens.size then word else
         Frame.DeclarationFamily.tokenText {path := site.1,tokens} (tokens.size-1)
     else word

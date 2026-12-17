@@ -6609,8 +6609,11 @@ one cell to complete the name, check the layout selected by that
 cell as well.
 Evaluate a fixed suffix for each choice. If `index` is always zero,
 `Lane_{key}_{(index+1)}` selects a name ending in `_1`.
-Editing `Lane_third_2` cannot change that read. The same rule
-applies to a domain conversion such as `Charge_{(index+1)}(n)`.
+A helper can get that zero from a fixed code member such as
+`Bias::N`. Editing `Lane_third_2` cannot change that read. If
+the caller can supply one in place of the default, the pin covers
+`Lane_third_2` as well. These rules also apply to a domain
+conversion such as `Charge_{(index+1)}(n)`.
 If no row selects a private code or layout, editing it leaves this
 pin unchanged.
 

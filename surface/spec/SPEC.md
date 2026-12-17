@@ -6455,7 +6455,9 @@ the argument determines the selection within that row. If a
 column supplies one component and a caller supplies another, review
 MUST preserve the layouts selected by those components together.
 For a type or domain with a computed suffix, review MUST evaluate
-the fixed parts of that suffix in each offered scope.
+the fixed parts of that suffix in each offered scope, including
+the value of a code member supplied by a fixed helper argument.
+A public default MUST NOT exclude names selected by overriding it.
 A public argument can select a private cell directly, by supplying
 a column from the caller, or through a later syntax default. Review
 MUST include those selections with the supplying file of each call.

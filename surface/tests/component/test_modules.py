@@ -4841,9 +4841,23 @@ type Lane_third_2 = u64
 pub fragment Read(place dst,syntax key,syntax index=0)
   dst = sizeof<Lane_{key}_{(index+1)}>()
 """
-        base = observe(offer, computed, 4, buyer)
-        self.assertNotEqual(base, review(offer, computed.replace('u32', 'u16')))
-        self.assertEqual(base, review(offer, computed.replace('u64', 'u16')))
+        bias = 'codes Bias = N=0\n' + computed.replace('index=0', 'index=Bias::N')
+        for source in (computed, bias):
+            base = observe(offer, source, 4, buyer)
+            self.assertNotEqual(base, review(offer, source.replace('u32', 'u16')))
+            self.assertEqual(base, review(offer, source.replace('u64', 'u16')))
+        changed = observe(offer, bias.replace('N=0', 'N=1'), 8, buyer)
+        self.assertNotEqual(review(offer, bias), changed)
+
+        forwarded = """import reader as h
+codes Bias = N=0
+pub fragment Quote(place dst,syntax index=Bias::N)
+  static for i in [index]
+    expand h.Read(dst,third,i)
+"""
+        other = caller.replace('Quote(dst)', 'Quote(dst,1)')
+        base = observe(forwarded, computed, 4)
+        self.assertNotEqual(base, observe(forwarded, computed.replace('u64', 'u16'), 2, other))
 
     def test_a_local_column_completes_a_forwarded_layout_name(self):
         lib = """type Book_Fresh_T = u16
