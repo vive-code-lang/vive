@@ -9182,6 +9182,9 @@ pub fn main() -> n:word
             if selector == "rank field":
                 fn = f"pub fragment Read(place dst,syntax field,n:word={term})\n  dst = n"
                 arg = ",[0]"
+            elif selector == "{`field`}.{field}":
+                fn = f"pub fragment Read(place dst,syntax `field`)\n  static for `field` in [Item]\n    dst = {term}"
+                arg = ",rank"
             elif selector == "Item dot field":
                 fn = (f"fragment Pick(place dst,syntax dot,syntax field)\n  dst = {term}\n"
                       "pub fragment Read(place dst)\n  expand Pick(dst,.,rank)")
@@ -9195,7 +9198,7 @@ pub fn main() -> n:word
             self.assertEqual(run["observation"]["result"], 16777216 if kind == "f32" else amount)
             return request("api", path="lib.vive", source=src)["fingerprint"]
 
-        for selector in ("Item {field}", "Item field", "Item\n    {field}", "Item dot field"):
+        for selector in ("Item {field}", "Item field", "Item\n    {field}", "Item dot field", "{`field`}.{field}"):
             original = review(selector, 11, 3)
             self.assertNotEqual(original, review(selector, 17, 3))
             self.assertEqual(original, review(selector, 11, 5))
@@ -9203,6 +9206,39 @@ pub fn main() -> n:word
                             review("Item {field}", 17, 3, key="`field`"))
         self.assertNotEqual(review("rank field", 16777217, 3, "f32"),
                             review("rank field", 16777217, 3, "f64"))
+
+    def test_a_relayed_suffix_can_change_a_default_member_to_a_column(self):
+        seller = """import step (Pay)
+fragment Carry(place dst,syntax tail)
+  expand Pay(dst,{tail})
+pub fragment Read(place dst,syntax tail=.rank)
+  expand Carry(..)
+"""
+        buyer = """import seller (Read)
+codes Fee columns Item:u8 rank:u8
+  Item 11 13
+pub fn main() -> r:word
+  expand Read(r%s)
+"""
+
+        def observe(source, prices):
+            files = {"seller.vive": seller, "step.vive": source}
+            for tail, price in zip(("", ",[0]"), prices):
+                result = request("run", path="app.vive", source=buyer % tail, files=files, entry="main")
+                self.assertEqual(result["observation"]["result"], price)
+            return request("api", path="seller.vive", source=seller, files=files)["templates"]
+
+        for default, term in [("Fee::Item", "`book` tail"), ("Fee", "{`book`}::Item {tail}")]:
+            step = f"""codes Fee columns Item:f64 rank:u8
+  Item 16777217 5
+  Quiet 9 7
+pub fragment Pay(place dst,syntax tail,syntax `book`={default},q:word=word({term}))
+  dst = q
+"""
+            pin = observe(step, (5, 16777217))
+            self.assertNotEqual(pin, observe(step.replace("f64", "f32"), (5, 16777216)))
+            self.assertNotEqual(pin, observe(step.replace("16777217 5", "16777217 8"), (8, 16777217)))
+            self.assertEqual(pin, observe(step.replace("Quiet 9 7", "Quiet 9 8"), (5, 16777217)))
 
     def test_a_partial_code_selection_does_not_read_an_ordinal(self):
         app = "import lib (Read)\npub fn main() -> r:word\n  expand Read(r)\n"

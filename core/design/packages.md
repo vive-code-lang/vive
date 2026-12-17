@@ -5211,10 +5211,20 @@ In `word(Prices::Item {suffix})`, the caller can supply `.rank`.
 Check `Prices::Item.rank` even when `{suffix}` selects a protected
 `` syntax `suffix` `` input.
 The same entry applies if a helper takes `.` and `rank` separately.
+Inside ``static for `suffix` in [Item]``, the selector
+``Prices::{`suffix`}.{suffix}`` can take its member from the row
+and the field `rank` from the caller’s syntax input.
 If an argument ends in `Prices::Item.`, the next operand can
 complete the field. This prefix does not read the ordinal of `Item`.
 For `word(Prices::rank {suffix})` and `[0]`, look for the indexed
 column `Prices::rank` in `columnTypes`.
+If a helper has `syntax book=Prices::Item` and reads
+`word({book} {suffix})`, the default still names the helper’s
+`Prices`. A required `suffix` forwarded with `..` can select
+`.rank` or, when `Item` also names a column, `[0]`. Check the
+amount of `Prices::Item.rank` and the type of the indexed column
+`Prices::Item` in the helper expansion.
+A buyer’s own `Prices` cannot replace the helper’s omitted default.
 An open member can also select `*.len`. Adding a row changes
 `Prices::*.len` in `constants`.
 A caller can pass `fee[0]` to `word(Prices::{key})` to index
