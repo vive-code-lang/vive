@@ -6285,6 +6285,8 @@ A plain `v:key` keeps its lexical type. An open word offers catalog
 labels, boolean spellings and canonical decimal integers.
 When an operand selects the `nameof` operator or completes the catalog
 name, review MUST include each reachable member and its number.
+For a guarded fixed tuple, review MUST use only issued rows when
+resolving the ordinal supplied to another fragment.
 If the caller can supply the catalog itself, the template MUST
 report the complete lexical types and catalogs its members can name.
 This rule also applies inside a generated worker. For a declarative

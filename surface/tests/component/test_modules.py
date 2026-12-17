@@ -2573,6 +2573,26 @@ pub fn main():word
         self.assertEqual(request('run', entry='main', **fields)['observation']['result'], 16)
         self.assertEqual(request('api', **fields)['templates']['Read']['references'], ['types.A'])
 
+    def test_guarded_ordinal_keeps_only_the_issued_catalog(self):
+        source = """codes Book = Paid=1 Spare=2
+codes Extra = Paid=1 Spare=2
+codes Fee = N=3
+codes Tax = N=7
+type Paid = u8
+type Spare = u16
+fragment Read(place dst,static tag,v:word)
+  dst = sizeof<{tag}>()+v
+pub fragment Width(place dst)
+  static for (book,j,fees) in [(Book,1,Fee),(Extra,2,Tax)]
+    static if j == 1
+      expand Read(dst,nameof(book,j),word({fees}::N))
+"""
+        api = request("api", path="lib.vive", source=source)
+        dormant = source.replace("Extra = Paid=1 Spare=2", "Extra = Paid=2 Spare=1")
+        self.assertEqual(request("api", path="lib.vive", source=dormant), api)
+        active = source.replace("Book = Paid=1 Spare=2", "Book = Paid=2 Spare=1")
+        self.assertNotEqual(request("api", path="lib.vive", source=active), api)
+
     def test_static_label_and_its_selected_type_bind_in_different_files(self):
         source = """import "reader.vive" (Read)
 codes Names = Book=1

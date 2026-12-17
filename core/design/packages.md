@@ -799,7 +799,9 @@ lexical type `key`. If the caller can supply the word, check every
 layout it can name. In `nameof(Book_{id},1)`, a static `id=02`
 selects `Book_2`. A syntax `id=02` selects `Book_02`.
 If `static name := nameof(Names,id)` binds a body local, only the
-selected catalog labels complete `Item_{name}`.
+selected catalog labels complete `Item_{name}`. If a fixed tuple
+`(book,j,fees)` supplies `nameof(book,j)` to a typed call under
+`static if j == 1`, only the enabled row contributes an ordinal.
 In a declaration family, check **where you bind the name**.
 For `` family Bill(name,apply,`labels`) ``, suppose the generated
 function reads `nameof({labels},1)`. Inside `static for labels in [Names]`,

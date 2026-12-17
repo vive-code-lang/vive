@@ -9135,11 +9135,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               fixedArgument b home (syntaxBindings known names text) true text observed
                 fun root => f.statements && f.locals.keys.contains root
           let supply := issue f.definitionId local_ bindings
-          let read := fun (bindings : Thunk Captured) text =>
+          let read := fun (bindings : Thunk Captured) (retain : Bool) text =>
             let (direct,values) := operandCodes b f.definitionId bindings text
             if nameApplication bindings.get.contains text then
               let (chosen,members) := nameOperands f b bindings text
-              (false,chosen ++ values,members)
+              -- The issued row prices retained columns after its guard.
+              -- Its selected label can still complete the receiver's type.
+              (false,if retain then values else chosen ++ values,members)
             else (direct,values,[])
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
             {origin := f.definitionId,fields,inputs := local_.toList,siblings}
@@ -9231,7 +9233,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 if retain then available_ := available_.insert k {text := v}
               let keys := if retain then bound.toList else []
               let current := local_.insertMany keys
-              let read := read (if !retain then bindings else bindings.map (·.insertMany keys))
+              let read := read (if !retain then bindings else bindings.map (·.insertMany keys)) retain
               let apply := if !retain then supply else
                 let give := issue f.definitionId current (bindings.map (·.insertMany keys))
                 fun text values => (give text values).map fun a =>
