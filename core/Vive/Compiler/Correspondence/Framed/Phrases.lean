@@ -321,7 +321,8 @@ private def placeWrite : Parse Statement := do
   return .write target rhs op
 
 private def statement (ctx : SyntaxContext) : Parse Statement := do
-  let first := (← peek).text
+  let target ← peek
+  let first := target.text
   let next := (← peekAt 1).text
   let binding := Frame.localHead (← get) next
   if binding matches .typed _ then return ← locals true
@@ -340,7 +341,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
       discard <| Frame.Logical.placeBinding Surface.expression
       return (start,(← get).pos - start)
     return .aliases marker (← commaList span)
-  if (binding matches .store) || Frame.Logical.Updates.writesPlace (← get) first next then
+  if (binding matches .store) || Frame.Logical.Updates.writesPlace (← get) target next then
     return ← placeWrite
   if let some (root,fields) ← Frame.Logical.openingBefore? ":=" then
     expect ":="

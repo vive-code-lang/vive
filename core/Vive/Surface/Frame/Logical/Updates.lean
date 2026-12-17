@@ -9,8 +9,8 @@ import Vive.Surface.Frame.Operands
 namespace Vive.Surface.Frame.Logical.Updates
 
 /-- Projected names and numeric updates share the indexed place writer. -/
-def writesPlace (cursor : Cursor) (name next : String) : Bool :=
-  if next == "=" then cursor.fieldNames[name]?.any (·.projected)
+def writesPlace (cursor : Cursor) (target : Token) (next : String) : Bool :=
+  if next == "=" then cursor.fieldNames[target.receiverName.text]?.any (·.projected)
   else cursor.tokens[cursor.pos+2]?.any (·.text == "=") && (IntegerOp.parse? next).isSome
 
 /-- Generated writes can prefix their right side with this single token.

@@ -205,7 +205,7 @@ mutual
     let cursor := (← get).cursor
     let binding := localHead cursor next
     let closure := Closure.read (compileBody contents)
-    let projected := Logical.Updates.writesPlace cursor t.text next
+    let projected := Logical.Updates.writesPlace cursor t next
     if !projected && matchValueHead cursor binding then valueMatch t block
     else if Closure.starts cursor binding then discard closure
     else if binding matches .typed _ then localPlaces true

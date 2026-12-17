@@ -7027,7 +7027,10 @@ separated by a space or a comma. The selected arrow ends this header.
 A statement row, module row or template can supply the worker keyword
 and optional `move` before `()`, `(item:Ty)`, `(..Args)` or `:Whole`.
 A template can also supply the initializer marker `:=`. A compact
-`item(field):Record` binds `item` and opens `field`. A worker can bind
+`item(field):Record` binds `item` and opens `field`. In a fragment’s
+local worker `fn(edit rows[i].value:Cell[2],i:word):word`, assigning
+`value = 9` MUST write the selected field at its captured index. A
+caller’s place named `value` remains separate. A worker can bind
 roles with the same names as the columns that supplied its two keywords.
 Inside
 `static for n in [7]` and then `static for mk in [fn]`,

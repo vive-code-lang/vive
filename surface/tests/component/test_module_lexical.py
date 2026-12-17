@@ -288,6 +288,25 @@ pub fn report(i:word):word
         with self.assertRaises(Diagnostic):
             report(source.replace('&rows[i].first', '&rows[i].second'), [1], files=files)
 
+    def test_an_opened_worker_field_keeps_its_index_on_assignment(self):
+        source = """record Cell value:word derive copy forget
+fragment Update(place dst,n:word)
+  step := fn(edit rows[i].value:Cell[2],i:word):word
+    value = 9
+    return 0
+  items:Cell[2] := [Cell(1),Cell(3)]
+  v := step(edit items,n)?
+  dst = 100 *% items[0].value +% items[1].value +% v
+pub fn report(i:word) -> result:word
+  value := 11
+  expand Update(result,i)
+  result +%= value
+"""
+        self.assertEqual(report(source, [0]), 914)
+        self.assertEqual(report(source, [1]), 120)
+        with self.assertRaisesRegex(Diagnostic, "assignment requires an edit"):
+            report(source.replace("edit ", ""), [0])
+
     def test_shared_variant_alias_keeps_the_payload_width(self):
         source = """variant Event = Value n:u16 | Done derive copy forget
 type Loan = &Event
