@@ -4221,10 +4221,12 @@ pub fragment Sum(place dst,syntax `separator`,syntax part=ta,syntax tail=ti)
     def test_iteration_keywords_can_select_different_layouts(self):
         definitions = """type Lane_for_A = u8[3]
 type Lane_expand_A = u8[5]
+type Lane_for_B = u8[9]
+type Lane_while_A = u8[10]
 codes Fee = A=4
 """
         direct = """pub fragment Read(place dst,syntax cmd)
-  static {cmd} i,k in [A]
+  static {cmd} i,k in [A,B]
     static if i == 0
       dst = sizeof<Lane_{cmd}_{k}>()
 """
@@ -4233,11 +4235,14 @@ codes Fee = A=4
     static if i == 0
       dst = sizeof<Lane_{cmd}_{k}>() +% word(Fee::{k})
 pub fragment Read(place dst,syntax op)
-  expand Rows(dst,{op},[A])
+  expand Rows(dst,{op},[A,B])
 """
         for body, fee in ((direct, 0), (forwarded, 4)):
             source = definitions + body
             first = request("api", source=source, path="lib.vive")["fingerprint"]
+            for dormant in (9, 10):
+                edit = source.replace(f"u8[{dormant}]", "u8[7]")
+                self.assertEqual(first, request("api", source=edit, path="lib.vive")["fingerprint"])
             for cmd, width in (("for", 3), ("expand", 5)):
                 app = f"import lib (Read)\npub fn probe() -> dst:word\n  expand Read(dst,{cmd})\n"
                 edit = source.replace(f"u8[{width}]", "u8[7]")

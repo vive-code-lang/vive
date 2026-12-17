@@ -5497,7 +5497,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     if shared && (supplied || fields.isEmpty && names.isSome && (!scalar || complete)) then
       (read,{readings with rows := readings.rows.insert key read}) else (read,readings)
   let original := Thunk.mk fun _ => (CallPath.start path.root b.subject (.pure invoked.prepared.families.definitions)).call?.get
-  let issue : Invocation → Array Frame.ExpandedRow → List String → Option BodyRead := fun invoked rows slots => do
+  let issue : CallPath → Invocation → Array Frame.ExpandedRow → List String → Option BodyRead := fun assigned invoked rows slots => do
     let headers := rows.size - lines.size
     let condition := typed && Frame.FamilyDirective.control? source.toSubstring.trimLeft == some "if"
     let operand := typed || !path.closed && !invoked.openValues.isEmpty
@@ -5537,14 +5537,16 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
         let protected? : Option TypeOperands := do
           -- Two protected caller columns can control the same statement.
           -- Bind them together, even when only one has an omission.
-          guard (!path.closed && path.marked?.isSome)
+          guard (!assigned.closed && path.marked?.isSome)
           let params := path.root.parameters.toList
-          let slots := (params.filter (!·.input.captured)).map (·.key)
+          -- A keyword was already bound by this iteration. A protected
+          -- caller column can vary only the remaining public inputs.
+          let slots := (params.filter fun p => !p.input.captured && !assigned.operators.contains p.key).map (·.key)
           let word := fun key => "`" ++ ambientCell key ++ "`"
           let env := ambientHeader path.root.firstLine (slots.map (marker ∘ word)) (slots.map (marker ∘ ambientCell))
           let args := params.map fun p => if p.input.captured then p.key else word p.key
           let root ← (CallPath.start path.root b.subject (.pure invoked.prepared.families.definitions)).call?.get
-          let call ← path.reinvoke root args (some env) (some "")
+          let call ← assigned.reinvoke root args (some env) (some "")
           let openValues := slots.foldl (init := call.openValues) fun values key =>
             values.insert (ambientCell (marker (ambientCell key))) key
           project {call with openValues}
@@ -5584,13 +5586,13 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     let root ← concrete? <|> if symbolic?.isNone then path.call?.get else
       original.get.bind path.issueFrom <|> path.call?.get
     let rows ← (root.inputCall.rows columns lines).toOption
-    let ordinary := issue root rows []
+    let ordinary := issue path root rows []
     if path.fixedSyntax then
       let (values,fields,names,_) ← ordinary <|> do
         let headers := rows.extract 0 (rows.size - lines.size)
         let (call,slots) ← path.ambient? b.subject headers
         let rows ← (call.rows columns lines).toOption
-        issue root rows slots
+        issue path root rows slots
       return (values,fields,names,exact)
     if excludedArm invoked path.root columns line then return ([],[],some {},true)
     let receiver := rows.extract root.inputCall.headers.size (rows.size - lines.size)
@@ -5604,7 +5606,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     let mut emitted := ordinary.isSome
     for node in calls do
       let .ok rows := node.inputCall.rows columns lines | continue
-      let some (values,types,chosen?,fixed) := issue node rows [] | continue
+      let some (values,types,chosen?,fixed) := issue path node rows [] | continue
       if typed then
         names := chosen?.elim names fun chosen => some <|
           chosen.fold (init := names.getD {}) fun found key refs =>
@@ -5647,7 +5649,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
           suppliedRows assigned (if assigned.closed then some node else none) controls.exact
         else
           let rows ← (node.inputCall.rows columns lines).toOption
-          issue node rows []
+          issue assigned node rows []
       let some (values,fields,names,done_) := read? |
         ready := false
         continue
@@ -5661,7 +5663,7 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     if emitted then return keep (prices,indexes,layouts,ready)
   guard available.isSome
   if supplied then return keep (← suppliedRows path none true)
-  return keep (← issue invoked (← rows?) [])
+  return keep (← issue path invoked (← rows?) [])
 
 private def fragmentPlace (f : Frame.DeclarationFamily) (places : Thunk (Array LivePlaces))
     (i : Nat) (root : String) :=

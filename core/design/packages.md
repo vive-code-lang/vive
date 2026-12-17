@@ -973,7 +973,9 @@ for `Fee::{k}`. Check both entries before renewing an older
 approval. The filtered row alone adds no `Fee::off` requirement.
 If `static {cmd} k in [A]` reads `sizeof<Lane_{cmd}_{k}>()`,
 `for` selects `Lane_for_A` and `expand` selects `Lane_expand_A`.
-Review both layouts.
+Review both layouts. If the header uses `i,k in [A,B]`
+and the body runs only for `i == 0`, changing `Lane_for_B` does
+not require approval for this read.
 
 Suppose `Quote` passes `Fee` and `Labels` as `book` and `keys`
 to a helper in another file. Its `static for item in keys` selects
