@@ -8949,8 +8949,20 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           else if let some group := group? then site.elim loops (·.select group false hidden)
           else loops
         let callPath? := if !procedural || !g.statements then none else
-          b.callPath?.bind fun p => p.enter g.definitionId selectors j loops
-            (if wordSites.isEmpty && (loops.isEmpty || p.closed) then "" else written)
+          b.callPath?.bind fun path =>
+            -- A range forwards a public static slot even when no statement
+            -- spells its name. Resolve the same role as the argument binder.
+            let used := if !path.steps.isEmpty then path.used else
+              target.operands.foldl (init := path.used) fun used arg =>
+                if arg.supplied?.isNone || omitted arg then used else
+                let key := Frame.DeclarationFamily.placeKey (Frame.Family.roleKey arg.key)
+                let find := fun k => path.root.parameters.find? (·.key == k)
+                match Frame.DeclarationFamily.supplied? find key with
+                | some p => if p.input matches .capture .constant then used.insert p.key else used
+                | none => used
+            let path := {path with used}
+            path.enter g.definitionId selectors j loops
+              (if wordSites.isEmpty && (loops.isEmpty || path.closed) then "" else written)
         let captured := fun (p : Operand) => !omitted p && p.input matches .capture (.value _)
         let column? := if f.statements && !loops.isEmpty && target.operands.any captured then
             invocationColumn? b f selectors j loops else none

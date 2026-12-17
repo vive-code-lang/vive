@@ -1804,6 +1804,12 @@ catalog and member together. Passing `Book,Item` to the header of
 selects `Rate_B::A`. Check for `Rate_A::A` too if the caller can
 supply the row `(A,A)`.
 
+A forwarding range can carry a static input without naming it.
+For example, `pub fragment Quote(place dst,static k=1)` can call
+`expand Next(..)`. If a later helper uses `k` to select a catalog
+member, inspect its `constants` for both the default and choices
+such as `Frame2::Width` reached by `expand Quote(dst,2)`.
+
 A caller and an imported helper can each own a catalog named
 `First_Pos`. Suppose you pass `First` to the helper’s
 `` syntax `key` ``. It binds a bare column `key` over `[Left]`

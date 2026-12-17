@@ -919,6 +919,8 @@ explicit override binds a nested protected column.
 When the caller supplies the column names of a fixed tuple,
 review MUST keep the selected catalog and member paired on each row.
 A separately supplied row can expose other combinations.
+An input forwarded through `..` MUST retain the choices of its
+supplying static slot even when the public body never spells its name.
 When only the member remains open in a fixed column selection,
 the review MUST use the catalog selected at the statement, even
 if a helper receives the name and the member separately. Keep

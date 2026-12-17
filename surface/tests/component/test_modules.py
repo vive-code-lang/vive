@@ -8355,6 +8355,24 @@ pub fragment Read(place dst,syntax left,syntax right)
         self.assertEqual((before, after), (21, 26))
         self.assertNotEqual(approved, changed)
 
+    def test_review_keeps_an_implicitly_forwarded_static_input_open(self):
+        lib = """codes Frame1 = Width=11
+codes Frame2 = Width=12
+fragment Step(place dst,syntax front,syntax back)
+  dst = word(71+%{front}{back}::Width+%71)
+fragment Next(place dst,static k)
+  expand Step(dst,Frame,{k})
+pub fragment Quote(place dst,static k=1)
+  expand Next(..)
+"""
+        pin = request("api", path="lib.vive", source=lib)["fingerprint"]
+        for arg, price in (("", 11), (",2", 12)):
+            edited = lib.replace(f"Width={price}", "Width=42")
+            client = f"import lib (Quote)\npub fn probe() -> dst:word\n  expand Quote(dst{arg})\n"
+            run = request("run", path="app.vive", source=client, files={"lib.vive": edited}, entry="probe")
+            self.assertEqual(run["observation"]["result"], 184)
+            self.assertNotEqual(request("api", path="lib.vive", source=edited)["fingerprint"], pin)
+
     def test_review_keeps_both_suppliers_of_the_same_selected_offset(self):
         wire = """import provider (Issue)
 codes First_Pos = At=0 Last=3
