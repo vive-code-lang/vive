@@ -800,6 +800,16 @@ a `static` input, look in the file that captured the evaluated name.
 For `nameof(Keys,1)` selecting `Book`, that file supplies `Book3`.
 If another helper receives the name as `tag` and sets `cells=[tag]`,
 a loop over those cells still reads `{cell}_Cost` from the capturing file.
+The helper can have its own `syntax key=High`. In
+`word({cell}_Cost::Value) + word({key}_Cost::Value)`, the second
+selector reads `High_Cost` in the helper’s file. Both values affect approval.
+With `cells=[tag,key]`, the selector `{cell}_Cost::Value` reads both
+catalogs, even if the capturing file also calls its input `key`.
+In `constants`, a key such as `{key.1}_Cost=Low_Cost::Value` identifies
+another supplier of `key`. The number is part of the approval key.
+If the helper loops over `cells=[(1,tag),(2,key)]` as `(i,cell)`
+and reads the selector only under `static if i == 1`, this call
+selects the first supplier.
 If the provider passes `Lane{(n+2)}` to `put`, inspect the matching
 type, byte layout or catalog in the entry's contract. A fixed `n=1`
 selects `Lane3`. An open input can select other decimal suffixes.

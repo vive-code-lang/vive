@@ -844,6 +844,7 @@ private def CellSites.read (sites : CellSites) (name : String) :=
 private structure CellSource where
   home : Origin
   varying : Array Origin := #[]
+  words : Array (Nat × Fixed) := #[]
 
 private structure ColumnSites where
   assignment? : Option Frame.Family := none
@@ -1499,8 +1500,8 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
         let member? := if projected && !p.input.captured then memberField? args text else none
         member? <|> fixedArgument b f.definitionId args closed text (defaultKey? := some p.key)
     let issued? := if (p.input matches .capture .constant) && (value.isNone || !closed && !passed.contains p.key) then
-      (b.staticOrigin? (marker p.key)).map fun site =>
-        {site,text := marker p.key,openWord := true}
+      (b.staticOrigin? (marker p.key)).map fun _ =>
+        {site := f.definitionId,text := marker p.key,openWord := true}
       else none
     earlier.insert p.key (issued? <|> value)
 
@@ -4196,11 +4197,21 @@ private def suppliedSites? (group : TemplateDeclarations.Scope) (links : Thunk L
   let (o,source,ordinal) ← mixedCells? group tuples i text reader known
   let home := o.family.definitionId
   let loop ← group.loops.head?
-  return loop.names.mapIdx fun j _ => Core.deferredIndex fun _ =>
-    if j < ordinal then {home} else
-    let sites := source.map fun fields => (catalogName home o.early fields[j-ordinal]!).elim home (·.site)
+  return loop.names.mapIdx fun j _ => Core.deferredIndex fun _ => Id.run do
+    if j < ordinal then return {home}
+    let mut sites := #[]
+    let mut words := #[]
+    for fields in source, r in [:source.size] do
+      let role? := catalogName home o.early fields[j-ordinal]!
+      sites := sites.push (role?.elim home (·.site))
+      if let some a := role? then
+        if a.openWord && !a.literal && Frame.Family.bracedName a.text then
+          words := words.push (r,a)
+        else if !a.text.contains '{' then
+          words := words.push (r,{a with literal := true})
+    unless words.any (fun p => !p.2.literal) do words := #[]
     let first := sites[0]?.getD home
-    if sites.all (· == first) then {home := first} else {home,varying := sites}
+    return if sites.all (· == first) then {home := first,words} else {home,varying := sites,words}
 
 /-- A separately marked or quoted column wins over its bare alias. -/
 private def columnMatch? (word : String) (first : (String → Bool) → Option α) : Option α :=
@@ -4350,6 +4361,48 @@ private def columnSources (home : Origin) (rows : Scopes) (inputs : Captured)
   let rows := {rows with groups := rows.sourceRows?.getD rows.groups}
   let cells := rows.groups.map fun g => Core.deferredIndex fun _ => suppliedSites? g links owners home inputs
   {home,rows,inputs,cells}
+
+private abbrev Issuers := Std.HashMap String (Std.HashMap Origin Nat)
+
+private structure ColumnBindings where
+  words : Captured := {}
+  slots : Std.HashMap (Nat × String × String) String := {}
+  labels : Frame.Substitution.Bindings := {}
+  issuers : Issuers := {}
+
+/-- A static argument can occur in several rows. Reuse its binding, but
+    distinguish other suppliers of its name across the helper's loops. -/
+private def ColumnSites.bindings (s : ColumnSites) (line : Nat) (issuers : Issuers) : ColumnBindings := Id.run do
+  let mut result : ColumnBindings := {issuers}
+  let mut assigned : Std.HashMap Fixed String := {}
+  let mut i := s.rows.sites[line]?.getD 0
+  for _ in [:i] do
+    if i == 0 then break
+    let g := s.rows.groups[i]!
+    let cells? := s.cells[i]?
+    i := g.parent
+    let some loop := g.loops.head? | continue
+    let some cells := cells?.bind (·.get) | continue
+    for column in loop.names, cell in cells do
+      for (r,a) in cell.get.words do
+        let other? := argument? s.inputs a.text
+        let sites := result.issuers.getD a.text {}
+        let sites := if sites.isEmpty then other?.elim sites (fun k => sites.insert k.site 0) else sites
+        let j := sites.getD a.site sites.size
+        let sites := if j == sites.size then sites.insert a.site j else sites
+        result := {result with issuers := result.issuers.insert a.text sites}
+        if !a.literal && j == 0 && other?.all (fun k => k.site == a.site && k.text == a.text) then
+          result := {result with words := result.words.insert a.text (some a)}
+        else
+          let slot := assigned.getD a (marker (Frame.privateStem ++ "cell" ++ toString assigned.size))
+          assigned := assigned.insert a slot
+          let name := if j == 0 then a.text else marker s!"{Frame.Family.unbraced a.text}.{j}"
+          let word := if a.literal then a else {a with text := slot}
+          result := {result with words := result.words.insert slot (some word)
+                                 slots := result.slots.insert (r,column,a.text) slot
+                                 labels := (result.labels.insert slot name).insert
+                                   (Frame.Family.unbraced slot) (Frame.Family.unbraced name)}
+  return result
 
 /-- A supplied collection can contain the same spelling from several
     files. Interpret its written cells in the scope that supplied them. -/
@@ -5997,7 +6050,9 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     (decls? : Option Reads := none) (outer? : Option Projection := none)
     (enclosing : Captured := {}) (issued := Core.deferredIndex fun _ => syntaxOperands f b scope)
     (owners : Thunk (Thunk Links × Array OperandScope) := .pure (.pure {},#[]))
-    (readings : BodyReads := {}) : CatalogReads × BodyReads := Id.run do
+    (readings : BodyReads := {})
+    (reached? : Thunk Scopes → Nat → List Frame.Family → Option (Array Bool) := fun _ _ _ => none) :
+    CatalogReads × BodyReads := Id.run do
   let links := Thunk.mk fun _ => if b.supplied.isEmpty then argumentLinks f else b.supplied
   let inputs := Thunk.mk fun _ => syntaxKeys f
   -- Catalog expansion has only built-in types. A separate statement
@@ -6059,6 +6114,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let marked := Core.deferredIndex fun _ => priceHoles f scopes
     let stable := f.statements && shadows?.isNone && (scopes.catalogs f.body.size true).isEmpty
     let guarded := scopes.groups.any (·.filtered)
+    let mut issuers : Issuers := {}
     let mut nextPrice := 0
     let mut seen : Std.HashMap (Nat × String) Nat := {}
     let mut next := 0
@@ -6120,21 +6176,26 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       if let some (_,after) := read? then bodies := after
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
-      let captures := Core.deferredIndex fun _ => Id.run do
-        let mut captures : Captured := {}
-        for g in loopScopes scopes (scopes.sites[i]?.getD 0) do
-          let some (n,list) := (input? owners.get.1.get g.dependency).bind Link.tuple? | continue
-          let some (o,rows,_) := mixedCells? g owners.get.2 n list f.definitionId scope.get | continue
-          for row in rows do
-            for cell in row do
-              let some a := argument? o.early cell | continue
-              if a.openWord && !a.literal && Frame.Family.bracedName a.text then
-                captures := captures.insert a.text (some a)
-        return captures
+      let captures := Core.deferredIndex fun _ => sites.get.bindings i issuers
       let restore := fun (args : Captured) =>
-        if loops.isEmpty || owners.get.2.isEmpty || captures.get.isEmpty then args else
-        captures.get.fold (init := args) fun result k v =>
+        if loops.isEmpty || owners.get.2.isEmpty || captures.get.words.isEmpty then args else
+        captures.get.words.fold (init := args) fun result k v =>
           if (argument? result k).isSome then result else result.insert k v
+      let project := fun (loops : List Frame.Family) =>
+        if loops.isEmpty || owners.get.2.isEmpty || captures.get.words.isEmpty then loops else
+        let projected := if captures.get.slots.isEmpty then loops else loops.map fun l =>
+          let rows := l.rows.mapIdx fun r row => row.mapIdx fun j cell =>
+            captures.get.slots.getD (r,l.names[j]!,cell) cell
+          {l with rows}
+        if !guarded then projected else
+        -- Assign each supplier at its written position before dropping
+        -- the rows that the invocation's guard excludes.
+        match projected, reached? (.pure sites.get.rows) i loops with
+        | col :: rest, some mask =>
+          let rows := (col.rows.zip mask).filterMap fun (row,keep) => if keep then some row else none
+          {col with rows} :: rest
+        | _, _ => projected
+      let shown := fun name => Frame.Substitution.text name captures.get.labels
       let names? := statement?.elim (some ({} : TypeOperands)) fun (_,_,names,_) => names
       if let some names := names? then
         let (args,typed,columns?) := active?.getD (scope,{},none)
@@ -6147,8 +6208,11 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           unless earlier.isEmpty do
             let depth := fun j => (scopes.at? j).elim 0 (·.loops.length)
             let view := {view with supplied := links.get}
-            let (_,columns,tags,openNames) := operandWords f view depth (privateWords f) earlier none (restore scope.get) loops
-            reads := tags ++ reads
+            let (_,columns,tags,openNames) := operandWords f view depth (privateWords f) earlier none (restore scope.get) (project loops)
+            if !tags.isEmpty && !loops.isEmpty && !owners.get.2.isEmpty then
+              issuers := captures.get.issuers
+              reads := shownPrices shown tags ++ reads
+            else reads := tags ++ reads
             for c in columns.reverse do
               let #[key] := c.names | continue
               unless earlier.any (fun (_,k) => k == Frame.Family.unbraced key) do continue
@@ -6198,6 +6262,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
           if supplied.get || word.contains '{' || view.hasStaticInput then
             [(none,select (.body supplied.get) view args word)] else []
         if loops.isEmpty then choose scope text else
+          let loops := project loops
           let slots? := statementRows f scope.get loops
           let (paths,_,earlier) := matchingColumns f scope.get links inputs loops
             (.mk fun _ => operandGroups text true) (·.map (·.toList.map Frame.Family.roleKey)) none
@@ -6235,7 +6300,11 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             let selected := rows?.isSome || direct || holes.any (issuedColumn scalar groups)
             read (rows?.getD (group.scalarRowsFor holes)) term selected exact
       else read loops text false #[]
+      let named := !loops.isEmpty && !owners.get.2.isEmpty
+      if named then issuers := captures.get.issuers
       for (source?,values,fields) in rows do
+        let (values,fields) := if !named || captures.get.labels.isEmpty then (values,fields) else
+          (shownPrices shown values,fields.map fun (r : IndexedRead) => {r with name := shown r.name})
         if outer?.isNone then
           if let some (home,term) := source? then
             let root := if term.contains '{' then term else marker (leadingName term)
@@ -7735,6 +7804,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (route,r.tuples)
   let (catalog,bodies) := templateConstants f view known supplied
     (fun i => positions[i]?.any omitted) body? outer? enclosing issued owners bodies
+    (fun scopes line loops => reachedRows? view f scopes line loops true)
   let required? := if !f.assembly && constrained then some ((reads?.getD {}).insertMany
     (uses.toList.map Frame.Family.unbraced)) else reads?
   let passed := args.flatMap fun p =>

@@ -519,6 +519,60 @@ pub fragment Give(place dst,syntax T)
             self.assertNotEqual(grant, review(lib.replace("f32", "f64"), buyer, 16777217))
             self.assertEqual(grant, review(lib.replace("16777217.0", "16777218.0"), buyer, 16777218))
 
+    def test_a_column_can_read_the_same_code_in_three_supplying_files(self):
+        owner = """import relay (Step)
+codes Low_Cost = Value=22
+pub fragment Give(place dst,syntax x,syntax y,syntax z)
+  expand Forward(dst,x,y,z)
+fragment Forward(place dst,static key,syntax y,syntax z)
+  expand Step(dst,key,y,z)
+"""
+        relay = """import inner (Read)
+codes Low_Cost = Value=31
+pub fragment Step(place dst,syntax x,static key,syntax z)
+  expand Read(dst,x,key,z)
+"""
+        inner = """codes Low_Cost = Value=44
+pub fragment Read(place dst,syntax x,syntax y,static key,syntax cells=[key,y,x])
+  tally:word := 0
+  static for cell in cells
+    tally = tally +% word({cell}_Cost::Value)
+  dst = tally
+"""
+        app = """import owner (Give)
+codes Keys = Low=1
+pub fn run() -> dst:word
+  expand Give(dst,nameof(Keys,1),nameof(Keys,1),nameof(Keys,1))
+"""
+        omitted = relay.replace("Read(dst,x,key,z)", "Read(dst,x,key)")
+        fixed = inner.replace("static key,", "syntax key=Low,")
+        unused = fixed.replace("[key,y,x]", "[y,x]")
+        local = unused.replace("dst = tally", "dst = tally +% word({key}_Cost::Value)")
+        literal = fixed.replace("[key,y,x]", "[Low,y,x]")
+        split = inner.replace("cells=[key,y,x]", "cells=[y,key],syntax rest=[x]")
+        split = split.replace("  dst = tally", """  static for cell in rest
+    tally = tally +% word({cell}_Cost::Value)
+  dst = tally""")
+        guarded = inner.replace("[key,y,x]", "[(1,key),(2,y),(3,x)]")
+        guarded = guarded.replace("cell in cells\n    tally", "(i,cell) in cells\n    static if i == 2\n      tally")
+        prices = {"owner.vive": 22, "relay.vive": 31, "inner.vive": 44}
+        for step, reader in ((relay, inner), (relay, split), (relay, guarded), (omitted, fixed),
+                             (omitted, literal), (omitted, local), (omitted, unused)):
+            active = {"relay.vive"} if reader == guarded else set(prices)
+            if reader == unused:
+                active.remove("inner.vive")
+            total = sum(prices[file] for file in active)
+            files = {"owner.vive": owner, "relay.vive": step, "inner.vive": reader}
+            initial = request("api", path="owner.vive", source=owner, files=files)["fingerprint"]
+            for name, value in prices.items():
+                selected = name in active
+                edited = files[name].replace(f"Value={value}", f"Value={value + 1}")
+                changed = {**files, name: edited}
+                run = request("run", path="app.vive", source=app, files=changed, entry="run")
+                self.assertEqual(run["observation"]["result"], total + int(selected))
+                approval = request("api", path="owner.vive", source=changed["owner.vive"], files=changed)
+                self.assertEqual(initial != approval["fingerprint"], selected)
+
     def test_a_renamed_static_capture_keeps_its_origin_in_a_list(self):
         owner = """codes Low_Cost = Value=22
 pub fragment Give(place dst,syntax choice)

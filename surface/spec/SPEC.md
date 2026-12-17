@@ -635,7 +635,9 @@ The provider's review covers complete names available in its scope.
 When a leading component is an evaluated `static` name, review MUST
 match the resulting name in the file of that capture. Renaming that
 operand in a helper or carrying it through a list or a default MUST
-preserve the origin of the name.
+preserve the origin of the name. If two such inputs have the same
+spelling, review MUST resolve each cell using its own capture.
+A fixed row guard in the call limits this review to the cells it issues.
 In `expand F(dst,Lane{(n+2)})`, the provider selects a name even when
 the caller supplies `F`. The review MUST include the reachable types,
 layouts and catalogs for that name, including through a private helper.
