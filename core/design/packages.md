@@ -6408,7 +6408,9 @@ to `Next`. Its own body can use just the whole name. A helper with
 even inside `static for tag in [Left]`. Include the names a protected
 caller column can still select. In
 `Book_{(Fee::{part}*10+Fee::{peer})}`, a fixed `peer` leaves
-the choices for `{part}` open.
+the choices for `{part}` open. If another helper receives
+`Book_{(Fee::{part})}` and reads `{book}::X`, review the selected
+book’s `X` in the public entry that supplied `part`.
 Use the same cell for `Cost_{(Fee::{part})}::N` in a statement or
 default. If you fix the input to `First` and no other cell supplies
 the hole, edits to `Book_2` leave that approval unchanged.

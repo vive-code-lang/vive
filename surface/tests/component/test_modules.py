@@ -446,6 +446,33 @@ pub fn run() -> dst:word
             approvals.append(request("api", path="owner.vive", source=source)["fingerprint"])
         self.assertNotEqual(*approvals)
 
+    def test_a_nested_formula_keeps_its_issued_column(self):
+        provider = """codes Fee = Left=1 Other=2
+codes Book_1 = X=4
+codes Book_2 = X=7
+fragment Select(place dst,syntax book)
+  dst = word({book}::X)
+fragment Price(place dst,syntax part)
+  expand Select(dst,Book_{(Fee::{part})})
+fragment Choose(place dst,syntax T)
+  static for T in [Left]
+    expand Price(dst,T)
+pub fragment Give(place dst,syntax opt)
+  static for {`T`} in [Other]
+    expand Choose(dst,opt)
+"""
+        buyer = """import lib (Give)
+pub fn main() -> dst:word
+  expand Give(dst,`T`)
+"""
+        prices = []
+        for value in (7, 6):
+            source = provider.replace("X=7", f"X={value}")
+            result = request("run", path="app.vive", source=buyer, files={"lib.vive": source}, entry="main")
+            self.assertEqual(result["observation"]["result"], value)
+            prices.append(request("api", path="lib.vive", source=source)["templates"]["Give"])
+        self.assertNotEqual(*prices)
+
     def test_a_marked_component_reaches_a_computed_name_beside_a_fixed_peer(self):
         provider = """codes Fee = First=1 Left=2
 bytefields Book_12 4 tag:u8@0

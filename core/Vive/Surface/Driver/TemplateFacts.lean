@@ -824,7 +824,8 @@ private abbrev ColumnOffer := List String × Option String × List String
 
 /-- An intervening helper can rebind a quoted operand at another slot. -/
 private structure OperandRelay where
-  names : Keys
+  /-- Keep the column's supplier through an intervening helper. -/
+  names : Std.HashMap String Origin
   offers : Array ColumnOffer
 
 private structure Passed where
@@ -8163,7 +8164,7 @@ private def columnOffers (path : CallPath) (terms : List String)
 private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Source.FamilyMap)
     (f : Frame.DeclarationFamily) (target : NestedUse) (loops : List Frame.Family)
     (inputs : Thunk Keys) (scopes : Thunk Scopes) (links : Thunk Links) (paths : Array ColumnPath)
-    (carried : Std.HashMap String RowOperand) (inherited? : Option OperandRelay) (narrowed : Bool) :
+    (known : Captured) (carried : Std.HashMap String RowOperand) (inherited? : Option OperandRelay) (narrowed : Bool) :
     Option (Option OperandRelay × StateM Reads (Array (Std.HashMap String RowOperand) × Option Nat)) := do
   -- Each header sees the enclosing column. The call sees the last one.
   let subject := b.subject
@@ -8189,10 +8190,11 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   -- A guard needs the projection until we know which rows survive.
   if !open_ && paired && given.any (fun p => (operandText p).front == '[') then
     guard (guarded && !narrowed && variableConditions f scopes.get (some step.columns))
-  let relay := fun (p : Operand) => inherited?.any fun r =>
+  let source? := fun name => inherited?.bind fun r => input? r.names name
+  let relay := fun (p : Operand) =>
     let key := operandText p
-    (input? r.names key).isSome || key.contains ':' && composed key &&
-      (holeNames key).any fun v => (input? r.names (marker v)).isSome
+    inherited?.isSome && ((source? key).isSome || key.contains ':' && composed key &&
+      (holeNames key).any fun v => (source? (marker v)).isSome)
   -- An input and a column can use different roles of the same
   -- name. Reissue the caller's choices to find which cell wins.
   let peers := if !open_ then [] else f.parameters.toList.filterMap fun p =>
@@ -8334,9 +8336,12 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
     (choices.map supply,if same then some first else none)
   let forward := fun (offers : Array ColumnOffer) =>
     if !forwards.get then none else
-    let keys := (projected.filter follows).map (·.key)
-    if keys.isEmpty then none else
-      some ({names := formals.get.filter fun _ k => keys.contains k,offers} : OperandRelay)
+    let owners := (projected.filter follows).map fun p =>
+      let word := operandText p
+      let prior? := if bound (Frame.Family.roleKey word) then none else source? word
+      (p.key,prior?.getD f.definitionId)
+    if owners.isEmpty then none else
+      some ({names := formals.get.filterMap fun _ k => owners.lookup k,offers} : OperandRelay)
   if path.closed then
     let node ← path.call?.get
     let (rows,_) ← read (if computed then some node else none) node.toIssuedCall [] {}
@@ -8401,7 +8406,16 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
             rows := rows ++ fresh
         modify fun r => {r with operandIssues := r.operandIssues.insert issue rows}
         pure rows
-    return batch choices)
+    -- A helper's bare column and the caller's marked slot can
+    -- carry different members through the same formula. Preserve
+    -- this row's own reading if it still carries the caller's role.
+    let held := fun k => (source? (marker k)).any fun site =>
+      (argument? known (marker k)).any fun a =>
+        let whole := a.site != site && (a.site == path.root.definitionId || a.spelling?.isNone)
+        whole || a.spelling?.any fun h => h.openPart && (spellingPart? a h).isSome
+    let own := computed && inherited?.isSome && choices[0]?.any (!·.isEmpty) &&
+      projected.any fun p => formula (operandText p) && (holeNames (operandText p)).any held
+    return batch (if own then #[[]] ++ choices else choices))
 where
   formula (text : String) := text.contains '(' &&
     Frame.Logical.CodeScope.Formula.present (codeTokens f.definitionId text)
@@ -12834,7 +12848,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let carried ← capturedPrices b callPath? target group?.isSome carried
         let prior? := passed?.bind (·.relay?)
         let operands? := if !late && prior?.isNone then none else callPath?.bind fun path =>
-          issuedOperands path b templates f target loops inputs selectors links choices_ carried prior? column?.isSome
+          issuedOperands path b templates f target loops inputs selectors links choices_ local_ carried prior? column?.isSome
         let relay? := operands?.bind Prod.fst
         let (readings,first?) ← (operands?.map Prod.snd).getD (pure (#[carried],none))
         let count := (← get).tuples.size
