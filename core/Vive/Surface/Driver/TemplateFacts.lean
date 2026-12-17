@@ -5020,6 +5020,21 @@ private def iterationCalls? (path : CallPath) (original : Thunk (Option Invocati
       groups := (keys,(word,options) :: related.flatMap Prod.snd) :: others
   guard (!groups.isEmpty)
   let occurrences := Thunk.mk fun _ => ((headers ++ statement).flatMap fun r => holeNames r.text).toList
+  -- Independent statement operands only need the union of their
+  -- choices. Keep the product if a heading, computed suffix or
+  -- catalog/member pair can couple different keyword inputs.
+  let independent := Thunk.mk fun _ =>
+    let text := "\n".intercalate (statement.map (·.text)).toList
+    let slots := groups.map fun g => g.2.flatMap fun (item : Keyword) => (holeNames item.1).toList
+    let headings := (headers.flatMap fun r => holeNames r.text).toList
+    path.used.toList.all (fun key => groups.any (fun g => g.1.contains key)) &&
+    !text.contains '[' && !Frame.FamilyDirective.invokes text.toSubstring &&
+    !Frame.Logical.CodeScope.Formula.present (codeTokens ("",1) text) &&
+    slots.all (fun names => names.all fun key => headings.count key == names.count key) &&
+    (operandGroups text true true).all fun group =>
+      let used := group.flatMap holeNames
+      !(group.size == 1 && Frame.Family.bracedName group[0]!) &&
+      (slots.filter (fun names => names.any used.contains)).length ≤ 1
   let mut alternatives : Array Frame.Substitution.Bindings := #[{}]
   for (inputs,words) in groups do
     let fixed := words.all fun (word,forms) =>
@@ -5032,8 +5047,12 @@ private def iterationCalls? (path : CallPath) (original : Thunk (Option Invocati
     let options := keywordBindings inputs words varies
     guard (!options.isEmpty)
     exact := exact && (fixed || varies)
-    alternatives := alternatives.flatMap fun keys =>
-      options.map fun added => keys.insertMany added.toList
+    let add := fun (keys extra : Frame.Substitution.Bindings) => keys.insertMany extra.toList
+    if alternatives.size > 1 && options.size > 1 && independent.get then
+      let earlier := alternatives
+      alternatives := (Array.range (max earlier.size options.size)).map fun i =>
+        add earlier[i % earlier.size]! options[i % options.size]!
+    else alternatives := alternatives.flatMap fun keys => options.map (add keys)
   let root ← original.get
   let args := params.toList.map fun p => if p.input.captured then p.key else marker p.key
   let issue : Frame.Substitution.Bindings → Option (Invocation × CallPath) := fun keys => do

@@ -4122,6 +4122,26 @@ pub fragment Read(place dst,syntax op)
                     self.assertEqual(run["observation"]["result"], expected + fee)
                 self.assertNotEqual(first, request("api", source=edit, path="lib.vive")["fingerprint"])
 
+    def test_two_iteration_words_can_select_a_mixed_layout(self):
+        source = """type Pair_for_for = u8[2]
+type Pair_for_expand = u8[3]
+type Pair_expand_for = u8[4]
+type Pair_expand_expand = u8[5]
+pub fragment Read(place dst,syntax x,syntax y)
+  static {x} i,k in [A]
+    static {y} m in [B]
+      static if i == 0
+        dst = sizeof<Pair_{x}_{y}>()
+"""
+        app = "import lib (Read)\npub fn probe() -> dst:word\n  expand Read(dst,expand,for)\n"
+        pins = []
+        for width in (4, 7):
+            edit = source.replace("u8[4]", f"u8[{width}]")
+            run = request("run", source=app, path="app.vive", entry="probe", files={"lib.vive": edit})
+            self.assertEqual(run["observation"]["result"], width)
+            pins.append(request("api", source=edit, path="lib.vive")["fingerprint"])
+        self.assertNotEqual(*pins)
+
     def test_supplied_separator_keeps_the_other_caller_column_open(self):
         source = """codes Fee = rows=3 right=4 spare=5
 fragment Add(place dst,syntax op,syntax items)
