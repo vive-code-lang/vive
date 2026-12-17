@@ -708,7 +708,9 @@ another one. The review MUST cover the eligible numeric selections
 on the first supplier. A catalog named by the caller in the new
 expression retains the caller's scope. When a fixed argument or
 default supplies that expression, its new references belong to
-the argument or default's own scope.
+the argument or default's own scope. When the default is replaceable,
+the review MUST retain its selections alongside the caller's eligible
+choices on the receiver.
 If a guard selects a numeric field of a supplied member, the review
 MUST include that field from the member’s original supplier.
 The component that names the field keeps its written binding through

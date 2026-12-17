@@ -1574,12 +1574,14 @@ private def lexicalInputs (f : Frame.DeclarationFamily) (loops : List Frame.Fami
 private def syntaxBindings (known : Captured) (names : Thunk Captured) (text : String) :=
   if known.isEmpty || Identifier.valid text true && !known.contains text then known else names.get
 
+private def Fixed.writtenMember (a : Fixed) := a.column?.getD (a.site,a.text)
+
 /-- The value of an omitted member can already be a number. Reading
     or forwarding one of its fields still needs the original member. -/
 private def memberField? (args : Captured) (word : String) : Option Fixed := do
   let (key,field) ← Identifier.qualified word
   let a ← argument? args key
-  let (site,name) := a.column?.getD (a.site,a.text)
+  let (site,name) := a.writtenMember
   let _ ← Source.memberParts? name
   let bind := bindLiterals args
   let field := if !field.contains '`' then bind field else
@@ -2374,13 +2376,19 @@ private structure ProjectionInputs where
   open_ : Keys := {}
   fixed : Keys := {}
 
+private def suffixExpression (text : String) :=
+  text.startsWith "::" && text != "::" || text.front == '.' && text != "."
+
+private def ProjectionInputs.defaults (inputs : ProjectionInputs) (known : Captured) :=
+  inputs.open_.filterMap fun key _ =>
+    ((argument? known key).map (·.writtenMember.2)).filter suffixExpression
+
 private def projectionInputs (f : Frame.DeclarationFamily) (b : Review) : ProjectionInputs :=
   let open_ := f.parameters.foldl (init := ({} : Keys)) fun m p =>
     if p.input.captured || !b.supplied.isEmpty && !(input? b.supplied p.key).any (·.kind == .caller) then m
     else m.insert p.key p.key
   let fixed := b.supplied.filterMap fun _ arg =>
-    if !arg.argument && (arg.text.startsWith "::" && arg.text != "::" ||
-        arg.text.front == '.' && arg.text != ".") then some arg.text else none
+    if !arg.argument && suffixExpression arg.text then some arg.text else none
   {open_,fixed}
 
 private def ProjectionInputs.targets (inputs : ProjectionInputs) (text : String) :=
@@ -2432,7 +2440,7 @@ private def boundGuards (f : Frame.DeclarationFamily) (args : Captured) (values 
   fun i => (row? i).elim #[] fun row =>
     (guardTerms f.definitionId row.text 2 fun t word =>
       let owner := issuedSlot row f.body[i]! t none fun key =>
-        if (input? values key).isNone then none else (argument? args key).map (·.site)
+        if (input? values key).isNone then none else (argument? args key).map (·.writtenMember.1)
       (word,owner)).toArray
 
 /-- Shorthand uses the enclosing schema. A qualified member takes the
@@ -2464,6 +2472,11 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     symbolic known text env
   let syntax_ := Thunk.mk fun _ => projectionInputs f b
   let guards := Thunk.mk fun _ => boundGuards f known.get syntax_.get.fixed
+  let defaults := Thunk.mk fun _ =>
+    let inputs := syntax_.get
+    let defaults := inputs.defaults known.get
+    if defaults.isEmpty then none else
+      some (boundGuards f known.get (defaults.insertMany inputs.fixed.toList))
   let named := namedRows g
   let fixed := if outer?.isSome then literals known.get else {}
   let supplied := outer?.isSome && known.get.values.any (·.any fun a => a.text.contains ':')
@@ -2489,8 +2502,12 @@ private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Subs
     let supplied := supplied || inserted
     if test && targets.isEmpty && !supplied && !text.contains ':' && !maskApplication text then continue
     let bound := if inserted then guards.get i else #[]
-    let values := if !test then Source.tokens text else if bound.isEmpty then
-      guardOperands f.definitionId text else bound.toList.map Prod.fst
+    let plain := if !test then Source.tokens text else if bound.isEmpty then guardOperands f.definitionId text else []
+    -- A public default can introduce its own catalog. Keep the
+    -- caller's other eligible choices at the original operand too.
+    let bound := if targets.isEmpty then bound else defaults.get.elim bound fun read =>
+      bound ++ (read i).filter (·.2.isSome)
+    let values := if bound.isEmpty then plain else bound.toList.map Prod.fst ++ plain
     let values := if targets.isEmpty then values else values ++ targets.filter (!values.contains ·)
     if values.isEmpty then continue
     let loops := here.elim [] (·.loops)
@@ -12126,8 +12143,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let receivers : ProjectionInputs := if joined then projectionInputs f b else {}
           let read := fun (bindings : Thunk Captured) text =>
             let (direct,values) := operandCodes b f.definitionId bindings text
-            let extra := (receivers.targets text).flatMap (offeredPrice b f.definitionId bindings)
-            let extra := if receivers.fixed.isEmpty || (mentions receivers.fixed {} text).isEmpty then extra else
+            let targets := receivers.targets text
+            let extra := targets.flatMap (offeredPrice b f.definitionId bindings)
+            let inserted := !receivers.fixed.isEmpty && !(mentions receivers.fixed {} text).isEmpty ||
+              !targets.isEmpty && !(receivers.defaults bindings.get).isEmpty
+            let extra := if !inserted then extra else
               issuedOperand b f.definitionId bindings (rejoinedTokens text (codeTokens f.definitionId text) true).pop ++ extra
             let direct := direct && extra.isEmpty
             let values := extra ++ values

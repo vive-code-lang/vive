@@ -8986,6 +8986,35 @@ pub family Make(name,op=::)
             if visitor == fixed:
                 self.assertNotEqual(before, inspect(omitted, fixed.replace("First=3", "First=4"), plain)[0])
 
+        offered = lib.replace("op=::", "op=::Later+Aux::").replace(
+            "pub family", "codes Aux = First=3 Spare=4\npub family")
+        supplied = "import lib (Make)\ncodes Aux = First=6\ninstantiate Make(probe,::Later+Aux::)"
+        approval, value = inspect(offered, helper, plain)
+        self.assertEqual(value, 7)
+        self.assertEqual(inspect(offered, helper, supplied), (approval, 8))
+        changed, value = inspect(offered.replace("First=3", "First=6"), helper, plain)
+        self.assertEqual(value, 8)
+        self.assertNotEqual(approval, changed)
+        self.assertEqual(inspect(offered.replace("Spare=4", "Spare=5"), helper, plain), (approval, 7))
+
+        prices = """codes Fee columns weight:u8
+  First 2
+codes Aux columns rank:u8
+  First 3"""
+        columns = lib.replace("codes Fee = First=1 Later=2", prices).replace(
+            "op=::", "op=.weight+Aux::First.")
+        direct = """pub fragment Visit(syntax names,syntax rows,syntax op)
+  static for names in rows
+    static if ({Book}::{Kind} {op} rank) == 5
+      Pick 7
+    static else
+      Pick 8
+"""
+        before, original = inspect(columns, direct, plain)
+        after, edited = inspect(columns.replace("First 3", "First 4"), direct, plain)
+        self.assertEqual((original, edited), (7, 8))
+        self.assertNotEqual(before, after)
+
         # The inserted and local terms both spell Fee::First.
         names = omitted.replace("Later=2", "Later=2 Extra=4").replace(
             "])", "],::Later+Fee::Extra+Fee::)")

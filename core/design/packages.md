@@ -971,6 +971,10 @@ buyer's `rank`. An open approval covers the eligible provider
 members or fields even when the default chooses a different one. A fixed
 operand prices its actual selections. If a private helper supplies
 the whole expression as a default, the new `Fee` belongs to that helper.
+If a public input defaults to `::Later+Aux::`, omitting it selects
+the provider's `Aux` member. Writing the same expression at the call
+site selects the buyer's `Aux`. The approval covers the provider's
+default and its eligible choices for the first member.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.
