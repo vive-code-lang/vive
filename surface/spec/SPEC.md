@@ -6233,7 +6233,10 @@ starts with a digit, keep its spelling when forming the name.
 A static integer input contributes its decimal value on that row,
 including when another helper receives it as syntax.
 The same rule MUST apply to a later parameter’s type annotation.
-For a static input, both `01` and `0x1` contribute `1`.
+For a static input, `01`, `0x1` and `word(1)` contribute `1`.
+A signed value such as `i8(-1)` contributes `-1`.
+If one row fixes the whole type name and another uses a public
+input, review MUST retain the types that input can select on its row.
 When a helper forwards a bare static input in quotes, its whole name
 can also select a literal layout. Review MUST retain that layout and
 each layout reached by using the integer in a longer name.

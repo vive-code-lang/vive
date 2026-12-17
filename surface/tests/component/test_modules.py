@@ -7869,6 +7869,32 @@ pub fragment Quote(place dst, static gate=1)
                 self.assertNotEqual(before, pin(body.replace(f"Fresh_{used} = u8", f"Fresh_{used} = u16"), 256))
                 self.assertEqual(before, pin(body.replace(f"Fresh_{idle} = u8", f"Fresh_{idle} = u16"), 0))
 
+    def test_an_issued_type_on_one_row_leaves_the_next_input_open(self):
+        lib = """type T_1_1 = u8
+type T_1_2 = u8
+type T_2_1 = u8
+type T_2_2 = u8
+type T_2_-1 = u8
+fragment Read(place dst, static tag, syntax lane, n:T_{tag}_{lane}=255)
+  dst = dst +% word(n +% 1)
+pub fragment Quote(place dst, static index=1)
+  dst = 0
+  static for (k,pos) in [(1,1),(2,index)]
+    expand Read(dst,k,pos)
+"""
+        grouped = lib.replace("static tag, syntax lane", "syntax tag, static lane").replace("(1,1)", "(1,word(1))")
+        for source in (lib, grouped):
+            saved = request("api", path="lib.vive", source=source)["fingerprint"]
+            for suffix, actual, expected in (
+                ("2_1", "", 256), ("2_2", ",2", 256), ("2_-1", ",i8(-1)", 256), ("1_2", ",2", 0)
+            ):
+                body = source.replace(f"T_{suffix} = u8", f"T_{suffix} = u16")
+                app = f"import lib (Quote)\npub fn main() -> out:word\n  expand Quote(out{actual})\n"
+                run = request("run", path="app.vive", source=app, files={"lib.vive": body}, entry="main")
+                self.assertEqual(run["observation"]["result"], expected)
+                pin = request("api", path="lib.vive", source=body)["fingerprint"]
+                self.assertEqual(pin != saved, expected != 0)
+
     def test_a_private_default_reviews_a_list_name_when_its_column_is_filled(self):
         source = """record T_L a:word b:word derive copy forget
 record T_R b:word a:word derive copy forget

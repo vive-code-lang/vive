@@ -496,7 +496,7 @@ private def initializerPairs (f : Frame.DeclarationFamily) (sites : Array Frame.
       unless selected k.text do continue
       let word := Source.labelPath t.text
       -- A fixed prefix can select several layouts through a residual word.
-      let residual := !annotation && word.front != '{' && word.contains '{'
+      let residual := word.front != '{' && word.contains '{'
       unless residual || (word.splitOn ".").all (Identifier.valid · true) do continue
       let site := suppliedOrigin f.file sites t
       found := found.record k.text {site,text := t.text,refs? := some [(site.1,word)]}
@@ -646,7 +646,8 @@ private def issuedInitializers? (codes : String → Frame.Codes) (path : CallPat
     let (ty?,d?) := operands[line-offset]!
     if let some ty := ty? then
       if let some colon := group.findIdx? (·.text == ":") then
-        found := initializerPairs call.use.family sites found ty (group.extract (colon+1) split) true
+        let actual := (group.extract (colon+1) split).map (residualToken bound)
+        found := initializerPairs call.use.family sites found ty actual true
     if let some d := d? then
       let actual := group.extract (split+1) group.size
       -- A catalog reads the authored name of a marked cell. An
@@ -2089,7 +2090,8 @@ private def wordRules (b : Review) (word : String → Bool) : String → Option 
     if !captured && !supplied then none else some fun earlier value =>
       let valid := value == "true" || value == "false" ||
         (!(captured && supplied) && Identifier.valid value true) ||
-        value.toNat?.any (fun n => n < UInt64.size && toString n == value)
+        value.toInt?.any (fun n =>
+          (Frame.StaticWord.Integer.default (n < 0)).domain.contains n && toString n == value)
       valid && (input.isNone || earlier.all fun (other,v) =>
         source other != input || !(supplied || word other) || v == value)
 
@@ -2775,6 +2777,9 @@ private def nameOperands (f : Frame.DeclarationFamily) (b : Review) (args : Thun
 private def emittedNames (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured) (text : String) :=
   (nameOperands f b args text).1
 
+private def integerDigits? (text : String) :=
+  ((number.value? text).map Int.ofNat <|> Frame.primitiveCell? text).map toString
+
 /-- A supplied input can name a type or its from_bits operation.
     Body reads consult only these bindings, never private locals. -/
 private def syntaxOperands (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
@@ -2793,11 +2798,12 @@ private def syntaxOperands (f : Frame.DeclarationFamily) (b : Review) (scope : T
           | some text => if !link.argument && nameApplication scope.get.contains text then
               (nameOperands f b scope text).2 else []
       let fixed? := (b.supplied[p.key]?).bind fun a =>
-        if a.argument then none else (argument? scope.get p.key).filter (·.literal)
+        if a.argument then none else
+        integerDigits? a.text <|> ((argument? scope.get p.key).filter (·.literal)).map (number.decimal ·.text)
       let items : List Fixed := if !members.isEmpty then
           members.map fun text => {site := f.definitionId,text,literal := true,openWord := true}
-        else if let some a := fixed? then
-          [{site := f.definitionId,text := number.decimal a.text,literal := true}]
+        else if let some text := fixed? then
+          [{site := f.definitionId,text,literal := true}]
         else [{site := f.definitionId,text := marker p.key,literal := true,openWord := true}]
       issued := issued.insert p.key items
     if p.input.captured then continue
@@ -5433,9 +5439,6 @@ private def defaultTuples (f : Frame.DeclarationFamily) (passed known : Captured
     earlier := earlier.insert p.key known[p.key]!
     names := names.insert p.key link
   return .pure names
-
-private def integerDigits? (text : String) :=
-  ((number.value? text).map Int.ofNat <|> Frame.primitiveCell? text).map toString
 
 /-- An explicit operand hides the helper's parameter name. A range
     supplying a required operand uses the name as a caller lookup. -/

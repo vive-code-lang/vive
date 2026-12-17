@@ -5622,6 +5622,12 @@ each row. A static `lane` of `01` or `0x1` selects `Fee_Fresh_1`
 when `tag` is `Fresh`. A syntax `lane` selects `Fee_Fresh_01` or
 `Fee_Fresh_0x1`, respectively.
 
+With `static tag`, `syntax lane` and rows `[(1,1),(2,index)]`,
+the first row selects `Fee_1_1`. A public `static index=1` selects
+`Fee_2_1` by default. Passing `2` selects `Fee_2_2`, and passing
+`i8(-1)` selects `Fee_2_-1`. An edit to any of these second-row
+types changes the approval. An edit to `Fee_1_2` leaves it intact.
+
 Suppose the second column is `side` and the caller passes
 `` `side` `` for `lane`. A helper can read the literal layout
 `side` with `{lane}.extent` and still read `Fee_Fresh_L` and
