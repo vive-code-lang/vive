@@ -1641,9 +1641,14 @@ def CallPath.listCalls (path : CallPath) (node : Invocation) (receiver : Array F
   let values := cells.get
   let spellings := fun key => (roleSpellings key ++ mapped key).eraseDups
   let direct := fun key =>
-    let tuples := (mapped key).map fun n => "(" ++ n ++ ")"
     let supplied := rows.filterMap fun (k,row) => if k == marker key then some row else none
-    (spellings key ++ names ++ values ++ tuples ++ supplied).eraseDups
+    -- A tuple already varies each column. A collection can name a
+    -- static table, and a single cell can name an enclosing column.
+    if !supplied.isEmpty && supplied.all (·.front == '(') then
+      supplied.eraseDups
+    else
+      let tuples := (mapped key).map fun n => "(" ++ n ++ ")"
+      (spellings key ++ names ++ values ++ tuples ++ supplied).eraseDups
   let ambient := fun key =>
     let label := ambientCell (marker (Frame.Family.roleKey key))
     marker ("`" ++ label ++ "`") :: spellings key
