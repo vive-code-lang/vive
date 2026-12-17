@@ -5569,7 +5569,9 @@ A list can carry one column of a fixed row into the helper. Suppose
 `[label]` for `cells` and `code` for `book`. If the helper iterates
 `v in cells` and passes `Lane_{book}_{v}.extent` to another helper,
 review `Lane_A_X` and `Lane_B_Y`. Neither row selects `Lane_A_Y`
-or `Lane_B_X`. A test such as `static if 2 == 2` retains both pairs.
+or `Lane_B_X`. Both pairs survive in the body of `static if 2 == 2`
+or in the `static else` arm of `static if 2 == 3`. Review these
+two layouts before renewing the approval.
 If a static test selects only the second row, a list
 spelled ``[label,`label`]`` supplies `Y` and the literal name
 `label`. In that case review `Lane_B_Y` and `Lane_B_label`.
@@ -5885,6 +5887,13 @@ a helper with `syntax cells=[label]`, forwarding `cells` passes
 `Lane_{book}_{v}.extent` selects `Lane_A_X` and then `Lane_B_Y`
 in the file that supplied the literal prefix `Lane_`. Changes to
 `Lane_A_label` or `Lane_A_Y` leave this approval valid.
+Two fixed calls can use the same catalog in separate expansions.
+With `codes Labels = spare=1 paid=2`, let a helper loop over
+`index,k in Labels`, bind `static pick := 1` and pass
+`Lane_{book}_{k}.extent` only under `static if {index} == pick`.
+Calling the helper with `A` and then `B` selects `Lane_A_paid`
+and then `Lane_B_paid`. Neither call adds the unused `spare`
+layouts. Review the ordered expansions before renewing the approval.
 With `syntax {left}=unused`, a loop `static for {left} in [right]`
 can pass `[left]` to a helper. By default the cell names `left`.
 Passing `left` as the column name makes the cell select `right`.

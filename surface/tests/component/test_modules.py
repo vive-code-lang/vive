@@ -7134,6 +7134,8 @@ pub fragment Choose(place dst)
                          [['Lane_A_X'], ['Lane_B_Y']])
         review('    static if 2 == 2\n      expand Read(dst,[label],code)',
                15, {'Lane_A_X', 'Lane_B_Y'})
+        review('    static if 2 == 3\n      dst = 999\n    static else\n      expand Read(dst,[label],code)',
+               15, {'Lane_A_X', 'Lane_B_Y'})
         review('    static if {live} == 1\n      expand Read(dst,[label,`label`],code)',
                56, {'Lane_B_Y', 'Lane_B_label'})
 
@@ -11984,6 +11986,36 @@ pub fn run() -> dst:word
         value, approval = observe(dormant)
         self.assertEqual(value, 0)
         self.assertEqual(observe(dormant.replace('u16\n  3', 'f64\n  7')), (0, approval))
+
+    def test_guarded_catalog_calls_keep_each_selected_layout(self):
+        lib = """codes Labels = spare=1 paid=2
+bytefields Lane_A_spare 1 id:u8@0
+bytefields Lane_B_spare 1 id:u8@0
+bytefields Lane_A_paid 2 id:u8@0
+bytefields Lane_B_paid 3 id:u8@0
+fragment Add(place dst,n:word)
+  dst = 10 *% dst +% n
+fragment Read(place dst,syntax book)
+  static for index,k in Labels
+    static pick := 1
+    static if {index} == pick
+      expand Add(dst,Lane_{book}_{k}.extent)
+pub fragment Quote(place dst)
+  dst = 0
+  static for book in [A,B]
+    expand Read(dst,book)
+"""
+        app = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst)"
+        report = request("api", source=lib, path="lib.vive")
+        outer = report["templates"]["Quote"]["selections"][0]["expansions"]
+        keys = [{name for call in row["selections"][0]["selections"][0]["expansions"]
+                 for name in call["references"]} for row in outer]
+        self.assertEqual(keys, [{"Lane_A_paid"}, {"Lane_B_paid"}])
+        for old, new, expected in (("spare 1", "spare 6", 23), ("paid 2", "paid 5", 53)):
+            edit = lib.replace(old, new)
+            value = request("run", source=app, path="app.vive", entry="run", files={"lib.vive": edit})
+            self.assertEqual(value["observation"]["result"], expected)
+            self.assertEqual(request("api", source=edit, path="lib.vive") != report, expected != 23)
 
     def test_a_fixed_list_relay_keeps_the_selected_pair_and_supplier(self):
         helper = """bytefields Lane_A_X 1 id:u8@0

@@ -1364,6 +1364,9 @@ reads a copy of the static word.
 When a helper builds a fixed list from an earlier argument, review
 MUST carry the bound cell and its supplier together through another
 call. This applies equally to an explicit list and an omitted default.
+When separate fixed invocations feed one guarded catalog read,
+each invocation MUST retain the layouts selected on its own rows.
+A copy of the ordinal used by the test MUST preserve that selection.
 If the helper omits an operand, its default MUST use that joint
 selection. Each selected name retains its supplier. This applies
 to code values, layout queries and indexed column types.
@@ -6780,6 +6783,7 @@ Passing one column in a list and another as a syntax argument
 MUST preserve that row when a later operand combines both columns.
 When a fixed guard selects rows from a tuple, the surviving rows
 MUST retain the original binding of each quoted and unquoted cell.
+A fixed test MUST preserve these pairs in either selected arm.
 For a type or domain with a computed suffix, review MUST evaluate
 the fixed parts of that suffix in each offered scope, including
 the value of a code member supplied by a fixed helper argument.

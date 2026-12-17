@@ -5999,6 +5999,14 @@ private def catalogOffer? (b : Review) (path : CallPath) (invoked : Invocation)
       if keys.contains p.key then actual p.key else if p.input.captured then p.key else marker p.key
     (args,header)
 
+/-- A closed call can reuse its rows when each test selects a
+    whole arm independently of the caller and the loop columns. -/
+private def variableConditions (f : Frame.DeclarationFamily) (scopes : Scopes)
+    (sites? : Option (List Nat) := none) :=
+  scopes.groups.any fun g => g.filtered && sites?.all (·.contains g.site) &&
+    Frame.FamilyDirective.control? g.selector.toSubstring == some "if" &&
+    (scopes.invariant? f g true).isNone
+
 /-- Bind a computed body selector with its invocation's static operands.
     The header sites keep a forwarded label in its original file. -/
 private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
@@ -6037,7 +6045,8 @@ private def issuedBody? (b : Review) (scopes : Scopes) (line : Nat)
     (defaults := path.selected && typed) (conditions := typed || path.closed) (catalogs := catalogs)
   -- Keep a catalog on an open path if a supplied command can use
   -- its original rows. The ordinary path keeps its previous columns.
-  let catalogs := selected || typed && (scopes.at? line).any (·.filtered)
+  let catalogs := selected || typed && (scopes.at? line).any (·.filtered) &&
+    (!path.closed || variableConditions family scopes)
   let available := select catalogs
   let columns ← available <|> do
     guard (!catalogs && openRow)
@@ -6266,7 +6275,7 @@ private def visibleTypes (f : Frame.DeclarationFamily) (b : Review) (scopes : Sc
   -- A named catalog owns its cells. A guard must first select
   -- the contributing rows through the statement binder.
   let catalog := fun (g : TemplateDeclarations.Scope) =>
-    !scopes.groups[index]!.filtered && !g.literalList && g.rows?.isSome
+    (!scopes.groups[index]!.filtered || b.callPath?.any (·.closed)) && !g.literalList && g.rows?.isSome
   let groups := loopScopes scopes index
   let loops := groups.filterMap fun g => g.loops.head?.map fun l =>
     if catalog g ||
@@ -6512,6 +6521,13 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
     if let some values := names[name]? then
       -- Qualified members follow the order of their lexical rows.
       let values := if i < written then values else values.reverse
+      -- A closed projection includes all invocations of this site.
+      -- Keep the issued cells also supplied on this invocation.
+      let values := if values.tail.isEmpty || columns?.isNone || !view.callPath?.any (·.closed) then values else
+        let cells := typeWords f.definitionId typed name columns?
+        if cells.isEmpty || !cells.all (·.literal) then values else
+        let matching := values.filter fun v => cells.any fun c => c.text == v.text && c.site.1 == v.site.1
+        if matching.isEmpty then values else matching
       -- The statement was issued with one public assignment.
       -- A hole supplied from outside this row can take another.
       -- A local column can still supply the rest of that name.
@@ -6575,8 +6591,8 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
       guard a.openWord
       return (p.key,.word a)
     guard (!omitted p && raw.front != '[' && (reads || !p.input.captured && !raw.contains '<' && composed raw))
-    let guarded := !loops.isEmpty &&
-      selectors.get.groups.any (fun g => Frame.FamilyDirective.control? g.selector.toSubstring == some "if")
+    let guarded := !loops.isEmpty && selectors.get.groups.any (·.filtered) &&
+      (!b.callPath?.any (·.closed) || variableConditions f selectors.get)
     let complete := guarded || raw.contains '{' &&
       (!selectors.get.words.isEmpty ||
         raw.contains '(' && Frame.Logical.CodeScope.Formula.present (codeTokens f.definitionId raw))
@@ -6589,7 +6605,6 @@ private def completedTypes (f : Frame.DeclarationFamily) (view : Review) (inputs
       if loops.any (·.rows.isEmpty) && (loopScopes selectors.get selectors.get.sites[j]!).any emptyRows then
         return (p.key,.name [])
     let row := (reads || complete) && !loops.isEmpty && raw.contains '{'
-    let complete := complete || row && (selectors.get.at? j).any (·.filtered)
     let (scope,linked,slots) ← visible.get <|> if complete then some (.pure keys,{},none) else none
     -- A supplied list can bind a caller word and a fixed sibling in
     -- the same row. Keep its linked alternatives beside the issued
@@ -7485,13 +7500,7 @@ private def issuedOperands (path : CallPath) (b : Review) (templates : Thunk Sou
   -- The original tuple already pairs the list with its neighbors.
   -- A guard needs the projection until we know which rows survive.
   if !open_ && paired && given.any (fun p => (operandText p).front == '[') then
-    guard (guarded && !narrowed)
-    -- A test already true without binding any input or column
-    -- cannot discard a row of its then-arm.
-    guard (step.columns.any fun i =>
-      let op := Frame.FamilyDirective.control? f.body[i]!.toSubstring.trimLeft
-      op == some "else" || op == some "if" && !scopes.get.groups.any (fun g =>
-        g.site == i && g.test?.get == some true && (mentions g.bindings {} g.selector).isEmpty))
+    guard (guarded && !narrowed && variableConditions f scopes.get (some step.columns))
   let relay := fun (p : Operand) => inherited?.any fun r =>
     let key := operandText p
     (input? r.names key).isSome || key.contains ':' && composed key &&
@@ -12332,14 +12341,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                 let key := if aliases[p.text]? == some name then name else marker name
                 (argument? bound key).elim hint? fun a =>
                   some {hint?.getD {} with whole? := some (a.site,a.text),exact := true}
-              -- An explicit operand reads earlier static words in the caller.
-              let operandTypes : Thunk (Option (Thunk IssuedDefaults)) := Thunk.mk fun _ => do
-                guard (!selectors.get.words.isEmpty && b.callPath?.any (·.closed))
-                let ((_,_,names?,_),_) ← issuedBody? b selectors.get j loops false true
-                let names ← names?
-                let types := names.filter fun key values =>
-                  key.contains '{' && values.all (fun a => !(nominalMatches b.providers a).isEmpty)
-                return .pure {types}
               -- Restore the callee's names after capturing the explicit operands.
               let slots := hidden.fold (init := slots) fun slots name privateKey =>
                 (slots[privateKey]?).elim slots fun value => (slots.erase privateKey).insert name value
@@ -12350,14 +12351,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     -- when the receiving declaration uses it as a type.
                     if g.statements && !p.input.captured && Frame.Family.bracedName text &&
                         (input? local_ text).isNone then [] else
-                    let choices? := if p.input.captured && text.contains '{' then operandTypes.get else none
-                    let view := if choices?.isSome then {b with initializerChoices? := choices?} else b
-                    let keys := match choices?,namesAt[p.key]? with
-                      | none,some (.value layouts _) => layouts
-                      | none,some (.name refs) =>
+                    let keys := match namesAt[p.key]? with
+                      | some (.value layouts _) => layouts
+                      | some (.name refs) =>
                         nominalMatches b.providers {site := f.definitionId,text,refs? := some refs}
-                      | _,_ => layoutTypes view f loops (.pure current) text values (caller := true)
-                          (initializer := choices?.isSome)
+                      | _ => layoutTypes b f loops (.pure current) text values (caller := true)
                     if p.input.captured then keys else inputLayouts b fields p.key keys)
                   spelled tuple? privateSlots roles target.marker? (sources := carried) (types := namesAt)
                   (offers := !receivers.open_.isEmpty || !receivers.fixed.isEmpty)
