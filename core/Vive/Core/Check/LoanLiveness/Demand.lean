@@ -18,7 +18,8 @@ def parentsOf (slots : Array Slot) (info : Array Uses) : Analysis.Links :=
       match byName.get[n]? with
       | some j => ps.modify i (j :: ·)
       | none => ps) ps
-  info.foldl (fun ps u => u.parents.foldl (fun ps (child,parent) => ps.modify child (parent :: ·)) ps) declared
+  info.foldl (fun ps u => u.parents.foldl (fun ps (child,parent) =>
+    if (ps.neighbors child).contains parent then ps else ps.modify child (parent :: ·)) ps) declared
 
 def canRefuse (withoutErr : Std.HashSet String) : Op → Bool
   | .call name _ _ [] => !withoutErr.contains name

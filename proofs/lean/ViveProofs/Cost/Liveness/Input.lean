@@ -61,7 +61,9 @@ private theorem added (slots : Array Slot) (raw : Array Uses) :
     intro a u
     apply adding_one
     rintro ps ⟨i,j⟩
-    exact Adds.put _ _ _
+    split
+    · exact Adds.stay _ _
+    · exact Adds.put _ _ _
   · apply adding
     rintro a ⟨s,i⟩
     apply adding_one
