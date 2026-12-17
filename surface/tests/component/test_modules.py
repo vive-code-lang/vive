@@ -4749,6 +4749,17 @@ pub fragment Read(place dst,syntax key,syntax next={key})
         base = observe(offer, shadowed, 1, buyer)
         self.assertEqual(base, review(offer, shadowed.replace('u32', 'u64')))
 
+        computed = """type Lane_first_1 = u16
+type Lane_left_1 = u8
+type Lane_third_1 = u32
+type Lane_third_2 = u64
+pub fragment Read(place dst,syntax key,syntax index=0)
+  dst = sizeof<Lane_{key}_{(index+1)}>()
+"""
+        base = observe(offer, computed, 4, buyer)
+        self.assertNotEqual(base, review(offer, computed.replace('u32', 'u16')))
+        self.assertEqual(base, review(offer, computed.replace('u64', 'u16')))
+
     def test_a_local_column_completes_a_forwarded_layout_name(self):
         lib = """type Book_Fresh_T = u16
 type Book_Fresh_Y = u32

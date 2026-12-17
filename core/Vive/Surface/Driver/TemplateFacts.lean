@@ -5104,7 +5104,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
                 (argument? scope.get (marker key)).isSome && !rowReads loops (marker key)
               if values.all (fun a => !(nominalMatches view.providers a).isEmpty) then
                 let values := if !offered then values else
-                  let existing := typeWords f.definitionId typed name columns?
+                  -- Resolve a computed suffix before looking up its shape.
+                  let existing := if name.contains '(' then [] else typeWords f.definitionId typed name columns?
                   let choices := if existing.isEmpty then fromLoops read scope loops name else existing
                   (values ++ choices).eraseDups
                 typed := typed.insert name values

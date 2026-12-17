@@ -6559,6 +6559,10 @@ Both inputs can matter in one name. For `Lane_{i}_{key}` with
 `Lane_left_third`. If a helper receives a syntax list and uses
 one cell to complete the name, check the layout selected by that
 cell as well.
+Evaluate a fixed suffix for each choice. If `index` is always zero,
+`Lane_{key}_{(index+1)}` selects a name ending in `_1`.
+Editing `Lane_third_2` cannot change that read. The same rule
+applies to a domain conversion such as `Charge_{(index+1)}(n)`.
 If no row selects a private code or layout, editing it leaves this
 pin unchanged.
 
