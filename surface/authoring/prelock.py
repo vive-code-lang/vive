@@ -62,20 +62,26 @@ pub fn main(keys:bytes):word
 '''
 
 
+GUARD_CLIENT = '''import "fees.vive" (Make)
+instantiate Make Out {argument}
+pub fn main():word => Out_A(0) +% Out_B(0)
+'''
+
+
 def guard_cases():
-    # The argument is syntax, not a Boolean evaluated before substitution.
-    for grouped, comparison in [('open', 'n == goal'), ('grouped', '(n == goal)')]:
-        for order, guard in [('first', f'{comparison} && n == 1'), ('last', f'n == 1 && {comparison}')]:
-            for edit, price in [('base', 9), ('changed', 4)]:
-                yield f'{grouped}:{order}:{edit}', f'''codes Fee = slot_A=7 slot_B={price}
+    for order, guard in [('first', 'n == goal * 2 && n > 0'), ('last', 'n > 0 && n == goal * 2')]:
+        for edit, price, total in [('base', 9, 32), ('changed', 4, 27)]:
+            supplier = f'''codes Fee = slot_A={price} slot_B=7
 pub family Make name goal=1
-  static for (side,n) in [(A,1),(B,0)]
+  static for (side,n) in [(A,4),(B,2)]
     pub fn {{name}}_{{side}}(x:word) -> dst:word
       static if {guard}
         dst = word(Fee::slot_{{side}}) +% x +% 3
       static else
         dst = 20
-''', 30 if grouped == 'grouped' else (22 if edit == 'base' else 17)
+'''
+            yield f'active:{order}:{edit}', supplier, '(1+1)', total
+            yield f'inactive:{order}:{edit}', supplier, '(1+0)', 30
 
 
 def ordinal_cases():
@@ -89,9 +95,9 @@ def ordinal_cases():
         supplier = f'''codes Labels = {labels}
 {layouts}
 pub fragment Size(place dst,static n)
-  static tag := nameof(Labels,n)
-  static for T in [Cell_{{tag}}]
-    dst = sizeof<{{T}}>()
+  static for tag in Labels
+    static if Labels::{{tag}} == n
+      dst = sizeof<Cell_{{tag}}>()
 '''
         for n, size in zip((2, 7), expected):
             yield f'ordinal:{name}:{n}', supplier, n, size
@@ -108,12 +114,13 @@ def check(vive, work):
                               'passed': data['match'] is True and data['reference'] == data['native'] == want}
 
     for scope, template in [('module', TOP_LEVEL), ('body', TUPLE)]:
-        for columns in ('x, x', 'x, {x}', 'x, `x`'):
+        for columns, diagnostic in [('x, x', 'duplicate'), ('x, `x`', 'duplicate'),
+                                    ('x, {x}', "found '{'"), ('x, {y}', "found '{'")]:
             source.write_text(template.format(columns=columns))
             run = subprocess.run([vive, 'check', source], capture_output=True, text=True)
             observations[f'{scope}:{columns}'] = dict(
                 exit=run.returncode, diagnostic=run.stderr.replace(str(source), source.name),
-                passed=run.returncode == 1 and 'duplicate' in run.stderr.lower())
+                passed=run.returncode == 1 and diagnostic in run.stderr.lower())
         source.write_text(template.format(columns='x, y'))
         probe(scope + ':distinct', [], 1)
     source.write_text('static for (_, _, x) in [(1, 2, 3)]\n  pub fn main():word => x\n')
@@ -128,13 +135,16 @@ def check(vive, work):
     probe('short-caller-layout', ['hex:99010203'], None)
     source.write_text(CLIENT.replace('u32be', 'u32le'))
     probe('changed-caller-layout', ['hex:990102030405060708'], 0x04030201)
-    source.write_text('''import "fees.vive" (Make)
-instantiate Make Out 0||true
-pub fn main():word => Out_A(0) +% Out_B(0)
-''')
-    for name, supplier, expected in guard_cases():
+    for name, supplier, argument, expected in guard_cases():
         (work / 'fees.vive').write_text(supplier)
+        source.write_text(GUARD_CLIENT.format(argument=argument))
         probe('guard:' + name, [], expected)
+    for argument, operator in [('1+1', '+'), ('0||true', '||')]:
+        source.write_text(GUARD_CLIENT.format(argument=argument))
+        run = subprocess.run([vive, 'check', source], capture_output=True, text=True)
+        observations['guard:ungrouped:' + operator] = dict(
+            exit=run.returncode, diagnostic=run.stderr.replace(str(work), '.'),
+            passed=run.returncode == 1 and 'S_SYNTAX' in run.stderr and f"'{operator}'" in run.stderr)
     for name, supplier, n, expected in ordinal_cases():
         (work / 'sizes.vive').write_text(supplier)
         source.write_text(f'''import "sizes.vive" (Size)

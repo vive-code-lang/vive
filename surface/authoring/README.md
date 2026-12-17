@@ -34,22 +34,26 @@ counts, use the [earlier clients](https://github.com/vive-code-lang/vive/tree/3c
 Run `python3 surface/authoring/prelock.py --vive "$compiler"` with an
 installed Vive launcher and a C compiler. The [direct checks](prelock.py)
 distinguish duplicate tuple names from repeated discards and nested
-shadowing at the point of use. Plain, braced and quoted duplicates must
-be rejected within a single tuple. A second check forwards a caller's
+shadowing at the point of use. Plain and quoted spellings of the same
+name conflict. Braces belong at the use site, not in the binder, even
+when the names are distinct. A second check forwards a caller's
 byte layout through two fragments. The caller, relay and reader use
 different layouts under the same name. A short view must refuse even
 when the relay's narrower layout would fit. A second caller changes
 the byte order without changing either fragment.
 
-The guard checks supply `0||true` to a family as syntax. In either order
-of `n == goal` and `n == 1` joined by `&&`, substitution can select both
-rows. Changing the second price changes the total from 22 to 17. Grouping
-`(n == goal)` instead keeps the total at 30: only the first price is read,
-and the other row returns 20. Testing only integer arguments would miss
-the second price in the ungrouped case.
+Supply a compound argument as a group. In `n == goal * 2`, passing
+`(1+1)` selects row 4. Changing that row's price changes the total
+from 32 to 27. Passing `(1+0)` selects row 2 instead, so the same edit
+leaves the total at 30. Both orders of the surrounding `&&` must agree.
+Ungrouped `1+1` and `0||true` must be diagnosed, not pasted into the guard.
+The [previous binding checks](https://github.com/vive-code-lang/vive/blob/8bf675fc87/surface/authoring/prelock.py)
+preserve the old behavior for comparison.
 
-The named ordinal checks call an imported fragment that uses `nameof`
-to choose a layout. With `B=2 C=7`, the layout selected by 2 occupies
+The named ordinal checks iterate the supplier's catalog in an imported
+fragment. Compare each member's assigned value with the requested code
+and use the matching name to choose a layout. `nameof` returns bytes,
+not a static name. With `B=2 C=7`, the layout selected by 2 occupies
 six bytes. Swapping the wire values selects the eleven-byte layout
 instead. Renaming `B` and its layout together preserves the original size.
 Both wire values are checked so a fragment that always picks the first
