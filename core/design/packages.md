@@ -886,6 +886,12 @@ Both operands come from the same row, even when a syntax argument
 names the loop column. If the member is `{field}_{(i)}` and `field`
 is `At`, review `At_0` in the first catalog and `At_1` in the second.
 
+A loop can reuse a static input’s name. In a row with `i` equal to
+0, `static earlier := i` keeps 0 across `static i := 1`.
+If `static later := i` follows, `static if earlier != later`
+selects that arm. Review the code it reads even if the caller
+omitted `i` or a helper forwarded it.
+
 If a helper loops over `static for i,key in [A,A,B]` and reads
 `Fee_{(i)}::{member}` with `Last` for `member`, check all three
 prices in the call's `constants`, from `Fee_0::Last` through

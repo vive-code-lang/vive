@@ -604,10 +604,25 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
     Except String (Array Frame.ExpandedRow) := do
   let u := call.use
   let scopes := call.scopes.get
-  let expand := fun pad j =>
+  -- A row assignment rebinds the captured word's private slot. In
+  -- headers the operand marks would turn that slot into a fresh hole.
+  let written := Core.deferredIndex fun _ =>
+    let op := fun (j : Nat) => Frame.FamilyDirective.control? u.family.body[j]!.toSubstring.trimLeft
+    (columns.dropWhile (fun j => op j != some "for")).filterMap fun j => do
+      guard (op j == some "let")
+      let ts ← (u.family.selector j).2.toOption
+      let (slot,_) ← (Frame.StaticWord.binder u.family.file ts 0).toOption
+      return slot
+  let localKeys := if columns.isEmpty then #[] else u.family.parameters.filterMap fun p =>
+    if (p.input matches .capture .constant) && written.get.contains p.key then some p.key else none
+  let expand := fun (slots : Array String) pad j =>
     let local_ := u.atLine j scopes
-    u.family.expandRow j local_.bindings pad local_.keys u.privateRoots
+    let ks := slots.foldl (init := local_.keys) fun ks k =>
+      ks.modify k fun key => {key with parameters := []}
+    u.family.expandRow j local_.bindings pad ks u.privateRoots
       (indent := Frame.FamilyBody.padding u.family.body[j]!)
+  let header := expand localKeys
+  let expand := expand #[]
   -- Keep the value's lexical reads before the static word reduces.
   let initializer := fun (pad : String) (j : Nat) (row : Frame.ExpandedRow) =>
     let text := u.family.body[j]!
@@ -623,7 +638,7 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
   for j in columns do
     let op := Frame.FamilyDirective.control? u.family.body[j]!.toSubstring.trimLeft
     if op == some "let" then
-      let row ← expand pad j
+      let row ← header pad j
       let value := initializer pad j row
       let tail := (← following j pad false).toArray
       rows := ((rows.push value ++ tail).push row) ++ tail
@@ -634,7 +649,7 @@ def IssuedCall.rows (call : IssuedCall) (columns : List Nat) (lines : Array Nat)
       rows := rows.push ⟨pad ++ "()",default⟩
       pad := pad.dropRight 2
     let loop := op == some "for" || op.isNone
-    rows := rows.push (← expand pad j) ++ (← following j pad loop).toArray
+    rows := rows.push (← header pad j) ++ (← following j pad loop).toArray
     pad := pad ++ "  "
   for j in lines do
     let row ← expand pad j

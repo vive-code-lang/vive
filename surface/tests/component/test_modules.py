@@ -6079,6 +6079,27 @@ pub fragment Quote(place dst, syntax name=A)
             pins.append(request("api", path="lib.vive", source=body)["fingerprint"])
         self.assertNotEqual(*pins)
 
+    def test_rebinding_a_column_keeps_both_values_in_its_guard(self):
+        app = "import lib (Quote)\npub fn run() -> dst:word\n  expand Quote(dst,Blue)\n"
+        relay = ("pub fragment Quote(place dst, syntax color, static start=0)\n"
+                 "  expand Inner(dst,{color},start)\n")
+        for form, slot, column, current, tail in (
+            ("pub fragment Quote", "i", "i", "i", ""),
+            ("fragment Inner", "`i`", "{i}", "{`i`}", relay),
+        ):
+            body = (f"{form}(place dst, syntax kind, static {slot}=0)\n"
+                    f"  dst = 0\n  static for {column} in [0 1]\n"
+                    f"    static earlier := {column}\n    static {column} := 1\n"
+                    f"    static later := {current}\n    static if earlier != later\n"
+                    "      dst = dst +% word(Fee_{kind}_{(later)}::At)\n" + tail)
+            pins = []
+            for amount in (2, 5):
+                lib = f"codes Fee_Blue_1 = At={amount}\n" + body
+                run = request("run", path="app.vive", source=app, entry="run", files={"lib.vive": lib})
+                self.assertEqual(run["observation"]["result"], amount)
+                pins.append(request("api", path="lib.vive", source=lib)["fingerprint"])
+            self.assertNotEqual(*pins)
+
     def test_computed_catalog_and_entry_suffixes_follow_each_row(self):
         fixed = ("codes Fee_Blue_0 = At=2\ncodes Fee_Blue_1 = At=3\n"
                  "pub fragment Read(place dst, syntax kind=Blue)\n"

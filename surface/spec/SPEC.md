@@ -937,6 +937,9 @@ For an open prefix with a computed suffix, review MUST pair each
 row’s decimal result with the prefix of that row on either side
 of `::`. An earlier static assignment retains the value it binds in
 that row.
+When a column reuses a static parameter’s name, a guard comparing
+aliases bound before and after a reassignment MUST use the value
+each alias read, including across fragment calls.
 Review also includes a code value used to compute the suffix.
 When a caller supplies that value as syntax, the issued call MUST
 retain it even if another input is open or a column passes the
