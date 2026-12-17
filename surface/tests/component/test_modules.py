@@ -2648,6 +2648,13 @@ pub fragment Read(place dst,syntax S=Green,syntax P=0)
             own = operands.replace("syntax flag=0", f"static {slot}=0")
             own = own.replace("static yes := false && flag == 1", f"static flag := 0\n  static yes := {slot} == 1")
             check(own, "  expand Read(dst,Blue,1)\n")
+        chain = "  static n0 := flag\n" + "".join(
+            f"  static n{i+1} := n{i} + n{i}\n" for i in range(24)
+        )
+        summed = operands.replace("syntax flag", "static flag")
+        summed = summed.replace("  static yes := false && flag == 1", chain + "  static yes := n24 != 0")
+        check(summed, "  expand Read(dst,Blue,1)\n")
+        check(summed.replace("n24 != 0", "n24 != n24"), "  expand Read(dst,Blue,1)\n", active=False)
 
     def test_repeated_guards_keep_distinct_local_ordinals(self):
         source = """codes Fee_0 = At=2

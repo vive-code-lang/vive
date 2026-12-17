@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Static.Elements
 import Vive.Analysis.ResultOrder
+import Vive.Surface.Syntax.Equality
 
 /-! Static directives select a contiguous indented body before
     ordinary layout. An enabled condition translates its children's
@@ -290,7 +291,11 @@ private def sameTest (same : Token → Token → Bool) : Expr → Expr → Bool
   | .literal _ x, .literal _ y => x == y
   | .boolean _ x, .boolean _ y => x == y
   | .unary op x, .unary other y => op.text == other.text && sameTest same x y
-  | .binary op x y, .binary other a b => op.text == other.text && sameTest same x a && sameTest same y b
+  | left@(.binary op x y), right@(.binary other a b) =>
+    -- Assignments share their located expressions. If both tests
+    -- repeat an operand, one comparison accounts for both copies.
+    left == right || op.text == other.text && sameTest same x a &&
+      (x == y && a == b || sameTest same y b)
   | _, _ => false
 
 /-- Keep the unresolved part of a Boolean while a sibling or a
@@ -337,7 +342,15 @@ where
     | .binary {text := "==", ..} x (.literal _ a), .binary {text := "==", ..} y (.literal _ b) =>
       a != b && sameTest same x y
     | _, _ => false
+  -- The closed word reader rejects a free name. Stop at the first
+  -- such leaf instead of visiting every path through a shared value.
+  unresolved : Expr → Bool
+    | .name t => !Core.ByteLiterals.quoted t.text
+    | .binary _ x y => unresolved x || unresolved y
+    | .unary _ x => unresolved x
+    | _ => false
   closed (e : Expr) : Expr := Id.run do
+    if unresolved e then return e
     let scope := tables.constants
     unless (StaticWord.isBoolean e (some scope)).toOption == some true do return e
     let .ok value := StaticWord.eval path e.site (StaticWord.plan scope path e) | return e
