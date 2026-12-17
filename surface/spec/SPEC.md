@@ -1322,6 +1322,10 @@ A protected caller column can keep a field component open through
 a same-named loop. If a helper receives `{tail}_{part}` as `key`
 and writes `dst.E{key}`, the chosen layout belongs to the helper,
 including when `tail` comes from the caller and `part` varies independently.
+A protected column can similarly select a stored worker’s interface
+or a type argument through a helper. Review MUST retain each
+declaration in the file that supplied its prefix, even when the
+caller supplies another part of the worker’s type.
 An input can supply a column’s spelling even when the parameter and
 column have different names. A literal prefix retains its issuer.
 If the column supplies a computed suffix, review MUST retain

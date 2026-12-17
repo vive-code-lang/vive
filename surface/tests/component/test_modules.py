@@ -9532,6 +9532,45 @@ pub fn run() -> dst:word
         self.assertEqual(observe(lib), 2)
         self.assertEqual(observe(lib.replace("N=2", "N=8")), 8)
 
+    def test_a_protected_caller_column_selects_sibling_worker_types(self):
+        helper = """type Width_left = u8
+type Width_first = u16
+type Spare = u8
+interface Read_left<T>
+  fn get(self:&Self,x:T,y:u8):word
+interface Read_first<T>
+  fn get(self:&Self,x:T,y:u16):word
+pub fragment Step(place dst, syntax key, syntax item, syntax choose) local f,g
+  static for key in [left]
+    using f:Read_{key}<item> := fn => word(y -% 1)
+    using g:choose<Width_{key}> := fn => word(x -% 1)
+    dst = f.get(0,0)? +% g.get(0)?
+"""
+        owner = """import step (Step)
+pub fragment Build(place dst, syntax part, syntax value, syntax pick)
+  expand Step(dst,part,value,pick)
+"""
+        client = """import owner (Build)
+interface Pick<T>
+  fn get(self:&Self,x:T):word
+pub fn probe() -> dst:word
+  static for {`left`} in [first]
+    expand Build(dst,`left`,u8,Pick)
+"""
+
+        def observe(source, value):
+            files = {"step.vive": source, "owner.vive": owner}
+            call = request("run", path="main.vive", files=files, source=client, entry="probe", inputs=[])
+            self.assertEqual(call["observation"]["result"], value)
+            return request("api", path="owner.vive", files=files)["fingerprint"]
+
+        pin = observe(helper, 2 * 65535)
+        self.assertEqual(pin, observe(helper.replace("Spare = u8", "Spare = u32"), 2 * 65535))
+        for selection in ("y:u16", "Width_first = u16"):
+            with self.subTest(selection=selection):
+                changed = helper.replace(selection, selection.replace("u16", "u32"))
+                self.assertNotEqual(pin, observe(changed, 65535 + 4294967295))
+
     def test_a_caller_column_and_an_argument_select_an_imported_layout(self):
         lib = """type Early_i = bytes<u16le>
 type End_i = bytes<u16le>

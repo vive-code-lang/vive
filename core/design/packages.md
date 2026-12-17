@@ -6322,6 +6322,22 @@ For a leading quoted input in `` `name`_F ``, review the default
 and any private column the caller can select. Passing `{U}` can
 select `i_F` and `j_F` from `static for {U} in [i,j]`.
 
+A worker can use the caller’s protected column through a helper.
+Suppose `Build` forwards its arguments to `Step`, which takes
+`syntax key, syntax item, syntax choose`. Inside
+`static for key in [left]`, the helper stores workers of types
+`Read_{key}<item>` and `choose<Width_{key}>`.
+
+```vive
+static for {`left`} in [first]
+  expand Build(dst,`left`,u8,Pick)
+```
+
+This call selects `Read_first<u8>` and `Pick<Width_first>`.
+Review `Read_first` and `Width_first` in the helper’s file.
+The caller supplies `Pick`. An edit to either selected declaration
+in the helper changes the template approval.
+
 An argument can fill part of a selector. With public `syntax key=left`
 and `static for (stem,side) in [(A,key)]`, a call passing `{stem}_{side}`
 can select `A_left` by default or `A_right` when the caller supplies

@@ -239,15 +239,14 @@ private def residualToken (names : Thunk Frame.Substitution.Bindings) (t : Token
 
 private abbrev IssuedFields := Std.HashMap (Nat × Nat) (List MemberName)
 
-/-- Each field keeps the lexical dot on the helper's row and the
-    declaration selected by the caller at the issuing column. -/
-private def fieldsOn (books : String → Frame.Codes) (path : CallPath) (call : IssuedCall) (lines : Array Nat)
-    (compact : Bool) (columns : List Nat) : Option IssuedFields := do
+private def rowsOn? (books : String → Frame.Codes) (path : CallPath) (call : IssuedCall)
+    (lines : Array Nat) (compact : Bool) (columns : List Nat) :
+    Option (Array Frame.RowOrigin × Array Token × CellAlternatives) := do
   let file := path.root.file
   let rows ← (call.rows columns lines).toOption
   let headers := if compact && path.multiple then call.headers.size + columns.length else 0
   let books? := some (books file)
-  let (sites,ts,cells) ← (issuedCells file rows headers (!path.closed) books?).toOption <|> do
+  (issuedCells file rows headers (!path.closed) books?).toOption <|> do
     -- A still-open guard can select this arm. Leave the other
     -- controls and the supplying columns to ordinary expansion.
     guard (!path.closed)
@@ -267,6 +266,13 @@ private def fieldsOn (books : String → Frame.Codes) (path : CallPath) (call : 
       openRows := openRows.push r
     guard (openRows.size != rows.size)
     (issuedCells file openRows 0 (books? := books?)).toOption
+
+/-- Each field keeps the lexical dot on the helper's row and the
+    declaration selected by the caller at the issuing column. -/
+private def fieldsOn (books : String → Frame.Codes) (path : CallPath) (call : IssuedCall) (lines : Array Nat)
+    (compact : Bool) (columns : List Nat) : Option IssuedFields := do
+  let file := path.root.file
+  let (sites,ts,cells) ← rowsOn? books path call lines compact columns
   let mut fields := ({} : IssuedFields)
   for i in [1:ts.size] do
     let dot := ts[i-1]!
@@ -295,47 +301,62 @@ private def issuedFields? (books : String → Frame.Codes) (path : CallPath) (li
 /-- A protected caller column can pass through a syntax argument even
     when a loop normally shadows that input. Bind a symbolic cell with
     the same rules as an imported call. -/
-private def callerFields? (books : String → Frame.Codes) (path : CallPath) (name : String) (templates : Thunk Source.FamilyMap)
-    (lines : Array Nat) (columns : List Nat := []) : Option IssuedFields := do
+private def callerColumns? (path : CallPath) (name : String) (templates : Thunk Source.FamilyMap)
+    (columns : List Nat) (initial : α) (read : α → IssuedCall → α) (free : α → Bool) : Option α := do
   guard ((path.selected || !columns.isEmpty) && !path.closed)
+  let file := path.root.file
+  let binders := fun (raw : Array Token) =>
+    match Pass.finish (Frame.Family.binders true (written := true) <* expect "in")
+        {path := file,tokens := Frame.rowTemplate raw,pos := 2} with
+    | .ok (v,_) => v.names.toList
+    | _ => []
   let outer := path.steps.getLast?.elim columns (·.columns)
   let bound := outer.flatMap fun i =>
     let (_,text) := path.root.selector i
-    let tokens := Frame.rowTemplate (text.toOption.getD #[])
-    match Pass.finish (Frame.Family.binders true (written := true) <* expect "in")
-        {path := path.root.file,tokens,pos := 2} with
-    | .ok (v,_) => v.names.toList
-    | _ => []
-  let formals := path.root.parameters.toList
-  let names := (formals.filterMap fun p =>
-    if path.used.contains p.key && bound.contains p.key then some (Frame.Family.roleKey p.key) else none).eraseDups
+    binders (text.toOption.getD #[])
   let quote := fun n => "`" ++ n ++ "`"
   let hole := fun n => "{" ++ n ++ "}"
-  let args := formals.map fun p =>
+  let formals := path.root.parameters.toList
+  let assign := fun (keys : List String) => formals.map fun p =>
     let key := Frame.Family.roleKey p.key
-    if !path.used.contains p.key then p.key else if bound.contains p.key then quote key else hole key
-  let tuple := fun (f : String → String) =>
-    let text := String.intercalate "," (names.map f)
-    if names.tail.isEmpty then text else "(" ++ text ++ ")"
-  let ambient := if names.isEmpty then [] else
-    let header := "  static for " ++ tuple (hole ∘ quote) ++ " in [" ++ tuple (quote ∘ hole) ++ "]"
-    [some (Frame.ExpandedRow.mk header {number := path.root.firstLine})]
+    if !path.used.contains p.key then p.key else if keys.contains p.key then quote key else hole key
+  let args := assign bound
   let root ← (CallPath.start path.root name templates).call?.get
-  let add := fun (fields : IssuedFields) (offer : Option IssuedCall) =>
-    let issued := offer.bind fun c => fieldsOn books {path with multiple := true} c lines true columns
-    (issued.getD {}).fold (init := fields) fun m slot values => m.insert slot (values ++ m.getD slot [])
-  let mut fields := (none :: ambient).foldl (init := ({} : IssuedFields)) fun m header =>
-    add m (path.reissue root args header)
+  let plain? := path.reissue root args
+  let add := fun (values : α) (offer : Option IssuedCall) => offer.elim values (read values)
+  let mut values := add initial plain?
+  -- When a helper owns the column, its issued binder retains the
+  -- public slot even if the helper names that slot differently.
+  let forwarded := if path.steps.isEmpty then [] else
+    let rows := (plain?.bind fun c => (c.rows columns #[]).toOption).getD #[]
+    rows.toList.flatMap fun r => binders ((lex file r.text.trimLeft 1).toOption.getD #[])
+  let selected := formals.filter fun p => path.used.contains p.key &&
+    (bound.contains p.key || forwarded.contains (hole (Frame.Family.roleKey p.key)))
+  let names := (selected.map fun p => Frame.Family.roleKey p.key).eraseDups
+  unless names.isEmpty do
+    let tuple := fun (f : String → String) =>
+      let text := String.intercalate "," (names.map f)
+      if names.tail.isEmpty then text else "(" ++ text ++ ")"
+    let header := "  static for " ++ tuple (hole ∘ quote) ++ " in [" ++ tuple (quote ∘ hole) ++ "]"
+    let ambient := Frame.ExpandedRow.mk header {number := path.root.firstLine}
+    values := add values (path.reissue root (assign (selected.map (·.key))) (some ambient))
   -- When the leading word comes from outside, an omission can still
   -- select a layout here. A caller can also pass a protected column itself.
-  if fields.toList.any (·.2.isEmpty) then
-    if path.optional then fields := add fields (path.issue true)
+  if free values then
+    if path.optional then values := add values (path.issue true)
     for key in bound.eraseDups do
       unless Frame.Family.bracedName key do continue
       for (p,j) in formals.zipIdx do
         if path.used.contains p.key then
-          fields := add fields (path.reissue root (args.set j key))
-  return fields
+          values := add values (path.reissue root (args.set j key))
+  return values
+
+private def callerFields? (books : String → Frame.Codes) (path : CallPath) (name : String) (templates : Thunk Source.FamilyMap)
+    (lines : Array Nat) (columns : List Nat := []) : Option IssuedFields := do
+  let read := fun (fields : IssuedFields) call =>
+    let issued := fieldsOn books {path with multiple := true} call lines true columns
+    (issued.getD {}).fold (init := fields) fun m slot values => m.insert slot (values ++ m.getD slot [])
+  callerColumns? path name templates columns {} read fun fields => fields.toList.any (·.2.isEmpty)
 
 /-- A syntax input has a marked expression but emits no binding. Read it
     through a temporary initializer in the receiving row's scope. -/
@@ -6485,26 +6506,32 @@ private def selectorSlots (f : Frame.DeclarationFamily) (args : Thunk Captured)
     pairedSlots g.loops (statementRows f args.get g.loops) (followedColumns links g.loops) []
   rows.map fun scope i => scope.sites[i]?.bind fun k => slots.get[k]?.bind Thunk.get
 
-/-- Issue all field rows with the same column headers together. Each
-    resulting dot stays indexed by its original line and column. -/
-private def layoutCalls (b : Review) (selectors rows : Thunk Scopes)
-    (lines : Array Nat) : Thunk (Nat → Bool → Option IssuedFields) :=
+/-- Issue rows with the same column headers together, once on demand. -/
+private def columnGroups (selectors rows : Thunk Scopes) (lines : Array Nat)
+    (issue : List Frame.Family → Array Nat → List Nat → Option α) : Thunk (Nat → Option α) :=
   let groups := Core.deferredIndex fun _ =>
     let scopes := rows.get
     let blocks := lines.foldl (init := ({} : Std.HashMap Nat (List Nat))) fun blocks line =>
       let i := scopes.sites[line]?.getD 0
       blocks.insert i (line :: blocks.getD i [])
-    blocks.map fun i lines =>
-      let issue := fun compact => Core.deferredIndex fun _ => do
-        let path ← b.callPath?
-        let loops := scopes.groups[i]!.loops
-        let columns ← Scopes.columnLines? selectors lines.head! loops true
-        let multiple := path.multiple || loops.any (·.rows.size > 1)
-        issuedFields? b.issuedBooks {path with multiple} lines.reverse.toArray compact columns
-      (issue false,issue true)
-  rows.map fun scope j compact => do
-    let i ← scope.sites[j]?
-    let (full,alternatives) ← groups.get[i]?
+    blocks.map fun i block => Core.deferredIndex fun _ => do
+      let loops := scopes.groups[i]?.elim [] (·.loops)
+      let columns ← Scopes.columnLines? selectors block.head! loops true
+      issue loops block.reverse.toArray columns
+  rows.map fun scope j => do
+    let i := scope.sites[j]?.getD 0
+    (← groups.get[i]?).get
+
+private def layoutCalls (b : Review) (selectors rows : Thunk Scopes)
+    (lines : Array Nat) : Thunk (Nat → Bool → Option IssuedFields) :=
+  let groups := columnGroups selectors rows lines fun loops block columns => do
+    let path ← b.callPath?
+    let multiple := path.multiple || loops.any (·.rows.size > 1)
+    let issue := fun compact => Core.deferredIndex fun _ =>
+      issuedFields? b.issuedBooks {path with multiple} block compact columns
+    return (issue false,issue true)
+  groups.map fun lookup j compact => do
+    let (full,alternatives) ← lookup j
     (if compact then alternatives else full).get
 
 /-- A supplied field can select a layout from another file. Keep each
@@ -8149,6 +8176,29 @@ private def reviewOffers (templates : Thunk Source.FamilyMap) (b : Review) (asse
   let issued := rows.toList.flatMap fun args => names.flatMap (operandChoices f assembly (.pure args))
   return issued.flatMap fun (site,key) => matchingFragments templates.get [] site key
 
+private def callerWorkers? (b : Review) (templates : Thunk Source.FamilyMap)
+    (lines : Array Nat) (columns : List Nat) : Option (List Fixed) := do
+  let path ← b.callPath?
+  let read := fun (args : List Fixed) (call : IssuedCall) => Id.run do
+    let some (sites,ts,_) := rowsOn? b.issuedBooks path call lines false columns | return args
+    let mut found := args
+    for i in [1:ts.size] do
+      unless ts[i]!.text == ":" && sites[ts[i]!.sourceLine-1]!.statement? == call.use.family.statement? do continue
+      let some stop := Frame.Logical.typedInitializer? ts (i-1) | continue
+      let annotation := (ts.extract (i+1) stop).map (·.operandName)
+      let some arg := projectedType? path.root.file sites annotation | continue
+      if arg.text.contains '{' then found := arg :: found
+    return found
+  callerColumns? path b.subject templates columns [] read (fun _ => false)
+
+private def recordWorker (b : Review) (head? : Option (String × String))
+    (arg : Fixed) : StateM Reads Unit := do
+  let methods := head?.elim #[] fun (file,name) =>
+    let keys := choices (renderedPattern (Source.labelPath name)) fun _ => (b.names file).protocols.keys.toArray
+    (keys.qsort (· < ·)).map (file,·)
+  let types := Thunk.mk fun _ => nominalMatches b.providers arg
+  modify fun r => {r with methods := r.methods ++ methods,types := types :: r.types}
+
 /-- A stored worker can inherit both exits from its single-method interface. -/
 private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
     (loops : List Frame.Family) (slots? : Option ColumnScope) (ty : String) : StateM Reads Unit := do
@@ -8168,11 +8218,7 @@ private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
       let (scope,terms) := selectedRows inputs.get loops (some slots) none [ty] (·.headD ty)
       terms.toList.flatMap (read (.pure scope))
   for arg in args do
-    let some (file,name) := arg.refs.head? | continue
-    let keys := choices (renderedPattern (Source.labelPath name)) fun _ => (b.names file).protocols.keys.toArray
-    let methods := (keys.qsort (· < ·)).map (file,·)
-    let types := Thunk.mk fun _ => nominalMatches b.providers arg
-    modify fun r => {r with methods := r.methods ++ methods,types := types :: r.types}
+    if let some head := arg.refs.head? then recordWorker b (some head) arg
 
 private structure Region where
   env : Source.Headers.Scope := {}
@@ -8587,8 +8633,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   -- A public input can override its default. Only an omitted actual follows the copy.
   let copies := if passed?.isSome then links else .pure {}
   let methods := selectorSlots f typeInputs copies headerRows
-  let stored := fun j =>
-    storedMethod b f.definitionId typeInputs (headerLoops j) (if j == 0 then none else methods.get j)
+  let stored := fun j (term : String) =>
+    storedMethod b f.definitionId typeInputs (headerLoops j) (if j == 0 then none else methods.get j) term
   let line := selected.line f identity
   let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
   let inventory := Thunk.mk fun _ => Source.LocalNames.inventory source.get
@@ -8632,6 +8678,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let mut unread : Std.TreeSet Nat := {}
   let mut marked : Std.HashSet Nat := {}
   let mut typedPatterns : Std.HashMap Nat SelectedPattern := {}
+  let mut workerHeads : Std.HashSet (Nat × String) := {}
+  let mut workerLines := #[]
   let mut layoutLines := #[]
   let mut stop := 0
   let mut previous := ""
@@ -9472,14 +9520,20 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if closure then
         if op > 1 then
           let operand := selectorName words[op-1]!
-          if (argument? local_ operand).any (·.text.front == ':') then
-            stored j operand
-          else
+          let ty? := if (argument? local_ operand).any (·.text.front == ':') then some operand else
             let place := if words[1]!.text != ":" && (choose 0 #["using"]).isSome then
               Frame.Logical.Layout.Line.usingName words 0 else 0
             if place+2 < op && (choose (place+1) #[":"]).isSome then
-              let ty := Frame.DeclarationFamily.tokenText {path := f.file,tokens := words,pos := place+2} op
-              stored j ty
+              some (Frame.DeclarationFamily.tokenText {path := f.file,tokens := words,pos := place+2} op)
+            else none
+          if let some ty := ty? then
+            stored j ty
+            if ty.contains '{' && b.callPath?.any (!·.closed) then
+              -- In this column scope the same annotation has the same suppliers.
+              let key := (headerRows.get.sites[j]?.getD 0,ty)
+              unless workerHeads.contains key do
+                workerHeads := workerHeads.insert key
+                if workerLines.back? != some j then workerLines := workerLines.push j
         if projecting && !Frame.Logical.hasBodyMarker tail then
           -- The arguments of `if try proc` can look like a worker binding.
           -- When the caller supplies the callee or interface, keep both uses.
@@ -9580,18 +9634,31 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let args := headingTypes f b identity local_ group (issued site) ⟨text,.pure text⟩ name types
       modify fun r => {r with types := .pure args :: r.types}
 
+  unless workerLines.isEmpty do
+    let callers := columnGroups selectors headerRows workerLines fun _ block columns =>
+      (callerWorkers? b templates block columns).map (block[0]!,·)
+    let mut seen : Std.HashSet (List (String × String)) := {}
+    for j in workerLines do
+      let some (first,args) := callers.get j | continue
+      unless first == j do continue
+      for arg in args.reverse do
+        if seen.contains arg.refs then continue
+        seen := seen.insert arg.refs
+        -- A leading caller hole can leave just its siblings in scope.
+        let supplied := fun (ref : String × String) => ref.2.front != '{'
+        let refs := arg.refs.filter supplied
+        unless refs.isEmpty do
+          recordWorker b (arg.refs.head?.filter supplied) {arg with refs? := some refs}
+
   unless layoutLines.isEmpty do
     let choices := (passed?.bind (·.fieldChoices?)).elim (Core.deferredIndex fun _ =>
       (b.callPath?.bind fun path => issuedFields? b.issuedBooks path layoutLines).getD {}) Thunk.pure
     let ambient := Core.deferredIndex fun _ =>
       (b.callPath?.bind fun path => callerFields? b.issuedBooks path b.subject templates layoutLines).getD {}
+    let grouped := columnGroups selectors headerRows layoutLines fun _ block columns =>
+      b.callPath?.bind fun path => callerFields? b.issuedBooks path b.subject templates block columns
     let project := fun j (loops : List Frame.Family) =>
-      if loops.isEmpty then ambient.get else
-      let fields? := b.callPath?.bind fun path => do
-        guard (!path.closed)
-        let columns ← Scopes.columnLines? selectors j loops true
-        callerFields? b.issuedBooks path b.subject templates #[j] columns
-      fields?.getD {}
+      if loops.isEmpty then ambient.get else (grouped.get j).getD {}
     let known := layoutInputs known links
     let selection := selectorSlots f known copies headerRows
     let workers := layoutScopes f b known outer? (← get).headers
