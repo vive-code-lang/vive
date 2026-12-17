@@ -176,7 +176,7 @@ private structure ReturnScope where
   inactive := false
   caller : Bool := false
   ordered : Bool := false
-  worker? : Option String := none
+  worker? : Option (String × Origin × Nat) := none
   loop : Bool := false
   value : Bool := false
   edit : Bool := false
@@ -8994,8 +8994,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if scope_.worker?.isSome || scope_.edit || scope_.loop || scope_.value then
           let kind := if scope_.worker?.isSome then "worker" else if scope_.edit then "edit"
             else if scope_.loop then "loop" else "value"
-          let row := scope_.use <| Json.mkObj ([("body",.str kind)] ++ Json.opt "heading" scope_.worker?)
-          guards := {site := j,inputs := [],exit? := some row} :: guards
+          let heading? := scope_.worker?.map Prod.fst
+          let workerSite? := (scope_.worker?.filter (·.2.1 == f.definitionId)).map (·.2.2)
+          let row := scope_.use <| Json.mkObj ([("body",.str kind)] ++ Json.opt "heading" heading?)
+          guards := {site := j,inputs := [],exit? := some row,workerSite?} :: guards
       else if scope_.caller && !selection then
         let exits := statementUses f original.get opens interpolated j site? {scope_ with worker? := none}
           inputs bindings links known
@@ -9727,7 +9729,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           unless !binding && control || fixed && (b.names f.file).procedures.contains key do
             let outer := if test && !(fixed && (b.names f.file).protocols.contains key) then scope_
               else {ordered := inherited.ordered : ReturnScope}
-            let target := {outer with worker? := some (headingText tail)}
+            let target := {outer with worker? := some (headingText tail,f.definitionId,j)}
             nests := (Frame.FamilyBody.padding f.body[j]!,target) :: nests
         -- A bare worker has only its supplied heading or stored method.
         if tail[0]?.any (fun t => t.text matches "=>" | "<eof>") then continue

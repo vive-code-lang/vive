@@ -94,6 +94,7 @@ structure GuardCall where
   inputs : List String
   row? : Option Json := none
   exit? : Option Json := none
+  workerSite? : Option Nat := none
 
 private inductive Clause where
   | enter (group : Nat) (op : String) (range : Bool)
@@ -2035,7 +2036,10 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
       if let some row := use.row? then
         out := out.modify i fun g => {g with expansions := g.expansions.push (stepUse plan? use.site row)}
       if let some row := use.exit? then
-        out := out.modify i fun g => {g with exits := g.exits.push (stepUse plan? use.site row)}
+        -- A supplied heading can also introduce a static iteration.
+        -- Its worker exit belongs to the heading's enclosing scope.
+        let target := if use.workerSite? == some out[i]!.site then out[i]!.parent else i
+        out := out.modify target fun g => {g with exits := g.exits.push (stepUse plan? use.site row)}
     | .bind i key input =>
       let name := Frame.Family.unbraced key
       let some active := needed[i]! | continue

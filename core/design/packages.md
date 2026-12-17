@@ -5115,6 +5115,13 @@ worker. If a bare `fn` inherits its inputs and results, inspect
 loops. A nested match with `in_value` receives its own yields.
 The exit list omits returns written by the worker itself.
 
+Suppose `id mark target bind make` is followed by an indented
+`..body`. The caller can supply `w : Work := fn` to declare a
+worker or `static for cell in [first,last]` to visit the block
+twice. Look for the worker’s block requirement in the `exits`
+of the scope containing the heading. Any separate guard on the
+block still applies.
+
 For a fragment that takes a block, read its `control` array in order.
 Each `form` gives a source row. A fixed `expand` gives its arguments
 and leaves the helper name private. `parent` and `steps` refer to

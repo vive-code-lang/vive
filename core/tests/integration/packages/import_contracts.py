@@ -1648,6 +1648,24 @@ pub fn hold<T>(weights:word[], n:word)
              "pub fragment Gate syntax id syntax mark syntax bind syntax make syntax target=Work\n"
              "  id mark target bind make\n    ..body\n")
     assert any(e.get("body") == "worker" for e in capture(typed)["templates"]["Gate"]["exits"])
+    probe = work / "both.vive"
+    probe.write_text("""import lib (Gate,Work)
+pub fn run():word
+  n := 0
+  expand Gate(w,:, :=,fn)
+    return
+  using w
+  Work.apply(edit w)?
+  expand Gate(static,for,in,[first,last],cell)
+    n +%= 1
+  return n
+""")
+    assert json.loads(subprocess.check_output([ROOT/"vive", "run", probe, "--entry", "run"]))["result"] == 2
+    guarded = typed.replace("target=Work", "target=Work syntax test=1")
+    guarded = guarded.replace("  id mark", "  static if {test} == 1\n    id mark").replace("    ..body", "      ..body")
+    guard_report = capture(guarded)["templates"]["Gate"]
+    assert not guard_report.get("exits")
+    assert any(e.get("body") == "worker" for e in guard_report["selections"][0]["exits"])
     recover = "pub fragment Gate syntax n syntax handle=or syntax send=return\n  got := 1 / {n} handle send 9\n"
     for handler in (recover, recover.replace("=or", "").replace("=return", "")):
         assert capture(handler)["templates"]["Gate"]["exits"] == [{"command": "send", "operands": 1}]
