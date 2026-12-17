@@ -2038,6 +2038,8 @@ Two tests can read different values of the same word. Given
 supplies `1`, both tests are true. Review includes a fee selected
 under `static if first && second`. Each test reads the binding in
 scope at its own line, including through a quoted private word.
+With the formal `` static `flag`=0 ``, the assignment `static {flag} := 0`
+changes a later read of `` {`flag`} `` too.
 For example, after `static first := !first`, a following
 `static second := !first` reads the new Boolean. The test
 `first != second` now selects its arm.

@@ -2491,9 +2491,11 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
       let name := written t
       locals[name]? <|> if name.front == '{' then
           let word := Frame.Family.unbraced name
-          -- A bare formal still owns its hole beside a private quoted word.
-          let quoted := "`" ++ word ++ "`"
-          locals[word]? <|> if f.parameters.any (·.key == word) then none else
+          locals[word]? <|> if f.parameters.any (·.key == word) then
+            -- The formal's explicit hole can rebind a quoted static input.
+            locals[marker (Frame.Family.roleKey word)]?
+          else
+            let quoted := "`" ++ word ++ "`"
             locals[marker quoted]? <|> locals[quoted]?
         else if name.front == '`' then locals[Frame.Family.roleKey name]? else none
     Frame.Logical.Static.reduceTest {} f.file lookup
