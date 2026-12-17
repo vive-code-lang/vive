@@ -909,6 +909,12 @@ syntax inputs and compares them in its own guard. A fragment
 receiving the two name components as protected inputs can write
 ``static if `a`_Price::Tag_`b` == Bias::Mark``. The review keeps
 the first input’s supplier even when both files spell the price alike.
+When `row` receives `Gate::On`, passing `({row}.cost + 0)`
+to another fragment’s guard selects the original `Gate::On.cost`.
+If `field` defaults to `cost`, `({row}.{field} + 0)` keeps that
+selection. With a protected input ``syntax `suffix`=st``,
+`` {row}.co`suffix` `` selects `cost` too. Changing an unused field
+of the same member leaves the approval valid.
 If a helper receives these columns as `` syntax `a`,syntax `b` ``,
 check `` `a`_Price::Tag_`b` `` and `` (`a`_Data::Tag_`b`.text) ``
 against that supplier’s catalogs.

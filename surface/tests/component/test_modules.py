@@ -6949,8 +6949,8 @@ fragment Row(syntax fee={Book}::{Kind},syntax piece={Volume}_Code::{Item})
         self.assertNotEqual(pin(files), pin({**files, "lib.vive": fixed.replace('"2"', '"5"')}))
 
     def test_a_projected_guard_retains_the_column_and_lexical_suppliers(self):
-        helper = """codes Gate_Switch columns cost:u8
-  Tag_On 0
+        helper = """codes Gate_Switch columns cost:u8 idle:u8
+  Tag_On 0 9
 codes Bias = Mark=0
 pub fragment Visit(syntax names,syntax rows)
   static for names in rows
@@ -6960,8 +6960,8 @@ pub fragment Visit(syntax names,syntax rows)
       Pick 8
 """
         lib = """import helper (Visit)
-codes Gate_Switch columns cost:u8
-  Tag_On 1
+codes Gate_Switch columns cost:u8 idle:u8
+  Tag_On 1 9
 codes Bias = Mark=1
 pub family Make(name)
   static codes Choices columns price:u8
@@ -6982,12 +6982,20 @@ fragment Select(syntax amount,syntax threshold)
 fragment Select(syntax `a`,syntax `b`)
     static if `a`_Switch::Tag_`b`.cost == Bias::Mark"""
         test = "static if {Book}_Switch :: Tag_{Kind} . cost == Bias::Mark"
-        for source in (helper, helper.replace(test, call), helper.replace(test, protected)):
+        member = """expand Select({Book}_Switch::Tag_{Kind},Bias::Mark)
+fragment Select(syntax row,syntax threshold,syntax field=cost)
+  expand Decide(({row}.{field} + 0),threshold)
+fragment Decide(syntax amount,syntax threshold)
+    static if amount == threshold"""
+        suffix = member.replace("field=cost", "`suffix`=st").replace("{field}", "co`suffix`")
+        for form in (test, call, protected, member, suffix):
+            source = helper.replace(test, form)
             files = {"lib.vive": lib, "helper.vive": source}
             before, value = inspect(files)
             self.assertEqual(value, 8)
             for path, old, new, active in (
                 ("lib.vive", "On 1", "On 0", True),
+                ("lib.vive", "On 1 9", "On 1 8", False),
                 ("helper.vive", "On 0", "On 1", False),
                 ("lib.vive", "Mark=1", "Mark=0", False),
                 ("helper.vive", "Mark=0", "Mark=1", True),

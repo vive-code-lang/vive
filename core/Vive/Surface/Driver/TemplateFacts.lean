@@ -1397,7 +1397,8 @@ private def memberField? (args : Captured) (word : String) : Option Fixed := do
   let a ← argument? args key
   let (site,name) := a.column?.getD (a.site,a.text)
   let _ ← Source.memberParts? name
-  return {a with site,text := name ++ "." ++ field,column? := none}
+  let field := if field.contains '`' then slotName args field else field
+  return {a with site,text := name ++ "." ++ bindLiterals args field,column? := none}
 
 private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
     (passed : Captured) (closed := false) (slots : Captured := {}) (projected := false) : Captured :=
@@ -1763,7 +1764,7 @@ private def rowArgument (b : Review) (site : Origin) (args : Captured) (siblings
 
 private def suppliedCode (b : Review) (origin : Origin) (known : Thunk Captured) (word : String) : Observed := Id.run do
   let word := if word.contains ':' then (word.toSubstring.takeRightWhile (· != ':')).toString else word
-  let some a := argument? known.get word | return []
+  let some a := argument? known.get word <|> memberField? known.get word | return []
   unless a.text.contains ':' || a.text.contains '.' do return []
   let b := if a.siblings.isEmpty then b else {b with sibling := fun _ name => a.siblings.contains name}
   let reads := selectableCodes b a.site {} true (.pure {}) a.text
@@ -2006,19 +2007,19 @@ private def projectedGuard (text : String) (supplied := false) :=
 
 /-- A condition can qualify the family and select a field across
     whitespace. Retain each complete operand's written supplier. -/
-private def guardOperands (site : Origin) (text : String) : List String := Id.run do
+private def guardOperands (site : Origin) (text : String) (start := 2) : List String := Id.run do
   let ts := (rejoinedTokens text (codeTokens site text) true).pop
   let mut out := []
-  let mut stop := 2
-  for i in [2:ts.size] do
+  let mut stop := start
+  for i in [start:ts.size] do
     if i < stop then continue
     let name := ts[i]!.text
     stop := i+1
     if let some label := Frame.CodeLabel.written? name ts stop 2 then
       stop := stop + label.extra
-      if ts[stop]?.any (·.text == ".") then stop := stop + 2
-      out := String.join ((ts.extract i stop).toList.map (·.text)) :: out
-    else out := name :: out
+    if ts[stop]?.any (·.text == ".") then stop := stop + 2
+    let word := if stop == i+1 then name else String.join ((ts.extract i stop).toList.map (·.text))
+    out := word :: out
   return out.reverse
 
 /-- Shorthand uses the enclosing schema. A qualified member takes the
@@ -3017,10 +3018,15 @@ private def operandCodes (b : Review) (site : Origin) (args : Thunk Captured) : 
   let fixed := Thunk.mk fun _ => literals args.get
   let indirect := Thunk.mk fun _ => args.get.values.any fun a => a.any (·.text.contains '{')
   fun term =>
-    if indirect.get then (false,selectableCodes b site fixed.get false args term (some (suppliedCode b site args))) else
+    -- A forwarded expression can select a field of a supplied member
+    -- whose ordinal or spelling alone would lose its original catalog.
+    let selected := if !term.contains '.' || args.get.isEmpty then [] else
+      (guardOperands site term 0).flatMap fun word =>
+        if word.contains '.' && !word.contains ':' then suppliedCode b site args word else []
+    if indirect.get then (false,selected ++ selectableCodes b site fixed.get false args term (some (suppliedCode b site args))) else
     let open_ := term.contains '{'
     let reads := selectedCodes b site args [] term (if open_ then fixed.get else {})
-    (!open_ && !term.endsWith "::[]",reads)
+    (selected.isEmpty && !open_ && !term.endsWith "::[]",selected ++ reads)
 
 private def operandReads (b : Review) (site : Origin) (args : Thunk Captured) :=
   Prod.snd ∘ operandCodes b site args
