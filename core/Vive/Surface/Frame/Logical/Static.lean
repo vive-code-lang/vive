@@ -176,10 +176,17 @@ private def retainCopies (selection : Family) (offer : Option Offer) :=
       if value == selection.names[i]! && privateName value then copied value else value
     {selection with rows}
 
+/-- An open operand has no authored spelling. Give the expression reader
+    a name while retaining its site for repeated tests. -/
+private def openOperand (t : Token) : Token :=
+  {t.toSite.token "operand" with role := .spelling ""}
+
+private def isOpen (t : Token) := t.role matches .spelling ""
+
 /-- A repeated slot in a row denotes one input. Equal current spellings
     from independent arguments cannot establish this identity. -/
 private def sameInput (tables : Family.Scope) (a b : Token) : Bool := Id.run do
-  if a.text != b.text then return false
+  if a.text != b.text || isOpen a != isOpen b then return false
   if a.sourceLine == b.sourceLine && a.sourceColumn == b.sourceColumn && a.part == b.part then return true
   let some u := tables.sites[a.sourceLine-1]? | return false
   let some v := tables.sites[b.sourceLine-1]? | return false
@@ -195,7 +202,7 @@ private def sameInput (tables : Family.Scope) (a b : Token) : Bool := Id.run do
     return !uses.isEmpty && uses == right.operandUses v b.sourceColumn &&
       u.statement?.isSome && u.statement? == v.statement? && uarg.isSome && uarg == actual v
   | .literal, .literal =>
-    return a.text != "unknownOperand" &&
+    return !isOpen a &&
       (a.sourceLine == b.sourceLine || u.statement?.isSome && u.statement? == v.statement?)
   | _, _ => return false
 
@@ -272,7 +279,7 @@ def opaqueGroups? (tokens : Array Token) (splice : Token → Bool) : Option (Arr
       start := out.size + 1
     else if t.text == ")" || t.text == "||" then
       if opaque? == some start then
-        out := (out.extract 0 start).push (t.toSite.token "unknownOperand")
+        out := (out.extract 0 start).push (openOperand t)
         opaque? := none
       if t.text == "||" then start := out.size + 1
       else
@@ -281,7 +288,7 @@ def opaqueGroups? (tokens : Array Token) (splice : Token → Bool) : Option (Arr
     out := out.push t
   if let some first := opaque? then
     guard (first > 0)
-    return (out.extract 0 first).push (out[first-1]!.toSite.token "unknownOperand")
+    return (out.extract 0 first).push (openOperand out[first-1]!)
   return out
 
 private def Offer.bound? (o : Offer) (levels : List Level) (tables : Family.Scope) (path : String)
@@ -309,13 +316,13 @@ private def Offer.bound? (o : Offer) (levels : List Level) (tables : Family.Scop
   -- An unresolved name cannot pass the constant reader. Its site
   -- still locates the public slot used in the expression.
   let some ts := opaqueGroups? ts o.splice |
-    return (key?, .name (tokens[i]!.toSite.token "unknownOperand"),rhs)
-  let words := ts.map fun t => if o.supplied t then t.toSite.token "unknownOperand" else t
+    return (key?, .name (openOperand tokens[i]!),rhs)
+  let words := ts.map fun t => if o.supplied t then openOperand t else t
   let args := (rowTemplate words).map renderedName
   let (e,_) ← (Pass.finish (expression <* expect "<eof>")
     {path,tokens := args.push (tokens[i]!.toSite.token "<eof>")}).toOption
   let lookup := fun (t : Token) => levels.findSome? fun l =>
-    l.value?.bind fun (k,e,_) => if k == t.text && t.text != "unknownOperand" then some e else none
+    l.value?.bind fun (k,e,_) => if k == t.text && !isOpen t then some e else none
   return (key?,reduceTest tables path lookup (sameInput tables) e,rhs)
 
 mutual

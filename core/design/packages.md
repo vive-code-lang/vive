@@ -2013,7 +2013,8 @@ comparison inside the right operand, write `false && (flag == 1)`.
 A `static flag` is already one value. If you use `syntax flag`
 to compute both `static first := flag == 1` and
 `static second := flag == 0`, the argument `true||0` makes both true.
-Later uses of `first` all use the same Boolean value.
+Later uses of `first` all use the same Boolean value. Renaming this
+private word and its uses to a fresh name leaves the price unchanged.
 
 Syntax can also supply the name of a static local. In
 `` Read(place dst,syntax T=j,syntax `flag`=0) ``, consider

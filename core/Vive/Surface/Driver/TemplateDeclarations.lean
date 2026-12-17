@@ -2459,8 +2459,8 @@ private def Scope.aliasTruth? (g : Scope) (f : Frame.DeclarationFamily)
       {path := f.file,tokens := args.push ts.back!}).toOption).map Prod.fst
   let written := fun (t : Token) => if let .spelling name := t.role then name else t.text
   let reduce := fun (locals : Std.HashMap String Expr) term =>
-    Frame.Logical.Static.reduceTest {} f.file (fun t => if t.text == "unknownOperand" then none else locals[written t]?)
-      (fun x y => written x == written y && (x.text != "unknownOperand" || x.toSite == y.toSite)) term
+    Frame.Logical.Static.reduceTest {} f.file (fun t => locals[written t]?)
+      (fun x y => written x == written y && (!(written x).isEmpty || x.toSite == y.toSite)) term
   let mut locals : Std.HashMap String Expr := {}
   let mut last? : Option (String × Expr) := none
   for (i,key,rhs) in prior.reverse do
