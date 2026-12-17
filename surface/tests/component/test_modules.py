@@ -584,6 +584,10 @@ pub fn run() -> dst:word
   dst = tally""")
         guarded = inner.replace("[key,y,x]", "[(1,key),(2,y),(3,x)]")
         guarded = guarded.replace("cell in cells\n    tally", "(i,cell) in cells\n    static if i == 2\n      tally")
+        for reader in (fixed, literal, unused):
+            before = request("api", path="inner.vive", source=reader)
+            after = request("api", path="inner.vive", source=reader.replace("Value=44", "Value=45"))
+            self.assertEqual(before["fingerprint"] != after["fingerprint"], reader != unused)
         prices = {"owner.vive": 22, "relay.vive": 31, "inner.vive": 44}
         for step, reader in ((relay, inner), (relay, split), (relay, guarded), (omitted, fixed),
                              (omitted, literal), (omitted, local), (omitted, unused)):
@@ -6225,7 +6229,15 @@ pub fragment Offer(place dst)
         self.assertNotEqual(price(quoted, implicit, 7), price(quoted.replace("N=7", "N=6"), implicit, 6))
 
         member = quoted.replace("F_low = N=7", "Fee = pre_low=7").replace("F_`stem`::N", "Fee::pre_`stem`")
-        self.assertNotEqual(price(member, implicit, 7), price(member.replace("low=7", "low=6"), implicit, 6))
+        default = """codes Fee = pre_low=7
+pub fragment Charge(place dst,syntax `stem`,n:word=word(Fee::pre_`stem`))
+  dst = n
+"""
+        for provider, caller in ((member, implicit), (default, implicit.replace("low,..", "low"))):
+            cheaper = provider.replace("low=7", "low=6")
+            self.assertNotEqual(price(provider, caller, 7), price(cheaper, caller, 6))
+            self.assertNotEqual(request("api", path="pay.vive", source=provider)["fingerprint"],
+                                request("api", path="pay.vive", source=cheaper)["fingerprint"])
 
         # The caller supplies k on both iterations. Reviewing the
         # assigned word again in the inner scope would charge i and j.

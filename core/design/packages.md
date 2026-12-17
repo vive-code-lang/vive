@@ -5658,6 +5658,15 @@ helper still selects `i` by default. If the caller supplies `j`,
 `{key}_Fee` names the caller's `j_Fee` and `Cell_{key}` names the
 helper's `Cell_j`. Review both `Cell_i` and `Cell_j` in the provider.
 
+For a syntax list default `cells=[Low,y,x]`, a loop reading
+`{cell}_Cost::Value` selects the local `Low_Cost::Value`. The same
+price belongs to that entry if an earlier syntax input defaults to
+`Low` and supplies the first cell. Each of `x` and `y` keeps its own
+supplier. If a quoted input completes a member, as in
+`` Fee::pre_`stem` ``, check the matching ordinals in the entry that
+declares `` syntax `stem` ``. This applies to a value default as well
+as a statement.
+
 To pin a lexical type, catalog, worker or fragment, pass its complete name.
 If you pass `Rate` and the caller alone appends `_price`, the provider's
 contract can omit `Rate_price`. The application still has to check the

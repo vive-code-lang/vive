@@ -620,6 +620,9 @@ that take a component or the complete name. If a later input
 defaults to a list of earlier inputs, using the default list MUST
 retain each input’s choices and scope in every row, even when a loop
 shadows its name or another input has the same default.
+A literal cell in a replaceable list default MUST retain its lexical
+origin when it completes a selector. The declaring entry MUST include
+the matching members when a quoted input supplies part of a member name.
 For a composed name such as `{item}_Width`, a numeric or layout
 property selects the completed name in the scope of its first part.
 The item alone need not be a type. For `{part}_{item}`, if a

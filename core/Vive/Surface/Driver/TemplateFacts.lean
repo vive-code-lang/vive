@@ -499,6 +499,9 @@ private def mapJoinedNames (text : String) (read : String → String → String)
 
 /-- A whole quote protects its name. Inside a longer spelling the
     same quote can refer to a static word or an iteration column. -/
+private def joinedQuote (word : String) :=
+  if word.front == '`' then Frame.Family.followsQuote word else word.contains '`'
+
 private def issuedPieces (text : String) (exact bare : String → Bool) :=
   if !text.contains '`' then text else
   let read := fun (_ k : String) =>
@@ -2075,9 +2078,22 @@ private def resolvedSelections (b : Review) (origin : Origin) (fixed : Keys) (ar
             out := (#[ts[i]!.toSite.token label],n) :: out
   return (out,columns)
 
+private def Review.quotedInput (b : Review) (k : String) :=
+  k.front == '`' && (input? b.supplied k).all (·.kind == .caller) &&
+    b.parameters.any (fun p => !p.input.captured && p.key == k)
+
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
     (ts : Array Token) (use : SelectorUse) (hidden? : Option (Token → Bool) := none)
     (joint := false) : Observed × List IndexedRead := Id.run do
+  -- An unassigned quoted input can finish a member on the issued row.
+  -- Join its original token before turning the input into an open slot.
+  let slot := b.quotedInput
+  let quoted := fun (t : Token) => slot t.text
+  let ts := if (use matches .initializer ..) && ts.any quoted then
+    let joined := Frame.rowTemplate <| ts.map fun t => if quoted t then {t with role := .composed []} else t
+    joined.map fun t => if !joinedQuote t.text then t else
+      {t with text := issuedPieces t.text slot (fun _ => false)}
+    else ts
   let read := resolvedSelections b origin fixed args
   unless Frame.Logical.CodeScope.Formula.present ts do return read joint ts use hidden? [] []
   let (terms,amounts) := computedInputs (operandBooks b origin args.get ts) (formulaSlots args.get fixed) args.get.contains ts true
@@ -5662,17 +5678,17 @@ private def layoutLocals (f : Frame.DeclarationFamily) (b : Review) (args : Thun
   return ctx
 
 /-- A list inside a loop can forward a column under a new name. -/
-private def issuedColumn (scalar : String → Bool) : List TemplateDeclarations.Scope → String → Bool
+private def issuedColumn (supplied : TemplateDeclarations.Scope → String → Bool) : List TemplateDeclarations.Scope → String → Bool
   | [], _ => false
   | g :: outer, name =>
     let slot? := g.loops.head?.bind fun loop =>
       (loop.names.findIdx? fun k => k == name || k == marker name).map (loop,·)
     if let some (loop,j) := slot? then
-      g.aliases?.isSome || scalar loop.names[j]! || g.literalList && loop.rows.any fun row =>
+      supplied g loop.names[j]! || g.literalList && loop.rows.any fun row =>
         let cell := row[j]!
-        if cell.contains '{' then (holeNames cell).any (issuedColumn scalar outer)
-        else issuedColumn scalar outer cell
-    else issuedColumn scalar outer name
+        if cell.contains '{' then (holeNames cell).any (issuedColumn supplied outer)
+        else issuedColumn supplied outer cell
+    else issuedColumn supplied outer name
 
 /-- Marked reads in one statement scope share the same column names. -/
 private def priceHoles (f : Frame.DeclarationFamily) (scopes : Scopes) :
@@ -5931,9 +5947,6 @@ private def statementTypes (b : Review) (rows : Array Frame.ExpandedRow)
           continue
       row := row.push t
   return known
-
-private def joinedQuote (word : String) :=
-  if word.front == '`' then Frame.Family.followsQuote word else word.contains '`'
 
 /-- A selected statement can also read an unrelated private literal.
     Keep the literal private only when the read still comes from that
@@ -7344,8 +7357,13 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let scalar := fun (key : String) => statement && key.front == '{' && (input? inputs.get key).isSome
       let groups : List TemplateDeclarations.Scope := if loops.isEmpty then [] else
         loopScopes scopes (scopes.sites[i]?.getD 0)
+      -- At the entry, a replaceable list default can issue a literal
+      -- cell. In a helper, retain the individual suppliers of the list.
+      let suppliedList := fun (g : TemplateDeclarations.Scope) =>
+        g.aliases?.isSome || b.supplied.isEmpty && g.literalList && g.loops.head?.any (·.argument?.isSome)
+      let issued := issuedColumn (fun g k => suppliedList g || scalar k) groups
       let rows := if let some group := site.filter (fun g =>
-          (text.contains '{' || statement) && (g.selected?.isSome || groups.any (·.aliases?.isSome) ||
+          (text.contains '{' || statement) && (g.selected?.isSome || groups.any suppliedList ||
             loops.any (fun (l : Frame.Family) => l.names.any scalar))) then
         -- Keep the bracket on an indexed selector. Its offset and
         -- neighboring prices each use their own column assignment.
@@ -7365,8 +7383,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
             let rows? := group.matching? holes (exact := exact)
             let root := leadingName term
             let direct := statement && root.front != '{' && loops.any (·.names.contains root) &&
-              issuedColumn scalar groups root
-            let selected := rows?.isSome || direct || holes.any (issuedColumn scalar groups)
+              issued root
+            let selected := rows?.isSome || direct || holes.any issued
             read (rows?.getD (group.scalarRowsFor holes)) term selected exact
       else read loops grouped false #[]
       let named := !loops.isEmpty && !owners.get.2.isEmpty
@@ -7456,6 +7474,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         ambient.get.foldl (init := known) fun env k =>
           let text := marker k
           env.insert text (some {site := f.definitionId,text})
+      let text := issuedPieces text (fun k => earlier.contains k && b.quotedInput k) (fun _ => false)
       reads := operandReads b f.definitionId (lexicalInputs f [] operands).1 text ++ reads
       -- A syntax member can supply the dot and the stored field together.
       if indexed || (text.contains '[' && hasSelector text) ||
