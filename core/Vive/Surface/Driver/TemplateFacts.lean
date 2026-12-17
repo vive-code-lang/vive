@@ -818,7 +818,11 @@ private abbrev OperandIssue := Origin × String × List CallStep × Array Column
 private abbrev IssuedCell := String × Option Fixed
 private abbrev IssuedSlots := Array (List IssuedCell)
 
+private abbrev LayoutRead := List TypeSelection → List TypeSelection
+private abbrev InputFields := String → Thunk (Option LayoutRead)
+
 private structure Reads extends Generated where
+  inputFields : Std.HashMap (Origin × String × List CallStep) InputFields := {}
   operandIssues : Std.HashMap OperandIssue IssuedSlots := {}
   fieldCalls : Std.HashMap (List CallStep) IssuedFields := {}
   workerCalls : Std.HashMap (List CallStep × String × List String) WorkerBindings := {}
@@ -2404,7 +2408,7 @@ private def layoutSelectors (f : Frame.DeclarationFamily) (b : Review) (types : 
 /-- Follow complete field paths on the same rows that bind the
     invocation. An open operand still needs its symbolic choices. -/
 private def issuedLayouts? (b : Review) (path : CallPath)
-    (previous : List TypeSelection) (mixed : Bool) (rows? : IssuedCall → Option (Array Frame.ExpandedRow)) : Option (List TypeSelection) := do
+    (mixed : Bool) (rows? : IssuedCall → Option (Array Frame.ExpandedRow)) : Option LayoutRead := do
   let file := path.root.file
   let invoked ← (path.guarded?.getD path.call?).get
   let guarded := mixed || path.guarded?.isSome
@@ -2457,14 +2461,34 @@ private def issuedLayouts? (b : Review) (path : CallPath)
   -- If the selectors emitted no operand row, it offers no fields.
   guard (!keys.isEmpty || !ts.pop.any (fun t => t.toSite.sourceLine == rows.size))
   let replaced := if closed && (!path.optional || guarded) then layouts.contains else keys.contains
-  return plainLayouts keys.reverse ++ previous.filter (fun ref => !replaced ref.key)
+  let layouts := plainLayouts keys.reverse
+  return fun previous => layouts ++ previous.filter (fun ref => !replaced ref.key)
 
-private def inputLayouts (b : Review) (path? : Option CallPath)
-    (key : String) (previous : List TypeSelection) : List TypeSelection :=
-  if !previous.any (fun ref => b.headers.get.calls.byteLayouts.contains ref.key) then previous else
-  let selected? := (path?.filter (·.selected)).bind fun path =>
-    issuedLayouts? b path previous false fun call => (call.inputRow? key).map call.headers.push
-  selected?.getD previous
+private def inputFields (b : Review) (path? : Option CallPath) : InputFields :=
+  fun key => Thunk.mk fun _ =>
+    (path?.filter (·.selected)).bind fun path =>
+      issuedLayouts? b path false fun call => (call.inputRow? key).map call.headers.push
+
+private def inputLayouts (b : Review) (fields : InputFields) (key : String) : LayoutRead :=
+  fun previous =>
+    if previous.any (fun ref => b.headers.get.calls.byteLayouts.contains ref.key) then
+      (fields key).get.elim previous (· previous)
+    else previous
+
+/-- The steps of a closed, unguarded call fix each input's column rows.
+    Reuse their selections across tuples and retain each tuple's other names. -/
+private def sharedFields (b : Review) (path? : Option CallPath) (args : List Operand) :
+    StateM Reads InputFields := do
+  let read := inputFields b path?
+  let some path := path?.filter (fun p => p.closed && p.selected && p.multiple && p.guarded?.isNone) | return read
+  if b.headers.get.calls.byteLayouts.isEmpty then return read
+  let key := (path.root.definitionId,b.subject,path.steps)
+  if let some fields := (← get).inputFields[key]? then return fields
+  let cells := Core.deferredIndex fun _ =>
+    Std.HashMap.ofList (args.map fun p => (p.key,read p.key))
+  let fields := fun k => cells.get[k]?.getD (read k)
+  modify fun r => {r with inputFields := r.inputFields.insert key fields}
+  return fields
 
 private def staticLayouts (b : Review) (site : Origin) (slots : Keys) (issued : Thunk TypeOperands)
     (fallback : String → List TypeSelection) (ty : String) (annotation := false) :=
@@ -7758,7 +7782,7 @@ private def retainedLists (b : Review) (tuples : Array OperandScope) (caller : O
       owner.procedural source (operands? := some c)
     let reads := if range || reads.layouts.isEmpty then reads else
       let input := names.find? fun n => (input? caller.route.get n).bind Link.tuple? == some key
-      input.elim reads fun n => {reads with layouts := inputLayouts b b.callPath? n reads.layouts}
+      input.elim reads fun n => {reads with layouts := inputLayouts b (inputFields b b.callPath?) n reads.layouts}
     let row? := if slots.isEmpty && reads.layouts.isEmpty && reads.direct.isEmpty && reads.columnTypes.isEmpty
       then none else some (reads.report row b.display)
     (⟨owner,words ++ slots,row?,reads.layouts⟩ : ListOffer)
@@ -9234,8 +9258,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             if let some (columns,mixed) := Scopes.projection? selectors j loops true path.optional (path? := some path) then
               let cols := if mixed.isEmpty then columns else (mixed ++ columns).eraseDups.mergeSort (· <= ·)
               let rows? := fun (c : IssuedCall) => (c.rows cols #[j]).toOption
-              if let some keys := issuedLayouts? b path item.layouts (!mixed.isEmpty) rows? then
-                item := {item with layouts := keys}
+              if let some select := issuedLayouts? b path (!mixed.isEmpty) rows? then
+                item := {item with layouts := select item.layouts}
         let layouts := lists.flatMap (·.layouts) ++ item.layouts
         unless layouts.isEmpty do modify fun r => {r with layouts := layouts.reverseAux r.layouts}
         let row := if lists.isEmpty then call.row else
@@ -9288,6 +9312,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             invocationColumn? b f selectors j loops else none
         if column?.any (·.rows.isEmpty) then return []
         let loops := column?.elim loops (· :: loops.tail)
+        let fields ← sharedFields b callPath? target.operands
         let mut calls := []
         let mut bodies : BodyReads := {}
         -- A literal column passed straight from the public fragment
@@ -9619,7 +9644,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                     let choices? := if p.input.captured && text.contains '{' then operandTypes.get else none
                     let view := if choices?.isSome then {b with initializerChoices? := choices?} else b
                     let keys := layoutTypes view f loops (.pure current) text values (caller := true) (initializer := choices?.isSome)
-                    if p.input.captured then keys else inputLayouts b callPath? p.key keys)
+                    if p.input.captured then keys else inputLayouts b fields p.key keys)
                   spelled tuple? privateSlots roles target.marker? (sources := carried)
                 let mut links := links
                 if !slots.isEmpty then
