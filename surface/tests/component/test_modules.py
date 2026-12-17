@@ -9230,6 +9230,80 @@ pub fragment Get(place dst,syntax a,static b)
         self.assertTrue(old - new)
         self.assertTrue(new - old)
 
+    def test_a_caller_catalog_can_select_another_lexical_type_through_a_list(self):
+        app = """import lib (Read)
+codes Low_Cost = Outside=1
+pub fn main() -> n:word
+  expand Read(n,Low)
+"""
+        lib = """codes Low_Cost = Local=1
+type Local = u8
+type Outside = u16
+pub fragment Read(place dst,syntax item)
+"""
+        local = """  expand Relay(dst,item)
+fragment Relay(place dst,syntax key)
+  expand Use(dst,[(1,key)])
+fragment Use(place dst,syntax cells)
+  static for (j,x) in cells
+    static label := nameof({x}_Cost,1)
+    dst = sizeof<{label}>()
+"""
+        default = """  static for (j,x) in [(1,item)]
+    expand Take(dst,nameof({x}_Cost,1))
+fragment Take(place dst,static label,n:word=sizeof<{label}>())
+  dst = n
+"""
+        for body in (local, default):
+            source = lib + body
+            for size, width in ((2, "u16"), (4, "u32")):
+                text = source.replace("u16", width)
+                run = request("run", path="main.vive", source=app, files={"lib.vive": text}, entry="main")
+                self.assertEqual(run["observation"]["result"], size)
+                api = request("api", path="lib.vive", source=text)
+                self.assertEqual(api["aliases"]["Outside"]["resolved"]["kind"], width)
+
+    def test_a_guarded_label_keeps_the_supplier_of_its_list_cell(self):
+        app = """import lib (Read)
+codes Keys = High=1
+pub fn main() -> n:word
+  expand Read(n,nameof(Keys,1),nameof(Keys,1))
+"""
+        prices = "codes High_Cost = Paid=1 Spare=2\ncodes High_Rate = Fee=9\n"
+        lib = "import relay (Pass)\n" + prices + """pub fragment Read(place dst,static key,syntax other)
+  expand Pass(dst,key,other,other)
+"""
+        relay = "import inner (Relay)\n" + prices + """pub fragment Pass(place dst,syntax a,static key,syntax next)
+  expand Relay(dst,a,key,next)
+"""
+        inner = prices + """type Paid = u8
+type Spare = u16
+pub fragment Relay(place dst,syntax first,syntax second,static key)
+  expand Use(dst,[(1,first),(2,second),(3,key)])
+fragment Use(place dst,syntax cells)
+  static for (j,cell) in cells
+    static if j == 2
+"""
+        inline = """      static label := nameof({cell}_Cost,1)
+      dst = sizeof<{label}>() +% word({cell}_Rate::Fee)
+"""
+        call = """      expand Take(dst,nameof({cell}_Cost,1),cell)
+fragment Take(place dst,static label,syntax arg,n:word=word({arg}_Rate::Fee))
+  dst = sizeof<{label}>() +% n
+"""
+        for body in (inline, call):
+            files = {"lib.vive": lib, "relay.vive": relay, "inner.vive": inner + body}
+            original = request("api", path="lib.vive", source=lib, files=files)
+            self.assertNotIn("vvlocal_", str(original["templates"]))
+            for file in files:
+                selected = file == "relay.vive"
+                for old, new, expected in (("Paid=1 Spare=2", "Paid=2 Spare=1", 11), ("Fee=9", "Fee=8", 9)):
+                    changed = {**files, file: files[file].replace(old, new)}
+                    run = request("run", path="main.vive", source=app, files=changed, entry="main")
+                    self.assertEqual(run["observation"]["result"], expected if selected else 10)
+                    review = request("api", path="lib.vive", source=changed["lib.vive"], files=changed)
+                    self.assertEqual(review["fingerprint"] != original["fingerprint"], selected)
+
     def test_a_forwarded_static_input_keeps_an_omitted_price_open(self):
         def observe(price):
             lib = f"codes Prices1 = slot3=11 slot4={price}\n"

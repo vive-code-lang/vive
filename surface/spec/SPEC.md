@@ -6698,10 +6698,16 @@ the same ordinal and preserves the set of names and numbers.
 For a guarded fixed tuple, review MUST use only issued rows when
 resolving the ordinal supplied to another fragment. A caller choice
 in another column MUST NOT enable a row excluded by a fixed guard.
+For a supplied list, a local ordinal read and the same read passed
+to a nested helper MUST retain the supplier of that row’s cell. Forwarding
+the cell beside the ordinal MUST preserve its supplier in the helper’s
+defaults and body.
 When several rows issue, review MUST retain the association of each
 ordinal with its catalog even if exchanging labels preserves the set.
 If the caller can supply the catalog itself, the template MUST
 report the complete lexical types and catalogs its members can name.
+Passing such an input through a tuple or using the selected type in a
+nested default MUST preserve those offers.
 This rule also applies inside a generated worker. For a declarative
 `nameof` binding before the heading, review MUST retain the member
 values behind the emitted name. A complete name emitted there binds

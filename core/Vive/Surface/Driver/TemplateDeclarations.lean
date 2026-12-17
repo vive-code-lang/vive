@@ -537,7 +537,8 @@ private def Scope.overlapsColumn (g : Scope) (key : String) :=
 /-- Keep the earlier static words read at this site. Walk toward the
     enclosing row so a later binding cannot enter an earlier test. -/
 def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
-    (columns : List Nat) (call? : Option (Frame.ExpandedRow × Frame.DeclarationFamily.Use) := none) : List Nat := Id.run do
+    (columns : List Nat) (call? : Option (Frame.ExpandedRow × Frame.DeclarationFamily.Use) := none)
+    (statement := true) : List Nat := Id.run do
   if line == 0 || s.words.isEmpty then return columns
   let mut group := s.sites[line]!
   let mut site := line
@@ -560,7 +561,7 @@ def Scopes.inputColumns (s : Scopes) (f : Frame.DeclarationFamily) (line : Nat)
       needed := r.origin.caller.fold (init := needed) fun m key name =>
         if selected.contains name then m.insert (Frame.Family.unbraced key) else m
   let groups := s.sourceRows?.getD s.groups
-  let mut source := (Frame.FamilyBody.group f.body site true).2
+  let mut source := if statement then (Frame.FamilyBody.group f.body site true).2 else ""
   let mut inputs := []
   for _ in [:group+1] do
     let g := groups[group]!

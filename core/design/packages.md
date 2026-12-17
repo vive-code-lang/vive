@@ -826,6 +826,17 @@ selected catalog labels complete `Item_{name}`. If a fixed tuple
 For `[(Book,1,Fee),(Extra,2,fee)]`, overriding the syntax input
 `fee` cannot change the second row’s `j`. If your old approval
 charged `Extra` through that call, review and renew it.
+The same rule applies if a helper receives the tuple list in an
+argument. A guarded `static name := nameof({cell}_Cost,1)` and
+`expand Read(dst,nameof({cell}_Cost,1))` both select the catalog
+supplied by that row’s `cell`. Passing `cell` as a syntax input
+beside the label keeps that supplier for a default such as
+`n:word=word({arg}_Rate::Fee)`. Check both readings before renewing
+an approval that missed the selected row or charged another one.
+If the cell still takes its catalog from the caller, that catalog can
+name a different type in the provider. A private helper can read the
+width in its body or in a typed default. Check the offered types in
+both cases, even when the provider’s own catalog omits that label.
 If two enabled rows exchange labels, renew the approval. Their set
 of types may stay the same even when the values change order.
 A protected word can reach an omitted argument through several helpers.

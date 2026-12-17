@@ -929,6 +929,7 @@ private structure CellSource where
   inputs : Array (Option String) := #[]
   varying : Array Origin := #[]
   words : Array (Nat × Fixed) := #[]
+  caller : Array (Nat × String) := #[]
 
 private structure ColumnSites where
   assignment? : Option Frame.Family := none
@@ -936,6 +937,7 @@ private structure ColumnSites where
   rows : Scopes := {}
   inputs : Captured := {}
   cells : Array (Thunk (Option (Array (Thunk CellSource)))) := #[]
+  publicRows? : TemplateDeclarations.Scope → Option (Array (Thunk CellSource)) := fun _ => none
   margins : Thunk (Array (Option Nat)) := .pure #[]
 
 /-- Dispatch belongs to the invoking fragment. A forwarded argument
@@ -3278,7 +3280,10 @@ private def staticLayouts (b : Review) (site : Origin) (slots : Keys) (issued : 
     let selected := (b.initializerChoices?.bind fun a => a.get.types[term]?).getD []
     -- Replacing an unrelated default leaves this input bound. A
     -- column can still supply a second spelling at the same site.
-    if !selected.isEmpty && selected.all (!·.text.contains '{') &&
+    let settled := fun (a : Fixed) => !a.text.contains '{' &&
+      -- The sample can retain the receiving parameter's bare spelling.
+      !(a.text == Frame.Family.unbraced term && (input? bindings term).any (·.any (·.openWord)))
+    if !selected.isEmpty && selected.all settled &&
         (!b.callPath?.any (·.optional) || !b.callPath?.any (·.selected) &&
           (b.initializerChoices?.bind (·.get.fixed?)).any fun marked => marked.get[term]? == some selected) then
       selected.flatMap (nominalMatches b.providers) else
@@ -3594,7 +3599,7 @@ private def nameApplication (slots : String → Bool) (text : String) :=
 /-- A literal prefix keeps the catalog in the issuer. Resolve its
     offered spellings before reading the ordinal in its own scope. -/
 private def nameOperands (f : Frame.DeclarationFamily) (b : Review) (args : Thunk Captured)
-    (text : String) : Observed × List String := Id.run do
+    (text : String) (aliases : Links := {}) : Observed × List String := Id.run do
   let inputs := args.get
   let slots := Core.deferredIndex fun _ => staticSlots f
   let text := issuedPieces text inputs.contains fun k =>
@@ -3631,7 +3636,8 @@ private def nameOperands (f : Frame.DeclarationFamily) (b : Review) (args : Thun
   let terms := terms.extract 0 2 ++ #[head] ++ terms.extract (3+suffix) terms.size
   let some (catalog,ordinal) := Frame.StaticWord.nameOf? terms | return ([],[])
   -- Two static inputs can select the same member in different files.
-  let shown := catalogKey f.definitionId (Frame.Family.unbraced start) {ref with text := marked}
+  let role := (input? aliases start).elim start (·.text)
+  let shown := catalogKey f.definitionId (Frame.Family.unbraced role) {ref with text := marked}
   let selections : List (String × Array Token × Int) := keys.toList.flatMap fun name =>
     let book := {ref with text := name}
     let selected? := memberChoices f b inputs catalog ordinal catalog.toSite (some book)
@@ -4825,35 +4831,52 @@ private def loopScopes (scopes : Scopes) (site : Nat) : List TemplateDeclaration
     if g.loops.length != scopes.groups[i]!.loops.length then groups := g :: groups
   return groups.reverse
 
+/-- A whole syntax cell can relay a caller input under another name. -/
+private def OperandScope.callerWord? (o : OperandScope) (k : String) : Option String := do
+  let a ← input? o.links.get k
+  guard (a.argument && a.static?.isNone && Frame.Family.inputName (Frame.Family.unbraced a.text))
+  return marker a.text
+
 /-- Keep the supplier of each written cell, even when two cells
     become the same word after substitution. -/
 private def suppliedSites? (group : TemplateDeclarations.Scope) (links : Thunk Links)
-    (tuples : Array OperandScope) (reader : Origin) (known : Captured) : Option (Array (Thunk CellSource)) := do
+    (tuples : Array OperandScope) (reader : Origin) (known : Captured) (unbound := false) : Option (Array (Thunk CellSource)) := do
   let link ← input? links.get group.dependency
   let (i,text) ← link.tuple?
-  let (o,source,ordinal) ← mixedCells? group tuples i text reader known (roles := link.argument)
+  let (o,source,ordinal) ← if !unbound then mixedCells? group tuples i text reader known (roles := link.argument) else do
+    let o ← tuples[i]?
+    guard (text.front == '[')
+    let (rows,ordinal) ← writtenCells? group o.family.definitionId text
+    guard (rows.any fun row => row.any fun k => (o.callerWord? k).isSome)
+    pure (o,rows,ordinal)
   let home := o.family.definitionId
   let loop ← group.loops.head?
   return loop.names.mapIdx fun j _ => Core.deferredIndex fun _ => Id.run do
     if j < ordinal then return {home}
     let mut sites := #[]
     let mut words := #[]
+    let mut caller := #[]
     for fields in source, r in [:source.size] do
-      let role? := catalogName home o.early fields[j-ordinal]!
+      let raw := fields[j-ordinal]!
+      if let some name := o.callerWord? raw then
+        caller := caller.push (r,name)
+        sites := sites.push home
+        continue
+      let role? := catalogName home o.early raw
       sites := sites.push (role?.elim home (·.site))
       if let some a := role? then
         if a.openWord && !a.literal && Frame.Family.bracedName a.text then
           words := words.push (r,a)
         else if !a.text.contains '{' then
           words := words.push (r,{a with literal := true})
-    unless words.any (fun p => !p.2.literal) do words := #[]
+    if caller.isEmpty && words.all (·.2.literal) then words := #[]
     let inputs := if !link.argument then #[] else
       source.map fun fields => do
         let input ← input? o.route.get fields[j-ordinal]!
         guard (input.kind == .caller)
         return marker (Frame.Family.unbraced input.text)
     let first := sites[0]?.getD home
-    return if sites.all (· == first) then {home := first,words,inputs} else {home,varying := sites,words,inputs}
+    return if sites.all (· == first) then {home := first,words,caller,inputs} else {home,varying := sites,words,caller,inputs}
 
 /-- A separately marked or quoted column wins over its bare alias. -/
 private def columnMatch? (word : String) (first : (String → Bool) → Option α) : Option α :=
@@ -5026,7 +5049,7 @@ private def columnSources (home : Origin) (rows : Scopes) (inputs : Captured)
     (links : Thunk Links) (owners : Array OperandScope) : ColumnSites :=
   let rows := {rows with groups := rows.sourceRows?.getD rows.groups}
   let cells := rows.groups.map fun g => Core.deferredIndex fun _ => suppliedSites? g links owners home inputs
-  {home,rows,inputs,cells}
+  {home,rows,inputs,cells,publicRows? := fun g => suppliedSites? g links owners home inputs true}
 
 private abbrev Issuers := Std.HashMap String (Std.HashMap Origin Nat)
 
@@ -5035,6 +5058,16 @@ private structure ColumnBindings where
   slots : Std.HashMap (Nat × String × String) String := {}
   labels : Frame.Substitution.Bindings := {}
   issuers : Issuers := {}
+
+private def ColumnBindings.restore (plan : ColumnBindings) (args : Captured) :=
+  plan.words.fold (init := args) fun result k v =>
+    if (argument? result k).isSome then result else result.insert k v
+
+private def ColumnBindings.project (plan : ColumnBindings) (loops : List Frame.Family) :=
+  if plan.slots.isEmpty then loops else loops.map fun l =>
+    let rows := l.rows.mapIdx fun r row => row.mapIdx fun j cell =>
+      plan.slots.getD (r,l.names[j]!,cell) cell
+    {l with rows}
 
 /-- A static argument can occur in several rows. Reuse its binding, but
     distinguish other suppliers of its name across the helper's loops. -/
@@ -5048,8 +5081,12 @@ private def ColumnSites.bindings (s : ColumnSites) (b : Review) (line : Nat) (is
     let cells? := s.cells[i]?
     i := g.parent
     let some loop := g.loops.head? | continue
-    let some cells := cells?.bind (·.get) | continue
-    for column in loop.names, cell in cells do
+    let some cells := cells?.bind (·.get) <|> s.publicRows? g | continue
+    for column in loop.names, cell in cells, c in [:loop.names.size] do
+      -- Syntax supplied by the client has no fixed lexical catalog.
+      for (r,name) in cell.get.caller do
+        result := {result with words := result.words.insertIfNew name none
+                               slots := result.slots.insert (r,column,loop.rows[r]![c]!) name}
       for (r,a) in cell.get.words do
         let other? := argument? s.inputs a.text
         let sites := result.issuers.getD a.text {}
@@ -7186,19 +7223,17 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       let captures := Core.deferredIndex fun _ => sites.get.bindings b i issuers
       let restore := fun (args : Captured) =>
         if loops.isEmpty || owners.get.2.isEmpty || captures.get.words.isEmpty then args else
-        captures.get.words.fold (init := args) fun result k v =>
-          if (argument? result k).isSome then result else result.insert k v
+        captures.get.restore args
+      let mask := Core.deferredIndex fun _ => reached? (.pure sites.get.rows) i loops
       let project := fun (loops : List Frame.Family) =>
         if loops.isEmpty || owners.get.2.isEmpty || captures.get.words.isEmpty then loops else
-        let projected := if captures.get.slots.isEmpty then loops else loops.map fun l =>
-          let rows := l.rows.mapIdx fun r row => row.mapIdx fun j cell =>
-            captures.get.slots.getD (r,l.names[j]!,cell) cell
-          {l with rows}
+        let projected := captures.get.project loops
         if !guarded then projected else
         -- Assign each supplier at its written position before dropping
         -- the rows that the invocation's guard excludes.
-        match projected, reached? (.pure sites.get.rows) i loops with
+        match projected, mask.get with
         | col :: rest, some mask =>
+          if col.rows.size != mask.size then projected else
           let rows := (col.rows.zip mask).filterMap fun (row,keep) => if keep then some row else none
           {col with rows} :: rest
         | _, _ => projected
@@ -8537,7 +8572,10 @@ private def reachedRows? (b : Review) (f : Frame.DeclarationFamily) (scopes : Th
   -- An open cell must parse as a name beside the column that fixes the guard.
   let node ← (path.symbolic?.getD (path.marked?.getD path.call?)).get
   let call := node.inputCall
-  let rows ← (call.rows (scopes.get.inputColumns f line sites) #[line]).toOption
+  -- Only the headers decide whether this statement issues. Its operand can
+  -- depend on an open name that cannot be evaluated before the guard.
+  let columns := scopes.get.inputColumns f line sites (statement := false)
+  let rows ← (call.rows columns #[line]).toOption
   let headers := rows.toList.zipIdx.reverse.filter fun (r,_) =>
     Frame.FamilyDirective.control? r.text.toSubstring.trimLeft == some "for"
   let (_,j) ← headers[depth]?
@@ -11836,7 +11874,7 @@ private instance : ForIn HeaderScan HeaderSites Nat := ⟨visitHeaders⟩
 /-- Each iteration keeps its indentation pair, even when its guard
     omits the invocation. Bind the operands only on the surviving rows. -/
 private def invocationColumn? (b : Review) (f : Frame.DeclarationFamily) (scopes : Thunk Scopes)
-    (line : Nat) (loops : List Frame.Family) (target : NestedUse) : Option (Nat × Frame.Family) := do
+    (line : Nat) (loops : List Frame.Family) (target : NestedUse) (supplied : Bool) : Option (Nat × Frame.Family) := do
   -- A list and its sibling can come from a more distant tuple.
   -- An unrelated inner heading does not own their bindings.
   let depth? := if b.callPath?.any (·.closed) &&
@@ -11845,7 +11883,7 @@ private def invocationColumn? (b : Review) (f : Frame.DeclarationFamily) (scopes
     else none
   let depth := depth?.getD 0
   let column ← loops[depth]?
-  let reached ← reachedRows? b f scopes line loops (depth? := depth?)
+  let reached ← reachedRows? b f scopes line loops supplied (depth? := depth?)
   let cells := (column.rows.zip reached).filterMap fun (row,keep) => if keep then some row else none
   return (depth,{column with rows := cells})
 
@@ -12445,10 +12483,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         -- can still supply different values in a different order.
         let captured := fun (p : Operand) => !omitted p && match p.input with
           | .capture .constant | .capture (.value _) => true
-          | _ => nameApplication f.names.contains (operandText p) ||
-              (operandText p).front == '[' && callPath?.any (fun path => path.closed && path.multiple)
-        let column? := if f.statements && !loops.isEmpty && target.operands.any captured then
-            invocationColumn? b f selectors j loops target else none
+          | _ => (operandText p).front == '[' && callPath?.any (fun path => path.closed && path.multiple)
+        let iterated := f.statements && !loops.isEmpty
+        let ordinal := iterated && target.operands.any fun p => !omitted p && nameApplication f.names.contains (operandText p)
+        let prices : ColumnBindings := if ordinal then sites.get.bindings b line {} else {}
+        let loops := prices.project loops
+        let column? := if ordinal || iterated && target.operands.any captured then
+          invocationColumn? b f selectors j loops target (!prices.words.isEmpty) else none
         if column?.any (·.2.rows.isEmpty) then return []
         let loops := column?.elim loops fun (depth,column) => loops.set depth column
         let fields ← sharedFields b callPath? target.operands
@@ -12575,6 +12616,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         -- A later helper may read a selected name even if this call has no operands.
         let projectedSlots := projected && !holes.isEmpty && foreignRows.get
         let suppliedSlots := if projectedSlots then (holes ++ captures).eraseDups else captures
+        -- A written tuple fixes the list, even when each cell can be a
+        -- different public input. Keep their scope in the original loops.
+        let rows := if !ordinal then loops else loops.map fun loop =>
+          let tuple? := loop.argument?.bind fun k => (input? links.get k).bind Link.tuple?
+          if tuple?.any (fun (i,s) => s.front == '[' && tuples[i]?.any (!·.inDefault)) then
+            {loop with argument? := none} else loop
         let forward := Core.deferredIndex fun _ => sites.get.forward line suppliedSlots
         let aliases := if captures.isEmpty then {} else operandAliases captures inputs
         let renamed := if retain then aliases.filter (· != ·) else aliases
@@ -12605,11 +12652,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let captures := captures ++ chosenOperands
           let fixed := fixed && chosen.isEmpty
           let use? := pairedSlots loops slots? pairs earlier
-          let (local_,rows) := operandRows local_ loops all use? (holes ++ captures)
+          let (local_,rows) := operandRows local_ rows all use? (holes ++ captures)
           -- A nearer row gets the first chance to bind each name.
           -- Read all remaining open slots in the enclosing call's file.
           let local_ := inherited.fold (init := local_) fun args k value =>
             if (input? args k).isSome then args else args.insert k value
+          let local_ := if prices.words.isEmpty then local_ else prices.restore local_
           let bindings := (lexicalInputs f loops (.pure local_)).1
           let issue := fun (home : Origin) (known : Captured) (names : Thunk Captured) =>
             if g.assembly || projected then fun text _ =>
@@ -12635,7 +12683,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             let direct := direct && extra.isEmpty
             let values := extra ++ values
             if nameApplication bindings.get.contains text then
-              let (chosen,members) := nameOperands f {b with supplied := links.get} bindings text
+              let (chosen,members) := nameOperands f {b with supplied := links.get} bindings text defaults
+              let chosen := if prices.labels.isEmpty then chosen else
+                shownPrices (Frame.Substitution.text · prices.labels) chosen
               (false,chosen ++ values,members)
             else (direct,values,[])
           let project? : Option Projection := outer? <|> fields?.map fun fields =>
@@ -12840,9 +12890,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                   modify fun r => {r with tuples := owners}
                 -- Later helpers read the same public inputs that supplied
                 -- the list, even if a row has since shadowed their names.
-                if rebound then
-                  let names := linkBindings defaults
+                if rebound || !prices.labels.isEmpty then
+                  let names := (linkBindings defaults).insertMany prices.labels.toList
                   links := links.map fun _ a => {a with text := substitute a.text names}
+                let supplied := if prices.labels.isEmpty then supplied else
+                  supplied.map fun _ value => value.map fun a =>
+                    {a with text := substitute a.text prices.labels}
                 let enclosing := slots.filter fun k _ => (input? names.get k).isNone
                 -- Each sequence has the helper's declared arity.
                 let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids
@@ -12899,7 +12952,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
                       let inputs := target.operands.toArray.map fun (p : Operand) =>
                         Json.mkObj (templateInput p.input id)
                       ({row := Json.mkObj [("inputs", .arr inputs)] : Report},shared) else
-                    let displayed := if rebound then target.operands else operands
+                    let displayed := if rebound || !prices.labels.isEmpty then target.operands else operands
                     let (item,after) := expansion g {b with initializerChoices?,callPath := .pure callPath?,priced} displayed supplied links project? selectors? child? enclosing next fieldChoices?.isSome initializerOnly
                       (j != 0 && (!selectors.get.words.isEmpty || !loops.isEmpty && written.contains '`')) shared
                     let (row,roles) := reportRoles item.row [] b.display next.workerRoles[g.definitionId]?

@@ -810,6 +810,9 @@ another supplier of `key`. The number is part of the approval key.
 If the helper loops over `cells=[(1,tag),(2,key)]` as `(i,cell)`
 and reads the selector only under `static if i == 1`, this call
 selects the first supplier.
+If the guarded call is `expand Read(dst,nameof({cell}_Cost,1))`,
+look in the nested input’s `constants` for the label numbered 1
+in that same supplier’s catalog.
 If the provider passes `Lane{(n+2)}` to `put`, inspect the matching
 type, byte layout or catalog in the entry's contract. A fixed `n=1`
 selects `Lane3`. An open input can select other decimal suffixes.
